@@ -335,6 +335,7 @@ description: Generated from the module field of the memory files: each includes/
 - `designer_ai_calls`: [[studio-assistant-calls]]
 - `designer_ai_check`: [[studio-assistant-check]], [[studio-assistant-check-hunt]]
 - `designer_ai_console`: [[agent-browser-wait]], [[designer-console-assistant]], [[designer-console-assistant-hunt]]
+- `designer_ai_css`: [[studio-assistant-page-css]]
 - `designer_ai_details`: [[studio-assistant-details]]
 - `designer_ai_fix`: [[assistant-fix-found]]
 - `designer_ai_permission`: [[model-assistant-canvases]], [[studio-assistant-permission]]
