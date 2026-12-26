@@ -14,7 +14,4 @@ description: Second survey of Site Settings: what was added since 2026-11-21 tha
 ## What is open in Maintenance scan?
 - Two places: Schedule (`settings/maintenance_scan.php:99`, `pgset-scan-schedule`) says "On · Every day" from its own choice, while the "Maintenance scan" job's switch in Updates and maintenance › Scheduled jobs (`pgset-cron`) can be off, and then nothing scans. `pg_maintenance_scan_schedule_line()` does not read the job. Left by `ui/maintenance-scan-hunt.md`.
 
-## What is open across the panes?
-- Look: a switch stands 8 px from its label with 13 px help (`form-text`) in General, Bookings and Visitors and privacy, 16 px with 12 px help (`pg-field-help`) in Ecommerce, Accounting and Updates and maintenance. One task for all.
-
 Related: docs/memory/plans/settings-tidy-census.md, docs/memory/plans/settings-tidy-census-order.md
