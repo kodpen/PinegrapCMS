@@ -1558,9 +1558,14 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         return $fail($error);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    // The names the order was charged its tax under, kept on the document.
+    $taxes = erp_order_invoice_taxes(pg_order_tax_parts($order_id), $built['lines'], pg_currency_minor_step($money['currency']));
+    $line_taxes = array();
     $line_no = 0;
 
-    foreach ($built['lines'] as $line) {
+    foreach ($built['lines'] as $index => $line) {
         $line_no++;
         $ok = erp_query("INSERT INTO erp_invoice_items SET
                 invoice_id = '" . $invoice_id . "',
@@ -1575,11 +1580,13 @@ function erp_invoice_from_order_locked($order_id, $options = array())
                 tax_total = '" . (int) $line['tax_total'] . "',
                 " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "'," . erp_on_behalf_sql($line) . "
                 line_total = '" . (int) $line['line_total'] . "'");
+        $line_id = (int) mysqli_insert_id(db::$con);
+        $line_taxes[$line_id] = $taxes[$index] ?? array();
 
         // A bundle line keeps the components the order sold it with; the
         // stock moves below follow them.
         if (($ok !== false) && ((int) ($line['order_item_id'] ?? 0) > 0)
-            && (erp_stock_snapshot_components($invoice_id, (int) mysqli_insert_id(db::$con), (int) $line['product_id'], (int) $line['order_item_id']) === false)) {
+            && (erp_stock_snapshot_components($invoice_id, $line_id, (int) $line['product_id'], (int) $line['order_item_id']) === false)) {
             $ok = false;
         }
 
@@ -1588,6 +1595,12 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             erp_tx_rollback();
             return $fail($error);
         }
+    }
+
+    if (!erp_document_tax_parts_save($invoice_id, $line_taxes)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     $posted = erp_account_post(array(

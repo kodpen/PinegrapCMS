@@ -159,7 +159,8 @@ function erp_export_columns($profile)
                 lang('Line No'), lang('Description'), lang('Quantity'), lang('Unit'), lang('Unit Price'), lang('Discount'), erp_tax_label('rate'),
                 erp_tax_label('tax'), lang('Line Total'), lang('Invoice Subtotal'), erp_tax_label('invoice_tax'), lang('Invoice Total'),
                 lang('Invoice Total (base currency)'), lang('Paid'), lang('Order Number'), lang('Invoice ID'),
-                lang('VAT Withholding Code'), lang('VAT Withholding'), lang('Invoice VAT Withholding')), $tax2_columns);
+                lang('VAT Withholding Code'), lang('VAT Withholding'), lang('Invoice VAT Withholding')), $tax2_columns,
+                erp_export_names_taxes() ? array(lang('Taxes by name')) : array());
 
         case 'csv_receipts':
             return array(lang('Date'), lang('Direction'), lang('Account'), erp_tax_id_label(), lang('Till or Bank Account'),
@@ -485,7 +486,12 @@ function erp_export_load_invoices($ids)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    $taxes = erp_document_tax_parts($ids);
+
     foreach ($lines as $line) {
+        $line['taxes'] = $taxes[(int) $line['invoice_id']][(int) $line['id']] ?? array();
         $invoices[(int) $line['invoice_id']]['lines'][] = $line;
     }
 
@@ -648,6 +654,25 @@ function erp_export_rows_csv_accounts($accounts, $profile)
 }
 
 /**
+ * Whether the invoices file has the column of the taxes by name: once a
+ * document of the site keeps names, so every other site's file stays as it is.
+ *
+ * @return bool
+ */
+function erp_export_names_taxes()
+{
+    static $names = null;
+
+    if ($names === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+        $names = erp_document_taxes_named();
+    }
+
+    return $names;
+}
+
+/**
  * Rows for the generic invoices file: one row per line, the header repeated.
  *
  * @param array $invoices  From erp_export_load_invoices()
@@ -707,6 +732,14 @@ function erp_export_rows_csv_invoices($invoices, $profile)
                 $row[] = erp_export_amount($line['tax2_amount'] ?? 0, $profile);
                 $row[] = erp_export_amount($i['tax2_total'] ?? 0, $profile);
                 $rows[] = $row;
+            }
+
+            if (erp_export_names_taxes()) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+
+                $rows[count($rows) - 1][] = pg_csv_formula_guard(implode('; ', array_map(function ($tax) use ($profile) {
+                    return pg_tax_line_name($tax) . ': ' . number_format($tax['amount'] / 100, 2, $profile['decimal'], '');
+                }, $line['taxes'] ?? array())));
             }
         }
     }
