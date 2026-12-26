@@ -97,70 +97,170 @@ function pg_legacy_own_files_mask($code)
 }
 
 /**
- * The stylesheets and scripts a classic style's code loads, in document
- * order. A tag inside a comment (a conditional comment too), a script or a
+ * What a PHP block of a style's code does, read as text: whether it can
+ * print (an output or an include in it), and the blocks it opens and closes.
+ * A text or a comment inside it counts for nothing.
+ *
+ * @param string $block  "<?php ... ?>"
+ * @param array  $open   the open blocks before it: true for each branch
+ * @return array  'prints' (bool), 'open' (after it)
+ */
+function pg_legacy_own_files_php($block, $open)
+{
+    $code = (string)preg_replace('~\'(?:\\\\.|[^\'\\\\])*\'|"(?:\\\\.|[^"\\\\])*"|/\*.*?\*/|(?://|#)[^\r\n]*?(?=\?>|[\r\n]|\z)~s', "''", (string)$block);
+    $prints = strpos($code, '<?=') === 0
+        || preg_match('~(?<!\$|->|::|\w)(?:echo|print|printf|vprintf|print_r|var_dump|readfile|passthru|include|include_once|require|require_once)\b(?!\s*=[^=])~i', $code);
+    preg_match_all('~[{}]|\bend(?:if|for|foreach|while|switch)\b|\b(?:if|for|foreach|while|switch)\s*(\((?:[^()]++|(?1))*\))\s*:~i', (string)preg_replace('~\belse\s*if\b~i', 'elseif', $code), $marks);
+    foreach ($marks[0] as $mark) {
+        if ($mark === '}' || stripos($mark, 'end') === 0) array_pop($open);
+        else $open[] = true;
+    }
+    return array('prints' => (bool)$prints, 'open' => $open);
+}
+
+/**
+ * The line of a PHP block a person looks for in the style: the first one
+ * that prints or includes, else the block's own first line.
+ *
+ * @param string $block
+ * @return string  at most 121 characters
+ */
+function pg_legacy_own_files_php_line($block)
+{
+    $lines = array_values(array_filter(array_map('trim', preg_split('~\R~', (string)$block)), 'strlen'));
+    $line = $lines ? $lines[0] : '';
+    foreach ($lines as $l) {
+        if (pg_legacy_own_files_php($l, array())['prints']) {
+            $line = $l;
+            break;
+        }
+    }
+    return mb_strlen($line) > 120 ? mb_substr($line, 0, 120) . '…' : $line;
+}
+
+/**
+ * The files a classic style's link and script tags name, in document order.
+ * Hints (preconnect, preload and the like) load nothing by themselves and
+ * are left out. A tag inside a comment (a conditional comment too), a script or a
  * style block is text there, as the HTML importer reads the code.
  *
  * @param string $code
- * @return array  'files' (list of array('kind' => 'css'|'js', 'address' (the
- *                one the design keeps, else as written), 'late' (a preload
- *                its onload turns into a stylesheet), 'type' (a script's))),
- *                'php' (bool: PHP stands outside those addresses)
+ * @return array  'files' (list of array('kind' => 'css'|'js'|'other' (an
+ *                icon, a manifest, a data script), 'address' (the one
+ *                the design keeps, else as written; a data script is
+ *                named by its tag), 'late' (a preload
+ *                its onload turns into a stylesheet), 'when' (bool: it stands
+ *                between a PHP block's branches, or its media or rel
+ *                holds it back))),
+ *                'php' (list of lines: the PHP between the tags that can
+ *                print, and so may load more)
  */
 function pg_legacy_own_files($code)
 {
     $mask = pg_legacy_own_files_mask(pg_legacy_own_files_code($code));
-    $text = (string)preg_replace('~<!--.*?-->~s', '', $mask['code']);
+    // Comments go blank and keep their length: a block in one runs too, and
+    // where each block stands says which tags it holds.
+    $text = (string)preg_replace_callback('~<!--.*?-->~s', function ($m) {
+        return str_repeat(' ', strlen($m[0]));
+    }, $mask['code']);
+    // What stands inside a tag, a script or a style is not between tags.
+    $between = (string)preg_replace('~<(script|style|textarea|title)\b[^>]*>.*?</\1\s*>|<[a-z/!][^>]*>~is', '', $text);
+    $steps = array();
+    $open = array();
+    $php = array();
+    preg_match_all('~pgphp\d+block~', $mask['code'], $words, PREG_OFFSET_CAPTURE);
+    foreach ($words[0] as $word) {
+        if (!isset($mask['blocks'][$word[0]])) continue;
+        $block = $mask['blocks'][$word[0]];
+        $does = pg_legacy_own_files_php($block, $open);
+        $open = $does['open'];
+        $steps[] = array($word[1], (bool)$open);
+        if ($does['prints'] && strpos($between, $word[0]) !== false) $php[pg_legacy_own_files_php_line($block)] = true;
+    }
+    $under = function ($at) use ($steps) {
+        $held = false;
+        foreach ($steps as $step) {
+            if ($step[0] > $at) break;
+            $held = $step[1];
+        }
+        return $held;
+    };
     $attr = function ($attrs, $name) use ($mask) {
         if (!preg_match('~\s' . $name . '\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s"\'>]+))~i', ' ' . $attrs, $m)) return '';
         return strtr(trim(html_entity_decode((string)end($m), ENT_QUOTES | ENT_HTML5, 'UTF-8')), $mask['blocks']);
     };
-    $out = array('files' => array(), 'php' => false);
-    preg_match_all('~<script\b([^>]*)>.*?</script\s*>|<style\b[^>]*>.*?</style\s*>|<link\b([^>]*)>~is', $text, $hits, PREG_SET_ORDER);
+    $out = array('files' => array(), 'php' => array_map('strval', array_keys($php)));
+    preg_match_all('~<script\b([^>]*)>.*?</script\s*>|<style\b[^>]*>.*?</style\s*>|<link\b([^>]*)>~is', $text, $hits, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
     foreach ($hits as $hit) {
+        $at = $hit[0][1];
+        // A group that took no part stands at -1.
+        foreach ($hit as $i => $part) {
+            if ($part[1] < 0) unset($hit[$i]);
+            else $hit[$i] = $part[0];
+        }
         $late = false;
-        $type = '';
+        $held = $under($at);
+        $kind = 'css';
         if (isset($hit[2])) {
             $rel = $attr($hit[2], 'rel');
             if (stripos($rel, 'stylesheet') === false) {
                 $late = stripos($rel, 'preload') !== false && stripos($attr($hit[2], 'onload'), 'stylesheet') !== false;
-                if (!$late) continue;
+                if (!$late && ($rel === '' || preg_match('~\b(?:preconnect|dns-prefetch|prefetch|preload|modulepreload|prerender)\b~i', $rel))) continue;
+                if (!$late) $kind = 'other';
             }
-            $kind = 'css';
             $address = $attr($hit[2], 'href');
+            // A design row carries no media: a sheet for print, or one the
+            // visitor picks, would apply on every screen.
+            if ($kind === 'css' && (stripos($rel, 'alternate') !== false
+                || !preg_match('~^(?:|all|screen)$~i', $attr($hit[2], 'media')))) $held = true;
         } elseif (isset($hit[1])) {
             $kind = 'js';
             $address = $attr($hit[1], 'src');
-            $type = strtolower($attr($hit[1], 'type'));
+            $type = $attr($hit[1], 'type');
+            if ($address === '' && !pg_di_script_type_runs($type)) {
+                $kind = 'other';
+                $address = '<script type="' . $type . '">';
+            }
         } else {
             continue;
         }
         if ($address === '') continue;
-        $kept = pg_legacy_own_files_address($address);
-        $out['files'][] = array('kind' => $kind, 'address' => $kept !== null ? $kept : $address, 'late' => $late, 'type' => $type);
-    }
-    // The PHP of an address goes with the address.
-    foreach ($mask['blocks'] as $word => $block) {
-        if (strpos($text, $word) === false) continue;
-        foreach ($out['files'] as $f) {
-            if (strpos($f['address'], $block) !== false) continue 2;
-        }
-        $out['php'] = true;
+        $kept = $address[0] !== '<' ? pg_legacy_own_files_address($address) : null;
+        $out['files'][] = array('kind' => $kind, 'address' => $kept !== null ? $kept : $address, 'late' => $late, 'when' => $held);
     }
     return $out;
 }
 
 /**
- * What a classic page's code loads and the design would not. A Google Fonts
- * link kept as fonts and a script of a type no browser runs are left out by
- * the importer on purpose; they are not lost.
+ * The PHP of a style that the move does not carry, by the text of one block:
+ * the first that can print, else the first.
+ *
+ * @param string $code
+ * @return string  '' for none
+ */
+function pg_legacy_own_files_first_php($code)
+{
+    $blocks = array_values(pg_legacy_own_files_mask(pg_legacy_own_files_code($code))['blocks']);
+    foreach ($blocks as $block) {
+        if (pg_legacy_own_files_php($block, array())['prints']) return pg_legacy_own_files_php_line($block);
+    }
+    return $blocks ? pg_legacy_own_files_php_line($blocks[0]) : '';
+}
+
+/**
+ * What a classic page's code loads and the design would not, or would load
+ * another way. Every link and script tag of the code is either in the
+ * design's rows, a Google Fonts link the design keeps among its fonts, a
+ * hint, or named here.
  *
  * @param string $code                the classic style's code
  * @param array  $rows                'css', 'js': the design's asset rows
  * @param string $path                PATH
  * @param string $software_directory  SOFTWARE_DIRECTORY
- * @return array  'files' (addresses, stylesheets first, as the page loads
- *                them), 'php' (bool: other PHP that may load more)
+ * @return array  'files' (lost: addresses, stylesheets first, as the page
+ *                loads them), 'when' (addresses the design loads on every
+ *                page and the classic page under a condition),
+ *                'php' (lines of the PHP that may load more)
  */
 function pg_legacy_own_files_lost($code, $rows, $path, $software_directory)
 {
@@ -172,13 +272,19 @@ function pg_legacy_own_files_lost($code, $rows, $path, $software_directory)
         }
     }
     $read = pg_legacy_own_files($code);
-    $lost = array('css' => array(), 'js' => array());
+    $lost = array('css' => array(), 'js' => array(), 'other' => array());
+    $always = array();
+    $when = array();
     foreach ($read['files'] as $f) {
         $address = trim(pg_designer_resolve_output_placeholders($f['address'], (string)$path, (string)$software_directory));
-        if (isset($loaded[$f['kind'] . '|' . $address])) continue;
+        if (isset($loaded[$f['kind'] . '|' . $address])) {
+            if ($f['when']) $when[$address] = true;
+            else $always[$address] = true;
+            continue;
+        }
         if ($f['kind'] === 'css' && pg_di_is_google_fonts($address) && pg_di_parse_google_fonts($address)) continue;
-        if ($f['kind'] === 'js' && !pg_di_script_type_runs($f['type'])) continue;
         $lost[$f['kind']][$address] = true;
     }
-    return array('files' => array_map('strval', array_merge(array_keys($lost['css']), array_keys($lost['js']))), 'php' => $read['php']);
+    return array('files' => array_map('strval', array_merge(array_keys($lost['css']), array_keys($lost['js']), array_keys($lost['other']))),
+                 'when' => array_map('strval', array_keys(array_diff_key($when, $always))), 'php' => $read['php']);
 }

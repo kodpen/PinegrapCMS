@@ -14,7 +14,7 @@ module: legacy_to_designer, legacy_to_designer_plan, legacy_to_designer_run
 
 ## How is the dry run drawn?
 - Each set or style: its name, then three group labels (`pg-group-label` with a count) over list rows (`pg-list-row`), from `pg_ltd_plan_groups()` (pure) and `pg_ltd_plan_groups_html()`.
-- Under the name, before the groups, a warning band when the design will not load a file of the classic pages or the code holds other PHP: `legacy-own-files.md`.
+- Under the name, before the groups, a warning band when the design will not load a file of the classic pages, loads it only under a condition today, or when PHP in the code may load more files: `legacy-own-files.md`.
 - "Becomes editable": a row a kind (Page content, Common regions, Designer regions, Menus and widgets) with its count; five names, the rest behind "Show all N". Page content counts pages given a tree or whose page regions move in.
 - "Stays code, drawn as on the site": a row a kind with its count, reason and names: Dynamic, System, Mobile Switch and PDF regions of the frame and the pages (`pg_ltd_stay_targets()`), designer regions holding PHP (Custom PHP elements), pages with a custom layout. A row a region made home-1's set eleven System region rows in the sandbox.
 - "Skipped": held pages, refused styles, a set with nothing left to move.

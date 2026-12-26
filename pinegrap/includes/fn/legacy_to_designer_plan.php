@@ -398,7 +398,7 @@ function pg_ltd_plan_style($facts)
     $frame = isset($f['frame']) && is_array($f['frame']) ? $f['frame'] : array('designer' => array(), 'widgets' => array(), 'page_regions' => 0);
     $split = !empty($f['frame_split']);
     $none = array('common' => array(), 'designer' => array(), 'widgets' => array(), 'page_regions' => 0);
-    $no_loss = array('files' => array(), 'php' => false);
+    $no_loss = array('files' => array(), 'when' => array(), 'php' => array());
     $out = array('skip' => '', 'components' => array(), 'frame' => empty($f['frame_exists']) ? 'make' : 'update',
                  'frame_split' => $split, 'frame_parts' => $split ? (int)($f['frame_parts'] ?? 0) : 0,
                  'pages' => array(), 'widgets' => $frame['widgets'],
@@ -569,9 +569,9 @@ function pg_ltd_set_assets($styles, $path, $software_directory)
  *                array('setting', 'from', 'to'): what its pages would show
  *                differently), 'writes' (its own, the design not counted)),
  *                'mobile_pages' (pages of its moving styles that have a
- *                mobile style), 'lost' ('files': address => names of the
- *                moving styles that lose it, 'php': names of those holding
- *                other PHP), 'skip' ('', 'empty' or 'no_pages'), 'writes'
+ *                mobile style), 'lost' (pg_legacy_own_files_lost()'s lists,
+ *                each entry => names of the moving styles it holds for),
+ *                'skip' ('', 'empty' or 'no_pages'), 'writes'
  */
 function pg_ltd_plan_set($facts)
 {
@@ -581,7 +581,7 @@ function pg_ltd_plan_set($facts)
                  'settings' => (array)($f['settings'] ?? array()), 'social_on' => !empty($f['social_on']),
                  'mobile_on' => !empty($f['mobile_on']),
                  'assets' => isset($f['assets']) && is_array($f['assets']) ? $f['assets'] : array('css' => array(), 'js' => array()),
-                 'styles' => array(), 'mobile_pages' => 0, 'lost' => array('files' => array(), 'php' => array()), 'skip' => '', 'writes' => 0);
+                 'styles' => array(), 'mobile_pages' => 0, 'lost' => array('files' => array(), 'when' => array(), 'php' => array()), 'skip' => '', 'writes' => 0);
     $moving = 0;
     $pages = 0;
     $made_common = array();
@@ -628,8 +628,9 @@ function pg_ltd_plan_set($facts)
         if ($plan['skip'] !== '') continue;
         ++$moving;
         $pages += count($plan['pages']);
-        foreach ($plan['lost']['files'] as $address) $out['lost']['files'][(string)$address][] = (string)($s['name'] ?? '');
-        if ($plan['lost']['php']) $out['lost']['php'][] = (string)($s['name'] ?? '');
+        foreach (array_keys($out['lost']) as $kind) {
+            foreach ($plan['lost'][$kind] as $text) $out['lost'][$kind][(string)$text][] = (string)($s['name'] ?? '');
+        }
         $out['writes'] += $plan['writes'] - 1;
         if ($out['mobile_on']) $out['mobile_pages'] += (int)($s['mobile_pages'] ?? 0);
     }
@@ -1009,8 +1010,9 @@ function pg_ltd_plan_html($p)
 
 /**
  * The warning over a set (or a style moved alone) whose pages would load
- * less than their classic style's code loads: each file by its address, and
- * the styles whose other PHP may load more. The move stays possible.
+ * other files than their classic style's code loads: each lost file by its
+ * address, the PHP that may load more by its text, and the files a condition
+ * held back. The move stays possible.
  *
  * @param array $p  a pg_ltd_plan() entry
  * @return string  '' when nothing is lost
@@ -1018,28 +1020,36 @@ function pg_ltd_plan_html($p)
 function pg_ltd_plan_lost_html($p)
 {
     $lost = (array)($p['lost'] ?? array());
-    $files = (array)($lost['files'] ?? array());
     $set = ($p['kind'] ?? '') === 'set';
-    if (($p['skip'] ?? '') !== '' || (!$files && empty($lost['php']))) return '';
-    $rows = '';
-    foreach ($files as $address => $names) {
-        // A style moved alone lists the addresses themselves.
-        $rows .= '<li><code class="text-break">' . h($set ? $address : $names) . '</code>'
-            . ($set ? ' <span class="fg-secondary">' . h(implode(', ', array_slice($names, 0, 5)) . (count($names) > 5 ? ' +' . pg_format_number(count($names) - 5, 0) : '')) . '</span>' : '') . '</li>';
+    if (($p['skip'] ?? '') !== '') return '';
+    // A set names the styles of each entry; a style moved alone lists the
+    // entries themselves.
+    $list = function ($entries) use ($set) {
+        $rows = '';
+        foreach ($entries as $text => $names) {
+            $rows .= '<li><code class="text-break">' . h($set ? $text : $names) . '</code>'
+                . ($set ? ' <span class="fg-secondary">' . h(implode(', ', array_slice($names, 0, 5)) . (count($names) > 5 ? ' +' . pg_format_number(count($names) - 5, 0) : '')) . '</span>' : '') . '</li>';
+        }
+        return '<ul class="list-unstyled small mt-2 mb-0">' . $rows . '</ul>';
+    };
+    $files = (array)($lost['files'] ?? array());
+    $parts = array();
+    if ($files) {
+        $parts[] = '<div class="fw-semibold">' . h(lang(array('string' => 'These pages will look or work differently after the move: the design does not load {var:1} of the stylesheets, scripts and links of the classic pages.', 'vars' => array(pg_format_number(count($files), 0))))) . '</div>'
+            . $list($files)
+            . '<div class="small mt-2">' . h(lang('To keep a file, write its plain address in the classic style before the move, or add the file to the design afterwards.')) . '</div>';
     }
+    if (!empty($lost['php'])) {
+        $parts[] = '<div class="fw-semibold">' . h(lang('This PHP may load more files. It does not run in the design: check the pages after the move.')) . '</div>' . $list((array)$lost['php']);
+    }
+    if (!empty($lost['when'])) {
+        $parts[] = '<div class="fw-semibold">' . h(lang('The classic pages load these files only under a condition; the design loads them on every page.')) . '</div>' . $list((array)$lost['when']);
+    }
+    if (!$parts) return '';
     return '
             <div class="alert theme-warning d-flex align-items-start gap-3 mb-5" role="note">
                 <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-                <div class="flex-grow-1 min-w-0">'
-        . ($rows !== '' ? '
-                    <div class="fw-semibold">' . h(lang(array('string' => 'These pages will look or work differently after the move: the design does not load {var:1} of the stylesheets and scripts of the classic pages.', 'vars' => array(pg_format_number(count($files), 0))))) . '</div>
-                    <ul class="list-unstyled small mt-2 mb-2">' . $rows . '</ul>
-                    <div class="small">' . h(lang('To keep a file, write its plain address in the classic style before the move, or add the file to the design afterwards.')) . '</div>' : '')
-        . (!empty($lost['php']) ? '
-                    <div class="small' . ($rows !== '' ? ' mt-2' : '') . '">' . h($set
-            ? lang(array('string' => 'PHP in the code of these styles does not run in the design, so what it prints or loads is missing there: {var:1}. Compare the pages after the move.', 'vars' => array(implode(', ', (array)$lost['php']))))
-            : lang('PHP in the code of this style does not run in the design, so what it prints or loads is missing there. Compare the pages after the move.')) . '</div>' : '') . '
-                </div>
+                <div class="flex-grow-1 min-w-0 d-flex flex-column gap-4"><div>' . implode('</div><div>', $parts) . '</div></div>
             </div>';
 }
 

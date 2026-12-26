@@ -78,8 +78,8 @@ function pg_ltd_style_tags($style_code)
  * document order: each <link> whose rel names a stylesheet, by its href, and
  * each <script> with a src. A tag inside a comment (a conditional comment
  * too), a script or a style block is text there, as the HTML importer reads
- * the code (pg_legacy_own_files()). {path} and {software_directory} are filled the way a design's
- * linked row is filled (pg_designer_resolve_output_placeholders()), so
+ * the code (pg_legacy_own_files()). {path} and {software_directory} are filled the
+ * way a design's linked row is filled (pg_designer_resolve_output_placeholders()), so
  * "{path}x.css" and "/x.css" are one file; each address counts once, where
  * it first stands. Inline <style> and <script> blocks are not listed.
  *
@@ -94,7 +94,7 @@ function pg_ltd_style_refs($style_code, $path, $software_directory)
 {
     $out = array('css' => array(), 'js' => array());
     foreach (pg_legacy_own_files($style_code)['files'] as $f) {
-        if ($f['late']) continue;
+        if ($f['late'] || $f['kind'] === 'other') continue;
         $address = trim(pg_designer_resolve_output_placeholders($f['address'], (string)$path, (string)$software_directory));
         if ($address !== '' && !in_array($address, $out[$f['kind']], true)) $out[$f['kind']][] = $address;
     }
@@ -626,7 +626,7 @@ function pg_ltd_placed_ids($tree)
  * region counts and the designer's live page locks and presence.
  *
  * @return array  list of array('id', 'name', 'type', 'theme', 'refusal',
- *                'php', 'regions' (pg_ltd_region_counts()), 'own', 'folder'
+ *                'php', 'php_line' (the text of a block of it), 'regions' (pg_ltd_region_counts()), 'own', 'folder'
  *                (page rows), 'trees' (pages already drawn from a tree),
  *                'page_regions', 'custom_layouts', 'locked' (page rows
  *                with 'holder'), 'open' (user names with the style open),
@@ -767,6 +767,7 @@ function pg_ltd_report()
             'theme'          => (string)$s['theme_name'],
             'refusal'        => $refusal,
             'php'            => $tags['php'],
+            'php_line'       => $tags['php'] ? pg_legacy_own_files_first_php((string)$s['style_code']) : '',
             'regions'        => $regions,
             'own'            => $own,
             'folder'         => $folder,
