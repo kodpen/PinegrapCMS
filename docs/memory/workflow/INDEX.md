@@ -778,8 +778,10 @@
 - memory-writing.md: How a memory file is written so the next task finds it: labels as on screen, one owner per value, old values searched, lines under 500 characters, decisions dated, cluster overviews, trials
 - merge-review.md: Rule (2026-10-25): the merging session reviews each PR once, fixes only blocking findings, digs deeper for access, payments, SQL, schema; an architect decision counts as the owner's [decision: here]
 - merge-train-build-limits.md: merge_train.php --build refuses a train over the total line limit or with a second oversized PR, before the first merge; --over-limit builds it all the same
+- merge-train-check.md: merge_train.php --check, also run by --land before its push: names each PR of the train whose head moved, whose ready label was taken off, that went back to draft or was closed
 - merge-train-forks.md: A PR from a fork never rides a merge train, never lands alone and is never merged by a session; the owner reviews it. Where tools/merge_train.php enforces it
 - merge-train-landing.md: How a green merge train lands (2026-10-25): one fast-forward push, GitHub marks the PRs merged and wakes their sessions, no push to PR branches; why not a squash per PR; a red train; the merge queue
+- merge-train-memory.md: merge_train.php --build measures the bare loads on PHP 7.1 against their memory ceilings before it pushes: OVER stops it, close is under 0.5 MB left, each PR's cost is named
 - merge-train-newest-run.md: The merge train judges a commit's checks by the newest run of each check name; --list ends with "Ready but left out" naming each ready PR not taken and why (#12566)
 - merge-train-order.md: Which eligible PRs form the next train (merge_train_order()): docs-only alone, at most one oversized PR at the head, small PRs longest-waiting first, 3,000 lines in all
 - merge-train-tool.md: tools/merge_train.php (#2002): --start (the lock), --list (train order), --build (merge, settle, changelog, push), --land (fast-forward), --wait; what it leaves to the merging session

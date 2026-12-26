@@ -886,6 +886,7 @@ description: Generated from the module field of the memory files: each includes/
 - `privacy_numbers`: [[shared-phone-number-tick]]
 - `privacy_order_texts`: [[erasure-order-texts]]
 - `privacy_own_forms`: [[personal-data-request-one-person]], [[submission-sent-over-ipv6]]
+- `privacy_own_memory`: [[person-assistant-memory-privacy]]
 - `privacy_own_notes`: [[erasure-own-notes-profile]]
 - `privacy_own_tables`: [[account-own-workspace-rows]]
 - `privacy_people`: [[address-shared-once]], [[personal-data-request-one-person]]
