@@ -175,6 +175,8 @@ function _pg_privacy_own_note_files_delete(array $folder_ids)
         }
     }
 
+    // A folder below the note's may have been opened to the public.
+    pg_cloudflare_note_files(array_column($gone, 'id'));
     pg_record_files_delete($gone);
 
     foreach ($gone as $file) {
