@@ -2946,7 +2946,8 @@ const StyleDesigner = (function () {
         if (!old.length || old.length === list.length) return false;
 
         // Element ids first: a label is read by them.
-        var ids = {}, rows = {}, fresh = {};
+        var plain = function () { return Object.create(null); };
+        var ids = plain(), rows = plain(), fresh = plain();
         old.forEach(function (c) {
             if (c.id) ids[c.id] = true;
             var r = (c.node.props._cf && c.node.props._cf.ids) || {};
@@ -2966,7 +2967,7 @@ const StyleDesigner = (function () {
         if (touched) list = _cfControls(root);
 
         var questionOf = function (c) { return (c.ranking && c.tag === 'select') ? c.ranking : (c.check ? c.fieldset : null); };
-        var taken = {}, held = {}, now = {};
+        var taken = plain(), held = plain(), now = plain();
         list.forEach(function (c) { if (c.name) taken[_cfNameFold(c.name)] = true; });
         old.forEach(function (c) { if (c.name) held[_cfNameFold(c.name)] = true; });
 

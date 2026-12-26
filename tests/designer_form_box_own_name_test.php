@@ -84,6 +84,7 @@ function test_form_box_own_name_of_a_copied_box()
 		. 'c = JSON.parse(JSON.stringify(a)); other.children.push(c); _cfAdoptAdded([c], true); out.elsewhere = names().length === 2 && names()[0] !== names()[1];'
 		. 'form.children = [a]; _cfSetAttr(box, "name", "haber"); c = JSON.parse(JSON.stringify(a)); _cfSetAttr(c.children[0], "name", "eski"); form.children.push(c); _cfAdoptAdded([c], true);'
 		. 'out.row = [_cfRec(box).ids, (c.children[0].props._cf || {}).ids || null, names()];'
+		. 'form.children = [a]; _cfSetAttr(box, "name", "constructor"); copy([a]); out.word = names();'
 		. 'show(out);'
 	);
 	if ($got === null) {
@@ -95,6 +96,7 @@ function test_form_box_own_name_of_a_copied_box()
 	pg_assert_same(array('sw', true, true), $got['element'], 'its label belongs to the copy, not to the original');
 	pg_assert_same(array('anahtar=Switch', 'switch=SMS'), $got['fields'], 'so a label written on the copy names the copy alone');
 	pg_assert_same(array('anahtar' => array('Switch', 1), 'switch' => array('SMS', 1)), _test_cf_own_name_stored($got['tree']), 'the save reads the same');
+	pg_assert_same(array('constructor', 'switch'), $got['word'], 'whatever word the name is');
 	pg_assert_true($got['elsewhere'], 'pasted into a field group too');
 	pg_assert_same(array(array('7' => 41), null, array('haber', 'eski')), $got['row'], 'a copy taken before a rename does not keep the row of the renamed field');
 }
