@@ -254,14 +254,12 @@ function _pg_of_page_settings($page_id, $cfg, $write)
 
 // The enabled products of an enabled group, in the group's order, as the
 // classic page reads them.
-function _pg_of_products($group_id, $layout = 'list')
+function _pg_of_products($group_id)
 {
     $group_id = (int)$group_id;
     if ($group_id <= 0 || !db_value("SELECT enabled FROM product_groups WHERE id = '" . $group_id . "'")) return array();
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
-    // No picture whose file was deleted, asked once for the form. A ticket of
-    // an event has no box here but the link to its dates.
-    return pg_shop_rows_pictures(pg_event_ticket_only_rows((array)db_items(
+    // No picture whose file was deleted, asked once for the form.
+    return pg_shop_rows_pictures(db_items(
         "SELECT products.id, products.name, products.image_name, products.short_description,
             products.full_description, products.price, products.selection_type, products.default_quantity,
             products.shippable, products.recurring, products.recurring_schedule_editable_by_customer,
@@ -270,7 +268,7 @@ function _pg_of_products($group_id, $layout = 'list')
         FROM products_groups_xref
         LEFT JOIN products ON products.id = products_groups_xref.product
         WHERE (products_groups_xref.product_group = '" . $group_id . "') AND (products.enabled = '1')
-        ORDER BY products_groups_xref.sort_order, products.name"), $layout === 'list'));
+        ORDER BY products_groups_xref.sort_order, products.name"));
 }
 
 // The enabled product groups that hold an enabled product: the groups whose
@@ -730,7 +728,9 @@ function _render_system_widget_order_form($tree_json, $widget_id, $cfg = array()
     $lf = new liveform('order_form');
     $prefill = $lf->is_empty();
     // preorder_label: "Pre-order, ships from <date>", '' when none runs.
-    $products = pg_preorder_label_rows(_pg_of_products($setting('product_group_id'), $layout));
+    // A ticket of an event has no box here but the link to its dates.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    $products = pg_preorder_label_rows(pg_event_ticket_only_rows(_pg_of_products($setting('product_group_id')), $layout === 'list'));
     $discounted = $products ? get_discounted_product_prices() : array();
     $shippable = false;
     foreach ($products as $i => $p) {
