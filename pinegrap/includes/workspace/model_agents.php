@@ -72,8 +72,9 @@ define('WS_MODEL_ANTHROPIC_CACHE_CHARS', 4);
  *
  * The marks: tools (its models call tools), pictures (url: by an address,
  * data: the picture itself as a data URL), tools_api (responses where the
- * provider sends tool calls of its newest models to its Responses API;
- * absent: the API the row is called by), forced (false where
+ * provider's newest models call tools only through its Responses API: the
+ * row is then called there, whatever its model; absent: the API of the
+ * call), forced (false where
  * tool_choice "required" is refused), parallel (it takes
  * parallel_tool_calls; false also where its pages do not name it), think
  * (the body's fields that ask for deep thought, as the provider's page names
@@ -152,10 +153,9 @@ function ws_model_providers()
         ),
         'openai' => array(
             'name' => 'OpenAI', 'base' => 'https://api.openai.com/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
-            // The hint is a model that calls tools through the chat API as it
-            // is called here, with no reasoning effort named.
             'tokens' => 'max_completion_tokens', 'model_hint' => 'gpt-5.4-mini',
             'tools' => true, 'pictures' => array('url', 'data'), 'tools_api' => 'responses', 'forced' => true, 'parallel' => true,
+            'think' => array('reasoning' => array('effort' => 'high')),
             'names' => array('OpenAI', 'ChatGPT', 'GPT'),
             'terms' => 'OpenAI does not train on what is sent through its API unless you opt in, and keeps it up to 30 days for abuse monitoring.',
             'terms_url' => 'https://openai.com/enterprise-privacy/',
@@ -180,10 +180,9 @@ function ws_model_providers()
         ),
         'xai' => array(
             'name' => 'xAI (Grok)', 'base' => 'https://api.grok.com/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
-            // Its chat API still calls tools, but is marked deprecated in
-            // favour of the Responses API.
             'tokens' => 'max_completion_tokens', 'model_hint' => 'grok-4.7',
             'tools' => true, 'pictures' => array('url', 'data'), 'tools_api' => 'responses', 'forced' => true, 'parallel' => true,
+            'think' => array('reasoning' => array('effort' => 'high')),
             'names' => array('Grok', 'xAI'),
             'terms' => 'xAI does not train on what is sent through its API unless you allow it, and deletes it after 30 days; it does not promise the region it is processed in.',
             'terms_url' => 'https://docs.grok.com/developers/faq/security',
@@ -207,8 +206,8 @@ function ws_model_providers()
  * tools: its models call tools. pictures: the forms it takes a picture in,
  * url (an address) and data (the picture itself, as a data URL).
  * typed_address: each assistant gives the address. api: the API it is
- * called by now, chat or anthropic (ws_model_api()). tools_api: the API its
- * newest models call tools through, responses or the same as api. forced:
+ * called by, chat, anthropic or responses (ws_model_api()). tools_api: the API
+ * its models call tools through, the same as api. forced:
  * tool_choice "required" may be sent. parallel: parallel_tool_calls may be
  * sent. think: the body's fields for "Think deeply", none when the provider
  * names none. echo: the answer's fields sent back, by message and call.
@@ -354,10 +353,11 @@ function ws_model_endpoint($provider, $base, $path = '/chat/completions')
         $base = substr($base, 0, -17);
     }
 
-    // Anthropic's Messages API answers the chat call; its model list keeps
-    // the path /models.
-    if ((ws_model_api($provider) === 'anthropic') && ($path === '/chat/completions')) {
-        $path = '/messages';
+    // Anthropic's Messages API and a Responses API answer the chat call at
+    // their own path; the model list keeps the path /models.
+    if ($path === '/chat/completions') {
+        $paths = array('anthropic' => '/messages', 'responses' => '/responses');
+        $path = $paths[ws_model_api($provider)] ?? $path;
     }
 
     return $base . $path . $query;
@@ -365,7 +365,11 @@ function ws_model_endpoint($provider, $base, $path = '/chat/completions')
 
 /**
  * The shape of a provider's API: chat (OpenAI's chat completions, which
- * Pinegrap AI's loop writes and reads) or anthropic (the Messages API). Pure.
+ * Pinegrap AI's loop writes and reads), anthropic (the Messages API) or
+ * responses (the Responses API, model_responses.php). The last holds for
+ * every call of the provider, with tools or without: the card's Try then
+ * tests the way the work goes, and the last answer of a request reads the
+ * same conversation its tool rounds wrote. Pure.
  *
  * @param string $provider
  * @return string
@@ -374,7 +378,42 @@ function ws_model_api($provider)
 {
     $providers = ws_model_providers();
 
+    if (($providers[$provider]['tools_api'] ?? '') === 'responses') {
+        return 'responses';
+    }
+
     return (isset($providers[$provider]['api']) && ($providers[$provider]['api'] === 'anthropic')) ? 'anthropic' : 'chat';
+}
+
+/**
+ * Whose items a turn's kept items are (ws_model_responses_items()): the
+ * provider and the model, as only the same model reads its reasoning. Pure.
+ *
+ * @param string $provider
+ * @param string $model
+ * @return string
+ */
+function ws_model_items_by($provider, $model)
+{
+    return (string) $provider . '|' . (string) $model;
+}
+
+/**
+ * A body without the items an earlier turn kept for a Responses API
+ * (model_items on its messages); any other body as it came. Pure.
+ *
+ * @param array $payload
+ * @return array
+ */
+function ws_model_without_items($payload)
+{
+    foreach (is_array($payload['messages'] ?? null) ? $payload['messages'] : array() as $at => $message) {
+        if (isset($message['model_items'])) {
+            unset($payload['messages'][$at]['model_items']);
+        }
+    }
+
+    return $payload;
 }
 
 /**
@@ -418,9 +457,9 @@ function ws_model_headers($provider, $key)
  * Pinegrap AI's call body made fit for another API: the model is the
  * assistant's, reasoning_effort goes (a model that does not reason refuses
  * it), the token limit takes the name the API reads, and a forced tool
- * choice becomes auto where the API refuses it. For Anthropic the
- * whole body is written as a Messages API request. With "Think deeply" the
- * provider's own fields for it are added, and room to think. Pure.
+ * choice becomes auto where the API refuses it. For Anthropic and for a
+ * Responses API the whole body is written as their request. With "Think
+ * deeply" the provider's own fields for it are added, and room to think. Pure.
  *
  * @param string $provider
  * @param string $model
@@ -444,7 +483,13 @@ function ws_model_payload($provider, $model, $payload, $think = false)
         return array_merge(ws_model_anthropic_request($payload), $fields);
     }
 
-    $payload = array_merge($payload, $fields);
+    if (ws_model_api($provider) === 'responses') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_responses.php');
+
+        return array_merge(ws_model_responses_request($payload, ws_model_items_by($provider, $model), ws_model_marks($provider)), $fields);
+    }
+
+    $payload = array_merge(ws_model_without_items($payload), $fields);
 
     if (isset($payload['max_tokens']) && isset($providers[$provider]) && ($providers[$provider]['tokens'] === 'max_completion_tokens')) {
         $payload['max_completion_tokens'] = $payload['max_tokens'];
@@ -1023,7 +1068,9 @@ function ws_model_agent_key($agent)
  * @param string $path    /chat/completions or /models
  * @param array|null $payload
  * @param int    $timeout
- * @return array http, json, body, headers, errno, error
+ * @return array http, json, body, headers, errno, error; items when the
+ *               next round has to hand the turn back as it came
+ *               (ws_model_responses_items())
  */
 function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
 {
@@ -1046,28 +1093,38 @@ function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
 
     $payload = ($method === 'POST') ? ws_model_own_payload((array) $payload, (string) ($agent['name'] ?? '')) : $payload;
     $think = ($method === 'POST') && ws_ai_thinking() && ws_model_marks($provider)['think'];
+    $plain = false;
     $out = ws_model_http_once($agent, $method, $path, $payload, $options, $think);
 
-    // A reasoning model (OpenAI's o-series and gpt-5) refuses the loop's
-    // temperature with HTTP 400: asked once more without it.
-    if (($method === 'POST') && (isset($payload['temperature']) || isset($payload['top_p'])) && ws_model_sampling_refused($out)) {
+    // Asked again without what the provider refused, each thing once and in
+    // the order the provider names them.
+    while ($method === 'POST') {
         $payload = (array) $payload;
-        unset($payload['temperature'], $payload['top_p']);
+
+        if ((isset($payload['temperature']) || isset($payload['top_p'])) && ws_model_sampling_refused($out)) {
+            // A reasoning model (OpenAI's o-series and gpt-5) refuses the
+            // loop's temperature with HTTP 400.
+            unset($payload['temperature'], $payload['top_p']);
+        } elseif ((ws_model_api($provider) === 'responses') && ws_model_responses_items_refused($out) && (ws_model_without_items($payload) !== $payload)) {
+            // Reasoning of an earlier round that the provider can no longer
+            // read: the conversation's words and calls alone.
+            $payload = ws_model_without_items($payload);
+        } elseif ($think && ((int) $out['http'] === 400)) {
+            // The provider takes the setting, this model of it may not.
+            $think = false;
+            $plain = true;
+        } else {
+            break;
+        }
+
         $out = ws_model_http_once($agent, $method, $path, $payload, $options, $think);
     }
 
-    // The provider takes the setting, this model of it may not: the question
-    // is answered without it, and the answer does not say it was thought
+    // Answered without the setting: the answer does not say it was thought
     // through deeply.
-    if ($think && ((int) $out['http'] === 400)) {
-        $plain = ws_model_http_once($agent, $method, $path, $payload, $options);
-
-        if ((int) $plain['http'] === 200) {
-            ws_talk_think_drop(ws_ai_usage_request());
-            ws_ai_thinking(false);
-        }
-
-        $out = $plain;
+    if ($plain && ((int) $out['http'] === 200)) {
+        ws_talk_think_drop(ws_ai_usage_request());
+        ws_ai_thinking(false);
     }
 
     return $out;
@@ -1179,7 +1236,18 @@ function ws_model_http_once($agent, $method, $path, $payload, $options, $think =
         $out['json'] = json_decode($out['body'], true);
 
         // Pinegrap AI's loop reads chat completions answers.
-        $out['json'] = (ws_model_api($provider) === 'anthropic') ? ws_model_anthropic_answer($out['json']) : ws_model_chat_answer($out['json']);
+        if (ws_model_api($provider) === 'anthropic') {
+            $out['json'] = ws_model_anthropic_answer($out['json']);
+        } elseif ((ws_model_api($provider) === 'responses') && ($method === 'POST')) {
+            $items = ws_model_responses_items($out['json'], ws_model_items_by($provider, (string) $agent['model']));
+            $out['json'] = ws_model_responses_answer($out['json']);
+
+            if ($items !== null) {
+                $out['items'] = $items;
+            }
+        } else {
+            $out['json'] = ws_model_chat_answer($out['json']);
+        }
     }
 
     return $out;
@@ -1210,6 +1278,16 @@ function ws_model_http_error($agent, $response)
 
         if (in_array($http, array(401, 403), true)) {
             return lang(array('string' => '{var:1} refused the key (HTTP {var:2}).', 'vars' => array($name, $http))) . (($said !== '') ? ' ' . $said : '');
+        }
+
+        // A model its provider does not serve this way: the provider's words
+        // are cut shorter, so the advice fits the card's line with them.
+        if (ws_model_api((string) ($agent['provider'] ?? '')) === 'responses') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_responses.php');
+
+            if (ws_model_responses_model_refused($http, $json, $said)) {
+                $said = trim(mb_substr($said, 0, 90) . ' ' . lang('Choose a model that the provider serves in its Responses API.'));
+            }
         }
 
         return lang(array('string' => '{var:1} answered HTTP {var:2}.', 'vars' => array($name, $http))) . (($said !== '') ? ' ' . $said : '');

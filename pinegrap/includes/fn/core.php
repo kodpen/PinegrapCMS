@@ -404,7 +404,28 @@ function db_q($sql, array $params = array())
 
     pg_db_kept_drop($query);
 
+    if ($result === false) {
+        pg_db_refused(1);
+    }
+
     return $result;
+}
+
+/**
+ * How many statements of db_q() the database has refused in this request:
+ * for a caller that has to know whether everything it called went through
+ * (pg_privacy_erase_guard()), also where a function goes on after a false.
+ *
+ * @param int $more
+ * @return int
+ */
+function pg_db_refused($more = 0)
+{
+    static $refused = 0;
+
+    $refused += (int) $more;
+
+    return $refused;
 }
 
 // ─── Reads kept while a page is drawn ────────────────────────────────────────

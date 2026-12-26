@@ -1442,9 +1442,10 @@ function ws_agent_brief_assistants($channel)
  * @param array[] $earlier     ws_task_delegation_context()'s earlier: agent, asked_by, instruction, answer, error
  * @param int     $task_id
  * @param int     $request_id
+ * @param bool    $reads_tasks the agent's key holds tasks:read
  * @return string[]
  */
-function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $request_id)
+function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $request_id, $reads_tasks)
 {
     $lines = array($handed_over
         ? 'The task ' . (string) $read['number'] . ' was handed to you: work on it and report what you did, what you found and what you need from a person to go on. The people on the task stay responsible for it.'
@@ -1471,7 +1472,12 @@ function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $req
     }
 
     $lines[] = pg_ai_data_block('task', implode("\n", $task));
-    $lines[] = 'Read it whole with GET /workspace/tasks/' . (int) $task_id . '.';
+
+    // The task's own route asks for the scope; the block above is given without.
+    if ($reads_tasks) {
+        $lines[] = 'Read it whole with GET /workspace/tasks/' . (int) $task_id . '.';
+    }
+
     $lines[] = 'Your answer is written on the task as this run\'s note (POST /workspace/agent-requests/' . (int) $request_id . '/answer with text), not as a message in the channel; give it up with /fail (reason). A person may stop the run at any time: the request then answers 409 closed.';
 
     return $lines;
@@ -1527,7 +1533,7 @@ function ws_agent_brief($agent, $row, $scopes)
         $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
         $lines[] = ws_ai_agent_place('task', $channel ? (string) $channel['name'] : '', (string) $read['number']);
         $lines[] = '';
-        $lines = array_merge($lines, ws_agent_brief_task_lines($read, $task_run['delegated'], $task_run['earlier'], (int) $task['id'], (int) $row['id']));
+        $lines = array_merge($lines, ws_agent_brief_task_lines($read, $task_run['delegated'], $task_run['earlier'], (int) $task['id'], (int) $row['id'], in_array('tasks:read', (array) $scopes, true)));
         $request = ws_plain_text($asker, (string) ($row['note_text'] ?? ''));
         $request = (trim($request) !== '') ? $request : 'No instruction: work from the task itself.';
     } else {

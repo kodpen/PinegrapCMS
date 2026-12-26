@@ -61,6 +61,7 @@
 - form-reply-rules.md: A reply to a form submission (Reply card or API reply route) is a comments row with page_id 0: its mark, its one writer, what it must never do, every comments reader sorted, the guard test [decision: decisions-made-product-305.md, decisions-made-schema-58.md]
 - form-request-source-index.md: Why ws_mail_conversations has no index on source_id and source: the Submitted Forms list measured on MariaDB and MySQL, the 20 ms condition not met [decision] [decision: decisions-made-schema-114.md]
 - innodb-conversion-marker.md: How pg_innodb_convert_table() remembers a MyISAM-to-InnoDB conversion that died, and why an aborted table survives the next table's conversion
+- list-reader-indexes.md: Seven indexes of 2026.11.0 for lists and counts that read whole tables: what each serves, figures before and after on MariaDB and MySQL, build time, write cost, why email_campaign_id stays
 - menu-tree-queries.md: Classic menus (get_menu_content(), get_menu_sequence()) read a menu once per request through pg_menu_tree(): two queries, printing order, children counted across menus, what the output must keep
 - mysql-session-offset.md: The MySQL session's time zone offset: the one function that sends it, zones past +13:00 (Kiritimati, Chatham) that MariaDB refuses, what reads an hour behind there
 - name-search-without-marks.md: A name typed without its marks or in two letters (Ozturk, Oeztuerk) finds Öztürk and the other way round: pg_name_search_column(), whose rules, how false finds are kept out

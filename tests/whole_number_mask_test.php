@@ -23,6 +23,9 @@ function test_whole_number_boxes_use_the_integer_mask()
 		'includes/forms/ad_region_form.php' => array('transition_duration'),
 		'edit_form_list_view.php' => array('maximum_number_of_results', 'maximum_number_of_results_per_page'),
 		'includes/forms/calendar_event_form.php' => array('number_of_remaining_spots', 'number_of_initial_spots'),
+		'includes/settings/commerce.php' => array('ecommerce_gift_card_validity_days', 'ecommerce_reward_program_points', 'ecommerce_reward_program_membership_days'),
+		'includes/settings/privacy.php' => array('tracking_code_duration'),
+		'includes/settings/security.php' => array('membership_expiration_warning_email_days_before_expiration'),
 	);
 
 	foreach ($boxes as $file => $names) {

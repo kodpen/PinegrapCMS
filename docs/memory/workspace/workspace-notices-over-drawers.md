@@ -5,7 +5,7 @@ description: Workspace notices (toast(), upload cards) stand inside the open dra
 
 ## Where does a Workspace notice stand while a drawer is open?
 
-Inside that drawer. `toastHost()` in `assets/js/workspace.js` makes the `toast-container` once and hands it to `pgUI.hostLayer()` on every `toast()` and upload card: a modal `<dialog>` and its backdrop are in the top layer, so a container left on the body was drawn dimmed under the backdrop (#10081). As the drawer starts hiding the container goes back to the body.
+Inside that drawer. `toastHost()` in `assets/js/workspace.js` makes the `toast-container` once and hands it to `pgUI.hostLayer()` on every `toast()` and upload card: a modal `<dialog>` and its backdrop are in the top layer, so a container left on the body was drawn dimmed under the backdrop (#10081). As the drawer starts hiding the container goes back to the body. It stands above the drawer's foot and above the message box: `ui/notice-never-covers-controls.md`.
 
 ## Which field does a refused New e-mail mark?
 

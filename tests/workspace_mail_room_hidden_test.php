@@ -69,6 +69,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/fn/privacy_export.php::pg_privacy_export_collect'        => array('key:contact_id'),
 		// Whether the channel a note is shared with is still there.
 		'includes/fn/privacy_own_notes.php::pg_privacy_own_notes_where'    => array('id'),
+		'includes/fn/privacy_own_tables.php::pg_privacy_own_tables_where'  => array('id', 'id'),
 		'includes/fn/content_proposals.php::pg_content_proposals_channel_offered' => array('kinds'),
 		// The public channels a survey's low scores may be told in.
 		'includes/fn/feedback_surveys.php::pg_feedback_survey_choices'      => array('kinds'),
@@ -88,6 +89,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/calls.php::ws_call_rings_for'                  => array('id'),
 		'includes/workspace/calendar.php::ws_calendar'                     => array('hidden'),
 		'includes/workspace/channel_memory.php::ws_memory_sweep'           => array('id'),
+		'includes/workspace/poll_anonymous.php::ws_polls_anonymous_sweep'  => array('id'),
 		// A gone person's channels: the deleted one's by their memberships
 		// (the room's membership goes too, with no line); the owned ones
 		// that pass on leave the room, direct messages and talks out.

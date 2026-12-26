@@ -2286,7 +2286,13 @@ function pg_order_list_status_html($order, $paid_known)
     // unsure mark a create with no answer leaves there is no invoice: the
     // order is marked to be checked at Paraşüt instead.
     $parasut_invoice_id = trim((string) ($order['parasut_invoice_id'] ?? ''));
-    $parasut_unsure = parasut_order_invoice_unsure($parasut_invoice_id);
+    $parasut_unsure = false;
+
+    if ($parasut_invoice_id !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+        $parasut_unsure = parasut_order_invoice_unsure($parasut_invoice_id);
+    }
+
     $parasut_invoiced = ($parasut_invoice_id !== '') && !$parasut_unsure;
 
     if (((int) ($order['parasut_exported'] ?? 0) != 0) || $parasut_invoiced) {
@@ -5484,8 +5490,9 @@ function pg_import_yes_no($value)
  * - opt_in, affiliate_approved: pg_import_yes_no(); empty or unknown is 0,
  *   an unknown one with a problem ("Evet" stored as 0 before, silently).
  * - expiration_date: pg_date_input_iso() (site order with / - , . or ISO);
- *   empty, zeros only or unreadable is 0000-00-00 (no end), an unreadable one with a
- *   problem ("31.12.2026" was stored as no end, silently).
+ *   empty, zeros only (pg_date_input_zero()) or unreadable is 0000-00-00 (no
+ *   end), an unreadable one with a problem ("31.12.2026" was stored as no
+ *   end, silently).
  * - a text cell longer than $max_length is cut there, with a problem (the
  *   non-strict session cut it without a word).
  *
@@ -5521,7 +5528,7 @@ function pg_import_contact_value($column_name, $value, $max_length = 0, $heading
     if ($column_name === 'expiration_date') {
         // A date of zeros only, with or without a time, is how other systems
         // write "no end".
-        if (($value === '') || preg_match('~^0+(([-/.])0+\2 ?0+([ T][0:.]+)?)?$~D', $value)) {
+        if (($value === '') || pg_date_input_zero($value)) {
             return array('value' => '0000-00-00', 'problem' => '');
         }
 
@@ -6397,8 +6404,12 @@ function pg_order_charges_taxed()
  */
 function pg_order_charges_settle_rates()
 {
-    $invoiced = (defined('ERP_ENABLED') && ERP_ENABLED)
-        || (function_exists('parasut_order_buttons_on') && parasut_order_buttons_on());
+    $invoiced = defined('ERP_ENABLED') && ERP_ENABLED;
+
+    if (!$invoiced) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+        $invoiced = parasut_order_buttons_on();
+    }
 
     return $invoiced
         && defined('ECOMMERCE_TAX') && (ECOMMERCE_TAX == true)

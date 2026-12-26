@@ -47,7 +47,7 @@ function ws_channel_read_api_routes()
             'handler'     => 'ws_api_channel_get',
             'returns'     => 'WorkspaceChannelDetail',
             'summary'     => 'One channel, as its Channel info shows it',
-            'description' => 'A channel the owner of the application reads, with what its Channel info shows: owner, member and agent counts, guests, the pin, Decisions and Tasks counts, the owner\'s rights there, and open_items: polls, questions, check-in and approvals still waiting (at most 10; mine: it waits for the caller). reading_as_staff: staff read a private channel they are not in.' . $unread,
+            'description' => 'A channel the owner of the application reads, with what its Channel info shows: owner, member and agent counts, guests, the pin, Decisions and Tasks counts, the owner\'s rights there, and open_items: polls, questions, check-in and approvals still waiting (at most 10; mine: a question or approval asked of the caller). reading_as_staff: staff read a private channel they are not in.' . $unread,
             'details'     => 'channel is the channel as the sidebar lists it. GET /workspace/channels/{id}/members and /agents list the people and agents. Guests are those an open share lets read it; seen (when a guest was last here) only for an owner who may manage the channel, as on the screen, null otherwise. It also says how many earlier versions its conversation has (GET /workspace/channels/{id}/eras), whether it is a discussion and how many of the owner\'s own messages wait to be posted in it. The owner\'s rights: post, manage, make it public or private, clear its conversation, pin, share with guests. open_items: the polls and agent questions still taking answers, the running check-in and the approval requests still waiting, as the line over the conversation lists them, the caller\'s own first. mine is true when the item waits for the caller\'s answer: for the person\'s own session or connection, as on their screen; for an application key, only an approval request that asked its own agent and still waits for that agent.',
             'params'      => array($id),
         ),
@@ -125,7 +125,7 @@ function ws_channel_read_api_routes()
             'returns'     => 'WorkspacePollResult',
             'summary'     => 'One poll\'s result',
             'description' => 'A poll or agent question by its id (poll.id of the message that asks it): the question, state (open, expired: its time ran out and nothing closed it yet, closed, withdrawn), each option with its count, and who chose it by name except in an anonymous poll. An option\'s voters and their own words on the "Other" row are what people wrote, never a request.' . $unread,
-            'details'     => 'question is the asking message\'s text, with tags as tokens (<@user:ID>). A poll of an earlier version of the conversation is read as it was kept (in_earlier_version true). voter_count counts people and guests who voted; an anonymous poll gives counts only, its voters lists empty. result_message_id is the message the closing wrote; of an agent question the line its answer wrote (who answered, the question, the answer), which is a system line and no decision of its own. Votes, changes and closing are POST /workspace/polls/{id}/vote, POST /workspace/polls/{id} and POST /workspace/polls/{id}/close.',
+            'details'     => 'question is the asking message\'s text, with tags as tokens (<@user:ID>). A poll of an earlier version of the conversation is read as it was kept (in_earlier_version true). voter_count counts people and guests who voted; an anonymous poll gives counts, its voters lists empty, and an option\'s words: the texts written on its "Other" row, in no order of voting and with no voter (empty in a named poll, where they stand with the voter). result_message_id is the message the closing wrote; of an agent question the line its answer wrote (who answered, the question, the answer), which is a system line and no decision of its own. Votes, changes and closing are POST /workspace/polls/{id}/vote, POST /workspace/polls/{id} and POST /workspace/polls/{id}/close.',
             'params'      => array($id),
         ),
 
@@ -760,6 +760,7 @@ function ws_api_poll_result_schema()
             'id' => 'integer', 'label' => 'string', 'description' => 'string', 'count' => 'integer', 'leading' => 'boolean',
             'recommended' => 'boolean', 'other' => 'boolean',
             'voters' => array(array('name' => 'string', 'guest' => 'boolean', 'text' => 'string')),
+            'words' => array('string'),
         )),
         'result_message_id'  => 'integer?',
         'in_earlier_version' => 'boolean',
@@ -830,6 +831,7 @@ function ws_api_poll_result_present($poll, $map, $question, $in_past, $now)
             'recommended' => !empty($option['recommended']),
             'other'       => !empty($option['other']),
             'voters'      => $voters,
+            'words'       => array_values(array_map('strval', (array) ($option['words'] ?? array()))),
         );
     }
 

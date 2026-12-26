@@ -1,0 +1,122 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Asks what a parcel carries (includes/fn/units_left.php) over an in-memory
+ * SQLite copy of its tables, records it, and prints as JSON what the lines
+ * and the audit trail hold. A process of its own, because the stand-ins take
+ * names the test runner has.
+ * Usage: php units_left_run.php
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+
+require __DIR__ . '/sqlite.php';
+
+class S { public static $pdo; public static $changed = 0; public static $audit = array(); public static $cod = false; }
+
+function db($sql) { S::$changed = S::$pdo->exec($sql); }
+function db_items($sql) { return S::$pdo->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : array(); }
+function db_value($sql)
+{
+	return ($sql === 'SELECT ROW_COUNT()') ? S::$changed : S::$pdo->query($sql)->fetchColumn();
+}
+function pg_schema_has($table, $column = null) { return !in_array($table, array('order_packs', 'order_refunds'), true); }
+function pg_stock_taken_ready($table) { return true; }
+function pg_order_item_active_sql($alias = 'order_items') { return ''; }
+function pg_shipment_rows_ready() { return true; }
+function pg_shipment_statuses() { return array('created', 'in_transit', 'out_for_delivery', 'delivered', 'returned'); }
+function pg_credit_points_orders_counted($ids) { return array(); }
+function pg_sms_message_settings() { return array('cod_code' => array('on' => S::$cod)); }
+function pg_log_lang($text) { return vsprintf(preg_replace('/\{var:\d\}/', '%s', $text['string']), $text['vars']); }
+function log_activity($text) {}
+function pg_audit($action, $type, $id, $before, $after, $label) { S::$audit[] = array($before, $after, $label); }
+
+require PG_FUNCTIONS_DIR . '/includes/fn/units_left.php';
+
+// Order 1 to address 2: line 7 of 60 with $taken from the stock, line 8 of 3
+// that is all here, line 9 a bundle of 5 with two of product 6 in each.
+function fresh($taken = 36, $order = array())
+{
+	S::$pdo = pg_test_sqlite();
+	S::$audit = array();
+	$order += array('type' => 'online', 'status' => 'complete', 'payment_method' => 'Credit Card', 'tracked' => 1, 'part' => 6);
+
+	foreach (array(
+		'CREATE TABLE products (id INT, inventory INT)',
+		'CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, order_date INT, payment_method TEXT, erp_on_account INT)',
+		'CREATE TABLE ship_tos (id INT, order_id INT)',
+		'CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, quantity INT, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, stock_taken INT, preorder_date TEXT)',
+		'CREATE TABLE order_item_components (id INT, order_item_id INT, product_id INT, quantity INT, stock_taken INT)',
+		'CREATE TABLE shipping_tracking_numbers (id INT, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, shipped_at INT, delivered_at INT, created_at INT)',
+		'INSERT INTO products VALUES (4, ' . (int) $order['tracked'] . '), (5, 1), (6, 1), (9, 1)',
+		"INSERT INTO orders VALUES (1, '100', '" . $order['status'] . "', '" . $order['type'] . "', " . (time() - 86400) . ", '" . $order['payment_method'] . "', 0)",
+		'INSERT INTO ship_tos VALUES (2, 1)',
+		"INSERT INTO order_items (id, order_id, ship_to_id, product_id, product_name, quantity, stock_taken) VALUES
+			(7, 1, 2, 4, 'Jar', 60, " . (($taken === null) ? 'NULL' : (int) $taken) . "), (8, 1, 2, 5, 'Lid', 3, 3), (9, 1, 2, 9, 'Set', 5, 0)",
+		'INSERT INTO order_item_components VALUES (1, 9, 6, 2, ' . (int) $order['part'] . ')',
+		"INSERT INTO shipping_tracking_numbers VALUES (1, 1, 2, 'LBL', 'carrier', 'created', 0, 0, " . time() . ')',
+	) as $sql) {
+		S::$pdo->exec($sql);
+	}
+}
+
+function lines()
+{
+	return array_column(S::$pdo->query("SELECT id, show_shipped_quantity || '/' || shipped_quantity AS typed FROM order_items ORDER BY id")->fetchAll(PDO::FETCH_ASSOC), 'typed', 'id');
+}
+
+function units() { return array_map(function ($line) { return array($line['sent'], $line['to_send']); }, pg_orders_units_to_send(array(1))[1]); }
+
+function move() { S::$pdo->exec("UPDATE shipping_tracking_numbers SET status = 'in_transit'"); }
+
+$out = array();
+
+fresh();
+$out['label'] = pg_units_parcel_short(2);
+$out['not left'] = pg_units_address_left(2);
+$out['arrival of a label'] = pg_units_address_left(2, true);
+move();
+$out['left'] = pg_units_address_left(2);
+$out['before the record'] = units();
+$out['written'] = pg_units_left_record(1, 2);
+$out['lines'] = lines();
+$out['after the record'] = units();
+$out['audit'] = S::$audit;
+// The rest came in: the next label holds it, the record does not move.
+S::$pdo->exec('UPDATE order_items SET stock_taken = 60 WHERE id = 7');
+$out['next label'] = pg_units_parcel_short(2);
+$out['again'] = array(pg_units_left_record(1, 2), lines()[7], count(S::$audit));
+
+fresh();
+S::$pdo->exec('UPDATE order_items SET shipped_quantity = 60, show_shipped_quantity = 1 WHERE id = 7');
+move();
+pg_units_left_record(1, 2);
+$out['typed'] = lines()[7];
+
+foreach (array(
+	'marketplace' => array(36, array('type' => 'marketplace')),
+	'counter'     => array(36, array('type' => 'local')),
+	'cancelled'   => array(36, array('status' => 'cancelled')),
+	'at the door' => array(36, array('payment_method' => 'Offline Payment')),
+	'untracked'   => array(36, array('tracked' => 0, 'part' => 10)),
+	'no record'   => array(null, array('part' => 10)),
+	'all here'    => array(60, array('part' => 10)),
+) as $name => $case) {
+	fresh($case[0], $case[1]);
+	S::$cod = ($name === 'at the door');
+	move();
+	$out['none'][$name] = array(pg_units_parcel_short(2), pg_units_left_record(1, 2));
+}
+
+echo json_encode($out);

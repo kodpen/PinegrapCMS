@@ -23,6 +23,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_attention.php');
 
@@ -95,6 +96,10 @@ $pw_in_wave = count(array_filter($pw_addresses, function ($row) {
 $pw_rows = '';
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 $pw_list['lines'] = pg_product_rows_pictures_shown($pw_list['lines'], 'image');
+// What is not in the shop, or not paid. A closed wave picks nothing any more.
+$pw_list['lines'] = pg_pack_lines_with_states($pw_list['lines'], ($pw_closed || $pw_view === 'addresses') ? array() : pg_pack_line_states(array_column(array_filter($pw_addresses, function ($row) {
+    return (int) $row['removed_at'] === 0;
+}), 'ship_to_id')));
 
 foreach ($pw_list['lines'] as $index => $line) {
     $field = 'pick_line_' . $index;
@@ -113,9 +118,11 @@ foreach ($pw_list['lines'] as $index => $line) {
                     <span class="pg-list-row-head"><span class="pg-list-row-title">' . h($line['name']) . '</span></span>
                     <span class="pg-list-row-text">' . h(implode(' · ', $details)) . '</span>
                     ' . (($line['refunded'] > 0) ? '<span class="pg-text-meta">' . h(pg_pack_refunded_text($line['refunded'])) . '</span>' : '') . '
+                    ' . pg_pack_state_pills($line['state']) . '
                 </span>
                 <span class="pg-pick-units">
-                    <span class="pg-figure-value">' . h(pg_format_number($line['units'], 0)) . '</span>
+                    <span class="pg-figure-value">' . h(pg_format_number($line['here'], 0)) . '</span>
+                    ' . (($line['here'] < $line['units']) ? '<span class="pg-text-meta">' . h(lang(array('string' => 'of {var:1}', 'vars' => array(pg_format_number($line['units'], 0))))) . '</span>' : '') . '
                     <span class="pg-text-meta">' . h(((int) $line['addresses'] === 1) ? lang('for 1 address') : lang(array('string' => 'for {var:1} addresses', 'vars' => array($line['addresses'])))) . '</span>
                 </span>
             </label>

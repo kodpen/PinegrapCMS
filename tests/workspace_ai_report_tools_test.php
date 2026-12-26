@@ -376,7 +376,7 @@ function test_workspace_ai_report_tools_owner_reports()
 	pg_assert_same(array('total' => 5), ws_report_ai_figures('erp_dashboard', array('receivables' => array('total' => 5, 'top_overdue' => array(array('title' => 'A'))), 'payables' => array('top_overdue' => array())))['receivables'], 'no account named');
 	pg_assert_same(array('net' => 3), ws_report_ai_figures('cash_forecast', array('net' => 3, 'items' => array(array('title' => 'A')))), 'no item named');
 
-	$route = ws_report_ai_route_for(array('handler' => 'workspace_ai_report_tools_fake_handler'), array('id' => 1));
+	$route = ws_report_ai_route_for(array('id' => 'reports.sales', 'handler' => 'api_reports_sales'), array('id' => 1));
 
-	pg_assert_same('workspace_ai_report_tools_fake_handler', $route['handler'], 'a handler without a row function runs as it is');
+	pg_assert_same('api_reports_sales', $route['handler'], 'a handler that reads no application runs as it is');
 }

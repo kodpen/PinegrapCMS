@@ -54,7 +54,7 @@ function catalog_listing_blocks_test_run($expr)
 		. "function _sdT(s) { return s; }\n"
 		. "function query(p, v) { return (v === '' || v == null) ? '' : p + '=' + v; }\n";
 	foreach (array('_sdCatalogGroupTreeHtml', '_sdCatalogPriceFilterHtml', '_sdCatalogStockFilterHtml',
-		'_sdCatalogAttrFiltersHtml', '_sdCatalogFiltersInnerHtml') as $fn) {
+		'_sdCatalogAttrFiltersHtml', '_sdCatalogChoiceFilterHtml', '_sdVariantOptionLabel', '_sdCatalogFiltersInnerHtml') as $fn) {
 		$script .= catalog_listing_blocks_test_function($source, $fn) . "\n";
 	}
 	$script .= 'console.log(JSON.stringify(' . $expr . '));';

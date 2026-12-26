@@ -4285,7 +4285,7 @@ function ws_notes_js_strings()
         'notes_created'         => ws_js_template('Created {var:1}', 1),
         'notes_versions'        => lang('Earlier versions'),
         'notes_versions_none'   => lang('No earlier version yet. The note is kept as it was when it is changed after a pause, when somebody else changes it, or when much of it is removed.'),
-        'notes_version_size'    => ws_js_template('{var:1} characters', 1),
+        'notes_version_size'    => ws_js_template('{var:1} character{suffix:1}', 1),
         'notes_version_pick'    => lang('Pick a version to see it here.'),
         'notes_version_restore' => lang('Put this version back'),
         'notes_version_restored' => lang('The version is back in the note. What it replaced is among the earlier versions.'),
@@ -4317,7 +4317,7 @@ function ws_notes_js_strings()
         // A channel's own notes: the card's foot and the Notes tab.
         'cn_written_by'         => ws_js_template('Written by {var:1}', 1),
         'cn_tab'                => lang('Notes'),
-        'cn_tab_count'          => ws_js_template('{var:1} notes', 1),
+        'cn_tab_count'          => ws_js_template('{var:1} note{suffix:1}', 1),
         'cn_search'             => lang('Search the titles'),
         'cn_open'               => lang('Open it'),
         'cn_none'               => lang('No notes have been written here yet.'),

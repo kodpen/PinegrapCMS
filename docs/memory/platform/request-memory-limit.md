@@ -43,6 +43,6 @@ module: memory_limit, lang_files
 - `php tools/measure_load.php [functions|workspace|api]` prints one line a file with its megabytes.
 
 ## What is left?
-- Loading by entry point (what only the panel, the API, the job or a switched-off module needs leaves the visitor's load) is a plan of its own. A call graph cannot find it: through `db()` nearly every function reaches 120 of the 123 MB.
+- Modules a visitor's page never asks for leave `functions.php` one by one: `core/functions-manifest-load.md`. A call graph cannot find them: through `db()` nearly every function reaches 120 of the 123 MB.
 
 Related: docs/memory/platform/install-memory-limit.md, docs/memory/core/functions-php-split-rules.md, docs/memory/core/lang-compiled-cache.md

@@ -70,10 +70,6 @@ function db($sql) {
 require $pg_dir . '/includes/fn/connect.php';
 require $pg_dir . '/includes/fn/tiktok_shop.php';
 
-function parasut_environment() { return ''; }
-function parasut_api_base() { return ''; }
-function parasut_sign_in() { return array('authorize' => '', 'token' => '', 'issuer' => ''); }
-
 function renewal_transport($provider, $app, $params) {
 	global $answer;
 	return pg_tiktok_shop_token_request($provider, $app, $params, function () use ($answer) { return $answer; });

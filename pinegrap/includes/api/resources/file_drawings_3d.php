@@ -86,8 +86,44 @@ function api_file_drawing_3d_shut($draws, $context = array()) {
 
 }
 
+// The refusal of the day's number as the API tells it: whose number it is, how
+// many it holds and when it starts again, as a moment with its zone, since the
+// caller's clock is not the site's. more is what stands beside the sentence;
+// limit is left out where the drawing service never told it. Any other refusal
+// stays as it is.
+function api_file_drawing_3d_used_told($told, $context = array()) {
+
+	if (($told['code'] ?? '') !== 'used') {
+
+		return $told;
+
+	}
+
+	$now = (int)($context['now'] ?? time());
+
+	$state = pg_drawing_3d_state($context);
+
+	$by = pg_drawing_3d_used_by($state, 'draft', $now);
+
+	$until = max($state['used_until']['draft'], $state['resets_at']);
+
+	$at = (string)api_time(($until > $now) ? $until : ($now + (int)($told['wait'] ?? 0)));
+
+	$limit = (int)($state['daily']['draft'][($by === 'site') ? 'site_most' : 'most'] ?? 0);
+
+	$told['error'] = pg_drawing_3d_used_text($by, $at)
+		. (($limit > 0) ? ' ' . lang(array('string' => 'The day\'s limit for drafts: {var:1}.', 'vars' => array($limit))) : '');
+
+	$told['more'] = (($limit > 0) ? array('limit' => $limit) : array()) + array('resets_at' => $at);
+
+	return $told;
+
+}
+
 // Ends the call with a refusal of the functions the assistants' tools use.
 function api_file_drawing_3d_fail($told) {
+
+	$told = api_file_drawing_3d_used_told($told);
 
 	$refusal = ws_api_claude_drawing_refusal($told);
 
@@ -97,7 +133,7 @@ function api_file_drawing_3d_fail($told) {
 
 	}
 
-	api_fail($refusal['status'], $refusal['code'], $told['error'], $refusal['field']);
+	api_fail($refusal['status'], $refusal['code'], $told['error'], $refusal['field'], null, null, $told['more'] ?? array());
 
 }
 
@@ -112,6 +148,103 @@ function api_file_drawing_3d_open($draws = false) {
 		api_file_drawing_3d_fail($shut);
 
 	}
+
+}
+
+/* ----- The day's number --------------------------------------------------- */
+
+// How many drafts are left today: the smaller rest of the licence's number and
+// the site's share, as the drawing service last told them, less the drafts
+// this site drew since. Null where it told none, or told them of a day that
+// has ended. It asks nobody.
+function api_file_drawing_3d_left($context = array()) {
+
+	$now = (int)($context['now'] ?? time());
+
+	$state = pg_drawing_3d_state($context);
+
+	if ($state['used_until']['draft'] > $now) {
+
+		return 0;
+
+	}
+
+	$count = ($state['resets_at'] > $now) ? ($state['daily']['draft'] ?? array()) : array();
+
+	$rests = array();
+
+	foreach (array('used' => 'most', 'site_used' => 'site_most') as $used => $most) {
+
+		if (($count[$most] ?? 0) > 0) {
+
+			$rests[] = $count[$most] - $count[$used];
+
+		}
+
+	}
+
+	return $rests ? max(0, min($rests) - api_file_drawing_3d_drawn_since($state['asked'], $context)) : null;
+
+}
+
+// The drafts finished on this site since a time, whoever asked for them: each
+// drawing is kept as one file, written anew when it ends.
+function api_file_drawing_3d_drawn_since($time, $context) {
+
+	$drawn = 0;
+
+	foreach ((array)glob(pg_drawing_3d_folder($context) . '/*.json') as $path) {
+
+		if ((int)@filemtime($path) <= $time) {
+
+			continue;
+
+		}
+
+		$kept = pg_drawing_3d_kept(basename($path, '.json'), $context);
+
+		if (($kept !== null) && ($kept->kind === 'draft') && (($kept->answer->result ?? null) instanceof stdClass)) {
+
+			$drawn++;
+
+		}
+
+	}
+
+	return $drawn;
+
+}
+
+// Whether an order would be drawn anew, so that it counts in the day: not one
+// the drawing service still has, finished or being drawn, which it keeps for a
+// day.
+function api_file_drawing_3d_is_new($drawing, $context) {
+
+	$now = (int)($context['now'] ?? time());
+
+	if ((int)(pg_drawing_3d_kept_json($drawing . '.logged', $context)->at ?? 0) > ($now - 86400)) {
+
+		return false;
+
+	}
+
+	$kept = pg_drawing_3d_kept($drawing, $context);
+
+	return !(($kept->answer->result ?? null) instanceof stdClass)
+		|| ((int)@filemtime(pg_drawing_3d_folder($context) . '/' . $drawing . '.json') <= ($now - 86400));
+
+}
+
+// The Site Log line of a new draft, once for each: the mark beside the drawing
+// goes with it.
+function api_file_drawing_3d_log($drawing, $app, $context) {
+
+	pg_drawing_3d_keep($drawing . '.logged', (string)json_encode(array('at' => (int)($context['now'] ?? time()))), $context);
+
+	call_user_func($context['site_log'] ?? 'log_activity', lang(array(
+		'string' => 'A 3D draft was drawn through the API by the application {var:1} (key {var:2}).',
+		'vars'   => array($app['name'], $app['api_key'])
+	)), $app['owner']['username']);
 
 }
 
@@ -203,11 +336,25 @@ function api_file_drawing_3d_unfinished() {
 // refusal: error, code, wait, field.
 function api_file_drawing_3d_draw($order, $app, $context = array()) {
 
+	$new = !isset($order['read']) && api_file_drawing_3d_is_new(pg_drawing_3d_id(pg_drawing_3d_body('draft', $order['scene'], $order['more'])), $context);
+
 	$made = isset($order['read'])
 		? ws_canvas_ai_drawing_waited(pg_drawing_3d_read($order['read'], 10, $context), 'from', $context)
 		: ws_canvas_ai_drawing_order($order['scene'], $order['more'], 'app' . api_file_drawing_3d_who($app), $order['field'], $context);
 
-	return isset($made['error']) ? $made : api_file_drawing_3d_present($made['told']['id'], $made['told']['state'], $made['result'], $app, $context);
+	if (isset($made['error'])) {
+
+		return $made;
+
+	}
+
+	if ($new) {
+
+		api_file_drawing_3d_log($made['told']['id'], $app, $context);
+
+	}
+
+	return api_file_drawing_3d_present($made['told']['id'], $made['told']['state'], $made['result'], $app, $context);
 
 }
 
@@ -236,6 +383,7 @@ function api_file_drawing_3d_present($drawing, $state, $result, $app, $context) 
 		'board'   => $done ? array($board['w'], $board['h']) : array(),
 		'notes'   => ($done && is_array($result->notes ?? null)) ? array_values($result->notes) : array(),
 		'picture' => $shown ? $address . '/picture' : '',
+		'left_today' => api_file_drawing_3d_left($context),
 		'note'    => ($state === 'running')
 			? 'It is still being drawn: ask for it again with GET ' . $address . '.'
 			: ($shown ? 'Look at its picture before you use it.' : '')

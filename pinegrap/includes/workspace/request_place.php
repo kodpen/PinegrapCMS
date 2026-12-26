@@ -97,12 +97,12 @@ function ws_request_places($rows, $reader = null, $hold = false)
         ws_person_ask_again((int) ($rows[0]['requested_by'] ?? 0));
     }
 
-    foreach ($rows as $row) {
-        $by = $reader ? (int) $reader['id'] : (int) ($row['requested_by'] ?? 0);
-
-        if (!array_key_exists($by, $people)) {
-            $people[$by] = $reader ? $reader : ws_ai_viewer($by);
-        }
+    if ($reader) {
+        $people[(int) $reader['id']] = $reader;
+    } elseif (count($rows) === 1) {
+        $people[(int) ($rows[0]['requested_by'] ?? 0)] = ws_ai_viewer((int) ($rows[0]['requested_by'] ?? 0));
+    } else {
+        $people = ws_ai_viewers(array_column($rows, 'requested_by'));
     }
 
     $messages = ws_request_place_rows("SELECT * FROM ws_messages WHERE id", array_column($rows, 'message_id'));
@@ -115,9 +115,7 @@ function ws_request_places($rows, $reader = null, $hold = false)
     if ($hold) {
         $noted = $shares ? array_column(array_merge(...array_values($shares)), 'channel_id') : array();
 
-        foreach (array_keys(array_filter($people)) as $user_id) {
-            ws_channels_hold(array_merge($channel_ids, array_column($notes, 'owner_channel_id'), $noted), $user_id);
-        }
+        ws_channels_hold(array_merge($channel_ids, array_column($notes, 'owner_channel_id'), $noted), array_keys(array_filter($people)));
     }
 
     $read = array(

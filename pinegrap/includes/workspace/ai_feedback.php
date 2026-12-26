@@ -382,6 +382,8 @@ function ws_ai_feedback_card($request_id, $feedback, $shown, $leaks)
             'empty'   => lang('Write your feedback first.'),
             'failed'  => lang('Your feedback could not be sent now. Please try again later.'),
             'sent'    => lang('Sent'),
+            'does'    => lang('Sends this text to Kodpen. A sent message cannot be taken back.'),
+            'open'    => lang('Show the card'),
         ),
     );
 }

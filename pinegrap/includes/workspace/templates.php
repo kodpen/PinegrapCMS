@@ -1572,19 +1572,20 @@ function ws_template_apply($viewer, $channel, $template, $options = array())
     }
 
     ws_message_system($channel['id'], lang(array(
-        'string' => 'Template applied: {var:1} — {var:2} tasks, {var:3} notes',
+        'string' => 'Template applied: {var:1} — {var:2} task{suffix:2}, {var:3} note{suffix:3}',
         'vars'   => array($template['name'], $result['tasks'], $result['notes']),
+        'suffix' => array('', ((int) $result['tasks'] === 1) ? '' : 's', ((int) $result['notes'] === 1) ? '' : 's'),
     )));
 
     // What the person is told: what came in, then what did not.
-    $parts = array(lang(array('string' => 'Template applied: {var:1} — {var:2} tasks, {var:3} notes', 'vars' => array($template['name'], $result['tasks'], $result['notes']))) . '.');
+    $parts = array(lang(array('string' => 'Template applied: {var:1} — {var:2} task{suffix:2}, {var:3} note{suffix:3}', 'vars' => array($template['name'], $result['tasks'], $result['notes']), 'suffix' => array('', ((int) $result['tasks'] === 1) ? '' : 's', ((int) $result['notes'] === 1) ? '' : 's'))) . '.');
 
     if ($result['denied'] > 0) {
-        $parts[] = lang(array('string' => '{var:1} tasks could not be assigned and have nobody on them: you may give tasks only to yourself or to the people in the departments you lead.', 'vars' => $result['denied']));
+        $parts[] = (((int) $result['denied'] === 1) ? lang('1 task could not be assigned and has nobody on it: you may give tasks only to yourself or to the people in the departments you lead.') : lang(array('string' => '{var:1} tasks could not be assigned and have nobody on them: you may give tasks only to yourself or to the people in the departments you lead.', 'vars' => $result['denied'])));
     }
 
     if ($result['unassigned'] > $result['denied']) {
-        $parts[] = lang(array('string' => '{var:1} tasks have nobody on them: the person they were meant for was not found (a department without a lead, or somebody no longer in the team).', 'vars' => $result['unassigned'] - $result['denied']));
+        $parts[] = (((int) ($result['unassigned'] - $result['denied']) === 1) ? lang('1 task has nobody on it: the person it was meant for was not found (a department without a lead, or somebody no longer in the team).') : lang(array('string' => '{var:1} tasks have nobody on them: the person they were meant for was not found (a department without a lead, or somebody no longer in the team).', 'vars' => $result['unassigned'] - $result['denied'])));
     }
 
     if ($result['summary_kept']) {
@@ -1926,7 +1927,7 @@ function ws_templates_js_strings()
         'tpl_from'            => lang('From a template'),
         'tpl_none'            => lang('No template'),
         'tpl_none_help'       => lang('An empty channel'),
-        'tpl_counts'          => ws_js_template('{var:1} tasks · {var:2} notes', 2),
+        'tpl_counts'          => ws_js_template('{var:1} task{suffix:1} · {var:2} note{suffix:2}', 2),
         'tpl_builtin'         => lang('Built-in'),
         'tpl_suggest_help'    => lang('The template suggests the name, who can see it, the department and the colour; change them as you like.'),
         'tpl_empty'           => lang('No templates yet.'),
@@ -2082,7 +2083,7 @@ function ws_templates_settings_card($self_url, $viewer, $form = null, &$all = nu
  */
 function ws_templates_settings_row_line($present)
 {
-    return lang(array('string' => '{var:1} tasks · {var:2} notes', 'vars' => array($present['tasks'], $present['notes'])))
+    return lang(array('string' => '{var:1} task{suffix:1} · {var:2} note{suffix:2}', 'vars' => array($present['tasks'], $present['notes']), 'suffix' => array(((int) $present['tasks'] === 1) ? '' : 's', ((int) $present['notes'] === 1) ? '' : 's')))
         . ($present['builtin'] ? '' : ' · ' . lang(array('string' => 'used {var:1} time{suffix:1}', 'vars' => $present['uses'], 'suffix' => array(((int) $present['uses'] === 1) ? '' : 's'))))
         . ($present['description'] !== '' ? ' · ' . $present['description'] : '');
 }

@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/privacy_copied_texts_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
 // A statement whose columns are not chosen yet is read as the chosen lines
 // are, whether it is a CSV's lines or a workbook's cells.

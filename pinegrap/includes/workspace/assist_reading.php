@@ -1,0 +1,485 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - what the job of a "Complete with an assistant" flow box reads
+ * besides records: a message's file and picture, the modules, the reports,
+ * the site's own lists, posts, flows and their runs, e-mails and messages.
+ * The tools are the assistant windows' own; here each is put under the area
+ * of the box's Permissions tab that holds what it reads, passes the job's
+ * gate and leaves a line in the job record. Loaded where a job's tools are
+ * drawn up or run, not with the module.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The reading tools with what each reads: a tool without kinds is one
+ * reading, one with kinds is a reading for each. A reading names its area
+ * (ws_assist_area_rows()), or, where no area holds it, "own:" and what it
+ * is about: that is read with nothing but the rights of who the flow runs
+ * for, and the job record says so. Pure.
+ *
+ * @return array tool => area, or kind => area
+ */
+function ws_assist_reading_rows()
+{
+    $of = function ($groups) {
+        $out = array();
+
+        foreach ($groups as $area => $kinds) {
+            $out += array_fill_keys($kinds, $area);
+        }
+
+        return $out;
+    };
+
+    return array(
+        'read_file'              => 'files',
+        'view_image'             => 'files',
+        'find_post_homes'        => 'records',
+        'read_posts'             => 'records',
+        'read_flow'              => 'workspace',
+        'read_flow_runs'         => 'workspace',
+        'list_mail'              => 'workspace',
+        'read_mail_conversation' => 'workspace',
+        'search_messages'        => 'workspace',
+        'read_module'            => $of(array(
+            'translations'   => array('languages', 'translation_progress', 'translation_strings', 'glossary', 'translation_updates'),
+            'records'        => array('forms', 'form_fields', 'form_submissions', 'submission_replies', 'submission_revisions', 'form_record_view', 'application_programmes', 'application_entries'),
+            'workspace'      => array('calendars', 'calendar_events', 'calendar_locations', 'plan_items', 'task_parts', 'task_bin', 'board_parts', 'board_file', 'memory',
+                'my_day', 'time_entries', 'decisions', 'plan_board', 'departments', 'commands', 'meeting_link'),
+            'own:accounting' => array('accounts', 'account_transactions', 'invoices', 'invoice_recurrences', 'waybills', 'quotes', 'purchase_orders', 'expenses', 'expense_categories',
+                'stock_levels', 'stock_moves', 'stock_plan', 'stock_counts', 'order_profit', 'quote_templates', 'profitability', 'receipts', 'cash_accounts', 'cheques'),
+            'own:bookings'   => array('event_reservations', 'bookings', 'booking_times'),
+            'own:volunteers' => array('volunteer_programmes', 'volunteer_shifts', 'volunteer_hours'),
+            'own:campaigns'  => array('campaigns', 'campaign_recipients', 'sms_campaigns', 'campaign_profiles'),
+        )),
+        'read_site'              => $of(array(
+            'page_info'      => array('pages', 'folders', 'menus'),
+            'redirects'      => array('short_links'),
+            'comments'       => array('comments'),
+            'files'          => array('files'),
+            'products'       => array('products', 'product_groups', 'product_attributes', 'inventory', 'inventory_moves', 'inventory_locations', 'supplier_feeds', 'offers'),
+            'own:orders'     => array('orders', 'returns', 'order_proofs', 'pick_waves', 'shipment_problems', 'cart_quotes', 'commissions', 'recurring_commissions', 'gift_cards'),
+            'own:store'      => array('shipping_methods', 'zones', 'tax_zones', 'countries', 'currencies', 'markets', 'arrival_dates', 'ship_date_adjustments', 'referral_sources', 'verified_addresses'),
+        )),
+        'read_report'            => $of(array(
+            'page_info'      => array('visitors', 'traffic', 'search', 'top_content', 'page_clicks', 'page', 'vitals', 'seo_issues'),
+            'redirects'      => array('not_found'),
+            'own:orders'     => array('sales', 'cart_recovery', 'customer_value', 'delivery', 'lead_sources'),
+            'own:accounting' => array('aging', 'vat', 'profit', 'cash_flow', 'erp_dashboard', 'cash_forecast'),
+        )),
+    );
+}
+
+/**
+ * What a reading reads: its area, or '' with what it is about where no
+ * area holds it. A kind without a row is in no area. Null for a tool that
+ * is no reading tool. Pure.
+ *
+ * @param string $tool
+ * @param string $kind the tool's kind, '' for a tool without kinds
+ * @return array|null area, about
+ */
+function ws_assist_reading_of($tool, $kind = '')
+{
+    $rows = ws_assist_reading_rows();
+
+    if (!isset($rows[(string) $tool])) {
+        return null;
+    }
+
+    $area = is_array($rows[$tool]) ? (string) ($rows[$tool][(string) $kind] ?? 'own:') : (string) $rows[$tool];
+
+    return (strpos($area, 'own:') === 0) ? array('area' => '', 'about' => substr($area, 4)) : array('area' => $area, 'about' => '');
+}
+
+/**
+ * The name of the argument a reading tool's kind is given in, '' for a tool
+ * without kinds. Pure.
+ *
+ * @param string $tool
+ * @return string
+ */
+function ws_assist_reading_argument($tool)
+{
+    $names = array('read_module' => 'kind', 'read_site' => 'kind', 'read_report' => 'report');
+
+    return $names[(string) $tool] ?? '';
+}
+
+/**
+ * The groups load_tools and an instruction's words call the reading tools
+ * in. The words are narrower than the windows' (ws_ai_tool_groups()): most
+ * instructions speak of pages, posts, products or forms as the records the
+ * job already reads with its own tools, and only what those cannot read is
+ * called for. Every other tool of a job is always given. Pure.
+ *
+ * @return array key => tools, words, about
+ */
+function ws_assist_reading_groups()
+{
+    return array(
+        'module' => array(
+            'tools' => array('read_module'),
+            'about' => 'accounting, calendars, bookings, submissions, translations, campaigns, plans',
+            'words' => array('cari hesap', 'fatura', 'invoice', 'muhasebe', 'accounting', 'gider', 'expense', 'takvim', 'calendar', 'randevu', 'booking', 'appointment',
+                'kampanya', 'campaign', 'gönüllü', 'volunteer', 'sözlük', 'glossary'),
+        ),
+        'report' => array(
+            'tools' => array('read_report'),
+            'about' => 'figures',
+            'words' => array('rapor', 'report', 'ziyaretçi', 'visitor', 'trafik', 'traffic', 'satışlar', 'sales', 'ciro', 'revenue', 'istatistik', 'statistic', 'analiz', 'analytic',
+                'performans', 'performance', 'dönüşüm oran', 'conversion', 'arama terim', 'search term', 'vitals'),
+        ),
+        'site' => array(
+            'tools' => array('read_site'),
+            'about' => 'store and content lists',
+            'words' => array('envanter', 'inventory', 'hediye kart', 'gift card', 'komisyon', 'commission', 'kısa link', 'short link', 'kargo yöntem', 'shipping method'),
+        ),
+        'mail' => array(
+            'tools' => array('list_mail', 'read_mail_conversation'),
+            'about' => 'e-mails',
+            'words' => array('gelen kutu', 'inbox', 'posta kutu', 'mailbox', 'e-postalar', 'e-mails', 'emails', 'yazışma', 'correspondence'),
+        ),
+        'messages' => array(
+            'tools' => array('search_messages'),
+            'about' => 'channels',
+            'words' => array('mesajlar', 'messages', 'kanalda', 'kanalın', 'in the channel'),
+        ),
+        'post' => array(
+            'tools' => array('find_post_homes', 'read_posts'),
+            'about' => 'the site\'s posts',
+            'words' => array('koleksiyon', 'collection', 'diğer yazı', 'other posts', 'önceki yazı', 'earlier posts', 'son yazı', 'latest posts'),
+        ),
+        'flow' => array(
+            'tools' => array('read_flow', 'read_flow_runs'),
+            'about' => 'flows',
+            'words' => array('akışın', 'akışlar', 'this flow', 'flow run', 'flows', 'otomasyon', 'automation'),
+        ),
+        'file' => array(
+            'tools' => array('read_file', 'view_image'),
+            'about' => 'of a message',
+            'words' => array('dosyayı', 'dosyası', 'dosyada', ' ekli ', ' ekte', 'pdf', 'excel', 'attach', 'spreadsheet', 'ekran görüntü', 'screenshot'),
+        ),
+    );
+}
+
+/**
+ * The request as the windows' readers take it. They are offered to no job,
+ * as a job's reading passes its own gate first; once it has, the reader
+ * asks the rights of who the flow runs for, as in a window.
+ *
+ * @param array $row ws_ai_requests, with assist_job_id
+ * @return array
+ */
+function ws_assist_reading_row($row)
+{
+    return array('assist_job_id' => 0) + (array) $row;
+}
+
+/**
+ * What of a tool's kinds the job may read now: those the reader offers
+ * whose area is not off. Each area is asked once.
+ *
+ * @param array    $job
+ * @param string   $tool
+ * @param string[] $kinds
+ * @return string[]
+ */
+function ws_assist_reading_kinds($job, $tool, $kinds)
+{
+    $open = array();
+    $out = array();
+
+    foreach ((array) $kinds as $kind) {
+        $area = ws_assist_reading_of($tool, $kind)['area'];
+        $open[$area] = $open[$area] ?? (ws_assist_gate($job, '', 'read', 0, array(), $area) !== 'off');
+
+        if ($open[$area]) {
+            $out[] = $kind;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The reading tools of a job, each past the job's gate and the reader's own
+ * conditions; a tool whose every kind is off is not given.
+ *
+ * @param array $row   the request
+ * @param array $job
+ * @param array $actor who the flow runs for, ws_ai_viewer()
+ * @return array[]
+ */
+function ws_assist_reading_tools($row, $job, $actor)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
+    $tool = function ($name, $description, $properties, $required) {
+        return array('type' => 'function', 'function' => array(
+            'name'        => $name,
+            'description' => $description,
+            'parameters'  => array('type' => 'object', 'properties' => (object) $properties, 'required' => $required),
+        ));
+    };
+    $asked = ws_assist_reading_row($row);
+    $tools = array(ws_ai_file_tool($tool));
+
+    if (ws_ai_vision()) {
+        $tools[] = ws_ai_view_image_tool($tool);
+    }
+
+    $tools = array_merge(
+        $tools,
+        ws_ai_module_reads_tools($tool, ws_assist_reading_kinds($job, 'read_module', ws_ai_module_reads_offered($asked, $actor))),
+        ws_report_ai_tools($tool, ws_assist_reading_kinds($job, 'read_report', ws_report_ai_offered($asked, $actor))),
+        ws_ai_reads_tools($tool, ws_assist_reading_kinds($job, 'read_site', ws_ai_reads_offered($asked, $actor))),
+        ws_ai_posts_tools($tool, $asked, $actor),
+        ws_mail_ai_offered($asked, $actor) ? ws_mail_ai_tools($tool) : array(),
+        ws_search_ai_offered($asked, $actor) ? ws_search_ai_tools($tool) : array(),
+        ws_runs_ai_tools($tool, ws_runs_ai_flows_offered($asked, $actor), false)
+    );
+
+    if (ws_flows_ready() && ws_can_schedule($actor)) {
+        $tools[] = ws_runs_ai_flow_tool($tool);
+    }
+
+    // draft_post comes with the posts' tools and is no reading; a tool with
+    // kinds had each of them asked above.
+    return array_values(array_filter($tools, function ($one) use ($job) {
+        $name = (string) $one['function']['name'];
+        $of = ws_assist_reading_of($name);
+
+        return ($of !== null) && ((ws_assist_reading_argument($name) !== '') || (ws_assist_gate($job, '', 'read', 0, array(), $of['area']) !== 'off'));
+    }));
+}
+
+/**
+ * The tools a step of a job is sent: its own always, the reading tools when
+ * the instruction's words or load_tools called for them, and load_tools
+ * naming the rest. Pure.
+ *
+ * @param array[] $tools ws_assist_job_tools()
+ * @param array   $state request, tools_loaded
+ * @return array[]
+ */
+function ws_assist_reading_pick($tools, $state)
+{
+    $groups = ws_assist_reading_groups();
+    $called = ws_ai_tool_groups_called((string) ($state['request'] ?? ''), false, (array) ($state['tools_loaded'] ?? array()), $groups);
+    $group_of = array();
+
+    foreach ($groups as $key => $group) {
+        $group_of += array_fill_keys($group['tools'], $key);
+    }
+
+    $offered = array();
+    $left = array();
+
+    foreach ((array) $tools as $tool) {
+        $name = (string) ($tool['function']['name'] ?? '');
+
+        if (!isset($group_of[$name]) || in_array($group_of[$name], $called, true)) {
+            $offered[] = $tool;
+        } else {
+            $left[$group_of[$name]][] = $name;
+        }
+    }
+
+    if (!empty($left)) {
+        $offered[] = ws_ai_load_tools_tool($left, $groups);
+    }
+
+    return $offered;
+}
+
+/**
+ * Runs a reading tool of a job: its gate first, then the windows' reader
+ * with the rights of who the flow runs for. A refusal answers the model and
+ * keeps a refused line, as any other of the job's; what is not theirs to
+ * open the reader answers as if it were not there.
+ *
+ * @param array  $row   the request
+ * @param array  $state by reference
+ * @param array  $job
+ * @param string $name
+ * @param array  $args
+ * @return array what the model is told
+ */
+function ws_assist_reading_run($row, &$state, $job, $name, $args)
+{
+    // The second pair of eyes looks at the proposals' records alone.
+    if (ws_assist_second_is($row)) {
+        return array('error' => 'There is no tool named ' . $name . ' in this job.');
+    }
+
+    $args = (array) $args;
+    $argument = ws_assist_reading_argument($name);
+    $kind = (($argument !== '') && is_scalar($args[$argument] ?? null)) ? strtolower(trim((string) $args[$argument])) : '';
+    $of = ws_assist_reading_of($name, $kind);
+
+    if (ws_assist_gate($job, '', 'read', 0, array(), $of['area']) === 'off') {
+        ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'reading' => $kind, 'action' => 'read'));
+
+        return array('error' => 'Outside the job\'s permission: this cannot be read in this job. Leave it and go on.');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+
+    // Read again: a person who left the team after the gate reads nothing.
+    $actor = ws_ai_viewer((int) $job['actor_id']);
+    $asked = ws_assist_reading_row($row);
+
+    if (!$actor) {
+        return array('error' => 'The person the flow runs for is no longer a member of the workspace.');
+    }
+
+    switch ($name) {
+        case 'read_file':
+            $read = ws_ai_file_tool_run($asked, $state, $actor, $args);
+            break;
+
+        case 'view_image':
+            $read = ws_ai_view_image_run($actor, $state, $args);
+            break;
+
+        case 'read_module':
+            $read = ws_ai_pk_seen($state, ws_ai_module_reads_read($asked, $actor, $args));
+            break;
+
+        case 'read_report':
+            $read = ws_report_ai_read($asked, $actor, $state, $args);
+            break;
+
+        case 'read_site':
+            $read = ws_ai_reads_read($asked, $actor, $args);
+            break;
+
+        case 'find_post_homes':
+        case 'read_posts':
+            $read = ws_ai_posts_tool_run($asked, $state, $name, $args, $actor);
+            break;
+
+        case 'list_mail':
+        case 'read_mail_conversation':
+            $read = !ws_mail_ai_offered($asked, $actor) ? array('error' => 'E-mails cannot be read here.')
+                : (($name === 'list_mail') ? ws_mail_ai_list($actor, $state, $args) : ws_mail_ai_read($actor, $state, $args));
+            break;
+
+        case 'search_messages':
+            $read = ws_search_ai_offered($asked, $actor) ? ws_search_ai_messages($actor, $state, $args) : array('error' => 'Messages cannot be searched here.');
+            break;
+
+        case 'read_flow_runs':
+            $read = ws_runs_ai_flows_offered($asked, $actor) ? ws_runs_ai_read_flow_runs($actor, $state, $args) : array('error' => 'Flow runs cannot be read here.');
+            break;
+
+        case 'read_flow':
+            $read = ws_flow_ai_read($actor, $args, $state);
+            break;
+
+        default:
+            $read = array('error' => 'There is no tool named ' . $name . ' in this job.');
+    }
+
+    if (empty($read['error'])) {
+        ws_assist_reading_log($job, $name, $kind);
+    }
+
+    return $read;
+}
+
+/**
+ * One line of the job record for what a job read this way, however often it
+ * read it: a list of a hundred records that looks at the same report each
+ * time says it once, and no record's line is pushed out.
+ *
+ * @param array  $job
+ * @param string $tool
+ * @param string $kind
+ */
+function ws_assist_reading_log($job, $tool, $kind)
+{
+    foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")) as $line) {
+        if (((string) $line['kind'] === 'looked') && ((string) ($line['values']['tool'] ?? '') === (string) $tool) && ((string) ($line['values']['reading'] ?? '') === (string) $kind)) {
+            return;
+        }
+    }
+
+    ws_assist_log((int) $job['id'], 'looked', array('tool' => (string) $tool, 'reading' => (string) $kind, 'by' => (int) $job['actor_id']));
+}
+
+/**
+ * What a reading is called in the job record: what it is about and, where
+ * an area holds it, that area. Pure but for lang().
+ *
+ * @param string $tool
+ * @param string $kind
+ * @return string
+ */
+function ws_assist_reading_label($tool, $kind)
+{
+    $of = ws_assist_reading_of($tool, $kind);
+    $tools = array(
+        'read_file'              => lang('A file in a message'),
+        'view_image'             => lang('A picture in a message'),
+        'find_post_homes'        => lang('Posts'),
+        'read_posts'             => lang('Posts'),
+        'read_flow'              => lang('Flows'),
+        'read_flow_runs'         => lang('Flow runs'),
+        'list_mail'              => lang('E-mails'),
+        'read_mail_conversation' => lang('E-mails'),
+        'search_messages'        => lang('Messages'),
+    );
+    $about = array(
+        'accounting' => lang('Accounting'),
+        'bookings'   => lang('Bookings'),
+        'volunteers' => lang('Volunteers'),
+        'campaigns'  => lang('Campaigns'),
+        'orders'     => lang('Orders and sales'),
+        'store'      => lang('Store settings'),
+    );
+
+    if (isset($tools[$tool])) {
+        return $tools[$tool];
+    }
+
+    $name = ($of && ($of['area'] !== '')) ? (string) (ws_assist_areas()[$of['area']]['label'] ?? '') : (string) ($about[$of['about'] ?? ''] ?? '');
+    $name = ($name !== '') ? $name : lang('Site records');
+
+    return ((string) $tool === 'read_report') ? lang(array('string' => 'Reports: {var:1}', 'vars' => $name)) : $name;
+}
+
+/**
+ * A reading's details in the job record: its name and, where no area of the
+ * box holds it, with whose rights it was read. Pure but for lang().
+ *
+ * @param array  $values tool, reading
+ * @param string $person who the flow runs for, '' when not known
+ * @return string[]
+ */
+function ws_assist_reading_detail($values, $person)
+{
+    $tool = (string) ($values['tool'] ?? '');
+    $kind = (string) ($values['reading'] ?? '');
+    $of = ws_assist_reading_of($tool, $kind);
+    $detail = array(ws_assist_reading_label($tool, $kind));
+
+    if ($of && ($of['area'] === '')) {
+        $detail[] = ($person !== '')
+            ? lang(array('string' => 'in no area of the Permissions tab: read with the rights of {var:1}', 'vars' => $person))
+            : lang('in no area of the Permissions tab');
+    }
+
+    return $detail;
+}

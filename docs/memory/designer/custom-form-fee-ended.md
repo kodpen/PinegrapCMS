@@ -5,7 +5,7 @@ module: form_payments
 ---
 
 ## What does a record say once its fee went back? (#19560, #19107)
-- Every reader asks one rule, `pg_form_payment_ended_sql()` with `pg_form_payment_state()`: `refunded` once the whole amount went back, what gift cards paid included (`commerce/order-refunded-with-card-part.md`), with or without a cancellation; `cancelled` for a cancelled order whose money did not go back or never came; else `paid` or `unpaid` by `forms.paid_at`.
+- Every reader asks one rule, `pg_form_payment_ended_sql()` with `pg_form_payment_state()`: `refunded` once the whole amount went back, what gift cards paid included (`commerce/order-refunded-with-card-part.md`), with or without a cancellation; `cancelled` for a cancelled order whose money did not go back or never came; `taken_back`, which reads as `unpaid` ([[custom-form-fee-taken-back]]); else `paid` or `unpaid` by `forms.paid_at`.
 - `forms.paid_at` is never cleared: it is the time the fee was paid, history and not the state. A new reader of a fee asks the rule, not that column.
 
 | Fee order | Payment on Edit Submitted Form and Submitted Forms | `paid` field of the views | API `paid`, `fee_ended` |
@@ -14,7 +14,7 @@ module: form_payments
 | paid, a part refunded | Paid (the order screen shows the part) | Paid | true, null |
 | whole amount refunded | Refunded | empty | false, `refunded` |
 | cancelled, money not back or never paid | Cancelled | empty | false, `cancelled` |
-| not paid | Unpaid | empty | false, null |
+| not paid, or its payment taken back | Unpaid | empty | false, null |
 
 - Before, all but the Submitted Forms list went by `forms.paid_at` alone: a child who dropped out of a school trip and got the fee back still read Paid, stayed on the page's list of paid children, and a cancelled unpaid fee still read Unpaid.
 

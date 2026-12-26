@@ -151,7 +151,7 @@ function test_assistant_answer_think_is_the_providers_own_setting()
 		if (!$fields) {
 			pg_assert_same($plain, $deep, $id . ': no setting named, nothing guessed');
 		} else {
-			pg_assert_same(1000 + WS_MODEL_THINK_ROOM, $deep['max_tokens'] ?? $deep['max_completion_tokens'], $id . ': room for the thought beside the answer');
+			pg_assert_same(1000 + WS_MODEL_THINK_ROOM, $deep['max_tokens'] ?? $deep['max_completion_tokens'] ?? $deep['max_output_tokens'], $id . ': room for the thought beside the answer');
 		}
 	}
 
@@ -173,6 +173,7 @@ function ws_model_headers($p, $k) { return array(); }
 function ws_model_agent_key($a) { return ''; }
 function ws_model_own_payload($payload, $name) { return $payload; }
 function ws_model_sampling_refused($out) { return false; }
+function ws_model_api($id) { return 'chat'; }
 function ws_model_http_once($agent, $method, $path, $payload, $options, $think = false) { $GLOBALS['calls'][] = $think; return array('http' => array_shift($GLOBALS['answers'])); }
 take('/includes/workspace/model_agents.php', array('ws_model_http'));
 $out = array();

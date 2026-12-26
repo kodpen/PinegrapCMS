@@ -1864,7 +1864,8 @@ function ws_inbox_delete($where)
 
     db("DELETE FROM ws_inbox WHERE " . $where);
 
-    if (!empty($bell) && function_exists('pg_notification_delete')) {
+    if (!empty($bell)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
         pg_notification_delete($bell);
     }
 }
@@ -2345,7 +2346,13 @@ function ws_bell_fold_key($kind, $run)
  */
 function ws_bell_sync_read($user_id)
 {
-    if (!ws_bell_ready() || !function_exists('pg_notification_reads_available') || !pg_notification_reads_available()) {
+    if (!ws_bell_ready()) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+    if (!pg_notification_reads_available()) {
         return;
     }
 

@@ -256,6 +256,13 @@ input.btn-check:disabled + .btn {
 :where(.drawer .drawer-header) {
   padding: 16px 12px 6px 20px;
 }
+/* Close stands beside the title's first line, however many lines follow:
+   where the head begins with the title, or with a block of the title and
+   the words under it. */
+:where(.drawer-header:has(> .drawer-title:first-child, > div > .drawer-title:first-child + *) > :is(.btn-close, .pg-icon-button[data-bs-dismiss="drawer"])) {
+  align-self: flex-start;
+  margin-block: 0;
+}
 /* One class of weight: the h5 most titles are drawn as sets its own size. */
 .drawer :where(.drawer-title) {
   font-size: var(--pg-text-section-title);
@@ -6913,6 +6920,32 @@ body.toolbar {
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
+/* What a yes does, under the title. */
+.pg-assistant-card p.pg-assistant-card-does {
+  margin: 0 0 4px;
+}
+/* Decided: one quiet line without a frame; its arrow opens what was asked. */
+.pg-assistant-card.is-decided {
+  padding: 0;
+}
+/* A long name wraps inside its own part: the ways and the arrow stay beside
+   it, on the line. */
+.pg-assistant-card.is-decided > p.pg-assistant-card-done {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.pg-assistant-card.is-decided > p.pg-assistant-card-done > :not(span) {
+  flex: none;
+}
+.pg-assistant-card-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 12px;
+}
+.pg-assistant-card-body[hidden] {
+  display: none;
+}
 /* Filled first, quiet second, the ghost at the right; it wraps in a
    narrow column. */
 .pg-assistant-card-foot {
@@ -7018,8 +7051,7 @@ body.toolbar {
   align-items: center;
   gap: 6px;
 }
-/* A job's leave: its card asks above the first proposal; once given, one
-   quiet line with Take it back. */
+/* A job's leave: its card asks above the first proposal. */
 .pg-assistant-leave .pg-assistant-card-title .bi {
   color: var(--pg-accent);
 }
@@ -19244,6 +19276,11 @@ html[data-bs-theme="dark"] .ws-group-icon {
   .ws-ctl.ws-ctl-rail {
     padding-bottom: calc(var(--pg-icon-button-touch) + .75rem);
   }
+  /* So does the conversation: scrolled to its end, the last card's buttons
+     stand above the switch. */
+  .ws-pane-row > .ws-pane {
+    padding-bottom: calc(var(--pg-icon-button-touch) + .75rem);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .ws-ctl-rail .ws-ctl-here {
@@ -20809,8 +20846,18 @@ button.pg-pill:disabled {
 }
 .ws-poll-other {
   display: flex;
+  flex-wrap: wrap;
   gap: .4rem;
   padding-left: 1.6rem;
+}
+.ws-poll-other > .ws-words {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The sentence of an anonymous poll takes the line under the field. */
+.ws-poll-other-shown {
+  flex: 1 0 100%;
+  margin-top: 0;
 }
 /* The words of "Other" (wordsField()): a box as high as the row's other
    fields that grows with its lines to four, then scrolls. Send stays at its
@@ -20832,6 +20879,14 @@ textarea.pg-input.ws-words {
 .ws-words + .pg-button {
   align-self: flex-end;
   margin-bottom: 2px;
+}
+/* An anonymous poll's words have no name to tell one from the next. */
+.ws-poll-word-alone {
+  padding-inline-start: .5rem;
+  border-inline-start: 2px solid var(--pg-border-color);
+}
+.ws-poll-word-alone + .ws-poll-word-alone {
+  margin-top: .2rem;
 }
 /* What was written on "Other" keeps its lines where it is read whole. */
 .ws-poll-word,
@@ -25388,6 +25443,7 @@ button.ws-mt-done:focus-visible,
    margins would split the free space and leave the "⋯" group mid-head, so
    only the group pushes to the right and Close sits beside it. */
 .ws-tr .drawer-header .btn-close {
+  align-self: center;
   margin-inline-start: 0;
 }
 .ws-tr-head-end {

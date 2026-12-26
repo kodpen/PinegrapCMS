@@ -5,12 +5,14 @@
  * pgAssistantTalk.mount() draws (pg_assistant_talk.js):
  *
  * - the Context row under the head (.pg-assistant-context): "Context", a
- *   bar, the percentage and a chevron, amber from 80 %; opened, the
- *   tokens of Conversation, This screen and Tools, "Older turns were
- *   shortened" when they were, and Compress and New conversation;
- * - the 20 px ring in the writing box, whose popover holds Today, This
- *   month and Context (Context alone with Claude), red once an allowance
- *   is used up; it closes on Escape and gives the focus back;
+ *   bar, the percentage of what the assistant can read and a chevron,
+ *   amber from 80 %; opened, the tokens of Conversation (of the size at
+ *   which it is shortened), This screen, Tools and Instructions, "Older
+ *   turns were shortened" when they were, and Compress and New conversation;
+ * - the 20 px ring in the writing box, the fullest of Today, This month
+ *   and Context (Context alone with Claude), red once an allowance is used
+ *   up; its popover says which one filled it, holds the three and the
+ *   conversation's own limit, closes on Escape and gives the focus back;
  * - the head's More menu: New conversation, Compress, Context;
  * - the list of commands above the box while the line starts with "/"
  *   (a listbox the field points into with aria-activedescendant).
@@ -99,6 +101,28 @@
 
     function toneOf(percent, spent) {
         return spent ? "danger" : ((pct(percent) >= WARN) ? "warning" : "");
+    }
+
+    // The ring: the fullest of Context, Today and This month and which one
+    // that is; an allowance used up comes first. One without a limit is a
+    // share of nothing and never fills it. Pure.
+    function ringOf(percent, usage) {
+        var out = {percent: pct(percent), spent: false, which: "context"};
+
+        ["today", "month"].forEach(function (key) {
+            var one = (usage && usage[key]) || {};
+
+            if (out.spent || !((Number(one.limit) || 0) > 0)) {
+                return;
+            }
+            if (one.tone === "danger") {
+                out = {percent: 100, spent: true, which: key};
+            } else if (pct(one.percent) > out.percent) {
+                out = {percent: pct(one.percent), spent: false, which: key};
+            }
+        });
+
+        return out;
     }
 
     function attach(opts) {
@@ -194,8 +218,8 @@
             more.type = "button";
             more.setAttribute("data-bs-toggle", "menu");
             more.setAttribute("aria-expanded", "false");
-            more.setAttribute("aria-label", words.more || "");
-            more.title = words.more || "";
+            more.setAttribute("aria-label", words.more_actions || "");
+            more.title = words.more_actions || "";
             more.appendChild(icon("bi-three-dots"));
             var menu = el("div", "menu pg-menu-end");
             [[words["new"], "/clear"], [words.compress, "/compact"], [words.context, ""]].forEach(function (item) {
@@ -239,13 +263,25 @@
             return String(words.tokens || "{n}").replace("{n}", figure);
         }
 
+        // "812 / 32,768 tokens".
+        function share(n, of) {
+            return tokens(Number(n || 0).toLocaleString() + " / " + Number(of || 0).toLocaleString());
+        }
+
+        // The conversation against the size at which it is shortened.
+        function told() {
+            var n = (context && context.kinds && context.kinds.conversation) || 0;
+
+            return (context && context.limit) ? share(n, context.limit) : tokens(n);
+        }
+
         // The kinds of the Context, as the row's opened part and /context's card.
         function kindRows(box) {
             var list = el("dl", "pg-assistant-kinds");
             var k = (context && context.kinds) || {};
-            [["conversation", words.conversation], ["screen", words.screen], ["tools", words.tools]].forEach(function (one) {
+            [["conversation", words.conversation], ["screen", words.screen], ["tools", words.tools], ["rules", words.rules]].forEach(function (one) {
                 list.appendChild(el("dt", "", one[1]));
-                list.appendChild(el("dd", "", tokens(k[one[0]])));
+                list.appendChild(el("dd", "", (one[0] === "conversation") ? told() : tokens(k[one[0]])));
             });
             // What the provider read from its cache, once an answer counted it.
             if (context && context.cache) {
@@ -279,37 +315,40 @@
             return box;
         }
 
-        // Today, This month (Pinegrap AI) and Context, as the popover and
-        // /usage's card show them; the ring's figure and whether an
-        // allowance is used up.
+        // Today, This month (Pinegrap AI), Context and the conversation's
+        // own limit, as the popover and /usage's card show them; the ring's
+        // figure, whether an allowance is used up and which one it is.
         function meters(box) {
             var u = claude ? null : ((context && context.usage) || null);
-            var ringP = pct(context && context.percent);
-            var spent = false;
+            var ringed = ringOf(context && context.percent, u);
 
-            if (u && u.today) {
+            if (box) {
+                box.appendChild(el("p", "pg-text-meta pg-assistant-pop-ring", ringText(ringed)));
+            }
+
+            if (box && u && u.today) {
                 [[words.today, u.today], [words.month, u.month]].forEach(function (one) {
                     var limited = (Number(one[1].limit) || 0) > 0;
                     var used = limited && (one[1].tone === "danger");
 
-                    if (limited) {
-                        ringP = Math.max(ringP, pct(one[1].percent));
-                        spent = spent || used;
-                    }
-                    if (box) {
-                        box.appendChild(meter(one[0], limited ? pct(one[1].percent) + "%" : tokens(one[1].figure), one[1].percent, toneOf(one[1].percent, used), one[1].restart || "", limited));
-                    }
+                    box.appendChild(meter(one[0], limited ? pct(one[1].percent) + "%" : tokens(one[1].figure), one[1].percent, toneOf(one[1].percent, used), one[1].restart || "", limited));
                 });
             }
 
             if (box) {
-                box.appendChild(meter(words.context, context ? tokens(context.tokens) + " / " + tokens(context.limit) : "", context && context.percent, toneOf(context && context.percent, false), words.ctx_sub, true));
+                box.appendChild(meter(words.context, context ? share(context.tokens, context.window) : "", context && context.percent, toneOf(context && context.percent, false), words.ctx_next, true));
+                box.appendChild(meter(words.conversation, told(), context && context.told, "", words.ctx_sub, true));
                 if (u && u.today && (Number(u.today.limit) || 0) > 0) {
                     box.appendChild(el("p", "pg-text-meta pg-assistant-pop-foot", words.usage_foot));
                 }
             }
 
-            return {percent: spent ? 100 : ringP, spent: spent};
+            return ringed;
+        }
+
+        // "The ring shows the fullest: This month 84%".
+        function ringText(ringed) {
+            return String(words.ring_shows || "{k}").replace("{k}", (words[ringed.which] || "") + " " + ringed.percent + "%");
         }
 
         function draw() {
@@ -335,8 +374,8 @@
             var ringTone = toneOf(figure.percent, figure.spent);
             ring.className = "pg-assistant-ring no-popover" + (ringTone ? " is-" + ringTone : "");
             ring.style.setProperty("--p", figure.percent);
-            ring.setAttribute("aria-label", (words.usage_hint || "") + ": " + figure.percent + "%");
-            ring.title = words.usage_hint || "";
+            ring.setAttribute("aria-label", (words.usage_hint || "") + ": " + (words[figure.which] || "") + " " + figure.percent + "%");
+            ring.title = ringText(figure);
             ring.setAttribute("aria-expanded", popOpen ? "true" : "false");
             pop.textContent = "";
             pop.hidden = !popOpen;
@@ -485,5 +524,5 @@
         };
     }
 
-    window.pgAssistantContext = {attach: attach, parse: parse, filter: filter};
+    window.pgAssistantContext = {attach: attach, parse: parse, filter: filter, ring: ringOf};
 })();

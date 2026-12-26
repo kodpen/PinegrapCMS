@@ -5,7 +5,7 @@ description: Column-mapping grids (one small select per column of an uploaded fi
 
 ## How wide is a select in a column-mapping grid?
 - As it was: a mapping grid is one control group of like selects, one per column of the file, not a record's fields, so the sheet's widths (a select 6 of the 12 columns) do not apply to it.
-- Bank Statement `erp_bank_statement.php`, "Which column is which": six small selects `col-6 md:col-2`. Import Accounts `erp_accounts_import.php`, "Column mapping": one small select per CSV column `col-12 sm:col-6 lg:col-4 xl:col-3`.
+- Bank Statement `erp_bank_statement.php`, "Which column is which": small selects `col-12 sm:col-6 lg:col-4`, since each names its column's heading and may carry a "Guessed" pill (PR #21223; six `col-6 md:col-2` before). Import Accounts `erp_accounts_import.php`, "Column mapping": one small select per CSV column `col-12 sm:col-6 lg:col-4 xl:col-3`.
 - Architect (2026-11-15), channel 25 message 4637, in the look of #9704.
 
 ## Which other E5 cases stayed as they were?

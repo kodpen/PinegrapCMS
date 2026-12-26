@@ -6,7 +6,7 @@ description: Pinegrap AI's read_module (PP3b-PP3d): accounting, translations, ca
 ## What does read_module read?
 - `read_module {kind, id, of_id, search, status, from, to, language, limit, cursor}` in `includes/workspace/ai_module_reads.php`. `ws_ai_module_reads_catalogue()` holds each kind's list and get route, scope and the query parameters the arguments fill.
 - Accounting (`erp:read`): accounts, account statement, invoices, recurring invoices, delivery notes, quotes and the asker's quote templates, purchase orders, expenses and categories, stock levels, moves, plan and counts, one order's profit, profitability. Cash (`erp_cash:read`): receipts, tills and banks, cheques.
-- Translations (`translations:read`): languages, one page's progress, strings, glossary, updates (every engine's jobs; `/translations/jobs` is Claude's own queue, no kind). Calendars: calendars, events, locations, an event's reservations. Bookings, their free times (`booking_times`). Volunteers (`customers:read`): programmes, shifts, hours.
+- Translations (`translations:read`): languages, one page's progress, strings, glossary, updates (every engine's jobs; `/translations/jobs` is Claude's own queue, no kind). Calendars: calendars, events, locations, an event's reservations. Bookings, their free times (`booking_times`). Volunteers (`customers:read`).
 - Forms (`forms:read`): forms (one with its fields), fields, submissions, a submission's replies and revisions (`of_id` form + `id` submission), the record view, application programmes and entries. Campaigns (`campaigns:read`): e-mail campaigns, recipients, SMS campaigns, campaign profiles.
 - Workspace: plan_items (`tasks:read`, today and 14 days by default, 62 at most) and memory (`workspace:read`, the request's channel or `of_id`'s).
 - Area `plans` (PP3d), each its GET route's row function for the asker: my_day, departments, commands, decisions, meeting_link (the asker's own; `workspace:read`); time_entries (`from`/`to`), plan_board (`from`, `of_id` a department; `tasks:read`).
@@ -16,7 +16,7 @@ description: Pinegrap AI's read_module (PP3b-PP3d): accounting, translations, ca
 
 ## How are scopes and rights checked?
 - The kind's scope in Pinegrap AI's application first; without it the answer names the permission and Site Settings > Assistants and agents > Pinegrap AI, with the `insufficient_scope` hint (`ws_ai_module_reads_scope_refusal()`). Then `api_effective_scopes()` for the asker.
-- Offered by the asker's rights: `erp`, `erp_cash`, `calendars`; translations, bookings and the Workspace kinds by scope alone. Not to an MCP alias, a flow's job or a Studio request. A closed channel reads none.
+- Offered by the asker's rights: `erp`, `erp_cash`, `calendars`; translations, bookings and the Workspace kinds by scope alone. Not to an MCP alias or a Studio request. A flow's job: `workspace-flows-assist-reading.md`.
 - Memory reads only a channel the asker may read that lets Pinegrap AI in; not the general memory.
 
 ## Why are plan_items and memory not route runs?

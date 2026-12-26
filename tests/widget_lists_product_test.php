@@ -119,12 +119,12 @@ function test_widget_lists_product_name_labels()
 
 // A bundle's contents: in its order, the quantity at least one, the
 // address on the detail page and the main image; a component switched off
-// is not shown.
+// by its name and quantity alone, marked as having no page to link to.
 function test_widget_lists_product_bundle_rows()
 {
 	$rows = pg_sw_list_product_bundle_rows(array(
 		array('product_id' => 7, 'quantity' => '2', 'name' => 'MUG-1', 'short_description' => 'Mug', 'address_name' => 'big mug', 'image_name' => 'mug 1.jpg', 'enabled' => '1'),
-		array('product_id' => 8, 'quantity' => '1', 'name' => 'OFF', 'short_description' => 'Hidden', 'address_name' => 'off', 'image_name' => '', 'enabled' => '0'),
+		array('product_id' => 8, 'quantity' => '4', 'name' => 'OFF', 'short_description' => 'Hidden', 'address_name' => 'off', 'image_name' => 'off.jpg', 'enabled' => '0'),
 		array('product_id' => 9, 'quantity' => '0', 'name' => 'TEA', 'short_description' => 'Tea', 'address_name' => '', 'image_name' => '', 'enabled' => '1'),
 		array('quantity' => 3),
 		'junk',
@@ -132,6 +132,8 @@ function test_widget_lists_product_bundle_rows()
 	pg_assert_same(array(
 		array('__bundle_item_name' => 'MUG-1', '__bundle_item_short_description' => 'Mug', '__bundle_item_quantity' => '2',
 		      '__bundle_item_url' => '/shop/big%20mug', '__bundle_item_image_url' => _wlp_base() . 'mug%201.jpg'),
+		array('__bundle_item_name' => 'Hidden', '__bundle_item_short_description' => 'Hidden', '__bundle_item_quantity' => '4',
+		      '__bundle_item_url' => '', '__bundle_item_image_url' => '', 'unlinked' => '__bundle_item_url'),
 		array('__bundle_item_name' => 'TEA', '__bundle_item_short_description' => 'Tea', '__bundle_item_quantity' => '1',
 		      '__bundle_item_url' => '#', '__bundle_item_image_url' => ''),
 	), $rows);
@@ -386,4 +388,92 @@ function test_widget_lists_product_attributes_variant_box()
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_civ_variants.js');
 	pg_assert_contains("'data-pg-civ-attributes', 'get_attributes_for_product'", $js, 'the script asks for the list');
 	pg_assert_contains('refreshAttributes(p.id);', $js, 'when a variant is picked');
+}
+
+// The parts a set page is tried with: one that is on, one switched off, one
+// in the Recycle Bin (switched off with it), one switched off with a very
+// long name, and a variant that is on.
+function _wlp_set_parts()
+{
+	return array(
+		array('product_id' => 7, 'quantity' => '2', 'name' => 'MUG-1', 'short_description' => 'Çay bardağı', 'address_name' => 'cay-bardagi', 'image_name' => 'mug.jpg', 'price' => '1234', 'enabled' => '1'),
+		array('product_id' => 8, 'quantity' => '3', 'name' => 'CODE-OFF', 'short_description' => 'Tea & <b>tray</b>', 'address_name' => 'address-off', 'image_name' => 'image-off.jpg', 'price' => '5678', 'enabled' => '0'),
+		array('product_id' => 9, 'quantity' => '4', 'name' => 'CODE-BIN', 'short_description' => 'Şeker kabı', 'address_name' => 'address-bin', 'image_name' => 'image-bin.jpg', 'price' => '91011', 'enabled' => '0', 'recycled' => '1'),
+		array('product_id' => 10, 'quantity' => '1', 'name' => 'CODE-LONG', 'short_description' => str_repeat('Uzun ad ', 30) . 'son', 'address_name' => 'address-long', 'image_name' => 'image-long.jpg', 'price' => '1213', 'enabled' => '0'),
+		array('product_id' => 11, 'quantity' => '1', 'name' => 'TEE-M', 'short_description' => 'Tee, medium', 'address_name' => 'tee-m', 'image_name' => '', 'price' => '1415', 'enabled' => '1'),
+	);
+}
+
+function _wlp_nothing_told($html, $where)
+{
+	foreach (array('CODE-', 'address-', 'image-off', 'image-bin', 'image-long', '56.78', '910.11', '12.13', '5678', '91011', '^^', 'pg-list', 'href=""') as $word) {
+		pg_assert_same(false, strpos($html, $word), $where . ': ' . $word . ' is not in the page');
+	}
+}
+
+// The box "Contents of the bundle" of each product page layout lists every
+// part, in the set's order: those that are on with their link, the others as
+// plain text with their number.
+function test_widget_lists_product_bundle_parts_off_in_the_layouts()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_starters.php');
+	$box = _pg_st_product_bundle();
+	unset($box['props']['_bindings']);
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(array('type' => 'loop_area', 'props' => array(), 'children' => array($box))));
+	$parts = _wlp_set_parts();
+
+	list($out) = _wlp_detail($tree, 12, 'Set', array('product.bundle_items' => pg_sw_list_product_bundle_rows($parts, '/shop/')));
+	_wlp_nothing_told($out, 'layout');
+	pg_assert_same(5, substr_count($out, '<li'), 'every part');
+	pg_assert_same(array('2', '3', '4', '1', '1'), _wlp_texts($out, 'badge text-bg-light border'), 'its number');
+	pg_assert_same(2, substr_count($out, '<a '), 'the two that are on are links');
+	pg_assert_contains('href="/shop/cay-bardagi"', $out);
+	pg_assert_contains('href="/shop/tee-m"', $out, 'the variant');
+	pg_assert_same(3, substr_count($out, '<span class="link-body-emphasis text-break"'), 'the others keep the look of the row');
+	pg_assert_contains('>Tea &amp; &lt;b&gt;tray&lt;/b&gt;</span>', $out, 'escaped once');
+	pg_assert_contains('>Şeker kabı</span>', $out);
+	pg_assert_contains('>' . str_repeat('Uzun ad ', 30) . 'son</span>', $out, 'a long name whole');
+
+	// Every part switched off: the box still tells what is inside.
+	foreach ($parts as $i => $part) $parts[$i]['enabled'] = '0';
+	list($all) = _wlp_detail($tree, 12, 'Set', array('product.bundle_items' => pg_sw_list_product_bundle_rows($parts, '/shop/')));
+	pg_assert_same(5, substr_count($all, '<li'));
+	pg_assert_same(0, substr_count($all, '<a '), 'no link');
+	pg_assert_same(false, strpos($all, 'cay-bardagi'));
+}
+
+// A list drawn by hand: a picture in the link, a button and a link of the
+// row that goes elsewhere.
+function test_widget_lists_product_bundle_parts_off_in_a_page_drawn_by_hand()
+{
+	$link = function ($class, $children, $extra) {
+		return _wlp_node('a', $class, $children, $extra);
+	};
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(array('type' => 'loop_area', 'props' => array(), 'children' => array(
+		_wlp_node('ul', 'set', array(_wlp_list('product.bundle_items', array(_wlp_node('li', 'part', array(
+			$link('pic', array(_wlp_node('img', 'photo', array(), array('src' => 'x.jpg', '_bindings' => array('src' => '__bundle_item_image_url', 'alt' => '__bundle_item_name')))), array('_bindings' => array('href' => '__bundle_item_url'))),
+			$link('btn btn-primary', array(), array('text' => 'See it', 'target' => '_blank', '_bindings' => array('href' => '__bundle_item_url'))),
+			$link('help', array(), array('text' => 'Help', 'href' => '/help')),
+		)))))),
+	))));
+	list($out) = _wlp_detail($tree, 12, 'Set', array('product.bundle_items' => pg_sw_list_product_bundle_rows(_wlp_set_parts(), '/shop/')));
+	_wlp_nothing_told($out, 'by hand');
+	pg_assert_same(5, substr_count($out, 'href="/help"'), 'another link of the row stays');
+	pg_assert_same(4, substr_count($out, 'href="/shop/'), 'two links to each part that is on');
+	pg_assert_same(3, substr_count($out, '<span class="disabled btn btn-primary"'), 'a button is drawn switched off');
+	pg_assert_same(3, substr_count($out, 'aria-disabled="true"'));
+}
+
+function test_widget_lists_unlink()
+{
+	$t = '^^u^^';
+	pg_assert_same('<span class="a">N</span>', pg_sw_lists_unlink('<a class="a" href="^^u^^" target="_blank" rel="nofollow noopener" download>N</a>', $t));
+	pg_assert_same("<span class='a'><b>N</b></span>", pg_sw_lists_unlink("<a href='https://x.test^^u^^?a=1#b' class='a'><b>N</b></a>", $t));
+	pg_assert_same('<span>N</span>', pg_sw_lists_unlink('<a href=^^u^^>N</a>', $t));
+	pg_assert_same('<span title="a > b" data-type="x">N</span>', pg_sw_lists_unlink('<a title="a > b" data-type="x" href="^^u^^">N</a>', $t));
+	pg_assert_same('<span class="btn-group">N</span>', pg_sw_lists_unlink('<a href="^^u^^" class="btn-group">N</a>', $t), 'not a button');
+	foreach (array('<a href="/x">^^u^^</a>', '<a href="/x" data-href="^^u^^">N</a>', '<abbr title="^^u^^">N</abbr>', '<p>none</p>') as $html) {
+		pg_assert_same($html, pg_sw_lists_unlink($html, $t), 'left as it is');
+	}
+	pg_assert_same('<a href="/x">1</a><span>2</span><a href="/y">3</a>', pg_sw_lists_unlink('<a href="/x">1</a><a href="^^u^^">2</a><a href="/y">3</a>', $t));
 }

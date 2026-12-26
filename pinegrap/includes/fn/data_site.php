@@ -2729,7 +2729,9 @@ function pg_data_site_people_reachable($ids, $role)
 {
     $ids = array_values(array_filter(array_map('intval', (array) $ids)));
 
-    if (!$ids || !function_exists('pg_user_picker_may_search') || !pg_user_picker_may_search($role)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
+
+    if (!$ids || !pg_user_picker_may_search($role)) {
         return array();
     }
 

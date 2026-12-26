@@ -10,6 +10,7 @@
  *   pg_order_tax_lines()   the lines of one order
  *   pg_orders_tax_lines()  of several orders and their goods, for a list
  *   pg_cart_tax_lines()    of a cart before the checkout
+ *   pg_tax_part_name()     a tax's name, and the word for one without a name
  *   pg_tax_line_name()     a line's name with its rate
  *   pg_tax_lines_html()    the lines under a tax amount
  *   pg_tax_rows()          the lines as rows of a table of totals
@@ -183,6 +184,19 @@ function pg_cart_tax_lines($order_id, array $lines, $tax, array $estimate)
 }
 
 /**
+ * The name of a tax beside the order's named ones: its own, or the one word
+ * for the tax of goods whose zone has no names, in the reader's language.
+ * Pure but for lang().
+ *
+ * @param string $name  order_tax_parts.name
+ * @return string  plain text, not escaped
+ */
+function pg_tax_part_name($name)
+{
+    return ((string) $name === '') ? lang('Other tax') : (string) $name;
+}
+
+/**
  * A line's name with its rate ("QST 9.975%"), as the tax zone list writes it.
  * Pure but for lang().
  *
@@ -191,7 +205,7 @@ function pg_cart_tax_lines($order_id, array $lines, $tax, array $estimate)
  */
 function pg_tax_line_name(array $line)
 {
-    $name = ($line['name'] === '') ? lang('Other tax') : $line['name'];
+    $name = pg_tax_part_name($line['name']);
 
     return ($line['rate'] === '') ? $name : pg_zone_taxes_text(array(array('name' => $name, 'rate' => $line['rate'])));
 }

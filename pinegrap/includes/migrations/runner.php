@@ -841,6 +841,34 @@ function install_pass_spent() {
 
 }
 
+// True once a data walk that began at $since (install_pass_seconds() then) may end its
+// pass: the budget is spent, and the walk had ten seconds of its own. Steps before it may
+// have read past the budget already; without a share of its own the walk would then do one
+// record a pass.
+function install_slice_spent($since) {
+
+	return (install_pass_seconds() >= install_pause_budget())
+		&& ((install_pass_seconds() - $since) >= 10);
+
+}
+
+// Where a data step got to, in a config_text row: '' before it began. The place goes into
+// a backup and comes back with it, so a restored database never skips a record, as a place
+// in a file would. config_text is there from 11.0.48 on.
+function install_place($name) {
+
+	return install_table_exists('config_text') ? (string) db_value("SELECT value FROM config_text WHERE name = '" . e($name) . "'") : '';
+
+}
+
+// Keeps it, before the step pauses and when it is done. A write that fails stops the
+// version (install_query_failed()): a step that pauses with no place kept never ends.
+function install_place_keep($name, $value) {
+
+	db("INSERT INTO config_text (name, value) VALUES ('" . e($name) . "', '" . e($value) . "') ON DUPLICATE KEY UPDATE value = VALUES(value)");
+
+}
+
 // Ends this pass of the version: the note says where it got to, and the loop runs the
 // same version again, in a new request when the screen drives the upgrade one version at
 // a time. Never returns.
@@ -1954,7 +1982,14 @@ function install_heavy_tables() {
 		// copied once (11.0.392); those that grow with visits, searches,
 		// orders and messages are listed. iyzipay_3ds_state, a row per
 		// payment, is copied where its created_at takes NULL.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state'),
+		// erp_invoice_items.unit_price_fine and on_behalf (11.0.397, 11.0.399)
+		// and erp_expenses.on_behalf copy their tables there too, and so does
+		// the new unique key of erp_settlements (11.0.395) and
+		// order_item_components.unit_price (11.0.413), one row a part of a set.
+		// The indexes of 11.0.416 are built over the page views per hour, the
+		// campaign recipients and the Workspace messages; writes go on where
+		// the server builds an index in place, else the table is copied.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components'),
 	);
 
 }

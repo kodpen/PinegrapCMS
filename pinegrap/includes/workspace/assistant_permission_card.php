@@ -422,6 +422,7 @@ function ws_ai_permission_card($request_id, $kept, $app, $groups, $may_give, $as
             'give'       => lang('Give the permission'),
             'question'   => ws_ai_permission_question((string) ($kept['by'] ?? ''), $assistant),
             'failed'     => lang('The permission could not be given.'),
+            'open'       => lang('Show the card'),
         ),
     );
 }

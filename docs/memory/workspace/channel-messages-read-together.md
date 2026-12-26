@@ -7,6 +7,7 @@ description: Files, e-mails, polls, approvals, read receipts and agent requests 
 - Files: `ws_message_files_read()` (`messages.php`) gives `ws_message_payload()` the names, `ws_canvas_card_states()`, `ws_canvas_part_rows_map()` and `ws_voice_panels_present()` of the page. Without them the payload reads for its one message. Each one-row function is the list function with one id.
 - E-mails shown: `ws_mail_read_rows()` reads the marks once and writes the ones that move in one INSERT (`ws_mail_read_marks_write()`); `ws_mail_reminds_read()` and `ws_mail_notice_read()` take a list.
 - Polls: the applications behind them with `ws_message_app_ids()`. Questions: the rights of the people they mention with `ws_rights_for_ids()`, held in `$held['rights']` by `ws_question_departments_hold()`.
+- Questions put to people: `ws_agent_question_away_for()` keeps each asked person's quiet hours, the reader's time zone and one moment in `$held` for the page (45 questions 378 → 277, with quiet hours set for everybody 522 → 371).
 - Approvals and read receipts: the channel through `ws_channels_by_ids()`. The change of a flow is asked only for an approval a flow's box waits on (`$waited` of `ws_approval_answers_asked()`).
 - Agent requests: `ws_agent_requests_with_agents()` hands the agents on with the rows, in the panel's page and in `GET /workspace/assistant-requests`.
 
@@ -21,6 +22,6 @@ description: Files, e-mails, polls, approvals, read receipts and agent requests 
 - `tests/workspace_messages_read_together_test.php` runs the payloads over SQLite and counts: 40 messages cost as many queries as 4, and each is drawn as it is alone, for every kind of reader. A new table or column on that way must be added to its world.
 
 ## What still costs a query a row?
-- Agent questions (a mention, 45 open): the quiet hours of each asked person (`ws_quiet_hours_delay()`, 106 reads) and the reader's time zone a question (`ws_agent_question_away_for()`, 53).
 - A live page or a joined canvas: its versions, tables and parts, about ten a card.
-- The API's messages: its agent requests (`ws_api_claude_request_present()`, `api_claude.php`).
+
+The API's lists of requests: `api-agent-requests-read-together.md`.

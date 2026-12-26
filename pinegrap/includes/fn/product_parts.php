@@ -69,17 +69,22 @@ function pg_product_options_statements($product_id, $pairs)
 }
 
 /**
- * Rewrites a product's pictures.
+ * Rewrites a product's pictures; an option bound to one that is gone loses
+ * it (product_view_pictures.php).
  *
  * @param int      $product_id
  * @param string[] $images
- * @param callable $exec runs one statement: db(), or api_exec() for the API
+ * @param callable $exec  runs one statement: db(), or api_exec() for the API
+ * @param array    $moved old name => the name a picture is kept under now
  */
-function pg_product_images_write($product_id, $images, $exec = 'db')
+function pg_product_images_write($product_id, $images, $exec = 'db', $moved = array())
 {
     foreach (pg_product_images_statements($product_id, $images) as $sql) {
         call_user_func($exec, $sql);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_pictures.php');
+    pg_product_view_pictures_keep($product_id, $images, $moved, $exec);
 }
 
 /**

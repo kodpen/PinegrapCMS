@@ -1,6 +1,6 @@
 ---
 name: page-delete-names-flows
-description: The question before a page is binned or deleted names the live flows that send it as an e-mail (#21133): Edit Page, the Pages list's Delete Selected, which flows, what the File Manager does not ask
+description: The question before a page is binned or deleted names the live flows that send it as an e-mail (#21133): Edit Page, the Pages list, the File Manager; which flows, which doors say nothing
 module: page_bulk
 ---
 
@@ -11,6 +11,11 @@ module: page_bulk
 ## Where is it asked?
 - Edit Page's Delete: written into the button as the screen is drawn.
 - The Pages list's Delete Selected: `data-confirm-ask="delete_question"`; `edit_pages.php` answers for the selection before it changes anything. An empty answer leaves the button's own question.
+- The File Manager's delete windows, to the Recycle Bin and for good: `explorer_delete_check` answers `mail_flows`, for one folder with the rest of its answer (`openDeleteFolderModal()`), for a selection (`items`) alone (`askMailFlows()`). A folder counts with every page below it.
+- One page alone still goes to the bin there without a question when no live flow sends it; when one does, the selection's window opens, with the typed word as for any page (`ui/explorer-bin-confirm-word.md`). When the server cannot answer, nothing is deleted.
+
+## How many queries?
+- One for the pages of the selection and one for the live flows, however many pages (`pg_explorer_delete_mail_flows()`); the folder rights of a basic user are read once a request. Only pages whose folder the person may edit are asked about. A selection of files alone asks nothing.
 
 ## Which flows?
 - `pg_explorer_page_mail_flows()` (`includes/explorer/handle_page_usage.php`): live, a Send an e-mail box of the published graph holds the page's id, and the person may open the flow (`ws_flow_access()`), as "Where used" lists them. A flow the person may not open is not named.
@@ -18,6 +23,9 @@ module: page_bulk
 
 ## What is not asked?
 - The page's other uses: "Where used" lists them.
-- The File Manager: one page goes to the bin there without any question, several ask in a window that names no flow.
+- Emptying the Recycle Bin: the browser's short question gives the number of items only (`emptyRecycleBin()`).
+- `DELETE /pages/{id}` of the Site API, with `dry_run` too: the answer names no flow.
+- Bundles: removing a page or deleting the bundle deletes no page, the draft stays in Drafts.
+- "Redo" of a move to the bin in the File Manager repeats it without a question.
 
-Tests: `tests/explorer_page_usage_places_test.php`.
+Tests: `tests/explorer_page_usage_places_test.php`, `tests/explorer_delete_mail_flows_test.php`.
