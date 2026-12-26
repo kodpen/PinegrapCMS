@@ -1345,7 +1345,6 @@
     "Changed last": "Zuletzt geändert",
     "Changed on \"{var:1}\" since the copy was made:": "Seit der Kopie auf „{var:1}“ geändert:",
     "Changed on Cloudflare": "Auf Cloudflare geändert",
-    "Changed on {var:1}": "Geändert am {var:1}",
     "Changed options": "Geänderte Optionen",
     "Changed pages are reported to search engines.": "Geänderte Seiten werden an Suchmaschinen gemeldet.",
     "Changed paragraphs show their formatting again once saved.": "Geänderte Absätze zeigen ihre Formatierung nach dem Speichern wieder.",
