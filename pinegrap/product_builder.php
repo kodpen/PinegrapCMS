@@ -6178,6 +6178,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // The mark of money paid on the customer's behalf (products.on_behalf).
     $output_on_behalf_row = pg_schema_has('products', 'on_behalf') ? pg_pb_render_on_behalf_row() : '';
 
+    // pg_record_form_attributes(), for the form's tag.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+
     // What the money boxes, the Enabled switch, the groups and the pictures
     // opened with, so the save leaves alone what nobody changed here
     // (pg_pb_drop_unchanged_columns(), pg_pb_keep_unmoved_links()).
