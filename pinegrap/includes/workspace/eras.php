@@ -63,6 +63,11 @@ function ws_channel_floor($channel_id, $forget = false)
     }
 
     $channel_id = (int) $channel_id;
+    $ahead = ws_row_ahead('channel_floor', $channel_id);
+
+    if ($ahead !== false) {
+        return (int) $ahead;
+    }
 
     if (!isset($cache[$channel_id])) {
         $cache[$channel_id] = (int) db_value("SELECT era_floor FROM ws_channels WHERE id = '" . $channel_id . "'");

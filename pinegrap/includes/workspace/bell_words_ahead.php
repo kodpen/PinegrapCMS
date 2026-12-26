@@ -43,6 +43,8 @@ function ws_bell_words_ahead($of)
     ws_bell_words_messages($of);
     ws_bell_words_notes($of);
     ws_bell_words_task_work($of);
+    ws_bell_words_approvals($of);
+    ws_bell_words_runs($of(array('flow_finished')));
 
     $away = $of(array('stand_in_named', 'stand_in_moved'));
 
@@ -169,6 +171,106 @@ function ws_bell_words_mail($of)
     $items = ws_rows_ahead_read('mail_held', "SELECT m.id, i.subject, i.box_id FROM ws_messages m INNER JOIN ws_mail_items i ON i.id = m.sender_id",
         'm.id', array_column($of(array('mail_held')), 'message_id'), " AND m.sender_kind = 'mail'");
     ws_rows_ahead_read('mail_box', "SELECT * FROM ws_mail_boxes", 'id', array_column($items, 'box_id'));
+}
+
+/**
+ * The approvals the lines name, read already: every answer to them, the boxes
+ * of flows that wait on the open ones, and who outside the team had answered
+ * when a line was written (approvals.php).
+ *
+ * @param callable $of
+ */
+function ws_bell_words_approvals($of)
+{
+    $told = array();
+    $open = array();
+    $answered = array();
+
+    foreach ($of(array('approval_requested', 'approval_reminder', 'approval_decided', 'approval_answered')) as $row) {
+        $approval = ws_row_ahead('approval', $row['message_id']);
+
+        if (!is_array($approval)) {
+            continue;
+        }
+
+        if ((string) $row['kind'] === 'approval_answered') {
+            $answered[(int) $row['id']] = "SELECT " . (int) $row['id'] . " AS line_id, g.name, g.decision FROM ws_approval_guests g
+                WHERE g.approval_id = '" . (int) $approval['id'] . "' AND g.decision <> 'pending' AND g.decided_at <= '" . (int) $row['created_at'] . "'
+                ORDER BY g.decided_at DESC, g.id DESC LIMIT 1";
+            continue;
+        }
+
+        $told[(int) $approval['id']] = (int) $approval['closed_by'];
+
+        if (((int) $approval['closed_at'] <= 0) && ((string) $row['kind'] !== 'approval_decided')) {
+            $open[(int) $approval['id']] = (int) $approval['channel_id'];
+        }
+    }
+
+    if ($answered && function_exists('ws_approval_guests_ready') && ws_approval_guests_ready()) {
+        ws_rows_ahead_keep('approval_answered', array_keys($answered), array_column(ws_bell_words_union($answered), null, 'line_id'));
+    }
+
+    if ($told) {
+        $answers = ws_approval_answer_rows(array_keys($told));
+        ws_rows_ahead_keep('approval_answers', array_keys($told), $answers, array());
+        ws_people(array_merge(array_values($told), $answers ? array_column(array_merge(...array_values($answers)), 'user_id') : array()));
+    }
+
+    if (!$open) {
+        return;
+    }
+
+    ws_rows_ahead_keep('approval_waits', array_keys($open), ws_approval_waits(array_keys($open)), array());
+
+    // Whether the request is in an earlier version of its conversation.
+    $rooms = ws_rows_ahead_ids($open);
+
+    if ($rooms && function_exists('ws_eras_ready') && ws_eras_ready()) {
+        ws_rows_ahead_keep('channel_floor', $rooms,
+            array_column((array) db_items("SELECT id, era_floor FROM ws_channels WHERE id IN (" . implode(',', $rooms) . ")"), 'era_floor', 'id'), 0);
+    }
+}
+
+/**
+ * What decides whether a run that failed may be tried again: the run, its
+ * flow and the box that failed last (ws_bell_act()). Of what a run knows only
+ * the two values the decision asks for are kept.
+ *
+ * @param array[] $rows ws_inbox rows of flow_finished
+ */
+function ws_bell_words_runs($rows)
+{
+    $failed = array();
+
+    foreach ($rows as $row) {
+        $run = ws_row_ahead('flow_run', $row['id']);
+
+        if (is_array($run) && (ws_bell_act_kind('flow_finished', (string) $run['status']) !== '')) {
+            $failed[] = (int) $run['id'];
+        }
+    }
+
+    $failed = ws_rows_ahead_ids($failed);
+
+    if (!$failed) {
+        return;
+    }
+
+    $runs = array();
+
+    foreach (array_chunk($failed, WS_BELL_WORDS_PARTS) as $some) {
+        foreach ((array) db_items("SELECT id, flow_id, status, started_by, actor_id, context FROM ws_flow_runs WHERE id IN (" . implode(',', $some) . ")") as $run) {
+            $run['context'] = json_encode(array_intersect_key(ws_flow_run_context($run), array('channel_id' => 1, 'erased' => 1)));
+            $runs[(int) $run['id']] = $run;
+        }
+    }
+
+    ws_rows_ahead_keep('flow_run_brief', $failed, $runs);
+    ws_rows_ahead_read('flow_brief', "SELECT id, owner_id, channel_id, status FROM ws_flows", 'id', array_column($runs, 'flow_id'));
+    ws_rows_ahead_keep('flow_run_failed', $failed, array_column((array) db_items("SELECT s.run_id, s.node_id FROM ws_flow_run_steps s
+        INNER JOIN (SELECT MAX(id) AS id FROM ws_flow_run_steps
+            WHERE run_id IN (" . implode(',', $failed) . ") AND status = 'failed' GROUP BY run_id) AS newest ON newest.id = s.id"), null, 'run_id'));
 }
 
 /**

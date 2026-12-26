@@ -44,6 +44,7 @@ $bell = array();
 $anonymised = array();
 class db { public static $con = null; }
 function affected() { global $affected; return $affected; }
+function ws_row_ahead($kind, $id) { return false; }
 function inserted() { global $pdo; return (int) $pdo->lastInsertId(); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function lang($text)

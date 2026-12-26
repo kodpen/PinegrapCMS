@@ -201,7 +201,7 @@ function pg_settings_categories()
             ),
             'keywords' => array(
                 'pgset-analytics' => pg_settings_keywords(lang('visitor, analytics, tracking code, tracking, statistics, google analytics, paid')),
-                'pgset-retention' => pg_settings_keywords(lang('retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log')),
+                'pgset-retention' => pg_settings_keywords(lang('retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log, recycle bin, trash, deleted items')),
                 'pgset-cookies'   => pg_settings_keywords(lang('cookie, cookies, consent, gdpr, kvkk, privacy, cookie policy, banner, notice')),
                 'pgset-interest-score' => pg_settings_keywords(lang('interest score, lead score, hot contacts, lead, scoring, pricing page, half-life')),
                 'pgset-location-database' => pg_settings_keywords(lang('location database, location, country, geo, geolocation, geo ip, ip geolocation, db-ip, geoblocking, visitor location')),
@@ -1402,6 +1402,7 @@ function pg_settings_legacy_anchors()
         'visitor_retention_days' => array('privacy', 'pgset-retention'),
         'visitor_ip_days'  => array('privacy',    'pgset-retention'),
         'visitor_summary'  => array('privacy',    'pgset-retention'),
+        'recycle_retention_days' => array('privacy', 'pgset-retention'),
         // The location database's button left Countries and Automatic
         // Language Redirect for a row of its own.
         'geo_db_refresh'   => array('privacy',    'pgset-location-database'),

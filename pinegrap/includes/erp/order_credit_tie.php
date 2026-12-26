@@ -23,6 +23,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 // How many receipts the order card offers at most.
 if (!defined('ERP_ORDER_CREDIT_TIE_OFFERED')) {
     define('ERP_ORDER_CREDIT_TIE_OFFERED', 5);
@@ -157,8 +159,7 @@ function erp_order_credit_untied($order_id)
         WHERE c.account_id = '" . $account_id . "' AND c.direction = 'in' AND c.doc_type = 'collection' AND c.order_id = 0
           AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)
           AND NOT EXISTS (SELECT 1 FROM erp_account_transactions t
-              INNER JOIN erp_settlements s ON s.account_txn_id = t.id
-              WHERE t.doc_type = 'collection' AND t.doc_id = c.id)" . $no_deposit . "
+              WHERE t.doc_type = 'collection' AND t.doc_id = c.id AND " . pg_erp_settled_sql('e.account_txn_id = t.id') . " <> 0)" . $no_deposit . "
         ORDER BY c.doc_date DESC, c.id DESC LIMIT 200");
 
     $receipts = array_filter(erp_order_credit_fitting($receipts, $missing, $gap, $document['currency'], $rate), function ($receipt) {

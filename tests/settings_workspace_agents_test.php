@@ -86,6 +86,8 @@ function test_settings_workspace_agents_form_shows_the_kind_fields()
 
 	// The kind first; an application's and a model's fields hang on it.
 	pg_assert_true(strpos($form, "\$field('kind', lang('Kind')") < strpos($form, "\$field('handle',"), 'Kind first');
+	pg_assert_true(strpos($form, "\$field('provider',") < strpos($form, "\$field('model',"), 'the provider before its model');
+	pg_assert_contains('$agent ? $sections : array_reverse($sections)', $form, 'a new one starts from how it is reached');
 	pg_assert_contains("\$when_kind('app')", $form, 'an application\'s fields');
 	pg_assert_contains("\$when_kind('model')", $form, 'a model\'s fields');
 	pg_assert_contains("'door_kind=push', \$push)", $form, 'the push address and token only for a push door');
@@ -121,7 +123,7 @@ function test_settings_workspace_agents_save_module()
 	pg_assert_contains("post_value('ws_agent_save')", $save, 'the drawer\'s save');
 	pg_assert_contains("\$liveform->mark_error('ws_agent[' . \$ws_agent_id . '][' .", $save, 'a refusal is marked on the drawer\'s field');
 	pg_assert_true(strpos($save, '$ws_agent = ws_agents_settings_check(') < strpos($save, '$ws_refused = ws_claude_settings_save('), 'the agent is checked before anything is written');
-	pg_assert_true(strpos($save, '    ws_digest_save($ws_digest);') < strpos($save, '    ws_agents_settings_write($ws_viewer, $ws_agent);'), 'and written with the rest');
+	pg_assert_true(strpos($save, '    ws_digest_save($ws_digest);') < strpos($save, '    $ws_saved_id = ws_agents_settings_write($ws_viewer, $ws_agent);'), 'and written with the rest');
 
 	foreach (array('agent_delete', 'agent_request_cancel', 'agent_request_retry', 'agent_request_knock') as $action) {
 		pg_assert_contains("'" . $action . "'", $save, $action . ' read back');
