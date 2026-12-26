@@ -115,7 +115,7 @@ function ws_ai_store_kinds()
             ),
             'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'reference', 'goods'),
             'ask_always' => true,
-            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), without_goods (note; a request, or an approved return with nothing sent yet, whose goods the shop does not want back: they arrived dead or broken, say; it is approved, the customer is told that nothing has to be sent back, and it can be refunded at once; it counts for every line), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units"; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return, or an approved one whose without_goods is true: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, without_goods, rejected and refunded',
+            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), without_goods (note; a request, or an approved return with nothing sent yet, whose goods the shop does not want back: they arrived dead or broken, say; it is approved, the customer is told that nothing has to be sent back, and it can be refunded at once; it counts for every line), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units kept=units the buyer kept", kept left out when it is none, fit left out for a product whose stock is not tracked; left out, no stock moves; also on a closed return with shipped_at and no received_at whose parcel arrived after all), not_sent (such a closed return whose customer sent nothing: it stays closed and its goods can be returned again), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return, or an approved one whose without_goods is true: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, without_goods, rejected and refunded',
         );
     }
 
@@ -627,7 +627,7 @@ function ws_ai_store_return_options($to, $values, $suggested, $codes)
 
 /**
  * The goods of a return as the model gives them, one entry a line ("12 fit=2
- * into=1 unfit_into=3 reason=cracked") or a product of a set ("12/40 fit=1"),
+ * into=1 unfit_into=3 reason=cracked") or a product of a set ("12/40 fit=1 kept=1"),
  * as pg_return_stock_check() takes them. Pure.
  *
  * @param mixed $lines list of strings, as ws_change_value() made them
@@ -638,27 +638,41 @@ function ws_ai_store_return_goods($lines)
     $said = array();
 
     foreach ((array) $lines as $line) {
-        if (!preg_match('~^(\d{1,10})(?:/(\d{1,10}))? fit=(\d{1,10})(?: into=(\d{1,10}))?(?: unfit_into=(\d{1,10}))?(?: reason=(.+))?$~u', trim((string) $line), $match)) {
+        if (!preg_match('~^(\d{1,10})(?:/(\d{1,10}))?(?: fit=(\d{1,10}))?(?: kept=(\d{1,10}))?(?: into=(\d{1,10}))?(?: unfit_into=(\d{1,10}))?(?: reason=(.+))?$~u', trim((string) $line), $match)) {
             return null;
         }
 
         $id = (int) $match[1];
-        $part = (int) $match[2];
-        $entry = $said[$id] ?? array('fit_quantity' => null, 'parts' => array(), 'location' => 0, 'unfit_location' => 0, 'reason' => '');
+        $part = (int) ($match[2] ?? 0);
+        $fit = $match[3] ?? '';
+        $kept = $match[4] ?? '';
 
-        if (($part > 0) ? isset($entry['parts'][$part]) : isset($said[$id])) {
+        // Only a product of a set is kept, or named without its fit units.
+        if (($part > 0) ? (($fit === '') && ($kept === '')) : (($fit === '') || ($kept !== ''))) {
             return null;
         }
 
-        if ($part > 0) {
-            $entry['parts'][$part] = (int) $match[3];
-        } else {
-            $entry['fit_quantity'] = (int) $match[3];
+        $entry = $said[$id] ?? array('fit_quantity' => null, 'parts' => array(), 'location' => 0, 'unfit_location' => 0, 'reason' => '');
+
+        if (($part > 0) ? (isset($entry['parts'][$part]) || isset($entry['kept'][$part])) : isset($said[$id])) {
+            return null;
         }
 
-        $entry['location'] = (int) ($match[4] ?? 0) ?: $entry['location'];
-        $entry['unfit_location'] = (int) ($match[5] ?? 0) ?: $entry['unfit_location'];
-        $entry['reason'] = (($match[6] ?? '') !== '') ? (string) $match[6] : $entry['reason'];
+        if ($kept !== '') {
+            $entry['kept'][$part] = (int) $kept;
+        }
+
+        if ($fit !== '') {
+            if ($part > 0) {
+                $entry['parts'][$part] = (int) $fit;
+            } else {
+                $entry['fit_quantity'] = (int) $fit;
+            }
+        }
+
+        $entry['location'] = (int) ($match[5] ?? 0) ?: $entry['location'];
+        $entry['unfit_location'] = (int) ($match[6] ?? 0) ?: $entry['unfit_location'];
+        $entry['reason'] = (($match[7] ?? '') !== '') ? (string) $match[7] : $entry['reason'];
         $said[$id] = $entry;
     }
 
@@ -687,14 +701,18 @@ function ws_ai_store_return_goods_text($lines, $return_id)
     $texts = pg_return_stock_texts($plan['changes'], false);
 
     foreach ($plan['targets'] as $id => $target) {
-        if ($target['unfit_location'] === 0) {
-            foreach ($target['parts'] as $product_id => $units) {
-                $part = $plan['lines'][$id]['parts'][$product_id];
+        $kept = $target['kept'] ?? array();
 
-                if ($units < $part['units']) {
-                    $texts[] = $part['name'] . ': ' . lang(array('string' => '{var:1} not fit for sale, in no stock', 'vars' => array($part['units'] - $units)))
-                        . (($target['reason'] !== '') ? ' (' . $target['reason'] . ')' : '');
-                }
+        foreach ($plan['lines'][$id]['parts'] as $product_id => $part) {
+            if (!empty($kept[$product_id])) {
+                $texts[] = $part['name'] . ': ' . lang(array('string' => '{var:1} kept by the buyer', 'vars' => array($kept[$product_id])));
+            }
+
+            $unfit = isset($target['parts'][$product_id]) ? $part['units'] - $target['parts'][$product_id] - ($kept[$product_id] ?? 0) : 0;
+
+            if (($target['unfit_location'] === 0) && ($unfit > 0)) {
+                $texts[] = $part['name'] . ': ' . lang(array('string' => '{var:1} not fit for sale, in no stock', 'vars' => array($unfit)))
+                    . (($target['reason'] !== '') ? ' (' . $target['reason'] . ')' : '');
             }
         }
     }

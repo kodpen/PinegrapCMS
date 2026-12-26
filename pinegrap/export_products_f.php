@@ -178,6 +178,11 @@ function pg_products_export_columns()
         $columns[] = array('heading' => 'proof_required', 'column' => 'proof_required', 'kind' => 'raw');
     }
 
+    // Why it has no right of withdrawal, empty for one that has it.
+    if (pg_schema_has('products', 'withdrawal_exempt')) {
+        $columns[] = array('heading' => 'withdrawal_exempt', 'column' => 'withdrawal_exempt', 'kind' => 'raw');
+    }
+
     $labels = array(
         1 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL,
         2 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL,
