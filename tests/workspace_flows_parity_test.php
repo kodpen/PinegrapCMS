@@ -1166,6 +1166,11 @@ function workspace_flows_parity_record_types()
 		return trim($kind, " '");
 	}, explode(',', $list[1])) : array();
 
+	// The columns dropped: one in_array() list over the field's column.
+	$unread = preg_match('/in_array\(\$field\[3\] \?\? \'\', array\(([^)]*)\)/', $source, $list) ? array_map(function ($column) {
+		return trim($column, " '");
+	}, explode(',', $list[1])) : array();
+
 	if (($flow !== 'foreach if continue return return') || ($writes !== array('$out =', '$out[$type] =', "\$out['task'] =")) || empty($dropped)) {
 		throw new RuntimeException('ws_scheduled_record_types() is no longer the loop workspace_flows_parity_record_types() models (control flow "' . $flow . '", writes ' . implode(', ', $writes) . '): teach the reader what it does now.');
 	}
@@ -1181,7 +1186,7 @@ function workspace_flows_parity_record_types()
 		$out[$type] = array();
 
 		foreach ($info['fields'] as $name => $field) {
-			if (!in_array($field[0], $dropped, true)) {
+			if (!in_array($field[0], $dropped, true) && !in_array($field[3] ?? '', $unread, true)) {
 				$out[$type][$name] = $field;
 			}
 		}
@@ -2444,6 +2449,7 @@ function workspace_flows_parity_table()
 			array(array('order.cancel_booking'), 3, 'change box: whether the booking an order is the deposit of is cancelled with it (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
 			array(array('form.remove_sender'), 'form', 'no step takes it (ws_scheduled_action_input() leaves it out): whether the account that sent a record goes on seeing it is asked of the person who changes the address'),
+			array(array('order.staff_note'), 'form', 'no step takes it (ws_scheduled_action_input() leaves it out) and no condition reads it: the staff\'s own words, which a run would write over unread'),
 			array(array('product_group.images'), 3, 'change box: a product group\'s pictures, a list written whole (no condition reads it)'),
 			array(array('product.stock_by_location', 'product.shelf', 'product.bundle_items'), 3, 'change box: a product\'s stock and shelves by location and a bundle\'s products, sets of values (no condition reads them)'),
 			array(array('product.images', 'product.options', 'product.market_prices', 'product.zone_ids'), 3, 'change box: a product\'s pictures, options, prices by market and shipping zones, sets of values written whole (no condition reads them)'),

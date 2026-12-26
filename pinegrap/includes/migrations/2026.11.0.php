@@ -414,6 +414,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_booking_resources();      // 11.0.425
 	upgrade_2026_11_0_file_version_artifact();  // 11.0.426
 	upgrade_2026_11_0_ai_change_chains();       // 11.0.427
+	upgrade_2026_11_0_order_staff_note();       // 11.0.430
 
 }
 
@@ -15310,5 +15311,18 @@ function upgrade_2026_11_0_ai_change_chains() {
 	install_add_index('ws_ai_changes', 'idx_chain', "INDEX idx_chain (chain_id)");
 
 	install_note(lang('The changes an assistant proposes can belong together in one chain, in order. No record is changed.'));
+
+}
+
+// 11.0.430 - orders.staff_note, what the staff write on an order for each
+// other; no buyer reads it. orders.return_paid, what a return paid on the order
+// it is exchanged for, in minor units. Both in one ALTER: where the server
+// cannot add them in place, the orders are copied once.
+function upgrade_2026_11_0_order_staff_note() {
+
+	install_add_columns('orders', array(
+		'staff_note'  => "TEXT NULL",
+		'return_paid' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	));
 
 }

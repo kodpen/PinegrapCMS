@@ -10,6 +10,7 @@ description: Tables and columns 2026.11.0 adds in one PR (#21213) before the job
 | table `calendar_event_products`; `calendar_events.reservations_close_minutes` | polls 503, 508 | #20779 |
 | table `email_confirmations` | poll 527 | #20801 |
 | `order_returns.exchange_order_id`; `orders.follows_order_id` (indexed), `follows_kind` | poll 496 | the next steps of `plans/order-exchanges.md` |
+| `orders.return_paid` (minor units, 0) | poll 576 | the exchange's second half (`plans/order-exchanges.md`) |
 | `orders.key_code` | poll 530 | #20851 |
 | table `erp_invoice_tax_parts` | poll 540 | #20906 |
 | `order_items.tax_reason` | poll 545 | #21157 |

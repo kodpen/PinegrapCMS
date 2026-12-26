@@ -321,6 +321,8 @@ function ws_change_types()
                 'status' => array('enum', array('incomplete', 'complete', 'exported', 'cancelled'), lang('Status'), 'status'),
                 // The buyer's note, kept as the checkout keeps it.
                 'notes'  => array('long', 1000, lang('Buyer\'s note'), 'notes', 'order_note'),
+                // The staff's own, which no buyer reads (order_staff_note.php).
+                'staff_note' => array('long', 2000, lang('Staff note'), 'staff_note', 'order_note'),
                 // Goes with a cancellation; the order keeps it, nothing is
                 // compared against it.
                 'cancellation_reason' => array('long', 500, lang('Reason for cancelling'), ''),
@@ -1104,7 +1106,7 @@ function ws_change_value($field, $value)
             if (($field[4] ?? '') === 'order_note') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
-                return pg_order_note_text($value);
+                return pg_order_note_text($value, (int) $field[1]);
             }
 
             return trim(mb_substr(str_replace("\r\n", "\n", (string) $value), 0, (int) $field[1]));
@@ -6951,7 +6953,7 @@ function ws_change_write_order($viewer, $action, $record, $values)
 
     $set = array();
 
-    foreach (array('notes', 'po_number', 'custom_field_1', 'custom_field_2') as $name) {
+    foreach (array('notes', 'staff_note', 'po_number', 'custom_field_1', 'custom_field_2') as $name) {
         if (array_key_exists($name, $values)) {
             $set[] = $name . " = '" . e($values[$name]) . "'";
         }
