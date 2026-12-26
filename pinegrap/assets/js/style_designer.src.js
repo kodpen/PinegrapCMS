@@ -56191,15 +56191,42 @@ const StyleDesigner = (function () {
             + '</div>';
     }
 
-    // The attribute filters (pg_catalog_attribute_filters_html()); `query`
-    // gives the query string of an attribute's parameter and value.
+    // One attribute of the filter drawn by its kind
+    // (pg_catalog_choice_filter_html()): links that are radios of one group.
     /* @pg-site-output */
-    function _sdCatalogAttrFiltersHtml(attrs, picked, style, query, widgetId) {
+    function _sdCatalogChoiceFilterHtml(def, act, look, query) {
+        var name = '', title = String(def.attr_label);
+        var link = function (kind, label, option, value, on) {
+            return _sdVariantOptionLabel(kind, label, option, '', '')
+                .replace(/^<label class="([^"]*)" for=""/, '<a class="$1" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" href="?' + esc(query(value)).replace(/\$/g, '$$$$') + '"')
+                .replace(/<\/label>$/, '</a>');
+        };
+        var links = link('button', _sdT('All'), {}, '', act === 0);
+        (def.options || []).forEach(function (o) {
+            var oid = parseInt(o.option_id, 10) || 0;
+            if (oid === act) name = String(o.option_label);
+            links += link(look.kind, String(o.option_label), (look.options || {})[oid] || {}, oid, oid === act);
+        });
+        return '<div class="small fw-semibold mb-1">' + esc(title)
+            + (name === '' ? '' : '<span class="pg-attr-chosen' + (/:\s*$/.test(title) ? '' : ' pg-attr-colon') + '">' + esc(name) + '</span>') + '</div>'
+            + '<div class="pg-attr-options" role="radiogroup" aria-label="' + esc(title) + '">' + links + '</div>';
+    }
+
+    // The attribute filters (pg_catalog_attribute_filters_html()); `query`
+    // gives the query string of an attribute's parameter and value; `looks`
+    // are those drawn by their kind (_sdVariantAttrLooks()).
+    /* @pg-site-output */
+    function _sdCatalogAttrFiltersHtml(attrs, picked, style, query, widgetId, looks) {
         var out = '<div class="pg-sw-attr-filters mb-3">';
         Object.keys(attrs || {}).forEach(function (aid) {
             var def = attrs[aid], pk = 'pg_attr_' + aid;
             var act = (picked && picked[aid] != null) ? (parseInt(picked[aid], 10) || 0) : 0;
-            out += '<div class="pg-sw-attr-group mb-2"><div class="small fw-semibold mb-1">' + esc(String(def.attr_label)) + '</div>';
+            out += '<div class="pg-sw-attr-group mb-2">';
+            if (looks && looks[aid]) {
+                out += _sdCatalogChoiceFilterHtml(def, act, looks[aid], function (v) { return query(pk, v); }) + '</div>';
+                return;
+            }
+            out += '<div class="small fw-semibold mb-1">' + esc(String(def.attr_label)) + '</div>';
             if (style === 'buttons') {
                 out += '<div class="d-flex flex-wrap gap-1">'
                     + '<a href="?' + esc(query(pk, '')) + '" class="btn btn-sm ' + (act === 0 ? 'btn-secondary' : 'btn-outline-secondary') + '">' + esc(_sdT('All')) + '</a>';
@@ -56249,8 +56276,8 @@ const StyleDesigner = (function () {
     function _sdCatalogSectionHtml(section, cfg) {
         var c = cfg || {};
         var attrs = function () {
-            return c.show_attribute_filters ? _sdCatalogAttrFiltersHtml(SD_CATALOG_FILTER_ATTRS, SD_CATALOG_FILTER_PICKED,
-                c.attribute_filter_style === 'buttons' ? 'buttons' : 'checkboxes', _sdCatalogSampleQuery, 0) : '';
+            return c.show_attribute_filters ? _sdVariantAttrStyles() + _sdCatalogAttrFiltersHtml(SD_CATALOG_FILTER_ATTRS, SD_CATALOG_FILTER_PICKED,
+                c.attribute_filter_style === 'buttons' ? 'buttons' : 'checkboxes', _sdCatalogSampleQuery, 0, _sdVariantAttrLooks()) : '';
         };
         if (section === 'group_tree') {
             return (c.group_navigation === 'none') ? '' : _sdCatalogGroupTreeHtml(SD_CATALOG_GROUPS_SAMPLE, SD_CATALOG_ACTIVE_GROUP, 0);

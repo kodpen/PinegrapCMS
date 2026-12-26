@@ -375,15 +375,20 @@ function pg_catalog_stock_filter_html($widget_id, $active, $link_query)
  * @param string   $attr_filter_style 'buttons' or 'checkboxes'
  * @param callable $query function ($param, $value): the query string (unescaped)
  * @param int      $widget_id for the boxes' ids
+ * @param array    $looks attr id => kind, options, for those drawn by their kind (catalog_list_choice.php)
  * @return string
  */
-function pg_catalog_attribute_filters_html($available_attrs, $active_attr_filters, $attr_filter_style, $query, $widget_id)
+function pg_catalog_attribute_filters_html($available_attrs, $active_attr_filters, $attr_filter_style, $query, $widget_id, $looks = array())
 {
     $_afout = '<div class="pg-sw-attr-filters mb-3">';
     foreach ($available_attrs as $_afaid => $_afdef) {
         $_afpk  = 'pg_attr_' . $_afaid;
         $_afact = isset($active_attr_filters[$_afaid]) ? (int)$active_attr_filters[$_afaid] : 0;
         $_afout .= '<div class="pg-sw-attr-group mb-2">';
+        if (isset($looks[$_afaid])) {
+            $_afout .= pg_catalog_choice_filter_html($_afaid, $_afdef, $_afact, $looks[$_afaid], $query) . '</div>';
+            continue;
+        }
         $_afout .= '<div class="small fw-semibold mb-1">' . h($_afdef['attr_label']) . '</div>';
         if ($attr_filter_style === 'buttons') {
             // Button group: "All" clears the param, each option sets it.
@@ -2611,6 +2616,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $detail_url_prefix = $base_path . encode_url_path($detail_page_name) . '/';
     }
 
+    // The choices drawn by their attribute's kind; null in a shop without one.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_list_choice.php');
+    $_pg_choice = pg_catalog_choice_open($detail_url_prefix, $base_path, $active_attr_filters);
+
     // Resolve the active group's name once (used for __category_name when
     // a group filter is in effect — including drill-down's URL-driven group).
     // When no group context, we look it up per-product in the batch step below.
@@ -3124,6 +3133,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         // Using both widget_id and product's DB id as suffix prevents collisions
         // across multiple instances of the same widget on the same page.
         $rendered = pg_sw_uniquify_row_ids($rendered, $widget_id, $pid);
+        if ($_pg_choice) $rendered = pg_catalog_choice_card($_pg_choice, $rendered, 'product', $pid, $image_url);
 
         // Strip Sepete Ekle button + form wrap when the row should NOT
         // accept add-to-cart actions. Two cases:
@@ -3375,7 +3385,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             $attribute_filters_html = pg_catalog_attribute_filters_html($available_attrs, $active_attr_filters, $attr_filter_style,
                 function ($param, $value) use ($page_param) {
                     return _pg_sw_build_query($param, $value, $page_param, '');
-                }, $widget_id);
+                }, $widget_id, $_pg_choice ? pg_catalog_choice_filter_looks($available_attrs) : array());
         }
     }
 
@@ -3529,6 +3539,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
         $_pg_subtree = $children ? _pg_catalog_group_subtree_ids(array_column($children, 'id')) : array();
         $_pg_pp_rows = $_pg_subtree ? db_items(pg_catalog_card_products_sql($_pg_subtree, $extra_conditions)) : array();
         $_pg_pp_rows = is_array($_pg_pp_rows) ? $_pg_pp_rows : array();
+        if ($_pg_choice) $_pg_pp_rows = pg_catalog_choice_group_rows($_pg_choice, $children, $_pg_pp_rows);
         if ($children && $extra_conditions !== '') {
             // A filter is on (price, stock, attributes): a card stays when a
             // product somewhere under it meets all of them, so it never leads
@@ -3584,6 +3595,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                         if (!isset($_pg_prod_by_group[$_i])) continue;
                         foreach ($_pg_prod_by_group[$_i] as $_pid => $_price) $_seen[$_pid] = $_price;
                     }
+                    // The member with the color chosen in the filter, at its own price.
+                    if (isset($_pg_choice['picks'][$_root])) $_seen = array_intersect_key($_seen, array($_pg_choice['picks'][$_root]['id'] => 1));
                     $_pg_folded = pg_catalog_group_card_price($_seen, $_pg_grp_now);
                     if ($_pg_folded !== null) $_pg_grp_price[(int)$_root] = $_pg_folded + array('tax_note' => pg_tax_note_html(array_keys($_seen)));
                 }
@@ -3600,6 +3613,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                     $cg_url = $detail_url_prefix . encode_url_path((string)$cg['address_name']);
                 }
                 $cg_image_url = pg_product_picture_url($cg['image_name'] ?? '', $base_path);
+                $_pg_pick = $_pg_choice['picks'][(int)$cg['id']] ?? null;
+                if ($_pg_pick && $_pg_pick['url'] !== '') $cg_url = $_pg_pick['url'];
+                if ($_pg_pick && $_pg_pick['image'] !== '') $cg_image_url = $_pg_pick['image'];
                 // Price range for this group — single price when min == max
                 // (all products same effective price), otherwise "min - max".
                 // Empty when the group has no priceable products.
@@ -3660,7 +3676,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                     '__original_price_formatted' => ($_pg_grp_disc && $_pg_grp_orig > 0) ? pg_shown_money_text($_pg_grp_orig, $currency_symbol) : '',
                     '__has_variants'      => '1',
                     // Real product count in the subtree (was hard-coded 1/0).
-                    '__variant_count'     => $_pg_gp ? (string)(int)$_pg_gp['count'] : '0',
+                    '__variant_count'     => $_pg_gp ? (string)(int)($_pg_pick['count'] ?? $_pg_gp['count']) : '0',
                 );
                 // Adaptive link captions. A browse group EXPANDS in place; a
                 // select group and every product open the detail page. See
@@ -3710,6 +3726,7 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                 // Runs after the add-to-cart strip so that regex still sees
                 // the id it matches on.
                 $g_rendered = pg_sw_uniquify_row_ids($g_rendered, $widget_id, (int)$cg['id']);
+                if ($_pg_choice && $cg['display_type'] === 'select') $g_rendered = pg_catalog_choice_card($_pg_choice, $g_rendered, 'group', $cg['id'], $cg_image_url);
 
                 if (pg_sw_can_edit_products()) {
                     $g_rendered = pg_sw_add_edit_chip($g_rendered, pg_sw_backend_edit_url('edit_product_group.php', (int)$cg['id']), lang('Edit the product group'), 'ecommerce');
@@ -4055,6 +4072,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     // No auto-prepended messages placeholder — designer drops a Messages
     // content node inside the widget tree to control where alerts render.
     $_pg_assets = _pg_widget_layout_css_once();  // price-block + discount-hide + variant-states CSS
+    if ($_pg_choice) {
+        $body = pg_catalog_choice_draw($_pg_choice, $body);
+        $_pg_assets .= pg_catalog_choice_assets($body . $static_html);
+    }
     // A currency picker's form, after the widget (pg_sw_currency_picker()).
     $_pg_currency_form = $_pg_currencies ? pg_sw_currency_form_html($widget_id, $_pg_currencies, get_request_uri()) : '';
     if ($static_html === '') return $_pg_assets . $body . $_pg_currency_form;
