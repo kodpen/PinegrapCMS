@@ -5734,13 +5734,16 @@ function ws_handle_action($action, $request)
             // comes first as its own part; a channel's records move there.
             $parts = array();
             $terms = ws_memory_search_terms($request['search'] ?? '');
+            // While a guest reads the channel its tab leaves the general part
+            // out, and its records still move.
             $general = !ws_memory_is_general($channel, 'id') && ws_memory_brief_general($viewer, $channel);
+            $move = !ws_memory_is_general($channel, 'id') && ws_agent_channel_is($channel) && ws_memory_general_can($viewer);
 
             if ($general) {
                 $parts[] = ws_memory_panel_part('general', 0, true, false, $terms);
             }
 
-            $parts[] = ws_memory_panel_part(ws_memory_is_general($channel, 'id') ? 'general' : 'channel', $channel['id'], ws_memory_can_write($viewer, $channel), $general, $terms);
+            $parts[] = ws_memory_panel_part(ws_memory_is_general($channel, 'id') ? 'general' : 'channel', $channel['id'], ws_memory_can_write($viewer, $channel), $move, $terms);
 
             return ws_action_ok(array('parts' => $parts, 'search' => (bool) $terms));
 
@@ -5756,7 +5759,7 @@ function ws_handle_action($action, $request)
             if ((int) ($request['id'] ?? 0) > 0) {
                 $current = ws_memory_row((int) $request['id']);
 
-                if (!$current || ((int) $current['channel_id'] !== (int) $channel['id'])) {
+                if (!$current || !ws_memory_in_place($current, $channel)) {
                     return ws_action_error(lang('That memory entry could not be found.'));
                 }
             }

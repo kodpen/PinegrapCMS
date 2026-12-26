@@ -6043,6 +6043,7 @@
     "The general job tries again in a week; Split into months now tries now.": "Genel görev bir hafta sonra yeniden dener; \"Şimdi aylara böl\" hemen dener.",
     "The general job turns these profiles into flows over its next runs; the report shows here when it is done. Flows made so far: {var:1}.": "Genel görev bu profilleri sonraki çalışmalarında akışlara dönüştürür; bittiğinde rapor burada görünür. Şimdiye kadar oluşturulan akış: {var:1}.",
     "The general memory is kept by whoever may post in an agent channel.": "Genel belleği bir ajan kanalına yazabilen herkes tutar.",
+    "The general memory is written by administrators, designers and managers, and by whoever may post in an agent channel.": "Genel belleğe yöneticiler, tasarımcılar, menajerler ve bir ajan kanalına yazabilenler yazar.",
     "The general memory's entries go to the assistant whole.": "Genel belleğin kayıtları asistana bütün olarak gider.",
     "The generic CSV files load back through the import screens. The Paraşüt files are that program's own import templates, filled from their fourth row.": "Genel CSV dosyaları içe aktarma ekranlarından geri yüklenebilir. Paraşüt dosyaları o programın kendi içe aktarma şablonlarıdır; dördüncü satırdan itibaren doldurulur.",
     "The gift card changed in the meantime. Reload the list and try again.": "Hediye kartı bu arada değişti. Listeyi yenileyip yeniden deneyin.",

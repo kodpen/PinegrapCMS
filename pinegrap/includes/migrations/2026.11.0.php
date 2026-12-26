@@ -419,6 +419,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_staff_note();       // 11.0.430
 	upgrade_2026_11_0_content_date_index();     // 11.0.431
 	upgrade_2026_11_0_order_item_preorder_index(); // 11.0.432
+	upgrade_2026_11_0_ws_memory_kinds();        // 11.0.437
 
 }
 
@@ -6200,10 +6201,13 @@ function upgrade_2026_11_0_ws_agents() {
 // were all made by people and stay 'user'.
 function upgrade_2026_11_0_ws_channel_memory() {
 
-	// project: the project a record is filed under, '' none.
+	// project: the project a record is filed under, '' none. user_id: the
+	// person whose own record it is, 0 a channel's or the general memory's.
+	// written_via: the assistant that wrote it for its writer, '' none.
 	install_create_table('ws_channel_memory', "CREATE TABLE ws_channel_memory (
 		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		channel_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		user_id         INT UNSIGNED NOT NULL DEFAULT 0,
 		project         VARCHAR(80) NOT NULL DEFAULT '',
 		title           VARCHAR(150) NOT NULL DEFAULT '',
 		text            TEXT NULL,
@@ -6214,11 +6218,13 @@ function upgrade_2026_11_0_ws_channel_memory() {
 		author_id       INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_by_kind ENUM('user','app') NOT NULL DEFAULT 'user',
 		updated_by_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		written_via     VARCHAR(16) NOT NULL DEFAULT '',
 		created_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_channel (channel_id, pinned, updated_at),
-		KEY idx_expires (expires_at)
+		KEY idx_expires (expires_at),
+		KEY idx_user (user_id, pinned, updated_at)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_add_column('ws_messages', 'marked_by_kind', "ENUM('user','app') NOT NULL DEFAULT 'user' AFTER marked_by");
@@ -15536,5 +15542,43 @@ function upgrade_2026_11_0_order_item_preorder_index() {
 	install_add_index('order_items', 'idx_preorder_date', 'INDEX idx_preorder_date (preorder_date)');
 
 	install_note(lang('The order lines sold on pre-order are read through an index of their own. No record is changed.'));
+
+}
+
+// 11.0.437 - The three kinds of memory (includes/workspace/channel_memory.php).
+//
+// ws_channel_memory.user_id: the person whose own record it is, in no channel
+// and read by nobody else; 0 a channel's record or, with channel_id 0, the
+// general memory's. written_via: the assistant that wrote the record for its
+// writer (pinegrap_ai, claude, model), '' when they wrote it themselves. The
+// table's creating step holds both; here they reach a database that ran it
+// before. ws_profiles.assistant_memory: whether assistants use the person's
+// own memory, on for everybody at the start. Every stored record stays as it
+// is, a channel's or the general memory's.
+function upgrade_2026_11_0_ws_memory_kinds() {
+
+	if (install_table_exists('ws_channel_memory')) {
+
+		install_add_column('ws_channel_memory', 'user_id', "INT UNSIGNED NOT NULL DEFAULT 0 AFTER channel_id");
+		install_add_column('ws_channel_memory', 'written_via', "VARCHAR(16) NOT NULL DEFAULT '' AFTER updated_by_id");
+		install_add_index('ws_channel_memory', 'idx_user', 'KEY idx_user (user_id, pinned, updated_at)');
+
+	} else {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'ws_channel_memory')));
+
+	}
+
+	if (install_table_exists('ws_profiles')) {
+
+		install_add_column('ws_profiles', 'assistant_memory', "TINYINT UNSIGNED NOT NULL DEFAULT 1");
+
+	} else {
+
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'ws_profiles')));
+
+	}
+
+	install_note(lang('Workspace: a person can have a memory of their own that only they and the assistants working for them read. The stored records stay in their channels and in the general memory.'));
 
 }

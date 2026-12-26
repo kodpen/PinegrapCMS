@@ -328,6 +328,13 @@ function ws_api_memory_or_404($viewer, $id)
 
     $row = ws_memory_row($id);
 
+    // A person's own record is on none of these routes, not even for its
+    // owner's application: their permissions were given for the channels'
+    // and the general memory.
+    if ($row && (ws_memory_kind($row) === 'person')) {
+        api_fail_not_found(lang('Memory entry'));
+    }
+
     if ($row && ws_memory_is_general($row)) {
         if (!ws_api_memory_general_can($viewer)) {
             api_fail_not_found(lang('Memory entry'));
