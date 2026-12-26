@@ -124,7 +124,6 @@ function pg_withdrawal_list_rows(array $records)
 {
     $pieces = array();
     $rows = array();
-    $today = date('Y-m-d');
 
     foreach ($records ? (array) db_items("SELECT withdrawal_id, order_item_id, quantity FROM order_withdrawal_items WHERE withdrawal_id IN (" . implode(',', array_map('intval', array_column($records, 'id'))) . ") ORDER BY id") : array() as $row) {
         $pieces[(int) $row['withdrawal_id']][(int) $row['order_item_id']] = (int) $row['quantity'];
@@ -133,29 +132,55 @@ function pg_withdrawal_list_rows(array $records)
     $names = pg_withdrawal_line_names(array_keys(array_replace(array(), ...array_values($pieces))));
 
     foreach ($records as $row) {
-        $id = (int) $row['id'];
-        $status = (string) $row['status'];
-        $lines = $pieces[$id] ?? array();
-        $due = pg_withdrawal_money_due($row['submitted_at']);
-        $waits = ($status === 'received');
-        $email = pg_privacy_shown_address($row['email'], 'words');
-
-        $rows[] = array(
-            'id' => $id,
-            'cells' => array(
-                'order' => pg_list_cell('<a href="view_withdrawal.php?id=' . $id . '" data-pg-open>' . h($row['order_number']) . '</a>'),
-                'buyer' => pg_list_cell(h($row['name']) . (($email !== '') ? '<div class="small fg-secondary text-break">' . h($email) . '</div>' : '')),
-                'stated' => pg_list_cell_export(pg_list_cell(h(pg_return_time_text($row['submitted_at']))), 'datetime', (int) $row['submitted_at'] ?: null),
-                'lines' => pg_list_cell(h(((int) $row['whole'] === 1) ? lang('The whole order') : lang(array('string' => '{var:1} item(s)', 'vars' => array(array_sum($lines)))))
-                    . '<div class="small fg-secondary text-wrap">' . h(implode(', ', pg_withdrawal_lines_text($lines, $names))) . '</div>'),
-                'status' => pg_list_cell(pg_withdrawal_status_pill($status)
-                    . ($waits ? '<div class="small text-wrap ' . ((strcmp($today, $due) > 0) ? 'fg-danger' : 'fg-secondary') . '">' . h(lang(array('string' => 'Money due by {var:1}', 'vars' => array(pg_return_day_text($due))))) . '</div>' : '')
-                    . (((int) $row['receipt_sent_at'] === 0) ? '<div class="small fg-secondary text-wrap">' . h(lang('Receipt not sent yet')) . '</div>' : '')),
-            ),
-        );
+        $rows[] = array('id' => (int) $row['id'], 'cells' => pg_withdrawal_list_cells($row, $pieces[(int) $row['id']] ?? array(), $names, date('Y-m-d')));
     }
 
     return $rows;
+}
+
+/**
+ * The cells of a row. Pure but for lang().
+ *
+ * @param array  $row   an order_withdrawals row with order_number
+ * @param array  $lines order line id => pieces
+ * @param array  $names pg_withdrawal_line_names()
+ * @param string $today Y-m-d
+ * @return array column key => pg_list_cell()
+ */
+function pg_withdrawal_list_cells(array $row, array $lines, array $names, $today)
+{
+    $id = (int) $row['id'];
+    $status = (string) $row['status'];
+    $due = pg_withdrawal_money_due($row['submitted_at']);
+    $waits = ($status === 'received');
+    $email = pg_privacy_shown_address($row['email'], 'words');
+
+    return array(
+        'order' => pg_list_cell('<a href="view_withdrawal.php?id=' . $id . '" data-pg-open>' . h($row['order_number']) . '</a>'),
+        'buyer' => pg_list_cell(h($row['name']) . (($email !== '') ? '<div class="small fg-secondary text-break">' . h($email) . '</div>' : '')),
+        'stated' => pg_list_cell_export(pg_list_cell(h(pg_return_time_text($row['submitted_at']))), 'datetime', (int) $row['submitted_at'] ?: null),
+        'lines' => pg_list_cell(h(((int) $row['whole'] === 1) ? lang('The whole order') : lang(array('string' => '{var:1} item(s)', 'vars' => array(array_sum($lines)))))
+            . '<div class="small fg-secondary text-wrap">' . h(implode(', ', pg_withdrawal_lines_text($lines, $names))) . '</div>'),
+        'status' => pg_list_cell(pg_withdrawal_status_pill($status)
+            . ($waits ? '<div class="small text-wrap ' . ((strcmp($today, $due) > 0) ? 'fg-danger' : 'fg-secondary') . '">' . h(lang(array('string' => 'Money due by {var:1}', 'vars' => array(pg_return_day_text($due))))) . '</div>' : '')
+            . (((int) $row['receipt_sent_at'] === 0) ? '<div class="small fg-secondary text-wrap">' . h(lang('Receipt not sent yet')) . '</div>' : '')),
+    );
+}
+
+/**
+ * The list's columns.
+ *
+ * @return array key => spec, as pg_list_table_columns() takes them
+ */
+function pg_withdrawal_list_columns()
+{
+    return array(
+        'order' => array('heading' => lang('Order Number'), 'sort' => 'order_withdrawals.order_id'),
+        'buyer' => array('heading' => lang('Buyer'), 'sort' => 'order_withdrawals.name', 'card' => true),
+        'stated' => array('heading' => lang('Stated on'), 'kind' => 'date', 'sort' => 'order_withdrawals.submitted_at', 'card' => true),
+        'lines' => array('heading' => lang('Items'), 'sortable' => false),
+        'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'sort' => 'order_withdrawals.status', 'card' => true),
+    );
 }
 
 /**
@@ -180,13 +205,7 @@ function pg_withdrawal_list_source($user, $params)
         $labels[$each] = pg_withdrawal_status_label($each);
     }
 
-    $columns = array(
-        'order' => array('heading' => lang('Order Number'), 'sort' => 'order_withdrawals.order_id'),
-        'buyer' => array('heading' => lang('Buyer'), 'sort' => 'order_withdrawals.name', 'card' => true),
-        'stated' => array('heading' => lang('Stated on'), 'kind' => 'date', 'sort' => 'order_withdrawals.submitted_at', 'card' => true),
-        'lines' => array('heading' => lang('Items'), 'sortable' => false),
-        'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'sort' => 'order_withdrawals.status', 'card' => true),
-    );
+    $columns = pg_withdrawal_list_columns();
     $sorts = array_map(function ($column) { return $column['heading']; }, array_diff_key($columns, array('lines' => 1)));
 
     return pg_list_table_source(array(
@@ -382,6 +401,8 @@ function pg_withdrawal_lines_html(array $statement)
  */
 function pg_withdrawal_delivery_html(array $statement, $ship_to_id, array $delivery, $unpaid, $first, callable $value)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $title = ($ship_to_id > 0)
         ? (($delivery['name'] !== '') ? lang(array('string' => 'Goods for {var:1}', 'vars' => array($delivery['name']))) : lang('Goods for an address'))
         : lang('Not sent to an address');
@@ -459,7 +480,7 @@ function pg_withdrawal_moves_html(array $statement, array $standing, callable $v
 
     if ($standing['cancel']) {
         $html .= pg_withdrawal_card_html(lang('Cancel the order'), '
-                    <p>' . h(lang('Nothing of this order has left yet, and the buyer keeps nothing of it. The order\'s screen opens with its cancellation, which says what happens to the payment and the stock before you confirm it. The statement is then handled.')) . '</p>
+                    <p>' . h(lang('The goods have not left yet, and the buyer keeps nothing of this order. The order\'s screen opens with its cancellation, which says what happens to the payment and the stock before you confirm it. The statement is then handled.')) . '</p>
                     <a class="pg-button pg-button-fill" href="view_order.php?id=' . (int) $statement['order_id'] . '#order-cancel-modal"><i class="bi bi-x-circle" aria-hidden="true"></i>' . h(lang('Cancel the order')) . '</a>');
         $first = false;
     }

@@ -6065,6 +6065,7 @@
     "The goods are not in stock yet:": "Ürünler henüz stoka girmedi:",
     "The goods are not wanted back": "Ürünler geri istenmiyor",
     "The goods cannot be expected before the order's date.": "Beklenen teslim tarihi, sipariş tarihinden önce olamaz.",
+    "The goods have not left yet, and the buyer keeps nothing of this order. The order's screen opens with its cancellation, which says what happens to the payment and the stock before you confirm it. The statement is then handled.": "Bu siparişten henüz hiçbir şey gönderilmedi ve alıcıya hiçbir şey kalmıyor. Sipariş ekranı iptal penceresiyle açılır; onaylamadan önce ödemeye ve stoğa ne olacağını söyler. Beyan bununla sonuçlanır.",
     "The goods of a return arrived back at the shop (the customer saying the parcel left is not announced)": "Bir iadenin ürünleri mağazaya geri ulaştı (müşterinin paketin yola çıktığını bildirmesi bildirilmez)",
     "The goods of order #{var:1} go to {var:2} addresses, and each takes a note of its own. Addresses with goods on no note yet: {var:3}.": "#{var:1} numaralı siparişin ürünleri {var:2} adrese gidiyor ve her adres kendi irsaliyesini alır. Henüz irsaliyede olmayan ürünü kalan adres sayısı: {var:3}.",
     "The goods of return request {var:1} of order {var:2} are no longer wanted back.": "{var:2} numaralı siparişin {var:1} numaralı iade talebinin ürünleri artık geri istenmiyor.",

@@ -1977,9 +1977,12 @@ try {
 // what is put into the queue here.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_receipt.php');
 pg_withdrawal_receipts_run(time());
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
 
 pg_job_part('withdrawal_reminders');
-
+try {
 // The statements of withdrawal nobody answered ring the bell at 3 and at 10
 // days (includes/fn/withdrawal_staff.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');

@@ -31,7 +31,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_receipt.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
 
 /* ---------------------------------------------------------------------------
    Telling the shop
@@ -160,6 +159,8 @@ function pg_withdrawal_money_due($submitted_at)
  */
 function pg_withdrawal_standing(array $statement)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $order_id = (int) $statement['order_id'];
     $status = (string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'");
     $standing = array('order_status' => $status, 'returns' => pg_withdrawal_returns_of_order($order_id)[(int) $statement['id']] ?? array(),
