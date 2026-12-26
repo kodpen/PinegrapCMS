@@ -367,6 +367,22 @@ function drawing_3d_trial_asked($drafts)
 }
 
 /**
+ * Whether the model rests longer than is waited out.
+ *
+ * @return string '' when it does not
+ */
+function drawing_3d_trial_rests()
+{
+	$config = ws_ai_config(true);
+
+	if (($config['hold_until'] - time()) > DRAWING_3D_TRIAL_REST) {
+		return 'The model rests: ' . $config['error'];
+	}
+
+	return ws_talk_ai_spent() ? 'The model\'s tokens of the day are used up.' : '';
+}
+
+/**
  * Deletes what a request's run made on the site.
  *
  * @param array $made channel, message, request, drawings
@@ -479,7 +495,7 @@ function drawing_3d_trial_check($folder, array &$state)
 
 	if (($state['stopped'] === '') && ($count['asks'] > 0)) {
 		$missing = ws_ai_missing();
-		$state['stopped'] = $missing ? 'Pinegrap AI cannot be asked: ' . implode(' ', $missing) : (ws_talk_ai_spent() ? 'The model\'s tokens of the day are used up.' : '');
+		$state['stopped'] = $missing ? 'Pinegrap AI cannot be asked: ' . implode(' ', $missing) : drawing_3d_trial_rests();
 	}
 }
 
@@ -569,11 +585,11 @@ function drawing_3d_trial_run($request_id, $user_id)
 			return '';
 		}
 
-		$config = ws_ai_config(true);
-		$rest = $config['hold_until'] - time();
+		$rest = ws_ai_config(true)['hold_until'] - time();
+		$long = ($rest > DRAWING_3D_TRIAL_REST) ? drawing_3d_trial_rests() : '';
 
-		if ($rest > DRAWING_3D_TRIAL_REST) {
-			return 'The model rests: ' . $config['error'];
+		if ($long !== '') {
+			return $long;
 		}
 
 		if (!ws_ai_ready(true)) {
@@ -834,7 +850,8 @@ function drawing_3d_trial_folder($given, $site)
 {
 	$above = ($given !== '') ? realpath(dirname($given)) : false;
 	$folder = ($above !== false) ? rtrim($above, '/') . '/' . basename($given) : '';
-	$folder = (realpath($folder) !== false) ? realpath($folder) : $folder;
+	// realpath('') is the folder the command was started in.
+	$folder = (($folder !== '') && (realpath($folder) !== false)) ? realpath($folder) : $folder;
 
 	if (($folder === '') || in_array(basename($given), array('', '.', '..'), true) || (strpos($folder . '/', rtrim($site, '/') . '/') === 0)
 		|| (!is_dir($folder) && !@mkdir($folder, 0700)) || !is_writable($folder)) {
@@ -895,6 +912,10 @@ function drawing_3d_trial(string $folder, array $pass)
 		echo ($begun ? 'Stopped: ' : 'Not started: ') . $state['stopped'] . "\n";
 	}
 
+	if (array_sum(array_column($state['requests'], 'refusals')) > 0) {
+		$state['left'][] = 'the notes of the refused recipes in data/cache/drawing_3d, which the site deletes after two days';
+	}
+
 	foreach (array_unique($state['left']) as $left) {
 		echo 'Left behind: ' . $left . "\n";
 	}
@@ -932,6 +953,7 @@ if (isset($argv[0]) && (realpath($argv[0]) === __FILE__)) {
 	require './init.php';
 	require_once PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php';
 	require_once PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php';
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php';
 
 	$state = drawing_3d_trial_read($folder);
 

@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A stand-in for the model Pinegrap AI asks, for a sandbox on the
- * developer's own machine: a small HTTP server on 127.0.0.1 that plays one
- * part alone, a person's request for a 3D drawing on the open canvas
+ * developer's own machine: a small HTTPS server on 127.0.0.1 that plays
+ * one part alone, a person's request for a 3D drawing on the open canvas
  * (tools/drawing_3d_trial.php). It reads the guide, draws, places the drawing
  * with a line of text and answers. It thinks nothing: what it does next is
  * read from the conversation it is sent.
@@ -34,6 +34,8 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/drawing_3d_trial.php';
+// Its certificate is this one's too.
+require_once __DIR__ . '/drawing_3d_stand_in.php';
 
 /**
  * Which of the trial's requests a conversation is about.
@@ -79,7 +81,7 @@ function pinegrap_ai_stand_in_next(array $messages, array $options)
 
 		if (($message['role'] ?? '') === 'tool') {
 			$tool = $names[$message['tool_call_id'] ?? ''] ?? '';
-			$result = json_decode((string) ($message['content'] ?? ''), true);
+			$result = json_decode((string) preg_replace('/^<<<[^>]*>>>|<<<[^>]*>>>$/', '', trim((string) ($message['content'] ?? ''))), true);
 			$good = is_array($result) && !isset($result['error']);
 			$drawn += (($tool === 'draw_3d') && $good) ? 1 : 0;
 			$refused += (($tool === 'draw_3d') && !$good) ? 1 : 0;
@@ -187,15 +189,18 @@ function pinegrap_ai_stand_in_answer($path, array $asked, array $options, &$call
  */
 function pinegrap_ai_stand_in_serve($port, array $options)
 {
-	$listener = stream_socket_server('tcp://127.0.0.1:' . $port, $number, $error);
+	list($file, $trust) = drawing_3d_stand_in_certificate();
+	$context = stream_context_create(array('ssl' => array('local_cert' => $file)));
+	$listener = stream_socket_server('ssl://127.0.0.1:' . $port, $number, $error, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, $context);
 
 	if (!$listener) {
 		fwrite(STDERR, "Port $port cannot be used: $error\n");
 		exit(1);
 	}
 
-	echo "The stand-in answers on http://127.0.0.1:$port/v1 . Put into data/config.php of the sandbox, above a closing ?>:\n\n";
-	echo "define('WS_AI_ENDPOINT', 'http://127.0.0.1:$port/v1');\n\n";
+	echo "The stand-in answers on https://127.0.0.1:$port/v1 . Put into data/config.php of the sandbox, above a closing ?>:\n\n";
+	echo "define('WS_AI_ENDPOINT', 'https://127.0.0.1:$port/v1');\n";
+	echo "define('CURL_CA_BUNDLE', " . var_export($trust, true) . ");\n\n";
 	$calls = 0;
 
 	while (true) {
