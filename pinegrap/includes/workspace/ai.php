@@ -4839,7 +4839,7 @@ function ws_ai_changes_guide($asker, $channel_id)
     $kind = function ($field) {
         switch ($field[0]) {
             case 'money':
-                return ' (minor units, as read_record gives it)';
+                return ' (minor units, the hundredths read as its _minor: 6490 is 64.90)';
             case 'bool':
                 return ' (true or false)';
             case 'task_items':
@@ -6941,6 +6941,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     // none in a job.
     $kinds = ws_record_ai_kinds($row, $asker);
     $readable += $kinds;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
 
     switch ($name) {
         case 'read_talk':
@@ -7019,7 +7020,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             }
 
             if (isset($kinds[$type])) {
-                return ws_record_ai_search($asker, $state, $type, array_values(array_unique($tries)), $row);
+                return ws_ai_money_rows(ws_record_ai_search($asker, $state, $type, array_values(array_unique($tries)), $row));
             }
 
             // Tasks, calendar events and plan items by their filters
@@ -7054,7 +7055,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                     continue;
                 }
 
-                $present = ws_ai_record_present($asker, $tag[1], (int) $tag[2]);
+                $present = ws_ai_money_record($tag[1], ws_ai_record_present($asker, $tag[1], (int) $tag[2]));
 
                 if (!empty($present['fields'])) {
                     $details = array();
@@ -7086,10 +7087,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             }
 
             if (isset($kinds[$type])) {
-                return ws_record_ai_read($asker, $state, $type, (int) ($args['id'] ?? 0), $row);
+                return ws_ai_money_rows(ws_record_ai_read($asker, $state, $type, (int) ($args['id'] ?? 0), $row));
             }
 
-            $present = ws_ai_record_present($asker, $type, (int) ($args['id'] ?? 0));
+            $present = ws_ai_money_record($type, ws_ai_record_present($asker, $type, (int) ($args['id'] ?? 0)));
 
             if (empty($present['error'])) {
                 ws_ai_seen_add($state, '<#' . $type . ':' . (int) ($args['id'] ?? 0) . '>');

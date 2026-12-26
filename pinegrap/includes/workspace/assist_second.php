@@ -589,6 +589,7 @@ function ws_assist_second_brief_text($row, $job, $actor, $answer)
     $records = array();
     $proposals = array();
     $seen = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
 
     foreach (empty($ids) ? array() : (array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND id IN (" . implode(',', $ids) . ") ORDER BY id") as $change) {
         $type = ws_assist_item_type((string) $change['record_type']);
@@ -604,13 +605,13 @@ function ws_assist_second_brief_text($row, $job, $actor, $answer)
             $fields = ws_ai_record_present($actor, $type, (int) $change['record_id']);
 
             if (empty($fields['error'])) {
-                $records[] = 'The record <#' . $key . '> as it is now:' . "\n" . pg_ai_data_block('record', ws_assist_fields_text((array) ($fields['fields'] ?? array())));
+                $records[] = 'The record <#' . $key . '> as it is now:' . "\n" . pg_ai_data_block('record', ws_assist_fields_text(ws_ai_money_record($type, $fields)['fields'] ?? array()));
             }
         }
 
         $fields = json_decode((string) $change['fields'], true);
         $proposals[] = array('id' => (int) $change['id'], 'type' => (string) $change['record_type'], 'action' => (string) $change['action'],
-            'record_id' => (int) $change['record_id'], 'fields' => is_array($fields) ? $fields : array(), 'reason' => (string) $change['reason']);
+            'record_id' => (int) $change['record_id'], 'fields' => is_array($fields) ? ws_ai_money_card((string) $change['record_type'], $fields) : array(), 'reason' => (string) $change['reason']);
     }
 
     return array('ok' => true, 'error' => '', 'records' => array_keys($seen), 'text' => ws_assist_second_handover_text(array(
