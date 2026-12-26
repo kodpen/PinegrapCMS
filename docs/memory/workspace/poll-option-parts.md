@@ -19,7 +19,7 @@ description: A poll option's description, picture, links, Recommended mark and t
 
 ## How is "Other" voted?
 - Choosing the "Other" row needs the voter's words (`ws_poll_other_check()`, field `other_text`, up to 255): `ws_poll_vote(..., $other_text)`, the panel action's `other_text`, `ws_guest_vote()` for a guest, `POST /workspace/polls/{id}/vote` with `other_text`.
-- The words are kept on that vote row (`ws_poll_votes.other_text`) with their line breaks (`poll-other-words-lines.md`) and shown with the voter's name; an anonymous poll shows none.
+- The words are kept on that vote row (`ws_poll_votes.other_text`) with their line breaks (`poll-other-words-lines.md`) and shown with the voter's name; an anonymous poll shows them without one (`poll-anonymous-voters.md`).
 
 ## What do the box and the API get?
 - `ws_polls_map()` gives each option `description`, `picture` (`file_id`, `name`, `url`, `image`, or null), `links`, `recommended`, `other`, `my_text` (the reader's own words), and each voter `text`.

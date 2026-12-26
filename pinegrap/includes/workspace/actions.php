@@ -3773,6 +3773,13 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That poll could not be found.'));
             }
 
+            // A form of before the sentence stood under its field.
+            $untold = ($action === 'ws_poll_vote') ? ws_poll_words_untold($poll, ws_poll_other_text($request['other_text'] ?? ''), !empty($request['other_shown'])) : '';
+
+            if ($untold !== '') {
+                return ws_action_error($untold);
+            }
+
             $result = ($action === 'ws_poll_vote')
                 ? ws_poll_vote($viewer, $poll, (array) ($request['option_ids'] ?? array()), $request['other_text'] ?? '')
                 : ws_poll_close($viewer, $poll);

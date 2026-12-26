@@ -20804,8 +20804,18 @@ button.pg-pill:disabled {
 }
 .ws-poll-other {
   display: flex;
+  flex-wrap: wrap;
   gap: .4rem;
   padding-left: 1.6rem;
+}
+.ws-poll-other > .ws-words {
+  flex: 1 1 0;
+  min-width: 0;
+}
+/* The sentence of an anonymous poll takes the line under the field. */
+.ws-poll-other-shown {
+  flex: 1 0 100%;
+  margin-top: 0;
 }
 /* The words of "Other" (wordsField()): a box as high as the row's other
    fields that grows with its lines to four, then scrolls. Send stays at its
@@ -20827,6 +20837,14 @@ textarea.pg-input.ws-words {
 .ws-words + .pg-button {
   align-self: flex-end;
   margin-bottom: 2px;
+}
+/* An anonymous poll's words have no name to tell one from the next. */
+.ws-poll-word-alone {
+  padding-inline-start: .5rem;
+  border-inline-start: 2px solid var(--pg-border-color);
+}
+.ws-poll-word-alone + .ws-poll-word-alone {
+  margin-top: .2rem;
 }
 /* What was written on "Other" keeps its lines where it is read whole. */
 .ws-poll-word,

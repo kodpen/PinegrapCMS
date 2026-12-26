@@ -16,6 +16,7 @@ description: A poll over the Workspace API: GET /workspace/polls/{id} (result, n
 - `message_id`: the poll's message is in an earlier version (`ws_api_poll_or_404()`, so vote, change and close alike).
 - `closes_at`: the poll is closed or its time ran out ("The poll is closed.", 422 `validation_failed`). The vote gets it from `ws_poll_vote_state()`; the change's `ws_poll_edit_check()` gives no field, so `ws_api_poll_refused()` fills `closes_at` for that text.
 - `option_ids`: an unknown option or several in a single-choice poll. "You cannot post in that channel." stays 403 `forbidden`.
+- An anonymous poll that takes no more votes reads as for somebody who did not vote: `voted` and `mine` false, `my_text` empty (`poll-anonymous-voters.md`).
 - A dry run calls the same checks before `api_dry_run_stop()`, so it answers the same status, code and field; only the closing of an expired poll is skipped.
 
 **Why:** the API said `can_vote: true` on a poll past its time while the vote failed, and both refusals were a 422 without a field, told apart only by translated text (#2083).
@@ -25,4 +26,4 @@ description: A poll over the Workspace API: GET /workspace/polls/{id} (result, n
 
 ## How is one poll read by its id?
 - `GET /workspace/polls/{id}` (`workspace.polls.get`, `workspace:read`, an MCP tool; #14926), in `includes/workspace/api_channel_reads.php`. Found as the vote finds it (message alive, `ws_can_read_channel()`, `ws_api_channel_or_404()`), but a poll of an earlier version is read as kept (`in_earlier_version` true), not refused.
-- Answers `WorkspacePollResult` (`ws_api_poll_result_present()`, pure): question (the message body, tags as tokens), state (`ws_api_poll_state()`: withdrawn, closed, expired, open), counts from `ws_polls_map()`, voters by name, guest flag and Other words only where the poll is not anonymous; no user id, picture or the reader's own choice (the message route has those).
+- Answers `WorkspacePollResult` (`ws_api_poll_result_present()`, pure): question (the message body, tags as tokens), state (`ws_api_poll_state()`: withdrawn, closed, expired, open), counts from `ws_polls_map()`, voters by name, guest flag and Other words only where the poll is not anonymous, whose words stand in the option's `words` without a voter; no user id, picture or the reader's own choice (the message route has those).
