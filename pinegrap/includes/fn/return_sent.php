@@ -141,7 +141,8 @@ function pg_return_sent_html(array $line, $class)
 /**
  * Why a customer cannot ask for any of a line. Pure.
  *
- * @param array $line gift_card, sent, held, refunded
+ * @param array $line gift_card, sent, held, refunded, withdrawn (a statement
+ *                    of withdrawal holds its pieces and no return does)
  * @return string plain text
  */
 function pg_return_none_text(array $line)
@@ -154,7 +155,11 @@ function pg_return_none_text(array $line)
         return lang('Not sent yet');
     }
 
-    return (empty($line['held']) && !empty($line['refunded'])) ? lang('Already refunded') : lang('Already in a return');
+    if (empty($line['held']) && !empty($line['refunded'])) {
+        return lang('Already refunded');
+    }
+
+    return !empty($line['withdrawn']) ? lang('Already withdrawn') : lang('Already in a return');
 }
 
 /**

@@ -33,7 +33,7 @@ $sqlite = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
 $pdo = new $sqlite('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INTEGER, refund_type TEXT, notes TEXT)");
-$pdo->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INTEGER, refunded_at INTEGER, refund_amount INTEGER)");
+$pdo->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INTEGER, refunded_at INTEGER, refund_amount INTEGER, exchange_order_id INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER)");
 $pdo->exec("CREATE INDEX refunds_order ON order_refunds (order_id)");
 $pdo->exec("CREATE INDEX returns_order ON order_returns (order_id)");

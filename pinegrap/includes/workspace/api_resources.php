@@ -2069,6 +2069,7 @@ function ws_api_poll_present($poll)
         'closes_at'         => api_time($poll['closes_at']),
         'closed_at'         => api_time($poll['closed_at'] ?? 0),
         'voters'            => (int) $poll['voters'],
+        'agent_voters'      => (int) ($poll['agent_voters'] ?? 0),
         'voted'             => !empty($poll['voted']),
         'can_vote'          => !empty($poll['can_vote']),
         'can_edit'          => !empty($poll['can_edit']),
@@ -2107,7 +2108,7 @@ function ws_api_poll_option_present($option)
     $voters = array();
 
     foreach ((array) $option['voters'] as $voter) {
-        $voters[] = array('user_id' => ((int) $voter['id'] > 0) ? (int) $voter['id'] : null, 'name' => (string) $voter['name'], 'text' => (string) ($voter['text'] ?? ''));
+        $voters[] = array('user_id' => ((int) $voter['id'] > 0) ? (int) $voter['id'] : null, 'app_id' => !empty($voter['agent']) ? (int) $voter['app_id'] : null, 'name' => (string) $voter['name'], 'text' => (string) ($voter['text'] ?? ''));
     }
 
     $picture = is_array($option['picture'] ?? null) ? array(
@@ -2120,6 +2121,7 @@ function ws_api_poll_option_present($option)
         'id'          => (int) $option['id'],
         'label'       => (string) $option['label'],
         'count'       => (int) $option['count'],
+        'agent_count' => (int) ($option['agents'] ?? 0),
         'mine'        => !empty($option['mine']),
         'leading'     => !empty($option['leading']),
         'voters'      => $voters,
@@ -2146,12 +2148,13 @@ function ws_api_poll_schema()
         'closes_at'         => 'datetime?',
         'closed_at'         => 'datetime?',
         'voters'            => 'integer',
+        'agent_voters'      => 'integer',
         'voted'             => 'boolean',
         'can_vote'          => 'boolean',
         'can_edit'          => 'boolean',
         'can_close'         => 'boolean',
-        'options'           => array(array('id' => 'integer', 'label' => 'string', 'count' => 'integer', 'mine' => 'boolean', 'leading' => 'boolean',
-            'voters' => array(array('user_id' => 'integer?', 'name' => 'string', 'text' => 'string')),
+        'options'           => array(array('id' => 'integer', 'label' => 'string', 'count' => 'integer', 'agent_count' => 'integer', 'mine' => 'boolean', 'leading' => 'boolean',
+            'voters' => array(array('user_id' => 'integer?', 'app_id' => 'integer?', 'name' => 'string', 'text' => 'string')),
             'description' => 'string', 'picture' => 'object?', 'links' => array(array('url' => 'string', 'label' => 'string')),
             'recommended' => 'boolean', 'other' => 'boolean', 'my_text' => 'string', 'words' => array('string'))),
         'result_message_id' => 'integer?',
@@ -2240,7 +2243,7 @@ function ws_api_messages_present($viewer, $rows)
 
     $rows = array_map(function ($row) {
         return $row + array('lines_read' => true);
-    }, ws_scheduled_lines_as_read($rows, ws_change_reader_scopes()));
+    }, ws_scheduled_lines_as_read($viewer, $rows, ws_change_reader_scopes()));
     $tokens = array();
 
     foreach ($rows as $row) {
@@ -4630,7 +4633,8 @@ function ws_api_messages_mention_invite($params)
 }
 
 /**
- * Casts the person's vote in a poll, the way the poll in a channel does: the
+ * Casts the person's vote in a poll, or that of an agent in its agent
+ * channel, the way the poll in a channel does: the
  * options chosen replace the ones chosen before, and an empty list takes the
  * vote back. The answer is the message that asks the poll.
  */
@@ -4639,7 +4643,16 @@ function ws_api_polls_vote($params)
     $viewer = ws_api_viewer();
     $poll = ws_api_poll_or_404($viewer, $params['id']);
 
-    ws_api_person_only();
+    // An agent of the poll's agent channel votes with its own key as itself
+    // (poll_agent_votes.php); any other key is refused, since a vote is the
+    // person's own answer.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_agent_votes.php');
+    $agent = ws_poll_calling_agent();
+    $app_id = ws_poll_agent_may_vote($agent, $poll) ? (int) $agent['app_id'] : 0;
+
+    if ($app_id === 0) {
+        ws_api_person_only();
+    }
 
     // An agent question is answered from the person's own team devices
     // session only: an OAuth connection passes the gate above as the person
@@ -4700,7 +4713,7 @@ function ws_api_polls_vote($params)
 
     api_dry_run_stop('voted', 'workspace_poll', array('id' => (int) $poll['id'], 'message_id' => (int) $poll['message_id'], 'option_ids' => $chosen));
 
-    $result = ws_poll_vote($viewer, $poll, $chosen, $other_text);
+    $result = ws_poll_vote($viewer, $poll, $chosen, $other_text, $app_id);
 
     if (!$result['ok']) {
         ws_api_poll_refused($result['error'], (string) ($result['field'] ?? ''));
@@ -5573,6 +5586,7 @@ function ws_api_approval_present($viewer, $row, $asked = null)
         $agents[] = ws_api_approval_agent_present($asked_agent, ws_approval_agent_row($asked_agent['agent']));
     }
 
+    $record = ws_approval_record($row);
     $asks = ws_api_approval_answer($row, ($asked !== null) ? $asked : ws_approval_answers_asked(ws_api_approval_open_ids(array($row))));
 
     return array(
@@ -5586,7 +5600,7 @@ function ws_api_approval_present($viewer, $row, $asked = null)
         // What an approval has to carry in its note (decide), while open.
         'answer'            => $asks['answer'],
         'answer_label'      => ($asks['label'] !== '') ? $asks['label'] : null,
-        'record'            => (((string) $row['record_type'] !== '') && !ws_approval_scheduled($row)) ? array('type' => (string) $row['record_type'], 'id' => (int) $row['record_id']) : null,
+        'record'            => ($record['record_type'] !== '') ? array('type' => $record['record_type'], 'id' => $record['record_id']) : null,
         // The task it is about, as record names it, for a filter by task.
         'task_id'           => ws_api_approval_task_id($row),
         'people'            => $people,

@@ -3332,11 +3332,64 @@ function pg_catalog_search_item_details(array $items)
     return $items;
 }
 /**
- * The product groups and products a search may list: the select groups below
- * a group and the products of its browse groups, its own among them, each
- * once. The rows are sorted by their parent once and the tree is walked down
- * from there, so the time grows with the rows and not with the rows for each
- * group. Pure.
+ * What a page's product group covers, for all who read it: the search of the
+ * shop, the tag cloud of a search page and the Search Results and Tag Cloud
+ * widgets. The browse groups reached from it through browse groups, itself
+ * among them, and the variant sets listed there; a page set to a variant set
+ * covers that set. The rows are sorted by their parent once and the tree is
+ * walked down from there. Which rows count (all groups, or those on sale) is
+ * the caller's choice. Pure.
+ *
+ * @param int|string $group_id       the page's group, 0 for the whole shop
+ * @param array      $product_groups rows with id, parent_id and display_type
+ * @return array sets and browse, each a list of ids, each id once
+ */
+function pg_product_group_covers($group_id, $product_groups)
+{
+    $group_id = (int) $group_id;
+    $child_groups = array();
+    $covers = array('sets' => array(), 'browse' => array());
+    $is_set = false;
+
+    foreach ($product_groups as $product_group) {
+        $child_groups[(int) $product_group['parent_id']][] = $product_group;
+
+        if (((int) $product_group['id'] === $group_id) && ($product_group['display_type'] == 'select')) {
+            $is_set = true;
+            $covers['sets'][$group_id] = $group_id;
+        }
+    }
+
+    $walk = function ($at) use (&$walk, &$child_groups, &$covers) {
+        $children = isset($child_groups[$at]) ? $child_groups[$at] : array();
+        // a group is walked once, also in a tree that leads back to it
+        unset($child_groups[$at]);
+
+        foreach ($children as $child) {
+            $child_id = (int) $child['id'];
+
+            if ($child['display_type'] == 'select') {
+                $covers['sets'][$child_id] = $child_id;
+            } else {
+                $walk($child_id);
+            }
+        }
+
+        $covers['browse'][$at] = $at;
+    };
+    $walk($group_id);
+
+    // no group has the number 0, and a set is listed itself
+    if (($group_id === 0) || $is_set) {
+        unset($covers['browse'][$group_id]);
+    }
+
+    return array('sets' => array_values($covers['sets']), 'browse' => array_values($covers['browse']));
+}
+/**
+ * The product groups and products a search may list: the variant sets the
+ * group covers and the products of the browse groups it covers
+ * (pg_product_group_covers()), each once. Pure.
  *
  * @param int|string $parent_product_group_id
  * @param array      $product_groups                rows with id, parent_id and display_type
@@ -3345,39 +3398,22 @@ function pg_catalog_search_item_details(array $items)
  */
 function get_catalog_items_that_can_appear_in_search_results($parent_product_group_id, $product_groups, $products_product_groups_xrefs)
 {
-    $child_groups = array();
-    foreach ($product_groups as $product_group) {
-        $child_groups[$product_group['parent_id']][] = $product_group;
-    }
+    $covers = pg_product_group_covers($parent_product_group_id, $product_groups);
     $group_products = array();
     foreach ($products_product_groups_xrefs as $products_product_groups_xref) {
         $group_products[$products_product_groups_xref['product_group_id']][] = $products_product_groups_xref['product_id'];
     }
-    // id => id, so an item met again keeps its first place
-    $found = array('product_groups' => array(), 'products' => array());
-    $walk = function ($group_id) use (&$walk, &$child_groups, &$group_products, &$found) {
-        $children = isset($child_groups[$group_id]) ? $child_groups[$group_id] : array();
-        // a group is walked once, also in a tree that leads back to it
-        unset($child_groups[$group_id]);
-        foreach ($children as $child) {
-            // a select group is listed itself, a browse group for what is in it
-            if ($child['display_type'] == 'select') {
-                $found['product_groups'][$child['id']] = $child['id'];
-            } else {
-                $walk($child['id']);
-            }
-        }
+    // id => id, so a product met again keeps its first place
+    $products = array();
+    foreach ($covers['browse'] as $group_id) {
         foreach (isset($group_products[$group_id]) ? $group_products[$group_id] : array() as $product_id) {
-            if (!isset($found['products'][$product_id])) {
-                $found['products'][$product_id] = $product_id;
-            }
+            $products[$product_id] = $product_id;
         }
-    };
-    $walk($parent_product_group_id);
+    }
 
     return array(
-        'product_groups' => array_values($found['product_groups']),
-        'products' => array_values($found['products'])
+        'product_groups' => $covers['sets'],
+        'products' => array_values($products)
     );
 }
 /**

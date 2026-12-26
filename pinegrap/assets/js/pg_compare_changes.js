@@ -47,13 +47,17 @@
         moved_up: '{what} moved up',
         moved_down: '{what} moved down',
         moved_into: '{what} moved into {where}',
+        moved_like: '{what} moved into another {what}',
         moved_top: '{what} moved to the top level of the page',
         words: '{what} text changed',
+        words_text: 'Text changed',
         alt: 'Picture description changed',
         picture: 'Picture replaced',
         link: 'Link changed',
         look: '{what} look changed',
         other: '{what} changed',
+        other_text: 'Another setting of the text changed',
+        other_link: 'Another setting of the link changed',
         look_rows: 'Look changed ({count} elements)',
         other_rows: 'Other changes ({count})',
         place_named: '{what}: {name}',
@@ -246,9 +250,16 @@
         return fill(texts, 'kind_' + kindOf(n), {});
     }
 
+    // An element's own name; '' without one, or when it only says again
+    // what the element is ("Section").
+    function nameOf(n, texts) {
+        var label = str(props(n)._label).trim();
+        return label.toLowerCase() === what(n, texts).toLowerCase() ? '' : label;
+    }
+
     // The words naming a section as a place: "Section: Welcome", "Header".
     function placeOf(n, texts) {
-        var label = str(props(n)._label);
+        var label = nameOf(n, texts);
         return label ? fill(texts, 'place_named', { what: what(n, texts), name: label }) : what(n, texts);
     }
 
@@ -303,10 +314,12 @@
 
         function add(kind, code, e, side, vars, extra) {
             var n = e.node;
-            var p = props(n);
             var tree = (side === 'before' ? old : now);
             var sec = tree.map[e.section];
-            var v = { what: what(n, texts), name: str(p._label) };
+            var v = { what: what(n, texts), name: nameOf(n, texts) };
+            // "Text text changed" and "Link changed", said of a setting that is
+            // not the link's address, have sentences of their own.
+            if (TEXT[code + '_' + kindOf(n)]) code += '_' + kindOf(n);
             for (var k in vars) v[k] = vars[k];
             var c = {
                 kind: kind, code: code, node: e.id !== '' ? e.id : e.key, key: e.key,
@@ -323,13 +336,11 @@
         // Added and removed: one change at the top of each subtree.
         now.order.forEach(function (e) {
             if (old.map[e.key] || (e.parent !== '' && !old.map[e.parent])) return;
-            var p = props(e.node);
-            add('added', p._label ? 'added_named' : 'added', e, 'after', {}, { count: size(e, now.map) });
+            add('added', nameOf(e.node, texts) ? 'added_named' : 'added', e, 'after', {}, { count: size(e, now.map) });
         });
         old.order.forEach(function (e) {
             if (now.map[e.key] || (e.parent !== '' && !now.map[e.parent])) return;
-            var p = props(e.node);
-            add('removed', p._label ? 'removed_named' : 'removed', e, 'before', {}, { count: size(e, old.map), seq: -1 });
+            add('removed', nameOf(e.node, texts) ? 'removed_named' : 'removed', e, 'before', {}, { count: size(e, old.map), seq: -1 });
         });
 
         // Moved: to another parent, or out of the kept order of its siblings.
@@ -344,10 +355,8 @@
                     add('moved', 'moved_top', e, 'both', {}, {});
                     return;
                 }
-                var where = fill(texts, props(to.node)._label ? 'place_named' : 'kind_' + kindOf(to.node), {
-                    what: what(to.node, texts), name: str(props(to.node)._label)
-                });
-                add('moved', 'moved_into', e, 'both', { where: where }, {});
+                var where = placeOf(to.node, texts);
+                add('moved', where === what(e.node, texts) ? 'moved_like' : 'moved_into', e, 'both', { where: where }, {});
             }
         });
         // Siblings that kept their parent: the ones out of the kept order.

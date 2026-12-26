@@ -16,6 +16,7 @@ description: Update screen notes the schema batch of 2026.11.0 (#21213) left out
 - #21172: "Orders: a refund is written down before the payment service is asked, so none is sent twice after a lost answer. The refunds you already have stay as they are."
 - #21254: "Each option of a gender or an age group can say which of Google's values it is. The options already there go out as before."
 - #20879: "Fediverse accounts whose addresses differ only in a letter's case or accent are now told apart among followers, reactions, comments, blocks and deliveries."
+- #21704: "Workspace: an agent can vote in the polls of its agent channel, and the result tells people and agents apart. The votes already there stay as they are."
 - #21360: "Bookings: a service can need a room or a device, and a time is offered only when one is free. The services already there need none."
 - #21688: "Submitted forms: the Summary adds up a number box. For a form whose design could not be read, the totals come when the design is saved."
 - #21760: "Workspace: a connected application changes and deletes the task notes it writes. The notes already there stay as they are."

@@ -54,7 +54,7 @@ $pdo->exec("INSERT INTO aclfolder VALUES (1, 7, 1, '2030-01-01'), (2, 7, 1, '202
 $pdo->exec("CREATE TABLE products (id INTEGER, short_description TEXT, grant_private_access TEXT, private_folder INTEGER)");
 $pdo->exec("INSERT INTO products VALUES (1, 'Archive', '1', 7), (2, 'Drawings', '1', 8)");
 $pdo->exec("CREATE TABLE order_items (id INTEGER, order_id INTEGER, product_id INTEGER)");
-$pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, user_id INTEGER, contact_id INTEGER, type TEXT, status TEXT, order_date INTEGER, billing_email_address TEXT)");
+$pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, user_id INTEGER, contact_id INTEGER, type TEXT, status TEXT, order_date INTEGER, billing_email_address TEXT, follows_kind TEXT DEFAULT '')");
 $sales = array(
 	102 => array(1, 20, 'local', 'complete'),
 	103 => array(1, 0, 'local', 'complete'),
@@ -67,7 +67,7 @@ $sales = array(
 	110 => array(0, 20, '', 'complete'),
 );
 foreach ($sales as $id => $sale) {
-	$pdo->prepare("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, 'ada@shop.example')")->execute(array($id, 'N' . $id, $sale[0], $sale[1], $sale[2], $sale[3], strtotime('2026-01-01') + $id));
+	$pdo->prepare("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, 'ada@shop.example', '')")->execute(array($id, 'N' . $id, $sale[0], $sale[1], $sale[2], $sale[3], strtotime('2026-01-01') + $id));
 	$pdo->prepare("INSERT INTO order_items VALUES (?, ?, ?)")->execute(array($id, $id, ($id === 109) ? 2 : 1));
 }
 function db_items($sql) { global $pdo; return $pdo->query(str_replace('<=>', 'IS', $sql))->fetchAll(PDO::FETCH_ASSOC); }

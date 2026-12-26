@@ -163,6 +163,21 @@ function pg_design_ai_proposal_open($user, $row)
 }
 
 /**
+ * The application a proposal belongs to: the one that sent it over the Site
+ * API. One the site's own assistant (Pinegrap AI, a model assistant) made for
+ * a request is the person's who asked, so it belongs to none, whichever
+ * application that assistant writes through. A new row is stored by this
+ * (pg_design_ai_proposal_create()) and every row is read by it.
+ *
+ * @param array $row design_proposals: request_id, agent, app_id
+ * @return int 0 for none
+ */
+function pg_design_ai_proposal_app($row)
+{
+    return (((int) $row['request_id'] > 0) && pg_design_ai_in_steps($row['agent'])) ? 0 : (int) $row['app_id'];
+}
+
+/**
  * Whether the application that asks made the proposal.
  *
  * @param array $user with app_id, for an application
@@ -171,7 +186,7 @@ function pg_design_ai_proposal_open($user, $row)
  */
 function pg_design_ai_made_by($user, $row)
 {
-    return ((int) ($user['app_id'] ?? 0) > 0) && ((int) ($row['app_id'] ?? 0) === (int) $user['app_id']);
+    return ((int) ($user['app_id'] ?? 0) > 0) && (pg_design_ai_proposal_app($row) === (int) $user['app_id']);
 }
 
 /**
@@ -179,7 +194,7 @@ function pg_design_ai_made_by($user, $row)
  * their order. The proposals of one place are asked about once.
  *
  * @param array   $user
- * @param array[] $rows design_proposals: request_id, requested_by, app_id, channel_id, message_id
+ * @param array[] $rows design_proposals: request_id, requested_by, agent, app_id, channel_id, message_id
  * @return array[]
  */
 function pg_design_ai_proposals_open($user, $rows)
@@ -188,7 +203,7 @@ function pg_design_ai_proposals_open($user, $rows)
     $out = array();
 
     foreach ($rows as $row) {
-        $place = implode('|', array((int) $row['request_id'], (int) $row['requested_by'], (int) $row['app_id'], (int) $row['channel_id'], (int) $row['message_id']));
+        $place = implode('|', array((int) $row['request_id'], (int) $row['requested_by'], pg_design_ai_proposal_app($row), (int) $row['channel_id'], (int) $row['message_id']));
 
         if (!isset($asked[$place])) {
             $asked[$place] = pg_design_ai_proposal_open($user, $row);
