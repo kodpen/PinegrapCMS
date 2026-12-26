@@ -360,7 +360,7 @@ function list_view_export_rows_erp_stock()
 		'avg_cost' => '1250', 'last_cost' => '1300', 'last_cost_date' => '2026-11-05', 'supplier_held' => false,
 	);
 
-	return array('columns' => pg_erp_stock_list_columns(pg_erp_stock_list_worth_sql('(0 = 1)', '0', 1), true), 'cells' => pg_erp_stock_list_rows(array($product), true, 1)[0]['cells']);
+	return array('columns' => pg_erp_stock_list_columns(pg_erp_stock_list_worth_sql('c.avg_cost', '(0 = 1)', '0', 1), array('avg_cost' => 'c.avg_cost', 'last_cost' => 'c.last_cost'), true), 'cells' => pg_erp_stock_list_rows(array($product), true, 1)[0]['cells']);
 }
 
 function list_view_export_rows_erp_orders_to_invoice()

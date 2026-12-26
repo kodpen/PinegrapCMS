@@ -123,13 +123,14 @@ function pg_erp_account_list_text_sql($text)
  * @param string $symbol     SQL of the symbol before the figure
  * @param string $suffix     SQL of the text after it
  * @param array  $separators erp_number_separators()
+ * @param int    $decimals   how many are written
  * @return string
  */
-function pg_erp_account_list_amount_sql($amount, $symbol, $suffix, array $separators)
+function pg_erp_account_list_amount_sql($amount, $symbol, $suffix, array $separators, $decimals = 2)
 {
     // FORMAT() writes 1,234.56; the | keeps the two marks apart while they
     // change places.
-    return 'CONCAT(' . $symbol . ", REPLACE(REPLACE(REPLACE(FORMAT(" . $amount . " / 100, 2), ',', '|'), '.', "
+    return 'CONCAT(' . $symbol . ", REPLACE(REPLACE(REPLACE(FORMAT(" . $amount . " / 100, " . (int) $decimals . "), ',', '|'), '.', "
         . pg_erp_account_list_text_sql($separators['decimal']) . "), '|', " . pg_erp_account_list_text_sql($separators['thousands']) . '), ' . $suffix . ')';
 }
 

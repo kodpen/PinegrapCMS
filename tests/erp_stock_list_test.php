@@ -37,7 +37,7 @@ require_once(__DIR__ . '/helpers/sqlite.php');
 
 /**
  * Costed products: id => tracked, count, average cost, bundle, units closed
- * to sale, a supplier's count. 9 has no cost at all, 4 one of zero.
+ * to sale, a supplier's count, the average in millionths. 9 has no cost at all, 4 one of zero.
  */
 function erp_stock_list_test_products()
 {
@@ -52,6 +52,11 @@ function erp_stock_list_test_products()
 		8 => array(1, 1, 50, 0, 1, false),
 		9 => array(1, 90, null, 0, 0, false),
 		10 => array(1, 6, 4321, 0, 3, true),
+		// Costs of 0.0085, 0.004 and 33.3333, and a fine one out of date.
+		11 => array(1, 10000, 1, 0, 9, false, 8500),
+		12 => array(1, 1000, 0, 0, 1, false, 4000),
+		13 => array(1, 7, 3333, 0, 2, false, 33333300),
+		14 => array(1, 3, 500, 0, 0, false, 8500),
 	);
 }
 
@@ -60,7 +65,7 @@ function erp_stock_list_test_db()
 {
 	$db = pg_test_sqlite();
 	$db->exec('CREATE TABLE products (id INTEGER, name TEXT, short_description TEXT, inventory INTEGER, inventory_quantity INTEGER, bundle INTEGER)');
-	$db->exec('CREATE TABLE erp_product_costs (product_id INTEGER, avg_cost INTEGER, last_cost INTEGER, last_cost_date TEXT)');
+	$db->exec('CREATE TABLE erp_product_costs (product_id INTEGER, avg_cost INTEGER, avg_cost_fine INTEGER, last_cost INTEGER, last_cost_date TEXT)');
 	$db->exec('CREATE TABLE product_stock (product_id INTEGER, location_id INTEGER, quantity INTEGER)');
 	$db->exec('CREATE TABLE held (product_id INTEGER)');
 
@@ -69,7 +74,7 @@ function erp_stock_list_test_db()
 		$db->exec('INSERT INTO product_stock VALUES (' . $id . ', 1, ' . $row[1] . '), (' . $id . ', 3, ' . $row[4] . ')');
 
 		if ($row[2] !== null) {
-			$db->exec('INSERT INTO erp_product_costs VALUES (' . $id . ', ' . $row[2] . ", 0, '0000-00-00')");
+			$db->exec('INSERT INTO erp_product_costs VALUES (' . $id . ', ' . $row[2] . ', ' . ($row[6] ?? 0) . ", 0, '0000-00-00')");
 		}
 
 		if ($row[5]) {
@@ -87,11 +92,22 @@ function erp_stock_list_test_rows($closed)
 
 	foreach (erp_stock_list_test_products() as $id => $row) {
 		if (($row[2] !== null) && ($row[3] === 0)) {
-			$rows[$id] = array('product_id' => $id, 'inventory' => $row[0], 'inventory_quantity' => $row[1], 'avg_cost' => $row[2], 'closed_quantity' => ($closed && ($row[0] === 1)) ? $row[4] : 0, 'supplier_held' => $row[5]);
+			$rows[$id] = array('product_id' => $id, 'inventory' => $row[0], 'inventory_quantity' => $row[1], 'avg_cost' => $row[2], 'avg_cost_fine' => $row[6] ?? 0, 'closed_quantity' => ($closed && ($row[0] === 1)) ? $row[4] : 0, 'supplier_held' => $row[5]);
 		}
 	}
 
 	return $rows;
+}
+
+/** pg_stock_cost_sql('avg_cost', 'c') on a site that has the fine columns. */
+function erp_stock_list_test_average()
+{
+	return '(CASE WHEN c.avg_cost_fine <> 0 AND ROUND(c.avg_cost_fine / 10000.0) = c.avg_cost THEN c.avg_cost_fine / 10000.0 ELSE c.avg_cost END)';
+}
+
+function erp_stock_list_test_costs()
+{
+	return array('avg_cost' => 'c.avg_cost', 'last_cost' => 'c.last_cost');
 }
 
 function erp_stock_list_test_held()
@@ -137,12 +153,12 @@ function test_erp_stock_list_value_is_the_sum_of_every_product_to_the_cent()
 			$shut += $worth['closed'];
 		}
 
-		$row = $db->query(pg_erp_stock_list_figures_sql(pg_erp_stock_list_tables(true), erp_stock_list_test_held(), $closed_from))->fetch(PDO::FETCH_ASSOC);
+		$row = $db->query(pg_erp_stock_list_figures_sql(pg_erp_stock_list_tables(true), erp_stock_list_test_average(), erp_stock_list_test_held(), $closed_from))->fetch(PDO::FETCH_ASSOC);
 
 		pg_assert_same(count($rows), (int) $row['products'], 'a product without a cost and a bundle are not counted');
 		pg_assert_same(2, (int) $row['supplier']);
 		pg_assert_same((int) array_sum(array_column($rows, 'closed_quantity')), (int) $row['closed_units']);
-		pg_assert_same($total, (int) $row['sale'] + (int) $row['closed'], 'the value');
+		pg_assert_same($total, (int) $row['total'], 'the value');
 		pg_assert_same($shut, (int) $row['closed'], 'the part closed to sale');
 		pg_assert_true($total > 0);
 	}
@@ -157,7 +173,7 @@ function test_erp_stock_list_row_values_are_whole_and_the_total_is_of_the_exact_
 	$closed = pg_stock_closed_units_sql(erp_stock_list_test_closed_from(), 'c.product_id');
 
 	foreach (array(1, 100) as $unit) {
-		$sql = pg_erp_stock_list_worth_sql(erp_stock_list_test_held(), $closed, $unit);
+		$sql = pg_erp_stock_list_worth_sql(erp_stock_list_test_average(), erp_stock_list_test_held(), $closed, $unit);
 		$tables = pg_erp_stock_list_tables(true);
 		$answer = $db->query('SELECT c.product_id, ' . $sql['total'] . ' AS total, ' . $sql['closed'] . ' AS closed, ' . $sql['sale'] . ' AS sale, ' . $sql['closed_units'] . ' AS units FROM ' . $tables['from'] . ' WHERE ' . $tables['where']);
 		$seen = 0;
@@ -184,16 +200,16 @@ function test_erp_stock_list_row_values_are_whole_and_the_total_is_of_the_exact_
 	}
 
 	$body = pg_test_function_source('pg_erp_stock_list_figures');
-	pg_assert_contains("erp_stock_worth_whole(array('total' => \$sale + \$closed, 'closed' => \$closed), erp_home_unit())", $body);
+	pg_assert_contains("\$row['closed'] ?? 0)), erp_home_unit())", $body);
 }
 
 function test_erp_stock_list_columns()
 {
-	$worth = pg_erp_stock_list_worth_sql('(0 = 1)', '0', 1);
+	$worth = pg_erp_stock_list_worth_sql('c.avg_cost', '(0 = 1)', '0', 1);
 
-	pg_assert_same(array('product', 'stock', 'avg_cost', 'last_cost', 'value'), array_keys(pg_erp_stock_list_columns($worth, false)));
+	pg_assert_same(array('product', 'stock', 'avg_cost', 'last_cost', 'value'), array_keys(pg_erp_stock_list_columns($worth, erp_stock_list_test_costs(), false)));
 
-	$columns = pg_erp_stock_list_columns($worth, true);
+	$columns = pg_erp_stock_list_columns($worth, erp_stock_list_test_costs(), true);
 	pg_assert_same(array('product', 'stock', 'closed', 'avg_cost', 'last_cost', 'value_sale', 'value_closed', 'value'), array_keys($columns), 'what lies closed to sale has columns of its own');
 	pg_assert_same(lang('Open to sale'), $columns['stock']['heading']);
 	pg_assert_same(array_keys($columns), array_keys(pg_list_table_sort_columns(pg_list_table_columns($columns))), 'every column sorts');
@@ -214,6 +230,10 @@ function test_erp_stock_list_rows()
 	pg_assert_contains('—', $cells['last_cost']['html'], 'never bought');
 	pg_assert_same((string) (333 * 1236), $cells['value']['attributes']['data-pg-sort-value']);
 
+	$cells = pg_erp_stock_list_rows(array(array('avg_cost' => '1', 'avg_cost_fine' => '8500', 'inventory_quantity' => '9998') + $row), false, 1)[0]['cells'];
+	pg_assert_contains(erp_stock_cost_text(array('avg_cost' => 1, 'avg_cost_fine' => 8500), 'avg_cost'), $cells['avg_cost']['html'], '0.0085 with its decimals');
+	pg_assert_same('8500', $cells['value']['attributes']['data-pg-sort-value'], '10,000 screws at 0.0085 are 85.00');
+
 	$cells = pg_erp_stock_list_rows(array(array('supplier_held' => true) + $row), true, 1)[0]['cells'];
 	pg_assert_contains(lang('At the supplier'), $cells['stock']['html']);
 	pg_assert_same('0', $cells['value']['attributes']['data-pg-sort-value'], 'a supplier\'s goods are worth nothing here');
@@ -225,7 +245,7 @@ function test_erp_stock_list_rows()
 
 function test_erp_stock_list_search_finds_what_the_cells_show()
 {
-	$search = pg_erp_stock_list_search(pg_erp_stock_list_worth_sql('(0 = 1)', '0', 1), false, '(0 = 1)', array('symbol' => '$', 'suffix' => ''), array('decimal' => ',', 'thousands' => '.'));
+	$search = pg_erp_stock_list_search(pg_erp_stock_list_worth_sql('c.avg_cost', '(0 = 1)', '0', 1), erp_stock_list_test_costs(), false, '(0 = 1)', array('symbol' => '$', 'suffix' => ''), array('decimal' => ',', 'thousands' => '.'));
 	$where = function ($word) use ($search) {
 		$where = pg_list_search_where(array($word), $search['columns'], $search['labels'], '');
 
@@ -235,6 +255,7 @@ function test_erp_stock_list_search_finds_what_the_cells_show()
 	pg_assert_contains("p.name LIKE '%MUG%'", $where('MUG'), 'the code under the name');
 	pg_assert_false(strpos($where('MUG'), 'FORMAT(') !== false, 'no figure is written out for a word');
 	pg_assert_contains('FORMAT(c.avg_cost / 100, 2)', $where('12,50'), 'a cost as it is written');
+	pg_assert_contains('FORMAT(c.avg_cost / 100, ' . ERP_PRICE_DECIMALS . ')', $where('0,0085'), 'and one finer than a hundredth');
 	pg_assert_contains('DATE_FORMAT(c.last_cost_date', $where('11/5/2026'), 'the day of the last purchase');
 	pg_assert_contains("p.inventory IN ('0')", $where(lang('Stock not tracked')), 'the words of a product without a count');
 }
