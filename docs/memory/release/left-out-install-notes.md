@@ -6,6 +6,7 @@ description: Update screen notes the schema batch of 2026.11.0 (#21213) left out
 ## Which notes were left out?
 - A step's `install_note()` tells what the update brings. The steps of `columns-ahead-schema-batch.md` run before their features, so they say nothing. The text in English, by the PR of the job:
 - #20387: "ERP: a receipt or a payment can be marked as a deposit that is to be given back; it then covers no open invoice."
+- #21606: "ERP: on an account that holds a deposit in another currency, the deposit and the open invoices each have an exchange difference of their own. One written while both were open is taken back at the account's next movement, or on its Balance card."
 - #20511: "ERP allocations of a closed period stay as they were filed. What is taken back or added later is dated the first open day."
 - #20584: "Cash and Bank: a new receipt or payment takes a number of its own. Those recorded before the update stay without one."
 - #20596: "ERP: unit prices and stock costs have room for more than two decimals. The prices already there are not changed."

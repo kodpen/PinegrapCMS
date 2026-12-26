@@ -76,8 +76,8 @@ function erp_held_deposit_ordinary_sql($alias)
 }
 
 /**
- * Whether a standing exchange difference of its currency (fx_square) counted a
- * ledger row, as SQL. As erp_fx_square_holds(): one written after the row, and
+ * Whether a standing exchange difference of its currency (fx_square, or the
+ * deposits' own, fx_square_held) counted a ledger row, as SQL. As erp_fx_square_holds(): one written after the row, and
  * after no other that still stood then and was taken back since.
  *
  * @param string $alias  the alias of the ledger row
@@ -91,7 +91,7 @@ function erp_held_deposit_squared_sql($alias, $as_of = '')
     };
     $square = function ($row) use ($alias, $by) {
         return "SELECT 1 FROM erp_account_transactions " . $row . " INNER JOIN erp_account_transactions " . $row . "k ON " . $row . "k.id = " . $row . ".doc_id AND " . $row . "k.currency = " . $alias . ".currency
-                    WHERE " . $row . ".account_id = " . $alias . ".account_id AND " . $row . ".kind = 'fx_diff' AND " . $row . ".doc_type = 'fx_square' AND " . $row . ".id > " . $alias . ".id" . $by($row);
+                    WHERE " . $row . ".account_id = " . $alias . ".account_id AND " . $row . ".kind = 'fx_diff' AND " . $row . ".doc_type IN ('fx_square', 'fx_square_held') AND " . $row . ".id > " . $alias . ".id" . $by($row);
     };
     $undone = function ($row, $more = '') use ($by) {
         return "EXISTS (SELECT 1 FROM erp_account_transactions " . $row . "c WHERE " . $row . "c.kind = 'fx_diff' AND " . $row . "c.doc_type = 'cancel' AND " . $row . "c.doc_id = " . $row . ".id" . $by($row . 'c') . $more . ")";
@@ -176,6 +176,50 @@ function erp_held_deposit_position($account_id, $currency = '', $as_of = '', $lo
     return erp_held_deposit_ready()
         ? (int) db_value(substr(erp_held_deposit_position_sql((string) (int) $account_id, $currency, $as_of), 1, -1) . ($lock ? ' LOCK IN SHARE MODE' : ''))
         : 0;
+}
+
+/**
+ * Whether an account has, or had, a deposit in a currency.
+ *
+ * @param int    $account_id
+ * @param string $currency
+ * @return bool
+ */
+function erp_held_deposit_on($account_id, $currency)
+{
+    return erp_held_deposit_ready()
+        && ((int) db_value("SELECT 1 FROM erp_account_transactions WHERE account_id = '" . (int) $account_id . "' AND currency = '" . escape($currency) . "' AND held_deposit > 0 LIMIT 1") === 1);
+}
+
+/**
+ * Where an account's deposits in one foreign currency stand, debit less
+ * credit: the sum in it, and their home value (erp_held_deposit_base_sql()).
+ *
+ * @param int    $account_id
+ * @param string $rows  erp_fx_square_rows(): the condition over t
+ * @return array amount, base, last_id and last_date of its last movement,
+ *               taken_date (the last day a document took a part of one or gave
+ *               it back, '' for none)
+ */
+function erp_held_deposit_in_currency($account_id, $rows)
+{
+    $row = db_item("SELECT
+            COALESCE(SUM(IF(t.direction = 'debit', 1, -1) * (t.amount - " . erp_held_deposit_free_sql('t') . ")), 0) AS amount,
+            COALESCE(SUM(IF(t.direction = 'debit', 1, -1) * (" . erp_held_deposit_base_sql('t') . ")), 0) AS base,
+            COALESCE(MAX(t.id), 0) AS last_id,
+            COALESCE(MAX(t.doc_date), '') AS last_date
+        FROM erp_account_transactions t
+        WHERE t.account_id = '" . (int) $account_id . "' AND t.held_deposit > 0 AND " . $rows);
+    $taken = db_value("SELECT MAX(s.doc_date) FROM " . pg_erp_settlement_days_sql("e.account_txn_id IN (SELECT t.id FROM erp_account_transactions t
+        WHERE t.account_id = '" . (int) $account_id . "' AND t.held_deposit = 1 AND " . $rows . ")") . " s");
+
+    return array(
+        'amount' => (int) ($row['amount'] ?? 0),
+        'base' => (int) ($row['base'] ?? 0),
+        'last_id' => (int) ($row['last_id'] ?? 0),
+        'last_date' => (string) ($row['last_date'] ?? ''),
+        'taken_date' => (string) $taken,
+    );
 }
 
 /**
@@ -545,8 +589,9 @@ function erp_held_deposit_difference($account_id, $day)
 
 /**
  * A statement's money rows with the deposits' part of the exchange differences
- * taken out of them. The part comes off the day's last difference; on a day
- * without one it is a line on either side. Pure.
+ * taken out of them. The part comes off the day's difference of the same
+ * amount, which is the deposits' own, else off the last one; on a day without
+ * one it is a line on either side. Pure.
  *
  * @param array $money  rows of the statement, no deposit's
  * @param array $parts  erp_held_deposit_differences()
@@ -565,6 +610,10 @@ function erp_held_deposit_differences_split($money, $parts)
         foreach ($money as $key => $row) {
             if (((string) $row['doc_date'] === (string) $day) && ((string) ($row['kind'] ?? '') === 'fx_diff')) {
                 $at = $key;
+
+                if ((((string) $row['direction'] === 'debit') ? (int) $row['amount_base'] : -(int) $row['amount_base']) === (int) $part) {
+                    break;
+                }
             }
         }
 
@@ -780,11 +829,15 @@ function erp_held_deposit_mark_refusal($receipt, $on)
  * Puts the mark on an older receipt or payment, or takes it off. No money
  * moves; the site log keeps who did it.
  *
+ * It leaves one position of the account for the other, so a difference that
+ * counted it goes, and the commit settles both (erp_fx_positions()).
+ *
  * @param int  $cash_id
  * @param bool $on
+ * @param int  $created_by
  * @return array  success, error
  */
-function erp_held_deposit_mark($cash_id, $on)
+function erp_held_deposit_mark($cash_id, $on, $created_by = 0)
 {
     $receipt = erp_receipt((int) $cash_id);
     $locked = erp_held_deposit_begin($receipt, array());
@@ -795,7 +848,7 @@ function erp_held_deposit_mark($cash_id, $on)
 
     $error = erp_held_deposit_mark_refusal(erp_receipt((int) $cash_id), $on);
 
-    if (($error === '') && ((erp_query("UPDATE erp_account_transactions SET held_deposit = '" . ($on ? 1 : 0) . "' WHERE id = '" . (int) $receipt['ledger_id'] . "'") === false) || !erp_tx_commit())) {
+    if (($error === '') && (!erp_fx_positions_mark((int) $receipt['ledger_id'], $on, $created_by) || !erp_tx_commit())) {
         $error = (erp_db_error() !== '') ? erp_db_error() : lang('The mark could not be saved.');
     }
 

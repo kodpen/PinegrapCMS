@@ -147,7 +147,7 @@ if ($_POST) {
 
     // The mark of a deposit put on or taken off a movement no document used.
     if (($action === 'deposit_mark') || ($action === 'deposit_unmark')) {
-        $result = erp_can_record_receipt() ? erp_held_deposit_mark($cash_id, $action === 'deposit_mark') : array('success' => false, 'error' => lang('Access denied'));
+        $result = erp_can_record_receipt() ? erp_held_deposit_mark($cash_id, $action === 'deposit_mark', (int) $user['id']) : array('success' => false, 'error' => lang('Access denied'));
 
         if ($result['success']) {
             $liveform->add_notice(($action === 'deposit_mark') ? lang('The money is held as a deposit to be given back.') : lang('The money is no longer held as a deposit.'));
@@ -572,7 +572,7 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
                     </h2>
                     <div class="card-body">
                         <div class="form-text mb-3">' . ($is_deposit
-                            ? lang('For damage or a last rent: type how much of the deposit pays which invoice. It counts from today; the rest stays held.')
+                            ? lang('For damage or a last rent: type how much of the deposit pays which invoice. It counts from today; on an invoice that has, or had, a part of this deposit it can count from that part\'s day. The rest stays held.')
                             : lang('The amounts are suggested oldest first; change them before saving. Nothing is written until you save.')) . '</div>
                         <div class="table-responsive">
                             <table class="table table-sm align-middle mb-0" id="open_invoices_table" data-pg-sort>

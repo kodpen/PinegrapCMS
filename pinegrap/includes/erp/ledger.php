@@ -99,6 +99,7 @@ function erp_tx_begin()
 
         $GLOBALS['_erp_tx_moves'] = array();
         $GLOBALS['_erp_tx_withdrawn'] = array();
+        $GLOBALS['_erp_tx_taken'] = array();
     }
 
     $GLOBALS['_erp_tx_depth'] = $depth + 1;
@@ -145,12 +146,13 @@ function erp_tx_commit()
     $depth = erp_tx_depth();
 
     if ($depth <= 1) {
-        if (!empty($GLOBALS['_erp_tx_moves']) && !erp_fx_square_settle()) {
+        if ((!empty($GLOBALS['_erp_tx_moves']) || !empty($GLOBALS['_erp_tx_taken'])) && !erp_fx_square_settle()) {
             return false;
         }
 
         $GLOBALS['_erp_tx_moves'] = array();
         $GLOBALS['_erp_tx_withdrawn'] = array();
+        $GLOBALS['_erp_tx_taken'] = array();
         $GLOBALS['_erp_tx_depth'] = 0;
         return @mysqli_commit(db::$con);
     }
@@ -173,6 +175,7 @@ function erp_tx_rollback()
     $GLOBALS['_erp_tx_depth'] = 0;
     $GLOBALS['_erp_tx_moves'] = array();
     $GLOBALS['_erp_tx_withdrawn'] = array();
+    $GLOBALS['_erp_tx_taken'] = array();
 
     return @mysqli_rollback(db::$con);
 }
