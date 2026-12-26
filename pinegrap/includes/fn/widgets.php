@@ -1479,13 +1479,14 @@ function pg_sw_record_view_seen($form_id = null, $page_id = null)
 
 // Whether a registered record view counts: a record and a page, a GET
 // (link checkers' HEAD and form posts are not reads) and a person, not an
-// automated client (pg_request_is_automated()).
+// automated client (pg_request_is_automated()) nor staff who act as a
+// customer.
 function pg_sw_should_count_record_view($seen, $method, $automated)
 {
     if (!is_array($seen) || empty($seen['form_id']) || empty($seen['page_id'])) return false;
     if ((int)$seen['form_id'] <= 0 || (int)$seen['page_id'] <= 0) return false;
     if (strtoupper((string)$method) !== 'GET') return false;
-    return !$automated;
+    return !$automated && !pg_consent_staff_session($_SESSION['software'] ?? null);
 }
 
 // Query parameter names a list filter may not read its value from: the
@@ -6331,7 +6332,7 @@ function pg_sw_page_widget($page_id, $type, $test = null)
 // type's components are asked for on each call.
 function pg_sw_widget_pages($type, $test = null)
 {
-    $rows = db_items(
+    $rows = db_page_items(
         "SELECT id, system_region_config FROM shared_components
          WHERE system_region_config LIKE '%\"regionType\":\"" . e($type) . "\"%'");
     $sids = array();
@@ -8009,9 +8010,11 @@ function pg_sw_page_address_kept($method, $address)
 
 // Keeps the address of the calendar the visitor looks at, where the event
 // page's "Back to Calendar" leads (the calendar widget and the classic
-// calendar view page).
+// calendar view page). The page is drawn at every visit: a copy from the page
+// cache would not write the address.
 function pg_sw_keep_calendar_address()
 {
+    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar');
     $address = (string)get_request_uri();
     if (pg_sw_page_address_kept(isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '', $address)) {
         $_SESSION['software']['last_calendar_view_url'] = $address;
@@ -12389,6 +12392,8 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return '';
     _pg_inject_messages_node($tree, 'reserve_calendar_event');
+    // The way back is this visit's, and a visit without one gets no link.
+    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('calendar_back');
 
     $event_id   = (isset($_GET['id']) && is_scalar($_GET['id'])) ? (int)$_GET['id'] : 0;
     $recurrence = (isset($_GET['recurrence_number']) && is_scalar($_GET['recurrence_number'])) ? max(0, (int)$_GET['recurrence_number']) : 0;

@@ -1079,7 +1079,7 @@ function api_orders_refund_service($params) {
 		// the key back, and the same call would send the money again.
 		$message = trim($done['error'] . ' ' . lang(array(
 			'string' => 'The money may have been sent all the same. Nothing was recorded on the order: look for the refund on {var:1}\'s own screen before asking again.',
-			'vars'   => array($service))));
+			'vars'   => array($service))) . ' ' . pg_order_refund_unclear_hint());
 
 	} else {
 

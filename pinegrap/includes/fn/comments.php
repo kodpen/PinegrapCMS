@@ -354,7 +354,7 @@ function pg_comment_classic_item_shown($page_id, $item_type, $item_id)
             return false;
     }
 
-    return ((int) db_value($sql) > 0);
+    return ((int) db_page_value($sql) > 0);
 }
 
 /**

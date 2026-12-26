@@ -45,7 +45,7 @@ function ws_list_together_run($size, $reader)
 	$sources = '';
 
 	foreach (array(
-		'includes/workspace/access.php'  => array('ws_person_key', 'ws_rights', 'ws_rights_is_member', 'ws_members_among', 'ws_rights_team_replies', 'ws_rights_for_id', 'ws_channel', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channel_membership_rows', 'ws_channel_membership', 'ws_channel_membership_forget', 'ws_audit_open', 'ws_channel_has_staff', 'ws_can_read_channel', 'ws_channels_can_read_ahead', 'ws_unread_hidden_sql', 'ws_unread_hidden_condition'),
+		'includes/workspace/access.php'  => array('ws_person_key', 'ws_rights', 'ws_rights_is_member', 'ws_members_among', 'ws_rights_team_replies', 'ws_rights_for_id', 'ws_channel', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channel_membership_rows', 'ws_channel_membership', 'ws_channel_membership_forget', 'ws_audit_open', 'ws_channel_has_staff', 'ws_can_read_channel', 'ws_channels_can_read_ahead', 'ws_unread_hidden_sql', 'ws_unread_hidden_condition'),
 		'includes/workspace/people.php'  => array('ws_disabled_ids'),
 		'includes/workspace/frame.php'   => array('ws_thread', 'ws_channel_is_thread', 'ws_thread_parent_channel'),
 		'includes/workspace/threads.php' => array('ws_threads_for', 'ws_threads_unread'),

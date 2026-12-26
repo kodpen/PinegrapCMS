@@ -730,7 +730,7 @@ function pg_ltd_run_step($state, $user)
 {
     $style_id = pg_ltd_state_progress($state)['style'];
     $set_at = pg_ltd_state_set($state);
-    $row = db_item("SELECT style_id, style_name, style_type, style_layout, style_code, additional_body_classes FROM style WHERE style_id = '$style_id' LIMIT 1");
+    $row = db_item("SELECT style_id, style_name, style_type, style_layout, style_framework, style_code, additional_body_classes FROM style WHERE style_id = '$style_id' LIMIT 1");
     if (!is_array($row)) {
         $state = pg_ltd_state_line($state, 'skipped', lang('The style no longer exists.'));
         return pg_ltd_state_advance($state, true);
@@ -1063,7 +1063,8 @@ function pg_ltd_frame_rows_write($state, $frames, $made)
 
 /**
  * A widget row for each region target, as _sdRegionMakeWidget() makes one:
- * the starter layout of its kind (pg_ltd_widget_tree()), its settings
+ * the starter layout of its kind (pg_ltd_widget_tree()), or in a design
+ * drawn with its classic theme the region's own markup (pg_lrs_tree()), its settings
  * (pg_ltd_widget_config()) and a name after the style
  * (pg_ltd_widget_name()). The row this run made before for the same region
  * of the same style is taken again (pg_ltd_widget_row()), so a resumed step,
@@ -1074,10 +1075,12 @@ function pg_ltd_frame_rows_write($state, $frames, $made)
  */
 function pg_ltd_run_widgets($state, $targets, $row, $user, &$made)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_region_starters.php');
+    $classic = pg_lrs_keeps_classic_theme($row);
     foreach ((array)$targets as $t) {
         $key = $t['type'] . "\n" . $t['name'];
         if (isset($made[$key])) continue;
-        $w = pg_ltd_widget_row($t, (string)$row['style_name'], $user, (int)($state['started'] ?? 0));
+        $w = pg_ltd_widget_row($t, (string)$row['style_name'], $user, (int)($state['started'] ?? 0), null, $classic ? pg_lrs_tree($t) : null);
         if (!is_array($w)) {
             $state = pg_ltd_state_line($state, 'failed', lang(array('string' => 'The widget for "{var:1}" could not be saved.', 'vars' => array(pg_ltd_widget_target_label($t)))));
             continue;

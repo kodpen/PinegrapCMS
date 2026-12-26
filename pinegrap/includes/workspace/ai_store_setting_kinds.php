@@ -657,6 +657,7 @@ function ws_ai_setting_write($viewer, $type, $action, $record, $values)
 {
     $id = is_array($record) ? (int) $record['id'] : 0;
     $user_id = (int) $viewer['id'];
+    $renamed = '';
 
     if (($action !== 'create') && ($id <= 0)) {
         return array('ok' => false, 'error' => lang('That record could not be found.'), 'id' => 0);
@@ -681,6 +682,10 @@ function ws_ai_setting_write($viewer, $type, $action, $record, $values)
             return ws_ai_setting_rates_write($user_id);
         }
 
+        if ($action === 'update') {
+            $renamed = ws_ai_setting_renamed($type, $id, (string) ($record['name'] ?? ''), array('name' => $prepared['value']['columns']['name'] ?? null));
+        }
+
         $id = ws_ai_setting_save($type, (array) $prepared['value'], $user_id);
 
         if ($id <= 0) {
@@ -694,7 +699,30 @@ function ws_ai_setting_write($viewer, $type, $action, $record, $values)
     ws_change_log(lang(array('string' => $sentence, 'vars' => array(ws_change_types()[$type]['label'], ($name !== '') ? $name : '#' . $id))));
     ws_ai_setting_pages_old();
 
-    return array('ok' => true, 'error' => '', 'id' => $id);
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $renamed);
+}
+
+/**
+ * What a shipping method's change of name does to the orders that already
+ * used it (pg_shipping_method_renamed_text()): on the card while the change
+ * waits, and beside it once it is written. '' for every other kind, and for
+ * a change that leaves the name out or as it is, which reads nothing.
+ *
+ * @param string $type
+ * @param int    $id
+ * @param string $stored the name the record has
+ * @param array  $values field => the value the change writes
+ * @return string plain text
+ */
+function ws_ai_setting_renamed($type, $id, $stored, $values)
+{
+    if (($type !== 'shipping_method') || !isset($values['name'])) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_rename.php');
+
+    return pg_shipping_method_renamed_text($id, $stored, (string) $values['name']);
 }
 
 /**
