@@ -14779,13 +14779,13 @@ function pg_key_code_import_flag($value)
 /**
  * An expiration date cell of an imported key code file as the column keeps
  * it: Y-m-d, '0000-00-00' for an empty cell (the code does not expire, as
- * the export writes it), false for a cell that is not a date. Besides the
- * export's Y-m-d, a date Excel wrote back in the computer's own format
- * reads: day.month.year with dots, and with slashes or dashes in the site's
- * order (DATE_FORMAT), the other order when the site's is not a date
- * (12/31/2026 on a day-first site). A two-digit year or a time after the
- * date is not read: the row is reported instead of a code that never
- * expires.
+ * the export writes it) or one of zeros only (pg_date_input_zero()), false
+ * for a cell that is not a date. Besides the export's Y-m-d, a date Excel
+ * wrote back in the computer's own format reads: day.month.year with dots,
+ * and with slashes or dashes in the site's order (DATE_FORMAT), the other
+ * order when the site's is not a date (12/31/2026 on a day-first site). A
+ * two-digit year or a time after the date is not read: the row is reported
+ * instead of a code that never expires.
  *
  * @param string $value
  * @param string $date_format month_day | day_month
@@ -14795,7 +14795,7 @@ function pg_key_code_import_date($value, $date_format)
 {
     $value = trim((string) $value);
 
-    if (($value === '') || ($value === '0000-00-00')) {
+    if (($value === '') || pg_date_input_zero($value)) {
         return '0000-00-00';
     }
 
