@@ -8,7 +8,7 @@ module: event_ticket_move, event_ticket_move_html
 - "Move to another date" on a reservation line of View Order, or on a guest's row at the door, opens a window: what moves (pieces × kind, read only), the dates with enough places from a day on with their places left, "Tell the buyer by e-mail" (on), "Move" (`move_event_ticket.php`).
 - To another date of the same event, or of a published event that sells the same product. The price paid stays, no money field is touched, nothing changes in the ERP.
 - The whole line moves, never a part: a line holds one date, a ticket's code is drawn from its line and unit, and invoice lines stand for order lines by their position. At the door a guest's row moves the whole reservation.
-- The tickets keep their codes: the old paper is answered "For another event or date" with the new day under the old date, and is valid on the new one.
+- The tickets keep their codes: the old paper is answered "Ticket for another event or date" with the new day under the old date, and is valid on the new one.
 
 ## What is not moved?
 - A line with a ticket already checked in (a series ticket: entered on any date), a cancelled order's, one whose every piece was refunded. The window says which. An unpaid placed order moves.
@@ -35,7 +35,7 @@ module: event_ticket_move, event_ticket_move_html
 - Who may check in both events' tickets (`pg_check_in_allowed()`), on View Order too: commerce rights alone get no button, and `move_event_ticket.php` answers them 404.
 
 ## What does it cost?
-- 60 daily entries of a year each and 5,000 tickets today (sandbox, MariaDB 10.11, 2026-12-26): the window 185 ms, 17 queries, 22 KB; the move with its message 20 ms, 68 queries. The door's list of the day stays at 46 ms (confirmed 1, 2026-12-26).
+- 60 daily entries of a year each and 5,000 tickets today (sandbox, 2026-12-26): the window 185 ms, 17 queries, 22 KB; the move with its message 20 ms, 68 queries. The door's list of the day stays at 46 ms (confirmed 1, 2026-12-26).
 
 Tests: `tests/event_ticket_move_test.php`.
 
