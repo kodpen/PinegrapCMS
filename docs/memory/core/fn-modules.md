@@ -796,6 +796,7 @@ description: Generated from the module field of the memory files: each includes/
 - `pdf_merge`: [[latin-america-gulf-shop-hunt]], [[pdf-merge]], [[pdf-merge-hunt]]
 - `pdf_options`: [[pdf-template-fonts]]
 - `pdf_rtl`: [[pdf-right-to-left]], [[pdf-right-to-left-layout]]
+- `person_marks`: [[person-marks-outlive-key-reset]]
 - `person_records`: [[connected-records-card]], [[person-records-read]]
 - `person_status`: [[person-in-call]], [[person-status]], [[person-status-agents]], [[person-status-command]], [[person-status-rule]], [[person-status-screens-ui]]
 - `photo_location`: [[photo-location-on-upload]]
