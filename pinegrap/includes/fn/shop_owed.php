@@ -33,7 +33,10 @@ function pg_shop_owed_sql($part)
             return pg_schema_has('orders', 'status') ? "SELECT id FROM orders WHERE status IN ('complete', 'exported', 'cancelled') LIMIT 1" : '';
 
         case 'returns':
-            return pg_returns_ready() ? "SELECT id FROM order_returns LIMIT 1" : '';
+            // A buyer's online withdrawal is answered on the same screen.
+            return !pg_returns_ready() ? '' : (pg_schema_has('order_withdrawals')
+                ? "SELECT COALESCE((SELECT id FROM order_returns LIMIT 1), (SELECT id FROM order_withdrawals LIMIT 1))"
+                : "SELECT id FROM order_returns LIMIT 1");
 
         case 'subscriptions':
             return pg_subscriptions_ready() ? "SELECT id FROM subscriptions LIMIT 1" : '';
