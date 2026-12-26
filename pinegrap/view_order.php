@@ -63,6 +63,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_answers.php');
 // The block "Proof" of each line.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
     validate_token_field();
