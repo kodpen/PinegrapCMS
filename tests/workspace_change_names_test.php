@@ -60,9 +60,9 @@ function test_workspace_change_names_who_sees()
 {
 	$row = array('record_id' => 12, 'requested_by' => 5);
 
-	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3, 'contacts' => 1), 'contact', 'contacts', $row));
+	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3, 'ecommerce' => 1), 'product', 'ecommerce', $row));
 	pg_assert_false(ws_change_sees(array('id' => 5, 'role' => 3), 'contact', 'contacts', $row));
-	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3), 'task', '', $row));
+	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3), 'task', '', array('record_id' => 0) + $row), 'the one who asked for a new task');
 	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3), 'booking', '', array('record_id' => 0) + $row), 'the one who asked for a new booking');
 
 	$sees = pg_test_function_source('ws_change_sees');

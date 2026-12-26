@@ -530,6 +530,17 @@ namespace {
 		);
 	}
 
+	/**
+	 * Whoever asked for a change reads its card by the record's right, a new
+	 * one always; a manager as ever.
+	 */
+	function _workspace_change_open_asked($type, $right, $row, $sees, $name)
+	{
+		foreach (array_diff_key(_workspace_change_open_viewers(), array('guest' => 1)) as $who => $viewer) {
+			pg_assert_same(((int) $row['record_id'] === 0) || $sees[$who], \PgChangeOpen\ws_change_sees($viewer, $type, $right, array('requested_by' => $viewer['id']) + $row), $name . ' asked for by ' . $who);
+		}
+	}
+
 	// An event's card: the managers, and the user role in one of its
 	// calendars; a new one by the calendars it names.
 	function test_workspace_change_open_card_of_an_event_asks_its_calendars()
@@ -549,7 +560,7 @@ namespace {
 				return \PgChangeOpen\ws_change_sees($viewer, 'calendar_event', 'calendars', $case[0]);
 			}, _workspace_change_open_viewers());
 			pg_assert_same(array('manager' => true, 'given' => $case[1], 'other' => false, 'guest' => false), $sees, 'case ' . $at);
-			pg_assert_true(\PgChangeOpen\ws_change_sees(_workspace_change_open_viewers()['other'], 'calendar_event', 'calendars', array('requested_by' => 4) + $case[0]), 'the person who asked');
+			_workspace_change_open_asked('calendar_event', 'calendars', $case[0], $sees, 'case ' . $at);
 		}
 
 		// The decision asks the same: 10 and 18 have user 3 in them.
@@ -585,7 +596,7 @@ namespace {
 		pg_assert_same(1, \PgChangeOpen\Site::$asked);
 
 		$map = pg_test_function_source('ws_changes_map');
-		pg_assert_contains("ws_change_calendars_of(\$viewer, \$item['to'] ?? array(), \$asker)", $map);
+		pg_assert_contains("ws_change_calendars_of(\$viewer, \$item['to'] ?? array(), ws_change_asker_reads(\$viewer, \$row))", $map);
 		pg_assert_true(ws_change_reader_field('calendar_event', 'calendar_ids'));
 	}
 
@@ -610,7 +621,7 @@ namespace {
 				return \PgChangeOpen\ws_change_sees($viewer, $type, $right, $row);
 			}, _workspace_change_open_viewers());
 			pg_assert_same(array('manager' => true, 'given' => $given, 'other' => false, 'guest' => false), $sees, $type . ' ' . $id);
-			pg_assert_true(\PgChangeOpen\ws_change_sees(_workspace_change_open_viewers()['other'], $type, $right, array('requested_by' => 4) + $row), $type . ' for the person who asked');
+			_workspace_change_open_asked($type, $right, $row, $sees, $type . ' ' . $id);
 		}
 	}
 
@@ -651,7 +662,11 @@ namespace {
 			pg_assert_same($who(false), $sees($type, $named($case[0]), array('ids' => $case[0], 'sample' => $sample($case[1]))), $type . ' with a row of another place');
 			pg_assert_same($who(false), $sees($type, $named($case[0]), array('sample' => array(array('label' => 'n', 'from' => '', 'to' => '')))), $type . ' whose rows name no record');
 			pg_assert_same($who(false), $sees($type, $named(array()), array()), $type . ' that reaches nothing');
-			pg_assert_true(\PgChangeOpen\ws_change_sees_many($viewers['other'], $type, ($type === 'calendar_event') ? 'calendars' : '', array('requested_by' => 4) + $row($type, $named($case[1]), array())), $type . ' for the person who asked');
+			$asked = function ($who, $spec) use ($viewers, $type, $row) {
+				return \PgChangeOpen\ws_change_sees_many($viewers[$who], $type, ($type === 'calendar_event') ? 'calendars' : '', array('requested_by' => $viewers[$who]['id']) + $row($type, $spec, array()));
+			};
+			pg_assert_same(array(true, false, false, true), array($asked('given', $named($case[0])), $asked('given', $named($case[1])), $asked('other', $named($case[1])), $asked('manager', $named($case[1]))), $type . ' for the person who asked');
+			pg_assert_true($asked('other', array('action' => 'create', 'rows' => array())), $type . ', new ones for the person who asked');
 		}
 
 		pg_assert_same($who(false), $sees('file', $named(array(2)), array('ids' => array(5), 'sample' => array())), 'a design\'s file');
@@ -716,7 +731,8 @@ namespace {
 			pg_assert_same(array(false, 1), $sees($viewers['given'], array_merge(range(100, 1099), array(2))), $type . ', one of them another\'s');
 			pg_assert_same(array(false, 1), $sees($viewers['other'], range(100, 1099)), $type . ', none of them theirs');
 			pg_assert_same(array(true, 0), $sees($viewers['manager'], range(100, 1099)), $type . ', a manager is asked nothing');
-			pg_assert_same(array(true, 0), $sees(array('id' => 1) + $viewers['other'], array(2)), $type . ', the person who asked');
+			pg_assert_same(array(false, 1), $sees(array('id' => 1) + $viewers['other'], array(100, 2)), $type . ', the person who asked');
+			pg_assert_same(array(true, 0), $sees(array('id' => 1) + $viewers['manager'], array(2)), $type . ', a manager who asked');
 		}
 	}
 
@@ -753,7 +769,7 @@ namespace {
 					return \PgChangeOpen\ws_change_sees($viewer, $type, $right, $row);
 				}, $viewers);
 				pg_assert_same(array('manager' => true, 'given' => $says[0], 'other' => $says[1], 'guest' => false), $sees, $type . ' ' . $record);
-				pg_assert_true(\PgChangeOpen\ws_change_sees($viewers['other'], $type, $right, array('requested_by' => 4) + $row), $type . ' for the person who asked');
+				_workspace_change_open_asked($type, $right, $row, $sees, $type . ' ' . $record);
 				pg_assert_false(\PgChangeOpen\ws_change_sees(array($right => false) + $viewers['given'], $type, $right, $row), $type . ' without the right');
 			}
 
@@ -765,7 +781,7 @@ namespace {
 	}
 
 	// The cards of a channel ask a kind once, and say what each card says when
-	// it is asked alone; a manager and who asked are not asked for a record.
+	// it is asked alone, also to who asked; a manager is not asked for a record.
 	function test_workspace_change_open_the_cards_of_a_channel_ask_a_kind_once()
 	{
 		if (!_workspace_change_open_site()) {
@@ -799,9 +815,9 @@ namespace {
 			pg_assert_same(1, \PgChangeOpen\Site::$asked, $times . ' cards');
 		}
 
-		\PgChangeOpen\Site::$asked = 0;
 		$own = array('requested_by' => 3) + $rows[0];
-		pg_assert_same(array($own), \PgChangeOpen\ws_change_rows_reached($viewers['given'], array($own)));
+		pg_assert_same(array($own + array('reached' => true)), \PgChangeOpen\ws_change_rows_reached($viewers['given'], array($own)), 'who asked is asked for the record too');
+		\PgChangeOpen\Site::$asked = 0;
 		pg_assert_same(array($rows[0]), \PgChangeOpen\ws_change_rows_reached(array('contacts' => false) + $viewers['given'], array($rows[0])));
 		pg_assert_same(0, \PgChangeOpen\Site::$asked);
 		pg_assert_contains('ws_change_rows_reached($viewer, $rows)', pg_test_function_source('ws_changes_map'));

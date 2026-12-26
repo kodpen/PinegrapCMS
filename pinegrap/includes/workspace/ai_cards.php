@@ -379,7 +379,12 @@ function ws_ai_card_read($asker, $channel, $handle)
     if ($parsed['letter'] === 'c') {
         $change = db_item("SELECT id, channel_id, message_id, requested_by, record_type, action, record_id, fields, reason, snapshot, status FROM ws_ai_changes WHERE id = '" . (int) $parsed['id'] . "'");
 
-        return (is_array($change) && ws_ai_card_in_talk($change, $channel, $floor)) ? ws_ai_card_change_whole($change, $asker) : null;
+        if (!is_array($change) || !ws_ai_card_in_talk($change, $channel, $floor)) {
+            return null;
+        }
+
+        // Of a record the asker no longer opens, its kind, number and state.
+        return ws_ai_card_change_whole((is_array($asker) && ws_change_values_read($asker, $change)) ? $change : array('fields' => '', 'reason' => '') + $change, $asker);
     }
 
     // A task proposed under an answer (ws_ai_drafts).

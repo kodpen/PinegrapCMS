@@ -5113,7 +5113,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 // The numbers go to the API's answer, which names them by the
                 // application's scopes.
                 ws_change_open_load();
-                $entry['ids'] = ws_change_calendars_of($viewer, $item['to'] ?? array(), $asker);
+                $entry['ids'] = ws_change_calendars_of($viewer, $item['to'] ?? array(), ws_change_asker_reads($viewer, $row));
                 $entry['to'] = empty($entry['ids']) ? lang('None of your calendars') : ws_change_calendar_names($entry['ids']);
             } elseif (ws_change_reader_field($type, $name)) {
                 $entry['to'] = ws_ai_cn_groups_show($viewer, $item['to'] ?? array());
@@ -5201,9 +5201,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         } elseif ($sees && ($action === 'delete')) {
             $warning = ws_change_binned($type)
                 ? lang('This moves the record to the Recycle Bin, where it can be restored.')
-                : (empty(ws_change_decision_left_out($type))
+                : (!ws_change_deleted_kept($viewer, $type, $right) ? lang('This deletes the record for good.')
+                    : (empty(ws_change_decision_left_out($type))
                     ? lang('This deletes the record for good. What it held stays on this card and in the decision.')
-                    : lang('This deletes the record for good. What it held stays on this card.'));
+                    : lang('This deletes the record for good. What it held stays on this card.')));
         }
 
         $record_html = '';
@@ -5241,7 +5242,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $said = !$sees && ($record_html === '') && ($type !== 'setting');
 
         if ($said) {
-            $label = ws_change_kind_said($types[$type]['label'], $action, (string) $row['status'], ws_change_binned($type));
+            // The person who asked is told the record's number as well.
+            $number = ($asker && ((int) $row['record_id'] > 0) && ws_change_decision_numbered($type)) ? ' #' . (int) $row['record_id'] : '';
+            $label = ws_change_kind_said($types[$type]['label'] . $number, $action, (string) $row['status'], ws_change_binned($type));
         }
 
         // The site's settings: headed by the card, with the gear, a quiet line

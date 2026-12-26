@@ -935,11 +935,17 @@ function ws_assist_trial_action($viewer, $request)
     $do = (string) ($request['do'] ?? 'look');
 
     if ($do === 'start') {
-        $result = ws_assist_trial_start($viewer, $flow, $node_id, max(0, (int) ($request['after'] ?? 0)));
+        // The box is looked at as the run looks at it, without the
+        // inspections of the person's page (ws_audit_open()).
+        $result = ws_request_carry(function () use ($viewer, $flow, $node_id, $request) {
+            return ws_assist_trial_start($viewer, $flow, $node_id, max(0, (int) ($request['after'] ?? 0)));
+        });
     } elseif ($do === 'read') {
         $result = ws_assist_trial_read($viewer, $flow, (int) ($request['job_id'] ?? 0));
     } else {
-        $result = ws_assist_trial_look($viewer, $flow, $node_id);
+        $result = ws_request_carry(function () use ($viewer, $flow, $node_id) {
+            return ws_assist_trial_look($viewer, $flow, $node_id);
+        });
     }
 
     if ($result['ok']) {

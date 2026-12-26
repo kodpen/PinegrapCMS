@@ -741,8 +741,8 @@ function ws_bulk_work_present($spec, $state)
 }
 
 /**
- * The rows one reader sees: the asker all, anybody else those of the first few
- * they could read on a card of its own.
+ * The rows one reader sees: those they could read on a card of its own, the
+ * asker of them all, anybody else of the first few.
  *
  * @return array rows
  */
@@ -758,13 +758,13 @@ function ws_bulk_work_rows_for($viewer, $row, $spec, $bulk, $asker)
         }
     }
 
-    if ($asker) {
+    if ($asker && ((int) ($viewer['role'] ?? 9) < 3)) {
         return $bulk['rows'];
     }
 
     $right = (string) (ws_change_types()[(string) $spec['type']]['right'] ?? '');
 
-    return array_values(array_filter(array_slice($bulk['rows'], 0, WS_BULK_SAMPLE), function ($shown) use ($viewer, $row, $spec, $right) {
+    return array_values(array_filter($asker ? $bulk['rows'] : array_slice($bulk['rows'], 0, WS_BULK_SAMPLE), function ($shown) use ($viewer, $row, $spec, $right) {
         $one = $spec['rows'][(int) $shown['row']] ?? null;
 
         return is_array($one) && ws_change_sees($viewer, (string) $spec['type'], $right, ws_bulk_work_single($row, $spec, $one));

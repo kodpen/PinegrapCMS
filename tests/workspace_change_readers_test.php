@@ -112,6 +112,59 @@ function test_workspace_change_readers_unknown_kind_is_closed()
 	pg_assert_false(ws_change_sees(array('id' => 5, 'role' => 3), 'kind_added_later', 'ecommerce', $row));
 }
 
+// Who asked reads the change by its record's right once there is a record: the
+// rule stands before every list and gate, and a closed kind has none to ask.
+function test_workspace_change_readers_the_asker_follows_the_record()
+{
+	$row = array('record_id' => 7, 'requested_by' => 5);
+	$asks = function ($more, $viewer = array()) use ($row) {
+		return ws_change_asker_reads($viewer + array('id' => 5, 'role' => 3), $more + $row);
+	};
+
+	pg_assert_false($asks(array()), 'a record that is there');
+	pg_assert_true($asks(array('record_id' => 0)), 'one not made yet');
+	pg_assert_true($asks(array(), array('role' => 2)), 'a manager');
+	pg_assert_false($asks(array('record_id' => 0), array('id' => 6)), 'somebody else');
+	pg_assert_false($asks(array('requested_by' => 6), array('role' => 2)), 'a manager who did not ask');
+	pg_assert_true(ws_change_sees(array('id' => 5, 'role' => 3), 'kind_added_later', '', $row), 'a kind that is closed');
+
+	foreach (array('ws_change_sees', 'ws_ai_tk_sees', 'ws_ai_bk_sees') as $function) {
+		pg_assert_contains('ws_change_asker_reads($viewer, $row)', pg_test_function_source($function), $function);
+	}
+
+	// Bulk work is kept to the rows its asker could read one by one.
+	pg_assert_contains('array_filter($asker ? $bulk[\'rows\']', pg_test_function_source('ws_bulk_work_rows_for'));
+
+	// The card names the record to them by its number, and promises to keep
+	// what a deleted one held only where the reader's right does not go with it.
+	pg_assert_contains("\$types[\$type]['label'] . \$number", pg_test_function_source('ws_changes_map'));
+	$member = array('id' => 5, 'role' => 3);
+	pg_assert_same(array(false, false, true, true), array(ws_change_deleted_kept($member, 'short_link', ''), ws_change_deleted_kept($member, 'contact', 'contacts'),
+		ws_change_deleted_kept($member, 'product', 'ecommerce'), ws_change_deleted_kept(array('role' => 2) + $member, 'contact', 'contacts')));
+}
+
+// An assistant that reads its talk's cards again is told of a change what
+// its asker may read now.
+function test_workspace_change_readers_an_assistant_reads_with_its_asker()
+{
+	$row = array('record_type' => 'page', 'action' => 'update', 'record_id' => 7, 'requested_by' => 6, 'fields' => '[]');
+	$asker = array('id' => 5, 'role' => 3, 'member' => true);
+
+	pg_assert_true(ws_change_values_read($asker, array('record_type' => 'flow') + $row), 'what is not a kind of record keeps its own rule');
+	pg_assert_false(ws_change_values_read($asker, array('record_id' => 0) + $row));
+	pg_assert_true(ws_change_values_read($asker, array('record_id' => 0, 'requested_by' => 5) + $row));
+
+	$one = function ($asked) {
+		return array('record_type' => 'task', 'action' => 'bulk', 'record_id' => 0, 'requested_by' => $asked, 'snapshot' => '{}',
+			'fields' => json_encode(array('type' => 'task', 'action' => 'create', 'rows' => array(array('id' => 0, 'fields' => array())))));
+	};
+	pg_assert_true(ws_change_values_read($asker, $one(5)), 'new tasks they asked for');
+	pg_assert_false(ws_change_values_read($asker, $one(6)), 'those of somebody else');
+
+	pg_assert_contains('ws_change_values_read($asker, $change)', pg_test_function_source('ws_talk_told_turns'));
+	pg_assert_contains('ws_change_values_read($asker, $change)', pg_test_function_source('ws_ai_card_read'));
+}
+
 // Every kind without a right stands in exactly one list, and no list names a
 // kind that is gone.
 function test_workspace_change_readers_every_kind_has_a_gate()
@@ -135,7 +188,7 @@ function test_workspace_change_readers_one_gate()
 	pg_assert_contains("if (!\$sees) {\n            \$label = '';", pg_test_function_source('ws_changes_map'));
 	pg_assert_same(false, strpos(pg_test_function_source('ws_guest_messages'), 'ws_changes_map('), 'a guest is given no change cards');
 	pg_assert_contains("if (!\$sees && (\$types[\$type]['right'] !== '')) {\n            \$record_html = '';", pg_test_function_source('ws_changes_map'));
-	pg_assert_contains("ws_change_kind_said(\$types[\$type]['label'], \$action,", pg_test_function_source('ws_changes_map'));
+	pg_assert_contains("ws_change_kind_said(\$types[\$type]['label'] . \$number, \$action,", pg_test_function_source('ws_changes_map'));
 }
 
 // A kind whose right is narrowed holds that right and has a gate for its
@@ -174,7 +227,9 @@ function test_workspace_change_readers_bulk_kinds()
 		if ($right !== '') {
 			pg_assert_false(ws_change_sees_many($viewer, $type, $right, $row), $type . ' without its right');
 		} else {
-			pg_assert_true(ws_change_sees_many($viewer, $type, $right, array('requested_by' => 5) + $row), $type . ' for the person who asked');
+			pg_assert_same(!$narrowed, ws_change_sees_many($viewer, $type, $right, array('requested_by' => 5) + $row), $type . ' for the person who asked: a closed kind');
+			pg_assert_true(ws_change_sees_many($viewer, $type, $right, array('requested_by' => 5, 'fields' => '{"action":"create"}') + $row), $type . ' for the person who asked: new ones');
+			pg_assert_true(ws_change_sees_many(array('role' => 2) + $viewer, $type, $right, array('requested_by' => 5) + $row), $type . ' for a manager who asked');
 			pg_assert_true($narrowed || in_array($type, array('mail_state', 'task', 'plan_item', 'kind_added_later'), true), $type . ' has a gate of its own');
 		}
 	}

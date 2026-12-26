@@ -577,13 +577,18 @@ function ws_handle_action($action, $request)
             }
 
             // Task reminders whose time has come, and the tasks that went
-            // overdue since the last look (reminders.php).
+            // overdue since the last look (reminders.php), told without the
+            // inspections of whoever's screen this is.
             if (function_exists('ws_task_reminders_run')) {
-                ws_task_reminders_run();
+                ws_request_carry(function () {
+                    ws_task_reminders_run();
+                });
             }
 
             if (function_exists('ws_task_overdue_run')) {
-                ws_task_overdue_run();
+                ws_request_carry(function () {
+                    ws_task_overdue_run();
+                });
             }
 
             // Guests' links that ran out since the last look write their
@@ -1337,7 +1342,7 @@ function ws_handle_action($action, $request)
             $page = ws_flow_runs_list($viewer, $flow, array('status' => (string) ($request['status'] ?? ''), 'before_id' => (int) ($request['before_id'] ?? 0), 'limit' => 20,
                 'node' => $node, 'state' => $state, 'days' => $request['days'] ?? null));
             $numbers = ws_flow_version_numbers($page['rows']);
-            $results = ws_flow_runs_results($page['rows']);
+            $results = ws_flow_runs_results($viewer, $page['rows']);
             // A count's list: each run with the box's pass.
             $at = ws_flow_runs_at_node($page['rows'], $node, $state);
             // The contact each run is about, by name.

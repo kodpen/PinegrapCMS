@@ -174,6 +174,13 @@ function test_workspace_flow_assist_answers_card()
 	pg_assert_contains('data-ws-assist="leave" data-item="1"', $html);
 	pg_assert_contains('data-ws-assist="answer-text"', $html);
 
+	// Of a record they do not open a decider only leaves the question.
+	$closed = ws_assist_card_html(ws_assist_card_data($job, $items, array(), array(), array('closed' => array('page' => array(1))) + $reader, 1000));
+	pg_assert_contains('data-ws-assist="leave" data-item="1"', $closed);
+	pg_assert_same(false, strpos($closed, 'data-ws-assist="answer'), 'no choice, no Send');
+	pg_assert_same(false, strpos($closed, 'data-ws-assist-input'), 'no field');
+	pg_assert_same(false, strpos($closed, 'Hide it or add'), 'nor the question');
+
 	// Another reader reads the choices only.
 	$plain = ws_assist_card_html(ws_assist_card_data($job, $items, array(), array(), array('sees' => array('page' => true)), 1000));
 	pg_assert_same(false, strpos($plain, 'data-ws-assist="answer"'));

@@ -2623,6 +2623,27 @@ function ws_step_open_unassigned($kind, $config, $action)
 }
 
 /**
+ * The run a box is tried with, as the person trying reads it: the records an
+ * assistant box kept the titles of are named as they may read them now.
+ *
+ * @param array $viewer
+ * @param int   $run_id 0 for none
+ * @return array run (null when they do not read it), steps
+ */
+function ws_flow_box_try_run($viewer, $run_id)
+{
+    $run = ((int) $run_id > 0) ? ws_flow_run_for($viewer, (int) $run_id) : null;
+
+    if (!$run) {
+        return array('run' => null, 'steps' => array());
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+
+    return array('run' => $run, 'steps' => ws_assist_steps_as_read($viewer, ws_flow_run_steps((int) $run_id), ws_flow_run_graph($run)));
+}
+
+/**
  * What one box of a flow's draft would do, in words, without doing it: the
  * box is checked with the owner's rights as publishing and the run check it
  * (ws_step_check(), ws_flow_condition_check(), ws_flow_anchor_check()); a
@@ -2639,7 +2660,8 @@ function ws_step_open_unassigned($kind, $config, $action)
  * @param array $viewer
  * @param array $flow ws_flow_for() with access
  * @param array $data node_id, run_id (0 for none); trial (run, values, fill)
- *                    from ws_flow_trial() alone, never from a request
+ *                    from ws_flow_trial() alone and read (ws_flow_box_try_run())
+ *                    from here alone, never from a request
  * @return array ok, error, status, field; node_id, kind, label, outcome (what
  *               the box would leave on, '' when it would fail), refusal (why
  *               it would fail), said, texts (key, text), empty (values left
@@ -2657,6 +2679,16 @@ function ws_flow_box_try($viewer, $flow, $data)
     // does not hold (a record, a count or a channel of theirs).
     if (((string) ($flow['access'] ?? '') !== 'edit') || !ws_flow_share_manager($viewer, $flow)) {
         return ws_flow_refusal(lang('Only the owner of a flow can try its boxes.'), 403);
+    }
+
+    // The run chosen is read on the person's page; the box is looked at as
+    // the run looks at it, without that page's inspections (ws_audit_open()).
+    if (!ws_request_carried()) {
+        $data['read'] = ws_flow_box_try_run($viewer, is_array($data['trial'] ?? null) ? 0 : (int) ($data['run_id'] ?? 0));
+
+        return ws_request_carry(function () use ($viewer, $flow, $data) {
+            return ws_flow_box_try($viewer, $flow, $data);
+        });
     }
 
     $graph = ws_flow_graph_of($flow);
@@ -2700,7 +2732,8 @@ function ws_flow_box_try($viewer, $flow, $data)
         $fill = $trial['fill'];
         $run_id = 0;
     } elseif ($run_id > 0) {
-        $run = ws_flow_run_for($viewer, $run_id);
+        $read = $data['read'] ?? ws_flow_box_try_run($viewer, $run_id);
+        $run = $read['run'];
 
         if (!$run || ((int) $run['flow_id'] !== (int) $flow['id'])) {
             return ws_flow_refusal(lang('That run could not be found.'), 404, 'run_id');
@@ -2708,10 +2741,7 @@ function ws_flow_box_try($viewer, $flow, $data)
 
         // A box inside a loop reads its last pass in that run, as the run
         // view shows it: the item, its place and fields of that pass.
-        // The records an assistant box kept the titles of are named as the
-        // person trying may read them now.
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
-        $steps = ws_assist_steps_as_read($viewer, ws_flow_run_steps($run_id), ws_flow_run_graph($run));
+        $steps = $read['steps'];
         $values = function_exists('ws_flow_loop_try_values') ? ws_flow_loop_try_values($graph, (string) $node['id'], $steps) : ws_step_node_values(array_filter($steps, function ($row) {
             return ws_flow_step_settled((string) $row['status']);
         }));
