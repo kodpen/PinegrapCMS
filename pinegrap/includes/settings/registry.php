@@ -420,10 +420,11 @@ function pg_settings_categories()
             'label' => lang('Bookings'),
             'group' => 'selling',
             'icon'  => 'bi-calendar-check',
-            'description' => lang('The services that can be booked, the staff who take them, the booking rules, which booking messages go, the contact for bookings and the booking widget\'s texts.'),
+            'description' => lang('The services that can be booked, the staff who take them, the rooms and equipment they need, the booking rules, which booking messages go, the contact for bookings and the booking widget\'s texts.'),
             'sections' => array(
                 'pgset-booking-services' => lang('Bookable services'),
                 'pgset-booking-staff'    => lang('Staff'),
+                'pgset-booking-resources' => lang('Rooms and equipment'),
                 'pgset-booking-policy'   => lang('Booking rules'),
                 'pgset-booking-messages' => lang('Messages'),
                 'pgset-booking-contact'  => lang('Contact for bookings'),
@@ -432,6 +433,7 @@ function pg_settings_categories()
             'keywords' => array(
                 'pgset-booking-services' => pg_settings_keywords(lang('booking, appointment, service, duration, length, buffer, price, deposit, reservation')),
                 'pgset-booking-staff'    => pg_settings_keywords(lang('booking, appointment, staff, working hours, opening hours, time off, holiday, day off, schedule')),
+                'pgset-booking-resources' => pg_settings_keywords(lang('booking, appointment, room, device, equipment, resource, table, chair, out of use')),
                 'pgset-booking-policy'   => pg_settings_keywords(lang('booking, appointment, lead time, horizon, cancellation, reschedule, hold, reminder, confirmation')),
                 'pgset-booking-messages' => pg_settings_keywords(lang('booking, appointment, reminder, mail, e-mail, text message, SMS, campaign profile, notification')),
                 'pgset-booking-contact'  => pg_settings_keywords(lang('booking, appointment, contact, phone, telephone, e-mail address, call')),
@@ -440,6 +442,8 @@ function pg_settings_categories()
             'lists' => array(
                 'booking_service' => 2,
                 'booking_staff'   => 3,
+                'booking_resource' => 3,
+                'booking_need'    => 3,
             ),
         ),
 

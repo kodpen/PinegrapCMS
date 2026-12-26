@@ -1,0 +1,491 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Site Settings - Bookings: the rooms and devices as the Rooms and equipment
+ * row posts them, what a service needs as its drawer posts it, their lines of
+ * state, and the writes of both. The rules of what is free are in
+ * booking_resources.php; this file is loaded, after that one, by the Bookings
+ * pane and its save alone.
+ *
+ * What the screen posts:
+ *   booking_resource[<id>|new][name], [enabled], [customer_sees], and the days
+ *       out of use as rows [x_from][], [x_to][], [x_open][], [x_close][]
+ *   booking_resource_order              every id in the list's order
+ *   booking_need[<service id>|new][seen]
+ *   booking_need[<service id>|new][<n>][]   the resources of one need; each
+ *       need posts a 0 of its own, so one with nothing chosen is still told
+ *
+ * A drawer posts only once it was opened: a resource or a service that is not
+ * in the post was not looked at and stays as it is.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+// need_group is a TINYINT; far fewer needs than it holds are of use.
+const PG_BOOKING_NEEDS_MAX = 100;
+
+/**
+ * The id of a room's or device's drawer in the Bookings pane: its id, or
+ * 'new' for the add drawer.
+ *
+ * @param int|string $key
+ * @return string
+ */
+function pg_booking_resource_drawer($key)
+{
+    return 'pgset-booking-resource-' . $key;
+}
+
+/**
+ * The line of state of the Rooms and equipment row: how many there are and
+ * how many are off.
+ *
+ * @param array $resources rows of booking_resources
+ * @return string
+ */
+function pg_booking_resources_fold_line($resources)
+{
+    $count = count($resources);
+
+    if ($count === 0) {
+        return lang('No room or device yet');
+    }
+
+    $off = count(array_filter($resources, function ($resource) {
+        return empty($resource['enabled']);
+    }));
+
+    $line = ($count === 1) ? lang('1 room or device') : lang(array('string' => '{var:1} rooms or devices', 'vars' => $count));
+
+    return ($off > 0) ? $line . ' · ' . lang(array('string' => '{var:1} switched off', 'vars' => $off)) : $line;
+}
+
+/**
+ * A room's or device's line in its row: whether it can be booked, whether the
+ * customer reads its name, and its days out of use still ahead.
+ *
+ * @param array  $resource a row of booking_resources
+ * @param string $today    'YYYY-MM-DD'
+ * @return string
+ */
+function pg_booking_resource_line($resource, $today)
+{
+    $parts = array(!empty($resource['enabled']) ? lang('Can be booked') : lang('Switched off'));
+
+    if (!empty($resource['customer_sees'])) {
+        $parts[] = lang('named to the customer');
+    }
+
+    $days = count(pg_booking_resource_days_ahead($resource['exceptions'] ?? null, $today));
+
+    if ($days === 1) {
+        $parts[] = lang('1 day out of use');
+    } elseif ($days > 1) {
+        $parts[] = lang(array('string' => '{var:1} days out of use', 'vars' => $days));
+    }
+
+    return implode(' · ', $parts);
+}
+
+/**
+ * The days out of use from today on. Pure.
+ *
+ * @param mixed  $exceptions booking_resources.exceptions, JSON text or array
+ * @param string $today      'YYYY-MM-DD'
+ * @return array as pg_booking_exceptions_clean()
+ */
+function pg_booking_resource_days_ahead($exceptions, $today)
+{
+    $ahead = array();
+
+    foreach (pg_booking_exceptions_clean($exceptions) as $day => $ranges) {
+        if ((string) $day >= $today) {
+            $ahead[$day] = $ranges;
+        }
+    }
+
+    return $ahead;
+}
+
+/**
+ * The posted rooms and devices, checked: which rows to write and which boxes
+ * are wrong. A name is needed and stands once in the list, whatever its case,
+ * against the rows of this post as they will be and the others as they are; a
+ * name that stood twice before and is not touched refuses nothing. Pure.
+ *
+ * @param mixed  $posted booking_resource of the post
+ * @param array  $stored rows of booking_resources
+ * @param string $today  'YYYY-MM-DD' in the site's zone
+ * @param bool   $adding the add drawer's own Save was pressed, so its empty
+ *                       name is refused instead of passed over
+ * @return array rows => id => columns of the rows that changed, new => columns
+ *               or null, errors => list of array(key, box, reason), reason
+ *               one of name, twice, days, long, unknown
+ */
+function pg_booking_resources_checked($posted, $stored, $today, $adding = false)
+{
+    $known = array_column($stored, null, 'id');
+    $answer = array('rows' => array(), 'new' => null, 'errors' => array());
+    $values = array();
+
+    foreach ((is_array($posted) ? $posted : array()) as $key => $row) {
+
+        $key = (string) $key;
+        $row = is_array($row) ? $row : array();
+
+        if (($key !== 'new') && !isset($known[$key])) {
+            $answer['errors'][] = array($key, 'name', 'unknown');
+            continue;
+        }
+
+        $days = pg_booking_settings_exceptions_from_rows($row['x_from'] ?? array(), $row['x_to'] ?? array(), $row['x_open'] ?? array(), $row['x_close'] ?? array(), $today);
+        $name = pg_booking_settings_plain($row['name'] ?? '', 100);
+
+        // The add drawer opened and left empty adds nothing.
+        if (($key === 'new') && ($name === '') && !$adding && !$days['exceptions'] && !$days['bad'] && !$days['long']) {
+            continue;
+        }
+
+        if ($name === '') {
+            $answer['errors'][] = array($key, 'name', 'name');
+        }
+
+        if ($days['bad'] || $days['long']) {
+            $answer['errors'][] = array($key, 'x_from', $days['bad'] ? 'days' : 'long');
+        }
+
+        $values[$key] = array(
+            'name'          => $name,
+            'enabled'       => !empty($row['enabled']) ? 1 : 0,
+            'customer_sees' => !empty($row['customer_sees']) ? 1 : 0,
+            'exceptions'    => $days['exceptions'],
+        );
+    }
+
+    $fold = function ($name) {
+        return mb_strtolower($name, 'UTF-8');
+    };
+
+    // The names that stay, then each changed one against those before it.
+    $taken = array();
+
+    foreach ($known as $id => $resource) {
+        if (!isset($values[$id]) || ($values[$id]['name'] === (string) $resource['name'])) {
+            $taken[$fold((string) $resource['name'])] = true;
+        }
+    }
+
+    foreach ($values as $key => $row) {
+
+        if (($row['name'] === '') || (isset($known[$key]) && ($row['name'] === (string) $known[$key]['name']))) {
+            continue;
+        }
+
+        if (isset($taken[$fold($row['name'])])) {
+            $answer['errors'][] = array((string) $key, 'name', 'twice');
+        }
+
+        $taken[$fold($row['name'])] = true;
+    }
+
+    foreach ($values as $key => $row) {
+
+        if ($key === 'new') {
+            $answer['new'] = $row;
+        } elseif (($row['name'] !== (string) $known[$key]['name'])
+            || ($row['enabled'] !== (int) $known[$key]['enabled'])
+            || ($row['customer_sees'] !== (int) $known[$key]['customer_sees'])
+            || ($row['exceptions'] !== pg_booking_resource_days_ahead($known[$key]['exceptions'], $today))) {
+            $answer['rows'][(int) $key] = $row;
+        }
+    }
+
+    return $answer;
+}
+
+/**
+ * The places in the list after Move up or Move down: only the rows whose
+ * place changes. Ids that are no resource are passed over, a resource the
+ * post does not name (added meanwhile) goes last. Pure.
+ *
+ * @param mixed $posted booking_resource_order of the post, ids with commas
+ * @param array $stored rows of booking_resources in the list's order
+ * @return array id => sort_order
+ */
+function pg_booking_resources_places($posted, $stored)
+{
+    $ids = array_map('intval', array_column($stored, 'id'));
+    $asked = array_map('intval', explode(',', is_scalar($posted) ? (string) $posted : ''));
+    $order = array_values(array_unique(array_merge(array_intersect($asked, $ids), $ids)));
+
+    if ($order === $ids) {
+        return array();
+    }
+
+    $places = array();
+    $stands = array_column($stored, 'sort_order', 'id');
+
+    foreach ($order as $place => $id) {
+        if ((int) $stands[$id] !== $place) {
+            $places[$id] = $place;
+        }
+    }
+
+    return $places;
+}
+
+/**
+ * The posted needs, checked: the services whose needs change and which boxes
+ * are wrong. Every chosen id is a resource, every need has one chosen, and a
+ * resource stands in one need of a service. Pure.
+ *
+ * @param mixed $posted    booking_need of the post
+ * @param int[] $services  the ids of the services there are
+ * @param array $needs     stored needs, as pg_booking_service_needs()
+ * @param array $resources rows of booking_resources
+ * @return array needs => service id or 'new' => list of resource id lists,
+ *               those that differ from what is stored alone;
+ *               errors => list of array(service key, need key, reason, name),
+ *               reason one of empty, unknown, twice, many
+ */
+function pg_booking_needs_checked($posted, $services, $needs, $resources)
+{
+    $names = array_column($resources, 'name', 'id');
+    $answer = array('needs' => array(), 'errors' => array());
+
+    foreach ((is_array($posted) ? $posted : array()) as $service_id => $rows) {
+
+        $service_id = (string) $service_id;
+
+        if (!is_array($rows) || empty($rows['seen']) || (($service_id !== 'new') && !in_array($service_id, array_map('strval', $services), true))) {
+            continue;
+        }
+
+        unset($rows['seen']);
+
+        $list = array();
+        $stands = array();
+
+        foreach ($rows as $key => $ids) {
+
+            // The need's own 0 says it was drawn; it is no choice.
+            $chosen = array_values(array_unique(array_filter(is_array($ids) ? $ids : array(), function ($id) {
+                return is_scalar($id) && !in_array((string) $id, array('', '0'), true);
+            })));
+
+            if (!$chosen) {
+                $answer['errors'][] = array($service_id, (string) $key, 'empty', '');
+            }
+
+            foreach ($chosen as $id) {
+                if (!isset($names[(string) $id])) {
+                    $answer['errors'][] = array($service_id, (string) $key, 'unknown', '');
+                    break;
+                }
+
+                if (isset($stands[(string) $id])) {
+                    $answer['errors'][] = array($service_id, (string) $key, 'twice', (string) $names[(string) $id]);
+                    break;
+                }
+
+                $stands[(string) $id] = true;
+            }
+
+            $list[] = array_map('intval', $chosen);
+        }
+
+        if (count($list) > PG_BOOKING_NEEDS_MAX) {
+            $answer['errors'][] = array($service_id, (string) $key, 'many', '');
+        }
+
+        if (pg_booking_needs_sorted($list) !== pg_booking_needs_sorted($needs[(int) $service_id] ?? array())) {
+            $answer['needs'][$service_id] = $list;
+        }
+    }
+
+    return $answer;
+}
+
+/**
+ * Whether a posted service has a resource chosen in any of its needs. Pure.
+ *
+ * @param mixed $rows booking_need[<service>] of the post
+ * @return bool
+ */
+function pg_booking_needs_any($rows)
+{
+    foreach ((is_array($rows) ? $rows : array()) as $key => $ids) {
+        if (($key !== 'seen') && is_array($ids) && array_diff(array_filter($ids, 'is_scalar'), array('', '0'))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Needs in one shape, to compare them: numbered from 0, each one's resources
+ * ascending. Pure.
+ *
+ * @param array $groups resource id lists
+ * @return array
+ */
+function pg_booking_needs_sorted($groups)
+{
+    return array_map(function ($ids) {
+        sort($ids);
+
+        return $ids;
+    }, array_values($groups));
+}
+
+/**
+ * The resources of the first need no resource that is on can meet, so the
+ * service is not offered. Pure.
+ *
+ * @param array $groups    one service's needs, as pg_booking_service_needs()
+ * @param array $resources rows of booking_resources
+ * @return string[]|null their names (empty when none of them is left); null
+ *                       when every need can be met
+ */
+function pg_booking_needs_unmet($groups, $resources)
+{
+    $known = array_column($resources, null, 'id');
+
+    foreach ($groups as $ids) {
+
+        $names = array();
+
+        foreach ($ids as $id) {
+
+            if (!isset($known[$id])) {
+                continue;
+            }
+
+            if (!empty($known[$id]['enabled'])) {
+                continue 2;
+            }
+
+            $names[] = (string) $known[$id]['name'];
+        }
+
+        return $names;
+    }
+
+    return null;
+}
+
+/**
+ * Write the rooms and devices: the changed rows, the new one at the end of
+ * the list, and the places that changed. Runs after the check.
+ *
+ * @param array      $rows   id => columns, as pg_booking_resources_checked()
+ * @param array|null $new    columns of the one to add
+ * @param array      $places id => sort_order, as pg_booking_resources_places()
+ * @param int        $now
+ * @return bool false when a write failed
+ */
+function pg_booking_resources_save($rows, $new, $places, $now)
+{
+    $written = true;
+
+    foreach ($rows as $id => $row) {
+        $written = db_q("UPDATE booking_resources SET name = ?, enabled = ?, customer_sees = ?, exceptions = ?, updated_at = ? WHERE id = ?",
+            array($row['name'], $row['enabled'], $row['customer_sees'], json_encode((object) $row['exceptions']), (int) $now, (int) $id)) && $written;
+    }
+
+    foreach ($places as $id => $place) {
+        $written = db_q("UPDATE booking_resources SET sort_order = ?, updated_at = ? WHERE id = ?", array((int) $place, (int) $now, (int) $id)) && $written;
+    }
+
+    if ($new !== null) {
+        $last = (int) db_value("SELECT COALESCE(MAX(sort_order) + 1, 0) FROM booking_resources");
+        $written = db_q("INSERT INTO booking_resources (name, enabled, customer_sees, sort_order, exceptions, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            array($new['name'], $new['enabled'], $new['customer_sees'], min(65535, $last), json_encode((object) $new['exceptions']), (int) $now, (int) $now)) && $written;
+    }
+
+    return $written;
+}
+
+/**
+ * Write what one service needs: the rows that are gone deleted, the new and
+ * the moved ones written, in one transaction, so no reader finds the service
+ * without a need it keeps.
+ *
+ * @param int   $service_id
+ * @param array $list       resource id lists, as pg_booking_needs_checked()
+ * @return bool false when a write failed; the needs are then as they were
+ */
+function pg_booking_needs_save($service_id, $list)
+{
+    $service_id = (int) $service_id;
+    $rows = array();
+
+    foreach ($list as $group => $ids) {
+        foreach ($ids as $id) {
+            $rows[(int) $id] = (int) $group;
+        }
+    }
+
+    if (($service_id <= 0) || !db_q("START TRANSACTION")) {
+        return false;
+    }
+
+    $keep = $rows ? " AND resource_id NOT IN (" . implode(',', array_keys($rows)) . ")" : '';
+    $written = (bool) db_q("DELETE FROM booking_service_resources WHERE service_id = ?" . $keep, array($service_id));
+
+    foreach ($rows as $id => $group) {
+        $written = $written && db_q("INSERT INTO booking_service_resources (service_id, resource_id, need_group) VALUES (?, ?, ?)
+            ON DUPLICATE KEY UPDATE need_group = VALUES(need_group)", array($service_id, $id, $group));
+    }
+
+    if (!$written || !db_q("COMMIT")) {
+        db_q("ROLLBACK");
+
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * The id of the service this save just added, for its needs.
+ *
+ * @param string $name
+ * @param int    $now  the save's time
+ * @return int 0 when it was not added
+ */
+function pg_booking_needs_new_service($name, $now)
+{
+    return (int) db_value("SELECT MAX(id) FROM booking_services WHERE name = '" . e($name) . "' AND created_at = '" . (int) $now . "'");
+}
+
+/**
+ * The posted services whose values differ from the stored ones: every drawer
+ * is posted with each save, and only these are written. Pure.
+ *
+ * @param array $rows  id => columns (as pg_booking_settings_service_clean() values)
+ * @param array $known id => stored row (pg_booking_settings_services())
+ * @return array the changed ones of $rows
+ */
+function pg_booking_settings_services_to_write($rows, $known)
+{
+    return array_filter($rows, function ($values, $id) use ($known) {
+
+        foreach ($values as $column => $value) {
+            if (!isset($known[$id][$column]) || ((string) $known[$id][$column] !== (string) $value)) {
+                return true;
+            }
+        }
+
+        return false;
+    }, ARRAY_FILTER_USE_BOTH);
+}
