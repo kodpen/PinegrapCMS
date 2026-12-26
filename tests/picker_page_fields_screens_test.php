@@ -91,7 +91,7 @@ function test_page_selects_became_page_fields()
 
 	$calendar = picker_page_fields_screens_test_source('includes/forms/calendar_event_form.php');
 
-	pg_assert_contains("pg_picker_field('page', 'next_page_id', \$liveform->get_field_value('next_page_id')) . pg_picker_script()", $calendar, 'calendar event: Next Page');
+	pg_assert_contains("pg_picker_field('page', 'next_page_id', \$liveform->get_field_value('next_page_id'), array('aria_required' => true, 'describedby' => 'next_page_id_help')) . pg_picker_script()", $calendar, 'calendar event: Next Page');
 	pg_assert_false(strpos($calendar, 'get_page_options(') !== false, 'calendar event: no list of every page');
 
 	$short_link = picker_page_fields_screens_test_source('includes/forms/short_link_form.php');
