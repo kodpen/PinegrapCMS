@@ -463,7 +463,7 @@ function test_booking_settings_pane_rows_and_drawers()
 	pg_assert_contains("lang('Move up')", $pane);
 	pg_assert_contains("lang('Move down')", $pane);
 
-	foreach (array('pgset-booking-services', 'pgset-booking-staff', 'pgset-booking-policy', 'pgset-booking-texts') as $card) {
+	foreach (array('pgset-booking-services', 'pgset-booking-staff', 'pgset-booking-resources', 'pgset-booking-policy', 'pgset-booking-texts') as $card) {
 		pg_assert_contains("'" . $card . "'", $pane, 'card id kept: ' . $card);
 	}
 

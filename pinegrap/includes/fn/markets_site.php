@@ -547,7 +547,8 @@ function pg_currency_choice_shown()
  * currency, so a script that multiplies by pg_market_js_rate() shows each
  * price as the server does (pg_product_price_shown()). Outside a market, as
  * they are. A product whose price holds a tax the page says carries the
- * note's markup in tax_note (pg_tax_note_html()).
+ * note's markup in tax_note (pg_tax_note_html()), and one without the right
+ * of withdrawal that line too.
  *
  * @param array $products   rows with id and price (minor units, base)
  * @param array $discounted get_discounted_product_prices()
@@ -557,9 +558,11 @@ function pg_market_js_products(array $products, array $discounted)
 {
     pg_market_cache_note();
     pg_market_prices_read($products);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+    pg_withdrawal_exempt_products(array_column($products, 'id'));
 
     foreach ($products as $key => $product) {
-        $tax_note = (is_array($product) && isset($product['id'])) ? pg_tax_note_html($product['id']) : '';
+        $tax_note = (is_array($product) && isset($product['id'])) ? pg_tax_note_html($product['id']) . pg_withdrawal_exempt_note_html($product['id']) : '';
 
         if ($tax_note !== '') {
             $products[$key]['tax_note'] = $tax_note;

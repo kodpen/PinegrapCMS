@@ -707,7 +707,7 @@ function ws_talk_canvas_parts($row, $claude = false)
         pg_ai_data_block('canvas', $text),
     ), (($outline['photo'] ?? null) === true) ? array('This canvas is a photo: ' . ws_talk_canvas_photo_note()) : array(), array(
         $claude
-            ? 'To change this canvas, send its operations with POST /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas-steps (at most ' . WS_TALK_CANVAS_OPS_CALL . ' a call, ' . WS_TALK_CANVAS_OPS . ' an answer): they are applied to the open canvas when your answer arrives, each one step the person can undo, and nothing is saved until they press Save. ' . ws_talk_canvas_ops_text() . ' A free photo is found with GET /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas-photos (source, q, page) and added by its source and id. A new design for this talk is drawn with POST /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas ; POST /workspace/channels/{id}/canvases is for channels, not this talk.'
+            ? 'To change this canvas, send its operations with POST /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas-steps (at most ' . WS_TALK_CANVAS_OPS_CALL . ' a call, ' . WS_TALK_CANVAS_OPS . ' an answer): they are applied to the open canvas while you work, each one step the person can undo, and nothing is saved until they press Save. The answer comes after a few seconds and says which the canvas refused and why (refused), what the check of the drawing finds (warnings) and what to do then (look); where the canvas does not answer in time they are applied when your answer arrives. ' . ws_talk_canvas_ops_text() . ' A free photo is found with GET /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas-photos (source, q, page) and added by its source and id. A new design for this talk is drawn with POST /workspace/claude/requests/' . (int) ($row['id'] ?? 0) . '/canvas ; POST /workspace/channels/{id}/canvases is for channels, not this talk.'
             : 'To change this canvas, call change_canvas with its operations; they are applied to the open canvas, not to a file. A free photo is found with find_photos and added by its source and id.',
     ), $claude ? ws_talk_canvas_drawing_parts($row) : array(), $picture, ws_talk_canvas_notes_parts($outline));
 }
@@ -887,7 +887,7 @@ if (!defined('WS_TALK_CANVAS_OPS_CALL')) {
  * @return array scope, chosen (ids), layers (id => name), kinds (id => kind),
  *               locked (ids; none when the outline did not say), photo (true, false, or null when the outline did not say),
  *               size (x, y, w, h: the board among the layers' places), drawings (layer id => a 3D drawing's recipe and places),
- *               files (whether it lies in Files)
+ *               files (whether it lies in Files), live (true when the canvas takes operations while the assistant works)
  */
 function ws_talk_canvas_asked_of($outline)
 {
@@ -912,7 +912,7 @@ function ws_talk_canvas_asked_of($outline)
         'locked' => $locked,
         'photo'  => is_bool($outline['photo'] ?? null) ? $outline['photo'] : null,
     ) + (isset($outline['size']) ? array('size' => array('x' => $outline['origin'][0] ?? 0, 'y' => $outline['origin'][1] ?? 0) + $outline['size']) : array())
-        + (empty($outline['drawings']) ? array() : array('drawings' => $outline['drawings'])) + array('files' => !empty($outline['files']));
+        + (empty($outline['drawings']) ? array() : array('drawings' => $outline['drawings'])) + array('files' => !empty($outline['files'])) + (empty($outline['live']) ? array() : array('live' => true));
 }
 
 /**
@@ -1718,7 +1718,7 @@ function ws_talk_canvas_design_files($reader, $by_name)
  */
 function ws_talk_canvas_tool($tool)
 {
-    return $tool('change_canvas', 'Change the Artifact Canvas the person has open, the one in the canvas block: the operations are applied to it at once when your answer arrives, each one step the person can undo; nothing is saved until they press Save. Use it instead of draw_canvas or edit_canvas here. ' . ws_talk_canvas_ops_text() . ' With the scope of chosen layers, change only those (adding is allowed). At most ' . WS_TALK_CANVAS_OPS . ' operations an answer. Then say in one short sentence what you changed.', array(
+    return $tool('change_canvas', 'Change the Artifact Canvas the person has open, the one in the canvas block: the operations are applied to it while you work, each one step the person can undo; nothing is saved until they press Save. The call answers which of them the canvas refused and why, and what a look at the canvas after them finds; where the canvas does not answer in time they are applied when your answer arrives. Use it instead of draw_canvas or edit_canvas here. ' . ws_talk_canvas_ops_text() . ' With the scope of chosen layers, change only those (adding is allowed). At most ' . WS_TALK_CANVAS_OPS . ' operations an answer. At the end say in one short sentence what you changed.', array(
         'operations' => array('type' => 'string', 'description' => 'A JSON list of operations, each an object with "op", at most ' . WS_TALK_CANVAS_OPS_CALL . '.'),
     ), array('operations'));
 }
@@ -1731,15 +1731,24 @@ function ws_talk_canvas_tool($tool)
  * @param int     $request_id
  * @param array[] $operations
  * @param int     $photos the free photos among them
+ * @param int     $live   the line they were asked with, when the open canvas
+ *                        takes them now (canvas_live.php); 0 to keep them
+ *                        for the answer
  * @return string
  */
-function ws_talk_canvas_ops_keep($request_id, $operations, $photos)
+function ws_talk_canvas_ops_keep($request_id, $operations, $photos, $live = 0)
 {
     $refused = '';
 
-    $written = ws_talk_work_file_change((int) $request_id, function ($file) use ($operations, $photos, &$refused) {
+    $written = ws_talk_work_file_change((int) $request_id, function ($file) use ($request_id, $operations, $photos, $live, &$refused) {
         $ops = array_values((array) ($file['canvas'] ?? array()));
-        $refused = ws_talk_canvas_room(count($ops), count($operations));
+        $ran = (array) ($file['canvas_ran'] ?? array());
+        $refused = ws_talk_canvas_room(count($ops) + (int) ($ran['n'] ?? 0), count($operations));
+
+        // One call at a time is on the canvas.
+        if (($refused === '') && ($live > 0) && ws_canvas_live_open($file)) {
+            $refused = 'The canvas still works on another call of this request: send this one once that call has answered. Nothing was changed.';
+        }
 
         if ($refused === '') {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
@@ -1748,12 +1757,12 @@ function ws_talk_canvas_ops_keep($request_id, $operations, $photos)
 
         // Calls sent at once are each checked against the file before the other.
         if (($refused === '') && in_array('drawing3d', array_column($operations, 'type'), true)
-            && (count(array_keys(array_column(array_merge($ops, $operations), 'type'), 'drawing3d', true)) > WS_CANVAS_AI_DRAWINGS)) {
+            && (count(array_keys(array_column(array_merge($ops, $operations), 'type'), 'drawing3d', true)) + (int) ($ran['drawings'] ?? 0) > WS_CANVAS_AI_DRAWINGS)) {
             $refused = 'An answer places at most ' . WS_CANVAS_AI_DRAWINGS . ' 3D drawings. Nothing was changed.';
         }
 
         if ($refused === '') {
-            $file['canvas'] = array_merge($ops, $operations);
+            $file = ($live > 0) ? ws_canvas_live_asked($file, (int) $request_id, $live, $operations, microtime(true)) : array('canvas' => array_merge($ops, $operations)) + $file;
             $file['photos'] = (int) ($file['photos'] ?? 0) + $photos;
         }
 
@@ -1768,17 +1777,20 @@ function ws_talk_canvas_ops_keep($request_id, $operations, $photos)
 }
 
 /**
- * Runs change_canvas: the operations checked, kept in the request's work
- * file for its answer's line (at most WS_TALK_CANVAS_OPS an answer; a call
- * past it is refused whole).
+ * Runs change_canvas: the operations checked, then run by the open canvas
+ * while the call waits (canvas_live.php), or, where that canvas does not
+ * take them now, kept in the request's work file for its answer's line. At
+ * most WS_TALK_CANVAS_OPS a request; a call past it is refused whole.
  *
- * @param array $row   the request
- * @param array $state the conversation, by reference: canvas_done
- * @param array $args  operations
+ * @param array $row    the request
+ * @param array $state  the conversation, by reference: canvas_done
+ * @param array $args   operations
+ * @param bool  $claude Claude's call over the API
  * @return array what the model is told
  */
-function ws_talk_canvas_tool_run($row, &$state, $args)
+function ws_talk_canvas_tool_run($row, &$state, $args, $claude = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_live.php');
     $asker = function_exists('ws_ai_viewer') ? ws_ai_viewer((int) ($row['requested_by'] ?? 0)) : null;
     $file = ws_talk_work_file((int) $row['id']);
     $before = (array) ($file['canvas'] ?? array());
@@ -1804,7 +1816,14 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_photos.php');
     $photos = ws_canvas_ai_photo_count($checked['operations']);
-    $refused = ws_talk_canvas_ops_keep((int) $row['id'], $steps['operations'], $photos);
+
+    // Closed since the line was sent: told before anything more is made.
+    if (ws_canvas_live_shut((int) $row['id'])) {
+        return array('error' => ws_canvas_live_unheard('shut'));
+    }
+
+    $live = ws_canvas_live_on($file) ? (int) ($row['message_id'] ?? 0) : 0;
+    $refused = ws_talk_canvas_ops_keep((int) $row['id'], $steps['operations'], $photos, $live);
 
     if ($refused !== '') {
         return array('error' => $refused);
@@ -1826,7 +1845,13 @@ function ws_talk_canvas_tool_run($row, &$state, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_empty_frames.php');
 
-    return array('ok' => true, 'operations' => count($checked['operations'])) + ($placed ? array('placed' => $placed) : array()) + ws_canvas_empty_frames_told(ws_canvas_empty_frames_laid($checked['operations'])) + array('note' => 'They are applied to the person\'s open canvas when your answer arrives; an operation the canvas refuses is listed to them with its reason.');
+    $told = ($placed ? array('placed' => $placed) : array()) + ws_canvas_empty_frames_told(ws_canvas_empty_frames_laid($checked['operations']));
+
+    if ($live > 0) {
+        return ws_canvas_live_run($row, $state, count($checked['operations']), $claude || !function_exists('ws_ai_vision') || ws_ai_vision(), $claude) + $told;
+    }
+
+    return array('ok' => true, 'operations' => count($checked['operations'])) + $told + array('note' => 'They are applied to the person\'s open canvas when your answer arrives; an operation the canvas refuses is listed to them with its reason.');
 }
 
 /**
@@ -1896,12 +1921,21 @@ function ws_talk_canvas_photo_steps($row, $state, $ops)
 
 /**
  * The operations an answer's line carries to the open canvas, from its
- * request's work file. Pure.
+ * request's work file: those kept for it, and those of a call whose wait was
+ * cut off (canvas_live.php). Pure.
  *
  * @param array $file ws_talk_work_file()
  * @return array[]
  */
 function ws_talk_canvas_line_ops($file)
 {
-    return array_values(array_filter((array) ($file['canvas'] ?? array()), 'is_array'));
+    $ops = array_values(array_filter((array) ($file['canvas'] ?? array()), 'is_array'));
+
+    if (empty($file['canvas_ask'])) {
+        return $ops;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_live.php');
+
+    return array_merge($ops, ws_canvas_live_open($file) ? ws_canvas_live_unrun($file) : array());
 }

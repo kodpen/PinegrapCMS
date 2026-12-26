@@ -300,9 +300,34 @@ function pg_customer_value_place(&$links, $order, $base)
 }
 
 /**
+ * Adds an amount to a customer's latest order, the count left as it is. A
+ * customer none of whose own orders was read yet is left out. Pure.
+ *
+ * @param array  $customers key => "time,amount,number;…"
+ * @param string $key
+ * @param int    $amount
+ * @return array the customers
+ */
+function _pg_customer_value_amount_add($customers, $key, $amount)
+{
+    if (((int) $amount === 0) || !isset($customers[$key])) {
+        return $customers;
+    }
+
+    $orders = explode(';', $customers[$key]);
+    $last = explode(',', array_pop($orders));
+    $last[1] = (int) $last[1] + (int) $amount;
+    $orders[] = implode(',', $last);
+    $customers[$key] = implode(';', $orders);
+
+    return $customers;
+}
+
+/**
  * Add a page of order rows, read in date order, to the state and move its
  * place to the last row. An order without an address goes where
- * pg_customer_value_place() puts it. Pure.
+ * pg_customer_value_place() puts it. An order that follows another is no
+ * order more: its amount joins the customer's latest order. Pure.
  *
  * @param array  $state
  * @param array  $rows
@@ -311,9 +336,11 @@ function pg_customer_value_place(&$links, $order, $base)
  */
 function pg_customer_value_add_rows(&$state, $rows, $base)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
     $base = strtoupper((string) $base);
 
     foreach ($rows as $order) {
+        $own = pg_order_is_own_sale($order);
         $state['date'] = (int) $order['order_date'];
         $state['id'] = (int) $order['id'];
         $state['done']++;
@@ -332,7 +359,7 @@ function pg_customer_value_add_rows(&$state, $rows, $base)
                 $state['apart'][$unit] = array(0, 0);
             }
 
-            $state['apart'][$unit][0]++;
+            $state['apart'][$unit][0] += $own ? 1 : 0;
             $state['apart'][$unit][1] += $amount;
             continue;
         }
@@ -349,6 +376,13 @@ function pg_customer_value_add_rows(&$state, $rows, $base)
                 ? _pg_customer_value_orders_join($state['customers'][$key], $state['customers'][$waiting])
                 : $state['customers'][$waiting];
             unset($state['customers'][$waiting]);
+        }
+
+        // With none of the customer's own orders before it, an exchange stands
+        // for the sale it follows; goods sent again have nothing to stand for.
+        if (!$own && (isset($state['customers'][$key]) || !pg_order_gave($order))) {
+            $state['customers'] = _pg_customer_value_amount_add($state['customers'], $key, $amount);
+            continue;
         }
 
         $text = (int) $order['order_date'] . ',' . $amount . ',' . (int) $order['order_number'];
@@ -718,7 +752,7 @@ function pg_customer_value_summary()
  */
 function pg_customer_value_page_query($until, $date, $id, $limit, $present)
 {
-    $optional = array('refunded_amount' => '0', 'type' => "'online'", 'cancelled_at' => 'NULL', 'charged_currency' => "''", 'charged_rate' => '0');
+    $optional = array('follows_kind' => "''", 'refunded_amount' => '0', 'type' => "'online'", 'cancelled_at' => 'NULL', 'charged_currency' => "''", 'charged_rate' => '0');
     $columns = array('id', 'order_date', 'order_number', 'billing_email_address', 'contact_id', 'total', 'currency_code', 'status');
 
     foreach ($optional as $column => $default) {
@@ -846,7 +880,7 @@ function pg_customer_value_job_run($budget = PG_CUSTOMER_VALUE_TICK_SECONDS, $no
 
     $present = array();
 
-    foreach (array('refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
+    foreach (array('follows_kind', 'refunded_amount', 'type', 'cancelled_at', 'charged_currency', 'charged_rate') as $column) {
         if (pg_schema_has('orders', $column)) {
             $present[] = $column;
         }

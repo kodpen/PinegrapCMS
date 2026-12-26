@@ -19,6 +19,7 @@
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_gone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choices_classic.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
 
 function get_catalog_detail($properties) {
 
@@ -339,6 +340,9 @@ function get_catalog_detail($properties) {
     $price_info = get_price_info(array(
         'item' => $item,
         'discounted_product_prices' => $discounted_product_prices));
+
+    // "No right of withdrawal", of a group while it holds for every product.
+    $price_info .= pg_withdrawal_exempt_note_html(array_column($products, 'id'));
 
     // The price before the discount of the product shown, as the Catalog page
     // prints it beside an offer's price ('' when there is none). A product

@@ -1267,7 +1267,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                             <div class="row">
                                 <div class="col-12 md:col-12 lg:col-6 my-1">
                                     <label for="search_results_product_group_id" class="form-label">' . lang('In Product Group') . '</label>
-                                    <select name="search_results_product_group_id" id="search_results_product_group_id" class="form-control"  ><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) )) . '-</option>' . get_product_group_options(($search_results_properties['product_group_id'] ?? ''),  $parent_product_group_id = 0, $excluded_product_group_id = 0, $level = 0, $product_groups = array(), $include_select_product_groups = FALSE, 'text', false, true, false) . '</select>
+                                    ' . pg_page_form_group_field('search_results_product_group_id', $search_results_properties['product_group_id'] ?? '', false, lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) ))) . '
                                     <div class="form-text">' . lang('leave unselected for all product groups') . '</div>
                                 </div>
                                 <div class="col-12 lg:col-6 my-1">
@@ -1317,7 +1317,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
         $output_ecommerce_page_type_properties =
             '<div class="col-12 md:col-6 my-3' . $catalog_product_group_id_row_style . '" id="catalog_product_group_id_row">
                 <label for="catalog_product_group_id" class="form-label">' . lang('Product Group') . '</label>
-                <select name="catalog_product_group_id" id="catalog_product_group_id" class="form-control"  ><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) )) . '-</option>' . get_product_group_options(($catalog_properties['product_group_id'] ?? ''), $parent_product_group_id = 0, $excluded_product_group_id = 0, $level = 0, $product_groups = array(), $include_select_product_groups = FALSE, 'text', false, true, false) . '</select>
+                ' . pg_page_form_group_field('catalog_product_group_id', $catalog_properties['product_group_id'] ?? '', false, lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) ))) . '
                 <div class="form-text">' . lang('leave unselected for all product groups') . '</div>
             </div>
             <div class="col-12 my-3' . $catalog_menu_row_style . '" id="catalog_menu_row">
@@ -1406,7 +1406,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 sm:col-6 lg:col-4 my-3' . $express_order_quick_add_product_group_id_row_style . '" id="express_order_quick_add_product_group_id_row">
                 <label for="express_order_quick_add_product_group_id" class="form-label">' . lang('Quick Add Product Group') . '</label>
-                <select class="form-control" name="express_order_quick_add_product_group_id" id="express_order_quick_add_product_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) )) . '-</option>' . get_product_group_options(($express_order_properties['quick_add_product_group_id'] ?? ''), 0, 0, 0, array(), true, 'text', false, true, false) . '</select>
+                ' . pg_page_form_group_field('express_order_quick_add_product_group_id', $express_order_properties['quick_add_product_group_id'] ?? '', true, lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) ))) . '
             </div>
             <div class="col-12 my-3' . $express_order_product_description_type_row_style . '" id="express_order_product_description_type_row">
                 <fieldset>
@@ -1610,7 +1610,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $order_form_product_group_id_row_style . '" id="order_form_product_group_id_row">
                 <label class="form-label" for="order_form_product_group_id">' . lang('Product Group') . '</label>
-                <select class="form-control" id="order_form_product_group_id" name="order_form_product_group_id"><option value="">-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) )) . '-</option>' . get_product_group_options(($order_form_properties['product_group_id'] ?? ''), 0, 0, 0, array(), true, 'text', false, true, false) . '</select>
+                ' . pg_page_form_group_field('order_form_product_group_id', $order_form_properties['product_group_id'] ?? '', true, lang(array('string'=>'Select {var:1}','vars'=>array(lang('Product Group')) ))) . '
             </div>
             <div class="col-12 my-5' . $order_form_product_layout_row_1_style . '" id="order_form_product_layout_row_1">
                 <fieldset>
@@ -1660,7 +1660,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $shopping_cart_quick_add_product_group_id_row_style . '" id="shopping_cart_quick_add_product_group_id_row">
                 <label class="form-label" for="shopping_cart_quick_add_product_group_id">' . lang('Quick Add Product Group') . '</label>
-                <select class="form-control" id="shopping_cart_quick_add_product_group_id" name="shopping_cart_quick_add_product_group_id"><option value="">-' . lang('None') . '-</option>' . get_product_group_options(($shopping_cart_properties['quick_add_product_group_id'] ?? ''), 0, 0, 0, array(), true, 'text', false, true, false) . '</select>
+                ' . pg_page_form_group_field('shopping_cart_quick_add_product_group_id', $shopping_cart_properties['quick_add_product_group_id'] ?? '', true, lang('None')) . '
             </div> 
             <div class="col-12 my-5' . $shopping_cart_product_description_type_row_style . '" id="shopping_cart_product_description_type_row">
                 <fieldset>
@@ -2936,6 +2936,55 @@ function pg_page_form_page_field($name, $value, $types = '', $label = '')
     }
 
     return '<select class="form-control" id="' . h($name) . '" name="' . h($name) . '"><option value="">-' . $label . '-</option>' . select_page($value, $types) . '</select>';
+}
+
+/**
+ * One product group setting of the page form: the select, and under it what
+ * is wrong with a stored group its list does not offer. That group stays
+ * chosen, so a save that does not touch the field changes nothing.
+ *
+ * @param string $name      The posted name, also the field's id
+ * @param mixed  $value     The stored group id
+ * @param bool   $with_sets Whether the list offers variant sets
+ * @param string $label     The select's empty option
+ * @return string
+ */
+function pg_page_form_group_field($name, $value, $with_sets, $label)
+{
+    $options = get_product_group_options($value, 0, 0, 0, array(), $with_sets, 'text', false, true, false);
+    $id = is_scalar($value) ? (int) $value : 0;
+    $note = '';
+
+    if (($id > 0) && (strpos($options, '<option value="' . $id . '" selected>') === false)) {
+        $kept = pg_page_form_group_kept($id, db_item("SELECT name, display_type FROM product_groups WHERE id = '" . $id . "'"), $with_sets);
+        $options .= '<option value="' . $id . '" selected>' . h($kept['label']) . '</option>';
+        $note = $kept['note'];
+    }
+
+    return '<select class="form-control" id="' . h($name) . '" name="' . h($name) . '"' . (($note !== '') ? ' aria-describedby="' . h($name) . '_note"' : '') . '><option value="">-' . h($label) . '-</option>' . $options . '</select>'
+        . (($note !== '') ? '<div class="form-text" id="' . h($name) . '_note">' . h($note) . '</div>' : '');
+}
+
+/**
+ * How a stored product group that a page setting's list does not offer is
+ * named there, and why it is not offered. Pure.
+ *
+ * @param int        $id
+ * @param array|null $group     name and display_type; no row when it is gone
+ * @param bool       $with_sets Whether the list offers variant sets
+ * @return array label and note, plain text
+ */
+function pg_page_form_group_kept($id, $group, $with_sets)
+{
+    if (!is_array($group)) {
+        return array('label' => $id . ' ' . lang('(deleted)'), 'note' => lang('The product group is not there any more. The page keeps it until you choose another one.'));
+    }
+
+    if (!$with_sets && ($group['display_type'] === 'select')) {
+        return array('label' => $group['name'], 'note' => lang('This product group holds the variants of one product. The page keeps it until you choose another one.'));
+    }
+
+    return array('label' => $group['name'], 'note' => lang('This product group is under none of the groups in the list. The page keeps it until you choose another one.'));
 }
 
 /**
