@@ -1,6 +1,6 @@
 ---
 name: event-ticket-only-by-date
-description: A product that is only an event's ticket is not sold without its date: which products that is, the one function that answers, where the refusal is made, what an open cart and the pages say
+description: A product that is only an event's ticket, or a set with one in it, is not sold without its date: the one function that answers, where it is refused, what a cart and the pages say
 module: event_ticket_only
 ---
 
@@ -8,8 +8,8 @@ module: event_ticket_only
 - `pg_event_ticket_only($product_ids)` (`includes/fn/event_ticket_only.php`) is the one answer, for a whole list at once: product id => event. Both must hold:
 - It is nothing but a ticket: it does not ship, keeps no stock, is no set, gift card, donation or subscription, and gives no membership days or folder access. "Gives tickets" does not save it: such a ticket has no place on a date.
 - An event sells it now, as any of its kinds: Calendars on, the event published, "Accept Reservations" on, a date that has not ended (removed dates do not count). A full date and one closed by "Bookings close" still count.
-- So an event that is over, unpublished or deleted makes nothing unsellable: its product is sold as any other, and its screen says that the last date is over. A shop that wants it off sale then switches it off.
-- A set that holds such a product is sold as before: the set is the shop's own thing.
+- So an event that is over, unpublished or deleted makes nothing unsellable: its product is sold as any other, and its screen says that the last date is over.
+- Architect (2026-12-26): a set (bundle) that holds such a product is refused too, whatever the set itself is; the sentence names the part (`part_id`, `part`). Its buyer would pay for a ticket that holds no place. Once the part's event is over the set is sold again. No set holds another set.
 - Owner (2026-12-26): only a product that is nothing but a ticket is refused; one that ships or keeps its own stock is sold as before, and its screen says "Also sold without a date".
 
 ## Where is it refused?
@@ -25,13 +25,16 @@ module: event_ticket_only
 
 ## What do the pages draw?
 - Order Form and the classic product page: no box, "Choose a date" where the out of stock message stands (`pg_event_ticket_only_rows()`). The designed product page: the link in place of the add button, with its classes, and no quantity box.
-- A catalog card and a Favourites row lose the button, as for an open-amount donation: an event's address costs several queries each, so a list does not look them up; the product page has the link.
+- A catalog card and a Favourites row lose the button (an event's address costs several queries each); the product page has the link.
 - The quick add list still names the product; the press says where its date is.
 
 ## What does it cost?
-- A cart without such a product: one query. A list of products: two, five when an event sells one of them, whatever the length.
+- Calendars off: nothing. No event that takes reservations: one query a request (`pg_event_ticket_any()`). Else a list asks three, up to seven when an event sells one of its products or parts, whatever the length (catalog page 82 to 88, measured 2026-12-26).
 - The file is loaded by `require_once` in each function that calls it; a test reads every caller.
 
-Tests: `tests/event_ticket_only_test.php`. PR #21580.
+## What does staff read?
+- The product screen, under "Enabled" (`pg_event_ticket_product_note()`): sold only with a date and which bundles that holds back, also sold without one, or sold again; a set names its part. The Bundle card says it of a ticket in its search and above its rows (`pg_event_ticket_part_note()`).
+
+Tests: `tests/event_ticket_only_test.php`. PR #21580, sets #21662.
 
 Related: [[event-ticket-kinds]], [[calendar-reserve-occurrence]], [[cart-quotes]], [[list-add-to-cart-open-amount-donation]], [[cart-save-for-later]]
