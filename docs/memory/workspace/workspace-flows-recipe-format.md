@@ -20,7 +20,7 @@ description: How a ready setup (recipe) of Flows quick setup is written: one fil
 - The author writes `lang()` everywhere and does nothing more. Architect (2026-12-25, #21134): what goes to somebody outside the shop is written in the site's own language (`pg_tr_source_language()`), the rest in the panel language of the person who presses it.
 - `ws_flow_site_worded()` (`flow_site_words.php`) builds the list twice, in the panel's language and in the site's, and takes the texts of the boxes that write outside from the second: an e-mail to the record's person or a contact group (subject, body), an SMS and a WhatsApp message to the record's person. `ws_flow_outside_keys()` lists them: a new box that writes to a customer gets its line there.
 - The gallery's templates (`ws_flow_templates()`) go through the same function. An e-mail to a typed address is the shop's own.
-- Why there and not in each recipe: a mark on each text can be forgotten, and dozens of recipes are added by several PRs.
+- Why there and not in each recipe: a mark on each text can be forgotten.
 
 ## When is a card dimmed, and when is it not there?
 - `ws_flow_quick_recipe_usable()` lays the recipe as a graph and asks the templates' reader (`ws_flow_template_usable()`, [[workspace-flows-template-unusable]]); after it e-mail, SMS, WhatsApp and Pinegrap AI for "Write a post". Missing on the site: dimmed with one sentence. Not open to the person (an event, a kind of box): left out.
