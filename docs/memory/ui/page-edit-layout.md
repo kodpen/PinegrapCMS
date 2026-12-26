@@ -24,3 +24,5 @@ description: Create Page and Edit Page: wide layout (form, sticky status and sav
 - Site Search, Comments and the address type page are flat `collapse border rounded p-5` boxes, no popover classes or arrow. The three always-open boxes inside Comments (moderator, submitter, watcher e-mail) are plain headed rows (three nested borders at 375 px before). The other `.collapse.popover` callouts of `page_form.php` keep the panel-wide callout look.
 
 Pinned by `tests/page_edit_layout_test.php` and `tests/panel_narrow_layout_test.php`. Not measured in a browser.
+
+Related: docs/memory/ui/create-page-search-texts.md (the browser title and description on both screens)

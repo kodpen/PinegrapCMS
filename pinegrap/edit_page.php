@@ -978,16 +978,7 @@ if (!$_POST) {
                                         </div>
                                         <div class="card-body">
                                             <div class="row">
-                                                <div class="col-12 mt-1 mb-3">
-                                                    ' . pg_ai_write_label_row('<label for="title" class="form-label">' . lang('Web Browser Title') . '</label>', $ai_title_button, $ai_title_marker) . '
-                                                    <input type="text" value="' . h($page_title) . '" name="title" id="title" class="form-control" maxlength="255"/>
-                                                    <div id="seo_c_title"></div>
-                                                </div>
-                                                <div class="col-12 mt-1 mb-3">
-                                                    ' . pg_ai_write_label_row('<label for="meta_description" class="form-label">' . lang('Web Browser Description') . '</label>', $ai_description_button, $ai_description_marker) . '
-                                                    <textarea name="meta_description" id="meta_description" class="form-control" maxlength="255" >' . h($page_meta_description) . '</textarea>
-                                                    <div id="seo_c_meta_description"></div>
-                                                </div>
+                                                ' . pg_page_form_search_text_rows($page_title, $page_meta_description, array('title_button' => $ai_title_button, 'title_marker' => $ai_title_marker, 'description_button' => $ai_description_button, 'description_marker' => $ai_description_marker)) . '
                                                 <div class="col-12 my-5' . $sitemap_row_style . '" id="sitemap_row">
                                                     <div class="form-field">
                                                         <div class="switch"><input value="1"' . $sitemap_checked . ' id="sitemap" name="sitemap" class="" type="checkbox" /></div>
@@ -1178,10 +1169,7 @@ if (!$_POST) {
         </div>
     <script>
     // SEO character counters — logic in assets/js/backend.src.js
-    initSeoCounters([
-        { sel: "#title",            counterId: "seo_c_title",            min: 50,  max: 60  },
-        { sel: "#meta_description", counterId: "seo_c_meta_description", min: 150, max: 160 }
-    ]);
+    ' . pg_page_form_search_text_counters() . '
 
     // Indexing switch dependencies — logic in assets/js/backend.src.js
     bindPageIndexingSwitches();

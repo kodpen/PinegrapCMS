@@ -16,6 +16,6 @@ description: Boxes the server refuses blank carry required (Delete in the same f
 ## What does a screen reader hear from the SEO character counter?
 - `renderSeoCounter()` in `initSeoCounters()` (`backend.src.js`) appends the counter id to the input's `aria-describedby` (appended, never replaced) and hides the visible `45/60 ↑` and the bar with `aria-hidden`.
 - A `visually-hidden` sentence says the count, the target range and the state: "No text yet. Aim for {var:1} to {var:2} characters." or "{var:1} characters, too short / good length / too long. Aim for {var:2} to {var:3}.". The keys sit in the panel translate map (`includes/fn/output.php`) and are read with `pgLang()`.
-- Used by Edit Page, the product screen, Mass Edit, Site Settings > SEO and the designer's page settings; none needed its own edit.
+- Used by Edit and Create Page, the product screen, Mass Edit, Site Settings > SEO and the designer's page settings; none needed its own edit.
 
 Tests: `tests/required_markers_and_seo_counter_test.php`, `tests/required_boxes_forms_test.php`, `tests/upload_and_name_required_test.php`.

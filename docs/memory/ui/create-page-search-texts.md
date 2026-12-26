@@ -19,7 +19,7 @@ module: forms
 
 ## Do the other ways of making a page take them?
 - Site API and MCP: `POST /design/pages` takes `title` and `meta_description`.
-- Duplicate Page copies both from the original (`duplicate_page_f.php`). The Page Design Studio's new page has its own dialog and page settings.
+- Duplicate Page copies both from the original (`duplicate_page_f.php`). The Page Design Studio's new page has its own dialog and page settings; its assistant's new page takes a title, no description.
 
 Test: `tests/page_form_search_texts_test.php`.
 

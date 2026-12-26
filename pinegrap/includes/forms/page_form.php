@@ -46,6 +46,47 @@ function pg_page_form_seo_help($id, $line, $more, $class = '')
 }
 
 /**
+ * The Web Browser Title and Web Browser Description rows of the Search Engine
+ * Optimization card on Create Page and Edit Page. The place under each box is
+ * filled by the character counters (pg_page_form_search_text_counters()).
+ *
+ * @param string $title       the title the box is drawn with
+ * @param string $description the description the box is drawn with
+ * @param array  $beside      what stands beside the labels, '' or missing for
+ *                            none: 'title_button' and 'description_button'
+ *                            (pg_ai_write_button()), 'title_marker' and
+ *                            'description_marker' (pg_ai_fields_marker())
+ * @return string HTML
+ */
+function pg_page_form_search_text_rows($title, $description, $beside = array())
+{
+    return '<div class="col-12 mt-1 mb-3">
+                                                    ' . pg_ai_write_label_row('<label for="title" class="form-label">' . lang('Web Browser Title') . '</label>', $beside['title_button'] ?? '', $beside['title_marker'] ?? '') . '
+                                                    <input type="text" value="' . h((string) $title) . '" name="title" id="title" class="form-control" maxlength="255"/>
+                                                    <div id="seo_c_title"></div>
+                                                </div>
+                                                <div class="col-12 mt-1 mb-3">
+                                                    ' . pg_ai_write_label_row('<label for="meta_description" class="form-label">' . lang('Web Browser Description') . '</label>', $beside['description_button'] ?? '', $beside['description_marker'] ?? '') . '
+                                                    <textarea name="meta_description" id="meta_description" class="form-control" maxlength="255" >' . h((string) $description) . '</textarea>
+                                                    <div id="seo_c_meta_description"></div>
+                                                </div>';
+}
+
+/**
+ * The script call that counts the characters of the two boxes above against
+ * the lengths a search result shows, for the screen's own script block.
+ *
+ * @return string JavaScript
+ */
+function pg_page_form_search_text_counters()
+{
+    return 'initSeoCounters([
+        { sel: "#title",            counterId: "seo_c_title",            min: 50,  max: 60  },
+        { sel: "#meta_description", counterId: "seo_c_meta_description", min: 150, max: 160 }
+    ]);';
+}
+
+/**
  * The heading of a named group of one page type's settings (Express Order's
  * "Cart and Products"). It stands in the card's row between the type's rows,
  * shown with them: change_page_type() toggles it by data-pg-type-group.
