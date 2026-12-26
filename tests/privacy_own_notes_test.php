@@ -70,6 +70,20 @@ function test_privacy_own_notes_one_condition()
 	pg_assert_true(strpos(pg_test_function_source('pg_privacy_own_notes_export'), 'body') === false, 'nor the text');
 }
 
+// What is found through the note goes before the note's own row.
+function test_privacy_own_notes_the_row_goes_last()
+{
+	$code = pg_test_function_source('pg_privacy_own_notes_erase');
+	$row = strpos($code, 'ws_note_delete_rows(');
+
+	pg_assert_true($row !== false, 'the row goes');
+
+	foreach (array("UPDATE ws_notes SET body = ''", 'DELETE FROM ws_note_versions', "ws_blocks_index('note'", 'UPDATE ws_ai_requests', '_pg_privacy_own_note_files_delete(') as $before) {
+		$at = strpos($code, $before);
+		pg_assert_true(($at !== false) && ($at < $row), $before . ' stands before it');
+	}
+}
+
 // An export holding own notes says why they come without title and text.
 function test_privacy_own_notes_line()
 {

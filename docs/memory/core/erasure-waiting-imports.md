@@ -21,7 +21,8 @@ module: import_erased_marks, privacy_waiting_imports
 ## How is a row written at that very moment handled?
 - `pg_privacy_erase()` asks for open imports, holds them (`pg_privacy_imports_hold()`), then reads the person once more and only then writes. What an import wrote before the hold is erased with the rest.
 - The importer holds the mark (`flock`, shared) while it reads it and writes a row (ERP: a batch of 100); the erasure adds its line and waits for that row, 45 s at most.
-- An import that ends during the first reading counts as open: it is asked before that reading. 90 erasures beside a running import left nobody (confirmed 1, 2026-12-26)
+- An import that ends during the first reading counts as open: it is asked before that reading. 165 erasures beside a running import left nobody (confirmed 2, 2026-12-26)
+- The hold comes before the erasure's state is begun (`pg_privacy_erase_start()`). One that fails is tried again by the section `waiting_imports`, so the erasure can be finished later (`privacy-erasure-can-be-finished.md`).
 - A new importer that keeps a file between two requests joins `pg_import_waiting_files()` and reads the mark for each row.
 
 ## What is said?

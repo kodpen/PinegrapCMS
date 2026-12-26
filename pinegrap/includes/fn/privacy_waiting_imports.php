@@ -160,8 +160,8 @@ function pg_privacy_imports_wait()
  * person in any more.
  *
  * @param array $scope pg_privacy_erase_scope(): emails, plain_emails
- * @return array marks, for pg_privacy_imports_let_go(), and tables, what is
- *               done already of the erasure's result
+ * @return array marks, for pg_privacy_imports_let_go(), and tables, the rows
+ *               done already by the erasure's entry
  */
 function pg_privacy_imports_hold(array $scope)
 {
@@ -179,7 +179,7 @@ function pg_privacy_imports_hold(array $scope)
 
     return array(
         'marks'  => $marks,
-        'tables' => ($rows > 0) ? array('list_imports' => array('action' => 'delete', 'rows' => $rows)) : array(),
+        'tables' => ($rows > 0) ? array('list_imports' => $rows) : array(),
     );
 }
 

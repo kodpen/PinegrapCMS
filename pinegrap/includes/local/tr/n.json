@@ -4258,6 +4258,7 @@
     "Nothing is sent while the survey is off.": "Anket kapalıyken hiçbir şey gönderilmez.",
     "Nothing is sent while this application has expired. Clear or move its expiry date first.": "Bu uygulamanın süresi dolmuşken hiçbir şey gönderilmez. Önce bitiş tarihini temizleyin ya da ileri alın.",
     "Nothing is sent while this application is switched off. Turn it on first.": "Bu uygulama kapalıyken hiçbir şey gönderilmez. Önce açın.",
+    "Nothing is sent. The address is emptied and the request is closed. This cannot be undone.": "Hiçbir şey gönderilmez. Adres silinir ve başvuru kapatılır. Bu işlem geri alınamaz.",
     "Nothing is set for {var}.": "{var} için hiçbir şey ayarlı değil.",
     "Nothing is shared outside this channel.": "Bu kanaldan dışarıya hiçbir şey paylaşılmadı.",
     "Nothing is shared with you yet": "Henüz sizinle bir şey paylaşılmadı",

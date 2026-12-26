@@ -435,7 +435,8 @@ function ws_talk_piece_close($user_id, $piece, $tool, $extra = array(), $said = 
 
     @unlink(ws_talk_piece_doc_path($piece['id']));
 
-    if (function_exists('pg_picture_tr_frames_clear')) {
+    if (is_dir(ws_talk_piece_frames_dir($piece['id']))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_frames.php');
         pg_picture_tr_frames_clear(ws_talk_piece_frames_dir($piece['id']));
     }
 

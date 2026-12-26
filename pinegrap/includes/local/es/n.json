@@ -4139,6 +4139,7 @@
     "Nothing is sent while the survey is off.": "No se envía nada mientras la encuesta está desactivada.",
     "Nothing is sent while this application has expired. Clear or move its expiry date first.": "No se envía nada mientras esta aplicación esté caducada. Borre o cambie primero su fecha de caducidad.",
     "Nothing is sent while this application is switched off. Turn it on first.": "No se envía nada mientras esta aplicación esté desactivada. Actívela primero.",
+    "Nothing is sent. The address is emptied and the request is closed. This cannot be undone.": "No se envía nada. La dirección se vacía y la solicitud se cierra. Esto no se puede deshacer.",
     "Nothing is set for {var}.": "No hay nada definido para {var}.",
     "Nothing is shared outside this channel.": "No se comparte nada fuera de este canal.",
     "Nothing is shared with you yet": "Aún no se ha compartido nada con usted",

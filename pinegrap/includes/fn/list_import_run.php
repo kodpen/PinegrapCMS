@@ -669,6 +669,7 @@ function pg_list_run_leave(array $run)
     $log = @fopen($path, 'r+b');
 
     if ($log && ftruncate($log, $read['size']) && (fseek($log, 0, SEEK_END) === 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_rows.php');
         $left = array('log' => $log, 'resumed' => true, 'left' => array(), 'totals' => $read['totals']) + $run;
         pg_list_run_pay($left);
         fclose($log);

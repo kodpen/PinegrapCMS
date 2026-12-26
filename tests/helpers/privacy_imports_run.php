@@ -124,6 +124,8 @@ foreach ($files as $shop => $text) {
 	$seen['before'] = $has_file($one);
 	pg_privacy_import_files_delete(array($one, $waits, $runs), true);
 	_pg_privacy_erase_apply_import_items('', array(), $scope, '');
+	// Finished later: the rows of the first run come again.
+	_pg_privacy_erase_apply_import_items('', array(), $scope, '');
 	$seen['files'] = array('one' => $has_file($one), 'place' => is_file(pg_import_cursor_path($one)), 'other' => $has_file($other), 'waits' => $has_file($waits), 'runs' => $has_file($runs));
 	db("DELETE FROM contacts WHERE id = '" . $contact . "'");
 	$pdo->exec('DELETE FROM consent_log');

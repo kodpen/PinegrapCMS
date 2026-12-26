@@ -3458,6 +3458,7 @@
     "{var:1}: at most {var:2} can be returned. So far {var:3} of {var:4} were sent.": "{var:1}: se pueden devolver como máximo {var:2}. Hasta ahora se han enviado {var:3} de {var:4}.",
     "{var:1}: at most {var:2} characters.": "{var:1}: como máximo {var:2} caracteres.",
     "{var:1}: at most {var:2} tracking numbers of up to {var:3} characters, each with a carrier of up to 20 characters or none.": "{var:1}: como máximo {var:2} números de seguimiento de hasta {var:3} caracteres, cada uno con un transportista de hasta 20 caracteres o sin él.",
+    "{var:1}: cannot be erased now": "{var:1}: no se puede borrar ahora",
     "{var:1}: changed": "{var:1}: cambiado",
     "{var:1}: changed on {var:2} records ({var:3})": "{var:1}: cambiado en {var:2} registros ({var:3})",
     "{var:1}: choose a tax code from the list.": "{var:1}: elija un código de impuesto de la lista.",

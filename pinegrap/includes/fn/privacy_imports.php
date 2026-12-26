@@ -374,6 +374,11 @@ function _pg_privacy_erase_apply_import_items($where, array $fields, array $scop
 {
     foreach (array_chunk($scope['import_item_ids'], 200) as $ids) {
         foreach ((array) db_items("SELECT id, source_key FROM import_items WHERE " . _pg_privacy_export_in('id', $ids)) as $row) {
+            // Hashed by an earlier run of the same erasure.
+            if (strncmp((string) $row['source_key'], PG_IMPORT_ERASED_PREFIX, strlen(PG_IMPORT_ERASED_PREFIX)) === 0) {
+                continue;
+            }
+
             $key = pg_import_erased_key($row['source_key']);
 
             // Without a secret nothing can be recognised, and the key goes.
