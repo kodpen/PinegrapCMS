@@ -960,7 +960,7 @@ function ws_can_see_task($rights, $task, $assignees = null)
         return false;
     }
 
-    if (ws_viewer_answers_others($rights) && ((int) $task['id'] !== (int) $rights['answers_in']['task'])
+    if (isset($rights['answers_in']) && ws_viewer_answers_others($rights) && ((int) $task['id'] !== (int) $rights['answers_in']['task'])
         && (((int) $task['channel_id'] <= 0) || !ws_answer_draws_on($rights['answers_in'], (array) ws_channel($task['channel_id'])))) {
         return false;
     }

@@ -78,7 +78,7 @@ function asker_function_run_chosen($route)
 	$out = array('chosen' => $route['handler'], 'people' => array());
 
 	foreach (array(array('id' => 5, 'role' => 3), array('id' => 6, 'role' => 2)) as $owner) {
-		$handler = ws_report_ai_route_for($route, $owner)['handler'];
+		$handler = ws_report_ai_route_for($route, $owner, array('id' => (int) ($owner['id'] ?? 0)))['handler'];
 
 		if ($handler instanceof Closure) {
 			$bound = (new ReflectionFunction($handler))->getStaticVariables();

@@ -345,9 +345,10 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
     // Read again: a person who left the team after the gate reads nothing.
-    $actor = ws_ai_asker($row);
+    $actor = ws_ai_asker($row, ws_ai_viewer((int) $job['actor_id']));
     $asked = ws_assist_reading_row($row);
 
     if (!$actor) {

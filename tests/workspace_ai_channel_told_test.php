@@ -184,6 +184,7 @@ function test_workspace_ai_channel_told_other_channels()
 	pg_assert_same(array('public'), $told('closed'), 'a channel closed on purpose is not told in itself either');
 	pg_assert_same(array('public', 'public_alone', 'switched_off'), $told('public', null), 'Pinegrap AI in a public channel');
 	pg_assert_same(array('public', 'public_alone', 'private_both', 'switched_off'), $told('private_both', null), 'Pinegrap AI in a private one');
+	pg_assert_same(array('public', 'public_alone', 'private_ai', 'private_both', 'switched_off', 'ai_talk'), workspace_ai_channel_told_open('ws_ai_loop_channel_told', null, array(array('id' => 5))), 'no answer is written: an application keeps its person\'s reach');
 }
 
 // A task is given alike by its number and by a search: by its channel, and
@@ -234,9 +235,15 @@ function test_workspace_ai_channel_told_one_place()
 		pg_assert_false((bool) preg_match('/^(?! \*).*ws_ai_channel_allowed\(/m', (string) file_get_contents($file)), basename($file) . ' asks through the loop\'s gates');
 	}
 
-	foreach (array('ws_ai_start', 'ws_ai_tools', 'ws_ai_tool_run', 'ws_ai_propose_bulk', 'ws_ai_images_messages', 'ws_assist_reading_run') as $function) {
+	// The tool runner puts it on after its refusals, before the first tool.
+	$run = pg_test_function_source('ws_ai_tool_run');
+	$placed = strpos($run, '$asker = ws_ai_asker($row, $asker);');
+	pg_assert_true(($placed !== false) && ($placed < strpos($run, 'ws_ai_note_made_run(')) && ($placed < strpos($run, 'ws_ai_channel_tool_run(')), 'the place before any tool of the site');
+	pg_assert_same(array('id' => 5), ws_ai_asker(array('id' => 0), array('id' => 5)), 'no stored request, no answer: no place');
+
+	foreach (array('ws_ai_start', 'ws_ai_propose_bulk', 'ws_ai_images_messages', 'ws_assist_reading_run') as $function) {
 		$source = pg_test_function_source($function);
-		pg_assert_contains('ws_ai_asker($row)', $source, $function);
+		pg_assert_contains('ws_ai_asker($row', $source, $function);
 		pg_assert_false(strpos($source, '$asker = ws_ai_viewer(') !== false, $function . ' takes no asker without a place');
 	}
 }

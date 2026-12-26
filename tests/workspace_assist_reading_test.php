@@ -40,6 +40,7 @@ function workspace_assist_reading_load()
 	$copied = array('ws_assist_gate', 'ws_assist_reading_run', 'ws_assist_reading_kinds', 'ws_assist_reading_log', 'ws_assist_reading_tools');
 	$reader = 'return $GLOBALS["wart"]["open"] ? array("text" => "read") : array("error" => "There is no such thing.");';
 	$answers = array(
+		'ws_ai_asker'             => 'return func_get_arg(1);',
 		'ws_ai_viewer'            => '$GLOBALS["wart"]["asked"][] = (int) func_get_arg(0); return $GLOBALS["wart"]["person"];',
 		'ws_ai_readable_types'    => 'return array("order" => "x");',
 		'ws_assist_job_settings'  => 'return array("areas" => $GLOBALS["wart"]["areas"], "never" => array(), "scope" => array(), "hours" => array());',

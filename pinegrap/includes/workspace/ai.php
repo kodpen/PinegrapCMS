@@ -937,8 +937,9 @@ function ws_ai_loop_channel_allowed($channel)
  * answer may draw on it where it is written (ws_answer_draws_on()), and the
  * assistant may be asked there; another channel than the request's own is
  * open to Pinegrap AI too, as an assistant's row in a channel lets it be
- * asked there, not tell elsewhere what is said there. Whether the person
- * who asked reads the channel is asked apart.
+ * asked there, not tell elsewhere what is said there. A reader with no
+ * place (an application's own search) is given what its person reads.
+ * Whether the person who asked reads the channel is asked apart.
  *
  * @param array|null $channel
  * @param array      $asker   ws_ai_asker()
@@ -946,13 +947,13 @@ function ws_ai_loop_channel_allowed($channel)
  */
 function ws_ai_loop_channel_told($channel, $asker)
 {
-    $place = $asker['answers_in'] ?? array('channel' => 0, 'told' => 0);
+    $place = $asker['answers_in'] ?? null;
 
-    if (!is_array($channel) || !ws_answer_draws_on($place, $channel)) {
+    if (!is_array($channel) || ($place && !ws_answer_draws_on($place, $channel))) {
         return false;
     }
 
-    if (((int) $place['channel'] > 0) && ((int) $channel['id'] === (int) $place['channel'])) {
+    if ($place && ((int) $place['channel'] > 0) && ((int) $channel['id'] === (int) $place['channel'])) {
         return ws_ai_loop_channel_allowed($channel);
     }
 
@@ -5881,11 +5882,9 @@ function ws_ai_start($row)
  */
 function ws_ai_tools($row)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
-
     $note = ((int) ($row['note_id'] ?? 0) > 0);
     $task = ((int) ($row['task_id'] ?? 0) > 0);
-    $asker = ws_ai_asker($row);
+    $asker = ws_ai_viewer((int) $row['requested_by']);
     $types = $asker ? array_keys(ws_ai_readable_types($asker)) : array();
     // What it proposes has a place to stand (assistant_task_note.php).
     $proposes = ws_ai_request_proposes($row, $asker);
@@ -6684,9 +6683,7 @@ function ws_ai_load_tools_run($row, &$state, $args)
  */
 function ws_ai_tool_run($row, &$state, $name, $args)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
-
-    $asker = ws_ai_asker($row);
+    $asker = ws_ai_viewer((int) $row['requested_by']);
 
     if (!$asker) {
         return array('error' => 'The person who asked is no longer a member of the workspace.');
@@ -6731,6 +6728,10 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     if (ws_ai_test_site($row)) {
         return ws_model_test_tool($state, $name, (array) $args);
     }
+
+    // From here on a tool reads for the place the answer is written in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    $asker = ws_ai_asker($row, $asker);
 
     // A tool of the talk, asked for in the Studio: run as in the talk, and a
     // line of the tab's list (assistant_studio_records.php).

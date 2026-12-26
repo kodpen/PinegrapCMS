@@ -1,7 +1,28 @@
 ---
 name: assistant-answer-readers
-description: The rule for what an assistant's answer may draw on where others read it: the place itself and what every reader of it may read, the public channels; alone with the asker nothing is narrower
+description: The rule for what an assistant's answer may draw on where others read it: the place itself and the public channels; how the place is put on the asker, which gates ask it, what is told instead (#21725)
 ---
 
-## What may an answer in a channel draw on?
-- On the place it is written in and on what every reader of that place may read: the public channels. In the asker's own talk nothing is narrower.
+## What may an answer draw on?
+- Architect (2026-12-26): an answer others read draws on the place it is written in and on what every reader of that place may read, the public channels. Not on another private channel or its discussions, a direct message, the asker's own talk or memory. With a guest among the readers: the place alone.
+- In the asker's own talk, canvas, Studio and a note nobody else reads nothing is narrower.
+- A discussion reads as the channel it is about; a task has its channel's readers, a task in no channel and a shared note the team's.
+
+## How is it kept?
+- `ws_ai_asker($row)` (`answer_readers.php`) is `ws_ai_viewer()` with `answers_in`, the place of the request (`ws_ai_answer_place()`). Every reading made for a request takes its asker from it, never from `ws_ai_viewer()` (`tests/workspace_ai_channel_told_test.php`).
+- `ws_can_read_channel()` and `ws_can_see_task()` ask `ws_answer_draws_on()` for such a reader. So tags, searches, files, mail, runs, decisions, the digest and a flow's job follow without a line of their own; a new reader that asks those two does too.
+- A reader that decides by something else asks `ws_viewer_answers_others()`: a person's own note or table (`record_ai.php`), my_day's counts, time_entries, the inbox.
+- What hides a line for good must not run for such a reader: `ws_inbox_visible_rows()` marks a line out of reach as read, and would clear the asker's unread lines.
+
+## Which tasks does an assistant read?
+- `ws_search_ai_task_reached()` decides for read_task, read_record, search_records, task_parts and add_task_note: the asker sees it, the answer may draw on it, and its channel is open to whoever answers. The task a request is written on always.
+
+## What does the assistant say?
+- `ws_ai_answer_readers_rule()`: something may have been left out, not what nor that it was; when it did not find what was asked for it ends with "I can tell you more in our own talk." No count or title hints at the rest.
+
+## What keeps another rule?
+- "Remember" lets a channel request read the asker's talk with `read_talk` (Owner, `assistant-talk-channel-consent.md`).
+- A record the asker names (an order, a customer) keeps the asker's right (`kind-tags.md`); a page: `assistant-reads-drawn-page.md`.
+- An application's own search has no place and keeps its person's reach. Claude's reads over the API do not ask the place yet.
+
+Related: model-assistant-reads-the-site.md, model-assistant-channel-rule.md, assistant-windows-list.md

@@ -64,14 +64,20 @@ function ws_ai_answer_place($row)
 
 /**
  * The person who asked, as the reader of one request: ws_ai_viewer() with
- * the place the answer is written in.
+ * the place the answer is written in. A row of id 0 is no stored request
+ * and no answer is written for it: its reader has no place.
  *
- * @param array $row ws_ai_requests row
+ * @param array      $row   ws_ai_requests row
+ * @param array|null $asker ws_ai_viewer(), read here when left out
  * @return array|null
  */
-function ws_ai_asker($row)
+function ws_ai_asker($row, $asker = null)
 {
-    $asker = ws_ai_viewer((int) ($row['requested_by'] ?? 0));
+    $asker = $asker ?: ws_ai_viewer((int) ($row['requested_by'] ?? 0));
+
+    if (isset($row['id']) && ((int) $row['id'] === 0)) {
+        return $asker;
+    }
 
     return $asker ? array('answers_in' => ws_ai_answer_place($row)) + $asker : null;
 }
