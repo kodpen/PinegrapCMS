@@ -15431,6 +15431,8 @@
     "Trial visit booked": "Deneme ziyareti ayarlandı",
     "Trial · nothing is sent": "Deneme · hiçbir şey gönderilmez",
     "Trial · nothing is written": "Deneme · hiçbir şey yazılmaz",
+    "Trial, not paid yet": "Deneme, henüz ödenmedi",
+    "Trial, not paid yet: {var:1} of {var:2}": "Deneme, henüz ödenmedi: {var:2} adetten {var:1}",
     "Trials are open for every team: come and train with us.": "Her takım için seçmeler açık: gelin, bizimle antrenman yapın.",
     "Triangle": "Üçgen",
     "Tried": "Denendi",
