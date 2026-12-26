@@ -31,9 +31,10 @@ module: product_list
 
 - With 100 products and 100 orders the page takes 37 ms, before 39 ms.
 
-## What takes the time that is left?
-- The visits of the 100 rows drawn, 0.3 to 0.8 s when each has hundreds of hourly rows. An index (item_type, item_id, stat_date, views) in place of `idx_item` made it 0.01 to 0.04 s on both servers, and the Impact sort's sum 0.4 to 0.6 s. It is not built.
-- With 50,000 products, the look for products with a stale SEO score reads them all: 0.3 to 1 s. An index (seo_analysis_current, timestamp) made it 0.01 to 0.03 s. It is not built.
+## What takes the time that is left, and which two indexes would help?
+- Neither is built; both are for after the release.
+- `visitor_content_hourly` (item_type, item_id, stat_date, views) REPLACES `idx_item` (item_type, item_id), never beside it. On 1,500,000 rows the visits of the 100 rows drawn: MariaDB 0.8 s, with it 0.01 s; MySQL 0.84 s, with it 0.04 s. Built in 2 s on MariaDB, 3 s on MySQL. Tried with `idx_item` still there; dropping it was not measured.
+- `products` (seo_analysis_current, timestamp), for the products with a stale SEO score. On 50,027 rows: MariaDB 0.84 s, with it 0.01 s; MySQL 0.27 s, with it 0.03 s. Its build time was not measured.
 
 ## Tests?
 - `tests/product_list_traffic_test.php`: which reads name the visits, and the Impact printed against the Impact sorted by.
