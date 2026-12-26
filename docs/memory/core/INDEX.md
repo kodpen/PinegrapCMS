@@ -125,6 +125,7 @@
 - contact-delete-refusals.md: A contact a user account holds (user.user_contact) or an ERP account is linked to is not deleted, on the contact screens, by a Workspace change or the API (#5267)
 - contact-group-form-hunt.md: Bug hunt of the contact group form (Create/Edit Contact Group, 2026-12-08): the description cut at its line breaks and the references a deleted group left fixed, what read clean, what was left [decision: decisions-made-product-226.md]
 - contact-group-joined-once.md: The "joined a group" campaign profile mails an address once when the person has several contacts (a file imported again, a form of somebody on file); who still gets the mail, what flows hear
+- contact-group-rights-read-once.md: A User's rights on contact groups are read once, not once a group: which functions ask, how long the reading is used, what drops it, queries before and after a screen
 - contact-groups-opt-in-hunt.md: Bug hunt of contact groups and e-mail opt-in (2026-12-13): Import Users keeps lists an address left, a group's delete releases campaign profiles and offer conditions; what read clean, what was left [decision: decisions-made-product-226.md]
 - contact-holders-flow-runs.md: A contact merged, erased or deleted while a Workspace flow run waits: the run follows to the contact that stays; an erased person's runs are cancelled and emptied (#19189) [decision: here]
 - contact-holders.md: pg_contact_holders(): the one list of every place a contact id is kept, shared by merge_contacts() and the erasure; what the merge does with each, the ERP refusal, the drift test [decision: decisions-made-product-11.md]
@@ -225,10 +226,12 @@
 - erasure-imports.md: What a personal data erasure does with content imports: the source keys of the person's rows, the uploaded file, and what a new upload of the same file says [decision] [decision: here]
 - erasure-order-texts.md: A personal data erasure and an order's cancellation reason, PO number, return and refund notes, EU VAT number (mark, readers, copies) and the watchers of order lines [decision] [decision: here]
 - erasure-own-notes-profile.md: What a personal data erasure does with the account's Workspace profile and own notes: which notes go, which stay, their files, groups and lock, the dry run and the export [decision: here]
+- erasure-retention-mysql8-trial.md: Trial of erasure, data export, nightly retention, the contacts rule and marketing answers after a key reset on MySQL 8.0 and MariaDB 10.11: what stood, speeds, how to seed, what is left
 - erasure-sent-copies.md: A personal data erasure takes the person's phone number out of the notes of key codes, and their address off the reconciliation letters sent; what stays [decision] [decision: here]
 - erasure-waiting-imports.md: An import that waits or runs at a personal data erasure leaves the person's rows out: the mark beside its file, who reads it, the order of the erasure, what is said [decision] [decision: here]
-- erasure-workspace-copies.md: What a personal data erasure empties in the Workspace: proposed changes, the decision line under a card, assistants' job records, and the list of messages, tasks and comments that stay [decision: here]
+- erasure-workspace-copies.md: What a personal data erasure empties in the Workspace: proposed changes, the decision line under a card, assistants' job records [decision: here]
 - erasure-workspace-names.md: What an erasure replaces, deletes and lists in the Workspace (channel names, guests, own lines, messages, tasks), why e-mail, SMS and WhatsApp conversations stay, and when guest sessions are deleted [decision: here]
+- erasure-workspace-stays.md: What a personal data erasure leaves in the Workspace and says on "What stays in the Workspace": conversations, customer notes, boards, shared changes, flow results, places that tag the contact [decision: here]
 - error-path-missing-methods.md: liveform has add_error() for form-level messages vs mark_error() per field; never call a method that does not exist on error branches (PHP 8 gives a blank HTTP 500).
 - error-reporting.md: How PHP errors are reported (SET_ERROR_REPORTING, php_errors.log on Site Log), how a PHP error log is read and its warnings fixed by cause, never with @; what the 2026 PHP 8.5 log clean-up left
 - error-screen-language-and-status.md: The error screen output_error() draws: a site error in the site's language (pg_tr_finalize()), a panel screen's error in the panel's own frame (#9024); which "not found" screens answer 404
@@ -404,6 +407,7 @@
 - password-min-length.md: A chosen password needs 8 characters while Require Strong Password is off: pg_password_refusal() on sign-up, Set/Change Password [decision: decisions-made-product-320.md]
 - password-pages-hunt.md: Bug hunt of the visitor password pages (2026-12-06, #13906): forgot, reset, set and change password; four fixes, what read clean, what is left
 - pdf-letters-not-drawn.md: Chinese, Japanese, Korean and Thai letters are empty boxes in an ERP PDF: the shop is told before it sends or downloads one, by part, with the browser's Print beside it; no font is shipped [decision: here]
+- pdf-long-table-speed.md: Why a PDF with a long table (the ERP reconciliation letter, an account's statement) was slow in dompdf, how its rows are held back page by page, which papers take it, figures
 - pdf-right-to-left-layout.md: A PDF written in Arabic, Hebrew, Persian or Urdu is laid out from right to left - where it is mirrored, what is not turned round, which papers take it and which keep their places
 - pdf-right-to-left.md: Arabic, Persian, Urdu, Kurdish, Pashto and Hebrew in PDFs drawn by dompdf - letters joined, lines in reading order, figures that keep theirs, what the font lacks, which papers take it, copied text
 - pdf-template-fonts.md: A document template's own font (@font-face) in a PDF: pg_pdf_options() makes dompdf's options for every PDF, fonts are kept under data/cache/dompdf, never in includes/; what may be emptied
@@ -428,6 +432,7 @@
 - php85-log-warnings-already-fixed.md: Four files of the owner's PHP 8.5 error log (duplicate_products, get_file, view_order, designer_ai) whose warnings were already fixed on development between 4 and 13 November 2026, with the PR of each
 - phpmailer-embedding.md: Which PHPMailer the product loads (6.12.0 from includes/phpmailer/src), that no other PHP file stands beside it, and why it is quiet on PHP 8.5 (#9470) [decision: here]
 - picture-drawing-waiting.md: A drawing of POST /files/drawings the server could not draw: its mark, the rows of the panel's footer tag, actions drawing and drawing_take, a photo's overlay
+- picture-files-load.md: How the 14 files of the image editor and the picture work are loaded since functions.php no longer names them: the loader, who calls it, which places need one file, what it saved
 - picture-motion-twin.md: The server's PHP twin of the Artifact Canvas motion (#14678): presets, keyframes, a group's keys, Attach to, scenes and transitions at one moment; shared fixtures; what it does not hold
 - picture-server-frames-hunt.md: Bug hunt of the server-made translated animations and the host's ffmpeg (picture_server_frames.php, ffmpeg.php): what was fixed, what read clean, what was left
 - picture-text-animation-clips.md: A clip layer in a translated animation the server makes (PS5, #14719): frames read by the host's ffmpeg from the animation's own folder, effects, frame, transition and sound as the browser's
@@ -484,10 +489,11 @@
 - privacy-request-words.md: The words of a privacy request on the Privacy centre (PC2): one Turkish word, "başvuru"; the English texts of its own, "Data requests" and "The request", beside the shared "Requests"
 - privacy-requests.md: The Privacy centre's request box (P11, KV4): the privacy_requests table, the 30 days from received_at, the 7-day sweep, the reminders, the Requests view, its drawer [decision: decisions-made-product-142.md, decisions-made-product-143.md]
 - privacy-retention-rules.md: Privacy centre retention rules (P6-P9): bounds, settings, dry run and yes, the nightly pass through the erase entries, skips and activity, privacy_rule audit lines
+- privacy-rule-customer-conversations.md: The retention rule "Customer conversations" (off, 2 years; e-mail, SMS, WhatsApp to tick), what it picks, deletes and leaves, its dry run and Site Log line
 - privacy-rule-site-chats.md: The Privacy centre's "Site chats" rule (off, 60 days) that replaced Chat's unread Chat Retention Period; what it picks and deletes, why the update deletes nothing [decision: here]
 - privacy-rules-card.md: Privacy centre › Retention rules view (?view=rules): switch rows, which rules show, the forms' fold, the interval, Dry run with its effect lines, the yes; anchor privacy-rules
 - privacy-rules-shown.md: Which retention rules have a row on Privacy centre › Retention rules: the catalogue's needs key (a marketplace provider or a table), pg_privacy_rule_shown(), pg_privacy_rules_present() (PC1)
-- privacy-waiting-events.md: An erasure and the webhook queue: every event still to be sent or sent again goes out without the person; how an event is theirs, the sender that reads after its claim, measured time
+- privacy-waiting-events.md: An erasure and the events that wait, for a webhook or a flow: the one rule that says whether an event is about the person, the sender that reads after its claim, measured time
 - product-attribute-form-hunt.md: Bug hunt of the product attribute screens and product_attribute_action.php, 2026-12-08: edit id gate, action text lengths and posted lists, option labels for translation
 - push-disabled-account.md: The device push queue drops a disabled or deleted account's queued rows and browsers instead of waking them (pg_push_account_wakeable())
 - qr-code-generator.md: QR code generation via includes/fn/qr.php (pg_qr_matrix, pg_qr_svg), its limits, forbidden library paths, and why secret QRs are inline SVG only.

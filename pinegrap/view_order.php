@@ -112,16 +112,17 @@ if (isset($_POST['parasut_action'])) {
         // covers - blocking here left ordinary consumer orders with no way to be
         // invoiced at all. Only the e-shipment path needs the number: the
         // order's custom field when the Paraşüt settings name one for it, the
-        // linked contact's tax_number otherwise. An order already shipped
+        // number the order goes by (pg_order_tax()) otherwise. An order already shipped
         // goes on to parasut_create_shipment(), which refuses a second
         // shipment document in its own words; one whose last try got no
         // answer (the unsure mark) may write the document, so it is asked.
         if (($parasut_action === 'e_irsaliye')
             && (((string) ($parasut_order['parasut_shipment_id'] ?? '') === '') || parasut_order_shipment_unsure($parasut_order['parasut_shipment_id']))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
             $parasut_identity_refusal = _parasut_shipment_identity_refusal(
                 defined('PARASUT_TC_IN_FIELD') ? PARASUT_TC_IN_FIELD : 'do not use',
                 $parasut_order,
-                (string) db_value("SELECT tax_number FROM contacts WHERE id = '" . e($parasut_contact_id) . "'")
+                pg_order_tax((int) $order_id, (int) $parasut_contact_id)['tax_number']
             );
             if ($parasut_identity_refusal !== '') {
                 $liveform->mark_error('_error', $parasut_identity_refusal);
@@ -440,6 +441,7 @@ if (!$_POST) {
     $custom_field_2 = $row['custom_field_2'] ?? '';
     $po_number = $row['po_number'] ?? '';
     $order_note = $row['notes'] ?? '';
+    $order_staff_note = $row['staff_note'] ?? '';
     $payment_method = $row['payment_method'];
     $ip_address = $row['ip_address'];
     $parasut_invoice_id  = $row['parasut_invoice_id']  ?? '';
@@ -1316,6 +1318,12 @@ if (!$_POST) {
                 $shipment_numbers_field = 'ship_to_id_tracking_numbers_' . $ship_to_id;
 
                 $output_shipping_tracking_numbers_field = $liveform->output_field(array('type'=>'text', 'id'=>$shipment_numbers_field, 'name'=>$shipment_numbers_name,'class'=>'form-control tagin min-height-tagin', 'data-pg-chips' => '' )) . pg_order_opened_field($shipment_numbers_name, implode(',', $shipment_numbers)) . pg_fields_script();
+
+                // A number typed by mistake recorded what its parcel carried
+                // (pg_units_left_record()); taking the number away leaves that.
+                if ((int) db_value("SELECT COUNT(*) FROM order_items WHERE (ship_to_id = '" . (int) $ship_to_id . "') AND (show_shipped_quantity = 1) AND (shipped_quantity < quantity)" . pg_order_item_active_sql()) > 0) {
+                    $output_shipping_tracking_numbers_field .= '<p class="form-text fg-secondary mb-0 mt-2 pg-print-none">' . h(lang('A tracking number you remove leaves the shipped quantity recorded with it. To clear that too, empty the Shipped box beside the product above.')) . '</p>';
+                }
 
                 // A label, not an aria-label: the chips box takes its name
                 // from the hidden input's <label>.
@@ -3016,12 +3024,16 @@ if (!$_POST) {
         $output_workspace_button = ws_record_button($user, 'order', $id, lang('Order') . ' ' . $order_number, 'menu-item pg-link-body-emphasis');
     }
 
+    // Goods that arrived broken, were lost or were the wrong ones.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_send_again.php');
+    list($output_send_again_menu_item, $output_send_again_modal) = pg_order_send_again_panel($head_order, $liveform);
+
     // The bar keeps the everyday work (Mark as paid, Refund, Print, Cancel
     // Order); the payment provider's panel, the integrations and the
     // workspace go into the three-dots menu, so the bar never holds more
     // than four buttons beside the primary one.
     $toolbar_more = array_values(array_filter(array_merge(
-        array($output_send_cards_menu_item, $output_undo_paid_menu_item, $output_gateway_menu_item),
+        array($output_send_again_menu_item, $output_send_cards_menu_item, $output_undo_paid_menu_item, $output_gateway_menu_item),
         $output_parasut_menu_items,
         $output_erp_menu_items,
         array($output_workspace_button)
@@ -3100,6 +3112,8 @@ if (!$_POST) {
     // The buyer's note, the card the Pack screen shows a parcel's note in: it
     // stands above the shipments, to be read before anything is packed.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_staff_note.php');
+    $output_staff_note_card = pg_order_staff_note_view($id, $order_staff_note);
     $output_note_text = pg_order_note_html($order_note);
     $output_note_card = ($output_note_text === '') ? '' :
         '<section class="pg-kind-card pg-tone-amber" id="order_note" aria-labelledby="order_note_title">
@@ -3243,6 +3257,7 @@ if (!$_POST) {
             (($status == 'cancelled') && ($order_cancellation_reason !== ''))
                 ? h(lang(array('string' => 'Cancellation reason: {var:1}', 'vars' => array($order_cancellation_reason))))
                 : '',
+            implode(' · ', pg_order_follow_head($head_order)),
         ),
         'actions' => pg_screen_toolbar(array(
                     'primary' => $output_mark_paid_button,
@@ -3303,7 +3318,7 @@ if (!$_POST) {
                              room), the ERP documents, then the later cards. -->
                         <div class="col-12 lg:col-8 2xl:col-9 order-1">
                             <div class="d-flex flex-column gap-7">
-                                ' . $output_note_card . '
+                                ' . $output_note_card . $output_staff_note_card . '
                                 ' . (($output_shipping_details !== '') ? '<div class="pg-order-shipments">' . $output_shipping_details . '</div>' : '') . '
                                 ' . $output_payment_card . '
                                 ' . pg_order_view_card_flush($output_erp_card) . '
@@ -3348,6 +3363,7 @@ if (!$_POST) {
     ' .
         $output_payment_refund_modal .
         $output_cancel_modal .
+        $output_send_again_modal .
         $output_refund_modal .
         $output_erp_forms .
         $output_parasut_forms .
@@ -3356,6 +3372,7 @@ if (!$_POST) {
         // delivery: asked again here, sent with the confirmation on a yes.
         $output_refund_question .
         pg_order_proof_dialogs($id) .
+        pg_order_staff_note_form($id) .
         (pg_shipment_labels_ready() ? pg_shipment_label_confirm_markup(pg_shipment_label_confirm_take($id), get_token_field(), pg_send_to_url('')) : '') .
         '<form method="post" action="shipment_label.php" id="shipment-label-form" class="d-none">
             ' . get_token_field() . '
@@ -3717,6 +3734,28 @@ if (!$_POST) {
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+
+    // if goods of the order are sent again
+    } elseif ($liveform->get_field_value('submit_send_again') == 'send') {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_send_again_make.php');
+
+        $order_id = $id;
+        $send_again = pg_order_send_again_make(db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'"), $_POST);
+
+        foreach ($send_again['errors'] as $send_again_field => $send_again_error) {
+            $liveform->mark_error($send_again_field, h($send_again_error));
+        }
+
+        if (!$send_again['errors']) {
+            $liveform->remove_form();
+            $order_id = $send_again['order_id'] ?: $send_again['before'];
+            $liveform->add_notice(($send_again['order_id'] < 1)
+                ? lang('The goods had already been sent again: this is the order that was made. No other was made.')
+                : (lang('The goods are sent again with this order.') . ' ' . ($send_again['mailed'] ? lang('The customer is told by e-mail.') : lang('The customer was not told: no e-mail could be sent.'))));
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . ($order_id ?: $id) . '&send_to=' . urlencode(is_scalar($_POST['send_to'] ?? null) ? (string) $_POST['send_to'] : ''));
 
     // if the operator sends the gift cards of an order that is not paid yet
     } elseif ($liveform->get_field_value('submit_send_gift_cards') == 'send') {

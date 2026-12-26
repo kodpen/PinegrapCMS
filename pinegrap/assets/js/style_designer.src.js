@@ -2491,7 +2491,64 @@ const StyleDesigner = (function () {
             }
             if (Array.isArray(n.children)) n.children.forEach(function (c) { walk(c, legend, fieldset, table, ranking); });
         })(root, null, null, null, null);
+        // A legend names the first question of its fieldset. A lone box
+        // standing there as another field (`guest`) goes by its own label
+        // (_pg_cf_legend_names()).
+        var named = new Map();
+        var keyOf = function (c) { return c.name.toLowerCase() || '?' + c.itype; };
+        out.forEach(function (c) {
+            if (!c.legend || c.itype === 'hidden') return;
+            var q = named.get(c.legend);
+            if (!q) named.set(c.legend, q = { first: keyOf(c), count: {} });
+            q.count[keyOf(c)] = (q.count[keyOf(c)] || 0) + 1;
+        });
+        out.forEach(function (c) {
+            var q = (c.check && c.legend) ? named.get(c.legend) : null;
+            c.guest = !!q && q.first !== keyOf(c) && q.count[keyOf(c)] === 1;
+        });
         return out;
+    }
+
+    // Is this box one field already: a label with its control, or a
+    // question in a fieldset (a group of boxes, a rating, a table, a
+    // ranking)? A field group, a section holding several fields and a block
+    // still without its control are not. Fields an older form has nested in
+    // the box do not change the answer.
+    function _cfIsFieldBox(n) {
+        var tag = _cfTagOf(n), kids = (n && n.children) || [];
+        if (['div', 'fieldset', 'p', 'span', 'label'].indexOf(tag) === -1) return false;
+        var list = _cfControls(n).filter(function (c) { return c.itype !== 'hidden'; });
+        if (!list.length) return false;
+        var keyOf = function (c) { return c.name.toLowerCase(); };
+        var lead = list[0];
+        var single = list.every(function (c) { return keyOf(c) === keyOf(lead); });
+        if (tag === 'fieldset') {
+            if (lead.table) {
+                if (kids.indexOf(lead.table) !== -1 || kids.indexOf(lead.legend) !== -1) return true;
+            } else if (lead.fieldset === n && (lead.ranking || (lead.check &&
+                (single || list.filter(function (c) { return keyOf(c) === keyOf(lead); }).length > 1)))) {
+                return true;
+            }
+        }
+        var direct = list.filter(function (c) { return kids.indexOf(c.node) !== -1; });
+        if (direct.length > 1) return false;
+        if (direct.length && single) return true;
+        return list.filter(function (c) { return c.label && kids.indexOf(c.label.node) !== -1; }).length === 1;
+    }
+
+    // May a Form palette item added without a drag go into `node`? Not into
+    // a box that is one field, or anywhere in it; nor into a step break or
+    // the CAPTCHA's box, whose contents the site does not draw. A Label may:
+    // it belongs to a field.
+    function _cfTakesAdded(extra, node) {
+        if ((extra || {}).cfType === 'label') return true;
+        for (var n = node, guard = 0; n && guard < 500; guard++) {
+            var section = (n.props && n.props._bindings && n.props._bindings.section) || '';
+            if (section === 'form_step' || section === 'captcha' || _cfIsFieldBox(n)) return false;
+            var up = _sdAnyParent(n);
+            n = up ? up.parent : null;
+        }
+        return true;
     }
 
     // Where a control's label lives, and what it says:
@@ -2518,7 +2575,8 @@ const StyleDesigner = (function () {
             return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
         }
         if (c.check) {
-            if (c.legend && _cfNodeText(c.legend) !== '') return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
+            var own = c.guest && (cfLabel !== '' || (c.label && c.label.text !== ''));
+            if (!own && c.legend && _cfNodeText(c.legend) !== '') return { el: c.legend, kind: 'legend', text: _cfNodeText(c.legend) };
             if (cfLabel !== '')                           return { el: null,     kind: 'cf',     text: cfLabel };
             if (c.label && c.label.text !== '')           return { el: c.label.node, kind: 'label', text: c.label.text };
         } else {
@@ -46497,6 +46555,20 @@ const StyleDesigner = (function () {
         });
     }
 
+    // The line under a setting that chooses another page: who sees what that
+    // page gives when it is private. Comments are held to the page's folder
+    // (pg_comments_recent_source_decision()); records and a form are drawn
+    // for whoever opens the page the widget stands on, and custom_form.php
+    // takes a form only from who may open the form's page. '' for a list or a
+    // record view whose own settings keep the records to some people.
+    function _swPrivatePageLine(kind, cfg) {
+        cfg = cfg || {};
+        if (kind === 'comments') return _sdT('Comments of a private page are listed only for people who may open that page; everyone else sees none.');
+        if (kind === 'form') return _sdT('When the form\'s page is private, everyone sees the form here, but only people who may open that page can send it.');
+        if (cfg.viewer_filter || cfg.access_control === 'submitter_only' || cfg.access_control === 'logged_in') return '';
+        return _sdT('Whoever may open this page sees these records, even when the form\'s own page is private.');
+    }
+
     // The list's section of the widget panel: what it shows, from which
     // pages, which of their records, in which order, how many. Its options
     // are the widget's and shared by every page that places it; the generic
@@ -46570,6 +46642,7 @@ const StyleDesigner = (function () {
             boxes += box(v, _sdT('Another page (#{var})', /^tab:/.test(v) ? v.slice(4) : v), true);
         });
         if (!stored.length) notes = warn(_sdT('Pick the pages whose comments it lists.')) + notes;
+        notes += hint(_swPrivatePageLine('comments', cfg));
         if (show === 'pending') notes += hint(_sdT('Shown only to people who may edit the page a comment is on.'));
         if (show === 'mine') notes += hint(_sdT('Shown only to a signed-in member: their own comments, published or awaiting approval.'));
         notes += hint(_sdT('Each comment follows the comment settings of its own page.'));
@@ -47284,7 +47357,9 @@ const StyleDesigner = (function () {
                     '<select class="form-control form-control-sm" id="sd-sw-form-id" data-sw-id="' + sid + '">' +
                     _formOptions +
                     '</select>';
-                _sourceRowsHtml = row(_sdT('Form'), _formSel);
+                var _formPrivate = _swPrivatePageLine('records', _cfg);
+                _sourceRowsHtml = row(_sdT('Form'), _formSel +
+                    (_formPrivate ? '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.4">' + esc(_formPrivate) + '</div>' : ''));
                 // The shown form's collection switch, for a person who may
                 // change that form (`may_collection`, list_custom_forms).
                 var _fcForm = _curFormId ? _swFormCollRow(_curFormId) : null;
@@ -49644,7 +49719,8 @@ const StyleDesigner = (function () {
                                 '<i class="bi bi-plus-lg"></i>' +
                             '</button>' +
                         '</div>' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.4">' + _sdT('Choosing one rebuilds the inside of the widget from that form\'s fields.') + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.4">' + _sdT('Choosing one rebuilds the inside of the widget from that form\'s fields.') + '</div>' +
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.4">' + esc(_swPrivatePageLine('form', _cfg)) + '</div>'
                     );
                     if (_cfFormId > 0) {
                         var _cfF = _cfForeign[_cfFormId];
@@ -51074,7 +51150,8 @@ const StyleDesigner = (function () {
                 if (!sid) return;
                 var v = this.value;
                 if (['public','submitter_only','logged_in'].indexOf(v) === -1) v = 'public';
-                _patchSysCfg(sid, function (cfg) { cfg.access_control = v; });
+                // Redrawn: the line under Form depends on it (_swPrivatePageLine()).
+                _patchSysCfg(sid, function (cfg) { cfg.access_control = v; }, { afterSave: function () { renderProperties(); } });
             });
         }
         var fivLblEl = document.getElementById('sd-sw-fiv-show-labels');
@@ -55840,13 +55917,13 @@ const StyleDesigner = (function () {
         var html = '';
         var setting = '';
         if (section === 'comment_rating_input') {
-            // Five stars filled, as the site draws its default (5).
+            // Five stars in outline: the form starts with none chosen.
             html = '<div class="d-inline-flex gap-1" role="radiogroup">';
             for (var i = 1; i <= 5; i++) {
-                html += '<input type="radio" class="btn-check" tabindex="-1"' + (i === 5 ? ' checked' : '') + '>' +
-                    '<label class="btn btn-link p-0 border-0 lh-1"><span class="text-warning">' +
+                html += '<input type="radio" class="btn-check" tabindex="-1">' +
+                    '<label class="btn btn-link p-0 border-0 lh-1"><span class="text-body-tertiary">' +
                     '<svg xmlns="http://www.w3.org/2000/svg" width="1.5em" height="1.5em" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">' +
-                    '<path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/>' +
+                    '<path d="M2.866 14.85c-.078.444.36.791.746.593l4.39-2.256 4.389 2.256c.386.198.824-.149.746-.592l-.83-4.73 3.522-3.356c.33-.314.16-.888-.282-.95l-4.898-.696L8.465.792a.513.513 0 0 0-.927 0L5.354 5.12l-4.898.696c-.441.062-.612.636-.283.95l3.523 3.356-.83 4.73zm4.905-2.767-3.686 1.894.694-3.957a.565.565 0 0 0-.163-.505L1.71 6.745l4.052-.576a.525.525 0 0 0 .393-.288L8 2.223l1.847 3.658a.525.525 0 0 0 .393.288l4.052.575-2.906 2.77a.565.565 0 0 0-.163.506l.694 3.957-3.686-1.894a.503.503 0 0 0-.461 0z"/>' +
                     '</svg></span></label>';
             }
             html += '</div>';
@@ -57961,7 +58038,7 @@ const StyleDesigner = (function () {
         var shift = el('div', item, _sdT('Shift'), {}, [
             el('span', '', _sdT('Heading'), {}, [
                 bound('span', 'fw-semibold', _sdT('Date, time and place'), '__volunteer_shift_when'),
-                el('span', 'd-block ' + meta, _sdT('Details'), {}, [bound('span', '', _sdT('Role'), '__volunteer_shift_role'), el('span', '', _sdT('Separator'), { text: ' ' })].concat(badges)),
+                el('span', 'd-block ' + meta, _sdT('Details'), {}, [bound('span', '', _sdT('Role (of a volunteer)', null, 'Role'), '__volunteer_shift_role'), el('span', '', _sdT('Separator'), { text: ' ' })].concat(badges)),
                 bound('span', 'd-block ' + meta, _sdT('Note'), '__volunteer_shift_note', yes('__volunteer_shift_note'))
             ]),
             bound('div', 'd-flex flex-wrap gap-2', _sdT('Buttons'), '__volunteer_shift_actions_html', yes('__volunteer_shift_has_actions'))
@@ -58175,7 +58252,7 @@ const StyleDesigner = (function () {
                     sem('span', 'd-block small text-body-secondary', _sdT('Shift'), {}, [
                         text('span', '', _sdT('Programme'), _sdT('Food bank'), '__volunteering_programme'),
                         sem('span', '', '·', { text: ' · ' }),
-                        text('span', '', _sdT('Role'), _sdT('Driver'), '__volunteering_role')
+                        text('span', '', _sdT('Role (of a volunteer)', null, 'Role'), _sdT('Driver'), '__volunteering_role')
                     ])
                 ]),
                 badge('success', _sdT('Signed up')),
@@ -64047,6 +64124,8 @@ const StyleDesigner = (function () {
     // widget's own tree, where a loop row would print it once per record: it
     // goes beside the widget's placement on the open page
     // (_sdPlacementOnPage()).
+    // A Form palette item goes beside a field, never into it
+    // (_cfTakesAdded()).
     // A place counts only when the operator may edit it, as handleDrop()
     // asks _sdMayEdit() of its target: an editable place on the way is taken
     // first, and when there is none, they are told why (outside their area,
@@ -64076,9 +64155,10 @@ const StyleDesigner = (function () {
             }
             return (sel !== tree && takes(tree)) ? { parent: tree, sid: 0 } : null;
         }
-        var spot = find(function (n) { return canDrop(payload, n) && _sdCanEditNode(n); });
+        function fits(n) { return canDrop(payload, n) && (payload.type !== 'cf_field' || _cfTakesAdded(payload.extra, n)); }
+        var spot = find(function (n) { return fits(n) && _sdCanEditNode(n); });
         if (spot) return spot;
-        var refused = find(function (n) { return canDrop(payload, n); });
+        var refused = find(fits);
         return (refused && _sdMayEdit(refused.parent)) ? refused : null;
     }
 
@@ -79308,7 +79388,7 @@ const StyleDesigner = (function () {
                 ['__volunteering_date',        _sdT('Date')],
                 ['__volunteering_time',        _sdT('Time')],
                 ['__volunteering_place',       _sdT('Place')],
-                ['__volunteering_role',        _sdT('Role')],
+                ['__volunteering_role',        _sdT('Role (of a volunteer)', null, 'Role')],
                 ['__volunteering_state',       _sdT('State (signed, offered, asked, waiting or swap)')],
                 ['__volunteering_state_label', _sdT('Status')],
                 ['__volunteering_tone',        _sdT('State colour (success, warning or info)')]
@@ -79348,7 +79428,7 @@ const StyleDesigner = (function () {
             kinds: ['my_account'],
             rows: [
                 ['__volunteer_shift_when', _sdT('Date, time and place')],
-                ['__volunteer_shift_role', _sdT('Role')],
+                ['__volunteer_shift_role', _sdT('Role (of a volunteer)', null, 'Role')],
                 ['__volunteer_shift_state_label', _sdT('Status')],
                 ['__volunteer_shift_tone', _sdT('State colour (success, warning or info)')],
                 ['__volunteer_shift_note', _sdT('Note')],

@@ -26,8 +26,8 @@ ERP (accounting) module: invoices, payments, waybills, cash, e-documents, report
 
 ## Clusters
 
-- `erp-account-*`: 15 files; start at `erp-account-overview.md`.
-- `erp-api-*`: 8 files.
+- `erp-account-*`: 16 files; start at `erp-account-overview.md`.
+- `erp-api-*`: 9 files.
 - `erp-audit-*`: 6 files.
 - `erp-auto-*`: 7 files.
 - `erp-bank-*`: 11 files; start at `erp-bank-overview.md`.
@@ -41,10 +41,10 @@ ERP (accounting) module: invoices, payments, waybills, cash, e-documents, report
 - `erp-profit-*`: 9 files.
 - `erp-purchase-*`: 6 files.
 - `erp-quote-*`: 17 files; start at `erp-quotes.md`.
-- `erp-receipt-*`: 8 files.
+- `erp-receipt-*`: 9 files.
 - `erp-recurring-*`: 6 files.
 - `erp-return-*`: 6 files.
-- `erp-stock-*`: 24 files; start at `erp-stock-overview.md`.
+- `erp-stock-*`: 25 files; start at `erp-stock-overview.md`.
 - `erp-till-*`: 9 files.
 - `erp-vat-*`: 6 files.
 - `erp-waybill-*`: 9 files.

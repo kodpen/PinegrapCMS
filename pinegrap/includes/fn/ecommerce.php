@@ -514,6 +514,14 @@ function add_order_item($product_id, $quantity, $donation_amount, $ship_to, $add
         pg_line_quantity_refusal($refusal);
         return false;
     }
+    // A product that is only an event's ticket needs its date: without one it
+    // would be paid for and hold no place.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+    $refusal = ((int) $calendar_event_id > 0) ? '' : pg_event_ticket_only_refusal($product['id'], pg_product_store_name($product['short_description'], $product['name']));
+    if ($refusal !== '') {
+        pg_line_quantity_refusal($refusal);
+        return false;
+    }
     // The add is accepted: create the recipient (or get it again) and put
     // its name in the session's pick lists.
     if ($needs_ship_to) {
@@ -1084,7 +1092,7 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0, 
 
         FROM offer_actions
 
-        " . pg_offer_gift_product_join_sql('products') . "
+        " . pg_offer_gift_product_join_sql('products') . pg_offer_gift_dated_sql('products') . "
 
         WHERE offer_actions.id = '" . e($offer_action_id) . "'"));
     // The action no longer adds anything, or the product is gone or off sale.
@@ -3000,10 +3008,11 @@ function pg_cart_restore_location($order_id, $ship_to_id, $covers)
 
 // The name of a saved line's product when the stock left beside the lines in
 // the cart cannot cover it, '' when the line can come back. Counted where the
-// cart check counts, so a line only a pickup place holds comes back.
+// cart check counts, so a line only a pickup place holds comes back. A ticket
+// saved without its date (pg_event_ticket_only()) stays saved too.
 function pg_cart_restore_unavailable($order_item_id)
 {
-    $line = db_item("SELECT order_items.order_id, order_items.ship_to_id, order_items.product_id, order_items.product_name, order_items.quantity,
+    $line = db_item("SELECT order_items.order_id, order_items.ship_to_id, order_items.product_id, order_items.product_name, order_items.quantity, order_items.calendar_event_id,
             products.id AS found, products.short_description, products.enabled,
             products.inventory, products.inventory_quantity, products.backorder, products.minimum_quantity
         FROM order_items
@@ -3023,6 +3032,12 @@ function pg_cart_restore_unavailable($order_item_id)
     }
 
     if (!$line['found'] || ((int) $line['enabled'] !== 1)) {
+        return $name;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+
+    if (((int) $line['calendar_event_id'] === 0) && pg_event_ticket_only(array($line['product_id']))) {
         return $name;
     }
 
@@ -4721,6 +4736,7 @@ function pg_catalog_variant_set_product($data, $variant, $group_id, $ai_posted)
         'product'   => $product,
         'relations' => array(
             'images'     => !empty($variant['images']) ? $variant['images'] : (isset($data['images']) ? $data['images'] : array()),
+            'image_alts' => $data['image_alts'] ?? array(),
             'group_ids'  => array((int) $group_id),
             'zone_ids'   => isset($data['zone_ids']) ? $data['zone_ids'] : array(),
             'attributes' => $variant['attributes'],
@@ -8175,6 +8191,20 @@ function pg_offer_gift_product_join_sql($alias)
 }
 
 /**
+ * What that join adds, so an offer never gives a product that is only an
+ * event's ticket: without a date it would hold no place.
+ *
+ * @param string $alias the name the query reads the product under
+ * @return string
+ */
+function pg_offer_gift_dated_sql($alias)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+
+    return pg_event_ticket_only_gift_sql($alias);
+}
+
+/**
  * Whether an offer's gift line names a product that was deleted: the
  * product row its LEFT JOIN reads is gone. Such a line is taken off the
  * cart, as a line an offer discounted is when its product is gone. Pure.
@@ -9347,7 +9377,7 @@ function apply_offers_to_cart()
 
             LEFT JOIN products AS discount_products ON offer_actions.discount_product_product_id = discount_products.id
 
-            " . pg_offer_gift_product_join_sql('add_products') . "
+            " . pg_offer_gift_product_join_sql('add_products') . pg_offer_gift_dated_sql('add_products') . "
 
             WHERE offers_offer_actions_xref.offer_id = ?";
         $result = db_q($query, array((string) $offer['id'])) or output_error(lang('Query failed.'));
@@ -10146,7 +10176,7 @@ function get_best_offer_id($offer_code, $scope = '')
 
             LEFT JOIN products AS discount_products ON offer_actions.discount_product_product_id = discount_products.id
 
-            " . pg_offer_gift_product_join_sql('add_products') . "
+            " . pg_offer_gift_product_join_sql('add_products') . pg_offer_gift_dated_sql('add_products') . "
 
             WHERE offers_offer_actions_xref.offer_id = ?";
         $result = db_q($query, array((string) $offer['id'])) or output_error(lang('Query failed.'));
@@ -10625,7 +10655,7 @@ function add_pending_offers($liveform, $redirect = true)
 
                     LEFT JOIN offers ON offers_offer_actions_xref.offer_id = offers.id
 
-                    " . pg_offer_gift_product_join_sql('add_products') . "
+                    " . pg_offer_gift_product_join_sql('add_products') . pg_offer_gift_dated_sql('add_products') . "
 
                     WHERE
 
@@ -12489,6 +12519,10 @@ function check_quantity($liveform)
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we allow a maximum quantity of {var:1} for {var:2}, so we have decreased the quantity for you.', 'vars' => $vars)));
         }
     }
+
+    // A maximum that counts the customer's earlier orders.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    pg_customer_quantity_hold_cart($liveform);
 }
 /**
  * How much of a cart line with no bundle the stock lets through, for
@@ -12752,6 +12786,9 @@ function check_reservations($liveform)
 
     // if calendars is enabled in the site settings, then proceed with checking reservations
     if (CALENDARS == true) {
+        // A line without a date whose product is sold only through one.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+        pg_event_ticket_only_cart_check($liveform, $_SESSION['ecommerce']['order_id'] ?? 0);
         // get all calendar event reservation order items in order to verify that they are still valid
         // (e.g. check if there are remaining reservation spots)
         $query = "SELECT
@@ -12903,7 +12940,7 @@ function check_reservations($liveform)
 
         // A piece that takes no place is sold only beside one of the same
         // date that takes one.
-        foreach (pg_event_kind_lines_alone($standing) as $order_item_id) {
+        foreach ($standing ? pg_event_kind_lines_alone($standing) : array() as $order_item_id) {
             remove_order_item($order_item_id);
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order: it can only be reserved together with another ticket for the same date.', 'vars' => array(h($standing[$order_item_id][3])))));
         }
@@ -13745,6 +13782,12 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
         $values .= "'" . pg_product_tax_class_parse($row['tax_class']) . "',";
     }
 
+    // What the maximum quantity counts: the copy is held to the same limit.
+    if (array_key_exists('maximum_quantity_scope', $row) && array_key_exists('maximum_quantity_days', $row)) {
+        $columns .= 'maximum_quantity_scope, maximum_quantity_days,';
+        $values .= "'" . (((string) $row['maximum_quantity_scope'] === '1') ? 1 : 0) . "', '" . max(0, (int) $row['maximum_quantity_days']) . "',";
+    }
+
     // Money the store passes on for its customer: a copy is the same charge.
     if (array_key_exists('on_behalf', $row)) {
         $columns .= 'on_behalf,';
@@ -14579,13 +14622,8 @@ function duplicate_product($id)
                 '" . $products_group['product_group'] . "')");
     }
 
-    // The gallery pictures beside the cover, in the order they were written:
-    // the table has no order column and is read back in that order.
-    $images = db_values("SELECT file_name FROM products_images_xref WHERE product = '" . (int) $id . "' AND file_name != ''");
-
-    foreach ($images as $image) {
-        db_q("INSERT INTO products_images_xref (product, file_name) VALUES (?, ?)", array((int) $new_product_id, (string) $image));
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures_write.php');
+    pg_product_images_copy($id, $new_product_id);
 
     // The copy starts a price history of its own at the original's price.
     pg_price_history_record($new_product_id, 'panel');
@@ -18177,9 +18215,9 @@ function pg_product_image_cell_content($key, $image_name, $name, $short_descript
  * The pictures of the given products beyond the cover, for
  * pg_product_image_cell().
  *
- * One query for a whole list. Unordered, the same as the product screen reads
- * them: products_images_xref has no order column, and rows come back in the
- * order they were written.
+ * One query for a whole list, in the shop's order. A row from before the
+ * order was stored has the place 0 and its id says it. Before the update that
+ * adds the two, rows come back in the order they were written.
  *
  * @param array $product_ids
  * @return array product id => list of file names
@@ -18205,7 +18243,8 @@ function pg_product_more_images($product_ids)
     foreach (db_page_items(
         "SELECT product, file_name
         FROM products_images_xref
-        WHERE product IN (" . implode(',', $ids) . ") AND file_name != ''") as $row) {
+        WHERE product IN (" . implode(',', $ids) . ") AND file_name != ''"
+        . (pg_schema_has('products_images_xref', 'sort_order') ? ' ORDER BY product, sort_order, id' : '')) as $row) {
 
         $images[(int) $row['product']][] = $row['file_name'];
     }
@@ -18460,6 +18499,8 @@ function pg_products_import_fixed_column($heading)
         'default_quantity' => 'default_quantity',
         'minimum_quantity' => 'minimum_quantity',
         'maximum_quantity' => 'maximum_quantity',
+        'maximum_quantity_scope' => 'maximum_quantity_scope',
+        'maximum_quantity_days' => 'maximum_quantity_days',
         'address_name' => 'address_name',
         'title' => 'title',
         'meta_description' => 'meta_description',

@@ -28,6 +28,6 @@ description: How fast each panel list opens on a very large site, measured 2026-
 - ERP stock, Automatic messages, Volunteers and Applications drew no row in this sandbox: not measured.
 
 ## Which trap did the sandbox hold?
-- Comments that all sit on pages have the record id 0. MariaDB then guesses the index on `item_id` as worthless and walks the newest comments for every form drawn: Submitted Forms took 5 s. With a third of the comments on real records it takes 1.8 s. Seed both kinds before calling that list slow.
+- Comments that all sit on pages have the record id 0. MariaDB and MySQL then guess the index on `item_id` as worthless. Submitted Forms walked the newest comments for every form drawn and took 5 s; its query names the index since #21509 (`submitted-forms-large-site.md`). Seed both kinds, comments on pages and on records, before calling another list slow.
 
 Related: docs/memory/ui/page-list-large-site.md, docs/memory/ui/site-grown-large-hunt.md, docs/memory/ui/speed-census-panel-content.md

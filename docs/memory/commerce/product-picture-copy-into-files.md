@@ -22,7 +22,7 @@ module: product_picture_copy
 
 ## How does "Select all" take a large shop?
 - `pg_product_pictures_copy_portions()` reads 500 products at a time by `products.id > after` with the list's own query. At its time budget (15 s, less when PHP's limit is near) what is left stays in the session and the address opens itself again.
-- `products_images_xref` has no index on the product, so a portion reads its gallery with one query. 12,002 products took about 2 s on a sandbox.
+- A portion reads its galleries with one query. 12,002 products took about 2 s on a sandbox.
 
 ## Why is the button missing?
 - Without PHP's cURL extension, or before the update's steps have run, it is not drawn and a warning above the list says why (`pg_product_pictures_copy_refusal()`).

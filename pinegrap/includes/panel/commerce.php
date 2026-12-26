@@ -965,8 +965,11 @@ function pg_panel_get_unselected_products($request, $action)
         $limit = 100;
     }
 
+    // Edit Product Group asks the rows of members it listed without one.
+    $member_ids_sql = pg_product_group_form_ids_sql($request['member_ids'] ?? array());
+
     // Get IDs of products already in this group.
-    $selected_ids = db_values(
+    $selected_ids = ($member_ids_sql !== '') ? array() : db_values(
         "SELECT product FROM products_groups_xref WHERE product_group = '$product_group_id'"
     );
 
@@ -978,6 +981,11 @@ function pg_panel_get_unselected_products($request, $action)
     // Products in the Recycle Bin are not offered (edit_product_group.php).
     $exclude_sql .= pg_catalog_bin_live_sql('products');
     $exclude_sql .= $ids_sql;
+
+    if ($member_ids_sql !== '') {
+        $exclude_sql .= $member_ids_sql;
+        $offset = 0;
+    }
 
     $show_image = (bool) ECOMMERCE_SHOW_PRODUCT_IMAGES;
 
@@ -1469,6 +1477,10 @@ function pg_panel_menu_to_ship_count($request, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_to_ship.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+    // The older line's window. The count loads these too, but only the request
+    // that counts: one given the kept number has to bring its own.
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
 
     $held = pg_session_release();
     $to_ship = pg_order_to_ship_menu_count(true);

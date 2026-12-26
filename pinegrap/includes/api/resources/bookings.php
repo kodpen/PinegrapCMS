@@ -597,9 +597,9 @@ function api_bookings_move_check($params, $status, $scope) {
 
 }
 
-// The status and code of a refused status write, from mysqli_errno() after
-// it: another booking on the start (1062, a request without its slot
-// confirmed), a failed query (any other number), or no row matched because
+// The status and code of a refused status write, from
+// pg_booking_agenda_write_errno(): another booking on the start or in a room
+// it needs (1062, a request without its slot confirmed), a failed query (any other number), or no row matched because
 // the booking was changed meanwhile. pg_booking_agenda_write_error() has the
 // words. Pure.
 function api_booking_write_failure($errno) {
@@ -638,6 +638,8 @@ function api_bookings_move_write($row, $status, $reason, $scope) {
 
 		$done = ($written['answer'] === 'ok');
 
+		pg_booking_agenda_write_errno($written['answer']);
+
 	} else {
 
 		$done = pg_booking_agenda_status_write($row, $status, $customer, $now);
@@ -646,7 +648,7 @@ function api_bookings_move_write($row, $status, $reason, $scope) {
 
 	if (!$done) {
 
-		$errno = (int)mysqli_errno(db::$con);
+		$errno = pg_booking_agenda_write_errno();
 
 		$failure = api_booking_write_failure($errno);
 

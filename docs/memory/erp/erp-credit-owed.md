@@ -6,7 +6,7 @@ description: What an ERP account owes as its credit limit weighs it, erp_credit_
 ## Which figure does a credit limit weigh?
 - Architect (2026-12-25): the ledger balance without the deposits that are to be given back (`erp-held-deposit.md`). Before, a deposit lowered the balance and so raised what the customer could buy.
 - `erp_credit_owed()` (`includes/erp/credit.php`) is the one figure; `erp_credit_owed_sql()` is its twin for lists, over the same fragment (`erp_held_deposit_position_sql()`).
-- A deposit set against an invoice is a payment from that moment; one given back changes nothing.
+- A deposit set against an invoice is a payment from that moment; one given back changes nothing, at another rate neither (`erp-held-deposit-readers.md`).
 
 ## Who asks for it?
 - `erp_credit_state()`: issuing an invoice (warning, refusal, the locked check), the draft's warning, Edit Account, the Accounts list.

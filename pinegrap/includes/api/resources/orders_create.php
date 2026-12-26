@@ -206,9 +206,53 @@ function api_local_sale_account($user, $account_id, $may_read) {
 
 }
 
+// Refuses a sale past what the customer may still take of a product whose
+// maximum counts the earlier orders (includes/fn/customer_quantity_limit.php).
+// Two sales to one customer at the same moment: the second waits here for the
+// first to end. A walk-in sale has no earlier orders.
+function api_local_sale_customer_quantities($rows, $customer) {
+
+	$lines = array();
+
+	foreach ($rows as $row) {
+
+		if (((int)($row['maximum_quantity_scope'] ?? 0) === 1) && ((int)$row['maximum_quantity'] > 0)) {
+
+			$lines[] = array_merge($row, array('name' => ((string)$row['short_description'] !== '') ? $row['short_description'] : $row['name']));
+
+		}
+
+	}
+
+	if (!$lines) {
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+
+	$buyer = pg_customer_quantity_contact(($customer === null) ? 0 : (int)$customer['contact_id']);
+	$check = pg_customer_quantity_check($lines, $buyer['sql'], $buyer['locks'], 0, true);
+
+	if ($check['state'] === 'busy') {
+
+		api_fail(503, 'service_unavailable', lang('Another order of the same customer is being completed right now. Please submit the order again in a moment.'));
+
+	}
+
+	if ($check['state'] === 'over') {
+
+		api_fail(422, 'customer_quantity_limit', implode(' ', array_column($check['over'], 'sentence')), 'items');
+
+	}
+
+}
+
 function api_orders_create($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/local_order.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
 
 	$app = api_current_app();
 	$user = $app['owner'];
@@ -232,7 +276,9 @@ function api_orders_create($params) {
 	$found = array();
 
 	foreach (api_rows("SELECT id, name, short_description, price, selection_type, enabled,
-			inventory, inventory_quantity, backorder, taxable, tax_rate, gift_card" . pg_shop_tax_class_sql() . "
+			inventory, inventory_quantity, backorder, taxable, tax_rate, gift_card, maximum_quantity"
+			. (pg_customer_quantity_ready() ? ', maximum_quantity_scope, maximum_quantity_days' : '')
+			. pg_shop_tax_class_sql() . "
 		FROM products
 		WHERE id IN ('" . implode("', '", array_map('intval', $ids)) . "')") as $row) {
 
@@ -396,6 +442,8 @@ function api_orders_create($params) {
 		api_local_sale_refuse($checked, api_local_sale_line_products($rows), $method);
 
 	}
+
+	api_local_sale_customer_quantities($rows, $customer);
 
 	$totals = local_sale_totals($lines);
 	$existing = ($customer !== null) && ($customer['match_id'] > 0) && !$customer['separate'];

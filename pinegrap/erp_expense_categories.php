@@ -21,6 +21,7 @@ if (!validate_erp_access($user)
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf_form.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_expense_categories');
 
@@ -28,6 +29,7 @@ $self = PATH . SOFTWARE_DIRECTORY . '/erp_expense_categories.php';
 $list_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_expenses.php';
 
 $with_deductible = erp_expense_categories_have_deductible();
+$with_on_behalf = erp_on_behalf_ready('erp_expense_categories');
 
 if ($_POST) {
     validate_token_field();
@@ -35,7 +37,7 @@ if ($_POST) {
     // The new category's fields are one value each; categories is the list
     // of the others. One posted as an array counts as not given: (string)
     // named the category "Array".
-    pg_request_single_values(array('new_name', 'new_code', 'new_tax_deductible'));
+    pg_request_single_values(array('new_name', 'new_code', 'new_tax_deductible', 'new_on_behalf'));
 
     $rows = array();
 
@@ -60,6 +62,10 @@ if ($_POST) {
         if ($with_deductible) {
             $rows[(int) $category_id]['tax_deductible'] = !empty($row['tax_deductible']);
         }
+
+        if ($with_on_behalf) {
+            $rows[(int) $category_id]['on_behalf'] = !empty($row['on_behalf']);
+        }
     }
 
     $new = array(
@@ -69,6 +75,10 @@ if ($_POST) {
 
     if ($with_deductible) {
         $new['tax_deductible'] = !empty($_POST['new_tax_deductible']);
+    }
+
+    if ($with_on_behalf) {
+        $new['on_behalf'] = !empty($_POST['new_on_behalf']);
     }
 
     $saved = erp_expense_categories_save($rows, $new);
@@ -135,6 +145,9 @@ foreach ($ready ? erp_expense_categories() : array() as $category) {
         if (array_key_exists('tax_deductible', $typed)) {
             $category['tax_deductible'] = !empty($typed['tax_deductible']) ? 1 : 0;
         }
+        if (array_key_exists('on_behalf', $typed)) {
+            $category['on_behalf'] = !empty($typed['on_behalf']) ? 1 : 0;
+        }
     }
 
     $summary_total++;
@@ -153,7 +166,11 @@ foreach ($ready ? erp_expense_categories() : array() as $category) {
                 <div class="form-field mb-0">
                     <div class="switch"><input class="" type="checkbox" id="category_deductible_' . $category_id . '" name="' . h($field) . '[tax_deductible]" value="1"' . (((int) $category['tax_deductible'] === 1) ? ' checked' : '') . ' /></div>
                     <label class="small" for="category_deductible_' . $category_id . '">' . lang('Tax taken back') . '</label>
-                </div>
+                </div>' . ($with_on_behalf ? '
+                <div class="form-field mt-3 mb-0">
+                    <div class="switch"><input type="checkbox" id="category_on_behalf_' . $category_id . '" name="' . h($field) . '[on_behalf]" value="1"' . (erp_on_behalf_marked($category) ? ' checked' : '') . ' aria-describedby="on_behalf_help" data-pg-on-behalf-for="category_deductible_' . $category_id . '" /></div>
+                    <label class="small text-nowrap" for="category_on_behalf_' . $category_id . '">' . h(lang('Paid on the customer\'s behalf')) . '</label>
+                </div>' : '') . '
             </td>' : '') . '
             <td class="erp-category-cell-on">
                 <div class="form-field mb-0">
@@ -211,7 +228,11 @@ pg_page_shell([
                                         <div class="form-field mb-0">
                                             <div class="switch"><input class="" type="checkbox" id="new_tax_deductible" name="new_tax_deductible" value="1"' . ((!array_key_exists('tax_deductible', $sent_new) || !empty($sent_new['tax_deductible'])) ? ' checked' : '') . ' /></div>
                                             <label class="small" for="new_tax_deductible">' . lang('Tax taken back') . '</label>
-                                        </div>
+                                        </div>' . ($with_on_behalf ? '
+                                        <div class="form-field mt-3 mb-0">
+                                            <div class="switch"><input type="checkbox" id="new_on_behalf" name="new_on_behalf" value="1"' . (erp_on_behalf_marked($sent_new) ? ' checked' : '') . ' aria-describedby="on_behalf_help" data-pg-on-behalf-for="new_tax_deductible" /></div>
+                                            <label class="small text-nowrap" for="new_on_behalf">' . h(lang('Paid on the customer\'s behalf')) . '</label>
+                                        </div>' : '') . '
                                     </td>' : '') . '
                                     <td></td>
                                 </tr>
@@ -232,7 +253,8 @@ pg_page_shell([
                                 <dt class="col-8 fw-normal fg-secondary">' . h(lang('Expenses')) . '</dt>
                                 <dd class="col-4 text-end mb-0">' . pg_format_number($summary_expenses, 0) . '</dd>
                             </dl>
-                            <div class="form-text mt-5 mb-0">' . lang('The account code is optional: the number the accountant books the category under (for example 770 for general expenses). It goes into the accountant\'s pack with each expense. A category switched off is no longer offered for new expenses; the ones already in it keep it.') . ($with_deductible ? ' ' . lang('"Tax taken back" is where a new expense of the category starts: switch it off for spending whose tax cannot be deducted (ask your accountant which). Each expense can still be changed, and the expenses already written keep theirs.') : '') . '</div>
+                            <div class="form-text mt-5 mb-0">' . lang('The account code is optional: the number the accountant books the category under (for example 770 for general expenses). It goes into the accountant\'s pack with each expense. A category switched off is no longer offered for new expenses; the ones already in it keep it.') . ($with_deductible ? ' ' . lang('"Tax taken back" is where a new expense of the category starts: switch it off for spending whose tax cannot be deducted (ask your accountant which). Each expense can still be changed, and the expenses already written keep theirs.') : '') . '</div>' . ($with_on_behalf ? '
+                            <div class="form-text mt-3 mb-0" id="on_behalf_help">' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Paid on the customer\'s behalf'), erp_on_behalf_help())))) . '</div>' : '') . '
                         </div>
                     </div>
                 </div>
@@ -242,7 +264,7 @@ pg_page_shell([
             </form>
         </div>
     </div>
-</main>
+</main>' . ($with_on_behalf ? erp_on_behalf_pair_script() : '') . '
 ' .
 output_footer();
 

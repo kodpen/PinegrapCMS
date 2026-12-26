@@ -122,7 +122,7 @@ function test_form_finish_asks_the_fee_only_of_the_sender_and_once()
 	pg_assert_contains('pg_form_finish_pay_again(', $screen, 'a second press finds it');
 	pg_assert_same(false, strpos($body('pg_form_finish_pay_again'), 'INSERT'), 'and writes none');
 	pg_assert_contains('pg_typed_fee_write(', $body('pg_form_finish_staff_fee'), 'staff leave it unpaid, as a record they type in');
-	pg_assert_contains("(int) \$record['order_id'] > 0", $body('pg_form_finish_staff_fee'), 'one order a record');
+	pg_assert_contains("(int) \$record['order_id'] > 0", $body('pg_form_finish_staff_owed'), 'one order a record');
 	pg_assert_contains("'fee_owed'     => (\$finish['fee'] !== null)", $body('pg_form_finish_send'), 'the e-mails wait for the payment');
 	pg_assert_contains("pg_form_payment_open(", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_step.php'));
 }
@@ -173,7 +173,7 @@ function test_form_finish_asks_a_new_account_for_the_fee_its_record_lost()
 	pg_assert_same(array('contact_id' => 80, 'email' => 'marie@example.fr', 'key_code' => '', 'fee' => $fee, 'outcome' => ''), \PgFormFinishOpen\pg_form_finish(4, 31, $owed), 'the fee alone: what the form gives was given');
 	pg_assert_same(array(array(31, 0, 1)), $GLOBALS['_finish']['kept']);
 
-	pg_assert_contains('pg_form_finish_fee_open(', pg_test_function_source('pg_form_finish_staff_fee'), 'staff who finish it write the unpaid order');
+	pg_assert_contains('pg_form_finish_fee_open(', pg_test_function_source('pg_form_finish_staff_owed'), 'staff who finish it write the unpaid order');
 }
 
 // The new account pays an order written with its own billing details.

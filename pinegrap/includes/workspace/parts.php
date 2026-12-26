@@ -81,7 +81,7 @@ function ws_parts()
             ),
             'files' => array(
                 'access', 'agents', 'messages', 'claude', 'ai', 'model_agents',
-                'agent_activity', 'assistant_talk_think', 'ai_files', 'ai_images',
+                'agent_activity', 'assistant_talk_think', 'assistant_talk_cards', 'ai_files', 'ai_images',
             ),
         ),
         // What Connections shows of the assistants and MCP servers.
@@ -92,7 +92,7 @@ function ws_parts()
             ),
             'files' => array(
                 'access', 'agents', 'messages', 'claude', 'ai', 'model_agents',
-                'agent_activity', 'assistant_talk_think', 'mcp', 'mcp_catalogue', 'ai_files',
+                'agent_activity', 'assistant_talk_think', 'assistant_talk_cards', 'mcp', 'mcp_catalogue', 'ai_files',
                 'ai_images',
             ),
         ),

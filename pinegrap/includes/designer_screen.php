@@ -666,6 +666,8 @@ function pg_designer_screen_render($ctx)
 
     $form_action = ($mode === 'edit') ? 'edit_system_style.php' : 'add_system_style.php';
 
+    pg_picture_load();
+
     // No `cancel` key for the shell: the designer draws its own strip with the
     // page tabs in it and puts the back arrow behind the unsaved-changes
     // check. The shell's strip would sit above ours doing nothing.

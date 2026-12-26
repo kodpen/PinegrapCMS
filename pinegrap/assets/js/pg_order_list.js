@@ -57,6 +57,9 @@
     //   box(row) the row's order box
     //   words    { position: 'Position {position} of {total}' }
     //   changed(row) called after a move, the moved row given
+    //   renumber(row) optional, a list with entries that have no row: numbers
+    //            them all after a move, in place of the numbering here
+    //   position(row) optional, with it: { position, total } among them all
     function attach(options) {
         var list = options.list;
 
@@ -81,17 +84,22 @@
 
         function announce(row) {
             var rows = options.rows();
-            var position = rows.indexOf(row) + 1;
+            var place = options.position ? options.position(row) : { position: rows.indexOf(row) + 1, total: rows.length };
+            var position = place.position;
 
             if (position > 0 && typeof window.pgAnnounce === 'function') {
                 window.pgAnnounce(String(options.words.position || '')
                     .replace('{position}', position)
-                    .replace('{total}', rows.length));
+                    .replace('{total}', place.total));
             }
         }
 
         function moved(row) {
-            renumber();
+            if (options.renumber) {
+                options.renumber(row);
+            } else {
+                renumber();
+            }
             if (typeof options.changed === 'function') {
                 options.changed(row);
             }
