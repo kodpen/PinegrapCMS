@@ -639,8 +639,9 @@ function pg_restore_archive_root(array $names)
  * the Backup Manager downloads) or in one folder (a backup folder zipped by
  * hand), the way the installation screen's upload takes it. The restore
  * extracts sql.sql, the list of the files and the files directly under files/
- * and layouts/ next to it, which is what the installation copies; everything else is left in the
- * archive, and so is a name that could point outside the working folder.
+ * and layouts/ next to it, which is what the installation copies; everything
+ * else is left in the archive, and so is a name that could point outside the
+ * working folder.
  *
  * @param string $path
  * @return array ok, error, entries (each: index in the archive, name below
