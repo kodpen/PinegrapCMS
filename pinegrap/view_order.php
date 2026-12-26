@@ -3816,6 +3816,7 @@ if (!$_POST) {
             $liveform->add_notice(h($restored_subscriptions));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
         $restored_key_code = pg_order_key_code_elsewhere_text($order_id);
         if ($restored_key_code !== '') {
             $liveform->add_warning(h($restored_key_code));

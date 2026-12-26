@@ -6882,6 +6882,7 @@ function ws_change_write_order($viewer, $action, $record, $values)
             }
 
             // Its one-use key code stays with the order that used it since.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
             $notice = trim($notice . ' ' . pg_order_key_code_elsewhere_text((int) $record['id']));
         } else {
             // Only while the order still has the status it was read with: a

@@ -1379,6 +1379,7 @@ function api_orders_update($params) {
 	}
 
 	// A restored order whose one-use key code another order used meanwhile.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
 	$key_code_note = $restoring ? pg_order_key_code_elsewhere_text($id) : '';
 
 	api_ok(api_order_present($row) + api_order_stock_put_back_notes($id) + (($key_code_note !== '') ? array('key_code_note' => $key_code_note) : array()) + ($cancelling ? api_orders_cancel_booking_answer(isset($outcome['booking']) ? $outcome['booking'] : null) : array()));
