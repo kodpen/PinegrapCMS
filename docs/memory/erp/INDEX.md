@@ -196,6 +196,7 @@
 - erp-open-deposit-note.md: The note on an open ERP invoice naming the account's receipts no invoice has taken (a deposit, an advance to a supplier): how much is held, which receipts, currency, rights, many receipts (#19475)
 - erp-order-cancel-and-refund.md: How a cancelled or refunded order reaches the ERP: the order card's two reverse steps, cancel or return invoice, the money owed per order (4.66), the card refund by line, orders writes.
 - erp-order-card-invoice-cancel-rules.md: The order documents card's invoice cancel (cash right with allocations, confirm), re-invoicing after a cancel (the note moves over) and its notices.
+- erp-order-card-returns.md: The order screen's documents card lists every return invoice of the order's invoice (number, day, amount, state, View) under the invoice, for whoever may open the ERP
 - erp-order-charges-vat.md: Order shipping, surcharge and instalment charge on the invoice (VAT with the goods on each rate's sum); the checkout's and the invoice's kurus lower for an out-of-reach rate total (9.99 shows 9.98) [decision: decisions-made-product-371.md]
 - erp-order-documents-flow.md: The order screen's documents card (includes/erp/order_flow.php): the four documents, step states, the one Next button, and why a step only calls its own screen's function.
 - erp-order-invoice-currency.md: An order's ERP invoice in the currency the order was charged in, at the order's own rate (PR #12291): the header, the ledger, the gift card credit, the refusal when the rate is not known [decision: decisions-made-product-296.md]

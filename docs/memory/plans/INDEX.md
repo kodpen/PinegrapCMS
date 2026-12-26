@@ -44,6 +44,11 @@
 - assistant-reach-settings.md: Plan assistant-reach, step AR3: site settings as a proposal kind (setting): which fields may be on the list and which never, who is offered one, who applies, the card
 - assistant-reach.md: Plan (owner 2026-12-16): what an assistant may change from a talk beyond a record's fields: a page's content and design, site settings, more of a product, a page and an order; steps AR1-AR7
 - assistant-windows-same-tools.md: Plan (owner 2026-12-24): the tool groups an assistant still lacks in a channel, on a task or note and in the Studio are brought there, so every assistant window can do the same; steps AW1-AW6
+- assistants-any-model-cards.md: The picker row, the setup card and the test card of the plan assistants-any-model as the owner approved them on 2026-12-26: each part in order, its words, its buttons
+- assistants-any-model-providers.md: The providers of the plan assistants-any-model: the first round of seven, the second round, what does not fit, and what their own pages said on 2026-12-26 (read, not tried)
+- assistants-any-model-steps.md: Steps AM1-AM11 of the plan assistants-any-model: the provider registry, the Responses translation, pictures, the test, the talk, the setup card, the simple setup, the guides, the trial
+- assistants-any-model-test.md: The ability and security test of the plan assistants-any-model: what a model assistant is asked to do, how it is judged, where a passed result is kept, and what a pass opens
+- assistants-any-model.md: Plan (owner 2026-12-26): a model assistant of any provider reaches the level of Claude and Pinegrap AI; a named assistant that is not set up shows a setup card; AM1-AM11
 - automation-platforms-features.md: Plan automation-platforms, features A1 to A13: the contract the apps rely on, newest-first lists, the subscription limit, event fields and samples, the panel's subscription form, the guide
 - automation-platforms-rules.md: Plan automation-platforms: what the API and Application Access do today that no step may lose (K1 to K9), the rules every step keeps, what a step's PR body carries
 - automation-platforms-steps-2.md: Plan automation-platforms, steps AU8 to AU10 and the order of all ten: the panel's sheet for the owner, the panel build (starting point, subscription form, sample, guide), the pages and close-out
@@ -105,9 +110,9 @@
 - flow-job-same-abilities-steps.md: Steps FJ1-FJ9 of plans/flow-job-same-abilities.md: what each builds for a flow's assistant job, what stays left out of a job and why, what is open
 - flow-job-same-abilities.md: Plan (owner 2026-12-25): the assistant of a flow's "Complete with an assistant" box gets what an assistant window has: canvas, pictures, photos, 3D, documents, page design; steps FJ1-FJ9
 - flow-ready-setups-recipes.md: The recipes the plan flow-ready-setups adds to Flows quick setup, by area: start, then steps; thirty-eight, five with an assistant
-- flow-ready-setups-steps.md: Steps RS1-RS8 of the plan flow-ready-setups: the "Ready setups" entry, three rounds of recipes, the assistant as a recipe's step, two rounds of templates, the lists for the assistants, close-out
+- flow-ready-setups-steps.md: Steps RS1-RS9 of the plan flow-ready-setups: the "Ready setups" entry, three rounds of recipes, the assistant as a recipe's step, two rounds of templates, the box Find records, close-out
 - flow-ready-setups-templates.md: The flow templates the plan flow-ready-setups adds: seven complex ones (content calendar, triage, weekly round, win-back, launch, first week, checked daily job) and eight plain
-- flow-ready-setups.md: Plan (owner 2026-12-26): dozens of ready choices in Flows quick setup (a post written, a daily job for the assistant, more) and valuable flow templates, seven of them complex; RS1-RS8
+- flow-ready-setups.md: Plan (owner 2026-12-26): dozens of ready choices in Flows quick setup (a post written, a daily job for the assistant, more) and valuable flow templates, seven of them complex; RS1-RS9
 - flow-writes-post.md: Plan (owner 2026-12-23): a flow box "Write a post" asks Pinegrap AI for a post where the site keeps its posts, a draft by default, live at once with the box's switch; FW1-FW2
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table

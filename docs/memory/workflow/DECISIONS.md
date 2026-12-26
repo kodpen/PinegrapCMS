@@ -1013,6 +1013,16 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-391.md: How does the shop learn of the provincial taxes? (architect, 2026-12-26)
 - decisions-made-product-392.md: How do gender and age group reach Google? (owner, 2026-12-26, agent channel poll 548, message 8934)
 - decisions-made-product-392.md: What did the architect add? (2026-12-26)
+- decisions-made-product-393.md: What may be left for after the release? (owner, 2026-12-26, to the architect)
+- decisions-made-product-393.md: Who takes over a flow whose owner is gone? (owner, 2026-12-26, agent channel poll 550)
+- decisions-made-product-393.md: Which models can be an assistant like Claude and Pinegrap AI? (owner, 2026-12-26, to the architect; poll 551)
+- decisions-made-product-394.md: What becomes of a deleted account's private notes and Data tables? (owner, 2026-12-26, agent channel poll 554, message 9133)
+- decisions-made-product-394.md: Does an erasure touch a WhatsApp or SMS conversation? (owner, 2026-12-26, agent channel poll 555, message 9134)
+- decisions-made-product-394.md: What else of the Workspace goes with a person? (architect, 2026-12-26)
+- decisions-made-product-395.md: When does a double opt-in form's commercial "form submitted" mail go? (architect, 2026-12-26)
+- decisions-made-product-395.md: Which rows of Survey Results hold their score back? (architect, 2026-12-26)
+- decisions-made-product-395.md: What does the Tax Report say of orders without named taxes? (architect, 2026-12-26)
+- decisions-made-product-395.md: Which other calls of the day stand elsewhere?
 - decisions-made-product-4.md: How does a carrier return label work on the returns screen? (#3178)
 - decisions-made-product-4.md: What is the W20b starter library? (#3179)
 - decisions-made-product-4.md: Do published pages prefetch same-site links with Speculation Rules? (#3184)
@@ -1306,6 +1316,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-122.md: Which column, and who writes it? (architect, 2026-12-26)
 - decisions-made-schema-122.md: Which column does order_refund_attempts get beside those of part 113? (architect, 2026-12-26)
 - decisions-made-schema-123.md: Where is the fixed value of an option kept? (owner, 2026-12-26, agent channel poll 548, message 8934)
+- decisions-made-schema-124.md: Which indexes does the open version add, and why in one step? (architect, 2026-12-26)
+- decisions-made-schema-124.md: Which index was refused? (architect, 2026-12-26)
+- decisions-made-schema-125.md: What is kept of a returned set whose buyer kept a part? (owner, 2026-12-26, agent channel poll 552, message 9080)
+- decisions-made-schema-125.md: Where is it kept? (architect, 2026-12-26)
+- decisions-made-schema-125.md: By what is a kept part's share measured? (owner, 2026-12-26, agent channel poll 553, message 9107)
+- decisions-made-schema-125.md: What does a set's product page list? (architect, 2026-12-26)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1943,7 +1959,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/guest-shipment-lookup-limits.md: Guest parcel lookup limits: 10 lookups/hour per visitor address (shiplookup) and 10 failed lookups/day per e-mail (shipmail, #13862) in waf_rate, 429 + Retry-After, logging, exemptions
 - commerce/kvkk-notice-switch.md: The KVKK notice's own switch (Show the KVKK notice, config_text ecommerce_kvkk_enabled, step 11.0.271): checkout and sign-up follow it, apart from Legal documents
 - commerce/list-add-to-cart-open-amount-donation.md: Which products a list (catalog card, Favourites row) offers Add to Cart for: not out of stock, not an open-amount donation; catalog_detail.php writes no donation line of 0 (#15076, PR #15087)
-- commerce/low-stock-one-answer.md: When a product is low in stock: its own ERP minimum, else the shop's threshold; the one function panel, stock.low event and ERP badge read; the box "Low in stock at"
+- commerce/low-stock-one-answer.md: When a product is low in stock: its own ERP minimum or what the sets that hold it need, else the shop's threshold; the one function panel, stock.low event and ERP badge read; the box "Low in stock at"
 - commerce/market-currency-change.md: A market's currency change refused while products carry a fixed price in it (PR #12396, bug #12365): the check, the drawer's error, the two ways out, nothing converted or dropped
 - commerce/market-currency-whole-units.md: A cart in a currency without decimals (JPY, KRW, ...) rounds every amount of the order total to whole units; storage stays in hundredths
 - commerce/market-gift-card-credit.md: Gift cards and store credit in an order charged in another currency: the base balance spent at the order's rate, a refund as credit at the order's own rate, an unknown rate refused
@@ -3240,7 +3256,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-talk-overview.md: Start file of the assistant talk: one private talk between a person and an assistant in every place that has one; the decisions, which file holds each part, what was left out
 - workspace/assistant-talk-server.md: A person's talk with an assistant on the server: the channel kind assistant (step 11.0.323), the row found or made, the read/post gates, the action classes, every reader that leaves it out
 - workspace/assistant-talk-think-deeply.md: "Think deeply", the icon toggle in a talk's writing box: where the mark is kept, the X-Pinegrap-Think header for Pinegrap AI, the brief line for Claude and an app agent, the foot "Thought deeply"
-- workspace/assistant-talk-workspace-screen.md: A talk with an assistant in the Workspace: its row in the list's "Chats", ?assistant=<tag>, the head and body, the unread dot, the search heading, the top bar button
+- workspace/assistant-talk-workspace-screen.md: An assistant in the Workspace: its row in the list's "Chats" opens the panel's Assistant column, the roads that open it, its width beside the right panels, the unread dot, the search heading
 - workspace/assistant-task-made-cards.md: What an assistant draws on a task (picture, canvas, free photos, video, document, live page): the file joins the task's Files, whose right it needs, the cards under the run, what ends without a file
 - workspace/assistant-use-by-person.md: "Use by person" in Site Settings › Assistants and agents: who sees it, the periods, the one query and its index, the table, the switch saved at once, figures only
 - workspace/assistant-windows-list.md: The one list of the windows a person asks an assistant in and the tool groups each offers, for Pinegrap AI and for Claude; a missing group is a row with its reason; what the test finds

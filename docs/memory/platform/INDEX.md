@@ -167,7 +167,7 @@
 - feedback-followup.md: After a survey answer (FD5): feedback.received per write, a low score's task, channel line and feedback.detractor once, the 48-hour escalation, the outcome asked on closing
 - feedback-loop-hunt.md: Bug hunt of the satisfaction survey loop (sends, answer page, follow-up, escalation, feedback API, 2026-12-11, #15000): four faults fixed, the stop link's 30 days left as #15007, what read clean
 - feedback-loop.md: Satisfaction surveys as a whole (built 2026.11.0, #10808 to #11235): what binds them, which file holds each part, what was left out; start here before a feedback_* change [decision: decisions-made-product-89.md]
-- feedback-report.md: Survey Results (FD6): Communication › Surveys › Results, filters, Excel, Frequent words, the contact card's Scores, group rules Last survey score and Answered a survey
+- feedback-report.md: Survey Results (FD6): Communication › Surveys › Results, filters, Excel, Frequent words, the contact card's Scores, group rules Last survey score and Answered a survey [decision: decisions-made-product-395.md]
 - feedback-rules.md: Satisfaction surveys' pure rules (includes/fn/feedback.php): score bands per kind, NPS/CSAT/effort sums, 30-day fatigue, low score, owner chooser, signed answer token [decision: here]
 - feedback-send-pass.md: Survey pass of the general job (FD3): hours 09:00-20:00, checks before a send, one reminder, no answer after 30 days, consent of service and commercial surveys, periodic NPS
 - feedback-sends.md: Satisfaction surveys queued (FD3): the events that queue one, the row and its token hash, the cancels, booking.completed, workspace.mail.closed, ticket.checked_in in flows
