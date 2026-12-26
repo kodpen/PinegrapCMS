@@ -1671,6 +1671,28 @@ function ws_ai_loop_sentence($which)
 }
 
 /**
+ * Does this request run on the made-up site of a model assistant's test
+ * (model_test_run.php)? The loop then takes its tools, its people's answers
+ * and its ending from there. Only a request with no row (id 0) can: a real
+ * one is never taken for it, and one with no row outside a test ends at its
+ * first step (ws_request_step_ends()).
+ *
+ * @param array     $row
+ * @param bool|null $set true or false to begin or end a test's step
+ * @return bool
+ */
+function ws_ai_test_site($row = array(), $set = null)
+{
+    static $on = false;
+
+    if ($set !== null) {
+        $on = (bool) $set;
+    }
+
+    return $on && ((int) ($row['id'] ?? 0) === 0);
+}
+
+/**
  * One model call for a request, and what it asked for.
  *
  * @param array $row
@@ -1876,6 +1898,11 @@ function ws_ai_step($row)
         return $done;
     }
 
+    // Cut off at the length its model may write: the turn's last call is the
+    // one that was being written. Some services close its JSON themselves, so
+    // that it reads as whole.
+    $cut = ((string) ($response['json']['choices'][0]['finish_reason'] ?? '') === 'length') ? count($calls) - 1 : -1;
+
     // What goes back into the conversation is well-formed whatever the model
     // wrote: arguments that are not JSON are kept as {} and answered with an
     // error, so the next call does not stumble over them.
@@ -1895,6 +1922,7 @@ function ws_ai_step($row)
             'valid'    => is_array($args),
             'args'     => is_array($args) ? $args : array(),
             'echo'     => function_exists('ws_model_echo') ? ws_model_echo('call', $call) : array(),
+            'cut'      => ($index === $cut),
         );
     }
 
@@ -1929,6 +1957,13 @@ function ws_ai_step($row)
         // file read): each reads on a fresh answer.
         if (($index > 0) && ws_request_step_ends($row)) {
             return 'done';
+        }
+
+        // Never run half: what the call would have changed stays as it was.
+        if ($call['cut']) {
+            $state['messages'][] = ws_ai_tool_message($call['id'], null, 'Your turn was cut off at its length while this call was written, so it was not run and nothing was changed. Make it again, smaller: split the work over several calls.');
+            $held = true;
+            continue;
         }
 
         if (!$call['valid']) {
@@ -2061,8 +2096,8 @@ function ws_ai_step($row)
         // Questions asked of the person before the job: the request ends with
         // them, and their answers come to one of its own
         // (assistant_talk_questions.php).
-        if (($name === 'ask_person') && ws_talk_questions_on()) {
-            $refused = ws_talk_questions_ask($row, $state, (array) $call['args']);
+        if (($name === 'ask_person') && (ws_talk_questions_on() || ws_ai_test_site($row))) {
+            $refused = ws_ai_test_site($row) ? ws_model_test_ask((array) $call['args']) : ws_talk_questions_ask($row, $state, (array) $call['args']);
 
             if ($refused === '') {
                 return 'done';
@@ -2158,7 +2193,7 @@ function ws_ai_holds_answer($name, $result)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
 
-    if (!$page && !in_array($name, array_merge(array('propose_task', 'propose_change', 'propose_bulk_change', 'draw_3d'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
+    if (!$page && !in_array($name, array_merge(array('propose_task', 'propose_change', 'propose_bulk_change', 'draw_3d', 'change_canvas'), ws_canvas_ai_tool_names(), ws_page_ai_tool_names()), true)) {
         return false;
     }
 
@@ -2183,7 +2218,7 @@ function ws_ai_response_problem($response)
     $running = function_exists('ws_model_running') ? ws_model_running() : null;
 
     if ($running) {
-        return ws_model_response_problem($running, $response);
+        return ws_ai_test_site() ? ws_model_test_problem($running, $response) : ws_model_response_problem($running, $response);
     }
 
     $verdict = ws_ai_license_verdict($response);
@@ -2968,6 +3003,11 @@ function ws_ai_text_answer($content)
  */
 function ws_ai_save($row, $state, $steps)
 {
+    if (ws_ai_test_site($row)) {
+        ws_model_test_saved($state, $steps);
+        return;
+    }
+
     // A request from the Page Design Studio measures its Context, and folds
     // its older rounds at 90 % or on Compress.
     if (function_exists('pg_design_ai_context_step')) {
@@ -3196,6 +3236,10 @@ function ws_ai_log_answered_at($where, $what = '')
  */
 function ws_ai_finish_fail($row, $reason)
 {
+    if (ws_ai_test_site($row)) {
+        return ws_model_test_ended('fail', $reason);
+    }
+
     // Held or started over by an edit: no failure is written for the words
     // of before (ws_ai_deliver()).
     if (function_exists('ws_edit_hold_site_refusal') && (ws_edit_hold_site_refusal($row, ws_ai_request_row($row['id']), time()) !== '')) {
@@ -3380,6 +3424,10 @@ function ws_ai_drop_asker_name($text, $asker)
  */
 function ws_ai_deliver($row, $text, $proposals)
 {
+    if (ws_ai_test_site($row)) {
+        return array('ok' => ws_model_test_ended('answer', $text), 'error' => '');
+    }
+
     $asked = $row;
     $row = ws_ai_request_row($row['id']);
 
@@ -3638,7 +3686,7 @@ function ws_ai_deliver($row, $text, $proposals)
     }
 
     if (!empty($pages) && ws_design_ai()) {
-        pg_design_ai_store_proposals($row, $pages, 'ai', (int) $app['id'], (int) $channel['id'], (int) $sent['message_id']);
+        pg_design_ai_store_proposals($row, $pages, (string) $row['agent'], (int) $app['id'], (int) $channel['id'], (int) $sent['message_id']);
     }
 
     db("UPDATE ws_ai_requests SET status = 'answered', reply_message_id = '" . (int) $sent['message_id'] . "',
@@ -4643,7 +4691,7 @@ function ws_ai_changes_guide($asker, $channel_id)
             case 'lines':
                 return ' (the whole list, as a list of lines)';
             case 'erp_lines':
-                return ' (a JSON list of line objects: product_id, description, quantity, unit, unit_price in minor units, discount_rate, tax_rate, tax2_rate, withholding_code, withholding_rate; a line with a product_id takes the product\'s name and VAT rate when they are left out, any other needs description and tax_rate)';
+                return ' (a JSON list of line objects: product_id, description, quantity, unit, unit_price in minor units, discount_rate, tax_rate, tax2_rate, withholding_code, withholding_rate, on_behalf (true: paid on the customer\'s behalf and passed on, without tax); a line with a product_id takes the product\'s name, VAT rate and on_behalf when they are left out, any other needs description and tax_rate)';
             case 'variants':
                 return ' (a JSON list of variant objects, one product each: name (its Product ID / SKU), short_description (its Product Name), gtin, attributes (a list of {attribute, option} by name, or {attribute_id, option_id}, one per attribute), price in minor units (left out: priced by price_rules from price), quantity (its stock), and only where it has its own: barcode, compare_at_price, images (a list of file names))';
             case 'axes':
@@ -6526,6 +6574,11 @@ function ws_ai_tool_run($row, &$state, $name, $args)
     // Tools the first step left out, given from the next one on.
     if ($name === 'load_tools') {
         return ws_ai_load_tools_run($row, $state, (array) $args);
+    }
+
+    // The made-up site of a test: none of the tools below is reached.
+    if (ws_ai_test_site($row)) {
+        return ws_model_test_tool($state, $name, (array) $args);
     }
 
     // A tool of the talk, asked for in the Studio: run as in the talk, and a

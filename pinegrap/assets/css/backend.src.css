@@ -16490,6 +16490,54 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 .ws-agset-section > .alert {
   margin-top: 12px;
 }
+/* The ability test's card (model_test_card.php). */
+.ws-agset-test {
+  display: grid;
+  gap: 12px;
+  padding: 13px 16px;
+}
+.ws-agset-test-head,
+.ws-agset-test-jobs > li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.ws-agset-test-jobs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-agset-test-jobs > li {
+  align-items: flex-start;
+}
+.ws-agset-test-text {
+  flex: 1;
+  min-width: 0;
+}
+.ws-agset-test-jobs .pg-text-meta {
+  display: block;
+}
+.ws-agset-test-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 20px;
+  color: var(--pg-fg-3);
+}
+.ws-agset-test-mark .is-passed {
+  color: var(--pg-tone-teal);
+}
+.ws-agset-test-mark .is-failed {
+  color: var(--pg-tone-rose-text);
+}
+.ws-agset-test-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .ws-agset-advanced > summary {
   cursor: pointer;
 }
@@ -44341,6 +44389,16 @@ select.pg-input:is([multiple], [size]:not([size="1"])) {
   font-style: normal;
   font-size: var(--pg-text-meta);
   color: var(--pg-fg-3);
+}
+/* A count that comes after the screen, its waiting mark first: the place is
+   as wide as the widest count can be, so nothing moves when it arrives. It
+   holds the mark's hidden text, which would otherwise widen the page beside a
+   strip that scrolls. */
+.pg-seg-count-late {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: var(--pg-seg-count-width, 4ch);
 }
 /* A control of icon segments (.pg-seg-icons): each segment has its icon
    and a .pg-seg-label; below 576 px only the chosen one shows its label,

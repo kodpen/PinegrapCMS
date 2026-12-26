@@ -650,12 +650,15 @@ function pg_member_register($form, $opts = array())
     // Column names come from the caller (the widget's tree), never from the
     // visitor, and are checked against the address book's own field list.
     // The new contact takes the box's answer where it was asked and starts
-    // at 0 where it was not.
+    // at 0 where it was not. Nobody has proven the address yet: a yes for one
+    // that refused waits for the proof.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+    $opt_in_written = pg_email_unproven_opt_in(!empty($opts['opt_in_asked']), true, $opt_in, $email);
     $columns = array(
         'first_name'    => (string) $form->get_field_value('first_name'),
         'last_name'     => (string) $form->get_field_value('last_name'),
         'email_address' => $email,
-    ) + pg_contact_opt_in_columns(!empty($opts['opt_in_asked']), true, $opt_in);
+    ) + $opt_in_written['columns'];
     if (!empty($opts['contact_fields']) && is_array($opts['contact_fields'])) {
         $allowed = function_exists('pg_cf_contact_fields') ? pg_cf_contact_fields() : array();
         foreach ($opts['contact_fields'] as $column => $value) {
@@ -677,16 +680,9 @@ function pg_member_register($form, $opts = array())
     db("INSERT INTO contacts (" . implode(', ', $sql_columns) . ") VALUES (" . implode(', ', $sql_values) . ")");
     $contact_id = (int) mysqli_insert_id(db::$con);
 
-    // Every contact with this address carries the answer the screen asked
-    // for. Without the box the contacts already there keep theirs.
+    // The address is not confirmed yet: the other contacts that have it keep
+    // their own answers.
     pg_audit_site_record('create', 'contacts', $contact_id);
-    $same_address_opt_in = pg_contact_opt_in_sql(!empty($opts['opt_in_asked']), false, $opt_in);
-    if ($same_address_opt_in !== '') {
-        $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
-        unset($audit_same_address[$contact_id]);
-        db("UPDATE contacts SET " . $same_address_opt_in . " WHERE " . pg_email_address_sql('email_address', $email) . " AND id <> '" . (int) $contact_id . "'");
-        pg_audit_site_record_many('update', 'contacts', $audit_same_address);
-    }
 
     $group_id = (isset($opts['contact_group_id']) && (int) $opts['contact_group_id'] > 0)
         ? (int) $opts['contact_group_id']
@@ -717,10 +713,8 @@ function pg_member_register($form, $opts = array())
 
     // The marketing answers, once per sign-up however many contacts share the
     // address, and only when they differ from the person's last recorded ones.
-    pg_consent_log_answers(
-        array('email' => $email, 'user_id' => $new_user_id, 'contact_id' => $contact_id),
-        pg_member_consent_answers($form, $opts, $opt_in, $contact_id),
-        'signup');
+    pg_email_sign_up_answers($form, $opts, $opt_in, $opt_in_written['kept'],
+        array('email' => $email, 'user_id' => $new_user_id, 'contact_id' => $contact_id));
 
     // Explicit KVKK consent: only a ticked box is an answer (no refusal row),
     // and a person who gave it before adds nothing.
@@ -961,8 +955,13 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
     $audit_before = pg_audit_fetch('contacts', $contact_id);
 
     // The box's answer where the screen asked it; without the box the
-    // member's contact and the others with this address keep theirs.
-    $contact_opt_in = pg_contact_opt_in_sql(!empty($opts['opt_in_asked']), false, $opt_in);
+    // member's contact and the others with this address keep theirs. A yes
+    // for an address that refused waits until the address is confirmed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+    $address_proven = pg_email_sign_up_proven($opts, $email);
+    $opt_in_kept = !$address_proven
+        && pg_email_unproven_opt_in(!empty($opts['opt_in_asked']), false, $opt_in, $email)['kept'];
+    $contact_opt_in = pg_contact_opt_in_sql(!empty($opts['opt_in_asked']) && !$opt_in_kept, false, $opt_in);
     $opt_in_set = ($contact_opt_in !== '') ? (', ' . $contact_opt_in) : '';
 
     if ($contact_id > 0) {
@@ -974,7 +973,8 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
         pg_audit_site_record('update', 'contacts', $contact_id, $audit_before);
     }
 
-    if ($contact_opt_in !== '') {
+    // The others that have the address follow only when it is confirmed.
+    if ($address_proven && ($contact_opt_in !== '')) {
         $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
         unset($audit_same_address[$contact_id]);
         db("UPDATE contacts SET " . $contact_opt_in . " WHERE " . pg_email_address_sql('email_address', $email) . " AND id <> '" . (int) $contact_id . "'");
@@ -1026,10 +1026,8 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
     // The marketing answers (see pg_member_register()). The contact id and
     // the address the contact had before find what the member answered
     // earlier; a one-click unsubscribe is recorded under the address alone.
-    pg_consent_log_answers(
-        array('email' => $email, 'user_id' => $new_user_id, 'contact_id' => $contact_id, 'previous_email' => $previous_email),
-        pg_member_consent_answers($form, $opts, $opt_in, $contact_id),
-        'signup');
+    pg_email_sign_up_answers($form, $opts, $opt_in, $opt_in_kept,
+        array('email' => $email, 'user_id' => $new_user_id, 'contact_id' => $contact_id, 'previous_email' => $previous_email));
 
     // Explicit KVKK consent (see pg_member_register()).
     if (!empty($opts['kvkk_consent'])) {
@@ -2305,7 +2303,8 @@ function pg_user_email_verified_at_column()
 }
 
 // Records that the account's address was proven now; its support requests
-// follow it. Nothing before the upgrade added the column.
+// and the marketing answers kept back until now follow it. Nothing before
+// the upgrade added the column.
 function pg_user_email_verified_stamp($user_id)
 {
     if (((int) $user_id <= 0) || !pg_user_email_verified_at_column()) {
@@ -2316,6 +2315,9 @@ function pg_user_email_verified_stamp($user_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
     pg_support_requests_follow_account((int) $user_id);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+    pg_email_answers_kept_apply((int) $user_id);
 }
 
 // The columns the sign-in queries read, with or without the algo column, so

@@ -100,6 +100,7 @@
 - campaign-profile-switch-writer.md: The code that switches e-mail campaign profiles to their flows (MA9e2): update step marks due, general job converts, the file in data/, the window on events, the report notice and bell, a second run [decision: here]
 - campaign-waiting-present-text.md: An automatic campaign e-mail still waiting to go out takes its profile's present text, sender and page; what keeps the old text (changed by hand, profile off or deleted) and why a waiting flow differs
 - checkout-billing-email-opt-out.md: Checkout writes the billing e-mail to the buyer's contact: an address that had unsubscribed stays unsubscribed when the e-mail box was not drawn, and waiting campaign e-mails follow (#18244)
+- checkout-marketing-boxes.md: What the e-mail and SMS boxes of a checkout start with over a refusal, and what the e-mail box's answer writes for a proven, an unproven and a guest buyer [decision: here]
 - choir-orchestra-hunt.md: Bug hunt of a choir and orchestra's season (2026-12-25, #20571): scores by voice, a concert moved after the sale, passport data deleted; one fault fixed, what read clean, what was left
 - code-comment-rules.md: Mandatory prohibitions for in-code comments: English only, no AI/session/process traces, classic what-and-why style, retroactive conversion.
 - code-editor-completion.md: Code editor completion (pg_code_editor.js): css/js sources inside an HTML editor, addCompletionRanker, colour swatches, the slot sources and the lezer lookup-cache reset
@@ -200,6 +201,8 @@
 - email-address-one-spelling.md: An e-mail address with a domain in letters that are not Latin (info@例え.jp) is accepted and stored in its xn-- form: the one function of every save, lookup and comparison, what it refuses, the doors [decision: here]
 - email-address-proof-hunt.md: Bug hunt of the proof of a new address typed on the e-mail preferences page (confirm_email_address.php): what was fixed, what read clean
 - email-address-refused-letter.md: A refused e-mail address names the letter at fault (dotless ı, ş, ç …) after the form's own sentence; where it is added, what is left out, the screens it does not reach
+- email-answers-own-contacts.md: Marketing answers are written to the contacts the account speaks for: E-mail Preferences, registration and membership, how a member's own contact is told apart, what is mended backwards [decision: here]
+- email-answers-unproven.md: A marketing answer given before the address is confirmed: which door is proven, what is written, what waits for the proof, locked boxes, source account_unproven, the İYS push [decision: here]
 - email-block-list-sign-in.md: A member (role 3) whose address is on the e-mail block list signs in by no path (password, API, passkey, provider, reset link, remembered device); staff are never refused
 - email-campaign-html-body.md: How an HTML campaign body is drawn from a page: an e-mail render with no session token and signed-out account widgets, the token cut as a guard, and no hard wrap of mail bodies
 - email-campaign-job-log-user.md: Which user email_campaign_job.php writes into its activity log lines: the manager of a web run, else UNKNOWN (no session read in a scheduled run)
@@ -220,6 +223,8 @@
 - erasure-order-texts.md: A personal data erasure and an order's cancellation reason, PO number, return and refund notes, EU VAT number (mark, readers, copies) and the watchers of order lines [decision] [decision: here]
 - erasure-own-notes-profile.md: What a personal data erasure does with the account's Workspace profile and own notes: which notes go, which stay, their files, groups and lock, the dry run and the export [decision: here]
 - erasure-sent-copies.md: A personal data erasure takes the person's phone number out of the notes of key codes, and their address off the reconciliation letters sent; what stays [decision] [decision: here]
+- erasure-waiting-imports.md: An import that waits or runs at a personal data erasure leaves the person's rows out: the mark beside its file, who reads it, the order of the erasure, what is said [decision] [decision: here]
+- erasure-workspace-copies.md: What a personal data erasure empties in the Workspace: proposed changes, the decision line under a card, assistants' job records, and the list of messages, tasks and comments that stay [decision: here]
 - error-path-missing-methods.md: liveform has add_error() for form-level messages vs mark_error() per field; never call a method that does not exist on error branches (PHP 8 gives a blank HTTP 500).
 - error-reporting.md: How PHP errors are reported (SET_ERROR_REPORTING, php_errors.log on Site Log), how a PHP error log is read and its warnings fixed by cause, never with @; what the 2026 PHP 8.5 log clean-up left
 - error-screen-language-and-status.md: The error screen output_error() draws: a site error in the site's language (pg_tr_finalize()), a panel screen's error in the panel's own frame (#9024); which "not found" screens answer 404
@@ -247,6 +252,7 @@
 - form-account-told-by-mail.md: Two e-mails a form with Enable Auto-Registration sends the typed address: the new account's set password link, or "sign in and send the form again" for a known address
 - form-data-output-escape-flag.md: prepare_form_data_for_output() escapes for HTML by default; a value bound for a query, JavaScript or h() passes false as the third argument (saved report filters, quiz Correct Answer, PR #3544)
 - form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on [decision: decisions-made-product-148.md, decisions-made-product-395.md]
+- form-field-binding-text.md: form_fields.contact_field is plain text (poll 468): the SMS Opt-In binding was stored empty; the one list every posted binding passes, the step that writes lost bindings
 - form-item-view-closed-form.md: While a form is switched off a page's edit rights change no sent answer; staff and a Form Editor go on; the function that decides, the doors that ask it, what is not covered (#20797) [decision: here]
 - form-item-view-edit-access.md: Who may edit or delete a submitted form from a site's form item view page: the page must be one the person may open, then its own settings (pg_submitted_form_item_view_edit_refusal())
 - form-item-view-hunt.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
@@ -362,6 +368,7 @@
 - newsletter-hunt.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open [decision: here]
 - no-spaces-letters-hunt.md: Bug hunt of a site in Japanese, Chinese, Korean or Thai (2026-12-24): texts without spaces or Latin letters in search, mail, exports, Enter while composing; fixed, clean, left
 - old-address-told.md: When an account's address changes, its old address is told, and its other sessions end: which doors, whose sessions, what the mail says
+- opt-in-follows-confirmation.md: The upgrade step that brings the stored contacts to the double opt-in rule: which records it needs to act, what it writes, how it runs [decision: here]
 - opt-in-not-asked.md: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 with the mark opt_in_unasked (pg_contact_opt_in_columns()) [decision: decisions-made-product-281.md, decisions-made-product-321.md]
 - output-escaping.md: Escaping output: h() for every value in HTML, liveform values raw, lang() in handlers via json_encode(), raw & in query strings, lang() {var:N} values, form labels as text, _sdT(), PHP tags [decision: decisions-made-product-39.md]
 - outside-mails-language.md: The language of an e-mail to an affiliate, a member or a person who asked about their data: pg_outside_mail_lang(), what the software knows about them, and every email() call to an outsider

@@ -1571,6 +1571,13 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         $line['tax_country'] = pg_subscription_renewal_tax_country($order, $ship_to_id, $country, (string) pg_erp_store_country(), pg_tax_switched_on(), date('Y-m-d', (int) $now));
     }
 
+    // And why it is charged none, taken anew like the member state.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_reason.php');
+
+    if (pg_order_tax_reason_ready()) {
+        $line['tax_reason'] = pg_order_tax_reason_renewal($order, (int) $item['product_id'], $ship_to_id, $place, pg_subscription_renewal_line_rate($item, $figures), date('Y-m-d', (int) $now));
+    }
+
     db_q("INSERT INTO order_items (" . implode(', ', array_keys($line)) . ")
         VALUES (" . implode(', ', array_fill(0, count($line), '?')) . ")", array_values($line)) or output_error('Query failed.');
     $line_id = (int) mysqli_insert_id(db::$con);

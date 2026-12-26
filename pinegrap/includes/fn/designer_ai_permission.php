@@ -115,17 +115,101 @@ function pg_design_ai_scopes_given($stored)
  * The confirm's question for an assistant.
  *
  * @param string $agent claude | ai | model:<id>
+ * @param string $name  a model assistant's name where it is at hand
  * @return string
  */
-function pg_design_ai_give_question($agent)
+function pg_design_ai_give_question($agent, $name = '')
 {
     if (strpos((string) $agent, 'model:') === 0) {
-        return lang(array('string' => 'Give {var:1}\'s application the permission to read and change page designs?', 'vars' => pg_assistant_permission_name((string) $agent)));
+        return lang(array('string' => 'Give {var:1}\'s application the permission to read and change page designs?', 'vars' => ($name !== '') ? $name : pg_assistant_permission_name((string) $agent)));
     }
 
     return ($agent === 'claude')
         ? lang('Give Claude\'s application the permission to read and change page designs?')
         : lang('Give Pinegrap AI\'s application the permission to read and change page designs?');
+}
+
+/**
+ * Does the request's assistant answer through Pinegrap AI's own steps, as a
+ * model assistant does? Claude and an application work over the API. Pure.
+ *
+ * @param string $agent ws_ai_requests.agent
+ * @return bool
+ */
+function pg_design_ai_in_steps($agent)
+{
+    return ((string) $agent === 'ai') || (preg_match('/^model:[1-9][0-9]{0,9}$/D', (string) $agent) === 1);
+}
+
+/**
+ * The model assistants the Studio offers beside Claude and Pinegrap AI, in
+ * the shape of pg_design_ai_agents(). Their applications are read with one
+ * query, none on a site without a model assistant a person can talk with.
+ *
+ * @param array|null $viewer whose right to give a lacking permission is told
+ * @return array[] "model:<id>" => agent, label, handle, set_up, ready,
+ *                 problem; with a lacking page permission also lacking,
+ *                 app_name, may_give, question
+ */
+function pg_design_ai_model_agents($viewer = null)
+{
+    $rows = ws_talk_model_rows();
+
+    if (empty($rows)) {
+        return array();
+    }
+
+    $apps = array();
+
+    foreach ((array) db_items("SELECT api_apps.id, api_apps.name, api_apps.status, api_apps.scopes, user.user_role AS owner_role FROM api_apps
+        LEFT JOIN user ON user.user_id = api_apps.owner_user_id
+        WHERE api_apps.id IN (" . implode(',', array_unique(array_map('intval', array_column($rows, 'app_id')))) . ")") as $app) {
+        $apps[(int) $app['id']] = $app;
+    }
+
+    $out = array();
+
+    foreach ($rows as $agent => $row) {
+        $out[$agent] = pg_design_ai_model_entry($agent, $row, $apps[(int) $row['app_id']] ?? null, $viewer);
+    }
+
+    return $out;
+}
+
+/**
+ * One model assistant as the Studio's picker has it. A lacking permission is
+ * given there by who may give it to Claude's and Pinegrap AI's application.
+ *
+ * @param string     $agent "model:<id>"
+ * @param array      $row   ws_talk_model_rows()
+ * @param array|null $app   api_apps: name, status, scopes as stored;
+ *                          owner_role, null for no owner
+ * @param array|null $viewer role
+ * @return array
+ */
+function pg_design_ai_model_entry($agent, $row, $app, $viewer = null)
+{
+    $lacking = $app ? pg_design_ai_lacking(ws_claude_scopes_of($app['scopes'])) : array();
+    $problem = '';
+
+    if (!$app) {
+        $problem = lang('It has no application to write through: choose one on its card.');
+    } elseif ((string) $app['status'] !== 'active') {
+        $problem = lang('The application it writes through is not active.');
+    } elseif (!empty($lacking)) {
+        $problem = lang('Its application cannot change pages yet');
+    }
+
+    $entry = array('agent' => (string) $agent, 'label' => ws_talk_assistant_name($agent), 'handle' => (string) $row['handle'],
+        'set_up' => true, 'ready' => ($problem === ''), 'problem' => $problem);
+
+    return empty($lacking) ? $entry : $entry + array(
+        'lacking'  => array_map('lang', pg_design_ai_lacking_labels($lacking, pg_design_ai_scope_groups())),
+        'app_name' => (string) $app['name'],
+        // A closed application is opened in Application Access first.
+        'may_give' => ((string) $app['status'] === 'active') && isset($viewer['role']) && pg_design_ai_may_give((int) $viewer['role'], $app['owner_role'] ?? null),
+        'question' => pg_design_ai_give_question($agent, $entry['label']),
+    );
 }
 
 /**

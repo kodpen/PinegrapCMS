@@ -192,6 +192,12 @@ function ws_request_place($row, $reader = null)
  */
 function ws_request_step_ends($row)
 {
+    // A test's step has no request to read; it asks its own administrator
+    // and assistant anew (model_test_run.php).
+    if (ws_ai_test_site($row)) {
+        return ws_model_test_step_ends($row);
+    }
+
     if (!ws_request_still_runs($row)) {
         return true;
     }
@@ -253,7 +259,8 @@ function ws_request_still_runs($row)
  * Why the assistant that runs a request may no longer be asked where it was
  * asked, as the brief says it at the start (ws_ai_briefing()): the channel,
  * or the task's channel, closed to it. A note and a page's own request name
- * no channel it has to be let into.
+ * no channel it has to be let into: there a model assistant is asked only
+ * while a person can talk with it, and while this one may.
  *
  * @param array $row
  * @param array $place ws_request_place()
@@ -261,13 +268,14 @@ function ws_request_still_runs($row)
  */
 function ws_request_assistant_refusal($row, $place)
 {
-    if ((int) ($row['note_id'] ?? 0) > 0) {
-        // A model assistant is asked in a note only while a person can talk
-        // with it, and while this one may.
-        $agent = (string) ($row['agent'] ?? '');
-
+    $agent = (string) ($row['agent'] ?? '');
+    $alone = function () use ($row, $agent) {
         return ((ws_talk_model_id($agent) > 0) && !ws_user_may_use_assistants((int) ($row['requested_by'] ?? 0)))
             ? ws_assistants_off_note() : ws_talk_closed_reason($agent);
+    };
+
+    if ((int) ($row['note_id'] ?? 0) > 0) {
+        return $alone();
     }
 
     if ((int) ($row['task_id'] ?? 0) > 0) {
@@ -276,7 +284,11 @@ function ws_request_assistant_refusal($row, $place)
         return ($channel && !ws_ai_loop_channel_allowed($channel)) ? ws_ai_loop_sentence('task_channel') : '';
     }
 
-    if (!$place['channel'] || (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row))) {
+    if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
+        return $alone();
+    }
+
+    if (!$place['channel']) {
         return '';
     }
 

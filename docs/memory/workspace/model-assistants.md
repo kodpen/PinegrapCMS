@@ -15,8 +15,8 @@ description: Model assistants (ws_agents kind 'model'): providers, the card, how
 - A failure holds the assistant for `ws_model_hold_seconds()` (1 min doubled, 1 h at most). Stale running requests fail, queued ones are cancelled after a day (`ws_model_watchdog()`).
 
 ## Who sets it up?
-- The Agents card (`agents_settings.php`) keeps the row: handle, name, provider, model, sealed key, application. `ws_model_base_problem()` checks the chat API address (only a row with a typed address takes one, in `door_url`; only custom may be http). `ws_model_agent_test($id)`: the card's Try; `ws_model_agent_missing()`: what keeps it from answering.
-- On the card: the provider is a select of `ws_model_providers()` with the model hints under the model field; its own Address field (`agent_base`, saved to `door_url` for a model agent, so it never clashes with a push door's address on the new-agent form); the provider's terms under the select; Try (`agent_test`).
+- The Agents card (`agents_settings.php`) keeps the row: handle, name, provider, model, sealed key, application. `ws_model_base_problem()` checks the chat API address (only a row with a typed address takes one, in `door_url`; only custom may be http). The ability test: `model-assistant-test.md`; `ws_model_agent_missing()`: what keeps it from answering.
+- On the card: the provider is a select of `ws_model_providers()` with the model hints under the model field; its own Address field (`agent_base`, saved to `door_url` for a model agent, so it never clashes with a push door's address on the new-agent form); the provider's terms under the select; the "Ability test" card.
 - `ws_agent_save_check()` refuses an unknown provider and an address `ws_model_base_problem()` refuses; a provider with a connection takes no key on the form (`api/ai-connections-feature-cards.md`).
 
 ## What do the providers do with the words?

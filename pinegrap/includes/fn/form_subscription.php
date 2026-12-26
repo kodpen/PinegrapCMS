@@ -636,7 +636,8 @@ function pg_fs_last_pending($email, $group_id)
             (person_token = '" . e($token) . "')
             AND (channel = 'email')
             AND (purpose = '" . pg_fs_purpose($group_id) . "')
-            AND (status = 'pending')");
+            AND (status = 'pending')
+            AND (source <> 'account_unproven')");
 }
 
 /**

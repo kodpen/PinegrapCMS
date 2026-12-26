@@ -339,7 +339,7 @@ function pg_assistant_panel_watch_menu()
  * with its application.
  *
  * @param array $assistants ws_assistants()
- * @return array[] key, name, avatar, think, think_tip
+ * @return array[] key, name, pictures, avatar, think, think_tip
  */
 function pg_assistant_panel_assistants($assistants)
 {
@@ -350,6 +350,8 @@ function pg_assistant_panel_assistants($assistants)
             $out[] = array(
                 'key'    => $key,
                 'name'   => ws_talk_assistant_name($key),
+                // Whether it is shown the pictures a line carries.
+                'pictures' => (ws_talk_model_id($key) === 0) || ws_model_test_passed($key, 'pictures'),
                 'avatar' => (string) ($assistants[$key]['avatar'] ?? ''),
                 // Whether the writing box's "Think deeply" is offered.
                 'think'  => ws_talk_think_offered($key),
@@ -384,6 +386,8 @@ function pg_assistant_panel_words()
         'earlier'    => lang('Show earlier'),
         'empty'      => lang('What shall we look at?'),
         'empty_line' => lang('Ask about this screen, a record or your site. Only you see the talk; it goes on in the panel, the Studio, the Artifact Canvas and the Workspace.'),
+        // The Artifact Canvas's tab, for an assistant without pictures.
+        'no_pictures' => lang('This assistant is shown no pictures: it knows the canvas by the list of its layers.'),
         'working'    => lang('Working…'),
         'late'       => lang('No answer yet. It will be here when it comes.'),
         'failed'     => lang('That could not be sent. Please try again.'),

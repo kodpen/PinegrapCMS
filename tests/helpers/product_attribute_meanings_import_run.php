@@ -30,7 +30,7 @@ $pg_shop->sqliteCreateFunction('UNIX_TIMESTAMP', 'time');
 $pg_shop->exec("CREATE TABLE product_attributes (id INTEGER PRIMARY KEY, name TEXT, label TEXT, several INT DEFAULT 0, kind TEXT DEFAULT 'text', role TEXT DEFAULT 'choice',
 	meaning TEXT DEFAULT '', unit TEXT DEFAULT '', view_list TEXT DEFAULT 'switch', view_product INT DEFAULT 1,
 	created_user_id INT, created_timestamp INT, last_modified_user_id INT, last_modified_timestamp INT)");
-$pg_shop->exec('CREATE TABLE product_attribute_options (id INTEGER PRIMARY KEY, product_attribute_id INT, label TEXT, no_value INT, sort_order INT)');
+$pg_shop->exec('CREATE TABLE product_attribute_options (id INTEGER PRIMARY KEY, product_attribute_id INT, label TEXT, no_value INT, sort_order INT, meaning_value TEXT DEFAULT "")');
 $pg_shop->exec("INSERT INTO product_attributes (id, name, label) VALUES (1, 'Size', 'Size')");
 
 function pg_schema_has() { return true; }
@@ -49,12 +49,18 @@ foreach (array('list_paging', 'product_attributes', 'product_attribute_several',
 preg_match('/^function pg_import_product_option\(.*?^}/ms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_product.php')), $found);
 eval(str_replace('mysqli_insert_id(db::$con)', 'pg_shop_insert_id()', $found[0]));
 
-pg_import_product_option('Renk', 'Kırmızı', 1);
+$open = array();
+pg_import_product_option('Renk', 'Kırmızı', 1, $open);
 pg_import_product_option('Renk', 'Mavi', 1);
 pg_import_product_option('Size', 'M', 1);
 pg_import_product_option('Ayak', 'Ahşap', 1);
+pg_import_product_option('Cinsiyet', 'Kadın', 1, $open);
+pg_import_product_option('Cinsiyet', 'Başka', 1, $open);
+pg_import_product_option('Cinsiyet', 'Unisex', 1, $open);
 
 echo json_encode(array(
 	'meanings' => array_column(db_items("SELECT name, meaning FROM product_attributes ORDER BY name = 'Renk' DESC, id"), 'meaning', 'name'),
+	'values'   => array_column(db_items("SELECT label, meaning_value FROM product_attribute_options WHERE label IN ('Kadın', 'Başka') ORDER BY id"), 'meaning_value', 'label'),
+	'open'     => $open,
 	'options'  => count(db_items('SELECT id FROM product_attribute_options')),
 ));

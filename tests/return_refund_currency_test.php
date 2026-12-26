@@ -53,7 +53,7 @@ function test_return_refund_texts_pass_the_order()
 	pg_assert_contains("pg_return_money_text(\$amount, \$context['currency'])", $mail, 'the customer mail names the order currency');
 	pg_assert_contains("pg_return_money_text(\$credit)", $mail, 'the store credit stays in base');
 
-	$refund = pg_test_return_refund_currency_body($returns, 'function pg_return_refund(');
+	$refund = pg_test_return_refund_currency_body($returns, 'function pg_return_refund_book(');
 	pg_assert_contains("'amount_text' => pg_return_money_text(\$amount, \$plan['order'])", $refund, 'the result carries the text');
 	pg_assert_contains("\$plan['order']['order_number'], pg_return_money_text(\$amount, \$plan['order']));", $refund, 'the log line');
 	pg_assert_true(strpos($refund, 'BASE_CURRENCY_SYMBOL') === false, 'no base symbol in the refund');

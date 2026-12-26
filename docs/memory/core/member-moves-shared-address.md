@@ -7,7 +7,7 @@ module: contact_of_person, email_address_moved, email_preference_lists
 ## Whose address changes when a member of a family changes it on Email Preferences?
 - The member's own contact and those not told apart from it by first name (`pg_contacts_going_along()`, [[contact-of-person]]). The relatives keep address, opt-in, lists and the "Last Modified" of their contact; before, every contact of the address moved.
 - The member's own contact is always among them, also when its stored address was another one than the account's.
-- The answers of the same save (campaign e-mails, lists) belong to those who move. A save that leaves the address as it is answers for every contact of the address, as before: an opt-out belongs to the address. Another letter case is no change.
+- The answers of the same save (campaign e-mails, lists) belong to those who move. A save that leaves the address as it is answers for the contacts the account speaks for ([[email-answers-own-contacts]]). Another letter case is no change.
 
 ## What if the member's contact has no first name?
 - It is told apart from nobody. When the others of the address are several people (two of them told apart), only the contacts without a name go with it; when they are one person, all go, as before. An account holds no name of its own to ask, only its contact does.

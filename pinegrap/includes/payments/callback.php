@@ -783,27 +783,23 @@ function pg_payment_notify_elsewhere($outcome, $answer, $order, $back = null)
 }
 
 /**
- * The outcome of a refund the order does not record, when a refund of it got
- * no clear answer: the message may be about that one, and cannot name its
- * lines, so the line and the alert say where staff record it.
+ * The outcome of a refund the order does not record, while an attempt of it
+ * waits for a clear answer: the message may be about that one, so the line and
+ * the alert say where it is settled.
  *
  * @param array      $outcome pg_payment_notify_outcome()
- * @param array|null $unclear pg_order_refund_unclear()
+ * @param array|null $attempt pg_refund_attempt_open()
  * @return array the outcome
  */
-function pg_payment_notify_unclear_refund($outcome, $unclear)
+function pg_payment_notify_open_attempt($outcome, $attempt)
 {
-    if (!is_array($unclear)) {
+    if (!is_array($attempt)) {
         return $outcome;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_unclear.php');
-
-    $said = ' ' . pg_staff_lang(function () {
-        // Short: an alert is cut, and the button is what it is for.
-        return lang(array(
-            'string' => 'If this refund got no clear answer before: "{var:1}" > "{var:2}" on the order.',
-            'vars'   => array(lang('Refund'), pg_order_refund_record_label())));
+    $said = ' ' . pg_staff_lang(function () use ($attempt) {
+        // Short: an alert is cut.
+        return lang(array('string' => 'It may be refund attempt {var:1}, which got no clear answer: settle it on the order\'s screen.', 'vars' => array((int) $attempt['id'])));
     });
     $outcome['alert'] .= $said;
 
@@ -812,6 +808,37 @@ function pg_payment_notify_unclear_refund($outcome, $unclear)
     }
 
     return $outcome;
+}
+
+/**
+ * Answers a message about a refund that came back (status failed) and ends
+ * the request. A message about no refund of this store is acknowledged; a busy
+ * order answers 503, so the service sends it again.
+ *
+ * @param string $key
+ * @param array  $answer notify()'s answer with raw.refund
+ * @return void
+ */
+function pg_payment_callback_refund_failed($key, $answer)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+
+    $back = pg_refund_attempt_came_back($key, is_array($answer['raw']['refund'] ?? null) ? $answer['raw']['refund'] : array());
+
+    if (!empty($back['busy'])) {
+        pg_payment_callback_answer(503, array('status' => 'busy'));
+    }
+
+    if ($back === null) {
+        pg_payment_callback_answer(200, array('status' => 'nothing'));
+    }
+
+    $line = pg_staff_lang(function () use ($back) {
+        return pg_refund_attempt_came_back_text($back['order'], $back['attempt'], $back['invoice']);
+    });
+    log_activity($line, 'SYSTEM');
+    pg_ops_alert('payment_notice', $line, pg_payment_alert_subject((int) $back['order']['id']) . '_refund_' . (int) $back['attempt']['id']);
+    pg_payment_callback_answer(200, array('status' => 'alerted'));
 }
 
 /**
@@ -1125,6 +1152,11 @@ function pg_payment_callback_receive()
     if (!$answer['success'] && !empty($answer['raw']['renewal_failed']) && isset($answer['raw']['subscription_id'])) {
         pg_payment_callback_renewal_failed($key, $answer);
     }
+
+    if ($answer['success'] && ($answer['status'] === 'failed')) {
+        pg_payment_callback_refund_failed($key, $answer);
+    }
+
     $order = $answer['success'] ? pg_payment_notify_order($answer) : null;
 
     // The order screen holds the order's refund lock from before its call to
@@ -1136,6 +1168,15 @@ function pg_payment_callback_receive()
 
         if ((int) db_value("SELECT GET_LOCK('" . e($refund_lock) . "', " . pg_payment_notify_refund_wait() . ")") === 1) {
             db_value("SELECT RELEASE_LOCK('" . e($refund_lock) . "')");
+        }
+
+        // A refund that had got no clear answer: the service is asked whether
+        // this message is about it, and the order then records it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+        $attempt = pg_refund_attempt_open((int) $order['id']);
+
+        if (($attempt !== null) && pg_refund_attempt_is_unclear($attempt, time()) && pg_refund_attempt_can_ask($attempt)) {
+            pg_refund_attempt_ask($attempt, 0, 'SYSTEM');
         }
 
         $order = pg_payment_notify_order($answer);
@@ -1240,8 +1281,8 @@ function pg_payment_callback_receive()
     // money pays another invoice, the line and the alert say which. After the
     // till: a payment it wrote needs no recording by hand.
     if (($outcome['alert'] !== '') && ($answer['status'] === 'refunded') && is_array($order)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_unclear.php');
-        $outcome = pg_payment_notify_unclear_refund($outcome, pg_order_refund_unclear($order));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+        $outcome = pg_payment_notify_open_attempt($outcome, pg_refund_attempt_open((int) $order['id']));
         $outcome = pg_payment_notify_elsewhere($outcome, $answer, $order, $back);
     }
 

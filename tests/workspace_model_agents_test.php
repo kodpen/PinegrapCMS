@@ -311,7 +311,7 @@ function test_workspace_model_anthropic_request_final()
 	pg_assert_contains('Order 5: paid', $out['messages'][2]['content'][0]['text']);
 	pg_assert_same('Write your final answer now.', end($out['messages'][2]['content'])['text']);
 
-	// The card's Try: one user line.
+	// A short call: one user line.
 	$try = ws_model_payload('anthropic', 'model-a', array('messages' => array(array('role' => 'user', 'content' => 'Reply with the single word: OK')), 'max_tokens' => 200, 'stream' => false));
 	pg_assert_same(array('model' => 'model-a', 'max_tokens' => 200, 'messages' => array(array('role' => 'user', 'content' => array(array('type' => 'text', 'text' => 'Reply with the single word: OK'))))), $try);
 
@@ -783,7 +783,7 @@ function test_workspace_model_http_error_reads_a_listed_error()
 	pg_assert_true(strpos(ws_model_http_error($agent, $listed), 'API key not valid') !== false, 'the reason is told');
 }
 
-// An answer clears the error the card shows, also one the card's Try left
+// An answer clears the error the card shows, also one the ability test left
 // without counting a failure: it stayed under the assistant after its
 // requests were answered again.
 function test_workspace_model_answer_clears_a_try_error()
@@ -810,20 +810,6 @@ function test_workspace_model_cancelled_requests_are_closed()
 	pg_assert_contains('ws_model_requests_cancel(ws_model_queue_expired_where(', workspace_model_agents_test_source('ws_model_watchdog'), 'the day\'s expiry');
 	pg_assert_contains('ws_model_requests_cancel(', workspace_model_agents_test_source('ws_model_kick'), 'a removed assistant');
 	pg_assert_false(strpos(workspace_model_agents_test_source('ws_model_watchdog') . workspace_model_agents_test_source('ws_model_kick'), "SET status = 'cancelled'") !== false, 'no bare cancel left');
-}
-
-// The card's Try says what still keeps the assistant from answering
-// requests: before, it said the model answered while the assistant had no
-// application (its requests then waited a day unanswered), and a key that
-// could not be read came back as the provider refusing it.
-function test_workspace_model_try_names_what_is_missing()
-{
-	pg_assert_same('', ws_model_test_note(''), 'nothing missing');
-	pg_assert_same(' It does not answer requests yet: It is paused.', ws_model_test_note('It is paused.'), 'the missing sentence follows');
-
-	$try = workspace_model_agents_test_source('ws_model_agent_test');
-	pg_assert_contains('ws_model_test_note(ws_model_agent_missing($agent))', $try, 'the answer names what is missing');
-	pg_assert_true(strpos($try, 'ws_model_agent_key($agent) === \'\'') < strpos($try, 'ws_model_http('), 'no call without a key');
 }
 
 function test_workspace_model_run_as_puts_back_after_a_throw()

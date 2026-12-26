@@ -20,7 +20,7 @@ if (!defined('PG_ERP_ENTRY')) {
 	define('PG_ERP_ENTRY', true);
 }
 
-foreach (array('numbering', 'numbering_start', 'invoice_manual', 'returns', 'waybills', 'quotes', 'purchase_orders') as $erp_next_number_test_file) {
+foreach (array('numbering', 'numbering_start', 'invoice_manual', 'returns', 'waybills', 'quotes', 'purchase_orders', 'receipt_numbers') as $erp_next_number_test_file) {
 	if (is_file(PG_FUNCTIONS_DIR . '/includes/erp/' . $erp_next_number_test_file . '.php')) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/erp/' . $erp_next_number_test_file . '.php');
 	}
@@ -166,6 +166,8 @@ function test_erp_next_number_typed_serves_the_other_kinds_with_their_own_series
 		'waybill' => 'waybill ABCS',
 		'quote' => 'proforma ABCT',
 		'purchase_order' => 'purchase_order ABCP',
+		'receipt' => 'collection ABCR',
+		'payment' => 'payment ABCG',
 	), $series, 'the series asked for, not the one stored');
 	pg_assert_same('', erp_next_number_series('waybill', ''), 'no invoice series, no other');
 	pg_assert_false(in_array('purchase_invoice', array_column(erp_next_number_kinds(), 'doc_kind'), true), 'purchase invoices carry the supplier\'s number');
