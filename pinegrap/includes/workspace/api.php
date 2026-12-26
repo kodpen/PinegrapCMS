@@ -149,6 +149,22 @@ function ws_scope_groups()
             'read'        => '',
             'write'       => 'workspace:screen',
         ),
+        // The general memory and a person's own (api_memory.php), each half a
+        // row of its own. The channels' memory stays under Workspace.
+        'memory_read' => array(
+            'label'       => lang('Read memory'),
+            'description' => lang('Reads the general memory and the own memory of the person this application belongs to; a channel\'s memory is under Workspace'),
+            'icon'        => 'bi-journal-bookmark',
+            'read'        => 'memory:read',
+            'write'       => '',
+        ),
+        'memory_write' => array(
+            'label'       => lang('Write memory'),
+            'description' => lang('Reads, adds to, corrects and removes the entries of the general memory and of the own memory of the person this application belongs to'),
+            'icon'        => 'bi-journal-plus',
+            'read'        => '',
+            'write'       => 'memory:write',
+        ),
     );
 }
 
@@ -171,7 +187,7 @@ function ws_owner_scopes($owner)
 
     // Which mailbox a person may send from is checked when the mail is sent
     // (ws_mail_send_check()).
-    return array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans', 'workspace:screen');
+    return array('workspace:read', 'workspace:write', 'workspace:commands', 'workspace:mail_send', 'tasks:read', 'tasks:write', 'workspace:personal_plans', 'workspace:screen', 'memory:read', 'memory:write');
 }
 
 /**

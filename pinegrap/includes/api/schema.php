@@ -8291,6 +8291,8 @@ function api_error_catalogue() {
 		'customer_token_expired'   => array(401, 'The customer token is past its hour: renew it with POST /storefront/customer/refresh. A refresh token past its thirty days answers the same: sign the customer in again.'),
 
 		'insufficient_scope'       => array(403, 'The application does not hold the permission this endpoint needs.'),
+		'memory_no_person'         => array(403, 'The application answers whoever writes to it, as Claude\'s or a channel agent\'s does, so no person\'s own memory belongs to it. Use the general or a channel\'s memory.'),
+		'memory_paused'            => array(403, 'The person has paused their own memory: it is neither read nor written until they turn it on again. Work without it, and do not keep the same facts elsewhere.'),
 		'job_token_invalid'        => array(403, 'X-Pinegrap-Job (MCP argument job) holds no token made for this assistant job and this application.'),
 		'job_ended'                => array(403, 'The assistant job the token was given for has ended; its token ended with it.'),
 		'outside_permission'       => array(403, 'The call is beyond what the assistant job may do: the flow box\'s permission, the site\'s settings or the rights of the person the flow runs for. Leave that record and go on.'),

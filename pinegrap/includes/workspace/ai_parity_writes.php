@@ -272,6 +272,7 @@ function ws_ai_parity_writes()
         'memory' => array(
             'workspace.memory.create'         => 'propose_change:memory',
             'workspace.memory.general.create' => 'owed:an entry of the general memory written, or a channel\'s entry moved there',
+            'workspace.memory.mine.create'    => 'owed:an entry of the person\'s own memory written',
             'workspace.memory.move_general'   => 'owed:an entry of the general memory written, or a channel\'s entry moved there',
             'workspace.memory.update'         => 'owed:a memory entry corrected or deleted',
             'workspace.memory.delete'         => 'owed:a memory entry corrected or deleted',

@@ -115,6 +115,8 @@ function api_app_permission_area_keys() {
 		'tasks'              => 'workspace',
 		'personal_plans'     => 'workspace',
 		'screen'             => 'workspace',
+		'memory_read'        => 'workspace',
+		'memory_write'       => 'workspace',
 		'erp'                => 'accounting',
 		'erp_cash'           => 'accounting',
 		'seo'                => 'site',

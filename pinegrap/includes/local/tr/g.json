@@ -418,6 +418,7 @@
     "Give back the deposit": "Depozitoyu geri verin",
     "Give back what came back. The original is left as it was issued; this is a document of its own.": "Geri geleni iade edin. Asıl fatura kesildiği gibi kalır; bu ayrı bir belgedir.",
     "Give by bank transfer": "Banka havalesiyle bağış yapın",
+    "Give channel_id or mine, not both.": "channel_id veya mine verin, ikisini birden değil.",
     "Give channel_id or thread_id, one of them.": "channel_id ya da thread_id verin, ikisinden birini.",
     "Give each act 0 to 100 points.": "Her davranışa 0 ile 100 arasında puan verin.",
     "Give each condition a value to compare with.": "Her koşula karşılaştırılacak bir değer verin.",

@@ -109,7 +109,7 @@ function api_missing_map($schema, $scopes, $facts, $money = true) {
 
 	foreach ((array)$schema as $route) {
 
-		$scope = isset($route['scope']) ? (string)$route['scope'] : '';
+		$scope = api_route_scope($route, $scopes);
 
 		if (!isset($route['id']) || !empty($route['public']) || ($scope === '') || api_has_scope($scopes, $scope)) {
 

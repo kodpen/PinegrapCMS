@@ -12,11 +12,11 @@ description: The three kinds of memory in ws_channel_memory (a channel's, a pers
 - A channel's: read by its readers, written by who may post in it.
 - A person's: that person alone, a member of the team, whatever anybody's role; an Administrator does not read it (`ws_memory_person_is()`).
 - General: read by a member with "May use assistants", written by those of them with the roles Administrator, Designer and Manager; who may post in an agent channel (`ws_memory_general_can()`) reads and writes it whatever their role or switch (`ws_memory_general_verdict()`, pure).
-- The doors of the general memory still ask `ws_memory_general_can()`: the panel's `general=1` (`ws_memory_action_channel()`), the list's More entry and the API's general routes. The API holds Claude's application to more than the gate does, so its routes keep a rule of their own.
+- The panel's doors of the general memory still ask `ws_memory_general_can()`: `general=1` (`ws_memory_action_channel()`) and the list's More entry. The API asks the gate for a call that holds the memory's own permission: `channel-memory-api-permissions.md`.
 
 ## Where does a person's record never show?
 - Every query over the table carries `ws_memory_shared_sql()` (`user_id = 0`), names one person (`$user_id` of `ws_memory_rows()` and `ws_memory_projects()`, `user_id` in the options of `ws_memory_index_rows()` and `ws_memory_search_page()`), or reads one record by its id and asks the gate. `tests/workspace_memory_kinds_test.php` fails a new query that does neither.
-- Not even for its owner, where others read the answer or the permission was given for channels: a flow's assistant job and its box, the job's record, an agent's brief, the API's record routes (404), the names an erasure lists.
+- Not even for its owner, where others read the answer or the permission was given for channels: a flow's assistant job and its box, the job's record, an agent's brief, an API call without the memory's own permission or by an application that answers others (404), the names an erasure lists.
 - No note tells a channel of its change (`ws_memory_note_of()`): the general memory's note goes to every agent channel.
 
 ## May a record change its kind?

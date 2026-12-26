@@ -396,7 +396,7 @@ function api_batch_run_entry($index, $entry, $routes, $count_hit, $require_scope
 
 			if ($route['scope'] !== '') {
 
-				call_user_func($require_scope, $route['scope']);
+				call_user_func($require_scope, api_route_scope($route, api_current_scopes()));
 
 			}
 

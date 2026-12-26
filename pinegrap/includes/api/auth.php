@@ -74,7 +74,7 @@ function api_require_scope($needed) {
 // A route's permission, and that the route does not sell while the shop is off.
 function api_require_route($route) {
 
-	api_require_scope($route['scope']);
+	api_require_scope(api_route_scope($route, api_current_scopes()));
 
 	if (api_route_shop_shut($route)) {
 

@@ -583,7 +583,7 @@ function pg_mcp_routes_for($schema, $scopes, $agent = false, $money = true, $mod
 
 	foreach ($schema as $route) {
 
-		if (!pg_mcp_route_is_offered($route, $agent) || !api_has_scope($scopes, $route['scope'])) {
+		if (!pg_mcp_route_is_offered($route, $agent) || !api_has_scope($scopes, api_route_scope($route, $scopes))) {
 
 			continue;
 
