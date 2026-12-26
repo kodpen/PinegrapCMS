@@ -232,10 +232,11 @@ function ws_booking_move_half($type, $action, $fields, $error)
 }
 
 /**
- * The free times as Pinegrap AI reads them: each start in the site's zone,
- * the way start_at takes it. Pure but for the zone.
+ * The free times and a room's day as Pinegrap AI reads them: each time in
+ * the site's zone, a start the way start_at takes it. Pure but for the zone.
  *
- * @param array $body the answer of GET /bookings/slots
+ * @param array $body the answer of GET /bookings/slots, or of
+ *                    GET /bookings/resources/{id}/day
  * @return array
  */
 function ws_booking_move_times_told($body)
@@ -243,6 +244,14 @@ function ws_booking_move_times_told($body)
     foreach ((array) ($body['slots'] ?? array()) as $i => $slot) {
         $body['slots'][$i]['start'] = date('Y-m-d H:i', (int) strtotime((string) $slot['start_at']));
         unset($body['slots'][$i]['start_at'], $body['slots'][$i]['end_at']);
+    }
+
+    foreach (array('bookings', 'out_of_use') as $list) {
+        foreach ((array) ($body[$list] ?? array()) as $i => $range) {
+            $body[$list][$i]['start'] = date('Y-m-d H:i', (int) strtotime((string) $range['start_at']));
+            $body[$list][$i]['end'] = date('Y-m-d H:i', (int) strtotime((string) $range['end_at']));
+            unset($body[$list][$i]['start_at'], $body[$list][$i]['end_at']);
+        }
     }
 
     return $body;
