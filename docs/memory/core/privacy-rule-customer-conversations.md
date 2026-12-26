@@ -22,7 +22,7 @@ module: privacy_mail_conversations
 
 ## What do the dry run and the log say?
 - Dry run: how many of each ticked kind, over all it would take; then the tasks and answers that stay (`pg_privacy_mail_conversations_kept()`).
-- A finished run writes one audit line with `kinds` and, when any went, one Site Log line: the counts by kind, nobody's name, address or subject.
+- A finished run writes one audit line with `kinds` and, when any went, one Site Log line: the counts by kind, nobody's name, address or subject. The general job's own line ("applied the retention rules to … record(s)") leaves these out.
 
 ## Does an erasure use it?
 - No: a person's erasure leaves the conversation in place (poll 555). The registry entry `ws_mail_conversations` is found by `mail_conversation_ids`, which only the rule fills; with none it loads nothing. It carries the `last` mark, as every rule's own row does.
