@@ -10,6 +10,7 @@ module: customer_quantity_screens
 
 ## Which screens show the sentence to a shopper?
 - Product page (classic and designed), cart, express order and order preview, at the line. Text comes from `includes/fn/customer_quantity_screens.php`: `pg_customer_quantity_labels()` for products, `pg_customer_quantity_line_labels()` for an order's lines. A product with scope 0 shows nothing.
+- `functions.php` loads neither this file nor `customer_quantity_limit.php` (which this file loads itself): each branch of a page that asks loads it by a plain `require_once` just before. A test in `tests/customer_quantity_limit_test.php` finds a function that does not.
 - It is the `sentence` of `pg_customer_quantity_left()`, so a guest reads the shop's own limit and a signed-in customer with a confirmed address reads how many are left.
 - A product tied to a calendar event shows only the rule on its page: each date counts by itself and no date is chosen yet. Its cart line, which has a date, shows the count.
 - On a product group with attributes the sentence follows the chosen product (`frontend.src.js`).
