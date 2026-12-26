@@ -235,7 +235,19 @@ if (!$_POST) {
     }
 
     $active = isset($_GET['page']) ? (int)$_GET['page'] : 0;
-    if ($active <= 0 && !empty($pages)) $active = (int)$pages[0]['page_id'];
+    if ($active <= 0 && !empty($pages)) {
+        // The design's front page among the pages this operator may open, as
+        // its card on the home shows it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_front_page.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+        $rows = array();
+        foreach ($pages as $key => $p) {
+            if (pg_designer_page_access($p, $user) !== 'edit') continue;
+            $rows[$key] = array('type' => $p['page_type'], 'home' => $p['page_home'], 'draft' => $p['page_draft'], 'folder' => $p['page_folder']);
+        }
+        $front = pg_design_front_page_key($rows);
+        $active = (int)$pages[($front === null) ? 0 : $front]['page_id'];
+    }
 
     pg_designer_screen_render(array(
         'mode'           => 'edit',

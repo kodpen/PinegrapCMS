@@ -803,7 +803,7 @@ function _expand_shared_refs($html, $depth = 0, $ancestors = array())
     // Batch fetch — one query for every distinct shared id on the page
     // Also fetch system_region_config to detect system widgets.
     $ids_str = implode(',', $ids);
-    $rows    = db_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN ($ids_str)");
+    $rows    = db_page_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN ($ids_str)");
     $by_id   = array();
     if ($rows) {
         foreach ($rows as $r) {
@@ -6188,6 +6188,15 @@ function &_pg_parent_stack()
     return $stack;
 }
 
+// Whether an Image element stands in a <picture> with its modern formats: not
+// an image of a classic page (_bare, set by the importer), whose theme may
+// read or style the direct child <img>, nor one whose parent styles its
+// direct children, unless it has a ratio box of its own.
+function _pg_img_takes_picture($props, $in_ratio)
+{
+    return empty($props['_bare']) && ($in_ratio || !_pg_parent_styles_children());
+}
+
 // Whether the element being drawn is the direct child of one whose CSS styles
 // its direct children: Bootstrap's .ratio (.ratio > *) and .row (.row > *).
 // An image there cannot be wrapped in a <picture>, which would take that
@@ -7465,7 +7474,8 @@ function _render_content_html($props, $pad, $kids = '')
             // <source>s in a <picture>, unless the element around it styles
             // its direct children (.row, .ratio). A srcset written in the
             // Attributes panel (imported markup) is the author's and stays
-            // alone. How it loads: pg_img_loading_attrs().
+            // alone. An image of a classic page (_pg_img_takes_picture())
+            // gets the srcset only. How it loads: pg_img_loading_attrs().
             $_written  = _pg_attr_names($props);
             $_sets     = ($raw_src !== '' && $raw_src !== '#' && !in_array('srcset', $_written, true)) ? pg_img_responsive($raw_src) : null;
             $_loading  = pg_img_loading_attrs(isset($props['loading']) ? $props['loading'] : '', $_written);
@@ -7479,12 +7489,12 @@ function _render_content_html($props, $pad, $kids = '')
                 // only with a height from the markup or from its own ratio
                 // box, whose height the image takes.
                 $_auto  = $_lazy && $_fills && ($_in_ratio || pg_img_height_given('<img' . $h_attr . ($cls ? ' class="' . $cls . '"' : '') . $obj_pos . $img_extra . '>'));
-                $_sizes = in_array('sizes', $_written, true) ? _user_attr_value($props, 'sizes') : pg_img_sizes($img_w_raw, $_sets['width'], $_auto, !$_in_ratio && pg_img_shrinks($cls));
+                $_sizes = in_array('sizes', $_written, true) ? _user_attr_value($props, 'sizes') : pg_img_sizes($img_w_raw, $_sets['width'], $_auto, !$_in_ratio && pg_img_shrinks($cls), !empty($props['_bare']) ? 30 : 0);
                 if ($_sets['srcset'] !== '') {
                     $_resp .= ' srcset="' . h($_sets['srcset']) . '"';
                     if (!in_array('sizes', $_written, true)) $_resp .= ' sizes="' . h($_sizes) . '"';
                 }
-                if ($_in_ratio || !_pg_parent_styles_children()) $_sources = $_sets['sources'];
+                if (_pg_img_takes_picture($props, $_in_ratio)) $_sources = $_sets['sources'];
                 // In its own .ratio box the <picture> is the box's child and
                 // the image fills it, as it did as the child itself.
                 if ($_sources && $_in_ratio) $cls .= ($cls ? ' ' : '') . 'w-100 h-100';

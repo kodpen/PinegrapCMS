@@ -13877,7 +13877,7 @@ var pgSettingsFill = (function () {
      */
     function latch(control) {
 
-        if (!textField(control) || control.readOnly || control.disabled) {
+        if (!textField(control) || control.readOnly || control.matches(':disabled')) {
             return;
         }
 
@@ -16664,6 +16664,15 @@ window.pgCodeEditorReady = function (markup, done) {
         if (shift) {
             key = shift[0];
             section = section || shift[1] || '';
+        }
+
+        // A card that moved to another category opens there, for a reader who
+        // may open that one.
+        var gone = (section && anchors[String(section)]) ? String(anchors[String(section)]).split('|') : null;
+
+        if (gone && (gone[0] !== String(key || '')) && known(gone[0])) {
+            key = gone[0];
+            section = gone[1] || '';
         }
 
         if (section) {

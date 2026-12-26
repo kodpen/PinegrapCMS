@@ -4,7 +4,7 @@ description: How a message, an assistant's prompt line or an API description nam
 ---
 
 ## How does a text name a Workspace setting's place?
-- As the panel shows it: "Site Settings › Assistants and agents › MCP servers", the category, then the row (`ws_assistants_fold_face()` names the rows: Claude, Pinegrap AI, Workspace agents, MCP servers, Voice, Canvas templates, Bulk changes). Calls: "Site Settings › Channels › Calls"; link previews: "… › Channels › Link previews".
+- As the panel shows it: "Site Settings › Assistants and agents › MCP servers", the category, then the row (`ws_assistants_fold_face()` names the rows: Claude, Pinegrap AI, Workspace agents, MCP servers, Voice, Canvas templates). The bulk-delete switch: "Site Settings › Accounts and sign-in › Deleting many at once". Calls: "Site Settings › Channels › Calls"; link previews: "… › Channels › Link previews".
 - Never "Workspace Settings" or "the Workspace settings" as a place: that screen only redirects (`workspace-settings-overview.md`). Census K9 fixed the messages, the assistants' prompt lines, the dashboard's Claude and agents cards and the API descriptions that still named it.
 - A link keeps `pg_settings_workspace_link('ws-…')`; only its words change.
 

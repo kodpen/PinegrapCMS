@@ -164,7 +164,7 @@ function workspace_request_place_run($scenario)
 	$sources = '';
 
 	foreach (array(
-		'access.php'         => array('ws_person_key', 'ws_person_ask_again', 'ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_read_verdict'),
+		'access.php'         => array('ws_person_key', 'ws_person_ask_again', 'ws_can_read_channel', 'ws_channel', 'ws_channel_rows_held', 'ws_rows_ahead_store', 'ws_row_ahead', 'ws_channels_by_ids', 'ws_channels_hold', 'ws_channel_membership', 'ws_channel_membership_rows', 'ws_channel_membership_forget', 'ws_channels_can_read_ahead', 'ws_can_see_task', 'ws_task_assignee_ids', 'ws_channel_is_assistant_talk', 'ws_talk_read_verdict'),
 		'notes.php'          => array('ws_note', 'ws_note_access', 'ws_note_access_of', 'ws_note_for', 'ws_note_shares_map'),
 		'tasks.php'          => array('ws_task', 'ws_task_assignees_map'),
 		'messages.php'       => array('ws_message', 'ws_item_of'),

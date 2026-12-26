@@ -2594,6 +2594,23 @@ function pg_empty_state($icon, $title, $message = '', $action_label = '', $actio
 
 
 /**
+ * The row of a table that has nothing to list: the sentence in the middle of
+ * the visible part of the table (.pg-table-empty, backend.src.css). Centred
+ * over all columns it was cut on a phone, where the table scrolls sideways.
+ * The row keeps its place when the table is sorted. The table's parent is
+ * the element that scrolls.
+ *
+ * @param int    $columns  How many columns the table has
+ * @param string $html     The sentence, as HTML (lang() text)
+ * @return string
+ */
+function pg_table_empty_row($columns, $html)
+{
+    return '<tr data-pg-sort-fixed><td colspan="' . max(1, (int) $columns) . '" class="pg-table-empty"><div>' . $html . '</div></td></tr>';
+}
+
+
+/**
  * The empty state a dashboard widget shows when it has nothing to list.
  *
  * There were five of these before this function, invented separately by

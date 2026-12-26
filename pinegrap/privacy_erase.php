@@ -38,12 +38,14 @@ if (!pg_audit_ready()) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
 
 include_once('liveform.class.php');
 $liveform = new liveform('privacy_erase');
 
 $privacy_erase_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '', 'people' => null, 'address_only' => false, 'number_only' => false);
 $privacy_erase_apply = false;
+$privacy_erase_gifts = array();
 $privacy_erase_email_ok = true;
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -54,6 +56,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $privacy_erase_input['contact_id'] = is_scalar($_POST['contact_id'] ?? null) ? (int) $_POST['contact_id'] : 0;
     $privacy_erase_input['fediverse'] = is_string($_POST['fediverse'] ?? null) ? trim($_POST['fediverse']) : '';
     $privacy_erase_input = pg_privacy_people_input($_POST) + $privacy_erase_input;
+    $privacy_erase_gifts = pg_privacy_gift_ticked($_POST);
 
     if (($privacy_erase_input['email'] !== '') && (pg_privacy_normalize_email($privacy_erase_input['email']) === '')) {
         $liveform->mark_error('email', lang('Enter one e-mail address.'));
@@ -82,10 +85,15 @@ $privacy_erase_result = null;
 
 if ($privacy_erase_email_ok) {
     $privacy_erase_result = pg_privacy_erase(
-        $privacy_erase_input,
+        $privacy_erase_input + array('gift_recipients' => $privacy_erase_gifts),
         array('role' => (int) $user['role'], 'id' => (int) $user['id']),
         $privacy_erase_apply
     );
+}
+
+if ($privacy_erase_apply && !empty($privacy_erase_result['gifts']['refused'])) {
+    $privacy_erase_apply = false;
+    $liveform->mark_error('', lang('The orders sent to this person have changed. Nothing was erased; look at the list and tick again.'));
 }
 
 $privacy_erase_done = $privacy_erase_apply && is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'ok');
@@ -203,6 +211,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     // What the erasure leaves for the reader to finish: first once it has run.
     $privacy_erase_left = pg_privacy_names_left_card($privacy_erase_result, (int) $user['role'], $privacy_erase_done);
     $privacy_erase_body = $privacy_erase_done ? $privacy_erase_left . $privacy_erase_body : $privacy_erase_body . $privacy_erase_left;
+    $privacy_erase_body .= pg_privacy_gift_card($privacy_erase_result['gifts'], $privacy_erase_done ? 'done' : 'tick', 'privacy_erase_form');
     $privacy_erase_body .= pg_privacy_erase_bookings_card($privacy_erase_result['bookings'], $privacy_erase_done);
     $privacy_erase_body .= pg_privacy_coming_card($privacy_erase_result['coming'], $privacy_erase_done);
     $privacy_erase_body .= pg_privacy_erase_wtables_card($privacy_erase_result['wtables'], $privacy_erase_done);
@@ -243,7 +252,7 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
     }
 
     $privacy_erase_form = '
-                        <form action="privacy_erase.php" method="post" class="disable_shortcut">
+                        <form id="privacy_erase_form" action="privacy_erase.php" method="post" class="disable_shortcut">
                             ' . get_token_field() . $privacy_erase_hidden . '
                             <input type="hidden" name="erase" value="1">
                             <div class="form-field mb-5">
