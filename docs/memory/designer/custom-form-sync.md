@@ -14,13 +14,14 @@ description: custom_form field derivation on the server, per-page ids map and it
 ## How does the per-page `ids` map work?
 - The widget is a shared component; it can stand in "new form" mode on two pages, each with its own rows: `_cf.ids[page_id]`. Ids not belonging to the page are ignored; matching is then by name. All stamped ids are read before any name (#19170): a new control given a renamed field's old name took that field's row and answers.
 - Its pages share one form name and the lists, the dashboard and the API hold them as one form by that name; each page keeps its own row, fields and submissions (`custom-form-shared-name.md`, owner 2026-12-04).
-- Rename keeps the id (submissions stay linked, `ui/form-changed-after-answers.md`) and moves the other fields' "Required when" / "Shown when" / "Not before this field" rules that name it (`_cfRenameField()`, #11453); a removed control's row is deleted with `deleted` / `lost_values` (answers, not empty rows); a copied text control is renamed by `_cfEnsureNames` and drops its id.
+- Rename keeps the id (submissions stay linked, `ui/form-changed-after-answers.md`) and moves the other fields' "Required when" / "Shown when" / "Not before this field" rules that name it (`_cfRenameField()`, #11453); a removed control's row is deleted with `deleted` / `lost_values` (answers, not empty rows); a copied control is renamed (`form-box-own-name.md`) and drops its id.
 - **PHP round-trip trap:** `json_decode(..., true)` turns empty `{}` into an empty array, `json_encode` writes `[]`, and a key set on a JS `[]` is lost in stringify. `_cfRec()` and `_cfAdoptIds()` treat an array as empty and replace it with `{}`. Never leave `_cf` / `ids` empty.
 
 ## How are names and groups assigned (`_cfEnsureNames`)?
 - **Same-type** boxes inside the same `<fieldset>` are one name (one question); boxes outside a fieldset keep their own names. The Options panel copies the name when adding an option to a box; those boxes are deliberately one field.
 - A nameless control takes a name from its label (`_cfSuggestFieldName`); a control whose name is on another text control is a copy and is renamed.
-- Drop (`_cfAdoptOnDrop`), double click, paste, default layout and save serialization (`_cfEnsureNamesAll`) all go through the same function.
+- What was just added or copied gets a name of its own first, boxes too (`_cfAdoptAdded()`, `form-box-own-name.md`).
+- A move (`_cfAdoptOnDrop`), an added or copied field, the default layout and save serialization (`_cfEnsureNamesAll`) all go through the same function.
 - The label is not written in two places: if `<label for>` / `<legend>` exists the panel writes **that element's text**; otherwise `_cf.label`.
 - In `canDrop`, `cf_field` -> `semantic`; a palette block goes where its own type goes.
 

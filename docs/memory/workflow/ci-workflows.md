@@ -7,7 +7,7 @@ description: GitHub Actions workflows: what each runs and when, the PHP versions
 - `php-checks.yml` (every pull request marked ready, a draft only when it is a merge train, pushes to main and development): the checks under "When a task is done" in CLAUDE.md, `node --check` of three panel scripts and, on pull requests to development, the branch guards (`branch-guards.md`). A worker's pull request has its changed PHP files analysed (`ci-changed-files.md`).
 - `tools/pre_push.sh` runs its fast steps before a push (`pre-push-checks.md`); a fast step added here is added there too.
 - `screen-check.yml` (ready PRs, also `edited`): the body's "Screen check" (`branch-guards.md`).
-- `install-check.yml` (same triggers): the installer and every upgrade step on six MySQL/MariaDB images (`release/database-server-compatibility.md`); filtered on pull requests (`install-check-filter.md`). Panel smoke on `mysql:8.4` (`panel-smoke-check.md`).
+- `install-check.yml` (same triggers): the installer and every upgrade step on six MySQL/MariaDB images (`release/database-server-compatibility.md`); filtered on pull requests (`install-check-filter.md`). Smokes: `panel-smoke-check.md`, `site-smoke-check`.
 - A PR's newer push cancels these three's older runs (`ci-outdated-runs.md`); a landing skips what its train checked (`ci-landing-checked.md`).
 - `docker-check.yml`: the compose stack end to end, on pull requests that touch `docker/` or the files the images depend on and on every push to development (docs/memory/platform/docker.md).
 - `docker-publish.yml`: GHCR images when a release is published (docs/memory/platform/docker-image-publishing.md).

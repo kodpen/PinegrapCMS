@@ -537,6 +537,7 @@
 - mail-footer-address-order.md: The organization's name and address in the footers of campaigns and commercial mails follow the order of its country; how a renamed company finds a footer stored in either order
 - mail-link-thing-gone.md: What a link in an old e-mail shows when its product, campaign or event is gone: the web version answers 410 with a link to the site, the classic product page leads to the shop; what is left as issues
 - mail-link-weeks-later-hunt.md: Bug hunt (2026-12-23): what an e-mail's link shows when it is opened weeks later: seven faults fixed (cart, ticket, booking, invoice, quotes, subscriptions), the shared way on, what was read clean
+- mark-skips-what-is-not-in.md: An address that sold only pre-orders not out yet is not marked shipped: no button, no write, no e-mail on View Order, All Orders and the Workspace; what a carrier's number still does there
 - market-cart-donations.md: A donation line in a market cart: a typed amount kept as typed, a fixed price at the market price (#13901, #13904), a reordered one carried from its order's currency
 - market-cart.md: The cart in its market's currency (MK6): the order row's market, currency and rate; lines, offers, shipping, donations converted; cart pages printed as they are; the rate sealed at submit
 - market-country-link.md: A link that names the country the page is priced for (?pg_country=DE): what a product feed in a market writes, how the page reads it, what wins over it, how a shop uses it in its own ads and e-mails

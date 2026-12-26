@@ -2530,6 +2530,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // data further down read it.
     $catalog_product_group_id = 0;
 
+    // Read as text, each region is named where it stands (page_as_visitor.php).
+    $content = pg_sw_drawn_regions($content, $page_type);
+
     // replace system region tags with system region content
     preg_match_all('/<system>.*?<\/system>/i', $content, $regions);
     foreach ($regions[0] as $region) {
@@ -2608,6 +2611,18 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             }
 
             $system_region_properties = $row;
+
+            // A region that draws another page asks that page's right to
+            // view. Who may not see it gets nothing in this place, as for a
+            // page that is gone.
+            if ($system_region_properties['page_id'] != $page_id) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+
+                if (!pg_region_page_shown($system_region_properties['page_folder'], $email && !empty($dynamic_properties['email_sent']))) {
+                    $content = pg_system_region_fill($content, $system_page_name, '');
+                    continue;
+                }
+            }
         }
         
         // init the primary system region variable to false until proven otherwise

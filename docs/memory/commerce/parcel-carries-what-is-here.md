@@ -35,7 +35,7 @@ module: units_left, shipping_import, order_ship_mark
 - A shop that sends goods its stock figure does not hold reads a line it holds a part of as sent only that far until the quantity is typed.
 - A pack closed short on a line whose units are all in stock is not read here.
 
-A further parcel: `second-parcel-counts-the-rest.md`.
+A further parcel: `second-parcel-counts-the-rest.md`. Nothing here at all: `mark-skips-what-is-not-in.md`.
 
 Tests: `tests/units_left_test.php`, `tests/shipped_doors_held_test.php`.
 
