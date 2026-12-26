@@ -3722,6 +3722,7 @@
     "Proposed · {var:1} words": "Vorgeschlagen · {var:1} Wörter",
     "Proposed: {var:1} instead of {var:2}": "Vorgeschlagen: {var:1} statt {var:2}",
     "Proposes": "Schlägt vor",
+    "Proposes a change and leaves it to the person": "Schlägt eine Änderung vor und überlässt sie der Person",
     "Proposes a reply to new comments; it is published once approved.": "Schlägt eine Antwort auf neue Kommentare vor; sie wird nach der Freigabe veröffentlicht.",
     "Proposes redirects from the list of addresses not found.": "Schlägt Weiterleitungen aus der Liste nicht gefundener Adressen vor.",
     "Protected": "Geschützt",

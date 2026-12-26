@@ -984,7 +984,6 @@
     "{var:1} answered HTTP {var:2}.": "{var:1} a répondu HTTP {var:2}.",
     "{var:1} answered after you opened this conversation ({var:2}): {var:3}": "{var:1} a répondu après l’ouverture de cette conversation ({var:2}) : {var:3}",
     "{var:1} answered in {var:2} ms, slower than {var:3} ms": "{var:1} a répondu en {var:2} ms, plus lentement que {var:3} ms",
-    "{var:1} answered in {var:2} seconds with the model {var:3}.": "{var:1} a répondu en {var:2} secondes avec le modèle {var:3}.",
     "{var:1} answered on {var:2}": "{var:1} a répondu sur {var:2}",
     "{var:1} answered that it saved the card, but the card could not be read back to check it. Read the card again.": "{var:1} a répondu avoir enregistré la fiche, mais elle n’a pas pu être relue pour vérification. Relisez la fiche.",
     "{var:1} answered that it saved the card, but these fields read back unchanged: {var:2}. Check them in {var:1}.": "{var:1} a répondu avoir enregistré la fiche, mais ces champs sont revenus inchangés : {var:2}. Vérifiez-les dans {var:1}.",

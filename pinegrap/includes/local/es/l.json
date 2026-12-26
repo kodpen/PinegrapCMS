@@ -1649,6 +1649,7 @@
     "Loading the sound...": "Cargando el sonido...",
     "Loading...": "Cargando...",
     "Loading…": "Cargando…",
+    "Loads a tool it was not given at first": "Carga una herramienta que no se le dio al principio",
     "Loads after every stylesheet and overrides the variables below.": "Se carga después de todas las hojas de estilo y sustituye las variables de abajo.",
     "Loads after every stylesheet of the design.": "Se carga después de todas las hojas de estilo del diseño.",
     "Loads and weights": "Cargas y pesos",

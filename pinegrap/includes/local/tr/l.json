@@ -1673,6 +1673,7 @@
     "Loading things…": "Nesneler yükleniyor…",
     "Loading...": "Yükleniyor...",
     "Loading…": "Yükleniyor…",
+    "Loads a tool it was not given at first": "Başta verilmeyen bir aracı yükler",
     "Loads after every stylesheet and overrides the variables below.": "Tüm stil dosyalarından sonra yüklenir, aşağıdaki değişkenleri ezer.",
     "Loads after every stylesheet of the design.": "Tasarımın bütün stil dosyalarından sonra yüklenir.",
     "Loads and weights": "Yükler ve ağırlıklar",

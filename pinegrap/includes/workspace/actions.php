@@ -2707,7 +2707,7 @@ function ws_handle_action($action, $request)
 
             // Nothing below changes the channel's row, or a settings text.
             ws_channel_hold($channel['id']);
-            pg_config_text_ahead(array('ws_voice_url', 'ws_voice_key', 'ws_voice_model', 'ws_voice_error', 'ws_calls', 'ws_calls_turn_secret', 'ws_delete_trace_from', 'ws_link_preview_off'));
+            pg_config_text_ahead(array('ws_voice_url', 'ws_voice_key', 'ws_voice_model', 'ws_voice_error', 'ws_calls', 'ws_calls_turn_secret', 'ws_delete_trace_from', 'ws_link_preview_off', 'ws_model_tests'));
 
             $around = (int) ($request['message_id'] ?? 0);
 
