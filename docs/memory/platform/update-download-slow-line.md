@@ -19,5 +19,6 @@ module: update
 - A web server that gives up first (nginx: 504 after 60 s) or a lost connection is named by `pgUpdateFailureText()`; for the download step the sentence with the way by hand follows (`pg_update_by_hand_text()`): the package from the GitHub releases page, unpacked over the site by FTP, then `install/`.
 - A refused package (signature, size, version) never names the way by hand.
 
-## What stays open?
-- Behind a gateway of 60 s a line that needs longer cannot finish from the panel: the download is one request. Fetching it in pieces across requests is not built; the root `download_assistant.php` has the same transfer limits and the same gateway in front of it.
+## And behind a web server that gives up after 60 s?
+- The package comes in parts, a request each: `update-download-in-parts.md`. The limits above hold for the one request that is left where the update server gives no parts.
+- The root `download_assistant.php` still fetches it in one request, with the same transfer limits.
