@@ -15,7 +15,7 @@ module: commerce_settings_fold, product_label
 ## How is such a line drawn?
 - `pg_commerce_settings_lead($may, $label, $line, $links)`: the group's label, one help line, the links in the same tab.
 - Pressed while the dialog stands on the very page it leads to, a link would only change the fragment under the dialog. `pg_commerce_settings_reveal_script()` then adds `from=settings` to the address, so the page loads and lands on the card. A reload does not do it: the browser puts the old scroll position back.
-- Fields typed in the pane and not saved are not kept when a link is pressed, as with All Tax Zones and All Shipping Methods.
+- Unsaved fields of the pane are not kept when a link is pressed, as with All Tax Zones and All Shipping Methods; the dialog asks first (`settings-modal-dirty-tracking.md`).
 
 ## Where is the barcode label template?
 - In Store, group Products, "Edit label template" beside "Default barcode type" opens the drawer `pgset-label-template`; the Product screen's "Edit Template" stays and opens its own dialog. One template for the shop: `config.barcode_label_template`, saved by the `save_barcode_template` action. The pane's own Save does not touch it.
