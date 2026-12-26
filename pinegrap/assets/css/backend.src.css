@@ -6443,6 +6443,15 @@ body.toolbar {
   text-align: right;
   opacity: .8;
 }
+/* What became of a line written while the assistant works. */
+.pg-assistant-added {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+}
 /* Reactions under a line, as a channel's (.ws-react). */
 .pg-assistant-reactions {
   display: flex;
@@ -6779,6 +6788,9 @@ body.toolbar {
 .pg-assistant-send:focus-visible {
   outline: 2px solid var(--pg-accent);
   outline-offset: 2px;
+}
+.pg-assistant-send[hidden] {
+  display: none;
 }
 /* In the box's place in an old talk nothing can be asked in any more: why,
    and the picker of the other assistants. */

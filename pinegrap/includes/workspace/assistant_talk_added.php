@@ -11,7 +11,8 @@
  * Which lines wait and which were taken stands in the open request's work
  * file (assistant_talk_cards.php), key added: id (the line), taken, late,
  * gone (times, 0 for not), asked, and what the line was sent with: node (the
- * element selected in the Studio), screen_view (the screen's text). Which of
+ * element selected in the Studio), page (1 when it was written in the
+ * Studio), screen_view (the screen's text). Which of
  * them the conversation holds stands in the request's state (taken), saved
  * with the conversation itself, so a run cut between reading and answering
  * goes on with the lines it had, once.
@@ -41,7 +42,7 @@ define('WS_TALK_ADDED_ASK_AGAIN', 30);
  * Pure.
  *
  * @param array $file ws_talk_work_file()
- * @return array[] line id => id, taken, late, gone, asked, node, screen_view
+ * @return array[] line id => id, taken, late, gone, asked, page, node, screen_view
  */
 function ws_talk_added_of($file)
 {
@@ -60,6 +61,7 @@ function ws_talk_added_of($file)
             'late'        => (int) ($entry['late'] ?? 0),
             'gone'        => (int) ($entry['gone'] ?? 0),
             'asked'       => empty($entry['asked']) ? 0 : 1,
+            'page'        => empty($entry['page']) ? 0 : 1,
             'node'        => is_string($entry['node'] ?? null) ? $entry['node'] : '',
             'screen_view' => is_string($entry['screen_view'] ?? null) ? $entry['screen_view'] : '',
         );
@@ -181,7 +183,7 @@ function ws_talk_added_open($viewer, $channel, $assistant, $message_id = 0, $pag
  * @param int    $message_id
  * @param string $assistant  ai | model:<id>
  * @param int    $page_id    ws_talk_added_pick()
- * @param array  $with       node, screen_view
+ * @param array  $with       node, the element selected in the Studio
  * @return int the request that has the line, 0 for none
  */
 function ws_talk_added_join($viewer, $channel, $message_id, $assistant, $page_id = 0, $with = array())
@@ -197,7 +199,7 @@ function ws_talk_added_join($viewer, $channel, $message_id, $assistant, $page_id
 
     $request_id = (int) $row['id'];
     $held = false;
-    ws_talk_added_change($request_id, function ($entries) use ($message_id, $with, &$held) {
+    ws_talk_added_change($request_id, function ($entries) use ($message_id, $page_id, $with, &$held) {
         if (isset($entries[$message_id])) {
             $held = true;
 
@@ -208,7 +210,7 @@ function ws_talk_added_join($viewer, $channel, $message_id, $assistant, $page_id
             return null;
         }
 
-        $entries[$message_id] = array('id' => $message_id) + $with;
+        $entries[$message_id] = array('id' => $message_id, 'page' => ((int) $page_id > 0) ? 1 : 0) + $with;
 
         return $entries;
     });
@@ -511,7 +513,7 @@ function ws_talk_added_settle($request_id)
         return 0;
     }
 
-    $row = db_item("SELECT id, channel_id, requested_by, status FROM ws_ai_requests WHERE id = '" . $request_id . "'");
+    $row = db_item("SELECT * FROM ws_ai_requests WHERE id = '" . $request_id . "'");
 
     if (!is_array($row) || !in_array((string) $row['status'], array('answered', 'failed'), true)) {
         return 0;
@@ -538,7 +540,7 @@ function ws_talk_added_settle($request_id)
 
     if ($asker && is_array($channel) && ws_talk_asker_reads($asker, $channel)) {
         foreach ($claimed as $id => $entry) {
-            $answer = ws_talk_added_ask($asker, $channel, $entry);
+            $answer = ws_talk_added_ask($asker, $channel, $entry, $row);
 
             // Refused, with the line that says why: the others would be too.
             if ($answer === 'refused') {
@@ -568,15 +570,21 @@ function ws_talk_added_settle($request_id)
  * @param array $asker
  * @param array $channel the talk
  * @param array $entry   ws_talk_added_of()
+ * @param array $row     the request it came too late for
  * @return string asked | refused | none (deleted, cleared away or asked already)
  */
-function ws_talk_added_ask($asker, $channel, $entry)
+function ws_talk_added_ask($asker, $channel, $entry, $row)
 {
     $line = ws_message($entry['id']);
 
     if (!is_array($line) || ((int) $line['deleted_at'] > 0) || ((int) $line['id'] <= ws_channel_floor((int) $channel['id']))
         || ((int) db_value("SELECT COUNT(*) FROM ws_ai_requests WHERE message_id = '" . (int) $line['id'] . "'") > 0)) {
         return 'none';
+    }
+
+    // Written in the Studio: asked about the same page.
+    if ($entry['page'] && ((int) ($row['page_id'] ?? 0) > 0)) {
+        return ws_talk_added_ask_page($asker, $channel, $line, $entry, $row);
     }
 
     if (ws_talk_ask($asker, $channel, (int) $line['id'], (string) $line['body']) === ws_message_asked_none()) {
@@ -591,6 +599,46 @@ function ws_talk_added_ask($asker, $channel, $entry)
     ws_talk_added_plans_known($channel, (int) $line['id']);
 
     return 'asked';
+}
+
+/**
+ * Asks a late line of the Studio's Assistant tab as the page request it
+ * would have been, on the page as the closed request had it.
+ *
+ * @param array $asker
+ * @param array $channel the talk
+ * @param array $line    ws_messages
+ * @param array $entry   ws_talk_added_of()
+ * @param array $row     the closed request
+ * @return string asked | refused
+ */
+function ws_talk_added_ask_page($asker, $channel, $line, $entry, $row)
+{
+    $user = pg_load_user_row((int) $asker['id']);
+    // The later lines of the page go with the first one asked.
+    $joined = ws_talk_added_join($asker, $channel, (int) $line['id'], (string) $row['agent'], (int) $row['page_id'], array('node' => $entry['node']));
+
+    if ($joined > 0) {
+        return 'asked';
+    }
+
+    if (!function_exists('pg_design_ai_ask')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+    }
+
+    $made = pg_design_ai_ask(is_array($user) ? $user : array(), array(
+        'agent'     => (string) $row['agent'],
+        'page_id'   => (int) $row['page_id'],
+        'node_id'   => $entry['node'],
+        'prompt'    => (string) $line['body'],
+        'tree_json' => (string) $row['design_base'],
+    ), array('channel_id' => (int) $channel['id'], 'message_id' => (int) $line['id']));
+
+    if (!$made['ok']) {
+        ws_message_system($channel['id'], $made['error']);
+    }
+
+    return $made['ok'] ? 'asked' : 'refused';
 }
 
 /**
@@ -645,6 +693,25 @@ function ws_talk_added_heal($viewer, $channel)
     }
 
     return false;
+}
+
+/**
+ * ws_talk_open_requests() for a screen: with none open, the lines the last
+ * one left are asked first, and count as open.
+ *
+ * @param array $viewer
+ * @param array $channel the talk
+ * @return int[] request ids; 0 for a line being asked just now
+ */
+function ws_talk_added_open_now($viewer, $channel)
+{
+    $open = ws_talk_open_requests($viewer, $channel);
+
+    if ($open || !ws_talk_added_heal($viewer, $channel)) {
+        return $open;
+    }
+
+    return ws_talk_open_requests($viewer, $channel) ?: array(0);
 }
 
 /**

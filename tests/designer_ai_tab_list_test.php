@@ -172,3 +172,27 @@ function test_designer_ai_tab_list_card_buttons_wrap()
 
 	pg_assert_true((bool) preg_match('/^\.sd-ai-prop-btns\s*\{[^}]*flex-wrap:\s*wrap/m', $css), '.sd-ai-prop-btns wraps');
 }
+
+function test_designer_ai_tab_list_marks_of_lines_written_while_it_works()
+{
+	$got = designer_ai_tab_list_test_node('var lines = [{ id: 1, added: "waiting" }, { id: 2, added: "waiting" }, { id: 3 }];'
+		. 'var first = L.marks(lines, [{ id: 1, mark: "taken" }, { id: 9, mark: "waiting" }]);'
+		. 'var kept = lines.map(function (l) { return l.added || ""; });'
+		. 'out = [first, kept, L.marks(lines, [{ id: 2, mark: "" }]), lines[1].added, L.marks(lines, undefined), L.marks(lines, [{ id: 3, mark: "" }])];');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(false, array('taken', 'waiting', ''), true, '', false, false), $got, 'a mark follows the site; one that is lost says the line was asked on its own');
+}
+
+function test_designer_ai_tab_list_stop_stands_beside_send()
+{
+	$tab = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/designer_ai.js');
+
+	pg_assert_contains("el.halt.hidden = !joins;", $tab, 'Stop has its own button while a line may still go');
+	pg_assert_contains("return req.agent !== 'claude';", $tab, 'Claude takes no line into its work');
+	pg_assert_contains("if (req && !takesLines(req)) {", $tab, 'Send stays Send for the others');
+	pg_assert_contains('if (resp.added) {', $tab, 'a line taken in draws no second request');
+}

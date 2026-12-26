@@ -175,6 +175,29 @@ function pg_design_ai_tab_answer($row, $text)
 }
 
 /**
+ * The talk whose open request takes the words written in the tab, or null:
+ * a request about the same page, of Pinegrap AI or a model assistant. Words
+ * with an attachment, "Go on" and "Fix what is found" ask on their own, for
+ * what they bring belongs to a request of its own.
+ *
+ * @param array  $user
+ * @param string $agent
+ * @param array  $args  pg_design_ai_ask()'s
+ * @return array|null ws_channels row
+ */
+function pg_design_ai_ask_joins($user, $agent, $args)
+{
+    if (!empty($args['continues']) || !empty($args['fix']) || !empty($args['attachments']) || ((int) ($args['page_id'] ?? 0) <= 0)) {
+        return null;
+    }
+
+    $viewer = pg_design_ai_tab_viewer($user);
+    $talk = pg_design_ai_tab_talk($viewer, $agent);
+
+    return ($talk && ws_talk_added_open($viewer, $talk, $agent, 0, (int) $args['page_id'])) ? $talk : null;
+}
+
+/**
  * The talk's lines as the tab draws them, oldest first. A line of anybody
  * but the talk's person or an assistant is left out. A line asked on the
  * tab's page since the last New conversation is "here": the person's line
@@ -543,6 +566,17 @@ function pg_design_ai_tab_page($viewer, $talk, $page_id, $before = 0, $past = fa
 
     $lines = pg_design_ai_tab_lines($rows, (int) $talk['created_by'], $here, $floor, $by_question, $merged, pg_design_ai_tab_marks($channel_id));
 
+    // Lines written while the assistant worked (assistant_talk_added.php).
+    foreach (ws_talk_added_requests($channel_id, array_diff($questions, array_keys($present))) as $id => $held) {
+        foreach ($lines as $index => $line) {
+            $mark = ((int) $line['id'] === (int) $id) ? ws_talk_added_mark($held['entry'], $held['status']) : '';
+
+            if ($mark !== '') {
+                $lines[$index]['added'] = $mark;
+            }
+        }
+    }
+
     // The permission an answer's application lacked
     // (assistant_permission_card.php).
     foreach (function_exists('ws_ai_permission_map') ? ws_ai_permission_map($viewer, $answers) : array() as $answer_id => $card) {
@@ -611,6 +645,28 @@ function pg_design_ai_tab_state($user, $agent, $page_id, $before = 0, $past = fa
     $page = ($talk && $lines) ? pg_design_ai_tab_page($viewer, $talk, $page_id, $before, $past) : array('lines' => array(), 'requests' => array(), 'more' => false);
 
     return ((((int) $before === 0) && !$past) ? array('talk' => pg_design_ai_tab_head($viewer, $talk, $agent, $page_id)) : array()) + $page;
+}
+
+/**
+ * The marks of the lines written while the assistant worked, as they stand
+ * now; a line a cut run left is asked first.
+ *
+ * @param array  $user
+ * @param string $agent
+ * @return array[] ws_talk_added_now()
+ */
+function pg_design_ai_tab_added($user, $agent)
+{
+    $viewer = ((string) $agent !== '') ? pg_design_ai_tab_viewer($user) : null;
+    $talk = $viewer ? pg_design_ai_tab_talk($viewer, (string) $agent) : null;
+
+    if (!$talk) {
+        return array();
+    }
+
+    ws_talk_added_open_now($viewer, $talk);
+
+    return ws_talk_added_now($viewer, $talk);
 }
 
 /**

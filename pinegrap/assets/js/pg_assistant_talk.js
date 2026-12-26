@@ -14,8 +14,11 @@
  * holder's (opts.here: "panel") are one folded row a run, "Studio · Home
  * page · 6 lines", that opens them where it stands. While a request of the
  * talk runs a line says "Working…" (later, that the answer will come
- * here), Send is Stop and the talk is read again every few seconds;
- * nothing is asked otherwise. "+" picks a file that goes with the next
+ * here), Stop stands beside Send and the talk is read again every few
+ * seconds; nothing is asked otherwise. A line sent meanwhile goes into the
+ * running work and carries its mark, "Waiting for the next step", then
+ * "Taken into the work" (item.added); Claude takes none in, so in its talk
+ * Send is Stop. "+" picks a file that goes with the next
  * line (assistant_talk_attach, the Workspace's upload); where the screen
  * printed the picker (pg_picker.js) and the server offers it
  * (data.library), "+" is a menu of two, "From this device" and "From the
@@ -306,6 +309,13 @@
         function busy() {
             return running && !resting;
         }
+
+        // Whether a line sent while a request runs goes into its work; in
+        // Claude's talk Send is Stop meanwhile.
+        var takes = assistant.key !== "claude";
+        // How many lines were sent: a reading that began before the last
+        // one does not know what it asked.
+        var asks = 0;
 
         // The running request's work list (pg_assistant_cards.js).
         var work = data.work || [];
@@ -617,6 +627,28 @@
             return node;
         }
 
+        // Under a line written while the assistant works: it waits for the
+        // next step, or the work has it.
+        function addedMark(state) {
+            var taken = state === "taken";
+            var mark = el("span", "pg-assistant-added");
+            mark.appendChild(icon(taken ? "bi-check2" : "bi-hourglass-split"));
+            mark.appendChild(el("span", "", taken ? words.added_taken : words.added_waiting));
+
+            return mark;
+        }
+
+        // The marks as they stand now, for lines drawn before.
+        function takeMarks(marks) {
+            (marks || []).forEach(function (one) {
+                lines.forEach(function (item) {
+                    if (item.id === one.id) {
+                        item.added = one.mark || "";
+                    }
+                });
+            });
+        }
+
         // A line of the person or the assistant with its reply box, its
         // reactions and its bar; a quiet line stays as it is.
         function lineRow(item) {
@@ -645,6 +677,9 @@
                 wrap.appendChild(replyBox(item.parent));
             }
             wrap.appendChild(node);
+            if (item.added && !inEdit) {
+                wrap.appendChild(addedMark(item.added));
+            }
             if (item.reactions && item.reactions.length) {
                 wrap.appendChild(reactionRow(item));
             }
@@ -1807,7 +1842,7 @@
         }
 
         // The writing box: the field, then "+", the assistant's picture and
-        // name and the round Send, which is Stop while a request runs.
+        // name and the round Send, with Stop before it while a request runs.
         var form = el("form", "pg-assistant-box");
         var label = el("label", "visually-hidden", words.field);
         var field = el("textarea", "pg-assistant-field");
@@ -1898,8 +1933,17 @@
         var ring = el("span", "pg-assistant-ring-slot");
         var go = el("button", "pg-assistant-send no-popover");
         go.type = "submit";
+        // Stop has its own button beside Send while a line may still go.
+        var halt = el("button", "pg-assistant-send is-stop no-popover");
+        halt.type = "button";
+        halt.hidden = true;
+        halt.setAttribute("aria-label", words.stop);
+        halt.title = words.stop;
+        halt.appendChild(icon("bi-stop-fill"));
+        halt.addEventListener("click", stopWork);
         row.appendChild(who);
         row.appendChild(ring);
+        row.appendChild(halt);
         row.appendChild(go);
         form.appendChild(replyRow);
         form.appendChild(chip);
@@ -1908,8 +1952,10 @@
         form.appendChild(row);
         form.appendChild(picker);
         var hint = el("p", "pg-text-meta pg-assistant-hint");
-        hint.appendChild(icon("bi-lock"));
-        hint.appendChild(el("span", "", words.hint));
+        var hintMark = icon("bi-lock");
+        var hintText = el("span", "", words.hint);
+        hint.appendChild(hintMark);
+        hint.appendChild(hintText);
         foot.textContent = "";
         // The old talk of an assistant that can be asked no more: the
         // reason and the picker stand where the box would.
@@ -2140,7 +2186,17 @@
         });
 
         function drawBox() {
-            var stop = busy();
+            var stop = busy() && !takes;
+            var joins = busy() && takes;
+            if (halt.hidden === joins) {
+                // The focus stays in the box when its button goes.
+                if (!joins && (document.activeElement === halt)) {
+                    field.focus();
+                }
+                halt.hidden = !joins;
+                hintMark.hidden = joins;
+                hintText.textContent = joins ? words.hint_working : words.hint;
+            }
             go.textContent = "";
             go.appendChild(icon(stop ? "bi-stop-fill" : "bi-arrow-up"));
             go.classList.toggle("is-stop", stop);
@@ -2166,7 +2222,12 @@
 
         // The lines after the newest drawn; an answer is said once.
         function read() {
+            // A line sent meanwhile reads at once: one reading is due.
+            if (timer) {
+                window.clearTimeout(timer);
+            }
             timer = 0;
+            var began = asks;
 
             // A holder taken off the page (the Workspace moved to another
             // view) asks nothing more.
@@ -2213,8 +2274,11 @@
                 var pending = work.length;
 
                 lines = merge(lines, got.lines || []);
-                running = !!got.running;
-                resting = !!got.resting;
+                takeMarks(got.added);
+                if (began === asks) {
+                    running = !!got.running;
+                    resting = !!got.resting;
+                }
                 work = got.work || [];
                 if (pieces && got.pieces) {
                     pieces.take(got.pieces);
@@ -2460,9 +2524,22 @@
                 guiding = null;
             }
 
-            running = true;
-            resting = false;
-            askedAt = Date.now();
+            // Into the work under way: what runs goes on, sent or not.
+            var joins = busy();
+            var before = {running: running, resting: resting};
+
+            function unasked() {
+                if (!joins) {
+                    running = before.running;
+                    resting = before.resting;
+                }
+            }
+
+            if (!joins) {
+                running = true;
+                resting = false;
+                askedAt = Date.now();
+            }
             go.disabled = true;
             plus.disabled = true;
             draw(false);
@@ -2473,14 +2550,14 @@
                 // Taken up already, by another press or tab: the talk is
                 // read again, and nothing failed.
                 if (continues && answer && answer.taken) {
-                    running = false;
+                    unasked();
                     draw(false);
                     refresh(true);
                     return;
                 }
 
                 if (!sent || !sent.message_id) {
-                    running = false;
+                    unasked();
                     failed = true;
                     failedText = text;
                     failedContinues = continues || 0;
@@ -2489,6 +2566,10 @@
                     return;
                 }
 
+                // Asked now, whatever a reading that was under way says.
+                asks++;
+                running = true;
+                resting = false;
                 // "Go on" leaves what the field holds.
                 if (!continues) {
                     clearSent(text);
@@ -2514,7 +2595,7 @@
                 }
                 read();
             }).fail(function () {
-                running = false;
+                unasked();
                 failed = true;
                 failedText = text;
                 failedContinues = continues || 0;
@@ -2526,11 +2607,19 @@
             });
         }
 
+        function stopWork() {
+            send({action: "assistant_talk_stop", assistant: assistant.key}).always(read);
+        }
+
         form.addEventListener("submit", function (event) {
             event.preventDefault();
 
-            if (busy()) {
-                send({action: "assistant_talk_stop", assistant: assistant.key}).always(read);
+            if (busy() && !takes) {
+                stopWork();
+                return;
+            }
+            // The last line is still on its way.
+            if (go.disabled) {
                 return;
             }
 
@@ -2576,7 +2665,7 @@
                 // A command runs while a request runs too (/clear stops it).
                 if (context && context.command(field.value.trim())) {
                     command(field.value.trim());
-                } else if (!busy()) {
+                } else if (!busy() || takes) {
                     form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event("submit", {cancelable: true}));
                 }
             }

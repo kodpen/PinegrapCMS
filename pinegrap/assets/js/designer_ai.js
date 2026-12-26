@@ -123,6 +123,24 @@
         }).sort(function (a, b) { return a.id - b.id; });
     }
 
+    // The marks of the lines written while the assistant works, as the
+    // site says them now; true when one of them lost its mark, being asked
+    // on its own.
+    function listMarks(lines, marks) {
+        var asked = false;
+
+        (marks || []).forEach(function (m) {
+            (lines || []).forEach(function (l) {
+                if (l.id === m.id) {
+                    asked = asked || (!!l.added && !m.mark);
+                    l.added = m.mark || '';
+                }
+            });
+        });
+
+        return asked;
+    }
+
     // The Context row's figures for the next request: Conversation is the
     // talk's (its told tokens against the assistant's window); Pages read,
     // Recipes, Tools and Instructions are the newest card's, unless it was asked before
@@ -355,7 +373,7 @@
 
     window.PgDesignerAIAttach = { take: attachTake };
 
-    window.PgDesignerAIList = { talk: listTalk, lines: listLines, context: listContext, withEarlier: listWithEarlier, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere };
+    window.PgDesignerAIList = { talk: listTalk, lines: listLines, context: listContext, withEarlier: listWithEarlier, scrollAfter: listScrollAfter, pollNext: listPollNext, agent: listAgent, replace: listReplace, here: listHere, marks: listMarks };
 
     var cfg = (window.sdDesign && window.sdDesign.ai) ? window.sdDesign.ai : null;
 
@@ -578,9 +596,11 @@
                         '<button type="button" class="sd-ai-ring" aria-haspopup="dialog" aria-expanded="false" aria-controls="sd-ai-usg"></button>' +
                         '<div class="sd-ai-usg" id="sd-ai-usg" role="dialog" aria-label="' + esc(t('usage_hint')) + '" hidden></div>' +
                     '</div>' +
-                    '<button type="button" class="sd-ai-send" title="' + esc(t('send')) + ' (Ctrl+Enter)" aria-label="' + esc(t('send')) + '"><span class="bi bi-arrow-up" aria-hidden="true"></span></button>' +
+                    '<button type="button" class="sd-ai-send sd-ai-stop sd-ai-halt" title="' + esc(t('stop')) + '" aria-label="' + esc(t('stop')) + '" hidden><span class="bi bi-stop-fill" aria-hidden="true"></span></button>' +
+                    '<button type="button" class="sd-ai-send sd-ai-go" title="' + esc(t('send')) + ' (Ctrl+Enter)" aria-label="' + esc(t('send')) + '"><span class="bi bi-arrow-up" aria-hidden="true"></span></button>' +
                 '</div>' +
-            '</div>';
+            '</div>' +
+            '<p class="sd-ai-hint" hidden>' + esc(t('hint_working')) + '</p>';
 
         pane.appendChild(panel);
 
@@ -593,7 +613,9 @@
         el.agentBtn = panel.querySelector('.sd-ai-agent-btn');
         el.agentMenu = panel.querySelector('.sd-ai-agent-menu');
         el.input = panel.querySelector('.sd-ai-input');
-        el.send = panel.querySelector('.sd-ai-send');
+        el.send = panel.querySelector('.sd-ai-go');
+        el.halt = panel.querySelector('.sd-ai-halt');
+        el.hint = panel.querySelector('.sd-ai-hint');
         el.ctx = panel.querySelector('.sd-ai-ctx');
         el.ctxOpen = panel.querySelector('.sd-ai-ctxo');
         el.ring = panel.querySelector('.sd-ai-ring');
@@ -678,10 +700,20 @@
 
             var req = !state.sending && running();
 
-            if (req) {
+            if (req && !takesLines(req)) {
                 cancel(req);
             } else {
                 send();
+            }
+        });
+
+        el.halt.addEventListener('click', function (e) {
+            e.preventDefault();
+
+            var req = running();
+
+            if (req) {
+                cancel(req);
             }
         });
 
@@ -1476,7 +1508,15 @@
                 return;
             }
 
-            state.requests.unshift(resp.request);
+            // Taken into the request that runs: a line of the talk, marked.
+            if (resp.added) {
+                replace(resp.request);
+                state.lines = listLines(state.lines, [{ id: resp.added, from: 'me', text: fields.prompt, added: 'waiting',
+                    here: true, place: state.talk.here || '', label: state.talk.here_label || '', request: 0 }]);
+            } else {
+                state.requests.unshift(resp.request);
+            }
+
             state.toEnd = true;
             draw();
             poll(true);
@@ -1530,8 +1570,16 @@
                     state.usage = resp.usage;
                 }
 
+                var asked = listMarks(state.lines, resp.added);
+
                 draw();
                 announce(req, resp.request);
+
+                // A line that came too late is a request of its own now.
+                if (asked) {
+                    load();
+                    return;
+                }
 
                 // A request answered while this Studio watched it: its
                 // proposals for the page on the canvas are tried at once.
@@ -2496,6 +2544,13 @@
         return null;
     }
 
+    // Under a line written while the assistant works: it waits for the next
+    // step, or the work has it.
+    function addedMark(state) {
+        return state ? '<div class="sd-ai-added"><span class="bi ' + (state === 'taken' ? 'bi-check2' : 'bi-hourglass-split') + '" aria-hidden="true"></span>' +
+            esc(t(state === 'taken' ? 'added_taken' : 'added_waiting')) + '</div>' : '';
+    }
+
     // A line asked elsewhere: the person's words a filled bubble at the
     // right, the assistant's plain text with its cards, read only. What
     // waits there or was made there (pictures, results, links) is named
@@ -2504,7 +2559,7 @@
         var text = words(l.text);
 
         if (l.from === 'me') {
-            return '<div class="sd-ai-me">' + text + '</div>';
+            return '<div class="sd-ai-me">' + text + '</div>' + addedMark(l.added);
         }
 
         var cards = l.cards || [];
@@ -2656,11 +2711,17 @@
         }
     }
 
-    // The person's own request that runs: Send is its Stop meanwhile.
+    // The person's own request that runs: Stop stands beside Send meanwhile.
     function running() {
         var list = waiting().filter(function (r) { return r.mine; });
 
         return list.length ? list[0] : null;
+    }
+
+    // Whether words sent while the request runs go into its work; for
+    // Claude Send is Stop meanwhile.
+    function takesLines(req) {
+        return req.agent !== 'claude';
     }
 
     function drawSending() {
@@ -2668,7 +2729,17 @@
             return;
         }
 
-        var stop = !state.sending && running();
+        var runs = running();
+        var joins = !!runs && takesLines(runs);
+        var stop = !state.sending && runs && !joins;
+
+        // The focus stays in the box when its button goes.
+        if (!joins && document.activeElement === el.halt) {
+            el.input.focus();
+        }
+
+        el.halt.hidden = !joins;
+        el.hint.hidden = !joins || runs.agent !== state.agent;
         var blocked = !stop && (state.sending || !state.agent || (state.problem !== ''));
 
         el.send.disabled = blocked;

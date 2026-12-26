@@ -91,7 +91,7 @@ $pdo->exec("CREATE TABLE ws_messages (id INT, channel_id INT DEFAULT 12, sender_
 INSERT INTO ws_messages (id) VALUES (62), (63), (64), (65);
 INSERT INTO ws_messages (id, sender_id) VALUES (70, 2);
 INSERT INTO ws_messages (id, asked_place) VALUES (71, 'unattended:3');
-CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, requested_by INT DEFAULT 1, status TEXT, agent TEXT DEFAULT 'ai', page_id INT DEFAULT 0, note_id INT DEFAULT 0, task_id INT DEFAULT 0, assist_job_id INT DEFAULT 0, mcp_server_id INT DEFAULT 0);
+CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, requested_by INT DEFAULT 1, status TEXT, agent TEXT DEFAULT 'ai', page_id INT DEFAULT 0, note_id INT DEFAULT 0, task_id INT DEFAULT 0, assist_job_id INT DEFAULT 0, mcp_server_id INT DEFAULT 0, design_base TEXT DEFAULT '');
 INSERT INTO ws_ai_requests (channel_id, message_id, status) VALUES (12, 62, 'running');");
 $viewer = array('id' => 1);
 $talk = ws_channel(12);
@@ -429,4 +429,83 @@ function test_workspace_talk_added_the_loops_ask_the_late_lines()
 	}
 
 	pg_assert_contains('ws_talk_added_carry((int) $row[\'id\'], $request_id)', pg_test_function_source('ws_agent_activity_retry_locked'), 'asked again');
+}
+
+// A late line of the Studio's tab asks about the page it was written on, on
+// the page as the closed request had it, and its later lines go with it.
+function test_workspace_talk_added_a_late_studio_line_asks_about_its_page()
+{
+	$run = workspace_talk_added_run(<<<'PHP'
+function pg_load_user_row($id) { return array('id' => $id); }
+function pg_design_ai_ask($user, $args, $line)
+{
+	$GLOBALS['log'][] = array($user['id'], $args['page_id'], $args['node_id'], $args['tree_json'], $line['message_id']);
+	if ($GLOBALS['refuse']) { return array('ok' => false, 'error' => 'no'); }
+	ask($line['message_id']);
+	$GLOBALS['pdo']->exec("UPDATE ws_ai_requests SET page_id = 8 WHERE id = 2");
+	return array('ok' => true, 'error' => '');
+}
+$pdo->exec("UPDATE ws_ai_requests SET page_id = 8, design_base = 'tree'");
+$joined = array(ws_talk_added_join($viewer, $talk, 63, 'ai', 8, array('node' => 'n4')), ws_talk_added_join($viewer, $talk, 64, 'ai', 8));
+status('answered'); ws_talk_added_settle(1);
+echo json_encode(array('joined' => $joined, 'log' => $log, 'requests' => requests(), 'second' => held(2)));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 1), $run['joined'], 'the page\'s request takes both');
+	pg_assert_same(array(array(1, 8, 'n4', 'tree', 63)), $run['log'], 'asked about the page, the element and the tree it had');
+	pg_assert_same(array(62, 63), $run['requests'], 'one new request');
+	pg_assert_same(array(64), $run['second'], 'the later line goes with it');
+}
+
+// A screen reads the talk as running while a left line is being asked.
+function test_workspace_talk_added_a_screen_keeps_reading_for_a_late_line()
+{
+	$run = workspace_talk_added_run("function ws_talk_open_requests(\$v, \$c) { return array_map('intval', db_values(\"SELECT id FROM ws_ai_requests WHERE status IN ('queued', 'running')\")); }\n" . <<<'PHP'
+say(63); $open = ws_talk_added_open_now($viewer, $talk);
+status('answered'); $asked = ws_talk_added_open_now($viewer, $talk);
+status('answered', 2); $closed = ws_talk_added_open_now($viewer, $talk);
+ws_talk_added_change(2, function ($entries) { $entries[64] = array('id' => 64, 'late' => time()); return $entries; });
+echo json_encode(array($open, $asked, $closed, ws_talk_added_open_now($viewer, $talk)));
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(array(1), array(2), array(), array(0)), $run, 'open, asked, closed, being asked');
+	}
+}
+
+// What the Studio's tab may give to an open request.
+function test_workspace_talk_added_studio_words_that_ask_on_their_own()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
+	foreach (array(array('page_id' => 8, 'continues' => 3), array('page_id' => 8, 'fix' => 1), array('page_id' => 8, 'attachments' => array(array('id' => 1))), array('page_id' => 0)) as $args) {
+		pg_assert_same(null, pg_design_ai_ask_joins(array('id' => 1), 'ai', $args), 'asks on its own: ' . json_encode($args));
+	}
+
+	$ask = pg_test_function_source('pg_design_ai_ask');
+	pg_assert_contains('if (!$joins && pg_design_ai_usage_spent($usage))', $ask, 'a spent day refuses no joining line');
+	pg_assert_contains('is_array($line) ? null : pg_design_ai_ask_joins(', $ask, 'a talk\'s own page request stays its own');
+	pg_assert_true(strpos($ask, 'ws_talk_added_join(') < strpos($ask, 'INSERT INTO ws_ai_requests'), 'joined before a request is made');
+}
+
+// The panel: "Go on" asks apart, the screen goes with a joined line, and a
+// sync carries the marks.
+function test_workspace_talk_added_the_panel_hands_the_line_on()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
+	$send = pg_test_function_source('pg_assistant_talk_send');
+	pg_assert_true(strpos($send, 'ws_talk_added_apart($claim !== 0)') < strpos($send, "ws_handle_action('ws_send'"), 'set before the line is sent');
+	pg_assert_true(strpos($send, 'ws_talk_added_apart(false)') > strpos($send, "ws_handle_action('ws_send'"), 'and let go after');
+
+	foreach (array('pg_assistant_talk_send', 'pg_assistant_talk_attach') as $name) {
+		pg_assert_contains('ws_talk_added_screen_keep(', pg_test_function_source($name), $name);
+	}
+
+	pg_assert_contains("'added'   => ws_talk_added_now(", pg_test_function_source('pg_assistant_talk_sync'), 'the marks are read again');
 }
