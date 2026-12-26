@@ -1085,6 +1085,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-407.md: Is anything built on a product's code field?
 - decisions-made-product-407.md: What is the next focus after the open steps?
 - decisions-made-product-407.md: How is an assistant's step tried with a real provider's answer?
+- decisions-made-product-408.md: May an application agent set its own door?
+- decisions-made-product-408.md: Which agent may not?
+- decisions-made-product-408.md: May a dump in the repository carry a person?
+- decisions-made-product-408.md: How do a channel's share links stop piling up?
 - decisions-made-product-41.md: How is scheduled work set up and listed now that scheduled actions are flows? (2026-11-09)
 - decisions-made-product-41.md: How does the new dashboard's System Status card look and behave? (2026-11-10)
 - decisions-made-product-42.md: How is a file or a page chosen across the software? (owner, 2026-11-10)
@@ -2236,6 +2240,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/walk-in-queue-notices.md: A walk-in queue number's notices (WQ3): taken and ahead once, one called message for each call; the bits, the reference, WhatsApp, then SMS, then e-mail; kind queue as a service message; the texts
 - commerce/walk-in-queue-store.md: Walk-in queue tables waiting_places, waiting_desks, waiting_tickets (11.0.266, WQ1b): what each holds, states, the keep-period clear, erase, export, inventory, contact merge
 - commerce/wholesale.md: Wholesale selling (J1 to J11, built 2026.11.0): offers for a contact group, quantity prices on a product page, an ERP account using another's prices, a minimum order; no table, no Wholesale switch
+- commerce/withdrawal-page-shop-off.md: withdraw.php while Commerce is switched off: it answers as long as an order placed before can still be withdrawn from; what is asked, how the answer is kept and what ends it
 - commerce/zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535)
 - core/account-email-changed-by-staff.md: Edit User gives somebody else's account another e-mail: the save's notice names its other sign-in methods and offers to remove them; nothing goes by itself; the API and the Workspace say the same
 - core/account-email-proven-reset-link.md: The Forgot password link's first proof of a member account's address (user_email_verified_at 0) removes its passkeys, second step and provider links, and says so once on the Set Password screen
@@ -3363,6 +3368,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/approval-agents.md: Agents asked to approve (AE2 #9567, the form and card AE3 #9586): ws_approval_agents, who may be asked, the by-hand bound, the wake and brief, an agent's answer and its checks, where agents show
 - workspace/assist-translations-hunt.md: Bug hunt of the translations an assistant's job writes (2026-12-19): a translation that shows nothing is refused; Undo puts an engine's text back with its engine; the 300-text cap left
 - workspace/assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue
+- workspace/assistant-answer-readers.md: The rule for what an assistant's answer may draw on where others read it: the place itself and the public channels; how the place is put on the asker, which gates ask it, what is told instead (#21725)
 - workspace/assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits
 - workspace/assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo
 - workspace/assistant-channel-made-cards.md: A picture, video or document an assistant makes in a channel: the folder it is saved in, whose rights each button follows, who may draw again, what a waiting video says

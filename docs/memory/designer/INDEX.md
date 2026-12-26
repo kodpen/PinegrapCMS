@@ -49,6 +49,7 @@
 - audience-conditions.md: Audience conditions on page elements: the __audience_* tokens, the pg_ret cookie, personal or per country/device copies in the page cache, the editor list [decision: decisions-made-product-23.md]
 - bg-layers-corner-gradient.md: Background layers: a linear gradient toward a corner (to top right) is read with its nearest angle but written back as the corner until the angle is typed
 - billing-information-widget.md: The Billing Information widget (third classic checkout step): handler and page row, prefill from order and contact, parts the page turns off, helpers shared with step 1.
+- block-bars-theme-height.md: Bars of ready blocks on a site whose theme file sets .progress to height auto (the older starter themes): why they vanished, the min-height on the fill, pg-progress-fill, a height given in the Studio
 - block-rule-fixes-earlier.md: Upgrade step 11.0.343 runs the block rule list again for eight rules corrected before it existed (Campsite marker first); the 'with' and 'without' keys; how the rules' history is scanned
 - block-rule-fixes.md: Saved designs get a corrected designer block rule through pg_designer_block_rule_fixes(), the list of old rule texts, and an upgrade step; a PR that changes a block's rule adds its old text there
 - booking-templates.md: The online booking page of the Salon, Clinic and Law templates (BK10): book_online with the booking widget's starter layout beside the request form, the links between them, new installs only
@@ -832,6 +833,7 @@
 - designer-canvas-console-capture.md: Measured 2026-12-05 on the real editor: how the canvas page's console calls and errors are caught apart from the editor's, what no page is told, how a line runs on the canvas [decision: decisions-made-product-166.md]
 - designer-canvas-controls.md: Which canvas controls run as on the page (_SD_CANVAS_CONTROLS) and why a click on their icon or label reaches them; the theme toggle's icon beside the editor toolbar.
 - designer-canvas-design-assets.md: How a design's scripts and stylesheets reach the designer canvas: scripts once per canvas document, realm reset, links synced by difference, file stamps, frame scheduling, motion pause, state classes.
+- designer-canvas-fluid-picture.md: Why a picture in text-center stood left on the canvas and centred on the page: an img-fluid picture is on the text line there too, its wrapper see-through; where a picture stays a block
 - designer-canvas-guides-bands.md: The spacing bands and handles over the designer canvas (CG3 #11568, part bands), in every design: when they show, what a change writes, the core's host, the first-use line, the figures
 - designer-canvas-guides-columns.md: Column handles and equal gaps on the designer canvas (CG4 #11603, part bands): the end-edge handle and twelve-column grid, what it writes, equal gaps, why two parts, the numbers
 - designer-canvas-guides-drawing.md: The drawing of the canvas guides (DD8 #11550): where the sheet is, which board belongs to which step (CG2 to CG5), what is drawn over the canvas and in which colour, the readings it settles
@@ -848,6 +850,7 @@
 - designer-canvas-redraw-paths.md: Which designer path redraws what: render() for tree changes, _sdSelectRender() for a selection, the overview marked in place, the scroll pass, toolbars filled on first need, writes by difference.
 - designer-canvas-selector-bridge.md: Canvas selector bridge for designs on their own framework: rules rewritten across .sd-wrap, only rules whose classes are on the page, flat selector lists instead of :is(), one place that rewrites.
 - designer-canvas-style-designer.md: style_designer.js canvas rules: widget tree root, lockstep cfg, table loop areas, the two wrapper models (IFRAME_CSS, measuring, chrome, column padding, margins), express order frame, cycle guard.
+- designer-canvas-theme-order.md: Where the canvas puts the design's theme file (#sd-custom-theme) among the stylesheets, as the live page does, and what keeps it there when the design opens or its assets change
 - designer-canvas-theme-view.md: The Dark/Light canvas view and the canvas switchers are one state on the canvas <html>, never stored (applyCanvasTheme(), pgThemeNoStore); where the colour list reads its colours
 - designer-canvas-toolbar-in-cards.md: The selected element's toolbar in a card (#9217, #9246): the ratio rule skips chrome, room counts inside the clip, it shows in see-through wrappers [decision: here]
 - designer-check-for-issues-inline-move.md: Check for issues, Inline styles: which declarations "Move into a class" moves and which stay in style so the look never changes (#15897), the specificity reader, no !important [decision: here]
