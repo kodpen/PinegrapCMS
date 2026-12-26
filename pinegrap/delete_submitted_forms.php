@@ -67,7 +67,7 @@ if (!empty($_POST['rows_count'])) {
         }
     }
 
-    $rows_held = pg_coll_rows_held_ids($rows_form_ids);
+    $rows_held = pg_coll_rows_held_ids($rows_form_ids, true);
 
     $question = pg_coll_rows_delete_question(
         lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('submitted form(s)')))),

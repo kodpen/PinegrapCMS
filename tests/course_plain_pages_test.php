@@ -191,6 +191,7 @@ function test_course_no_product_hint()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/courses_admin.php');
 
+	pg_assert_same(array(5 => true, 7 => true), pg_course_folders_granted(array(5 => array(5, 2, 1), 6 => array(6, 1), 7 => array(7)), array(2, 7)), 'the folder itself or one above it');
 	pg_assert_same('', pg_course_no_product_hint(true, array()), 'a product opens it: nothing said');
 	pg_assert_same(lang('No product opens this folder.'), pg_course_no_product_hint(false, array()), 'none does: a hint');
 

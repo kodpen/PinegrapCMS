@@ -964,11 +964,12 @@
 
         var list = el('div', 'pg-guest-poll-options');
         var words = el('div', 'pg-guest-poll-other');
-        var field = el('input', 'pg-input');
+        var field = el('textarea', 'pg-input pg-guest-words');
         var send = el('button', 'pg-button pg-button-quiet', t('send'));
 
-        field.type = 'text';
+        field.rows = 1;
         field.maxLength = 255;
+        field.setAttribute('enterkeyhint', touchScreen() ? 'enter' : 'send');
         field.placeholder = t('poll_other');
         field.setAttribute('aria-label', t('poll_other'));
         field.value = otherText;
@@ -996,11 +997,15 @@
 
         send.addEventListener('click', submit);
         field.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter') {
+            if (enterSends(event, touchScreen())) {
                 event.preventDefault();
-                submit();
+
+                if (!event.repeat) {
+                    submit();
+                }
             }
         });
+        growWords(field);
 
         poll.options.forEach(function (option) {
             var row = el(open ? 'label' : 'div', 'pg-guest-poll-option' + (option.leading && total ? ' leading' : ''));
@@ -1496,11 +1501,40 @@
         return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
     }
 
+    // Whether a key sends, in the message box and in a poll's "Other" field:
+    // Enter without Shift, not on a touch screen, where the button sends.
+    // Safari marks the Enter that ends a word of an input method by its
+    // keyCode alone. Pure.
+    function enterSends(event, touch) {
+        return (event.key === 'Enter') && !event.shiftKey && !event.isComposing && (event.keyCode !== 229) && !touch;
+    }
+
+    // A browser that sizes no field by its content is told the height of the
+    // "Other" field; the stylesheet stops it at four lines.
+    function growWords(field) {
+        var width = 0;
+
+        if (!window.ResizeObserver || (window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'))) {
+            return;
+        }
+
+        function fit() {
+            field.style.height = 'auto';
+            field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
+        }
+
+        field.addEventListener('input', fit);
+        new ResizeObserver(function () {
+            if (field.offsetWidth !== width) {
+                width = field.offsetWidth;
+                fit();
+            }
+        }).observe(field);
+    }
+
     text.addEventListener('input', grow);
     text.addEventListener('keydown', function (event) {
-        // Safari marks the Enter that ends a word of an input method by its
-        // keyCode alone.
-        if ((event.key === 'Enter') && !event.shiftKey && !event.isComposing && (event.keyCode !== 229) && !touchScreen()) {
+        if (enterSends(event, touchScreen())) {
             event.preventDefault();
             send();
         }

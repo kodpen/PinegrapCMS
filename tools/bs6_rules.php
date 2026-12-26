@@ -1193,9 +1193,10 @@ function bs6_scope_kind($path)
 		return 'site';
 	}
 
-	// The Legacy design converter writes Bootstrap 5.3.8 site markup only;
-	// the Assistant's browser check presses the controls of that markup.
-	if ($path === 'includes/fn/legacy_bootstrap.php' || $path === 'assets/js/designer_ai_check.js') {
+	// The Legacy design converter writes Bootstrap 5.3.8 site markup only, and
+	// a moved design's widget layouts the markup of the classic regions; the
+	// Assistant's browser check presses the controls of that markup.
+	if (in_array($path, array('includes/fn/legacy_bootstrap.php', 'includes/fn/legacy_region_starters.php', 'assets/js/designer_ai_check.js'), true)) {
 		return 'site';
 	}
 
@@ -1213,7 +1214,7 @@ function bs6_scope_kind($path)
 	$site_fn = array(
 		'consent.php', 'language_redirect.php', 'layout_convert.php', 'maintenance_mode.php', 'meta_tags.php',
 		'reviews.php', 'visitor_texts.php', 'site_datetime.php', 'subscriptions_account.php', 'subscription_address_account.php', 'booking_manage.php',
-		'store_credit_account.php', 'markets_site.php', 'data_view.php', 'record_video_update.php', 'cart_held.php',
+		'store_credit_account.php', 'my_account_newest.php', 'markets_site.php', 'data_view.php', 'record_video_update.php', 'cart_held.php',
 	);
 	if (strpos($path, 'includes/fn/') === 0 && (in_array($base, $site_fn, true) || preg_match('/^widgets(_[a-z0-9_]+)?\.php$/', $base))) {
 		return 'site';

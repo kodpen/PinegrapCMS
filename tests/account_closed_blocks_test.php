@@ -494,15 +494,17 @@ function account_blocks_test_tickets()
 }
 
 // Requests in each state, answered and not.
-function account_blocks_test_requests($proven = true)
+function account_blocks_test_requests($proven = array(9, 8, 7))
 {
-	$row = array('created_at' => 1700000000, 'last_in_at' => 1700000000);
+	$row = function ($id) use ($proven) {
+		return array('id' => $id, 'proven' => in_array($id, $proven, true), 'created_at' => 1700000000, 'last_in_at' => 1700000000);
+	};
 
 	return pg_support_request_account_view(array(
-		array('id' => 9, 'subject' => 'Broken <b>mug</b> & lid', 'status' => 'waiting', 'last_out_at' => 1700049600) + $row,
-		array('id' => 8, 'subject' => 'My address', 'status' => 'open', 'last_out_at' => 0) + $row,
-		array('id' => 7, 'subject' => 'Late parcel', 'status' => 'closed', 'last_out_at' => 1700049600) + $row,
-	), str_repeat('k', 64), '/support_request.php', 'd.m.Y', $proven);
+		array('subject' => 'Broken <b>mug</b> & lid', 'status' => 'waiting', 'last_out_at' => 1700049600) + $row(9),
+		array('subject' => 'My address', 'status' => 'open', 'last_out_at' => 0) + $row(8),
+		array('subject' => 'Late parcel', 'status' => 'closed', 'last_out_at' => 1700049600) + $row(7),
+	), str_repeat('k', 64), '/support_request.php', 'd.m.Y');
 }
 
 // The opened tickets and requests say what the sections say, in their classes.
@@ -582,7 +584,7 @@ function test_account_blocks_ticket_request_twins()
 // section says, without a link, and the editor draws the section as the site.
 function test_account_blocks_requests_without_links()
 {
-	$requests = account_blocks_test_requests(false);
+	$requests = account_blocks_test_requests(array());
 	$note = 'Sent to a***@example.com & kept.';
 	$section = pg_support_request_account_html($requests, $note);
 	$tree = array('type' => 'root', 'props' => array(), 'children' => pg_acct_part('requests'));
@@ -594,6 +596,46 @@ function test_account_blocks_requests_without_links()
 	}
 	pg_assert_same(2, substr_count($opened, lang('Answered by e-mail')), 'the two that were answered');
 	$drawn = account_blocks_test_run('_sdAccountRequestsHtml(' . json_encode(pg_sw_list_account_request_rows(7, $requests)['account.requests'][7]) . ', ' . json_encode($note) . ')');
+	if ($drawn !== null) {
+		pg_assert_same($section, $drawn, 'the twin');
+	}
+}
+
+// One request with its link beside others without: the opened list, whose
+// button and whose row with a condition of its own follow each request.
+function test_account_blocks_requests_some_with_links()
+{
+	$requests = account_blocks_test_requests(array(7));
+	$rows = pg_sw_list_account_request_rows(7, $requests);
+	$section = pg_support_request_account_html($requests, 'The sentence');
+	$tree = array('type' => 'root', 'props' => array(), 'children' => pg_acct_part('requests'));
+	pg_support_request_account_unlink($tree, 'The sentence');
+	$opened = account_blocks_test_draw('requests', $rows, array('has_requests' => true), array(), array(), $tree);
+
+	pg_assert_same(account_blocks_test_text($section), account_blocks_test_text($opened), 'the same words');
+	foreach (array('section' => $section, 'opened' => $opened) as $label => $html) {
+		pg_assert_same(1, substr_count($html, '<a '), $label . ': one link');
+		pg_assert_same(1, substr_count($html, 'support_request.php'), $label);
+		pg_assert_contains('?c=7&amp;t=', $html, $label);
+		pg_assert_same(1, substr_count($html, lang('Answered by e-mail')), $label . ': the answered one without a link');
+	}
+
+	$bound = array('_bindings' => array('href' => '__request_url'));
+	$tree = array('type' => 'root', 'props' => array(), 'children' => pg_acct_part('requests'));
+	$row = array('type' => 'semantic', 'props' => array('tag' => 'a', 'text' => 'Mine') + pg_sw_part_when('__request_last_answer', 'not_empty'), 'children' => array());
+	$row['props']['_bindings'] += $bound['_bindings'];
+	$any = $row;
+	$any['props']['text'] = 'Either';
+	$any['props']['_bindParams']['show_if']['join'] = 'any';
+	$tree['children'][0]['children'][0]['children'] = array($row, $any, array('type' => 'semantic', 'props' => array('tag' => 'button', 'text' => 'Go') + $bound, 'children' => array()));
+	pg_support_request_account_unlink($tree, 'The sentence');
+	$opened = account_blocks_test_draw('requests', $rows, array('has_requests' => true), array(), array(), $tree);
+
+	foreach (array('Mine' => 2, 'Either' => 2, 'Go' => 1) as $word => $count) {
+		pg_assert_same($count, substr_count($opened, $word), $word);
+	}
+	pg_assert_same(2, substr_count($opened, '<a '), 'the links of the one request');
+	$drawn = account_blocks_test_run('_sdAccountRequestsHtml(' . json_encode($rows['account.requests'][7]) . ', "The sentence")');
 	if ($drawn !== null) {
 		pg_assert_same($section, $drawn, 'the twin');
 	}
@@ -613,7 +655,7 @@ function test_account_blocks_request_wiring()
 	pg_assert_contains("\n        'account.requests': [", $js, 'a second sample row');
 	pg_assert_contains("extra: { listSource: 'account.requests' }", $js, 'in the palette');
 	pg_assert_contains("if (source === 'account.requests') return _sdAccountPart('requests')[0];", $js, 'a new list is the part');
-	pg_assert_contains("if (source === 'account.tickets') return _sdAccountPart('tickets')[0];", $js);
+	pg_assert_contains("if (source === 'account.tickets') return _sdAccountPart('tickets')[1];", $js);
 	pg_assert_contains("'l:account.requests': {", $js, 'found by its words');
 	$account = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_support_requests.php');
 	pg_assert_contains('pg_support_request_account_shown($user_id, $view);', $account, 'the account read hands its rows on');

@@ -134,8 +134,7 @@ function pg_credit_refund_possible($user_id) { return true; }
 function pg_credit_refund_issue() { return array('card_id' => 31, 'credit' => 2259); }
 function pg_credit_points_lines_refunded($order_id, $lines, $return) { db::$followed['points'] = $lines; }
 function pg_referral_order_refunded($order_id) { db::$followed['referral'] = (int) $order_id; }
-function pg_order_folder_access_lines_refunded($order_id, $lines) {}
-function pg_order_membership_take_back($order_id, $lines) {}
+function pg_order_refund_rights_back($order_id, $lines, $return) { db::$followed['rights'] = $lines; }
 function pg_event_tickets_return_refunded($order_id, $lines, $return) { db::$followed['tickets'] = $lines; }
 function pg_review_refresh_products($ids) {}
 function pg_return_order_fully_refunded($order_id) { return false; }
@@ -344,5 +343,42 @@ shop();
 pg_return_waive_goods(1, array(), 3);
 db_q("UPDATE orders SET status = 'cancelled'");
 $out['cancelled_after'] = told(pg_return_refund(1, $money, 3));
+
+// The tick "Tell the customer by e-mail": each press left as it is, with the
+// tick on and with it off (tests/return_mail_tick_test.php). Which of them
+// mailed, and what the answer says of it.
+$press = function (array $row, $act) {
+	$seen = array();
+
+	foreach (array('left_out' => array(), 'on' => array('notify' => true), 'off' => array('notify' => false)) as $name => $tick) {
+		shop($row);
+
+		$answer = $act($tick);
+		$told = told($answer);
+		$seen[$name] = array('ok' => $answer['ok'], 'mailed' => $answer['mailed'], 'status' => $told['status'], 'log' => $told['log'], 'events' => $told['events'], 'mails' => $told['mails']);
+	}
+
+	return $seen;
+};
+
+$out['tick'] = array(
+	'approve' => $press($requested, function ($tick) { return pg_return_staff_move(1, 'approved', $tick + array('note' => 'Fine.'), 3); }),
+	'reject' => $press($requested, function ($tick) { return pg_return_staff_move(1, 'rejected', $tick + array('note' => 'Worn.'), 3); }),
+	'approve_without_goods' => $press($requested, function ($tick) { return pg_return_waive_goods(1, $tick, 3); }),
+	'refund_without_goods' => $press(array(), function ($tick) { return pg_return_waive_goods(1, $tick, 3); }),
+);
+
+$back = array('status' => 'received', 'received_at' => 350);
+db::$answer = array('success' => true, 'unclear' => false, 'log' => array(), 'refund_reference' => 'R-9', 'error' => '', 'raw' => array());
+
+foreach (array(
+	'payment' => array('amount' => 2259, 'method' => 'driver'),
+	'credit' => array('amount' => 2259, 'method' => 'credit'),
+	'reference' => array('amount' => 2259, 'method' => 'manual', 'reference' => 'Gift card 77'),
+	'by_hand' => array('amount' => 2259, 'method' => 'manual'),
+	'nothing' => array('amount' => 0, 'method' => 'manual'),
+) as $name => $money_back) {
+	$out['tick']['refund_' . $name] = $press($back, function ($tick) use ($money_back) { return pg_return_refund(1, $tick + $money_back, 3); });
+}
 
 echo '@@RESULT@@' . json_encode($out);

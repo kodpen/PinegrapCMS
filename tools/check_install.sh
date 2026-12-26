@@ -16,6 +16,15 @@
 # same screen. After every run each column must have the character set and
 # comparison an upgraded site has (tools/check_exact_columns.php).
 #
+# The reinstallation loads another starter site (tests/fixtures/turkish_default)
+# and a third run a new site from the baseline (includes/install/baseline.sql):
+# the tables of all three must have one shape, or a site that went through the
+# upgrades differs from a new one.
+#
+# Before that restore the site is made one that was installed before the
+# installer kept the columns' character sets, and upgraded from the version
+# before the newest, twice: every table must be as it was.
+#
 # With PANEL_SMOKE=1 it then signs in to the panel and opens the dashboard and
 # every screen of the main menu once, and fails on a fatal error
 # (panel_smoke() below, tools/panel_smoke.php).
@@ -87,6 +96,11 @@ echo "Expected:        $EXPECTED"
 # The first value a query gives on the database being installed, '' when it fails.
 db_answer() {
 	php -r 'mysqli_report(MYSQLI_REPORT_OFF); $c = @mysqli_connect($argv[1], $argv[2], $argv[3], $argv[4]); $r = $c ? @mysqli_query($c, $argv[5]) : false; $row = $r ? mysqli_fetch_row($r) : null; echo $row ? $row[0] : "";' "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DATABASE" "$1"
+}
+
+# Runs a statement on that database; fails when it does.
+db_run() {
+	php -r 'mysqli_report(MYSQLI_REPORT_OFF); $c = @mysqli_connect($argv[1], $argv[2], $argv[3], $argv[4]); exit(($c && @mysqli_query($c, $argv[5])) ? 0 : 1);' "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DATABASE" "$1"
 }
 
 token_from() {
@@ -199,6 +213,77 @@ install_once() {
 	fi
 
 	echo "OK ($label): $(wc -l < "$WORK/steps_$label.txt") steps, the database is at $version. $(tail -1 "$WORK/columns_$label.txt")"
+}
+
+# The tables have the shape the first installation left.
+same_shape() {
+	if ! php "$ROOT/tools/check_exact_columns.php" same-shape "$WORK/first_shape.json" > "$WORK/same_$1.txt" 2>&1; then
+		echo "FAIL ($1): the tables differ from those of the first installation:" >&2
+		head -20 "$WORK/same_$1.txt" >&2
+		return 1
+	fi
+
+	echo "OK ($1): $(tail -1 "$WORK/same_$1.txt")"
+}
+
+# The starter sites and the baseline end in one shape.
+installs_have_one_shape() {
+	local folder="turkish_default"
+	local made=""
+
+	php "$ROOT/tools/check_exact_columns.php" shape "$WORK/first_shape.json" > /dev/null
+
+	if [ ! -d "$WEB_ROOT/data/backups/$folder" ]; then
+		cp -r "$ROOT/tests/fixtures/$folder" "$WEB_ROOT/data/backups/$folder"
+		made=1
+	fi
+
+	STARTER="$folder" install_once reinstall || return 1
+
+	if [ -n "$made" ]; then
+		rm -rf "${WEB_ROOT:?}/data/backups/$folder"
+	fi
+
+	same_shape reinstall || return 1
+
+	EXTRA=(-d "design_template=later")
+	install_once baseline || return 1
+	EXTRA=()
+	same_shape baseline
+}
+
+# A site installed earlier, upgraded by the command line; the second upgrade
+# finds everything in place.
+upgrade_earlier_site() {
+	local shape="$WORK/shape.json"
+	local run
+
+	for run in first second; do
+		if [ "$run" = "first" ]; then
+			php "$ROOT/tools/check_exact_columns.php" earlier-site "$shape" > "$WORK/earlier.txt" 2>&1 || { echo "FAIL (upgrade): the earlier site was not made." >&2; tail -5 "$WORK/earlier.txt" >&2; return 1; }
+		else
+			db_run "UPDATE config SET version = '$(sed -nE 's/.* at ([0-9.]+)\.$/\1/p' "$WORK/earlier.txt")'"
+		fi
+
+		(cd "$WEB_ROOT/install" && php index.php automated_upgrade) > "$WORK/upgrade_$run.txt" 2>&1 || true
+
+		if [ "$(db_answer "SELECT version FROM config")" != "$EXPECTED" ]; then
+			echo "FAIL (upgrade, $run): the database is not at $EXPECTED." >&2
+			tail -5 "$WORK/upgrade_$run.txt" >&2
+			return 1
+		fi
+
+		if ! php "$ROOT/tools/check_exact_columns.php" updated "$shape" > "$WORK/updated_$run.txt" 2>&1; then
+			echo "FAIL (upgrade, $run): the tables are not as on a new site:" >&2
+			head -20 "$WORK/updated_$run.txt" >&2
+			return 1
+		fi
+
+		echo "OK (upgrade, $run): $(tail -1 "$WORK/updated_$run.txt")"
+	done
+
+	db_run "DELETE FROM page_click_daily WHERE id = 'check'"
+	db_run "DELETE FROM iyzipay_3ds_state WHERE conversation_id = 'check-dated'"
 }
 
 # A backup whose columns have older character sets, restored over the site.
@@ -352,7 +437,8 @@ panel_smoke() {
 }
 
 install_once install
-install_once reinstall
+installs_have_one_shape
+upgrade_earlier_site
 restore_old_backup
 
 # One database server of the CI matrix runs it (PANEL_SMOKE=1): the others

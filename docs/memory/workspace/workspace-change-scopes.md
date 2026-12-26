@@ -14,7 +14,7 @@ description: With which scope an application (key or connection) is given the na
 ## Which answers ask the list?
 - `ws_api_changes_present()`: the proposal's answer, GET /workspace/changes, my-day and the answers of apply, dismiss and undo. Values one by one (`ws_change_scoped_field()`), the tags of the reason, a bulk change's summary (`ws_bulk_summary_unnamed()`), the form or contact group a flow's start waits for, and the error, which may name a record.
 - The locked decision of a change and of its undo, in GET /workspace/decisions and in a message (`ws_change_scoped_message()`): where a scope is missing, it is written again from the change with the changed fields and no value.
-- MCP tools run the same routes. A new answer that names a change's record goes through these functions.
+- MCP tools run the same routes (confirmed 1, 2026-12-25). A new answer that names a change's record goes through these functions.
 - Every other text an application is given (a tag, a decision of the record drawer or a scheduled action, a search): `workspace-app-record-names.md`.
 
 ## Who is not an application?

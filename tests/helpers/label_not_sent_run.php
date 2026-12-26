@@ -49,6 +49,7 @@ require PG_FUNCTIONS_DIR . '/includes/fn/shipping.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/shipment_lookup.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/return_period.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/returns.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points.php';
 
 $pdo->exec("CREATE TABLE orders (id INTEGER, type TEXT, order_date INTEGER)");
 $pdo->exec("CREATE TABLE shipping_methods (id INTEGER, carrier TEXT)");
@@ -72,7 +73,7 @@ $state = pg_return_delivery_state(1, 7, $case['today']);
 echo json_encode(array(
 	'left'    => $state['goods_left'],
 	'breach'  => pg_return_rule_breach($state),
-	'gone'    => _order_has_shipped(1),
+	'gone'    => pg_order_parcels_left(1)['left'] !== array(),
 	'labels'  => array_column(pg_order_parcels_left(1)['label'], 'number'),
 	'numbers' => array_column($state['parcels'], 'number'),
 	'window'  => $state['window'],

@@ -87,6 +87,10 @@ function db_items($sql)
 		return $rows;
 	}
 
+	if (strpos($sql, 'SELECT id, payment_days FROM erp_accounts') === 0) {
+		return array();
+	}
+
 	if (strpos($sql, 'FROM erp_expense_recurrences') !== false) {
 		return array();
 	}

@@ -15,7 +15,7 @@ module: stock_supplier_held
 
 ## What does a unit refunded before sending cost?
 - Nothing. The order profit pass writes a negative row `unsent:<order_item_id>` beside the line's kept cost (`erp_order_profit_with_unsent()`), from `pg_orders_units_to_send()`, the one reader of what has left.
-- Profitability and the product's Performance card leave the line out (`erp_profitability_orders_sold_lines()`). Before, a parasol the supplier never sent took its cost off the order's, product's and month's profit.
+- Profitability and the product's Performance card leave the line out (`erp_profitability_orders_sold_lines()`). Profit and loss does the same for an order without an invoice (#20748, `erp/erp-profit-report-rows.md`). Before, a parasol the supplier never sent took its cost off the order's, product's and month's profit.
 - A line given back whole without a known cost no longer makes the order incomplete. A unit that was sent and came back keeps its cost.
 
 ## What read clean?
@@ -27,7 +27,6 @@ module: stock_supplier_held
 ## What was left?
 - A shop that follows a feed and keeps pieces of the same product: they are worth nothing here, the accountant adds them by hand (telling them apart needs a column, the owner's decision).
 - #20747: a tracking number typed alone turns a line refunded before sending into a sent one.
-- #20748: Profit and loss keeps the cost of such units on an order without an invoice.
 - Not tried: a real carrier, a real feed over the network, the freight line and the supplier's statement on a sandbox (freight is a cost of its month by decision).
 
 ## What is missing for a shop like this?

@@ -23,6 +23,9 @@ module: payments, connections_screen
 - A connection block (`pg_payment_connection_block_html()`): "<name> connection", Connected teal / Not connected gray, "Manage in Connections" / "Connect in Connections".
 - Newly chosen or switched on while the keys are missing marks the box: "Set up the … keys on its page of Connections first." (`pg_payment_driver_choice_refusal()`, `pg_payment_method_choice_refusal()`). What was already on always saves.
 
+## When does a page say "It is offered at checkout."?
+- Switched on, keys complete, and every checkout page draws it; else the line says which is missing: `commerce/payment-method-pages.md`.
+
 ## Who may change them, and the registry?
 - Who may open Site Settings › Ecommerce (`connections_commerce_may_manage()`; `pg_connections_screen_commerce_pages()`).
 - Registry: `place` `connections.php`, `found_at` the card (`pgset-payments`, Givex `pgset-giftcards`), state `pg_payment_connection_ready()`: taking payments with the required keys stored (on PayPal's page either of the two).

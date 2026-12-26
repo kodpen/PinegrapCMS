@@ -52,5 +52,10 @@ function test_the_button_of_a_suggested_bank_line_says_which_account_of_the_name
 	$start = (int) strpos($source, "elseif (\$suggestion['account_id'] > 0)");
 	$branch = substr($source, $start, (int) strpos($source, "'Record for {var:1}'", $start) - $start);
 
-	pg_assert_contains('erp_account_list_labels(', $branch, 'Record for … names the account by its label');
+	pg_assert_contains("\$suggestion_labels[(int) \$suggestion['account_id']]", $branch, 'Record for … names the account by its label');
+	pg_assert_contains('$suggestion_labels = erp_bank_suggestion_labels($suggestions);', $source, 'the labels of the suggestions are read together');
+
+	$import = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/bank_import.php');
+	$start = (int) strpos($import, 'function erp_bank_suggestion_labels(');
+	pg_assert_contains('erp_account_list_labels(', substr($import, $start, (int) strpos($import, "\n}", $start) - $start), 'the accounts of one name are labelled together');
 }

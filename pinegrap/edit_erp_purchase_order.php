@@ -403,7 +403,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
         $mail_rows .= '
             <tr>
                 <td class="text-nowrap">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $mail['created_at']), 'date and time')) . '</td>
-                <td class="text-break">' . h((string) $mail['to_address'])
+                <td class="text-break">' . h(pg_privacy_shown_address($mail['to_address'], 'words'))
                     . (((string) $mail['error'] !== '') ? '<div class="small fg-danger">' . h((string) $mail['error']) . '</div>' : '') . '</td>
                 <td>' . h(((string) $mail['created_by_name'] !== '') ? (string) $mail['created_by_name'] : '—') . '</td>
                 <td><span class="badge theme-' . h($mail_status[1]) . '">' . h($mail_status[0]) . '</span></td>
@@ -438,7 +438,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
                     ' . erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url) . '
                 </div>
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
-                    <button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-envelope me-3" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
+                    <button type="submit" class="pg-button pg-button-sm pg-button-quiet"><i class="bi bi-envelope" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
                     <span class="small fg-secondary" role="status" aria-live="polite" data-erp-send-once-status></span>
                 </div>
             </form>';

@@ -754,7 +754,7 @@ function pg_order_export_order_cells(array $order, array $answers, array $look, 
     foreach (array('custom_field_1', 'custom_field_2', 'billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_email_address',
         'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country',
         'billing_phone_number', 'billing_fax_number', 'payment_method', 'card_type', 'cardholder') as $name) {
-        $cells[] = csv_cell($order[$name]);
+        $cells[] = csv_cell(($name === 'billing_email_address') ? pg_privacy_shown_address($order[$name], 'words') : $order[$name]);
     }
 
     array_push($cells,
@@ -890,6 +890,38 @@ function pg_order_export_line_cells(array $line, $refunded)
 }
 
 /**
+ * Whether an order of the file has named taxes: only then does the file have
+ * a last column with them, on the orders' rows and on the lines'.
+ *
+ * @param array $portions pg_order_export_portions()
+ * @return bool
+ */
+function pg_order_export_tax_named(array $portions)
+{
+    foreach ($portions as $portion) {
+        if (pg_orders_tax_parts($portion)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The cell of the tax by name, "GST 5%: 5.00; QST 9.975%: 9.98".
+ *
+ * @param bool  $named pg_order_export_tax_named()
+ * @param array $lines of pg_orders_tax_lines()
+ * @return array no cell in a file without the column
+ */
+function pg_order_export_tax_cell($named, array $lines)
+{
+    return $named ? array(csv_cell(pg_tax_lines_text($lines))) : array();
+}
+
+/**
  * Prints the single file: each order, its lines, then each recipient with
  * its lines.
  *
@@ -901,13 +933,15 @@ function pg_order_export_line_cells(array $line, $refunded)
 function pg_order_export_single(array $ids, array $filter, array $user)
 {
     $look = pg_order_export_look($filter, $ids);
+    $named = pg_order_export_tax_named($look['portions']);
+    $tax_heading = $named ? array('tax_lines') : array();
     $marks = array();
     $done = 0;
     $ship_to_indent = '';
     $line_indent = '"",';
     $form_indent = '"","",';
 
-    echo "\xEF\xBB\xBF" . pg_order_export_row(pg_order_export_order_headings($look));
+    echo "\xEF\xBB\xBF" . pg_order_export_row(array_merge(pg_order_export_order_headings($look), $tax_heading));
 
     if ($look['ship_tos']) {
         $ship_to_indent = '"",';
@@ -923,12 +957,13 @@ function pg_order_export_single(array $ids, array $filter, array $user)
         $look['shipping'] = array();
     }
 
-    echo pg_order_export_row(array_merge(array('product_name', 'product_description'), pg_order_export_line_headings($look)), $line_indent);
+    echo pg_order_export_row(array_merge(array('product_name', 'product_description'), pg_order_export_line_headings($look), $tax_heading), $line_indent);
 
     foreach ($look['portions'] as $portion) {
         pg_order_export_check_time($done);
         $done += count($portion);
         $orders = pg_order_export_orders($filter, $portion);
+        $taxes = $named ? pg_orders_tax_lines($portion) : array();
         $billing = pg_order_export_answers($portion, 'billing');
         $shipping = $look['ship_tos'] ? pg_order_export_answers($portion, 'shipping') : array();
         $lines = pg_order_export_lines($filter, $portion);
@@ -947,7 +982,7 @@ function pg_order_export_single(array $ids, array $filter, array $user)
 
         foreach ($lines as $line) {
             $text = pg_order_export_row(array_merge(
-                array(csv_cell($line['product_name']), csv_cell($line['short_description'])), pg_order_export_line_cells($line, $refunded)), $line_indent)
+                array(csv_cell($line['product_name']), csv_cell($line['short_description'])), pg_order_export_line_cells($line, $refunded), pg_order_export_tax_cell($named, $taxes[$line['order_id']]['charged'][$line['id']] ?? array())), $line_indent)
                 . ($forms[$line['id']] ?? '');
 
             if ($line['ship_to_id'] == 0) {
@@ -968,7 +1003,7 @@ function pg_order_export_single(array $ids, array $filter, array $user)
         }
 
         foreach ($orders as $id => $order) {
-            echo pg_order_export_row(pg_order_export_order_cells($order, $billing[$id] ?? array(), $look, $user)) . ($own[$id] ?? '');
+            echo pg_order_export_row(array_merge(pg_order_export_order_cells($order, $billing[$id] ?? array(), $look, $user), pg_order_export_tax_cell($named, $taxes[$id]['order'] ?? array()))) . ($own[$id] ?? '');
 
             foreach ($recipients[$id] ?? array() as $ship_to_id => $ship_to) {
                 echo pg_order_export_row(array_merge(
@@ -997,19 +1032,21 @@ function pg_order_export_single(array $ids, array $filter, array $user)
 function pg_order_export_multiple(array $ids, array $filter, array $user)
 {
     $look = pg_order_export_look($filter, $ids);
+    $named = pg_order_export_tax_named($look['portions']);
+    $tax_heading = $named ? array('tax_lines') : array();
     $marks = array();
     $done = 0;
     $tracked = false;
     $files = array();
 
     foreach (array(
-        'orders' => array_merge(array('order_id'), pg_order_export_order_headings($look)),
+        'orders' => array_merge(array('order_id'), pg_order_export_order_headings($look), $tax_heading),
         'ship_tos' => array_merge(
             array('ship_to_id', 'order_id', 'order_number', 'ship_to_name', 'salutation', 'first_name', 'last_name', 'company', 'address_1',
                 'address_2', 'city', 'state', 'zip_code', 'country', 'address_type', 'arrival_date_code', 'arrival_date', 'ship_date',
                 'delivery_date', 'shipping_method_code', 'shipping_cost'),
             array_map('csv_cell', $look['shipping'])),
-        'order_items' => array_merge(array('order_item_id', 'order_id', 'order_number', 'ship_to_id', 'product_name'), pg_order_export_line_headings($look)),
+        'order_items' => array_merge(array('order_item_id', 'order_id', 'order_number', 'ship_to_id', 'product_name'), pg_order_export_line_headings($look), $tax_heading),
         'shipping_tracking_numbers' => array('shipping_tracking_number_id', 'order_id', 'order_number', 'ship_to_id', 'number'),
     ) as $name => $headings) {
         $files[$name] = pg_zip_stream_file($name . '.csv');
@@ -1034,11 +1071,12 @@ function pg_order_export_multiple(array $ids, array $filter, array $user)
         pg_order_export_check_time($done);
         $done += count($portion);
         $orders = pg_order_export_orders($filter, $portion);
+        $taxes = $named ? pg_orders_tax_lines($portion) : array();
         $billing = pg_order_export_answers($portion, 'billing');
 
         foreach ($orders as $id => $order) {
             pg_zip_stream_add($files['orders'], pg_order_export_row(array_merge(array($id),
-                pg_order_export_order_cells($order, $billing[$id] ?? array(), $look, $user))));
+                array_merge(pg_order_export_order_cells($order, $billing[$id] ?? array(), $look, $user), pg_order_export_tax_cell($named, $taxes[$id]['order'] ?? array())))));
             pg_order_export_mark($marks, $order);
         }
 
@@ -1057,7 +1095,7 @@ function pg_order_export_multiple(array $ids, array $filter, array $user)
         foreach ($by_order(pg_order_export_lines($filter, $portion)) as $line) {
             pg_zip_stream_add($files['order_items'], pg_order_export_row(array_merge(
                 array($line['id'], $line['order_id'], $orders[$line['order_id']]['order_number'], $line['ship_to_id'], csv_cell($line['product_name'])),
-                pg_order_export_line_cells($line, $refunded))));
+                pg_order_export_line_cells($line, $refunded), pg_order_export_tax_cell($named, $taxes[$line['order_id']]['charged'][$line['id']] ?? array()))));
         }
 
         foreach ($by_order(pg_order_export_tracking($filter, $portion)) as $number) {

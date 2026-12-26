@@ -72,6 +72,20 @@ function test_contact_list_filter_default_view()
 	pg_assert_same(lang('All My Contacts'), $list['heading']);
 }
 
+// The default range holds every contact: its condition is then no index
+// range, as the timestamp index made each row a read of its own.
+function test_contact_list_filter_whole_period()
+{
+	contact_list_test_state(array());
+	$user = array('role' => 0, 'id' => 1);
+	$range = pg_contact_list_filter($user, 'default', array());
+	$whole = pg_contact_list_filter($user, 'default', array(), true);
+
+	pg_assert_same('WHERE (contacts.timestamp + 0 >= ?) AND (contacts.timestamp + 0 <= ?)', $whole['where']);
+	pg_assert_same($range['params'], $whole['params'], 'the same seconds');
+	pg_assert_same('FROM contacts', $whole['from_ids'], 'the ids of a list need no join');
+}
+
 // Suppressed is the address's state today, whenever the contact last
 // changed: like the hot and duplicates views it reads no date range, or a
 // contact edited before the period on screen was missing from it.
@@ -98,7 +112,7 @@ function test_contact_list_filter_user_role_keeps_to_its_groups()
 	$groups = array(array('id' => '4', 'name' => 'A'), array('id' => '9', 'name' => 'B'));
 
 	$list = pg_contact_list_filter(array('role' => 3, 'id' => 5), 'default', $groups);
-	pg_assert_contains('((contacts_contact_groups_xref.contact_group_id = ?) OR (contacts_contact_groups_xref.contact_group_id = ?))', $list['where']);
+	pg_assert_contains('((contacts.id IN (SELECT contacts_contact_groups_xref.contact_id FROM contacts_contact_groups_xref WHERE contacts_contact_groups_xref.contact_group_id IN (?, ?))))', $list['where']);
 	pg_assert_same(array('4', '9'), array_slice($list['params'], 2));
 	pg_assert_same(contact_list_test_placeholders($list), count($list['params']));
 
@@ -111,14 +125,18 @@ function test_contact_list_filter_picked_group_and_none()
 	contact_list_test_state(array('contact_group' => "4' OR '1"));
 	$list = pg_contact_list_filter(array('role' => 1, 'id' => 1), 'my_members', array());
 	pg_assert_contains("(contacts.member_id != '')", $list['where']);
-	pg_assert_contains('(contacts_contact_groups_xref.contact_group_id = ?)', $list['where']);
+	pg_assert_contains('(contacts_contact_groups_xref.contact_group_id IN (?)) LIMIT 1) = 1)', $list['where'], 'the few members are asked for their groups');
 	pg_assert_same("4' OR '1", end($list['params']));
 	pg_assert_false(strpos($list['where'], "4'") !== false, 'no value in the SQL text');
 	pg_assert_same(lang('Member'), $list['membership_label']);
 
+	$list = pg_contact_list_filter(array('role' => 1, 'id' => 1), 'default', array());
+	pg_assert_contains('(contacts.id IN (SELECT contacts_contact_groups_xref.contact_id FROM contacts_contact_groups_xref WHERE contacts_contact_groups_xref.contact_group_id IN (?)))', $list['where'], 'every contact: the set of the members');
+	pg_assert_same("4' OR '1", end($list['params']));
+
 	contact_list_test_state(array('contact_group' => '[' . lang('None') . ']'));
 	$list = pg_contact_list_filter(array('role' => 1, 'id' => 1), 'default', array());
-	pg_assert_contains('(contacts_contact_groups_xref.contact_group_id IS NULL)', $list['where']);
+	pg_assert_contains('(contacts.id NOT IN (SELECT contacts_contact_groups_xref.contact_id FROM contacts_contact_groups_xref))', $list['where']);
 }
 
 function test_contact_list_filter_advanced_boxes()
@@ -134,7 +152,8 @@ function test_contact_list_filter_advanced_boxes()
 	$list = pg_contact_list_filter(array('role' => 0, 'id' => 1), 'default', array());
 
 	pg_assert_true($list['advanced']);
-	pg_assert_contains('((contacts_contact_groups_xref.contact_group_id = ?) OR (contacts_contact_groups_xref.contact_group_id IS NULL))', $list['where']);
+	pg_assert_contains('(((SELECT 1 FROM contacts_contact_groups_xref WHERE (contacts_contact_groups_xref.contact_id = contacts.id) AND (contacts_contact_groups_xref.contact_group_id IN (?)) LIMIT 1) = 1) OR (NOT EXISTS (', $list['where'], 'a typed box leaves few contacts to ask');
+	pg_assert_same('7', end($list['params']), 'the groups come after the boxes');
 	pg_assert_contains('(contacts.last_name LIKE ?)', $list['where']);
 	pg_assert_contains("(contacts.opt_in = '0')", $list['where']);
 	pg_assert_contains("(contacts.expiration_date IS NULL)))", $list['where'], 'the active member condition');
@@ -175,12 +194,21 @@ function test_contact_list_search_columns()
 {
 	$columns = pg_contact_list_search_columns('default', false, array());
 	pg_assert_true(in_array('contacts.email_address', $columns, true));
-	pg_assert_true(in_array('contact_user.user_username', $columns, true));
+	$users = array_column(array_filter($columns, 'is_array'), 'in');
+	pg_assert_same(2, count($users), 'the editor and the account, each a set of ids');
 
 	$columns = pg_contact_list_search_columns('my_contacts_by_business_address', true, array(array('id' => '6', 'name' => 'G')));
 	pg_assert_true(in_array('contacts.business_city', $columns, true));
 	pg_assert_false(in_array('contacts.email_address', $columns, true), 'no e-mail column in an address view');
-	pg_assert_contains('search_xref.contact_group_id IN (6)', end($columns), 'only the groups the user may edit');
+	pg_assert_contains('search_group.id IN (6)', end($columns)['in'], 'only the groups the user may edit');
+
+	// A name of a group is looked for in one subquery, not once per contact.
+	$group = pg_list_search_where(array('Işık'), array(end($columns)), array(), 'utf8mb4');
+	pg_assert_same(1, substr_count($group['sql'], 'SELECT'));
+	pg_assert_false(strpos($group['sql'], 'search_xref.contact_id = contacts.id') !== false, 'the subquery does not name the contact');
+	pg_assert_true(substr_count($group['sql'], 'search_group.name') > 1, 'every spelling inside it');
+	pg_assert_same(substr_count($group['sql'], '('), substr_count($group['sql'], ')'), 'balanced brackets');
+	pg_assert_same(substr_count($group['sql'], '?'), count($group['params']));
 
 	$where = pg_list_search_where(array('x'), $columns);
 	pg_assert_same(substr_count($where['sql'], '?'), count($where['params']));
@@ -353,7 +381,7 @@ function test_contact_list_filter_expiration_date()
 	contact_list_test_state(array('advanced_filters' => true, 'contact_groups' => array('3'), 'expiration_date' => '31.12.2026'));
 	$list = pg_contact_list_filter(array('role' => 0, 'id' => 1), 'default', array());
 	pg_assert_contains('(contacts.expiration_date = ?)', $list['where']);
-	pg_assert_same('2026-12-31', end($list['params']));
+	pg_assert_same(array('2026-12-31', '3'), array_slice($list['params'], -2), 'the date, then the group');
 
 	foreach (array('abc', '32/13/2026', '0000-00-31.12.2026') as $bad) {
 		contact_list_test_state(array('advanced_filters' => true, 'contact_groups' => array('3'), 'expiration_date' => $bad));

@@ -1094,8 +1094,8 @@ function pg_product_feed_xml_head($options = array())
     $seller = pg_product_feed_seller($options);
     $title = ($seller['name'] !== '') ? $seller['name'] : 'Products';
 
-    if ((trim($seller['url']) === '') && defined('URL_SCHEME') && defined('HOSTNAME_SETTING') && defined('PATH')) {
-        $seller['url'] = URL_SCHEME . HOSTNAME_SETTING . PATH;
+    if (trim($seller['url']) === '') {
+        $seller['url'] = pg_product_feed_seller_fallback()['seller_url'];
     }
 
     return '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
@@ -1602,13 +1602,27 @@ function pg_product_feed_settings_parse($json)
     return $settings;
 }
 
-// The options pg_product_feed_products() and pg_product_feed_render() take,
-// from the setup.
-function pg_product_feed_settings_options($settings)
+// Who the seller is where the setup names none: the organization's name
+// (General > Organization) and the site's address. The settings screen shows
+// them as the placeholders of the two boxes.
+function pg_product_feed_seller_fallback()
 {
     return array(
-        'seller_name'        => $settings['seller_name'],
-        'seller_url'         => $settings['seller_url'],
+        'seller_name' => defined('ORGANIZATION_NAME') ? trim((string) ORGANIZATION_NAME) : '',
+        'seller_url'  => (defined('URL_SCHEME') && defined('HOSTNAME_SETTING') && defined('PATH') && ((string) HOSTNAME_SETTING !== '')) ? URL_SCHEME . HOSTNAME_SETTING . PATH : '',
+    );
+}
+
+// The options pg_product_feed_products() and pg_product_feed_render() take,
+// from the setup. An empty seller name or website is $fallback's
+// (pg_product_feed_seller_fallback() when left out); what was typed wins.
+function pg_product_feed_settings_options($settings, $fallback = null)
+{
+    $fallback = is_array($fallback) ? $fallback : pg_product_feed_seller_fallback();
+
+    return array(
+        'seller_name'        => ($settings['seller_name'] !== '') ? $settings['seller_name'] : $fallback['seller_name'],
+        'seller_url'         => ($settings['seller_url'] !== '') ? $settings['seller_url'] : $fallback['seller_url'],
         'privacy_policy_url' => $settings['privacy_policy_url'],
         'terms_url'          => $settings['terms_url'],
         'default_brand'      => $settings['default_brand'],

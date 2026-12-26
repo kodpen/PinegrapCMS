@@ -23,12 +23,12 @@ Only `charged_currency` and `charged_rate`; no total, line, refund or modificati
 
 ## What happens to carts?
 - An open cart keeps no code: it is priced again when read (`market_cart.php`). A donation and an offer's line are converted by the catalogue's part.
-- A cart with a payment started (`transaction_id`, or an `iyzipay_3ds_state` row of the last day) gets the old code and rate, so the service's message finds the currency it was asked in. A message that comes before the job names that currency itself (`base-currency-move-in-flight.md`). If its visitor comes back instead, `pg_market_cart_sync()` empties the code and prices it again. A counter sale's cart is left out: nothing would empty it.
+- A cart with a payment started (`transaction_id` but for a PayPal Express token, or an `iyzipay_3ds_state` row of the last day) gets the old code and rate, so the service's message finds the currency it was asked in. A message that comes before the job names that currency itself (`base-currency-move-in-flight.md`). If its visitor comes back instead, `pg_market_cart_sync()` empties the code and prices it again. A counter sale's cart is left out: nothing would empty it.
 - A market's cart gets today's rate, as the checkout seals it.
 
 ## What is read while the job runs?
 - The newest orders are written first. Until an order is reached, SQL sums (`pg_order_base_sql()`) count its old figure as the new base, as every sum did after a change before; a report is right once the Site Log says the move is complete.
-- A row that carries `id`, `status` and `order_date` is read as the job will leave it (`pg_order_in_move()` in `pg_order_amount_currency()`, `pg_order_base_amount()`, `pg_order_card_rate()`): a refund, View Order and the API answer in the old base at once. A reader that selects `charged_currency` alone does not.
+- A row that carries `id`, `status` and `order_date` is read as the job will leave it (`pg_order_in_move()` in `pg_order_amount_currency()`, `pg_order_base_amount()`, `pg_order_card_rate()`): a refund, View Order and the API answer in the old base at once. `pg_order_kept_in()` reads it so too (designed Order View, printed summary). A reader that selects `charged_currency` alone does not.
 - The older marketplace fill (`order-charged-currency.md`) waits for the move.
 
 ## What does the next part find?

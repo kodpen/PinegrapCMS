@@ -425,7 +425,7 @@ function ws_step_agent_ask($step, $owner, $action, $routed)
     // Cut once the typed mentions are tags, as ws_message_send() keeps them.
     $body = ws_step_agent_fit(ws_mentions_typed_channel(ws_tokens_normalise(
         ws_step_agent_message($agent['handle'], (string) $action['prompt'], PHP_INT_MAX)), $channel), WS_MESSAGE_MAX);
-    $sent = ws_message_send($owner, $channel, $body, array('app_id' => 0));
+    $sent = ws_message_send($owner, $channel, $body, array('app_id' => 0, 'unattended' => true));
 
     if (!$sent['ok']) {
         $fail(lang(array('string' => 'Could not write in #{var:1}: {var:2}', 'vars' => array($channel['name'], $sent['error']))));

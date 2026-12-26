@@ -1,6 +1,7 @@
 ---
 name: shipping-method-rename-warning
-description: Edit Shipping Method, Display Name: changed on a method orders already use, a line says old orders and their papers show the new name too and a new carrier gets a method of its own (#20756)
+description: A shipping method orders already use gets another name: the line on Edit Shipping Method, and the same words in the quick edit, the API and the change card (#20756)
+module: shipping_method_rename
 ---
 
 ## Why does an old order show a shipping method's new name?
@@ -18,9 +19,16 @@ description: Edit Shipping Method, Display Name: changed on a method orders alre
 - Asked once, when the screen opens. `ship_tos` has no index on `shipping_method_id`; Architect (2026-12-25): none is added, the screen is opened seldom.
 - Measured (2026-12-25, MariaDB 10.11, 1,000,000 addresses and orders, no index): 2 ms for a method in use, 0.4 s for one nobody ordered with (the whole table is read), 0.8 s for one that stands in 10,000 carts only.
 
-## Where else can a method be renamed, with no such line?
-- The quick edit's Name on All Shipping Methods, `POST` or `PATCH /store/shipping-methods/{id}` and its MCP tool, the assistant's change card of the kind `shipping_method`.
+## What do the other doors say?
+- Every door gives the one sentence of `pg_shipping_method_renamed_text()` (`includes/fn/shipping_method_rename.php`), after `pg_shipping_method_has_orders()`; the save goes through in every case. The same name asks the database nothing.
+- Quick edit, All Shipping Methods: the answer to a changed Name carries it as a toast (`notice_html`). The list never asks while it is drawn.
+- `POST` or `PATCH /store/shipping-methods/{id}` and its MCP tool: `warnings`, a list that is empty when there is nothing to say; a dry run too (`api_answer_warnings()`, `StoreShippingMethodUpdated`).
+- The Workspace's change card of the kind `shipping_method`: its warning line while it waits, for who may read its values, and the question of Apply. After it, the writer's `notice`: the applied answer, the decision, the record drawer's quick edit, an Undo and a scheduled change say it.
+- A waiting card asks each time it is drawn: 0.4 to 0.8 s at a million addresses for a method nobody ordered with (above).
 
-Tests: `tests/shipping_method_rename_note_test.php`.
+## Which doors are left out?
+- A create, a delete, a zone's or a rate's change: no name moves. A translation leaves the stored name as it is; the renamed company's list only links to the method's screen; no import and no bulk change writes a method.
 
-Related: docs/memory/ui/shipping-method-shared-form.md, docs/memory/commerce/papers-a-year-later-hunt.md
+Tests: `tests/shipping_method_rename_note_test.php`, `tests/shipping_method_rename_doors_test.php`.
+
+Related: docs/memory/ui/shipping-method-shared-form.md, docs/memory/ui/list-table-quick-edit-shipping-methods.md, docs/memory/api/api-store-shipping-method-writes.md, docs/memory/commerce/papers-a-year-later-hunt.md
