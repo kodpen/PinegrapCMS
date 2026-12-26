@@ -43,7 +43,7 @@ function ws_canvas_look($row, &$state, $message, $doc, $version, $drawn, $asker,
     $state['drawn_now'][(int) $message['file_id']] = (int) $version;
     // Its words go to the model as text of this request: the asker's right
     // to the message is asked now, and again when the picture is read.
-    $can = $drawn && $sees && ws_ai_image_can_open($asker, $picture);
+    $can = $drawn && $sees && ws_ai_image_can_open($asker, $picture, (int) (ws_report_ai_request_channel($row)['id'] ?? 0));
     $look = ws_look_take($row, $state, 'canvas:' . (int) $message['file_id'], 'canvas', (int) $version, ws_canvas_check($doc, 'ws_canvas_check_server_measure'), $can,
         $before ? function () use ($before) {
             return ws_canvas_check($before, 'ws_canvas_check_server_measure');

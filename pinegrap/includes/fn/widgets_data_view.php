@@ -15,7 +15,7 @@
  * @license     Proprietary, see license-editors.txt
  */
 
-// A module of functions.php: widgets_data_view.
+// Loaded by pg_widget_load('data_view') (includes/fn/widget_load.php).
 //
 // Who views: the signed-in account, or in an editor's Preview the visitor
 // it is drawn as (pg_preview_as_viewer()); staff (a Manager or above, and

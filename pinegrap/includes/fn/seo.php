@@ -3855,9 +3855,11 @@ function pg_product_jsonld_description($product)
  * @param array      $file_names   the picture first, then the gallery
  * @param array|null $public_names
  * @param string     $base_url     scheme, host and site path, ending in "/"
+ * @param array      $texts        pg_product_picture_key() => alt text: a picture with
+ *                                 one is an ImageObject with the text as its caption
  * @return string|array
  */
-function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
+function pg_product_jsonld_image_value($file_names, $public_names, $base_url, $texts = array())
 {
     $open = ($public_names === null) ? null : array_flip(array_map('strval', (array) $public_names));
     $urls = array();
@@ -3874,8 +3876,9 @@ function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
             $url = pg_normalize_url_slashes(pg_product_picture_url($file_name, $base_url));
         }
 
-        if (($url !== '') && !in_array($url, $urls, true)) {
-            $urls[] = $url;
+        if (($url !== '') && !isset($urls[$url])) {
+            $text = $texts ? (string) ($texts[pg_product_picture_key($file_name)] ?? '') : '';
+            $urls[$url] = ($text === '') ? $url : array('@type' => 'ImageObject', 'url' => $url, 'caption' => $text);
         }
     }
 
@@ -3883,7 +3886,9 @@ function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
         return '';
     }
 
-    return (count($urls) === 1) ? $urls[0] : $urls;
+    $urls = array_values($urls);
+
+    return ((count($urls) === 1) && is_string($urls[0])) ? $urls[0] : $urls;
 }
 
 /**
@@ -3921,7 +3926,8 @@ function pg_product_jsonld_images($product_id, $image_name)
         }
     }
 
-    return pg_product_jsonld_image_value($names, $public, URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/'));
+    return pg_product_jsonld_image_value($names, $public, URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/'),
+        pg_shop_picture_texts(array($product_id))[(int) $product_id] ?? array());
 }
 
 /**
@@ -6429,88 +6435,84 @@ function pg_tag_cloud_insert_rows($table, $columns, $rows)
         $result = db_q($query, $values) or output_error(lang('Query failed.'));
     }
 }
+/**
+ * The product groups the tag cloud of a search results page over a product
+ * group is made from. A page set to a variant set gives what the set holds;
+ * one set to a group that is gone gives nothing, also when groups are still
+ * stored under it. 0, the page's setting for all product groups, is the whole
+ * shop. A list may be empty: whoever reads by it makes no read then.
+ *
+ * @param int|string $product_group_id
+ * @return array sets (the variant sets, whose own keywords count) and
+ *               holders (the groups whose products count), lists of ids
+ */
+function pg_tag_cloud_groups($product_group_id)
+{
+    $product_group_id = (int) $product_group_id;
+    $there = ($product_group_id === 0);
+    $sets = array();
+    $holders = array();
+
+    foreach (get_product_groups_in_product_group_tree($product_group_id) as $product_group) {
+        $id = (int) $product_group['id'];
+
+        if ($id === $product_group_id) {
+            $there = true;
+        }
+
+        if ($product_group['display_type'] == 'select') {
+            $sets[$id] = $id;
+        }
+
+        if (($product_group['display_type'] == 'browse') || ($id === $product_group_id)) {
+            $holders[$id] = $id;
+        }
+    }
+
+    return $there
+        ? array('sets' => array_values($sets), 'holders' => array_values($holders))
+        : array('sets' => array(), 'holders' => array());
+}
 function update_tag_cloud_keywords_for_search_results_page_product_group($page_id, $new_search_results_product_group_id)
 {
-    $product_groups = array();
-    // get all product groups within the scope of the product group id
-    $product_groups = get_product_groups_in_product_group_tree($new_search_results_product_group_id);
-    $where = '';
-    // loop through product groups to build sql where statment
-    foreach ($product_groups as $product_group) {
-        // if where isn't blank, then add or
-        if ($where != '') {
-            $where .= ' OR ';
-        }
-        $where .= "(id = '" . escape($product_group['id']) . "')";
-    }
-    if ($where != '') {
-        $where = '(' . $where . ') AND ';
-    }
+    $groups = pg_tag_cloud_groups($new_search_results_product_group_id);
     $items = array();
-    // get product group data from the database
-    $query = "SELECT 
 
-            product_groups.id,
-
-            product_groups.name,
-
-            product_groups.keywords,
-
-            product_groups.display_type
-
-        FROM product_groups
-
-        WHERE $where(display_type = 'select')";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-    while ($row = mysqli_fetch_assoc($result)) {
-        $items[] = array(
-            'type' => 'product_group',
-            'display_type' => 'display_type',
-            'id' => $row['id'],
-            'name' => $row['name'],
-            'keywords' => $row['keywords']
-        );
-    }
-    $where = '';
-    // loop through product groups to build sql where statment
-    foreach ($product_groups as $product_group) {
-        // if the product group's display type is set to browse, then add this product group id to the where statement
-        if ($product_group['display_type'] == 'browse') {
-            // if where isn't blank, then add or
-            if ($where != '') {
-                $where .= ' OR ';
-            }
-            $where .= "(products_groups_xref.product_group = '" . escape($product_group['id']) . "')";
+    if ($groups['sets']) {
+        $query = "SELECT id, keywords FROM product_groups WHERE (id IN (" . implode(',', $groups['sets']) . ")) AND (display_type = 'select')";
+        $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+        while ($row = mysqli_fetch_assoc($result)) {
+            $items[] = array(
+                'type' => 'product_group',
+                'id' => $row['id'],
+                'keywords' => $row['keywords']
+            );
         }
     }
-    if ($where != '') {
-        $where = 'WHERE (' . $where . ')';
-    }
-    // get product data from the database
-    $query = "SELECT 
 
-            products.id,
+    if ($groups['holders']) {
+        $query = "SELECT
 
-            products.name,
+                products.id,
 
-            products.keywords,
+                products.keywords,
 
-            products.enabled
+                products.enabled
 
-        FROM products_groups_xref
+            FROM products_groups_xref
 
-        LEFT JOIN products ON products.id = products_groups_xref.product
+            LEFT JOIN products ON products.id = products_groups_xref.product
 
-        $where";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-    while ($row = mysqli_fetch_assoc($result)) {
-        $items[] = array(
-            'type' => 'product',
-            'id' => $row['id'],
-            'name' => $row['name'],
-            'keywords' => $row['keywords'],
-            'enabled' => $row['enabled']
-        );
+            WHERE products_groups_xref.product_group IN (" . implode(',', $groups['holders']) . ")";
+        $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
+        while ($row = mysqli_fetch_assoc($result)) {
+            $items[] = array(
+                'type' => 'product',
+                'id' => $row['id'],
+                'keywords' => $row['keywords'],
+                'enabled' => $row['enabled']
+            );
+        }
     }
     // the keywords stored for each item: type and id => list of keywords.
     // Listed per item, as every item is held against its own rows only.
@@ -6537,7 +6539,7 @@ function update_tag_cloud_keywords_for_search_results_page_product_group($page_i
         // trim the keywords and remove duplicates
         $item_keywords = array_unique(array_map('trim', explode(',', (string) $item['keywords'])));
         // A disabled product offers no keywords; its xref row below stays, so
-        // turning it back on brings its keywords back (pg_pb_sync_tag_cloud_keywords()).
+        // turning it back on brings its keywords back (pg_tag_cloud_follow_products()).
         if (($item['type'] == 'product') && ((string) $item['enabled'] !== '1')) {
             $item_keywords = array();
         }

@@ -892,7 +892,7 @@ function ws_assist_record_reader($viewer, $job, $edit)
             foreach ((array) ($line['values']['ids'] ?? array()) as $id) {
                 $row = ws_memory_row((int) $id);
 
-                if ($row && ws_memory_can_read($viewer, $row)) {
+                if ($row && (ws_memory_kind($row) !== 'person') && ws_memory_can_read($viewer, $row)) {
                     $memory[(int) $id] = ws_assist_notes_read_title($row);
                 }
             }

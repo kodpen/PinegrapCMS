@@ -962,11 +962,12 @@ function pg_shipment_label_create_refusal($ready, $order, $active, $driver, $ret
  *               asked_before from pg_shipment_label_asked_refusal(),
  *               or refunded_before_sending),
  *               ship_to (with method_carrier), order, driver, uncollected
- *               (minor units the label goes without collecting, 0 for none)
+ *               (minor units the label goes without collecting, 0 for none),
+ *               pack_id (the pack an outbound label is for, 0 for none)
  */
 function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = '', $confirm_no_collection = false, $confirm_refunded = false, $confirm_unclear = false)
 {
-    $out = array('ok' => false, 'code' => '', 'error' => '', 'ship_to' => null, 'order' => null, 'driver' => '', 'uncollected' => 0);
+    $out = array('ok' => false, 'code' => '', 'error' => '', 'ship_to' => null, 'order' => null, 'driver' => '', 'uncollected' => 0, 'pack_id' => 0);
     $ready = pg_shipment_labels_ready();
     $ship_to = null;
     $order = null;
@@ -974,6 +975,7 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
     $driver = '';
     $marketplace_name = '';
     $carried_name = '';
+    $pack = array('id' => 0, 'status' => null, 'free' => false);
 
     if ($ready) {
         // The link columns come with the 11.0.177 step; files land first.
@@ -1001,6 +1003,12 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
             "SELECT COUNT(*) FROM shipment_labels
             WHERE (ship_to_id = '" . (int) $ship_to['id'] . "') AND (state = 'active') AND (is_return = '" . ($return ? 1 : 0) . "') AND NOT " . pg_shipment_label_returned_sql()
             . (pg_shipment_labels_link_returns() ? " AND (order_return_id = '0')" : ""));
+
+        // A label is one parcel's: that of another does not stand in its way.
+        if (!$return) {
+            $pack = pg_shipment_label_pack((int) $ship_to['id'], pg_shipment_label_pack_required());
+            $active = $pack['free'] ? 0 : $active;
+        }
 
         $carrier = pg_shipment_label_carrier(isset($ship_to['method_carrier']) ? $ship_to['method_carrier'] : '', $ship_to['shipping_method_code']);
         $method_driver = isset($ship_to['method_label_driver']) ? $ship_to['method_label_driver'] : '';
@@ -1034,7 +1042,7 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
 
     // Asked last, so an address no service would label is still told so.
     if (($refusal['code'] === '') && !$proof_lines && !$return && pg_shipment_label_pack_required()) {
-        $refusal = pg_shipment_label_pack_refusal(true, pg_shipment_label_pack_status((int) $ship_to['id']));
+        $refusal = pg_shipment_label_pack_refusal(true, $pack['status']);
     }
 
     // Asked after every other refusal, so a confirmation is never asked for
@@ -1071,6 +1079,7 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
         $out['ship_to'] = $ship_to;
         $out['order'] = $order;
         $out['driver'] = $driver;
+        $out['pack_id'] = $return ? 0 : $pack['id'];
     }
 
     return $out;
@@ -1117,16 +1126,93 @@ function pg_shipment_label_pack_required()
 }
 
 /**
- * The order_packs status of an address, null when it has no pack row.
+ * The pack an address's next outbound label is for (pg_pack_label_pack()).
+ *
+ * @param int  $ship_to_id
+ * @param bool $required pg_shipment_label_pack_required(): goods that wait for
+ *                       a pack are then told so, not that a label exists
+ * @return array id (0 for none), status (order_packs.status, null without a
+ *               pack), free (the labels the address has are on other parcels)
+ */
+function pg_shipment_label_pack($ship_to_id, $required = false)
+{
+    $out = array('id' => 0, 'status' => null, 'free' => false);
+
+    if (!pg_schema_has('order_packs', 'parcel_no') || !pg_schema_has('shipment_labels', 'pack_id')) {
+        return $out;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+    $ship_to_id = (int) $ship_to_id;
+    $packs = pg_pack_rows(array($ship_to_id))[$ship_to_id] ?? array();
+
+    if (!$packs) {
+        return $out;
+    }
+
+    // Where the first label collects the money, or a marketplace takes the
+    // package whole, the address has one label whatever its packs say.
+    if (!pg_pack_parts_allowed($ship_to_id)) {
+        $pack = end($packs);
+
+        return array('id' => (int) $pack['id'], 'status' => $pack['status']) + $out;
+    }
+
+    $labels = (array) db_items("SELECT pack_id, created_at FROM shipment_labels
+        WHERE (ship_to_id = '" . $ship_to_id . "') AND (state = 'active') AND (is_return = '0') AND NOT " . pg_shipment_label_returned_sql() . "
+        ORDER BY id");
+    $pack = pg_pack_label_pack($packs, $labels);
+
+    if ($pack) {
+        return array('id' => (int) $pack['id'], 'status' => $pack['status'], 'free' => true);
+    }
+
+    // The rest is in and nobody packed it yet.
+    if ($required && pg_pack_rows_rest($packs) && ((pg_pack_rest(array($ship_to_id))[$ship_to_id]['here'] ?? 0) > 0)) {
+        return array('free' => true) + $out;
+    }
+
+    return array('status' => end($packs)['status']) + $out;
+}
+
+/**
+ * Whether an address that has a label can be given one for another parcel.
  *
  * @param int $ship_to_id
- * @return int|null
+ * @return bool
  */
-function pg_shipment_label_pack_status($ship_to_id)
+function pg_shipment_label_another($ship_to_id)
 {
-    $row = db_item("SELECT status FROM order_packs WHERE ship_to_id = '" . (int) $ship_to_id . "'");
+    $pack = pg_shipment_label_pack($ship_to_id);
 
-    return $row ? (int) $row['status'] : null;
+    return $pack['free'] && (pg_shipment_label_pack_refusal(pg_shipment_label_pack_required(), $pack['status'])['code'] === '');
+}
+
+/**
+ * A label's lines with what the pack it is for counted, where its address
+ * leaves in several parcels; null for any other address, and for a pack that
+ * is not packed.
+ *
+ * @param int   $ship_to_id
+ * @param int   $pack_id
+ * @param array $lines line id => units (pg_pack_address_units()'s lines)
+ * @return array|null
+ */
+function pg_shipment_label_pack_lines($ship_to_id, $pack_id, array $lines)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
+    $counted = ((int) $pack_id > 0) ? (pg_pack_parcels($ship_to_id)['packs'][(int) $pack_id] ?? null) : null;
+
+    if ($counted === null) {
+        return null;
+    }
+
+    foreach ($lines as $id => $line) {
+        $lines[$id]['want'] = (int) ($counted[$id] ?? 0);
+    }
+
+    return $lines;
 }
 
 /**
@@ -1135,7 +1221,7 @@ function pg_shipment_label_pack_status($ship_to_id)
  * open, or short. Pure.
  *
  * @param bool     $required pg_shipment_label_pack_required()
- * @param int|null $status   pg_shipment_label_pack_status()
+ * @param int|null $status   pg_shipment_label_pack()'s
  * @return array code (not_packed, '' when nothing refuses), error
  */
 function pg_shipment_label_pack_refusal($required, $status)
@@ -1273,9 +1359,9 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
     // customer has.
     if (!$return) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
-        $items = pg_shipment_label_items_to_send($items, pg_units_parcel_label_lines(
-            pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']]['lines'] ?? array(),
-            pg_units_parcel_short($ship_to['id'])));
+        $lines = pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']]['lines'] ?? array();
+        $items = pg_shipment_label_items_to_send($items, pg_shipment_label_pack_lines($ship_to['id'], $check['pack_id'], $lines)
+            ?? pg_units_parcel_label_lines($lines, pg_units_parcel_short($ship_to['id'])));
     }
 
     $ship_to['total'] = 0;
@@ -1299,7 +1385,7 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
     // person confirmed goes without collection.
     $shipment['collect'] = ($check['uncollected'] > 0) ? 0 : pg_shipment_label_collect_for((int) $order['id'], (int) $ship_to['id'], $return);
 
-    $result = pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, $return);
+    $result = pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, $return, 0, $check['pack_id']);
     $result['uncollected'] = 0;
     $result['uncollected_text'] = '';
 
@@ -1466,6 +1552,7 @@ function pg_shipment_label_asked_looked($ship_to_id, $return)
  * @param int    $user_id
  * @param bool   $return
  * @param int    $order_return_id the return request, 0 for the order screen
+ * @param int    $pack_id  the pack the label is for, 0 for none
  * @return array ok, error, code (not_recorded: the service was not asked;
  *               not_filled: it made the label and the row does not say so;
  *               '' for its own answer), unclear (the service did not say),
@@ -1473,10 +1560,11 @@ function pg_shipment_label_asked_looked($ship_to_id, $return)
  *               collect (minor units collected on delivery, 0 for none),
  *               collect_text (that amount written with its currency)
  */
-function pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, $return = false, $order_return_id = 0)
+function pg_shipment_label_open($driver, $order, $ship_to, $shipment, $user_id, $return = false, $order_return_id = 0, $pack_id = 0)
 {
     $out = array('ok' => false, 'error' => '', 'code' => '', 'unclear' => false, 'id' => 0, 'number' => '', 'row' => array(), 'carrier' => '', 'collect' => 0, 'collect_text' => '');
-    $asked_id = pg_shipment_label_ask(pg_shipment_label_asked_values($order['id'], $ship_to['id'], $driver, $user_id, time(), $return, $order_return_id, bin2hex(random_bytes(8))));
+    $asked_id = pg_shipment_label_ask(pg_shipment_label_asked_values($order['id'], $ship_to['id'], $driver, $user_id, time(), $return, $order_return_id, bin2hex(random_bytes(8)))
+        + (((int) $pack_id > 0) ? array('pack_id' => (int) $pack_id) : array()));
 
     if ($asked_id === 0) {
         $out['code'] = 'not_recorded';

@@ -1,0 +1,107 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - what can be done to an order now and why not, for an assistant
+ * that is to propose the steps in their order: the status it may take, the
+ * shipping, and where each ERP document stands (erp_order_flow_state()), as
+ * the order's own screen decides them and with the rights of the person who
+ * asked.
+ *
+ * Loaded with require_once where an assistant reads an order.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * @param array    $asker    ws_change_viewer_for_id()
+ * @param int      $order_id
+ * @param string[] $scopes   the permissions of the application that reads:
+ *                           the documents need erp:read
+ * @return array status (now, may_become), ship (possible, why_not), and
+ *               documents for whoever may use the ERP: step, state, can
+ *               (what may be done now), why_not. No amount and no name of
+ *               its own; empty for no such order or no right to orders
+ */
+function ws_change_order_now($asker, $order_id, $scopes)
+{
+    $order = !empty($asker['ecommerce']) ? db_item("SELECT id, status FROM orders WHERE id = '" . (int) $order_id . "'") : null;
+
+    if (!is_array($order)) {
+        return array();
+    }
+
+    $status = (string) $order['status'];
+    $may = array_values(array_filter(array('complete', 'exported', 'cancelled'), function ($to) use ($status) {
+        return !in_array(pg_order_status_move($status, $to), array('none', 'refuse'), true);
+    }));
+
+    $addresses = ws_order_ship_addresses((int) $order_id);
+    ws_order_ship_load();
+    $open = 0;
+
+    foreach ($addresses as $address) {
+        $open += !empty(pg_order_ship_mark_read((int) $order_id, (int) $address['id'])['offered']) ? 1 : 0;
+    }
+
+    $why = ws_order_ship_refusal($status, $addresses, (count($addresses) > 1) ? array('address_id' => (int) $addresses[0]['id']) : array(), date('Y-m-d'));
+
+    if (($why === '') && ($open === 0)) {
+        $why = lang('Nothing of this order is left to be marked as shipped.');
+    }
+
+    $out = array(
+        'status' => array('now' => $status, 'may_become' => $may),
+        'ship'   => array('possible' => ($why === '')) + (($why !== '') ? array('why_not' => $why) : array('addresses_left' => $open)),
+    );
+
+    if (empty($asker['erp']) || !in_array('erp:read', (array) $scopes, true) || !defined('ERP_ENABLED') || !ERP_ENABLED || !pg_schema_has('orders', 'erp_invoice_id')) {
+        return $out;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+    $state = erp_order_flow_state((int) $order_id);
+
+    // Whoever only reads the ERP is offered nothing to do.
+    $readonly = (ws_change_erp_readonly_refusal($asker, 'erp_account') !== '');
+
+    foreach ((array) ($state['steps'] ?? array()) as $key => $step) {
+        $action = $readonly ? '' : (string) ($step['action'] ?? '');
+        $words = erp_order_flow_actions()[(string) strtok($action, ':')] ?? array('');
+        $out['documents'][] = array('step' => (string) $key, 'label' => (string) $step['label'], 'state' => (string) $step['state'])
+            + (($action !== '') ? array('can' => (string) $words[0]) : array())
+            + ((trim((string) $step['reason']) !== '') ? array('why_not' => trim((string) $step['reason'])) : array());
+    }
+
+    return $out;
+}
+
+/**
+ * An order as ws_ai_record_present() reads it, with what can be done to it
+ * now beside its fields; every other record as it was read.
+ *
+ * @param array    $present
+ * @param array    $asker
+ * @param string   $type
+ * @param int      $id
+ * @param string[] $scopes as ws_change_order_now()
+ * @return array
+ */
+function ws_change_order_now_added($present, $asker, $type, $id, $scopes)
+{
+    if (((string) $type !== 'order') || isset($present['error'])) {
+        return $present;
+    }
+
+    $now = ws_change_order_now($asker, (int) $id, $scopes);
+
+    return $now ? $present + array('can_now' => $now) : $present;
+}

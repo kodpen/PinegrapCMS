@@ -310,7 +310,7 @@ function erp_document_in_base($document, $carried = null)
 
     $rate = (float) ($document['exchange_rate'] ?? 1);
 
-    if (($rate <= 0) || (erp_rate_text($rate) === erp_rate_text(1))) {
+    if (($rate <= 0) || ($rate === 1.0) || (erp_rate_text($rate) === erp_rate_text(1))) {
         return true;
     }
 

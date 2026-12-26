@@ -43,7 +43,8 @@ function api_commission_select() {
 			recurring_commission_profiles.product_short_description,
 			contacts.id AS affiliate_contact_id, contacts.affiliate_name,
 			created_user.user_username AS created_username,
-			last_modified_user.user_username AS last_modified_username
+			last_modified_user.user_username AS last_modified_username"
+			. pg_commission_order_follows_sql(pg_schema_has('orders', 'follows_order_id') && pg_schema_has('orders', 'follows_kind')) . "
 		FROM commissions
 		" . pg_commission_affiliate_join('commissions.affiliate_code') . "
 		LEFT JOIN orders ON orders.id = commissions.order_id
@@ -103,6 +104,8 @@ function api_commission_present($row) {
 		'affiliate_contact_id' => ($affiliate_id > 0) ? $affiliate_id : null,
 		'order_id'             => ((int)$row['order_id'] > 0) ? (int)$row['order_id'] : null,
 		'order_number'         => ($order_number !== '') ? $order_number : null,
+		// The order an exchange order was made for; null for any other order.
+		'exchange_for_order_number' => ((string)($row['exchanged_order_number'] ?? '') !== '') ? (string)$row['exchanged_order_number'] : null,
 		// Written from a recurring commission profile, once a period, rather
 		// than for the order itself.
 		'recurring'            => ($profile_id > 0),
@@ -133,6 +136,7 @@ function api_commission_schema() {
 		'affiliate_contact_id' => 'integer?',
 		'order_id'             => 'integer?',
 		'order_number'         => 'string?',
+		'exchange_for_order_number' => 'string?',
 		'recurring'            => 'boolean',
 		'recurring_profile_id' => 'integer?',
 		'period'               => 'string?',

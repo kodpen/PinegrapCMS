@@ -765,8 +765,9 @@ function pg_shipping_sent_left_out($items, $missing)
 }
 
 /**
- * What pg_shipping_sent_items() asks of an address's pack, or null when the
- * address was never packed on the Pack screen.
+ * What pg_shipping_sent_items() asks of an address's pack, the one not packed
+ * yet or else the last, or null when the address was never packed on the Pack
+ * screen.
  *
  * @param  int $ship_to_id
  * @return array|null short (closed short and not opened again), short_at,
@@ -780,13 +781,16 @@ function pg_shipping_sent_pack($ship_to_id)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
-    $row = db_item("SELECT status, short_at, scanned, missing FROM order_packs WHERE ship_to_id = '" . (int) $ship_to_id . "'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
+    $packs = pg_pack_rows(array($ship_to_id))[(int) $ship_to_id] ?? array();
+    $row = pg_pack_rows_unfinished($packs) ?: end($packs);
 
-    if (!is_array($row) || !$row) {
+    if (!$row) {
         return null;
     }
 
-    $missing = pg_pack_missing_decode($row['missing']);
+    // What a packed one left for a further parcel is not missing from it.
+    $missing = ($row['status'] === PG_PACK_PACKED) ? array() : pg_pack_missing_decode($row['missing']);
 
     if ($missing) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
@@ -1003,12 +1007,14 @@ function pg_shipping_import_request($recipient, $entries, $items, $notify, $toda
  *                                shipped_quantity, show_shipped_quantity
  * @param  int        $ship_to_id
  * @param  array|null $pack       pg_shipping_sent_pack()
+ * @param  array|null $units      the order's lines (pg_orders_units_to_send()),
+ *                                for a screen that read them; null reads now
  * @return array the rows as pg_shipping_mark_items() takes them
  */
-function pg_shipping_mark_lines(array $items, $ship_to_id, $pack)
+function pg_shipping_mark_lines(array $items, $ship_to_id, $pack, $units = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
-    $items = pg_units_held_lines(pg_pack_items_refunded($items, $ship_to_id), $ship_to_id);
+    $items = pg_units_held_lines(pg_pack_items_refunded($items, $ship_to_id, $units), $ship_to_id, $units);
 
     return ($pack && $pack['short']) ? pg_shipping_sent_lines_parts($items) : $items;
 }

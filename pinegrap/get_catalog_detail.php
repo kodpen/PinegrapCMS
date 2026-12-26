@@ -128,6 +128,12 @@ function get_catalog_detail($properties) {
     $item_pictures = pg_shop_item_pictures($row['image_name'], pg_shop_gallery($item['id'], $item_is_product), $item_is_product);
     $item['image_name'] = $row['image_name'] = $item_pictures['image_name'];
 
+    if ($item_is_product) {
+        pg_shop_pictures_note(array($item['id']), $row);
+    }
+
+    $item_picture_texts = $item_is_product ? pg_shop_picture_texts(array($item['id'])) : array();
+
     // The code with its picture loop (^^image_loop_start^^ ... ^^image_url^^
     // ... ^^image_loop_end^^), once for each picture, or as it is without one.
     $item_picture_addresses = array();
@@ -136,7 +142,7 @@ function get_catalog_detail($properties) {
         $item_picture_addresses[] = pg_product_picture_url($item_picture, PATH);
     }
 
-    $item['code'] = pg_shop_code_with_pictures($row['code'], $item_picture_addresses, $item['short_description']);
+    $item['code'] = pg_shop_code_with_pictures($row['code'], $item_picture_addresses, $item['short_description'], $item_picture_texts[(int) $item['id']] ?? array());
 
 
 
@@ -323,6 +329,12 @@ function get_catalog_detail($properties) {
     $products = pg_preorder_label_rows($products);
     $preorder_label = ($item['type'] == 'product') ? $products[0]['preorder_label'] : '';
 
+    // customer_quantity_label: the most one customer can buy over all of
+    // their orders, or ''. A group's is its products', as above.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+    $products = pg_customer_quantity_label_rows($products, pg_customer_quantity_labels(array_column($products, 'id')));
+    $customer_quantity_label = ($item['type'] == 'product') ? $products[0]['customer_quantity_label'] : '';
+
     // Get the price or price range for output.
     $price_info = get_price_info(array(
         'item' => $item,
@@ -435,6 +447,7 @@ function get_catalog_detail($properties) {
         }
 
         $output_price .= pg_preorder_note_html($preorder_label, !empty($item['attributes']));
+        $output_price .= pg_customer_quantity_note_html($customer_quantity_label, !empty($item['attributes']));
         
         $output_form = '';
         $output_init_product_attributes = '';
@@ -527,7 +540,9 @@ function get_catalog_detail($properties) {
                             $product_for_js['name'] = $product['name'];
                             $product_for_js['short_description'] = $product['short_description'];
                             $product_for_js['preorder_label'] = $product['preorder_label'];
+                            $product_for_js['customer_quantity_label'] = $product['customer_quantity_label'];
                             $product_for_js['image_name'] = pg_file_script_name($product['image_name']);
+                            $product_for_js += pg_shop_picture_text_field($product['id'], $product['image_name']);
                             $product_for_js['price'] = $product['price'];
                             $product_for_js['selection_type'] = $product['selection_type'];
                             $product_for_js['attributes'] = array();
@@ -992,6 +1007,8 @@ function get_catalog_detail($properties) {
             ' . get_update_currency_form();
         
         $form->remove();
+
+        $output = pg_shop_html_with_texts($output, $item_is_product ? array($item['id']) : null);
         
         if (pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');
@@ -1102,7 +1119,9 @@ function get_catalog_detail($properties) {
                             $product_for_js['name'] = $product['name'];
                             $product_for_js['short_description'] = $product['short_description'];
                             $product_for_js['preorder_label'] = $product['preorder_label'];
+                            $product_for_js['customer_quantity_label'] = $product['customer_quantity_label'];
                             $product_for_js['image_name'] = pg_file_script_name($product['image_name']);
+                            $product_for_js += pg_shop_picture_text_field($product['id'], $product['image_name']);
                             $product_for_js['price'] = $product['price'];
                             $product_for_js['selection_type'] = $product['selection_type'];
                             $product_for_js['attributes'] = array();
@@ -1579,6 +1598,7 @@ function get_catalog_detail($properties) {
             'reference_price' => $reference_price,
             'reference_price_info' => $reference_price_info,
             'preorder_label' => $preorder_label,
+            'customer_quantity_label' => $customer_quantity_label,
             'price' => $price,
             'price_range' => $price_range,
             'products' => $products,
@@ -1608,6 +1628,10 @@ function get_catalog_detail($properties) {
         $content = $form->prepare($content);
 
         $form->remove();
+
+        if ($item_picture_texts) {
+            $content = pg_shop_html_with_texts($content, array($item['id']));
+        }
 
         if (pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_VIEW)) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_view_shop.php');

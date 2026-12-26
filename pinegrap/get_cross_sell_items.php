@@ -369,6 +369,10 @@ function get_cross_sell_items($request) {
 
     foreach ($items as $key => $item) {
         $items[$key]['image_url'] = pg_product_picture_url($item['image_name'], PATH);
+
+        if (($item['type'] ?? '') === 'product') {
+            $items[$key] += pg_shop_picture_text_field($item['id'], $item['image_name']);
+        }
     }
 
     return array(

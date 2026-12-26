@@ -479,6 +479,7 @@
 - privacy-erase-after-information-answer.md: A live download link not yet used holds a person's erasure (owner, poll 48, #13111): status link of pg_privacy_erase(), what frees it, the two screens' warning, the passive contacts skip [decision: here]
 - privacy-erasure-as-deletion.md: Erasing a person's data removes what deleting the account removes: the account step runs the deletion's own list, and a test compares the two functions [decision: decisions-made-product-394.md]
 - privacy-erasure-can-be-finished.md: Finishing a personal data erasure (#21068): sections run on their own, "Finish the erasure", the last mark, state in config_text, the answer, audit lines, retention rules
+- privacy-erasure-kept-list.md: What a continued personal data erasure finds its records by: the ids written down when it began, the lists nothing else finds again, the Fediverse account, the order in which a comment goes
 - privacy-erasure-requests-answered-together.md: A person's open erasure requests do not hold each other (architect, #13566): "Erase and send" on one erases once and closes the others as erased with the same answer [decision: decisions-made-product-142.md]
 - privacy-erasure-shared-row.md: An erasure and a row two records list: the row stays with the record that keeps it, its link to the person is cut, and "Where the name may still stand" lists it
 - privacy-gift-recipients.md: Personal data erasure and export: other people's orders whose recipient has the person's name with their phone number or full address; how they are matched, ticked and what an erasure replaces on them [decision: decisions-made-product-381.md]
@@ -652,3 +653,5 @@
 - web-address-rule.md: Short link destination and auto dialog URL share pg_web_address_problem() on save; pg_address_opens_as_web() and its JS twin guard a stored address where it is printed
 - webauthn-parse-hunt.md: Bug hunt area webauthn-parse (2026-12-08): the passkey verifier in includes/webauthn/ read for CBOR, COSE keys, flags, counter, client data, signatures and hostile bytes; no fault found
 - webauthn-verifier.md: WebAuthn (passkey) verifier in includes/webauthn/ (PR #594): API, what it accepts and refuses, error codes, record fields, W3C test vectors, what a caller must do
+- widget-families-left.md: The widget families still loaded by functions.php: files, functions, MB each frees, who calls them from outside, the functions to move to the helpers first
+- widget-files-load.md: How the files of a site's widgets are loaded: pg_widget_load() by family, the doors that call it, the helpers in widget_helpers.php that stay in every load, what the core costs a page

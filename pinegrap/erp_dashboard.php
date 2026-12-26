@@ -32,8 +32,10 @@ include_once('liveform.class.php');
 $liveform = new liveform('erp_dashboard');
 
 $today = date('Y-m-d');
-$receivables = erp_aging_summary('sales', $today, 5);
-$payables = erp_aging_summary('purchase', $today, 5);
+$open_documents = erp_aging_invoices('', $today);
+$receivables = erp_aging_summary('sales', $today, 5, $open_documents);
+$payables = erp_aging_summary('purchase', $today, 5, $open_documents);
+unset($open_documents);
 $cash = erp_aging_cash_total();
 $buckets = erp_aging_buckets();
 
@@ -91,6 +93,15 @@ if (function_exists('erp_profit_report')) {
         $cards_month[] = $card(lang('Goods lost this month'), erp_money_out($month_lost),
             ($month_lost > 0) ? lang('Already off the profit') : lang('More was found than lost'),
             'bi-box-arrow-down', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7), '', 'gray');
+    }
+
+    // Goods sent again at no price, below zero when more of them came back.
+    $month_sent_again = (int) $month_report['totals']['goods_sent_again'];
+
+    if ($month_sent_again !== 0) {
+        $cards_month[] = $card(lang('Goods sent again this month'), erp_money_out($month_sent_again),
+            ($month_sent_again > 0) ? lang('Already off the profit') : lang('More came back than was sent'),
+            'bi-arrow-repeat', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7), '', 'gray');
     }
 
     if (erp_expenses_ready()) {

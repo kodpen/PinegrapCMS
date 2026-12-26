@@ -276,6 +276,20 @@ $out['back_waits'] = (int) (pg_refund_attempt_to_send_again(the_order())['id'] ?
 db("UPDATE orders SET refund_status = 'refunded'");
 $out['back_given_another_way'] = pg_refund_attempt_to_send_again(the_order());
 
+// A return of the order paid an exchange order since: that part is not the
+// payment service's to give back, until the exchange order is cancelled.
+shop();
+send(array('cents' => 9000));
+came_back();
+db::$exchanges = true;
+$offered = function () { return (int) (pg_refund_attempt_to_send_again(the_order())['id'] ?? 0); };
+$out['back_exchanged'] = array($offered());
+db("INSERT INTO orders (id, status, total, refunded_amount, follows_order_id, follows_kind, return_paid) VALUES (6, 'complete', 1000, 0, 5, 'exchange', 1000)");
+$out['back_exchanged'][] = $offered();
+db("UPDATE orders SET status = 'cancelled' WHERE id = 6");
+$out['back_exchanged'][] = $offered();
+db::$exchanges = false;
+
 // A cancellation's void.
 function void_shop($status)
 {

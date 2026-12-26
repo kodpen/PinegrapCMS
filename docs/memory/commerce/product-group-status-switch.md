@@ -5,7 +5,7 @@ description: update_product_group_status() and its doors (Edit Product Group, va
 
 ## What does switching a product group on or off do?
 - `update_product_group_status()` (Enabled switch on Edit Product Group, variant set Enable/Disable, Workspace, API publish, Catalog Manager Publish/Unpublish of a group) reads the groups' and products' `enabled` first (not the audit snapshot, empty while auditing is off).
-- A group or product whose `enabled` really changes gets `seo_analysis_current = '0'`; such a product also gets `pg_pb_sync_tag_cloud_keywords()` and `pg_marketplace_product_changed()`. Unchanged rows are written as before, with no follow-up.
+- A group or product whose `enabled` really changes gets `seo_analysis_current = '0'`; such a product also gets `pg_tag_cloud_follow_products()` and `pg_marketplace_product_changed()`. Unchanged rows are written as before, with no follow-up.
 - The legacy cloud rebuild `update_tag_cloud_keywords_for_search_results_page_product_group()` (`includes/fn/seo.php`) inserts no keywords for a disabled product but keeps its xref row, so enabling it brings them back.
 - Symptom it fixed: after a group was disabled the SEO column and weak-SEO filters kept the old score, marketplaces kept selling the variants, and the Tag Cloud still offered the hidden products' keywords (the rebuild after the status call and on every group save put them back).
 

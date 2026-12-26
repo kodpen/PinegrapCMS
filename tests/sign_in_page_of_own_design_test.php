@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests whose sign-in page a signed-out visitor of a closed page is sent to
- * (pg_sw_sign_in_url() in includes/fn/widgets_account.php) on a site with
+ * (pg_sw_sign_in_url() in includes/fn/widget_helpers.php) on a site with
  * several designs: the page's own design first, by the login widget or by a
  * classic page of the type. Worked out in a PHP process of its own, over a
  * site of a few pages.
@@ -64,7 +64,12 @@ function db_items($q) {
 		return $r['page_type'] === $t[1] && (int) $r['page_style'] === (int) $s[1] && !in_array((string) $r['page_folder'], explode(',', $out[1]), true);
 	}));
 }
-require PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php';
+// Only the functions under test: the page lists above stand in for the rest.
+$helpers = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widget_helpers.php'));
+foreach (array('pg_sw_sign_in_url', '_pg_sw_page_base', '_pg_sw_open_widget_page_name', '_pg_sw_open_classic_page') as $name) {
+	if (!preg_match('/^function ' . $name . '\(.*?^}/ms', $helpers, $found)) exit('no ' . $name . '()');
+	eval($found[0]);
+}
 echo pg_sw_sign_in_url('/closed page', 'SCREEN', $in['type'], true, 100);
 PHP;
 	$file = tempnam(sys_get_temp_dir(), 'pgown');

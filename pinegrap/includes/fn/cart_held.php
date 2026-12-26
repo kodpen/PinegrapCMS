@@ -382,11 +382,11 @@ function pg_cart_held_html(array $lines, $messages, $sign_in_url)
             . h(lang('Remove')) . ': ' . $name . '">' . h(lang('Remove')) . '</button></li>';
     }
 
-    return '<div class="pg-cart-held">' . $messages
+    return pg_shop_html_with_texts('<div class="pg-cart-held">' . $messages
         . '<form method="post" action="' . $action . '">' . $fields . $body . '</ul>'
         . '<div style="' . $row . '; justify-content: space-between"><span>' . h(lang('Subtotal')) . '</span><strong>' . pg_visitor_money($subtotal / 100) . '</strong></div>'
         . '<p class="small text-body-secondary mb-3">' . h(lang('Shipping, taxes and offers are worked out after you sign in.')) . '</p>'
         . ($counted ? ('<button type="submit" name="submit_update_cart" value="1" class="btn btn-outline-secondary mb-3">' . h(lang('Update Cart')) . '</button>') : '')
         . '</form><form method="post" id="' . $remove_form . '" action="' . $action . '">' . $fields . '</form>'
-        . '<p><a class="btn btn-primary" style="height: auto; max-width: 100%; white-space: normal" href="' . h($sign_in_url) . '">' . h(lang('Sign in to see the recipients and go on to payment')) . '</a></p></div>';
+        . '<p><a class="btn btn-primary" style="height: auto; max-width: 100%; white-space: normal" href="' . h($sign_in_url) . '">' . h(lang('Sign in to see the recipients and go on to payment')) . '</a></p></div>');
 }

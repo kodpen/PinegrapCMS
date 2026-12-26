@@ -502,6 +502,7 @@ function ws_ai_module_reads_memory($row, $asker, $args)
     }
 
     $id = is_scalar($args['id'] ?? null) ? (int) $args['id'] : 0;
+    $here = ws_report_ai_request_channel($row);
     $entry = null;
 
     if ($id > 0) {
@@ -509,14 +510,13 @@ function ws_ai_module_reads_memory($row, $asker, $args)
         $channel_id = $entry ? (int) $entry['channel_id'] : 0;
     } else {
         $of = is_scalar($args['of_id'] ?? null) ? (int) $args['of_id'] : 0;
-        $here = ws_report_ai_request_channel($row);
         $channel_id = ($of > 0) ? $of : (int) ($here['id'] ?? 0);
     }
 
     // The general memory is kept for the agent channels, not read here.
     $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
 
-    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_report_ai_channel_passes($channel)) {
+    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, (int) ($here['id'] ?? 0))) {
         return array('error' => ($id > 0) ? 'There is no memory entry ' . $id . ' the person who asked may read.' : 'Name a channel the person who asked may read, with of_id.');
     }
 

@@ -5877,7 +5877,7 @@ function ws_command_group($viewer, $channel, $text, $options)
 /**
  * /product (and /create product): a new product, shown back with every
  * value it will be created with, made on confirmation
- * (ws_command_create_card()). Off sale unless the card's "On sale" is
+ * (ws_command_create_card()). Off sale unless the card's "Enabled" is
  * ticked. Several lines make one bulk card of product drafts instead
  * (ws_command_product_bulk()), and so does nothing after the command in an
  * answer to a CSV or spreadsheet file (ws_command_product_file()).

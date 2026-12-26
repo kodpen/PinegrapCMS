@@ -3487,6 +3487,7 @@
     "Overdue after {var:1} day{suffix:1}, daily at {var:2}": "Vencido tras {var:1} día(s), a diario a las {var:2}",
     "Overdue after {var:1} day{suffix:1}, weekly at {var:2}": "Vencido tras {var:1} día(s), cada semana a las {var:2}",
     "Overdue invoices every Monday": "Facturas vencidas cada lunes",
+    "Overdue invoices: {{node.due.count}}. Open in total: {{node.due.sum|0}}.": "Facturas vencidas: {{node.due.count}}. Pendiente en total: {{node.due.sum|0}}.",
     "Overdue receivable reminder": "Recordatorio de cobro vencido",
     "Overdue receivable reminders": "Recordatorios de cobros vencidos",
     "Overdue receivables": "Cobros vencidos",

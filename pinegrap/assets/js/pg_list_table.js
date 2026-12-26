@@ -925,6 +925,9 @@
         this.levels = sortParse(root.getAttribute('data-pg-list-sort'));
         this.next = root.getAttribute('data-pg-list-next') || null;
         this.total = parseInt(root.getAttribute('data-pg-list-total'), 10) || 0;
+        // Rows drawn before they were counted: until the number comes there
+        // is no count beside the title, no Select all and no export.
+        this.uncounted = (root.getAttribute('data-pg-list-total') === '');
         // When the total was counted, on the server's clock, and the highest
         // id in it: what Select all stands for, however long the list is open.
         this.counted = Date.now() / 1000 + clockOffset(root.getAttribute('data-pg-list-now'), Date.now() / 1000);
@@ -984,6 +987,7 @@
         this.watch();
         this.watchThumbs(this.tbody);
         this.watchPhone();
+        this.countLater();
 
         root.pgListTable = this;
 
@@ -2189,7 +2193,7 @@
             var shown = this.order();
 
             this.replace(function () { this.selectIds(shown); });
-        } else {
+        } else if (!this.uncounted) {
             var counted = this.counted;
             var newest = this.newest;
 
@@ -2373,7 +2377,7 @@
         var title = head ? head.querySelector('.pg-navhead-title') : null;
         var box;
 
-        if (!title || (this.root.getAttribute('data-pg-list-head-count') === '0') || !document.body.classList.contains('pg-measure-list') || (document.querySelectorAll('.pg-list-table').length !== 1)) {
+        if (!title || this.uncounted || (this.root.getAttribute('data-pg-list-head-count') === '0') || !document.body.classList.contains('pg-measure-list') || (document.querySelectorAll('.pg-list-table').length !== 1)) {
             return;
         }
 
@@ -2953,6 +2957,36 @@
         });
     };
 
+    /** The number of rows, when they were counted and the highest id then. */
+    Driver.prototype.setTotal = function (total, now, newest) {
+        this.total = total;
+        this.counted = now || (Date.now() / 1000);
+        this.newest = newest || 0;
+        this.uncounted = false;
+    };
+
+    /**
+     * The count of a list drawn without one, sent by its screen as the event
+     * 'pg-list-table:counted' (detail: total, now) on the list's root. A list
+     * searched meanwhile has the count of its search and keeps it.
+     */
+    Driver.prototype.countLater = function () {
+        var self = this;
+
+        if (!this.uncounted) {
+            return;
+        }
+
+        this.root.addEventListener('pg-list-table:counted', function (event) {
+            var detail = event.detail || {};
+
+            if (self.uncounted && (typeof detail.total === 'number')) {
+                self.setTotal(detail.total, detail.now, 0);
+                self.paint();
+            }
+        });
+    };
+
     Driver.prototype.take = function (answer, reset) {
         var self = this;
         var fragment = document.createDocumentFragment();
@@ -2964,9 +2998,7 @@
         }
 
         if (typeof answer.total === 'number') {
-            this.total = answer.total;
-            this.counted = answer.now || (Date.now() / 1000);
-            this.newest = answer.newest || 0;
+            this.setTotal(answer.total, answer.now, answer.newest);
         }
 
         answer.rows.forEach(function (data) {
@@ -3009,6 +3041,192 @@
         }
 
         this.fillLazy();
+    };
+
+    /** What a row says, to know whether it says something else when drawn again. */
+    function rowSays(row) {
+        return Array.prototype.map.call(row.cells, function (cell) {
+            var box = cell;
+
+            if (cell.hasAttribute('data-pg-card-more') || cell.hasAttribute('data-pg-wait')) {
+                return '';
+            }
+            if (typeof cell.pgQuickHtml === 'string') {
+                box = document.createElement('div');
+                box.innerHTML = cell.pgQuickHtml;
+            }
+
+            return cell.getAttribute('data-pg-col') + ':' + box.textContent.replace(/\s+/g, ' ').trim();
+        }).sort().join('\n');
+    }
+
+    /**
+     * A mark beside the record's name until the list is loaded again: its
+     * record changed and the list no longer holds it, or it was deleted.
+     */
+    Driver.prototype.markRow = function (row, gone) {
+        var old = row.querySelector('[data-pg-row-told]');
+        var pill = document.createElement('span');
+
+        if (old && (old.getAttribute('data-pg-row-told') === (gone ? 'gone' : 'changed'))) {
+            return false;
+        }
+
+        if (old) {
+            old.parentNode.removeChild(old);
+        }
+
+        pill.className = 'pg-pill ' + (gone ? 'pg-tone-rose' : 'pg-tone-amber') + ' ms-2';
+        pill.setAttribute('data-pg-row-told', gone ? 'gone' : 'changed');
+        pill.title = (gone ? this.texts.goneHint : this.texts.changedHint) || '';
+        pill.textContent = (gone ? this.texts.gone : this.texts.changed) || '';
+        row.cells[0].appendChild(pill);
+
+        return true;
+    };
+
+    /** The rows' data as the server has them now: null when they did not come. */
+    Driver.prototype.rowsAgain = function (ids) {
+        var name = this.name;
+        var body = { action: 'list_table_rows', list: name, params: this.params, ids: ids, whole: 1 };
+        var shown = lazyShown(this.columns);
+        var follow = window.pgRecordFollow;
+
+        // A list printed whole has no rows action: its screen is read again.
+        if (this.browser) {
+            return follow ? follow.page().then(function (page) {
+                var root = page && page.querySelector('.pg-list-table[data-pg-list-table="' + name + '"]');
+
+                return root ? Array.prototype.filter.call(root.querySelectorAll('tbody tr[data-pg-id]'), function (row) {
+                    return ids.indexOf(row.getAttribute('data-pg-id')) >= 0;
+                }) : null;
+            }) : Promise.resolve(null);
+        }
+
+        if (shown.length) {
+            body.shown = shown;
+        }
+
+        return window.pgTokenFetch(body).then(function (answer) {
+            return (answer && (answer.status === 'success')) ? answer.rows : null;
+        }, function () {
+            return null;
+        });
+    };
+
+    /**
+     * Draws the rows of these records again in place, after they changed
+     * elsewhere (pg_record_follow.js): the sort, the search, the selection,
+     * the shown row and the scroll stay. One request for up to 500 rows, none
+     * when no row of theirs is drawn. A row the answer lacks stays and is
+     * marked, and so is one the person is typing in. Resolves to how many
+     * rows say something else now, which is told once.
+     *
+     * @param {string[]} ids  record ids
+     * @param {string[]} gone those of them that were deleted
+     */
+    Driver.prototype.again = function (ids, gone) {
+        var self = this;
+        var count = 0;
+        var find = function (id) {
+            return Array.prototype.filter.call(self.tbody.rows, function (row) {
+                return row.getAttribute('data-pg-id') === id;
+            })[0];
+        };
+        var asked = ids.filter(function (id) {
+            var row = find(id);
+
+            if (row && (gone.indexOf(id) >= 0)) {
+                count += self.markRow(row, true) ? 1 : 0;
+                return false;
+            }
+
+            return !!row;
+        });
+        var batches = [];
+
+        for (var from = 0; from < asked.length; from += 500) {
+            batches.push(asked.slice(from, from + 500));
+        }
+
+        return batches.reduce(function (before, batch) {
+            return before.then(function () {
+                return self.rowsAgain(batch);
+            }).then(function (rows) {
+                var came = {};
+
+                (rows || []).forEach(function (data) {
+                    came[data.id || data.getAttribute('data-pg-id')] = data;
+                });
+                batch.forEach(function (id) {
+                    var row = find(id);
+
+                    if (!row) {
+                        return;
+                    }
+
+                    var typing = row.contains(document.activeElement) && /^(input|select|textarea)$/i.test(document.activeElement.tagName);
+
+                    if (!came[id] || typing) {
+                        count += self.markRow(row, false) ? 1 : 0;
+                    } else {
+                        count += self.redraw(row, came[id]) ? 1 : 0;
+                    }
+                });
+            });
+        }, Promise.resolve()).then(function () {
+            if (count) {
+                self.paint();
+                self.showDetails();
+                self.say((count === 1) ? self.texts.rowOne : text(self.texts.rowMany, count));
+            }
+
+            return count;
+        });
+    };
+
+    /** A row in the place of its older self; true when it says something else. */
+    Driver.prototype.redraw = function (old, data) {
+        var row = data.cells && !data.tagName ? this.row(data) : document.importNode(data, true);
+        var held = old.contains(document.activeElement);
+        var said = rowSays(old);
+
+        if (data.tagName) {
+            var labels = {};
+
+            this.columns.forEach(function (column) { labels[column.key] = column.heading; });
+            this.arrange(row, labels);
+        }
+
+        var differs = said !== rowSays(row);
+
+        row.tabIndex = old.tabIndex;
+        old.parentNode.replaceChild(row, old);
+        this.lookButtons(row);
+        this.watchThumbs(row);
+
+        if ((typeof window.pgInitInjected === 'function') && window.jQuery) {
+            window.pgInitInjected(window.jQuery(row));
+        }
+
+        if (this.quickRows) {
+            this.quickRows([row]);
+        }
+
+        this.markEmpty([row]);
+        this.markCard([row]);
+        row.classList.toggle('pg-list-table-selected', this.selection.has(row.getAttribute('data-pg-id')));
+
+        // What the details panel loaded for it is of before.
+        if (this.loaded && (this.loaded.id === row.getAttribute('data-pg-id'))) {
+            this.loaded = null;
+        }
+
+        if (held) {
+            row.focus({ preventScroll: true });
+        }
+
+        return differs;
     };
 
     /** A heading click: the server sorts, or the browser for a list printed whole. */
