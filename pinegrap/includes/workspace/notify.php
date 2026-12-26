@@ -2307,6 +2307,12 @@ function ws_bell_act($viewer, $row)
         case 'approve':
             $approval = ws_approval_of_message((int) ($row['message_id'] ?? 0));
 
+            // A closed request is told apart here: the check would read who
+            // closed it, for words this row does not show.
+            if ($approval && (((int) $approval['closed_at'] > 0) || ws_approval_due($approval, time()))) {
+                return null;
+            }
+
             if (!$approval || !ws_approval_decide_check($viewer, $approval, 'approve', '')['ok']) {
                 return null;
             }

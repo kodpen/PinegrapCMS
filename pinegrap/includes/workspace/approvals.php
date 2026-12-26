@@ -248,6 +248,25 @@ function ws_approval_eligible($channel, $user_ids)
 }
 
 /**
+ * The people an approval box asking in a channel may name, for its list: the
+ * channel's members who could be asked (ws_approval_eligible()), read by
+ * somebody who reads the channel; null when they do not.
+ *
+ * @param array      $viewer
+ * @param array|null $channel
+ * @return int[]|null
+ */
+function ws_approval_choices($viewer, $channel)
+{
+    if (!$channel || !ws_can_read_channel($viewer, $channel)) {
+        return null;
+    }
+
+    return ws_approval_eligible($channel, array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
+        WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY joined_at, user_id")));
+}
+
+/**
  * The answers given to one request, per person, in the order they were asked.
  *
  * @param int $approval_id
@@ -963,11 +982,11 @@ function ws_approval_decide_check($viewer, $approval, $decision, $note = null)
     }
 
     if ((int) $approval['closed_at'] > 0) {
-        return array('ok' => false, 'error' => lang('The approval request is closed.'), 'expired' => false);
+        return array('ok' => false, 'error' => ws_approval_closed_error($approval, $viewer), 'expired' => false);
     }
 
     if (ws_approval_due($approval, time())) {
-        return array('ok' => false, 'error' => lang('The approval request is closed.'), 'expired' => true);
+        return array('ok' => false, 'error' => ws_approval_closed_error($approval, $viewer), 'expired' => true);
     }
 
     $answers = ws_row_ahead('approval_answers', $approval['id']);
@@ -1172,7 +1191,7 @@ function ws_approval_evaluate($approval, $actor_id = 0)
 function ws_approval_close_check($viewer, $approval)
 {
     if ((int) $approval['closed_at'] > 0) {
-        return array('ok' => false, 'error' => lang('The approval request is closed.'), 'refusal' => 'closed', 'expired' => false);
+        return array('ok' => false, 'error' => ws_approval_closed_error($approval, $viewer), 'refusal' => 'closed', 'expired' => false);
     }
 
     $channel = ws_channel($approval['channel_id']);
@@ -1186,7 +1205,7 @@ function ws_approval_close_check($viewer, $approval)
     }
 
     if (ws_approval_due($approval, time())) {
-        return array('ok' => false, 'error' => lang('The approval request is closed.'), 'refusal' => 'closed', 'expired' => true);
+        return array('ok' => false, 'error' => ws_approval_closed_error($approval, $viewer), 'refusal' => 'closed', 'expired' => true);
     }
 
     return array('ok' => true, 'error' => '', 'refusal' => '', 'expired' => false);
@@ -1827,6 +1846,39 @@ function ws_approval_ended_said($approval, $answers, $reader_id, $closer = '')
 }
 
 /**
+ * What an answer to a closed request, or its closing, is refused with: that
+ * it is closed, and why. Names are given only to a reader of its channel;
+ * an agent, a guest or anybody else is told the outcome alone.
+ *
+ * @param array      $approval outcome, closed_at, closed_by, created_by; one
+ *                             past its deadline and not yet settled expired
+ * @param array|null $viewer
+ * @return string
+ */
+function ws_approval_closed_error($approval, $viewer = null)
+{
+    $outcome = ((int) $approval['closed_at'] > 0) ? (string) ($approval['outcome'] ?? '') : 'expired';
+    $reasons = array(
+        'approved'  => 'It was approved.',
+        'rejected'  => 'It was rejected.',
+        'expired'   => 'The deadline passed before it was decided.',
+        'withdrawn' => 'It was closed before it was decided.',
+    );
+    $reason = isset($reasons[$outcome]) ? lang($reasons[$outcome]) : '';
+
+    if (($outcome !== 'expired') && ($reason !== '') && is_array($viewer) && ws_can_read_channel($viewer, ws_channel($approval['channel_id']))) {
+        $closer = ((int) ($approval['closed_by'] ?? 0) > 0) ? ws_person_name($approval['closed_by']) : '';
+        $answers = ($outcome === 'withdrawn') ? array() : ws_approval_answers($approval['id']);
+
+        if (($outcome === 'withdrawn') || !empty($answers)) {
+            $reason = ws_approval_ended_said($approval, $answers, (int) $viewer['id'], $closer);
+        }
+    }
+
+    return trim(lang('The approval request is closed.') . ' ' . $reason);
+}
+
+/**
  * An inbox row about a request, as a sentence (notify.php). settled: it asks
  * its reader for nothing, as the request is closed or they answered already;
  * the bell draws no "Approve" for it.
@@ -1995,6 +2047,7 @@ function ws_approvals_js_strings()
         'apv_closes_on'      => ws_js_template('until {var:1}', 1),
         'apv_closed_on'      => ws_js_template('Closed {var:1}', 1),
         'apv_pending'        => lang('Waiting'),
+        'apv_unanswered'     => lang('Not answered'),
         'apv_approved'       => lang('Approved'),
         'apv_rejected'       => lang('Rejected'),
         'apv_has_approved'   => lang('Has approved'),
