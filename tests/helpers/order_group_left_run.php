@@ -123,7 +123,9 @@ foreach (array('ecommerce' => array('pg_order_item_active_sql', 'pg_order_paymen
 
 preg_match_all("/^define\('PG_ACCESS_WAITS_.*$/m", source('includes/fn/preorder_access.php'), $marks);
 eval(implode("\n", $marks[0]));
-eval('namespace PgOrderGroupLeft; ' . preg_replace(array('/^<\?php/', '/^\s*require_once.*$/m'), '', source('includes/fn/order_group_left.php')));
+foreach (array('order_follow_counts', 'order_group_left') as $module) {
+	eval('namespace PgOrderGroupLeft; ' . preg_replace(array('/^<\?php/', '/^\s*require_once.*$/m'), '', source('includes/fn/' . $module . '.php')));
+}
 
 function insert($table, array $row)
 {
@@ -139,7 +141,7 @@ function shop(array $order = array(), array $lines = array(1), array $in = array
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 	db::$missing = db::$said = array();
 
-	foreach (array('orders (id INT, contact_id INT, type TEXT, status TEXT, total INT, paid_at INT, gift_card_short INT DEFAULT 0, order_number TEXT)',
+	foreach (array('orders (id INT, contact_id INT, type TEXT, status TEXT, total INT, paid_at INT, gift_card_short INT DEFAULT 0, order_number TEXT, follows_kind TEXT DEFAULT \'\')',
 		'order_items (id INTEGER PRIMARY KEY, order_id INT, product_id INT, quantity INT, access_from TEXT, saved_for_later INT DEFAULT 0)',
 		'products (id INT, contact_group_id INT, access_when_paid INT)', 'contact_groups (id INT, name TEXT, kind TEXT)',
 		'contacts (id INT, first_name TEXT, last_name TEXT)', 'contacts_contact_groups_xref (contact_id INT, contact_group_id INT)',

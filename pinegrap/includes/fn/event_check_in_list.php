@@ -385,7 +385,9 @@ function pg_check_in_awaiting_text($ticket)
  *               name, of (booked by, ticket 1 of 2, the order), came ('' for
  *               a reservation of one place), entry (its hour, '' but on
  *               a day), state, pill, tone, note,
- *               awaiting (pg_check_in_awaiting_text())
+ *               awaiting (pg_check_in_awaiting_text()), move (whether
+ *               "Move to another date" is offered: nobody of the
+ *               reservation came yet)
  */
 function pg_check_in_row_out(array $ticket)
 {
@@ -412,6 +414,7 @@ function pg_check_in_row_out(array $ticket)
         'tone'  => ($state === 'used') ? 'teal' : (($state === 'void') ? 'rose' : 'gray'),
         'note'  => ($state === 'used') ? pg_check_in_used_text($ticket) : (($state === 'void') ? pg_check_in_void_text($ticket) : ''),
         'awaiting' => pg_check_in_awaiting_text($ticket),
+        'move'  => ($state === 'valid') && ((int) $ticket['calendar_event_id'] > 0) && ((int) ($ticket['came'] ?? 0) === 0),
     );
 }
 

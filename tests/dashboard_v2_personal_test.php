@@ -131,6 +131,7 @@ function test_dashboard_v2_goal_sql()
 	pg_assert_true(strpos(pg_dashboard_v2_goal_sql('revenue', $since, 5, $base), 'SUM(BASE(' . pg_order_line_charged_sql('order_items.price * order_items.quantity', $since) . '))') !== false);
 	pg_assert_true(strpos(pg_dashboard_v2_goal_sql('orders', $since, 5, $base), "status != 'incomplete'") !== false, 'orders count as the chip counts them');
 	pg_assert_same(null, pg_dashboard_v2_goal_sql('orders', $since, 0, $base), 'the chip counts the rest');
+	pg_assert_same("SELECT COUNT(*) FROM orders WHERE orders.status != 'incomplete' AND orders.order_date >= " . $since . ' AND own', pg_dashboard_v2_goal_sql('orders', $since, 0, $base, array(), ' AND own'), 'own sales alone are counted here');
 	pg_assert_same(null, pg_dashboard_v2_goal_sql('subscribers', $since, 9, $base), 'a metric that does not narrow');
 	pg_assert_true(strpos(pg_dashboard_v2_goal_sql('forms', $since, 7, $base), 'page_id = 7') !== false);
 

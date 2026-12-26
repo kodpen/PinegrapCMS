@@ -11,7 +11,7 @@ description: What the average cost becomes when a purchase in parts of a unit (2
 ## What did the parts still get wrong?
 - 4.35 returned out of 24 that were counted in was added as if the count had never held the 24: the purchase's own move decides, not the return's.
 - A store that never counted anything (stock 0) and cancels the last of three purchases got the nearest of the other prices; it gets the price of the newest purchase that stands, which was the average before.
-- A supplier feed's product is averaged over its documents, which hold the parts already: they were added twice.
+- A supplier feed's product is averaged over its documents, which hold the parts already: they were added twice (whole units: `erp-stock-feed-taken-back-cost.md`).
 - With most of the stock sold between two purchases the figure left the costs altogether: 207.99 where the dearest was 41.10.
 
 ## What happens when another purchase came after it?
@@ -22,7 +22,6 @@ description: What the average cost becomes when a purchase in parts of a unit (2
 - A stock figure lowered by hand before a later purchase leaves no trace on a store without stock locations: the result can then leave the costs that took part.
 - A typed cost equal to the purchase's price goes with it, as for whole quantities.
 - With a stock count in between, goods it put in are added twice when another purchase came after: 40 at 200.00, 24.35 at 210.00, 24 counted in, 10 at 300.00, the middle one cancelled gives 219.02, by hand 220.00.
-- A supplier feed's product bought in whole units, documents not changing stock: added twice (#21573).
 
 ## Does another reader work the average out again?
 - No. `erp_product_costs.avg_cost` is written by `erp_stock_record()`, Opening costs and the base currency move alone. Profit and loss, profitability, the order's profit, the exports and the API read it, or the cost a sale's move recorded on its day; none rebuilds the average of a past day.

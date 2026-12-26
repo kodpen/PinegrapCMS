@@ -5,7 +5,7 @@ module: ecommerce
 ---
 
 ## Which earlier orders are this customer's?
-- Both conditions of Edit Offer ask the same question: "at most N time(s) per customer" (`pg_offer_usage_counts()`) and "new customer" (`pg_offer_customer_conditions_met()`). Only finished orders count (`complete`, `exported`).
+- Both conditions of Edit Offer ask the same question: "at most N time(s) per customer" (`pg_offer_usage_counts()`) and "new customer" (`pg_offer_customer_conditions_met()`). Only finished orders count (`complete`, `exported`), and no exchange or order sent again ([[order-follows-counts]]).
 - Member: the orders of the account, the counter sales made to the account's contact (`user.user_contact`), and the guest orders given with the account's e-mail address.
 - A counter sale (`orders.type = 'local'`) holds the operator in `user_id` and the buyer in `contact_id`: it counts for the buyer, never for the operator. Before, a cashier lost their own "new customer" offer with the first sale they rang up.
 - For a guest, an offer's "new customer" and its limit per customer count every placed order whose billing e-mail is the cart's, whatever account the order carries, a counter sale made out to the address included.

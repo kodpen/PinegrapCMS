@@ -90,7 +90,8 @@ function api_answer_warned($body, $warnings) {
 // can return without one.
 function api_send($status_code, $body, $error_code = '') {
 
-	// A stored title that names a record is read by the scopes of the caller.
+	// A stored title that names a record is read by the scopes of the caller
+	// and by what its person may see.
 	// Before anything else, so an ETag, an MCP answer and a repeated request
 	// are made of what is read.
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
@@ -98,6 +99,12 @@ function api_send($status_code, $body, $error_code = '') {
 	$body = ws_app_answer_as_read($body, function () {
 
 		return ws_change_reader_scopes();
+
+	}, function () {
+
+		$app = function_exists('api_current_app') ? api_current_app() : null;
+
+		return is_array($app) ? ws_viewer((array) ($app['owner'] ?? array())) : null;
 
 	});
 

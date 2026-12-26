@@ -33,29 +33,45 @@ function workspace_app_title_names_test_title($name = 'Zelda')
 	return lang(array('string' => 'Approve the change: {var:1}', 'vars' => '“' . $name . '” (' . ws_change_types()['folder']['label'] . ')'));
 }
 
+// Read for a manager, whom no kind of change is closed to.
+function workspace_app_title_names_test_person()
+{
+	return array('id' => 1, 'role' => 0, 'member' => true) + array_fill_keys(array_filter(array_column(ws_change_types(), 'right')), true) + array('contacts' => true);
+}
+
+function workspace_app_title_names_test_read($text, $scopes)
+{
+	return ws_app_text_as_read($text, $scopes, workspace_app_title_names_test_person());
+}
+
+function workspace_app_title_names_test_answer($answer, $scopes)
+{
+	return ws_app_answer_as_read($answer, $scopes, workspace_app_title_names_test_person());
+}
+
 function test_workspace_app_title_names_a_title()
 {
 	$title = workspace_app_title_names_test_title();
 	$neutral = lang('A flow asks to approve a change');
 	$without = array('workspace:read', 'tasks:read');
 
-	pg_assert_same($title, ws_app_text_as_read($title, null), 'a person');
-	pg_assert_same($title, ws_app_text_as_read($title, array('workspace:read', 'pages:read')), 'with the scope, as today');
-	pg_assert_same($neutral, ws_app_text_as_read($title, $without), 'the neutral title whole');
-	pg_assert_same($neutral, ws_app_text_as_read($title, array()));
-	pg_assert_same('Paint the wall', ws_app_text_as_read('Paint the wall', array()));
+	pg_assert_same($title, workspace_app_title_names_test_read($title, null), 'a person');
+	pg_assert_same($title, workspace_app_title_names_test_read($title, array('workspace:read', 'pages:read')), 'with the scope, as today');
+	pg_assert_same($neutral, workspace_app_title_names_test_read($title, $without), 'the neutral title whole');
+	pg_assert_same($neutral, workspace_app_title_names_test_read($title, array()));
+	pg_assert_same('Paint the wall', workspace_app_title_names_test_read('Paint the wall', array()));
 
 	// The name may hold what looks like another kind's end.
 	$named = workspace_app_title_names_test_title('Zelda” (' . ws_change_types()['page']['label'] . ') “x');
-	pg_assert_same($neutral, ws_app_text_as_read($named, $without));
+	pg_assert_same($neutral, workspace_app_title_names_test_read($named, $without));
 
 	// A kind that cannot be told, a title cut short.
-	pg_assert_same($neutral, ws_app_text_as_read('Approve the change: “Zelda” (Something else)', array('pages:read')));
-	pg_assert_same($neutral, ws_app_text_as_read(mb_substr($title, 0, -3), array('pages:read')));
+	pg_assert_same($neutral, workspace_app_title_names_test_read('Approve the change: “Zelda” (Something else)', array('pages:read')));
+	pg_assert_same($neutral, workspace_app_title_names_test_read(mb_substr($title, 0, -3), array('pages:read')));
 
 	// A record without a name of its own.
 	$numbered = lang(array('string' => 'Approve the change: {var:1}', 'vars' => ws_change_types()['folder']['label'] . ' #7'));
-	pg_assert_same($numbered, ws_app_text_as_read($numbered, array()), 'kind and number');
+	pg_assert_same($numbered, workspace_app_title_names_test_read($numbered, array()), 'kind and number');
 }
 
 function test_workspace_app_title_names_in_a_text()
@@ -64,22 +80,22 @@ function test_workspace_app_title_names_in_a_text()
 	$neutral = lang('A flow asks to approve a change');
 	$body = '**' . $title . "**\n\nFlow “x” proposes this change.\nChange “Zelda”: Name → “Zelda two”";
 
-	pg_assert_same('**' . $neutral . '**', ws_app_text_as_read($body, array('workspace:read')), 'its words name the record too');
-	pg_assert_same($body, ws_app_text_as_read($body, array('pages:read')));
-	pg_assert_same('Approved: **' . $neutral . '** — Ada', ws_app_text_as_read('Approved: **' . $title . '** — Ada', array()));
-	pg_assert_same('The approval request “' . $neutral . '”', ws_app_text_as_read('The approval request “' . $title . '” was approved.', array()));
-	pg_assert_same('The approval request “' . $title . '” was approved.', ws_app_text_as_read('The approval request “' . $title . '” was approved.', array('pages:read')));
+	pg_assert_same('**' . $neutral . '**', workspace_app_title_names_test_read($body, array('workspace:read')), 'its words name the record too');
+	pg_assert_same($body, workspace_app_title_names_test_read($body, array('pages:read')));
+	pg_assert_same('Approved: **' . $neutral . '** — Ada', workspace_app_title_names_test_read('Approved: **' . $title . '** — Ada', array()));
+	pg_assert_same('The approval request “' . $neutral . '”', workspace_app_title_names_test_read('The approval request “' . $title . '” was approved.', array()));
+	pg_assert_same('The approval request “' . $title . '” was approved.', workspace_app_title_names_test_read('The approval request “' . $title . '” was approved.', array('pages:read')));
 
 	// On one line, as a discussion's name and a list's line hold it.
 	$line = $title . ' Flow “x” proposes this change. Change “Zelda” (' . ws_change_types()['folder']['label'] . '): Name → “Zelda two”';
-	pg_assert_same($line, ws_app_text_as_read($line, array('pages:read')));
-	pg_assert_same($neutral, ws_app_text_as_read($line, array('workspace:read')));
+	pg_assert_same($line, workspace_app_title_names_test_read($line, array('pages:read')));
+	pg_assert_same($neutral, workspace_app_title_names_test_read($line, array('workspace:read')));
 	$trick = workspace_app_title_names_test_title('x” (' . ws_change_types()['product']['label'] . ') Zelda');
-	pg_assert_same($neutral, ws_app_text_as_read($trick . ' and on', array('products:read')), 'every kind it shows is read');
+	pg_assert_same($neutral, workspace_app_title_names_test_read($trick . ' and on', array('products:read')), 'every kind it shows is read');
 
 	// Two titles in one text.
 	$two = 'Approved: **' . $title . '** — Ada; **' . $title . '** — Bo';
-	pg_assert_same('Approved: **' . $neutral . '** — Ada; **' . $neutral . '** — Bo', ws_app_text_as_read($two, array()));
+	pg_assert_same('Approved: **' . $neutral . '** — Ada; **' . $neutral . '** — Bo', workspace_app_title_names_test_read($two, array()));
 
 	// With the scope of the record, and not of the one a value names.
 	$types = ws_change_types();
@@ -98,17 +114,17 @@ function test_workspace_app_title_names_in_a_text()
 			$tried++;
 			$valued = lang(array('string' => 'Approve the change: {var:1}', 'vars' => '“Zelda” (' . $about['label'] . ')'));
 			$words = $field[2] . ' → “Secret”';
-			pg_assert_same('**' . $valued . '**', ws_app_text_as_read('**' . $valued . "**\n\n" . $words, $own), $type . '.' . $name);
-			pg_assert_same($neutral, ws_app_text_as_read($valued . ' ' . $words, $own), $type . '.' . $name . ' on one line');
+			pg_assert_same('**' . $valued . '**', ws_app_text_as_read('**' . $valued . "**\n\n" . $words, $own, false), $type . '.' . $name);
+			pg_assert_same($neutral, ws_app_text_as_read($valued . ' ' . $words, $own, false), $type . '.' . $name . ' on one line');
 		}
 	}
 
 	pg_assert_true($tried > 0);
 
 	$numbered = lang(array('string' => 'Approve the change: {var:1}', 'vars' => $types['folder']['label'] . ' #7'));
-	pg_assert_same('**' . $numbered . '**', ws_app_text_as_read('**' . $numbered . "**\n\nName → “Secret”", array()));
-	pg_assert_same($neutral, ws_app_text_as_read($numbered . ' Name → “Secret”', array()));
-	pg_assert_same($numbered, ws_app_text_as_read($numbered . "\nName → “Secret”", array()));
+	pg_assert_same('**' . $numbered . '**', workspace_app_title_names_test_read('**' . $numbered . "**\n\nName → “Secret”", array()));
+	pg_assert_same($neutral, workspace_app_title_names_test_read($numbered . ' Name → “Secret”', array()));
+	pg_assert_same($numbered, workspace_app_title_names_test_read($numbered . "\nName → “Secret”", array()));
 }
 
 // A text written in any language the product ships reads the same.
@@ -123,7 +139,7 @@ function test_workspace_app_title_names_every_language()
 			if (isset($words['Approve the change: {var:1}'])) {
 				$found++;
 				$text = str_replace('{var:1}', '“Zelda” (X)', $words['Approve the change: {var:1}']);
-				pg_assert_same(lang('A flow asks to approve a change'), ws_app_text_as_read($text, array()), basename($folder));
+				pg_assert_same(lang('A flow asks to approve a change'), workspace_app_title_names_test_read($text, array()), basename($folder));
 			}
 		}
 	}
@@ -135,23 +151,23 @@ function test_workspace_app_title_names_an_answer()
 {
 	$title = workspace_app_title_names_test_title();
 	$answer = array('data' => array(array('id' => 4, 'title' => $title, 'text' => 'Change “Zelda”: Name → “Zelda two”', 'asker' => 'Ada'), array('title' => 'Paint', 'text' => 'Zelda paints')));
-	$read = ws_app_answer_as_read($answer, array('workspace:read'));
+	$read = workspace_app_title_names_test_answer($answer, array('workspace:read'));
 
 	pg_assert_same(array('id' => 4, 'title' => lang('A flow asks to approve a change'), 'text' => '', 'asker' => 'Ada'), $read['data'][0]);
 	pg_assert_same($answer['data'][1], $read['data'][1], 'another text is left as it is');
-	pg_assert_same($answer, ws_app_answer_as_read($answer, array('pages:read')), 'with the scope');
-	pg_assert_same($answer, ws_app_answer_as_read($answer, null), 'a person');
+	pg_assert_same($answer, workspace_app_title_names_test_answer($answer, array('pages:read')), 'with the scope');
+	pg_assert_same($answer, workspace_app_title_names_test_answer($answer, null), 'a person');
 
 	$object = (object) array('title' => $title);
-	pg_assert_same(false, strpos(json_encode(ws_app_answer_as_read(array('x' => $object), array())), 'Zelda'));
+	pg_assert_same(false, strpos(json_encode(workspace_app_title_names_test_answer(array('x' => $object), array())), 'Zelda'));
 	pg_assert_contains('Zelda', $object->title, 'the thing read is not changed');
 }
 
 // Everything an application is given goes through the one reading.
 function test_workspace_app_title_names_wired()
 {
-	foreach (array('api_send' => 'ws_app_answer_as_read(', 'api_webhook_enqueue' => 'ws_app_answer_as_read(', 'ws_change_scoped_row' => 'ws_app_text_as_read(',
-		'ws_change_scoped_message' => 'ws_app_text_as_read(', 'ws_channel_export_collect' => 'ws_app_text_as_read(', 'ws_api_channel_export' => 'ws_app_text_as_read(',
+	foreach (array('api_send' => 'ws_app_answer_as_read(', 'api_webhook_enqueue' => 'ws_app_answer_as_read(', 'ws_rows_as_read' => 'ws_titles_as_read(',
+		'ws_change_scoped_message' => 'ws_app_text_as_read(', 'ws_channel_export_collect' => 'ws_titles_as_read(', 'ws_api_channel_export' => 'ws_titles_as_read(',
 		'ws_forward_to_note_check' => 'ws_forward_body_as_read(') as $function => $call) {
 		pg_assert_contains($call, pg_test_function_source($function), $function);
 	}
@@ -180,8 +196,8 @@ function test_workspace_app_title_in_a_row_leaves_the_other_rows()
 		$row = '- [waiting] An approval asked for ("%s") waits for an answer: 3 days. <#message:8>' . $last;
 		$title = lang(array('string' => 'Approve the change: {var:1}', 'vars' => '“' . $name . '” (' . $label . ')'));
 
-		pg_assert_same(sprintf($row, $title), ws_app_text_as_read(sprintf($row, $title), array('workspace:read', 'contact_groups:read')));
-		pg_assert_same(sprintf($row, lang('A flow asks to approve a change')), ws_app_text_as_read(sprintf($row, $title), array('workspace:read')));
-		pg_assert_same(sprintf($row, lang('A flow asks to approve a change')), ws_app_text_as_read(sprintf($row, mb_substr($title, 0, 30) . '…'), array('workspace:read')));
+		pg_assert_same(sprintf($row, $title), workspace_app_title_names_test_read(sprintf($row, $title), array('workspace:read', 'contact_groups:read')));
+		pg_assert_same(sprintf($row, lang('A flow asks to approve a change')), workspace_app_title_names_test_read(sprintf($row, $title), array('workspace:read')));
+		pg_assert_same(sprintf($row, lang('A flow asks to approve a change')), workspace_app_title_names_test_read(sprintf($row, mb_substr($title, 0, 30) . '…'), array('workspace:read')));
 	}
 }

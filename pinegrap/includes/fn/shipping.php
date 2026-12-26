@@ -1025,9 +1025,12 @@ function pg_shipment_delivered_announce($ship_to_id, $time, $notify)
 
     if ($notify) {
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+
         create_auto_email_campaigns(array(
             'action'        => 'order_delivered',
             'order_id'      => (int) $recipient['order_id'],
+            'ending'        => pg_withdrawal_shipping_mail_ending((int) $recipient['order_id']),
             'contact_id'    => $recipient['contact_id'],
             'email_address' => $recipient['billing_email_address'],
             'fields'        => function () use ($recipient, $ship_to_id) {

@@ -12,7 +12,7 @@ description: The walk-in queue's status read (queue.php?n=&t=&read=1) skips the 
 
 ## What does the firewall do with it?
 - `waf_sensitive_request_counts()` takes the query as a fifth argument (`waf_is_sensitive_request()` passes `$_GET`) and answers false for the read: no sensitive count, no open-request slot. The global limit still counts it.
-- `waf_handle_rate_queue_status()` (init stage, beside `waf_handle_rate_beacon()`; verified crawlers and uncounted addresses skip it) counts per `waf_ip_subject()` in scope `queue_status`, `WAF_QUEUE_STATUS_RATE_LIMIT` = 240 a minute (about 60 people at one read every 15 s).
+- `waf_handle_rate_queue_status()` (init stage, beside `waf_handle_rate_beacon()`; verified crawlers and uncounted addresses skip it) counts (`waf_rate_small_bucket()`, shared with `form_values.php`) per `waf_ip_subject()` in scope `queue_status`, `WAF_QUEUE_STATUS_RATE_LIMIT` = 240 a minute (about 60 people at one read every 15 s).
 - Over it: the script is not run, the answer is an empty 429 with `Retry-After: 15`. `assets/js/queue_page.js` ignores an answer that is not ok, keeps what the page shows and reads again at its next tick.
 - As the beacon bucket (`waf-beacon-bucket.md`, the same `waf_beacon_bucket_answer()`): no offence, no `data/firewall.log` line, one `waf_log` row a minute, rule `rate-queue-status`; Monitor mode writes `would-rate` and runs the script.
 

@@ -632,5 +632,5 @@ function test_customer_values_total_spent_is_less_the_refunds()
 		pg_assert_contains('pg_order_base_sql(pg_customer_value_order_amount_sql(' . $table . ", pg_schema_has('orders', 'refunded_amount'))", $source, $file);
 	}
 
-	pg_assert_contains('ws_search_ai_customer_sql($query, $filter, $page, $offset, $spent)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php'));
+	pg_assert_contains('ws_search_ai_customer_sql($query, $filter, $page, $offset, $spent, ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php'));
 }

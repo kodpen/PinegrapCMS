@@ -30,7 +30,7 @@ module: customer_order_cancel
 - `unread`: a line's event is deleted or has no readable day; a paid line's product is deleted; no lines; a line sells the product of a booking's deposit or a form's fee and no booking or form names the order (cancelled bookings go after 400 days, Audit trail lines with their years). One sold alone too.
 
 ## What does the customer see?
-- One sentence per reason (`pg_customer_order_cancel_text()`), the same on the page and in the refusal. It stands in `__cancel_status` as long as the reason does; a layout with a cancel form and no `__cancel_status` gets it above the widget.
+- One sentence per reason (`pg_customer_order_cancel_text()`), the same on the page and in the refusal. It stands in `__cancel_status` as long as the reason does, with the link of [[withdrawal-links]]; a layout with a cancel form and no `__cancel_status` gets it above the widget.
 - `shipped` answers `?cancelled=shipped`, every other reason `?cancelled=closed` (status `closed`).
 - `pg_sw_order_cancel_drop()` takes the form out where a layout has no `can_cancel` condition around it.
 

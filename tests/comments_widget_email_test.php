@@ -608,6 +608,7 @@ function test_comments_widget_email_draw_data_file_and_stars()
 		. "define('PG_TEST_RUNNER', true);\n"
 		. "define('OUTPUT_PATH', '/site/');\n"
 		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
+		. "pg_widget_load('comments');\n"
 		. 'require ' . var_export(__FILE__, true) . ";\n"
 		. "\$data = comments_widget_email_test_data(array('comment' => array('rating' => '4', 'file_name' => 'a b.pdf', 'file_size' => '2048'), 'page' => array('comments_rating' => '1', 'comments_allow_file_attachments' => '1')));\n"
 		// The widget door gives an e-mail the stars as characters.
@@ -958,6 +959,7 @@ function test_comments_widget_email_datetime_ignores_the_sender()
 		. "define('DATE_FORMAT', 'month_day');\n"
 		. "define('TIME_FORMAT', 'twelve_hours');\n"
 		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
+		. "pg_widget_load('comments');\n"
 		. 'require ' . var_export(__FILE__, true) . ";\n"
 		. "date_default_timezone_set('America/Chicago');\n"
 		. "\$span = function (\$format) { return array('type' => 'semantic', 'props' => array('tag' => 'span', 'cssClass' => 'when-' . strlen(\$format), 'text' => 'when', '_bindings' => array('text' => '__comment_datetime'), '_bindFormats' => array('text' => \$format)), 'children' => array()); };\n"
@@ -1109,6 +1111,7 @@ function test_comments_widget_email_page_without_widget_unchanged()
 function comments_widget_email_test_fold($body, $var)
 {
 	$pattern = '/\n([ \t]*)\/\/ An e-mail page that places a comments widget[^\n]*\n(?:[ \t]*\/\/[^\n]*\n)*'
+		. '[ \t]*pg_widget_load\(\'comments\'\);\n'
 		. '[ \t]*if \(pg_comments_page_has_widget\(' . preg_quote($var, '/') . '\)\) \{\n[^\n]*\n'
 		. '[ \t]*\} else \{\n[ \t]*(\$body = get_page_content\(' . preg_quote($var, '/') . ', [^\n]*\);)\n[ \t]*\}\n/';
 	$count = 0;
@@ -1140,7 +1143,7 @@ function test_comments_widget_email_mail_functions_folded_back()
 
 	// The fold itself: a branch for another page variable, or a widget call
 	// that names no comment, is not taken for the widget's branch.
-	$sample = "x\n        // An e-mail page that places a comments widget is told.\n        if (pg_comments_page_has_widget(\$a)) {\n"
+	$sample = "x\n        // An e-mail page that places a comments widget is told.\n        pg_widget_load('comments');\n        if (pg_comments_page_has_widget(\$a)) {\n"
 		. "            \$body = get_page_content(\$a, 'w');\n        } else {\n            \$body = get_page_content(\$a, 'o');\n        }\ny";
 	pg_assert_same(array("x\n        \$body = get_page_content(\$a, 'o');\ny", 1), comments_widget_email_test_fold($sample, '$a'), 'the else branch takes the block\'s place');
 	pg_assert_same(0, comments_widget_email_test_fold($sample, '$b')[1], 'another page variable: nothing folded');

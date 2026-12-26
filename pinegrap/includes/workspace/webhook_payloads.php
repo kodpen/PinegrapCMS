@@ -230,14 +230,15 @@ function ws_webhook_event_payloads()
 				'channel_id'        => array('integer', 'The public channel.'),
 				'channel'           => array('string', 'The channel\'s name.'),
 				'question'          => array('string', 'The question as plain text. A # tag reads as a word of its kind (a channel, a page, an order), never the record\'s name; a message tag as Message #N; an @ tag as the name.'),
-				'options'           => array('object[]', 'Each option: id, label and votes.'),
-				'voters'            => array('integer', 'How many people voted.'),
+				'options'           => array('object[]', 'Each option: id, label, votes and agent_votes (how many of them are agents\').'),
+				'voters'            => array('integer', 'How many voted, the agents of an agent channel among them.'),
+				'agent_voters'      => array('integer', 'How many of the voters are agents.'),
 				'winner'            => array('string?', 'The winning label, null for a tie or no vote.'),
 				'tie'               => array('boolean', 'Whether the top options tied.'),
 				'closed_by'         => array('integer', 'Who closed it, 0 when its time ran out.'),
 				'result_message_id' => array('integer', 'The message that tells the result.')
 			),
-			'sample' => array('id' => 41, 'message_id' => 90180, 'channel_id' => 14, 'channel' => 'orders', 'question' => 'Which courier for December?', 'options' => array(array('id' => 1, 'label' => 'Yurtiçi', 'votes' => 4), array('id' => 2, 'label' => 'Aras', 'votes' => 2)), 'voters' => 6, 'winner' => 'Yurtiçi', 'tie' => false, 'closed_by' => 0, 'result_message_id' => 90230)
+			'sample' => array('id' => 41, 'message_id' => 90180, 'channel_id' => 14, 'channel' => 'orders', 'question' => 'Which courier for December?', 'options' => array(array('id' => 1, 'label' => 'Yurtiçi', 'votes' => 4, 'agent_votes' => 0), array('id' => 2, 'label' => 'Aras', 'votes' => 2, 'agent_votes' => 0)), 'voters' => 6, 'agent_voters' => 0, 'winner' => 'Yurtiçi', 'tie' => false, 'closed_by' => 0, 'result_message_id' => 90230)
 		),
 
 		'workspace.template.applied' => array(

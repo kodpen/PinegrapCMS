@@ -13,6 +13,8 @@ module: image_editor
 - The server puts `asked` on every answer line: the `message_id` of the `ws_ai_requests` row whose `reply_message_id` is the answer (`ws_talk_extras()`, `includes/workspace/assistant_talk_cards.php`); 0 when no request answered it.
 - `Editor.prototype.assistMine(item)` is true only for `asked` > 0 and in `assistSent`; `assistUnder()` runs a job only then. This covers Pinegrap AI's `change_canvas` and Claude's canvas-steps alike: both ride on the answer's `canvas`.
 
+- The same holds for operations taken while the assistant works, of which the server gives one canvas only (`workspace/assistant-canvas-live.md`).
+
 ## What if the page is reloaded before the answer comes?
 - The reloaded canvas has an empty `assistSent` and does not run the answer; the same as before, since `assistSeen` already skipped answers read on opening.
 
