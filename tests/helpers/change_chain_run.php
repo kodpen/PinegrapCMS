@@ -335,6 +335,7 @@ take('agent_tiers', array('ws_change_asks_fields', 'ws_change_asks_always', 'ws_
 take('assist_card', array('ws_assist_decide_all_takes'));
 take('change_after_look', array('ws_after_look_change', 'ws_after_look_keep', 'ws_after_look_found', 'ws_after_look_told', 'ws_after_look_open', 'ws_after_look_chain_waits', 'ws_after_look_more', 'ws_after_look_within', 'ws_after_look_may_fix'));
 take('change_order_documents');
+take('change_record_title', array('ws_change_is_submission'));
 take('change_fields');
 take('proposals', array('ws_proposal_changes_flat'));
 take('change_chain');
