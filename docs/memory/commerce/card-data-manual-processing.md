@@ -13,18 +13,21 @@ module: ecommerce
 - "Card to be charged", until Payment Received records the charge: `card-to-be-charged.md`.
 
 ## What happens without openssl or ENCRYPTION_KEY?
-- The checkout refuses the card at validation (`credit_card_encryption_is_available()` false and no gateway): an error on `card_number`, "Card payments cannot be accepted right now. Please choose another payment method." Before, the number was stored in clear.
+- The checkout refuses the card at validation (`credit_card_encryption_is_available()` false and no gateway): an error on `card_number`, "Card payments cannot be accepted right now. Please choose another payment method."
 
 ## When is the number cleared?
-- Once the order is processed: it leaves `complete` (exported or cancelled). `pg_order_card_data_clear($order_id)` masks the number (decrypts first; unreadable → `''`) and empties the code, with an audit line (both columns are masked in `audit_log`).
+- Once the order is processed: it leaves `complete` (exported or cancelled). `pg_order_card_data_clear($order_id)` masks the number (unreadable → `''`) and empties the code, with an audit line (both masked there).
 - At once: the order exports (`includes/fn/order_export.php`), once the file was sent (they mark the order exported) and Remove Card Data (`edit_orders.php`; with a payment gateway chosen: `card-last-four-with-gateway.md`).
-- Every other path (list status edit, external API, Workspace, ShipWorks): `pg_order_card_data_sweep()` in `job.php`, hourly (`data/temp/card_data_swept.txt`), up to 10 × 200 orders, over `pg_order_card_data_sweep_where()` (any code, or an unmasked number of a status other than incomplete/complete). With the shop switched off too: its last orders are processed after that.
+- Every other path (list status edit, external API, Workspace, ShipWorks): `pg_order_card_data_sweep()` in `job.php`, hourly (`data/temp/card_data_swept.txt`), up to 10 × 200 orders, over `pg_order_card_data_sweep_where()` (any code, or an unmasked number of a status other than incomplete/complete). With the shop switched off too.
 
 ## What did running sites get?
-- Step `upgrade_2026_11_0_card_security_codes()` (11.0.56): one `UPDATE orders SET card_verification_number = ''` on every stored code; data only, rerunnable. Numbers of already processed orders are masked by the job's first sweep.
+- Step `upgrade_2026_11_0_card_security_codes()` (11.0.56): one `UPDATE orders SET card_verification_number = ''`; numbers of already processed orders are masked by the first sweep.
 
 ## Who sees the number in the panel?
 - A role-3 user without `view_card_data` sees it masked; `pg_card_number_for_user($number, $user)` holds the rule (already masked or empty passes through). View Order (#15107) and Order Report's Card Number level (`update_summarize_by_name()`, #15150) use it for a decrypted and for a plain stored number: an old plain number showed in full. The report prints a card number nowhere else (no CSV). Print Order still has its own copy of the branch and can adopt the helper.
+
+## What does the order export show?
+- What the order's screen shows the same person, in one file or several (`pg_order_export_order_cells()`, `tests/order_export_test.php`).
 
 ## Is the security code kept between submits?
 - No. `liveform` keeps `card_verification_number` for the posting request only (`liveform::is_request_only()`, a static store): `get_field_value()` reads it there for validation and the gateway call; the session holds `''`.

@@ -78,6 +78,7 @@ function order_export_test_answer($sql, $key = '')
 			$row['order_number'] = $numbers[$row['order_id']];
 		} elseif ($table === 'orders') {
 			$row += $GLOBALS['order_export_test_tax'][$row['id']] ?? array();
+			$row = ($GLOBALS['order_export_test_cards'][$row['id']] ?? array()) + $row;
 		}
 
 		$rows[] = $row;
@@ -119,6 +120,8 @@ function order_export_test_module($portion)
 
 		eval('namespace ' . $namespace . ';
 			const BASE_CURRENCY_CODE = "USD";
+			const ENCRYPTION_KEY = "order-export-test";
+			function defined($name) { return ($name === "ENCRYPTION_KEY") || \defined($name); }
 			const ECOMMERCE_MULTICURRENCY = false;
 			const ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL = \'Color "X"\';
 			const ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL = "";
@@ -151,7 +154,7 @@ function order_export_test_date($date)
 }
 
 // What an export prints, in the shop's time zone, and what it marks.
-function order_export_test_run($portion, $kind)
+function order_export_test_run($portion, $kind, array $user = array('role' => 0, 'view_card_data' => 1))
 {
 	$orders = order_export_test_rows('orders');
 	$ids = array_column($orders, 'id');
@@ -172,7 +175,7 @@ function order_export_test_run($portion, $kind)
 	try {
 		$marks = (order_export_test_module($portion) . '\\pg_order_export_' . $kind)(array_map('intval', $ids), array(
 			'joins' => array('order_items' => '', 'ship_tos' => ''), 'where' => 'WHERE 1', 'status' => '', 'type' => ''),
-			array('role' => 0, 'view_card_data' => 1));
+			$user);
 	} finally {
 		$output = ob_get_clean();
 		date_default_timezone_set($zone);
@@ -231,6 +234,86 @@ function test_order_export_multiple_files_as_before()
 			pg_assert_same(order_export_test_golden($name), $text, $name . ', portions of ' . $portion);
 		}
 	}
+}
+
+// The card number and the security code go by the rule of the order's screen,
+// pg_card_number_for_user(), however the number is stored, in both forms.
+function test_order_export_card_data_by_the_reader()
+{
+	$number = '4111111111111111';
+	$sealed = extension_loaded('openssl') ? encrypt_credit_card_number($number, 'order-export-test') : null;
+	$other = extension_loaded('openssl') ? encrypt_credit_card_number($number, 'another-key') : str_repeat('x', 40);
+	// order id => stored, to a reader who may view card data, to one who may not
+	$cards = array(
+		1 => array('', '', ''),
+		3 => array('************1111', '#************1111', '#************1111'),
+		4 => array($number, '#' . $number, '#************1111'),
+		6 => array($other, '#[decryption error]', '#[decryption error]'),
+	) + (($sealed === null) ? array() : array(8 => array($sealed, '#' . $number, '#************1111')));
+	$readers = array(
+		'an administrator' => array(array('role' => 0, 'view_card_data' => false), 1),
+		'a manager' => array(array('role' => 2, 'view_card_data' => false), 1),
+		'a user with the right' => array(array('role' => 3, 'view_card_data' => true), 1),
+		'a user without the right' => array(array('role' => 3, 'view_card_data' => false), 2),
+	);
+
+	foreach ($readers as $who => list($user, $column)) {
+		$may = ($column === 1);
+
+		if ($may) {
+			pg_assert_same(order_export_test_golden('single.csv'), order_export_test_run(500, 'single', $user)[0], $who . ': the single file as it was');
+			pg_assert_same(order_export_test_golden('orders.csv'), order_export_test_unzip(order_export_test_run(500, 'multiple', $user)[0])['orders.csv'], $who . ': the orders file as it was');
+		}
+
+		foreach ($cards as $id => $card) {
+			$GLOBALS['order_export_test_cards'][$id] = array('card_number' => $card[0], 'card_verification_number' => ($card[0] === '') ? '' : '123');
+		}
+
+		try {
+			$files = array(
+				'single' => order_export_test_run(500, 'single', $user)[0],
+				'multiple' => order_export_test_unzip(order_export_test_run(500, 'multiple', $user)[0])['orders.csv'],
+			);
+		} finally {
+			unset($GLOBALS['order_export_test_cards']);
+		}
+
+		foreach ($files as $kind => $text) {
+			$rows = order_export_test_order_rows($text);
+
+			foreach (order_export_test_rows('orders') as $order) {
+				if (isset($cards[$order['id']])) {
+					$card = $cards[$order['id']];
+					$name = $who . ', ' . $kind . ', order ' . $order['id'];
+					pg_assert_same($card[$column], $rows[$order['order_number']]['card_number'], $name);
+					pg_assert_same(($card[0] === '') ? '' : ($may ? '123' : '***'), $rows[$order['order_number']]['card_verification_number'], $name . ': the code');
+				}
+			}
+
+			pg_assert_same($may, strpos($text, $number) !== false, $who . ', ' . $kind . ': a whole number anywhere in the file');
+		}
+	}
+}
+
+// The rows of the orders in either form, by order number, by heading.
+function order_export_test_order_rows($text)
+{
+	$handle = fopen('php://memory', 'w+b');
+	fwrite($handle, substr($text, 3));
+	rewind($handle);
+	$headings = fgetcsv($handle, 0, ',', '"', '\\');
+	$rows = array();
+
+	while (($row = fgetcsv($handle, 0, ',', '"', '\\')) !== false) {
+		if (count($row) === count($headings)) {
+			$row = array_combine($headings, $row);
+			$rows[$row['order_number']] = $row;
+		}
+	}
+
+	fclose($handle);
+
+	return $rows;
 }
 
 // Units refunded before they were sent are not made and not packed: a file
