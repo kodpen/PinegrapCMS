@@ -4,7 +4,7 @@ description: A line priced finer than a hundredth (0.085) at Paraşüt, İşbaş
 ---
 
 ## What is each service sent for 8,430 words at 0.085 (716.55)?
-- Xero: quantity 8430 at 0.085, with `?unitdp=4` on the request.
+- Xero: quantity 8430 at 0.085, with `?unitdp=4` on the request; one that goes as one piece is on an item of its own (`api/xero-one-piece-item.md`).
 - Paraşüt, İşbaşı, QuickBooks and the ERP Export sheet for Paraşüt: one piece at 716.55, "Translation (8,430 × 0.085)"; the unit is named beside the quantity unless it is the piece. Never a discount nobody gave: before, 0.09 with 42.15 off, which the buyer's e-document would show.
 - A discount somebody gave stays a discount (at QuickBooks and on a Xero credit note, which take none on a line, the piece goes at what is left).
 - A price whose rounded figure comes to the same total with the quantity (1 × 0.085) goes rounded, in its own quantity.
