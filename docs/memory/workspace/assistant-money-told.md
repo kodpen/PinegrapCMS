@@ -6,7 +6,7 @@ description: How an amount reaches Pinegrap AI and the model assistants: text as
 ## How does a reading tool give an amount?
 - As text in the currency it is kept in: `"total": "€64.90"`, `"¥5,000"`. One function writes it, `ws_ai_money_text()` in `includes/workspace/ai_money.php`, over `ws_order_money_out()`.
 - Where a change can take the amount, the hundredths stand beside it: `"price": "$64.90", "price_minor": 6490`. The change tools name `_minor` as what they take; a decimal ("64.90") is refused by `ws_change_value()`.
-- Before, `read_site`, `read_module` and `read_report` handed over bare hundredths and `read_record` text, so one order was told as 6,490.00 and then as 64.90. A card told in a later turn read "0: 6490"; now it is "price: $64.90".
+- Before #21649, `read_site`, `read_module` and `read_report` handed over bare hundredths and `read_record` text, so one order was told as 6,490.00 and then as 64.90. A card told in a later turn read "0: 6490"; now it is "price: $64.90".
 
 ## Which currency is it in?
 - That of the nearest part that names one (`currency`), else the base. A return and a booking's deposit name only their order: its currency is read.
