@@ -24,6 +24,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/resources/storefront_proofs.php');
 require_once(dirname(__FILE__) . '/storefront_limits.php');
 require_once(dirname(__FILE__) . '/storefront_session.php');
 
@@ -209,8 +210,8 @@ function api_storefront_routes() {
 			'mcp'     => false,
 			'returns' => 'StorefrontOrder',
 			'summary' => 'One of the signed-in customer\'s orders',
-			'description' => 'The order as its page on the website shows it: lines, addresses, parcels with their tracking links, totals, payment, the last day of the right of withdrawal, what can still be sent back and the returns asked for. An order that is not in the customer\'s list is 404, whether or not it exists.',
-			'details' => 'Amounts are in minor units of currency; price is per unit, tax the whole line\'s. sku is the product\'s code and name its title. shipment_id names the shipments row the line goes in, null for a line that is not shipped. estimated_arrival is there while something is on its way or left to ship, delivered_on once the last parcel arrived. payment.card is the masked number. withdrawal is null for a cancelled order and one with nothing to ship; estimated is true until the delivery is known. return_options is what can still be sent back: null where customers cannot ask for returns; per shipment until, the last day to ask, and per line returnable, how many are left. pieces is filled when each piece of a line has answers of its own: name the ones that come back. returns are the requests made, newest first, with what the customer can still do about each. file_url and label_url open for the customer signed in on the website.',
+			'description' => 'The order as its page on the website shows it: lines, addresses, parcels with their tracking links, totals, payment, the last day of the right of withdrawal, the proofs of its lines, what can still be sent back and the returns asked for. An order that is not in the customer\'s list is 404, whether or not it exists.',
+			'details' => 'Amounts are in minor units of currency; price is per unit, tax the whole line\'s. sku is the product\'s code and name its title. shipment_id names the shipments row the line goes in, null for a line that is not shipped. estimated_arrival is there while something is on its way or left to ship, delivered_on once the last parcel arrived. payment.card is the masked number. withdrawal is null for a cancelled order and one with nothing to ship; estimated is true until the delivery is known. return_options is what can still be sent back: null where customers cannot ask for returns; per shipment until, the last day to ask, and per line returnable, how many are left. pieces is filled when each piece of a line has answers of its own: name the ones that come back. returns are the requests made, newest first, with what the customer can still do about each. proof is null for a line no proof is asked for; else state is to_send, sent, changes or approved, waits whether the line is held for it, and versions every proof sent, newest first: can_answer is true for the one POST .../proofs/{id}/answer takes, and file.url gives its bytes to the same two credentials. file_url and label_url open for the customer signed in on the website.',
 			'params'  => array(
 				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.')
 			)
@@ -365,6 +366,44 @@ function api_storefront_routes() {
 				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'tracking_number', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Of the parcel sent back, when there is one.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.proofs.file',
+			'method'  => 'GET',
+			'path'    => '/storefront/customer/orders/{number}/proofs/{id}/file',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_proof_file',
+			'customer_token' => true,
+			'binary'  => true,
+			'mcp'     => false,
+			'summary' => 'Download the file of a proof',
+			'description' => 'The file of one version of a proof as its own bytes, always as a download: the address file.url of GET /storefront/customer/orders/{number} gives. 404 when the version is not one of this order\'s, the order is not in the customer\'s list, or the file is gone.',
+			'params'  => array(
+				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'items[].proof.versions[].id of the order.')
+			)
+		),
+
+		array(
+			'id'      => 'storefront.customer.proofs.answer',
+			'method'  => 'POST',
+			'path'    => '/storefront/customer/orders/{number}/proofs/{id}/answer',
+			'scope'   => 'storefront:customer',
+			'handler' => 'api_storefront_customer_proof_answer',
+			'customer_token' => true,
+			'mcp'     => false,
+			'dry_run' => true,
+			'returns' => 'StorefrontProof',
+			'summary' => 'Approve a proof or ask for changes',
+			'description' => 'Records the customer\'s answer as the website\'s proof page does and mails the shop. Show the customer the file first: an approval is what the goods are made by, and an answer is given once. The same answer sent again is 200 and mailed once. 409 proof_changed: a newer version was sent, read the order again. 409 proof_answered: it was answered already. 409 proof_file_gone: the file is no longer there, the shop has to send it again. 409 proof_answered_often: ten answers to one line within an hour. 409 order_cancelled.',
+			'params'  => array(
+				array('name' => 'number', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'order_number from the list.'),
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The version whose can_answer is true.'),
+				array('name' => 'answer', 'in' => 'body', 'type' => 'enum', 'values' => array('approved', 'changes'), 'required' => true),
+				array('name' => 'name', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'Who answers, as the customer typed it.'),
+				array('name' => 'note', 'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'description' => 'What is to be changed. Required with answer changes.')
 			)
 		)
 
