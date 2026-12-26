@@ -419,6 +419,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_staff_note();       // 11.0.430
 	upgrade_2026_11_0_content_date_index();     // 11.0.431
 	upgrade_2026_11_0_order_item_preorder_index(); // 11.0.432
+	upgrade_2026_11_0_order_document_source();  // 11.0.433
 	upgrade_2026_11_0_standing_leaves();        // 11.0.436
 
 }
@@ -441,6 +442,7 @@ function upgrade_2026_11_0_legal_documents() {
 		accepted_at         INT UNSIGNED NULL DEFAULT NULL,
 		ip                  VARCHAR(45) NOT NULL DEFAULT '',
 		user_agent          VARCHAR(255) NOT NULL DEFAULT '',
+		source              VARCHAR(16) NOT NULL DEFAULT '',
 		created_at          INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order_type (order_id, type)
@@ -15537,6 +15539,17 @@ function upgrade_2026_11_0_order_item_preorder_index() {
 	install_add_index('order_items', 'idx_preorder_date', 'INDEX idx_preorder_date (preorder_date)');
 
 	install_note(lang('The order lines sold on pre-order are read through an index of their own. No record is changed.'));
+
+}
+
+// 11.0.433 - order_documents.source: who accepted the documents kept with an
+// order. '' is the buyer, 'panel' staff who acted as the customer to take an
+// order on the phone (pg_legal_documents_store()). A fresh table is made with
+// the column (11.0.1); a row already there stays as it is and reads as the
+// buyer's.
+function upgrade_2026_11_0_order_document_source() {
+
+	install_add_column('order_documents', 'source', "VARCHAR(16) NOT NULL DEFAULT '' AFTER user_agent");
 
 }
 

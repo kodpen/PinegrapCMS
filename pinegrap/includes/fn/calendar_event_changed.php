@@ -752,6 +752,36 @@ function pg_calendar_event_places_to_come(array $groups, $to_come)
 }
 
 /**
+ * Whether the places held on one number of an event are for a date still to
+ * come, asked of the event and its removed dates read once for every number.
+ * Places a series shares are held for all of its dates. Pure.
+ *
+ * @param array $event      get_calendar_event() of date 0
+ * @param array $exceptions the event's removed date numbers
+ * @param int   $number     the number the places are held on
+ * @param array $windows    pg_calendar_event_notice_windows()
+ * @param int   $now
+ * @return bool
+ */
+function pg_calendar_event_date_to_come(array $event, array $exceptions, $number, array $windows, $now)
+{
+    if (pg_calendar_event_date_gone($event, $number, $exceptions)) {
+        return false;
+    }
+
+    $shared = ((int) ($event['recurrence'] ?? 0) === 1) && ((int) ($event['separate_reservations'] ?? 0) !== 1);
+    $held = $shared ? $windows : array_intersect_key($windows, array((int) $number => true));
+
+    foreach ($held as $window) {
+        if ($window[1] >= $now) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * How many places placed orders hold on an event's dates that are still to
  * come, or on one of them. Shared places are held on date 0 for every date
  * of the series, so they count for any date of it. Places given back by a
@@ -790,6 +820,25 @@ function pg_calendar_event_places_reserved($event_id, $number = null, $shares = 
         WHERE (order_items.calendar_event_id = '" . $event_id . "')
             AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . $where . "
         GROUP BY order_items.recurrence_number");
+
+    // The whole event: its dates are worked out once, not read a held date at
+    // a time, or a long series would cost several queries for each of them.
+    if (($number === null) && ($shares === null)) {
+        if (!$groups) {
+            return 0;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
+
+        $exceptions = array_map('intval', array_column((array) db_items(
+            "SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = '" . $event_id . "'"), 'recurrence_number'));
+        $windows = pg_calendar_event_notice_windows($event, $exceptions);
+        $now = time();
+
+        return pg_calendar_event_places_to_come($groups, function ($date) use ($event, $exceptions, $windows, $now) {
+            return pg_calendar_event_date_to_come($event, $exceptions, $date, $windows, $now);
+        });
+    }
 
     return pg_calendar_event_places_to_come($groups, function ($date) use ($event_id, $event, $shared, $number, $shares) {
         if ($shares !== null) {

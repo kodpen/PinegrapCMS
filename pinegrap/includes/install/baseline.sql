@@ -4428,6 +4428,7 @@ CREATE TABLE `order_documents` (
   `accepted_at` int(10) unsigned DEFAULT NULL,
   `ip` varchar(45) NOT NULL DEFAULT '',
   `user_agent` varchar(255) NOT NULL DEFAULT '',
+  `source` varchar(16) NOT NULL DEFAULT '',
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_order_type` (`order_id`,`type`)

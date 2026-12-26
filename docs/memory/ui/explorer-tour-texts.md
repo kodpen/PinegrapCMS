@@ -16,5 +16,5 @@ description: File and Catalog Manager tour steps name the control they ring by i
 - The sentence-case keys "New spreadsheet", "New document" and "New image" stay for the default file names (`office_new.php`, `image_editor.php`) and the Workspace (#12594).
 
 ## When does the tour key change?
-- Only when a step is added or removed (`explorer_files.4` / `explorer_catalog.4`, pinned by `tests/explorer_side_test.php`); rewording a step keeps the key, as `shell.6` did (#3450).
+- Only when a step is added or removed (`explorer_files.5` / `explorer_catalog.4`, pinned by `tests/explorer_side_test.php`); rewording a step keeps the key, as `shell.6` did (#3450).
 - `tests/folder_tour_texts_test.php` pins the wording, that each quoted label is still printed, the More button's name and that every `tourAnchor()` target id is in the markup.
