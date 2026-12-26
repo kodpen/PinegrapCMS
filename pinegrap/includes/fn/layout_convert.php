@@ -1475,6 +1475,8 @@ function _pg_lc_express_order_map($none)
     $map['loop'] = array(
         '$payment_periods as $payment_period' => 'section:eo_payment_periods',
         '$applied_gift_cards as $gift_card' => 'source:checkout.gift_cards',
+        // The redirect drivers' rows: the widget copies a method's row.
+        '$payment_driver_methods as $payment_driver_method => $payment_driver_label' => 'widget',
     ) + $map['loop'];
     // The rows' boxes are named as the express order names them (a
     // donation's becomes its amount box); the buttons and the billing
