@@ -254,6 +254,7 @@ function order_line_title_test_product_readers()
 		'includes/fn/ecommerce.php: check_reservations' => $cart,
 		'includes/fn/ecommerce.php: pg_cart_restore_unavailable' => $cart,
 		'includes/fn/ecommerce.php: update_order_item_prices' => $cart,
+		'includes/fn/event_ticket_only.php: pg_event_ticket_only_cart_check' => $cart,
 		'includes/fn/order_completion.php: pg_order_item_quantity_refusal' => $cart,
 		'includes/fn/preorder.php: pg_preorder_order_lines' => $cart,
 		'includes/fn/widgets_attrs.php: pg_sw_order_line_names' => $cart,
