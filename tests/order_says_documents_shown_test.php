@@ -147,6 +147,7 @@ function test_order_says_documents_every_door_that_completes_an_order()
 
 	pg_assert_same(array(
 		'includes/fn/order_completion.php:pg_order_complete_from_payment',
+		'includes/fn/order_follow.php:pg_order_follow_complete',
 		'includes/fn/subscription_renewal.php:pg_subscription_renewal_order_write',
 		'includes/fn/typed_submission_fee.php:pg_typed_fee_write',
 		'submit_order.php:submit_order',
@@ -158,6 +159,7 @@ function test_order_says_documents_every_door_that_completes_an_order()
 	$submit = order_says_documents_test_part('submit_order.php', '');
 	$call = substr($submit, (int) strpos($submit, '= pg_order_complete('), 5000);
 	pg_assert_false(strpos(substr($call, 0, (int) strpos($call, ');' . "\n\n")), "'legal_acceptance'") !== false, 'the checkout leaves it to the completion');
+	pg_assert_contains('pg_order_no_document_shown_json(', order_says_documents_test_part('includes/fn/order_follow.php', 'pg_order_follow_columns'));
 	pg_assert_contains('pg_form_payment_order_write(', order_says_documents_test_part('includes/fn/typed_submission_fee.php', 'pg_typed_fee_write'));
 	pg_assert_contains('pg_form_payment_order_insert(', order_says_documents_test_part('includes/fn/booking_deposits.php', 'pg_booking_deposit_order_write'));
 }
