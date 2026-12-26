@@ -1269,9 +1269,12 @@ function ws_polls_map($message_ids, $viewer)
     $held = array();
     $polls = ws_agent_questions_hold($polls, $held);
 
-    foreach ((array) db_items("SELECT poll_id, option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . ($parts_ready ? ', other_text' : ", '' AS other_text") . " FROM ws_poll_votes WHERE poll_id IN (" . implode(',', $poll_ids) . ") ORDER BY created_at") as $row) {
+    foreach ((array) db_items("SELECT poll_id, option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . ($parts_ready ? ', other_text' : ", '' AS other_text") . ", created_at FROM ws_poll_votes WHERE poll_id IN (" . implode(',', $poll_ids) . ") ORDER BY created_at") as $row) {
         $votes[(int) $row['poll_id']][] = $row;
-        $user_ids[] = (int) $row['user_id'];
+
+        if (!ws_poll_vote_is_nobodys($row)) {
+            $user_ids[] = (int) $row['user_id'];
+        }
     }
 
     $people = ws_people($user_ids);
@@ -1286,6 +1289,10 @@ function ws_polls_map($message_ids, $viewer)
         $mine = array();
         $my_text = '';
         $people_voted = array();
+        $words = array();
+        // An anonymous poll that takes no more votes reads for everybody as
+        // for somebody who did not vote, its voters replaced yet or not.
+        $over = $anonymous && ws_poll_anonymous_over($poll, ws_poll_in_past($poll));
 
         foreach ($votes[$poll_id] ?? array() as $vote) {
             $option_id = (int) $vote['option_id'];
@@ -1293,19 +1300,29 @@ function ws_polls_map($message_ids, $viewer)
             $counts[$option_id] = ($counts[$option_id] ?? 0) + 1;
             $people_voted[($voter_guest > 0) ? 'g' . $voter_guest : (int) $vote['user_id']] = true;
 
-            // The words on the "Other" row go with the voter's name, so an
-            // anonymous poll shows none of them.
+            // The words on the "Other" row go with the voter's name; an
+            // anonymous poll lists them alone (poll_anonymous.php).
             $text = (string) $vote['other_text'];
 
-            if (!$anonymous && ($voter_guest > 0) && function_exists('ws_guest_sender')) {
+            if ($anonymous) {
+                if (($text !== '') && ws_poll_words_shown($vote, ws_poll_words_since())) {
+                    $words[$option_id][] = $text;
+                }
+            } elseif (ws_poll_vote_is_nobodys($vote)) {
+                // Counted, and nobody's.
+            } elseif (($voter_guest > 0) && function_exists('ws_guest_sender')) {
                 $voter = ws_guest_sender($voter_guest);
                 $voters[$option_id][] = array('id' => 0, 'name' => (string) $voter['name'], 'avatar' => (string) $voter['avatar'], 'guest' => true, 'text' => $text);
-            } elseif (!$anonymous) {
+            } else {
                 $voters[$option_id][] = array('id' => (int) $vote['user_id'], 'name' => $people[(int) $vote['user_id']]['name'] ?? ws_person_name($vote['user_id']),
                     'avatar' => $people[(int) $vote['user_id']]['avatar'] ?? '', 'text' => $text);
             }
 
-            if (($guest_reader > 0) ? ($voter_guest === $guest_reader) : (($voter_guest === 0) && ((int) $vote['user_id'] === (int) $viewer['id']))) {
+            // A replaced voter has both numbers, so it is no reader's vote.
+            $is_reader = ($guest_reader > 0) ? (((int) $vote['user_id'] === 0) && ($voter_guest === $guest_reader))
+                : (($voter_guest === 0) && ((int) $vote['user_id'] === (int) $viewer['id']));
+
+            if ($is_reader && !$over) {
                 $mine[] = $option_id;
                 $my_text = ($text !== '') ? $text : $my_text;
             }
@@ -1328,6 +1345,8 @@ function ws_polls_map($message_ids, $viewer)
                 'mine'        => $is_mine,
                 'leading'     => ($top > 0) && ($count === $top),
                 'voters'      => $voters[$option_id] ?? array(),
+                // An anonymous poll's words, nobody's name with them.
+                'words'       => $part['other'] ? ws_poll_words_sort($poll_id, $words[$option_id] ?? array()) : array(),
                 'description' => $part['description'],
                 'picture'     => $pictures[$part['file_id']] ?? null,
                 'links'       => $part['links'],
@@ -1670,7 +1689,13 @@ function ws_poll_close($viewer, $poll)
     // would bring the deleted question back into the channel.
     $message = ws_message((int) $poll['message_id']);
 
+    $over = ws_poll_anonymous_over(array('closed_at' => $now) + $poll);
+
     if (!is_array($message) || ((int) $message['deleted_at'] > 0)) {
+        if ($over) {
+            ws_poll_anonymise((int) $poll['id']);
+        }
+
         return array('ok' => true, 'error' => '', 'result_message_id' => 0);
     }
 
@@ -1687,6 +1712,12 @@ function ws_poll_close($viewer, $poll)
     // A guest of the room votes with user_id 0 and their own guest_id.
     $guest_votes = function_exists('ws_guest_votes_ready') && ws_guest_votes_ready();
     $tally = ws_poll_result_tally($labels, (array) db_items("SELECT option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . " FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "'"));
+
+    // Counted: an anonymous poll keeps nothing of who voted from here on.
+    if ($over) {
+        ws_poll_anonymise((int) $poll['id']);
+    }
+
     $counts = $tally['counts'];
     $voters = $tally['voters'];
     $top = $tally['top'];

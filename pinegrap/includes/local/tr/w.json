@@ -4376,6 +4376,7 @@
     "workshop, course, lesson, learn to bake, sourdough class": "atölye, kurs, ders, pişirmeyi öğren, ekşi maya atölyesi",
     "workshop, repair, service, drop-off, new bikes, road, gravel, mountain": "atölye, tamir, bakım, bisiklet bırakma, yeni bisikletler, yol, gravel, dağ",
     "workshop-calendar": "atolye-takvimi",
+    "workspace anonymous polls: {var:1} closed polls no longer keep who voted, and the words of {var:2} earlier votes were removed": "çalışma alanındaki anonim anketler: kapanmış {var:1} ankette kimin oy verdiği artık tutulmuyor, {var:2} eski oyun yazısı kaldırıldı",
     "workspace approval request \"{var:1}\" was approved by {var:2} ({var:3}) from outside the team, through the link {var:4}…": "Çalışma Alanı onay isteği \"{var:1}\", ekip dışından {var:2} ({var:3}) tarafından {var:4}… bağlantısıyla onaylandı",
     "workspace approval request \"{var:1}\" was rejected by {var:2} ({var:3}) from outside the team, through the link {var:4}…": "Çalışma Alanı onay isteği \"{var:1}\", ekip dışından {var:2} ({var:3}) tarafından {var:4}… bağlantısıyla reddedildi",
     "workspace channel ({var:1}) is no longer shared with a guest ({var:2})": "Çalışma Alanı kanalı ({var:1}) artık bir misafirle paylaşılmıyor ({var:2})",

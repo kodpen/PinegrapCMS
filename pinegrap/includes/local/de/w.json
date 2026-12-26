@@ -4308,6 +4308,7 @@
     "workshop, course, lesson, learn to bake, sourdough class": "workshop, kurs, unterricht, backen lernen, sauerteigkurs",
     "workshop, repair, service, drop-off, new bikes, road, gravel, mountain": "werkstatt, reparatur, service, abgabe, neue räder, rennrad, gravel, mountainbike",
     "workshop-calendar": "workshopkalender",
+    "workspace anonymous polls: {var:1} closed polls no longer keep who voted, and the words of {var:2} earlier votes were removed": "Anonyme Umfragen im Arbeitsbereich: {var:1} beendete Umfragen speichern nicht mehr, wer abgestimmt hat, und die Worte von {var:2} früheren Stimmen wurden entfernt",
     "workspace approval request \"{var:1}\" was approved by {var:2} ({var:3}) from outside the team, through the link {var:4}…": "Arbeitsbereich-Freigabeanfrage \"{var:1}\" wurde von {var:2} ({var:3}) außerhalb des Teams über den Link {var:4} genehmigt…",
     "workspace approval request \"{var:1}\" was rejected by {var:2} ({var:3}) from outside the team, through the link {var:4}…": "Arbeitsbereich-Freigabeanfrage \"{var:1}\" wurde von {var:2} ({var:3}) außerhalb des Teams über den Link {var:4} abgelehnt…",
     "workspace channel ({var:1}) is no longer shared with a guest ({var:2})": "Arbeitsbereich-Kanal ({var:1}) wird nicht mehr mit einem Gast ({var:2}) geteilt",
