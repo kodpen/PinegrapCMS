@@ -169,19 +169,14 @@ function test_workspace_memory_panel_line()
 	pg_assert_same('', ws_memory_panel_line('', array('x')));
 }
 
-// The tab's search goes through the API's word match, both parts, the
-// expired records too.
+// The open tab's search goes through the API's word match, the expired
+// records too.
 function test_workspace_memory_tab_search_wiring()
 {
-	$actions = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_panel.php');
 
-	pg_assert_contains("\$terms = ws_memory_search_terms(\$request['search'] ?? '');", $actions);
-	pg_assert_contains("\$parts[] = ws_memory_panel_part('general', 0, true, false, \$terms);", $actions);
-	pg_assert_contains("ws_memory_can_write(\$viewer, \$channel), \$move, \$terms);", $actions);
-
-	$memory = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php');
-
-	pg_assert_contains("ws_memory_search_page(\$channel_id, \$terms, array('expired' => true, 'limit' => WS_MEMORY_PANEL_SEARCH))", $memory);
+	pg_assert_contains("\$terms = ws_memory_search_terms(\$request['search'] ?? '');", $panel);
+	pg_assert_contains("ws_memory_search_page(\$place['id'], \$terms, array('expired' => true, 'limit' => WS_MEMORY_PANEL_SEARCH, 'user_id' => \$user_id))", $panel);
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_memory.js');
 

@@ -859,7 +859,6 @@ function pg_look_examples_talk_samples($now)
         'library'    => false,
         'reactions'  => array(),
         'commands'   => pg_assistant_panel_commands(),
-        'previous'   => null,
     );
 
     $cards = array(

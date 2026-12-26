@@ -14,6 +14,9 @@
  *   pg_panel_assistant_talk_sync    the lines after the last one drawn
  *   pg_panel_assistant_talk_stop    the talk's open requests stopped
  *   pg_panel_assistant_talk_command a command typed with "/", run for the talk
+ *   pg_panel_assistant_conversations the person's conversations, a page of the list
+ *   pg_panel_assistant_conversation one of them opened to read
+ *   pg_panel_assistant_conversation_rename its name
  *   pg_panel_assistant_talk_decide  Apply, Dismiss or Undo on a proposal's card
  *   pg_panel_assistant_permission_give  "Give the permission" on the card
  *                                   "Permission needed", confirmed
@@ -280,6 +283,33 @@ function pg_panel_assistant_talk_command($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_command(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_conversations($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations_view.php');
+    respond(ws_conversations_answer(ws_viewer($user), $request));
+}
+
+function pg_panel_assistant_conversation($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations_view.php');
+    respond(ws_conversation_answer(ws_viewer($user), $request));
+}
+
+function pg_panel_assistant_conversation_rename($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations_view.php');
+    respond(ws_conversation_rename(ws_viewer($user), $request));
 }
 
 /**
