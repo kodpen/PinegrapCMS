@@ -5,7 +5,7 @@ module: assistant_panel
 ---
 
 ## Which states and words?
-- Reading: the loading line. Empty: picture, "What shall we look at?" and the sentence of the step file. Waiting: spinner "Working…", after 60 s "No answer yet. It will be here when it comes."
+- Reading: the loading line. Empty: picture, "What shall we look at?" and the sentence of the step file. Waiting: spinner "Working…", after 60 s "No answer yet. It will be here when it comes." Held: "Waiting: <reason>…" (`workspace/workspace-ai-allowance-asked-again.md`).
 - Waiting while the person edits the line that asked: a pencil and "Being edited, {assistant} is waiting" (`held` of `_open`/`_sync`, `workspace/assistant-talk-line-edit.md`). Failed send: "That could not be sent. Please try again." (or the server's sentence) with "Try again". Nobody (only registered agents): "No assistant is switched on." and no box.
 
 ## What do the actions do?
@@ -19,7 +19,6 @@ module: assistant_panel
 ## Focus and keys?
 - Opening puts the focus in the field; closing gives it back to the button (the account menu's button on a phone). Escape shuts it only below 1200 px. The talk is `role="log"` (not live); a new answer is said once in a polite live region.
 - Over a modal window (Site Settings, any panel `dialog.dialog`), see `assistant-panel-over-window.md`: Escape closes the window, not the column; closing the column gives the focus back inside the window.
-
 
 ## Who learns of an answer while the column is shut?
 - The process that writes an answer cannot read the session, so the open state is also a stamp a person, `data/temp/assistant_open_<user id>` (no table or column): `assistant_panel_state` writes or removes it, and `_open`, `_send` from the column (not the dashboard card's), `_attach` and `_sync` refresh it. Not refreshed for 60 s (`PG_ASSISTANT_PANEL_OPEN_TTL`) counts as shut.
