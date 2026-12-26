@@ -26,7 +26,7 @@ description: Start file of the assistant talk: one private talk between a person
 - The right: `core/assistant-right.md`; "Use by person": `assistant-use-by-person.md`. The drawing: `ui/assistant-talk-drawing.md`.
 
 ## What was left out?
-- An application agent, a talk of three, a history delete, a video by Claude.
+- An app agent, a talk of three, a history delete, a video by Claude.
 - Link buttons in the Studio's tab; a question's options; an API route that opens a person's own talk to their session; a sweep of the request files under `data/assistant_talk/`.
 
 ## How is a part added?
