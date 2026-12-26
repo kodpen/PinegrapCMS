@@ -2,16 +2,16 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Workspace - what an application reads of the boxes of a flow's run. A box
- * may read a record (its name, its fields) and another may pass on what it
- * gave; each is read with the scope that reads that kind of record
- * (change_scopes.php), and without it by what ran, its numbers and its
+ * Workspace - what is read of the boxes of a flow's run. A box may read a
+ * record (its name, its fields) and another may pass on what it gave; an
+ * application reads each with the scope that reads that kind of record
+ * (change_scopes.php), a person where they may see the record
+ * (flow_readers.php), and without it by what ran, its numbers and its
  * counts. It is decided here, as the boxes are handed out: the run and what
  * its later boxes are given never change. A box of a kind not named in
  * ws_flow_box_reads() is held.
  *
- * Loaded by ws_flow_steps_as_read() and ws_flow_tried_as_read() for an
- * application that does not read every kind of record.
+ * Loaded by ws_flow_steps_as_read() and ws_flow_tried_as_read().
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_readers.php');
 
 /**
  * Do these scopes read every one of these kinds? A kind that is not tagged
@@ -374,9 +375,10 @@ function ws_flow_box_carries($refers, $held)
  * @param string   $node_id
  * @param array[]  $steps  ws_flow_run_steps rows
  * @param string[] $scopes
+ * @param string[] $open    ws_flow_person_reads(), its records
  * @return bool
  */
-function ws_flow_assist_unread($node_id, $steps, $scopes)
+function ws_flow_assist_unread($node_id, $steps, $scopes, $open = array())
 {
     $types = ws_change_types();
     $found = false;
@@ -398,7 +400,7 @@ function ws_flow_assist_unread($node_id, $steps, $scopes)
             $type = (string) ($item['record_type'] ?? '');
             $tag = (string) ($types[$type]['tag'] ?? '');
 
-            if (!ws_flow_kinds_read(array(($tag !== '') ? $tag : $type), $scopes)) {
+            if (!isset($open[$type . ' ' . (int) ($item['record_id'] ?? 0)]) && !ws_flow_kinds_read(array(($tag !== '') ? $tag : $type), $scopes)) {
                 return true;
             }
         }
@@ -408,7 +410,7 @@ function ws_flow_assist_unread($node_id, $steps, $scopes)
 }
 
 /**
- * The boxes of a flow's graph an application with these scopes does not read
+ * The boxes of a flow's graph a reader with these scopes does not read
  * whole: one that reads or changes a record it lacks a scope for, and one
  * that passes on what such a box gave, or what it may not read of the run's
  * own record.
@@ -418,7 +420,8 @@ function ws_flow_assist_unread($node_id, $steps, $scopes)
  * @param array|null $run    ws_flow_runs row, null for the graph alone
  * @param array[]    $steps  the run's ws_flow_run_steps rows
  * @param string[]   $open   the records a person sees among those the boxes
- *                           name, "type id" => scope (ws_flow_person_reads())
+ *                           name, and whether they see the run's
+ *                           (ws_flow_person_reads(), its records)
  * @return array node id => kind of box
  */
 function ws_flow_boxes_unread($graph, $scopes, $run = null, $steps = array(), $open = array())
@@ -428,7 +431,7 @@ function ws_flow_boxes_unread($graph, $scopes, $run = null, $steps = array(), $o
     $boxes = array();
     // Values other boxes may not pass on: the ones of the boxes held, and
     // of an assistant's job, whose own box names its records as read.
-    $held = array('boxes' => array(), 'variables' => array(), 'run' => !ws_flow_kinds_read(ws_flow_run_reads($graph, $run), $scopes));
+    $held = array('boxes' => array(), 'variables' => array(), 'run' => !isset($open['run ' . (int) ($run['id'] ?? 0)]) && !ws_flow_kinds_read(ws_flow_run_reads($graph, $run), $scopes));
 
     foreach ((array) ($graph['nodes'] ?? array()) as $node) {
         $id = (string) $node['id'];
@@ -442,13 +445,19 @@ function ws_flow_boxes_unread($graph, $scopes, $run = null, $steps = array(), $o
             $reads[] = 'contact';
         }
 
-        // The one record the box names, where the person sees it.
-        $own = $open ? ($open[implode(' ', ws_flow_box_record($kind, $config))] ?? null) : null;
-        $read = ($own === null) ? $scopes : array_merge($scopes, array($own));
+        // The records the box names, where the person sees them; a start box
+        // tells of the run's own.
+        $read = $open ? array_merge($scopes, ws_flow_box_scopes($kind, $config, $id, $run, $steps, $open)) : $scopes;
 
-        if (($reads === null) || !ws_flow_kinds_read($reads, $read) || (($kind === 'change') && ws_flow_change_unread($types, $config, $read))) {
+        if ($open && ($reads !== null)) {
+            $reads = (!$held['run'] && in_array($kind, array('event', 'mention', 'no_order'), true)) ? array() : array_filter($reads, function ($read) use ($open) {
+                return !isset($open['kind ' . $read]);
+            });
+        }
+
+        if (($reads === null) || !ws_flow_kinds_read($reads, $read) || (($kind === 'change') && ws_flow_change_unread($types, $config, $read, $open))) {
             $unread[$id] = $kind;
-        } elseif (($kind === 'assist') && ws_flow_assist_unread($id, $steps, $scopes)) {
+        } elseif (($kind === 'assist') && ws_flow_assist_unread($id, $steps, $scopes, $open)) {
             $held['boxes'][$id] = $kind;
         }
     }
@@ -476,96 +485,6 @@ function ws_flow_boxes_unread($graph, $scopes, $run = null, $steps = array(), $o
 }
 
 /**
- * The one record a box names by its id in its settings.
- *
- * @param string $kind
- * @param array  $config
- * @return array type of ws_change_types() or 'task', id; 0 where a value
- *               gives it, the box names none, or its fields name another
- */
-function ws_flow_box_record($kind, $config)
-{
-    $named = ((string) $kind === 'condition') ? (array) ($config['rule'] ?? array()) : $config;
-
-    if ((string) $kind === 'contact_group') {
-        $named = array('record' => 'contact_group', 'id' => $config['group_id'] ?? 0);
-    } elseif (!in_array((string) $kind, array('condition', 'change', 'record_get'), true)) {
-        $named = array();
-    }
-
-    $type = (string) ($named['record'] ?? '');
-    $id = $named['id'] ?? 0;
-
-    foreach (array_merge(array((string) ($named['field'] ?? '')), array_keys((array) ($named['fields'] ?? array()))) as $field) {
-        if (ws_change_names_kind($type, (string) $field) !== '') {
-            return array($type, 0);
-        }
-    }
-
-    return array($type, (is_int($id) || (is_string($id) && ctype_digit($id))) ? (int) $id : 0);
-}
-
-/**
- * What a person reads of the records the boxes of these graphs name, told as
- * an application's scopes are (ws_flow_boxes_unread()): the scopes whose
- * every kind they open whole, and the records named by id they may see, by
- * the rule the title of a change request goes by (title_readers.php), a tag
- * by the one it is drawn by. A kind that is neither is not theirs.
- *
- * @param array   $viewer
- * @param array[] $graphs
- * @return array whole (scopes), records ("type id" => scope, "tag type id" => '')
- */
-function ws_flow_person_reads($viewer, $graphs)
-{
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/title_readers.php');
-    ws_change_open_load();
-    $viewer = ws_title_viewer($viewer);
-    $scopes = array('task' => 'tasks:read');
-    $whole = array();
-    $asked = array();
-    $records = array();
-
-    // The accounts' papers have no kind of change; a right opens them whole.
-    foreach (array('erp', 'erp_cash') as $right) {
-        $whole[$right . ':read'] = !empty($viewer[$right]);
-    }
-
-    foreach (ws_change_types() as $type => $kind) {
-        $scopes[$type] = $scopes[$type] ?? ws_change_own_scope($kind);
-        $whole[$scopes[$type]] = ($whole[$scopes[$type]] ?? true) && (ws_title_kind_open($viewer, $type) === true);
-    }
-
-    foreach ($graphs as $graph) {
-        foreach ((array) ($graph['nodes'] ?? array()) as $node) {
-            list($type, $id) = ws_flow_box_record($node['kind'], (array) ($node['config'] ?? array()));
-
-            if (($id > 0) && isset($scopes[$type]) && empty($whole[$scopes[$type]])) {
-                $asked[$type][$id] = $id;
-            }
-        }
-    }
-
-    foreach ($asked as $type => $ids) {
-        $open = ($type === 'task') ? array_filter($ids, function ($id) use ($viewer) {
-            return ws_can_see_task($viewer, ws_task($id));
-        }) : ws_title_records_open($viewer, $type, array_values($ids));
-
-        foreach ($open as $id) {
-            $records[$type . ' ' . $id] = $scopes[$type];
-        }
-    }
-
-    foreach (ws_refs_resolve($viewer, ws_tokens((string) json_encode($graphs, JSON_UNESCAPED_SLASHES))) as $tag => $ref) {
-        if (!empty($ref['known'])) {
-            $records['tag ' . str_replace(':', ' ', $tag)] = '';
-        }
-    }
-
-    return array('whole' => array_keys(array_filter($whole)), 'records' => $records);
-}
-
-/**
  * Does a change box write to a record these scopes do not read, or name one
  * in its fields? Its sentence tells what a field held before too, so a field
  * that is emptied asks its kind as one that is given does.
@@ -573,14 +492,19 @@ function ws_flow_person_reads($viewer, $graphs)
  * @param array    $types  ws_change_types()
  * @param array    $config
  * @param string[] $scopes
+ * @param string[] $open   ws_flow_person_reads(), its records
  * @return bool
  */
-function ws_flow_change_unread($types, $config, $scopes)
+function ws_flow_change_unread($types, $config, $scopes, $open = array())
 {
     $type = (string) ($config['record'] ?? '');
-    $fields = array_map(function ($name) {
-        return array('name' => (string) $name, 'new' => true);
-    }, array_keys((array) ($config['fields'] ?? array())));
+    $fields = array();
+
+    foreach (array_keys((array) ($config['fields'] ?? array())) as $name) {
+        if (!$open || !isset($open['kind ' . ws_change_names_kind($type, (string) $name)])) {
+            $fields[] = array('name' => (string) $name, 'new' => true);
+        }
+    }
 
     return !isset($types[$type]) || ws_change_scopes_lack($types, array('record_type' => $type,
         'action' => (string) ($config['action'] ?? ''), 'fields' => json_encode($fields)), $scopes);
@@ -648,17 +572,15 @@ function ws_flow_values_scoped($kind, $data)
 }
 
 /**
- * ws_flow_steps_as_read() for an application that lacks a scope.
+ * The boxes of a run without what the ones held from the reader say.
  *
- * @param array[]    $steps
- * @param array      $graph
- * @param string[]   $scopes
- * @param array|null $run
+ * @param array[] $steps
+ * @param array   $graph
+ * @param array   $unread ws_flow_boxes_unread()
  * @return array[]
  */
-function ws_flow_steps_scoped($steps, $graph, $scopes, $run)
+function ws_flow_steps_scoped($steps, $graph, $unread)
 {
-    $unread = ws_flow_boxes_unread($graph, $scopes, $run, $steps);
     $known = array_flip(array_map('strval', array_column((array) ($graph['nodes'] ?? array()), 'id')));
     $names = array();
 
@@ -693,21 +615,21 @@ function ws_flow_steps_scoped($steps, $graph, $scopes, $run)
 }
 
 /**
- * ws_flow_tried_as_read() for an application that lacks a scope. A value may
+ * What trying a box says, without what is held from the reader. A value may
  * have brought a tagged record into a text whose box names none.
  *
- * @param array      $tried
- * @param array      $graph
- * @param string[]   $scopes
- * @param array|null $run
+ * @param array   $tried
+ * @param array   $graph
+ * @param array   $unread ws_flow_boxes_unread()
+ * @param array[] $reader ws_flow_reader()
  * @return array
  */
-function ws_flow_tried_scoped($tried, $graph, $scopes, $run)
+function ws_flow_tried_scoped($tried, $graph, $unread, $reader)
 {
-    $kind = ws_flow_boxes_unread($graph, $scopes, $run)[(string) $tried['node_id']] ?? '';
+    $kind = $unread[(string) $tried['node_id']] ?? '';
 
     if ($kind === '') {
-        if (!ws_flow_text_tags_unread(implode(' ', array_column((array) ($tried['texts'] ?? array()), 'text')), $scopes)) {
+        if (!ws_flow_reader_misses_tag(implode(' ', array_column((array) ($tried['texts'] ?? array()), 'text')), $reader)) {
             return $tried;
         }
 
@@ -742,16 +664,15 @@ function ws_flow_tried_scoped($tried, $graph, $scopes, $run)
  *
  * @param array      $payload
  * @param string[]   $scopes  the application's
+ * @param array|null $viewer  its owner, with channel_app its own id
  * @param array|null $run     ws_flow_runs row; read by the payload's run when null
  * @param array|null $graph   the version it follows, with the run
+ * @param array[]    $steps   the run's ws_flow_run_steps rows, with the run
+ * @param array[]|null $reader ws_flow_reader(), null to ask for these
  * @return array
  */
-function ws_flow_event_as_read($payload, $scopes, $run = null, $graph = null)
+function ws_flow_event_as_read($payload, $scopes, $viewer, $run = null, $graph = null, $steps = array(), $reader = null)
 {
-    if (ws_change_kinds_all_read($scopes)) {
-        return $payload;
-    }
-
     foreach (array('result', 'waiting') as $part) {
         $box = $payload[$part] ?? null;
 
@@ -762,15 +683,19 @@ function ws_flow_event_as_read($payload, $scopes, $run = null, $graph = null)
         if ($run === null) {
             $run = ws_flow_run((int) ($payload['run']['id'] ?? 0));
             $graph = $run ? ws_flow_run_graph($run) : ws_flow_graph_empty();
+            $steps = $run ? ws_flow_run_steps($run['id']) : array();
             $run = $run ?? array();
         }
 
-        $step = ws_flow_steps_scoped(array(array(
+        $told = array(array(
             'node_id' => (string) $box['node_id'],
             'status'  => (string) $box['status'],
             'outcome' => (string) ($box['outcome'] ?? ''),
             'result'  => json_encode(array('text' => (string) $box['result'], 'data' => (array) ($box['outputs'] ?? array())), JSON_UNESCAPED_UNICODE),
-        )), $graph, $scopes, $run)[0];
+        ));
+        $all = array_merge($steps, $told);
+        $asks = $reader ?? ws_flow_reader($viewer, $scopes, array(array('graph' => $graph, 'run' => $run ?: null, 'steps' => $all)));
+        $step = ws_flow_steps_channels(ws_flow_steps_scoped($told, $graph, ws_flow_reader_misses($graph, $asks, $run ?: null, $all)), $graph, $asks[0]['channels'])[0];
         $read = json_decode($step['result'], true);
         $box['result'] = (string) ($read['text'] ?? '');
         $box['outputs'] = (object) ($read['data'] ?? array());
@@ -784,70 +709,117 @@ function ws_flow_event_as_read($payload, $scopes, $run = null, $graph = null)
 }
 
 /**
- * The sentence of a flow's inbox line (ws_flow_chain_notice_text()) as an
- * application that lacks a scope reads it. A line outlives the failure it
- * tells of, as a failed run may go on, so it is judged by every box of the
- * run's flow; held, it is said anew from the run as it stands.
+ * The sentence of a flow's inbox line (ws_flow_chain_notice_text()) as its
+ * reader reads it. A line that says a run is done names no record. One that
+ * ends with what the box the run failed at says is read as that box is; any
+ * other, as a failed run may go on, by every box of the run's flow, and
+ * held, it is said anew from the run as it stands.
  *
- * @param string        $text   as it is stored
- * @param array|null    $run    ws_flow_runs row with flow_name, null when it is gone
- * @param array|null    $graph  the version it follows
- * @param array|null    $failed the ws_flow_run_steps row it failed at
- * @param string[]      $scopes
+ * @param string     $text   as it is stored
+ * @param array|null $run    ws_flow_runs row with flow_name, null when it is gone
+ * @param array|null $graph  the version it follows
+ * @param array|null $failed the ws_flow_run_steps row it failed at
+ * @param array[]    $reader ws_flow_reader()
  * @return string
  */
-function ws_flow_notice_scoped($text, $run, $graph, $failed, $scopes)
+function ws_flow_notice_scoped($text, $run, $graph, $failed, $reader)
 {
-    if (!$run || !$graph) {
+    $text = (string) $text;
+
+    if (!$run || ws_flow_notice_says_done($text, $run)) {
+        return $run ? $text : '';
+    }
+
+    if (!$graph) {
         return '';
     }
 
-    $unread = ws_flow_boxes_unread($graph, $scopes, $run);
+    $steps = $failed ? array($failed) : array();
+    $unread = ws_flow_reader_misses($graph, $reader, $run, $steps);
     $known = array();
 
     foreach ((array) ($graph['nodes'] ?? array()) as $node) {
         $known[(string) $node['id']] = $node;
+    }
 
-        // Its job names the records it changed in words of its own.
-        if ((string) $node['kind'] === 'assist') {
-            $unread[(string) $node['id']] = 'assist';
+    $id = (string) ($failed['node_id'] ?? '');
+    $kind = (string) ($known[$id]['kind'] ?? '');
+
+    // Its job names the records it changed in words of its own.
+    foreach (($kind === 'assist') ? $reader : array() as $n => $rule) {
+        if ((($n > 0) || ws_flow_assist_records($id, $steps)) && ws_flow_assist_unread($id, $steps, $rule['scopes'], $rule['open'])) {
+            $unread[$id] = $kind;
         }
     }
 
-    if (!$unread && (!$failed || isset($known[(string) $failed['node_id']]))) {
-        return (string) $text;
+    // So does one whose own channel has another name now.
+    if ($failed && (ws_channel_names_read(ws_flow_result_text($failed['result']), $reader[0]['channels'], ws_flow_box_channels($known[$id] ?? null)) === null)) {
+        $unread[$id] = $kind;
+    }
+
+    $held = isset($unread[$id]) || !isset($known[$id]);
+    $said = $failed ? ws_flow_text_with_reason(ws_flow_result_text($failed['result']), 'failed', (string) $failed['result'], true) : '';
+    $box = isset($known[$id]) ? ws_flow_graph_box_name($graph, $known[$id]) : $id;
+    $line = function ($said) use ($run, $box) {
+        return ws_flow_chain_notice_text((string) $run['flow_name'], (int) $run['id'], 0, array('run' => (int) $run['id'], 'flow' => (string) $run['flow_name'], 'box' => $box, 'text' => $said));
+    };
+    // How a line about this box ends, whatever run it counts from.
+    $whole = $line($said);
+    $end = ($said !== '') ? substr($whole, (int) strrpos(substr($whole, 0, -strlen($said)), $box)) : '';
+    $told = ($end !== '') && (substr($text, -strlen($end)) === $end);
+
+    if ($told ? !$held : (!$unread && !$held && !in_array('assist', array_column($known, 'kind'), true))) {
+        return $text;
+    }
+
+    if ($held) {
+        $shown = ws_step_result_shown($kind, (string) ($failed['outcome'] ?? ''), '-', false);
+        $shown = in_array($shown, array('', '-'), true) ? ws_flow_box_kind_said($kind) : $shown;
+
+        if ($told) {
+            return substr($text, 0, -strlen($said)) . $shown;
+        }
+
+        $said = $shown;
     }
 
     if ((string) $run['status'] === 'done') {
         return ws_flow_chain_notice_text((string) $run['flow_name'], (int) $run['id'], 0, null);
     }
 
-    if (((string) $run['status'] !== 'failed') || !$failed) {
-        return '';
+    return (((string) $run['status'] === 'failed') && $failed) ? $line($said) : '';
+}
+
+/**
+ * Is a line the sentence of a run, or of its chain, that is done?
+ *
+ * @param string $text
+ * @param array  $run  ws_flow_runs row with flow_name
+ * @return bool
+ */
+function ws_flow_notice_says_done($text, $run)
+{
+    preg_match_all('/[0-9]{1,6}/', $text, $counts);
+
+    foreach (array_merge(array(0, 1), $counts[0]) as $count) {
+        if ($text === ws_flow_chain_notice_text((string) $run['flow_name'], (int) $run['id'], (int) $count, null)) {
+            return true;
+        }
     }
 
-    $id = (string) $failed['node_id'];
-    $kind = (string) ($known[$id]['kind'] ?? '');
-    $said = ws_flow_text_with_reason(ws_flow_result_text($failed['result']), 'failed', (string) $failed['result'], true);
-
-    if (isset($unread[$id]) || !isset($known[$id])) {
-        $said = ws_step_result_shown($kind, (string) $failed['outcome'], '-', false);
-        $said = in_array($said, array('', '-'), true) ? ws_flow_box_kind_said($kind) : $said;
-    }
-
-    return ws_flow_chain_notice_text((string) $run['flow_name'], (int) $run['id'], 0, array('run' => (int) $run['id'], 'flow' => (string) $run['flow_name'],
-        'box' => isset($known[$id]) ? ws_flow_graph_box_name($graph, $known[$id]) : $id, 'text' => $said));
+    return false;
 }
 
 /**
  * The sentences of these inbox lines, their runs, versions and failed boxes
- * read once for all of them.
+ * read once for all of them, and the reader asked once.
  *
- * @param int[]    $inbox_ids flow_finished lines
- * @param string[] $scopes
+ * @param array         $viewer
+ * @param int[]         $inbox_ids flow_finished lines
+ * @param string[]|null $scopes    ws_change_reader_scopes()
  * @return array inbox id => sentence; a line about no run (a start that did not happen) is not in it
  */
-function ws_flow_notices_scoped($inbox_ids, $scopes)
+function ws_flow_notices_scoped($viewer, $inbox_ids, $scopes)
 {
     $ids = implode(',', array_map('intval', $inbox_ids));
     $lines = ($ids === '') ? array() : (array) db_items("SELECT inbox_id, action_id, text FROM ws_scheduled_notices WHERE inbox_id IN (" . $ids . ") AND action_id > 0");
@@ -855,6 +827,7 @@ function ws_flow_notices_scoped($inbox_ids, $scopes)
     $runs = array();
     $graphs = array();
     $failed = array();
+    $items = array();
     $said = array();
 
     if ($run_ids !== '') {
@@ -863,22 +836,42 @@ function ws_flow_notices_scoped($inbox_ids, $scopes)
         }
     }
 
-    if ($runs) {
-        foreach ((array) db_items("SELECT id, graph FROM ws_flow_versions WHERE id IN (" . implode(',', array_unique(array_map('intval', array_column($runs, 'version_id')))) . ")") as $version) {
+    // The runs a line tells more of than that they are done.
+    foreach ($lines as $line) {
+        $run = $runs[(int) $line['action_id']] ?? null;
+
+        if ($run && !ws_flow_notice_says_done((string) $line['text'], $run)) {
+            $items[(int) $run['id']] = array('run' => $run);
+        }
+    }
+
+    if ($items) {
+        $versions = array_unique(array_map(function ($item) {
+            return (int) $item['run']['version_id'];
+        }, $items));
+
+        foreach ((array) db_items("SELECT id, graph FROM ws_flow_versions WHERE id IN (" . implode(',', $versions) . ")") as $version) {
             $graphs[(int) $version['id']] = ws_flow_graph_of($version);
         }
 
         // The box a run failed at first, as ws_flow_run_failure() finds it.
         foreach ((array) db_items("SELECT run_id, node_id, status, outcome, result FROM ws_flow_run_steps
-            WHERE run_id IN (" . implode(',', array_keys($runs)) . ") AND status = 'failed'
+            WHERE run_id IN (" . implode(',', array_keys($items)) . ") AND status = 'failed'
             ORDER BY effect = '" . WS_FLOW_STOPPED . "' DESC, finished_at, id") as $step) {
             $failed += array((int) $step['run_id'] => $step);
         }
     }
 
+    foreach ($items as $run_id => $item) {
+        $items[$run_id] += array('graph' => $graphs[(int) $item['run']['version_id']] ?? array(), 'steps' => isset($failed[$run_id]) ? array($failed[$run_id]) : array());
+    }
+
+    $reader = $items ? ws_flow_reader($viewer, $scopes, $items) : array();
+
     foreach ($lines as $line) {
-        $run = $runs[(int) $line['action_id']] ?? null;
-        $said[(int) $line['inbox_id']] = ws_flow_notice_scoped($line['text'], $run, $run ? ($graphs[(int) $run['version_id']] ?? null) : null, $failed[(int) $line['action_id']] ?? null, $scopes);
+        $run_id = (int) $line['action_id'];
+        $text = ws_flow_notice_scoped($line['text'], $runs[$run_id] ?? null, $items[$run_id]['graph'] ?? null, $failed[$run_id] ?? null, $reader);
+        $said[(int) $line['inbox_id']] = isset($items[$run_id]) ? ws_channel_names_read($text, $reader[0]['channels']) : $text;
     }
 
     return $said;

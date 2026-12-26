@@ -721,7 +721,10 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 			require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
 
-			$read = ws_flow_event_as_read($read, api_webhook_app_scopes(api_webhook_hook_app($hook)));
+			$owner = pg_load_user_row(api_webhook_hook_app($hook)['owner_user_id']);
+
+			$read = ws_flow_event_as_read($read, api_webhook_app_scopes(api_webhook_hook_app($hook)),
+				is_array($owner) ? array('channel_app' => (int)$hook['app_id']) + ws_viewer($owner) : null);
 
 		}
 

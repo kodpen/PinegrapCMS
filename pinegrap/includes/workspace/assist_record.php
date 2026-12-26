@@ -756,8 +756,9 @@ function ws_assist_records_of_run($viewer, $run, $graph)
 
     $edit = ((string) ($run['access'] ?? '') === 'edit');
     $steps = array();
+    $all = ws_flow_run_steps((int) $run['id']);
 
-    foreach (ws_flow_run_steps((int) $run['id']) as $step) {
+    foreach ($all as $step) {
         if (isset($nodes[(string) $step['node_id']])) {
             $steps[(int) $step['id']] = $step;
         }
@@ -775,6 +776,18 @@ function ws_assist_records_of_run($viewer, $run, $graph)
         $jobs[(int) $job['step_id']][] = $job;
         $ids[] = (int) $job['id'];
     }
+
+    // A box that started no job says why in the run's own words.
+    if ($edit && array_diff_key($steps, $jobs)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+
+        foreach (ws_flow_steps_as_read($viewer, $all, $graph, ws_change_reader_scopes(), $run) as $step) {
+            $steps = isset($steps[(int) $step['id']]) ? array((int) $step['id'] => $step) + $steps : $steps;
+        }
+
+        ksort($steps);
+    }
+
     $items = array();
     $changes = array();
     $tokens = array();

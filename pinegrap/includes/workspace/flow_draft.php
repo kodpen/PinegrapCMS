@@ -1093,8 +1093,21 @@ function ws_flow_card_tries($viewer, $flow, $card)
         return $card;
     }
 
+    $tries = array();
+
     foreach ($card['nodes'] as $n => $node) {
-        $line = $node['try'] ? ws_flow_card_try_line(ws_flow_box_try($viewer, $flow, array('node_id' => $node['id']))) : null;
+        if ($node['try']) {
+            $tries[$n] = ws_flow_box_try($viewer, $flow, array('node_id' => $node['id'])) + array('node_id' => $node['id']);
+        }
+    }
+
+    if ($tries) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+        $tries = ws_flow_tried_as_read($viewer, $tries, ws_flow_graph_of($flow), ws_change_reader_scopes());
+    }
+
+    foreach ($card['nodes'] as $n => $node) {
+        $line = isset($tries[$n]) ? ws_flow_card_try_line($tries[$n]) : null;
 
         if ($line !== null) {
             $card['nodes'][$n]['said'] = $line['said'];

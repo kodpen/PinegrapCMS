@@ -271,12 +271,13 @@ function ws_runs_ai_run_reached($run)
  * The failed boxes of a page of runs, one look at their boxes: run id =>
  * the box's name and its sentence, as the run screen shows them to the
  * person (ws_step_result_shown(): who may not change the flow gets a
- * condition's or a record change's plain word).
+ * condition's or a record change's plain word), read as the run is.
  *
- * @param array[] $runs ws_flow_runs rows with access
+ * @param array[]    $runs  ws_flow_runs rows with access
+ * @param array|null $asker who reads the sentences, null for the names of the boxes alone
  * @return array run id => array(box, kind, sentence)
  */
-function ws_runs_ai_failed_boxes($runs)
+function ws_runs_ai_failed_boxes($runs, $asker = null)
 {
     $by_id = array();
 
@@ -291,11 +292,19 @@ function ws_runs_ai_failed_boxes($runs)
     }
 
     $rows = (array) db_items("SELECT id, run_id, node_id, status, outcome, result FROM ws_flow_run_steps
-        WHERE run_id IN (" . implode(',', array_keys($by_id)) . ") AND status = 'failed'
+        WHERE run_id IN (" . implode(',', array_keys($by_id)) . ") " . (($asker === null) ? "AND status = 'failed'" : '') . "
         ORDER BY id");
     $out = array();
 
+    if ($asker !== null) {
+        $rows = ws_runs_ai_boxes_as_read($asker, $by_id, $rows);
+    }
+
     foreach ($rows as $step) {
+        if ((string) $step['status'] !== 'failed') {
+            continue;
+        }
+
         $run_id = (int) $step['run_id'];
 
         // The first box that failed is the one the run stopped at.
@@ -304,10 +313,42 @@ function ws_runs_ai_failed_boxes($runs)
         }
 
         $run = $by_id[$run_id];
-        $out[$run_id] = ws_runs_ai_failed_box_present($step, ws_flow_run_graph($run), ((string) $run['access'] === 'edit'));
+        $shown = ws_runs_ai_failed_box_present($step, ws_flow_run_graph($run), ((string) $run['access'] === 'edit'));
+        $out[$run_id] = ($asker === null) ? array('sentence' => '') + $shown : $shown;
     }
 
     return $out;
+}
+
+/**
+ * The boxes of these runs as the person reads them, asked once for all.
+ *
+ * @param array   $asker
+ * @param array[] $by_id ws_flow_runs rows by id
+ * @param array[] $rows  ws_flow_run_steps rows of them
+ * @return array[] ws_flow_run_steps rows
+ */
+function ws_runs_ai_boxes_as_read($asker, $by_id, $rows)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+    $scopes = ws_change_reader_scopes();
+    $items = array();
+    $out = array();
+
+    foreach ($rows as $row) {
+        $run_id = (int) $row['run_id'];
+        $items[$run_id] = $items[$run_id] ?? array('graph' => ws_flow_run_graph($by_id[$run_id]), 'run' => $by_id[$run_id], 'steps' => array());
+        $items[$run_id]['steps'][] = $row;
+    }
+
+    $reader = $items ? ws_flow_reader($asker, $scopes, $items) : array();
+
+    foreach ($items as $item) {
+        $out[] = ws_flow_steps_as_read($asker, $item['steps'], $item['graph'], $scopes, $item['run'], $reader);
+    }
+
+    return $out ? array_merge(...$out) : array();
 }
 
 /**
@@ -356,8 +397,10 @@ function ws_runs_ai_read_flow_runs($asker, &$state, $args)
         return ws_runs_ai_run_reached($run);
     });
     $rows = (array) $page['rows'];
-    $results = ws_flow_runs_results($asker, $rows);
-    $failed = ws_runs_ai_failed_boxes($rows);
+    // A channel is named where it is open to whoever answers, too.
+    $reads = array('assistant_reads' => true) + $asker;
+    $results = ws_flow_runs_results($reads, $rows);
+    $failed = ws_runs_ai_failed_boxes($rows, $reads);
     $statuses = ws_flow_run_statuses();
     $runs = array();
 
