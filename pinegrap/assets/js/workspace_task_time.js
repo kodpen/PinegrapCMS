@@ -9,6 +9,7 @@
  *   PGWsTaskTime.drawer(task, helpers, onChange)   the Time part of the drawer
  *   PGWsTaskTime.rowTags(container, task, helpers)  the time on a task row
  *   PGWsTaskTime.channelCard(channel, helpers)      the card on a channel's Summary tab
+ *   PGWsTaskTime.cardRate(person, card, helpers)    the own hourly rate on a person's card
  *   PGWsTaskTime.myTime(container, helpers)         My time on the tasks screen
  *   PGWsTaskTime.boardTag(time, helpers)            planned and spent on a board row
  *
@@ -1075,6 +1076,75 @@
         return card;
     }
 
+    // ── A person's card in a channel ───────────────────────────────────
+
+    // The person's own hourly rate (time_rates.php): sent to whoever may
+    // write rates, who change it here, and to the person themselves.
+    function cardRate(person, card, h) {
+        var rate = card.hourly_rate;
+        var place = h.el('span', 'ws-agent-card-value');
+
+        place.setAttribute('data-pg-secret', '');
+        place.appendChild(document.createTextNode(rate.text || h.t('pc_rate_none')));
+
+        if (!rate.can_edit) {
+            return place;
+        }
+
+        var change = h.button('pg-icon-button pg-icon-button-sm ms-1', '', 'bi-pencil', h.t('pc_rate_change'));
+
+        change.addEventListener('click', function (event) {
+            // The button leaves the card with this press: the card's own
+            // "pressed outside" would close it.
+            event.stopPropagation();
+            h.clear(place);
+
+            var box = h.el('input', 'pg-input pg-input-sm ws-person-card-rate');
+            var save = h.button('pg-icon-button pg-icon-button-sm ms-1', '', 'bi-check-lg', h.t('save'));
+
+            box.type = 'text';
+            box.inputMode = 'decimal';
+            box.autocomplete = 'off';
+            box.value = rate.value;
+            box.setAttribute('aria-label', h.t('pc_rate_box', rate.currency));
+
+            var send = function () {
+                var rates = {};
+                var was = {};
+
+                rates[person.id] = box.value;
+                was[person.id] = rate.value;
+                save.disabled = true;
+                h.api('ws_time_rates_save', { person_id: person.id, rates: rates, was: was }).then(function (answer) {
+                    card.hourly_rate = answer.rate;
+                    place.replaceWith(cardRate(person, card, h));
+                    h.toast(h.t('tt_rates_saved'), 'success');
+                }).catch(function (error) {
+                    save.disabled = false;
+                    h.fail(error);
+                    box.focus();
+                });
+            };
+
+            box.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    send();
+                }
+            });
+            save.addEventListener('click', function (event) {
+                event.stopPropagation();
+                send();
+            });
+            place.appendChild(box);
+            place.appendChild(save);
+            box.focus();
+        });
+        place.appendChild(change);
+
+        return place;
+    }
+
     // ── My time ────────────────────────────────────────────────────────
 
     function myTime(container, h) {
@@ -1153,6 +1223,7 @@
     }
 
     window.PGWsTaskTime = {
+        cardRate: cardRate,
         drawer: drawer,
         rowTags: rowTags,
         channelCard: channelCard,

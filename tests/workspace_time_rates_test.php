@@ -189,6 +189,6 @@ function test_time_rates_boxes_are_not_read_from_the_screen()
 	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates_cards.php'), '<input data-pg-secret type="text"'));
 
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_time.js');
-	pg_assert_same(2, substr_count($script, "setAttribute('data-pg-secret', '')"));
-	pg_assert_contains("place.setAttribute('data-pg-secret', '')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
+	pg_assert_same(3, substr_count($script, "setAttribute('data-pg-secret', '')"));
+	pg_assert_contains("place.setAttribute('data-pg-secret', '')", $script);
 }

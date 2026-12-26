@@ -8025,73 +8025,6 @@
         return parts.join(', ');
     }
 
-    // The person's own hourly rate (time_rates.php): sent to whoever may
-    // write rates, who change it here, and to the person themselves.
-    function personCardRate(person, card) {
-        var rate = card.hourly_rate;
-        var place = el('span', 'ws-agent-card-value');
-
-        place.setAttribute('data-pg-secret', '');
-        place.appendChild(document.createTextNode(rate.text || t('pc_rate_none')));
-
-        if (!rate.can_edit) {
-            return place;
-        }
-
-        var change = button('pg-icon-button pg-icon-button-sm ms-1', '', 'bi-pencil', t('pc_rate_change'));
-
-        change.addEventListener('click', function (event) {
-            // The button leaves the card with this press: the card's own
-            // "pressed outside" would close it.
-            event.stopPropagation();
-            clear(place);
-
-            var box = el('input', 'pg-input pg-input-sm ws-person-card-rate');
-            var save = button('pg-icon-button pg-icon-button-sm ms-1', '', 'bi-check-lg', t('save'));
-
-            box.type = 'text';
-            box.inputMode = 'decimal';
-            box.autocomplete = 'off';
-            box.value = rate.value;
-            box.setAttribute('aria-label', t('pc_rate_box', rate.currency));
-
-            var send = function () {
-                var rates = {};
-                var was = {};
-
-                rates[person.id] = box.value;
-                was[person.id] = rate.value;
-                save.disabled = true;
-                api('ws_time_rates_save', { person_id: person.id, rates: rates, was: was }).then(function (answer) {
-                    card.hourly_rate = answer.rate;
-                    place.replaceWith(personCardRate(person, card));
-                    toast(t('tt_rates_saved'), 'success');
-                }).catch(function (error) {
-                    save.disabled = false;
-                    fail(error);
-                    box.focus();
-                });
-            };
-
-            box.addEventListener('keydown', function (event) {
-                if (event.key === 'Enter') {
-                    event.preventDefault();
-                    send();
-                }
-            });
-            save.addEventListener('click', function (event) {
-                event.stopPropagation();
-                send();
-            });
-            place.appendChild(box);
-            place.appendChild(save);
-            box.focus();
-        });
-        place.appendChild(change);
-
-        return place;
-    }
-
     function personCardBody(node, person, card, channel) {
         var data = card || person;
 
@@ -8167,8 +8100,8 @@
             agentCardRow(facts, t('ac_seen'), card.seen);
         }
 
-        if (card.hourly_rate) {
-            agentCardRow(facts, t('pc_rate'), personCardRate(person, card));
+        if (card.hourly_rate && window.PGWsTaskTime) {
+            agentCardRow(facts, t('pc_rate'), window.PGWsTaskTime.cardRate(person, card, partHelpers()));
         }
 
         if (facts.childNodes.length) {
