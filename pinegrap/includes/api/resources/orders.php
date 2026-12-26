@@ -25,6 +25,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(__FILE__) . '/order_answers.php');
@@ -174,6 +175,10 @@ function api_order_present($row, $items = null, $shipments = null) {
 		'vat_id'         => array_key_exists('vat_id', $row) && !pg_vat_id_erased($row['vat_id']) ? (string)$row['vat_id'] : null,
 		'vat_checked_at' => array_key_exists('vat_checked_at', $row) ? api_time($row['vat_checked_at']) : null,
 		'vat_request_id' => array_key_exists('vat_request_id', $row) ? (string)$row['vat_request_id'] : null,
+		// The tax number and tax office the order goes by (pg_order_tax()):
+		// its own, else its contact's; '' for none.
+		'tax_number'     => pg_order_tax_joined($row)['tax_number'],
+		'tax_office'     => pg_order_tax_joined($row)['tax_office'],
 		// What the buyer wrote with the order, plain text with its line
 		// breaks; '' for none.
 		'notes'          => array_key_exists('notes', $row) ? (string)$row['notes'] : null,
@@ -485,6 +490,8 @@ function api_order_select($present = null, $more = '') {
 		}
 
 	}
+
+	$state .= pg_order_tax_columns_sql(($present === null) ? null : in_array('tax_number', $present, true)) . ', ';
 
 	// The charged currency arrives with 2026.11.0; without it every order
 	// is in the base currency.
@@ -3029,6 +3036,8 @@ function api_order_schema() {
 		'vat_id'              => 'string?',
 		'vat_checked_at'      => 'datetime?',
 		'vat_request_id'      => 'string?',
+		'tax_number'          => 'string',
+		'tax_office'          => 'string',
 		'notes'               => 'string?',
 		'staff_note'          => 'string?',
 		'items' => array(array(

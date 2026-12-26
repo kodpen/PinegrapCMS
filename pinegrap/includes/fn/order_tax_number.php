@@ -129,6 +129,35 @@ function pg_order_tax($order, $contact_id = null)
 }
 
 /**
+ * The columns pg_order_tax_joined() reads, for a query of orders joined to
+ * their contacts: many orders are answered by the query that lists them.
+ *
+ * @param bool|null $ready pg_order_tax_ready(), null to ask it
+ * @return string the columns, no comma around them
+ */
+function pg_order_tax_columns_sql($ready = null)
+{
+    $ready = ($ready === null) ? pg_order_tax_ready() : $ready;
+
+    return ($ready ? 'orders.tax_number, orders.tax_office, ' : '')
+        . 'contacts.tax_number AS contact_tax_number, contacts.tax_office AS contact_tax_office';
+}
+
+/**
+ * pg_order_tax() for a row read with pg_order_tax_columns_sql(). Pure.
+ *
+ * @param array $row
+ * @return array tax_number, tax_office
+ */
+function pg_order_tax_joined(array $row)
+{
+    return pg_order_tax_pair($row, array(
+        'tax_number' => $row['contact_tax_number'] ?? '',
+        'tax_office' => $row['contact_tax_office'] ?? '',
+    ));
+}
+
+/**
  * What a checkout form writes on its order. An emptied box clears what was
  * typed before; a form without the boxes writes nothing. The office goes
  * with the number: a new number never keeps the office of the one before.
