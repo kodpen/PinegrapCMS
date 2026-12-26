@@ -3119,6 +3119,7 @@
     "Running": "Çalışıyor",
     "Running Order": "Akış",
     "Running Time": "Süre",
+    "Running balance": "Yürüyen bakiye",
     "Running flows": "Çalışan akışlar",
     "Running flows of other people that name this person: {var:1}.": "Başkalarının bu kişinin adını taşıyan çalışan akışları: {var:1}.",
     "Running flows, steps waiting for approval, failed runs": "Çalışan akış, onay bekleyen adım, başarısız çalıştırmalar",
