@@ -22415,6 +22415,7 @@ const StyleDesigner = (function () {
             __installment_count: '3', __installment_charges: money(0), __installment_per_month: money(394.63),
             __tracking_codes: 'TRK-000123',
             __withdrawal_text: _sdT('Last day of the right of withdrawal: {var:1}', day),
+            __withdrawal_online_label: _sdT('Withdraw from contract here'),
             __access_waiting_text: _sdT('What you bought is not open yet. The shop has been told; write to them with your order number if it takes long.'),
             __no_renewal_text: _sdT('The subscription in this order will not renew by itself.'),
             __item_member_line: 'M-1042 · ' + _sdT('Your membership is open in your account.'),
