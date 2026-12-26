@@ -300,6 +300,10 @@ function pg_privacy_ws_names_left_kinds(array $scope)
     $channel = array('tied' => '', 'ref' => 'channel_id', 'url' => 'workspace.php?channel=', 'area' => 'manager');
     $task = array('tied' => '', 'url' => 'workspace_tasks.php?task=', 'area' => 'manager');
     $list = array('tied' => '', 'area' => 'manager');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
+    $memory = array('table' => 'ws_channel_memory', 'texts' => array('title', 'text', 'tags', 'project'), 'also' => pg_privacy_memory_also($scope));
+    $owned = pg_schema_has('ws_channel_memory', 'user_id');
+    $own = _pg_privacy_export_in('user_id', (array) ($scope['user_ids'] ?? array()));
 
     return array(
         'ws_channels' => array('label' => lang('Names, topics and summaries of channels'), 'table' => 'ws_channels', 'texts' => array('name', 'topic', 'summary'),
@@ -315,9 +319,12 @@ function pg_privacy_ws_names_left_kinds(array $scope)
         'ws_mcp' => array('label' => lang('Calls of MCP tools'), 'table' => 'ws_mcp_calls', 'texts' => array('arguments')) + $channel,
         'ws_tasks' => array('label' => lang('Tasks'), 'table' => 'ws_tasks', 'texts' => array('title', 'description', 'fields'), 'ref' => 'id') + $task,
         'ws_task_notes' => array('label' => lang('Notes of tasks'), 'table' => 'ws_task_notes', 'texts' => array('body'), 'ref' => 'task_id') + $task,
-        'ws_memory' => array('label' => lang('Channel memory'), 'table' => 'ws_channel_memory', 'texts' => array('title', 'text', 'tags'),
-            // A person's own records are nobody else's to list.
-            'where' => pg_schema_has('ws_channel_memory', 'user_id') ? 'user_id = 0' : '1 = 1', 'url' => 'workspace.php?view=home&panel=memory') + $list,
+        'ws_memory' => array('label' => lang('General memory'), 'where' => 'channel_id = 0' . ($owned ? ' AND user_id = 0' : ''), 'url' => 'workspace.php?view=home&panel=memory') + $memory + $list,
+        'ws_channel_memory' => array('label' => lang('Channel memory'), 'where' => 'channel_id > 0' . ($owned ? ' AND user_id = 0' : '')) + $memory + $channel,
+        // Other people's own: whose, never what or how much is written there.
+        'ws_own_memory' => array('label' => lang('People\'s own assistant memory'), 'where' => $owned ? 'user_id > 0' . (($own !== '') ? ' AND NOT (' . $own . ')' : '') : '1 = 0',
+            'ref' => $owned ? 'user_id' : '0', 'people' => true, 'url' => '',
+            'by' => lang('Nobody else can open it. Ask these people to look for the name, the address and the phone number in it themselves.')) + $memory + $list,
         // The block goes on working, so the address stays.
         'ws_mail_blocks' => array('label' => lang('Blocked senders'), 'table' => 'ws_mail_blocks', 'texts' => array('value'),
             'also' => array('emails' => $scope['plain_emails'] ?? array(), 'usernames' => array(), 'column' => 'value', 'cleaned' => array()), 'url' => 'workspace_settings.php#ws-mail') + $list,
