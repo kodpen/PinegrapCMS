@@ -776,8 +776,12 @@ function pg_backup_folder_zip_write($folder, $zip_path, &$disk_message = '')
     }
 
     if (!$closed || !is_file($zip_path)) {
-        $free = function_exists('disk_free_space') ? @disk_free_space(dirname($zip_path)) : false;
-        $disk_message = pg_backup_zip_disk_message($warning, $bytes, $free);
+        // Without a reason from the system the failure is not called a full disk.
+        $disk_message = ($warning !== '') ? pg_disk_full_message($zip_path, $bytes, $warning) : '';
+
+        if ($disk_message !== '') {
+            $disk_message = lang('The archive could not be made; the backup itself is unchanged.') . ' ' . $disk_message;
+        }
 
         return false;
     }
@@ -787,28 +791,40 @@ function pg_backup_folder_zip_write($folder, $zip_path, &$disk_message = '')
 
 
 /**
- * What the person is told when an archive could not be written because the
- * disk, or the account's share of it, is full; '' for any other reason. Pure.
+ * What the person is told when something could not be written because the
+ * disk, or the account's share of it, is full; '' when that is not why. The
+ * caller adds what it was doing. Ask before a half-made file is removed: its
+ * space is free again afterwards.
  *
- * @param string          $warning what the failed close() said
- * @param int|float       $needed  bytes of the files before they are packed
- * @param int|float|false $free    bytes free on that disk, false when unknown
+ * @param string               $path   the file or folder that was written to
+ * @param int|float            $needed bytes it may need at most
+ * @param string               $reason what the system said (a warning's text);
+ *                                     '' to tell by the free space alone
+ * @param int|float|false|null $free   bytes free, false when unknown, null to
+ *                                     measure it here
  * @return string plain text
  */
-function pg_backup_zip_disk_message($warning, $needed, $free)
+function pg_disk_full_message($path, $needed, $reason = '', $free = null)
 {
-    if (!preg_match('/no space left|quota exceeded/i', (string) $warning)) {
+    if ($free === null) {
+        $folder = is_dir($path) ? $path : dirname($path);
+        $free = function_exists('disk_free_space') ? @disk_free_space($folder) : false;
+    }
+
+    $short = ($free !== false) && ((float) $free < (float) $needed);
+
+    if (((string) $reason !== '') ? !preg_match('/no space left|quota exceeded/i', (string) $reason) : !$short) {
         return '';
     }
 
     // More free than needed: a quota is full, and the disk's figures would
     // only puzzle.
-    if (($free === false) || ((float) $free >= (float) $needed)) {
-        return lang('The server\'s disk is full, so the archive could not be made. The backup itself is unchanged. Free some disk space and try again.');
+    if (!$short) {
+        return lang('The server\'s disk is full. Free some disk space and try again.');
     }
 
     return lang(array(
-        'string' => 'The server\'s disk is full, so the archive could not be made: it may need up to {var:1}, and {var:2} is free. The backup itself is unchanged. Free some disk space and try again.',
+        'string' => 'The server\'s disk is full: up to {var:1} may be needed, and {var:2} is free. Free some disk space and try again.',
         'vars' => array(convert_bytes_to_string($needed, 'auto'), convert_bytes_to_string($free, 'floor')),
     ));
 }

@@ -175,21 +175,27 @@ function test_backup_folder_zip_writers_share_one_function()
 
 // A full disk is named with what is needed and free; any other failure is not
 // taken for one.
-function test_backup_zip_disk_message()
+function test_disk_full_message()
 {
 	$full = 'ZipArchive::close(): Write error: No space left on device';
+	$here = sys_get_temp_dir() . '/pg_disk_full.zip';
 
-	$text = pg_backup_zip_disk_message($full, 6291456, 2097152);
+	$text = pg_disk_full_message($here, 6291456, $full, 2097152);
 	pg_assert_contains(convert_bytes_to_string(6291456, 'auto'), $text, 'what is needed');
 	pg_assert_contains(convert_bytes_to_string(2097152, 'floor'), $text, 'what is free');
 
-	$plain = pg_backup_zip_disk_message($full, 6291456, false);
+	$plain = pg_disk_full_message($here, 6291456, $full, false);
 	pg_assert_true($plain !== '', 'the free space is not known');
 	pg_assert_false(strpos($plain, '{var') !== false);
-	pg_assert_same($plain, pg_backup_zip_disk_message('ZipArchive::close(): Write error: Disk quota exceeded', 6291456, 99999999), 'a quota: the disk has room, no figures');
+	pg_assert_same($plain, pg_disk_full_message($here, 6291456, 'Disk quota exceeded', 99999999), 'a quota: the disk has room, no figures');
+	pg_assert_same('', pg_disk_full_message($here, 6291456, 'Permission denied', 0), 'another reason');
 
-	pg_assert_same('', pg_backup_zip_disk_message('ZipArchive::close(): Failure to create temporary file: Permission denied', 6291456, 0));
-	pg_assert_same('', pg_backup_zip_disk_message('', 6291456, 0));
+	// Without a reason the free space alone tells.
+	pg_assert_same($text, pg_disk_full_message($here, 6291456, '', 2097152));
+	pg_assert_same('', pg_disk_full_message($here, 6291456, '', 6291456), 'just enough');
+	pg_assert_same('', pg_disk_full_message($here, 6291456, '', false), 'not known');
+	pg_assert_same('', pg_disk_full_message($here, 0), 'measured here');
+	pg_assert_true(pg_disk_full_message($here, 1e30) !== '', 'measured here, too little');
 }
 
 // A failure that is not the disk's leaves the sentence empty.
