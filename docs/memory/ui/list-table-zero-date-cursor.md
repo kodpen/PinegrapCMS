@@ -20,6 +20,7 @@ module: list_table
 - Not the ERP lists (printed whole, sorted in the browser), nor the file and page picker (`pg_picker_keyset_where()`: its nullable columns are numbers and text).
 
 ## How is it tested?
+- SQLite has no `<=>`: a test that runs the driver's SQL on SQLite replaces ` <=> NULL` with ` IS NULL` (`tests/helpers/contacts_list_batches_run.php`).
 - `tests/list_table_zero_date_test.php`: the condition, and 400 rows with 250 empty dates walked in both directions on the sandbox's server when it runs (`php -d mysqli.default_socket=<socket>` asks another one). CI has no database, so there only the condition is checked.
 
 Related: docs/memory/ui/list-table-driver.md, docs/memory/data/date-column-empty-comparison.md
