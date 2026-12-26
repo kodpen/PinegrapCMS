@@ -84,6 +84,7 @@ function test_event_tickets_account_counter_sale_is_the_buyers()
 	$lines = file($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
-	pg_assert_contains('WHERE " . pg_order_rights_orders_sql((int) $user_id) . "', $source, 'the account\'s site orders and the counter sales made to it');
+	pg_assert_contains('WHERE " . $own_orders_sql . "', $source, 'by one condition');
+	pg_assert_contains('$own_orders_sql = pg_order_rights_orders_sql((int) $user_id);', $source, 'the account\'s site orders and the counter sales made to it');
 	pg_assert_false(strpos($source, 'orders.user_id =') !== false, 'never by user_id alone');
 }

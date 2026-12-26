@@ -387,7 +387,7 @@ function test_customer_rhythm_pass_product_available()
 
 	// The pass reads the column the rule asks for.
 	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/customer_rhythm_pass.php');
-	pg_assert_contains('SELECT id, enabled, selection_type, inventory, inventory_quantity,', $source);
+	pg_assert_contains('SELECT id, enabled, selection_type, inventory, " . pg_stock_web_sql(\'products\', \'public\') . " AS inventory_quantity,', $source);
 }
 
 // The person's export and erase find their rows by the Customers Report's

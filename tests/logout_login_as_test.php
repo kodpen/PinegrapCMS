@@ -79,7 +79,7 @@ function test_log_in_as_sets_the_mark_after_the_sign_in()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/login_as_user.php');
 
-	$sign_in = strpos($source, "pg_session_sign_in(\$login_as_user_id, \$user['username']);");
+	$sign_in = strpos($source, "pg_session_sign_in(\$login_as_user_id, \$user['username'], 'login_as');");
 	$mark = strpos($source, "\$_SESSION['software']['logged_in_as_different_user'] = true;");
 
 	pg_assert_true(($sign_in !== false) && ($mark !== false) && ($sign_in < $mark), 'login_as_user.php marks the session after pg_session_sign_in() clears the mark');

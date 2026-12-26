@@ -223,7 +223,7 @@ function test_db_q_campaign_screens_values_fit_placeholders()
 				$path . ' line ' . $call['line'] . ' passes its values as a literal array');
 
 			$depth = 0;
-			$elements = 1;
+			$elements = ($call['values'] === 'array()') ? 0 : 1;
 
 			foreach (token_get_all('<?php ' . $call['values'] . ';') as $token) {
 				$piece = is_array($token) ? $token[1] : $token;

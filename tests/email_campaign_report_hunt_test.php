@@ -98,7 +98,8 @@ function test_email_campaign_report_recipients_note_is_true()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
 
 	pg_assert_same(false, strpos($source, 'a contact in an excluded group does not get it'), 'the old sentence');
-	pg_assert_contains('The recipients were picked when the campaign was created.', $source);
+	pg_assert_contains('pg_email_campaign_pick_text(pg_email_campaign_pick_time($id))', $source);
+	pg_assert_contains('The recipients were picked when the campaign was created.', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php'));
 }
 
 // The bounce rate counts a campaign sent without a send time as well: its

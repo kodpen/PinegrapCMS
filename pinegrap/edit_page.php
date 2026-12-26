@@ -829,6 +829,8 @@ if (!$_POST) {
         $delete_confirmation = (pg_recycle_ready() && !pg_recycle_is_inside($page_folder))
             ? lang('This page will be moved to the Recycle Bin.')
             : lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('page'))));
+        // The live flows that send the page as an e-mail are named.
+        $delete_confirmation = h(trim($delete_confirmation . ' ' . pg_explorer_page_mail_flows_text(pg_explorer_page_mail_flows($user, array($page_id)), false)));
         $output_delete_button = '<button type="submit" name="submit_delete" value="Delete" class="btn my-1  btn-solid theme-danger " data-confirm-content="' . $delete_confirmation . '"><i class="bi bi-trash me-3" aria-hidden="true"></i><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>';
     }
 
@@ -1679,6 +1681,10 @@ if (!$_POST) {
 
         // The comments moderator is one address, checked while comments are
         // on (the box is hidden otherwise).
+        if (isset($_POST['comments_administrator_email_to_email_address'])) {
+            $_POST['comments_administrator_email_to_email_address'] = pg_email_one_spelling($_POST['comments_administrator_email_to_email_address']);
+        }
+
         if (($_POST['comments'] ?? '') == '1') {
             pg_page_form_refuse($liveform, pg_email_field_errors(array('comments_administrator_email_to_email_address' => $_POST['comments_administrator_email_to_email_address'] ?? '')), $form_url);
         }

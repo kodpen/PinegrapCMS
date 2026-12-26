@@ -7,7 +7,7 @@ module: subscriptions
 ## Which completion makes the subscriptions? (#11422)
 - `pg_subscription_checkout_record($order_id, $driver, $answer, $lines = null)` (`includes/fn/subscriptions.php`; lines read with `pg_order_lines_sql()` when null; a line that got none is logged; nothing without a `card_ref`).
 - Called from three places: `submit_order.php` after it completed the order; `submit_order.php` when `pg_order_complete()` answered null because the payment service's message completed the order first; `pg_payment_callback_receive()` after `pg_order_complete_from_payment()` completed it.
-- The message's card: Stripe's order `payment_intent.succeeded` answers `card_ref` when the intent kept its card (`setup_future_usage` off_session, `pg_payment_stripe_intent_card_ref()`). iyzico's message carries none, so only its return makes them.
+- The message's card: Stripe's order `payment_intent.succeeded` answers `card_ref` when the intent kept its card (`setup_future_usage` off_session, `pg_payment_stripe_intent_card_ref()`). `setup_intent.succeeded` answers the card saved without a payment (`subscriptions-save-card-stripe.md`). iyzico's message carries none, so only its return makes them.
 - `pg_subscription_checkout_create()` runs under `GET_LOCK('pg_subscription_checkout_<md5 of DATABASE():order id>', 10)`: the table has no unique key on the line, and the return and the message can arrive together. The second finds the first's rows (`pg_subscription_create_from_order_line()`).
 
 ## What went wrong before?

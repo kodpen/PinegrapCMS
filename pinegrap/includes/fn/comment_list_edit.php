@@ -41,8 +41,8 @@ function pg_comment_quick_edit_columns()
         'message' => array('type' => 'textarea', 'label' => lang('Message'), 'required' => true),
         'published' => array('type' => 'select', 'label' => lang('Published'), 'options' => $yes_no),
         'featured' => array('type' => 'select', 'label' => lang('Featured'), 'options' => $yes_no),
-        'scheduled' => array('type' => 'text', 'label' => lang('At a Scheduled Time'), 'max' => 19),
-        'publish_cancel' => array('type' => 'select', 'label' => lang('Cancel if Added First'), 'options' => $yes_no),
+        'scheduled' => array('type' => 'text', 'label' => lang('Scheduled for'), 'max' => 19),
+        'publish_cancel' => array('type' => 'select', 'label' => lang('Cancel on a new comment'), 'options' => $yes_no),
         'rating' => array('type' => 'select', 'label' => lang('Rating'), 'options' => $ratings),
     );
 }
@@ -67,8 +67,8 @@ function pg_comment_list_columns($edit)
         'published' => array('heading' => lang('Published'), 'kind' => 'check', 'editable' => 'select'),
         'rating' => array('heading' => lang('Rating'), 'editable' => 'select'),
         'featured' => array('heading' => lang('Featured'), 'kind' => 'check', 'editable' => 'select'),
-        'scheduled' => array('heading' => lang('At a Scheduled Time'), 'kind' => 'date', 'editable' => 'text'),
-        'publish_cancel' => array('heading' => lang('Cancel if Added First'), 'kind' => 'check', 'editable' => 'select'),
+        'scheduled' => array('heading' => lang('Scheduled for'), 'kind' => 'date', 'editable' => 'text'),
+        'publish_cancel' => array('heading' => lang('Cancel on a new comment'), 'kind' => 'check', 'editable' => 'select'),
         'go' => array('heading' => lang('Go To Comment'), 'kind' => 'actions'),
     );
 
@@ -121,16 +121,30 @@ function pg_comment_subject_label(array $comment)
 /**
  * The list's query, without its ORDER BY.
  *
- * @param string $where           a WHERE clause, '' for none
- * @param int    $id              one comment only, 0 for all (ignores $where)
- * @param bool   $reviews_ready   pg_reviews_ready()
- * @param bool   $questions_ready pg_product_questions_ready()
+ * The answers are counted in one grouped read joined to the comments, never
+ * by a subquery per comment: while every answer_of is 0, MySQL judges
+ * idx_answer_of useless and reads the whole table for each run of such a
+ * subquery. answer_of > 0 keeps the grouped read to the answers.
+ *
+ * @param string    $where           a WHERE clause, '' for none
+ * @param int|array $id              one comment only, or a list of ids (the
+ *                                   batch the list shows; an empty one is no
+ *                                   comment), 0 for all; with an id $where is
+ *                                   ignored and only its answers are counted
+ * @param bool      $reviews_ready   pg_reviews_ready()
+ * @param bool      $questions_ready pg_product_questions_ready()
  * @return string
  */
 function pg_comment_list_sql($where, $id, $reviews_ready, $questions_ready)
 {
-    if ((int) $id > 0) {
-        $where = "WHERE comments.id = '" . (int) $id . "'";
+    $answers_of = '> 0';
+
+    if (is_array($id)) {
+        $answers_of = 'IN (' . ($id ? implode(', ', array_map('intval', $id)) : 'NULL') . ')';
+        $where = 'WHERE comments.id ' . $answers_of;
+    } elseif ((int) $id > 0) {
+        $answers_of = "= '" . (int) $id . "'";
+        $where = 'WHERE comments.id ' . $answers_of;
     }
 
     // A reply to a form submission (page_id 0) belongs to Edit Submitted
@@ -173,7 +187,7 @@ function pg_comment_list_sql($where, $id, $reviews_ready, $questions_ready)
             products.address_name AS product_address_name,
             " . ($reviews_ready ? "comments.verified_order_id," : "0 AS verified_order_id,") . "
             " . ($questions_ready
-                ? "comments.kind, (SELECT COUNT(*) FROM comments AS answers WHERE (answers.answer_of = comments.id) AND (answers.kind = 'answer')) AS answer_count,"
+                ? "comments.kind, COALESCE(answer_counts.answers, 0) AS answer_count,"
                 : "'comment' AS kind, 0 AS answer_count,") . "
             comments.created_timestamp
         FROM comments
@@ -183,7 +197,13 @@ function pg_comment_list_sql($where, $id, $reviews_ready, $questions_ready)
         LEFT JOIN files ON comments.file_id = files.id
         LEFT JOIN page ON page.page_id = comments.page_id
         LEFT JOIN user ON comments.created_user_id = user.user_id
-        " . $where;
+        " . ($questions_ready
+            ? "LEFT JOIN (SELECT answers.answer_of, COUNT(*) AS answers
+                FROM comments AS answers
+                WHERE (answers.answer_of " . $answers_of . ") AND (answers.kind = 'answer')
+                GROUP BY answers.answer_of) AS answer_counts ON answer_counts.answer_of = comments.id
+        "
+            : '') . $where;
 }
 
 /**

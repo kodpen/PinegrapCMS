@@ -22,5 +22,4 @@ description: Bug hunt of polls in messages and support requests (2026-12-17): th
 - Support requests: the signed page (token, box, visible mails, reply mail and its tag, throttle, 404 card), My Account rows, the chat door (who may, subject tags, duplicate Message-ID) and the form door.
 
 ## What was left?
-- `ws_poll_vote()` reads the poll before it writes; a person's vote landing in the instant a close runs can still be stored after `closed_at`. Not changed: the window is one request wide and no user report shows it.
 - `ws_can_close_poll()` lets `created_by` close an application's poll from the panel; whether an application's owner may close it is not written in memory and was left as it is.

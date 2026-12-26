@@ -615,25 +615,25 @@ function test_booking_agenda_range_in_the_site_formats()
 	}
 }
 
-// On the night the clocks go back an hour comes twice: a range that would
-// read backwards, and two times that would read the same, name the zone.
+// On the night the clocks go back an hour comes twice: what touches
+// it names its zone.
 function test_booking_agenda_range_in_the_repeated_hour()
 {
 	booking_agenda_test_in_zone('America/Chicago', function () {
 		// 1:00 CDT, 1:30 CDT, 1:00 CST, 1:30 CST, 2:00 CST.
 		$first = gmmktime(6, 0, 0, 11, 7, 2027);
 		$clock = function ($start, $end) {
-			return pg_booking_agenda_time($start) . ' – ' . pg_booking_agenda_time($end);
+			return date(pg_time_format_code(), $start) . ' – ' . date(pg_time_format_code(), $end);
 		};
 
-		pg_assert_same(pg_booking_agenda_time($first) . ' CDT – ' . pg_booking_agenda_time($first + 3600) . ' CST', pg_booking_agenda_range($first, $first + 3600), 'an hour that ends at the clock time it starts');
+		pg_assert_same(str_replace(' – ', ' CDT – ', $clock($first, $first + 3600)) . ' CST', pg_booking_agenda_range($first, $first + 3600), 'an hour that ends at the clock time it starts');
 
 		$starts = array($first - 1800, $first, $first + 1800, $first + 3600, $first + 5400);
 		$labels = pg_booking_agenda_slot_labels($starts, 30);
 
 		pg_assert_same($starts, array_keys($labels));
 		pg_assert_same(5, count(array_unique($labels)), 'no two times read the same');
-		pg_assert_same($clock($first - 1800, $first), $labels[$first - 1800], 'a time that comes once');
+		pg_assert_same($clock($first - 1800, $first) . ' CDT', $labels[$first - 1800], 'an end that comes twice');
 		pg_assert_same($clock($first, $first + 1800) . ' CDT', $labels[$first]);
 		pg_assert_same($clock($first + 3600, $first + 5400) . ' CST', $labels[$first + 3600]);
 	});

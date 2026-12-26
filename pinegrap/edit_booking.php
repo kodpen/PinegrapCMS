@@ -27,6 +27,7 @@ include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_link_again.php');
 
 $user = validate_user();
 
@@ -77,6 +78,7 @@ foreach ($booking_services as $booking_service_id => $booking_service) {
 }
 
 $booking_zone = date_default_timezone_get();
+$booking_zone_note = pg_booking_agenda_zone_note(defined('USER_TIMEZONE') ? USER_TIMEZONE : '', $booking_zone, time());
 
 // The staff members the booking may go to, and whether it may move at all.
 $move_service = $booking ? ($booking_services[(int) $booking['service_id']] ?? null) : null;
@@ -155,6 +157,24 @@ if ($_POST) {
     // A change to a booking.
     $back = 'edit_booking.php?id=' . $booking_id;
 
+    // "Send the link again" sends what is stored: nothing of the form is
+    // saved with it.
+    if (isset($_POST['submit_send_link'])) {
+        $link_answer = pg_booking_link_again_send($booking_id, $booking_now);
+        $link_text = pg_booking_link_again_text($link_answer, trim((string) $booking['email']));
+
+        $liveform->remove_form();
+        $notice = new liveform('edit_booking');
+
+        if ($link_answer === 'sent') {
+            $notice->add_notice(h($link_text));
+        } else {
+            $notice->add_error(h($link_text));
+        }
+
+        go($back);
+    }
+
     // The move: a refusal stays on the step with its choices, a finished one
     // and a booking that cannot move any more go back to the booking.
     if ($move_step) {
@@ -173,6 +193,11 @@ if ($_POST) {
 
         if ($move_answer === 'ok') {
             $notice->add_notice(pg_booking_move_answer_text($move_answer));
+
+            if ($move_tell) {
+                pg_booking_message_told_notice($notice, $booking, 'rescheduled', $booking_now, $user);
+            }
+
             go($back);
         }
 
@@ -219,7 +244,7 @@ if ($_POST) {
         go($back);
     }
 
-    $customer = pg_booking_customer(array('user_id' => $booking['user_id'], 'name' => $name, 'email' => $email, 'phone' => $phone, 'notes' => $notes));
+    $customer = pg_booking_customer(array('user_id' => $booking['user_id'], 'name' => $name, 'email' => pg_privacy_kept_address($email, $booking['email']), 'phone' => $phone, 'notes' => $notes));
     $cancel = ($status === 'cancelled') && ($booking['status'] !== 'cancelled');
 
     if ($cancel) {
@@ -243,6 +268,11 @@ if ($_POST) {
         $liveform->remove_form();
         $notice = new liveform('edit_booking');
         $notice->add_notice(lang('The booking has been saved.'));
+
+        if ($status === 'confirmed') {
+            pg_booking_message_told_notice($notice, $after, 'confirmed', $booking_now, $user);
+        }
+
         go($back);
     }
 
@@ -264,7 +294,7 @@ if ($_POST) {
     // announces booking.confirmed / booking.cancelled; one marked done
     // announces booking.completed. A booking cancelled after its end is a
     // record correction: announced, but no message to the customer.
-    pg_booking_agenda_move_announce($booking, $status, $booking_now);
+    $booking_event = pg_booking_agenda_move_announce($booking, $status, $booking_now);
     $cancel_quiet = $cancel && !pg_booking_cancel_tells_customer($booking, $booking_now);
 
     $liveform->remove_form();
@@ -272,6 +302,11 @@ if ($_POST) {
     $notice->add_notice($cancel
         ? ($cancel_quiet ? lang('The booking has been cancelled. It had already ended, so the customer was sent no message.') : lang('The booking has been cancelled.'))
         : lang('The booking has been saved.'));
+
+    if (in_array($booking_event, array('confirmed', 'cancelled'), true) && !$cancel_quiet) {
+        pg_booking_message_told_notice($notice, $after, $booking_event, $booking_now, $user);
+    }
+
     go($back);
 }
 
@@ -296,7 +331,7 @@ $booking_save_bar = function ($label, $second = '') {
 
 // One labelled form-field box; $help prints a form-text the field names
 // with aria-describedby ($extra may already name another one).
-$booking_field = function ($name, $label, $type = 'text', $extra = array(), $help = '') use ($liveform) {
+$booking_field = function ($name, $label, $type = 'text', $extra = array(), $help = '', $help_link = '') use ($liveform) {
     if ($help !== '') {
         $extra['aria-describedby'] = trim((isset($extra['aria-describedby']) ? $extra['aria-describedby'] . ' ' : '') . $name . '_help');
     }
@@ -305,7 +340,7 @@ $booking_field = function ($name, $label, $type = 'text', $extra = array(), $hel
                         <div class="form-field mb-5">
                             <label class="form-label" for="' . h($name) . '">' . h($label) . '</label>
                             ' . $liveform->output_field(array_merge(array('type' => $type, 'id' => $name, 'name' => $name, 'class' => 'form-control'), $extra)) . '
-                            ' . (($help !== '') ? '<div class="form-text" id="' . h($name) . '_help">' . h($help) . '</div>' : '') . '
+                            ' . (($help !== '') ? '<div class="form-text" id="' . h($name) . '_help">' . h($help) . $help_link . '</div>' : '') . '
                         </div>';
 };
 
@@ -483,6 +518,7 @@ if ($booking_id === 0) {
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
+    ' . $booking_zone_note . '
     ' . ($no_staff ? $output_no_staff : $choice_card . '
     <form action="edit_booking.php" method="post" id="booking_details">
         ' . get_token_field() . '
@@ -539,6 +575,7 @@ if ($move_step) {
     $move_day = pg_booking_date_valid($move_day) ? $move_day : pg_date_input_iso($move_day);
     $move_day = pg_booking_date_valid($move_day) ? $move_day : date('Y-m-d', (int) $booking['start_at']);
     $move_target = pg_booking_move_target(is_scalar($_GET['staff_id'] ?? null) ? (int) $_GET['staff_id'] : 0, $move_targets, (int) $booking['staff_id']);
+    $move_ways = pg_booking_message_ways_now('rescheduled', $booking);
 
     echo
     pg_page_shell(array(
@@ -555,6 +592,7 @@ if ($move_step) {
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
+    ' . $booking_zone_note . '
     ' . pg_booking_move_step_html(array(
         'id'         => $booking_id,
         'updated_at' => (int) $booking['updated_at'],
@@ -571,6 +609,8 @@ if ($move_step) {
         'minutes'    => (int) $move_service['length_minutes'],
         'start'      => is_scalar($_GET['start_at'] ?? null) ? (int) $_GET['start_at'] : 0,
         'tell'       => empty($_GET['quiet']),
+        'told'       => pg_booking_message_ahead_text($move_ways),
+        'messages'   => pg_booking_messages_link($move_ways, $user),
         'token'      => get_token_field(),
     )) . '
     ' . get_date_picker_format() . pg_fields_script() . '
@@ -586,7 +626,7 @@ if ($move_step) {
 if (!$liveform->field_in_session('name')) {
     $liveform->assign_field_value('status', $booking['status']);
     $liveform->assign_field_value('name', $booking['name']);
-    $liveform->assign_field_value('email', $booking['email']);
+    $liveform->assign_field_value('email', pg_privacy_shown_address($booking['email']));
     $liveform->assign_field_value('phone', $booking['phone']);
     $liveform->assign_field_value('notes', (string) $booking['notes']);
 }
@@ -623,6 +663,13 @@ if (((int) $user['role'] <= 2) || !empty($user['manage_contacts'])) {
     }
 }
 
+// The confirmation e-mail once more, with a manage link that opens. The
+// button belongs to a form of its own: Enter in a field of the booking has
+// to save, not send.
+$link_button = pg_booking_link_again_open($booking, pg_booking_key(), $booking_now)
+    ? '<button type="submit" name="submit_send_link" value="1" form="booking_link_form" class="pg-button pg-button-quiet pg-button-sm"><span class="bi bi-envelope" aria-hidden="true"></span>' . h(lang('Send the link again')) . '</button>'
+    : '';
+
 $facts = array(
     lang('Time')    => h(pg_booking_agenda_range($booking['start_at'], $booking['end_at'], true)),
     lang('Service') => h($service_name),
@@ -637,7 +684,8 @@ $deposit = pg_booking_deposit_view(pg_booking_deposit_rows(array($booking))[0]);
 if ($deposit['state'] !== 'none') {
     $order_label = h(lang('Order')) . ' ' . h(($deposit['order_number'] !== '') ? '#' . $deposit['order_number'] : '#' . $deposit['order_id']);
     $facts[lang('Deposit')] = '<span class="badge badge-subtle ' . pg_booking_deposit_tone($deposit) . '">' . h(pg_booking_deposit_label($deposit)) . '</span>'
-        . (($deposit['paid_at'] > 0) ? ' ' . h(pg_booking_agenda_time($deposit['paid_at'], true)) : '')
+        . (($deposit['paid_at'] > 0) ? (in_array($deposit['state'], array('paid', 'refund'), true) ? ' ' : '<br>' . h(lang('Paid')) . ': ') . h(pg_booking_agenda_time($deposit['paid_at'], true)) : '')
+        . ((pg_booking_deposit_amounts($deposit) !== '') ? '<br>' . h(pg_booking_deposit_amounts($deposit)) : '')
         . '<br>' . ((((int) $user['role'] <= 2) || !empty($user['manage_ecommerce']))
             ? '<a href="view_order.php?id=' . (int) $deposit['order_id'] . '">' . $order_label . '</a>'
             : $order_label)
@@ -672,14 +720,23 @@ foreach ($facts as $label => $value) {
     $facts_html .= '<dt class="col-5 fw-normal fg-secondary">' . h($label) . '</dt><dd class="col-7 text-break">' . $value . '</dd>';
 }
 
-// A booking already over is cancelled without a message to the customer.
-$cancel_help = lang('Kept in the notes when the status becomes Cancelled.')
-    . (pg_booking_cancel_tells_customer($booking, $booking_now) ? '' : ' ' . lang('The booking has ended: cancelling corrects the record and sends the customer no message.'));
+// How the customer hears of a cancel. A booking already over is cancelled
+// without a message to them.
+$cancel_help = lang('Kept in the notes when the status becomes Cancelled.');
+$cancel_link = '';
+
+if (!pg_booking_cancel_tells_customer($booking, $booking_now)) {
+    $cancel_help .= ' ' . lang('The booking has ended: cancelling corrects the record and sends the customer no message.');
+} elseif (!in_array($booking['status'], array('held', 'cancelled'), true)) {
+    $cancel_ways = pg_booking_message_ways_now('cancelled', $booking);
+    $cancel_help .= ' ' . pg_booking_message_ahead_text($cancel_ways);
+    $cancel_link = pg_booking_messages_link($cancel_ways, $user);
+}
 
 // The reason is kept only by a cancel, so it shows only while Cancelled is
 // the chosen status.
 $cancel_field = in_array('cancelled', $status_options, true) && ($booking['status'] !== 'cancelled')
-    ? '<div id="booking_cancel_reason"' . (($liveform->get_field_value('status') === 'cancelled') ? '' : ' hidden') . '>' . $booking_field('cancel_reason', lang('Reason for cancelling'), 'textarea', array('rows' => '2'), $cancel_help) . '</div>
+    ? '<div id="booking_cancel_reason"' . (($liveform->get_field_value('status') === 'cancelled') ? '' : ' hidden') . '>' . $booking_field('cancel_reason', lang('Reason for cancelling'), 'textarea', array('rows' => '2'), $cancel_help, $cancel_link) . '</div>
                             <script>
                                 document.getElementById("status").addEventListener("change", function () {
                                     document.getElementById("booking_cancel_reason").hidden = (this.value !== "cancelled");
@@ -721,7 +778,13 @@ pg_page_shell(array(
     ' . (($workspace_button !== '') ? pg_screen_toolbar(array('secondary' => array($workspace_button))) : '') . '
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
+    ' . $booking_zone_note . '
+    ' . $liveform->get_warnings() . '
     ' . $move_notice . '
+    ' . (($link_button !== '') ? '<form action="edit_booking.php" method="post" id="booking_link_form">
+        ' . get_token_field() . '
+        <input type="hidden" name="id" value="' . (int) $booking['id'] . '">
+    </form>' : '') . '
     <form action="edit_booking.php" method="post">
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . (int) $booking['id'] . '">
@@ -729,7 +792,7 @@ pg_page_shell(array(
         <div class="row">
             <div class="col-12 lg:col-8 2xl:col-9 order-1">
                 <div class="card mb-7">
-                    <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center"><h2 class="pg-title-section">' . h(lang('Customer')) . '</h2>' . $contact_link . '</div>
+                    <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center flex-wrap gap-3"><h2 class="pg-title-section">' . h(lang('Customer')) . '</h2>' . (($link_button . $contact_link !== '') ? '<div class="d-flex flex-wrap gap-3">' . $link_button . $contact_link . '</div>' : '') . '</div>
                     <div class="card-body">
                         ' . $booking_field('name', lang('Name'), 'text', array('maxlength' => '100', 'autocomplete' => 'off') + (pg_booking_agenda_without_customer($booking) ? array() : array('required' => 'required'))) . '
                         <div class="row g-5">

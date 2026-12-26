@@ -16,6 +16,6 @@ description: Bug hunt of the external API store reference data (includes/api/res
 ## What was read and found clean?
 - The base rate tiers against `get_shipping_method_base_rate()`, the time window and cut-off reads, the day sets, the partial update of every field, the label link and live rate rule, zone ids and excluded dates, dry run before every write.
 - The zone and tax zone reads (countries, states with their country), the tax rate bounds, the feed states against `pg_product_feed_health()`, the currency symbol as text.
-- Left as they are: `carrier_tax_number` is refused above 11 characters before the screen's cleaning (the column is 11 wide); `available_until` sent as a bare day is that day's midnight, as for every datetime write.
+- `carrier_tax_number` follows the store's country (`commerce/store-country-tax-number-doors.md`). Left as it is: `available_until` sent as a bare day is that day's midnight, as for every datetime write.
 
 Related: docs/memory/workflow/bug-hunt.md

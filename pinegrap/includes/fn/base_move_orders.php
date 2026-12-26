@@ -207,13 +207,15 @@ function pg_base_move_orders_next(array $place, $last, $read, $limit)
 /**
  * The condition for a cart whose payment was started before the move. The
  * catalogue's part asks it too: the lines of such a cart stay in the old base.
+ * A PayPal Express token (EC-…) does not count: PayPal sends no message about
+ * it, and its return is refused when the cart's total has changed.
  *
  * @param int $at  the moment of the move
  * @return string  over the table orders
  */
 function pg_base_move_orders_paying_sql($at)
 {
-    $paying = "(COALESCE(orders.transaction_id, '') <> '')";
+    $paying = "(COALESCE(orders.transaction_id, '') <> '' AND orders.transaction_id NOT LIKE 'EC-%')";
 
     if (!pg_schema_has('iyzipay_3ds_state')) {
         return $paying;

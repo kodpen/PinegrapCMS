@@ -100,6 +100,8 @@ function pg_design_ai_site_page_types()
  */
 function pg_design_ai_site_any($ops)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     foreach ((array) pg_design_ai_ops_in($ops) as $op) {
         if (is_array($op) && in_array(strtolower((string) ($op['op'] ?? '')), pg_design_ai_site_op_names(), true)) {
             return true;
@@ -153,6 +155,8 @@ function _pg_dai_site_words($value, $max)
  */
 function pg_design_ai_site_check($op, $commerce)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'add' => null);
     };
@@ -279,6 +283,7 @@ function pg_design_ai_site_check($op, $commerce)
 
     $fields = array();
     $names = array();
+    $not_before = array();
 
     foreach (array_values($given) as $i => $f) {
         $at = 'fields[' . $i . ']: ';
@@ -320,6 +325,13 @@ function pg_design_ai_site_check($op, $commerce)
         }
 
         $fields[] = array('label' => $label, 'type' => $type, 'name' => $field_name, 'required' => is_scalar($f['required'] ?? null) && pg_design_ai_flag($f['required']), 'options' => $options);
+        $not_before[] = $f['not_before'] ?? null;
+    }
+
+    $fields = pg_cf_not_before_given($fields, $not_before);
+
+    if (is_string($fields)) {
+        return $fail($fields);
     }
 
     $submit = _pg_dai_site_words($op['submit'] ?? '', 40);
@@ -622,7 +634,8 @@ function pg_design_ai_site_form_tree($fields, $submit)
 
             $control = _pg_dai_site_el('select', 'form-select', lang('Field'), $options, array('id' => $id, '_attrs' => $attrs)); /* @pg-site-output */
         } else {
-            $control = _pg_dai_site_el('input', 'form-control', lang('Field'), array(), array('id' => $id, '_attrs' => array_merge(array($attr('type', $f['type'])), $attrs))); /* @pg-site-output */
+            $control = _pg_dai_site_el('input', 'form-control', lang('Field'), array(), array('id' => $id, '_attrs' => array_merge(array($attr('type', $f['type'])), $attrs)) /* @pg-site-output */
+                + (empty($f['not_before']) ? array() : array('_cf' => array('rules' => array('not_before' => $f['not_before'])))));
         }
 
         $children[] = _pg_dai_site_el('div', 'mb-3', $f['label'], array($label, $control));
@@ -997,6 +1010,8 @@ function _pg_dai_site_root_folder($name)
  */
 function pg_design_ai_site_prepare($add, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     if (!pg_design_ai_user_may($user)) {
         return array('ok' => false, 'error' => lang('Only a designer may add pages, forms and folders.'));
     }
@@ -1172,6 +1187,7 @@ function pg_design_ai_site_add_tools()
                 'type'     => array('type' => 'string', 'enum' => pg_design_ai_site_field_types()),
                 'required' => array('type' => 'boolean'),
                 'options'  => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'The answers of a select.'),
+                'not_before' => pg_cf_not_before_tool_property(),
             ), 'required' => array('label', 'type'))),
             'submit'       => array('type' => 'string', 'description' => 'The button\'s words.'),
             'confirmation' => array('type' => 'string', 'description' => 'What the sender reads once it is sent.'),

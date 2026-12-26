@@ -12,7 +12,9 @@
  * - a price of its own in a market or for an account, which the sum of the
  *   products does not read (pg_bundle_price_gaps());
  * - the contents an order's line was sold with, for the buyer
- *   (pg_bundle_order_contents()).
+ *   (pg_bundle_order_contents());
+ * - a save that would turn a product in a bundle into something a bundle
+ *   cannot sell, a gift card or a recurring payment (pg_bundle_part_refusal()).
  *
  * The pre-order date a bundle takes from its products is in preorder.php.
  *
@@ -28,8 +30,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // The most names a notice lists; the others are counted.
 define('PG_BUNDLE_NAMES_MAX', 5);
+
+// The most bundles a refused save names.
+define('PG_BUNDLE_PART_NAMES_MAX', 3);
 
 /**
  * Everything a product can give its buyer when it is sold, as
@@ -154,18 +161,19 @@ function pg_product_gift_names($gifts)
 }
 
 /**
- * Names joined by commas, cut after PG_BUNDLE_NAMES_MAX with the count of the
- * others. Pure but for the language.
+ * Names joined by commas, cut after $most with the count of the others. Pure
+ * but for the language.
  *
  * @param string[] $names ready to print
  * @param int|null $total how many there are, when $names is already cut
+ * @param int      $most  how many are printed
  * @return string
  */
-function pg_bundle_names_cut($names, $total = null)
+function pg_bundle_names_cut($names, $total = null, $most = PG_BUNDLE_NAMES_MAX)
 {
     $names = array_values((array) $names);
     $total = max(count($names), (int) $total);
-    $shown = array_slice($names, 0, PG_BUNDLE_NAMES_MAX);
+    $shown = array_slice($names, 0, $most);
     $more = $total - count($shown);
 
     return implode(', ', $shown) . (($more > 0) ? ' ' . lang(array('string' => 'and {var:1} more', 'vars' => array($more))) : '');
@@ -333,18 +341,21 @@ function pg_bundle_price_gaps($bundle_id)
     }
 
     if (defined('ERP_ENABLED') && ERP_ENABLED && pg_schema_has('erp_account_prices', 'discount_rate')) {
+        // A price below half a hundredth stands in price_fine alone.
+        $fine = pg_schema_has('erp_account_prices', 'price_fine');
+
         $gaps['accounts'] = (array) db_values(
             "SELECT erp_accounts.title
             FROM product_bundle_items
             INNER JOIN erp_account_prices ON erp_account_prices.product_id = product_bundle_items.product_id
             INNER JOIN erp_accounts ON erp_accounts.id = erp_account_prices.account_id
             WHERE (product_bundle_items.bundle_id = '" . $bundle_id . "')
-                AND ((erp_account_prices.price > 0) OR (erp_account_prices.discount_rate > 0))"
+                AND ((erp_account_prices.price > 0)" . ($fine ? " OR (erp_account_prices.price_fine > 0)" : '') . " OR (erp_account_prices.discount_rate > 0))"
                 . (pg_schema_has('erp_accounts', 'price_account_id') ? "
                 AND (erp_accounts.price_account_id IN (0, erp_accounts.id))" : '') . "
                 AND NOT EXISTS (SELECT 1 FROM erp_account_prices AS own
                     WHERE own.product_id = '" . $bundle_id . "' AND own.account_id = erp_account_prices.account_id
-                        AND ((own.price > 0) OR (own.discount_rate > 0)))
+                        AND ((own.price > 0)" . ($fine ? " OR (own.price_fine > 0)" : '') . " OR (own.discount_rate > 0)))
             GROUP BY erp_accounts.id, erp_accounts.title
             ORDER BY erp_accounts.title, erp_accounts.id");
     }
@@ -466,7 +477,7 @@ function pg_bundle_order_contents($order_id)
     $contents = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.quantity, products.short_description, products.bundle
+        "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.quantity, " . pg_order_line_title_sql() . " AS short_description, products.bundle
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql() . "
@@ -545,4 +556,117 @@ function pg_bundle_preorder_moved($product_id, $before)
     }
 
     return count($bundle_ids);
+}
+
+/**
+ * Why a product that a bundle holds may not take these values, '' when it
+ * may. The rule is pg_bundle_component_problem()'s, asked only about what
+ * the save turns on: a product switched before this was checked can still
+ * have its other values saved, and be switched back. Pure.
+ *
+ * @param array $stored products row, the columns of $change
+ * @param array $change column => new value
+ * @return string the reason, in English for lang()
+ */
+function pg_bundle_part_switch_problem($stored, $change)
+{
+    return pg_bundle_component_problem(array_diff_assoc((array) $change, (array) $stored), true);
+}
+
+/**
+ * The refusal of such a save: the reason, the bundles that hold the product
+ * and what to do. Pure but for the language.
+ *
+ * @param string $problem pg_bundle_part_switch_problem()
+ * @param array  $bundles rows with name and short_description, and recycled
+ *                        when the column exists
+ * @return string plain text, '' for no problem
+ */
+function pg_bundle_part_switch_text($problem, $bundles)
+{
+    if ($problem === '') {
+        return '';
+    }
+
+    $names = array_map(function ($bundle) {
+        return pg_bundle_item_label($bundle) . (!empty($bundle['recycled']) ? ' [' . lang('Recycle Bin') . ']' : '');
+    }, array_values((array) $bundles));
+
+    return lang($problem) . ' '
+        . lang(array('string' => 'This product is part of: {var:1}.', 'vars' => array(pg_bundle_names_cut($names, null, PG_BUNDLE_PART_NAMES_MAX))))
+        . ' ' . lang('Take it out of the bundle before saving.');
+}
+
+/**
+ * Why a save of a product is refused because a bundle holds it, '' when it is
+ * not: the bundle would go on selling what it cannot give, a gift card that
+ * is never sent or a payment that never recurs. A bundle in the Recycle Bin
+ * counts, as it does when a product is deleted: it can come back.
+ *
+ * @param int   $product_id
+ * @param array $change column => value the save writes; columns the rule does
+ *                      not read may be among them
+ * @return string plain text
+ */
+function pg_bundle_part_refusal($product_id, $change)
+{
+    // Most saves turn nothing on: asked without the stored row first.
+    if (pg_bundle_part_switch_problem(array(), $change) === '') {
+        return '';
+    }
+
+    $bundle_ids = pg_bundle_ids_containing($product_id);
+
+    if (!$bundle_ids) {
+        return '';
+    }
+
+    $stored = db_item("SELECT selection_type, gift_card, recurring, grant_private_access FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+    $problem = pg_bundle_part_switch_problem(is_array($stored) ? $stored : array(), $change);
+
+    if ($problem === '') {
+        return '';
+    }
+
+    return pg_bundle_part_switch_text($problem, (array) db_items(
+        "SELECT id, name, short_description" . (pg_catalog_bin_ready() ? ', recycled' : '') . "
+        FROM products
+        WHERE id IN (" . implode(',', $bundle_ids) . ")
+        ORDER BY short_description, name, id"));
+}
+
+/**
+ * Every product a bundle holds, for a file of many rows.
+ *
+ * @return array product id => true
+ */
+function pg_bundle_part_ids()
+{
+    return pg_bundles_ready()
+        ? array_fill_keys(array_map('intval', (array) db_values("SELECT DISTINCT product_id FROM product_bundle_items")), true)
+        : array();
+}
+
+/**
+ * The cells of a products sheet's row that pg_bundle_part_refusal() reads. An
+ * empty cell keeps what is stored and is left out. Pure.
+ *
+ * @param array $row          the row's cells, yes/no cells already 1 or 0
+ * @param array $column_names position => products column
+ * @return array column => value
+ */
+function pg_bundle_part_row_switches($row, $column_names)
+{
+    $switches = array();
+
+    foreach (array('gift_card', 'recurring', 'grant_private_access', 'selection_type') as $column) {
+        $position = array_search($column, (array) $column_names, true);
+        $cell = ($position === false) ? '' : trim((string) ($row[$position] ?? ''));
+
+        if ($cell !== '') {
+            $switches[$column] = strtolower($cell);
+        }
+    }
+
+    return $switches;
 }

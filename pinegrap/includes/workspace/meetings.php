@@ -366,9 +366,7 @@ function ws_meeting_note_read($viewer, $note, $channel)
         } else {
             $check = ws_task_validate($viewer, ws_meeting_task_data($parsed, $channel));
 
-            if (!$check['ok']) {
-                $error = $check['error'];
-            }
+            $error = $check['ok'] ? ws_task_handover_refusal($viewer, $parsed, $parsed['assignees']) : $check['error'];
         }
 
         $out['actions'][] = array(

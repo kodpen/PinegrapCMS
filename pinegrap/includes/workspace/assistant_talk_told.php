@@ -85,9 +85,10 @@ function ws_talk_compact_ready()
 }
 
 /**
- * An assistant's window, in tokens. Pure.
+ * An assistant's window, in tokens; a model assistant's form asks none, so
+ * it is told what Pinegrap AI is. Pure.
  *
- * @param string $assistant ai | claude
+ * @param string $assistant ai | claude | model:<id>
  * @return int
  */
 function ws_talk_window($assistant)
@@ -545,30 +546,38 @@ function ws_talk_read_pick($rows, $person_id, $place = '', $max = WS_TALK_READ_M
 }
 
 /**
- * The Context figure: the tokens of each kind the next request would be
- * told against the talk's limit, as a percentage. Pure.
+ * The Context figure: the tokens of each kind the next step sends against
+ * what the assistant can read, as a percentage (at least 1 once anything is
+ * told), and the conversation alone against the size at which its older
+ * turns are shortened. Pure.
  *
- * @param array $kinds     conversation, screen, tools: tokens
- * @param int   $limit
+ * @param array $kinds     conversation, screen, tools, rules: tokens
+ * @param int   $window    ws_talk_window()
  * @param int   $shortened turns told as lines
- * @return array percent, tone, tokens, limit, kinds, shortened
+ * @param int   $limit     the talk's limit, ws_talk_limit_view()
+ * @return array percent, tone, tokens, window, limit, told (the
+ *               conversation's percentage of the limit), kinds, shortened
  */
-function ws_talk_context_view($kinds, $limit, $shortened)
+function ws_talk_context_view($kinds, $window, $shortened, $limit = 0)
 {
     $kinds = array(
         'conversation' => max(0, (int) ($kinds['conversation'] ?? 0)),
         'screen'       => max(0, (int) ($kinds['screen'] ?? 0)),
         'tools'        => max(0, (int) ($kinds['tools'] ?? 0)),
+        'rules'        => max(0, (int) ($kinds['rules'] ?? 0)),
     );
     $tokens = array_sum($kinds);
-    $limit = max(1, (int) $limit);
-    $percent = min(100, (int) floor($tokens * 100 / $limit));
+    $window = max(1, (int) $window);
+    $limit = max(0, (int) $limit);
+    $percent = ($tokens > 0) ? max(1, min(100, (int) floor($tokens * 100 / $window))) : 0;
 
     return array(
         'percent'   => $percent,
         'tone'      => ($percent >= WS_TALK_CONTEXT_WARN) ? 'warning' : 'success',
         'tokens'    => $tokens,
+        'window'    => $window,
         'limit'     => $limit,
+        'told'      => ($limit > 0) ? min(100, (int) floor($kinds['conversation'] * 100 / $limit)) : 0,
         'kinds'     => $kinds,
         'shortened' => (int) $shortened > 0,
     );
@@ -632,6 +641,9 @@ function ws_talk_lines($asker, $channel, $where, $order, $limit)
             $text = '[file: ' . (string) $row['file_name'] . ']';
         }
 
+        // The notes it was sent with (assistant_talk_canvas_notes.php).
+        $text = function_exists('ws_talk_canvas_notes_with') ? ws_talk_canvas_notes_with($text, (int) $row['id'], $tag) : $text;
+
         $out[] = array(
             'id'          => (int) $row['id'],
             'sender_kind' => (string) $row['sender_kind'],
@@ -678,9 +690,9 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
 
     $cards = array();
 
-    foreach ($answers ? (array) db_items("SELECT id, message_id, record_type, action, record_id, fields, status FROM ws_ai_changes
+    foreach ($answers ? (array) db_items("SELECT id, message_id, requested_by, record_type, action, record_id, fields, snapshot, status FROM ws_ai_changes
         WHERE channel_id = '" . (int) $channel['id'] . "' AND message_id IN (" . implode(',', $answers) . ") ORDER BY id") : array() as $change) {
-        $cards[(int) $change['message_id']][] = ws_talk_card($change);
+        $cards[(int) $change['message_id']][] = ws_talk_card(ws_change_values_read($asker, $change) ? $change : array('fields' => '') + $change);
     }
 
     foreach ($answers ? (array) db_items("SELECT * FROM ws_ai_drafts
@@ -696,6 +708,13 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
                 $cards[(int) $request['reply_message_id']][] = $card;
             }
         }
+    }
+
+    // The Studio's proposals under those answers, for who may use it now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+
+    foreach (ws_ai_draft_reads_proposals_told($asker, $answers, array_filter(array_map('intval', array_column($requests, 'reply_message_id', 'id')))) as $answer => $proposed) {
+        $cards[$answer] = array_merge($cards[$answer] ?? array(), $proposed);
     }
 
     $turns = ws_talk_turns($rows, $person, $requests, $cards);
@@ -767,7 +786,8 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
     // Claude's halves of write_document and of the work rows Pinegrap AI's
     // tool calls leave (api_claude_talk.php).
     if ($claude) {
-        $parts[] = ws_claude_talk_tools_told((int) $row['id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
+        $parts[] = ws_claude_talk_tools_told((int) $row['id'], ws_assistant_window_of($row) === 'studio');
     }
 
     // "Think deeply" was on (assistant_talk_think.php): Pinegrap AI gets it
@@ -790,6 +810,8 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
     $parts = array_merge($parts, is_array($message) ? ws_talk_screen_parts($asker, $message, $row, $claude) : array());
     // What the screen showed, while "Watch my screen" was on (assistant_talk_screen_view.php).
     $parts = array_merge($parts, function_exists('ws_talk_screen_view_parts') ? ws_talk_screen_view_parts($row) : array());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+
     // Looking at it again while the switch is on (ai_screen.php).
     $parts = array_merge($parts, function_exists('ws_ai_screen_told') ? ws_ai_screen_told($row, $claude) : array());
     // The canvas it was asked from, as its outline (assistant_talk_canvas.php).
@@ -841,7 +863,7 @@ function ws_talk_reply_line($asker, $channel, $message)
         return null;
     }
 
-    $row = db_item("SELECT id, sender_kind, body, file_name, created_at, deleted_at FROM ws_messages
+    $row = db_item("SELECT id, sender_kind, body, file_name, asked_place, created_at, deleted_at FROM ws_messages
         WHERE id = '" . $parent_id . "' AND channel_id = '" . (int) $channel['id'] . "'");
 
     if (!is_array($row)) {
@@ -857,6 +879,8 @@ function ws_talk_reply_line($asker, $channel, $message)
         if ((trim($text) === '') && ((string) $row['file_name'] !== '')) {
             $text = '[file: ' . (string) $row['file_name'] . ']';
         }
+
+        $text = function_exists('ws_talk_canvas_notes_with') ? ws_talk_canvas_notes_with($text, (int) $row['id'], (string) $row['asked_place']) : $text;
     }
 
     return array(
@@ -955,6 +979,8 @@ function ws_talk_read_tool_run($row, $asker, $args)
 
     $read = ws_talk_read_lines($asker, $channel, (array) $args);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+
     // The channel's members read the answer: the talk's answers that may
     // hold the person's own plans are not given there (ai_own_plans.php).
     return $away ? ws_ai_own_plans_left_out($read, ws_ai_own_plans_since($channel)) : $read;
@@ -1008,8 +1034,9 @@ function ws_talk_compress($viewer, $channel)
 }
 
 /**
- * New conversation: the talk's conversation is kept as a version, its open
- * requests cancelled, and nothing before it is told or read. A talk with no
+ * New conversation: the talk's conversation is kept as a version named by its
+ * person's first words (assistant_conversations.php), its open requests
+ * cancelled, and nothing before it is told or read. A talk with no
  * line since the last version makes no second one.
  *
  * @param array $viewer
@@ -1022,7 +1049,9 @@ function ws_talk_new($viewer, $channel)
         return array('ok' => true, 'error' => '', 'made' => false);
     }
 
-    $result = ws_channel_clear($viewer, $channel);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations.php');
+
+    $result = ws_channel_clear($viewer, $channel, ws_conversation_name_now($viewer, $channel));
 
     return array('ok' => $result['ok'], 'error' => $result['error'], 'made' => $result['ok']);
 }
@@ -1066,29 +1095,34 @@ function ws_talk_limit_set($viewer, $channel, $value)
 }
 
 /**
- * The Context figure of the talk: what the next request would be told, by
- * kind, against the limit; with Pinegrap AI also Today and This month.
+ * The Context figure of the talk: what the next step sends, by kind, against
+ * the assistant's window, and the conversation against its own limit; with
+ * Pinegrap AI also Today and This month.
  *
  * @param array $talk   the talk
  * @param array $viewer its person
  * @param int   $screen the tokens of the screen it is asked from (0 for none)
- * @return array percent, tone, tokens, limit, kinds, shortened, usage (null with Claude)
+ * @param bool  $sends  false: without the tools and the instructions, for
+ *                      the Studio, which counts its own
+ * @return array ws_talk_context_view(), fresh (no turn told yet), usage (null but with Pinegrap AI), cache
  */
-function ws_talk_context($talk, $viewer, $screen = 0)
+function ws_talk_context($talk, $viewer, $screen = 0, $sends = true)
 {
     $assistant = (string) ($talk['assistant'] ?? '');
     $limit = ws_talk_limit_of($talk)['limit'];
     $turns = ws_talk_told_turns($viewer, $talk);
     $told = ws_talk_told_text($turns, $limit, (int) ($talk['assistant_compact_after'] ?? 0));
-    $tools = 0;
+    $kinds = array('conversation' => $told['tokens'], 'screen' => $screen);
 
-    // Pinegrap AI's tool definitions go with every call; Claude's are its own.
-    if (($assistant === 'ai') && function_exists('ws_ai_tools')) {
-        $tools = ws_talk_tokens((string) json_encode(ws_ai_tools(array('id' => 0, 'channel_id' => (int) $talk['id'], 'requested_by' => (int) $viewer['id'], 'agent' => 'ai')), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_context.php');
+
+    if ($sends) {
+        $kinds += ws_talk_context_sent($talk, $viewer, $turns);
     }
 
-    $view = ws_talk_context_view(array('conversation' => $told['tokens'], 'screen' => $screen, 'tools' => $tools), $limit, $told['shortened']);
-    $view['usage'] = (($assistant === 'ai') && function_exists('pg_design_ai_usage')) ? pg_design_ai_usage() : null;
+    $view = ws_talk_context_view($kinds, ws_talk_window($assistant), $told['shortened'], $limit);
+    $view['fresh'] = !$turns;
+    $view['usage'] = ws_talk_context_usage($assistant);
     $view['cache'] = ws_talk_cache_read($talk, $turns);
 
     return $view;
@@ -1158,7 +1192,7 @@ function ws_talk_action($action, $viewer, $channel, $request)
 
     if ($action === 'ws_talk_compress') {
         $done = ws_talk_compress($viewer, $channel);
-        $text = $done['ok'] ? lang(array('string' => 'Compressed: {var:1} turns were shortened.', 'vars' => $done['shortened'])) : '';
+        $text = $done['ok'] ? (((int) $done['shortened'] === 1) ? lang('Compressed: 1 turn was shortened.') : lang(array('string' => 'Compressed: {var:1} turns were shortened.', 'vars' => $done['shortened']))) : '';
     } elseif ($action === 'ws_talk_new') {
         $done = ws_talk_new($viewer, $channel);
         $text = '';

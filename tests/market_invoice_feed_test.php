@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The body of the order invoice writer, up to its closing brace.
@@ -83,7 +84,7 @@ function test_market_invoice_writer_uses_the_order_currency()
 	pg_assert_contains("currency = '\" . escape(\$money['currency']) . \"'", $body, 'the invoice row\'s currency');
 	pg_assert_contains("escape(erp_rate_text(\$money['rate']))", $body, 'its rate');
 	pg_assert_contains("exchange_rate_source = '\" . escape(\$money['source']) . \"'", $body, 'its rate source');
-	pg_assert_contains("erp_to_base((int) \$totals['grand_total'], \$money['rate'])", $body, 'the base total at the order\'s rate');
+	pg_assert_contains("erp_home_value((int) \$totals['grand_total'], \$money['rate'])", $body, 'the base total at the order\'s rate');
 	pg_assert_true(substr_count($body, "'exchange_rate' => \$money['rate']") === 2, 'the ledger debit and the gift card credit convert alike');
 	pg_assert_true(strpos($body, "currency = '\" . escape(erp_base_currency()) . \"'") === false, 'no longer always the home currency');
 
@@ -98,7 +99,7 @@ function test_market_invoice_gift_card_currency()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 
-	pg_assert_contains("\$amount_base = \$foreign ? erp_to_base(\$amount, \$exchange_rate) : \$amount;", $source, 'the credit converts at the given rate');
+	pg_assert_contains("\$amount_base = \$foreign ? erp_home_allocation_read(\$invoice_id, \$amount, \$exchange_rate)['base'] : \$amount;", $source, 'the credit converts at the given rate');
 	pg_assert_contains("'amount_base' => (int) \$credit['left_base'],", $source, 'the reversal takes back what is left of the base value');
 	pg_assert_contains("\$credits[\$key]['left_base'] = (int) \$credit['amount_base'] - \$taken_base;", $source, 'all of it when no return gave any back');
 	pg_assert_contains("'currency' => (string) \$credit['currency'],", $source, 'in the same currency');
@@ -260,12 +261,15 @@ function test_market_feed_item()
 	$site = array('base_url' => 'https://shop.example/', 'detail_page' => 'product', 'currency' => 'EUR', 'default_brand' => '',
 		'market' => array('id' => 3, 'currency' => 'EUR', 'rate' => 0.027, 'rounding' => 'end99'));
 
-	$end = date('Y-m-d', strtotime('+5 days'));
-	$item = pg_product_feed_item($product, array('sale_price' => 119900, 'fixed_price' => 3500,
-		'offers' => array(array('amount' => '0', 'percentage' => '20', 'end_date' => $end))), $site);
+	list($sale_window, $item) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($product, $site) {
+		$end = date('Y-m-d', strtotime('+5 days'));
+
+		return array(pg_product_feed_sale_window($end, time()), pg_product_feed_item($product, array('sale_price' => 119900, 'fixed_price' => 3500,
+			'offers' => array(array('amount' => '0', 'percentage' => '20', 'end_date' => $end))), $site));
+	});
 	pg_assert_same(3500, $item['price'], 'the fixed price');
 	pg_assert_same(2800, $item['sale_price'], '20% off the fixed price');
-	pg_assert_same(pg_product_feed_sale_window($end, time()), $item['sale_window'], 'the last day of that offer');
+	pg_assert_same($sale_window, $item['sale_window'], 'the last day of that offer');
 	pg_assert_same('EUR', $item['currency']);
 	pg_assert_same('35.00 EUR', pg_product_feed_money($item['price'], $item['currency']));
 

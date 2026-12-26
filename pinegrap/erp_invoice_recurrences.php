@@ -43,7 +43,7 @@ foreach ($recurrences as $row) {
 
     $output_rows .= '
         <tr' . ($active ? '' : ' class="opacity-75"') . '>
-            <td style="max-width:260px" class="text-break">' . h((string) $row['account_title']) . '</td>
+            <td style="min-width:14rem;max-width:260px" class="text-break">' . h((string) $row['account_title']) . '</td>
             <td class="text-nowrap"><a class="pg-link-body-emphasis" href="' . h('edit_erp_invoice.php?id=' . (int) $row['source_invoice_id'] . $output_send_to . '#erp-recurring') . '">' . h((string) $row['source_number']) . '</a></td>
             <td data-sort="' . (int) $row['every_months'] . '">' . h($periods[(int) $row['every_months']] ?? '') . '</td>
             <td>' . h($modes[(string) $row['mode']] ?? '') . '</td>
@@ -54,10 +54,14 @@ foreach ($recurrences as $row) {
             <td>' . (((int) ($row['last_id'] ?? 0) > 0)
                 ? '<a class="pg-link-body-emphasis" href="' . h((((string) $row['last_status'] === 'draft') ? 'edit_erp_invoice_draft.php' : 'edit_erp_invoice.php') . '?id=' . (int) $row['last_invoice_id'] . $output_send_to) . '">' . h(((string) $row['last_number'] !== '') ? (string) $row['last_number'] : lang('Draft')) . '</a>'
                 : '—')
-                . (((string) $row['last_error'] !== '') ? '<div class="pg-text-meta fg-danger">' . h((string) $row['last_error']) . '</div>' : '')
+                . (((string) $row['last_error'] !== '') ? '<div class="pg-text-meta fg-warning">' . h((string) $row['last_error']) . '</div>' : '')
                 . ($row['rate_differs'] ? '<div class="pg-text-meta fg-warning">' . h(lang('A line\'s tax rate differs from the product\'s rate today. To follow it, stop this repeat and repeat an invoice that has today\'s rate.')) . '</div>' : '') . '</td>
         </tr>';
 }
+
+// The look's empty state in place of the table: a cell spanning the columns
+// was as wide as the table and cut at a phone's edge.
+$output_list = '';
 
 if ($output_rows === '') {
     // Nothing running, but stopped repeats exist: point to the view that
@@ -65,7 +69,7 @@ if ($output_rows === '') {
     $output_empty = (!$show_stopped && !empty(erp_invoice_recurrences(false)))
         ? lang('No invoice repeats right now. Choose "All" to see the stopped ones.')
         : lang('No invoice repeats yet. Open an issued invoice typed in the ERP and use "Repeat this invoice".');
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="8" class="text-center fg-secondary py-7">' . $output_empty . '</td></tr>';
+    $output_list = '<div class="ws-empty py-7"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . $output_empty . '</div>';
 }
 
 echo
@@ -93,6 +97,7 @@ pg_page_shell([
             ' . $liveform->output_notices() . '
 
             <div class="card pg-card erp-list-card my-7">
+                ' . (($output_list !== '') ? $output_list : '
                 <div class="card-body p-0 table-responsive">
                     <table class="table erp-list-table table-hover align-middle mb-0" data-pg-sort>
                         <thead>
@@ -110,7 +115,7 @@ pg_page_shell([
                         <tbody>' . $output_rows . '</tbody>
                     </table>
                 </div>
-                <div class="form-text px-5 pb-5">' . lang('The total is what the next invoice comes to at today\'s tax rates; a stopped one shows its source invoice\'s. A day in a locked period is skipped; anything else that stands in the way is retried the next day.') . '</div>
+                <div class="form-text px-5 pb-5">' . lang('The total is what the next invoice comes to at today\'s tax rates; a stopped one shows its source invoice\'s. A day in a locked period is skipped; anything else that stands in the way is retried the next day.') . '</div>') . '
             </div>
         </div>
     </div>

@@ -74,6 +74,7 @@ $mail_enquiry = function ($staff) use ($mail_box, $mail_line, $span, $bind, $per
         $lines[] = $mail_line(lang('Contact'), $person_name());
         $lines[] = $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email'))));
         $lines[] = $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone'))));
+        $lines[] = $mail_line(lang('Job Description'), array($span('job-description.pdf', '', lang('Value'), $bind('job_description__file_name'))));
         $lines[] = $mail_line(lang('About the Role'), array($span($enq_sample_details, '', lang('About the Role'), $bind('details'))));
     }
     return $mail_box($lines, lang('Staff Request'));
@@ -240,6 +241,8 @@ $enquiry_widgets = array(
                     $link('job-description.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                         '_bindings' => array('href' => 'job_description', 'text' => 'job_description__file_name'))),
                 ), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             'words_label'   => lang('About the Role'),

@@ -49,8 +49,8 @@ function test_products_import_tax_columns_queue()
 	pg_assert_true(($load !== false) && ($ask !== false) && ($load < $ask), 'the import does not ask for the tax columns');
 }
 
-// The update path collects the product and the end of the import queues the
-// collected products after the bundles were refreshed (a bundle queues
+// The update path collects the product and the end of the import, or giving up
+// one that was cut off, queues the collected products after the bundles were refreshed (a bundle queues
 // itself in pg_bundle_refresh()).
 function test_products_import_queues_updated_products()
 {
@@ -58,6 +58,8 @@ function test_products_import_queues_updated_products()
 
 	$update = strpos($source, 'pg_price_history_queue($product_id, \'import\');');
 	$collect = strpos($source, '$marketplace_product_ids[] = $product_id;');
+	pg_assert_contains('pg_product_run_pay($marketplace_product_ids, $run[\'resumed\']);', $source, 'the end pays them');
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_import_run.php');
 	$refresh = strpos($source, 'pg_bundle_refresh_all();');
 	$queue = strpos($source, 'pg_marketplace_products_changed($marketplace_product_ids);');
 

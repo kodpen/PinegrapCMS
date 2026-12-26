@@ -1170,6 +1170,8 @@ function workspace_flows_parity_record_types()
 		throw new RuntimeException('ws_scheduled_record_types() is no longer the loop workspace_flows_parity_record_types() models (control flow "' . $flow . '", writes ' . implode(', ', $writes) . '): teach the reader what it does now.');
 	}
 
+	pg_assert_contains("array_filter(array_diff_key(\$info['fields'], array_flip(\$info['card'] ?? array())),", $source, 'what only a card sets is left out');
+
 	$skipped = workspace_flows_parity_list_after($source, 'in_array($type, ');
 	$out = array();
 
@@ -1180,7 +1182,7 @@ function workspace_flows_parity_record_types()
 
 		$out[$type] = array();
 
-		foreach ($info['fields'] as $name => $field) {
+		foreach (array_diff_key($info['fields'], array_flip($info['card'] ?? array())) as $name => $field) {
 			if (!in_array($field[0], $dropped, true)) {
 				$out[$type][$name] = $field;
 			}
@@ -1484,15 +1486,15 @@ function workspace_flows_parity_read_change_kinds()
 
 // The fields a change step can write that no condition looks at: of each
 // kind it updates (workspace_flows_parity_read_change_kinds()), the fields
-// ws_change_fields_for() gives an update, called on the change catalogue as
+// ws_change_fields_off_card() gives an update, called on the change catalogue as
 // written, but those of workspace_flows_parity_read_record_fields(), which
 // the change box writes as well: kind.field.
 function workspace_flows_parity_read_change_fields()
 {
 	$check = workspace_flows_parity_cases(workspace_flows_parity_source('ws_scheduled_action_input'))['change'];
 
-	if (substr_count($check, "ws_change_fields_for(\$types[\$record_type], 'update')") !== 1) {
-		throw new RuntimeException('The change step no longer takes its fields from ws_change_fields_for($types[$record_type], \'update\'): teach workspace_flows_parity_read_change_fields() where they come from.');
+	if (substr_count($check, "ws_change_fields_off_card(\$types[\$record_type], 'update')") !== 1) {
+		throw new RuntimeException('The change step no longer takes its fields from ws_change_fields_off_card($types[$record_type], \'update\'): teach workspace_flows_parity_read_change_fields() where they come from.');
 	}
 
 	$types = pg_test_ws_change_types();
@@ -1506,7 +1508,7 @@ function workspace_flows_parity_read_change_fields()
 			continue;
 		}
 
-		foreach (array_keys(ws_change_fields_for($types[$type], 'update')) as $field) {
+		foreach (array_keys(ws_change_fields_off_card($types[$type], 'update')) as $field) {
 			if (!in_array($type . '.' . $field, $conditions, true)) {
 				$out[] = $type . '.' . $field;
 			}
@@ -2217,7 +2219,7 @@ function workspace_flows_parity_groups()
 		'step_options'        => array('Steps', array(3), 'workspace_flows_parity_read_step_options', 'the $action keys of ws_scheduled_action_input(), ws_scheduled_do() and the functions they hand the action to'),
 		'step_option_values'  => array('Steps', array(3), 'workspace_flows_parity_read_step_option_values', 'the values a step option is compared with in the code of its step, where it is handed on by name, or the list that keeps it'),
 		'change_kinds'        => array('Steps', array(3), 'workspace_flows_parity_read_change_kinds', 'the change catalogue as written, minus ws_scheduled_change_skipped(), update and delete'),
-		'change_fields'       => array('Steps', array(3), 'workspace_flows_parity_read_change_fields', 'the update fields (ws_change_fields_for()) of the kinds a change step updates, but those a condition reads'),
+		'change_fields'       => array('Steps', array(3), 'workspace_flows_parity_read_change_fields', 'the update fields (ws_change_fields_off_card()) of the kinds a change step updates, but those a condition reads'),
 		'digest_filters'      => array('Steps', array(3), 'workspace_flows_parity_read_digest_filters', 'ws_scheduled_digest_filters()'),
 		'webhook_formats'     => array('Webhook body', array(3, 5), 'workspace_flows_parity_read_webhook_formats', 'ws_scheduled_webhook_formats()'),
 		'webhook_body'        => array('Webhook body', array(3, 5), 'workspace_flows_parity_read_webhook_body', 'the $payload of each format in ws_scheduled_webhook()'),
@@ -2289,7 +2291,7 @@ function workspace_flows_parity_table()
 		'rule_options' => array(
 			array(workspace_flows_parity_prefixed('at', 'date time repeat every days until'), 3, 'schedule trigger box option'),
 			array(array('join.channel_id'), 3, 'join trigger box: one channel, or any public one (0)'),
-			array(workspace_flows_parity_prefixed('event', 'event page_id status channel_id'), 3, 'event trigger box option'),
+			array(workspace_flows_parity_prefixed('event', 'event page_id status channel_id untracked'), 3, 'event trigger box option'),
 			array(array('weekdays.days'), 3, 'condition box: days of the week'),
 			array(workspace_flows_parity_prefixed('hours', 'from to'), 3, 'condition box: hours, past midnight too (ws_scheduled_hours_hold())'),
 			array(workspace_flows_parity_prefixed('metric', 'metric op value param'), 3, 'condition box: a count, its channel or threshold, since the last run'),
@@ -2298,12 +2300,12 @@ function workspace_flows_parity_table()
 		'events' => array(
 			array(array('order.created', 'order.status_changed', 'order.shipped', 'order.delivered', 'order.cancelled', 'order.return.requested', 'stock.low'), 3, 'event trigger box: shop events (with the shop only)'),
 			array(array('customer.created', 'customer.updated', 'form.submitted'), 3, 'event trigger box: site events'),
-			array(array('order.return.approved', 'order.return.received', 'order.return.refunded', 'marketplace.order.imported', 'inventory.changed', 'order.packed', 'order.pack_short'), 3, 'event trigger box: shop webhook events (with the shop only; a stock change kept only while a rule names it, pg_event_workspace_on_demand())'),
+			array(array('order.return.approved', 'order.return.received', 'order.return.refunded', 'marketplace.order.imported', 'inventory.changed', 'order.packed', 'order.pack_short', 'order.proof.sent', 'order.proof.approved', 'order.proof.changes_requested'), 3, 'event trigger box: shop webhook events (with the shop only; a stock change kept only while a rule names it, pg_event_workspace_on_demand())'),
 			array(array('product.review.created', 'cart_quote.created', 'cart_quote.ordered', 'subscription.renewed', 'subscription.failed', 'subscription.cancelled', 'form.paid'), 3, 'event trigger box: shop webhook events once their tables exist (reviews, cart quotes, subscriptions, form fees); a paid form narrowed to one form'),
 			array(array('contact_group.joined'), 3, 'event trigger box: a contact joins a contact group, one start per contact, narrowed to one group'),
 			array(array('calendar_event.reserved', 'credit.issued', 'credit.expired', 'referral.rewarded'), 3, 'event trigger box: shop webhook events about people (with the shop only; store credit once its tables exist, a referral\'s reward once the referral step ran): a reserved calendar event, store credit and a referral\'s reward about the customer\'s contact'),
 			array(array('customer.consent_changed', 'mail.bounced', 'whatsapp.received', 'campaign.sent', 'user.created'), 3, 'event trigger box: people webhook events: a consent laid out flat, a bounce named by its address\'s contact (pg_event_workspace_payload()), a customer\'s WhatsApp message by its number\'s contact, a campaign for the e-mail right, a user account for the managers'),
-			array(array('erp.invoice.created', 'erp.invoice.paid', 'erp.invoice.overdue', 'erp.invoice.edoc_changed', 'erp.receipt.created', 'erp.edoc.received', 'erp.quote.accepted', 'erp.quote.rejected'), 3, 'event trigger box: ERP events (with the ERP only), kept from erp_event(); an overdue invoice when the overdue reminders first list it, an incoming e-document when it is first kept; a receipt for the ERP cash right'),
+			array(array('erp.invoice.created', 'erp.invoice.paid', 'erp.invoice.overdue', 'erp.invoice.edoc_changed', 'erp.receipt.created', 'erp.edoc.received', 'erp.quote.accepted', 'erp.quote.rejected', 'erp.quote.change_requested'), 3, 'event trigger box: ERP events (with the ERP only), kept from erp_event(); an overdue invoice when the overdue reminders first list it, an incoming e-document when it is first kept; a receipt for the ERP cash right'),
 			array(array('page.created', 'page.updated'), 3, 'event trigger box: a page made or changed, checked against the pages the creator\'s tag resolves (ws_events_creator_sees())'),
 			array(array('course.completed'), 3, 'event trigger box: a member completed a course (once the courses tables exist), about the member\'s contact'),
 			array(array('shipment.problem', 'shipment.problem_resolved'), 3, 'event trigger box: a delivery problem found on a parcel or settled by a later status (with the shop, once the problems table exists), about its order, narrowed to one kind'),
@@ -2312,6 +2314,7 @@ function workspace_flows_parity_table()
 			array(array('prototype.approved', 'prototype.changes_requested', 'prototype.commented'), 3, 'event trigger box: a guest\'s answer on a prototype share link, its words as data (includes/fn/prototype_events.php); for an administrator or a designer (ws_events_prototype_sees())'),
 			array(array('booking.created', 'booking.confirmed', 'booking.rescheduled', 'booking.cancelled', 'booking.completed'), 3, 'event trigger box: staff agenda events (once the booking tables exist), each checked against the bookings the creator\'s agenda shows (ws_events_creator_sees())'),
 			array(array('customer.hot', 'customer.returned'), 3, 'event trigger box: a contact turned hot or a hot contact back on the site, from the scoring pass (once the scores table exists), about the contact'),
+			array(array('affiliate.applied', 'affiliate.approved'), 3, 'event trigger box: an application for the affiliate program waits, or a contact is approved as an affiliate (while the program is on), about the contact'),
 			array(array('queue.joined', 'queue.called', 'queue.served', 'queue.no_show'), 3, 'event trigger box: walk-in queue events (once the queue tables exist; kept only while a rule names them, pg_event_workspace_on_demand()), each checked against the places whose desks the creator reaches (ws_events_creator_sees()), about the person\'s contact'),
 			array(array('feedback.received', 'feedback.detractor'), 3, 'event trigger box: a satisfaction survey answered, or answered with a low score (once the survey tables exist), about the person\'s contact for the contacts right'),
 			array(array('volunteer.applied', 'volunteer.approved', 'shift.signed_up', 'shift.unfilled', 'volunteer.checked_in', 'volunteer.hours_approved'), 3, 'event trigger box: volunteer shifts (once the volunteer tables exist): an application, its approval, a place taken, a short shift\'s first call, a check-in and approved hours; about the volunteer\'s contact for the contacts right, a short shift about no record'),
@@ -2354,8 +2357,10 @@ function workspace_flows_parity_table()
 			array(array('task'), 3, 'condition box: a task (status, priority, due date)'),
 		),
 		'record_fields' => array(
-			array(workspace_flows_parity_prefixed('product', 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category price enabled taxable tax_rate vat_exemption_code shippable free_shipping extra_shipping_cost weight length width height track_stock backorder out_of_stock_message minimum_quantity maximum_quantity reward_points order_receipt_message custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes compare_at_price address barcode hs_code origin_country preorder_date bundle bundle_pricing bundle_discount_bp gives_tickets primary_weight_points secondary_weight_points container_required preparation_time selection_type default_quantity tax_class'), 3, 'condition box: a field of a product'),
+			array(workspace_flows_parity_prefixed('product', 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category price enabled taxable tax_rate vat_exemption_code shippable free_shipping extra_shipping_cost weight length width height track_stock backorder out_of_stock_message minimum_quantity maximum_quantity reward_points order_receipt_message custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes compare_at_price address barcode hs_code origin_country preorder_date bundle bundle_pricing bundle_discount_bp gives_tickets access_when_paid proof_required primary_weight_points secondary_weight_points container_required preparation_time selection_type default_quantity tax_class on_behalf'), 3, 'condition box: a field of a product'),
+			array(workspace_flows_parity_prefixed('product', 'recurring recurring_schedule_editable_by_customer start_days number_of_payments payment_period gift_card gift_card_email_subject gift_card_email_format gift_card_email_body gift_card_email_page_id required_product_id commissionable commission_rate_limit order_receipt_bcc_email_address email_page_id email_bcc contact_group_id submit_form submit_form_custom_form_page_id submit_form_create submit_form_update submit_form_update_where_field submit_form_update_where_value submit_form_quantity_type add_comment add_comment_page_id add_comment_name add_comment_message add_comment_only_for_submit_form_update product_form form_name form_label_column_width form_quantity_type'), 3, 'condition box: a sale setting of a product'),
 			array(array('stock.quantity'), 3, 'condition box: a product\'s stock'),
+			array(array('product.withdrawal_exempt'), 3, 'condition box: why a product has no right of withdrawal'),
 			array(workspace_flows_parity_prefixed('order', 'status notes po_number custom_field_1 custom_field_2 tracking_numbers'), 3, 'condition box: a field of an order'),
 			array(workspace_flows_parity_prefixed('contact', 'salutation first_name last_name suffix nickname company title department office_location email opt_in phone business_phone business_fax website address_1 address_2 city state zip country home_address_1 home_address_2 home_city home_state home_zip home_country home_phone home_fax lead_source tax_number tax_office description member_id expiration_date'), 3, 'condition box: a field of a contact'),
 			array(workspace_flows_parity_prefixed('erp_account', 'title email phone address district city state postcode tax_number tax_office payment_days status notes country_code currency credit_limit invoice_email invoice_mail overdue_notify_days overdue_notify_customer'), 3, 'condition box: a field of an ERP account'),
@@ -2403,6 +2408,7 @@ function workspace_flows_parity_table()
 			array(array('email.page_id'), 3, 'email box: a site page as HTML (get_page_content()), its title the subject when empty'),
 			array(array('email.marketing'), 3, 'email box to the record\'s person with purpose marketing (flow_mail_person.php): consent checked, unsubscribe link and headers'),
 			array(array('email.sender', 'email.fields', 'email.data'), 3, 'email box as a campaign (flow_mail_campaign.php): its own From, Reply-to and BCC, ^^fields^^ from the start values and the contact, the run\'s record for a page\'s PHP'),
+			array(array('email.language'), 3, 'email box to a sales quote\'s customer (flow_quote_person.php): the language the software\'s own words around the text are in'),
 			array(workspace_flows_parity_prefixed('notify', 'user_ids text'), 3, 'notify box: people, text'),
 			array(workspace_flows_parity_prefixed('task', 'title description priority channel_id assignees due_in'), 3, 'task box: title, text, priority, channel, people, due in days'),
 			array(array('task.stage_id'), 3, 'task box: the column of the channel\'s board the task opens in, with its status (ws_task_stage_new_fields())'),
@@ -2438,9 +2444,13 @@ function workspace_flows_parity_table()
 		),
 		'change_fields' => array(
 			array(array('order.cancellation_reason'), 3, 'change box: the reason an order is cancelled (no column of its own, so no condition reads it)'),
+			array(array('order.cancel_booking'), 3, 'change box: whether the booking an order is the deposit of is cancelled with it (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
+			array(array('form.remove_sender'), 'form', 'no step takes it (ws_scheduled_action_input() leaves it out): whether the account that sent a record goes on seeing it is asked of the person who changes the address'),
+			array(array('product_group.images'), 3, 'change box: a product group\'s pictures, a list written whole (no condition reads it)'),
 			array(array('product.stock_by_location', 'product.shelf', 'product.bundle_items'), 3, 'change box: a product\'s stock and shelves by location and a bundle\'s products, sets of values (no condition reads them)'),
 			array(array('product.images', 'product.options', 'product.market_prices', 'product.zone_ids'), 3, 'change box: a product\'s pictures, options, prices by market and shipping zones, sets of values written whole (no condition reads them)'),
+			array(array('product.submit_form_create_fields', 'product.submit_form_update_fields'), 3, 'change box: the values a product\'s Submit Form writes, whole lists (no condition reads them)'),
 		),
 		'digest_filters' => array(
 			array(array('open', 'week', 'overdue', 'stale'), 3, 'task e-mail box: which tasks'),
@@ -2742,6 +2752,9 @@ function test_workspace_flows_parity_rule_reads_are_known()
 	foreach (workspace_flows_parity_cases(workspace_flows_parity_source('ws_scheduled_rules_hold')) as $kind => $code) {
 		pg_assert_same(array(), array_values(array_diff(workspace_flows_parity_reads($code, 'rule'), $input[$kind] ?? array())), 'ws_scheduled_rules_hold() reads of a ' . $kind . ' rule only what the form takes');
 	}
+
+	// Written by the conversion of an e-mail campaign profile, never by the form.
+	$input['event'][] = 'profile_id';
 
 	foreach (array('ws_scheduled_next_run' => 'at', 'ws_events_rule_matches' => 'event', 'ws_scheduled_joined' => 'join') as $function => $kind) {
 		pg_assert_same(array(), array_values(array_diff(workspace_flows_parity_reads(workspace_flows_parity_source($function), 'rule'), array_merge($input[$kind], array('type')))), $function . '() reads of a ' . $kind . ' rule only what the form takes');

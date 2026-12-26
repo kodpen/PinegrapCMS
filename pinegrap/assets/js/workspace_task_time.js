@@ -9,6 +9,7 @@
  *   PGWsTaskTime.drawer(task, helpers, onChange)   the Time part of the drawer
  *   PGWsTaskTime.rowTags(container, task, helpers)  the time on a task row
  *   PGWsTaskTime.channelCard(channel, helpers)      the card on a channel's Summary tab
+ *   PGWsTaskTime.cardRate(person, card, helpers)    the own hourly rate on a person's card
  *   PGWsTaskTime.myTime(container, helpers)         My time on the tasks screen
  *   PGWsTaskTime.boardTag(time, helpers)            planned and spent on a board row
  *
@@ -670,8 +671,12 @@
         card.appendChild(header);
         card.appendChild(body);
 
+        // Fills an open draft form again once the channel's rates are saved.
+        var refill = null;
+
         function draw(data) {
             h.clear(body);
+            refill = null;
 
             var stats = h.el('div', 'ws-task-time-stats');
 
@@ -750,6 +755,138 @@
                 });
                 body.appendChild(open);
             }
+
+            // The channel's stored rates, for whoever may write in the ERP.
+            if (data.can_rate) {
+                var rates = lookButton(h, 'pg-button pg-button-ghost pg-button-sm mt-5', h.t('tt_rates'), 'bi-cash-coin');
+                rates.addEventListener('click', function () {
+                    rates.disabled = true;
+                    h.api('ws_time_rates', { channel_id: channel.id }).then(function (answer) {
+                        var form = ratesForm(answer);
+
+                        rates.replaceWith(form);
+                        form.querySelector('input').focus();
+                    }).catch(function (error) {
+                        rates.disabled = false;
+                        h.fail(error);
+                    });
+                });
+                body.appendChild(rates);
+            }
+        }
+
+        // Everyone's rate, the people who have one of their own, and one more
+        // person's; an empty box is no rate.
+        function ratesForm(answer) {
+            var form = h.el('div', 'ws-task-time-rates mt-5');
+            var list = h.el('div', '');
+            var boxes = {};
+            var was = {};
+
+            function box(id, label, value) {
+                var line = h.el('div', 'ws-task-time-row mb-2');
+                var name = h.el('label', 'ws-grow', label);
+                var input = h.el('input', 'pg-input pg-input-sm ws-task-time-rate');
+
+                input.type = 'text';
+                input.inputMode = 'decimal';
+                input.autocomplete = 'off';
+                input.setAttribute('data-pg-secret', '');
+                input.id = h.nextId('ws-time-rate-');
+                input.value = value;
+                name.htmlFor = input.id;
+                line.appendChild(name);
+                line.appendChild(input);
+                list.appendChild(line);
+                boxes[id] = input;
+
+                return input;
+            }
+
+            (answer.rates || []).forEach(function (item) {
+                was[item.id] = item.value;
+                box(item.id, item.id ? item.name : h.t('tt_rate_everyone', answer.currency), item.value);
+            });
+
+            form.appendChild(h.el('div', 'small fw-semibold mb-1', h.t('tt_rates')));
+            form.appendChild(h.el('div', 'small fg-secondary mb-3', h.t('tt_rates_help')));
+            form.appendChild(list);
+
+            var others = ((h.boot() || {}).people || []).filter(function (person) { return !boxes[person.id]; });
+
+            if (others.length) {
+                var caption = h.el('label', 'pg-field-label', h.t('tt_rate_add'));
+                var pick = h.select([['', h.t('tt_rate_pick')]].concat(others.map(function (person) { return [person.id, person.name]; })), '');
+
+                pick.className = 'pg-input pg-input-sm';
+                pick.id = h.nextId('ws-time-rate-');
+                caption.htmlFor = pick.id;
+                pick.addEventListener('change', function () {
+                    var chosen = pick.options[pick.selectedIndex];
+
+                    if (!pick.value) {
+                        return;
+                    }
+
+                    box(pick.value, chosen.textContent, '').focus();
+                    chosen.remove();
+                    pick.value = '';
+                });
+                form.appendChild(caption);
+                form.appendChild(pick);
+            }
+
+            var save = lookButton(h, 'pg-button pg-button-quiet pg-button-sm mt-3', h.t('tt_rates_save'), 'bi-check-lg');
+
+            save.addEventListener('click', function () {
+                var rates = {};
+
+                Object.keys(boxes).forEach(function (id) { rates[id] = boxes[id].value; });
+                save.disabled = true;
+
+                h.api('ws_time_rates_save', { channel_id: channel.id, rates: rates, was: was }).then(function (saved) {
+                    h.toast(h.t('tt_rates_saved'), 'success');
+                    form.replaceWith(ratesForm(saved));
+
+                    if (refill) {
+                        refill();
+                    }
+                }).catch(function (error) {
+                    save.disabled = false;
+                    h.fail(error);
+
+                    var refused = /^rates\[(\d+)\]$/.exec(error.field || '');
+
+                    if (refused && boxes[refused[1]]) {
+                        boxes[refused[1]].focus();
+                    }
+                });
+            });
+            form.appendChild(save);
+
+            // Rates kept from another base currency: they fill nothing.
+            if (answer.other && answer.other.text) {
+                var kept = h.el('div', 'small fg-secondary text-break mt-3 mb-2', answer.other.text);
+                var drop = lookButton(h, 'pg-button pg-button-danger pg-button-sm', h.t('tt_rates_other_delete'), 'bi-trash');
+
+                kept.setAttribute('data-pg-secret', '');
+                drop.addEventListener('click', function () {
+                    h.ask(h.t('tt_rates_other_ask'), h.t('delete'), true).then(function (yes) {
+                        if (!yes) {
+                            return;
+                        }
+
+                        h.api('ws_time_rates_save', { channel_id: channel.id, other: answer.other.currencies }).then(function (saved) {
+                            h.toast(h.t('tt_rates_other_gone'), 'success');
+                            form.replaceWith(ratesForm(saved));
+                        }).catch(h.fail);
+                    });
+                });
+                form.appendChild(kept);
+                form.appendChild(drop);
+            }
+
+            return form;
         }
 
         function invoiceForm(data) {
@@ -790,10 +927,138 @@
             var from = cell(h.t('tt_from'), dayInput(data.from));
             var to = cell(h.t('tt_to'), dayInput(data.today));
             var rate = cell(h.t('tt_rate', data.currency), input('text', ''));
-            var tax = cell(h.t('tt_tax'), input('text', '20'));
+            var tax = cell(data.tax.label, input('text', data.tax.rate));
 
             rate.inputMode = 'decimal';
             tax.inputMode = 'decimal';
+
+            // A stored rate opens in its box with where it came from under it;
+            // what is typed over it is kept while the days change.
+            function fill(box, note, stored) {
+                var typed = box.value !== (box.pgFilled || '');
+
+                if (!typed) {
+                    box.value = box.pgFilled = (stored || {}).rate || '';
+                    box.pgFrom = (stored || {}).from || '';
+                }
+
+                sayFrom(box, note);
+            }
+
+            // Only while the box holds what was filled in.
+            function sayFrom(box, note) {
+                note.textContent = (box.pgFilled && (box.value === box.pgFilled)) ? box.pgFrom : '';
+                note.classList.toggle('mb-2', note.textContent !== '');
+            }
+
+            function noteFor(box) {
+                var note = h.el('div', 'small fg-secondary');
+
+                note.id = h.nextId('ws-task-time-inv-');
+                box.setAttribute('aria-describedby', note.id);
+                box.setAttribute('data-pg-secret', '');
+                box.addEventListener('input', function () { sayFrom(box, note); });
+
+                return note;
+            }
+
+            var rateNote = noteFor(rate);
+            rate.parentNode.appendChild(rateNote);
+
+            // A rate for each person whose time the days hold: empty, with the
+            // rate for everybody shown in it, where they have none of their own.
+            var own = {};
+            var notes = {};
+            var people = [];
+            var asked = 0;
+            var group = h.el('fieldset', 'col-12 d-none');
+            var list = h.el('div', '');
+            var made = h.el('div', 'col-12 small fg-secondary');
+
+            group.appendChild(h.el('legend', 'pg-field-label', h.t('tt_person_rates')));
+            group.appendChild(list);
+            group.appendChild(h.el('div', 'small fg-secondary', h.t('tt_person_rates_help')));
+            made.setAttribute('role', 'status');
+
+            // "200", "200,00" and "1.200" / "1200": one figure, told apart
+            // only for the sentence; the server reads the typed text itself.
+            function figure(text) {
+                var parts = String(text).replace(/\s/g, '').match(/^(.*?)(?:[.,](\d{1,2}))?$/);
+                return parts[1].replace(/[.,]/g, '') + '.' + (parts[2] || '').replace(/0+$/, '');
+            }
+
+            function typedRate(person) {
+                return (own[person.id] ? own[person.id].value.trim() : '') || rate.value.trim();
+            }
+
+            function sayLines() {
+                var differ = people.some(function (person) { return figure(typedRate(person)) !== figure(typedRate(people[0])); });
+
+                people.forEach(function (person) { own[person.id].placeholder = rate.value.trim(); });
+                made.textContent = people.length ? h.t(differ ? 'tt_lines_person' : 'tt_lines_task') : '';
+            }
+
+            function drawPeople(rows) {
+                people = rows;
+                h.clear(list);
+
+                rows.forEach(function (person) {
+                    var line = h.el('div', 'ws-task-time-row mb-2');
+                    var name = h.el('label', 'ws-grow', person.name);
+                    var box = own[person.id] || input('text', '');
+
+                    if (!own[person.id]) {
+                        box.id = h.nextId('ws-task-time-inv-');
+                        box.inputMode = 'decimal';
+                        box.classList.add('ws-task-time-rate');
+                        box.addEventListener('input', sayLines);
+                        own[person.id] = box;
+                        notes[person.id] = noteFor(box);
+                    }
+
+                    fill(box, notes[person.id], person);
+
+                    name.htmlFor = box.id;
+                    line.appendChild(name);
+                    line.appendChild(h.el('span', 'ws-task-time-amount', person.label));
+                    line.appendChild(box);
+                    list.appendChild(line);
+                    list.appendChild(notes[person.id]);
+                });
+
+                // One person has the one rate.
+                group.classList.toggle('d-none', rows.length < 2);
+                sayLines();
+            }
+
+            function askPeople() {
+                var turn = ++asked;
+
+                h.api('ws_task_time_channel', { channel_id: channel.id, people: 1, from: from.value, to: to.value }).then(function (answer) {
+                    if (turn === asked) {
+                        fill(rate, rateNote, answer.everyone);
+                        drawPeople(answer.people || []);
+                    }
+                }).catch(h.fail);
+            }
+
+            // The rates of the people shown, and of them alone; one person
+            // takes the one rate, and is named as shown.
+            function ownRates() {
+                var rates = {};
+
+                people.forEach(function (person) { rates[person.id] = (people.length > 1) ? own[person.id].value : ''; });
+
+                return rates;
+            }
+
+            rate.addEventListener('input', sayLines);
+            from.addEventListener('change', askPeople);
+            to.addEventListener('change', askPeople);
+            form.appendChild(group);
+            form.appendChild(made);
+            askPeople();
+            refill = askPeople;
 
             var actions = h.el('div', 'col-12 d-flex gap-3');
             var save = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', h.t('tt_invoice'), 'bi-receipt');
@@ -801,14 +1066,15 @@
             save.addEventListener('click', function () {
                 save.disabled = true;
 
-                h.api('ws_task_time_invoice', { channel_id: channel.id, from: from.value, to: to.value, rate: rate.value, tax_rate: tax.value }).then(function (result) {
-                    h.toast(h.t('tt_invoiced', result.invoice_id, result.entries), 'success', { href: result.url, label: h.t('tt_open_draft') });
+                h.api('ws_task_time_invoice', { channel_id: channel.id, from: from.value, to: to.value, rate: rate.value, rates: ownRates(), tax_rate: tax.value }).then(function (result) {
+                    h.toast((result.entries === 1) ? h.t('tt_invoiced_one', result.invoice_id) : h.t('tt_invoiced', result.invoice_id, result.entries), 'success', { href: result.url, label: h.t('tt_open_draft') });
                     draw(result.card);
                 }).catch(function (error) {
                     save.disabled = false;
                     h.fail(error);
 
-                    var field = { rate: rate, tax_rate: tax, from: from, to: to }[error.field];
+                    var person = /^rates\[(\d+)\]$/.exec(error.field || '');
+                    var field = person ? own[person[1]] : { rate: rate, tax_rate: tax, from: from, to: to }[error.field];
 
                     if (field) {
                         field.focus();
@@ -830,6 +1096,75 @@
         }).catch(h.fail);
 
         return card;
+    }
+
+    // ── A person's card in a channel ───────────────────────────────────
+
+    // The person's own hourly rate (time_rates.php): sent to whoever may
+    // write rates, who change it here, and to the person themselves.
+    function cardRate(person, card, h) {
+        var rate = card.hourly_rate;
+        var place = h.el('span', 'ws-agent-card-value');
+
+        place.setAttribute('data-pg-secret', '');
+        place.appendChild(document.createTextNode(rate.text || h.t('pc_rate_none')));
+
+        if (!rate.can_edit) {
+            return place;
+        }
+
+        var change = h.button('pg-icon-button pg-icon-button-sm ms-1', '', 'bi-pencil', h.t('pc_rate_change'));
+
+        change.addEventListener('click', function (event) {
+            // The button leaves the card with this press: the card's own
+            // "pressed outside" would close it.
+            event.stopPropagation();
+            h.clear(place);
+
+            var box = h.el('input', 'pg-input pg-input-sm ws-person-card-rate');
+            var save = h.button('pg-icon-button pg-icon-button-sm ms-1', '', 'bi-check-lg', h.t('save'));
+
+            box.type = 'text';
+            box.inputMode = 'decimal';
+            box.autocomplete = 'off';
+            box.value = rate.value;
+            box.setAttribute('aria-label', h.t('pc_rate_box', rate.currency));
+
+            var send = function () {
+                var rates = {};
+                var was = {};
+
+                rates[person.id] = box.value;
+                was[person.id] = rate.value;
+                save.disabled = true;
+                h.api('ws_time_rates_save', { person_id: person.id, rates: rates, was: was }).then(function (answer) {
+                    card.hourly_rate = answer.rate;
+                    place.replaceWith(cardRate(person, card, h));
+                    h.toast(h.t('tt_rates_saved'), 'success');
+                }).catch(function (error) {
+                    save.disabled = false;
+                    h.fail(error);
+                    box.focus();
+                });
+            };
+
+            box.addEventListener('keydown', function (event) {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    send();
+                }
+            });
+            save.addEventListener('click', function (event) {
+                event.stopPropagation();
+                send();
+            });
+            place.appendChild(box);
+            place.appendChild(save);
+            box.focus();
+        });
+        place.appendChild(change);
+
+        return place;
     }
 
     // ── My time ────────────────────────────────────────────────────────
@@ -910,6 +1245,7 @@
     }
 
     window.PGWsTaskTime = {
+        cardRate: cardRate,
         drawer: drawer,
         rowTags: rowTags,
         channelCard: channelCard,

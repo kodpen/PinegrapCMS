@@ -29,6 +29,8 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_jobs.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/document_sort.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/translate/store.php');
@@ -60,6 +62,7 @@ function ai_prompt_rules_test_builders()
 		'includes/workspace/assist_second.php'   => array('ws_assist_second_system_prompt', 'assistant'),
 		'includes/workspace/mcp_ask.php'         => array('ws_mcp_ask_system_prompt', 'assistant'),
 		'includes/designer_ai.php'               => array('pg_design_ai_system_prompt', 'assistant'),
+		'includes/workspace/model_test_jobs.php' => array('ws_model_test_state', 'assistant'),
 		'includes/workspace/briefing.php'        => array('ws_recap_ask', 'writer'),
 		'includes/workspace/status.php'          => array('ws_status_ai_messages', 'writer'),
 		'includes/workspace/bulk.php'            => array('ws_bulk_generate', 'writer'),
@@ -67,7 +70,6 @@ function ai_prompt_rules_test_builders()
 		'includes/translate/engine_ai.php'       => array('pg_tr_ai_instructions', 'writer'),
 		'includes/fn/ai_write.php'               => array('pg_ai_write_messages', 'writer'),
 		'includes/fn/document_sort.php'          => array('pg_document_sort_messages', 'writer'),
-		'includes/workspace/flow_draft.php'      => array('ws_flow_ai_sketch_messages', 'writer'),
 		'includes/workspace/mail_triage.php'     => array('ws_mail_triage_prompt', 'writer'),
 		'includes/workspace/flow_ai_box.php'     => array('ws_step_ai_messages', 'writer'),
 		'includes/workspace/flow_post_box.php'   => array('ws_step_post_box_messages', 'writer'),

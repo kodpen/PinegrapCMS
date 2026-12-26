@@ -53,8 +53,9 @@ function pg_order_report_sale_names()
  * (pg_order_base_amount(); 0 when the rate is not known). Pure.
  *
  * @param array      $row  the orders row (id, order_number, order_date,
- *                         status, the figure columns, and charged_currency
- *                         and charged_rate when the site has them)
+ *                         status, the figure columns, and charged_currency,
+ *                         charged_rate and prices_include_tax when the site
+ *                         has them)
  * @param array|null $cart an incomplete order's active lines summed
  *                         (subtotal, tax, shipping), null when it has none
  * @param int        $gift_cards_sold the order's gift card lines in base minor
@@ -91,6 +92,10 @@ function pg_order_report_order_figures($row, $cart)
             $order[$name] = pg_order_base_amount((int) round((float) ($row[$name] ?? 0)), $row);
         }
 
+        // Without the tax its prices hold, so that one column adds up orders
+        // of both rules and the figures still make the total.
+        $order['subtotal'] = pg_line_amount_without_tax($row['prices_include_tax'] ?? 0, $order['subtotal'], $order['tax']);
+
         return $order;
     }
 
@@ -109,6 +114,7 @@ function pg_order_report_order_figures($row, $cart)
     $order['subtotal'] = pg_order_base_amount((int) round((float) ($cart['subtotal'] ?? 0)), $row);
     $order['discount'] = pg_order_base_amount((int) round((float) ($row['discount'] ?? 0)), $row);
     $order['tax'] = pg_order_base_amount((int) round((float) ($cart['tax'] ?? 0)), $row);
+    $order['subtotal'] = pg_line_amount_without_tax($row['prices_include_tax'] ?? 0, $order['subtotal'], $order['tax']);
     $order['shipping'] = pg_order_base_amount((int) round((float) ($cart['shipping'] ?? 0)), $row);
     $order['total'] = $order['subtotal'] - $order['discount'] + $order['tax'] + $order['shipping'];
 

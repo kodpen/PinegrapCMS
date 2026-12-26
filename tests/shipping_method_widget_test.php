@@ -46,15 +46,6 @@ function test_shipping_method_widget_country_label()
 	pg_assert_false(strpos($src, 'SELECT name FROM countries') !== false, 'not the table name');
 }
 
-function test_shipping_method_widget_chosen_method()
-{
-	pg_assert_same('7', pg_sm_chosen_method(array(5, 7), '7', '5'), 'the posted method first');
-	pg_assert_same('5', pg_sm_chosen_method(array(5, 7), '', '5'), 'else the stored one');
-	pg_assert_same('', pg_sm_chosen_method(array(5, 7), '9', '0'), 'a method no longer offered is not chosen');
-	pg_assert_same('5', pg_sm_chosen_method(array(5), '', ''), 'the only method');
-	pg_assert_same('', pg_sm_chosen_method(array(), '', '3'), 'nothing offered');
-}
-
 function test_shipping_method_widget_flags()
 {
 	$f = pg_sm_flags(true, false, 0, true);

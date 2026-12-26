@@ -19,19 +19,19 @@ module: subscription_vat
 - A valid id given before the date (My Account's profile, or staff on the contact) takes the change back, also on the charge day; one given later ends the tax by a notice of its own.
 
 ## Who says why a renewal is without tax?
-- `pg_subscription_tax_free_reason()`: `reverse_charge`, `exempt` (the ticked box, still for ever: the open half of #19878) or ''. `pg_subscription_renewal_tax_order()` gives the renewal order's tax columns for the amount charged.
+- `pg_subscription_tax_free_reason()`: `reverse_charge`, `exempt` (the ticked box: `subscriptions-renewal-certificate.md`) or ''. `pg_subscription_renewal_tax_order()` gives the renewal order's tax columns for the amount charged.
 
 ## Which limits hold?
 - One id is asked once a run for all its subscriptions; 300 questions and a third of the job's time, 90 seconds at most. Charges nearest first, ids already refused last. A member state that fails twice is left out for the run, VIES failing three times in a row ends the questions.
 - So one run writes at most the notices of 300 ids; a site with more spreads them over days, and what was not asked renews as before.
 
 ## Where is the reason read?
-- The `price_notice` detail is `Y-m-d vat_ended` or `Y-m-d vat_confirmed` (`pg_subscription_notice_parts()`); every reader gets the date alone and `reason`.
+- The `price_notice` detail is `Y-m-d vat_ended` or `Y-m-d vat_confirmed`, in another currency than the base followed by it and the net price (`pg_subscription_notice_parts()`); every reader gets the date alone and `reason`.
 - Mail: `^^subscription_change_reason^^`; a profile that does not use it gets the sentence at the end of its text (`create_auto_email_campaigns()`, `unless_named`).
 - The Subscriptions screen: a "Tax" row and the history; My Account under the new amount; API and webhooks `new_amount_reason`.
 
 ## What does it not reach?
-- A subscription in another currency than the base keeps its amount and stays without tax; the "Tax" row says so. The older gateways' own profiles are charged by the gateway and have no row here.
+- The older gateways' own profiles are charged by the gateway and have no row here.
 - The billing address stays the first order's (`decisions-made-product-316.md`): a buyer who moved is taxed by it once the old id ends.
 
 Tests: `tests/subscriptions_renewal_vat_id_test.php`.

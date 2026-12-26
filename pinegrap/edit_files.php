@@ -16,11 +16,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// Increase limits so image optimization can run for a while.
-ini_set('max_execution_time', '9999');
-ini_set('memory_limit', '-1');
-
 include('init.php');
+
+// Increase limits so image optimization can run for a while.
+pg_ini_set('max_execution_time', '9999');
+pg_ini_set('memory_limit', '-1');
 
 include_once('liveform.class.php');
 // The screen the form is posted from: the design files list, the only one
@@ -89,6 +89,10 @@ if (!$_POST) {
                     // so its folder is not written.
                     require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
 
+                    // A file closed by the folder it lies in would open in
+                    // another, so who may not open it does not move it.
+                    $held = $_POST['move_to_folder'] ? pg_files_held_ids($_POST['files'], $user) : array();
+
                     // loop through each file and process actions
                     foreach ($_POST['files'] as $file_id) {
 
@@ -128,6 +132,11 @@ if (!$_POST) {
 
                         if ($_POST['move_to_folder'] && pg_folder_holds_binned_row($folder_id, pg_recycle_bin_folder_id())) {
                             $liveform->mark_error('file_' . (int) $file['id'], h(pg_recycle_binned_message($file['name'], $file['id'])));
+                            continue;
+                        }
+
+                        if (in_array((int) $file['id'], $held, true)) {
+                            $liveform->mark_error('file_' . (int) $file['id'], h(pg_file_held_message($file['name'])));
                             continue;
                         }
 

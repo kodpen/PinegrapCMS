@@ -443,6 +443,12 @@ $account_widgets = array(
                                 $link(lang('Book a School Visit'), '{{page:visit}}', 'btn btn-outline-primary px-4'),
                             )),
                         )),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'h5 fw-semibold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $el('div', 'p-4 rounded-3 bg-body-tertiary', lang('Inbox Card'), array(
                             $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Title'), array(
                                 $icon('bi-inbox', 'text-primary'),
@@ -565,6 +571,11 @@ $account_widgets = array(
             $mail_account_greeting(),
             $mail_para(lang('Your account is ready. Your admission applications, your visit requests and our messages are all in one place.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
             $mail_para(lang('If you have any questions, we are here to help.'), 'small text-body-secondary mb-0', 'font-size:13px;color:#4b5563;margin:24px 0 0'),
         )),
     ),

@@ -19,6 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_address_move.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
 
 /**
  * The fields of the Organization card a document's seller is printed from.
@@ -29,7 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
 function pg_company_seller_fields()
 {
     return array('organization_name', 'organization_address_1', 'organization_address_2', 'organization_city', 'organization_state',
-        'organization_zip_code', 'organization_country', 'organization_logo', 'erp_seller_vkn', 'erp_seller_tax_office');
+        'organization_zip_code', 'organization_country', 'organization_phone', 'organization_logo', 'erp_seller_vkn', 'erp_seller_tax_office');
 }
 
 /**
@@ -46,6 +47,9 @@ function pg_company_identity()
     foreach (array_merge(pg_company_seller_fields(), array('email_address')) as $field) {
         $identity[$field] = is_array($row) ? (string) ($row[$field] ?? '') : '';
     }
+
+    // The one detail that is no column of config.
+    $identity['organization_phone'] = pg_organization_phone(true);
 
     return $identity;
 }
@@ -71,8 +75,9 @@ function pg_company_mail_organization($identity)
 /**
  * A campaign's stored body with the organization's line in its footer turned
  * into the new one: the line of the fixed footer, and the address element of
- * an e-mail design. Only a line that is exactly the old one changes; what
- * people wrote stays. Pure.
+ * an e-mail design. Only a line that is exactly the old one changes, in the
+ * order of the company's country or in the software's own, which every footer
+ * had before; what people wrote stays. Pure.
  *
  * @param string $body
  * @param array  $old  pg_company_identity()
@@ -88,20 +93,19 @@ function pg_company_renamed_body($body, $old, $new)
     $plain = function ($text) {
         return trim(preg_replace('/\s+/u', ' ', html_entity_decode((string) $text, ENT_QUOTES, 'UTF-8')));
     };
-    $old_line = $plain(h(implode(' ', $old)));
-    $old_address = $plain(h(pg_mail_footer_address($old)));
+    $old_lines = array($plain(h(implode(' ', $old))), $plain(pg_mail_organization_html($old)));
+    $old_addresses = array($plain(h(pg_mail_footer_address($old))), $plain(h(pg_mail_footer_address($old, false))));
 
-    if ($old_line === '') {
+    if ($old_lines[0] === '') {
         return $body;
     }
 
-    $new_line = h($new['name']) . "\n" . h($new['address_1']) . "\n" . h($new['address_2']) . "\n"
-        . h($new['city']) . ' ' . h($new['state']) . ' ' . h($new['zip_code']) . ' ' . h($new['country']);
+    $new_line = pg_mail_organization_html($new);
 
     // The fixed footer holds no other div.
-    $changed = preg_replace_callback('#(<div class="software_email_footer"[^>]*>)(.*?)(</div>)#is', function ($footer) use ($plain, $old_line, $new_line) {
-        $inside = preg_replace_callback('#(^|>)([^<]+)(?=<|$)#', function ($text) use ($plain, $old_line, $new_line) {
-            return ($plain($text[2]) === $old_line) ? $text[1] . "\n" . $new_line : $text[0];
+    $changed = preg_replace_callback('#(<div class="software_email_footer"[^>]*>)(.*?)(</div>)#is', function ($footer) use ($plain, $old_lines, $new_line) {
+        $inside = preg_replace_callback('#(^|>)([^<]+)(?=<|$)#', function ($text) use ($plain, $old_lines, $new_line) {
+            return in_array($plain($text[2]), $old_lines, true) ? $text[1] . "\n" . $new_line : $text[0];
         }, $footer[2]);
 
         return ($inside === null) ? $footer[0] : $footer[1] . $inside . $footer[3];
@@ -110,8 +114,8 @@ function pg_company_renamed_body($body, $old, $new)
     // A text PCRE gives up on stays as it was.
     $body = ($changed === null) ? (string) $body : $changed;
 
-    $changed = preg_replace_callback('#(<[a-z][^>]*\sdata-pg-mail-address\b[^>]*>)([^<]+)(?=<)#i', function ($element) use ($plain, $old_address, $new) {
-        return ($plain($element[2]) === $old_address) ? $element[1] . h(pg_mail_footer_address($new)) : $element[0];
+    $changed = preg_replace_callback('#(<[a-z][^>]*\sdata-pg-mail-address\b[^>]*>)([^<]+)(?=<)#i', function ($element) use ($plain, $old_addresses, $new) {
+        return in_array($plain($element[2]), $old_addresses, true) ? $element[1] . h(pg_mail_footer_address($new)) : $element[0];
     }, $body);
 
     return ($changed === null) ? $body : $changed;
@@ -266,6 +270,86 @@ function pg_company_name_at($time)
 }
 
 /**
+ * A company's details as a paper draws them. The address goes by the keys of
+ * pg_organization_address(), so what draws that one draws this one. Pure.
+ *
+ * @param array $company  pg_company_seller_fields() => value
+ * @return array name, address_1, address_2, city, state, zip_code, country,
+ *               phone, tax_number, tax_office, logo; '' for what it does not have
+ */
+function pg_company_paper($company)
+{
+    $paper = array();
+
+    foreach (array('name' => 'organization_name', 'address_1' => 'organization_address_1', 'address_2' => 'organization_address_2', 'city' => 'organization_city',
+        'state' => 'organization_state', 'zip_code' => 'organization_zip_code', 'country' => 'organization_country', 'phone' => 'organization_phone', 'tax_number' => 'erp_seller_vkn',
+        'tax_office' => 'erp_seller_tax_office', 'logo' => 'organization_logo') as $key => $field) {
+        $paper[$key] = trim((string) ($company[$field] ?? ''));
+    }
+
+    return $paper;
+}
+
+/**
+ * The company in force at a moment, when its details changed since. A field
+ * it did not have then is empty, never today's.
+ *
+ * @param int $time
+ * @return array|null  pg_company_paper(); null when it is today's
+ */
+function pg_company_kept_at($time)
+{
+    $company = pg_company_history_at(pg_config_text('company_history'), $time);
+
+    return ($company === null) ? null : pg_company_paper($company);
+}
+
+/**
+ * The company in force at a moment: what a paper of that day names when it is
+ * printed again.
+ *
+ * @param int $time  0 for today's
+ * @return array  pg_company_paper()
+ */
+function pg_company_at($time)
+{
+    $kept = pg_company_kept_at($time);
+
+    if ($kept !== null) {
+        return $kept;
+    }
+
+    $today = array();
+
+    foreach (pg_company_seller_fields() as $field) {
+        $today[$field] = defined(strtoupper($field)) ? constant(strtoupper($field)) : '';
+    }
+
+    $today['organization_phone'] = pg_organization_phone();
+
+    return pg_company_paper($today);
+}
+
+/**
+ * The moment whose company the paper of a sent parcel names: the end of the
+ * day the goods of its address left. Asked for only where a change is kept.
+ *
+ * @param int $order_id
+ * @param int $ship_to_id
+ * @return int  0 when nothing is kept or no day is known
+ */
+function pg_company_shipped_moment($order_id, $ship_to_id)
+{
+    if (pg_config_text('company_history') === '') {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    return max(0, pg_company_day_end(erp_order_shipment_read((int) $order_id, (int) $ship_to_id)['shipment_date']));
+}
+
+/**
  * The old texts worth looking for after a change: the name, the first address
  * line, the tax number and the e-mail address, each only when it changed and
  * is long enough not to be found in every word. The tax office is left out:
@@ -386,7 +470,7 @@ function pg_company_renamed_places()
         array('whatsapp_templates', '1', array('components'), lang('WhatsApp messages'), 'open'),
         array('feedback_surveys', 'archived_at = 0', array('texts'), lang('Feedback'), 'open'),
         array('volunteer_programmes', '1', array('texts'), lang('Volunteering'), 'open'),
-        array('application_programs', '1', array('texts'), lang('Applications'), 'open'),
+        array('application_programs', '1', array('texts'), lang('Application programmes'), 'open'),
         array('email_campaign_profiles', '1', array('from_name', 'from_email_address', 'reply_email_address', 'bcc_email_address', 'subject', 'body'), lang('Campaign Profiles'), 'open'),
         array('email_campaigns', "status <> 'complete'", array('from_name', 'from_email_address', 'reply_email_address', 'bcc_email_address', 'subject', 'body'), lang('Campaigns'), 'open'),
     ));
@@ -518,31 +602,43 @@ function pg_company_renamed_lines($value, $left)
 }
 
 /**
- * The ways people write an IBAN: in one piece, and in groups of four. Pure.
+ * The ways people write the number of a bank account: an IBAN in one piece and
+ * in groups of four, an account number in one piece and as it was entered.
+ * Pure.
  *
  * @param string $iban
  * @return string[]  none for one too short to be looked for
  */
 function pg_company_iban_written($iban)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
+
+    if (pg_bank_number_kind($iban) === 'account') {
+        $written = trim((string) $iban);
+        $piece = (string) preg_replace('/[^A-Za-z0-9]+/', '', $written);
+
+        // Fewer digits would be found in dates, prices and phone numbers.
+        return (strlen($piece) < 7) ? array() : array($piece, $written);
+    }
+
     $iban = strtoupper((string) preg_replace('/\s+/', '', (string) $iban));
 
     return (strlen($iban) < 15) ? array() : array($iban, implode(' ', str_split($iban, 4)));
 }
 
 /**
- * What the screen says after a bank account got another IBAN or was taken
+ * What the screen says after a bank account got another number or was taken
  * off: where customers still read the old one.
  *
  * @param string $old
- * @param string $new  the IBAN it has now; '' when it is not to be paid to
+ * @param string $new  the number it has now; '' when it is not to be paid to
  * @return string[]
  */
 function pg_company_iban_changed_lines($old, $new)
 {
     $written = pg_company_iban_written($old);
 
-    if (!$written || ($written === pg_company_iban_written($new))) {
+    if (!$written || ($written[0] === (pg_company_iban_written($new)[0] ?? ''))) {
         return array();
     }
 

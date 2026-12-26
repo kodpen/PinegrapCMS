@@ -53,8 +53,7 @@ function test_my_account_profile_tax_columns_non_string()
 // The contact created for a member without one carries the tax columns.
 function test_my_account_profile_insert_writes_tax_columns()
 {
-	$source = file_get_contents(PG_FUNCTIONS_DIR . '/my_account_profile.php');
-	$insert = substr($source, strpos($source, 'INSERT INTO contacts'));
-	$insert = substr($insert, 0, strpos($insert, 'mysqli_insert_id'));
-	pg_assert_contains('$sql_profile_tax_insert', $insert);
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/member_profile.php');
+	$tax = strpos($source, '$values += pg_my_account_profile_tax_columns(');
+	pg_assert_true(($tax !== false) && ($tax < strpos($source, 'pg_member_profile_contact_create($user_email, $values)')), 'among the values the new contact gets');
 }

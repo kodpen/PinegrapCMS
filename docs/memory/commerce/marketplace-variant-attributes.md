@@ -11,7 +11,7 @@ description: Listed products' variant attributes (Trendyol varianter and slicer,
 
 ## Where does a product's value come from?
 - `mp_listing_attributes()` reads the product's own options and hands them to the pure `mp_listing_attributes_of($definitions, $chosen, $own)`.
-- A variant attribute: the product's own option first (`mp_listing_variant_value()`: by attribute name, then by value). A product whose options do not match it (no option of that name, no label on the category's list) takes the value chosen for the article. With neither, a mandatory one refuses the article ("does not carry the option ..."); an optional one is left out.
+- A variant attribute: the product's own option first (`mp_listing_variant_value()`: by attribute name, then by the attribute's meaning, `product-attribute-meaning-goes-out.md`, then by value). A product whose options do not match it (no option of that name, no label on the category's list) takes the value chosen for the article. With neither, a mandatory one refuses the article ("does not carry the option ..."); an optional one is left out.
 - Other attributes: only the article's answer.
 
 ## What stops two products going out as the same variant?

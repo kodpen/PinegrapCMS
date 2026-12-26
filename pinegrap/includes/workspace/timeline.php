@@ -59,7 +59,7 @@ function ws_timeline_channels($viewer)
 
         $readable = ($row['kind'] === 'public')
             || ($row['my_member'] !== null)
-            || (($viewer['role'] < 3) && ws_audit_open($row['id']));
+            || ws_audit_open($row['id'], $viewer);
 
         if ($readable) {
             $out[(int) $row['id']] = $row;
@@ -221,10 +221,30 @@ function ws_timeline($viewer, $filters, $cursor = null, $limit = WS_TIMELINE_PAG
 
     $limit = max(1, min(200, (int) $limit));
 
-    $rows = (array) db_items("SELECT *, " . WS_TIMELINE_MOMENT . " AS tl_at FROM ws_messages
-        WHERE " . implode(' AND ', $where) . "
-        ORDER BY tl_at DESC, id DESC
-        LIMIT " . ($limit + 1));
+    $rows = array();
+    $scoped = isset($viewer['record_scopes']) && ($filters['search'] !== '');
+
+    // Found by the stored words; an application keeps the ones its answer
+    // holds too, and the reading goes on until the page is full.
+    for ($after = ''; ; ) {
+        $read = (array) db_items("SELECT *, " . WS_TIMELINE_MOMENT . " AS tl_at FROM ws_messages
+            WHERE " . implode(' AND ', $where) . $after . "
+            ORDER BY tl_at DESC, id DESC
+            LIMIT " . ($limit + 1));
+
+        foreach ($read as $row) {
+            if ((count($rows) <= $limit) && (!$scoped || ws_change_scoped_found($viewer, $row, $filters['search']))) {
+                $rows[] = $row;
+            }
+        }
+
+        if (!$scoped || (count($read) <= $limit) || (count($rows) > $limit)) {
+            break;
+        }
+
+        $last = end($read);
+        $after = " AND (" . WS_TIMELINE_MOMENT . " < '" . (int) $last['tl_at'] . "' OR (" . WS_TIMELINE_MOMENT . " = '" . (int) $last['tl_at'] . "' AND id < '" . (int) $last['id'] . "'))";
+    }
 
     if (count($rows) > $limit) {
         array_pop($rows);
@@ -262,7 +282,7 @@ function ws_timeline_hidden($viewer, $filters)
         WHERE c.kind = 'private' AND me.user_id IS NULL
         ORDER BY c.name") as $row) {
 
-        if (ws_audit_open($row['id'])) {
+        if (ws_audit_open($row['id'], $viewer)) {
             continue;
         }
 
@@ -326,7 +346,8 @@ function ws_timeline_claude_changes($message_ids)
     $agent = (function_exists('ws_ai_schema_ready') && ws_ai_schema_ready());
     $server = $agent && function_exists('ws_mcp_ready') && ws_mcp_ready();
 
-    foreach ((array) db_items("SELECT c.decision_message_id, c.record_type, c.action, c.record_id" . ($agent ? ", r.agent" : '') . ($server ? ", r.mcp_server_id" : '') . " FROM ws_ai_changes c
+    foreach ((array) db_items("SELECT c.decision_message_id, c.channel_id, c.record_type, c.action, c.record_id,
+            IF(c.record_type IN ('" . implode("','", ws_change_decision_kinds_alone()) . "'), c.fields, '') AS fields" . ($agent ? ", r.agent" : '') . ($server ? ", r.mcp_server_id" : '') . " FROM ws_ai_changes c
         " . ($agent ? "LEFT JOIN ws_ai_requests r ON r.id = c.request_id" : '') . "
         WHERE c.decision_message_id IN (" . implode(',', $message_ids) . ") AND c.status = 'applied'") as $row) {
 
@@ -334,7 +355,7 @@ function ws_timeline_claude_changes($message_ids)
             'type'       => (string) $row['record_type'],
             'type_label' => (string) ($types[$row['record_type']]['label'] ?? $row['record_type']),
             'action'     => (string) ($row['action'] ?? 'update'),
-            'record_id'  => ((int) $row['record_id'] > 0) ? (int) $row['record_id'] : null,
+            'record_id'  => (((int) $row['record_id'] > 0) && ws_change_decision_number_told($row['record_type'], (int) $row['record_id'], (int) $row['channel_id'], array_column((array) json_decode((string) $row['fields'], true), 'to', 'name'))) ? (int) $row['record_id'] : null,
             'agent'      => ((string) ($row['agent'] ?? '') === 'ai') ? 'ai' : 'claude',
             'agent_key'  => function_exists('ws_change_agent_key') ? ws_change_agent_key((string) ($row['agent'] ?? '')) : 'claude',
             // An application's proposal (proposals.php) is named by the

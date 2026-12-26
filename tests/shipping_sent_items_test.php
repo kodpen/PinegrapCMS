@@ -165,3 +165,87 @@ function test_sent_items_repeat_keeps_a_part_counted_by_hand()
 	pg_assert_same(array(41 => 2), sent_items_counts($items, array('A1'), $stored),
 		'a parcel stored with no line counted is counted when it is told again');
 }
+
+// ---- "Mark as shipped" and "Mark Shipped Selected" (#20741) ----
+
+// The shipped quantity by line id of one press of the mark.
+function sent_items_mark($items, $pack)
+{
+	$request = pg_shipping_bulk_mark_recipient(array('id' => 5, 'delivery_date' => '0000-00-00', 'pack' => $pack), $items, '2026-12-25');
+
+	return array_column($request['items'], 'shipped_quantity', 'id');
+}
+
+// 60 sold, 36 sent, one more in a box closed short: the press counts the one
+// in the box, the next press the 23 that come later.
+function test_sent_items_mark_counts_the_box_and_then_the_rest()
+{
+	$short = sent_items_short(array(7 => 23));
+
+	pg_assert_same(array(41 => 37), sent_items_mark(array(sent_items_line(41, 60, 36, 7)), $short), 'the box');
+	pg_assert_false(pg_shipping_mark_rest(array(sent_items_line(41, 60, 36, 7)), $short));
+	pg_assert_same(array(41 => 60), sent_items_mark(array(sent_items_line(41, 60, 37, 7)), $short), 'the rest');
+	pg_assert_true(pg_shipping_mark_rest(array(sent_items_line(41, 60, 37, 7)), $short));
+	pg_assert_false(pg_shipping_mark_rest(array(sent_items_line(41, 60, 60, 7)), $short), 'nothing is left');
+}
+
+// Parts sent already, partly refunded and packed short at once.
+function test_sent_items_mark_of_an_order_sent_refunded_and_short_at_once()
+{
+	$short = sent_items_short(array(7 => 19));
+	$line = array('refunded' => 4) + sent_items_line(41, 60, 36, 7);
+
+	pg_assert_same(array(41 => 37), sent_items_mark(array($line), $short));
+	pg_assert_same(array(41 => 56), sent_items_mark(array(array('shipped_quantity' => '37') + $line), $short), 'the refunded ones never left');
+}
+
+function test_sent_items_mark_by_line_and_by_bundle()
+{
+	$components = array(array('product_id' => 7, 'quantity' => 1), array('product_id' => 8, 'quantity' => 2));
+	$items = array(sent_items_line(41, 2, 0, 70, $components), sent_items_line(42, 1, 0, 9), sent_items_line(43, 2, 0, 9));
+
+	pg_assert_same(array(41 => 1, 42 => 1, 43 => 1), sent_items_mark($items, sent_items_short(array(8 => 1, 9 => 1), 5)));
+	$items[1]['shipped_quantity'] = '1';
+	pg_assert_same(array(41 => 1, 42 => 1, 43 => 1), sent_items_mark($items, sent_items_short(array(8 => 1, 9 => 1), 5)), 'one line counted by hand: the box is not yet');
+}
+
+function test_sent_items_mark_without_a_short_box_counts_in_full()
+{
+	$items = array(sent_items_line(41, 3, 1, 7));
+
+	pg_assert_same(array(41 => 3), sent_items_mark($items, null), 'never packed');
+	pg_assert_same(array(41 => 3), sent_items_mark($items, array('short' => false) + sent_items_short(array(7 => 1))), 'finished');
+	pg_assert_same(array(41 => 3), sent_items_mark($items, sent_items_short(array(7 => 2), 0)), 'an empty box is none');
+	pg_assert_false(pg_shipping_mark_rest($items, null));
+}
+
+// What was refunded since the pack was closed was among the missing units.
+function test_sent_items_missing_less_what_was_refunded_since()
+{
+	pg_assert_same(array(7 => 19), pg_shipping_missing_after(array(7 => 23), array(41 => 4), array(41 => array(7 => 1))));
+	pg_assert_same(array(8 => 1), pg_shipping_missing_after(array(7 => 1, 8 => 3), array(41 => 1), array(41 => array(7 => 1, 8 => 2))), 'a bundle takes its parts');
+	pg_assert_same(array(7 => 2), pg_shipping_missing_after(array(7 => 2), array(), array(41 => array(7 => 1))));
+}
+
+function test_sent_items_mark_told_again_without_a_number_never_counts_the_rest()
+{
+	$short = sent_items_short(array(7 => 23));
+
+	pg_assert_same(array(41 => 37), array_column(pg_shipping_mark_items(array(sent_items_line(41, 60, 37, 7)), $short, false), 'shipped_quantity', 'id'));
+}
+
+// A screen opened before the box was marked does not show it as sent.
+function test_sent_items_mark_of_the_rest_needs_a_screen_that_showed_the_box()
+{
+	$items = array(sent_items_line(41, 60, 37, 7), sent_items_line(42, 1, 0, 8));
+
+	pg_assert_true(pg_order_ship_mark_seen($items, array('order_item_id_41_shipped_quantity_was' => '37', 'order_item_id_42_shipped_quantity_was' => '')));
+	pg_assert_false(pg_order_ship_mark_seen($items, array('order_item_id_41_shipped_quantity_was' => '36', 'order_item_id_42_shipped_quantity_was' => '')));
+	pg_assert_false(pg_order_ship_mark_seen($items, array('order_item_id_41_shipped_quantity_was' => '37')), 'a line the screen did not have');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	pg_assert_contains("\$ship_mark['rest'] && !pg_order_ship_mark_seen(", $screen);
+	pg_assert_contains('name="list_read_at"', (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php'));
+	pg_assert_contains("> \$list_read_at)", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_orders.php'));
+	pg_assert_contains("|| \$mark['rest']", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_ship.php'));
+}

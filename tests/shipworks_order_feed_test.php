@@ -73,6 +73,18 @@ function test_shipworks_order_feed_mark_is_audited()
 	pg_assert_true(($audit !== false) && ($audit > $guard), 'the audit line after the guard');
 }
 
+// The buyer's note is a public note of its own ("customer comments and the
+// like" in ShipWorks' schema), on each recipient's order, and none without one.
+function test_shipworks_order_feed_carries_the_buyers_note()
+{
+	$source = shipworks_order_feed_test_action('getorders');
+
+	pg_assert_contains("\$output_buyer_note = pg_order_note(\$order['id']);", $source);
+	pg_assert_contains("if (\$output_buyer_note !== '') {", $source);
+	pg_assert_contains("'<Note public=\"true\">' . pg_product_feed_xml_text(lang('Buyer\\'s note') . ': ' . \$output_buyer_note) . '</Note>'", $source);
+	pg_assert_contains('$output_notes .= $output_buyer_note;', $source);
+}
+
 // Every value the endpoint prints goes through the XML text writer: h()
 // keeps the control bytes XML 1.0 cannot carry, so one address with a
 // vertical tab made the whole download unreadable to ShipWorks, and it

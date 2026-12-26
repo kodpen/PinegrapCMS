@@ -310,7 +310,7 @@ function ws_agent_card_js_strings()
     return array(
         'ac_state'        => lang('State now'),
         'ac_waiting'      => lang('Waiting for it'),
-        'ac_requests'     => ws_js_template('{var:1} requests', 1),
+        'ac_requests'     => ws_js_template('{var:1} request{suffix:1}', 1),
         'ac_model'        => lang('Model'),
         'ac_seen'         => lang('Last seen'),
         'ac_today'        => lang('Today'),

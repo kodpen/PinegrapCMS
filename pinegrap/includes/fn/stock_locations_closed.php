@@ -215,7 +215,11 @@ function pg_stock_location_set_closed($location_id, $closed, $source = 'panel')
 
     if (!$written) {
         db("ROLLBACK");
+    }
 
+    pg_stock_locations_forget();
+
+    if (!$written) {
         // A products table still on MyISAM keeps what was counted through
         // the rollback, so it is counted again with the mark as it was.
         foreach (array_chunk($held, PG_STOCK_CLOSED_BATCH) as $batch) {
@@ -224,6 +228,9 @@ function pg_stock_location_set_closed($location_id, $closed, $source = 'panel')
 
         return array('error' => 'write') + $answer;
     }
+
+    // What an order can take is asked again below, with the location as it is now.
+    pg_stock_web_asked('', true);
 
     if ($held) {
         if (function_exists('pg_page_cache_mark_dirty')) {
@@ -275,13 +282,11 @@ function pg_stock_closed_refresh_bundles($location_id)
         return;
     }
 
-    foreach (db_values(
+    pg_bundle_refresh_many(db_values(
         "SELECT DISTINCT product_bundle_items.bundle_id
         FROM product_bundle_items
         INNER JOIN product_stock ON product_stock.product_id = product_bundle_items.product_id
-        WHERE (product_stock.location_id = '" . (int) $location_id . "') AND (product_stock.quantity > 0)") as $bundle_id) {
-        pg_bundle_refresh((int) $bundle_id);
-    }
+        WHERE (product_stock.location_id = '" . (int) $location_id . "') AND (product_stock.quantity > 0)"));
 }
 
 /**

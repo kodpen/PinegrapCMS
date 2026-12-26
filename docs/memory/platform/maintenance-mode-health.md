@@ -4,7 +4,7 @@ description: Maintenance mode (503 + Retry-After on page renders only, who passe
 ---
 
 ## What does maintenance mode do?
-- While on (and before its optional end time), `get_page.php` calls `pg_maintenance_gate()` (`includes/fn/maintenance_mode.php`) right after `init.php`: a visitor gets `output_error(…, 503)` with `Retry-After` (seconds to the end, 3600 without one, 60–86400) and `Cache-Control: no-store`. The screen is the designed error page (its maintenance block, title "Down for Maintenance": designer/error-page-widget.md) or the legacy one.
+- While on (and before its optional end time), `get_page.php` calls `pg_maintenance_gate()` (`includes/fn/maintenance_mode.php`) right after `init.php`: a visitor gets `output_error(…, 503)` with `Retry-After` (seconds to the end, 3600 without one, 60–86400) and `Cache-Control: no-store`. The screen is a card with the site's name and the message (`maintenance-page-site-name.md`).
 - The message names the end time in digits (`pg_maintenance_time_text()`).
 - Who passes: signed-in role < 3 (manager and above; role-3 accounts are also site members, so they do not), and addresses on the list, matched against `waf_client_ip()` with the firewall's patterns (`waf_ip_in_any()`, validated with `waf_valid_ip_pattern()`).
 - Only page renders are held. Files (`get_file.php`), robots.txt, sitemap, the panel and its sign-in (`maintenance-mode-sign-in.md`), `api.php`, `integration.php` and every endpoint a page posts to keep working: a payment provider's callback to `submit_order.php` must reach the shop, or a paid order is lost. A test keeps the gate out of `init.php` and `router.php`.

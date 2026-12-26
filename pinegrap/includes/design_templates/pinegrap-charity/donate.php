@@ -122,7 +122,7 @@ $donate_pages[] = array(
     'name'             => lang('donate'),
     'folder'           => 'public',
     'title'            => lang('Donate'),
-    'meta_description' => lang('Give once or every month, where it is needed most or to one of our campaigns, by card or bank transfer, and see what your gift can do.'),
+    'meta_description' => lang('Give once or every month, where it is needed most or to one of our campaigns, and see what your gift can do.'),
     'form'             => array(
         'form_name'            => lang('Pledges'),
         'confirmation_message' => lang('Thank you for your pledge. We write to you within two working days; you can follow it from your account.'),
@@ -143,7 +143,7 @@ $donate_pages[] = array(
                         $fx($el('div', '', lang('Body'), array(
                             $para(lang('Your gift'), 'pch-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                             $heading('h1', lang('Give today, see what it builds'), 'display-5 fw-semibold mb-3'),
-                            $para(lang('Choose where your gift goes, type the amount in the cart and pay by card. Every gift gets a receipt by e-mail, and every campaign a report.'), 'lead text-body-secondary mb-0'),
+                            $para(lang('Choose where your gift goes, type the amount in the cart and pay at the checkout. Every gift gets a receipt by e-mail, and every campaign a report.'), 'lead text-body-secondary mb-0'),
                         )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
                     ), '', '7'),
                     $col(array(
@@ -304,6 +304,7 @@ $gift_card = function () use ($el, $link, $span, $col, $bind, $campaigns, $sampl
                                 $span('', 'me-1', lang('Label'), $bind('__reference_label')),
                                 $span('', 'text-nowrap', lang('Reference Price'), $bind('__reference_price')),
                             )),
+                            pg_sw_stock_note(),
                         )),
                     )),
                     array('type' => 'component', 'props' => array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',
@@ -402,6 +403,7 @@ $donate_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the number and date, the gifts, the total, the billing
@@ -425,6 +427,7 @@ $donate_widgets = array(
                         $el('tr', '', lang('Row'), array(
                             $el('td', 'ps-0', lang('Product'), array(
                                 $span(lang('Where It Is Needed Most'), 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #e5e7eb')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span($sample_gift, '', lang('Amount'), $bind('__item_total')),
@@ -492,6 +495,8 @@ $donate_widgets = array(
                             $request_detail(lang('Where the gift goes'), '', lang('Where the gift goes'), $request_bound($pledge_targets[0], 'campaign')),
                             $request_detail(lang('Amount'), '', lang('Amount'), $request_bound(lang('5,000'), 'amount')),
                             $request_detail(lang('Donor'), '', lang('Donor'), $request_person(), true),
+                            $request_detail(lang('Email'), 'text-break', lang('Email'), $request_bound('jane.cooper@example.com', 'email')),
+                            $request_detail(lang('Phone'), '', lang('Phone'), $request_bound('+90 555 000 00 00', 'phone')),
                             $request_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $request_bound('ABC123', 'reference_code'))
                         )),
                     )),

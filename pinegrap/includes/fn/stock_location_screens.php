@@ -152,17 +152,18 @@ function pg_stock_bulk_delta($current, $mode, $value)
  * @param int    $product_id
  * @param array  $changes location id => array('delta' => n) | array('set' => n)
  * @param string $reason  a key of pg_stock_reasons()
+ * @param array  $options see pg_stock_change()
  * @return array ok (every change written), total_before, total (null when
  *               nothing was written), errors (location id => writer error)
  */
-function pg_stock_apply_changes($product_id, array $changes, $reason)
+function pg_stock_apply_changes($product_id, array $changes, $reason, array $options = array())
 {
     $done = array('ok' => true, 'total_before' => null, 'total' => null, 'errors' => array());
 
     foreach ($changes as $location_id => $change) {
         $result = isset($change['set'])
-            ? pg_stock_set($product_id, (int) $location_id, $change['set'], $reason)
-            : pg_stock_change($product_id, (int) $location_id, (int) $change['delta'], $reason);
+            ? pg_stock_set($product_id, (int) $location_id, $change['set'], $reason, '', $options)
+            : pg_stock_change($product_id, (int) $location_id, (int) $change['delta'], $reason, '', $options);
 
         if (!$result['ok']) {
             $done['ok'] = false;
@@ -310,7 +311,8 @@ function pg_stock_import_targets(array $cells, $old, $default_id)
  * on a tracked product
  * each target through the writer (reason 'import'), on a product that does
  * not track stock the old column alone, as it has no rows. Announces
- * nothing, as the rest of the import.
+ * nothing, as the rest of the import. The caller holds the row's
+ * transaction (pg_product_run_write()).
  *
  * @param int      $product_id
  * @param array    $cells location id => quantity or null (the stock columns)
@@ -342,7 +344,7 @@ function pg_stock_import_write($product_id, array $cells, $old)
         $changes[$location_id] = array('set' => $quantity);
     }
 
-    pg_stock_apply_changes($product_id, $changes, 'import');
+    pg_stock_apply_changes($product_id, $changes, 'import', array('transaction' => false));
 }
 
 /**

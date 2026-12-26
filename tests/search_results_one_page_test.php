@@ -139,6 +139,8 @@ function pg_site_search_count($query, $total) {}
 function pg_preview_as_viewer() { return array('signed_in' => true, 'role' => 1); }
 function pg_preview_as_rows($rows, $keys = array()) { return $rows; }
 function pg_recycle_bin_folder_ids() { return array(); }
+// Every picture's file is there; shop_deleted_pictures_test.php tests the rest.
+function pg_shop_rows_pictures($rows, $id_key = 'id', $name_key = 'image_name') { return $rows; }
 function pg_designer_not_binned_sql($column) { return ''; }
 function pg_search_items_live_sql($binned) { return ''; }
 function pg_search_synonyms() { return $GLOBALS['synonyms'] ? array(array('mug', 'cup')) : array(); }

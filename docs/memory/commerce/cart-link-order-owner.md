@@ -27,7 +27,7 @@ module: cart_link_owner
 - A builder who completes their own cart after someone else opened the link: the checkout's `initialize_order()` rebinds a session order to the signed-in visitor, so it lands on the builder's account.
 - A guest order is bound at a later sign-in by `connect_user_to_order()` as before.
 
-## What was wrong before?
-- `retrieve_order()` cleared the billing fields but kept `user_id` / `contact_id`, so the order stayed in the builder's history (#11435); the designer widgets did the same for a guest opener.
+## And while the order is being paid?
+- Nothing on it changes: `order-under-payment.md`.
 
 Test: `tests/cart_link_owner_test.php`, `tests/cart_link_note_test.php`. Related: commerce/order-reference-code-link.md, commerce/cart-order-creation.md, plans/storefront-api-cart-token.md

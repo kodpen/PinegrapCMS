@@ -347,7 +347,7 @@ function pg_user_list_view($user, $filter)
         . ($is_default ? '' : ' LEFT JOIN page AS start_page ON start_page.page_id = user.user_home');
 
     // The search box looks in the columns the row shows as text.
-    $search_columns = array('user.user_username');
+    $search_columns = array(pg_name_search_column('user.user_username'));
     $search_labels = array();
 
     if ($is_default) {
@@ -355,12 +355,12 @@ function pg_user_list_view($user, $filter)
     } else {
         $search_columns[] = 'user.user_email';
         $search_columns[] = 'start_page.page_name';
-        $search_columns[] = 'user_2.user_username';
+        $search_columns[] = pg_name_search_column('user_2.user_username');
     }
 
     if ($shows_contact) {
         foreach (array('nickname', 'salutation', 'first_name', 'last_name', 'suffix') as $contact_column) {
-            $search_columns[] = 'contacts.' . $contact_column;
+            $search_columns[] = pg_name_search_column('contacts.' . $contact_column);
         }
     }
 

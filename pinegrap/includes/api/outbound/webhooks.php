@@ -26,6 +26,7 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(dirname(__FILE__) . '/http.php');
 require_once(dirname(__FILE__) . '/../app_access.php');
+require_once(dirname(__FILE__) . '/webhook_permissions.php');
 
 // The events an application may subscribe to. A name that is not in here cannot
 // be stored, so a subscription always means something.
@@ -47,7 +48,7 @@ function api_webhook_core_events() {
 		'order.created'        => 'A new order was placed',
 		'order.status_changed' => 'An order moved to another status',
 		'order.shipped'        => 'A tracking number was recorded for an order',
-		'order.delivered'      => 'A delivery date was recorded for an order',
+		'order.delivered'      => 'The last goods of an order arrived at an address',
 		'order.cancelled'      => 'An order was cancelled',
 		// A parcel checked on the Pack screen (includes/fn/pack.php): every
 		// unit of the address scanned into the box. id is the order's; the
@@ -70,7 +71,14 @@ function api_webhook_core_events() {
 		'order.return.requested' => 'A return was requested for an order: by the customer in My Account, recorded by staff on the panel, or recorded through the API (a withdrawn request is not announced)',
 		'order.return.approved'  => 'A return request was approved, one event per request a bulk approval takes (a rejection is not announced)',
 		'order.return.received'  => 'The goods of a return arrived back at the shop (the customer saying the parcel left is not announced)',
-		'order.return.refunded'  => 'A received return was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit); unclear: true when the service gave no clear answer and the refund is booked unconfirmed (closing a return is not announced)',
+		'order.return.refunded'  => 'A received return, or one approved without the goods, was refunded through the payment service, recorded as refunded another way, or given as store credit (refund_method credit); unclear: true when the service gave no clear answer and the refund is booked unconfirmed (closing a return is not announced)',
+		// A proof of an order line (includes/fn/order_proofs.php). id is the
+		// order's. Announced by the model as a version is sent or answered,
+		// so from View Order, the buyer's page and the API alike; a reminder
+		// and a version replaced by the next one are not.
+		'order.proof.sent'       => 'A version of an order line\'s proof was sent to the buyer, by staff or through the API (a reminder is not announced)',
+		'order.proof.approved'   => 'The newest version of a proof was approved: by the buyer, or by staff for them (answered_by says which)',
+		'order.proof.changes_requested' => 'The buyer asked for changes to a proof; the shop sends the next version',
 		// A marketplace package (includes/api/outbound/orders.php, sync.php).
 		// id is the order's, as in every order.* event; the account, the
 		// provider and the marketplace's own order and package ids follow.
@@ -100,7 +108,7 @@ function api_webhook_core_events() {
 		// A store-run subscription (includes/fn/subscription_renewal.php,
 		// pg_subscription_announce()). id is the subscription's; customer_id,
 		// product_id, status, previous_status, kind (the history event),
-		// order_id (the renewal order), amount, currency, next_charge_at,
+		// order_id (the renewal order), amount, currency, payment_service, next_charge_at,
 		// retry_count, product_name, order_number (the renewal order's),
 		// new_amount, new_amount_date and new_amount_reason (a price change told
 		// but not charged yet) follow, never the card or its links. next_charge_at is null for a
@@ -171,7 +179,7 @@ function api_webhook_core_events() {
 		// affiliate_name follow. A send of the sign-up form gives one of the
 		// two at most (pg_affiliate_sign_up_event()).
 		'affiliate.applied'         => 'An application for the affiliate program was sent on the sign-up form, or a waiting one was changed, and it waits for approval (not one the program approves by itself, which is affiliate.approved, nor one sent again unchanged)',
-		'affiliate.approved'        => 'A contact was approved as an affiliate: from the approval link, on the contact form, through the API, by an import that updates the contact, or by the sign-up form\'s automatic approval (not a contact created already approved)',
+		'affiliate.approved'        => 'A contact was approved as an affiliate: from the approval link, on the contact form (a contact created there as approved too), through the API, by an import that updates the contact, or by the sign-up form\'s automatic approval (not a contact an import creates already approved)',
 		'product.created'      => 'A new product was added',
 		'product.updated'      => 'A product was changed',
 		// Moving a product to the Recycle Bin through the API announces this
@@ -198,10 +206,9 @@ function api_webhook_core_events() {
 		// total as it was and is not announced (GET /inventory reads it),
 		// unless one of the two is closed to sale.
 		'inventory.changed'    => 'A product stock level changed: a sale, a scan, a screen, the API, the Workspace or an ERP document (not product imports, marketplace order imports or a stock count; those products are listed by GET /products?updated_since=). quantity is the total; on a site with stock locations location_id, location_name and location_quantity name the location that changed. Units at a location closed to sale are not in quantity. A transfer between locations is announced only when one of the two is closed to sale: otherwise the total stays the same',
-		// Only where the site has set ECOMMERCE_LOW_STOCK_THRESHOLD by hand: it
-		// has no settings screen yet, and without a threshold there is no low to
-		// cross. The cart widget reads the same constant for its own warning.
-		'stock.low'            => 'A product fell to or below the low-stock threshold (a site that sets one)',
+		// The line is pg_product_stock_low_line(): without a minimum and
+		// without a threshold there is no low to cross.
+		'stock.low'            => 'A product fell to or below its low-stock line: its own minimum in the ERP, or the shop\'s low-stock threshold for a product without one',
 		// The address book is written from eight places - the checkout, express
 		// checkout, the custom forms, the affiliate sign-up, the e-mail
 		// preferences screen, a Google sign-in, the panel's contact screen and
@@ -220,9 +227,10 @@ function api_webhook_core_events() {
 		'user.updated'         => 'A panel user account was changed through the API',
 		'user.deleted'         => 'A panel user account was deleted through the API',
 		// Every row of the consent log a person gave (sign-up, account and
-		// unsubscribe pages, checkout, custom forms) or İYS sent back; a
-		// cookie answer names no customer, an import is a bulk path.
-		'customer.consent_changed' => 'A customer gave or withdrew a consent: on a sign-up, account or unsubscribe page, at checkout, on a form, or as a refusal pulled back from İYS (not imports or cookie answers); GET /customers/{id}/consents lists them',
+		// unsubscribe pages, checkout, custom forms), staff or an application
+		// set, or İYS sent back; a cookie answer and an erasure name no
+		// customer, an import is a bulk path.
+		'customer.consent_changed' => 'A customer gave or withdrew a consent: on a sign-up, account or unsubscribe page, at checkout, on a form, or as a refusal pulled back from İYS; or staff or an application set it for them (consent.source is panel or api) (not imports, erasures or cookie answers); GET /customers/{id}/consents lists them',
 		// Customer rhythm (includes/fn/customer_rhythm_tell.php), from the
 		// nightly pass on a site with the shop: id is the customer's contact;
 		// the stage, the one before, the own interval, the days since the last
@@ -317,8 +325,8 @@ function api_webhook_core_events() {
 		// reviewer's sent review (application_my_reviews.php), and each
 		// decision change, one by one or for ticked rows, and the waitlist
 		// call (application_decisions.php).
-		'application.scored'   => 'A reviewer sent their scores on an application programme entry (the reviewer and notes are never sent)',
-		'application.decided'  => 'An application programme entry was accepted, rejected, waitlisted or declined, or its decision taken back, by a manager or the waitlist call',
+		'application.scored'   => 'A reviewer sent their scores on an application to a programme (the reviewer and notes are never sent)',
+		'application.decided'  => 'An application to a programme was accepted, rejected, waitlisted or declined, or its decision taken back, by a manager or the waitlist call',
 		// The order's completion when the payment service confirmed it, or the
 		// payment staff recorded for an offline one.
 		'form.paid'            => 'The fee of a designed form\'s record was paid',
@@ -326,7 +334,7 @@ function api_webhook_core_events() {
 		// placed (includes/fn/order_completion.php,
 		// pg_order_complete_line_reservation()): id is the event's;
 		// recurrence_number, quantity, order_item_id, order_id, order_number,
-		// contact_id and start_at (the reserved repeat's start, UTC) follow. GET /calendars/events/{id}/reservations lists
+		// contact_id, start_at and end_at (the reserved repeat's start and end, UTC) follow. GET /calendars/events/{id}/reservations lists
 		// them. A cancellation does not give the spots back and is not
 		// announced here (order.cancelled is).
 		'calendar_event.reserved' => 'A placed order reserved spots on a calendar event (a cart that is not ordered yet is not announced)',
@@ -378,6 +386,9 @@ function api_webhook_core_event_scopes() {
 		'order.return.approved'          => 'orders:read',
 		'order.return.received'          => 'orders:read',
 		'order.return.refunded'          => 'orders:read',
+		'order.proof.sent'               => 'orders:read',
+		'order.proof.approved'           => 'orders:read',
+		'order.proof.changes_requested'  => 'orders:read',
 		'marketplace.order.imported'     => 'orders:read',
 		'marketplace.order.cancelled'    => 'orders:read',
 		'marketplace.order.shipped'      => 'orders:read',
@@ -625,7 +636,7 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 	// A failing subscription is still told: its events are kept until the
 	// operator fixes the address and retries (api_webhook_queue_hold()).
 	$hooks = db_items("SELECT api_webhooks.id, api_webhooks.app_id, api_webhooks.events, api_webhooks.status, api_apps.scopes AS app_scopes,
-			" . api_app_state_columns('app_')
+			api_apps.owner_user_id AS app_owner_user_id, " . api_app_state_columns('app_')
 		. ($narrowed ? ", api_webhooks.channel_group_id" : "") . "
 		FROM api_webhooks
 		INNER JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
@@ -651,29 +662,11 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 	// subscriptions and only when there is one.
 	$groups = null;
 
-	// The scope that may read the event's data: an application lacking it is
-	// sent nothing of it, as GET would refuse it the same data.
+	// The scope that may read each event's data: an application whose calls
+	// would be refused it now is sent nothing of it.
 	$scopes = api_webhook_event_scopes();
 
-	$needed = isset($scopes[$event]) ? (string)$scopes[$event] : '';
-
 	foreach ($hooks as $hook) {
-
-		$events = json_decode((string)$hook['events'], true);
-
-		if (!is_array($events) || !in_array($event, $events, true)) {
-
-			continue;
-
-		}
-
-		// An application past its expiry date, or whose owner is disabled or
-		// deleted, is refused by the API, and is told nothing either.
-		if (!api_webhook_app_usable(api_app_state_row($hook, 'app_'), time())) {
-
-			continue;
-
-		}
 
 		if (($addressed > 0) && ((int)$hook['app_id'] !== $addressed)) {
 
@@ -681,17 +674,7 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 		}
 
-		if (!api_webhook_scope_held(json_decode((string)$hook['app_scopes'], true), $needed)) {
-
-			api_webhook_scope_skip_note((int)$hook['id'], (int)$hook['app_id'], $needed);
-
-			continue;
-
-		}
-
-		$group_id = isset($hook['channel_group_id']) ? (int)$hook['channel_group_id'] : 0;
-
-		if ($group_id > 0) {
+		$refusal = api_webhook_hook_refusal($hook, $event, $scopes, time(), function () use (&$groups, $event, $payload) {
 
 			if ($groups === null) {
 
@@ -699,11 +682,19 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 			}
 
-			if (!in_array($group_id, $groups, true)) {
+			return $groups;
 
-				continue;
+		});
 
-			}
+		if ($refusal['scope'] !== '') {
+
+			api_webhook_scope_skip_note((int)$hook['id'], api_webhook_hook_app($hook), $refusal['scope']);
+
+		}
+
+		if ($refusal['why'] !== '') {
+
+			continue;
 
 		}
 
@@ -726,6 +717,53 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 }
 
+// Why $event is not queued for a subscription: why '' when it is, else
+// 'event' (it does not listen to it), 'application' (the application is
+// stopped, expired or without its owner, so the API refuses it too), 'scope'
+// (its calls may not read the event's data now; scope names the permission)
+// or 'group' (it is narrowed to a channel group the event is not in). The
+// queue asks it of every subscription, and the Workspace's @ list of those a
+// mention would go to, so what the list offers is what the queue sends.
+// $hook is a subscription's row with app_scopes, app_owner_user_id and
+// api_app_state_columns('app_'); $scopes is api_webhook_event_scopes();
+// $groups gives the ids of the event's groups and is called only for a
+// narrowed subscription.
+function api_webhook_hook_refusal($hook, $event, $scopes, $now, $groups) {
+
+	$events = json_decode((string)$hook['events'], true);
+
+	if (!is_array($events) || !in_array($event, $events, true)) {
+
+		return array('why' => 'event', 'scope' => '');
+
+	}
+
+	if (!api_webhook_app_usable(api_app_state_row($hook, 'app_'), $now)) {
+
+		return array('why' => 'application', 'scope' => '');
+
+	}
+
+	$lost = api_webhook_scope_lost(api_webhook_app_scopes(api_webhook_hook_app($hook)), $event, $scopes);
+
+	if ($lost !== '') {
+
+		return array('why' => 'scope', 'scope' => $lost);
+
+	}
+
+	$group_id = isset($hook['channel_group_id']) ? (int)$hook['channel_group_id'] : 0;
+
+	if (($group_id > 0) && !in_array($group_id, call_user_func($groups), true)) {
+
+		return array('why' => 'group', 'scope' => '');
+
+	}
+
+	return array('why' => '', 'scope' => '');
+
+}
+
 // Whether an application may be queued for and sent events at $now: active,
 // not past its expiry date (0 is none), and not a key whose owner is
 // disabled or deleted. The same test the API makes of its key
@@ -738,24 +776,14 @@ function api_webhook_app_usable($app, $now) {
 
 }
 
-// The scope that reads $event's data when the application's stored scopes
-// ($app_scopes, JSON as in api_apps.scopes) no longer hold it, '' when the
-// event may be sent. $map is api_webhook_event_scopes(); an event outside it
-// (webhook.test) carries no site data and needs none. Pure.
-function api_webhook_delivery_scope_lost($app_scopes, $event, $map) {
-
-	$needed = isset($map[$event]) ? (string)$map[$event] : '';
-
-	return api_webhook_scope_held(json_decode((string)$app_scopes, true), $needed) ? '' : $needed;
-
-}
-
 // One bell line to the administrators the first time a subscription is
-// skipped for a scope its application lacks: once per subscription, kept
-// while its bell row is (action webhook_scope, form_id the subscription,
-// order_id the application, title the scope). The Events tab says the same
-// on the subscription for as long as it lasts.
-function api_webhook_scope_skip_note($webhook_id, $app_id, $scope) {
+// skipped for a scope: once per subscription, kept while its bell row is
+// (form_id the subscription, order_id the application, title the scope). The
+// action is webhook_scope for a scope the application was not given and
+// webhook_owner for one its owner may not hand on, as the way out differs; a
+// module switched off for the whole site is nobody's to repair here. The
+// Events tab says the same on the subscription for as long as it lasts.
+function api_webhook_scope_skip_note($webhook_id, $app, $scope) {
 
 	static $told = array();
 
@@ -767,18 +795,28 @@ function api_webhook_scope_skip_note($webhook_id, $app_id, $scope) {
 
 	$told[$webhook_id] = true;
 
-	if (db_value("SELECT id FROM notifications WHERE action = 'webhook_scope' AND form_id = '" . (int)$webhook_id . "' LIMIT 1")) {
+	$actions = array('application' => 'webhook_scope', 'owner' => 'webhook_owner');
+
+	$cause = api_webhook_app_lost_cause($app, $scope);
+
+	if (!isset($actions[$cause])) {
+
+		return;
+
+	}
+
+	if (db_value("SELECT id FROM notifications WHERE action = '" . $actions[$cause] . "' AND form_id = '" . (int)$webhook_id . "' LIMIT 1")) {
 
 		return;
 
 	}
 
 	create_notification(array(
-		'action'   => 'webhook_scope',
+		'action'   => $actions[$cause],
 		'type'     => 'warning',
 		'title'    => $scope,
 		'form_id'  => (int)$webhook_id,
-		'order_id' => (int)$app_id,
+		'order_id' => (int)$app['id'],
 		'user'     => 'system'
 	));
 
@@ -1049,6 +1087,68 @@ function api_webhook_given_up_note($url, $attempts, $error) {
 
 }
 
+// Gives up, without sending, the due rows whose claims alone have used up the
+// attempts: api_webhook_dispatch() counts an attempt in the claim, so a row
+// comes here when the outcome of its last attempt was never written (the
+// write failed, or the process ended during the send). The row is kept and
+// marked as any other given-up one, with its line in the activity log. The
+// subscription's status is left as the deliveries wrote it: nothing says the
+// receiver refused. A row whose subscription or chat target is gone is
+// dropped, as at delivery.
+function api_webhook_give_up_spent() {
+
+	$rows = db_items("SELECT id, webhook_id, attempts, next_attempt_at, last_error
+		FROM api_webhook_queue
+		WHERE next_attempt_at > 0 AND next_attempt_at <= UNIX_TIMESTAMP()
+		  AND attempts >= '" . api_webhook_max_attempts() . "'
+		ORDER BY next_attempt_at ASC, id ASC
+		LIMIT 100");
+
+	foreach ((array)$rows as $row) {
+
+		$error = ((string)$row['last_error'] !== '')
+			? (string)$row['last_error']
+			: lang('The outcome of the last attempt was not recorded.');
+
+		if ((int)$row['webhook_id'] === 0) {
+
+			$note = pg_notify_given_up_note(pg_notify_row_target($row['id']), $row['attempts'], $error);
+
+		} else {
+
+			$hook = db_item("SELECT url, status FROM api_webhooks WHERE id = '" . (int)$row['webhook_id'] . "' LIMIT 1");
+
+			$note = ($hook && ($hook['status'] !== 'disabled'))
+				? api_webhook_given_up_note($hook['url'], $row['attempts'], $error)
+				: '';
+
+		}
+
+		if ($note === '') {
+
+			db("DELETE FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
+
+			continue;
+
+		}
+
+		// Only the run that marks the row writes its line.
+		$marked = db("UPDATE api_webhook_queue SET
+				next_attempt_at = 0,
+				last_error = '" . escape(substr($error, 0, 500)) . "'
+			WHERE id = '" . (int)$row['id'] . "' AND next_attempt_at = '" . (int)$row['next_attempt_at'] . "'
+			  AND attempts = '" . (int)$row['attempts'] . "'");
+
+		if ($marked && (mysqli_affected_rows(db::$con) === 1)) {
+
+			log_activity($note, 'SYSTEM');
+
+		}
+
+	}
+
+}
+
 // The write a delivery's outcome makes to its subscription: 'active' with the
 // time of the success, or 'failing' after api_webhook_failing_after() attempts. A subscription
 // switched off while the delivery was on its way (Stop on the Events tab, a
@@ -1085,7 +1185,7 @@ function api_webhook_due_row_sql($skipped, $skip_chat = false) {
 
 	}
 
-	return "SELECT id, webhook_id, event, payload, attempts, next_attempt_at
+	return "SELECT id, webhook_id, event, attempts, next_attempt_at
 		FROM api_webhook_queue
 		WHERE next_attempt_at > 0 AND next_attempt_at <= UNIX_TIMESTAMP()
 		  AND attempts < '" . api_webhook_max_attempts() . "'"
@@ -1098,8 +1198,10 @@ function api_webhook_due_row_sql($skipped, $skip_chat = false) {
 
 }
 
-// Send one queued row. Answers true when it is done with - delivered, or given
-// up on - and false when it is waiting for another attempt. $reached is set
+// Send one queued row, as it was read before its claim: the claim has already
+// counted this attempt, and the outcome writes that same number. Answers true
+// when it is done with - delivered, or given up on - and false when it is
+// waiting for another attempt. $reached is set
 // to whether the receiver took the row: false after a failed attempt, given
 // up or not, so the dispatcher can leave that receiver for the rest of its
 // run.
@@ -1118,7 +1220,7 @@ function api_webhook_deliver($row, &$reached = null) {
 
 	$hook = db_item("SELECT api_webhooks.id, api_webhooks.app_id, api_webhooks.url,
 			api_webhooks.secret, api_webhooks.status, api_apps.scopes AS app_scopes,
-			" . api_app_state_columns('app_') . "
+			api_apps.owner_user_id AS app_owner_user_id, " . api_app_state_columns('app_') . "
 		FROM api_webhooks
 		LEFT JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
 		WHERE api_webhooks.id = '" . (int)$row['webhook_id'] . "' LIMIT 1");
@@ -1139,17 +1241,19 @@ function api_webhook_deliver($row, &$reached = null) {
 
 	}
 
-	// The application lost the scope that reads the event's data after the
-	// row was queued (a retry ladder runs for hours, a held row waits a week
-	// for Send again): it is sent nothing GET would refuse it now, as at
-	// queue time, and the administrators get the same bell line.
-	$lost = api_webhook_delivery_scope_lost($hook['app_scopes'], $row['event'], api_webhook_event_scopes());
+	// The application's calls lost the event's data after the row was queued
+	// (a retry ladder runs for hours, a held row waits a week for Send
+	// again): it is sent nothing they would be refused now, as at queue time,
+	// and the administrators get the same bell line.
+	$app = api_webhook_hook_app($hook);
+
+	$lost = api_webhook_scope_lost(api_webhook_app_scopes($app), $row['event'], api_webhook_event_scopes());
 
 	if ($lost !== '') {
 
 		db("DELETE FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
 
-		api_webhook_scope_skip_note((int)$hook['id'], (int)$hook['app_id'], $lost);
+		api_webhook_scope_skip_note((int)$hook['id'], $app, $lost);
 
 		return true;
 
@@ -1247,6 +1351,8 @@ function api_webhook_dispatch($seconds = 20) {
 	// failed chat row the run leaves them all to its next pass.
 	$skip_chat = false;
 
+	api_webhook_give_up_spent();
+
 	while (microtime(true) < $deadline) {
 
 		$row = db_item(api_webhook_due_row_sql($skipped, $skip_chat));
@@ -1260,11 +1366,31 @@ function api_webhook_dispatch($seconds = 20) {
 		// Claimed before it is sent, so a second cron overlapping this one does
 		// not deliver the same row twice. The claim holds only while the row
 		// still has the time this run read: a run that read it too and claimed
-		// it first has moved it on, and this one leaves it.
-		db("UPDATE api_webhook_queue SET next_attempt_at = UNIX_TIMESTAMP() + 120
-			WHERE id = '" . (int)$row['id'] . "' AND next_attempt_at = '" . (int)$row['next_attempt_at'] . "'");
+		// it first has moved it on, and this one leaves it. The attempt is
+		// counted here, before the send, so the limit holds when the outcome
+		// cannot be written or the process ends during the send.
+		$claimed = db("UPDATE api_webhook_queue SET next_attempt_at = UNIX_TIMESTAMP() + 120, attempts = attempts + 1
+			WHERE id = '" . (int)$row['id'] . "' AND next_attempt_at = '" . (int)$row['next_attempt_at'] . "'
+			  AND attempts = '" . (int)$row['attempts'] . "'");
+
+		// The same row would be read again at once.
+		if (!$claimed) {
+
+			break;
+
+		}
 
 		if (mysqli_affected_rows(db::$con) !== 1) {
+
+			continue;
+
+		}
+
+		// Read once the row is this run's: an erasure may have taken a
+		// person out of it since it was found due.
+		$row['payload'] = db_value("SELECT payload FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
+
+		if (!is_string($row['payload'])) {
 
 			continue;
 

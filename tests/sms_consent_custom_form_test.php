@@ -93,7 +93,7 @@ function test_sms_consent_custom_form_readers_skip()
 	}
 
 	// The submission writes the SMS answer in the same call as the e-mail one.
-	$submit = (string) file_get_contents($root . 'custom_form.php');
+	$submit = (string) file_get_contents($root . 'includes/fn/form_gives.php');
 	pg_assert_true(strpos($submit, '$consent_answers = pg_cf_sms_answers($contact_sms_opt_in_asked') !== false, 'answer built from the asked field');
 	pg_assert_same(1, preg_match_all('/pg_consent_log_answers\(\s*array\(/', $submit), 'one consent log call');
 	pg_assert_true(strpos($submit, '$consent_answers,') !== false, 'both answers in that call');

@@ -29,4 +29,4 @@ module: record_site_link, auto_dialogs
 - At 200 % text on a phone the site's name in the header is wider than the screen.
 - Missing features, not faults: a form's own closing time without an application programme; a status change tells neither the resident nor the new department; one document a notice; no skip link; an auto dialog has no end date.
 
-Related: docs/memory/designer/design-template-cityhall.md, docs/memory/workflow/bug-hunt.md
+Related: docs/memory/designer/town-hall-winter-hunt.md, docs/memory/designer/design-template-cityhall.md, docs/memory/workflow/bug-hunt.md

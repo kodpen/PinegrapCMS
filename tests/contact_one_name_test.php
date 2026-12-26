@@ -57,11 +57,12 @@ function test_contact_one_name_order_view()
 	pg_assert_same(array('company' => 'Kodpen', 'email' => 'a@example.com', 'phone' => '#12', 'nothing' => '#12', 'markup' => 'Ada &lt;b&gt; Lovelace'), $names);
 }
 
-// The Workspace's tag: the same name as its label.
+// The Workspace's tag: the same name as its label, and the phone number of a
+// contact known by nothing else, as the contact list's card on a phone.
 function test_contact_one_name_workspace_tag()
 {
 	foreach (contact_one_name_test_contacts() as $kind => $contact) {
-		pg_assert_same(pg_contact_heading_name($contact), ws_contact_ref_text($contact)['label'], $kind);
+		pg_assert_same(($kind === 'phone') ? '05320000000' : pg_contact_heading_name($contact), ws_contact_ref_text($contact)['label'], $kind);
 	}
 }
 

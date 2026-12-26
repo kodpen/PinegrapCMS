@@ -11,6 +11,7 @@ description: The Bind Data row "Show only when a value…" (#1665): token, opera
 
 ## What does the canvas show?
 - A chip at the element's top left: "Only when: <value> <operator> <compared text>" (`_sdCondSentence()`, three numbered parts so Turkish orders them `{var:1} {var:3} {var:2}`). It names the condition; whether the canvas draws the element is the band's state ([[widget-condition-canvas]]). Hidden on `.sd-fx-flat` wrappers and while the element's text is edited.
+- Outside a widget the chip names a compared value picked from a list (device, experiment version, a choice field of the record) as the list names it, "Phone" and not `phone` (#21007); one no longer in the list prints as stored.
 
 ## Which lists must match the server?
 - `SW_COND_OPS` = `pg_sw_cond_ops()` (order and "takes a value"); `SW_COND_DENY` = `pg_sw_cond_denied_tokens()`; `_sdCondTokenAllowed()` = `pg_sw_cond_token_allowed()`. `tests/widget_condition_panel_test.php` checks all three.

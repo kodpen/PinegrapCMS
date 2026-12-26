@@ -37,6 +37,7 @@ function ws_change_moves()
         'note_keep'    => array('group_id', 'channel_id', 'share_channel_id', 'can_edit'),
         'note_group'   => array('position'),
         'message_file' => array('cells', 'paragraphs', 'content', 'copy'),
+        'variant_set'  => array('variants', 'axes', 'remove'),
         'group_members' => array('add', 'remove'),
         'task_restore'  => array('restore'),
         'task_item'     => array('item'),
@@ -96,6 +97,8 @@ function ws_change_waits_for($type, $names)
             'cells'      => array(array('version')),
             'paragraphs' => array(array('version')),
         ),
+        // The weight and the sizes are those of the variants added.
+        'variant_set' => array_fill_keys(array('weight', 'length', 'width', 'height'), array(array('variants'))),
         // A kept term has no translation, a translated one needs it.
         'glossary_term' => array(
             'keep' => array(array('translation')),
@@ -200,6 +203,8 @@ function ws_change_item_kept($type, $item, $record)
         $item['from_booking'] = ws_booking_move_state($record);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // A task's repeat, whom it is with, when it was deleted.
     $state = function_exists('ws_ai_tk_state') ? ws_ai_tk_state($type, (array) $record) : null;
 
@@ -241,6 +246,8 @@ function ws_change_item_moved($type, $item, $record)
     }
 
     if (isset($item['from_state'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_tk_state($type, (array) $record) !== (string) $item['from_state'];
     }
 

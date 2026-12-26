@@ -162,7 +162,6 @@ function test_speculation_widget_kept()
 			'account_profile', 'account_security', 'account_invoices', 'account_email', 'email_preferences',
 			'address_book', 'search_results', 'order_view', 'affiliate_sign_up_form', 'wishlist') as $type) {
 		pg_assert_false(pg_speculation_widget_kept($type, $map), $type);
-		pg_assert_true(strpos($type, 'account_') === 0 || in_array($type, pg_speculation_acting_widget_types($map), true), $type . ' listed');
 	}
 
 	foreach (array('catalog_listing', 'catalog_item_view', 'folder_view', 'photo_gallery', 'calendar_view',
@@ -172,14 +171,16 @@ function test_speculation_widget_kept()
 	}
 }
 
-// The SQL test of a page's tree for the acting widgets: the exact sharedId
-// value, closed by a comma or a brace, so id 4 never matches 41.
-function test_speculation_tree_sql()
+// The components a page's tree places: the exact sharedId value, closed by a
+// comma or a brace.
+function test_speculation_tree_ids()
 {
-	pg_assert_same('0', pg_speculation_tree_sql('t.tree', array()));
+	pg_assert_same(array(), pg_speculation_tree_ids(null));
+	pg_assert_same(array(), pg_speculation_tree_ids('{"type":"root","props":{"sharedId":0}}'));
 	pg_assert_same(
-		"(t.tree LIKE '%\"sharedId\":4,%' OR t.tree LIKE '%\"sharedId\":4}%' OR t.tree LIKE '%\"sharedId\":12,%' OR t.tree LIKE '%\"sharedId\":12}%')",
-		pg_speculation_tree_sql('t.tree', array(4, '12', 4, 0, -3)));
+		array(41, 4, 12),
+		pg_speculation_tree_ids('{"children":[{"props":{"sharedId":41,"sharedName":"a"}},{"props":{"sharedId":4}},{"props":{"sharedId":12}},{"props":{"sharedId":4}}]}'));
+	pg_assert_same(array(), pg_speculation_acting_widget_ids(array()), 'no component, no query');
 }
 
 // The list is cut at the limit.

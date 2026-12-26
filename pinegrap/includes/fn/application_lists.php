@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The Entries and Decisions tabs of an application programme, one page at a
+ * The Applications and Decisions tabs of an application programme, one page at a
  * time: which entries of a ranked category a page holds, the address of a
  * page, the search, the counts over all entries and the pager. Loaded with
  * require_once by the programme's screen.
@@ -299,5 +299,5 @@ function pg_application_list_search_html($program_id, $tab, array $view)
     }
 
     return '<form method="get" action="edit_application_program.php" role="search" class="pg-fn-search" data-pg-ap-leave>' . $hidden
-        . '<label class="pg-input pg-input-sm w-100"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="query" value="' . h($view['query'] ?? '') . '" maxlength="200" placeholder="' . h(lang('Find an entry by its code')) . '" aria-label="' . h(lang('Find an entry by its code')) . '" autocomplete="off"></label></form>';
+        . '<label class="pg-input pg-input-sm w-100"><i class="bi bi-search" aria-hidden="true"></i><input type="search" name="query" value="' . h($view['query'] ?? '') . '" maxlength="200" placeholder="' . h(lang('Find an application by its code')) . '" aria-label="' . h(lang('Find an application by its code')) . '" autocomplete="off"></label></form>';
 }

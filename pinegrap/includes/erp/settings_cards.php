@@ -25,6 +25,47 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_settings_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 
 /**
+ * The organization's phone number to read, with where it is changed: '' while
+ * none is given. In the accounting pane a value row whose button opens the
+ * Organization card; on the ERP screen a line, without a link for a person
+ * who has no Site Settings.
+ *
+ * @param string $phone pg_organization_phone()
+ * @param string $place pane, screen or screen_only (no Site Settings)
+ * @return string HTML
+ */
+function erp_settings_phone_html($phone, $place)
+{
+    if ((string) $phone === '') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $number = pg_organization_phone_html($phone, false);
+    $name = lang('Organization Phone');
+
+    if ($place === 'pane') {
+        return '
+                    <div class="col-12">
+                        <div class="pg-card-inner">
+                            <div class="pg-value-row">
+                                <span class="pg-icon-tile pg-tone-blue" aria-hidden="true"><i class="bi bi-telephone"></i></span>
+                                <span class="pg-value-row-text"><span class="pg-value-row-name">' . h($name) . '</span><span class="pg-value-row-line text-break">' . $number . '</span></span>
+                                <a class="pg-button pg-button-quiet pg-button-sm" href="#settings/general/pgset-organization" aria-label="' . h(lang('Change') . ': ' . $name) . '">' . h(lang('Change')) . '</a>
+                            </div>
+                        </div>
+                    </div>';
+    }
+
+    $card = h(lang('Site Settings')) . ' &rsaquo; ' . h(lang('General')) . ' &rsaquo; ' . h(lang('Organization'));
+
+    return '
+                        <p class="small text-break mb-3">' . h($name) . ': ' . $number . '<br>
+                            ' . (($place === 'screen') ? '<a href="' . h(pg_settings_link('general', 'pgset-organization')) . '">' . $card . '</a>' : $card) . '</p>';
+}
+
+/**
  * The printed documents and where each one's template lives. The invoice has
  * had a saved template since 4.43; the delivery note and the reconciliation
  * letter got theirs in 4.60, so they are listed only once that upgrade has
@@ -369,7 +410,7 @@ function erp_settings_remainder_fields()
                         <div class="row g-5">
                             <div class="col-12 sm:col-6">
                                 <label class="form-label" for="erp_remainder_limit">' . h(lang(array('string' => 'Largest remainder that may be closed ({var:1})', 'vars' => $currency))) . '</label>
-                                <input type="text" class="form-control text-end" id="erp_remainder_limit" name="erp_remainder_limit" value="' . (($limit > 0) ? h(erp_remainder_limit_text($limit, $currency, erp_number_separators())) : '') . '" inputmode="' . ((erp_remainder_decimals($currency) === 0) ? 'numeric' : 'decimal') . '" placeholder="0" autocomplete="off" aria-describedby="erp_remainder_limit_help" />
+                                <input type="text" class="form-control text-end" id="erp_remainder_limit" name="erp_remainder_limit" value="' . (($limit > 0) ? h(erp_remainder_limit_text($limit, $currency, erp_number_separators())) : '') . '" inputmode="' . ((pg_currency_written_decimals($currency) === 0) ? 'numeric' : 'decimal') . '" placeholder="0" autocomplete="off" aria-describedby="erp_remainder_limit_help" />
                                 <div class="form-text" id="erp_remainder_limit_help">' . lang('Empty or 0: the button is not shown.') . '</div>
                             </div>
                         </div>';
@@ -640,6 +681,7 @@ function erp_settings_templates_status($editor_url)
     // row, without its side padding: the card body already has it).
     return '
                         <p class="fg-secondary">' . lang('The HTML the PDF documents are rendered from. They are edited, previewed and reset on the ERP Settings screen.') . '</p>
+                        ' . erp_pdf_letters_settings_notice() . '
                         <ul class="list-unstyled mb-0">' . $output . '
                         </ul>';
 }

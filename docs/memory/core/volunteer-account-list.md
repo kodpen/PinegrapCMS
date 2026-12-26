@@ -13,10 +13,10 @@ module: widgets_volunteering
 - Tone: success (signed up), warning (waitlist, place offered), info (asked, waiting for approval); the label is `pg_volunteer_signup_label()`'s.
 
 ## Why has the list no buttons?
-- Cancel, Offer my place and Keep my place post forms with the form token to `volunteer.php`; a list row carries plain words only, so the buttons stay in the section.
+- Its rows carry plain words only. The buttons (Cancel, Offer my place, Keep my place) post forms with the form token to `volunteer.php`; they are in the section and in the list of a programme's next shifts, `account.volunteer_shifts` ([[account-volunteering-open]]).
 
 ## What does the designer draw?
-- Section picker: "My volunteering". Canvas sample `_sdAccountVolunteeringHtml()`, the twin of `pg_volunteer_page_html()` with `pg_volunteer_page_site_classes()` (one programme: next shifts, one shift for you, one document).
+- Section picker: "My volunteering". Canvas sample `_sdAccountVolunteeringHtml()`, the twin of `pg_volunteer_programme_html()` with `pg_volunteer_page_site_classes()` (one programme with every part); its buttons and forms are `_sdAccountVolunteerForm()`'s, shared with the opened card.
 - A new list starts as `_sdAccountVolunteeringList()`: the badge's colour is a condition on `__volunteering_tone`.
 
 Test: `tests/volunteer_account_list_test.php` (compares the twin's next-shift markup with the PHP section through Node).

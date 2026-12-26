@@ -41,10 +41,11 @@ function pg_test_ws_bulk_create_code($function)
 	return substr($source, $start, ($end === false) ? strlen($source) - $start : $end - $start);
 }
 
-// Products and work are made in bulk, and a card takes at most 200 rows.
+// Products, variant products and work are made in bulk, and a card takes at
+// most 200 rows.
 function test_ws_bulk_create_types_and_ceiling()
 {
-	pg_assert_same(array('product', 'task', 'plan_item'), ws_bulk_create_types(), 'products, tasks and plan items');
+	pg_assert_same(array('product', 'variant_set', 'task', 'plan_item'), ws_bulk_create_types(), 'products, variant products, tasks and plan items');
 	pg_assert_same(200, WS_BULK_CREATE_MAX, 'the ceiling');
 }
 

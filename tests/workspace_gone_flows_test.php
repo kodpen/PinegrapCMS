@@ -65,10 +65,10 @@ function test_workspace_gone_flows_row()
 
 	pg_assert_same('', ws_flow_access_level(array('owner' => false, 'staff' => true, 'status' => 'paused')), 'the manager does not open it');
 
-	$brief = ws_flow_gone_brief($paused, 3);
+	$brief = ws_flow_gone_brief($manager, $paused, 3, 'deleted');
 
 	pg_assert_same('', $brief['access'], 'no access is given');
-	pg_assert_same(array('id', 'name', 'status', 'access', 'mine', 'version', 'owner_gone', 'gone_bin', 'last_run'), array_keys($brief), 'nothing of the inside');
+	pg_assert_same(array('id', 'name', 'status', 'access', 'mine', 'version', 'last_run', 'owner_gone', 'owner_state', 'take', 'gone_bin'), array_keys($brief), 'nothing of the inside');
 	pg_assert_contains('ws_flow_gone_row(', pg_test_function_source('ws_flow_gone_bin'), 'the deletion asks the same');
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php'), 'ws_flows_gone_rows') === false, 'the API list is as it was');
 }

@@ -86,7 +86,7 @@ function erp_drawer_facts($pairs)
         }
 
         $output .= '
-        <dt class="col-5 fw-normal fg-secondary">' . h($label) . '</dt>
+        <dt class="col-5 mb-3 fw-normal fg-secondary text-break">' . h($label) . '</dt>
         <dd class="col-7 mb-3 text-break">' . $value . '</dd>';
     }
 
@@ -170,10 +170,7 @@ function erp_drawer_account($account_id)
         $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance_fc, $balance, $account_currency)) . '</span>';
     }
 
-    $address = trim(implode(', ', array_filter(array(
-        trim((string) $account['address']),
-        erp_address_locality($account, (string) $account['country_code']),
-    ))));
+    $address = implode(', ', array_filter(erp_address_lines($account, (string) $account['country_code'])));
 
     $output_connected = erp_connected_records_html(erp_connected_records($account_id, (int) $account['contact_id']));
 
@@ -188,7 +185,7 @@ function erp_drawer_account($account_id)
         erp_tax_id_label((string) $account['country_code']) => h((string) $account['tax_number'])
             . (((int) $account['einvoice_user'] === 1) ? ' <span class="badge theme-success">' . lang('e-Invoice taxpayer') . '</span>' : ''),
         lang('Tax Office') => h((string) $account['tax_office']),
-        lang('Email') => ((string) $account['email'] !== '') ? '<a href="mailto:' . h($account['email']) . '" class="pg-link-body-emphasis">' . h($account['email']) . '</a>' : '',
+        lang('Email') => pg_privacy_is_person_token($account['email']) ? h(pg_privacy_shown_address($account['email'], 'words')) : (((string) $account['email'] !== '') ? '<a href="mailto:' . h($account['email']) . '" class="pg-link-body-emphasis">' . h($account['email']) . '</a>' : ''),
         lang('Phone') => pg_phone_call_link($account['phone']),
         lang('Address') => h($address),
     ));
@@ -299,6 +296,15 @@ function erp_drawer_invoice($invoice_id)
     $state = $states[$invoice['status']] ?? array($invoice['status'], '');
     $account_title = (trim((string) $invoice['account_title']) !== '') ? (string) $invoice['account_title'] : (string) $invoice['live_account_title'];
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    // The taxes by name where the document keeps names, else its one tax.
+    $taxes = array();
+
+    foreach (erp_document_tax_rows($invoice) ?: array(array('label' => erp_tax_label('tax'), 'amount' => (int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0))) as $row) {
+        $taxes[$row['label']] = h(erp_money_out_currency($row['amount'], $currency));
+    }
+
     $output_summary = '
     <div class="d-flex align-items-baseline flex-wrap gap-3 mb-5">
         <span class="h3 mb-0">' . h(erp_money_out_currency((int) $invoice['grand_total'], $currency)) . '</span>
@@ -310,7 +316,7 @@ function erp_drawer_invoice($invoice_id)
         lang('Date') => h(prepare_form_data_for_output((string) $invoice['issue_date'], 'date')),
         lang('Due Date') => ((string) ($invoice['due_date'] ?? '') > '0000-00-00') ? h(prepare_form_data_for_output((string) $invoice['due_date'], 'date')) : '',
         lang('Order') => erp_order_link_html($invoice['order_id'], $invoice['order_number'], $invoice['order_exists'] !== null, 'pg-link-body-emphasis'),
-        erp_tax_label('tax') => h(erp_money_out_currency((int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0), $currency)),
+    ) + $taxes + array(
         ((erp_tax2_name() !== '') ? erp_tax2_name() : lang('Second tax')) => ((int) ($invoice['tax2_total'] ?? 0) !== 0) ? h(erp_money_out_currency((int) $invoice['tax2_total'], $currency)) : '',
         // The VAT above is the whole VAT and the big figure what the account
         // owes, so the part the buyer pays to the tax office is named, as the
@@ -375,7 +381,9 @@ function erp_drawer_invoice($invoice_id)
         ' . ($can_record_receipt && !$is_draft && ($open > 0) && ((int) $invoice['account_id'] > 0)
             ? '<a class="pg-button pg-button-quiet pg-button-sm" href="add_erp_receipt.php?direction=' . (((string) $invoice['direction'] === 'purchase') ? 'payment' : 'collection') . '&amp;invoice_id=' . $invoice_id . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . h(erp_record_receipt_label((string) $invoice['direction'])) . '</a>'
             : '') . '
-    </div>';
+    </div>' . ((!$is_draft && erp_archive_keeps_rendering((string) $invoice['direction']))
+        ? erp_pdf_letters_notice(erp_pdf_letters_of('invoice', $invoice_id), (string) $invoice['full_number'], 'get_erp_invoice_pdf.php?id=' . $invoice_id, 'mb-7')
+        : '');
 
     return array(
         'title' => $is_draft ? lang('Draft') : (string) $invoice['full_number'],
@@ -406,15 +414,17 @@ function erp_drawer_waybill($waybill_id)
     $invoice_state = erp_waybill_invoice_state($waybill);
     $invoice_url = erp_waybill_invoice_url($waybill);
 
-    $address = trim(implode(', ', array_filter(array(
-        trim((string) $waybill['ship_to_address']),
-        trim((string) $waybill['ship_to_district']),
-        trim((string) $waybill['ship_to_city']),
-        trim((string) ($waybill['ship_to_state'] ?? '')),
+    $address = array(
+        'address_1' => trim((string) $waybill['ship_to_address']),
+        'district' => trim((string) $waybill['ship_to_district']),
+        'city' => trim((string) $waybill['ship_to_city']),
+        'state' => trim((string) ($waybill['ship_to_state'] ?? '')),
         // A recipient abroad is named with its country, as the note's PDF
         // and full page print it; the store's own country is left out.
-        erp_waybill_country_label((string) $waybill['ship_to_country']),
-    ))));
+        'country_label' => erp_waybill_country_label((string) $waybill['ship_to_country']),
+    );
+    $address = implode(', ', array_filter(pg_address_order_differs(array('country' => erp_account_country((string) $waybill['ship_to_country'])) + $address)
+        ? erp_waybill_ship_to_lines($waybill) : $address));
 
     $output_summary = ($is_cancelled ? '<div class="mb-3">' . pg_pill(lang('Cancelled'), 'danger') . '</div>' : '') . erp_drawer_facts(array(
         lang('Recipient') => h((string) $waybill['ship_to_title']),
@@ -423,7 +433,7 @@ function erp_drawer_waybill($waybill_id)
         lang('Date') => h(prepare_form_data_for_output((string) $waybill['issue_date'], 'date')),
         lang('Shipment Date') => ((string) $waybill['ship_date'] > '0000-00-00') ? h(prepare_form_data_for_output((string) $waybill['ship_date'], 'date')) : '',
         lang('Carrier') => h(trim((string) $waybill['carrier_title'] . (((string) $waybill['carrier_vkn'] !== '') ? ' · ' . $waybill['carrier_vkn'] : ''))),
-        lang('Plate') => h((string) $waybill['plate']),
+        (lang(array('string' => 'Plate (of a vehicle)', 'if_known' => true)) ?? lang('Plate')) => h((string) $waybill['plate']),
         lang('Order') => erp_order_link_html($waybill['order_id'], $waybill['order_number'], $waybill['order_exists'] !== null, 'pg-link-body-emphasis'),
         lang('Invoice') => ($invoice_url !== '') ? '<a href="' . h($invoice_url) . '" class="pg-link-body-emphasis">' . (($invoice_state === 'draft') ? lang('Draft invoice') : h((string) ($waybill['invoice_number'] ?: ('#' . (int) $waybill['invoice_id'])))) . '</a>' : '',
     ));
@@ -444,7 +454,7 @@ function erp_drawer_waybill($waybill_id)
     $output_actions = '
     <div class="d-flex flex-wrap gap-3 mb-7">
         <a class="pg-button pg-button-quiet pg-button-sm" href="get_erp_waybill_pdf.php?id=' . $waybill_id . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . lang('PDF') . '</a>
-    </div>';
+    </div>' . erp_pdf_letters_notice(erp_pdf_letters_of('waybill', $waybill_id), (string) $waybill['full_number'], 'get_erp_waybill_pdf.php?id=' . $waybill_id, 'mb-7');
 
     return array(
         'title' => (string) $waybill['full_number'],

@@ -121,6 +121,11 @@ function get_shipping_address_and_arrival($properties) {
             $row = mysqli_fetch_assoc($result);
         }
 
+        // The buyer's own recipient without a name starts with the account's.
+        if (USER_LOGGED_IN and !$ghost) {
+            $row = pg_checkout_account_name_read($row, (int) $_GET['ship_to_id'], (string) $ship_to_name, (int) USER_CONTACT_ID);
+        }
+
         // set field values
         $form->assign_field_value('salutation', $row['salutation']);
         $form->assign_field_value('first_name', $row['first_name']);
@@ -318,14 +323,7 @@ function get_shipping_address_and_arrival($properties) {
         $country_options[$country['name']] = $country['code'];
     }
 
-    $states = db_items(
-        "SELECT
-            states.name,
-            states.code,
-            countries.code AS country_code
-        FROM states
-        LEFT JOIN countries ON countries.id = states.country_id
-        ORDER BY states.name");
+    $states = pg_state_rows();
 
     // Loop through the states in order to add them to countries.
     foreach ($states as $state) {
@@ -457,7 +455,7 @@ function get_shipping_address_and_arrival($properties) {
                 ' . $output_address_type_row . '
                 <tr>
                     <td>' . h(lang('Phone')) . '</td>
-                    <td>' . $form->output_field(array('type'=>'tel', 'name'=>'phone_number', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                    <td>' . $form->output_field(array('type'=>'tel', 'name'=>'phone_number', 'autocomplete'=>'tel', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
                 </tr>
             </table>
             ' . $output_shipping_same_as_billing_option;
@@ -827,6 +825,7 @@ function get_shipping_address_and_arrival($properties) {
         }
 
         $form->set('phone_number', 'maxlength', 50);
+        $form->set('phone_number', 'autocomplete', 'tel');
 
         $custom_shipping_form = false;
         $custom_shipping_form_title = '';

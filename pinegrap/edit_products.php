@@ -67,12 +67,14 @@ if (!$_POST) {
 		// twelve hundred and fifty), as the Catalog Manager's bulk price change
 		// reads it; it is a number above zero, the method says which way it goes.
 		$price_value = pg_products_mass_price_value($edit_change_price_method, $_POST['edit_price_value'] ?? '');
-		if($price_value === null){
+		// A fraction the currency cannot keep is refused like no figure.
+		$price_refusal = pg_products_mass_price_refusal($edit_change_price_method, $price_value, $_POST['edit_price_value'] ?? '');
+		if($price_refusal !== ''){
 			$price_value = 0;
 			$price_value_refused = true;
 			$edit_change_price_method = '';
 			// Numbered, so a tax rate error in the same submit does not replace it.
-			$liveform->add_error(lang('Enter an amount for the price change.'));
+			$liveform->add_error(h($price_refusal));
 		}
 	}
 
@@ -206,6 +208,15 @@ if (!$_POST) {
                     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
                     $on_sale_before = ($_POST['edit_enabled'] == '0') ? pg_products_on_sale_among($product_ids) : array();
 
+                    // And those whose price it changes: how many
+                    // subscriptions follow the new one.
+                    $price_renewed = array();
+
+                    if ($edit_change_price_method !== '') {
+                        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+                        $price_renewed = pg_product_price_renewed($product_ids);
+                    }
+
                     // Loop through selected products in order to edit them.
                     foreach ($product_ids as $product_id) {
                         // A product in the Recycle Bin is not changed, as on
@@ -298,7 +309,7 @@ if (!$_POST) {
 								continue;
 							}
 						} elseif(in_array((string) $edit_change_price_method, array('1', '2', '3', '4'), true)){
-							$change = pg_bulk_price_change($row['price'], $edit_change_price_method, $price_value);
+							$change = pg_bulk_price_change($row['price'], $edit_change_price_method, $price_value, pg_shop_money_step());
 							$price = $change['price'];
 							if($change['refused']){
 								// A result past what products.price holds is
@@ -466,6 +477,11 @@ if (!$_POST) {
                                 timestamp = UNIX_TIMESTAMP(),
                                 user = '" . USER_ID . "'
                             WHERE id = '" . escape($product_id) . "'");
+
+                        if ($sql_tax_rate !== '') {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+                            pg_products_on_behalf_untax(array($product_id));
+                        }
 
                         pg_audit_record('update', 'products', $product_id, $audit_before);
 
@@ -636,6 +652,12 @@ if (!$_POST) {
                             $liveform->add_warning($off_sale_warning);
                         }
 
+                        $price_told = $price_renewed ? pg_product_price_told($price_renewed, $user)['html'] : '';
+
+                        if ($price_told !== '') {
+                            $liveform->add_warning($price_told);
+                        }
+
                         $stock_forgotten = pg_stock_closed_forgotten_text();
 
                         if ($stock_forgotten !== '') {
@@ -706,6 +728,7 @@ if (!$_POST) {
             case 'delete':
                 $number_of_products = 0;
                 $number_of_components = 0;
+                $deleted_ids = array();
 
                 // To the Recycle Bin when the catalogue has one, the way the
                 // Catalog Manager deletes: a product deleted by mistake from
@@ -758,6 +781,7 @@ if (!$_POST) {
                     }
 
                     $number_of_products++;
+                    $deleted_ids[] = $product_id;
                 }
                 
                 // If at least one product was deleted, then log this information and output a notice.
@@ -781,6 +805,13 @@ if (!$_POST) {
 
                 if ($refusal !== '') {
                     $liveform->mark_error('bundle_component', h($refusal));
+                }
+
+                // The subscriptions that go on renewing the deleted products.
+                $off_sale_warning = pg_product_off_sale_sentence(pg_product_off_sale_facts_named($deleted_ids));
+
+                if ($off_sale_warning !== '') {
+                    $liveform->add_warning($off_sale_warning);
                 }
                 
                 break;

@@ -391,13 +391,22 @@ $mail_class = function () use ($mail_box, $mail_line, $span, $bind, $class_when,
         $mail_line(lang('Experience'), array($span($experience_choices[0][1], '', lang('Experience'), $bind('experience')))),
     ), lang('Class Booking Request'));
 };
-$mail_join = function () use ($mail_box, $mail_line, $span, $bind, $sample_join_plan, $sample_goal, $experience_choices, $contact_choices) {
+// A line of an e-mail for an answer a mailbox must not hold: $word says that
+// the question was answered. The line leaves with an empty field.
+$mail_answered = function ($label, $field, $word) use ($mail_line, $span) {
+    return $mail_line($label, array($span($word, '', lang('Value'), array(
+        '_bindings'   => array('show_if' => $field),
+        '_bindParams' => array('show_if' => array('op' => 'not_empty')),
+    ))));
+};
+$mail_join = function ($word) use ($mail_box, $mail_line, $span, $bind, $sample_join_plan, $sample_goal, $experience_choices, $contact_choices, $mail_answered) {
     return $mail_box(array(
         $mail_line(lang('Plan'), array($span($sample_join_plan, '', lang('Plan'), $bind('plan')))),
         $mail_line(lang('Goal'), array($span($sample_goal, '', lang('Goal'), $bind('goal')))),
         $mail_line(lang('Experience'), array($span($experience_choices[0][1], '', lang('Experience'), $bind('experience')))),
         $mail_line(lang('Preferred first visit'), array($span(lang('Preferred first visit'), '', lang('Preferred first visit'), $bind('first_visit')))),
         $mail_line(lang('Reply by'), array($span($contact_choices[0][1], '', lang('Reply by'), $bind('reply_by')))),
+        $mail_answered(lang('Health note'), 'health_note', $word),
     ), lang('Join Request'));
 };
 // A reference code line under a staff e-mail.
@@ -640,6 +649,8 @@ $class_widgets = array(
                 $detail(lang('When'), '', lang('When'), $class_when(), true),
                 $detail(lang('Experience'), '', lang('Experience'), $bound($experience_choices[0][1], 'experience')),
                 $detail(lang('Name'), '', lang('Name'), $member_name(), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_class_notes,
@@ -699,6 +710,13 @@ $class_widgets = array(
                 $detail(lang('Preferred first visit'), '', lang('Preferred first visit'), $bound(lang('Preferred first visit'), 'first_visit')),
                 $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
                 $detail(lang('Name'), '', lang('Name'), $member_name(), true),
+                $detail(lang('Health note'), 'text-break', lang('Health note'), array(
+                    $span('health-note.pdf', 'pg-field-value d-none', lang('Value'), $bind('health_note')),
+                    $link('health-note.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
+                        '_bindings' => array('href' => 'health_note', 'text' => 'health_note__file_name'))),
+                ), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_join_notes,
@@ -738,7 +756,7 @@ $class_widgets = array(
         'tree' => $widget_root(array(
             $mail_heading(lang('A new join request')),
             $mail_para(lang('It came from the join form. Book the first visit under the request on its page and set the status; what you write there reaches the visitor by e-mail.')),
-            $mail_join(),
+            $mail_join(lang('Answered, see the record')),
             $mail_sender($sample_join_notes),
             $mail_button(lang('Open the request'), '{{page:join_view}}?r=^^reference_code^^'),
             $mail_reference(),
@@ -749,7 +767,7 @@ $class_widgets = array(
             $mail_heading(lang('We received your request to join')),
             $mail_greeting(),
             $mail_para(lang('Thank you. The front desk writes to you within a day to book your first visit and a welcome session with a coach. Nothing is paid now.')),
-            $mail_join(),
+            $mail_join(lang('Your answer has reached us')),
             $mail_para(lang('A question before you come? Write to us on the request\'s page; everything about joining stays there.')),
             $mail_button(lang('Open my request'), '{{page:join_view}}?r=^^reference_code^^'),
             $mail_new_account(),

@@ -447,6 +447,7 @@ function pg_order_payments_mark_and_receipt($order_id, $user_id, array $read, ar
 
     if (!erp_lock_rows('erp_cash_accounts', array($options['till']['id']))
         || !erp_lock_rows('erp_invoices', array((int) $read['invoice']['id']))
+        || !erp_receipt_series_lock('collection', (string) $options['date'])
         || !erp_lock_rows('erp_accounts', array((int) $read['invoice']['account_id']))) {
         $error = erp_db_error();
         erp_tx_rollback();
@@ -606,13 +607,12 @@ function pg_order_payments_fee(array $post, array $sums, array $chosen)
         return $fail(lang('Enter the amount as a number.'));
     }
 
-    $fee = (int) erp_kurus($read('payments_fee'));
+    $currency = (string) $chosen['till']['currency'];
+    $fee = (int) erp_kurus($read('payments_fee'), $currency);
 
     if ($fee === 0) {
         return $fail('');
     }
-
-    $currency = (string) $chosen['till']['currency'];
 
     if (!erp_expenses_ready() || (count($sums) !== 1) || !isset($sums[$currency])) {
         return $fail(lang('A fee can be recorded only when all the orders are in the currency of the till.'));
@@ -620,6 +620,12 @@ function pg_order_payments_fee(array $post, array $sums, array $chosen)
 
     if (($fee < 0) || ($fee > $sums[$currency]['amount'])) {
         return $fail(lang('The fee cannot be more than the sum of the payments.'));
+    }
+
+    $refusal = pg_money_fraction_refusal(lang('Fee kept from the payment'), $fee, $currency, null, $read('payments_fee'));
+
+    if ($refusal !== '') {
+        return $fail($refusal);
     }
 
     if (!erp_expense_number_typed($read('payments_fee_tax_rate'), false)) {
@@ -947,7 +953,7 @@ function pg_order_payments_script()
 
             var text = input.value.replace(/[^0-9.,]/g, "");
             var at = Math.max(text.lastIndexOf(","), text.lastIndexOf("."));
-            var cut = (at > -1) && (text.length - at - 1 <= 2);
+            var cut = (at > -1) && ((text.length - at - 1 <= 2) || ((input.getAttribute("data-decimals") === "3") && (text.charAt(at) === input.getAttribute("data-mark"))));
             var whole = (cut ? text.slice(0, at) : text).replace(/[.,]/g, "");
             var kept = Math.round(parseFloat((whole || "0") + "." + ((cut && text.slice(at + 1)) || "0")) * 100);
             var sum = Number(input.getAttribute("data-sum"));
@@ -1104,7 +1110,7 @@ function pg_order_payments_fee_html(array $sums)
             <div class="col-12">
                 <label class="pg-field-label" for="order_payments_fee">' . h(lang('Fee kept from the payment')) . ' <span class="fg-2 fw-normal">' . h(lang('optional')) . '</span></label>
                 <input type="text" class="pg-input text-end" id="order_payments_fee" name="payments_fee" maxlength="15" inputmode="decimal" autocomplete="off" aria-describedby="order_payments_fee_help"
-                    data-sum="' . $amount . '" data-sample="' . h(pg_order_money($order, 123456789)) . '" data-decimals="' . pg_currency_decimals($currency !== '' ? $currency : (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')) . '" data-over="' . h(lang('The fee cannot be more than the sum of the payments.')) . '">
+                    data-sum="' . $amount . '" data-sample="' . h(pg_order_money($order, 123456789)) . '" data-decimals="' . pg_currency_written_decimals($currency !== '' ? $currency : (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')) . '" data-mark="' . h(pg_number_separators()['decimal']) . '" data-over="' . h(lang('The fee cannot be more than the sum of the payments.')) . '">
                 <p class="pg-text-meta mb-0" id="order_payments_fee_help">' . h(lang('What a carrier or a payment service took before paying you, tax included. The receipts stay in full; the fee is recorded as an expense paid from the same till.')) . '</p>
             </div>
             <div class="col-12 sm:col-7" data-payments-fee hidden>

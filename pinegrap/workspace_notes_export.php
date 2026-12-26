@@ -75,7 +75,7 @@ function ws_notes_export_send($name, $mime, $content = '', $path = '')
 if (!empty($_GET['all'])) {
     // Every note is read and every attachment packed (fetched first when it
     // sits in the object store): more than the default time limit allows.
-    @set_time_limit(600);
+    pg_time_limit(600);
 
     $zip_path = tempnam(sys_get_temp_dir(), 'pg_notes_');
 
@@ -153,15 +153,17 @@ $meta = ws_note_export_print_meta(
     ws_person_name((int) $note['user_id']),
     ws_person_name((int) $note['updated_by']),
     (($app_id > 0) && function_exists('ws_app_sender')) ? ws_app_sender($app_id) : null,
-    date('d.m.Y H:i', (int) $note['updated_at'])
+    date('d.m.Y ' . pg_time_format_code(), (int) $note['updated_at'])
 );
+
+$body_html = ws_render_body((string) $note['body'], $refs, null, false, null, null, true);
 
 header('Content-Type: text/html; charset=utf-8');
 header('X-Robots-Tag: noindex');
 header('Cache-Control: private, no-store');
 
 echo '<!DOCTYPE html>
-<html lang="' . h(substr((string) lang(array('info' => '')), 0, 2)) . '">
+<html lang="' . h(substr((string) lang(array('info' => '')), 0, 2)) . '"' . pg_tr_dir_attr(lang(array('info' => ''))) . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -209,13 +211,21 @@ echo '<!DOCTYPE html>
     .tools { display: none; }
     .body a { color: inherit; }
   }
-</style>
+' . pg_rtl_paper_css('h1,.meta,.body,.body .ws-text,.body .ws-quote,.body p,.body li,.body td,.body th,.body .ws-heading', $title . $body_html)
+    . (pg_tr_language_rtl(lang(array('info' => ''))) ? '
+  /* Read from right to left: what the rules above place by a side is turned round. */
+  .tools { right: auto; left: .75rem; }
+  .body th, .body td { text-align: right; }
+  .body .ws-list { padding-left: 0; padding-right: 1.5rem; }
+  .body .ws-checklist { padding-right: 0; }
+  .body .ws-quote { padding: 0 .8rem 0 0; border-left: 0; border-right: 3px solid #d0d7de; }
+' : '') . '</style>
 </head>
 <body>
 <div class="tools"><button type="button" onclick="window.print()">' . h(lang('Print')) . '</button></div>
 <h1>' . h($title) . '</h1>
 <div class="meta">' . h(implode(' · ', $meta)) . '</div>
-<div class="body ws-body">' . ws_render_body((string) $note['body'], $refs, null, false, null, null, true) . '</div>
+<div class="body ws-body">' . $body_html . '</div>
 <script>window.addEventListener("load", function () { window.print(); });</script>
 </body>
 </html>';

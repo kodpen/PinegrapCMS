@@ -15,7 +15,7 @@ module: install_first_day
 - Frame, Language, Database, Administrator and Summary steps: `install-screen-frame.md`; the Site name field: `install-site-name.md`.
 - The Design step (purpose chips, search, tiles, "later", the classic sample site link): `install-design-step.md`; how a template is written in a second request: `design-template-install-at-setup.md`; what it takes of the starter: `install-starter-leftovers.md`, measured in `new-site-census-leftovers.md`.
 - Design later (closed with a "being set up" page until the first design): `install-design-later.md`.
-- Run, result, restore way: `install-run-screen.md`; a run cut and continued: `install-owed-steps.md` ("What does the screen do when a request is cut?").
+- Run, result, restore way: `install-run-screen.md`; a run cut and continued: `install-owed-steps.md`, `install-cut-before-ready.md`, `install-design-request-cut.md`.
 - Lock screen, existing site, upgrade, roll-back, demo notice: `install-other-states.md`, `install-existing-site-warning.md`, `update-rollback-installer.md`.
 - The last steps owed after the site is in place: `install-owed-steps.md`, `install-owed-panel.md`, `install-owed-design-day.md`.
 - Without the screen: `install-command-line.md`.

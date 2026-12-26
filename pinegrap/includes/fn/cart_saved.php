@@ -117,6 +117,18 @@ function pg_cart_saved_is_cart($order)
 }
 
 /**
+ * The start time an open order has when it is a cart, as SQL: the order of a
+ * form's fee, a booking's deposit or a subscription's renewal has none
+ * (pg_cart_saved_is_cart()), and nobody left it behind in the shop. Pure.
+ *
+ * @return string
+ */
+function pg_cart_started_sql()
+{
+    return '(orders.order_date > 0)';
+}
+
+/**
  * Whether the cart a cookie names is still this browser's: an open cart with
  * a product in it that nobody else has taken over since. Pure.
  *
@@ -380,10 +392,13 @@ function pg_cart_saved_open()
         return false;
     }
 
-    if (($user_id > 0) && ((int) $order['user_id'] === $user_id)) {
-        pg_cart_saved_open_own((int) $order['id']);
-    } else {
-        pg_cart_link_open((int) $order['id']);
+    $opened = (($user_id > 0) && ((int) $order['user_id'] === $user_id))
+        ? pg_cart_saved_open_own((int) $order['id'])
+        : pg_cart_link_open((int) $order['id']);
+
+    // Under a payment: its units stay held, and the browser keeps the cart.
+    if (!$opened) {
+        return false;
     }
 
     // Units held for a payment the visitor left are free again, as when the
@@ -406,14 +421,23 @@ function pg_cart_saved_open()
  * offers are worked out here, before any page shows a total.
  *
  * @param int $order_id
- * @return void
+ * @return bool false for a cart that is under a payment (pg_cart_link_open())
  */
 function pg_cart_saved_open_own($order_id)
 {
     $order_id = (int) $order_id;
+    $door = pg_order_under_payment_door($order_id);
+
+    if (($door === 'open') || ($door === 'taken')) {
+        return false;
+    }
 
     unset($_SESSION['ecommerce']['cart_held']);
     $_SESSION['ecommerce']['order_id'] = $order_id;
+
+    if ($door === 'own') {
+        return true;
+    }
 
     pg_cart_link_record_visit($order_id);
 
@@ -426,6 +450,9 @@ function pg_cart_saved_open_own($order_id)
     pg_market_cart_sync();
     $_SESSION['ecommerce']['signed_in_order_id'] = $order_id;
     pg_cart_follow_sign_in();
+    pg_payment_order_unlock($order_id);
+
+    return true;
 }
 
 /**
@@ -454,6 +481,10 @@ function pg_cart_saved_on_page($form)
 {
     static $done = false;
 
+    if (!$done && !pg_cart_saved_on()) {
+        pg_order_under_payment_tell($form);
+    }
+
     if ($done || !pg_cart_saved_on()) {
         return;
     }
@@ -464,6 +495,8 @@ function pg_cart_saved_on_page($form)
     if (!pg_cart_saved_open()) {
         pg_cart_saved_remember();
     }
+
+    pg_order_under_payment_tell($form);
 
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
 

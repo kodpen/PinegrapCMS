@@ -60,9 +60,17 @@ function test_product_question_kind_sql()
 
 	pg_assert_same("(comments.kind = 'question')", pg_product_question_filter_sql('questions', true), 'every question');
 	pg_assert_same(pg_product_question_unanswered_sql(), pg_product_question_filter_sql('unanswered', true), 'unanswered');
-	pg_assert_true(strpos(pg_product_question_unanswered_sql(), "answers.answer_of = comments.id") !== false, 'unanswered reads the answers');
+	pg_assert_contains("comments.id NOT IN (SELECT answers.answer_of FROM comments AS answers WHERE (answers.answer_of > 0) AND (answers.kind = 'answer'))", pg_product_question_unanswered_sql(), 'unanswered reads the answers once, not for each question');
 	pg_assert_same('', pg_product_question_filter_sql('unanswered', false), 'no filter before the columns');
 	pg_assert_same('', pg_product_question_filter_sql('other', true), 'unknown filter');
+}
+
+// Without the range on answer_of MySQL looks for the answers of each question
+// in the whole table while no question has one.
+function test_product_question_jsonld_reads_answers_by_range()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_questions.php');
+	pg_assert_contains('(answers.answer_of = questions.id) AND (answers.answer_of > 0)', $source, 'the join names the range');
 }
 
 function test_product_question_split()
@@ -137,8 +145,8 @@ function test_product_question_wiring()
 	pg_assert_true(strpos($edit, 'pg_product_question_answer_save($comment_id') !== false, 'the answer is saved');
 	pg_assert_true(strpos($edit, "&& (\$comment_kind === 'comment');") !== false, 'no store reply on a question');
 
-	$list = product_questions_test_source('view_comments.php');
-	pg_assert_true(strpos($list, 'pg_product_question_filter_sql($question_filter, $questions_ready)') !== false, 'the list filters');
+	$list = product_questions_test_source('includes/fn/comment_list.php');
+	pg_assert_true(strpos($list, "pg_product_question_filter_sql(\$filters['questions'], \$questions_ready)") !== false, 'the list filters');
 
 	$widget = product_questions_test_source('includes/fn/widgets_comments.php');
 	pg_assert_true(strpos($widget, "\$read_options['kind'] = 'questions';") !== false, 'the widget reads questions');

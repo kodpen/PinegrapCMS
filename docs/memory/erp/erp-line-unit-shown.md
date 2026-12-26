@@ -12,7 +12,7 @@ description: The unit's name beside every quantity of an ERP document line, on s
 - Yes, "2 piece", everywhere alike: a document with kilos and pieces on it says of each line what it counts. A line without a unit prints the figure alone.
 
 ## In which language, and which name?
-- `erp_waybill_unit_label()`: the name in the language the document is written in (`erp-address-country-language.md`). A code outside the list (up to 10 characters, typed or from a supplier's e-document) prints as it is stored.
+- `erp_waybill_unit_label()`: the name in the language the document is written in (`erp-address-country-language.md`). The list holds the cubic metre (MTQ) and the tonne (TNE) since #20440, the kilowatt hour (KWH) since #20492. A new code also gets its name in `erp_edoc_isbasi_unit_name()`, which sends one it does not know as a piece. A code outside the list (up to 10 characters, typed or from a supplier's e-document) prints as it is stored.
 
 ## What does a long name do?
 - It moves under its figure whole: `.lines .unit` in the templates sets `white-space: normal` and `overflow-wrap: normal`, since the cell itself is `nowrap` and breaks a word anywhere ("metrekar-e"). On the invoice screen the cell has no `text-nowrap`: with it the lines table scrolled sideways at 1,440 px.

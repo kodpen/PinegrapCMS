@@ -235,7 +235,7 @@ function erp_order_profit_for_orders($order_ids)
                 erp_order_profit.state" . pg_order_card_rate_select_sql('profit_order') . "
             FROM erp_order_profit " . erp_order_profit_counted_join() . "
             WHERE erp_order_profit.order_id IN (" . implode(',', $chunk) . ")") as $row) {
-            $profits[(int) $row['order_id']] = erp_order_profit_in_base($row);
+            $profits[(int) $row['order_id']] = erp_order_profit_whole(erp_order_profit_in_base($row), erp_home_unit());
         }
     }
 
@@ -297,7 +297,7 @@ function erp_order_profit_card($order_id, $status)
     $profit = db_item("SELECT erp_order_profit.revenue, erp_order_profit.cost_product, erp_order_profit.cost_payment,
             erp_order_profit.cost_marketplace, erp_order_profit.cost_shipping, erp_order_profit.cost_other,
             erp_order_profit.net, erp_order_profit.margin, erp_order_profit.state, erp_order_profit.stale,
-            erp_order_profit.computed_at, erp_order_profit.order_date" . pg_order_card_rate_select_sql('profit_order') . "
+            erp_order_profit.computed_at, erp_order_profit.order_date, erp_order_profit.basis" . pg_order_card_rate_select_sql('profit_order') . "
         FROM erp_order_profit " . erp_order_profit_counted_join() . "
         WHERE erp_order_profit.order_id = '" . $order_id . "' LIMIT 1");
 
@@ -307,7 +307,7 @@ function erp_order_profit_card($order_id, $status)
         return erp_order_profit_card_frame($body, '');
     }
 
-    $profit = erp_order_profit_in_base($profit);
+    $profit = erp_order_profit_whole(erp_order_profit_in_base($profit), erp_home_unit());
     $costs = (array) db_items("SELECT kind, source, amount, created_at FROM erp_order_costs WHERE order_id = '" . $order_id . "' ORDER BY id");
     $money = function ($kurus) {
         $kurus = (int) $kurus;
@@ -352,6 +352,12 @@ function erp_order_profit_card($order_id, $status)
 
     if (in_array(true, $cards, true)) {
         $notes .= '<p class="small fg-secondary mt-3 mb-0">' . lang('The gift card sold in this order is not in these figures: its money counts as a sale when the card is spent.') . '</p>';
+    }
+
+    $back = erp_order_profit_given_back_text($order_id, (string) $profit['basis']);
+
+    if (($back !== '') && empty($profit['stale'])) {
+        $notes .= '<p class="small fg-secondary mt-3 mb-0">' . h($back) . '</p>';
     }
 
     if (!empty($profit['stale'])) {

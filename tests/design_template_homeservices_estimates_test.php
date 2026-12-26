@@ -162,7 +162,7 @@ function test_homeservices_estimates_record_and_mail()
 		foreach ($nodes as $n) {
 			$token = (string)($n['props']['_bindings']['text'] ?? '');
 			if ($token === '' || strpos($token, '__') === 0 || in_array($token, array('reference_code', 'not_found', 'number_of_comments'), true)) continue;
-			pg_assert_true(in_array($token, $fields, true), "$key binds $token, a field of the form");
+			pg_assert_true(in_array(preg_replace('/__file_name$/', '', $token), $fields, true), "$key binds $token, a field of the form");
 		}
 		pg_assert_same('{{tab:estimate}}', $d['widgets'][$key]['config']['custom_form_page_id'], "$key reads the estimate form");
 	}
@@ -173,7 +173,7 @@ function test_homeservices_estimates_record_and_mail()
 	pg_assert_contains('"eo_visible_if":"record_found"', $json, 'the record');
 	pg_assert_contains('"eo_visible_if":"record_not_found"', $json, 'the not-found note');
 	pg_assert_contains('"eo_visible_if":"can_edit"', $json, 'the staff\'s Edit button');
-	pg_assert_contains('"_bindings":{"href":"photos","text":"photos"}', $json, 'the photos are linked');
+	pg_assert_contains('"_bindings":{"href":"photos","text":"photos__file_name"}', $json, 'the photos are linked');
 	foreach (array('email_estimate_admin', 'email_estimate_client') as $key) {
 		pg_assert_contains('{{page:estimate_view}}?r=^^reference_code^^', json_encode($d['widgets'][$key]['tree'], JSON_UNESCAPED_SLASHES), "$key opens the request");
 	}

@@ -74,6 +74,7 @@ function pg_schema_has($table, $column = null) { return (int) db_value("SELECT C
 function pg_audit_ready() { return true; }
 function pg_audit_fetch_many($table, $ids) { return array(); }
 function pg_audit_record_many($action, $table, $rows) {}
+function pg_contact_left_behind($before) {}
 function pg_contact_heading_name($row) { return trim($row['first_name'] . ' ' . $row['last_name']); }
 function pg_contact_of_address($address) { return (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($address) . "' ORDER BY id LIMIT 1"); }
 function pg_consent_log_ready() { return true; }
@@ -88,6 +89,7 @@ function pg_contact_import_refuse_address($address, $contact_id, array $unaudite
     db("UPDATE contacts SET opt_in = 0 WHERE email_address = '" . e($address) . "'");
     return $ids;
 }
+function pg_catalog_product_binned($id) { return false; }
 function pg_import_column_lengths($rows) { return array(); }
 function pg_not_found_log_item_named($name) { return $name === 'news/hello'; }
 function pg_sw_request_segment($name) { return substr($name, strpos($name, '/') + 1); }
@@ -103,8 +105,22 @@ $contacts = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/contacts.php');
 preg_match('/^function pg_contact_holders\(\)\n\{.*?^\}/ms', $contacts, $holders);
 eval($holders[0]);
 
+// What reads a consent cell, out of the modules that need the whole site.
+foreach (array('core' => array('pg_csv_formula_starts', 'pg_csv_formula_unguard'), 'list_paging' => array('pg_list_search_fold', 'pg_list_search_bare')) as $module => $names) {
+    $module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
+
+    foreach ($names as $name) {
+        preg_match('/^function ' . $name . '\(.*?^\}/ms', $module, $found);
+        eval($found[0]);
+    }
+}
+
 function pg_test_contact_of($id) { return db_item("SELECT opt_in FROM contacts WHERE id = '" . $id . "'"); }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
 require PG_FUNCTIONS_DIR . '/includes/fn/importers.php';
 require PG_FUNCTIONS_DIR . '/includes/import/shopify.php';
 $out = array();

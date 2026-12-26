@@ -97,6 +97,7 @@ function pg_privacy_inventory_retentions()
         'api_log'          => 'Integrations: the API log\'s period',
         'until_erased'     => 'Until erased',
         'log_retention'    => 'The audit trail\'s retention',
+        'site_log'         => 'The site log\'s period: 6 months',
         'consent_history'  => 'Consent history: 3 years, the answer in force always',
         'passive_contact'  => 'Rule: passive contacts',
         'form_submissions' => 'Rule: form submissions',
@@ -109,6 +110,13 @@ function pg_privacy_inventory_retentions()
         'tiktok_shop_orders' => 'Rule: TikTok Shop orders',
         'queue_keep'       => 'The queue place\'s keep period',
         'ad_conversions'   => 'Ad conversion events: 30 days',
+        'import_keys'      => 'Keys of imported contacts and authors: 30 days after the import',
+        'import_files'     => 'Uploaded import files: 30 days after the import, 7 days for one not started',
+        'waiting_imports'  => 'Files between two steps of an import: 1 day; marks of erased addresses go with their import',
+        'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',
+        'guest_sessions'   => 'Sessions of Workspace guests: 30 days after they end',
+        'list_imports'     => 'Cut-off imports: 7 days after the last row',
+        'link_request'     => 'Waiting sign-ups: 24 hours',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
     );
 }
@@ -140,6 +148,8 @@ function pg_privacy_inventory_rule_retentions()
  *
  * categories: keys of pg_privacy_inventory_categories().
  * subjects:   keys of pg_privacy_inventory_subjects().
+ * files:      optional: the data stands in files, not in a table; the
+ *             function that counts them.
  * purpose:    why it is kept (English, a few words).
  * ground:     a key of pg_privacy_inventory_grounds().
  * retention:  a key of pg_privacy_inventory_retentions(), or a list of them.
@@ -147,6 +157,7 @@ function pg_privacy_inventory_rule_retentions()
  *             text), for the count of people; a column the erasure finds or
  *             replaces in that table. Without it only records are counted.
  *             An int column also counts only the rows linked to somebody.
+ * note:       optional: a sentence said after the purpose (English).
  *
  * @return array table => line
  */
@@ -173,6 +184,8 @@ function pg_privacy_inventory()
             'purpose' => 'Contact group memberships', 'ground' => 'legitimate_interest', 'retention' => 'passive_contact', 'person' => $contact),
         'opt_in' => array('categories' => array('contact'), 'subjects' => array('customer', 'visitor'),
             'purpose' => 'Mailing list subscriptions', 'ground' => 'consent', 'retention' => 'passive_contact', 'person' => $contact),
+        'contact_tax_exemptions' => array('categories' => array('identity', 'order_payment'), 'subjects' => array('customer'),
+            'purpose' => 'Tax exemption certificates', 'ground' => 'legal_obligation', 'retention' => 'passive_contact', 'person' => $contact),
         'address_book' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Saved addresses of an account', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('user', 'int')),
         'user_passkeys' => $sign_in + array('purpose' => 'Passkeys'),
@@ -190,14 +203,25 @@ function pg_privacy_inventory()
             'purpose' => 'Orders, carts, their payment and delivery', 'ground' => 'contract', 'retention' => array('orders', 'incomplete_carts', 'amazon_orders', 'tiktok_shop_orders'), 'person' => array('billing_email_address', 'text')),
         'ship_tos' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Delivery addresses of orders', 'ground' => 'contract', 'retention' => array('orders', 'incomplete_carts', 'amazon_orders', 'tiktok_shop_orders')),
+        'order_items' => array('categories' => array('contact'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Watchers named on order lines', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('add_watcher', 'text'),
+            'where' => "`add_watcher` <> ''"),
         // No retention rule reaches the accepted documents
         // (pg_privacy_rules_never_entries()).
         'order_documents' => array('categories' => array('ip_cookie'), 'subjects' => array('customer'),
             'purpose' => 'Proof that an order\'s legal documents were accepted', 'ground' => 'legal_obligation', 'retention' => 'until_erased'),
         'order_returns' => array('categories' => array('identity', 'order_payment', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'Returns and their notes', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
+        // The buyer's order, and until the refund is settled the shop's
+        // sentence to them.
+        'order_refund_attempts' => array('categories' => array('order_payment', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Refunds asked of the payment services', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
         'shipment_labels' => array('categories' => array('identity', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Shipping labels', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
+        'order_item_proofs' => array('categories' => array('identity', 'messages', 'uploads'), 'subjects' => array('customer'),
+            'purpose' => 'Proofs of order lines and the buyers\' answers', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
+        'order_withdrawals' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Statements of withdrawal from an order', 'ground' => 'legal_obligation', 'retention' => 'orders', 'person' => array('email', 'text')),
         // Swept after PG_AD_CONVERSION_KEEP_DAYS (ad_conversions.php), not
         // by the orders rule.
         'ad_conversion_events' => array('categories' => array('contact', 'ip_cookie'), 'subjects' => array('customer'),
@@ -206,6 +230,10 @@ function pg_privacy_inventory()
             'purpose' => 'Gift cards and store credit', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('recipient_email_address', 'text')),
         'order_item_gift_cards' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'Gift card details on order lines', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('recipient_email_address', 'text')),
+        'subscription_events' => array('categories' => array('order_payment'), 'subjects' => array('customer'),
+            'purpose' => 'What happened to a subscription, with the checks of a VAT id', 'ground' => 'contract', 'retention' => 'until_erased'),
+        'order_refunds' => array('categories' => array('messages'), 'subjects' => array('customer'),
+            'purpose' => 'Refunds and their notes', 'ground' => 'contract', 'retention' => 'until_erased'),
         'subscriptions' => array('categories' => array('order_payment'), 'subjects' => array('customer'),
             'purpose' => 'Subscriptions charged from a stored card', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => $user),
         'customer_rhythm' => array('categories' => array('order_payment'), 'subjects' => array('customer'),
@@ -254,8 +282,16 @@ function pg_privacy_inventory()
             'purpose' => 'Quotes', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => $account),
         'erp_waybills' => array('categories' => array('identity', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Waybills', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
+        'erp_cash_transactions' => array('categories' => array('identity'), 'subjects' => array('customer'),
+            'purpose' => 'Receipts and payments', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
+        'erp_account_transactions' => array('categories' => array('identity', 'order_payment'), 'subjects' => array('customer'),
+            'purpose' => 'Movements of customer accounts', 'ground' => 'legal_obligation', 'retention' => 'until_erased'),
+        'erp_cheques' => array('categories' => array('identity'), 'subjects' => array('customer'),
+            'purpose' => 'Cheques and notes', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => $account),
         'erp_document_mails' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'E-mails sent with accounting documents', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => array('to_address', 'text')),
+        'erp_reconciliation_log' => array('categories' => array('contact'), 'subjects' => array('customer'),
+            'purpose' => 'Reconciliation letters sent, with the address', 'ground' => 'legal_obligation', 'retention' => 'until_erased', 'person' => array('sent_to', 'text')),
 
         // Forms and uploads.
         'forms' => array('categories' => array('identity', 'contact', 'ip_cookie'), 'subjects' => array('customer', 'visitor', 'applicant'),
@@ -274,6 +310,8 @@ function pg_privacy_inventory()
             'purpose' => 'Applications and their decisions', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
         'membership_activations' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
             'purpose' => 'Requests to open an account for a membership', 'ground' => 'contract', 'retention' => 'until_erased'),
+        'email_confirmations' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer', 'visitor'),
+            'purpose' => 'Sign-ups that wait for the link of their e-mail', 'ground' => 'contract', 'retention' => 'link_request'),
         'application_reviews' => array('categories' => array('messages'), 'subjects' => array('applicant', 'staff'),
             'purpose' => 'Reviewers\' scores and notes on applications', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
         'application_reviewers' => array('categories' => array('identity', 'contact'), 'subjects' => array('staff'),
@@ -283,6 +321,14 @@ function pg_privacy_inventory()
             'where' => '`id` IN (SELECT `file_id` FROM `form_data` WHERE `file_id` > 0)'),
         'record_revisions' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer', 'applicant'),
             'purpose' => 'Earlier copies of edited records', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
+        // Files in data/record_imports, not a table: 'files' counts them.
+        'record_imports' => array('categories' => array('identity', 'contact', 'address', 'messages'), 'subjects' => array('customer', 'visitor', 'applicant'),
+            'purpose' => 'Files that undo an import of corrected form records; read by whoever may edit the form\'s records, and an erasure reaches them', 'ground' => 'legitimate_interest', 'retention' => array('record_imports', 'form_submissions'),
+            'files' => 'pg_record_import_files_kept'),
+        // Files in data/list_imports, not a table.
+        'list_imports' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer', 'visitor', 'staff'),
+            'purpose' => 'Rows of a contact, user, key code, submitted form or product import that was cut off, so that it can go on; offered to whoever started it, and an erasure reaches them', 'ground' => 'legitimate_interest', 'retention' => array('list_imports', 'until_erased'),
+            'files' => 'pg_list_run_files_kept'),
         'watchers' => array('categories' => array('contact'), 'subjects' => array('customer', 'staff'),
             'purpose' => 'People told of a record\'s changes', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('email_address', 'text')),
 
@@ -321,12 +367,26 @@ function pg_privacy_inventory()
             'purpose' => 'Messages of site chats', 'ground' => 'legitimate_interest', 'retention' => 'site_chats'),
 
         // Workspace.
-        'ws_approval_guests' => array('categories' => array('identity', 'contact', 'ip_cookie'), 'subjects' => array('customer'),
+        'ws_approval_guests' => array('categories' => array('identity', 'contact', 'messages', 'ip_cookie'), 'subjects' => array('customer'),
             'purpose' => 'Guests who approve Workspace items', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('email', 'text')),
         'ws_events' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Customer visits on the Work Calendar', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
+        'ws_channels' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Channels of the Workspace, some about a customer', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
+        'ws_messages' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Messages in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_guests' => array('categories' => array('identity'), 'subjects' => array('customer', 'visitor'),
+            'purpose' => 'Guests of Workspace channels', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_guest_sessions' => array('categories' => array('ip_cookie'), 'subjects' => array('customer', 'visitor'),
+            'purpose' => 'Browser sessions of Workspace guests', 'ground' => 'legitimate_interest', 'retention' => 'guest_sessions'),
         'ws_personal_plans' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Personal plans made for a customer', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),
+        'ws_assist_items' => array('categories' => array('identity', 'messages'), 'subjects' => array('customer'),
+            'purpose' => 'Records assistants worked on in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_assist_jobs' => array('categories' => array('identity'), 'subjects' => array('customer'),
+            'purpose' => 'Records assistants worked on in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'ws_ai_changes' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
+            'purpose' => 'Changes proposed to a contact in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
         // A run goes 30 days after it ended; one that waits stays as long.
         'ws_flow_runs' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'Runs of automation flows about a person', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
@@ -342,6 +402,14 @@ function pg_privacy_inventory()
             'purpose' => 'Rows in a workflow table\'s bin', 'ground' => 'legitimate_interest', 'retention' => array('form_submissions', 'until_erased')),
         'ws_wtable_site_people' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Members named on a data table\'s site access', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
+        'ws_profiles' => array('categories' => array('identity', 'contact'), 'subjects' => array('staff'),
+            'purpose' => 'Workspace profiles of the team', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
+        'ws_time_rates' => array('categories' => array('identity'), 'subjects' => array('staff'),
+            'purpose' => 'Hourly rates of the team', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
+        'ws_notes' => array('categories' => array('messages', 'uploads'), 'subjects' => array('staff'),
+            'purpose' => 'Notes in the Workspace', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
+        'ws_wtables' => array('categories' => array('messages'), 'subjects' => array('staff'),
+            'purpose' => 'Data tables of the team', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $user),
 
         // Requests about personal data (includes/fn/privacy_requests.php).
         'privacy_requests' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer', 'visitor'),
@@ -351,8 +419,32 @@ function pg_privacy_inventory()
         // A fixed period, not the audit trail's (pg_privacy_retention_run()).
         'consent_log' => array('categories' => array('ip_cookie'), 'subjects' => array('customer', 'visitor'),
             'purpose' => 'Proof of cookie and marketing consents', 'ground' => 'legal_obligation', 'retention' => 'consent_history', 'person' => array('person_token', 'text')),
+        'log' => array('categories' => array('identity', 'contact', 'ip_cookie'), 'subjects' => array('staff', 'customer', 'visitor'),
+            'purpose' => 'The site log of what was done', 'ground' => 'legitimate_interest', 'retention' => 'site_log'),
+        // Links, not a table: the erasure counts them.
+        'public_addresses' => array('categories' => array('identity', 'order_payment'), 'subjects' => array('customer'),
+            'purpose' => 'Links that open an invoice, a quote, tickets or a proof without signing in', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'api_webhook_queue' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer', 'visitor'),
+            'purpose' => 'Events waiting to be sent to connected applications', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'imports' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
+            'purpose' => 'Reports of imports from another platform', 'ground' => 'legitimate_interest', 'retention' => 'until_erased'),
+        'import_items' => array('categories' => array('contact'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Keys that let an import know a row again', 'ground' => 'legitimate_interest', 'retention' => 'import_keys',
+            'where' => "`kind` IN ('contact', 'user')"),
+        // Files in data/temp, not a table.
+        'import_files' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Uploaded files of imports from another platform', 'ground' => 'legitimate_interest', 'retention' => array('import_files', 'until_erased'),
+            'files' => 'pg_privacy_import_files_kept'),
+        // Files in data/temp and the system's temporary folder, not a table.
+        'waiting_imports' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Files that wait between two steps of an import of accounts, of a workbook or into a Data table; after an erasure the import leaves out the rows of the person', 'ground' => 'legitimate_interest', 'retention' => array('waiting_imports', 'until_erased'),
+            'files' => 'pg_import_waiting_files_kept'),
+        'key_codes' => array('categories' => array('contact'), 'subjects' => array('customer'),
+            'purpose' => 'Notes of key codes, with the number a code was sent to', 'ground' => 'legitimate_interest', 'retention' => 'until_erased',
+            'where' => "`notes` <> ''"),
         'audit_log' => array('categories' => array('identity', 'ip_cookie', 'security'), 'subjects' => array('staff', 'customer'),
-            'purpose' => 'The audit trail of changes', 'ground' => 'legal_obligation', 'retention' => 'log_retention'),
+            'purpose' => 'The audit trail of changes', 'ground' => 'legal_obligation', 'retention' => 'log_retention',
+            'note' => 'When records of a shared e-mail address or phone number stay behind, after an erasure or after a contact that had it is deleted, merged or changed, the audit trail keeps a mark made from it, not the address or number itself, so that later requests ask again whose they are.'),
 
         // Visitor records and request logs: an IP address with no person
         // the erasure finds, removed by their own periods.
@@ -476,6 +568,14 @@ function pg_privacy_inventory_counts()
 
     foreach (pg_privacy_inventory() as $table => $line) {
         $counts[$table] = array('records' => null, 'people' => null);
+
+        if (isset($line['files'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
+            $counts[$table]['records'] = (int) $line['files']();
+            continue;
+        }
 
         if (!pg_schema_has($table) || (!empty($line['person']) && !pg_schema_has($table, $line['person'][0]))) {
             continue;
@@ -603,6 +703,13 @@ function pg_privacy_transfers_live($site_country)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
 
     $transfers['photo_route'] = pg_photo_route_transfer();
+
+    // The 3D drawings, while the site offers them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
+
+    if (pg_drawing_3d_offered()) {
+        $transfers['drawing_3d'] = pg_drawing_3d_transfer();
+    }
 
     return $transfers;
 }

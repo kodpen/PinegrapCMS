@@ -228,7 +228,6 @@ $public_pages[] = array(
                             lang('Every price includes the examination that comes with it'),
                             lang('Before a treatment we give you a written estimate'),
                             lang('Health plan members pay ten per cent less on other treatments'),
-                            lang('We take cards, cash and bank transfer'),
                         )),
                     ), '', '6'),
                     $col(array(

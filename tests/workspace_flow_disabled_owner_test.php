@@ -92,8 +92,10 @@ function test_workspace_scheduled_disabled_creator_where()
 	pg_assert_same(" AND created_by NOT IN (SELECT user_id FROM user WHERE user_disabled_at > 0)", ws_scheduled_creator_enabled_where(true, false), 'before flows every row is an action');
 
 	foreach (array('ws_scheduled_due', 'ws_scheduled_run') as $function) {
-		pg_assert_contains('ws_scheduled_creator_enabled_only()', pg_test_function_source($function), $function);
+		pg_assert_contains('ws_scheduled_due_where($now)', pg_test_function_source($function), $function);
 	}
+
+	pg_assert_contains('ws_scheduled_creator_enabled_only()', pg_test_function_source('ws_scheduled_due_where'));
 }
 
 // A start by hand or from a chain or an event skips it and keeps its status

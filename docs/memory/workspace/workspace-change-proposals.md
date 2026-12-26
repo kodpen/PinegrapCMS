@@ -11,8 +11,9 @@ description: Record changes an application proposes as cards (proposals.php, api
 
 ## Who may call, and what is checked, in which order?
 - An application key (agent `app:<api_apps.id>`) or an OAuth connection (`oauth:<oauth_clients.id>`): `ws_proposal_caller_key()`. A team devices session and the Claude and Pinegrap AI keys get 403 (`ws_api_proposal_agent()`).
-- Kinds before any record is read: type `user` is refused (403, `ws_proposal_closed_change()`: no API scope reads user accounts, its e-mail would come back as `from`), then each kind's read scope (`ws_proposal_scopes()`, `ws_ai_type_scope()`). Then `ws_message_send_check()`, or tasks:read and `ws_task_note_add_check()`; `ws_changes_input(…, true)` for the owner (refusals worded for a proposal); on a task 409 `assistant_busy` while a run is open; the hourly limit; `api_dry_run_stop()`; `ws_proposal_store()`.
-- A contact, for an owner with the user role (3): only one filed in their contact groups, the API's rule (`pg_contact_owner_sql()`), in `ws_change_allowed()` and for bulk in `ws_bulk_match()`; out of reach and missing are refused alike. Before #1564 the drawer and the cards reached any contact.
+- Kinds before any record is read: type `user` is refused (403, `ws_proposal_closed_change()`: no API scope reads user accounts, its e-mail would come back as `from`), then each kind's read scope (`ws_proposal_scopes()`); a named record asks none (`workspace-change-scopes.md`).
+- Then `ws_message_send_check()`, or tasks:read and `ws_task_note_add_check()`; `ws_changes_input(…, true)` for the owner (refusals worded for a proposal); on a task 409 `assistant_busy` while a run is open; the hourly limit; `api_dry_run_stop()`; `ws_proposal_store()`.
+- A contact, for an owner with the user role (3): only one filed in their contact groups, the API's rule (`pg_contact_owner_sql()`), in `ws_change_allowed()` and for bulk in `ws_bulk_match()`; out of reach and missing are refused alike.
 
 ## How is the hourly limit kept?
 - `WS_CHANGES_PER_ANSWER` (10) a call; `WS_PROPOSALS_PER_HOUR` (30) per agent and person, 429 `rate_limited`.

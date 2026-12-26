@@ -44,9 +44,12 @@
  * - shop             bool, the shop is switched on (ECOMMERCE)
  * - shop_sells       bool, the shop is on and has a product on sale: the
  *                    journey asks for payments whatever the purpose
- * - tax_zone_missing, shipping_method_missing
- *                    bool, what the shop needs of the two and does not have
+ * - tax_zone_missing, shipping_method_missing, zone_missing, zones_empty,
+ *   products_no_zone
+ *                    bool, what the shop needs of them and does not have
  *                    (pg_launch_journey_taxes_shipping_missing())
+ * - zones_no_method  list of names, the shipping zones with goods on sale that
+ *                    no shipping method serves (the same function)
  * - booking_hours    bool, bookable hours are set
  * - booking_setup    bool, a bookable service exists (read once the
  *                    booking tables are there)
@@ -138,8 +141,10 @@ function pg_launch_journey_catalogue()
  * The set-up steps of a purpose, in the order it walks them. A site installed
  * with its design chosen later, while it waits for that design (fact
  * design_later), starts with "Choose your design". A site that sells is asked
- * for its taxes and shipping while a tax zone or a shipping method it needs is
- * missing, whether it never had one or its last one was deleted. Pure.
+ * for its taxes and shipping while a tax zone, a shipping zone or a shipping
+ * method it needs is missing, whether it never had one or its last one was
+ * deleted, while a product on sale has no shipping zone, and while a zone
+ * with goods on sale has no method. Pure.
  *
  * @param string $purpose
  * @param array  $facts
@@ -157,7 +162,9 @@ function pg_launch_journey_steps($purpose, $facts = array())
     $sells = is_array($facts) && !empty($facts['shop_sells']);
     $payment = $sells ? array('payment_live') : array();
     $supply = ((($purpose === 'shop') || $sells) && !empty($facts['shop'])
-        && (!empty($facts['tax_zone_missing']) || !empty($facts['shipping_method_missing']))) ? array('taxes_shipping') : array();
+        && (!empty($facts['tax_zone_missing']) || !empty($facts['shipping_method_missing'])
+            || !empty($facts['zone_missing']) || !empty($facts['products_no_zone'])
+            || !empty($facts['zones_no_method']))) ? array('taxes_shipping') : array();
 
     switch ($purpose) {
 
@@ -193,16 +200,27 @@ function pg_launch_journey_hidden_clean($hidden)
 }
 
 /**
- * Which of a tax zone and a shipping method a shop needs and does not have.
+ * Which of a tax zone, a shipping method and a shipping zone a shop needs and
+ * does not have, and whether a product on sale has no zone while others do.
  * Neither is asked of a shop whose Tax or Shipping switch is off, nor of one
  * with nothing on sale that is taxed or shipped (downloads, tickets,
  * bookings). With nothing on sale yet both are taken to be needed. Pure.
  *
  * @param array $shop tax_on, shipping_on (the shop's switches), tax_set (an
  *                    address can be taxed), method_set (a method reaches a
- *                    country), on_sale, taxable, shippable (how many products
- *                    are on sale, and how many of them are taxed and shipped)
- * @return array tax_zone_missing, shipping_method_missing
+ *                    country), zone_set (it has a shipping zone with a
+ *                    country), zone_any (it has a zone, with one or not), on_sale,
+ *                    taxable, shippable (how many products are on sale, and
+ *                    how many of them are taxed and shipped), no_zone (how
+ *                    many shipped ones on sale have no zone), zones_unserved
+ *                    (the names of the zones with goods on sale that no
+ *                    method serves)
+ * @return array tax_zone_missing, shipping_method_missing, zone_missing,
+ *               zones_empty (the zones are there and none has a country),
+ *               products_no_zone, zones_no_method (names; none while the shop
+ *               has no zone or no method at all, which is said instead),
+ *               method_protected (the method is missing because the one there
+ *               is Protected)
  */
 function pg_launch_journey_taxes_shipping_missing($shop)
 {
@@ -216,6 +234,11 @@ function pg_launch_journey_taxes_shipping_missing($shop)
     return array(
         'tax_zone_missing'        => $read('tax_on') && !$read('tax_set') && $needed('taxable'),
         'shipping_method_missing' => $read('shipping_on') && !$read('method_set') && $needed('shippable'),
+        'zone_missing'            => $read('shipping_on') && !$read('zone_set') && $needed('shippable'),
+        'zones_empty'             => $read('shipping_on') && !$read('zone_set') && $read('zone_any') && $needed('shippable'),
+        'products_no_zone'        => $read('shipping_on') && $read('zone_set') && $read('no_zone'),
+        'zones_no_method'         => ($read('shipping_on') && $read('zone_set') && $read('method_set')) ? (array) ($shop['zones_unserved'] ?? array()) : array(),
+        'method_protected'        => $read('shipping_on') && !$read('method_set') && $read('method_protected'),
     );
 }
 
@@ -454,6 +477,10 @@ function pg_launch_journey_rule($key, $facts, $purpose)
                 return pg_launch_journey_answer('todo', 'blocker', 'not_sending');
             }
 
+            if (!empty($facts['mail_automatic_php'])) {
+                return pg_launch_journey_answer('todo', 'warning', 'automatic_php');
+            }
+
             foreach (array('mail_spf', 'mail_dkim', 'mail_dmarc') as $name) {
                 if ($has($name) && ($facts[$name] !== 'ok')) {
                     return pg_launch_journey_answer('todo', 'warning', 'dns');
@@ -568,17 +595,31 @@ function pg_launch_journey_rule($key, $facts, $purpose)
             return pg_launch_journey_answer('done');
 
         // A shop may sell without either (it charges no tax, it sends by
-        // hand), so it is worth a look and never keeps the site closed.
+        // hand), so it is worth a look and never keeps the site closed. What
+        // stops an order is said before a tax that is not charged, and a zone
+        // first: a shipping method cannot be set without one.
         case 'taxes_shipping':
             if (!$has('tax_zone_missing') || !$has('shipping_method_missing')) {
                 return $unknown;
             }
 
-            if ($facts['tax_zone_missing']) {
-                return pg_launch_journey_answer('todo', 'warning', $facts['shipping_method_missing'] ? 'none' : 'no_tax_zone');
+            if (!empty($facts['zone_missing'])) {
+                return pg_launch_journey_answer('todo', 'warning', empty($facts['zones_empty']) ? 'no_zone' : 'zones_empty');
             }
 
-            return $facts['shipping_method_missing'] ? pg_launch_journey_answer('todo', 'warning', 'no_shipping_method') : pg_launch_journey_answer('done');
+            if ($facts['shipping_method_missing']) {
+                return pg_launch_journey_answer('todo', 'warning', $facts['tax_zone_missing'] ? 'none' : 'no_shipping_method');
+            }
+
+            if (!empty($facts['zones_no_method'])) {
+                return pg_launch_journey_answer('todo', 'warning', 'zones_no_method');
+            }
+
+            if (!empty($facts['products_no_zone'])) {
+                return pg_launch_journey_answer('todo', 'warning', 'products_no_zone');
+            }
+
+            return $facts['tax_zone_missing'] ? pg_launch_journey_answer('todo', 'warning', 'no_tax_zone') : pg_launch_journey_answer('done');
 
         case 'booking_hours':
             if (!$has('booking_hours')) {
@@ -986,8 +1027,8 @@ function pg_launch_journey_describe_line($problem)
 
 /**
  * Where a row's "Do it" or "Fix" goes: the step's screen, or the card that
- * clears the row's reason (the shop's switch, its Shipping card, the bookable
- * services, the KVKK notice, cookie consent). Pure.
+ * clears the row's reason (the shop's switch, its Shipping card, Create Zone,
+ * the zones, the shipping methods, the products without a zone, the bookable services, the KVKK notice, cookie consent). Pure.
  *
  * @param array $row a row of pg_launch_journey_state()
  * @return string
@@ -1004,6 +1045,23 @@ function pg_launch_journey_step_url($row)
     // and holds the switch for a shop that charges no tax or ships nothing.
     if (($row['key'] === 'taxes_shipping') && ($reason === 'no_shipping_method')) {
         return '#settings/commerce/pgset-shipping';
+    }
+
+    if (($row['key'] === 'taxes_shipping') && ($reason === 'no_zone')) {
+        return 'add_zone.php';
+    }
+
+    if (($row['key'] === 'taxes_shipping') && ($reason === 'zones_empty')) {
+        return 'view_zones.php';
+    }
+
+    // The list, where a method's zones are a field: the shop has a method.
+    if (($row['key'] === 'taxes_shipping') && ($reason === 'zones_no_method')) {
+        return 'view_shipping_methods.php';
+    }
+
+    if (($row['key'] === 'taxes_shipping') && ($reason === 'products_no_zone')) {
+        return 'view_products.php?filter=no_zone_products';
     }
 
     if (($row['key'] === 'booking_hours') && ($reason === 'not_set_up')) {
@@ -1043,6 +1101,12 @@ function pg_launch_journey_step_line($row, $facts)
 
     if (($row['key'] === 'legal') && ($row['reason'] === 'legal_later')) {
         return lang(array('string' => 'Legal pages left for later: {var:1}.', 'vars' => implode(', ', (array) $facts['legal_later'])));
+    }
+
+    if (($row['key'] === 'taxes_shipping') && ($row['reason'] === 'zones_no_method')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+
+        return lang(array('string' => 'Shipping zones without a shipping method: {var:1}', 'vars' => array(pg_zone_names_text((array) $facts['zones_no_method']))));
     }
 
     if (($row['key'] === 'mail') && ($row['reason'] === 'dns')) {
@@ -1092,6 +1156,9 @@ function pg_launch_journey_step_line($row, $facts)
         'payment_live:test_mode'           => lang('A payment way is in test mode'),
         'payment_live:mode_unknown'        => lang('The payment mode could not be read'),
         'taxes_shipping:'                  => lang('Tax zones and shipping methods are set'),
+        'taxes_shipping:no_zone'           => lang('No shipping zone yet, so nothing can be shipped'),
+        'taxes_shipping:products_no_zone'  => lang('Some products on sale have no shipping zone with a country'),
+        'taxes_shipping:zones_empty'       => lang('No shipping zone has a country yet, so nothing can be shipped'),
         'taxes_shipping:none'              => lang('No tax zone and no shipping method yet'),
         'taxes_shipping:no_tax_zone'       => lang('No tax zone covers a country yet'),
         'taxes_shipping:no_shipping_method' => lang('No shipping method reaches a country yet'),
@@ -1100,6 +1167,7 @@ function pg_launch_journey_step_line($row, $facts)
         'booking_hours:not_set_up'         => lang('Bookings are not set up'),
         'mail:'                            => lang('Mail is sent; SPF, DKIM and DMARC found'),
         'mail:not_sending'                 => lang('No way to send e-mail is set'),
+        'mail:automatic_php'               => lang('Shipping e-mails still leave by PHP mail()'),
         'legal:'                           => lang('The legal texts are in place'),
         'legal:no_personal_data_text'      => lang('No personal-data text is set'),
         'legal:no_address'                 => pg_organization_address_line('empty'),
@@ -1129,6 +1197,12 @@ function pg_launch_journey_step_line($row, $facts)
     );
 
     $code = $row['key'] . ':' . (($row['state'] === 'done') ? '' : $row['reason']);
+
+    // A shop whose one method is Protected reads why it counts as none.
+    if (!empty($facts['method_protected']) && (($code === 'taxes_shipping:none') || ($code === 'taxes_shipping:no_shipping_method'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_settings_fold.php');
+        $lines[$code] .= '. ' . pg_shipping_method_protected_text();
+    }
 
     return isset($lines[$code]) ? $lines[$code] : lang('Could not be checked');
 }

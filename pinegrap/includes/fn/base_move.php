@@ -413,7 +413,8 @@ function pg_base_move_orphan_drop()
 }
 
 /**
- * Gives up a move that converted nothing.
+ * Gives up a move that converted nothing: the record is again the one of the
+ * move before it, when there was one.
  *
  * @param string $text  the record's stored text
  * @param array  $move
@@ -421,7 +422,14 @@ function pg_base_move_orphan_drop()
  */
 function pg_base_move_give_up($text, array $move)
 {
-    if (!db_q("DELETE FROM config_text WHERE name = 'base_currency_move' AND value = ?", array($text)) || (mysqli_affected_rows(db::$con) !== 1)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+    $before = pg_base_move_past_before($move);
+
+    if ($before !== null) {
+        if (!pg_config_text_claim('base_currency_move', $text, pg_base_move_encode($before))) {
+            return false;
+        }
+    } elseif (!db_q("DELETE FROM config_text WHERE name = 'base_currency_move' AND value = ?", array($text)) || (mysqli_affected_rows(db::$con) !== 1)) {
         return false;
     }
 
@@ -554,7 +562,10 @@ function pg_base_move_start($old, $new, $rate)
         $places[$part] = $place;
     }
 
-    $move = array('places' => $places) + $opened;
+    // The record is replaced: the moves before this one go along in it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+    $earlier = pg_base_move_past_kept(pg_base_move_decode($text), $old);
+    $move = array('places' => $places) + $opened + (($earlier === array()) ? array() : array('earlier' => $earlier));
 
     if (!pg_config_text_claim('base_currency_move', $text, pg_base_move_encode($move))) {
         // Another request opened one first, or the write failed.

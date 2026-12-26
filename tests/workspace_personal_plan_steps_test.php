@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
 function test_workspace_personal_plan_steps_clean_keeps_the_order_and_drops_empty_rows()
 {

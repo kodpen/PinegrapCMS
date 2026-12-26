@@ -60,6 +60,12 @@ function db($sql)
 // Whether the upgrade has added order_items.access_from.
 $GLOBALS['preorder_run_upgraded'] = true;
 
+// No folder here was a deleted note's or conversation's.
+function pg_folders_right_refused_ids()
+{
+	return array();
+}
+
 function pg_schema_has($table, $column)
 {
 	return ($column !== 'access_from') || $GLOBALS['preorder_run_upgraded'];

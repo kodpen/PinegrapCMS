@@ -268,7 +268,8 @@ $output_figures = '
         <tbody>
             <tr><th scope="row" class="fg-secondary fw-normal">' . lang('Net') . '</th><td class="text-end">' . $money($expense['net_amount']) . '</td></tr>
             <tr><th scope="row" class="fg-secondary fw-normal">' . h(erp_tax_label('tax')) . ' ' . h(erp_percent_text((float) $expense['tax_rate'])) . '</th><td class="text-end">' . $money($expense['tax_amount'])
-                . '<div class="small fg-secondary">' . (((int) $expense['tax_deductible'] === 1) ? lang('taken back') : lang('not taken back: counts as cost')) . '</div></td></tr>
+                . '<div class="small fg-secondary">' . (((int) $expense['tax_deductible'] === 1) ? lang('taken back') : lang('not taken back: counts as cost')) . '</div>'
+                . (erp_expense_tax_only($expense) ? '<div class="small fg-secondary">' . h(erp_vat_import_label()) . '</div>' : '') . '</td></tr>
             <tr class="fw-bold"><th scope="row">' . lang('Total') . '</th><td class="text-end">' . $money($expense['total_amount']) . '</td></tr>
             ' . ($foreign ? '<tr><th scope="row" class="fg-secondary fw-normal">' . h(lang(array('string' => 'In {var:1}', 'vars' => $base))) . '</th><td class="text-end">' . h(erp_money_out((int) $expense['total_base']))
                 . '<div class="small fg-secondary">' . h(lang(array('string' => 'at {var:1}', 'vars' => erp_fx_rate_text((float) $expense['exchange_rate'])))) . '</div></td></tr>' : '') . '
@@ -365,7 +366,7 @@ if ($kept !== null) {
     $file_url = OUTPUT_PATH . (string) $kept['name'];
     $is_pdf = (strtolower((string) $kept['type']) === 'pdf');
     $output_receipt = $is_pdf
-        ? '<a class="btn btn-sm btn-outline theme-primary" href="' . h($file_url) . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>' . lang('Open the PDF') . '</a>'
+        ? '<a class="pg-button pg-button-sm pg-button-quiet" href="' . h($file_url) . '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>' . lang('Open the PDF') . '</a>'
         : '<a href="' . h($file_url) . '" target="_blank" rel="noopener"><img src="' . h($file_url) . '" alt="' . h(lang('The receipt')) . '" class="img-fluid rounded-4 border" style="max-height:28rem" /></a>';
 
     // The files it replaced stay with the expense; listed, not shown.
@@ -410,9 +411,9 @@ if ($kept !== null) {
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $id . '" />
                         <input type="hidden" name="erp_action" value="replace" />
-                        <div class="input-group input-group-sm">
-                            <input class="form-control" type="file" id="receipt_file" name="receipt_file" accept="image/jpeg,image/png,image/webp,application/pdf" required />
-                            <button type="submit" class="btn btn-outline theme-primary" data-confirm-content="' . h(lang('Take the new file in place of this one? The earlier file stays with the expense.')) . '"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>' . lang('Replace') . '</button>
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <input class="form-control form-control-sm w-auto flex-fill" type="file" id="receipt_file" name="receipt_file" accept="image/jpeg,image/png,image/webp,application/pdf" required />
+                            <button type="submit" class="pg-button pg-button-quiet" data-confirm-content="' . h(lang('Take the new file in place of this one? The earlier file stays with the expense.')) . '"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>' . lang('Replace') . '</button>
                         </div>
                         <div class="form-text">' . lang('For a blurred picture or the wrong page. The earlier file is not deleted; it stays listed with the expense.') . ' ' . h(lang(array('string' => 'Up to {var:1} MB.', 'vars' => erp_upload_mb_text(erp_upload_max_bytes(ERP_EXPENSE_FILE_MAX_BYTES))))) . '</div>
                     </form>
@@ -428,9 +429,9 @@ if ($kept !== null) {
             <input type="hidden" name="id" value="' . $id . '" />
             <input type="hidden" name="erp_action" value="attach" />
             <label for="receipt_file" class="form-label">' . lang('A picture or a PDF of the receipt') . '</label>
-            <div class="input-group input-group-sm">
-                <input class="form-control" type="file" id="receipt_file" name="receipt_file" accept="image/jpeg,image/png,image/webp,application/pdf" required />
-                <button type="submit" class="btn btn-outline theme-primary"><i class="bi bi-upload me-1" aria-hidden="true"></i>' . lang('Keep') . '</button>
+            <div class="d-flex flex-wrap align-items-center gap-3">
+                <input class="form-control form-control-sm w-auto flex-fill" type="file" id="receipt_file" name="receipt_file" accept="image/jpeg,image/png,image/webp,application/pdf" required />
+                <button type="submit" class="pg-button pg-button-quiet"><i class="bi bi-upload" aria-hidden="true"></i>' . lang('Keep') . '</button>
             </div>
             <div class="form-text">' . h(lang(array('string' => 'At most {var:1} MB. On a phone the camera can take it.', 'vars' => erp_upload_mb_text(erp_upload_max_bytes(ERP_EXPENSE_FILE_MAX_BYTES))))) . '</div>
         </form>';
@@ -486,7 +487,7 @@ if (erp_expense_recurring_ready()) {
                             <select class="form-control form-control-sm" id="repeat_method" name="repeat_method">' . $method_options((string) $recurrence['payment_method']) . '</select>
                         </div>
                         <div class="col-6 md:col-3">
-                            <button type="submit" class="btn btn-sm btn-outline theme-primary w-100"><i class="bi bi-arrow-left-right me-1" aria-hidden="true"></i>' . lang('Change') . '</button>
+                            <button type="submit" class="pg-button pg-button-sm pg-button-quiet w-100"><i class="bi bi-arrow-left-right" aria-hidden="true"></i>' . lang('Change') . '</button>
                         </div>
                         <div class="col-12 form-text mt-0">' . lang('Only the next ones change; the expenses it wrote keep their till.') . '</div>
                     </form>
@@ -514,7 +515,9 @@ if (erp_expense_recurring_ready()) {
             </form>' : '');
     }
 
-    if (!is_array($recurrence) || !empty($can_restart)) {
+    if (erp_expense_tax_only($expense) && (!is_array($recurrence) || !empty($can_restart))) {
+        $output_repeat .= '<p class="small fg-secondary mb-0">' . h(erp_expense_tax_only_repeat_refusal()) . '</p>';
+    } elseif (!is_array($recurrence) || !empty($can_restart)) {
         // Started again, the repeat goes on from where it stopped, at the
         // period it had unless another is chosen.
         $repeat_every = is_array($recurrence) ? (int) $recurrence['every_months'] : 1;
@@ -564,7 +567,7 @@ if (erp_expense_recurring_ready()) {
                     <input type="text" class="form-control form-control-sm' . ($date_invalid('repeat', 'repeat_end') ? ' is-invalid' : '') . '" id="repeat_end" name="repeat_end" data-pg-date value="' . h($sent_form('repeat') ? (string) $liveform->get_field_value('repeat_end') : '') . '" maxlength="10" autocomplete="off" />
                 </div>
                 <div class="col-12 md:col-2">
-                    <button type="submit" class="btn btn-sm btn-outline theme-primary w-100"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . lang('Make it repeat') . '</button>
+                    <button type="submit" class="pg-button pg-button-sm pg-button-quiet w-100"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('Make it repeat') . '</button>
                 </div>
                 ' . (($can_cash && ($status === 'paid')) ? '<div class="col-12">
                     <div class="form-field">
@@ -666,7 +669,7 @@ pg_page_shell([
                         <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('The receipt') . '</h2>
                         <div class="card-body">' . $output_receipt . '</div>
                     </div>
-                    ' . (($output_repeat !== '') ? '<div class="card mb-7">
+                    ' . (($output_repeat !== '') ? '<div class="card mb-7" id="erp-recurring">
                         <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Repeat') . '</h2>
                         <div class="card-body">' . $output_repeat . '</div>
                     </div>' : '') . '

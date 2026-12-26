@@ -156,6 +156,9 @@ function ws_events_catalog()
             'order.pack_short'     => array('label' => lang('An order is packed short'), 'when' => lang('When an order\'s parcel is closed with units missing'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'order.return.received' => array('label' => lang('A return arrives back'), 'when' => lang('When the goods of a return arrive back'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'order.return.refunded' => array('label' => lang('A return is refunded'), 'when' => lang('When a return is refunded'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
+            'order.proof.sent'     => array('label' => lang('A proof is sent'), 'when' => lang('When a proof is sent to the buyer'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
+            'order.proof.approved' => array('label' => lang('A proof is approved'), 'when' => lang('When a proof is approved'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
+            'order.proof.changes_requested' => array('label' => lang('Changes are asked for in a proof'), 'when' => lang('When the buyer asks for changes in a proof'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'marketplace.order.imported' => array('label' => lang('A marketplace order is imported'), 'when' => lang('When a marketplace order is imported'), 'record' => 'order', 'right' => 'ecommerce', 'filter' => ''),
             'inventory.changed'    => array('label' => lang('A product\'s stock changes'), 'when' => lang('When a product\'s stock changes'), 'record' => 'product', 'right' => 'ecommerce', 'filter' => ''),
         );
@@ -289,6 +292,13 @@ function ws_events_catalog()
         $catalog['customer.returned'] = array('label' => lang('A hot contact comes back'), 'when' => lang('When a hot contact starts a new visit'), 'record' => 'contact', 'right' => 'contacts', 'filter' => '');
     }
 
+    // The affiliate program's application and approval, about the contact
+    // (includes/fn/contacts.php); listed while the program is on.
+    if (defined('AFFILIATE_PROGRAM') && AFFILIATE_PROGRAM) {
+        $catalog['affiliate.applied'] = array('label' => lang('An affiliate applies'), 'when' => lang('When an application for the affiliate program waits for approval'), 'record' => 'contact', 'right' => 'contacts', 'filter' => '');
+        $catalog['affiliate.approved'] = array('label' => lang('An affiliate is approved'), 'when' => lang('When a contact is approved as an affiliate'), 'record' => 'contact', 'right' => 'contacts', 'filter' => '');
+    }
+
     // A satisfaction survey's answer, and a low one, about the person's
     // contact (includes/fn/feedback_followup.php); listed once the survey
     // tables exist.
@@ -321,6 +331,7 @@ function ws_events_catalog()
             'erp.edoc.received'        => array('label' => lang('An e-document is received'), 'when' => lang('When an incoming e-document is read from the provider'), 'record' => 'edoc', 'right' => 'erp', 'filter' => ''),
             'erp.quote.accepted'       => array('label' => lang('A sales quote is accepted'), 'when' => lang('When a sales quote is accepted'), 'record' => 'erp_quote', 'right' => 'erp', 'filter' => ''),
             'erp.quote.rejected'       => array('label' => lang('A sales quote is rejected'), 'when' => lang('When a sales quote is rejected'), 'record' => 'erp_quote', 'right' => 'erp', 'filter' => ''),
+            'erp.quote.change_requested' => array('label' => lang('A change of a sales quote is asked for'), 'when' => lang('When a customer asks for a change of a sales quote through its link'), 'record' => 'erp_quote', 'right' => 'erp', 'filter' => ''),
         );
     }
 
@@ -489,22 +500,6 @@ function ws_events_checks_creator($event)
     }
 
     return false;
-}
-
-/**
- * The delivery problem kinds a rule of shipment.problem and
- * shipment.problem_resolved may be narrowed to (pg_delivery_tower_kinds()).
- *
- * @return array kind => label
- */
-function ws_events_problem_kinds()
-{
-    return array(
-        'stuck'           => lang('Stuck in transit'),
-        'not_handed_over' => lang('Not handed over'),
-        'problem'         => lang('Delivery problem'),
-        'returned'        => lang('Returned'),
-    );
 }
 
 /**
@@ -931,6 +926,8 @@ function ws_events_record_of($event, $payload)
         case 'customer.created':
         case 'customer.updated':
         case 'contact_group.joined':
+        case 'affiliate.applied':
+        case 'affiliate.approved':
             return array('contact', (int) ($payload['id'] ?? 0));
 
         case 'form.submitted':
@@ -985,6 +982,16 @@ function ws_events_rule_matches($rule, $event, $payload)
 
     $payload = (array) $payload;
 
+    if (ws_events_untracked($payload) && empty($rule['untracked'])) {
+        return false;
+    }
+
+    // The flow does the e-mail profile's work, and the profile sends nothing
+    // for a shipment recorded with the e-mail kept back.
+    if (((int) ($rule['profile_id'] ?? 0) > 0) && ws_events_untold($payload)) {
+        return false;
+    }
+
     if ($rule['type'] === 'row') {
         return function_exists('ws_flow_row_rule_matches') && ws_flow_row_rule_matches($rule, $payload);
     }
@@ -1006,6 +1013,33 @@ function ws_events_rule_matches($rule, $event, $payload)
     }
 
     return true;
+}
+
+/**
+ * Is it an address marked shipped with no new tracking number, which
+ * update_order() records beside the order.shipped of a number? It starts
+ * only the rules that ask for it (untracked) and is told to nobody else: no
+ * waiting box, no leave rule, no channel. Pure.
+ *
+ * @param array $payload
+ * @return bool
+ */
+function ws_events_untracked($payload)
+{
+    return !empty(((array) $payload)['untracked']);
+}
+
+/**
+ * Is it a shipment recorded with the customer's e-mail kept back
+ * (pg_order_ship_untold())? Everybody hears it but a flow an e-mail campaign
+ * profile became. Pure.
+ *
+ * @param array $payload
+ * @return bool
+ */
+function ws_events_untold($payload)
+{
+    return !empty(((array) $payload)['untold']);
 }
 
 /**
@@ -1171,6 +1205,10 @@ function ws_events_process($limit = WS_EVENTS_BATCH)
         $payload = is_array($payload) ? $payload : array();
 
         ws_events_start((int) $row['id'], (string) $row['event'], $payload);
+
+        if (ws_events_untracked($payload)) {
+            continue;
+        }
 
         // The boxes of the flows' runs waiting for it (flow_runs.php).
         if (function_exists('ws_flow_wake')) {
@@ -1721,13 +1759,13 @@ function ws_events_fill_values($viewer, $event, $payload)
 
     switch ($type) {
         case 'order':
-            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company, billing_email_address"
+            $order = db_item("SELECT total, status, billing_first_name, billing_last_name, billing_company, billing_email_address, billing_country"
                 . (pg_order_charged_ready() ? ", charged_currency" : "") . " FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($order)) {
                 $statuses = ws_events_order_statuses();
                 $status = (($event === 'order.status_changed') && ((string) ($payload['status'] ?? '') !== '')) ? (string) $payload['status'] : (string) $order['status'];
-                $values['{{customer}}'] = ws_events_person_name($order['billing_company'], $order['billing_first_name'] . ' ' . $order['billing_last_name'], $order['billing_email_address']);
+                $values['{{customer}}'] = ws_events_person_name($order['billing_company'], pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country']), pg_privacy_shown_address($order['billing_email_address']));
                 $values['{{amount}}'] = ws_order_money_out($order, (int) $order['total']);
                 $values['{{record_status}}'] = (string) ($statuses[$status] ?? $status);
             }
@@ -2264,6 +2302,17 @@ function ws_events_js_config($viewer)
 
         if (isset($own_filters[$info['filter']])) {
             $list[$key] += $own_filters[$info['filter']];
+        }
+
+        // The start box's "Also when no tracking number is entered", with
+        // what its summary line says either way.
+        if (ws_flow_event_takes_untracked($key)) {
+            $list[$key]['untracked'] = array(
+                'label' => lang('Also when no tracking number is entered'),
+                'help'  => lang('The flow also starts when an address is marked shipped without a tracking number. Webhooks, SMS and WhatsApp messages still wait for a number.'),
+                'on'    => lang('tracked or not'),
+                'off'   => lang('only when tracked'),
+            );
         }
 
         // The contact groups, read only for someone who may wait for it.

@@ -684,7 +684,7 @@ function ws_personal_plan_steps_js_strings()
         'step_open_task'   => lang('Open the task'),
         'step_follows'     => lang("Follows the task's state"),
         'step_task_linked' => lang('The step now follows the task.'),
-        'step_progress'    => ws_js_template('{var:1} of {var:2} steps done', 2),
+        'step_progress'    => ws_js_template('{var:1} of {var:2} step{suffix:2} done', 2),
         'step_no_day'      => lang('No day'),
         'roadmap_no_repeat' => lang('A roadmap does not repeat. Remove its steps first.'),
     );

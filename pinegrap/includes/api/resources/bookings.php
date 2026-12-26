@@ -48,8 +48,8 @@ function api_booking_present($row, $services, $staff) {
 
 	};
 
-	// The deposit order and its payment (pg_booking_deposit_rows() reads
-	// the number); null before the deposit columns.
+	// The deposit order, its payment and what went back
+	// (pg_booking_deposit_rows() reads the order); null before the deposit columns.
 	$deposit = pg_booking_deposit_view($row);
 
 	return array(
@@ -60,7 +60,7 @@ function api_booking_present($row, $services, $staff) {
 		'staff_name'   => isset($staff[$staff_id]) ? $text($staff[$staff_id]['name']) : null,
 		'user_id'      => ((int)$row['user_id'] > 0) ? (int)$row['user_id'] : null,
 		'name'         => (string)$row['name'],
-		'email'        => $text($row['email']),
+		'email'        => pg_privacy_shown_address($text($row['email']), 'api') ?: null,
 		'phone'        => $text($row['phone']),
 		'notes'        => $text($row['notes']),
 		'start_at'     => api_time($row['start_at']),
@@ -71,6 +71,8 @@ function api_booking_present($row, $services, $staff) {
 		'order_id'     => ($deposit['order_id'] > 0) ? $deposit['order_id'] : null,
 		'order_number' => ($deposit['order_number'] !== '') ? $deposit['order_number'] : null,
 		'paid_at'      => ($deposit['paid_at'] > 0) ? api_time($deposit['paid_at']) : null,
+		'deposit_state'    => pg_booking_deposit_state_name($deposit),
+		'deposit_refunded' => ($deposit['order_id'] > 0) ? (int)($deposit['back']['back'] ?? 0) : null,
 		'created_at'   => api_time($row['created_at']),
 		'updated_at'   => api_time($row['updated_at']),
 	);
@@ -99,6 +101,8 @@ function api_booking_schema() {
 		'order_id'     => 'integer?',
 		'order_number' => 'string?',
 		'paid_at'      => 'datetime?',
+		'deposit_state'    => 'string?',
+		'deposit_refunded' => 'integer?',
 		'created_at'   => 'datetime?',
 		'updated_at'   => 'datetime?',
 	);

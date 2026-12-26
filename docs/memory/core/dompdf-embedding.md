@@ -14,8 +14,8 @@ description: How dompdf and its chain are embedded in includes/dompdf/: versions
 - `tests/bundled_library_php85_test.php` checks the guards, canonical casts and that write-first order; an update that breaks one fails it.
 
 ## Where may it write at runtime?
-- Everything it writes (`fontCache`, `tempDir`) goes under `data/cache/dompdf/`, NEVER into `includes/` — `includes/` is part of the integrity hash.
-- Same reason applies to any embedded library: one that writes into `includes/` at runtime shows as "tampered" every hour.
+- Everything it writes (`fontDir`, `fontCache`, `tempDir`) goes under `data/cache/dompdf/`, never into `includes/`. `pg_pdf_options()` sets all three and is the only place that makes a `Dompdf\Options`: `pdf-template-fonts.md`.
+- Why: `includes/` may be closed to PHP, and an update replaces it. The hourly integrity check does not report such a file: it compares only the files its reference names, and an extra file is not one of them (tried 2026-12-25).
 
 ## Why does erp_invoice_pdf() strip comments and put a meta first?
 - dompdf re-parses HTML with libxml and reads any text before the charset meta as Latin-1.
@@ -26,6 +26,9 @@ description: How dompdf and its chain are embedded in includes/dompdf/: versions
 - It is in every accounting PDF (`erp_invoice_pdf_prepare_html()`) and a talk's document (#17932), and in what `pg_privacy_export_pdf()` draws: the personal data export (#17978), the Privacy centre's PDF, the accessibility report, the note page of a label print.
 - A shipping label drawn as SVG goes in as base64, which the HTML pass cannot see: `pg_shipment_label_svg_pdf()` cleans the SVG itself.
 - A document kept at issue is not made again: it keeps its boxes.
+
+## What happens to a currency sign the font lacks?
+- DejaVu Sans has no Saudi riyal sign (U+20C1), manat, lari or som: each amount of an invoice began with an empty box. `pg_pdf_currency_signs()` (`includes/fn/pdf_merge.php`) writes the currency's code there (`SAR 129.00`), in every ERP paper (#20072). A paper issued before keeps its stored copy.
 
 ## What about Arabic and Hebrew letters?
 - A new `new \Dompdf\Dompdf` calls `pg_pdf_rtl_prepare($dompdf, $html)` before `loadHtml()`: `pdf-right-to-left.md`.

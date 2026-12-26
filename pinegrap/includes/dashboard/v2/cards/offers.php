@@ -43,7 +43,7 @@ function pg_dashboard_v2_offer_off($action)
 
     if ($type === 'discount shipping') {
         if ($percent >= 100) {
-            return defined('BASE_CURRENCY_SYMBOL') ? html_entity_decode((string) BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') . '0' : '0';
+            return pg_money_placed('0', defined('BASE_CURRENCY_SYMBOL') ? html_entity_decode((string) BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '');
         }
         $amount = 0;
     }

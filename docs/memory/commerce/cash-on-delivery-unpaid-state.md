@@ -5,7 +5,7 @@ module: cash_on_delivery
 ---
 
 ## What does an unpaid COD order show?
-- The order screen's payment state (`pg_order_view_states()`, `includes/fn/order_view.php`) and the printed order's status note (`print_order.php`) read one function, `pg_order_offline_unpaid_label($order, $event_on = null)` in `includes/fn/cash_on_delivery.php`: "Payment on delivery" when `pg_order_is_cod()`, else "Awaiting bank transfer"; amber on the screen.
+- The order screen's payment state (`pg_order_view_states()`, `includes/fn/order_view.php`) and the printed order's status note (`print_order.php`) read one function, `pg_order_offline_unpaid_label($order, $event_on = null)` in `includes/fn/cash_on_delivery.php`: "Payment on arrival" for a booking's deposit (`pg_order_paid_on_arrival()`), "Payment on delivery" when `pg_order_is_cod()`, else "Awaiting bank transfer"; amber on the screen.
 - The order list's "Awaiting payment" badge and the `awaiting_transfer` filter keep COD orders: payment is still awaited. The filter is called "Awaiting payment" while the event is on (`pg_order_page_list_awaiting_label()`).
 - Payment Received asks for the amount collected on delivery, not for a bank transfer (`pg_order_part_payment_question()`).
 

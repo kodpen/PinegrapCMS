@@ -5,7 +5,7 @@ module: cart_restored_shipping, checkout_next_recipient
 ---
 
 ## What stops an order the shop cannot ship?
-- `ship_tos.complete` alone: `submit_order.php` and the payment returns refuse an order with an active recipient whose `complete` is 0. They do not look at the zones or the method again, so whatever puts a line into a finished recipient has to check it and clear the flag.
+- `ship_tos.complete`: `submit_order.php` and the payment returns refuse an order with an active recipient whose `complete` is 0. Purchase Now on the order preview checks the address, day and method again first (`order-preview-shipping-asked-again.md`); the payment returns do not, so whatever puts a line into a finished recipient has to check it and clear the flag.
 
 ## What was fixed?
 - A product no method carries was ordered with another line's method: docs/memory/commerce/shipping-forced-methods.md.

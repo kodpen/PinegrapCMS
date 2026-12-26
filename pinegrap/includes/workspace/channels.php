@@ -34,13 +34,48 @@ define('WS_SIDE_UNREAD_CAP', 100);
 define('WS_UNREAD_CAPPED_CHUNK', 50);
 
 /**
+ * The ids of the open channels ws_channels_for() gives, for a caller that
+ * needs nothing else of them: no message is counted.
+ *
+ * @param array $viewer
+ * @return int[]
+ */
+function ws_channel_ids_for($viewer)
+{
+    if (!$viewer['member']) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values("SELECT c.id
+        FROM ws_channels c
+        LEFT JOIN ws_channel_members m ON m.channel_id = c.id AND m.user_id = '" . (int) $viewer['id'] . "'
+        WHERE c.archived_at = 0
+        AND (c.kind = 'public' OR m.user_id IS NOT NULL) AND c.kind NOT IN ('thread', 'mailbox', 'direct', 'assistant')"));
+}
+
+/**
+ * Reads the channel a screen draws once more and keeps its row: ws_channel()
+ * answers from it for the rest of the request. Called after the last write
+ * to the channel, as a held row is not read again.
+ *
+ * @param int $channel_id
+ */
+function ws_channel_hold($channel_id)
+{
+    $held = &ws_channel_rows_held();
+    $held = ws_channels_by_ids(array((int) $channel_id)) + $held;
+}
+
+/**
  * The channels this person can see, with their unread counts.
  *
  * With $unread_cap each channel's count stops at that number: a reader of a
  * busy team who never opened some channels has hundreds of thousands of
  * unread messages, and counting them all made the main menu's Workspace
  * list (drawn with every workspace screen) take half a second or more. The
- * list shows any count over 99 as "99+", so it asks for WS_SIDE_UNREAD_CAP.
+ * list shows any count over 99 as "99+", so it and its live look (ws_sync)
+ * ask for WS_SIDE_UNREAD_CAP, as does a caller that shows no count. The API
+ * and Today give the whole number.
  *
  * @param array $viewer
  * @param bool  $archived   the archived ones instead
@@ -222,6 +257,13 @@ function ws_channel_detail($viewer, $channel)
     $member_ids = array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
         WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY role = 'owner' DESC, joined_at"));
 
+    $summary_tokens = ws_tokens($channel['summary']);
+
+    // Everybody the channel's head names, read at once: ws_people() keeps them.
+    ws_people(array_merge($member_ids, array((int) $channel['owner_user_id'], (int) $channel['summary_updated_by']), array_column(array_filter($summary_tokens, function ($token) {
+        return $token['type'] === 'user';
+    }), 'id')));
+
     $brief['members'] = array_values(ws_people($member_ids));
     $brief['owner_id'] = (int) $channel['owner_user_id'];
     $brief['owner_name'] = ws_person_name($channel['owner_user_id']);
@@ -243,7 +285,7 @@ function ws_channel_detail($viewer, $channel)
     // "Edit discussion" draws its agents' part and its people drawer
     // "Manage" only then.
     $brief['agents_can_edit'] = function_exists('ws_channel_agents_can_edit') && ws_channel_agents_can_edit($viewer, $channel)
-        && ((int) db_value("SELECT COUNT(*) FROM ws_agents") > 0);
+        && (!empty($brief['agents']) || ((int) db_value("SELECT COUNT(*) FROM ws_agents") > 0));
     // Whether the channel has a repository link this reader may see: with
     // an agent, it gives Channel info its Activity tab (channel_activity.php).
     $brief['repository_linked'] = function_exists('ws_channel_activity_link_name') && (ws_channel_activity_link_name($viewer, $channel) !== '');
@@ -296,11 +338,12 @@ function ws_channel_detail($viewer, $channel)
 
     // The outside applications a mention here reaches, for the @ picker
     // (app_handles.php).
-    $brief['apps'] = function_exists('ws_channel_app_picker') ? ws_channel_app_picker($channel) : array();
+    $agent_rows = function_exists('ws_agent_reach_rows') ? ws_agent_reach_rows($channel) : array();
+    $brief['apps'] = function_exists('ws_channel_app_picker') ? ws_channel_app_picker($channel, $agent_rows) : array();
 
     // The agents "Ask for approval" offers beside the people
     // (approval_agents.php).
-    $brief['approval_agents'] = function_exists('ws_approval_agent_choices') ? ws_approval_agent_choices($channel) : array();
+    $brief['approval_agents'] = function_exists('ws_approval_agent_choices') ? ws_approval_agent_choices($channel, $agent_rows) : array();
 
     // A room with a guest in it (guests.php): who, where their link stands,
     // what the reader may do. The assistants are never asked there.
@@ -321,7 +364,6 @@ function ws_channel_detail($viewer, $channel)
     }
     $brief['audit'] = !$membership && ($channel['kind'] === 'private');
     $brief['summary'] = (string) $channel['summary'];
-    $summary_tokens = ws_tokens($channel['summary']);
     $summary_refs = ws_refs_resolve($viewer, $summary_tokens);
     $brief['summary_html'] = ws_render_body((string) $channel['summary'], $summary_refs);
 
@@ -1114,10 +1156,10 @@ function ws_channel_make_private($viewer, $channel)
 
     $members = (int) db_value("SELECT COUNT(*) FROM ws_channel_members WHERE channel_id = '" . (int) $channel['id'] . "'");
 
-    ws_message_system($channel['id'], lang(array(
+    ws_message_system($channel['id'], (($members === 1) ? lang(array('string' => '{var:1} made this channel private. From now on only its 1 member reads it; the rest of the team no longer sees it.', 'vars' => '<@user:' . (int) $viewer['id'] . '>')) : lang(array(
         'string' => '{var:1} made this channel private. From now on only its {var:2} members read it; the rest of the team no longer sees it.',
         'vars'   => array('<@user:' . (int) $viewer['id'] . '>', $members),
-    )));
+    ))));
 
     log_activity(lang(array('string' => 'workspace channel ({var:1}) was made private', 'vars' => $channel['name'])), (string) ($_SESSION['sessionusername'] ?? ''));
 
@@ -1439,7 +1481,7 @@ function ws_channel_audit_open($viewer, $channel)
         return array('ok' => false, 'error' => lang('Access denied.'));
     }
 
-    if (ws_channel_membership($channel['id'], $viewer['id']) || ws_audit_open($channel['id'])) {
+    if (ws_channel_membership($channel['id'], $viewer['id']) || ws_audit_open($channel['id'], $viewer)) {
         return array('ok' => true, 'error' => '');
     }
 
@@ -1489,7 +1531,7 @@ function ws_private_channels_for_audit($viewer)
             'owner'    => ws_person_name($row['owner_user_id']),
             'members'  => (int) $row['member_count'],
             'archived' => ((int) $row['archived_at'] > 0),
-            'opened'   => ws_audit_open($row['id']),
+            'opened'   => ws_audit_open($row['id'], $viewer),
             // A member of staff is in it: listed, never opened.
             'locked'   => ws_channel_has_staff($row['id']),
         );

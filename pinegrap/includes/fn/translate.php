@@ -90,9 +90,11 @@ function pg_tr_active()
     }
 
     // A language held for one part of the request (pg_tr_in_language())
-    // was checked to be served when it was taken.
+    // was checked to be served when it was taken. The source language held
+    // for an e-mail (pg_site_lang()) is no translation: its pages have no
+    // directory, and /<source>/page would be a page that is not there.
     if (pg_tr_held_language() !== '') {
-        return true;
+        return (pg_tr_held_language() !== pg_tr_source_language());
     }
 
     if ($active !== null) {
@@ -325,6 +327,11 @@ function pg_tr_effective_source_language($stored, $panel_language)
 /**
  * The site_languages rows, enabled ones by default, in display order.
  *
+ * Between the new files and the finished upgrade steps the table may not be
+ * there yet, and pg_tr_ready() does not say so: init.php gives the config keys
+ * an older row lacks null. The site has no languages then. Any other failed
+ * read, and every one after the steps have run, ends the request.
+ *
  * @param bool $enabled_only
  * @return array code => row
  */
@@ -338,7 +345,27 @@ function pg_tr_languages($enabled_only = true, $recheck = false)
 
     if (($all === null) || $recheck) {
         $all = array();
-        $rows = db_items("SELECT * FROM site_languages ORDER BY sort_order, code");
+        $sql = "SELECT * FROM site_languages ORDER BY sort_order, code";
+
+        if (function_exists('pg_schema_upgrade_pending') && pg_schema_upgrade_pending()) {
+            $rows = array();
+            $result = db_q($sql);
+
+            if ($result) {
+                while ($row = mysqli_fetch_assoc($result)) {
+                    $rows[] = $row;
+                }
+            } elseif (mysqli_errno(db::$con) === 1146) {
+                // No such table. A connection keeps its last error until the
+                // next statement, and output_error() reads one as a failed
+                // database: a missing page would lose the site's error page.
+                db_q("DO 0");
+            } else {
+                pg_db_failed();
+            }
+        } else {
+            $rows = db_items($sql);
+        }
 
         if (is_array($rows)) {
             foreach ($rows as $row) {
@@ -564,11 +591,33 @@ function pg_tr_visitor_scripts()
         'index.php', 'registration_entrance.php', 'registration_confirmation.php', 'membership_entrance.php',
         'forgot_password.php', 'set_password.php', 'change_password.php', 'mfa.php', 'device_limit.php', 'logout.php',
         'my_account.php', 'my_account_profile.php', 'account_security.php', 'email_preferences.php', 'update_address_book.php',
-        'confirm_email_address.php', 'confirm_membership.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
-        'track_shipment.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php',
+        'confirm_email_address.php', 'confirm_membership.php', 'confirm_sign_up.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
+        'open_paid_form.php',
+        'track_shipment.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php', 'proof.php',
         'remove_item_from_cart.php', 'remove_gift_card_from_order.php', 'remove_recipient.php',
         'order_history_reorder.php', 'order_history_retrieve_order.php', 'order_history_delete_order.php', 'order_invoice_print.php',
     );
+}
+
+/**
+ * The scripts that answer a visitor: the pages themselves (router.php), the
+ * ones a visitor is sent on to (pg_tr_visitor_scripts()) and the ones the
+ * forms and scripts of a page post to. What they write and read is in the
+ * page's language (pg_visitor_request()). api.php is not here: the panel
+ * calls it too, and its table of actions says which are the visitors'.
+ *
+ * @return array file names
+ */
+function pg_tr_request_scripts()
+{
+    return array_merge(pg_tr_visitor_scripts(), array(
+        'router.php', 'add_comment.php', 'add_or_remove_watcher.php', 'add_to_cart.php', 'affiliate_sign_up_form.php',
+        'affiliate_sign_up_confirmation.php', 'billing_information.php', 'booking_slots.php', 'cart_action.php', 'catalog_detail.php',
+        'convert_reward_points.php', 'course_action.php', 'custom_form.php', 'data_rows.php', 'email_a_friend.php', 'express_order.php',
+        'order_form.php', 'order_history_view_order.php', 'order_preview.php', 'order_return.php', 'reorder.php', 'reserve_calendar_event.php',
+        'retrieve_order.php', 'shipping_address_and_arrival.php', 'shipping_method.php', 'shopping_cart.php', 'stock_notify.php',
+        'submit_order.php', 'subscription_action.php', 'volunteer_certificate.php', 'wishlist.php',
+    ));
 }
 
 /**
@@ -746,14 +795,15 @@ function pg_tr_auto_update_page($page_id, $user_id = 0)
  */
 function pg_tr_saved_owner_types()
 {
-    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group', 'calendar_event', 'menu');
+    return array('product', 'product_group', 'offer', 'form', 'booking_service', 'shipping_method', 'contact_group', 'campaign_profile', 'calendar_event', 'menu');
 }
 
 /**
  * After a product, product group, offer, form, bookable service, shipping
- * method, mailing list, calendar event or an item of a menu was saved in the
- * panel, the Workspace or through the API: each language set to translate on
- * save whose engine is ready gets a job for that item's pending texts (the
+ * method, mailing list, automatic e-mail, calendar event or an item of a
+ * menu was saved in the panel, the Workspace or through the API: each
+ * language set to translate on save whose engine is ready gets a job for that
+ * item's pending texts (the
  * whole menu's for one of its items), opened the way a page save opens one
  * (pg_tr_auto_update(): only that item is read again, no engine is called
  * here, an open job of the same scope is not opened twice). A disabled product or offer, a closed service, a contact group
@@ -1228,6 +1278,21 @@ function pg_tr_locale($what)
 }
 
 /**
+ * How a language writes the figure 1234.56 ("1.234,56"): the site's own
+ * setting for it, else the list of known languages; '' for a language
+ * neither knows.
+ *
+ * @param string $code
+ * @return string
+ */
+function pg_tr_number_sample($code)
+{
+    pg_tr_load();
+
+    return pg_tr_locale_value('number', $code);
+}
+
+/**
  * The visual pages whose translated texts match a site search made on a page
  * in another language; empty in the source language.
  *
@@ -1263,7 +1328,8 @@ function pg_tr_search_catalog($query)
 
 /**
  * The search index items of the form records whose translated texts match a
- * search made on a page in another language, best first; empty in the source
+ * search made on a page in another language, best first, then of those found
+ * by a row their page shows (site_search_rows.php); empty in the source
  * language. $fence and $live are the caller's search_items conditions.
  *
  * @return array search_items rows
@@ -1276,7 +1342,11 @@ function pg_tr_search_records($query, $fence, $live)
 
     pg_tr_load();
 
-    return pg_tr_search_record_items(pg_tr_search_records_find($query), $fence, $live);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
+
+    $items = pg_tr_search_record_items(pg_tr_search_records_find($query), $fence, $live);
+
+    return array_values(array_column(array_merge($items, pg_search_rows_translated($query, $fence, $live)), null, 'url'));
 }
 
 /**

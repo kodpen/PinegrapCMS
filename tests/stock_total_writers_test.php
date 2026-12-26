@@ -145,9 +145,6 @@ function test_stock_total_writer_has_no_gap_repair()
 function test_stock_total_routed_writers_keep_their_old_write_without_locations()
 {
 	$routed = array(
-		'includes/api/outbound/orders.php' => array(
-			"pg_stock_total_write(\$product_id, 'adjust', -\$quantity, 0, 'marketplace', \$order_ref);",
-		),
 		'includes/erp/stock.php' => array(
 			"pg_stock_total_write((int) \$move['product_id'], 'adjust', \$delta, 0, 'erp', 'erp:' . (int) \$move['id']);",
 		),
@@ -221,8 +218,6 @@ function test_stock_total_source_pin_of_every_total_writer()
 		// The scan screens: the total only when pg_stock_scan() answers null.
 		'barcode_decrease_inventory.php'             => 1,
 		'barcode_increase_inventory.php'             => 1,
-		// Marketplace take: pg_stock_total_write().
-		'includes/api/outbound/orders.php'           => 1,
 		// The inventory API: pg_stock_change_from_row() with locations.
 		'includes/api/resources/inventory.php'       => 1,
 		// ERP documents and counts: pg_stock_total_write().
@@ -232,15 +227,12 @@ function test_stock_total_source_pin_of_every_total_writer()
 		'includes/explorer/handle_catalog_edit.php'  => 1,
 		// The bulk edit writes by location when the site has them.
 		'includes/explorer/handle_products_bulk.php' => 3,
-		// A bundle's cached stock (worked out from its components) and its
-		// components' take (gated by pg_stock_sale_take()).
-		'includes/fn/bundles.php'                    => 2,
-		// Completion: the total only when pg_stock_sale_take() answers null.
-		'includes/fn/order_completion.php'           => 1,
+		// A bundle's cached stock (worked out from its components).
+		'includes/fn/bundles.php'                    => 1,
 		// The import's untracked product, which has no rows.
 		'includes/fn/stock_location_screens.php'     => 1,
-		// A cancel's put-back (gated by pg_stock_total_write()) and a
-		// restore's take again (gated by pg_stock_sale_take()).
+		// A cancel's put-back (gated by pg_stock_total_write()) and the one
+		// take of every order (pg_stock_order_take(), without locations).
 		'includes/fn/stock_sales.php'                => 2,
 		// The writer itself.
 		'includes/fn/stock_locations.php'            => 3,

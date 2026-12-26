@@ -254,7 +254,7 @@ function ws_ai_tk_sees($viewer, $type, $row)
 {
     $id = (int) $row['record_id'];
 
-    if (!in_array($type, array('task_note_edit', 'task_time'), true) || ((int) $row['requested_by'] === (int) $viewer['id']) || ($id <= 0)) {
+    if (!in_array($type, array('task_note_edit', 'task_time'), true) || ws_change_asker_reads($viewer, $row) || ($id <= 0)) {
         return true;
     }
 
@@ -526,6 +526,11 @@ function ws_ai_tk_copy($viewer, $task, $title, $write = false)
     if ($checked['ok'] && !empty($body['fields'])) {
         $checked = ws_task_fields_check($made_in, $body['fields']);
         $parts['fields'] = $checked['values'] ?? array();
+    }
+
+    if ($checked['ok']) {
+        $refusal = ws_task_handover_refusal($viewer, $data + array('id' => 0, 'start_date' => null, 'due_date' => null, 'estimate_minutes' => 0, 'department_id' => 0), $data['assignees'] ?? array());
+        $checked = array('ok' => ($refusal === ''), 'error' => $refusal);
     }
 
     if (!$checked['ok'] || !$write) {

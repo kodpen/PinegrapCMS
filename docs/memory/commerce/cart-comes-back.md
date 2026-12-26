@@ -20,7 +20,7 @@ module: cart_saved
 - Removed when the session ends in this browser (`pg_session_end_clear_cache()`), when the cart page finds the cart empty, and when the cart was ordered or taken over.
 
 ## What is no saved cart?
-- `pg_cart_saved_is_cart()`: an ordered or numbered order, a counter sale (`local`), a marketplace order, and an order without `order_date` (a form's fee, a booking's deposit, a renewal being written). A quote opened with `?r=` is a cart.
+- `pg_cart_saved_is_cart()`: an ordered or numbered order, a counter sale (`local`), a marketplace order, and an order without `order_date` (a form's fee, a booking's deposit, a renewal being written). `pg_cart_started_sql()` is that rule as SQL: the open carts of the classic My Account, "Left a cart" of a contact group, Left in carts of a product and a WhatsApp key's left cart ask it, so an unfinished deposit is none (#20489). A quote opened with `?r=` is a cart.
 - Kiosks, staff who act as a customer ("log in as", ghost) and the counter's screens keep and open none.
 
 Test: `tests/cart_saved_test.php`. Related: docs/memory/commerce/cart-order-creation.md, docs/memory/commerce/header-cart-total-after-price.md, docs/memory/platform/cookie-consent-catalogue.md, docs/memory/platform/page-cache-gate.md

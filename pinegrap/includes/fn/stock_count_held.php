@@ -32,7 +32,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
  * Pure.
  *
  * @param int[] $product_ids
- * @param int   $since       unix time
+ * @param int|string $since  unix time, or the condition itself on orders and
+ *                           order_items
  * @param array $sql         ready: pg_pick_payment_ready_sql(); active:
  *                           pg_order_item_active_sql(); left:
  *                           pg_shipment_left_shop_sql('parcel')
@@ -57,7 +58,7 @@ function pg_stock_count_held_sql(array $product_ids, $since, array $sql, $line_t
             CASE WHEN " . $sql['ready'] . " THEN 0 ELSE 1 END AS paying";
     $where = "orders.status IN ('complete', 'exported')
             AND orders.type <> 'local'
-            AND orders.order_date >= " . (int) $since . $sql['active'] . "
+            AND " . (is_int($since) ? 'orders.order_date >= ' . $since : $since) . $sql['active'] . "
             AND ((" . $typed . " AND order_items.shipped_quantity < order_items.quantity)
                 OR (NOT " . $typed . " AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers AS parcel
                     WHERE parcel.order_id = order_items.order_id AND parcel.ship_to_id IN (order_items.ship_to_id, 0) AND " . $sql['left'] . ")))";
@@ -148,7 +149,7 @@ function pg_stock_count_held(array $product_ids)
         'active' => pg_order_item_active_sql(),
         'left' => pg_shipment_left_shop_sql('parcel'),
     );
-    $since = time() - PG_PICK_WAITING_DAYS * 86400;
+    $since = pg_preorder_line_recent_sql(PG_PICK_WAITING_DAYS, time());
 
     foreach (array_chunk(array_keys($held), 500) as $chunk) {
         $query = pg_stock_count_held_sql($chunk, $since, $sql, pg_schema_has('order_items', 'stock_taken'),

@@ -30,7 +30,7 @@ module: markets, markets_site, market_cart, order_currency
 
 ## What is not built yet?
 - On Account compares with base limits (`market-cart.md`).
-- The designed Catalog List, Catalog Item View and Product carousel, and the catalog RSS, print the converted price of a product with a fixed one; every other page prints the cart's price (`market-price-on-pages.md`).
+- The catalog RSS names the base price; every page prints the cart's (`market-price-on-pages.md`).
 - Product prices inside a cart page outside its lines (upsell) are base figures printed in the cart's currency.
 - A marketplace is sent the base price converted (`marketplace-ebay.md`), not a market's price.
 

@@ -24,6 +24,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * Queue one event for the applications subscribed to it.
  *
@@ -169,7 +171,7 @@ function erp_event_invoice($invoice_id, $event, $extra = array())
 function erp_event_receipt($cash_id, $event, $invoice_id = 0)
 {
     $receipt = db_item("SELECT id, doc_type, doc_date, amount, currency, amount_base, account_id,
-            cash_account_id, payment_method, description
+            cash_account_id, payment_method, description, " . erp_receipt_number_select('erp_cash_transactions') . " AS full_number
         FROM erp_cash_transactions
         WHERE id = '" . (int) $cash_id . "' AND doc_type IN ('collection', 'payment') LIMIT 1");
 
@@ -179,6 +181,7 @@ function erp_event_receipt($cash_id, $event, $invoice_id = 0)
 
     return erp_event($event, array(
         'id' => (int) $receipt['id'],
+        'number' => (string) $receipt['full_number'],
         'direction' => (string) $receipt['doc_type'],
         'date' => erp_event_date($receipt['doc_date']),
         'amount' => (int) $receipt['amount'],
@@ -264,7 +267,7 @@ function erp_event_expense($expense_id, $event)
 {
     $expense = db_item("SELECT e.id, e.expense_date, e.category_id, c.name AS category_name, e.supplier, e.supplier_tax_number,
             e.document_no, e.description, e.currency, e.net_amount, e.tax_amount, e.total_amount, e.total_base,
-            e.tax_deductible, e.due_date, e.status, e.paid_date, e.cash_account_id, e.cash_id
+            e.tax_deductible," . (erp_on_behalf_ready('erp_expenses') ? ' e.on_behalf,' : '') . " e.due_date, e.status, e.paid_date, e.cash_account_id, e.cash_id
         FROM erp_expenses e
         LEFT JOIN erp_expense_categories c ON c.id = e.category_id
         WHERE e.id = '" . (int) $expense_id . "' LIMIT 1");
@@ -288,6 +291,7 @@ function erp_event_expense($expense_id, $event)
         'total_amount' => (int) $expense['total_amount'],
         'total_base' => (int) $expense['total_base'],
         'tax_deductible' => ((int) $expense['tax_deductible'] === 1),
+        'on_behalf' => erp_on_behalf_marked($expense),
         'due_date' => erp_event_date($expense['due_date']),
         'status' => (string) $expense['status'],
         'paid_date' => erp_event_date($expense['paid_date']),
@@ -299,13 +303,13 @@ function erp_event_expense($expense_id, $event)
 /**
  * Announce a quote: written, changed, decided, signed, opened again or invoiced. A quote moves
  * no money, so it feeds the webhook queue and the audit trail only; the
- * alerts (includes/erp/alerts.php) do not answer to it. A signature through
- * the guest link rings the bell itself (erp_alert_quote_signed()).
+ * alerts (includes/erp/alerts.php) do not answer to it. What a customer does
+ * through the guest link rings the bell itself (erp_alert_quote_answered()).
  *
  * @param int    $quote_id
  * @param string $event  'erp.quote.created' | 'erp.quote.accepted' | 'erp.quote.rejected'
  *                       | 'erp.quote.cancelled' | 'erp.quote.reopened' | 'erp.quote.invoiced'
- *                       | 'erp.quote.signed' | 'erp.quote.changed'
+ *                       | 'erp.quote.signed' | 'erp.quote.changed' | 'erp.quote.change_requested'
  * @param array  $extra  Fields added to the payload (what a change replaced)
  * @return int
  */
@@ -383,8 +387,8 @@ function erp_event_purchase_order($order_id, $event)
 }
 
 /**
- * Announce a stock count that was applied: the store's stock of every product
- * on it was set to what was counted.
+ * Announce a stock count that was applied: the store's stock of the products
+ * on it was set to what was counted, moved as erp_stock_count_target() says.
  *
  * @param int $count_id
  * @param int $changed  How many products' stock it changed

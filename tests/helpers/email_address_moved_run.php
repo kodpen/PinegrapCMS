@@ -23,10 +23,14 @@ define('PATH', '/');
 define('SOFTWARE_DIRECTORY', 'pinegrap');
 
 $pg_moved_input = json_decode((string) $argv[1], true);
+$_SESSION = array();
 $pg_moved_seen = array('writes' => array(), 'audit' => array());
 
-function _pg_moved_sql($sql) { return trim((string) preg_replace('/\s+/', ' ', (string) $sql)); }
+require_once(__DIR__ . '/email_sql.php');
+
+function _pg_moved_sql($sql) { return pg_test_email_sql_plain(trim((string) preg_replace('/\s+/', ' ', (string) $sql))); }
 function e($value) { return addslashes((string) $value); }
+function escape($value) { return e($value); }
 function escape_like($value) { return str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), (string) $value); }
 
 function db_value($sql)
@@ -55,6 +59,12 @@ function pg_schema_has($table, $column = '')
 	return !in_array($table . '.' . $column, $pg_moved_input['missing'] ?? array(), true);
 }
 
+// The account that makes a visitor's change (input user), whose stored
+// address and proof the values answer.
+function pg_session_signed_in() { global $pg_moved_input; return !empty($pg_moved_input['user']); }
+function pg_session_user_id($session) { global $pg_moved_input; return $pg_moved_input['user']; }
+function pg_user_email_verified_at_column() { return true; }
+
 function db_item($sql) { return null; }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'][0], $text['string']) : $text; }
@@ -70,7 +80,23 @@ function pg_consent_log_answers(array $person, array $answers, $source)
 	$pg_moved_seen['consent'][] = array($person, $answers, $source);
 }
 
+// What staff's change tells the consent log (includes/fn/consent_staff.php).
+function pg_audit_actor() { return array('source' => 'panel'); }
+function pg_consent_log_ready() { return true; }
+function pg_consent_log_current(array $rows) { return array(); }
+function pg_consent_log_change($last, $answer) { return $answer ? 'granted' : 'refused'; }
+function pg_privacy_person_token($email) { return 'token of ' . $email; }
+
+function pg_consent_log_record(array $event)
+{
+	global $pg_moved_seen;
+	$pg_moved_seen['staff'][] = $event['status'] . ' ' . $event['source'] . ' ' . $event['contact_id'] . ' ' . $event['person_token'];
+
+	return 1;
+}
+
 function pg_booking_ready() { return pg_schema_has('bookings', 'hold_until'); }
+function pg_stock_notify_ready() { return pg_schema_has('stock_notify', 'sent_at'); }
 function pg_audit_ready() { return pg_schema_has('audit_log'); }
 
 function pg_audit_fetch_by($table, $column, $value)
@@ -98,6 +124,9 @@ function db_q($sql, $params = array())
 	return true;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
 // The Workspace's part of a contact's write, out of the module it is in.

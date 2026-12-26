@@ -149,6 +149,7 @@ if (!empty($qk_place['settings']['priority'])) {
         . '<p class="pg-field-help mt-1 mb-0" id="qk_priority_help">' . h(lang('Called first. The desk sees the reason.')) . '</p></div>';
 }
 
+$qk_promise = pg_waiting_notice_promise($qk_place['settings']['notices']);
 print $qk_shell('<div' . $qk_idle . '>' . $qk_head
     . (($qk_error !== '') ? '<div class="alert theme-danger" role="alert">' . h($qk_error) . '</div>' : '')
     . '<form method="post" action="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/queue_kiosk.php') . '">' . get_token_field()
@@ -159,5 +160,5 @@ print $qk_shell('<div' . $qk_idle . '>' . $qk_head
     . $qk_field('name', 'text', lang('Name (optional)'), $qk_values['name'], ' maxlength="100" autocomplete="off"')
     . $qk_field('phone', 'tel', lang('Phone (optional)'), $qk_values['phone'], ' maxlength="40" autocomplete="off"')
     . (empty($qk_place['settings']['notices']['email']) ? '' : $qk_field('email', 'email', lang('E-mail (optional)'), $qk_values['email'], ' maxlength="190" autocomplete="off"'))
-    . ((pg_waiting_notice_channel($qk_place['settings']['notices'], '1', '') === '') ? '' : '<p class="pg-field-help mb-5">' . h(lang('Give a phone number to get a message when your turn comes.')) . '</p>')
+    . (($qk_promise === '') ? '' : '<p class="pg-field-help mb-5">' . h($qk_promise) . '</p>')
     . '<button type="submit" name="action" value="take" class="pg-button pg-button-fill w-100">' . h(lang('Take a number')) . '</button></form></div>');

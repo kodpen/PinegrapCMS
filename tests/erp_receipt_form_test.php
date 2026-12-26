@@ -46,6 +46,22 @@ function test_erp_amount_boxes_are_filled_without_a_symbol()
 	}
 }
 
+// The boxes of the amounts to allocate are written as the site writes money,
+// and take a decimal comma or a point.
+function test_erp_receipt_allocate_boxes_follow_the_site()
+{
+	$src = erp_receipt_form_source('erp_receipt.php');
+
+	pg_assert_true((bool) preg_match('/name="allocate\[.*? value="\' \. (.*?) \. \'" \/>/', $src, $box), 'the box is found');
+	pg_assert_contains("h(erp_money_input(\$proposed, (string) \$receipt['currency']))", $box[1], 'the amount proposed takes the site separators');
+	pg_assert_contains("erp_kurus((string) \$text, (string) \$receipt['currency'])", $src, 'what is typed is read with the same currency');
+
+	foreach (array('1048,92', '1048.92', '1.048,92', '1,048.92', "1\u{00A0}048,92", "1\u{202F}048,92", erp_money_input(104892, 'TRY')) as $typed) {
+		pg_assert_same(104892, erp_kurus($typed, 'TRY'), $typed . ' is read');
+		pg_assert_same('', pg_money_thousandth_refusal('Amount', $typed, 'TRY'), $typed . ' is not refused');
+	}
+}
+
 // A cancelled invoice is named as cancelled, before "already closed".
 function test_erp_receipt_invoice_refusal_names_a_cancelled_invoice()
 {
@@ -72,7 +88,7 @@ function test_erp_receipt_cancel_words_a_payment_as_a_payment()
 	$src = erp_receipt_form_source('includes/erp/cash.php');
 	$cancel = substr($src, (int) strpos($src, 'function erp_receipt_cancel('));
 
-	pg_assert_contains("'Cancellation of payment #{var:1} dated {var:2}: {var:3}'", $cancel, 'the payment wording');
+	pg_assert_contains("'Cancellation of payment {var:1} dated {var:2}: {var:3}'", $cancel, 'the payment wording');
 	pg_assert_contains("((string) \$receipt['direction'] === 'out')", $cancel, 'chosen by the money\'s direction');
 }
 
@@ -115,4 +131,20 @@ function test_erp_receipt_money_invoice_of_a_refund()
 
 	$money = erp_receipt_money(array('exchange_rate' => 0) + $refund, $named + array('exchange_rate_date' => '2026-12-01', 'exchange_rate_source' => 'order'), false);
 	pg_assert_same(array('EUR', 1.10), array($money['currency'], $money['exchange_rate']), 'at the invoice\'s rate');
+}
+
+// Money into a card terminal is a card payment: the form no longer says
+// "Cash" until somebody notices.
+function test_erp_receipt_method_follows_the_till()
+{
+	pg_assert_same(array('cash', 'card', 'card', 'transfer', 'cash'),
+		array_map('erp_till_usual_method', array('cash', 'pos', 'credit_card', 'bank', '')));
+
+	foreach (array('cash', 'pos', 'credit_card', 'bank') as $kind) {
+		pg_assert_true(in_array(erp_till_usual_method($kind), erp_cash_payment_methods(), true), $kind);
+	}
+
+	$source = erp_receipt_form_source('add_erp_receipt.php');
+	pg_assert_contains("erp_till_usual_method(\$till['kind'])", $source, 'each till with its method');
+	pg_assert_contains('id="erp_receipt_till_methods"', $source, 'read by the script');
 }

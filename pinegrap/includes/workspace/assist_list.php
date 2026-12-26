@@ -127,7 +127,7 @@ function ws_assist_filters()
 function ws_assist_filter_label($filter)
 {
     if ((string) $filter['kind'] === 'not_looked') {
-        return lang(array('string' => 'Not looked at for {var:1} days', 'vars' => (int) $filter['days']));
+        return lang(array('string' => 'Not looked at for {var:1} day{suffix:1}', 'vars' => (int) $filter['days'], 'suffix' => ((int) $filter['days'] === 1) ? '' : 's'));
     }
 
     if ((string) $filter['kind'] === 'asked') {

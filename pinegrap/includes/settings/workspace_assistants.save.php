@@ -13,8 +13,8 @@
  * button that asked for the save: Claude's (ws_claude_test,
  * ws_claude_key_create, ws_claude_key_reset), Pinegrap AI's (ws_ai_test,
  * ws_ai_key_create), either's "Give the permission" (ws_claude_design_give,
- * ws_ai_design_give), an agent's (ws_agent_delete,
- * ws_agent_test), a request row's (ws_agent_request_cancel, _retry,
+ * ws_ai_design_give), an agent's (ws_agent_delete),
+ * a request row's (ws_agent_request_cancel, _retry,
  * _knock, value the request's id) or the MCP servers card's (ws_mcp_save,
  * ws_mcp_tools, ws_mcp_refresh, ... read by ws_mcp_settings_pressed()).
  *
@@ -22,7 +22,7 @@
  * pg_settings_apply(), after the token check and after post_value() is
  * defined. The checks and the writes are the ones Workspace Settings uses
  * (ws_claude_settings_save(), ws_claude_settings_post(),
- * ws_bulk_settings_save(), ws_agents_settings_check() and _write(),
+ * ws_agents_settings_check() and _write(),
  * ws_agents_settings_act(), ws_agent_activity_post(), ws_ai_settings_check()
  * and _write(), ws_ai_settings_post(), ws_voice_settings_check() and
  * _write(), ws_mcp_settings_post()), so a form still open
@@ -89,18 +89,6 @@ if ($ws_admin && ws_claude_schema_ready() && (post_value('ws_digest_card') !== n
     // switched it on (digest_ai.php).
     $ws_digest['digest']['by'] = ws_digest_by($ws_digest['digest'], $ws_digest_stored, (int) $ws_viewer['id']);
     $ws_digest = ws_digest_changed($ws_digest['digest'], $ws_digest_stored) ? $ws_digest['digest'] : null;
-}
-
-// The bulk delete switch: the hidden ws_bulk_card says the card was posted,
-// as an unticked box is not.
-$ws_bulk = null;
-
-if ($ws_admin && ws_bulk_ready() && (post_value('ws_bulk_card') !== null)) {
-    $ws_bulk = !empty($_POST['ws_bulk_delete']);
-
-    if ($ws_bulk === ws_bulk_delete_allowed()) {
-        $ws_bulk = null;
-    }
 }
 
 // The largest context a person may set (Use by person): the hidden
@@ -190,10 +178,6 @@ if ($ws_claude !== null) {
     log_activity(lang('the Claude connection of the workspace was changed'), (string) ($_SESSION['sessionusername'] ?? ''));
 }
 
-if ($ws_bulk !== null) {
-    ws_bulk_settings_save($ws_bulk);
-}
-
 if (($ws_cap !== null) && !ws_assistant_use_cap_save($ws_cap)) {
     $liveform->add_warning(lang('The largest context could not be saved.'));
 }
@@ -254,13 +238,11 @@ if ($ws_admin && (post_value('ws_assist_stop_all') !== null) && function_exists(
     $liveform->add_notice(($ws_count > 0) ? lang(array('string' => '{var:1} assistant jobs were stopped. What was done stays.', 'vars' => $ws_count)) : lang('No assistant job was working.'));
 }
 
-// An agent's Delete or Try, and a request row's buttons.
-foreach (array('agent_delete', 'agent_test') as $ws_action) {
-    $ws_value = post_value('ws_' . $ws_action);
+// An agent's Delete, and a request row's buttons.
+$ws_value = post_value('ws_agent_delete');
 
-    if (($ws_value !== null) && is_scalar($ws_value)) {
-        ws_agents_settings_act($ws_viewer, $ws_action, (int) $ws_value, $liveform, $ws_warn);
-    }
+if (($ws_value !== null) && is_scalar($ws_value)) {
+    ws_agents_settings_act($ws_viewer, 'agent_delete', (int) $ws_value, $liveform, $ws_warn);
 }
 
 foreach (array('agent_request_cancel', 'agent_request_retry', 'agent_request_knock') as $ws_action) {

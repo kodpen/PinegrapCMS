@@ -1081,28 +1081,38 @@ function api_openapi_objects()
         'ProductUpdated' => 'api_product_updated_schema',
         'ProductBundle' => 'api_product_bundle_schema',
         'ProductGroup' => 'api_product_group_schema',
+        'ProductGroupUpdated' => 'api_product_group_updated_schema',
         'Order'        => 'api_order_schema',
         'OrderBooking' => 'api_order_booking_schema',
         'LocalSale'    => 'api_local_sale_schema',
         'LocalSaleInvoice' => 'api_local_sale_invoice_schema',
         'LocalSaleReceipt' => 'api_local_sale_receipt_schema',
+        'LocalSaleAccount' => 'api_local_sale_account_schema',
         'OrderItemFile' => 'api_order_item_file_schema',
         'OrderShipment' => 'api_order_shipment_schema',
+        'OrderAnswers' => 'api_order_answers_schema',
         'OrderPayment' => 'api_order_payment_schema',
         'OrderPaymentPart' => 'api_order_payment_part_schema',
         'OrderPaymentUndo' => 'api_order_payment_undo_schema',
         'OrderRefund'  => 'api_order_refund_schema',
         'OrderRefundOwed' => 'api_order_refund_owed_schema',
         'OrderRefundCredit' => 'api_order_refund_credit_schema',
+        'OrderRefundService' => 'api_order_refund_service_schema',
         'OrderShipmentLabel' => 'api_order_label_schema',
         'OrderDocument' => 'api_order_document_schema',
         'OrderReturn'  => 'api_order_return_schema',
         'OrderReturnRefund' => 'api_order_return_refund_schema',
         'OrderReturnWithdrawal' => 'api_order_return_withdrawal_schema',
+        'OrderProof'   => 'api_order_proof_schema',
+        'OrderProofFile' => 'api_order_proof_file_schema',
+        'OrderProofLine' => 'api_order_proof_line_schema',
+        'OrderProofState' => 'api_order_proof_state_schema',
+        'OrderProofWritten' => 'api_order_proof_written_schema',
         'CartQuote'    => 'api_cart_quote_schema',
         'CartQuoteLine' => 'api_cart_quote_line_schema',
         'Customer'     => 'api_customer_schema',
         'CustomerAffiliate' => 'api_customer_affiliate_schema',
+        'CustomerTaxExemption' => 'api_customer_exemption_schema',
         'Page'         => 'api_page_schema',
         'Folder'       => 'api_folder_schema',
         'Menu'         => 'api_menu_schema',
@@ -1115,6 +1125,7 @@ function api_openapi_objects()
         'Booking'      => 'api_booking_schema',
         'BookingSlot'  => 'api_booking_slot_schema',
         'StoreShippingMethod' => 'api_store_shipping_method_schema',
+        'StoreShippingMethodUpdated' => 'api_store_shipping_method_updated_schema',
         'StoreZone'    => 'api_store_zone_schema',
         'StoreTaxZone' => 'api_store_tax_zone_schema',
         'StoreState'   => 'api_store_state_schema',
@@ -1146,6 +1157,7 @@ function api_openapi_objects()
         'AuditLogEntry' => 'api_audit_log_schema',
         'DeletedRecord' => 'api_changes_deleted_schema',
         'Campaign'     => 'api_campaign_schema',
+        'CampaignUnfilledField' => 'api_campaign_unfilled_field_schema',
         'CampaignRecipient' => 'api_campaign_recipient_schema',
         'CampaignProfile' => 'api_campaign_profile_schema',
         'ContactGroup' => 'api_contact_group_schema',
@@ -1153,6 +1165,7 @@ function api_openapi_objects()
         'KeyCode'      => 'api_key_code_schema',
         'ProductAttribute' => 'api_product_attribute_schema',
         'ProductAttributeOption' => 'api_product_attribute_option_schema',
+        'ProductAttributeOptionNotChosen' => 'api_product_attribute_option_not_chosen_schema',
         'File'         => 'api_file_schema',
         'Offer'        => 'api_offer_schema',
         'Webhook'      => 'api_webhook_schema',
@@ -1168,12 +1181,17 @@ function api_openapi_objects()
         'WishlistItem'      => 'api_wishlist_item_schema',
         'Consent'           => 'api_consent_schema',
         'Subscription'      => 'api_subscription_schema',
+        'SubscriptionAddress' => 'api_subscription_address_schema',
+        'SubscriptionAddressChoice' => 'api_subscription_address_choice_schema',
+        'SubscriptionAddressChange' => 'api_subscription_address_change_schema',
         'CustomerCredit'    => 'api_customer_credit_schema',
         'StoreCreditCard'   => 'api_store_credit_card_schema',
         'User'              => 'api_user_schema',
         'UserCreated'       => 'api_user_created_schema',
+        'UserUpdated'       => 'api_user_updated_schema',
         'UserPermissions'   => 'api_user_permissions_schema',
         'UserTwoStep'       => 'api_user_two_step_schema',
+        'UserTable'         => 'api_user_table_schema',
         'ProductMarketplace' => 'api_product_marketplace_schema',
         'MarketplaceRepricing' => 'api_marketplace_repricing_schema',
         'MarketplaceRepricingChange' => 'api_marketplace_repricing_change_schema',
@@ -1190,6 +1208,7 @@ function api_openapi_objects()
         'FormField'      => 'api_form_field_schema',
         'FormHtmlAllowed' => 'api_form_html_allowed_schema',
         'FormFieldKindTarget' => 'api_form_field_kind_target_schema',
+        'FormFieldNotBefore' => 'api_form_field_not_before_schema',
         'FormFieldUpload' => 'api_form_field_upload_schema',
         'FormSubmission' => 'api_form_submission_schema',
         'FormRecordView' => 'api_form_record_view_schema',
@@ -1225,6 +1244,8 @@ function api_openapi_objects()
         'OrderPackLine'  => 'api_order_pack_line_schema',
         'OrderPackMissing' => 'api_order_pack_missing_schema',
         'ProductShelf'   => 'api_product_shelf_schema',
+        'ProductSaleSettings' => 'api_product_sale_schema',
+        'ProductFormValue' => 'api_product_form_value_schema',
         'QueuePlace'     => 'api_queue_place_schema',
         'QueueTicket'    => 'api_queue_ticket_schema',
         'QueueTicketJoined' => 'api_queue_ticket_joined_schema',
@@ -1266,11 +1287,22 @@ function api_openapi_objects()
         'DesignPrototypeComment' => 'api_design_prototype_comment_schema',
         'AuthSession'    => 'api_auth_session_schema',
         'StorefrontSession' => 'api_storefront_session_schema',
+        'StorefrontCustomer' => 'api_storefront_customer_schema',
+        'StorefrontOrderListItem' => 'api_storefront_order_list_schema',
+        'StorefrontOrder' => 'api_storefront_order_schema',
+        'StorefrontWithdrawal' => 'api_storefront_withdrawal_schema',
+        'StorefrontReturnOptions' => 'api_storefront_return_options_schema',
+        'StorefrontReturn' => 'api_storefront_return_schema',
+        'StorefrontOrderProof' => 'api_storefront_order_proof_schema',
+        'StorefrontProof' => 'api_storefront_proof_schema',
+        'StorefrontProofFile' => 'api_storefront_proof_file_schema',
+        'StorefrontAddress' => 'api_storefront_address_schema',
         'Me'             => 'api_auth_me_schema',
         'Device'         => 'api_device_schema',
         'Notification'   => 'api_notification_schema',
         'Calendar'           => 'api_calendar_schema',
         'CalendarEvent'      => 'api_calendar_event_schema',
+        'CalendarReservedTold' => 'api_calendar_reserved_told_schema',
         'CalendarRecurrence' => 'api_calendar_recurrence_schema',
         'CalendarLocation'   => 'api_calendar_location_schema',
         'CalendarReservation' => 'api_calendar_reservation_schema',
@@ -1295,12 +1327,12 @@ function api_openapi_objects()
 /**
  * Loads the files the API's own objects are declared in.
  *
- * The declarations sit beside the presenters, in the resource files the API
- * entry loads for its handlers. The panel builds the same document for its
- * download link without loading the handlers, and a declaration that is not
- * loaded is skipped by api_openapi_components() - every reference to it would
- * then point at nothing and the document would be refused by the tools it is
- * made for. Loading them is enough: those files only declare functions.
+ * The declarations sit beside the presenters, in the resource files, of which
+ * a call loads only those of its own route (route_files.php) and the panel,
+ * which builds the same document for its download link, none. A declaration
+ * that is not loaded is skipped by api_openapi_components() - every reference
+ * to it would then point at nothing and the document would be refused by the
+ * tools it is made for. Loading them is enough: those files only declare functions.
  */
 function api_openapi_load_declarations()
 {
@@ -1482,6 +1514,8 @@ function api_openapi_responses($route) {
 					'message'    => array('type' => 'string'),
 					'field'      => array('type' => 'string'),
 					'request_id' => array('type' => 'string'),
+					'limit'      => array('type' => 'integer', 'description' => 'On some quota_exceeded: the day\'s number.'),
+					'resets_at'  => array('type' => 'string', 'format' => 'date-time', 'description' => 'On some quota_exceeded: when the number starts again, in UTC.'),
 					'hint'       => array('type' => 'string', 'description' => 'On some codes: what to do next, one sentence in English.'),
 					'guide'      => array('type' => 'string', 'description' => 'With hint: the section of GET /guide that explains it, as topic#section.'),
 					'errors'     => array(
@@ -1641,6 +1675,17 @@ function api_openapi_responses($route) {
 	foreach (isset($route['also_answers']) ? $route['also_answers'] : array() as $code => $text) {
 
 		$responses[(string)$code] = array('description' => $text, 'content' => $error_content);
+
+	}
+
+	// A success of another shape, with what it means:
+	// 'also_succeeds' => array('202' => array('description' => text, 'returns' => shape)).
+	foreach (isset($route['also_succeeds']) ? $route['also_succeeds'] : array() as $code => $answer) {
+
+		$responses[(string)$code] = array(
+			'description' => $answer['description'],
+			'content'     => array('application/json' => array('schema' => api_openapi_type_spec($answer['returns'])))
+		);
 
 	}
 

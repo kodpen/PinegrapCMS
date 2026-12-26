@@ -1,10 +1,10 @@
 <?php
 /**
- * PineGrap - Enterprise Website Platform
+ * Pinegrap - Enterprise Website Platform
  *
  * Originally developed as LiveSite by Camelback Web Architects.
- * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name PineGrap.
- * The final LiveSite update (2019) has been integrated into PineGrap.
+ * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name Pinegrap.
+ * The final LiveSite update (2019) has been integrated into Pinegrap.
  * LiveSite remains available as a separate downloadable legacy version.
  *
  * @author      Camelback Web Architects
@@ -17,17 +17,11 @@
  */
 
 include('init.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_list.php');
 $user = validate_user();
 validate_area_access($user, 'manager');
 
 include_once('liveform.class.php');
-
-// The Recycle Bin and the short link helpers live with the File Manager;
-// the screen's form code checks and saves a quick edit.
-require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/short_link_list_edit.php');
 
 $quick_edit = pg_short_link_quick_edit_columns(pg_short_link_quick_choices(), pg_short_link_redirects_ready(), pg_short_link_name_max(), pg_short_link_url_max(), !pg_shop_off());
 
@@ -45,32 +39,13 @@ if (pg_list_edit_requested()) {
 
 $liveform = new liveform('view_short_links');
 
-// The columns this list sorts by, in the order the table shows them.
 // pg_list_state() keeps the choice in the session as a code, so it survives
 // a language change, and falls back to the default for anything else.
-$sort_columns = array(
-    'name'             => lang('Name'),
-    'destination_type' => lang('Destination Type'),
-    'created'          => lang('Created'),
-    'last_modified'    => lang('Last Modified'),
-);
-
-$sort_default = array('sort' => 'last_modified', 'order' => 'desc');
+$sort_columns = pg_short_link_list_sort_columns();
+$sort_default = pg_short_link_list_sort_default();
 
 $list_state = pg_list_state('view_short_links', $sort_columns, $sort_default);
 $sort_levels = $list_state['sorts'];
-
-// The name each destination type is shown under; the column sorts by it.
-$destination_type_names = pg_short_link_list_type_names();
-
-// What each sort code orders by. Only codes pg_list_state() let through
-// reach pg_list_order_by(), and it writes nothing but these.
-$order_by = pg_list_order_by($sort_levels, array(
-    'name'             => 'short_links.name',
-    'destination_type' => pg_list_label_order('short_links.destination_type', $destination_type_names),
-    'created'          => 'short_links.created_timestamp',
-    'last_modified'    => 'short_links.last_modified_timestamp',
-));
 
 // The named links as a CSV file (from,to,code,note,mode,expiry), the form
 // import_short_links.php reads back. Links in the Recycle Bin are left out:
@@ -91,23 +66,15 @@ if (($_GET['export'] ?? '') === 'csv') {
     exit();
 }
 
-// Every link is printed: the list table driver sorts and searches them in
-// the browser (browser mode) and keeps a heading's sort in the session.
-$short_links = db_items(pg_short_link_list_sql() . " ORDER BY " . $order_by);
+// The list table driver prints the first rows; the next ones, a search and a
+// sort come from its list_table_rows action (includes/panel/lists.php), which
+// reads the links through the same source.
+$list_source = pg_short_link_list_source($user, array(), $quick_edit);
+$list_page = ($list_source === null) ? false : pg_list_table_page($list_source, array(), null);
 
-$list_rows = array();
-
-foreach ((array) $short_links as $short_link) {
-    $list_rows[] = array('id' => $short_link['id'], 'cells' => pg_short_link_list_cells($short_link, $quick_edit));
+if ($list_page === false) {
+    output_error(lang('Query failed.'));
 }
-
-$list = pg_list_table_printed(array(
-    'list' => 'view_short_links',
-    'columns' => pg_short_link_list_columns(pg_short_link_redirects_ready(), true),
-    'levels' => $sort_levels,
-    'rows' => $list_rows,
-    'edit' => array('url' => 'view_short_links.php', 'columns' => $quick_edit),
-));
 
 print
 pg_page_shell(
@@ -139,7 +106,7 @@ pg_page_shell(
                     <a class="btn btn-text theme-secondary" href="view_not_found_log.php">' . h(lang('404 Log')) . '</a>
                 </div>' : ''),
             )) . '
-            ' . pg_list_table_html($list['source'], $list['page'], lang('Short Links')) . '
+            ' . pg_list_table_html($list_source, $list_page, lang('Short Links')) . '
         </div>
     </div>
 </main>

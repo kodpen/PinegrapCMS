@@ -73,6 +73,148 @@ function pg_explorer_short_link_name_taken($name, $short_link_id)
     return lang('The name that you entered is already in use, so please enter a different name.');
 }
 
+/**
+ * The rows of a long listing by column, for the screen that asks with
+ * rows_packed and puts them together again (unpackRows() in
+ * view_folders.php). A name of a column is sent once, and a column is one of:
+ *
+ *   {"all": value}                every row holds it
+ *   {"each": [values]}            one value a row
+ *   {"set": [values], "at": [n]}  few values, and which of them each row holds
+ *   {"set": …, "at": …, "of": []} as before, a value being the texts around
+ *                                 the row's own columns named in "of", or a
+ *                                 whole text where they are not in it
+ *
+ * Nothing is lost or changed: the types and the order of the columns stay.
+ * Rows that do not all hold the same columns are sent as they are. Pure.
+ *
+ * @param array $rows
+ * @return array the rows, or array('count' => int, 'columns' => name => column)
+ */
+function pg_explorer_rows_packed(array $rows)
+{
+    $rows = array_values($rows);
+    $count = count($rows);
+
+    if ($count < 2) {
+        return $rows;
+    }
+
+    $names = array_keys($rows[0]);
+
+    foreach ($rows as $row) {
+        if (array_keys($row) !== $names) {
+            return $rows;
+        }
+    }
+
+    $columns = array();
+
+    foreach ($names as $name) {
+        $columns[$name] = pg_explorer_rows_column(array_column($rows, $name), $rows, $name);
+    }
+
+    return array('count' => $count, 'columns' => $columns);
+}
+
+// One column of pg_explorer_rows_packed(). $values are the rows' values of
+// the column $name.
+function pg_explorer_rows_column($values, $rows, $name)
+{
+    $first = $values[0];
+    $alike = true;
+
+    foreach ($values as $value) {
+        if ($value !== $first) {
+            $alike = false;
+            break;
+        }
+    }
+
+    if ($alike) {
+        return array('all' => $first);
+    }
+
+    // A number is as short as its place in a list of numbers.
+    if (is_int($first)) {
+        return array('each' => $values);
+    }
+
+    $column = pg_explorer_rows_column_set($values);
+    $made_of = array('url' => array('name'), 'edit_url' => array('id'), 'modified' => array('timestamp', 'modified_exact'));
+
+    if (($column === null) && isset($made_of[$name])) {
+        foreach ($values as $index => $value) {
+            $around[] = pg_explorer_rows_text_around($value, $rows[$index], $made_of[$name]);
+        }
+
+        $column = pg_explorer_rows_column_set($around);
+
+        if ($column !== null) {
+            $column['of'] = $made_of[$name];
+        }
+    }
+
+    return ($column === null) ? array('each' => $values) : $column;
+}
+
+// The texts before, between and after a row's own columns $of in a value made
+// of them, or the value itself where they are not all in it. The timestamp
+// stands in it as the datetime of a <time> element.
+function pg_explorer_rows_text_around($value, $row, $of)
+{
+    $texts = array();
+    $rest = $value;
+
+    foreach ($of as $name) {
+        $own = (string) ($row[$name] ?? '');
+
+        if (($name === 'timestamp') && ($own !== '')) {
+            $own = gmdate('Y-m-d\TH:i:s\Z', (int) $own);
+        }
+
+        $at = (is_string($rest) && ($own !== '')) ? strpos($rest, $own) : false;
+
+        if ($at === false) {
+            return $value;
+        }
+
+        $texts[] = substr($rest, 0, $at);
+        $rest = substr($rest, $at + strlen($own));
+    }
+
+    $texts[] = $rest;
+
+    return $texts;
+}
+
+// The values of a column as the different ones and the place of each row's
+// among them; null when more than half of them are different.
+function pg_explorer_rows_column_set($values)
+{
+    $most = count($values) / 2;
+    $places = array();
+    $set = array();
+    $at = array();
+
+    foreach ($values as $value) {
+        $key = is_string($value) ? ('s' . $value) : serialize($value);
+
+        if (!isset($places[$key])) {
+            if (count($set) >= $most) {
+                return null;
+            }
+
+            $places[$key] = count($set);
+            $set[] = $value;
+        }
+
+        $at[] = $places[$key];
+    }
+
+    return array('set' => $set, 'at' => $at);
+}
+
 // ── Short links: the names that stand for something else ─────────
 function pg_explorer_handle_short_links_list($type, $request, $user)
 {
@@ -91,6 +233,9 @@ function pg_explorer_handle_short_links_list($type, $request, $user)
     foreach (pg_short_link_visible_rows($user, false) as $short_link_row) {
         $short_link_files[] = pg_short_link_item($short_link_row);
     }
+
+    // Asked for by the screen that puts the values back.
+    $short_link_rows = empty($request['rows_packed']) ? $short_link_files : pg_explorer_rows_packed($short_link_files);
 
     // A binned short link is in the Recycle Bin with the folders, the
     // pages and the files, so the button on this screen carries the
@@ -117,7 +262,7 @@ function pg_explorer_handle_short_links_list($type, $request, $user)
             'show_product_images' => (bool) ECOMMERCE_SHOW_PRODUCT_IMAGES),
         'recycle' => $short_link_recycle,
         'folders' => array(),
-        'files' => $short_link_files,
+        'files' => $short_link_rows,
         'total' => count($short_link_files)));
 }
 

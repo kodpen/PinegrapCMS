@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 validate_token_field();
 
@@ -55,13 +56,19 @@ $query =
     WHERE page_id = ?";
 $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
 
-// if the page was not found, then log activity and output error
-if (mysqli_num_rows($result) == 0) {
-    log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event because page does not exist')), $_SESSION['sessionusername'] ?? '');
-    output_error(lang('You do not have access to reserve this calendar event because the page does not exist.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
-}
-
 $row = mysqli_fetch_assoc($result);
+
+// A page the visitor may not open is answered as one that does not exist. One
+// that opens to whoever signs in, or goes on as a guest, is asked for below.
+if (!$row || (pg_page_for_visitor($page_id, '', true) === null)) {
+    if ($row) {
+        log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event ({var:1}) for page ({var:2}) because visitor does not have view access to page', 'vars' => array('#' . (int) $calendar_event_id, $row['page_name']))), $_SESSION['sessionusername'] ?? '');
+    } else {
+        log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event because page does not exist')), $_SESSION['sessionusername'] ?? '');
+    }
+
+    pg_page_not_found();
+}
 
 $page_name = $row['page_name'];
 $folder_id = $row['folder_id'];
@@ -77,7 +84,7 @@ $widget_page = ($page_type != 'calendar event view')
 // if the page type is not calendar event view, then log activity and output error
 if (($page_type != 'calendar event view') && !$widget_page) {
     log_activity(pg_log_lang(array('string' => 'access denied to reserve calendar event for page ({var:1}) because page is not a calendar event view', 'vars' => $page_name)), $_SESSION['sessionusername'] ?? '');
-    output_error(lang('You do not have access to reserve this calendar event because the page is not a calendar event view.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    pg_page_not_found();
 }
 
 // An event that does not exist (or none given) stops at the check below, as
@@ -181,6 +188,16 @@ if (check_view_access($folder_id) == false) {
     output_error(lang('You do not have access to reserve this calendar event.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
+// The sale of the date closed before its start: neither a reservation nor a
+// waiting list request is taken.
+if (!empty($calendar_event['sale_closed'])) {
+    $liveform->mark_error('', h(pg_event_sale_closed_text()));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('send_to')));
+    exit();
+}
+
 // The waiting list of a full date ("Tell me when a place frees"): the
 // address is kept as a back-in-stock request is, and the visitor goes back
 // to the page with the answer. Nothing is added to the cart.
@@ -206,14 +223,11 @@ if ((string) $liveform->get_field_value('waiting_list') === '1') {
     exit();
 }
 
-// if reservations are limited and there are no remaining spots for this calendar event,
+// if no spot is left for a ticket of this calendar event (pg_event_date_full()),
 // or if inventory is enabled for product and the inventory quantity is 0 and this product is not allowed to be backordered
 // then add error and forward visitor back to previous screen
 if (
-    (
-        ($calendar_event['limit_reservations'] == 1)
-        && ($calendar_event['number_of_remaining_spots'] == 0)
-    )
+    pg_event_date_full($calendar_event)
     ||
     (
         ($calendar_event['inventory'] == 1)

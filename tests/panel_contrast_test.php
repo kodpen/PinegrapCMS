@@ -74,7 +74,7 @@ function test_panel_contrast_workspace_nav_icons()
 	$css = pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	// Each place's row (Today, More's rows) has its own tone.
-	preg_match_all('/^\.ws-channel-link\[data-ws-nav="([a-z_]+)"\] > \.bi \{ color: (#[0-9a-f]{6}); \}/m', $css, $icons, PREG_SET_ORDER);
+	preg_match_all('/^\.ws-channel-link\[data-ws-nav="([a-z_]+)"\] > \.bi \{ color: light-dark\((#[0-9a-f]{6}), #[0-9a-f]{6}\); \}/m', $css, $icons, PREG_SET_ORDER);
 
 	pg_assert_true(count($icons) > 8, 'the sidebar icon tones are found');
 

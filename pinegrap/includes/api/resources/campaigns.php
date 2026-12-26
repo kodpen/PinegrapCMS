@@ -108,7 +108,7 @@ function api_campaign_recipient_counts($ids) {
 
 	foreach ($ids as $id) {
 
-		$counts[(int)$id] = array('total' => 0, 'sent' => 0, 'failed' => 0, 'pending' => 0);
+		$counts[(int)$id] = array('total' => 0, 'sent' => 0, 'failed' => 0, 'pending' => 0, 'estimate' => false);
 
 	}
 
@@ -128,7 +128,24 @@ function api_campaign_recipient_counts($ids) {
 		WHERE email_campaign_id IN (" . implode(',', array_map('intval', array_keys($counts))) . ")
 		GROUP BY email_campaign_id") as $row) {
 
-		$counts[(int)$row['email_campaign_id']] = api_campaign_counts_from_row($row);
+		$counts[(int)$row['email_campaign_id']] = api_campaign_counts_from_row($row) + array('estimate' => false);
+
+	}
+
+	// Picked when the send starts (a group filled by rules): today's count.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
+
+	foreach (pg_email_campaign_pick_waiting_ids(array_keys($counts)) as $id) {
+
+		$estimate = pg_email_campaign_pick_estimate($id);
+
+		$counts[$id]['estimate'] = true;
+
+		if ($estimate !== null) {
+
+			$counts[$id]['total'] = $counts[$id]['pending'] = $estimate;
+
+		}
 
 	}
 
@@ -138,13 +155,20 @@ function api_campaign_recipient_counts($ids) {
 
 function api_campaign_present($row, $recipients) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+
 	$automatic = ((string)$row['type'] === 'automatic');
+	$held = pg_email_campaign_held_reason($row['id'], $row['status']);
 
 	return array(
 		'id'              => (int)$row['id'],
 		'subject'         => (string)$row['subject'],
 		// ready (waiting for its time, or sending), paused, cancelled or complete.
 		'status'          => (string)$row['status'],
+		// Why a paused campaign is on hold: the account of the person who
+		// scheduled it is deleted or disabled, or has no_right to send it.
+		// null for one a person paused.
+		'held_reason'     => ($held !== '') ? $held : null,
 		// Whether a ready campaign goes out by itself on this site; false: it
 		// waits for Send Campaign on its screen.
 		'sends_by_itself' => email_campaign_job_enabled(),
@@ -182,6 +206,7 @@ function api_campaign_schema() {
 		'id'               => 'integer',
 		'subject'          => 'string',
 		'status'           => 'string',
+		'held_reason'      => 'string?',
 		'sends_by_itself'  => 'boolean',
 		'type'             => 'string',
 		'purpose'          => 'string',
@@ -198,7 +223,7 @@ function api_campaign_schema() {
 		'action'           => 'string?',
 		'action_item_id'   => 'integer?',
 		'order_id'         => 'integer?',
-		'recipients'       => array('total' => 'integer', 'sent' => 'integer', 'failed' => 'integer', 'pending' => 'integer'),
+		'recipients'       => array('total' => 'integer', 'sent' => 'integer', 'failed' => 'integer', 'pending' => 'integer', 'estimate' => 'boolean'),
 		'created_by'       => 'string?',
 		'created_at'       => 'datetime?',
 		'updated_at'       => 'datetime?',
@@ -208,8 +233,52 @@ function api_campaign_schema() {
 		// whose members were left out.
 		'body'             => 'string',
 		'contact_group_ids' => 'integer[]',
-		'excluded_contact_group_ids' => 'integer[]'
+		'excluded_contact_group_ids' => 'integer[]',
+		// Fields (^^key_code^^) this kind of campaign cannot fill: every
+		// recipient gets them as they are written.
+		'unfilled_fields'  => 'CampaignUnfilledField[]'
 	);
+
+}
+
+// One field a campaign sends as it is written: where it stands (subject,
+// text, link, picture or code), what is read there, and the field probably
+// meant (the same one when only the way it is written keeps it from being
+// filled).
+function api_campaign_unfilled_field_schema() {
+
+	return array(
+		'field'      => 'string',
+		'place'      => 'string',
+		'reads'      => 'string',
+		'suggestion' => 'string?'
+	);
+
+}
+
+// pg_campaign_unfilled_fields() as the API answers them.
+function api_campaign_unfilled_present($unfilled) {
+
+	return array_map(function ($entry) {
+
+		return array(
+			'field'      => (string)$entry['field'],
+			'place'      => (string)$entry['place'],
+			'reads'      => (string)$entry['reads'],
+			'suggestion' => ((string)$entry['suggestion'] !== '') ? (string)$entry['suggestion'] : null
+		);
+
+	}, $unfilled);
+
+}
+
+// The unfilled fields of a campaign's row (channel email or sms), with what a
+// call changes of it.
+function api_campaign_unfilled($channel, $row, $changes = array()) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
+
+	return api_campaign_unfilled_present(pg_campaign_unfilled_fields($channel, $changes + $row));
 
 }
 
@@ -262,6 +331,8 @@ function api_campaign_answer($id, $owner, $status_code = 200) {
 		$out[$key][] = (int)$group['contact_group_id'];
 
 	}
+
+	$out['unfilled_fields'] = api_campaign_unfilled('email', $row);
 
 	api_ok($out, $status_code);
 
@@ -661,7 +732,7 @@ function api_campaigns_update($params) {
 
 	}
 
-	api_dry_run_stop('updated', 'campaign', array('id' => $id, 'changes' => array_keys($set)));
+	api_dry_run_stop('updated', 'campaign', array('id' => $id, 'changes' => array_keys($set), 'unfilled_fields' => api_campaign_unfilled('email', $row, $set)));
 
 	$columns = array();
 
@@ -674,6 +745,14 @@ function api_campaigns_update($params) {
 	api_exec("UPDATE email_campaigns SET " . implode(', ', $columns) . ",
 			last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . $id . "'");
+
+	if (isset($set['status']) && ($set['status'] !== 'paused')) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+
+		pg_email_campaign_held_clear($id);
+
+	}
 
 	log_activity(lang(array(
 		'string' => 'Campaign (subject: {var:1}) was changed through the API by the application {var:2} (key {var:3}).',
@@ -731,28 +810,42 @@ function api_sms_campaign_owner_filter($owner) {
 
 }
 
-// One SMS campaign. outbox is what the SMS queue still holds of a queued
-// campaign's messages (sent rows are swept after 7 days, failed ones after
-// 30), null before it is queued; queued and refused are the lasting counts.
+// One SMS campaign. outbox is what the SMS queue still holds of a campaign's
+// messages (sent rows are swept after 7 days, failed ones after 30), null
+// before it is queued; queued and refused are the lasting counts.
+// unreadable is filled for the answer of a write only (api_sms_campaign_answer()):
+// a list would read the contacts of every group for each of its rows.
 function api_sms_campaign_present($row, $groups, $outbox) {
 
-	$queued = ((string)$row['status'] === 'queued');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+
+	// The figures the campaign's screen shows, also of one that was stopped.
+	$counts = pg_sms_campaign_has_result($row) ? pg_sms_campaign_result_counts($row['queued_count'], $outbox) : null;
+	$held = pg_campaign_held_reason('sms', $row['id'], $row['status']);
 
 	return array(
 		'id'                => (int)$row['id'],
 		'name'              => (string)$row['name'],
 		'body'              => (string)$row['body'],
-		// draft (kept, never sent), ready (waiting for send_at), paused (too
-		// late to go by itself), queued (handed to the SMS queue) or cancelled.
+		// draft (kept, never sent), ready (waiting for send_at), paused (on
+		// hold, waiting for a person), queued (handed to the SMS queue) or
+		// cancelled.
 		'status'            => (string)$row['status'],
+		// Why a paused one is on hold, as an e-mail campaign's
+		// (api_campaign_present()); null for one that is too late.
+		'held_reason'       => ($held !== '') ? $held : null,
 		'send_at'           => api_time($row['start_at']),
 		'queued_at'         => api_time($row['queued_at']),
 		'queued'            => (int)$row['queued_count'],
 		'refused'           => (int)$row['refused_count'],
-		'outbox'            => $queued ? array(
-			'sent'    => isset($outbox['sent']) ? (int)$outbox['sent'] : 0,
-			'waiting' => (isset($outbox['queued']) ? (int)$outbox['queued'] : 0) + (isset($outbox['sending']) ? (int)$outbox['sending'] : 0),
-			'failed'  => (isset($outbox['failed']) ? (int)$outbox['failed'] : 0) + (isset($outbox['uncertain']) ? (int)$outbox['uncertain'] : 0)
+		// Fields (^^first_name^^) in the text: an SMS campaign fills none.
+		'unfilled_fields'   => api_campaign_unfilled('sms', $row),
+		'unreadable'        => isset($row['unreadable']) ? (int)$row['unreadable'] : null,
+		'outbox'            => ($counts !== null) ? array(
+			'sent'    => $counts['sent'],
+			'waiting' => $counts['waiting'],
+			'failed'  => $counts['failed'],
+			'expired' => $counts['expired']
 		) : null,
 		'contact_group_ids'          => isset($groups['included']) ? $groups['included'] : array(),
 		'excluded_contact_group_ids' => isset($groups['excluded']) ? $groups['excluded'] : array(),
@@ -770,10 +863,13 @@ function api_sms_campaign_schema() {
 		'name'              => 'string',
 		'body'              => 'string',
 		'status'            => 'string',
+		'held_reason'       => 'string?',
 		'send_at'           => 'datetime?',
 		'queued_at'         => 'datetime?',
 		'queued'            => 'integer',
 		'refused'           => 'integer',
+		'unfilled_fields'   => 'CampaignUnfilledField[]',
+		'unreadable'        => 'integer?',
 		'outbox'            => 'SmsCampaignOutbox?',
 		'contact_group_ids' => 'integer[]',
 		'excluded_contact_group_ids' => 'integer[]',
@@ -790,7 +886,8 @@ function api_sms_campaign_outbox_schema() {
 	return array(
 		'sent'    => 'integer',
 		'waiting' => 'integer',
-		'failed'  => 'integer'
+		'failed'  => 'integer',
+		'expired' => 'integer'
 	);
 
 }
@@ -841,7 +938,7 @@ function api_sms_campaigns_present($rows) {
 
 		$ids[] = (int)$row['id'];
 
-		if ((string)$row['status'] === 'queued') {
+		if (pg_sms_campaign_has_result($row)) {
 
 			$queued_ids[] = (int)$row['id'];
 
@@ -876,14 +973,14 @@ function api_sms_campaigns_present($rows) {
 
 		}
 
-		foreach (api_rows("SELECT SUBSTRING_INDEX(reference, ':', 2) AS campaign, status, COUNT(*) AS number
+		foreach (api_rows("SELECT SUBSTRING_INDEX(reference, ':', 2) AS campaign, " . pg_sms_campaign_outbox_state_sql(time()) . " AS state, COUNT(*) AS number
 			FROM sms_outbox
 			WHERE " . implode(' OR ', $likes) . "
-			GROUP BY campaign, status") as $count) {
+			GROUP BY campaign, state") as $count) {
 
 			$campaign_id = api_sms_campaign_reference_id($count['campaign'] . ':');
 
-			$outbox[$campaign_id][(string)$count['status']] = (int)$count['number'];
+			$outbox[$campaign_id][(string)$count['state']] = (int)$count['number'];
 
 		}
 
@@ -992,7 +1089,28 @@ function api_campaigns_create($params) {
 
 	}
 
-	api_dry_run_stop('created', 'campaign', array('contact_group_ids' => $checked['included'], 'excluded_contact_group_ids' => $checked['excluded']));
+	// Counted only for a rehearsal, which writes nothing: the real call picks
+	// the recipients below, and refuses when there are none.
+	if (api_dry_run_requested()) {
+
+		$total = pg_email_campaign_recipient_count($owner, $checked);
+
+		if ($total === 0) {
+
+			api_fail_validation(pg_email_campaign_nobody_to_send_to(), 'contact_group_ids');
+
+		}
+
+		$picked_later = array_intersect(array_map('intval', array_merge($checked['included'], $checked['excluded'])), pg_audience_dynamic_group_ids());
+
+		api_dry_run_stop('created', 'campaign', array(
+			'contact_group_ids'          => $checked['included'],
+			'excluded_contact_group_ids' => $checked['excluded'],
+			'recipients'                 => ($total === null) ? null : array('total' => $total, 'estimate' => (bool)$picked_later),
+			'unfilled_fields'            => api_campaign_unfilled('email', $checked['values'])
+		));
+
+	}
 
 	$made = pg_email_campaign_text_create($owner, $checked);
 
@@ -1037,11 +1155,15 @@ function api_campaigns_schedule($params) {
 
 	$start_time = api_campaign_start_time(array_key_exists('send_at', $params) ? $params['send_at'] : '');
 
-	api_dry_run_stop('updated', 'campaign', array('id' => $id, 'status' => 'ready', 'start_time' => $start_time));
+	api_dry_run_stop('updated', 'campaign', array('id' => $id, 'status' => 'ready', 'start_time' => $start_time, 'unfilled_fields' => api_campaign_unfilled('email', $row)));
 
 	api_exec("UPDATE email_campaigns SET status = 'ready', start_time = '" . escape($start_time) . "',
 			last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 		WHERE id = '" . $id . "' AND status = 'paused'");
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+
+	pg_email_campaign_held_clear($id);
 
 	log_activity(lang(array(
 		'string' => 'Campaign (subject: {var:1}) was scheduled through the API by the application {var:2} (key {var:3}).',
@@ -1088,9 +1210,40 @@ function api_sms_campaign_load_or_fail($id, $owner) {
 
 function api_sms_campaign_answer($id, $owner, $status_code = 200) {
 
-	$answer = api_sms_campaigns_present(array(api_sms_campaign_load_or_fail($id, $owner)));
+	$row = api_sms_campaign_load_or_fail($id, $owner);
+
+	// Nobody is written to any more by a cancelled one, so its screen does not
+	// count them either.
+	if ((string)$row['status'] !== 'cancelled') {
+
+		$contacts = api_sms_campaign_contacts($row['groups']);
+
+		$row['unreadable'] = count(pg_sms_campaign_unreadable_pick($contacts['included'], $contacts['excluded']));
+
+	}
+
+	$answer = api_sms_campaigns_present(array($row));
 
 	api_ok($answer[0], $status_code);
+
+}
+
+// The contacts of a campaign's groups, included and excluded lists of ids.
+function api_sms_campaign_contacts($group_ids) {
+
+	$groups = array();
+
+	foreach (array('included', 'excluded') as $type) {
+
+		foreach ($group_ids[$type] as $group_id) {
+
+			$groups[] = array('contact_group_id' => $group_id, 'type' => $type);
+
+		}
+
+	}
+
+	return pg_sms_campaign_group_contacts($groups);
 
 }
 
@@ -1216,23 +1369,17 @@ function api_sms_campaign_post($name, $body, $included, $excluded, $send = 'draf
 
 }
 
-// What sending the values would do (pg_sms_campaign_rehearse()), for the
-// answer of a dry run.
-function api_sms_campaign_rehearsal($values) {
+// What sending a text to the contacts (api_sms_campaign_contacts()) would do,
+// for the answer of a dry run: pg_sms_campaign_rehearse(), and how many
+// contacts have a mobile number that cannot be read. $options are its
+// stand-ins for a test.
+function api_sms_campaign_rehearsal($body, $contacts, $options = array()) {
 
-	$groups = array();
+	$sending = pg_sms_campaign_rehearse($body, pg_sms_campaign_audience_pick($contacts['included'], $contacts['excluded']), $options);
 
-	foreach (array('included', 'excluded') as $type) {
+	$sending['unreadable'] = count(pg_sms_campaign_unreadable_pick($contacts['included'], $contacts['excluded']));
 
-		foreach ($values[$type] as $group_id) {
-
-			$groups[] = array('contact_group_id' => $group_id, 'type' => $type);
-
-		}
-
-	}
-
-	return pg_sms_campaign_rehearse($values['body'], pg_sms_campaign_audience_of_groups($groups));
+	return $sending;
 
 }
 
@@ -1285,7 +1432,7 @@ function api_campaigns_sms_create($params) {
 
 	if (api_dry_run_requested()) {
 
-		api_dry_run_stop('created', 'sms_campaign', array('status' => 'draft', 'sending' => api_sms_campaign_rehearsal($values)));
+		api_dry_run_stop('created', 'sms_campaign', array('status' => 'draft', 'sending' => api_sms_campaign_rehearsal($values['body'], api_sms_campaign_contacts($values)), 'unfilled_fields' => api_campaign_unfilled('sms', $values)));
 
 	}
 
@@ -1365,7 +1512,7 @@ function api_campaigns_sms_update($params) {
 
 	if (api_dry_run_requested()) {
 
-		api_dry_run_stop('updated', 'sms_campaign', array('id' => $id, 'changes' => $sent, 'status' => $values['status'], 'sending' => api_sms_campaign_rehearsal($values)));
+		api_dry_run_stop('updated', 'sms_campaign', array('id' => $id, 'changes' => $sent, 'status' => $values['status'], 'sending' => api_sms_campaign_rehearsal($values['body'], api_sms_campaign_contacts($values)), 'unfilled_fields' => api_campaign_unfilled('sms', $values)));
 
 	}
 
@@ -1493,7 +1640,7 @@ function api_campaigns_sms_schedule($params) {
 
 	if (api_dry_run_requested()) {
 
-		api_dry_run_stop('updated', 'sms_campaign', array('id' => $id, 'status' => 'ready', 'send_at' => api_time($values['start_at']), 'sending' => api_sms_campaign_rehearsal($values)));
+		api_dry_run_stop('updated', 'sms_campaign', array('id' => $id, 'status' => 'ready', 'send_at' => api_time($values['start_at']), 'sending' => api_sms_campaign_rehearsal($values['body'], api_sms_campaign_contacts($values)), 'unfilled_fields' => api_campaign_unfilled('sms', $values)));
 
 	}
 

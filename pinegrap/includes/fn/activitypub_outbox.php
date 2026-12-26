@@ -50,6 +50,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_in_text.php');
 
 // Seconds between two sweeps when nothing announced a change.
 if (!defined('PG_AP_SWEEP_EVERY')) {
@@ -67,7 +68,9 @@ if (!defined('PG_AP_DELIVERY_KEEP_DAYS')) {
     define('PG_AP_DELIVERY_KEEP_DAYS', 30);
 }
 
-// Attempts of one delivery before it is given up, as the mail queue's.
+// Attempts of one delivery before it is given up, as the mail queue's: the
+// first at once, then after 1, 5 and 30 minutes and 2 and 6 hours, eight and
+// a half hours in all. Settings and the API reference say the same.
 define('PG_AP_MAX_ATTEMPTS', 6);
 
 define('PG_AP_PUBLIC', 'https://www.w3.org/ns/activitystreams#Public');
@@ -131,11 +134,34 @@ function pg_ap_content_html($html, $site)
 }
 
 /**
+ * A description without the e-mail addresses in it, as the feeds print it
+ * (pg_html_without_email()). One that held nothing else comes back empty,
+ * as if it had not been filled in: a lone ellipsis tells a reader nothing.
+ *
+ * @param string $html pg_ap_content_html()
+ * @return string
+ */
+function pg_ap_html_without_email($html)
+{
+    $clean = pg_html_without_email($html);
+
+    if (($clean === $html) || preg_match('~<img\b~i', $clean)) {
+        return $clean;
+    }
+
+    $text = html_entity_decode(strip_tags($clean), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+
+    return (preg_match('~[\p{L}\p{N}]~u', $text) === 0) ? '' : $clean;
+}
+
+/**
  * The Article for one published object.
  *
  * @param array $site pg_ap_site()
  * @param array $item id, url, name, description (HTML), published (time),
- *                    updated (time), images (list of absolute addresses)
+ *                    updated (time), images (list of absolute addresses),
+ *                    hide_email (whether the description leaves out the
+ *                    e-mail addresses in it)
  * @return array
  */
 function pg_ap_article($site, $item)
@@ -143,6 +169,10 @@ function pg_ap_article($site, $item)
     $urls = pg_ap_urls($site);
     $link = htmlspecialchars((string) $item['url'], ENT_QUOTES, 'UTF-8');
     $description = pg_ap_content_html(isset($item['description']) ? $item['description'] : '', $site);
+
+    if (!empty($item['hide_email'])) {
+        $description = pg_ap_html_without_email($description);
+    }
 
     if (($description !== '') && (stripos($description, '<p') !== 0)) {
         $description = '<p>' . $description . '</p>';
@@ -185,7 +215,8 @@ function pg_ap_article($site, $item)
 }
 
 /**
- * The Article of a page.
+ * The Article of a page. Its texts are the ones typed for search results and
+ * share cards, so an e-mail address in them was meant to be read and stays.
  *
  * @param array $page page_id, page_name, page_title, page_meta_description,
  *                    published (time), updated (time), address (only when
@@ -211,7 +242,8 @@ function pg_ap_object_for_page($page, $site)
 }
 
 /**
- * The Article of a record.
+ * The Article of a record. While e-mail protection is on, its texts leave out
+ * the e-mail addresses in them, as the page's head and its feed do.
  *
  * @param array $row  id, url (absolute), title, description (HTML or
  *                    text), images, published (time), updated (time),
@@ -222,6 +254,11 @@ function pg_ap_object_for_page($page, $site)
 function pg_ap_object_for_record($row, $site)
 {
     $title = trim((string) $row['title']);
+    $hide = pg_email_protection_on(false, '');
+
+    if ($hide) {
+        $title = pg_text_without_email($title);
+    }
 
     return pg_ap_article($site, array(
         'id'          => isset($row['address']) ? (string) $row['address'] : pg_ap_object_id($site, 'r', $row['id']),
@@ -231,6 +268,7 @@ function pg_ap_object_for_record($row, $site)
         'published'   => (int) $row['published'],
         'updated'     => (int) $row['updated'],
         'images'      => isset($row['images']) ? (array) $row['images'] : array(),
+        'hide_email'  => $hide,
     ));
 }
 
@@ -394,7 +432,7 @@ function pg_ap_delivery_inboxes($followers)
     foreach ((array) $followers as $follower) {
         $inbox = trim((string) (!empty($follower['shared_inbox']) ? $follower['shared_inbox'] : (isset($follower['inbox']) ? $follower['inbox'] : '')));
 
-        if (preg_match('#^https://#i', $inbox) && !in_array($inbox, $out, true)) {
+        if (preg_match('#^https://#i', $inbox) && !in_array($inbox = pg_ap_address($inbox), $out, true)) {
             $out[] = $inbox;
         }
     }
@@ -404,7 +442,8 @@ function pg_ap_delivery_inboxes($followers)
 
 /**
  * Seconds before the next attempt after $attempts failed ones, 0 past the
- * ladder: the mail queue's (pg_mail_backoff(), one minute to a day).
+ * ladder: the mail queue's (pg_mail_backoff()). The sixth attempt is the
+ * last (PG_AP_MAX_ATTEMPTS), so the day's wait after it is not used.
  *
  * @param int $attempts
  * @return int
@@ -1001,13 +1040,13 @@ function pg_ap_record_fields($row, $record_page)
     $text = pg_sw_submitted_form_rss_text($form_id);
 
     $description = '';
-    $value = db_item(
-        "SELECT form_data.data, form_data.type
+    $values = pg_form_list_view_rss_fields((array) db_items(
+        "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only
          FROM form_data
          INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
          WHERE form_data.form_id = '" . $form_id . "' AND form_fields.rss_field = 'description' AND form_data.data != ''
-         ORDER BY form_fields.sort_order ASC, form_data.id ASC
-         LIMIT 1");
+         ORDER BY form_fields.sort_order ASC, form_data.id ASC"), 'description');
+    $value = $values[0] ?? null;
 
     if (is_array($value)) {
         $description = ($value['type'] === 'html') ? (string) $value['data'] : nl2br(htmlspecialchars((string) $value['data'], ENT_QUOTES, 'UTF-8'));
@@ -1028,13 +1067,13 @@ function pg_ap_record_fields($row, $record_page)
     $own = pg_ap_record_own_date($row['submitted_timestamp'], $live, $filters);
 
     $images = array();
-    $media = db_item(
-        "SELECT form_data.data, form_data.file_id
+    $media_values = pg_form_list_view_rss_fields((array) db_items(
+        "SELECT form_data.data, form_data.file_id, form_fields.rss_field, form_fields.office_use_only
          FROM form_data
          INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
          WHERE form_data.form_id = '" . $form_id . "' AND form_fields.rss_field = 'media'
-         ORDER BY form_fields.sort_order ASC
-         LIMIT 1");
+         ORDER BY form_fields.sort_order ASC"), 'media');
+    $media = $media_values[0] ?? null;
 
     if (is_array($media) && !empty($media['file_id']) && pg_file_open_to_everyone($media['file_id'])) {
         $file = db_item("SELECT name FROM files WHERE id = '" . (int) $media['file_id'] . "' LIMIT 1");
@@ -1170,6 +1209,8 @@ function pg_ap_queue($activity, $inboxes, $now = null, $logged = false)
     }
 
     foreach ((array) $inboxes as $inbox) {
+        $inbox = pg_ap_address($inbox);
+
         if (!$logged) {
             $waiting = db_q("SELECT id FROM ap_outbox WHERE activity_id = ? AND inbox = ? AND state = 'queued' LIMIT 1", array($id, $inbox));
 
@@ -1353,11 +1394,25 @@ function pg_ap_outbox_run($limit = 25, $now = null)
             continue;
         }
 
-        // Claimed by moving its time on, so a run that overlaps this one
-        // does not post it twice.
-        db("UPDATE ap_outbox SET next_at = '" . ($now + 600) . "' WHERE id = '$id' AND state = 'queued' AND next_at = '" . (int) $row['next_at'] . "'");
+        // The claims alone have used up the attempts: the outcome of the last
+        // one was never written. Given up without a post.
+        if ((int) $row['attempts'] >= PG_AP_MAX_ATTEMPTS) {
+            $given_up = db("UPDATE ap_outbox SET state = 'failed', next_at = 0 WHERE id = '$id' AND state = 'queued' AND next_at = '" . (int) $row['next_at'] . "'");
 
-        if (mysqli_affected_rows(db::$con) !== 1) {
+            if ($given_up && (mysqli_affected_rows(db::$con) === 1)) {
+                $out['failed']++;
+            }
+
+            continue;
+        }
+
+        // Claimed by moving its time on, so a run that overlaps this one
+        // does not post it twice. The attempt is counted here, before the
+        // post, so the limit holds when the outcome cannot be written; the
+        // outcome below writes the same number.
+        $claimed = db("UPDATE ap_outbox SET next_at = '" . ($now + 600) . "', attempts = attempts + 1 WHERE id = '$id' AND state = 'queued' AND next_at = '" . (int) $row['next_at'] . "' AND attempts = '" . (int) $row['attempts'] . "'");
+
+        if (!$claimed || (mysqli_affected_rows(db::$con) !== 1)) {
             continue;
         }
 

@@ -45,6 +45,52 @@ function pg_catalog_search_best(array $items)
 }
 
 /**
+ * What a list of catalog items asks for each of them, read together: the
+ * address names, and the groups and products get_price_range() reads for a
+ * product group.
+ *
+ * @param array $items rows with type ('product group' or 'product') and id
+ * @return array addresses (type => id => address name) and groups
+ *               (_pg_sw_search_groups_read())
+ */
+function pg_catalog_items_read(array $items)
+{
+    $read = array('addresses' => array(), 'groups' => array('groups' => array(), 'products' => array()));
+    $ids = array('product group' => array(), 'product' => array());
+
+    foreach ($items as $item) {
+        $ids[($item['type'] === 'product group') ? 'product group' : 'product'][(int) $item['id']] = true;
+    }
+
+    foreach (array('product group' => 'product_groups', 'product' => 'products') as $type => $table) {
+        foreach (array_chunk(array_keys($ids[$type]), 1000) as $chunk) {
+            foreach ((array) db_items("SELECT id, address_name FROM $table WHERE id IN (" . implode(',', $chunk) . ')') as $row) {
+                $read['addresses'][$type][(int) $row['id']] = (string) $row['address_name'];
+            }
+        }
+    }
+
+    if ($ids['product group']) {
+        $read['groups'] = _pg_sw_search_groups_read(array_keys($ids['product group']));
+    }
+
+    return $read;
+}
+
+/**
+ * The address name of an item of the list. A deleted item has none, as in
+ * get_catalog_item_address_name_from_id(). Pure.
+ *
+ * @param array $read pg_catalog_items_read()
+ * @param array $item its row
+ * @return string
+ */
+function pg_catalog_items_address(array $read, array $item)
+{
+    return $read['addresses'][($item['type'] === 'product group') ? 'product group' : 'product'][(int) $item['id']] ?? '';
+}
+
+/**
  * The sentence of a search page that prints only the best matches.
  *
  * @param int    $shown how many results the page prints
@@ -159,6 +205,9 @@ function pg_catalog_posted_options_product_id(array $post, $page)
         $option_ids[(int) $match[1]] = (int) $value;
     }
 
+    // A page drawn before an attribute was marked still posts it.
+    $option_ids = pg_product_attribute_without_several($option_ids);
+
     // /shop-product/Office_Chair?x=1: the set's address name follows the
     // page's name.
     $path = rawurldecode((string) parse_url((string) $page, PHP_URL_PATH));
@@ -211,7 +260,8 @@ function pg_catalog_designed_options(array $post)
         }
     }
 
-    return $options;
+    // A page drawn before an attribute was marked still posts it.
+    return pg_product_attribute_without_several($options);
 }
 
 /**
@@ -351,7 +401,8 @@ function pg_catalog_designed_options_product(array $post, $posted_id, $page)
 }
 
 /**
- * The products on sale of a product group with their options.
+ * The products on sale of a product group with the options they are chosen
+ * by: none of an attribute a product can have several of.
  *
  * @param int $group_id
  * @return array product id => (attribute id => its option ids)
@@ -363,7 +414,7 @@ function pg_catalog_set_product_options($group_id)
         "SELECT products.id, products_attributes_xref.attribute_id, products_attributes_xref.option_id
         FROM products_groups_xref
         INNER JOIN products ON products.id = products_groups_xref.product
-        LEFT JOIN products_attributes_xref ON products_attributes_xref.product_id = products.id
+        LEFT JOIN products_attributes_xref ON (products_attributes_xref.product_id = products.id)" . pg_product_attribute_several_sql('products_attributes_xref.attribute_id') . "
         WHERE (products_groups_xref.product_group = '" . (int) $group_id . "') AND (products.enabled = '1')");
 
     foreach ($rows as $row) {
@@ -441,12 +492,15 @@ function pg_catalog_item_refusal($item)
  * @param bool       $by_address the page's address names the group. The page's
  *                               own group is not asked for a set off sale: the
  *                               link to the shop would lead back to the page.
- * @return string '' when it is listed, 'missing' (answered 404), 'off' or
+ * @return string '' when it is listed, 'missing' (answered 404; also a group
+ *                that only pages closed to the visitor list), 'off' or
  *                'off sale' (410)
  */
 function pg_catalog_group_refusal($group, $group_id, $by_address)
 {
-    if (!is_array($group)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+    if (!is_array($group) || ($by_address && pg_catalog_group_closed($group_id))) {
         return 'missing';
     }
 

@@ -148,7 +148,7 @@ function ws_github_link_channels($viewer)
 
     // ws_channels_for() gives the sidebar's short form, which has no
     // archived_at; the access check reads the channel's own row.
-    foreach (ws_channels_for($viewer) as $brief) {
+    foreach (ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP) as $brief) {
         if (in_array($brief['kind'], array('public', 'private'), true) && ws_can_post_channel($viewer, ws_channel($brief['id']))) {
             $channels[] = $brief;
         }
@@ -825,7 +825,7 @@ function ws_github_links_settings_form($self_url, $names)
                         <select class="pg-input" name="github_channel_id" id="ws_github_channel_id">' . $channel_options . '</select>
                     </div>
                     <div>
-                        <div class="pg-field-label">' . h(lang('Events')) . '</div>
+                        <div class="pg-field-label">' . h((lang(array('string' => 'Events (technical)', 'if_known' => true)) ?? lang('Events'))) . '</div>
                         ' . $boxes . '
                     </div>
                     <div>
@@ -834,7 +834,7 @@ function ws_github_links_settings_form($self_url, $names)
                         <div class="pg-field-help">' . h(lang('Comma separated. A label put on a pull request writes a line that starts with it, such as [ready].')) . '</div>
                     </div>
                     <div>
-                        <button type="submit" class="pg-button pg-button-sm pg-button-fill"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>' . h(lang('Link')) . '</button>
+                        <button type="submit" class="pg-button pg-button-sm pg-button-fill"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>' . h((lang(array('string' => 'Link (button)', 'if_known' => true)) ?? lang('Link'))) . '</button>
                     </div>
                 </form>';
 }

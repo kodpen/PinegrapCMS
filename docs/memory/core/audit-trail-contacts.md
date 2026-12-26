@@ -17,7 +17,8 @@ description: Contacts in audit_log (#2170, #2246, #2620, #2643, #2768): which pa
 ## What is the label?
 - The e-mail address first, then last name, first name, company: erasure also finds the lines of a contact deleted before the erasure by the address.
 
-- Storefront (PR #2620), source `site` (`pg_audit_as_site()`; the member, user 0 for a guest): sign-up (`auth.php` both paths, `signin.php`), profile (`my_account_profile.php`, `affiliate_sign_up_form.php`), checkout (`billing_information.php`, `express_order.php`, `submit_order.php` with membership ids and expiry), unsubscribe (`email_preferences.php`, one-click and form), designed forms (`custom_form.php`, contact create and fill, PR #2768), through `pg_audit_site_record*()`. A contact the checkout or a form makes empty and fills is one `create` line. Pinned by `tests/contact_audit_site_test.php`.
+- Storefront (PR #2620), source `site` (`pg_audit_as_site()`; the member, user 0 for a guest): sign-up (`auth.php` both paths, `signin.php`), profile (`my_account_profile.php`, `affiliate_sign_up_form.php`), checkout (`billing_information.php`, `express_order.php`, `submit_order.php` with membership ids and expiry), unsubscribe (`email_preferences.php`, one-click and form), designed forms (`pg_form_contact_part()`, contact create and fill, #2768), through `pg_audit_site_record*()`.
+- A contact the checkout or a form makes empty and fills is one `create` line. Pinned by `tests/contact_audit_site_test.php`.
 - Merge (#2620): a `delete` line per contact merged away and one `merge` line for the one that stays, `merged_ids` in its after side (`pg_contact_merge_audit()`).
 
 - Jobs (#2643): `membership_job.php` (`warning_expiration_date`), `recurring_payment_job.php` (expiry when a PayPal profile ends), under `pg_audit_as_job(true)`.

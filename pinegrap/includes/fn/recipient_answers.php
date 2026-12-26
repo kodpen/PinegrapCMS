@@ -168,7 +168,7 @@ function pg_recipient_line_rows($ship_to_id)
         INNER JOIN form_data ON form_data.order_item_id = order_items.id
         LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
         WHERE order_items.ship_to_id = '" . (int) $ship_to_id . "'
-        ORDER BY order_items.id ASC, form_data.quantity_number ASC, form_data.id ASC");
+        ORDER BY order_items.id ASC, form_data.quantity_number ASC, " . pg_pfu_answer_order_sql());
 
     return is_array($rows) ? $rows : array();
 }

@@ -68,7 +68,7 @@ if ($list_source === null) {
 }
 
 // Delete Selected asks here, before its question, what the selected people
-// still have with the shop. Nothing is deleted by it (delete_users.php does).
+// still have with the shop and on the site. Nothing is deleted by it (delete_users.php does).
 if (isset($_POST['ask_delete'])) {
     validate_token_field();
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
@@ -194,6 +194,8 @@ echo
 
                     var text = String(answer.text || \'\');
 
+                    var link = { href: String(answer.link || \'\'), text: String(answer.link_text || \'\') };
+
                     document.form.cancel_subscriptions.value = \'\';
 
                     if (answer.cancel_label && (typeof window.pgConfirm === \'function\')) {
@@ -202,6 +204,7 @@ echo
                         window.pgConfirm({
                             title: button.textContent.trim(),
                             message: warning + \' \' + text,
+                            link: link.href ? link : null,
                             check: check,
                             confirmText: button.textContent.trim(),
                             variant: \'danger\'
@@ -215,6 +218,8 @@ echo
                     }
 
                     button.setAttribute(\'data-confirm-content\', text ? warning + \' \' + text : warning);
+                    button.setAttribute(\'data-confirm-link-href\', link.href);
+                    button.setAttribute(\'data-confirm-link-text\', link.text);
                     button.pgToldFor = selection;
                     button.click();
                 };

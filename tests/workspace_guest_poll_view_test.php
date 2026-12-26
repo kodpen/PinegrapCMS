@@ -98,4 +98,6 @@ function test_workspace_guest_js_sends_the_other_words()
 
 	pg_assert_contains('other_text', $js);
 	pg_assert_contains('poll.withdrawn', $js);
+	pg_assert_contains("var field = el('textarea', 'pg-input pg-guest-words');", $js, 'the words may take several lines');
+	pg_assert_contains('field.maxLength = 255;', $js);
 }

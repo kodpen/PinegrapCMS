@@ -240,7 +240,7 @@ function ws_wtable_import_checkbox($text, $digits = true)
  */
 function ws_wtable_import_code_like($text)
 {
-    $text = trim(str_replace("\xC2\xA0", ' ', (string) $text));
+    $text = trim(str_replace(array("\u{00A0}", "\u{2009}", "\u{202F}"), ' ', (string) $text));
 
     if (preg_match('/^(?:\+|0[0-9])/', $text)) {
         return true;
@@ -257,10 +257,11 @@ function ws_wtable_import_code_like($text)
  * (under 10^15); few labels repeated make a status;
  * anything else is text. People and record links are never guessed.
  *
- * @param string[] $values
+ * @param string[]   $values
+ * @param array|null $known the site's currency codes, null reads them
  * @return array type, options
  */
-function ws_wtable_import_guess($values)
+function ws_wtable_import_guess($values, $known = null)
 {
     $filled = array();
 
@@ -298,6 +299,12 @@ function ws_wtable_import_guess($values)
                 if ($money && ($money['currency'] !== '')) {
                     $marked[$money['currency']] = true;
                 }
+            }
+
+            // Three letters that are no currency are a unit or a shelf mark
+            // ("3 PCS", "823 ROW"): text keeps them.
+            if ((count($marked) === 1) && !ws_wtable_import_currency_used((string) key($marked), $known)) {
+                continue;
             }
 
             // Amounts in two currencies are no one column's money: text
@@ -479,6 +486,11 @@ function ws_wtable_import_cell($column, $text, $people = array())
             return (abs($minor) >= 1e15) ? (($minor < 0) ? -1e15 : 1e15) : (int) $minor;
 
         case 'date':
+            // Zeros only are how other systems write "no date".
+            if (pg_date_input_zero($text)) {
+                return null;
+            }
+
             $date = ws_wtable_import_date($text);
 
             if ($date === null) {
@@ -551,6 +563,27 @@ function ws_wtable_import_heading($name)
     }
 
     return array('name' => $parts[1], 'currency' => strtoupper($parts[2]));
+}
+
+/**
+ * Whether three letters beside a figure are a currency: one a country uses
+ * (includes/install/countries.php, ISO 4217) or one the site keeps.
+ *
+ * @param string     $code
+ * @param array|null $known the site's codes, null reads them
+ * @return bool
+ */
+function ws_wtable_import_currency_used($code, $known = null)
+{
+    static $world = null;
+
+    if ($world === null) {
+        $path = PG_FUNCTIONS_DIR . '/includes/install/countries.php';
+        $data = is_file($path) ? include $path : array();
+        $world = array_merge(array('TRY', 'USD', 'EUR', 'GBP'), array_keys((array) ($data['currencies'] ?? array())));
+    }
+
+    return in_array($code, $world, true) || in_array($code, ($known === null) ? ws_wtable_import_currencies() : (array) $known, true);
 }
 
 /**
@@ -724,32 +757,6 @@ function ws_wtable_import_filled($row, $map, $cells)
 }
 
 /**
- * A value read from a file as UTF-8: one that is not UTF-8 is taken to be
- * the Windows Turkish code page, which Turkish Excel writes its "CSV
- * (comma delimited)" in (ISO-8859-9 where mbstring lacks it; the two
- * differ only in 0x80-0x9F). Pure.
- *
- * @param mixed $value
- * @return string
- */
-function ws_wtable_import_utf8($value)
-{
-    $value = (string) $value;
-
-    if (mb_check_encoding($value, 'UTF-8')) {
-        return $value;
-    }
-
-    static $encoding = null;
-
-    if ($encoding === null) {
-        $encoding = in_array('windows-1254', array_map('strtolower', mb_list_encodings()), true) ? 'Windows-1254' : 'ISO-8859-9';
-    }
-
-    return (string) mb_convert_encoding($value, 'UTF-8', $encoding);
-}
-
-/**
  * A file's bytes as UTF-8 text when they start with a UTF-16 byte order
  * mark (FF FE little-endian, FE FF big-endian), the mark left out; null
  * for any other bytes. Pure.
@@ -776,15 +783,18 @@ function ws_wtable_import_utf16($bytes)
 /**
  * A CSV or spreadsheet file as a table of trimmed values, blank lines
  * dropped: a spreadsheet through the product import's reader, a CSV with
- * the separator its first line uses most, values not in UTF-8 read as the
- * Turkish code page (ws_wtable_import_utf8()). Reads one line more than
- * $max so that a longer file is told (more).
+ * the separator its first line uses most, a file not in UTF-8 read in the
+ * code page of the site's own language (pg_csv_utf8_handle()). Reads one line
+ * more than $max so that a longer file is told (more).
  *
  * The one reader of a table file: the bulk product drafts read through it
  * too (ws_bulk_file_table()), capped at a product card's rows.
  *
  * A .tsv is read as a CSV: its first line's tabs name the separator. A
  * CSV in UTF-16 is read from a UTF-8 copy (ws_wtable_import_utf16()).
+ *
+ * $encoding is the character set a person picked for a CSV or .tsv; one it
+ * cannot be in is refused before a row is read (pg_csv_utf8_handle()).
  *
  * Every cell, the header's too and whatever the file's kind, loses the
  * formula guard of a CSV export (pg_csv_formula_unguard()): a guarded CSV
@@ -794,12 +804,13 @@ function ws_wtable_import_utf16($bytes)
  * @param string $file_name the name the person's machine gave it
  * @param int    $max       lines to keep, header included
  * @param int    $sheet     a workbook's worksheet, 0 for the first
- * @return array ok, error, table, more
+ * @param string $encoding  'utf-8' or one of pg_office_csv_sets(), '' for none; a workbook has no use for it
+ * @return array ok, error, table, more, set (pg_csv_read_state(), null for a workbook)
  */
-function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
+function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0, $encoding = '')
 {
-    $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'table' => array(), 'more' => false);
+    $fail = function ($error, $set = null) {
+        return array('ok' => false, 'error' => $error, 'table' => array(), 'more' => false, 'set' => $set);
     };
 
     if (!preg_match('/\.(csv|tsv|xlsx|xlsm|xls|ods)$/i', (string) $file_name)) {
@@ -826,9 +837,18 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
     // read from a UTF-8 copy: fgetcsv() and the encoding check would take
     // its bytes for Windows-1254 and fill every value with NULs.
     $copy = $spreadsheet;
+    $encoding = $spreadsheet ? '' : (string) $encoding;
+    $utf16 = '';
+
+    if (pg_csv_picked_set($encoding) === null) {
+        return $fail(pg_csv_open_message('set'), pg_csv_read_state('', 'pick', 'set'));
+    }
 
     if (!$spreadsheet && (($head = @file_get_contents($csv, false, null, 0, 2)) !== false)
         && (ws_wtable_import_utf16($head) !== null)) {
+        // Its mark says the set, whatever was picked.
+        $utf16 = ($head === "\xFF\xFE") ? 'utf-16le' : 'utf-16be';
+        $encoding = '';
         $text = ws_wtable_import_utf16((string) @file_get_contents($csv));
         $csv = (string) @tempnam(sys_get_temp_dir(), 'pg_wtcsv_');
 
@@ -843,25 +863,22 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
 
     $handle = @fopen($csv, 'rb');
 
-    // A CSV in the code page of Japan, China, Korea or Thailand, too: told
-    // from the whole file, as one value of it says nothing.
-    if ($handle && !$copy && (($country = pg_csv_handle_country_encoding($handle)) !== '')) {
-        $text = pg_csv_country_utf8((string) stream_get_contents($handle), $country);
-        fclose($handle);
-        $handle = @fopen('php://temp', 'w+');
-        $written = $handle && pg_stream_write_all($handle, $text);
-        $handle && rewind($handle);
+    // A CSV that is not UTF-8 is read in the code page its bytes and the
+    // site's own language say, told from the whole file, as one value of it
+    // says nothing; or in the set picked for it.
+    $set = pg_csv_read_state();
 
-        if (!$written) {
-            return $fail(lang('The file could not be read.'));
-        }
+    if ($handle) {
+        $handle = pg_csv_utf8_handle($handle, $encoding, $set);
     }
 
     if (!$handle) {
         $copy && @unlink($csv);
 
-        return $fail(lang('The file could not be read.'));
+        return $fail(($set['error'] === 'letters') ? pg_csv_open_message('letters', $set) : lang('The file could not be read.'), $set);
     }
+
+    $set = ($utf16 !== '') ? pg_csv_read_state($utf16, 'mark') : ($spreadsheet ? null : $set);
 
     // The first line with values names the separator: a blank one above the
     // header (a report's export) would name none.
@@ -888,7 +905,7 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
     $more = false;
 
     while (($row = fgetcsv($handle, 0, $separator, '"', '\\')) !== false) {
-        $row = array_map('trim', array_map('ws_wtable_import_utf8', (array) $row));
+        $row = array_map('trim', array_map('strval', (array) $row));
         // Off again is the apostrophe a CSV download puts before a heading or
         // text that starts like a formula, so +90 532... comes back as stored.
         $row = array_map('trim', array_map('pg_csv_formula_unguard', $row));
@@ -915,7 +932,7 @@ function ws_wtable_import_file_table($path, $file_name, $max, $sheet = 0)
         return $fail(lang('The file was empty.'));
     }
 
-    return array('ok' => true, 'error' => '', 'table' => $table, 'more' => $more);
+    return array('ok' => true, 'error' => '', 'table' => $table, 'more' => $more, 'set' => $set);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1271,9 +1288,10 @@ function ws_wtable_import_file_targets($tables, $limit = 50)
  * @param int   $message_id
  * @param int   $sheet the tab the preview window shows, 0 for the first
  * @param int   $max   rows to keep, header included
- * @return array ok, error, table, more, name (the file's), channel_id
+ * @param string $encoding the character set picked above a .csv's sheet, '' for none
+ * @return array ok, error, table, more, set, name (the file's), channel_id
  */
-function ws_wtable_import_message_read($viewer, $message_id, $sheet, $max)
+function ws_wtable_import_message_read($viewer, $message_id, $sheet, $max, $encoding = '')
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'table' => array(), 'more' => false, 'name' => '', 'channel_id' => 0);
@@ -1300,6 +1318,7 @@ function ws_wtable_import_message_read($viewer, $message_id, $sheet, $max)
     }
 
     if (preg_match('/\.xlsx$/i', $name)) {
+        pg_office_load();
         $zip = pg_office_open($path, $error);
         $types = $zip ? array_column(pg_office_xlsx_sheets($zip, $refused), 'type') : array();
 
@@ -1314,7 +1333,7 @@ function ws_wtable_import_message_read($viewer, $message_id, $sheet, $max)
         }
     }
 
-    return ws_wtable_import_file_table($path, $name, $max, $sheet) + array('name' => $name, 'channel_id' => (int) $channel['id']);
+    return ws_wtable_import_file_table($path, $name, $max, $sheet, $encoding) + array('name' => $name, 'channel_id' => (int) $channel['id']);
 }
 
 /* ---------------------------------------------------------------------------
@@ -1358,7 +1377,7 @@ function ws_wtable_import_people($viewer = null, $columns = array())
  * @param array $table ws_wtable()
  * @param array $rows  the file's rows, header left out
  * @param array $map   file column index => column id
- * @return array added, updated (rows changed by their key), refused (list of line, error, errors), refused_count
+ * @return array added, updated (rows changed by their key), refused (list of line, error, errors), refused_count, erased (rows of the kept file left out for an erasure, when there are any)
  */
 function ws_wtable_import_rows($viewer, $table, $rows, $map)
 {
@@ -1389,8 +1408,24 @@ function ws_wtable_import_rows($viewer, $table, $rows, $map)
     };
 
     ws_wtable_row_announce_quiet(true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
+    $mark = ws_wtable_import_mark_path();
+    $held = false;
 
     foreach (array_values($rows) as $i => $row) {
+        if ($held) {
+            fclose($held);
+        }
+
+        // Held until the row is written: an erasure finds it whole or it is
+        // not written.
+        $held = ($mark !== '') ? pg_import_mark_hold($mark) : false;
+
+        if (($mark !== '') && (($row === array()) || pg_import_marked(pg_import_marks_read($mark), $row))) {
+            $report['erased'] = ($report['erased'] ?? 0) + 1;
+            continue;
+        }
+
         $cells = ws_wtable_import_row_cells($row, $map, $columns, $people);
         $filled = ws_wtable_import_filled($row, $map, $cells);
 
@@ -1435,6 +1470,10 @@ function ws_wtable_import_rows($viewer, $table, $rows, $map)
             $report['refused_count'] += count($rows) - $i - 1;
             break;
         }
+    }
+
+    if ($held) {
+        fclose($held);
     }
 
     ws_wtable_row_announce_quiet(false);
@@ -1688,7 +1727,7 @@ function ws_wtable_import_suggest($names, $rows, $known = null)
             $values[] = (string) ($row[$index] ?? '');
         }
 
-        $guess = ws_wtable_import_guess($values);
+        $guess = ws_wtable_import_guess($values, $known);
         $column = array('name' => (string) $name, 'type' => $guess['type'], 'currency' => '');
 
         if (isset($headings[$index])) {
@@ -1843,7 +1882,7 @@ function ws_wtable_import_keep($read, $file_name, $table_id, $note = false, $cha
         return false;
     }
 
-    $_SESSION['software']['ws_wtable_import'] = array('path' => $path, 'file' => (string) $file_name, 'table' => (int) $table_id, 'more' => !empty($read['more']), 'note' => (bool) $note, 'channel' => max(0, (int) $channel_id));
+    $_SESSION['software']['ws_wtable_import'] = array('path' => $path, 'file' => (string) $file_name, 'table' => (int) $table_id, 'more' => !empty($read['more']), 'note' => (bool) $note, 'channel' => max(0, (int) $channel_id), 'set' => $read['set'] ?? null);
 
     return true;
 }
@@ -1851,7 +1890,8 @@ function ws_wtable_import_keep($read, $file_name, $table_id, $note = false, $cha
 /**
  * The file kept by ws_wtable_import_keep(), or null: file (name), table
  * (id, 0 for a new one), more, note (read from a note), channel (a new
- * table's channel, 0 for the person's own), names (the header), rows.
+ * table's channel, 0 for the person's own), set (the character set a CSV
+ * was read in, pg_csv_read_state()), names (the header), rows.
  *
  * @return array|null
  */
@@ -1872,15 +1912,40 @@ function ws_wtable_import_kept()
         return null;
     }
 
+    // A row an erasure marked keeps its place and nothing else, so that no
+    // choice of a column is made from it either.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
+    $marks = pg_import_marks_read(ws_wtable_import_mark_path());
+
+    foreach ($marks ? array_keys($table) : array() as $i) {
+        if (($i > 0) && pg_import_marked($marks, (array) $table[$i])) {
+            $table[$i] = array();
+        }
+    }
+
     return array(
         'file'  => (string) $kept['file'],
         'table' => (int) $kept['table'],
         'more'  => !empty($kept['more']),
         'note'  => !empty($kept['note']),
         'channel' => (int) ($kept['channel'] ?? 0),
+        'set'   => $kept['set'] ?? null,
         'names' => ws_wtable_import_names(array_shift($table)),
         'rows'  => $table,
     );
+}
+
+/**
+ * The mark of erased addresses beside the kept file, '' without one.
+ *
+ * @return string
+ */
+function ws_wtable_import_mark_path()
+{
+    $kept = $_SESSION['software']['ws_wtable_import'] ?? null;
+    $path = ws_wtable_import_kept_path(is_array($kept) ? (string) ($kept['path'] ?? '') : '');
+
+    return ($path === '') ? '' : $path . '.erased';
 }
 
 /** Forget the kept file and delete it. */
@@ -1891,6 +1956,7 @@ function ws_wtable_import_drop()
 
     if ($path !== '') {
         @unlink($path);
+        @unlink($path . '.erased');
     }
 
     unset($_SESSION['software']['ws_wtable_import']);
@@ -1947,7 +2013,15 @@ function ws_wtable_import_report_text($report)
 {
     $updated = (int) ($report['updated'] ?? 0);
 
+    if (!empty($report['erased'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
+        $erased = pg_import_erased_count_text($report['erased']);
+        unset($report['erased']);
+
+        return ws_wtable_import_report_text($report) . ' ' . $erased;
+    }
+
     return ($updated > 0)
-        ? lang(array('string' => '{var:1} rows were imported and {var:2} rows were changed by their key.', 'vars' => array((int) $report['added'], $updated)))
-        : lang(array('string' => '{var:1} rows were imported.', 'vars' => (int) $report['added']));
+        ? lang(array('string' => '{var:1} row{suffix:1} imported and {var:2} row{suffix:2} changed by key.', 'vars' => array((int) $report['added'], $updated), 'suffix' => array(((int) $report['added'] === 1) ? '' : 's', ((int) $updated === 1) ? '' : 's')))
+        : (((int) $report['added'] === 1) ? lang('1 row was imported.') : lang(array('string' => '{var:1} rows were imported.', 'vars' => (int) $report['added'])));
 }

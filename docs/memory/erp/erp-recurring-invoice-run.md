@@ -15,6 +15,8 @@ description: How a run writes a repeating invoice: date and invoice in one trans
 ## What does last_error say after a skipped date?
 - "… was not written: the books are locked up to …" names every date the run skipped and stays beside the invoices written after them in the same run; the next month's write used to empty it. A failure's reason comes first, the skipped dates after it. The next run that writes clears it.
 
+- After the commit an issued invoice adds what its lines in a unit of measure took from the stock (`erp-stock-measure-notice.md`). So a text there is no failure by itself: Repeating invoices prints it in the warning colour, as the invoice's page does.
+
 ## What starts only after the commit?
 - Called by the write itself: `erp_stock_apply_pending()` (it does nothing inside a transaction) and the activity log line.
 - Rows on the same connection, kept or undone with the invoice: the audit trail, the webhook queue, Workspace events, the accounting sync queue, the `erp_document_mails` row.

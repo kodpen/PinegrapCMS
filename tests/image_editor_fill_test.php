@@ -480,3 +480,16 @@ function test_image_editor_fill_see_through_kept()
 
 	pg_assert_same('kind', $plan['error'], 'waits for a browser, never drawn wrong');
 }
+
+// A tile's name breaks between its words alone; a tile whose longest word
+// needs more than a quarter of the row takes it from the others.
+function test_image_editor_fill_tiles_keep_a_word_whole()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_image_editor.src.css');
+
+	pg_assert_same(1, preg_match('/^\.pgie-ratios\.pgie-kinds4 \{([^}]*)\}/m', $css, $row), 'the row has a rule');
+	pg_assert_contains('repeat(4, minmax(min-content, 1fr))', $row[1]);
+	pg_assert_same(1, preg_match('/^\.pgie \.pgie-kinds4 \.pgie-ratio > span:last-child \{([^}]*)\}/m', $css, $name), 'the name has a rule');
+	pg_assert_same(false, strpos($name[1], 'anywhere'), 'no break inside a word');
+	pg_assert_contains('overflow: visible', $name[1], 'the word widens its tile');
+}

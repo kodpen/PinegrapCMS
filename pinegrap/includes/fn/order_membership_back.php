@@ -98,7 +98,8 @@ function pg_order_membership_back_plan($member_id, $end, $days, $bought, $today)
 /**
  * An order with the lines that sold membership days, each with the units its
  * refunded returns left, and the contact whose membership they renewed. An
- * order a marketplace sent gave no days (its import completes no lines).
+ * order a marketplace sent gave no days (its import completes no lines), nor
+ * did a line that waits for its payment.
  *
  * @param int $order_id
  * @return array|null null for no order or no days sold; else id, status,
@@ -117,7 +118,7 @@ function pg_order_membership_sold($order_id)
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             (order_items.order_id = '$order_id')
-            AND (products.membership_renewal > 0)" . pg_order_item_active_sql() . "
+            AND (products.membership_renewal > 0)" . pg_order_paid_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
     if (!$lines) {
@@ -143,7 +144,8 @@ function pg_order_membership_sold($order_id)
 
 /**
  * The membership days sold to these contacts by orders that are not
- * cancelled or incomplete, oldest sale first, each line with the units its
+ * cancelled or incomplete, by the day they were given (the sale, or the
+ * payment a line waited for), each line with the units its
  * refunded returns left, in the form pg_order_folder_access_bought_until()
  * adds up. An order belongs to the contact pg_order_rights_contact_id()
  * names. A line whose recurring profile ended and expired the membership
@@ -172,6 +174,7 @@ function pg_order_membership_bought_lines(array $contact_ids, $except_order_id =
             order_items.id AS order_item_id,
             order_items.quantity,
             products.membership_renewal AS private_days,
+            " . (pg_order_paid_access_ready() ? "IF(order_items.preorder_date IS NULL, order_items.access_from, NULL)" : 'NULL') . " AS access_from,
             orders.order_date
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -188,7 +191,7 @@ function pg_order_membership_bought_lines(array $contact_ids, $except_order_id =
             AND NOT ((order_items.recurring_profile_id <> '')
                 AND (order_items.recurring_profile_enabled = '0')
                 AND (products.recurring_profile_disabled_perform_actions = '1')
-                AND (products.recurring_profile_disabled_expire_membership = '1'))" . pg_order_item_active_sql() . "
+                AND (products.recurring_profile_disabled_expire_membership = '1'))" . pg_order_paid_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY orders.order_date ASC, order_items.id ASC");
     $returned = array();
     $bought = array();
@@ -201,10 +204,10 @@ function pg_order_membership_bought_lines(array $contact_ids, $except_order_id =
         }
 
         $held = pg_order_folder_access_held(array($line), $returned[$id]);
-        $bought[] = array('day' => date('Y-m-d', (int) $line['order_date'])) + $held[0];
+        $bought[] = array('day' => pg_preorder_access_day($line)) + $held[0];
     }
 
-    return $bought;
+    return pg_order_folder_access_by_day($bought);
 }
 
 /**

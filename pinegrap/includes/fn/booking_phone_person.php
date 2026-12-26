@@ -83,21 +83,45 @@ function pg_booking_phone_fit($booking, $contact)
  */
 function pg_booking_phone_contact_id($booking)
 {
-    $where = pg_phone_search_or_sql(pg_booking_phone_columns(), (string) ($booking['phone'] ?? ''));
-
-    if (($where === '') || (trim((string) ($booking['email'] ?? '')) !== '')) {
+    if (trim((string) ($booking['email'] ?? '')) !== '') {
         return 0;
     }
 
-    $best = 0;
-    $best_fit = 0;
+    return pg_booking_phone_contact_pick($booking, pg_booking_phone_contacts((string) ($booking['phone'] ?? '')));
+}
 
-    foreach ((array) db_items(
+/**
+ * The contacts with a phone number in one of their phone columns, the oldest
+ * first.
+ *
+ * @param string $phone
+ * @return array contacts rows: id, the name and the phone columns
+ */
+function pg_booking_phone_contacts($phone)
+{
+    $where = pg_phone_search_or_sql(pg_booking_phone_columns(), $phone);
+
+    return ($where === '') ? array() : (array) db_items(
         "SELECT id, first_name, last_name, company, " . implode(', ', pg_booking_phone_columns()) . "
         FROM contacts
         WHERE (1 = 0)" . $where . "
         ORDER BY id
-        LIMIT 200") as $contact) {
+        LIMIT 200");
+}
+
+/**
+ * The best fit of these contacts for a booking, the oldest of several. Pure.
+ *
+ * @param array $booking  name, email, phone
+ * @param array $contacts pg_booking_phone_contacts()
+ * @return int contact id, 0 for none
+ */
+function pg_booking_phone_contact_pick($booking, array $contacts)
+{
+    $best = 0;
+    $best_fit = 0;
+
+    foreach ($contacts as $contact) {
         $fit = pg_booking_phone_fit($booking, $contact);
 
         if ($fit > $best_fit) {

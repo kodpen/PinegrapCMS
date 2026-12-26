@@ -73,6 +73,25 @@ if (!erp_archive_keeps_rendering((string) $invoice['direction'])) {
     $notice_page(lang('A purchase invoice has no document of the store\'s own; the supplier\'s document is the invoice.'));
 }
 
+// The list of hours that goes with the invoice (includes/erp/hours_list.php):
+// the copy kept is the invoice's paper and opens as the invoice does; with
+// ?preview=1 one drawn with the names and rates asked for.
+if (!empty($_GET['hours']) && ($preview_template === null)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
+
+    $hours = erp_hours_list_open($user, $invoice, empty($_GET['preview']) ? null : array('names' => !empty($_GET['names']), 'rates' => !empty($_GET['rates'])));
+
+    if ($hours['error'] !== '') {
+        $notice_page($hours['error']);
+    }
+
+    if ($hours['file'] !== null) {
+        erp_archive_send($hours['file'], erp_hours_list_name((string) $invoice['full_number'], $invoice_id), !empty($_GET['download']));
+    }
+
+    erp_template_preview_send($hours['html']);
+}
+
 // The copy kept at issue is the document; a live rendering is only for a
 // template preview, ?html=1 and a cancelled invoice. A cancelled one is drawn
 // as it stands with the CANCELLED ribbon (label.cancelled), so the panel
@@ -98,6 +117,7 @@ if ($preview_template !== null) {
 }
 
 if (!empty($_GET['html'])) {
+    $html = !empty($_GET['print']) ? erp_document_print_page($html) : $html;
     header('Content-Type: text/html; charset=utf-8');
     header('X-Robots-Tag: noindex');
     echo $html;

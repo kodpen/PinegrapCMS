@@ -57,9 +57,10 @@ function pg_explorer_bulk_product_group_options($group_map)
 // amount ('increase', 'decrease') arrives already in minor units; a
 // percentage is the exact product, what is left rounded half away from zero
 // by pg_percent_off() (an increase is a negative percentage off), so the
-// result does not depend on the PHP version's round(). A result at zero or
-// below is the caller's to refuse.
-function pg_explorer_bulk_product_new_price($old_price, $method, $value)
+// result does not depend on the PHP version's round(). Either is rounded to
+// $step, the shop currency's smallest unit (pg_shop_money_step()). A result at
+// zero or below is the caller's to refuse.
+function pg_explorer_bulk_product_new_price($old_price, $method, $value, $step = 1)
 {
     $old_price = (int) $old_price;
     $new_price = $old_price;
@@ -71,15 +72,15 @@ function pg_explorer_bulk_product_new_price($old_price, $method, $value)
         $new_price = $old_price - $value;
 
     } elseif ($method === 'increase_percent') {
-        $new_price = pg_percent_off($old_price, -(float) $value);
+        $new_price = pg_percent_off($old_price, -(float) $value, $step);
 
     } elseif ($method === 'decrease_percent') {
-        $new_price = pg_percent_off($old_price, (float) $value);
+        $new_price = pg_percent_off($old_price, (float) $value, $step);
     }
 
     // A float past what products.price holds stays a float for the caller to
     // refuse: the int cast wraps it on a 32-bit build.
-    $new_price = round($new_price);
+    $new_price = pg_round_to_step(round($new_price), $step);
 
     return pg_product_price_too_large($new_price) ? $new_price : (int) $new_price;
 }
@@ -111,6 +112,23 @@ function pg_explorer_bulk_price_value($method, $value)
     return $value;
 }
 
+// Why the figure typed for a bulk price change is refused, or '' when it is
+// taken. $value is what the reader made of it (pg_explorer_bulk_price_value(),
+// pg_products_mass_price_value()); $method is the word or the number of either
+// screen, $typed the text of the box. An amount in a currency without decimals
+// must be whole, one in any other has no third decimal; a percentage may have
+// a fraction. Plain text.
+function pg_products_mass_price_refusal($method, $value, $typed = null)
+{
+    if ($value === null) {
+        return lang('Enter an amount for the price change.');
+    }
+
+    return in_array((string) $method, array('1', '2', 'increase', 'decrease'), true)
+        ? pg_money_fraction_refusal(lang('Amount'), round((float) $value), pg_shop_currency_code(), null, $typed)
+        : '';
+}
+
 // What a bulk price change did, for its result and the Site Log: the way it
 // went and the amount typed, so a wrong one can be found and worked back.
 // $method is the Catalog Manager's word or the products list's number
@@ -132,7 +150,7 @@ function pg_products_mass_price_note($method, $value)
 
         $amount = lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number((float) $value, $places))));
     } else {
-        $amount = pg_order_log_currency_symbol() . pg_format_number(((float) $value) / 100, 2);
+        $amount = pg_money_placed(pg_money_figure(((float) $value) / 100, pg_shop_currency_code()), pg_order_log_currency_symbol());
     }
 
     return (strpos($method, 'increase') === 0)
@@ -430,6 +448,11 @@ function pg_explorer_handle_bulk_product_options($type, $request, $user)
 
     $bulk_groups = pg_explorer_bulk_product_group_options(pg_catalog_group_map());
 
+    // How many subscriptions follow a price changed for the products the
+    // panel was opened on.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+    $bulk_items = (isset($request['items']) && is_array($request['items'])) ? array_filter($request['items'], 'is_scalar') : array();
+
     respond(array(
         'status' => 'success',
         'request' => $type,
@@ -443,6 +466,7 @@ function pg_explorer_handle_bulk_product_options($type, $request, $user)
         // The locations a quantity change can go to, default first; empty
         // on a site without stock locations, which keeps the one total.
         'stock_locations' => pg_explorer_bulk_stock_location_options(),
+        'price_subscriptions_html' => pg_product_price_ahead_html($bulk_items, $user),
         'groups' => $bulk_groups));
 }
 
@@ -525,10 +549,13 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
 
     if ($bulk_price_method !== '') {
 
+        $bulk_price_typed = $bulk_price_value;
         $bulk_price_value = pg_explorer_bulk_price_value($bulk_price_method, $bulk_price_value);
 
-        if ($bulk_price_value === null) {
-            respond(array('status' => 'error', 'message' => lang('Enter an amount for the price change.')));
+        $bulk_price_refusal = pg_products_mass_price_refusal($bulk_price_method, $bulk_price_value, $bulk_price_typed);
+
+        if ($bulk_price_refusal !== '') {
+            respond(array('status' => 'error', 'message' => $bulk_price_refusal));
         }
     }
 
@@ -663,6 +690,15 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
     $on_sale_before = ($bulk_enabled === '0') ? pg_products_on_sale_among(array_keys($product_ids)) : array();
 
+    // And those whose price it changes: how many subscriptions follow the
+    // new one.
+    $price_renewed = array();
+
+    if ($bulk_price_method !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+        $price_renewed = pg_product_price_renewed(array_keys($product_ids));
+    }
+
     foreach ($product_ids as $product_id => $product_row) {
 
         $sql_parts = array();
@@ -673,7 +709,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
 
         if ($bulk_price_method !== '') {
 
-            $new_price = pg_explorer_bulk_product_new_price($product_row['price'], $bulk_price_method, $bulk_price_value);
+            $new_price = pg_explorer_bulk_product_new_price($product_row['price'], $bulk_price_method, $bulk_price_value, pg_shop_money_step());
 
             // A result the column cannot hold is skipped and counted, not
             // cut to the column's top.
@@ -879,6 +915,12 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
                     timestamp = UNIX_TIMESTAMP(),
                     user = '" . e($user['id']) . "'
                 WHERE id = '" . e($product_id) . "'");
+
+            if ($bulk_tax_sql !== '') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+                pg_products_on_behalf_untax(array($product_id));
+            }
+
             pg_audit_record('update', 'products', $product_id, $audit_before);
 
             // Stock locations: rows follow the tracking chosen.
@@ -1058,6 +1100,13 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     if ($off_sale_text !== '') {
         $message_html = h($message) . ' ' . pg_product_off_sale_sentence($off_sale_facts);
         $message .= ' ' . $off_sale_text;
+    }
+
+    $price_told = $price_renewed ? pg_product_price_told($price_renewed, $user) : array('text' => '', 'html' => '');
+
+    if ($price_told['text'] !== '') {
+        $message_html = (($message_html !== '') ? $message_html : h($message)) . ' ' . $price_told['html'];
+        $message .= ' ' . $price_told['text'];
     }
 
     respond(array(

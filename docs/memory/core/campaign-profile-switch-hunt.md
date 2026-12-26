@@ -11,13 +11,13 @@ module: campaign_profile_switch
 - A tick cut (time limit, fatal, a Throwable the job catches) between `ws_flow_save()` and `ws_flow_publish()` left a never-published draft carrying `profile_id`. It counted as switched, so the next tick turned the head off with no live flow: neither the profile nor a flow mailed again, and the screens hid the chain.
 - Now `pg_profile_flow_switched_rows()` skips a flow with `version_id` 0, and the tick deletes such a draft first (`pg_profile_flow_switch_orphans()`: per profile the unpublished flows before its first published one), so the chain is switched again.
 - `pg_profile_flow_followers_done()` turned followers off while their head was still on (a switch under way, or a head a cut tick left on): the head's later campaigns got no follow-up. A follower now waits for its head to be off.
-- A tick cut after a chain was switched whole but before it wrote the file left the chain out of `switched`: "Flows made so far" and the bell's count were short of the report. The tick adds such chains (head off, flow made) from the plan (`pg_profile_flow_switch_recorded()`).
+- A tick cut after a chain was switched whole but before it wrote the state left the chain out of `switched`: "Flows made so far" and the bell's count were short of the report. The tick adds such chains (head off, flow made) from the plan (`pg_profile_flow_switch_recorded()`).
 - The bell line said profiles were turned into flows also when none was (#19156). Its words follow the count kept in `title`, for lines already stored too: none (the report says why), one, several.
 - The bell said "The report is on the E-mail Campaign Profiles screen." and linked there; that screen leaves once no profile is left. It now says "The report is on the Automatic sends tab." and opens `messages_automatic.php#profile-flows`, where the report always is.
 
 ## What read clean?
 - The window rule (`pg_profile_flow_switch_starts()`) and the event's person by address or contact; events outside ±60 s skip the campaign read.
-- The lock under `pg_cron_claim()` with the state read again under it; the file written by rename after every chain; the done bell rung only when the done state was written.
+- The lock under `pg_cron_claim()` with the state read again under it; the state written after every chain; the done bell rung only when the done state was written.
 - A refused publish deletes its draft; a failed chain stays failed for the conversion and is listed with its reason in the report (`pg_profile_flow_switch_final()`).
 - The update step marks once; the report reader by role and the flow links by `ws_flow_for()`.
 

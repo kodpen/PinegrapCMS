@@ -363,7 +363,7 @@ function ws_api_mcp_servers_create($params)
     api_dry_run_stop('created', 'workspace_mcp_server', array('alias' => $check['alias'], 'url' => $check['url'], 'auth' => $check['kind']));
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_MCP_SCREEN_TIMEOUT * (PG_MCP_CLIENT_MAX_PAGES + 3));
+        pg_time_limit(WS_MCP_SCREEN_TIMEOUT * (PG_MCP_CLIENT_MAX_PAGES + 3));
     }
 
     $result = ws_api_as_owner(function () use ($viewer, $check) {
@@ -407,7 +407,7 @@ function ws_api_mcp_servers_refresh($params)
     api_dry_run_stop('refreshed', 'workspace_mcp_server', array('id' => (int) $server['id'], 'first_read' => ws_mcp_first_read($server)));
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_MCP_SCREEN_TIMEOUT * (PG_MCP_CLIENT_MAX_PAGES + 3));
+        pg_time_limit(WS_MCP_SCREEN_TIMEOUT * (PG_MCP_CLIENT_MAX_PAGES + 3));
     }
 
     $read = ws_api_as_owner(function () use ($viewer, $server) {

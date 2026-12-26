@@ -49,7 +49,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_recipients.php');
 if (pg_post_body_discarded()) {
     $lf = new liveform('shopping_cart');
     $limits = pg_upload_limits();
-    $lf->add_error(h(pg_upload_body_discarded_message($limits['post_max'])));
+    $lf->add_error(h(pg_upload_body_discarded_message($limits['post_max'], $limits['file_max'])));
     session_write_close();
     go(isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] : '');
 }
@@ -102,6 +102,7 @@ $checkout = isset($_POST['submit_checkout']);
 if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     $qty_arr = (isset($_POST['quantities']) && is_array($_POST['quantities'])) ? $_POST['quantities'] : array();
     $applied = 0;
+    $shipping_due = array();
     foreach ($qty_arr as $iid => $q) {
         $iid = (int)$iid;
         // Only a whole number is a quantity (pg_cart_posted_quantity()): an
@@ -131,10 +132,11 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             // charge its shipping), and a gift is not put straight back.
             pg_cart_remove_line($iid);
             $applied++;
-        } elseif (!pg_order_item_quantity_allowed($iid, $q)) {
-            // A gift card line over its unit limit keeps its quantity: it
-            // would be charged for cards it never issues.
-            $lf->mark_error('quantities[' . $iid . ']', pg_gift_card_line_quantity_error());
+        } elseif (($q_refusal = pg_order_item_quantity_refusal($iid, $q, 'cart')) !== '') {
+            // A gift card line, or one with a product form for each piece,
+            // over its limit keeps its quantity: it would be charged for
+            // cards it never issues or pieces nobody is asked about.
+            $lf->mark_error('quantities[' . $iid . ']', h($q_refusal));
         } else {
             db("UPDATE order_items SET quantity = '$q' WHERE id = '$iid' AND order_id = '$oid'");
             // The files of the units the line no longer holds go with them.
@@ -146,11 +148,14 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             // A recipient that already has an address and a shipping method
             // is charged for what it now holds.
             if (($q != (int)$line['quantity']) && $line['ship_to_id'] && ($line['complete'] == 1)) {
-                require_once(PG_FUNCTIONS_DIR . '/shipping.php');
-                update_shipping_cost_for_ship_to($line['ship_to_id']);
+                $shipping_due[] = $line['ship_to_id'];
             }
             $applied++;
         }
+    }
+    if ($shipping_due) {
+        require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+        pg_shipping_costs_update($shipping_due);
     }
     // ── Donation rows ──────────────────────────────────────────────────
     // Products with selection_type='donation' have no meaningful quantity —
@@ -252,6 +257,9 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
         // A piece the line does not hold takes no answer: the page drawn
         // before a lowered quantity still posts its boxes.
         if (!pg_pfu_unit_in_line($qn, (int)$owns['quantity'], (string)$owns['form_quantity_type'])) continue;
+        // form_data numbers a line's pieces up to 127: a later one (a cart
+        // filled before the limit of 100 pieces) would take that piece's place.
+        if ($qn > 127) continue;
         $_pg_form_seen[$iid][$qn][$fid] = true;
 
         // Resolve field type for proper storage of date / datetime / time.
@@ -431,11 +439,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     foreach ((array)$_rec_rows as $_rr) {
         $_riid = (int)$_rr['item_id'];
         if ($_riid <= 0 || (int)$_rr['quantity'] <= 0) continue;
-        $_def = function_exists('_pg_cart_recurring_defaults') ? _pg_cart_recurring_defaults($_rr) : array(
-            'period'     => ((string)$_rr['payment_period'] !== '') ? (string)$_rr['payment_period'] : 'Monthly',
-            'payments'   => (int)$_rr['product_number_of_payments'],
-            'start_date' => date('Y-m-d', time() + (86400 * max(0, (int)$_rr['recurring_start_days']))),
-        );
+        $_def = _pg_cart_recurring_defaults($_rr);
         $_period   = $_def['period'];
         $_payments = (int)$_def['payments'];
         $_start    = $_def['start_date'];
@@ -459,7 +463,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 }
             }
 
-            // Number of payments: digits only; the gateway sets the range.
+            // Number of payments: a whole number; the gateway sets the range.
             $_c = trim(is_string($_POST[$_n_payments] ?? null) ? $_POST[$_n_payments] : '');
             if ($_c === '') {
                 if ($_rec_cc && ($_rec_gateway === 'ClearCommerce' || $_rec_gateway === 'First Data Global Gateway')) {
@@ -468,16 +472,10 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                 } else {
                     $_payments = 0;
                 }
-            } elseif (!ctype_digit($_c)) {
-                $lf->mark_error($_n_payments, lang('Number of Payments must be a whole number.'));
-                $_row_ok = false;
             } else {
-                $_payments = (int)$_c;
-                if ($_rec_cc && $_rec_gateway === 'ClearCommerce' && ($_payments < 2 || $_payments > 999)) {
-                    $lf->mark_error($_n_payments, lang('Number of Payments requires a value from 2-999.'));
-                    $_row_ok = false;
-                } elseif ($_rec_cc && $_rec_gateway === 'First Data Global Gateway' && ($_payments < 1 || $_payments > 99)) {
-                    $lf->mark_error($_n_payments, lang('Number of Payments requires a value from 1-99.'));
+                list($_payments, $_c_error) = pg_of_payments_check($_c, $_rec_cc, $_rec_gateway);
+                if ($_c_error !== '') {
+                    $lf->mark_error($_n_payments, $_c_error);
                     $_row_ok = false;
                 }
             }
@@ -640,10 +638,12 @@ if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('ad
 
     $qa_product = $qa_pid > 0 ? db_item(
         "SELECT name, enabled, short_description, price, shippable, selection_type,
-                default_quantity, inventory, inventory_quantity, backorder
+                default_quantity, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder
          FROM products WHERE id = '" . e($qa_pid) . "' LIMIT 1") : null;
 
-    if (!$qa_product) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+    if (!$qa_product || pg_catalog_product_closed($qa_pid)) {
         $lf->mark_error('quick_add_product_id', lang('The item that you selected could not be found. Please select a different item to add.'));
     } elseif (($qa_product['enabled'] != 1)
               || (($qa_product['inventory'] == 1) && ($qa_product['inventory_quantity'] <= 0) && ($qa_product['backorder'] != 1))) {
@@ -697,10 +697,11 @@ if (!$add_held && !empty($_POST['quick_add']) && $oid > 0 && function_exists('ad
                     $qa_added = true;
             }
 
-            // A gift card line over its unit limit was refused by add_order_item().
-            if (pg_gift_card_quantity_refusal_take()) {
+            // A line over its quantity limit was refused by add_order_item().
+            $quantity_refusal = pg_line_quantity_refusal_take();
+            if ($quantity_refusal !== '') {
                 $qa_added = false;
-                $lf->mark_error('quick_add_quantity', pg_gift_card_line_quantity_error());
+                $lf->mark_error('quick_add_quantity', h($quantity_refusal));
             }
 
             if ($qa_added) {
@@ -819,12 +820,6 @@ if ($checkout && $oid > 0 && !$lf->check_form_errors()) {
     check_quantity($lf);
     check_inventory($lf);
     check_reservations($lf);
-
-    // The shipping chosen before may not carry what the cart holds now.
-    if (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == true) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
-        pg_cart_checkout_shipping_check($oid);
-    }
 }
 
 // ── Resolve redirect target ─────────────────────────────────────────────
@@ -843,6 +838,14 @@ if ($checkout && $oid > 0 && !$lf->check_form_errors() && !$lf->check_form_notic
     $items_left = (int)db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '$oid'"
         . (pg_schema_has('order_items', 'saved_for_later') ? " AND saved_for_later = 0" : ''));
     if ($items_left > 0 && preg_match('#^/#', $checkout_to) && stripos($checkout_to, '://') === false && strpos($checkout_to, '//') !== 0) {
+        // The shipping chosen before may not carry what the cart holds now, or
+        // its day or method closed since. Asked only when the visitor leaves
+        // the cart: the shipping step says what no longer holds.
+        if (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == true) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+            pg_cart_checkout_shipping_tell(pg_cart_checkout_shipping_check($oid), (int)($_SESSION['ecommerce']['shipping_address_and_arrival_page_id'] ?? 0));
+        }
+
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_recipient.php');
         $send_to = pg_cart_checkout_url($oid, $checkout_to, (int)($_POST['page_id'] ?? 0));
     }

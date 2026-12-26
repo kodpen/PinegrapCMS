@@ -28,7 +28,7 @@ function test_affiliate_sign_up_email_checked_against_usernames()
 {
 	$source = _affiliate_sign_up_email_change_source();
 
-	pg_assert_contains('"SELECT user_id FROM user WHERE ((user_username = ?) OR (user_email = ?)) AND (user_id != ?)"', $source, 'username and e-mail of other accounts');
+	pg_assert_contains('"SELECT user_id FROM user WHERE ((" . pg_email_address_sql(\'user_username\', $new_email_address) . ") OR (" . pg_email_address_sql(\'user_email\', $new_email_address) . ")) AND (user_id != ?)"', $source, 'username and e-mail of other accounts');
 	pg_assert_same(false, strpos($source, '(user_email = ?) AND (user_username != ?)'), 'the e-mail-only check is gone');
 }
 

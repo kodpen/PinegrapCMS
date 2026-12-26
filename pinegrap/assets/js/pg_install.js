@@ -154,6 +154,74 @@
         }
     }
 
+    // The chosen language asked of the server: the page comes back in it, with
+    // what was typed and the step that was open. Passwords stay behind; only
+    // the names of those that held something go along, so the page can say to
+    // type them again. A country goes along only when the person chose it.
+    function switchLanguage(code) {
+        var form = document.getElementById('install_form');
+        var spoken = form ? form.getAttribute('data-pg-language') : '';
+
+        if (!spoken || (spoken === code) || (window.pg_install_started === true)) {
+            return;
+        }
+
+        var sent = document.createElement('form');
+        var typed = [];
+        var add = function (name, value) {
+            var input = document.createElement('input');
+
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value;
+            sent.appendChild(input);
+        };
+
+        Array.prototype.forEach.call(form.elements, function (element) {
+            if (!element.name || element.disabled || /^(submit|button|file|fieldset)$/.test(element.type)) {
+                return;
+            }
+
+            // a password that is shown is a text field, so its name decides
+            if (/password/i.test(element.name)) {
+                if (element.value) {
+                    typed.push(element.name);
+                }
+
+                return;
+            }
+
+            if (((element.type === 'checkbox') || (element.type === 'radio')) && !element.checked) {
+                return;
+            }
+
+            if ((element.name === 'install_country') && !countryChosen) {
+                return;
+            }
+
+            add(element.name, element.value);
+        });
+
+        add('install_action', 'language');
+        add('install_step', String(window.pg_install_step || 1));
+        add('typed_passwords', typed.join(','));
+        sent.method = 'post';
+        sent.action = window.location.pathname;
+        sent.hidden = true;
+        document.body.appendChild(sent);
+        sent.submit();
+    }
+
+    // The arrow keys pass over the tiles between two languages, so a tile
+    // chosen from the keyboard waits a moment for the next key.
+    var switching = null;
+
+    function askLanguage(code, wait) {
+        chooseLanguage(code);
+        clearTimeout(switching);
+        switching = setTimeout(function () { switchLanguage(code); }, wait);
+    }
+
     // What the page holds about the countries (pg_install_country_page()).
     var countries = null;
 
@@ -171,7 +239,7 @@
         }
     }
 
-    // What a new site starts with in a country: the names of its currency and
+    // What a new site starts with in a country: the names of its currency (and its code) and
     // of the time zone's place, and the sentence that says it. A time zone the
     // server does not take gives the country's own, as the installation does.
     // Null for a country the page does not hold.
@@ -189,6 +257,7 @@
 
         return {
             currency: currency,
+            code: row[0],
             place: place,
             sentence: data.sentences[row[2]].replace('{currency}', function () { return currency; }).replace('{place}', function () { return place; })
         };
@@ -266,7 +335,7 @@
         try {
             var kept = JSON.parse(window.sessionStorage.getItem(COUNTRY_KEY) || 'null');
 
-            return (kept && (kept.address === window.location.search) && countries.names[kept.language] && countries.countries[kept.country]) ? kept : null;
+            return (kept && (kept.address === window.location.search) && (kept.language === countries.language) && countries.names[kept.language] && countries.countries[kept.country]) ? kept : null;
         } catch (error) {
             return null;
         }
@@ -302,10 +371,11 @@
         if (kept) {
             countryChosen = !!kept.chosen;
             country = kept.country;
-            chooseLanguage(kept.language);
+        } else if (countryChosen) {
+            keepCountry();
         }
 
-        drawCountries(kept ? kept.language : countries.language, country);
+        drawCountries(countries.language, country);
 
         // The panel's searchable select, where there is room for its list; a
         // phone keeps the browser's own.
@@ -473,9 +543,18 @@
             }
         });
 
+        var arrowed = false;
+
+        document.addEventListener('keydown', function () {
+            arrowed = true;
+        }, true);
+        document.addEventListener('pointerdown', function () {
+            arrowed = false;
+        }, true);
+
         document.addEventListener('change', function (event) {
             if (event.target.matches('input[name="pg_language_choice"]') && event.target.checked) {
-                chooseLanguage(event.target.value);
+                askLanguage(event.target.value, arrowed ? 900 : 0);
             }
         });
 
@@ -483,7 +562,7 @@
             var item = event.target.closest('[data-pg-install-language]');
 
             if (item) {
-                chooseLanguage(item.getAttribute('data-pg-install-language'));
+                askLanguage(item.getAttribute('data-pg-install-language'), 0);
 
                 return;
             }

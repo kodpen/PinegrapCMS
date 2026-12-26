@@ -28,6 +28,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/svg_sanitize.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
 
 // An outline of layers given as id, kind and name, over a photo.
 function assistant_canvas_hunt_outline($layers, $scope = 'canvas')

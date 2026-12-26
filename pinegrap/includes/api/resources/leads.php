@@ -33,16 +33,17 @@ function api_lead_scores_ready() {
 }
 
 // A list of reason rows ({kind, points}) as the API gives them, with the score
-// they belong to. Pure.
+// they belong to: only kinds from the list of reasons, and nothing else a row
+// holds. Pure but for lang().
 function api_lead_reason_list($list, $score) {
 
 	$out = array();
 
 	foreach (is_array($list) ? $list : array() as $reason) {
 
-		if (is_array($reason) && isset($reason['kind']) && ((string)$reason['kind'] !== '')) {
+		if (is_array($reason) && isset($reason['kind']) && is_string($reason['kind']) && (pg_lead_score_reason_text($reason['kind']) !== '')) {
 
-			$out[] = array('score' => $score, 'kind' => (string)$reason['kind'], 'points' => round((float)($reason['points'] ?? 0), 1));
+			$out[] = array('score' => $score, 'kind' => $reason['kind'], 'points' => round((float)($reason['points'] ?? 0), 1));
 
 		}
 
@@ -207,12 +208,14 @@ function api_lead_first_touch_schema() {
 
 // The journey's rights for an application: forms with forms:read (for the
 // user role only on pages in folders the owner may edit, as the forms routes
-// read them), orders with orders:read on a commerce site.
+// read them), orders with orders:read on a commerce site, bookings with
+// bookings:read, narrowed to those the owner sees on the agenda.
 function api_lead_journey_rights($owner, $scopes, $commerce) {
 
 	$rights = array(
 		'orders' => $commerce && api_has_scope($scopes, 'orders:read'),
-		'forms'  => api_has_scope($scopes, 'forms:read')
+		'forms'  => api_has_scope($scopes, 'forms:read'),
+		'bookings' => pg_lead_journey_booking_right((array)$owner, api_has_scope($scopes, 'bookings:read'))
 	);
 
 	if ($rights['forms'] && ((int)$owner['role'] >= 3)) {
@@ -235,6 +238,8 @@ function api_lead_journey_rights($owner, $scopes, $commerce) {
 // up to 200 of each source, a page at a time; first_touch says where it first
 // came from.
 function api_customers_journey($params) {
+
+	require_once(dirname(__FILE__) . '/customers.php');
 
 	$contact_id = (int)api_customer_reachable_or_fail($params['id'], 'contacts.id')['id'];
 
@@ -287,6 +292,8 @@ function api_customers_journey($params) {
 // GET /customers/{id}/score: the interest and fit scores the general job last
 // worked out, with their reasons and interests.
 function api_customers_score($params) {
+
+	require_once(dirname(__FILE__) . '/customers.php');
 
 	$contact_id = (int)api_customer_reachable_or_fail($params['id'], 'contacts.id')['id'];
 
@@ -395,6 +402,8 @@ function api_lead_hot_page_sql($owner_sql, $cursor, $limit) {
 // GET /customers/hot: the Hot contacts view of the contacts list, a page at a
 // time, with followed_by as its "Followed by" column reads it.
 function api_customers_hot($params) {
+
+	require_once(dirname(__FILE__) . '/customers.php');
 
 	$limit = isset($params['limit']) ? (int)$params['limit'] : 50;
 
@@ -529,6 +538,8 @@ function api_lead_sources_report_schema() {
 // grouped by the first or last touch's channel, campaign or landing page.
 // Revenue only on a commerce site and to a key that also holds orders:read.
 function api_reports_lead_sources($params) {
+
+	require_once(dirname(__FILE__) . '/visitors.php');
 
 	$window = api_visitors_window($params, 400);
 

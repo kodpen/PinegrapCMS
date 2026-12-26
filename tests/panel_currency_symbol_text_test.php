@@ -73,8 +73,8 @@ function test_panel_currency_symbol_container_summary()
 {
 	$code = panel_currency_symbol_text_code('includes/forms/container_form.php');
 
-	pg_assert_contains("data-symbol=\"' . h(html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8')) . '\"", $code, 'decoded, then escaped for the attribute');
-	pg_assert_contains('$cost.text(cost === "" ? "" : $cost.attr("data-symbol") + cost);', $code, 'written as text');
+	pg_assert_contains("data-symbol=\"' . h(html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8')) . '\" data-sign=", $code, 'decoded, then escaped for the attribute');
+	pg_assert_contains('$cost.text(cost === "" ? "" : pgMoneyPlaced($cost.attr("data-sign"), cost, $cost.attr("data-symbol")));', $code, 'written as text');
 }
 
 // The orders list's spark chart draws its tooltip on the canvas, where an
@@ -88,5 +88,5 @@ function test_panel_currency_symbol_orders_chart_tooltip()
 	pg_assert_true(isset($data['currency']) && ($data['currency'] instanceof PgTestSourceExpression), 'the chart data has a computed symbol');
 	pg_assert_same("html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8')", isset($data['currency']->code) ? $data['currency']->code : null, 'the character');
 	pg_assert_contains('var data = \' . json_encode($orders_chart_data, JSON_HEX_TAG | JSON_HEX_AMP) . \';', $code, 'no tag in the data can end the script');
-	pg_assert_contains('return data.currency + Number(value)', $code, 'the tooltip writes it before the figure');
+	pg_assert_contains('return pgMoneyPlaced(data.sign, Math.abs(value)', $code, 'the tooltip writes it where the panel\'s language does');
 }

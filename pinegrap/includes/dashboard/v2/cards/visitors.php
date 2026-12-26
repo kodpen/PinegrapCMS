@@ -172,7 +172,7 @@ function pg_dashboard_v2_card_visitors($user, $period, $compare)
 
     if ($range['hourly']) {
         for ($h = 0; $h < 24; $h++) {
-            $labels[] = str_pad((string) $h, 2, '0', STR_PAD_LEFT) . ':00';
+            $labels[] = pg_form_output_time($h . ':00');
         }
     } else {
         foreach ($range['dates'] as $date) {

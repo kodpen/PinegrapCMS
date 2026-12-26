@@ -10,6 +10,9 @@ description: Site Settings General › Organization card: which fields it gather
 - The logo picker is built in `prep.php` (`$output_organization_logo_picker`) next to the share image, from the same file list.
 - Old links: `pgset-organization` is in `pg_settings_legacy_anchors()`, so `settings*.php#pgset-organization` lands on General. Campaigns keeps its opt-in label and footer.
 
+## Where does the phone stand?
+- After the country, "Organization Phone": a `config_text` row, no column (`platform/organization-phone.md`). A form posted without the box leaves it as it is.
+
 ## Why are there two support e-mail fields?
 - Decided #3799: Organization's "Support E-mail Address" is the site's (`config.email_address`); the Affiliate Program card keeps `affiliate_email_address`, labelled "Affiliate Program E-mail Address". Its readers (`AFFILIATE_EMAIL_ADDRESS`, affiliate sign-up and approval) are unchanged.
 

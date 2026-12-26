@@ -44,7 +44,7 @@ function test_returns_withdrawal_timing_known_delivery()
 {
 	$window = pg_return_window(array('delivered' => '2026-10-01'), '2026-10-24');
 
-	pg_assert_same(array('delivered' => '2026-10-01', 'estimated' => false, 'deadline' => '2026-10-15', 'in_time' => true),
+	pg_assert_same(array('delivered' => '2026-10-01', 'estimated' => false, 'deadline' => '2026-10-15', 'in_time' => true, 'legal_deadline' => ''),
 		pg_return_timing($window, '2026-10-10'), 'asked within the period');
 	pg_assert_true(pg_return_timing($window, '2026-10-15')['in_time'], 'the deadline itself counts as in time');
 	pg_assert_false(pg_return_timing($window, '2026-10-16')['in_time'], 'the day after is late');

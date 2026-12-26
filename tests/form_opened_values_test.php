@@ -1,0 +1,73 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for includes/fn/form_opened_values.php: which columns of a save
+ * nobody changed since the form was drawn.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php')) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+}
+
+function test_a_column_compares_as_it_is_stored()
+{
+	pg_assert_same('number', pg_form_opened_kind('int(10) unsigned', false));
+	pg_assert_same('number_null', pg_form_opened_kind('decimal(6,3)', true));
+	pg_assert_same('date', pg_form_opened_kind('datetime', false));
+	pg_assert_same('text', pg_form_opened_kind('varchar(100)', true));
+
+	foreach (array(
+		array('10', '10.000', 'number'), array('', '0', 'number'), array(null, '', 'number_null'), array(true, '1', 'number'),
+		array(false, '', 'number'), array('0000-00-00', '', 'date'), array('2027-01-10 00:00:00', '2027-01-10', 'date'),
+		array('2027-01-10 14:30:00', '2027-01-10 14:30', 'date'), array("a\r\nb ", "a\nb", 'text'), array(null, '', 'text'),
+	) as $same) {
+		pg_assert_same(pg_form_opened_digest($same[0], $same[2]), pg_form_opened_digest($same[1], $same[2]), json_encode($same));
+	}
+
+	foreach (array(
+		array(null, '0', 'number_null'), array('007', '7', 'text'), array('10', '10.001', 'number'),
+		array('2027-01-10', '2027-01-11', 'date'), array('', '0', 'text'),
+	) as $other) {
+		pg_assert_false(pg_form_opened_digest($other[0], $other[2]) === pg_form_opened_digest($other[1], $other[2]), json_encode($other));
+	}
+}
+
+function test_only_the_columns_left_as_drawn_are_untouched()
+{
+	$kinds = array('tax_rate' => 'number_null', 'name' => 'text', 'new_column' => 'text');
+	$opened = pg_form_opened_text(array('tax_rate' => '20.000', 'name' => 'Shirt'), $kinds);
+
+	pg_assert_same(array('tax_rate'), pg_form_opened_untouched($opened, array('tax_rate' => '20', 'name' => 'Shirts', 'new_column' => '', 'other' => ''), $kinds));
+}
+
+function test_a_form_without_the_field_is_written_as_posted()
+{
+	foreach (array(null, '', array('a'), 'x', 'name:') as $opened) {
+		pg_assert_same(array(), pg_form_opened_untouched($opened, array('name' => ''), array('name' => 'text')));
+	}
+}
+
+function test_columns_that_belong_together_change_together()
+{
+	$kinds = array('published' => 'number', 'publish_date' => 'date');
+	$opened = pg_form_opened_text(array('published' => '0', 'publish_date' => ''), $kinds);
+	$groups = array(array('published', 'publish_date', 'without_kind'));
+
+	pg_assert_same(array(), pg_form_opened_untouched($opened, array('published' => '1', 'publish_date' => '', 'without_kind' => 1), $kinds, $groups));
+	pg_assert_same(array('published', 'publish_date'), pg_form_opened_untouched($opened, array('published' => '0', 'publish_date' => '', 'without_kind' => 1), $kinds, $groups));
+}
+
+function test_the_hidden_field_is_escaped()
+{
+	pg_assert_contains('value="&quot;&gt;"', pg_form_opened_field('">'));
+}

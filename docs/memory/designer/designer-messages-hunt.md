@@ -18,5 +18,5 @@ description: Bug hunt of the visual editor's Messages node (2026-12-09): the ale
 
 ## What is left?
 - `output_errors()` also prints `window.__pgFieldErrors` for the inline field feedback; the Messages node does not. Adding it is new behaviour, not a fault of the node.
-- The node's notices carry no "Notice:" heading and its lines no `mb-0`, unlike `output_notices()`: kept, as a published page keeps its output (`designer/messages-node-settings.md`).
+- The node's notices carry no "Notice:" heading, unlike `output_notices()`: kept, as a published page keeps its words (`designer/messages-node-settings.md`).
 - The page-level placeholder only reads the session and never uses it up (the code's own rule); a widget's node uses its form's messages up.

@@ -543,7 +543,7 @@ function pg_sync_mysql_timezone()
 
     $done = true;
 
-    db_q("SET time_zone = ?", array((string) date('P')));
+    pg_site_session_zone_set();
 }
 
 /**
@@ -1295,7 +1295,7 @@ function pg_page_tree_json($page_id)
 {
     $page_id = (int)$page_id;
     if ($page_id <= 0) return '';
-    $tree = db_value(
+    $tree = db_page_value(
         "SELECT " . pg_page_tree_sql_expr() . "
          FROM page
          INNER JOIN style ON page.page_style = style.style_id
@@ -1683,7 +1683,12 @@ function pg_file_open_to_everyone($file_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
-    return pg_record_file_anonymous_access($file_id);
+    // A folder a deleted note or conversation left behind opens to nobody by
+    // its own access, and a file a chat message carries to its two sides
+    // alone.
+    return pg_record_file_anonymous_access($file_id)
+        && !pg_folders_left_ids(array((int) db_value("SELECT folder FROM files WHERE id = '" . $file_id . "'")))
+        && ((int) db_value("SELECT id FROM files WHERE id = '" . $file_id . "'" . pg_files_not_chat_sql('files.id')) === $file_id);
 }
 
 /**
@@ -1728,18 +1733,20 @@ function pg_record_media_field_ids($fields)
  * chosen as the share image field comes first and is read once, by the
  * media rule. Nothing else is guessed: without either the default share
  * image applies. The og:image and the record's JSON-LD image are the first
- * picture this list gives.
+ * picture this list gives. A field for office use only is not read, chosen or
+ * not.
  *
  * @param mixed $configured_field_id custom_form_pages.share_image_field_id
- * @param array $fields              The form's fields in field order: id, type, rss_field
+ * @param array $fields              The form's fields in field order: id, type, rss_field, office_use_only
  * @return array List of array('id' => int, 'file_only' => bool)
  */
 function pg_record_share_image_sources($configured_field_id, $fields)
 {
     $configured_field_id = (int) $configured_field_id;
     $configured = 0;
+    $fields = pg_form_list_view_search_fields(is_array($fields) ? $fields : array(), false);
 
-    foreach ((is_array($fields) ? $fields : array()) as $field) {
+    foreach ($fields as $field) {
         if (($configured_field_id > 0) && ((int) ($field['id'] ?? 0) === $configured_field_id) && (($field['type'] ?? '') === 'file upload')) {
             $configured = $configured_field_id;
         }
@@ -1854,7 +1861,7 @@ function pg_record_forms_sharing_default_image()
         }
 
         $fields = db_items(
-            "SELECT id, type, rss_field FROM form_fields
+            "SELECT id, type, rss_field, office_use_only FROM form_fields
             WHERE page_id = '" . (int) $form_page_id . "'");
 
         if (pg_record_share_image_uses_default($form['share_image_field_id'], $fields)) {
@@ -1937,7 +1944,7 @@ function pg_resolve_submitted_form_og_image($custom_form_page_id, $submitted_for
     }
 
     $fields = db_items(
-        "SELECT id, type, rss_field FROM form_fields
+        "SELECT id, type, rss_field, office_use_only FROM form_fields
         WHERE page_id = '" . $custom_form_page_id . "'
         ORDER BY sort_order ASC, id ASC");
 
@@ -2248,10 +2255,14 @@ function pg_submitted_form_author_name($submitted_form_id)
     $contact_name = '';
 
     if ($choice['source'] === 'field') {
-        $field_value = (string) db_value(
-            "SELECT data FROM form_data
-            WHERE (form_id = '" . $submitted_form_id . "') AND (form_field_id = '" . $choice['field_id'] . "')
-            LIMIT 1");
+        // A field for office use only names nobody.
+        $field_values = pg_form_list_view_search_fields(db_items(
+            "SELECT form_data.data, form_fields.office_use_only
+            FROM form_data
+            INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
+            WHERE (form_data.form_id = '" . $submitted_form_id . "') AND (form_data.form_field_id = '" . $choice['field_id'] . "')
+            LIMIT 1"), false);
+        $field_value = (string) ($field_values[0]['data'] ?? '');
     }
 
     if (($choice['source'] !== 'organization') && ((int) ($form['contact_id'] ?? 0) > 0)) {
@@ -2339,10 +2350,9 @@ function pg_form_page_schema_type($form_page_id)
  */
 function pg_merchant_jsonld_configured()
 {
-    return defined('MERCHANT_COUNTRY')
-        && (MERCHANT_COUNTRY !== '')
+    return (pg_merchant_country() !== '')
         && ((defined('MERCHANT_SHIPPING_RATE') && MERCHANT_SHIPPING_RATE >= 0)
-            || (defined('MERCHANT_RETURN_DAYS') && MERCHANT_RETURN_DAYS >= 0));
+            || (pg_return_period_told() >= 0));
 }
 
 /**
@@ -2363,7 +2373,9 @@ function pg_product_merchant_jsonld_parts($shippable)
 {
     $parts = array();
 
-    if (((int) $shippable) != 1 || !defined('MERCHANT_COUNTRY') || MERCHANT_COUNTRY === '') {
+    $country = (((int) $shippable) === 1) ? pg_merchant_country() : '';
+
+    if ($country === '') {
         return $parts;
     }
 
@@ -2377,7 +2389,7 @@ function pg_product_merchant_jsonld_parts($shippable)
             ),
             'shippingDestination' => array(
                 '@type'          => 'DefinedRegion',
-                'addressCountry' => MERCHANT_COUNTRY,
+                'addressCountry' => $country,
             ),
             'deliveryTime' => array(
                 '@type' => 'ShippingDeliveryTime',
@@ -2391,23 +2403,23 @@ function pg_product_merchant_jsonld_parts($shippable)
         );
     }
 
-    if (defined('MERCHANT_RETURN_DAYS') && MERCHANT_RETURN_DAYS >= 0) {
+    $return_days = pg_return_period_told();
+
+    if ($return_days >= 0) {
         $return_policy = array(
             '@type'             => 'MerchantReturnPolicy',
-            'applicableCountry' => MERCHANT_COUNTRY,
+            'applicableCountry' => $country,
         );
 
         // Zero is an answer, not an omission: returns are not accepted, and
         // saying so is valid markup.
-        if (MERCHANT_RETURN_DAYS == 0) {
+        if ($return_days === 0) {
             $return_policy['returnPolicyCategory'] = 'https://schema.org/MerchantReturnNotPermitted';
         } else {
             $return_policy['returnPolicyCategory'] = 'https://schema.org/MerchantReturnFiniteReturnWindow';
-            $return_policy['merchantReturnDays'] = (int) MERCHANT_RETURN_DAYS;
+            $return_policy['merchantReturnDays'] = $return_days;
             $return_policy['returnMethod'] = 'https://schema.org/ReturnByMail';
-            $return_policy['returnFees'] = (defined('MERCHANT_RETURN_FEES') && MERCHANT_RETURN_FEES == 1)
-                ? 'https://schema.org/ReturnShippingFees'
-                : 'https://schema.org/FreeReturn';
+            $return_policy['returnFees'] = pg_return_fees_told();
         }
 
         $parts['hasMerchantReturnPolicy'] = $return_policy;
@@ -2418,8 +2430,9 @@ function pg_product_merchant_jsonld_parts($shippable)
 
 /**
  * The labels of a record's category field (form_fields.rss_field 'category',
- * the first by order), as its feed items name them (pg_sw_feed_categories():
- * a reference, product or page field by its record's label). An article's
+ * the first by order that visitors may read), as its feed items name them
+ * (pg_sw_feed_categories(): a reference, product or page field by its
+ * record's label). An article's
  * articleSection. Empty when the form has no such field or the record holds
  * nothing in it.
  *
@@ -2436,11 +2449,11 @@ function pg_record_schema_sections($form_page_id, $submitted_form_id)
         return array();
     }
 
-    $field_id = (int) db_value(
-        "SELECT id FROM form_fields
+    $fields = pg_form_list_view_rss_fields((array) db_items(
+        "SELECT id, rss_field, office_use_only FROM form_fields
         WHERE page_id = '" . $form_page_id . "' AND rss_field = 'category'
-        ORDER BY sort_order ASC
-        LIMIT 1");
+        ORDER BY sort_order ASC"), 'category');
+    $field_id = (int) ($fields[0]['id'] ?? 0);
 
     if ($field_id <= 0) {
         return array();
@@ -2454,8 +2467,8 @@ function pg_record_schema_sections($form_page_id, $submitted_form_id)
     $kinds = pg_coll_field_kinds($form_page_id);
     $spec = isset($kinds[$field_id]) ? $kinds[$field_id] : array();
 
-    return pg_sw_feed_categories(array_column((array) $values, 'data'), $spec['kind'] ?? '', function ($code) use ($spec) {
-        return pg_sw_feed_reference_label($spec, $code);
+    return pg_sw_feed_categories(pg_sw_category_values_today($form_page_id, $field_id, array_column((array) $values, 'data')), $spec['kind'] ?? '', function ($code) use ($spec) {
+        return pg_reference_told_label($spec, $code);
     });
 }
 
@@ -2633,14 +2646,15 @@ function pg_organization_jsonld_id($home_url)
  * its logo (pg_resolve_config_image(): url, width, height). The @id
  * (pg_organization_jsonld_id()) is what the WebSite block names as its
  * publisher. The logo is an ImageObject; width and height only when the file
- * row knows them.
+ * row knows them. The phone number is written as the site types it.
  *
  * @param string     $name
  * @param string     $home_url
  * @param array|null $logo
+ * @param string     $phone  '' leaves telephone out
  * @return array
  */
-function pg_organization_jsonld($name, $home_url, $logo = null)
+function pg_organization_jsonld($name, $home_url, $logo = null, $phone = '')
 {
     $data = array(
         '@context' => 'https://schema.org',
@@ -2659,6 +2673,10 @@ function pg_organization_jsonld($name, $home_url, $logo = null)
         }
 
         $data['logo'] = $image;
+    }
+
+    if ((string) $phone !== '') {
+        $data['telephone'] = (string) $phone;
     }
 
     return $data;
@@ -2705,7 +2723,9 @@ function pg_build_organization_jsonld()
     $site = pg_home_jsonld_identity();
     $logo = defined('ORGANIZATION_LOGO') ? pg_resolve_config_image(ORGANIZATION_LOGO) : null;
 
-    return pg_organization_jsonld($site['name'], $site['url'], $logo);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    return pg_organization_jsonld($site['name'], $site['url'], $logo, pg_organization_phone());
 }
 
 /**
@@ -3001,7 +3021,7 @@ function pg_record_list_page_marks($lists, $form_id, $record_page_id)
     // Whether the record passes a set of filters, as an SQL condition. The
     // filters of the record page are not asked again: it shows the record.
     $passes = function ($filters) use ($form_id, $form_page_id, $record_page_id) {
-        $clause = pg_sw_list_record_filter_clause($form_page_id, array('filters' => $filters), array(), $record_page_id);
+        $clause = pg_sw_list_record_filter_clause($form_page_id, array('filters' => $filters, 'cancelled_tickets' => true), array(), $record_page_id);
 
         return $clause['closed'] ? '0' : "EXISTS (SELECT 1 FROM forms
             {$clause['join']}
@@ -3787,6 +3807,29 @@ function pg_product_jsonld_availability($inventory, $inventory_quantity, $backor
 }
 
 /**
+ * What a Product offer says of the stock: a running pre-order is PreOrder
+ * with its day as availabilityStarts, as the shopping feed gives it
+ * (pg_product_feed_google_row()), so a merchant's page and feed agree. Without
+ * one, pg_product_jsonld_availability(): a product with stock in hand, or one
+ * whose day has come, is no longer on pre-order.
+ *
+ * @param array  $product inventory, inventory_quantity, backorder and the
+ *                        columns of pg_preorder_select_sql()
+ * @param string $today   Y-m-d
+ * @return array availability and, on pre-order, availabilityStarts
+ */
+function pg_product_jsonld_stock($product, $today)
+{
+    $date = pg_preorder_active_date($product, $today);
+
+    if ($date !== '') {
+        return array('availability' => 'https://schema.org/PreOrder', 'availabilityStarts' => pg_preorder_moment($date));
+    }
+
+    return array('availability' => pg_product_jsonld_availability($product['inventory'] ?? 0, $product['inventory_quantity'] ?? 0, $product['backorder'] ?? 0));
+}
+
+/**
  * The description of a Product block: its meta description, else its full
  * description as text (_pg_product_rss_description(), entities decoded),
  * without tags; '' when the product has neither, and the block then leaves
@@ -3845,9 +3888,9 @@ function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
 
 /**
  * The image of a product's Product block (pg_product_jsonld_image_value()):
- * the picture, then the gallery in file name order, as the product page and
- * the product feeds read it, only files in a public folder that are no form
- * upload.
+ * the picture, then the gallery in the order the shop saved
+ * (pg_product_more_images()), as the product page and the product feeds give
+ * it, only files in a public folder that are no form upload.
  *
  * @param int    $product_id
  * @param string $image_name products.image_name
@@ -3857,12 +3900,8 @@ function pg_product_jsonld_images($product_id, $image_name)
 {
     $names = array((string) $image_name);
 
-    if ((int) $product_id > 0) {
-        foreach ((array) db_items("SELECT file_name FROM products_images_xref
-            WHERE (product = '" . (int) $product_id . "') AND (file_name != '')
-            ORDER BY file_name ASC") as $row) {
-            $names[] = (string) $row['file_name'];
-        }
+    foreach (pg_product_more_images(array($product_id)) as $gallery) {
+        $names = array_merge($names, $gallery);
     }
 
     $names = array_values(array_unique(array_filter(array_map('trim', $names), 'strlen')));
@@ -3971,12 +4010,28 @@ function pg_product_jsonld_price($product_id, $price, $offer_price, $offer_end, 
 }
 
 /**
+ * What a product's options mean, as properties of its Product block: color,
+ * size, material, pattern, and gender and age group as its audience. Empty
+ * where no attribute of the shop has a meaning.
+ *
+ * @param int $product_id
+ * @return array
+ */
+function pg_product_jsonld_meanings($product_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
+
+    return pg_product_meanings_jsonld(pg_products_meanings_google(array($product_id))[(int) $product_id] ?? array());
+}
+
+/**
  * Puts the parts both Product builders share into a Product block: image
- * (a string or a list, left out when ''), category (left out when '') and
- * the offer's priceValidUntil (left out when ''). Pure.
+ * (a string or a list, left out when ''), category (left out when ''),
+ * the offer's priceValidUntil (left out when '') and what the product's
+ * options mean (pg_product_jsonld_meanings()). Pure.
  *
  * @param array $data  the Product block
- * @param array $parts image, category, price_valid_until
+ * @param array $parts image, category, price_valid_until, meanings
  * @return array
  */
 function pg_product_jsonld_apply_parts($data, $parts)
@@ -4001,7 +4056,7 @@ function pg_product_jsonld_apply_parts($data, $parts)
         $data['offers']['priceValidUntil'] = (string) $parts['price_valid_until'];
     }
 
-    return $data;
+    return $data + ($parts['meanings'] ?? array());
 }
 
 /**
@@ -5368,8 +5423,9 @@ function init_tracking()
 		return;
 	}
 
-	// A HEAD request asks for the headers alone: nobody saw a page.
-	if (pg_request_is_head($_SERVER)) {
+	// A HEAD request asks for the headers alone: nobody saw a page. Staff who
+	// act as the customer are no visit of the customer's.
+	if (pg_request_is_head($_SERVER) || pg_consent_staff_session($_SESSION['software'] ?? null)) {
 		return;
 	}
 
@@ -5930,7 +5986,7 @@ function update_visitor_page_data($page_name, $page_id = 0)
         return;
     }
 
-    if (pg_request_is_head($_SERVER)) {
+    if (pg_request_is_head($_SERVER) || pg_consent_staff_session($_SESSION['software'] ?? null)) {
         return;
     }
 
@@ -7477,19 +7533,23 @@ function pg_sw_record_named_on_page($page_id, $form_page_id)
  * page), a record on a Form Item View widget (?r=, or /<page>/<name> when
  * the page answers for its name, pg_sw_record_named_on_page()). Beside a
  * catalog widget the address is the group's or product's it names, else the
- * record's. The item is
+ * record's. Last, one date of an event on a Calendar Event widget (?id=, with
+ * &recurrence_number= for a later date of a repeating one). The item is
  * resolved the way the widgets resolve it. null when the page shows no item of its own:
  * the bare page, an address that names nothing, the widget's own root group,
- * a record the visitor may not see.
+ * a record the visitor may not see, a date that does not take place.
  *
  * @param int    $page_id
  * @param string $page_name
  * @param bool   $home      the page is the site's home page
- * @return array|null type (product | product_group | record), id (a
+ * @return array|null type (product | product_group | record |
+ *                    calendar_event), id (a
  *                    product's only), path (from
  *                    PATH, encoded), query ('' or '?…', encoded), title,
  *                    description (plain text, '' when the item has none),
- *                    image_name
+ *                    image_name; title_typed and description_typed (not for
+ *                    a record): the item's own title or meta description,
+ *                    not one made from its content
  */
 function pg_sw_page_item($page_id, $page_name, $home = false)
 {
@@ -7505,7 +7565,7 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
     // one record after another on the same page in one process.
     $cache_key = $page_id;
 
-    foreach (array('page', 'r', 'cat', 'pid') as $cache_name) {
+    foreach (array('page', 'r', 'cat', 'pid', 'id', 'recurrence_number') as $cache_name) {
         $cache_key .= '|' . ((isset($_GET[$cache_name]) && is_scalar($_GET[$cache_name])) ? (string) $_GET[$cache_name] : '');
     }
 
@@ -7565,6 +7625,8 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
             'query'       => $query,
             'title'       => $title,
             'description' => $description,
+            'title_typed'       => (trim((string) $group['title']) !== ''),
+            'description_typed' => (trim((string) $group['meta_description']) !== ''),
             'image_name'  => (string) $group['image_name'],
         );
     };
@@ -7587,6 +7649,12 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
         $group = (($address !== '') && (strlen($address) <= 200))
             ? db_item("SELECT $group_columns FROM product_groups WHERE address_name = '" . e($address) . "' AND enabled = 1 LIMIT 1")
             : null;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        // A group that only pages closed to the visitor list is not there.
+        if (is_array($group) && pg_catalog_group_closed($group['id'])) {
+            $group = null;
+        }
 
         // The widget's own group is what the bare page already shows.
         if (is_array($group) && ((int) $group['id'] !== (int) $listing['product_group_id'])) {
@@ -7645,6 +7713,8 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
             'query'       => ($address !== '') ? '' : '?pid=' . (int) $product['id'],
             'title'       => $title,
             'description' => $description,
+            'title_typed'       => (trim((string) $product['title']) !== ''),
+            'description_typed' => (trim((string) $product['meta_description']) !== ''),
             'image_name'  => (string) $product['image_name'],
         );
     }
@@ -7664,6 +7734,35 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
                 'query'       => ($address !== '') ? '' : '?r=' . rawurlencode((string) $context['form']['reference_code']),
                 'title'       => '',
                 'description' => '',
+                'image_name'  => '',
+            );
+        }
+    }
+
+    $event_id = (isset($_GET['id']) && is_scalar($_GET['id'])) ? (int) $_GET['id'] : 0;
+
+    if (($event_id > 0) && _pg_find_system_widget_on_page($page_id, 'calendar_event_view')
+        && pg_sw_calendar_event_page_allows($page_id, $event_id)
+    ) {
+        $number = (isset($_GET['recurrence_number']) && is_scalar($_GET['recurrence_number'])) ? max(0, (int) $_GET['recurrence_number']) : 0;
+        $event = get_calendar_event($event_id, $number);
+
+        if (is_array($event) && ((int) $event['published'] === 1) && pg_calendar_event_occurrence_takes_place($event, $number)) {
+            // An event that takes place once has one address, whatever
+            // number the address carries.
+            $later = ($number > 0) && ((int) $event['recurrence'] === 1);
+            $description = pg_sw_item_text($event['short_description'], 160);
+
+            if ($description === '') {
+                $description = pg_sw_item_text($event['full_description'], 160);
+            }
+
+            return $cache[$cache_key] = array(
+                'type'        => 'calendar_event',
+                'path'        => $home ? PATH : $base,
+                'query'       => '?id=' . $event_id . ($later ? '&recurrence_number=' . $number : ''),
+                'title'       => trim((string) $event['name']),
+                'description' => $description,
                 'image_name'  => '',
             );
         }
@@ -8289,4 +8388,61 @@ function pg_seo_recalc_write_guard($type, array $row)
     }
 
     return " AND `" . $column . "` = '" . (int) $row[$column] . "'";
+}
+
+/**
+ * The wide letters, as code points and ranges in hexadecimal: East Asian
+ * Width W or F of Unicode 17.0.0
+ * (https://www.unicode.org/Public/17.0.0/ucd/EastAsianWidth.txt). The script
+ * holds the same list (PG_SEO_WIDE in assets/js/backend.src.js).
+ *
+ * @return string
+ */
+function pg_seo_wide_letters()
+{
+    return '1100-115F 231A-231B 2329-232A 23E9-23EC 23F0 23F3 25FD-25FE 2614-2615 2630-2637 2648-2653 267F '
+        . '268A-268F 2693 26A1 26AA-26AB 26BD-26BE 26C4-26C5 26CE 26D4 26EA 26F2-26F3 26F5 26FA 26FD 2705 '
+        . '270A-270B 2728 274C 274E 2753-2755 2757 2795-2797 27B0 27BF 2B1B-2B1C 2B50 2B55 2E80-2E99 2E9B-2EF3 '
+        . '2F00-2FD5 2FF0-303E 3041-3096 3099-30FF 3105-312F 3131-318E 3190-31E5 31EF-321E 3220-3247 3250-A48C '
+        . 'A490-A4C6 A960-A97C AC00-D7A3 F900-FAFF FE10-FE19 FE30-FE52 FE54-FE66 FE68-FE6B FF01-FF60 FFE0-FFE6 '
+        . '16FE0-16FE4 16FF0-16FF6 17000-18CD5 18CFF-18D1E 18D80-18DF2 1AFF0-1AFF3 1AFF5-1AFFB 1AFFD-1AFFE '
+        . '1B000-1B122 1B132 1B150-1B152 1B155 1B164-1B167 1B170-1B2FB 1D300-1D356 1D360-1D376 1F004 1F0CF '
+        . '1F18E 1F191-1F19A 1F200-1F202 1F210-1F23B 1F240-1F248 1F250-1F251 1F260-1F265 1F300-1F320 '
+        . '1F32D-1F335 1F337-1F37C 1F37E-1F393 1F3A0-1F3CA 1F3CF-1F3D3 1F3E0-1F3F0 1F3F4 1F3F8-1F43E 1F440 '
+        . '1F442-1F4FC 1F4FF-1F53D 1F54B-1F54E 1F550-1F567 1F57A 1F595-1F596 1F5A4 1F5FB-1F64F 1F680-1F6C5 '
+        . '1F6CC 1F6D0-1F6D2 1F6D5-1F6D8 1F6DC-1F6DF 1F6EB-1F6EC 1F6F4-1F6FC 1F7E0-1F7EB 1F7F0 1F90C-1F93A '
+        . '1F93C-1F945 1F947-1F9FF 1FA70-1FA7C 1FA80-1FA8A 1FA8E-1FAC6 1FAC8 1FACD-1FADC 1FADF-1FAEA '
+        . '1FAEF-1FAF8 20000-2FFFD 30000-3FFFD';
+}
+
+/**
+ * The length of a title or a description as a search result has room for it:
+ * a wide letter (Chinese, Japanese, Korean, most emoji) takes the place of
+ * two, everything else counts once, a combining mark too. The script's twin
+ * is pgSeoMeasuredLength(). Pure.
+ *
+ * @param mixed $text
+ * @return int
+ */
+function pg_seo_text_length($text)
+{
+    static $pattern = null;
+
+    if ($pattern === null) {
+        $pattern = '/[' . preg_replace('/ ?([0-9A-F]+)/', '\\x{$1}', pg_seo_wide_letters()) . ']/u';
+    }
+
+    $text = (string) $text;
+
+    return mb_strlen($text, 'UTF-8') + (int) preg_match_all($pattern, $text);
+}
+
+/**
+ * What stands under a length that counted a letter twice.
+ *
+ * @return string
+ */
+function pg_seo_wide_letters_line()
+{
+    return lang('A wide letter (Chinese, Japanese, Korean) counts as two, and so do most emoji.');
 }

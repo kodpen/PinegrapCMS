@@ -15,8 +15,8 @@
  * The prices are parts.php's own ($merch, $gift_cards): the cards write
  * them with $money(), the products are made from the same figures, so the
  * page and the cart show one amount. Merch is posted, so its products are
- * shippable and the checkout asks for a delivery address; a gift card is
- * sent by e-mail and is not shippable.
+ * shippable and the checkout asks for a delivery address; a gift card
+ * sends its code by e-mail when the order completes and is not shippable.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -74,6 +74,21 @@ foreach ($merch_items as $key => $m) {
         'keywords'    => lang('merch, band shirt, vinyl, record, poster, tote bag'),
     );
 }
+// A gift card ('gift_card') sends the recipient an e-mail with its code
+// when the order completes (_pg_tpl_gift_card_columns()); ^^amount^^ is the
+// bare figure, so the e-mail writes the currency sign itself, as a
+// character, not the entity the setting may hold (&#8378;): the e-mail is
+// plain text.
+$card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
+$card_email = array(
+    'subject' => sprintf(lang('Your %s gift card for our merch shop'), pg_money_placed('^^amount^^', $card_symbol)),
+    'body'    => implode("\n\n", array(
+        sprintf(lang('Someone thought of you: a %s gift card for our merch shop.'), pg_money_placed('^^amount^^', $card_symbol)),
+        lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
+        lang('Your code') . ': ^^code^^',
+        lang('Enter the code at the checkout of our merch shop.'),
+    )),
+);
 $gift_card_products = array();
 foreach ($gift_cards as $key => $g) {
     $gift_card_products[] = array(
@@ -84,13 +99,14 @@ foreach ($gift_cards as $key => $g) {
         'shippable'   => false,
         'featured'    => false,
         'keywords'    => lang('gift card, gift, present, merch'),
+        'gift_card'   => $card_email,
     );
 }
 $catalog = array(
     'folder'  => 'pinegrap_music_catalog',
     // The Details tab of every product's page.
     'details' => array(
-        lang('Merch is posted within three working days of the order; a gift card is sent by e-mail within one working day, with its code.'),
+        lang('Merch is posted within three working days of the order; a gift card is sent by e-mail with its code as soon as the order is paid.'),
         lang('A signed record is signed by all four of us before it is packed.'),
     ),
     'groups'  => array(
@@ -234,6 +250,7 @@ $merch_card = function ($m) use ($el, $link, $span, $col, $bind, $icon_tile, $me
                             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                             $span($money($m['price']), '', lang('Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $merch_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -341,6 +358,7 @@ $merch_widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
     // The visitor's saved merch, on the Favourites page.
     'wishlist' => array(
@@ -380,6 +398,7 @@ $merch_widgets = array(
                                 $span($merch['shirt']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #bfdbfe')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span('$28.00', '', lang('Amount'), $bind('__item_total')),
@@ -407,7 +426,7 @@ $merch_widgets = array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('What happens next')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('We post your merch within three working days and send a gift card to this address within one working day, with its code.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('We post your merch within three working days. A gift card goes to its recipient by e-mail with its code as soon as the order is paid.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_para(lang('See you at a show? The tour dates are on our site.'), 'mb-1', 'margin:0 0 4px'),
             $mail_button(lang('Tour Dates'), '{{page:tour}}'),

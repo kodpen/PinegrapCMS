@@ -22,8 +22,10 @@
 #                               pinegrap/changelog.txt,
 #                               pinegrap/data/config.php, a generated
 #                               memory list or a bundle (tools/check_pr.php)
-#   any change outside the      php -l of the changed PHP files, translation
-#   documentation (docs/,       keys, designer bindings, external API schema,
+#   any change outside the      syntax of the changed PHP files and the calls
+#   documentation (docs/,       a newer PHP deprecates in them (lint.php
+#                               --files), translation keys, designer
+#                               bindings, external API schema,
 #   .github/, .claude/, the     audit rule registry, get_file.php copies,
 #                               Bootstrap 6 panel markup (check_bs6.php
 #                               --strict), the panel look (check_look.php),
@@ -319,6 +321,17 @@ check_commit() {
 		run_tool 'commit authors, trailers, changelog' check_pr.php "$base" "$commit" "--branch=$branch"
 	fi
 
+	# First of the code checks, as it takes seconds: what stops here would
+	# fail minutes later, or on CI's newer PHP alone.
+	if [ "$code" = 1 ]; then
+		if [ -z "$base" ]; then
+			run_tool 'PHP syntax' lint.php
+		elif [ ${#php_files[@]} -gt 0 ]; then
+			printf '%s\n' "${php_files[@]}" >"$run_tmp/php-files"
+			run_tool 'PHP syntax and deprecated calls (changed files)' lint.php "--files=$run_tmp/php-files"
+		fi
+	fi
+
 	# A work branch carries no bundle (tools/check_pr.php): its bundles are
 	# built in the temporary tree before the unit tests, which read some of
 	# them. development and a merge train carry the bundles their landing
@@ -359,15 +372,6 @@ check_commit() {
 	fi
 
 	if [ "$code" = 1 ]; then
-
-		if [ -n "$base" ]; then
-			if [ ${#php_files[@]} -gt 0 ]; then
-				# shellcheck disable=SC2016
-				run_check 'php -l (changed PHP files)' bash -c 'rc=0; for f; do php -l "$f" >/dev/null 2>&1 || { php -l "$f"; rc=1; }; done; exit $rc' _ "${php_files[@]}"
-			fi
-		else
-			run_tool 'php -l' lint.php
-		fi
 
 		run_tool 'translation keys' check_lang.php
 		run_tool 'designer bindings' check_bindings.php

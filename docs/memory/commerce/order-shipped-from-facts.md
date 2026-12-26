@@ -7,16 +7,16 @@ module: order_view, order_list
 ## When does an address read Shipped, Partially shipped or Delivered?
 - Shipped: it has a numbered parcel that left (a bought label only once it moved, `units-to-send.md`), or every line's shipped quantity is full. Nothing typed is not full, so without one such an address stays under "To ship".
 - Partially shipped: no such parcel, and a shipped quantity above zero; still under "To ship".
-- Delivered: every parcel is delivered and no quantity is left to ship. A line with nothing typed went with its address's parcel, as on the customer's timeline (#3574); a typed 0 is left to ship.
+- Delivered: every parcel is delivered (one made good aside: `parcel-not-collected-hunt.md`) and no quantity is left to ship. A line with nothing typed went with its address's parcel, as on the customer's timeline (#3574); a typed 0 is left to ship.
 - Returned to sender: every parcel came back (#19390).
 - Architect (2026-12-24): a date alone makes nothing. `ship_tos.ship_date` and `delivery_date` start as checkout's estimates, staff type real days into the same columns, and nothing tells the two apart.
 
 ## What of units refunded before they were sent?
-- They are not left to ship, as `pg_units_to_send()` says (`units-to-send.md`): a refund by lines on View Order (`order_refunds.notes`) takes the unsent units; one that also came back as a return had been sent. An order with every unit refunded unsent leaves "To ship".
+- They are not left to ship, as `pg_units_to_send()` says (`units-to-send.md`): a refund by lines on View Order (`order_refunds.notes`) takes the unsent units; a refunded return takes sent ones first. An order with every unit refunded unsent leaves "To ship".
 - A refund typed as an amount names no line and takes nothing off. With 1 of 2 sent and 1 refunded, the unsent one is taken.
 
 ## Which symptom did it fix?
-- A bank transfer order placed today read "Delivered" beside "Awaiting bank transfer" and was missing from "To ship" (#19046), or turned Shipped by itself on the estimated day.
+- An unpaid order of today read "Delivered" and was missing from "To ship" (#19046), or turned Shipped by itself.
 
 ## What of an order where staff typed only a date?
 - It is under "To ship". A delivery date saved on an address with a parcel reaches the parcel (`order-changed-by-shop-hunt.md`), which makes it Delivered. Checkout's estimate saved unchanged is no arrival (`pg_shipment_delivery_entered()`).
@@ -32,7 +32,7 @@ module: order_view, order_list
 
 ## Who else reads it?
 - The dashboard (To ship lane, Next up, greeting, pipeline flag), the daily digest and the older-orders line, all by `pg_order_quick_to_ship_sql()` or the same code; an invoice's day of dispatch (`erp/erp-shipment-date-from-facts.md`).
-- Not the Shipping Report on refunds.
+- The Shipping Report.
 
 ## Why may a return be asked for once the ship date has passed?
 - `pg_return_goods_left()` keeps a ship date that has come beside a number or a shipped quantity. Of a shop that records nothing the units reader says "nothing sent", not "not known", within the 14 days: its buyers, who hold the goods, would be refused.

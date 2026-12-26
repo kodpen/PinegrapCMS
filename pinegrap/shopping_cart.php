@@ -114,14 +114,16 @@ if (!empty($_POST['quick_add'])) {
                 selection_type,
                 default_quantity,
                 inventory,
-                inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 backorder
             FROM products
             WHERE id = ?";
         $result = db_q($query, array((string) ($_POST['quick_add_product_id'] ?? ''))) or output_error('Query failed.');
         
-        // if quick add product was found, continue
-        if (mysqli_num_rows($result) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        // if quick add product was found and the visitor may open it, continue
+        if ((mysqli_num_rows($result) > 0) && !pg_catalog_product_closed($_POST['quick_add_product_id'])) {
             $row = mysqli_fetch_assoc($result);
             
             $name = $row['name'];
@@ -195,10 +197,11 @@ if (!empty($_POST['quick_add'])) {
                             break;
                     }
 
-                    // A gift card line over its unit limit was refused by add_order_item().
-                    if (pg_gift_card_quantity_refusal_take()) {
+                    // A line over its quantity limit was refused by add_order_item().
+                    $quantity_refusal = pg_line_quantity_refusal_take();
+                    if ($quantity_refusal !== '') {
                         $order_item_added = false;
-                        $liveform->mark_error('quick_add_quantity', pg_gift_card_line_quantity_error());
+                        $liveform->mark_error('quick_add_quantity', h($quantity_refusal));
                     }
 
                     // If a quick add order item was added, then offers for this order need to be refreshed,
@@ -251,6 +254,7 @@ $query =
         order_items.quantity,
         order_items.price,
         order_items.added_by_offer,
+        order_items.recurring_number_of_payments,
         products.name,
         products.short_description,
         products.required_product,
@@ -290,6 +294,9 @@ foreach (array('quantity', 'donations') as $pg_post_field) {
 
 // The product form fields of all lines, read once.
 $pg_form_fields = pg_cart_form_fields(pg_cart_form_item_ids($order_items, 'product_id'));
+
+// The recipients whose shipping changes with a quantity.
+$pg_shipping_due = array();
 
 // loop through all order items in order
 foreach ($order_items as $order_item) {
@@ -358,10 +365,11 @@ foreach ($order_items as $order_item) {
             pg_cart_remove_line($order_item['id']);
             $new_quantity = 0;
 
-        // A gift card line over its unit limit keeps its quantity: the line
-        // would be charged for cards it never issues.
-        } elseif (($order_item['gift_card'] == 1) && !pg_gift_card_line_quantity_allowed($posted_quantity)) {
-            $liveform->mark_error('quantity[' . $order_item['id'] . ']', pg_gift_card_line_quantity_error());
+        // A gift card line, or one with a product form for each piece, over its
+        // limit keeps its quantity: the line would be charged for cards it never
+        // issues or pieces nobody is asked about.
+        } elseif (($quantity_refusal = pg_order_item_quantity_refusal($order_item['id'], $posted_quantity, 'cart')) !== '') {
+            $liveform->mark_error('quantity[' . $order_item['id'] . ']', h($quantity_refusal));
 
         // else if new quantity is different from old quantity, update quantity for product
         } elseif ($posted_quantity != $order_item['quantity']) {
@@ -389,10 +397,9 @@ foreach ($order_items as $order_item) {
             $ship_to_id = $row['ship_to_id'];
             $complete = $row['complete'];
                 
-            // if there is a ship to and ship to is complete, then update shipping cost for ship to
+            // if there is a ship to and ship to is complete, then its shipping cost is updated after the last line
             if ($ship_to_id && ($complete == 1)) {
-                require_once(dirname(__FILE__) . '/shipping.php');
-                update_shipping_cost_for_ship_to($ship_to_id);
+                $pg_shipping_due[] = $ship_to_id;
             }
         }
     }
@@ -431,24 +438,11 @@ foreach ($order_items as $order_item) {
                     }
                 }
                 
-                // if credit/debit card is selected as a payment method and a payment gateway is selected and there is not already an error for the number of payments field,
-                // then perform validation that is specific to payment gateways for number of payments
-                if ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && (ECOMMERCE_PAYMENT_GATEWAY != '') && ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) != '')) {
-                    switch (ECOMMERCE_PAYMENT_GATEWAY) {
-                        case 'ClearCommerce':
-                            // if the value is not 2-999, then mark error
-                            if (($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) < 2) || ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) > 999)) {
-                                $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], lang('Number of Payments requires a value from 2-999.'));
-                            }
-                            break;
-                            
-                        case 'First Data Global Gateway':
-                            // if the value is not 1-99, then mark error
-                            if (($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) < 1) || ($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']) > 99)) {
-                                $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], lang('Number of Payments requires a value from 1-99.'));
-                            }
-                            break;
-                    }
+                // A whole number (blank is no limit) in the gateway's range. What cannot
+                // be read is refused and the line keeps the number it had.
+                $payments_check = pg_of_payments_check($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']), ECOMMERCE_CREDIT_DEBIT_CARD == true, (string) ECOMMERCE_PAYMENT_GATEWAY);
+                if (($payments_check[1] !== '') && ($liveform->check_field_error('recurring_number_of_payments_' . $order_item['id']) == false)) {
+                    $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], $payments_check[1]);
                 }
                 
                 // if credit/debit card payment method is not enabled or the payment gateway is not ClearCommerce and there is a value for the start date, then validate start date
@@ -485,7 +479,7 @@ foreach ($order_items as $order_item) {
                     $liveform->mark_error('recurring_payment_period_' . $order_item['id'], lang('Frequency is required.'));
                     $recurring_payment_period = '';
                 }
-                $recurring_number_of_payments = $liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']);
+                $recurring_number_of_payments = ($payments_check[1] === '') ? $payments_check[0] : $order_item['recurring_number_of_payments'];
                 
                 // if credit/debit card payment method is not enabled or the payment gateway is not ClearCommerce, then set start date to the value that the customer entered
                 if ((ECOMMERCE_CREDIT_DEBIT_CARD == false) || (ECOMMERCE_PAYMENT_GATEWAY != 'ClearCommerce')) {
@@ -638,7 +632,11 @@ foreach ($order_items as $order_item) {
                 }
             }
 
-            pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms);
+            // A cart filled before the limit of one line keeps what was typed
+            // for the pieces above it until the quantity is lowered.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+            pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms,
+                pg_product_form_pieces_without($order_item['form_quantity_type'], $new_quantity, $number_of_forms) > 0);
 
             // The line's answers, stored together below.
             $pg_form_answers = array();
@@ -775,6 +773,11 @@ foreach ($order_items as $order_item) {
             pg_cart_form_answers_store($_SESSION['ecommerce']['order_id'] ?? '', $order_item['id'], $pg_form_answers) or output_error('Query failed.');
         }
     }
+}
+
+if ($pg_shipping_due) {
+    require_once(dirname(__FILE__) . '/shipping.php');
+    pg_shipping_costs_update($pg_shipping_due);
 }
 
 // if a special offer code field existed
@@ -1021,23 +1024,18 @@ foreach ($order_items as $order_item) {
         // if required product is not in cart, add product to cart and add notice, so user knows that required product was added to cart
         if (mysqli_num_rows($result) == 0) {
             // get information about required product
-            // products.name is the item code; the shopper knows the product by
-            // its short description, which is what the cart lists as well.
             $query = "SELECT name, short_description FROM products WHERE id = ?";
             $result = db_q($query, array((string) $order_item['required_product'])) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $required_product_name = ($row['short_description'] != '') ? $row['short_description'] : $row['name'];
+            $required_product = (array) mysqli_fetch_assoc($result);
 
             // add required product to cart, unless it cannot be bought now
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
-            if (!pg_required_product_add($order_item['required_product'])) {
+            if (!pg_required_product_add($order_item['required_product'], $order_item['id'])) {
                 $liveform->mark_error('required_product', pg_required_product_error(($order_item['short_description'] != '') ? $order_item['short_description'] : $order_item['name']));
                 continue;
             }
 
-            $liveform->add_notice(lang(array(
-                'string' => '{var:1} requires {var:2}, so {var:2} has been added to your order.',
-                'vars'   => array(h(($order_item['short_description'] != '') ? $order_item['short_description'] : $order_item['name']), h($required_product_name)))));
+            $liveform->add_notice(pg_required_product_notice($order_item, $required_product));
         }
     }
 }
@@ -1046,40 +1044,14 @@ foreach ($order_items as $order_item) {
 
 // products.short_description is the name the shopper sees; order_items.product_name
 // carries the item code, which means nothing to them in a warning.
-$query = "SELECT
-            order_items.ship_to_id,
-            order_items.product_name,
-            products.short_description
-         FROM order_items
-         LEFT JOIN products ON order_items.product_id = products.id
-         WHERE
-            (order_items.order_id = ?)
-            AND (order_items.ship_to_id > 0)
-            AND (order_items.price <= 0)" . pg_order_item_active_sql('order_items');
-$result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-
-$free_order_items = array();
-
-while ($row = mysqli_fetch_assoc($result)) {
-    $free_order_items[] = $row;
-}
-
-// loop through all free order items to see if they are alone in ship to
-foreach ($free_order_items as $key => $value) {
-    // try to get a non-free order item in the same ship to as the free order item
-    $query = "SELECT id
-             FROM order_items
-             WHERE
-                (order_id = ?)
-                AND (ship_to_id = ?)
-                AND (price > 0)" . pg_order_item_active_sql('order_items');
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $free_order_items[$key]['ship_to_id'])) or output_error('Query failed.');
-    
-    // if a non-free order item could not be found, add error
-    if (mysqli_num_rows($result) == 0) {
-        $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_order_items[$key]['short_description'] != '' ? $free_order_items[$key]['short_description'] : $free_order_items[$key]['product_name'])))));
-        break;
+foreach (pg_cart_free_lines_alone($_SESSION['ecommerce']['order_id'] ?? '') as $free_line) {
+    // goods that can be collected may be alone; the submit asks again with the
+    // chosen method
+    if (pg_stock_pickup_free_lines_alone($free_line['ship_to_id'], false)) {
+        continue;
     }
+    $liveform->mark_error('free_order_item_error', lang(array('string' => '{var:1} is a free item that you have requested to ship with no non-free items. Free items must be shipped with at least one non-free item. You may update your order so that the item is shipped with at least one non-free item or you may remove the item.', 'vars' => array(h($free_line['short_description'] != '' ? $free_line['short_description'] : $free_line['product_name'])))));
+    break;
 }
 
 /* end: check that there are no free order items alone in a ship to */
@@ -1178,96 +1150,11 @@ if ($express_order_name !== '') {
 
     // if there is at least one product in cart that is shippable
     if (mysqli_num_rows($result) > 0) {
-        /* begin: update completed ship tos
-           We must do this in case order items have been added, quantities have been changed, shipping rules have changed,
-           or etc. because the user will bypass the shipping screens for completed ship tos
-           We are going to:
-           1) check that order items are valid for destination
-           2) check that shipment can get to recipient by requested arrival date
-           3) If there are any problems, we will mark the ship to as incomplete.  Otherwise, we will update the shipping cost
-                for the ship to and all order items.
-        */
-        
-        require_once(dirname(__FILE__) . '/shipping.php');
-
-        $ship_tos = array();
-        
-        // get completed ship tos
-        $query = "SELECT id, address_1, state, zip_code, country, arrival_date, shipping_method_id FROM ship_tos WHERE (order_id = ?) AND (complete = 1)" . pg_ship_to_active_sql();
-        $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-        
-        while ($row = mysqli_fetch_assoc($result)) {
-            $ship_tos[] = $row;
-        }
-        
-        // loop through all completed ship tos
-        foreach ($ship_tos as $ship_to) {
-            
-            $ship_to_id = $ship_to['id'];
-            $address_1 = $ship_to['address_1'];
-            $state_code = $ship_to['state'];
-            $zip_code = $ship_to['zip_code'];
-            $country_code = $ship_to['country'];
-            $arrival_date = $ship_to['arrival_date'];
-            $shipping_method_id = $ship_to['shipping_method_id'];
-            
-            // get all order items for this ship to
-            $query = "SELECT order_items.product_id
-                     FROM order_items
-                     WHERE order_items.order_id = ? AND order_items.ship_to_id = ?" . pg_order_item_active_sql('order_items') . "
-                     ORDER BY order_items.id ASC";
-            $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $ship_to_id)) or output_error('Query failed.');
-
-            $order_items = array();
-
-            // add all items for this ship to to array
-            while ($row = mysqli_fetch_assoc($result)) {
-                $order_items[] = $row;
-            }
-            
-            // A recipient with no line to ship has nothing the destination can refuse.
-            $order_items_are_valid_for_destination = true;
-
-            foreach ($order_items as $order_item) {
-                if (validate_product_for_destination($order_item['product_id'], $country_code, $state_code) == false) {
-                    $order_items_are_valid_for_destination = false;
-                    break;
-                }
-            }
-
-            // The chosen method is checked the way the shipping method screen
-            // and the express order check it: still on, offered for the
-            // address type and today, still serving the recipient's zone (or
-            // still the method forced for it), and still in time for the
-            // arrival date. The zone it serves now is stored, and the cost is
-            // worked out by the one function that prices a stored recipient.
-            $check = array('status' => 'error');
-
-            if ($order_items_are_valid_for_destination) {
-                $check = check_shipping_method(array(
-                    'shipping_method_id' => $shipping_method_id,
-                    'ship_to_id' => $ship_to_id,
-                    'address_1' => $address_1,
-                    'state' => $state_code,
-                    'zip_code' => $zip_code,
-                    'country' => $country_code,
-                    'arrival_date' => $arrival_date));
-            }
-
-            if ($check['status'] == 'success') {
-                db_q("UPDATE ship_tos SET zone_id = ? WHERE id = ?", array((string) (int) ($check['zone']['id'] ?? 0), (string) $ship_to_id)) or output_error('Query failed.');
-
-                update_shipping_cost_for_ship_to($ship_to_id);
-
-            // Otherwise the shopper goes through the shipping screens for this
-            // recipient again.
-            } else {
-                $query = "UPDATE ship_tos SET complete = '0' WHERE id = ?";
-                $result = db_q($query, array((string) $ship_to_id)) or output_error('Query failed.');
-            }
-        }
-
-        /* end: update completed ship tos */
+        // Order items may have been added, quantities changed, or the arrival date or the shipping
+        // method closed since, and the shipping screens are bypassed for completed recipients. One
+        // whose shipping holds is priced again; the others go through those screens again.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+        $pg_shipping_changes = pg_cart_checkout_shipping_check($_SESSION['ecommerce']['order_id'] ?? 0);
         
         // get first ship to id that is not complete, so we can forward user to correct shipping address & arrival page
         $query = "SELECT id FROM ship_tos WHERE (order_id = ?) AND (complete = 0)" . pg_ship_to_active_sql() . " ORDER BY id LIMIT 1";
@@ -1277,6 +1164,7 @@ if ($express_order_name !== '') {
         if (mysqli_num_rows($result) > 0) {
             $row = mysqli_fetch_assoc($result);
             $pg_shipping_page_id = pg_checkout_next_page_id('shopping_cart_shipping', (int) ($_POST['page_id'] ?? 0), $page['next_page_id_with_shipping']);
+            pg_cart_checkout_shipping_tell($pg_shipping_changes, $pg_shipping_page_id);
             // An express order page found in its place takes every recipient on the one page.
             $pg_cart_go($pg_shipping_page_id, (($pg_shipping_page_id != $page['next_page_id_with_shipping']) && pg_checkout_page_is_express($pg_shipping_page_id)) ? 0 : $row['id']);
         

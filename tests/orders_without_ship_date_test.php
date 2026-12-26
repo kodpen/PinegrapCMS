@@ -29,7 +29,7 @@ function _orders_without_ship_date_db()
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, order_date INT)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT)');
 	$db->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, ship_date TEXT)');
-	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT DEFAULT 0)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT DEFAULT 0, status_at INT DEFAULT 0, shipped_at INT DEFAULT 0)');
 
 	// order => its addresses, each: ship date, quantity, shipped quantity
 	// (null: none typed), a parcel or not.
@@ -128,5 +128,5 @@ function test_orders_without_ship_date_is_a_date_type()
 
 	$report = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_report.php');
 	pg_assert_contains('date_type=no_ship_date', $report, 'the heading opens them');
-	pg_assert_contains('orders.order_date,', $report, 'over their order dates');
+	pg_assert_contains('MIN(order_date) AS first_order_date, MAX(order_date) AS last_order_date', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_report.php'), 'over their order dates');
 }

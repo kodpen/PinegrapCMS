@@ -902,7 +902,8 @@ function pg_cf_other_clean($other, $type = '', $kind_is = '')
 function pg_cf_other_keep_earlier($rules, $type, $stored)
 {
     $names = array('earlier' => true, 'option_keys' => true);
-    $rules = array_diff_key(pg_cf_rules_clean($rules, $type), $names)
+    // A drawn question is asked: the mark of one that is not goes too.
+    $rules = array_diff_key(pg_cf_rules_clean($rules, $type), $names + array('retired' => true))
            + array_intersect_key(pg_cf_rules_clean($stored && isset($stored['rules']) ? $stored['rules'] : '', $type), $names);
     $was = $stored ? pg_cf_field_other($stored) : null;
     if ($was === null || !isset($rules['other'])) return $rules;

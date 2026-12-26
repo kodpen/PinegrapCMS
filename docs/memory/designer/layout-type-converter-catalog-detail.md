@@ -24,7 +24,7 @@ module: layout_convert
 - Editor: flags, "Classic product page" tokens, section, form and value options, canvas samples (`_sdCatalogDetailSectionSample()`).
 
 ## What did the starting sites give?
-- 6 file pages, 6 texts (986, 998, 1002 on each site): all convert with nothing dropped and no setting held, so each converts in the move run. The stock template converts whole too.
+- 6 file pages, 6 texts (986, 998, 1002 on each site): all convert with nothing dropped and no setting held, so the editor's Convert takes each whole (the run converts no kind yet: [[legacy-types-measured]]). The stock template converts whole too.
 
 ## Tests?
 - `tests/layout_convert_test.php` (every text, the template), `tests/catalog_detail_layout_test.php` (flags, lines, keywords, the converted row and sidebar through the binding pass).

@@ -159,23 +159,24 @@ function pg_pick_sort_lines(array $lines)
 
 /**
  * The moment an order became the shop's to send, which its ship-by day is
- * counted from: when it was paid, or, for an order with nothing to pay and an
- * unpaid cash-on-delivery order, when it was placed. 0 while the order waits
+ * counted from: when it was paid, or, for an order with nothing to pay, an
+ * unpaid cash-on-delivery order and one on the ERP account, when it was
+ * placed. 0 while the order waits
  * for its payment.
  *
- * @param int  $paid_at    orders.paid_at
- * @param int  $order_date orders.order_date
- * @param bool $cod        pg_order_is_cod()
- * @param int  $total      orders.total
+ * @param int  $paid_at     orders.paid_at
+ * @param int  $order_date  orders.order_date
+ * @param bool $sent_unpaid cash on delivery, or on the ERP account
+ * @param int  $total       orders.total
  * @return int unix time
  */
-function pg_pick_payable_from($paid_at, $order_date, $cod, $total)
+function pg_pick_payable_from($paid_at, $order_date, $sent_unpaid, $total)
 {
     if ((int) $paid_at > 0) {
         return (int) $paid_at;
     }
 
-    return ($cod || ((int) $total <= 0)) ? max(0, (int) $order_date) : 0;
+    return ($sent_unpaid || ((int) $total <= 0)) ? max(0, (int) $order_date) : 0;
 }
 
 /**
@@ -184,8 +185,8 @@ function pg_pick_payable_from($paid_at, $order_date, $cod, $total)
  * Both are the start of a day in the site's time zone.
  *
  * @param int $ship_date     the address's ship_date, 0 when none
- * @param int $paid_at       when the order was paid; an unpaid
- *                           cash-on-delivery order's order date
+ * @param int $paid_at       when the order was paid; the order
+ *                           date of one sent unpaid
  * @param int $handling_days the method's handling days
  * @return int unix time of the day's start, 0 when neither is known
  */
@@ -208,8 +209,8 @@ function pg_pick_ship_by($ship_date, $paid_at, $handling_days)
 }
 
 /**
- * Whether an address may join a wave by the rule: paid (or paid at the
- * door, cash on delivery), not cancelled, not
+ * Whether an address may join a wave by the rule: paid (or sent
+ * unpaid: cash on delivery, on the ERP account), not cancelled, not
  * shipped, no checked pack yet, in no other open wave, and through every
  * filter the rule sets. A filter left empty (or 0) lets every address
  * through.
@@ -228,7 +229,7 @@ function pg_pick_ship_by($ship_date, $paid_at, $handling_days)
  */
 function pg_pick_wave_rule_match(array $address, array $rule)
 {
-    if (empty($address['paid']) || !empty($address['shipped']) || !empty($address['packed']) || !empty($address['in_wave'])) {
+    if (empty($address['paid']) || !empty($address['shipped']) || !empty($address['packed']) || !empty($address['in_wave']) || !empty($address['proof'])) {
         return false;
     }
 
@@ -674,25 +675,59 @@ function pg_pick_picked_toggle(array $picked, $key, $on)
 }
 
 /**
- * The pick list as the picker sees it: each line with its key and whether
- * it is ticked and its place in shelf order ('place', where an unticked
- * line goes back to), the lines still to pick in shelf order and the ticked
- * ones after them, and how many of all are ticked.
+ * The lines of a wave with their key, whether each is ticked, and whether it
+ * asks for a tick. A line with nothing in the shop asks for none: judged by
+ * what is here now ('here'), by how the picker's screen drew it, and in an
+ * All picked wave by its missing tick alone, since the wave was finished
+ * without it; goods that came in later are for the next wave.
  *
- * @param array $lines  pg_pick_list_totals() lines, in shelf order
+ * @param array $lines  pg_pick_list_totals() lines; one with 'here'
+ *                      (pg_pack_lines_with_states()) is judged by it
  * @param array $picked the wave's ticked line keys
- * @return array 'lines', 'done', 'total'
+ * @param int   $status PG_WAVE_* of the wave
+ * @param array $drawn  keys of the lines the screen drew without a box
+ * @return array the lines, each with 'key', 'picked', 'asks' and 'later'
+ *               (its goods came in after the wave was finished)
  */
-function pg_pick_list_ticked(array $lines, array $picked)
+function pg_pick_lines_asked(array $lines, array $picked, $status = PG_WAVE_OPEN, array $drawn = array())
 {
     $picked = array_flip(array_map('strval', $picked));
+    $drawn = array_flip(array_map('strval', $drawn));
+
+    foreach ($lines as $i => $line) {
+        $key = pg_pick_line_key($line['product_id'], isset($line['location_id']) ? $line['location_id'] : 0);
+        $here = !isset($line['here']) || ((int) $line['here'] > 0);
+        $finished = ((int) $status === PG_WAVE_PICKED);
+        $lines[$i]['key'] = $key;
+        $lines[$i]['picked'] = isset($picked[$key]);
+        $lines[$i]['asks'] = isset($picked[$key]) || ($here && !$finished && !isset($drawn[$key]));
+        $lines[$i]['later'] = $here && $finished && !isset($picked[$key]);
+    }
+
+    return $lines;
+}
+
+/**
+ * The pick list as the picker sees it: pg_pick_lines_asked() with each
+ * line's place in shelf order ('place', where an unticked line goes back
+ * to), the lines still to pick in shelf order and the ticked ones after
+ * them, and how many of those that ask for a tick are ticked.
+ *
+ * @param array $lines  as pg_pick_lines_asked(), in shelf order
+ * @param array $picked the wave's ticked line keys
+ * @param int   $status PG_WAVE_* of the wave
+ * @param array $drawn  keys of the lines the screen drew without a box
+ * @return array 'lines', 'done', 'total'
+ */
+function pg_pick_list_ticked(array $lines, array $picked, $status = PG_WAVE_OPEN, array $drawn = array())
+{
     $open = array();
     $done = array();
+    $total = 0;
 
-    foreach (array_values($lines) as $place => $line) {
+    foreach (array_values(pg_pick_lines_asked($lines, $picked, $status, $drawn)) as $place => $line) {
         $line['place'] = $place;
-        $line['key'] = pg_pick_line_key($line['product_id'], isset($line['location_id']) ? $line['location_id'] : 0);
-        $line['picked'] = isset($picked[$line['key']]);
+        $total += $line['asks'] ? 1 : 0;
 
         if ($line['picked']) {
             $done[] = $line;
@@ -701,7 +736,7 @@ function pg_pick_list_ticked(array $lines, array $picked)
         }
     }
 
-    return array('lines' => array_merge($open, $done), 'done' => count($done), 'total' => count($lines));
+    return array('lines' => array_merge($open, $done), 'done' => count($done), 'total' => $total);
 }
 
 /**
@@ -725,18 +760,52 @@ function pg_pick_wave_status_after($status, $done, $total)
 
 /**
  * A wave's status from the lines on its list now and its ticked keys: what
- * a tick works out, and what an order leaving the wave changes.
+ * a tick works out, and what an order leaving the wave changes. Lines that
+ * all ask for no tick leave the status as it is.
  *
  * @param int   $status PG_WAVE_*
  * @param array $lines  the wave's pick list lines
  * @param array $picked the wave's ticked line keys
+ * @param array $drawn  keys of the lines the screen drew without a box
  * @return int PG_WAVE_*
  */
-function pg_pick_wave_status_now($status, array $lines, array $picked)
+function pg_pick_wave_status_now($status, array $lines, array $picked, array $drawn = array())
 {
-    $list = pg_pick_list_ticked($lines, $picked);
+    $list = pg_pick_list_ticked($lines, $picked, $status, $drawn);
+
+    if ($lines && ($list['total'] === 0)) {
+        return (int) $status;
+    }
 
     return pg_pick_wave_status_after($status, $list['done'], $list['total']);
+}
+
+/**
+ * The days a packing slip names: the one the buyer asked for, and beside it
+ * the delivery date when staff moved it to another. Without a day asked for
+ * the delivery date is the checkout's estimate and stays off the paper. Pure.
+ *
+ * @param string|null $arrival_date  ship_tos.arrival_date, Y-m-d
+ * @param string|null $delivery_date ship_tos.delivery_date, Y-m-d
+ * @return array 'requested' and 'delivery', each only when it is to be printed
+ */
+function pg_pick_slip_days($arrival_date, $delivery_date)
+{
+    $none = array('', '0000-00-00');
+    $arrival_date = substr((string) $arrival_date, 0, 10);
+    $delivery_date = substr((string) $delivery_date, 0, 10);
+
+    if (in_array($arrival_date, $none, true)) {
+        return array();
+    }
+
+    $days = array('requested' => $arrival_date);
+
+    if (!in_array($delivery_date, $none, true) && ($delivery_date !== $arrival_date)) {
+        $days['delivery'] = $delivery_date;
+    }
+
+    return $days;
 }
 
 /**

@@ -187,7 +187,7 @@ function test_workspace_change_that_switches_a_product_off()
 	pg_assert_same(false, ws_off_sale_switches('product', 'update', array('enabled' => true)));
 	pg_assert_same(false, ws_off_sale_switches('product', 'update', array('price' => 1)));
 	pg_assert_same(false, ws_off_sale_switches('product', 'create', array('enabled' => false)), 'a new product goes on nowhere');
-	pg_assert_same(false, ws_off_sale_switches('product_group', 'update', array('enabled' => false)));
+	pg_assert_true(ws_off_sale_switches('product_group', 'update', array('enabled' => false)), 'its products go off with it');
 
 	$spec = array('type' => 'product', 'action' => 'update', 'field' => 'enabled', 'operation' => 'set', 'value' => false);
 	pg_assert_same(array(4, 5), ws_off_sale_bulk_ids($spec, array(4, 5)));

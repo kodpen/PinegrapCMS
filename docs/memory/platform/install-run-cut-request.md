@@ -14,7 +14,7 @@ module: install_owed
 
 ## What does a continuation the installer's lock turns away see?
 - The run was finished by the cut request (its progress file `done`, `pg_install_progress_done()`): "The installation is complete" with "The connection was cut before the answer reached this window, but the server finished the installation." and Control Panel (`pg_install_ui_cut_done()`). The screen's own poll after a cut shows the same block when it reads `done`.
-- Otherwise (session gone, window over, `pg_restore_continuation_refused()`): "This installation can no longer be continued from this window." with Sign in; after sign-in the installation screen goes on. Before #13137 the lock screen loaded in the hidden frame and Continue looped on "stopped".
+- Otherwise (session gone, window over, `pg_restore_continuation_refused()`): "This installation can no longer be continued from this window." with Sign in; after sign-in the installation screen goes on. Without an administrator yet it leads to the installation screen instead (`install-cut-before-ready.md`). Before #13137 the lock screen loaded in the hidden frame and Continue looped on "stopped".
 
 ## Can a door run the owed last steps from a stale copy?
 - No. Under the steps' lock `pg_install_owed_run()` takes the owed steps from the state on disk (`pg_install_owed_current()`); a state gone or of another installation answers `gone`, runs nothing and is not written back. Before #13137 a door holding an older copy ran every step again, the design template too.

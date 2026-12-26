@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_sale_fields.php');
+
 /**
  * Loads the Site API's product readers and its stock writer. Their files
  * answer only to a request of the API or to the panel's own code.
@@ -42,16 +44,16 @@ function ws_pf_load()
 }
 
 /**
- * Every field of this file. Pure.
+ * Every field of this file and of product_sale_fields.php. Pure.
  *
  * @return string[]
  */
 function ws_pf_all_names()
 {
-    return array('barcode', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
-        'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets',
+    return array_merge(array('barcode', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
+        'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets', 'access_when_paid', 'proof_required', 'withdrawal_exempt',
         'primary_weight_points', 'secondary_weight_points', 'container_required', 'preparation_time',
-        'selection_type', 'default_quantity', 'tax_class');
+        'selection_type', 'default_quantity', 'tax_class', 'on_behalf'), ws_ps_names());
 }
 
 /**
@@ -62,7 +64,7 @@ function ws_pf_all_names()
  */
 function ws_pf_field_names()
 {
-    return array('barcode', 'preorder_date', 'stock_by_location', 'shelf', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items');
+    return array_merge(array('barcode', 'preorder_date', 'stock_by_location', 'shelf', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items'), ws_ps_names());
 }
 
 /**
@@ -78,7 +80,11 @@ function ws_pf_not_ready()
         'origin_country'    => pg_product_customs_ready(),
         'preorder_date'     => pg_product_preorder_ready(),
         'gives_tickets'     => pg_event_tickets_product_mark_ready(),
+        'access_when_paid'  => pg_schema_has('products', 'access_when_paid'),
+        'proof_required'    => pg_schema_has('products', 'proof_required'),
+        'withdrawal_exempt' => pg_schema_has('products', 'withdrawal_exempt'),
         'tax_class'         => pg_schema_has('products', 'tax_class'),
+        'on_behalf'         => pg_schema_has('products', 'on_behalf'),
         'stock_by_location' => pg_stock_has_locations(),
         'shelf'             => pg_bins_ready(),
     ) + array_fill_keys(array('bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items'), pg_bundles_ready());
@@ -203,6 +209,11 @@ function ws_pf_value($field, $value)
 
         case 'bundle_items':
             return ws_pf_items_value($value, $field[1]);
+
+        case 'sale_values':
+            ws_ps_load();
+
+            return api_product_sale_form_values($value);
     }
 
     return null;
@@ -295,7 +306,9 @@ function ws_pf_record($row)
     }, pg_bundle_items($id));
     $row['default_quantity'] = pg_product_default_quantity($row['default_quantity'] ?? null);
 
-    return $row;
+    ws_ps_load();
+
+    return ws_ps_record($row, api_product_sale_stored_values($id));
 }
 
 /**
@@ -372,9 +385,10 @@ function ws_pf_bundle_refusal($action, $record, $values)
  * @param array|null $record
  * @param array      $values field => new value
  * @param array      $fields the kind's fields
+ * @param array|null $viewer who the change is asked for
  * @return string
  */
-function ws_pf_check($action, $record, $values, $fields)
+function ws_pf_check($action, $record, $values, $fields, $viewer = null)
 {
     if ((($action !== 'update') && ($action !== 'create')) || empty($values)) {
         return '';
@@ -415,7 +429,9 @@ function ws_pf_check($action, $record, $values, $fields)
         }
     }
 
-    return ws_pf_places_check($record, $values, $fields);
+    $refusal = ws_ps_check($viewer, $id, $values, $fields);
+
+    return ($refusal !== '') ? $refusal : ws_pf_places_check($record, $values, $fields);
 }
 
 /**
@@ -466,6 +482,12 @@ function ws_pf_places_check($record, $values, $fields)
  */
 function ws_pf_choices($name)
 {
+    if ($name === 'withdrawal_exempt') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+        return array('' => lang('The buyer has it')) + pg_withdrawal_exempt_reasons();
+    }
+
     $choices = array(
         'bundle_pricing' => array('fixed' => lang('The price of this product'), 'sum' => lang('The sum of the products in it')),
         'selection_type' => array('checkbox' => lang('Checkbox'), 'quantity' => lang('Quantity'), 'donation' => lang('Donation'), 'autoselect' => lang('Auto-Select')),
@@ -502,6 +524,10 @@ function ws_pf_show($type, $name, $value, $limit = 300)
         return null;
     }
 
+    if (in_array($name, ws_ps_names(), true)) {
+        return ws_ps_show($name, $value, $limit);
+    }
+
     $parts = array();
 
     switch ($name) {
@@ -516,6 +542,7 @@ function ws_pf_show($type, $name, $value, $limit = 300)
         case 'bundle_pricing':
         case 'selection_type':
         case 'tax_class':
+        case 'withdrawal_exempt':
             $parts[] = ws_pf_choices($name)[(string) $value] ?? (string) $value;
             break;
 
@@ -586,12 +613,17 @@ function ws_pf_write($record, $values)
     $preorder = api_products_preorder_read($values);
     $barcode = api_products_barcode_read($values, $id);
     $bundle = api_products_bundle_read($values, $id);
+    $sale = ws_ps_read($id, $values);
 
     // Another writer took the barcode, or a product went, since the check.
     foreach (array($preorder, $barcode, $bundle) as $read) {
         if (($refusal = ws_pf_refusal($read, array())) !== '') {
             return $refusal;
         }
+    }
+
+    if (($refusal = ws_ps_refusal($sale, ws_change_types()['product']['fields'])) !== '') {
+        return $refusal;
     }
 
     foreach ((array) $preorder as $column => $value) {
@@ -627,6 +659,8 @@ function ws_pf_write($record, $values)
     if (!empty($values['shelf'])) {
         pg_bins_write($id, (array) $values['shelf']);
     }
+
+    ws_ps_write($id, $sale);
 
     return '';
 }

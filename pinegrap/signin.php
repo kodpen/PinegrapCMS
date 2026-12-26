@@ -196,26 +196,13 @@ if (!$user_id && !$identity['email_verified']) {
 
 // The verified address belongs to an account here that is tied to another
 // person at this provider: it is not taken over, and a second account with
-// the same address is not opened beside it. An account whose address only
-// folds to it (accents) is neither tied nor doubled either: the sign-up
-// forms count it as the same address too.
-$address_refusal = $user_id ? '' : pg_signin_address_refusal($email, pg_signin_address_accounts($email));
-
-if ($address_refusal === 'connected') {
+// the same address is not opened beside it.
+if (!$user_id && pg_signin_address_accounts($email)) {
     log_activity(pg_log_lang(array(
         'string' => '{var:1} sign-in refused: the account with the address {var:2} is connected to another {var:1} account',
         'vars'   => array($label, $email))), '');
     pg_signin_fail(lang(array(
         'string' => 'You signed in to {var:1} as {var:2}. The account on this site with that address is already connected to another {var:1} account, so this one cannot sign in to it. Please sign in with your password, or ask the site owner to disconnect the other {var:1} account from yours.',
-        'vars'   => array($label, $email))), $identity);
-}
-
-if ($address_refusal === 'in_use') {
-    log_activity(pg_log_lang(array(
-        'string' => '{var:1} sign-in refused: {var:2} differs from the address of an existing account only in accents or similar letters, so it was not tied to that account',
-        'vars'   => array($label, $email))), '');
-    pg_signin_fail(lang(array(
-        'string' => 'You signed in to {var:1} as {var:2}, but an account on this site already uses an e-mail address written almost the same way, so this {var:1} account cannot sign in to it or open a new one. If that account is yours, sign in with your password and connect {var:1} from your account page.',
         'vars'   => array($label, $email))), $identity);
 }
 
@@ -284,10 +271,10 @@ $remember = (REMEMBER_ME == TRUE);
 // A provider is not a second factor: an account that has one (or whose
 // role requires one) is asked for it here exactly as after a password.
 list($step_origin, $step_return) = pg_signin_step_origin($signup_mode, $identity['back']);
-pg_mfa_gate($user_id, $username, $send_to, $remember, $step_origin, $step_return);
+pg_mfa_gate($user_id, $username, $send_to, $remember, $step_origin, $step_return, $label);
 pg_device_limit_gate($user_id, $username, $send_to, $remember);
 
-pg_session_sign_in($user_id, $username);
+pg_session_sign_in($user_id, $username, 'provider', array($label));
 
 // The operator's notice of a new member, as for a sign-up through the form.
 pg_signin_opened_notice($user_id);
@@ -297,8 +284,6 @@ pg_login_set_device_cookie($user_id, $remember);
 if (REMEMBER_ME == TRUE) {
     setcookie('software[remember_me]', 'true', time() + 315360000, '/');
 }
-
-log_activity(pg_log_lang(array('string' => 'user signed in with {var:1}', 'vars' => $label)), $username);
 
 require_once(dirname(__FILE__) . '/connect_user_to_order.php');
 connect_user_to_order();

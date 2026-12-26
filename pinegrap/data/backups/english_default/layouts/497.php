@@ -350,6 +350,9 @@
                                                 <?php if ($item['show_out_of_stock_message']): ?>
                                                     <?=$item['out_of_stock_message']?>
                                                 <?php endif ?>
+                                                <?php if ($item['preorder_label']): ?>
+                                                <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                                                <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
                                                     <p>
@@ -401,7 +404,7 @@
                                                                 Number of Payments<?php if ($number_of_payments_required): ?>*<?php endif ?>
                                                             </label>
 
-                                                            <input type="number" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
+                                                            <input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
 
                                                             <p class="help-block">
                                                                 <?=$number_of_payments_message?>
@@ -1517,6 +1520,9 @@
                                                 <?php if ($item['show_out_of_stock_message']): ?>
                                                     <?=$item['out_of_stock_message']?>
                                                 <?php endif ?>
+                                                <?php if ($item['preorder_label']): ?>
+                                                <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                                                <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
                                                     <p>
@@ -1571,7 +1577,7 @@
                                                                 Number of Payments<?php if ($number_of_payments_required): ?>*<?php endif ?>
                                                             </label>
 
-                                                            <input type="number" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
+                                                            <input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
 
                                                             <p class="help-block">
                                                                 <?=$number_of_payments_message?>
@@ -2516,6 +2522,31 @@
                 <?php endif ?>
             <?php endif ?>
 
+            <?php if ($pay_with_iyzico): ?>
+                <?php
+                    // If this is the only payment method, then just show the iyzico image.
+                    if ($number_of_payment_methods == 1):
+                ?>
+                    <h5><img src="<?=h($pay_with_iyzico_image_url)?>" alt="Pay with iyzico"></h5>
+
+                <?php
+                    // Otherwise there are multiple payment methods, so show radio button.
+                    else:
+                ?>
+                    <div class="radio">
+                        <div class="radio-option">
+                            <div class="inner"></div>
+                            <input type="radio" name="payment_method" value="Pay With Iyzico">
+                            <span><img src="<?=h($pay_with_iyzico_image_url)?>" alt="Pay with iyzico" style="position: relative; top:-4px"></span>
+                        </div>
+                    </div>
+                <?php endif ?>
+            <?php endif ?>
+
+            <?php foreach ($payment_driver_methods as $payment_driver_method => $payment_driver_label): ?>
+                <?=pg_payment_checkout_row_html($payment_driver_method, $payment_driver_label, $number_of_payment_methods, true)?>
+            <?php endforeach ?>
+
             <?php if ($offline_payment): ?>
                 
                 <?php
@@ -2605,6 +2636,9 @@
 
                     <?php if ($paypal_express_checkout): ?>
                         data-paypal-label="Continue to PayPal"
+                    <?php endif ?>
+                    <?php if ($pay_with_iyzico): ?>
+                        data-iyzico-label="Continue to iyzico"
                     <?php endif ?>
                 >
                     <?=h($purchase_now_button_label)?>

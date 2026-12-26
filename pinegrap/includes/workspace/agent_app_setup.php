@@ -161,6 +161,8 @@ function ws_agent_app_setup_fields($app_id, $current, $posted)
         'token_limit'       => '',
         // The context window's size is the Agents card's; this tab keeps it.
         'context_size'      => ($current && ((int) ($current['context_size'] ?? 0) > 0)) ? (string) (int) $current['context_size'] : '',
+        // So is how often it may be woken in an hour: not sent, it stays.
+        'hourly_max'        => null,
     );
 }
 
@@ -272,7 +274,7 @@ function ws_agent_app_setup_channels($viewer)
 
     $out = array();
 
-    foreach (ws_channels_for($viewer) as $brief) {
+    foreach (ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP) as $brief) {
         $channel = ws_channel((int) $brief['id']);
 
         if ($channel && ws_can_manage_channel($viewer, $channel)) {

@@ -173,6 +173,18 @@ function ws_mail_later_release($item)
 }
 
 /**
+ * The mails whose time to leave has come: the condition of the general job's
+ * look (ws_mail_later_due()) and of its pass (ws_mail_later_run()). Pure.
+ *
+ * @param int $now
+ * @return string SQL
+ */
+function ws_mail_later_due_where($now)
+{
+    return "send_state = '" . WS_MAIL_LATER_STATE . "' AND send_at <= '" . (int) $now . "'";
+}
+
+/**
  * The general job's part: the mails whose time has come, oldest first, read
  * by idx_later (send_state, send_at), each handed to the queue.
  *
@@ -188,7 +200,7 @@ function ws_mail_later_run($now, $limit = 50)
 
     $done = 0;
 
-    foreach ((array) db_items("SELECT * FROM ws_mail_items WHERE send_state = '" . WS_MAIL_LATER_STATE . "' AND send_at <= '" . (int) $now . "'
+    foreach ((array) db_items("SELECT * FROM ws_mail_items WHERE " . ws_mail_later_due_where($now) . "
         ORDER BY send_at, id LIMIT " . max(1, (int) $limit)) as $item) {
         // It leaves in the mailbox's name only while its writer may still
         // answer where it is kept, read for the account as it is now.
@@ -356,10 +368,11 @@ function ws_mail_later_hold($item, $channel)
  */
 function ws_mail_held_describe($row, $base)
 {
-    $item = ((int) $row['message_id'] > 0)
+    $item = ((int) $row['message_id'] > 0) ? ws_row_ahead('mail_held', $row['message_id']) : null;
+    $item = ($item === false)
         ? db_item("SELECT i.subject, i.box_id FROM ws_messages m INNER JOIN ws_mail_items i ON i.id = m.sender_id
             WHERE m.id = '" . (int) $row['message_id'] . "' AND m.sender_kind = 'mail' LIMIT 1")
-        : null;
+        : $item;
     $box = is_array($item) ? ws_mail_box((int) $item['box_id']) : null;
     $subject = (is_array($item) && (trim((string) $item['subject']) !== '')) ? (string) $item['subject'] : lang('(no subject)');
 

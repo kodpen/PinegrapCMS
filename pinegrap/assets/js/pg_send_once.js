@@ -13,7 +13,12 @@
  * form itself has stopped the event before it gets here. The button is
  * never disabled, so its name and value go with the form.
  *
- * Printed by get_page_content.php; data-text is the line, translated.
+ * Without a connection the browser would put its own error page in place of
+ * the form and, on a tablet with no Back button, take what was typed with
+ * it: the form stays and a line says why.
+ *
+ * Printed by get_page_content.php; data-text and data-offline are the lines,
+ * translated.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -31,6 +36,8 @@
     var SLOW = 3000;
     var script = document.currentScript;
     var text = (script && script.getAttribute('data-text')) || '';
+    var offline = (script && script.getAttribute('data-offline')) || '';
+    var reached = false;
     var sent = null;
     var line = null;
 
@@ -46,8 +53,8 @@
         }
     }
 
-    function say() {
-        if (!text || !document.body) {
+    function say(words) {
+        if (!words || !document.body) {
             return;
         }
         if (!line) {
@@ -59,7 +66,21 @@
             document.body.appendChild(line);
         }
         line.style.display = 'block';
-        line.textContent = text;
+        line.textContent = words;
+    }
+
+    // The browser has no network. A site on this very machine answers all the
+    // same, so it is asked, and then the form goes as it was pressed.
+    function held(form, button) {
+        if (reached || !window.navigator || window.navigator.onLine !== false || typeof window.fetch !== 'function' || typeof form.requestSubmit !== 'function') {
+            return false;
+        }
+        window.fetch(script.src, { method: 'HEAD', cache: 'no-store' }).then(function () {
+            reached = true;
+            form.requestSubmit(button || undefined);
+            reached = false;
+        }, function () {});
+        return true;
     }
 
     function opensHere(target) {
@@ -86,13 +107,24 @@
         }
         if (sent && sent.form === form && sent.button === button) {
             e.preventDefault();
-            say();
+            say(text);
             return;
         }
         clear();
-        sent = { form: form, button: button, slow: setTimeout(say, SLOW), end: setTimeout(clear, carriesFile(form) ? HOLD_FILE : HOLD) };
+        if (held(form, button)) {
+            e.preventDefault();
+            say(offline);
+            return;
+        }
+        sent = { form: form, button: button, slow: setTimeout(function () { say(text); }, SLOW), end: setTimeout(clear, carriesFile(form) ? HOLD_FILE : HOLD) };
     });
 
     // Back from the next page: everything can be sent again.
     window.addEventListener('pageshow', clear);
+
+    window.addEventListener('online', function () {
+        if (!sent) {
+            clear();
+        }
+    });
 })();

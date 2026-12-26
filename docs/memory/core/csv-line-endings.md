@@ -1,6 +1,6 @@
 ---
 name: csv-line-endings
-description: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are Windows-1254, a CR-only file gets LF lines (PRs #1757, #17037)
+description: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are read in the site language's code page, a CR-only file gets LF lines (PRs #1757, #17037)
 ---
 
 ## How do the importers read a CR-only CSV file?
@@ -12,7 +12,7 @@ description: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark
 - Excel's "Unicode Text" is UTF-16 LE with an `FF FE` mark, tab separated. `pg_csv_utf16_handle()` runs first: a file starting `FF FE` (not `FF FE 00 00`, UTF-32's mark) or `FE FF` (`pg_csv_utf16_mark_encoding()`) is copied into a `php://temp` stream as UTF-8 without the mark, in 64 KB chunks that never end inside a code unit or a surrogate pair. Line ends and the separator are then found as for any file, so the tab is found.
 - Symptom before #17037: the file was read as Windows-1254, headings became `ÿşn\0a\0m\0e\0` ("could not find any valid column names") and each row was followed by a row of one NUL cell.
 - A UTF-16 file without a mark is not recognised here (the short link import guesses it from its NUL bytes, `short-link-csv.md`, and shares the mark check).
-- After that, `pg_csv_utf8_handle()`: a line that is not UTF-8 is read as Windows-1254 (ISO-8859-9 where mbstring lacks it).
+- After that, `pg_csv_utf8_handle()`: a file that is not UTF-8 is read in the code page of the site's own language ([[text-file-code-pages]]).
 
 ## Why not keep auto_detect_line_endings?
 - Until #1757 each importer ran `@ini_set('auto_detect_line_endings', true)`. The setting is deprecated since PHP 8.1 and removed in 9.0, though it still works through 8.5. Dropping it alone would have made a CR-only file read as one row on 8.1+; `pg_csv_open()` reads the same rows on every version.

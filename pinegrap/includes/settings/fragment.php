@@ -196,6 +196,6 @@ if (!function_exists('post_value')) {
 
     function post_value($key)
     {
-        return array_key_exists($key, $_POST) ? $_POST[$key] : NULL;
+        return array_key_exists($key, $_POST) ? (is_string($_POST[$key]) ? pg_email_one_spelling($_POST[$key]) : $_POST[$key]) : NULL;
     }
 }

@@ -40,6 +40,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/xero.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
 
@@ -589,9 +591,10 @@ function pg_accounting_sync_xero_payment($kind, $remote_id, $account_id, $date, 
  */
 function pg_accounting_sync_receipt_settlements_sql($receipt_id)
 {
-    return "SELECT s.id, s.invoice_id, s.amount FROM erp_settlements s
-        INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
-        WHERE t.doc_type IN ('collection', 'payment') AND t.doc_id = '" . (int) $receipt_id . "'
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
+    return "SELECT s.id, s.invoice_id, s.amount FROM " . pg_erp_settlements_sql("e.account_txn_id IN (SELECT t.id FROM erp_account_transactions t
+            WHERE t.doc_type IN ('collection', 'payment') AND t.doc_id = '" . (int) $receipt_id . "')") . " s
         ORDER BY s.id";
 }
 
@@ -1122,7 +1125,7 @@ function pg_accounting_sync_xero_order($order_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
-    $items = (array) db_items("SELECT order_items.*, products.short_description,
+    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
             products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type,
             products.gift_card AS product_gift_card
         FROM order_items
@@ -1176,7 +1179,7 @@ function pg_accounting_sync_xero_order_buyer(array $order)
         'company'     => (string) ($order['billing_company'] ?? ''),
         'first_name'  => (string) ($order['billing_first_name'] ?? ''),
         'last_name'   => (string) ($order['billing_last_name'] ?? ''),
-        'email'       => (string) ($order['billing_email_address'] ?? ''),
+        'email'       => pg_privacy_shown_address($order['billing_email_address'] ?? ''),
     );
 }
 

@@ -63,6 +63,7 @@ function ws_ai_reads_catalogue()
         'supplier_feeds'        => $kind('store', 'supplier_feeds.list', '', 'products:read', '', '', '', 'supplier feeds that bring products and stock'),
         'orders'                => $kind('store', 'orders.list', 'orders.get', 'orders:read', 'email', 'status', '', 'orders, newest first; without a status as the Orders list opens, Complete or Exported (search: the customer\'s e-mail; status: incomplete, complete, exported or cancelled, comma separated)'),
         'returns'               => $kind('store', 'returns.list', 'returns.get', 'orders:read', '', 'status', 'order_id', 'returns (of_id: an order)'),
+        'order_proofs'          => $kind('store', 'orders.proofs.waiting', '', 'orders:read', '', 'state', '', 'order lines that wait for the buyer to approve a proof (status: to_send, sent or changes)'),
         'pick_waves'            => $kind('store', 'pick_waves.list', 'pick_waves.get', 'orders:read', '', 'status', '', 'pick waves of the warehouse'),
         'shipment_problems'     => $kind('store', 'shipments.problems', '', 'orders:read', 'carrier', 'status', 'order_id', 'parcels with a delivery problem (of_id: an order)'),
         'cart_quotes'           => $kind('store', 'cart_quotes.list', 'cart_quotes.get', 'orders:read', '', 'state', 'order_id', 'cart quotes sent as links (of_id: the order it became)'),
@@ -82,7 +83,7 @@ function ws_ai_reads_catalogue()
         'verified_addresses'    => $kind('store', 'store.verified_addresses.list', 'store.verified_addresses.get', 'orders:read', '', '', 'state_id', 'store settings: verified addresses'),
 
         // ── Content ──
-        'pages'                 => $kind('content', 'pages.list', 'pages.get', 'pages:read', 'search', '', 'folder_id', 'pages (of_id: a folder)'),
+        'pages'                 => $kind('content', 'pages.list', 'pages.get', 'pages:read', 'q', '', 'folder_id', 'pages (of_id: a folder)'),
         'folders'               => $kind('content', 'folders.list', 'folders.get', 'pages:read', 'q', '', 'parent_id', 'folders (of_id: the parent folder)'),
         'menus'                 => $kind('content', 'menus.list', 'menus.get', 'pages:read', 'q', '', '', 'menus and their items'),
         'short_links'           => $kind('content', 'short_links.list', 'short_links.get', 'pages:read', 'q', '', 'page_id', 'short links (of_id: the page they lead to)'),
@@ -129,7 +130,7 @@ function ws_ai_reads_offered_for($row, $asker, $studio)
  */
 function ws_ai_reads_offered($row, $asker)
 {
-    $studio = ((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row);
+    $studio = ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row);
 
     return ws_ai_reads_offered_for($row, $asker, $studio);
 }
@@ -328,7 +329,8 @@ function ws_ai_reads_unpaged()
  */
 function ws_ai_reads_scope_refusal($scope)
 {
-    $hint = function_exists('pg_agent_guide_hint') ? pg_agent_guide_hint('insufficient_scope') : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+    $hint = pg_agent_guide_hint('insufficient_scope');
 
     return 'Pinegrap AI\'s application lacks the permission ' . $scope . ', so this is not read. '
         . (is_array($hint) ? $hint['hint'] . ' ' : '')
@@ -496,7 +498,7 @@ function ws_ai_reads_answer($key, $body, $left_out = '')
  *
  * @param array $row   ws_ai_requests row
  * @param array $asker ws_ai_viewer()
- * @param array $args  kind, id, search, status, of_id, limit, cursor
+ * @param array $args  kind, id, search, status, of_id, limit, cursor, drafts
  * @return array
  */
 function ws_ai_reads_read($row, $asker, $args)
@@ -534,7 +536,17 @@ function ws_ai_reads_read($row, $asker, $args)
         return array('error' => ws_ai_reads_scope_refusal($kind['scope']));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+    $drafts = ws_ai_draft_reads_asked($row, $args);
+
     if ($refused === 'person') {
+        // An editor without the page list still reads their own change.
+        $waiting = ($drafts && ($key === 'pages')) ? ws_ai_draft_reads_fit(ws_ai_draft_reads_changes($asker, $id)) : array();
+
+        if ($waiting) {
+            return array('kind' => $key, 'read' => array('waiting_changes' => $waiting), 'note' => 'These are the person\'s own changes. They may not open the pages themselves here; do not guess what else is on them.');
+        }
+
         return array('error' => 'The person who asked may not open ' . $key . ' in the panel, so it is not read for them. Say so; do not guess.');
     }
 
@@ -548,12 +560,13 @@ function ws_ai_reads_read($row, $asker, $args)
     if ($id > 0) {
         $route['path_values'] = array('id' => (string) $id);
         $route['path'] = str_replace('{id}', (string) $id, (string) $route['path']);
-        $done = ws_report_ai_route_run($route, array(), api_effective_scopes($granted, $owner));
-    } else {
-        $done = ws_ai_reads_run_fit(function ($query) use ($route, $granted, $owner) {
-            return ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner));
-        }, ws_ai_reads_query($kind, (array) $args));
     }
+
+    $run = function ($query) use ($route, $granted, $owner) {
+        return ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner));
+    };
+    $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
+    $done = ($id > 0) ? call_user_func($run, array()) : ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args));
 
     if ($done['status'] === 404) {
         return array('error' => 'There is no ' . $key . ' record ' . $id . '.');
@@ -578,7 +591,8 @@ function ws_ai_reads_read($row, $asker, $args)
         }
     }
 
-    return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body'], $left_out));
+    return array('kind' => $key, 'read' => ws_ai_reads_answer($key, (array) $done['body'], $left_out))
+        + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));
 }
 
 /**

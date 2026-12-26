@@ -58,7 +58,7 @@ function test_settings_modal_autofill_script_events_are_no_gesture()
 
 		pg_assert_true($guard !== false, $event . ' from a script is ignored');
 		pg_assert_true($guard < strpos($listener, 'unlatch(event.target);'), $event . ': before it opens a field');
-		pg_assert_true($guard < strpos($listener, 'gesture = Date.now();'), $event . ': before it starts the clock');
+		pg_assert_true($guard < strpos($listener, 'land(controlOf(event.target), '), $event . ': before it starts the clock');
 	}
 
 	$paste = strpos($dialog, "$(el).on('paste drop', function (event) {");

@@ -59,46 +59,52 @@ function test_form_reference_label_never_asks_the_session()
 		pg_assert_false(strpos($code, $word), $word);
 	}
 
-	pg_assert_contains('pg_ap_record_page($form_page_id)', $code);
+	pg_assert_contains('pg_reference_shown_sql($form_page_id, true)', $code, 'judged for a visitor not signed in');
 	pg_assert_contains("get_access_control_type((int) \$folder_id) === 'public'", $code);
 }
 
-// The rule run on its own source, the site's facts given: $facts has 'page'
-// (the public designed record page or null), 'passes' (its filters), 'classic'
-// (a public classic page), 'any' (a record page of any kind) and 'record' (what
-// the lookup of a Complete record's public title finds, null for none).
-function _test_frt_label($facts, $may_read = null)
+// The rule run on its own source, the site's facts given: $shown is what the
+// form's record views show a visitor not signed in (null for a form without
+// one), $passes whether the record is among it, $record what the lookup of a
+// Complete record's public title finds, null for none.
+function _test_frt_label($shown, $passes, $record = array('code' => 'AAA', 'label' => 'Buying'), $may_read = null)
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_reference_titles.php');
 	$body = function ($name) use ($source) {
 		pg_assert_same(1, preg_match('/^function ' . $name . '\([^)]*\)\s*\{(.*?)\n\}/ms', $source, $m), $name . '() is found');
 		return $m[1];
 	};
-	$names = array('/\bpg_ap_record_page\(/', '/\bpg_sw_record_passes_filters\(/', '/\bpg_form_reference_classic_page_open\(/', '/\bpg_form_reference_has_record_page\(/');
-	$open = eval('return function ($form_page_id, $form_id) use ($facts) {'
-		. str_replace('static $pages', '$pages', preg_replace($names, array('$facts["page_of"](', '$facts["passes_of"](', '$facts["classic_of"](', '$facts["any_of"]('), $body('pg_form_reference_record_public'))) . '};');
-	$label = eval('return function ($kind, $code, $may_read) use ($facts, $open) {'
-		. preg_replace(array('/\bpg_coll_reference_lookup\(/', '/\bdb_value\(/', '/\bpg_form_reference_record_public\(/'), array('$facts["lookup"](', '$facts["id"](', '$open('), $body('pg_form_reference_label')) . '};');
+	$shown_of = function ($form, $for_everyone) use ($shown) {
+		pg_assert_true($for_everyone, 'the reader is everyone');
+		return $shown;
+	};
+	$count = function ($sql) use ($shown, $passes) {
+		pg_assert_contains((string) $shown, $sql);
+		return $passes ? '1' : '0';
+	};
+	$lookup = function () use ($record) {
+		return $record;
+	};
+	$id = function () {
+		return 5;
+	};
+	$open = eval('return function ($form_page_id, $form_id) use ($shown_of, $count) {'
+		. preg_replace(array('/\bpg_reference_shown_sql\(/', '/\bdb_value\(/'), array('$shown_of(', '$count('), $body('pg_form_reference_record_public')) . '};');
+	$label = eval('return function ($kind, $code, $may_read) use ($lookup, $id, $open) {'
+		. preg_replace(array('/\bpg_coll_reference_lookup\(/', '/\bdb_value\(/', '/\bpg_form_reference_record_public\(/'), array('$lookup(', '$id(', '$open('), $body('pg_form_reference_label')) . '};');
 
 	return $label(array('kind' => 'reference', 'reference_page_id' => 9), 'AAA', $may_read);
 }
 
-function test_form_reference_label_by_the_records_page()
+function test_form_reference_label_by_what_a_visitor_is_shown()
 {
-	$facts = function ($page, $passes, $classic, $any, $record = array('code' => 'AAA', 'label' => 'Buying')) {
-		$say = function ($value) { return function () use ($value) { return $value; }; };
-		return array('page_of' => $say($page), 'passes_of' => $say($passes), 'classic_of' => $say($classic), 'any_of' => $say($any), 'lookup' => $say($record), 'id' => $say(5));
-	};
-	$page = array('page_id' => 3, 'cfg' => array());
-
-	pg_assert_same('Buying', _test_frt_label($facts($page, true, false, true)), 'its public page shows it');
-	pg_assert_same(null, _test_frt_label($facts($page, false, false, true)), 'the page\'s filters keep it out');
-	pg_assert_same(null, _test_frt_label($facts(null, false, false, true)), 'a record page that is not public');
-	pg_assert_same('Buying', _test_frt_label($facts(null, false, true, true)), 'a public classic page');
-	pg_assert_same('Buying', _test_frt_label($facts(null, false, false, false)), 'no record page of any kind');
-	pg_assert_same(null, _test_frt_label($facts(null, false, false, false, null)), 'not Complete, or deleted');
-	pg_assert_same('AAA', _test_frt_label($facts(null, false, false, false, array('code' => 'AAA', 'label' => 'AAA'))), 'no title: the code');
-	pg_assert_same('Buying', _test_frt_label($facts($page, false, false, true), function () { return true; }), 'a reader who may open it');
+	pg_assert_same('Buying', _test_frt_label('((live))', true), 'a record view everyone may open shows it');
+	pg_assert_same(null, _test_frt_label('((live))', false), 'the view\'s filters keep it out');
+	pg_assert_same(null, _test_frt_label('(0 = 1)', false), 'a record view that nobody may open');
+	pg_assert_same('Buying', _test_frt_label(null, false), 'no record view of any kind');
+	pg_assert_same(null, _test_frt_label(null, false, null), 'not Complete, or deleted');
+	pg_assert_same('AAA', _test_frt_label(null, false, array('code' => 'AAA', 'label' => 'AAA')), 'no title: the code');
+	pg_assert_same('Buying', _test_frt_label('(0 = 1)', false, array('code' => 'AAA', 'label' => 'Buying'), function () { return true; }), 'a reader who may open it');
 }
 
 // What the lookup tells is what the form's own choices offer: Complete

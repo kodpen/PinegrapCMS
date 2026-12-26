@@ -5,7 +5,8 @@
  * Tests for the stack of agent questions over the message box
  * (assets/js/workspace.js): how high it may stand, which question comes to
  * the front after a look or an answer, what its keys do and what it leaves to
- * the channel bar's chip, run under node; and that one press answers once.
+ * the channel bar's chip, run under node; that one press answers once; and
+ * the phone's form of it, a line and a sheet from the bottom.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -21,9 +22,9 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The answers of one pure function for each list of arguments; null when it
 // is not found, false when node is missing.
-function workspace_question_cards_test_js($function, $calls)
+function workspace_question_cards_test_js($function, $calls, $file = 'workspace.js')
 {
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
 
 	if (!preg_match('/^    function ' . $function . '\([^)]*\) \{.*?^    \}$/ms', $source, $found)) {
 		return null;
@@ -107,6 +108,38 @@ function test_workspace_question_cards_take_the_keys_of_a_stack()
 	}
 }
 
+// Which key sends the words of "Other": the same in the panel and on the
+// guest's page.
+function test_workspace_question_words_are_sent_by_enter_alone()
+{
+	$cases = array(
+		array(true, array('key' => 'Enter'), false, 'Enter'),
+		array(false, array('key' => 'Enter', 'shiftKey' => true), false, 'Shift+Enter starts a line'),
+		array(true, array('key' => 'Enter', 'ctrlKey' => true), false, 'Ctrl+Enter'),
+		array(true, array('key' => 'Enter', 'metaKey' => true), false, 'Cmd+Enter'),
+		array(false, array('key' => 'Enter', 'ctrlKey' => true, 'shiftKey' => true), false, 'Shift never sends'),
+		array(false, array('key' => 'Enter', 'isComposing' => true), false, 'the Enter of an input method'),
+		array(false, array('key' => 'Enter', 'keyCode' => 229), false, 'the same in Safari'),
+		array(false, array('key' => 'Enter'), true, 'a touch screen: the button sends'),
+		array(false, array('key' => 'a'), false, 'a letter'),
+	);
+	$calls = array_map(function ($case) { return array($case[1], $case[2]); }, $cases);
+
+	foreach (array('workspace.js' => 'wordsKeySends', 'workspace_guest.js' => 'enterSends') as $file => $function) {
+		$result = workspace_question_cards_test_js($function, $calls, $file);
+
+		pg_assert_true($result !== null, $file . ' defines ' . $function . '()');
+
+		foreach ($result ?: array() as $at => $sends) {
+			pg_assert_same($cases[$at][0], $sends, $file . ': ' . $cases[$at][3]);
+		}
+	}
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	pg_assert_same(3, preg_match_all('/= wordsField\(/', $js), 'the poll, the question\'s box and the stack share one field');
+	pg_assert_contains("querySelectorAll('input, textarea, button.ws-poll-send-button')", $js, 'the field is off while the answer is on its way');
+}
+
 // The chip leaves out what the stack holds, and only that.
 function test_workspace_question_cards_take_the_questions_off_the_chip()
 {
@@ -131,4 +164,59 @@ function test_workspace_question_cards_answer_once_and_by_the_boxs_own_call()
 	pg_assert_contains("            stack: null,\n", $js, 'a discussion beside the channel has no stack of its own');
 	pg_assert_contains('question_stack: self.questionsAsked(),', $js, 'a look sends the stamp held');
 	pg_assert_contains('self.questionsLook(data.question_stack, data.messages);', $js, 'and takes the stack that moved');
+}
+
+// The sheet of a phone: the dimmed page stays in reach over it, and with the
+// keyboard up it stands on the keyboard and takes what is left.
+function test_workspace_question_cards_sheet_fits_the_screen_and_the_keyboard()
+{
+	$result = workspace_question_cards_test_js('questionSheetRoom', array(array(844, 844, 0), array(640, 640, 0), array(500, 844, 0), array(290, 640, 60), array(140, 640, 0)));
+
+	pg_assert_true($result !== null, 'workspace.js defines questionSheetRoom()');
+
+	if (!$result) {
+		return;
+	}
+
+	pg_assert_same(array('max' => 717, 'under' => 0), $result[0], '390 x 844');
+	pg_assert_same(array('max' => 544, 'under' => 0), $result[1], '360 x 640: 96 px of the page to press on');
+	pg_assert_same(array('max' => 484, 'under' => 344), $result[2], 'on the keyboard');
+	pg_assert_same(array('max' => 274, 'under' => 290), $result[3], 'the page pushed up by the keyboard');
+	pg_assert_same(140, $result[4]['max'], 'never less than can be read');
+}
+
+function workspace_question_cards_test_method($name)
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	return preg_match('/^        ' . $name . ': function \(.*?^        \},?$/ms', $source, $found) ? $found[0] : '';
+}
+
+// A phone has the same stack: its chip leaves the questions out and its look
+// asks for it. Only the form differs.
+function test_workspace_question_cards_are_asked_for_on_a_phone_too()
+{
+	$shown = workspace_question_cards_test_method('questionsShown');
+
+	pg_assert_true($shown !== '', 'questionsShown() is there');
+	pg_assert_false(strpos($shown, 'questionsWide') !== false, 'whatever the width');
+	pg_assert_false(strpos(workspace_question_cards_test_method('messageNode'), 'questionsWide') !== false, 'the line of an answer too');
+}
+
+// Never by itself, never over the message box: the card opens only on the
+// press of the line, in a dialog of its own, and one function draws and
+// answers it at every width.
+function test_workspace_question_cards_open_as_a_sheet_on_a_phone()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$sheet = workspace_question_cards_test_method('openQuestionSheet');
+
+	pg_assert_contains("el('dialog', 'drawer drawer-bottom ws-qs-sheet pg-round')", $sheet);
+	pg_assert_contains('showOffcanvas(sheet)', $sheet);
+	pg_assert_same(2, substr_count($js, 'self.openQuestionSheet('), 'the line\'s press, and a card in use when the phone is turned');
+	pg_assert_contains('self.openQuestionSheet(', workspace_question_cards_test_method('foldQuestions'));
+	pg_assert_contains('return !this.stack.sheet;', workspace_question_cards_test_method('questionsFolded'));
+	pg_assert_same(1, substr_count($js, 'self.questionCardNode('), 'one card');
+	pg_assert_same(1, substr_count($js, "\n        answerQuestion: function ("), 'one answer');
+	pg_assert_contains('self.closeQuestionSheet(', workspace_question_cards_test_method('drawCenter'));
 }

@@ -6,7 +6,8 @@
  * The browser twin of the PHP rule verdict (pg_cf_rule_holds() in
  * includes/fn/custom_form.php): whether a "Shown when" or "Required when"
  * rule holds for the answers of the fields it names, and where a step stands
- * among the steps a rule leaves (stepPlace()). Pure; the site script
+ * among the steps a rule leaves (stepPlace()), and the first day a date box
+ * takes beside another date (firstDay()). Pure; the site script
  * (pg_cf_validation_script()) carries it inline, and
  * tests/custom_form_rule_shape_test.php runs it under Node against the same
  * vectors file as the PHP (tests/fixtures/form_rules/vectors.json).
@@ -111,6 +112,25 @@
         return (r.join === 'any') ? any : all;
     }
 
+    // The first day a date box takes (its `min`) beside `other`, the answer of
+    // the date field it may not come before: that day, or the next one when
+    // the same day is not allowed, but never before `first`, the day drawn on
+    // the box. `timed` is a date and time box; beside another one the moment
+    // counts, and the next one is a minute later. Reckoned in UTC, so no
+    // visitor's clock change moves a day.
+    function firstDay(other, same, timed, first) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(other || '')), whole = !!(m && timed && m[4]);
+        first = String(first || '');
+        if (!m) return first;
+        var d = new Date(0);
+        d.setUTCFullYear(+m[1], +m[2] - 1, +m[3]);
+        if (whole) d.setUTCHours(+m[4], +m[5]);
+        if (!same) d.setTime(d.getTime() + (whole ? 60000 : 86400000));
+        if (isNaN(d.getTime()) || d.getUTCFullYear() > 9999) return first;
+        var iso = d.toISOString().slice(0, timed ? 16 : 10);
+        return (iso > first) ? iso : first;
+    }
+
     // Where step i stands among the steps a rule leaves (off[k] true for a
     // step "Show this step if" hides): {n, of} for "Step n of m", and the
     // indexes of the shown steps before and after it (-1 when none). A
@@ -141,7 +161,7 @@
     // digits groups thousands where the page writes a decimal point. '' for
     // what is no number, which the server answers in the page's language.
     function typedNumber(text, mark) {
-        var t = String(text).replace(/[\s\u00a0']/g, '');
+        var t = String(text).replace(/[\s\u00a0'\u2019]/g, '');
         if (!/^[-+]?[0-9.,]+$/.test(t) || !/[0-9]/.test(t)) return '';
         var dot = t.lastIndexOf('.'), comma = t.lastIndexOf(',');
         if (dot !== -1 && comma !== -1) {
@@ -185,7 +205,7 @@
         root.document.addEventListener('DOMContentLoaded', function () { holdBounds(root.document); });
     }
 
-    var api = {conds: conds, condHolds: condHolds, ruleHolds: ruleHolds, stepPlace: stepPlace, typedNumber: typedNumber};
+    var api = {conds: conds, condHolds: condHolds, ruleHolds: ruleHolds, stepPlace: stepPlace, firstDay: firstDay, typedNumber: typedNumber};
 
     if ((typeof module === 'object') && module.exports) {
         module.exports = api;

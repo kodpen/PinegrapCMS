@@ -514,37 +514,56 @@ function test_booking_settings_staff_rows_and_drawers()
 	pg_assert_contains('pg_booking_settings_save_staff($booking_staff_rows, $booking_add, $booking_enabled_services, $booking_now, $booking_add_hours)', $save);
 }
 
+// A switched-on booking profile of the Messages row: at once and to every
+// customer unless said otherwise.
+function booking_settings_test_mail($action, $values = array())
+{
+	return $values + array('action' => $action, 'schedule_length' => '0', 'schedule_unit' => 'days', 'schedule_time' => '00:00:00', 'purpose' => 'transactional');
+}
+
+// The lines of a Messages row, a late one marked.
+function booking_settings_test_lines($row)
+{
+	return array_map(function ($line) {
+		return ($line['late'] ? '! ' : '') . $line['text'];
+	}, $row['lines']);
+}
+
 // The Messages row: which booking mails (a switched-on campaign profile per
 // action) and texts (a switched-on SMS event) go; a reminder nothing sends
 // says so, and with neither the meta line warns that Reminders send nothing.
 function test_booking_settings_messages()
 {
+	$mails = function ($actions) {
+		return array_map('booking_settings_test_mail', $actions);
+	};
+
 	$messages = pg_booking_settings_messages(
-		array('booking_confirmed', 'booking_reminder', 'contact_group_joined'),
+		$mails(array('booking_confirmed', 'booking_reminder', 'contact_group_joined')),
 		array('booking_cancelled'),
 		array(24, 2)
 	);
 
 	pg_assert_same(array('mails', 'texts'), array_keys($messages['rows']));
 	pg_assert_same('Mails', $messages['rows']['mails']['name']);
-	pg_assert_same('Goes out when confirmed and as a reminder', $messages['rows']['mails']['line']);
+	pg_assert_same(array('Goes out when confirmed and as a reminder', 'Nothing goes out when moved and when cancelled'), booking_settings_test_lines($messages['rows']['mails']));
 	pg_assert_same('Text messages', $messages['rows']['texts']['name']);
-	pg_assert_same('Goes out when cancelled · Reminder: Not sent', $messages['rows']['texts']['line']);
+	pg_assert_same(array('Goes out when cancelled', 'Nothing goes out when confirmed, as a reminder and when moved'), booking_settings_test_lines($messages['rows']['texts']));
 	pg_assert_same('2 of 4 mails · 1 of 4 texts', $messages['line']);
 	pg_assert_same(false, $messages['warning']);
 
 	$messages = pg_booking_settings_messages(
-		array('booking_cancelled', 'booking_rescheduled', 'booking_reminder', 'booking_confirmed'),
+		$mails(array('booking_cancelled', 'booking_rescheduled', 'booking_reminder', 'booking_confirmed')),
 		array(),
 		array(24)
 	);
 
-	pg_assert_same('Goes out when confirmed, as a reminder, when moved and when cancelled', $messages['rows']['mails']['line']);
-	pg_assert_same('Nothing is sent', $messages['rows']['texts']['line']);
+	pg_assert_same(array('Goes out when confirmed, as a reminder, when moved and when cancelled'), booking_settings_test_lines($messages['rows']['mails']));
+	pg_assert_same(array('Nothing goes out when confirmed, as a reminder, when moved and when cancelled'), booking_settings_test_lines($messages['rows']['texts']));
 
-	$messages = pg_booking_settings_messages(array('booking_rescheduled'), array(), array(24, 2));
+	$messages = pg_booking_settings_messages($mails(array('booking_rescheduled')), array(), array(24, 2));
 
-	pg_assert_same('Goes out when moved · Reminder: Not sent', $messages['rows']['mails']['line']);
+	pg_assert_same(array('Goes out when moved', 'Nothing goes out when confirmed, as a reminder and when cancelled'), booking_settings_test_lines($messages['rows']['mails']));
 	pg_assert_same(true, $messages['warning']);
 	pg_assert_same('No reminder mail or text is switched on: Reminders send nothing.', $messages['meta']);
 
@@ -555,16 +574,72 @@ function test_booking_settings_messages()
 	pg_assert_same('0 of 4 mails · 0 of 4 texts', $messages['line']);
 
 	// Reminders left empty: a switched-on reminder mail or text sends nothing.
-	$messages = pg_booking_settings_messages(array('booking_confirmed', 'booking_reminder'), array('booking_reminder'), array());
+	$messages = pg_booking_settings_messages($mails(array('booking_confirmed', 'booking_reminder')), array('booking_reminder'), array());
 
-	pg_assert_same('Goes out when confirmed · Reminder: Not sent', $messages['rows']['mails']['line']);
-	pg_assert_same('Nothing is sent', $messages['rows']['texts']['line']);
+	pg_assert_same(array('Goes out when confirmed', 'Nothing goes out as a reminder, when moved and when cancelled'), booking_settings_test_lines($messages['rows']['mails']));
+	pg_assert_same(array('Nothing goes out when confirmed, as a reminder, when moved and when cancelled'), booking_settings_test_lines($messages['rows']['texts']));
 	pg_assert_same(false, $messages['warning']);
+}
+
+// A profile that waits, or leaves out who did not opt in, is not said to go
+// out as its event happens: its own line says when and to whom.
+function test_booking_settings_messages_say_when_and_to_whom()
+{
+	$old = array('schedule_length' => '1', 'purpose' => 'commercial');
+
+	$messages = pg_booking_settings_messages(
+		array(
+			booking_settings_test_mail('booking_confirmed', $old),
+			booking_settings_test_mail('booking_cancelled'),
+			booking_settings_test_mail('booking_rescheduled', array('purpose' => 'commercial')),
+			booking_settings_test_mail('booking_reminder', array('schedule_length' => '3', 'schedule_unit' => 'hours')),
+		),
+		array(),
+		array(24, 2)
+	);
+
+	pg_assert_same(array(
+		'Goes out when cancelled',
+		'Booking Confirmed: 1 day later · opted-in contacts only',
+		'Booking Reminder: 3 hours later · every customer',
+		'! With this delay the reminder for 2 hours before arrives as the booking starts, or later.',
+		'Booking Rescheduled: immediately · opted-in contacts only',
+	), booking_settings_test_lines($messages['rows']['mails']));
+	pg_assert_same('4 of 4 mails · 0 of 4 texts', $messages['line']);
+	pg_assert_same(false, $messages['warning']);
+
+	// Nothing at once: and the events that send nothing still named.
+	$messages = pg_booking_settings_messages(array(booking_settings_test_mail('booking_confirmed', $old)), array(), array(24));
+	pg_assert_same(array('Booking Confirmed: 1 day later · opted-in contacts only', 'Nothing goes out as a reminder, when moved and when cancelled'), booking_settings_test_lines($messages['rows']['mails']));
+
+	// Two profiles of one event: each is said.
+	$messages = pg_booking_settings_messages(array(booking_settings_test_mail('booking_confirmed'), booking_settings_test_mail('booking_confirmed', array('schedule_length' => '2'))), array(), array());
+	pg_assert_same(array('Goes out when confirmed', 'Booking Confirmed: 2 days later · every customer', 'Nothing goes out as a reminder, when moved and when cancelled'), booking_settings_test_lines($messages['rows']['mails']));
+	pg_assert_same('1 of 4 mails · 0 of 4 texts', $messages['line']);
+
+	// A late reminder with Reminders empty: none is made.
+	$messages = pg_booking_settings_messages(array(booking_settings_test_mail('booking_reminder', $old)), array(), array());
+	pg_assert_same(array('Nothing goes out when confirmed, as a reminder, when moved and when cancelled'), booking_settings_test_lines($messages['rows']['mails']));
+}
+
+// An event whose profile the first such booking makes goes out too, and says
+// so; one a flow writes is named as the flow's.
+function test_booking_settings_messages_still_to_come()
+{
+	$confirmed = array(booking_settings_test_mail('booking_confirmed'));
+	$messages = pg_booking_settings_messages($confirmed, array(), array(24), array('booking_rescheduled', 'booking_cancelled'));
+
+	pg_assert_same(array('Goes out when confirmed', 'Goes out when moved and when cancelled: its e-mail is made with the first one', 'Nothing goes out as a reminder'), booking_settings_test_lines($messages['rows']['mails']));
+	pg_assert_same('3 of 4 mails · 0 of 4 texts', $messages['line']);
+	pg_assert_same(true, $messages['warning']);
+
+	$messages = pg_booking_settings_messages($confirmed, array(), array(24), array(), array('booking_confirmed', 'booking_cancelled'));
+	pg_assert_same(array('Goes out when confirmed', 'A Workspace flow writes when cancelled', 'Nothing goes out as a reminder and when moved'), booking_settings_test_lines($messages['rows']['mails']));
 }
 
 // The pane draws the Messages row as value rows leading to the campaign
 // profiles and the SMS messages, in the registry with its keywords; the save
-// reads nothing of it. Reminders carry their unit.
+// reads the reminder's button alone. Reminders carry their unit.
 function test_booking_settings_messages_row()
 {
 	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.php');
@@ -578,7 +653,9 @@ function test_booking_settings_messages_row()
 	pg_assert_contains('#settings/contact/pgset-sms-messages', $pane);
 	pg_assert_contains("'pgset-booking-messages' => lang('Messages')", $registry);
 	pg_assert_contains("'pgset-booking-messages' => pg_settings_keywords(", $registry);
-	pg_assert_same(false, strpos($save, 'message'), 'the row writes nothing');
+	pg_assert_contains('name="booking_reminder_mail"', $pane);
+	pg_assert_contains("\$booking_policy['reminder_hours'] && pg_booking_mail_profile_due('booking_reminder', true)", $pane, 'the button shows where the reminder has no profile');
+	pg_assert_contains("pg_booking_mail_profile_ensure('booking_reminder', (int) \$user['id'], true)", $save, 'and it alone makes one');
 	pg_assert_true(preg_match("/lang\\('hours before'\\)[\\s\\S]{0,200}id=\"booking_reminder_hours\"/", $pane) === 1, 'Reminders show their unit');
 }
 
@@ -824,4 +901,17 @@ function test_booking_settings_gone_accounts_take_no_bookings()
 	$reflection = new ReflectionFunction('pg_booking_settings_candidates');
 	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
 	pg_assert_contains("pg_user_enabled_sql('user')", $source);
+}
+
+// Two services of one staff member are never offered for the same hours;
+// the Staff row says so once somebody takes bookings, in every language.
+function test_booking_settings_staff_row_says_the_time_is_shared()
+{
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.php');
+	$text = 'The services of one staff member share that person\\\'s time: while one is booked, the others are not offered for the same hours.';
+	pg_assert_same(1, substr_count($pane, "h(lang('" . $text . "'))"), 'said once');
+	foreach (array('tr', 'de', 'es', 'fr') as $lang) {
+		$words = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/' . $lang . '/t.json'), true);
+		pg_assert_true(!empty($words[str_replace("\\'", "'", $text)]), $lang);
+	}
 }

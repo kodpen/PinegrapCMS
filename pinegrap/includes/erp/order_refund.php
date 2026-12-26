@@ -24,6 +24,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 /**
  * The lines a card refund can be chosen from.
  *
@@ -53,7 +55,7 @@ function erp_order_refund_lines($order_id)
         return null;
     }
 
-    $items = (array) db_items("SELECT order_items.*, products.short_description,
+    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
             products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
@@ -110,8 +112,13 @@ function erp_order_refund_lines($order_id)
 
     $step = pg_order_money_step($order_id);
 
+    // The pieces a customer return paid back leave no note of their lines, and
+    // without an invoice no return invoice counts them either.
+    $given = erp_order_refund_add_quantities(erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices),
+        pg_return_refunded_quantities($order_id, 0, true));
+
     return array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
-        'lines' => erp_order_refund_order_lines($built['lines'], $charged, erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices), $step),
+        'lines' => erp_order_refund_order_lines($built['lines'], $charged, $given, $step),
         'left_out' => $left_out, 'step' => $step);
 }
 
@@ -428,6 +435,22 @@ function erp_order_refund_order_lines($built_lines, $items, $returned = array(),
 }
 
 /**
+ * Two lists of quantities given back, added line by line. Pure.
+ *
+ * @param array $quantities  line id => quantity
+ * @param array $more        line id => quantity
+ * @return array  line id => quantity
+ */
+function erp_order_refund_add_quantities($quantities, $more)
+{
+    foreach ((array) $more as $line_id => $quantity) {
+        $quantities[$line_id] = isset($quantities[$line_id]) ? $quantities[$line_id] + $quantity : $quantity;
+    }
+
+    return $quantities;
+}
+
+/**
  * What giving back a number of one line comes to, for every count that can
  * be chosen, so the screen can answer at once as the boxes change.
  *
@@ -538,6 +561,99 @@ function erp_order_refund_amount($source, $quantities)
 }
 
 /**
+ * The refund of some lines after earlier ones, for a customer return: on an
+ * order's own lines, what everything given back so far comes to with these
+ * pieces and without them, so the returns of a line add up to the line to the
+ * cent. An invoice's lines carry their earlier returns in figures already.
+ * Pure.
+ *
+ * @param array $source      from erp_order_refund_lines()
+ * @param array $quantities  line id => quantity
+ * @return array  amount, quantities, error
+ */
+function erp_order_refund_rest($source, $quantities)
+{
+    $before = array();
+    $whole = $source;
+
+    foreach ($source['lines'] as $index => $line) {
+        if ((float) $line['returned_qty'] <= 0.00001) {
+            continue;
+        }
+
+        $before[(int) $line['id']] = (float) $line['returned_qty'];
+        $whole['lines'][$index] = array('returned_qty' => 0, 'remaining_qty' => (float) $line['quantity'], 'returned_line_total' => 0,
+            'returned_discount' => 0, 'returned_tax' => 0, 'returned_tax2' => 0, 'returned_withholding' => 0) + $line;
+    }
+
+    $now = erp_order_refund_amount($source, $quantities);
+
+    if (($source['source'] !== 'order') || !$before || ($now['error'] !== '')) {
+        return $now;
+    }
+
+    $earlier = erp_order_refund_amount($whole, $before);
+    $all = erp_order_refund_amount($whole, erp_order_refund_add_quantities($before, $now['quantities']));
+
+    if (($earlier['error'] !== '') || ($all['error'] !== '')) {
+        return $now;
+    }
+
+    return array('amount' => max(0, $all['amount'] - $earlier['amount'])) + $now;
+}
+
+/**
+ * What pieces of an order come to on its issued invoice, with everything its
+ * return invoices took off already. A piece a return invoice carries is not
+ * counted again; shipping counts only where one gives it back.
+ *
+ * @param array|null $source from erp_order_refund_lines()
+ * @param array|null $map    order item id => invoice line id (pg_return_erp_line_map())
+ * @param array      $pieces order item id => quantity given back in all
+ * @return int|null  minor units; null when the lines are not known
+ */
+function erp_order_refund_value($source, $map, array $pieces)
+{
+    if (!is_array($source) || ($source['source'] !== 'invoice') || ($map === null)) {
+        return null;
+    }
+
+    $given = array_column($source['lines'], 'returned_qty', 'id');
+    $wanted = array();
+
+    foreach ($pieces as $item_id => $count) {
+        if (!isset($map[$item_id])) {
+            return null;
+        }
+
+        $wanted[(int) $map[$item_id]] = (float) $count;
+    }
+
+    $lines = erp_returnable_lines((int) $source['invoice_id']);
+    $rest = array();
+
+    foreach ($lines as $line) {
+        $id = (int) $line['id'];
+        // What a refund by lines noted counts as back too.
+        $back = min((float) $line['quantity'], max($wanted[$id] ?? 0, (float) ($given[$id] ?? 0)));
+
+        if ($back > (float) $line['returned_qty'] + 0.00001) {
+            $rest[$id] = $back - (float) $line['returned_qty'];
+        }
+    }
+
+    $returned = erp_invoice_returned_total((int) $source['invoice_id']);
+
+    if (!$rest) {
+        return $returned;
+    }
+
+    $built = erp_order_refund_amount(array('lines' => $lines) + $source, $rest);
+
+    return ($built['error'] === '') ? $returned + (int) $built['amount'] : null;
+}
+
+/**
  * The body of the card refund dialog: the lines, a quantity box on each, and
  * the total as the boxes change - each line priced alone at once
  * (erp_order_refund_line_prices()), then the server's figures for the whole
@@ -618,6 +734,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                             <div class="small fg-secondary mt-1">' . lang('max') . ': ' . h($money_out($remaining_cents)) . '</div>
                             <div class="small fg-emphasis-danger d-none" id="payment_refund_refused" role="alert"></div>
                             <div class="small fg-emphasis-warning d-none" id="payment_refund_capped">' . lang('The lines come to more than is left on the card (part was paid another way); the card refund stops at what is left.') . '</div>
+                            <ul class="list-unstyled small fg-secondary mt-3 mb-0 d-none text-break" id="payment_refund_back" aria-live="polite"></ul>
                             <p class="form-text fg-secondary mt-3">' . (($source['source'] === 'invoice')
                                 ? lang(array('string' => 'After the refund, the return invoice against {var:1} opens with the same lines filled in; check it and save.', 'vars' => h($source['invoice_number'])))
                                 : lang('The order has no invoice yet. Once it is invoiced, issue a return invoice for these lines from the order\'s document card.')) . '</p>
@@ -630,13 +747,14 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                 // Separators of the panel language, as erp_money_out()
                                 // writes the figures around them.
                                 var separators = ' . json_encode(erp_number_separators(), JSON_HEX_TAG | JSON_HEX_AMP) . ';
+                                var sign = ' . json_encode(pg_money_sign_pattern(), JSON_HEX_TAG | JSON_HEX_AMP) . ';
                                 var money = function (kurus) {
                                     var parts = (Math.abs(kurus) / 100).toFixed(2).split(".");
-                                    var whole = (kurus < 0 ? "-" : "") + marks.symbol + parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, separators.thousands);
-                                    if (marks.decimals === 0 && kurus % 100 === 0) {
-                                        return whole + marks.suffix;
+                                    var figure = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, separators.thousands);
+                                    if (marks.decimals !== 0 || kurus % 100 !== 0) {
+                                        figure += separators.decimal + parts[1] + (marks.decimals === 3 ? "0" : "");
                                     }
-                                    return whole + separators.decimal + parts[1] + marks.suffix;
+                                    return pgMoneyPlaced(sign, figure, marks.symbol, marks.suffix, kurus < 0);
                                 };
                                 var line = function (id, count) {
                                     var list = prices[id] || {};
@@ -649,9 +767,16 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                 var inputs = document.querySelectorAll("[data-refund-line]");
                                 // Looked up when needed: this script runs inside the
                                 // body of the dialog, before its footer and the button exist.
-                                var hold = function (held) {
-                                    var submit = document.querySelector("#payment-refund-modal [name=submit_payment_refund]");
+                                // The button that only records a refund that went out
+                                // is held for no choice, not for a used gift card.
+                                var button = function (value) {
+                                    return document.querySelector("#payment-refund-modal [name=submit_payment_refund][value=" + value + "]");
+                                };
+                                var hold = function (held, recordHeld) {
+                                    var submit = button("refund");
+                                    var record = button("record");
                                     if (submit) { submit.disabled = held; }
+                                    if (record) { record.disabled = (recordHeld === undefined) ? held : recordHeld; }
                                 };
                                 var orderId = ' . (int) $order_id . ';
                                 var asked = 0;
@@ -660,6 +785,18 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                 // the server\'s answer: the share that comes back with
                                 // the goods.
                                 var refused = document.getElementById("payment_refund_refused");
+                                // What the lines take back from the buyer besides
+                                // the money: a quiet line each, none for nothing.
+                                var back = document.getElementById("payment_refund_back");
+                                var takes = function (texts) {
+                                    back.textContent = "";
+                                    texts.forEach(function (text) {
+                                        var item = back.appendChild(document.createElement("li"));
+                                        item.className = "mb-1";
+                                        item.textContent = text;
+                                    });
+                                    back.classList.toggle("d-none", !texts.length);
+                                };
                                 var show = function (total, amounts, counts) {
                                     refused.classList.add("d-none");
                                     Object.keys(counts).forEach(function (id) {
@@ -678,8 +815,9 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     Object.keys(counts).forEach(function (id) {
                                         if (counts[id] > 0) { quantities[id] = counts[id]; }
                                     });
+                                    if (!Object.keys(quantities).length) { takes([]); }
                                     if (!Object.keys(quantities).length || !window.fetch) { return; }
-                                    window.pgTokenFetch({action: "erp_refund_preview", order_id: orderId, quantities: quantities}).then(function (answer) {
+                                    window.pgTokenFetch({action: "erp_refund_preview", order_id: orderId, quantities: quantities, recordable: button("record") ? 1 : 0}).then(function (answer) {
                                         if ((number !== asked) || !answer) { return; }
                                         // A choice the refund itself would refuse (a credit
                                         // line out of step with its goods) says why here and
@@ -688,11 +826,18 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                             refused.textContent = answer.message;
                                             refused.classList.remove("d-none");
                                             document.getElementById("payment_refund_capped").classList.add("d-none");
+                                            takes([]);
                                             hold(true);
                                             return;
                                         }
                                         if ((answer.status !== "success") || !answer.data) { return; }
                                         show(parseInt(answer.data.amount, 10) || 0, answer.data.lines || {}, counts);
+                                        takes(answer.data.back || []);
+                                        if (answer.data.refusal) {
+                                            refused.textContent = answer.data.refusal;
+                                            refused.classList.remove("d-none");
+                                            hold(true, false);
+                                        }
                                     }).catch(function () {});
                                 };
                                 var refresh = function () {

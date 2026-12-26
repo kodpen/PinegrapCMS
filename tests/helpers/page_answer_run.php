@@ -63,8 +63,26 @@ function pg_seo_rendering() { return $GLOBALS['run_seo']; }
 function get_layout_type($page_id) { return 'system'; }
 function pg_catalog_search_term($page_id, $layout_type) { return $GLOBALS['run_term']; }
 
+// No page lists a product group here (catalog_reach.php), and its answer is
+// neither read from the site's own file nor kept there.
+define('VERSION', 'test');
+function pg_page_cache_generation() { return -1; }
+function pg_page_cache_held_lock($lock = null) { return null; }
+function pg_page_cache_lock($file) { return false; }
+function pg_page_off_site_folder_ids() { return array(); }
+function pg_schema_has($table) { return false; }
+
 function db_items($sql)
 {
+	if (preg_match("/FROM aclfolder WHERE aclfolder_user = '(\d+)'/", $sql, $match)) {
+		return (($GLOBALS['who'] === 'member-in') && ($match[1] === '7'))
+			? array(array('aclfolder_folder' => '3', 'rights' => '1', 'expiration_date' => '0000-00-00')) : array();
+	}
+
+	if (strpos($sql, 'folder_parent') === false) {
+		return array();
+	}
+
 	$rows = array();
 
 	foreach ($GLOBALS['run_folders'] as $id => $folder) {
@@ -84,11 +102,6 @@ function db_item($sql)
 		return ($page && (($page[1] === $match[2]) || $settings)) ? array('page_id' => $match[1], 'page_name' => $page[0], 'page_folder' => (string) $page[2], 'folder_archived' => $GLOBALS['run_folders'][$page[2]][2]) : null;
 	}
 
-	if (preg_match("/aclfolder_user = '7'.*aclfolder_folder = '(\d+)'/s", $sql, $match)) {
-		return (($GLOBALS['who'] === 'member-in') && ($match[1] === '3'))
-			? array('rights' => '1', 'expiration_date' => '0000-00-00', 'parent_folder_id' => '1') : null;
-	}
-
 	if (preg_match("/FROM product_groups WHERE address_name = '([^']*)'/", $sql, $match)) {
 		$group = $GLOBALS['run_groups'][$match[1]] ?? null;
 
@@ -100,10 +113,6 @@ function db_item($sql)
 
 function db_value($sql)
 {
-	if (preg_match("/SELECT folder_parent .*folder_id = '(\d+)'/s", $sql, $match)) {
-		return (string) $GLOBALS['run_folders'][(int) $match[1]][0];
-	}
-
 	// pg_catalog_set_off_sale(): group 3 is a set with nothing on sale.
 	if (preg_match("/WHERE \(id = '(\d+)'\) AND NOT/", $sql, $match)) {
 		return ($match[1] === '3') ? '3' : null;

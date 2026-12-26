@@ -56,7 +56,7 @@ function pg_panel_check_unread_notifications($request, $action)
     // person's to see.
     $number_of_unread = 0;
 
-    foreach (pg_notification_unread_rows($user['id']) as $notification) {
+    foreach (pg_notification_rows_ahead(pg_notification_unread_rows($user['id']), $user['id']) as $notification) {
         if (pg_notification_visible_to($notification, $user)) {
             $number_of_unread++;
         }
@@ -136,7 +136,7 @@ function pg_panel_edit_notifications($request, $action)
 
     if ($do_action === 'mark_all_read') {
         $rows = db_items("SELECT " . pg_notification_ladder_columns() . " FROM notifications");
-        pg_notification_mark_read(pg_notification_readable_ids($rows, $sees), $user['id']);
+        pg_notification_mark_read(pg_notification_readable_ids(pg_notification_rows_ahead($rows, $user['id']), $sees), $user['id']);
         // The main menu's Forms count is kept for a minute; the next page
         // counts it again.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
@@ -215,7 +215,7 @@ function pg_panel_get_notifications($request, $action)
     // and the short time read the same clock, '' being the site's.
     $zone = pg_time_uses_user_zone(array()) ? pg_timezone_canonical(USER_TIMEZONE) : '';
 
-    foreach ($notifications as $notification) {
+    foreach (pg_notification_rows_ahead($notifications, $user['id'], true) as $notification) {
 
         if (!pg_notification_visible_to($notification, $user)) {
             continue;
@@ -299,7 +299,7 @@ function pg_panel_remove_notifications($request, $action)
     $notifications = db_items("SELECT " . pg_notification_ladder_columns() . " FROM notifications ORDER BY timestamp DESC");
     $ids = array();
 
-    foreach ($notifications as $notification) {
+    foreach (pg_notification_rows_ahead($notifications, $user['id']) as $notification) {
 
         if (pg_notification_visible_to($notification, $user)) {
             $ids[] = (int) $notification['id'];
@@ -347,7 +347,9 @@ function pg_panel_push_config($request, $action)
     // The public key is what a browser needs to ask its push service for a
     // subscription. It is made on the first request that wants it, so a
     // site that never turns notifications on never grows a key pair.
-    $public_key = pg_push_vapid_public_key();
+    // A "Log in as User" session gets none: the browser is the operator's and
+    // may hold their own subscription, which stays as it is.
+    $public_key = empty($_SESSION['software']['logged_in_as_different_user']) ? pg_push_vapid_public_key() : '';
 
     // The browser holds its own subscription and would go on reporting
     // itself subscribed after an operator ended it from the sessions
@@ -388,6 +390,13 @@ function pg_panel_push_subscribe($request, $action)
     validate_token();
     $user = validate_user();
     include_once(PG_FUNCTIONS_DIR . '/includes/push.php');
+
+    // The operator's browser is tied to nobody while they are logged in as
+    // another user (pg_panel_push_config()).
+    if (!empty($_SESSION['software']['logged_in_as_different_user'])) {
+        echo encode_json(array('status' => 'error', 'message' => 'Push Subscribe Failed'));
+        exit();
+    }
 
     $subscription = isset($request['subscription']) ? $request['subscription'] : array();
     $endpoint     = isset($subscription['endpoint']) ? $subscription['endpoint'] : '';
@@ -570,7 +579,9 @@ function pg_panel_push_pending($request, $action)
     $overdue_push = defined('ERP_OVERDUE_NOTIFY_PUSH') && ERP_OVERDUE_NOTIFY_PUSH;
 
     // The rows that only carry a banner first: no bell shows them.
-    foreach (array_merge(pg_notification_banner_only_rows($user['id']), (array) pg_notification_unread_rows($user['id'], true)) as $notification) {
+    $rows = array_merge(pg_notification_banner_only_rows($user['id']), (array) pg_notification_unread_rows($user['id'], true));
+
+    foreach (pg_notification_rows_ahead($rows, $user['id'], true) as $notification) {
 
         if (!pg_notification_visible_to($notification, $user) || pg_panel_push_held($notification, $quiet)
             || pg_panel_push_switched_off($notification, $ops_push, $overdue_push)) {

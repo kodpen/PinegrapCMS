@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## What does a person see?
-- On a canvas (no opened photo) the Photo item's modes are Photos, Crop, Adjust and Frame (`image-editor-rail.md`).
+- On a canvas (no opened photo) the Photo item's modes are Photos, 3D, Crop, Adjust and Frame (`image-editor-rail.md`).
 - Adjust with one picture layer or one filled frame selected: Adjust's own panel (`image-editor-adjust.md`), the tab line Adjustments | Filters, the sliders and Details, the filter tiles showing that picture; no vignette and no sharpening, as Adjust inside. Reset in the controls' head while anything is set. A slider drag, a typed value or a tile is one undo step.
 - With nothing to adjust (no layer, several, a text, a video, an svg drawing, an empty frame, a locked layer), one line: "Select a picture on the canvas to adjust it." A press on a layer in the mode selects it.
 

@@ -25,7 +25,7 @@ module: application_my_reviews, collections
 ## What was left?
 - A record cannot be liked: #19378, needs a decision. Lists order by stars since #19876 (`record-list-order-by-stars.md`). The gallery's small copies and the photo on the scoring screen: `platform/form-photo-small-copies.md`.
 - A file named `.jpg` that is no picture at all is taken.
-- Turkish words of the desk taken from other screens: "Entries" reads "İçerikler", "Started" "Başlangıç", the "Application" card "Uygulama". The keys are shared (the designer's folder view, dates, connected apps), so the desk needs keys of its own.
+- A Turkish word of the desk taken from another screen: "Started" reads "Başlangıç" (a date), so the desk needs a key of its own. "Entries" and the "Application" card have theirs: `core/application-word.md`.
 
 Tests: `tests/photo_contest_hunt_test.php`.
 

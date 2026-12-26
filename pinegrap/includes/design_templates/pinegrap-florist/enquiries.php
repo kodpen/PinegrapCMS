@@ -499,6 +499,8 @@ $mail_event = function () use ($mail_box, $mail_line, $span, $bind, $sample_even
         $mail_line(lang('Guests'), array($span('80', '', lang('Guests'), $bind('guests')))),
         $mail_line(lang('Venue'), array($span($sample_venue, '', lang('Venue'), $bind('venue')))),
         $mail_line(lang('Budget'), array($span($sample_budget, '', lang('Budget'), $bind('budget')))),
+        $mail_line(lang('Best way to reach you'), array($span(lang('E-mail'), '', lang('Best way to reach you'), $bind('contact_method')))),
+        $mail_line(lang('Mood board or floor plan'), array($span('mood-board.pdf', '', lang('Value'), $bind('documents__file_name')))),
     ), lang('Event Enquiry'));
 };
 $mail_subscription = function () use ($mail_box, $mail_line, $span, $bind, $sample_plan, $sample_start, $sample_day, $sample_slot, $sample_zone, $sample_address) {
@@ -508,6 +510,7 @@ $mail_subscription = function () use ($mail_box, $mail_line, $span, $bind, $samp
         $mail_line(lang('Delivery Day'), array($span($sample_day, '', lang('Delivery Day'), $bind('delivery_day')))),
         $mail_line(lang('Delivery Time'), array($span($sample_slot, '', lang('Delivery Time'), $bind('delivery_time')))),
         $mail_line(lang('Area'), array($span($sample_zone, '', lang('Area'), $bind('zone')))),
+        $mail_line(lang('Recipient'), array($span(lang('Elif Demir'), '', lang('Recipient'), $bind('recipient_name')))),
         $mail_line(lang('Address'), array($span($sample_address, '', lang('Address'), $bind('address')))),
     ), lang('Subscription Request'));
 };
@@ -605,6 +608,14 @@ $enquiry_widgets = array(
                         )),
                     )),
                 ),
+                array(
+                    $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+                        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Name'))),
+                        $el('dd', 'col-sm-8', lang('Name'), $sender_name()),
+                    )),
+                ),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             'after'      => array(
@@ -695,6 +706,14 @@ $enquiry_widgets = array(
                 $detail(lang('Area'), '', lang('Area'), $bound($sample_zone, 'zone')),
                 $detail(lang('Recipient'), '', lang('Recipient'), $bound(lang('Elif Demir'), 'recipient_name')),
                 $detail(lang('Address'), '', lang('Address'), $bound($sample_address, 'address')),
+                array(
+                    $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+                        $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Name'))),
+                        $el('dd', 'col-sm-8', lang('Name'), $sender_name()),
+                    )),
+                ),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             'after'      => array(

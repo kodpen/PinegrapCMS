@@ -225,9 +225,9 @@ foreach ($experiments as $experiment) {
         if (in_array('publish_winner', $actions, true)) {
             $ask = pg_experiment_sheet_winner_question($experiment, (int) $variant['draft_page_id']);
             $changed_note = ($ask['changed'] !== '') ? $ask['changed'] : $changed_note;
-            $publish = '<form method="post" class="d-inline" onsubmit="return confirm(' . h(json_encode($ask['question'])) . ');">'
+            $publish = '<form method="post" class="d-inline">'
                 . $hidden . $ask['replace'] . '<input type="hidden" name="action" value="publish_winner"><input type="hidden" name="variant_key" value="' . h($key) . '">'
-                . '<button type="submit" class="btn btn-sm btn-outline theme-success"><i class="bi bi-trophy me-1" aria-hidden="true"></i>' . h(lang('Publish the winner')) . '</button></form>';
+                . '<button type="submit" class="btn btn-sm btn-outline theme-success" data-confirm-content="' . h($ask['question']) . '"><i class="bi bi-trophy me-1" aria-hidden="true"></i>' . h(lang('Publish the winner')) . '</button></form>';
         }
 
         $rows .= '<tr>
@@ -249,10 +249,10 @@ foreach ($experiments as $experiment) {
         }
 
         $confirm = ($action === 'delete' || $action === 'end')
-            ? ' onsubmit="return confirm(' . h(json_encode($action === 'delete' ? lang('Delete this experiment?') : lang('End the experiment without publishing a winner?'))) . ');"' : '';
+            ? ' data-confirm-content="' . h($action === 'delete' ? lang('Delete this experiment?') : lang('End the experiment without publishing a winner?')) . '"' : '';
 
-        $buttons .= '<form method="post" class="d-inline"' . $confirm . '>' . $hidden . '<input type="hidden" name="action" value="' . h($action) . '">'
-            . '<button type="submit" class="btn btn-sm btn-outline ' . $action_buttons[$action][1] . ' me-2"><i class="bi bi-' . $action_buttons[$action][0] . ' me-1" aria-hidden="true"></i>' . h(($action === 'start' && $status === 'paused') ? lang('Resume') : $action_labels[$action]) . '</button></form>';
+        $buttons .= '<form method="post" class="d-inline">' . $hidden . '<input type="hidden" name="action" value="' . h($action) . '">'
+            . '<button type="submit" class="btn btn-sm btn-outline ' . $action_buttons[$action][1] . ' me-2"' . $confirm . '><i class="bi bi-' . $action_buttons[$action][0] . ' me-1" aria-hidden="true"></i>' . h(($action === 'start' && $status === 'paused') ? lang('Resume') : $action_labels[$action]) . '</button></form>';
     }
 
     $dates = array();
@@ -281,7 +281,7 @@ foreach ($experiments as $experiment) {
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table class="table table-sm mb-0 pg-card-table">
-                            <thead class="text-nowrap"><tr><th>' . h(lang('Variant')) . '</th><th>' . h(lang('Page')) . '</th><th class="text-end">' . h(lang('Share of visitors')) . '</th><th class="text-end">' . h(lang('Views')) . '</th><th class="text-end">' . h(lang('Conversions')) . '</th><th class="text-end">' . h(lang('Rate')) . '</th><th></th></tr></thead>
+                            <thead class="text-nowrap"><tr><th>' . h(lang('Variant')) . '</th><th>' . h(lang('Page')) . '</th><th class="text-end">' . h(lang('Share of visitors')) . '</th><th class="text-end">' . h(lang('Views')) . '</th><th class="text-end">' . h(lang('Conversions')) . '</th><th class="text-end">' . h(lang('Conversion rate')) . '</th><th></th></tr></thead>
                             <tbody>' . $rows . '</tbody>
                         </table>
                     </div>'

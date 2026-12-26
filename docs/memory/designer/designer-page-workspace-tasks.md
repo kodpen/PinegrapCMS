@@ -11,7 +11,7 @@ description: The visual designer tab menu's "Workspace tasks" item: the Workspac
 - In the menu: a saved page (`page_id > 0`) that is not a page picked from another design and still pending.
 
 ## How is it opened?
-- `_pgTabsOpenWorkspaceTasks(p)` clicks a detached `<a data-ws-record="page:id" data-ws-label="name">`; `ws_record_loader()` fetches `workspace.min.js` on the first click and hands it the click (`PGWsPendingRecord`). The item does not switch tabs.
+- `_pgTabsOpenWorkspaceTasks(p)` clicks a detached `<a data-ws-record="page:id" data-ws-label="name">`; `workspace_record.js` opens the drawer on the first click, reads its settings and fetches `workspace.min.js`, which takes the click over (`PGWsPendingRecord`, `workspace/record-drawer-first-opening.md`). The item does not switch tabs.
 - The drawer skips its fields section for a kind outside `BOOT.quick_edit` (a page, an invoice): it used to print "Invalid request." under an empty title.
 
 ## Where did it come from?

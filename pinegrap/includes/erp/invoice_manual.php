@@ -29,6 +29,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * The pseudo-series a draft is filed under.
  *
@@ -124,18 +126,25 @@ function erp_invoice_series($direction = 'sales', $series = null)
  * out, so the lines still add up to the document; a unit price stays as it
  * was typed.
  *
+ * A sales line paid on the customer's behalf (includes/erp/on_behalf.php)
+ * carries no tax: whatever rate came with it is taken off here, for every
+ * writer. A purchase line keeps the tax its supplier charged.
+ *
  * A refused line says which field on which row is wrong ('field', in the
  * lines[n][name] shape the form posts), so the screen can mark it.
  *
  * @param array $lines_in  Each: description, quantity, unit_price (kurus),
- *                         tax_rate, and optionally product_id, unit_code,
+ *                         tax_rate, and optionally unit_price_fine (a price
+ *                         finer than a hundredth, erp_price_exact()),
+ *                         product_id, unit_code,
  *                         discount_rate, offer_id, offer_discount_rate,
  *                         withholding_code, withholding_rate, tax2_rate,
- *                         source_line
- * @param int   $step      pg_currency_minor_step() of the document's currency
+ *                         source_line, on_behalf
+ * @param int    $step      pg_currency_minor_step() of the document's currency
+ * @param string $direction sales | purchase: a purchase line keeps its tax
  * @return array ['lines' => array, 'totals' => array, 'error' => string, 'field' => string]
  */
-function erp_manual_lines_build($lines_in, $step = 1)
+function erp_manual_lines_build($lines_in, $step = 1, $direction = 'sales')
 {
     $fail = function ($message, $field = '_error') {
         return array('lines' => array(), 'totals' => array(), 'error' => $message, 'field' => $field);
@@ -157,6 +166,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
 
     foreach ($lines_in as $index => $line) {
         $row_no++;
+        $line = erp_on_behalf_line($line, $direction);
 
         // The posted name of a field on this row, for the screen to mark.
         $field = function ($name) use ($index) {
@@ -167,9 +177,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
         // Priced at the places the line is stored with: an issue rebuilds
         // the lines from what was stored (erp_invoice_issue()).
         $quantity = erp_quantity_round($line['quantity'] ?? 0);
-        // Held within ten times the line cap before the cast: a larger price
-        // is refused below, and casting a float past PHP_INT_MAX warns.
-        $unit_price = (int) max(-10 * ERP_MAX_LINE_AMOUNT, min(10 * ERP_MAX_LINE_AMOUNT, (float) ($line['unit_price'] ?? 0)));
+        $price = erp_price_exact($line, 'unit_price');
         $tax_rate = (float) ($line['tax_rate'] ?? 0);
         $tax2_rate = $tax2_on ? (float) ($line['tax2_rate'] ?? 0) : 0.0;
         $discount_rate = (float) ($line['discount_rate'] ?? 0);
@@ -190,7 +198,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
         }
 
         // A row with nothing typed in it is an empty row, not an error.
-        if (($description === '') && ($quantity == 0) && ($unit_price === 0) && ($product_id === 0)) {
+        if (($description === '') && ($quantity == 0) && ($price === '0') && ($product_id === 0)) {
             continue;
         }
 
@@ -200,10 +208,10 @@ function erp_manual_lines_build($lines_in, $step = 1)
         if ($quantity <= 0) {
             return $fail(lang(array('string' => 'Line {var:1} needs a quantity greater than zero.', 'vars' => $row_no)), $field('quantity'));
         }
-        if ($unit_price < 0) {
+        if ($price[0] === '-') {
             return $fail(lang(array('string' => 'Line {var:1}: the unit price cannot be negative.', 'vars' => $row_no)), $field('unit_price'));
         }
-        if (!erp_line_amount_fits($unit_price, $quantity)) {
+        if (!erp_price_fits($price, $quantity)) {
             return $fail(lang(array('string' => 'Line {var:1}: the amount is too large.', 'vars' => $row_no)), $field(erp_line_amount_fits(0, $quantity) ? 'unit_price' : 'quantity'));
         }
         if (($tax_rate < 0) || ($tax_rate > 100)) {
@@ -231,7 +239,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
             $offer_id = 0;
         }
 
-        $line_total = pg_round_to_step(erp_line_total($unit_price, $quantity), $step);
+        $line_total = pg_round_to_step(erp_price_line_total($price, $quantity), $step);
         $offer_amount = ($offer_rate > 0) ? pg_round_to_step(erp_apply_rate($line_total, $offer_rate), $step) : 0;
         $typed_amount = ($discount_rate > 0) ? pg_round_to_step(erp_apply_rate($line_total - $offer_amount, $discount_rate), $step) : 0;
         $discount_amount = $offer_amount + $typed_amount;
@@ -246,12 +254,12 @@ function erp_manual_lines_build($lines_in, $step = 1)
             'tax2_rate' => $tax2_rate,
         );
 
-        $built_line = array(
+        $built_line = erp_price_fine_of($line, 'unit_price') + array(
             'product_id' => max(0, $product_id),
             'description' => $description,
             'quantity' => $quantity,
             'unit_code' => $unit_code,
-            'unit_price' => $unit_price,
+            'unit_price' => erp_price_pair($price)['price'],
             'offer_id' => max(0, $offer_id),
             'offer_discount_rate' => $offer_rate,
             'offer_discount_amount' => $offer_amount,
@@ -265,6 +273,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
             'withholding_rate' => $withholding_rate,
             'withholding_amount' => 0,
             'line_total' => $line_total,
+            'on_behalf' => erp_on_behalf_marked($line) ? 1 : 0,
         );
 
         // The purchase order line this line stands for, or an order line's
@@ -564,6 +573,83 @@ function erp_invoice_source_direction_check($invoice, $direction)
 }
 
 /**
+ * What the screen says when a purchase invoice carries a supplier's number
+ * that another document of the same account carries: the same paper typed
+ * twice is owed, and paid, twice. A word and no refusal, as a supplier may
+ * begin its numbers anew. Pure.
+ *
+ * @param string $number the supplier's invoice number
+ * @param array  $other  full_number of the other document, '' for a draft
+ * @param string $url    where the other document opens
+ * @return string  HTML
+ */
+function erp_supplier_invoice_twice_text($number, $other, $url)
+{
+    $name = '<a href="' . h($url) . '">' . h(((string) $other['full_number'] !== '') ? (string) $other['full_number'] : lang('Draft')) . '</a>';
+
+    return lang(array('string' => 'The supplier\'s invoice number {var:1} is on another invoice of this account too: {var:2}. Check that the same invoice is not recorded twice.', 'vars' => array(h((string) $number), $name)));
+}
+
+/**
+ * erp_supplier_invoice_twice_text() of a stored purchase invoice, found by
+ * the account and the number as the incoming e-invoices find theirs
+ * (erp_edoc_inbox_proposal()).
+ *
+ * @param int $invoice_id
+ * @return string  HTML, '' when the number stands alone
+ */
+function erp_supplier_invoice_twice_warning($invoice_id)
+{
+    $invoice = db_item("SELECT id, account_id, supplier_invoice_no FROM erp_invoices
+        WHERE id = '" . (int) $invoice_id . "' AND direction = 'purchase' AND doc_type = 'invoice' AND supplier_invoice_no <> ''");
+
+    if (!is_array($invoice)) {
+        return '';
+    }
+
+    $other = db_item("SELECT id, full_number, status FROM erp_invoices
+        WHERE direction = 'purchase' AND doc_type = 'invoice' AND account_id = '" . (int) $invoice['account_id'] . "'
+          AND supplier_invoice_no = '" . escape((string) $invoice['supplier_invoice_no']) . "'
+          AND id <> '" . (int) $invoice['id'] . "' AND status <> 'cancelled'
+        ORDER BY (status = 'draft'), id LIMIT 1");
+
+    if (!is_array($other)) {
+        return '';
+    }
+
+    $url = (((string) $other['status'] === 'draft') ? 'edit_erp_invoice_draft.php' : 'edit_erp_invoice.php') . '?id=' . (int) $other['id'];
+
+    return erp_supplier_invoice_twice_text($invoice['supplier_invoice_no'], $other, $url);
+}
+
+/**
+ * Whether the line table keeps a unit price finer than a hundredth
+ * (11.0.397).
+ *
+ * @return bool
+ */
+function erp_invoice_lines_have_fine_price()
+{
+    return pg_schema_has('erp_invoice_items', 'unit_price_fine');
+}
+
+/**
+ * The fine unit price of a line for the write of its row, beside unit_price.
+ *
+ * @param array $line
+ * @return string  '' while the column is missing
+ */
+function erp_invoice_line_fine_price_sql($line)
+{
+    if (!erp_invoice_lines_have_fine_price()) {
+        return '';
+    }
+
+    return "
+                unit_price_fine = '" . (int) (erp_price_fine_of($line, 'unit_price')['unit_price_fine'] ?? 0) . "',";
+}
+
+/**
  * What a draft holds, as one digest: the header fields and the lines its form
  * writes. What the save works out itself (the totals, the copy of the
  * account) and the rows' ids are left out, so a save that changes nothing
@@ -587,8 +673,24 @@ function erp_invoice_draft_digest($invoice, $lines)
         'supplier_invoice_no', 'supplier_invoice_date', 'notes')));
 
     foreach ($lines as $line) {
-        $parts[] = $pick($line, array('product_id', 'description', 'quantity', 'unit_code', 'unit_price', 'offer_id',
+        $part = $pick($line, array('product_id', 'description', 'quantity', 'unit_code', 'unit_price', 'offer_id',
             'offer_discount_rate', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'source_line'));
+
+        // Only a marked line says so: a form opened before the update has the
+        // digest of the same draft without the mark.
+        if (erp_on_behalf_marked($line)) {
+            $part[] = 'on_behalf';
+        }
+
+        $parts[] = $part;
+    }
+
+    // Only the lines that have a fine price, so the digest of any other draft
+    // is what a form already open was given.
+    foreach (array_values($lines) as $index => $line) {
+        foreach (erp_price_fine_of($line, 'unit_price') as $fine) {
+            $parts[] = array((string) $index, (string) $fine);
+        }
     }
 
     // serialize() rather than json_encode(): it takes a text that is not
@@ -652,7 +754,9 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
         }
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
+    // A caller that does not know the on-behalf mark leaves the stored one.
+    $lines_in = erp_on_behalf_fill_lines($data['lines'] ?? array(), erp_on_behalf_invoice_lines($invoice_id));
+    $built = erp_manual_lines_build($lines_in, pg_currency_minor_step($header['currency']), $header['direction']);
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
     }
@@ -669,7 +773,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
 
     $grand_total_base = ($header['currency'] === $base)
         ? $totals['grand_total']
-        : (($header['exchange_rate'] > 0) ? erp_to_base($totals['grand_total'], $header['exchange_rate']) : 0);
+        : (($header['exchange_rate'] > 0) ? erp_home_value($totals['grand_total'], $header['exchange_rate']) : 0);
 
     if (!erp_tx_begin()) {
         return $fail(erp_tx_error());
@@ -765,7 +869,10 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
 
         $ok = erp_query("UPDATE erp_invoices SET invoice_type = " . $type_sql . ", " . $header_sql . " WHERE id = '" . $invoice_id . "'");
 
-        if (($ok === false) || (erp_query("DELETE FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "'") === false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+        if (($ok === false) || (erp_query("DELETE FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "'") === false)
+            || !erp_document_tax_parts_delete($invoice_id)) {
             $error = erp_db_error();
             erp_tx_rollback();
             return $fail($error);
@@ -807,6 +914,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
     $line_no = 0;
 
     foreach ($built['lines'] as $line) {
@@ -819,7 +927,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
                 description = '" . escape($line['description']) . "',
                 quantity = '" . number_format($line['quantity'], 4, '.', '') . "',
                 unit_code = '" . escape($line['unit_code']) . "',
-                unit_price = '" . (int) $line['unit_price'] . "',"
+                unit_price = '" . (int) $line['unit_price'] . "'," . erp_invoice_line_fine_price_sql($line)
                 . (erp_invoice_lines_have_offers() ? "
                 offer_id = '" . (int) $line['offer_id'] . "',
                 offer_discount_rate = '" . escape(number_format($line['offer_discount_rate'], 3, '.', '')) . "'," : "") . "
@@ -827,13 +935,13 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_rate = '" . escape(number_format($line['tax_rate'], 3, '.', '')) . "',
                 tax_total = '" . (int) $line['tax_total'] . "'," . erp_tax2_line_sql($line) . "
-                vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
+                " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
                 withholding_code = '" . escape($line['withholding_code']) . "',
                 withholding_rate = '" . escape(number_format($line['withholding_rate'], 3, '.', '')) . "',"
                 . (erp_invoice_lines_have_withholding() ? "
                 withholding_amount = '" . (int) $line['withholding_amount'] . "'," : "")
                 . (erp_invoice_lines_have_source() ? "
-                source_line = '" . escape((string) ($line['source_line'] ?? '')) . "'," : "") . "
+                source_line = '" . escape((string) ($line['source_line'] ?? '')) . "'," : "") . erp_on_behalf_sql($line) . "
                 line_total = '" . (int) $line['line_total'] . "'");
 
         if ($ok === false) {
@@ -898,14 +1006,17 @@ function erp_invoice_issue_party_row($invoice)
  * Refused when the row is not a draft, the account is passive or is not the
  * one of the delivery note the draft was opened from, there are no lines, or
  * a foreign-currency document has no rate and none is recorded for its issue
- * date.
+ * date. Lines that come to 0 are named in a refusal of their own
+ * ('zero_price') until the caller says they were seen (zero_price.php).
  *
- * @param int $invoice_id
- * @param int $created_by
+ * @param int  $invoice_id
+ * @param int  $created_by
+ * @param bool $zero_price_ok  The lines at 0 were seen: issue them as they are
  * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
+ *               'zero_price' => bool (on a refusal: the lines at 0 are what it asks about),
  *               'written_back' => array (erp_waybill_write_back(), on success)]
  */
-function erp_invoice_issue($invoice_id, $created_by = 0)
+function erp_invoice_issue($invoice_id, $created_by = 0, $zero_price_ok = false)
 {
     $invoice_id = (int) $invoice_id;
     $created_by = (int) $created_by;
@@ -985,7 +1096,7 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
     }
 
     $rows = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "' ORDER BY line_no ASC, id ASC");
-    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']));
+    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']), (string) $invoice['direction']);
 
     if ($built['error'] !== '') {
         erp_tx_rollback();
@@ -1060,7 +1171,14 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
         return $fail(lang('The total is too large in the home currency.'));
     }
 
-    $grand_total_base = ($currency === $base) ? $totals['grand_total'] : erp_to_base($totals['grand_total'], $exchange_rate);
+    $grand_total_base = ($currency === $base) ? $totals['grand_total'] : erp_home_value($totals['grand_total'], $exchange_rate);
+
+    // Asked last but for the credit limit: whatever else is wrong is said
+    // before the question, so a yes is not met by another refusal.
+    if (!$zero_price_ok && (($refusal = erp_zero_price_refusal($built['lines'], $currency, $direction)) !== '')) {
+        erp_tx_rollback();
+        return array_merge($fail($refusal), array('zero_price' => true));
+    }
 
     $numbered = erp_next_number($series, ($direction === 'sales') ? 'sales_invoice' : 'purchase_invoice', $issue_date);
 
@@ -1117,6 +1235,8 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
         return $fail($error);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+
     // The stored per-line figures are rewritten from the same computation
     // the totals came from, so a line never disagrees with its document.
     foreach ($built['lines'] as $index => $line) {
@@ -1131,11 +1251,14 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
             'product_id' => $line['product_id'],
             'vat_exemption_code' => (string) ($rows[$index]['vat_exemption_code'] ?? ''),
         ));
+        // And its product's HS code, unless the draft holds one.
+        $hs_code = trim((string) ($rows[$index]['gtip'] ?? ''));
+        $hs_code_sql = erp_india_line_hs_code_sql(array('product_id' => $line['product_id']) + (($hs_code !== '') ? array('gtip' => $hs_code) : array()));
 
         $ok = erp_query("UPDATE erp_invoice_items SET
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_total = '" . (int) $line['tax_total'] . "'," . erp_tax2_line_sql($line) . "
-                vat_exemption_code = '" . escape($exemption) . "',
+                " . $hs_code_sql . "vat_exemption_code = '" . escape($exemption) . "',
                 withholding_rate = '" . escape(number_format($line['withholding_rate'], 3, '.', '')) . "',"
                 . (erp_invoice_lines_have_withholding() ? "
                 withholding_amount = '" . (int) $line['withholding_amount'] . "'," : "") . "
@@ -1238,7 +1361,10 @@ function erp_invoice_draft_delete($invoice_id)
         return $fail(lang('Only a draft can be deleted. An issued invoice is cancelled instead.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
     if ((erp_query("DELETE FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "'") === false)
+        || !erp_document_tax_parts_delete($invoice_id)
         || (erp_query("DELETE FROM erp_invoices WHERE id = '" . $invoice_id . "' AND status = 'draft'") === false)
         // A repeat that wrote this draft no longer points at it.
         || (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_ready()
@@ -1259,6 +1385,9 @@ function erp_invoice_draft_delete($invoice_id)
         erp_waybill_unlink_invoice($invoice_id);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
+    erp_hours_list_let_go($invoice_id);
+
     return array('success' => true, 'error' => '');
 }
 
@@ -1270,8 +1399,10 @@ function erp_invoice_draft_delete($invoice_id)
  * A foreign-currency document needs a rate above zero.
  *
  * @param array $data  See erp_invoice_draft_save(); lines each carry
- *                     description, quantity, unit_price in kurus, tax_rate
- * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string]
+ *                     description, quantity, unit_price in kurus, tax_rate;
+ *                     zero_price_ok (bool) as erp_invoice_issue() takes it
+ * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
+ *               'zero_price' => bool (on a refusal, see erp_invoice_issue())]
  */
 function erp_invoice_create_manual($data)
 {
@@ -1297,11 +1428,11 @@ function erp_invoice_create_manual($data)
         return $fail($saved['error'], $saved['field'] ?? '_error');
     }
 
-    $issued = erp_invoice_issue($saved['invoice_id'], (int) ($data['created_by'] ?? 0));
+    $issued = erp_invoice_issue($saved['invoice_id'], (int) ($data['created_by'] ?? 0), !empty($data['zero_price_ok']));
 
     if (!$issued['success']) {
         erp_tx_rollback();
-        return $fail($issued['error']);
+        return array_merge($fail($issued['error']), array('zero_price' => !empty($issued['zero_price'])));
     }
 
     if (!erp_tx_commit()) {

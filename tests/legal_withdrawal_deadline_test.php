@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 // One delivery with a known date gives its own deadline, not an estimate.
 function test_legal_withdrawal_single_known_delivery()
 {
-	$window = array('delivered' => '2026-10-20', 'estimated' => false, 'deadline' => '2026-11-03', 'open' => true);
+	$window = array('delivered' => '2026-10-20', 'estimated' => false, 'legal_deadline' => '2026-11-03', 'legal_open' => true, 'deadline' => '2026-11-30', 'open' => true);
 
 	pg_assert_same(
 		array('deadline' => '2026-11-03', 'estimated' => false, 'open' => true),
@@ -47,7 +47,7 @@ function test_legal_withdrawal_latest_delivery_wins()
 // Any estimated delivery makes the date an estimate, even when a known one is later.
 function test_legal_withdrawal_estimate_spreads()
 {
-	$known = array('delivered' => '2026-10-20', 'estimated' => false, 'deadline' => '2026-11-03', 'open' => true);
+	$known = array('delivered' => '2026-10-20', 'estimated' => false, 'legal_deadline' => '2026-11-03', 'legal_open' => true, 'deadline' => '2026-11-30', 'open' => true);
 	$planned = pg_return_window(array('ship_date' => '2026-10-10', 'delivery_date' => ''), '2026-10-20');
 
 	pg_assert_true($planned['estimated'], 'a ship date alone is an estimate');
@@ -61,13 +61,13 @@ function test_legal_withdrawal_estimate_spreads()
 // No delivery, or a delivery with no date at all, gives no deadline rather than one too early.
 function test_legal_withdrawal_unknown_gives_none()
 {
-	$known = array('delivered' => '2026-10-20', 'estimated' => false, 'deadline' => '2026-11-03', 'open' => true);
+	$known = array('delivered' => '2026-10-20', 'estimated' => false, 'legal_deadline' => '2026-11-03', 'legal_open' => true, 'deadline' => '2026-11-30', 'open' => true);
 	$none = pg_return_window(array('ship_date' => '0000-00-00', 'delivery_date' => ''), '2026-10-20');
 
 	pg_assert_same(null, $none, 'no date is known');
 	pg_assert_same(null, pg_legal_withdrawal_deadline(array()), 'no delivery');
 	pg_assert_same(null, pg_legal_withdrawal_deadline(array($known, $none)), 'one delivery has no date');
-	pg_assert_same(null, pg_legal_withdrawal_deadline(array(array('deadline' => 'soon', 'open' => true))), 'not a date');
+	pg_assert_same(null, pg_legal_withdrawal_deadline(array(array('legal_deadline' => 'soon', 'legal_open' => true))), 'not a date');
 }
 
 // The order view's line: the date, the estimate note, or that the right has ended.
@@ -78,7 +78,7 @@ function test_legal_withdrawal_text()
 	$ended = array('deadline' => '2026-10-16', 'estimated' => true, 'open' => false);
 
 	pg_assert_same(lang(array('string' => 'Last day of the right of withdrawal: {var:1}', 'vars' => array('03 Kasım 2026'))), pg_legal_withdrawal_text($open, '03 Kasım 2026'));
-	pg_assert_same(lang(array('string' => 'Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).', 'vars' => array('3/11/2026'))), pg_legal_withdrawal_text($estimated, '3/11/2026'));
+	pg_assert_same(lang(array('string' => 'Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).', 'vars' => array('3/11/2026'))), pg_legal_withdrawal_text($estimated, '3/11/2026'));
 	pg_assert_same(lang(array('string' => 'The right of withdrawal ended on {var:1}.', 'vars' => array('16/10/2026'))), pg_legal_withdrawal_text($ended, '16/10/2026'));
 	pg_assert_same('', pg_legal_withdrawal_text(null, '3/11/2026'), 'no deadline');
 	pg_assert_same('', pg_legal_withdrawal_text($open, ' '), 'no date text');

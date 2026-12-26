@@ -51,17 +51,22 @@ function pg_catalog_browse_page($requested, $total)
  */
 function pg_catalog_browse_sources($group_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
     $group_id = (int) $group_id;
+    $open = array_map(function ($sql) {
+        return ($sql !== '') ? "
+                AND $sql" : '';
+    }, pg_catalog_open_below_sql($group_id));
 
     return array(
         'product group' => "FROM product_groups
             WHERE (product_groups.parent_id = '$group_id')
                 AND (product_groups.enabled = '1')
-                AND " . pg_catalog_set_on_sale_sql(),
+                AND " . pg_catalog_set_on_sale_sql() . $open['groups'],
         'product' => "FROM products_groups_xref
             INNER JOIN products ON products.id = products_groups_xref.product
             WHERE (products_groups_xref.product_group = '$group_id')
-                AND (products.enabled = '1')",
+                AND (products.enabled = '1')" . $open['products'],
     );
 }
 
@@ -200,7 +205,7 @@ function pg_catalog_browse_rows($group_id, $type, $ids)
     $table = ($type === 'product') ? 'products' : 'product_groups';
     $columns = "$table.id, $table.name, $table.short_description, $table.full_description, $table.keywords, $table.image_name, $table.address_name, "
         . (($type === 'product')
-            ? 'products_groups_xref.sort_order, products.price, products.selection_type, products.inventory, products.inventory_quantity'
+            ? 'products_groups_xref.sort_order, products.price, products.selection_type, products.inventory, ' . pg_stock_web_sql('products') . ' AS inventory_quantity'
             : 'product_groups.sort_order, product_groups.display_type');
     $only = ($ids === null) ? '' : " AND ($table.id IN (" . implode(',', array_map('intval', $ids)) . '))';
     $result = db_q("SELECT $columns " . $sources[$type] . $only) or output_error(lang('Query failed.'));

@@ -109,6 +109,7 @@ function test_ws_channel_export_poll_line_agent_question()
 	pg_assert_same('Agent question: Which bar? (waiting for Erdal)', ws_channel_export_poll_line(' Which bar? ', $asked));
 	pg_assert_same('Agent question: Which bar? — Weekly, "both" (Erdal)', ws_channel_export_poll_line('Which bar?',
 		array('closed' => true, 'answer' => 'Weekly, "both"', 'answered_by' => array('id' => 4, 'name' => 'Erdal')) + $asked));
+	pg_assert_same('Agent question: Q — "a b" (Erdal)', ws_channel_export_poll_line('Q', array('closed' => true, 'answer' => "\"a\nb\"", 'answered_by' => array('name' => 'Erdal')) + $asked), 'one line');
 	pg_assert_same('Agent question (taken back): Which bar?', ws_channel_export_poll_line('Which bar?', array('withdrawn' => true) + $asked));
 
 	$poll = array('closed' => false, 'withdrawn' => false, 'options' => array(
@@ -117,6 +118,7 @@ function test_ws_channel_export_poll_line_agent_question()
 	));
 
 	pg_assert_same('Poll: Q — A 2 · Other 1 (C instead)', ws_channel_export_poll_line('Q', $poll));
+	pg_assert_same('Poll: Q — Other 1 (a b)', ws_channel_export_poll_line('Q', array('options' => array(array('label' => 'Other', 'count' => 1, 'other' => true, 'voters' => array(array('text' => "a\nb")))))), 'one line');
 	pg_assert_same('Poll (taken back): Q — A 2 · Other 1 (C instead)', ws_channel_export_poll_line('Q', array('withdrawn' => true) + $poll));
 	pg_assert_same('Poll (closed): Q — A 2 · Other 1', ws_channel_export_poll_line('Q', array('closed' => true, 'options' => array($poll['options'][0], array('voters' => array()) + $poll['options'][1])) + $poll), 'anonymous: no words');
 }

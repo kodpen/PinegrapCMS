@@ -245,12 +245,41 @@
         })[0]) || "";
     }
 
+    // The options of a list: those of a select, or the check boxes of a
+    // product's marked attribute (product_several.js), which are one field.
+    function optionsOf(el) {
+        return Array.prototype.slice.call(el.options || el.querySelectorAll("input[name='several_options[]']"));
+    }
+
+    function optionText(option) {
+        return option.nextElementSibling && (option.type === "checkbox") ? option.nextElementSibling.textContent : option.textContent;
+    }
+
+    // Chooses these values of a list and no other, as a hand would.
+    function choose(el, values) {
+        if (el.options) {
+            optionsOf(el).forEach(function (option) {
+                option.selected = values.indexOf(option.value) >= 0;
+            });
+            return;
+        }
+        optionsOf(el).forEach(function (box) {
+            if (box.checked !== (values.indexOf(box.value) >= 0)) {
+                box.checked = !box.checked;
+                fire(box, ["input", "change"]);
+            }
+        });
+    }
+
     function typeOf(el) {
         var tag = el.tagName.toLowerCase();
         var type = String(el.type || "").toLowerCase();
 
         if (partOf(el)) {
             return partOf(el);
+        }
+        if (el.hasAttribute("data-pg-several")) {
+            return "multi";
         }
         if (el.hasAttribute("data-pg-date-selects")) {
             return "date";
@@ -302,6 +331,10 @@
         // The variants are one field (partOf()): their boxes are not listed.
         if (el.closest("#pg_pb_attributes, #pg_pb_price_rules, #pg_pb_matrix")) {
             return false;
+        }
+        // The ticks of a marked attribute are one field, their card.
+        if (el.closest("[data-pg-several]")) {
+            return el.hasAttribute("data-pg-several") && !el.closest("[data-pg-secret]") && (away || w.told.shown(el));
         }
         if ((column && column.contains(el)) || !typeOf(el) || el.closest("#assistant_panel, [data-pg-list-table], .pg-list-table, [role='search'], .pg-toolbar, .cke, .pg-code-editor, .pg-chips")) {
             return false;
@@ -389,6 +422,9 @@
         if (partOf(el)) {
             return partOf(el);
         }
+        if (el.hasAttribute("data-pg-several")) {
+            return "several_options:" + el.getAttribute("data-pg-several");
+        }
         if (el.hasAttribute("data-pg-date-selects")) {
             var month = el.querySelector("select");
 
@@ -412,7 +448,7 @@
         if (partOf(el)) {
             return watch().told.words(document.querySelector(PARTS[type].title) || {childNodes: []}, 120, true) || type;
         }
-        if (type === "radio") {
+        if ((type === "radio") || el.hasAttribute("data-pg-several")) {
             return groupLabel(el);
         }
         if (el.hasAttribute("data-pg-date-selects")) {
@@ -444,7 +480,7 @@
         var seen = [];
 
         roots.forEach(function (root) {
-            Array.prototype.forEach.call(root.querySelectorAll("input, select, textarea, [data-pg-date-selects], #pg_pb_attributes, #software_image_picker_container"), function (el) {
+            Array.prototype.forEach.call(root.querySelectorAll("input, select, textarea, [data-pg-date-selects], [data-pg-several], #pg_pb_attributes, #software_image_picker_container"), function (el) {
                 var after = null;
 
                 if ((seen.indexOf(el) >= 0) || (!fillable(el, column) && !(after = behind(el, column)))) {
@@ -481,8 +517,8 @@
 
     function choicesOf(ref) {
         if ((ref.type === "select") || (ref.type === "multi")) {
-            return Array.prototype.map.call(ref.el.options, function (option) {
-                return {value: option.value, text: watch().told.clean(option.textContent, 80), off: option.disabled || (!!option.parentNode && !!option.parentNode.disabled)};
+            return optionsOf(ref.el).map(function (option) {
+                return {value: option.value, text: watch().told.clean(optionText(option), 80), off: option.disabled || (!!option.parentNode && !!option.parentNode.disabled)};
             });
         }
         if (ref.type === "radio") {
@@ -531,10 +567,10 @@
 
             return on ? on.value : null;
         case "multi":
-            return Array.prototype.filter.call(el.options, function (option) {
-                return option.selected;
+            return optionsOf(el).filter(function (option) {
+                return el.options ? option.selected : option.checked;
             }).map(function (option) {
-                return [option.value, option.textContent];
+                return [option.value, optionText(option)];
             });
         case "select":
             var option = el.options[el.selectedIndex];
@@ -702,10 +738,10 @@
         if ((el.pgFieldKind === "combobox") && window.pgCombobox) {
             window.pgCombobox.set(el, el.multiple ? values : (values[0] || ""));
         } else {
-            Array.prototype.forEach.call(el.options, function (option) {
-                option.selected = values.indexOf(option.value) >= 0;
-            });
-            fire(el, ["input", "change"]);
+            choose(el, values);
+            if (el.options) {
+                fire(el, ["input", "change"]);
+            }
         }
 
         return Promise.resolve("");
@@ -1066,6 +1102,12 @@
         case "multi":
             var values = (ref.type === "multi") ? value : (value ? [value] : []);
 
+            if (!el.options) {
+                choose(el, values.map(function (pair) {
+                    return pair[0];
+                }));
+                break;
+            }
             values.forEach(function (pair) {
                 // A list searched on the server holds only what was chosen.
                 if (el.hasAttribute("data-pg-source") && !Array.prototype.some.call(el.options, function (option) {
@@ -1256,7 +1298,7 @@
 
         // A card's title is followed by it, not made longer.
         var title = PARTS[ref.type] ? document.querySelector(PARTS[ref.type].title) : null;
-        var label = title ? title.parentNode : (ref.type === "radio") ? null : (el.hasAttribute("data-pg-date-selects") ? el.querySelector("legend, label") : (el.labels && el.labels[0]));
+        var label = title ? title.parentNode : el.hasAttribute("data-pg-several") ? document.getElementById(el.getAttribute("aria-labelledby")) : (ref.type === "radio") ? null : (el.hasAttribute("data-pg-date-selects") ? el.querySelector("legend, label") : (el.labels && el.labels[0]));
 
         if (!label || label.querySelector(".pg-ai-mark")) {
             return null;
@@ -1357,6 +1399,12 @@
             if (PARTS[ref.type]) {
                 out.now = watch().told.clean((ref.type === "variants") ? variantsText(look.was[key], null) : look.was[key].map(function (one) {
                     return one.value;
+                }).join("; "), 3000);
+            }
+            // Its list may be long, or cut by its own search.
+            if (ref.el.hasAttribute("data-pg-several")) {
+                out.now = watch().told.clean(look.was[key].map(function (one) {
+                    return one[1];
                 }).join("; "), 3000);
             }
             if (ref.type === "variants") {
@@ -1944,15 +1992,6 @@
             }
         }
 
-        function press(className, text, does) {
-            var node = el("button", "pg-button pg-button-sm " + className, text);
-
-            node.type = "button";
-            node.addEventListener("click", does);
-
-            return node;
-        }
-
         // A card that is over, with its Close.
         function over(node, words) {
             var holder = el("div", "pg-assistant-outside-card");
@@ -2005,9 +2044,9 @@
         }
 
         function failedTo() {
-            var line = waiting.node.querySelector("[role='alert']") || waiting.node.appendChild(el("p", "pg-text-meta"));
+            var line = waiting.node.querySelector("[role='alert']");
 
-            line.setAttribute("role", "alert");
+            line.hidden = false;
             line.textContent = waiting.data.words.failed;
             busy(false);
         }
@@ -2027,24 +2066,56 @@
             waiting = null;
         }
 
+        function fillIn() {
+            busy(true);
+            act("take").done(function (answer) {
+                var got = (answer && (answer.status === "success")) ? (answer.data || {}) : null;
+
+                if (!got) {
+                    failedTo();
+                } else if (got.fill) {
+                    write(got.fill);
+                } else if (got.card) {
+                    // Other values came since it was drawn: they are
+                    // shown, nothing is written.
+                    waiting.data = got.card;
+                    waiting.busy = false;
+                    draw();
+                } else {
+                    put(gone(waiting.data.words));
+                    waiting = null;
+                }
+            }).fail(failedTo);
+        }
+
+        function dismiss() {
+            busy(true);
+            act("dismiss").done(function (answer) {
+                if (!answer || (answer.status !== "success")) {
+                    failedTo();
+                    return;
+                }
+                home(waiting.node);
+                take(waiting.node);
+                waiting = null;
+            }).fail(failedTo);
+        }
+
+        // The frame every card that asks for a yes has (pg_assistant_ask.js).
+        // Decided, it goes away or the written fill's card takes its place.
         function draw() {
             var data = waiting.data;
             var words = data.words;
-            var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-fill");
-            var title = el("div", "pg-assistant-card-title");
-
-            title.setAttribute("role", "status");
-            title.appendChild(icon("bi-input-cursor-text"));
-            title.appendChild(el("span", "", data.title));
-            node.appendChild(title);
-            data.rows.forEach(function (row, index) {
+            var facts = data.rows.map(function (row, index) {
                 var one = el("div", "pg-assistant-card-row");
 
                 one.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
                 one.appendChild(document.createTextNode(row.said));
                 one.hidden = !waiting.open && (index >= ROWS);
-                node.appendChild(one);
+
+                return one;
             });
+
             if (data.rows.length > ROWS) {
                 var more = el("button", "pg-assistant-card-undo pg-assistant-card-fold", waiting.open ? words.fewer : counted(words.all, data.rows.length));
 
@@ -2055,46 +2126,22 @@
                     draw();
                     waiting.node.querySelector(".pg-assistant-card-fold").focus();
                 });
-                node.appendChild(more);
+                facts.push(more);
             }
-            node.appendChild(el("p", "pg-text-meta", words.unsaved));
 
-            var foot = el("div", "pg-assistant-card-foot");
+            var node = window.pgAssistantAsk.card({
+                kind: "fill",
+                id: data.id,
+                icon: "bi-input-cursor-text",
+                title: data.title,
+                does: words.unsaved,
+                facts: facts,
+                trouble: window.pgAssistantAsk.trouble(""),
+                buttons: [{rank: "yes", text: words.fill, run: fillIn}, {rank: "no", text: words.dismiss, run: dismiss}]
+            });
 
-            foot.appendChild(press("pg-button-fill", words.fill, function () {
-                busy(true);
-                act("take").done(function (answer) {
-                    var got = (answer && (answer.status === "success")) ? (answer.data || {}) : null;
-
-                    if (!got) {
-                        failedTo();
-                    } else if (got.fill) {
-                        write(got.fill);
-                    } else if (got.card) {
-                        // Other values came since it was drawn: they are
-                        // shown, nothing is written.
-                        waiting.data = got.card;
-                        waiting.busy = false;
-                        draw();
-                    } else {
-                        put(gone(words));
-                        waiting = null;
-                    }
-                }).fail(failedTo);
-            }));
-            foot.appendChild(press("pg-button-ghost pg-assistant-card-dismiss", words.dismiss, function () {
-                busy(true);
-                act("dismiss").done(function (answer) {
-                    if (!answer || (answer.status !== "success")) {
-                        failedTo();
-                        return;
-                    }
-                    home(waiting.node);
-                    take(waiting.node);
-                    waiting = null;
-                }).fail(failedTo);
-            }));
-            node.appendChild(foot);
+            node.className += " pg-assistant-fill";
+            node.querySelector(".pg-assistant-card-title").setAttribute("role", "status");
             put(node);
             waiting.node = node;
         }

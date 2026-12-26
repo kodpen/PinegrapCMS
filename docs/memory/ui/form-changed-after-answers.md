@@ -7,7 +7,7 @@ module: form_field_rename
 ## What does an old submission show for a field added later?
 - Nothing: no `form_data` row means the question was not asked (`pg_submitted_form_unanswered_ids()`). Edit Submitted Form drew the field's default ("News: Yes") and saved it as an answer. An office use only field keeps its default.
 - A single pick list without an empty option gets one while its answer is empty (the browser chose the first option), and always when the field is not required, or an answer once given could not be taken back (`pg_submitted_form_empty_choice()`).
-- Left empty, it gets no row. Staff saving a complete submission are not asked for it, even when it is required; a visitor editing on the site is (`pg_submitted_form_not_asked()`).
+- Left empty, it gets no row. Staff saving a complete submission are not asked for it, even when it is required; a visitor editing on the site is, unless the form's rules hide it (`pg_submitted_form_not_asked()`).
 
 ## What happens to a choice taken out of a list?
 - It stays as an option "(not in the list)" on Edit Submitted Form and on a form item view page's edit form (`pg_submitted_form_keep_stored_options()`). The site's form had dropped it for the first option.

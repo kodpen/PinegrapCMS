@@ -101,7 +101,9 @@ if (post_value('ap_block_add')) {
     // The typed address is panel input: printed through h().
     $ap_block = pg_ap_block_add($ap_block_kind, $ap_block_value);
 
-    if ($ap_block['ok']) {
+    if ($ap_block['ok'] && !$ap_block['written']) {
+        $liveform->add_notice(lang(array('string' => '{var:1} was already blocked.', 'vars' => h($ap_block['value']))));
+    } elseif ($ap_block['ok']) {
         $liveform->add_notice(lang(array('string' => '{var:1} is blocked.', 'vars' => h($ap_block['value']))));
     } else {
         $liveform->add_warning(h(lang('The block could not be saved. Try again.')));

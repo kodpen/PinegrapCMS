@@ -10,6 +10,7 @@ description: When the site closes an app agent's request itself: unclaimed for a
 ## What happens to a request whose asking message was deleted?
 - Its claim or answer cancels it with "The message that asked was deleted." (`ws_api_agent_request_deleted_stop()`, `ws_agent_request_cancel()`), takes the eye off and answers 409 `closed`; a dry run only answers. Its fail writes no reason under the deleted message (#15929).
 - Before, the claim went through and the answer or reason was written under the deleted message, mentioning the asker. Claude's brief already answered 409 there. A wake, a task run and a flow job are left to their own checks.
+- A request whose place closed to the person who asked ends the same way, as failed: `request-place-by-access.md`.
 
 ## What happens to a claimed request whose agent went silent?
 - A `running` request is closed as failed when a day has passed since its last sign of life: the later of `claimed_at` and the last progress note's `progress_at` in `ai_state`. Each progress note starts the day again.

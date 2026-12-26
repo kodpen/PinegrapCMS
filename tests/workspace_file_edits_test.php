@@ -81,6 +81,29 @@ function test_workspace_file_edits_text_encode()
 	}
 }
 
+function test_workspace_file_edits_save_offers_utf8_for_a_letter_the_page_lacks()
+{
+	pg_assert_same("\xFE", ws_file_text_save_bytes('ş', 'a.txt', 'windows-1254', true, true)['bytes'], 'UTF-8 asked for with no need keeps the encoding');
+
+	$made = ws_file_text_save_bytes('ş 😀', 'a.txt', 'windows-1254', false, true);
+	pg_assert_same(array(false, 'encoding'), array($made['ok'], $made['code']));
+	pg_assert_contains('(Windows-1254). Save the file as UTF-8?', $made['error']);
+
+	$made = ws_file_text_save_bytes('ş 😀', 'a.txt', 'windows-1254', true, false);
+	pg_assert_same(array(false, ''), array($made['ok'], $made['code']), 'one who may not save there is not asked');
+	pg_assert_same(false, ws_file_text_save_bytes("\xFE\xF0", 'a.txt', 'utf-8', true, true)['ok'], 'broken words are not cured');
+
+	pg_assert_same('ş 😀', ws_file_text_save_bytes('ş 😀', 'a.txt', 'windows-1254', true, true)['bytes']);
+	pg_assert_same("\xEF\xBB\xBFş;😀", ws_file_text_save_bytes('ş;😀', 'A.CSV', 'windows-1254', true, true)['bytes'], 'a CSV with the mark Excel looks for');
+
+	// The encoding a file names in itself.
+	pg_assert_same('<?xml version="1.0" encoding="UTF-8"?><a>😀</a>', ws_file_text_as_utf8('<?xml version="1.0" encoding="windows-1254"?><a>😀</a>', 'a.txt'));
+	pg_assert_same('<meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><body><meta charset="x">', ws_file_text_as_utf8('<meta http-equiv="Content-Type" content="text/html; charset=windows-1254"><body><meta charset="x">', 'a.txt'));
+	pg_assert_same(null, ws_file_text_as_utf8('<?xml version="1.0" encoding=windows-1254?><a>😀</a>', 'a.txt'), 'a name that cannot be changed');
+	pg_assert_same(false, ws_file_text_save_bytes('<?xml version="1.0" encoding=windows-1254?>😀', 'a.txt', 'windows-1254', true, true)['ok']);
+	pg_assert_same('Write <meta charset="windows-1254">', ws_file_text_as_utf8('Write <meta charset="windows-1254">', 'a.md'), 'words about a tag');
+}
+
 // A save made on a version the message no longer carries is refused.
 function test_workspace_file_edits_stale()
 {
@@ -102,7 +125,7 @@ function test_workspace_file_edits_save_wiring()
 
 	pg_assert_true(strpos($save, "ws_file_edit_stale(\$message, (int) (\$request['file_id'] ?? 0))") !== false, 'the text save checks the version opened');
 	pg_assert_true(strpos(substr($actions, (int) strpos($actions, "case 'ws_file_text':"), 1200), "'file_id'") !== false, 'the text read names it');
-	pg_assert_true(strpos($save, "ws_file_text_encode(\$text, ws_file_text_source_encoding((int) \$message['file_id']))") !== false, 'the text save keeps the encoding it was read in');
+	pg_assert_true(strpos($save, "ws_file_text_save_bytes(\$text, (string) \$message['file_name'], ws_file_text_source_encoding((int) \$message['file_id']), (\$request['encoding'] ?? '') === 'utf-8',") !== false, 'the text save keeps the encoding it was read in');
 	pg_assert_same(2, substr_count($save, 'base64_encode($bytes)'), 'both the replace and the copy write those bytes');
 
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');

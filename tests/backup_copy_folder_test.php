@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+
 function backup_copy_folder_fixture()
 {
 	$base = sys_get_temp_dir() . '/pg_backup_copy_' . uniqid('', true);

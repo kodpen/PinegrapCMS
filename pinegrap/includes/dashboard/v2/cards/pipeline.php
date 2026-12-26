@@ -420,8 +420,9 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
                 pg_dashboard_v2_pipeline_visits_url($win), null, null, ($change !== null) ? $change['tone'] : '');
 
         case 'forms':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
             return pg_dashboard_v2_pipeline_box($key, lang('Forms'),
-                pg_dashboard_v2_pipeline_spans('forms', 'submitted_timestamp', "AND complete = '1'", $edges),
+                pg_dashboard_v2_pipeline_spans('forms', 'forms.submitted_timestamp', 'AND ' . pg_form_visitor_sql(), $edges),
                 lang('Contact, quote and application forms'),
                 pg_dashboard_v2_pipeline_forms_url($start, $stop));
 
@@ -586,9 +587,9 @@ function pg_dashboard_v2_pipeline_average_sql($start, $base)
 }
 
 /**
- * The Forms box's link: the submitted forms list on the period, by the
- * submitted time and with the list's own filters (Unread, Not answered,
- * payment, last 24 hours) reset, so it lists what the box counts.
+ * The Forms box's link: the submitted forms list on what visitors sent in
+ * the period, by the submitted time and with the list's own filters (Unread,
+ * Not answered, payment, last 24 hours) reset, so it lists what the box counts.
  *
  * @param int $start
  * @param int $stop

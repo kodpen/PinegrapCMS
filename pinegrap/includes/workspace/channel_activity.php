@@ -486,8 +486,8 @@ function ws_channel_activity_decisions($viewer, $channel, $day_start)
     $where = "channel_id = '" . $channel_id . "' AND kind = 'decision' AND deleted_at = 0 AND marked_at >= '" . (int) $day_start . "'";
     $decisions = array();
 
-    foreach ((array) db_items("SELECT id, body, marked_at FROM ws_messages WHERE " . $where . "
-        ORDER BY marked_at DESC, id DESC LIMIT " . WS_CHANNEL_ACTIVITY_DECISIONS_SHOWN) as $row) {
+    foreach (ws_rows_as_read($viewer, (array) db_items("SELECT id, body, marked_at FROM ws_messages WHERE " . $where . "
+        ORDER BY marked_at DESC, id DESC LIMIT " . WS_CHANNEL_ACTIVITY_DECISIONS_SHOWN)) as $row) {
         $decisions[] = array('message_id' => (int) $row['id'], 'text' => ws_open_items_short(ws_plain_text($viewer, (string) $row['body'])), 'marked_at' => (int) $row['marked_at']);
     }
 

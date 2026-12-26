@@ -68,8 +68,8 @@ function test_list_table_printed_sort_kept()
 	pg_assert_same(array('sort' => 'name', 'order' => 'desc', 'then' => array(array('sort' => 'created', 'order' => 'asc'))),
 		$_SESSION['software']['list_state']['view_menus'], 'kept the way pg_list_state() reads it');
 
-	pg_assert_same(true, pg_list_table_printed_sort('view_short_links', 'last_modified:desc'));
-	pg_assert_same(array('sort' => 'last_modified', 'order' => 'desc'), $_SESSION['software']['list_state']['view_short_links']);
+	pg_assert_same(true, pg_list_table_printed_sort('view_themes', 'last_modified:desc'));
+	pg_assert_same(array('sort' => 'last_modified', 'order' => 'desc'), $_SESSION['software']['list_state']['view_themes']);
 
 	$_SESSION['software']['list_state'] = array();
 }

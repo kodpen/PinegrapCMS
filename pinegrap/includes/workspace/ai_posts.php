@@ -33,6 +33,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_post_pages.php');
 
 /** Homes find_post_homes lists at most. */
@@ -435,6 +436,8 @@ function ws_ai_posts_card($post, $opens = true)
 
     return array(
         'id'          => 0,
+        // Nothing is asked: the draft is there.
+        'ask'         => '',
         'icon'        => 'bi-journal-text',
         'kind'        => lang('Post'),
         'action'      => lang('Draft'),
@@ -559,7 +562,7 @@ function ws_ai_posts_offered($row, $asker)
         return false;
     }
 
-    if (((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row)) {
+    if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
         return false;
     }
 
@@ -687,6 +690,7 @@ function ws_ai_posts_route_run($id, $path, $input, $caller)
     $_SESSION['sessionusername'] = (string) ($caller['owner']['username'] ?? '');
 
     try {
+        api_route_load($route);
         call_user_func($route['handler'], api_validate_input($route, $input));
         api_fail_server();
     } catch (ApiAnswerCaptured $answer) {
@@ -752,6 +756,7 @@ function ws_ai_posts_homes($caller)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
 
     $blog = (int) pg_blog_form_page_id();
     $reach = api_form_owner_filter($caller['owner'], 'page.page_id');
@@ -779,7 +784,10 @@ function ws_ai_posts_homes($caller)
         }
 
         $name = ((string) $row['form_name'] !== '') ? (string) $row['form_name'] : (string) $row['page_name'];
-        $fields = api_form_fields_present($id);
+        // A question no longer asked is no part of a new post.
+        $fields = array_values(array_filter(api_form_fields_present($id), function ($field) {
+            return $field['asked'];
+        }));
         $home = ws_ai_posts_home_present(array('page_id' => $id, 'name' => $name, 'posts' => (int) $row['posts']), $kind, $page, $fields);
         $home['__fields'] = $fields;
         $homes[$id] = $home;
@@ -854,6 +862,8 @@ function ws_ai_posts_keep($row, $post)
  */
 function ws_ai_posts_write($caller, $home, $values, $live = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+
     $input = ws_ai_posts_draft_input((int) $home['home'], $values, $home['__fields'], $live);
 
     if (is_string($input)) {
@@ -1000,16 +1010,23 @@ function ws_ai_posts_tool_run($row, &$state, $name, $args, $asker)
         }
 
         $posts = $read['posts'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+        $beside = empty($args['drafts']) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE);
+
+        if (ws_ai_draft_reads_asked($row, $args)) {
+            $unsent = ws_ai_draft_reads_fit(ws_ai_draft_reads_posts($asker, $caller, $home, $count));
+            $beside = array('drafts' => $unsent, 'drafts_note' => $unsent ? 'These are not on the site: never tell one as live.' : WS_AI_DRAFT_READS_NONE);
+        }
 
         if ($home['kind'] === 'page') {
-            return array(
+            return $beside + array(
                 'home'  => $home['name'],
                 'posts' => $posts,
                 'note'  => 'Each post is a page of this folder. Write the new one in the same shape: its headings, its length, its language.',
             );
         }
 
-        return array(
+        return $beside + array(
             'home'  => $home['name'],
             'posts' => $posts,
             'note'  => empty($posts) ? 'No live post yet: write the new one by the fields alone.' : 'Write the new post in the same shape: its headings, its length, the fields it fills, its language.',

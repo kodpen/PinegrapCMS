@@ -45,7 +45,7 @@ function payment_unclear_alert_test_register()
 }
 
 // Runs the alert against stand-in reads and collects what would be sent.
-function payment_unclear_alert_test_run($line, $order, $return, $now_order, array $told, array &$sent)
+function payment_unclear_alert_test_run($line, $order, $return, $now_order, array $told, array &$sent, $number_taken = false)
 {
 	return pg_payment_unclear_alert($line, $order, $return, array(
 		'order' => function ($id) use ($now_order) {
@@ -53,6 +53,9 @@ function payment_unclear_alert_test_run($line, $order, $return, $now_order, arra
 		},
 		'told'  => function () use ($told) {
 			return $told;
+		},
+		'number_taken' => function ($id) use ($number_taken) {
+			return $number_taken;
 		},
 		'alert' => function ($code, $detail, $subject) use (&$sent) {
 			$sent[] = array($code, $detail, $subject);
@@ -125,7 +128,9 @@ function test_payment_unclear_alert_shares_the_callbacks_subject()
 
 	$callback = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
 
-	pg_assert_contains("pg_ops_alert('payment_notice', \$outcome['alert'], pg_payment_alert_subject((int) \$order['id']));", $callback);
+	pg_assert_contains("pg_ops_alert('payment_notice', \$outcome['alert'], pg_payment_notify_alert_subject(\$outcome, \$answer, \$order));", $callback);
+	require_once(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
+	pg_assert_same('order_438', pg_payment_notify_alert_subject(array(), array('transaction_id' => 'pi_1', 'raw' => array()), array('id' => '438')));
 }
 
 // The service's own message was told while the checkout waited: not again.
@@ -179,4 +184,18 @@ function test_payment_unclear_alert_in_the_checkout()
 	$back = strpos($source, "if (!\$payment_answer['success'])", (int) $call);
 
 	pg_assert_true(($call !== false) && ($line > $call) && ($log > $line) && ($alert > $log) && ($back > $alert));
+}
+
+// A message names a placed order by its order number, which can be the row id
+// of the order at the checkout: that alert says nothing about this one.
+function test_payment_unclear_alert_not_held_by_another_orders_number()
+{
+	$order = array('id' => '1535', 'transaction_id' => 'pi_9');
+	$told = array('Stripe reports a dispute of 10.00 USD on payment pi_1 (reason: fraudulent) for order #1535. The order was not changed.');
+	$sent = array();
+
+	pg_assert_true(payment_unclear_alert_test_run('No answer for order #1535.', $order, false, null, $told, $sent, true), 'order number 1535 is another order');
+	pg_assert_same(1, count($sent));
+	pg_assert_true(!payment_unclear_alert_test_run('No answer for order #1535.', $order, false, null, $told, $sent, false), 'its own alert was told');
+	pg_assert_same(1, count($sent));
 }

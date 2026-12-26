@@ -10,7 +10,7 @@
  * it is about to refuse. get_file.php never loads functions.php and cannot
  * load includes/fn/core.php or includes/fn/forms.php, which would declare its
  * own db(), log_activity() and others a second time. The pages' messages live
- * in the modules loaded here; the three functions of core.php and forms.php
+ * in the modules loaded here; the functions of core.php and forms.php
  * they call are carried below. tests/file_access_ended_test.php builds the
  * messages with nothing else loaded, so a function they start to call shows
  * there.
@@ -28,11 +28,21 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/file_sign_in.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_locations.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_web.php');
 
 if (!function_exists('h')) {
     function h($content)
     {
         return ($content === null) ? '' : htmlspecialchars($content, ENT_QUOTES | ENT_HTML401, 'UTF-8');
+    }
+}
+
+// The first column of each row. get_file.php has no such reader.
+if (!function_exists('db_values')) {
+    function db_values($query)
+    {
+        return array_map('current', db_items($query));
     }
 }
 

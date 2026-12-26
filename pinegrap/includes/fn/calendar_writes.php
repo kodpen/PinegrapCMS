@@ -296,10 +296,11 @@ function pg_calendar_event_separate_change_ok($stored, $sent, $sold)
  * reserved. Plain text.
  *
  * @param int  $people how many people can be told, pg_calendar_event_back_found()
- * @param bool $told   whether they are told by e-mail
+ * @param bool $told   whether they are told
+ * @param bool $texts  whether those without an address are told by text
  * @return string '' when there is nobody
  */
-function pg_calendar_event_returned_text($people, $told = false)
+function pg_calendar_event_returned_text($people, $told = false, $texts = false)
 {
     if ((int) $people <= 0) {
         return '';
@@ -307,7 +308,9 @@ function pg_calendar_event_returned_text($people, $told = false)
 
     if ($told) {
         return lang(array(
-            'string' => 'People who had reserved this date: {var:1}. They will be told by e-mail that it takes place again and what their reservation is now.',
+            'string' => $texts
+                ? 'People who had reserved this date: {var:1}. They will be told by e-mail, or by text message where their order has no e-mail address, that it takes place again and what their reservation is now.'
+                : 'People who had reserved this date: {var:1}. They will be told by e-mail that it takes place again and what their reservation is now.',
             'vars'   => array((int) $people)));
     }
 

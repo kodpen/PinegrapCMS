@@ -442,24 +442,33 @@ $bound = function ($sample, $field) use ($bind) {
     return array_merge(array('text' => $sample), $bind($field));
 };
 
+// A line of an e-mail for an answer a mailbox must not hold: $word says that
+// the question was answered. The line leaves with an empty field.
+$mail_answered = function ($label, $field, $word) use ($mail_line, $span) {
+    return $mail_line($label, array($span($word, '', lang('Value'), array(
+        '_bindings'   => array('show_if' => $field),
+        '_bindParams' => array('show_if' => array('op' => 'not_empty')),
+    ))));
+};
 // The lines of a prescription request and of a question, for their
 // e-mails.
-$mail_prescription = function () use ($mail_box, $mail_line, $span, $bind, $handover, $sample_service, $sample_pharmacist, $sample_medicines, $prescription_kinds) {
+$mail_prescription = function ($word) use ($mail_box, $mail_line, $span, $bind, $handover, $sample_service, $sample_pharmacist, $prescription_kinds, $mail_answered) {
     return $mail_box(array(
         $mail_line(lang('Request'), array($span($sample_service, '', lang('Request'), $bind('service')))),
         $mail_line(lang('Patient'), array($span(lang('Jane Cooper'), '', lang('Patient\'s Name'), $bind('patient_name')))),
+        $mail_answered(lang('Date of birth'), 'birth_date', $word),
         $mail_line(lang('Prescription'), array($span($prescription_kinds[0][1], '', lang('Prescription'), $bind('prescription_kind')))),
-        $mail_line(lang('Prescription number'), array($span('1A2B3C4', '', lang('Prescription number'), $bind('prescription_number')))),
-        $mail_line(lang('Medicines'), array($span($sample_medicines, '', lang('Medicines'), $bind('medicines')))),
+        $mail_answered(lang('Prescription number'), 'prescription_number', $word),
+        $mail_answered(lang('Medicines'), 'medicines', $word),
         $mail_line(lang('Collect or Deliver'), $handover()),
         $mail_line(lang('Pharmacist'), array($span($sample_pharmacist, '', lang('Pharmacist'), $bind('pharmacist')))),
     ), lang('Prescription Request'));
 };
-$mail_question = function () use ($mail_box, $mail_line, $span, $bind, $sample_topic, $sample_question, $sample_taken, $contact_choices) {
+$mail_question = function ($word) use ($mail_box, $mail_line, $span, $bind, $sample_topic, $contact_choices, $mail_answered) {
     return $mail_box(array(
         $mail_line(lang('Topic'), array($span($sample_topic, '', lang('Topic'), $bind('topic')))),
-        $mail_line(lang('Question'), array($span($sample_question, '', lang('Question'), $bind('question')))),
-        $mail_line(lang('Medicines already taken'), array($span($sample_taken, '', lang('Medicines already taken'), $bind('medicines_taken')))),
+        $mail_answered(lang('Question'), 'question', $word),
+        $mail_answered(lang('Medicines already taken'), 'medicines_taken', $word),
         $mail_line(lang('Reply by'), array($span($contact_choices[0][1], '', lang('Reply by'), $bind('reply_by')))),
     ), lang('Question'));
 };
@@ -707,11 +716,15 @@ $request_widgets = array(
             lang('Thank you, your request has reached us. We tell you here when the medicines are ready; this page shows the status, and you can write to us below.'),
             array_merge(
                 $detail(lang('Patient'), '', lang('Patient\'s Name'), $bound(lang('Jane Cooper'), 'patient_name')),
+                $detail(lang('Date of birth'), '', lang('Date of birth'), $bound(lang('Date'), 'birth_date')),
                 $detail(lang('Prescription'), '', lang('Prescription'), $bound($prescription_kinds[0][1], 'prescription_kind')),
                 $detail(lang('Prescription number'), 'font-monospace', lang('Prescription number'), $bound('1A2B3C4', 'prescription_number')),
                 $detail(lang('Collect or Deliver'), '', lang('Collect or Deliver'), $handover(), true),
                 $detail(lang('Pharmacist'), '', lang('Pharmacist'), $bound($sample_pharmacist, 'pharmacist')),
                 $detail(lang('Name'), '', lang('Name'), $sender_name(), true),
+                $detail(lang('Notes'), '', lang('Notes'), $bound($sample_notes, 'notes')),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             lang('Medicines'), $sample_medicines, 'medicines',
@@ -763,6 +776,8 @@ $request_widgets = array(
                 $detail(lang('Medicines already taken'), '', lang('Medicines already taken'), $bound($sample_taken, 'medicines_taken')),
                 $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
                 $detail(lang('Name'), '', lang('Name'), $sender_name(), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             lang('Question'), $sample_question, 'question',
@@ -784,7 +799,7 @@ $request_widgets = array(
         'tree' => $widget_root(array(
             $mail_heading(lang('A new prescription request')),
             $mail_para(lang('It came from the prescription form. Check the stock, write to the customer under the request on its page and set the status; what you write there reaches the customer by e-mail.')),
-            $mail_prescription(),
+            $mail_prescription(lang('Answered, see the record')),
             $mail_sender($sample_notes),
             $mail_button(lang('Open the request'), '{{page:prescription_view}}?r=^^reference_code^^'),
             $mail_reference(),
@@ -795,7 +810,7 @@ $request_widgets = array(
             $mail_heading(lang('We received your prescription request')),
             $mail_greeting(),
             $mail_para(lang('Thank you. We prepare your medicines and tell you on the request\'s page and by e-mail when they are ready.')),
-            $mail_prescription(),
+            $mail_prescription(lang('Your answer has reached us')),
             $mail_para(lang('Bring the original prescription: we hand the medicines over only when it is shown, at the counter or at the door.')),
             $mail_button(lang('Open my request'), '{{page:prescription_view}}?r=^^reference_code^^'),
             $mail_new_account(),
@@ -805,7 +820,7 @@ $request_widgets = array(
         'tree' => $widget_root(array(
             $mail_heading(lang('A new question to the pharmacist')),
             $mail_para(lang('It came from the question form. Answer under the question on its page and set the status; what you write there reaches the customer by e-mail.')),
-            $mail_question(),
+            $mail_question(lang('Answered, see the record')),
             $mail_sender(''),
             $mail_button(lang('Open the question'), '{{page:ask_view}}?r=^^reference_code^^'),
             $mail_reference(),
@@ -816,7 +831,7 @@ $request_widgets = array(
             $mail_heading(lang('We received your question')),
             $mail_greeting(),
             $mail_para(lang('Thank you. A pharmacist answers on the question\'s page, usually the same day, and you get the answer by e-mail.')),
-            $mail_question(),
+            $mail_question(lang('Your answer has reached us')),
             $mail_para(lang('In an emergency do not wait for the answer: call the emergency number at once.')),
             $mail_button(lang('Open my question'), '{{page:ask_view}}?r=^^reference_code^^'),
             $mail_new_account(),

@@ -218,8 +218,13 @@ function test_card_to_be_charged_sql_keeps_what_the_pills_say()
 	_card_to_be_charged_with(CARD_TO_BE_CHARGED_SINCE, function () {
 		$samples = _card_to_be_charged_samples();
 		$columns = array_keys(_card_to_be_charged_order());
-		$db = new PDO('sqlite::memory:');
+		// PDO's own sqliteCreateFunction() is deprecated from PHP 8.5 on.
+		$class = class_exists('Pdo\\Sqlite') ? 'Pdo\\Sqlite' : 'PDO';
+		$define = ($class === 'PDO') ? 'sqliteCreateFunction' : 'createFunction';
+		$db = new $class('sqlite::memory:');
 		$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+		$db->$define('GREATEST', 'max', 2);
+		$db->exec('CREATE TABLE applied_gift_cards (order_id INT, amount INT)');
 		$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, refunded_amount INT, erp_on_account INT, gift_card_short INT, order_date INT, last_modified_timestamp INT)');
 		$db->exec('CREATE TABLE order_items (order_id INT, ship_to_id INT)');
 
@@ -246,7 +251,7 @@ function test_card_to_be_charged_sql_keeps_what_the_pills_say()
 		pg_assert_same(array(), array_intersect(array(1, 2, 5), $ids(pg_review_bought_sql())), 'the reviews\' verified mark');
 		pg_assert_same(array(), array_intersect(array(1, 2, 5), $ids(pg_pick_payment_ready_sql(true, true, true))), 'the waves and Pack');
 
-		foreach ($db->query('SELECT id, ' . pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', 'orders.refunded_amount', '(1 = 0)',
+		foreach ($db->query('SELECT id, ' . pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', pg_order_refund_state_sql(array('refunded_amount' => true, 'paid_at' => true)), '(1 = 0)',
 			pg_order_list_quick_sql('awaiting_payment', '2026-12-23', true, true, false)) . ' AS word FROM orders') as $row) {
 			pg_assert_same($samples[(int) $row['id']][1], $row['word'], 'the search word of ' . $row['id']);
 		}

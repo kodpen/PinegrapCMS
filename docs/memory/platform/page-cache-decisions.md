@@ -11,7 +11,7 @@ description: Why Pinegrap has its own anonymous page cache and the lasting decis
 - A global open-source product with no dependence on Cloudflare: the cache works on every server.
 - Primary path: Pinegrap's own file cache (`page-file-cache.md`), off by default, lifetime from Settings (`PAGE_CACHE_TTL`).
 - Also standard `Cache-Control` / `s-maxage` / `Vary` headers and no `Set-Cookie` on cacheable anonymous GET answers, so any CDN or reverse proxy (Cloudflare, Varnish, nginx) can cache too (`page-cache-gate.md`, `page-cache-proxy-rules.md`).
-- Never cached: pages with forms, cart or member widgets; private pages; personal fragments (currency, offer code, PHP regions); non-200 answers. Mobile theme and consent-choice variants bypass.
+- Never cached: pages with forms, cart or member widgets; private pages; personal fragments (currency, offer code, PHP regions); non-200 answers. Mobile theme and consent-choice variants bypass. Pages with forms change after the release (`page-cache-starter-sites.md`).
 - Visitor statistics keep counting through a small signed beacon (`visitors/page-view-beacon.md`).
 - No single save point exists for content, so stored pages are dropped by a generation number (`page-cache-invalidation.md`), not per page.
 

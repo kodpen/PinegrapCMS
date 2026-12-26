@@ -124,6 +124,7 @@ function get_menu_items($menu_id)
             menu_items.link_url,
             menu_items.security,
             page.page_id AS link_page_exists,
+            page.page_name AS link_page_name,
             page.page_folder AS link_page_folder_id,
             menu_items.created_user_id,
             user.user_username as created_username,
@@ -150,6 +151,12 @@ function get_menu_items($menu_id)
 // Get menu items
 $menu_items = get_menu_items($_GET['id']);
 
+// The drafts folder is read once for the whole list.
+$draft_folder_id = pg_page_draft_folder_id(false);
+$page_offline = function ($folder_id) use ($draft_folder_id) {
+    return pg_menu_page_offline($folder_id, $draft_folder_id);
+};
+
 // Loop through each menu item
 foreach ($menu_items as $menu_item) {
     $indentation_padding = 20 * ($menu_item['level'] - 1);
@@ -161,9 +168,9 @@ foreach ($menu_items as $menu_item) {
     
     $link_to_value = '';
     
-    // if there is a link to page id, then get the page name and set it as the link to value
+    // if there is a link to page id, then set the page's name as the link to value
     if ($menu_item['link_page_id'] != 0) {
-        $link_to_value = pg_row_own_name((string) get_page_name($menu_item['link_page_id']), $menu_item['link_page_id']);
+        $link_to_value = pg_row_own_name((string) $menu_item['link_page_name'], $menu_item['link_page_id']);
         
     // else if there is a link URL, then set that to the link to value
     } elseif ($menu_item['link_url'] != '') {
@@ -177,7 +184,7 @@ foreach ($menu_items as $menu_item) {
 
     // The site leaves out an item whose page is gone or not published,
     // with the items under it: the Link cell says so.
-    $link_note = pg_menu_item_link_note($menu_item, 'pg_menu_page_offline');
+    $link_note = pg_menu_item_link_note($menu_item, $page_offline);
     $output_link_note = ($link_note !== '') ? ' <span class="badge badge-subtle theme-warning border fw-light" title="' . h(lang('Visitors do not see this item or the items under it.')) . '">' . h($link_note) . '</span>' : '';
 
     $output_security_check_mark = '';

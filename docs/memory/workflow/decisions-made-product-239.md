@@ -18,5 +18,6 @@ description: Decisions made, product part 239 (2026-12-15): a sign-up or order t
 - Leaving a new contact to the column's default would subscribe a person who was never asked, and such a contact cannot be sent to İYS as consent.
 
 ## What does it not cover?
-- Boxes that start ticked, and a signed-in buyer whose card is not updated: still open (`core/consent-log-writer-gaps.md`).
+- Boxes that start ticked: decided, they stay ticked (`decisions-made-customers.md`, "How is marketing consent collected?").
+- A signed-in buyer whose card is not updated: still open (`core/consent-log-writer-gaps.md`).
 - A custom layout that leaves the box out while the post still counts as asked: telling it apart needs the rendered layout; unchanged.

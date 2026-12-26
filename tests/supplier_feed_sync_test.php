@@ -62,8 +62,7 @@ function supplier_feed_sync_test_context($values = array())
 		'rule'          => array('margin' => 50, 'fixed' => 0, 'rounding' => 'none', 'floor_margin' => 0),
 		'rate'          => 1.0,
 		'vat_included'  => false,
-		'home_decimals' => 2,
-		'feed_decimals' => 2,
+		'step'          => 1,
 	), $values);
 }
 

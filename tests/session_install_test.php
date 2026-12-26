@@ -30,13 +30,14 @@ if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/session_install.php')) {
  * @param string $uri    REQUEST_URI
  * @param string $id     the id the browser sends, '' for none
  * @param array  $write  what the request puts into the session
+ * @param bool   $fresh  whether the request then goes on in a fresh session
  * @return array name, path, id, session (without the mark), mark, stored (the sent id's file)
  */
-function _session_install_request($store, $folder, $uri, $id = '', array $write = array())
+function _session_install_request($store, $folder, $uri, $id = '', array $write = array(), $fresh = false)
 {
 	$lines = array();
 	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/session_install_run.php') . ' '
-		. escapeshellarg(base64_encode(json_encode(compact('store', 'folder', 'uri', 'id', 'write')))) . ' 2>&1', $lines);
+		. escapeshellarg(base64_encode(json_encode(compact('store', 'folder', 'uri', 'id', 'write', 'fresh')))) . ' 2>&1', $lines);
 	$answer = json_decode(implode("\n", $lines), true);
 	pg_assert_true(is_array($answer), 'the request answers: ' . implode(' ', $lines));
 
@@ -133,6 +134,30 @@ function test_session_install_a_session_is_opened_marked_and_kept()
 	pg_assert_same($shop['mark'], $again['mark']);
 
 	_session_install_store_remove($store);
+}
+
+// "Log in as User" keeps the staff person's own session as it is: a request
+// that waits for it finds it whole.
+function test_session_install_a_fresh_session_leaves_the_old_one_whole()
+{
+	$store = _session_install_store();
+
+	$old = _session_install_request($store, '/', '/pinegrap/', '', array('sessionuserid' => 76));
+	$left = _session_install_request($store, '/', '/pinegrap/login_as_user.php', $old['id'], array('dashboard' => 1), true);
+	pg_assert_same(true, $left['fresh'] ?? null, 'the fresh session opens');
+	pg_assert_same(array(), $left['fresh_session'] ?? null, 'nothing of the old session follows');
+	pg_assert_true($left['id'] !== $old['id'], 'under an id of its own');
+
+	$late = _session_install_request($store, '/', '/pinegrap/view_orders.php', $old['id']);
+	pg_assert_same($old['id'], $late['id'], 'a late request keeps the old id');
+	pg_assert_same(array('sessionuserid' => 76, 'dashboard' => 1), $late['session'], 'and is still the operator');
+
+	_session_install_store_remove($store);
+
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/login_as_user.php');
+	pg_assert_contains('pg_session_install_open_fresh()', $screen);
+	pg_assert_false(strpos($screen, 'session_destroy()'), 'log in as ends no session');
+	pg_assert_false(strpos($screen, 'session_unset()'), 'and empties none');
 }
 
 function test_session_install_a_session_without_a_mark_is_taken_and_marked()

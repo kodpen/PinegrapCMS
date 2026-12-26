@@ -299,3 +299,20 @@ function test_messages_area_tab_strip_folds_by_its_own_width()
 	pg_assert_contains('.pg-messages-tabs .pg-seg-item.is-active {', $narrow, 'the open tab may shrink on a phone');
 	pg_assert_contains('text-overflow: ellipsis;', $narrow, 'its label is cut, not pushed past the edge');
 }
+
+// Channels on a phone: a long state ("No se pudo comprobar") goes under the
+// channel's name instead of pushing the card past the screen.
+function test_messages_area_channel_head_wraps()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$rule = function ($selector) use ($css) {
+		$at = strpos($css, "\n" . $selector . " {");
+
+		return ($at === false) ? '' : substr($css, $at, strpos($css, '}', $at) - $at);
+	};
+
+	pg_assert_contains('min-width: 0', $rule('.pg-messages-channel > .pg-card-inner-row'));
+	pg_assert_contains('flex-wrap: wrap', $rule('.pg-messages-channel-head'));
+	pg_assert_contains('flex: 0 1 auto', $rule('.pg-messages-channel-head > .pg-list-row-title'));
+	pg_assert_contains('white-space: normal', $rule('.pg-messages-channel-head > .pg-pill'));
+}

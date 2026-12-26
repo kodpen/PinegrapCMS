@@ -88,7 +88,7 @@ function test_merge_contacts_leaves_different_names_unless_ticked_by_hand()
 	pg_assert_same(2, substr_count($merge, "array('names')"), 'both branches ask');
 
 	pg_assert_contains('merge_contacts($contacts_to_merge, $refused_groups)', pg_test_read_source(PG_FUNCTIONS_DIR . '/view_contacts.php'), 'Merge is not by hand');
-	pg_assert_contains('merge_contacts($duplicate_contacts_to_merge, $refused_groups, true)', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contacts.php'), 'Merge Selected is');
+	pg_assert_contains('merge_contacts($selected_contacts, $refused_groups, true)', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_contacts.php'), 'Merge Selected is');
 }
 
 function test_contact_merge_notice_counts_the_addresses_left_for_their_names()

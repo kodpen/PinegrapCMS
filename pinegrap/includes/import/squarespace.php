@@ -167,13 +167,31 @@ function pg_import_squarespace_open($file)
     }
 
     $cursor['separator'] = pg_csv_read_separator($handle);
-    $cursor['header'] = array_map('pg_import_squarespace_column', (array) fgetcsv($handle, 0, $cursor['separator'], '"', '\\'));
+    $cursor['header'] = array_map('pg_import_squarespace_column', (array) pg_import_csv_cells($handle, $cursor['separator']));
     $cursor['kind'] = pg_import_squarespace_file_kind($cursor['header']);
     $cursor['offset'] = ($cursor['kind'] !== '') ? (int) ftell($handle) : -1;
 
     fclose($handle);
 
     return $cursor;
+}
+
+/**
+ * Where the site content XML breaks off, the WordPress reader's answer; null
+ * for a whole file and for a CSV.
+ *
+ * @param array $cursor
+ * @return array{last:string}|null
+ */
+function pg_import_squarespace_cut($cursor)
+{
+    if (($cursor['format'] ?? '') !== 'xml') {
+        return null;
+    }
+
+    require_once(__DIR__ . '/wordpress.php');
+
+    return pg_import_wordpress_cut((array) $cursor['wxr']);
 }
 
 /**
@@ -211,7 +229,7 @@ function pg_import_squarespace_next(&$cursor)
 
     while (true) {
         $at = (int) ftell($handle);
-        $cells = fgetcsv($handle, 0, $cursor['separator'], '"', '\\');
+        $cells = pg_import_csv_cells($handle, $cursor['separator']);
 
         if ($cells === false) {
             $cursor['offset'] = -1;
@@ -566,6 +584,7 @@ function pg_import_squarespace_product($rows, $line)
             'stock'      => pg_import_squarespace_stock($row),
             'images'     => array(),
             'options'    => $options,
+            'barcode'    => (string) ($row['gtin'] ?? ''),
             'error'      => '',
         ) + pg_import_squarespace_measures($row);
 
@@ -611,6 +630,7 @@ function pg_import_squarespace_product($rows, $line)
         'length_figure' => $base['length_figure'],
         'width_figure'  => $base['width_figure'],
         'height_figure' => $base['height_figure'],
+        'barcode'       => $base['barcode'],
         'addresses'     => pg_import_squarespace_product_addresses($first['product page'] ?? '', $url),
         'axes'          => array(),
         'variants'      => array(),

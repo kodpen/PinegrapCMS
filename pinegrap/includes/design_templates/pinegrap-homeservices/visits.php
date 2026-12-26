@@ -545,6 +545,8 @@ $visit_widgets = array(
                                         $detail(lang('Address'), '', lang('Address'), $bound($sample_address, 'address')),
                                         $detail(lang('Access'), '', lang('Access'), $bound($sample_access, 'access')),
                                         $detail(lang('Customer'), '', lang('Customer'), $customer_name(), true),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                                        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
                                 )),
@@ -555,7 +557,7 @@ $visit_widgets = array(
                             )),
                             $el('div', 'd-flex gap-2 small text-body-secondary', lang('Note'), array(
                                 $icon('bi-chat-left-text', 'text-primary mt-1'),
-                                $span(lang('Another day, a question about the price or a photo of the job? Write to us below; we answer here and by e-mail.'), '', lang('Text')),
+                                $span(lang('Another day or a question about the price? Write to us below; we answer here and by e-mail.'), '', lang('Text')),
                             )),
                         ), $show_when('record_found')),
                     ), '', '8'),
@@ -597,7 +599,7 @@ $visit_widgets = array(
     ),
 
     'my_visits_list' => $visit_list('my_visits', false,
-        lang('No visit bookings yet. Choose a service and a day, and we confirm your visit within a working day.')),
+        lang('No visit requests yet. Choose a service and a day, and we confirm your visit within a working day.')),
 
     'staff_visits_list' => $visit_list('staff_visits', true, lang('No visit bookings yet.')),
 

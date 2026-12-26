@@ -1,6 +1,6 @@
 ---
 name: deleted-picture-fallback
-description: A contact or product picture whose file was deleted in the File Manager falls back to the letters or icon (pg_contact_picture_name(), is_file() on product thumbs)
+description: A contact or product picture whose file was deleted in the File Manager falls back to the letters or icon (pg_contact_picture_name(), pg_product_rows_pictures_shown())
 module: contacts
 ---
 
@@ -18,9 +18,9 @@ module: contacts
 - `print_order.php` no longer builds a contact picture: it was never printed, read a column its query lacked (`$row['image']`) and decoded the whole picture.
 
 ## And product thumbs?
-- The two screens print the `<img>` only when `is_file(FILE_DIRECTORY_PATH . '/' . basename($image_name))`, else their icon (`bi-exclamation-diamond` / `bi-box-seam`).
+- They ask the File Manager, not the disk, and keep their icon (`bi-exclamation-diamond` / `bi-box-seam`) when the file is gone, as every panel list does: `docs/memory/commerce/panel-draws-no-deleted-picture.md`.
 - The Pictures card of the product screens marks such a tile "File is gone" with an icon in its place (`picture-tiles-menu.md`).
-- Not changed: the order view and print order product columns (an empty `alt=""` image draws nothing there), `output.php`, `widget_3.php`, `welcome.php`.
+- Not changed: `output.php`, `welcome.php`.
 
 ## How is it pinned?
 - `tests/contact_picture_fallback_test.php`: the helper, and source checks on each branch. Not rendered in a browser.

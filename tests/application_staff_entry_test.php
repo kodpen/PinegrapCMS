@@ -62,7 +62,7 @@ function test_application_staff_entry_import_enters_completed_rows()
 
 	pg_assert_true($entry !== false, 'a row imported complete enters the open programme');
 	pg_assert_true($entry > strpos($import, 'INSERT INTO form_data'), 'after the row\'s answers are stored');
-	pg_assert_true($entry < strpos($import, '$imported_submitted_forms++;'), 'inside the row loop');
+	pg_assert_true($entry < strpos($import, "pg_list_run_note(\$run, array('+', 'imported'));\n            }"), 'inside the row loop');
 	pg_assert_false(strpos($import, 'pg_send_custom_form_notifications(') !== false, 'import sends nothing');
 
 	pg_assert_same('1', pg_submitted_form_import_complete('Complete'), 'a complete row enters');

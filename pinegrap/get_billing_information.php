@@ -117,6 +117,14 @@ function get_billing_information($properties) {
 
     $form = new liveform('billing_information');
 
+    // The tax-exempt box: ticked by a certificate, or taken off with it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_box.php');
+    $exempt_open = pg_checkout_exempt_open($order_id);
+
+    if (!empty($exempt_open['changed']) && $form->field_in_session('billing_first_name')) {
+        $form->assign_field_value('tax_exempt', $exempt_open['ticked']);
+    }
+
     // if form was not just filled out, get data from order in order to populate fields
     if ($form->field_in_session('billing_first_name') == false) {
         $query = "SELECT
@@ -279,23 +287,20 @@ function get_billing_information($properties) {
             $form->assign_field_value('referral_source', $contact['lead_source']);
         }
 
-        // Pre-fill tax_number and tax_office from the contact if already set.
-        if ($contact['tax_number'] != '') {
-            $form->assign_field_value('tax_number', $contact['tax_number']);
+        // The number typed for this order, else the contact's.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+        $order_tax = pg_order_tax_pair(pg_order_tax_own((int) $order_id), $contact);
+
+        foreach ($order_tax as $tax_field => $tax_value) {
+            if ($tax_value !== '') {
+                $form->assign_field_value($tax_field, $tax_value);
+            }
         }
 
-        if ($contact['tax_office'] != '') {
-            $form->assign_field_value('tax_office', $contact['tax_office']);
-        }
-
-        if ($order['opt_in'] == 1) {
-            $form->assign_field_value('opt_in', '1');
-        } else {
-            $form->assign_field_value('opt_in', '');
-        }
-
-        // The SMS box starts ticked, as the e-mail box of a new order does.
-        $form->assign_field_value('opt_in_sms', '1');
+        // Both start ticked on a new order, empty over the buyer's refusal.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+        $form->assign_field_value('opt_in', pg_marketing_box_value('email', $contact, $order['opt_in']));
+        $form->assign_field_value('opt_in_sms', pg_marketing_box_value('sms', $contact, '1'));
 
         // If the visitor is logged in and not ghosting and the visitor has selected
         // that he/she does not want his/her contact info updated with the billing info
@@ -371,14 +376,7 @@ function get_billing_information($properties) {
         $billing_country_options[$label] = $country['code'];
     }
 
-    $states = db_items(
-        "SELECT
-            states.name,
-            states.code,
-            countries.code AS country_code
-        FROM states
-        LEFT JOIN countries ON countries.id = states.country_id
-        ORDER BY states.name");
+    $states = pg_state_rows();
 
     // Loop through the states in order to add them to countries.
     foreach ($states as $state) {
@@ -453,17 +451,15 @@ function get_billing_information($properties) {
         
         // assume that the opt in field will not be displayed until we find out otherwise
         $output_opt_in = '';
-        $output_opt_in_displayed_value = 'false';
+        $output_opt_in_displayed_value = pg_consent_checkout_box($contact['id'] && ($contact['opt_in'] != 0));
         
         // if contact cannot be found or if contact is opted out, we are going to display opt-in field
-        if ((!$contact['id']) || ($contact['opt_in'] == 0)) {
+        if ($output_opt_in_displayed_value === 'true') {
             $output_opt_in =
                 '<tr>
                     <td>&nbsp;</td>
                     <td>' . $form->output_field(array('type'=>'checkbox', 'name'=>'opt_in', 'id'=>'opt_in', 'value' => '1', 'checked'=>'checked', 'class'=>'software_input_checkbox')) . '<label for="opt_in"> ' . h(OPT_IN_LABEL) . '</label></td>
                 </tr>';
-            
-            $output_opt_in_displayed_value = 'true';
         }
 
         // The SMS box beside it, while SMS is on and the buyer has not said yes.
@@ -508,7 +504,7 @@ function get_billing_information($properties) {
         if (USER_LOGGED_IN and !$ghost) {
             // If tax exempt area is going to be outputted below this area,
             // then just output a little bottom margin.
-            if ((ECOMMERCE_TAX == true) && (ECOMMERCE_TAX_EXEMPT == true)) {
+            if (!empty($exempt_open['shown'])) {
                 $output_margin_bottom = '.7em';
 
             // Otherwise the tax exempt area is not going to be outputted,
@@ -532,7 +528,7 @@ function get_billing_information($properties) {
         $output_tax_exempt = '';
         
         // if tax is on and tax-exempt is allowed, prepare tax-exempt checkbox
-        if ((ECOMMERCE_TAX == true) && (ECOMMERCE_TAX_EXEMPT == true)) {
+        if (!empty($exempt_open['shown'])) {
             if (ECOMMERCE_TAX_EXEMPT_LABEL) {
                 $output_tax_exempt_label = ECOMMERCE_TAX_EXEMPT_LABEL;
             } else {
@@ -666,7 +662,7 @@ function get_billing_information($properties) {
                     </tr>
                     <tr>
                         <td>' . h(lang('Phone')) . '*</td>
-                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'billing_phone_number', 'maxlength'=>'50', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
+                        <td>' . $form->output_field(array('type'=>'tel', 'name'=>'billing_phone_number', 'autocomplete'=>'tel', 'maxlength'=>'50', 'class'=>'software_input_text', 'required' => 'true')) . '</td>
                     </tr>
                     <tr>
                         <td>' . h(lang('Email')) . '*</td>
@@ -755,6 +751,7 @@ function get_billing_information($properties) {
         $form->set('billing_country', 'options', $billing_country_options);
 
         $form->set('billing_phone_number', 'maxlength', 50);
+        $form->set('billing_phone_number', 'autocomplete', 'tel');
         $form->set('billing_phone_number', 'required', true);
 
         $form->set('billing_fax_number', 'maxlength', 50);
@@ -767,16 +764,9 @@ function get_billing_information($properties) {
 
         // If contact cannot be found or if contact is opted out,
         // we are going to display opt-in field.
-        if (!$contact['id'] || !$contact['opt_in']) {
-            $opt_in = true;
-            $opt_in_label = OPT_IN_LABEL;
-            $opt_in_displayed_value = 'true';
-
-        } else {
-            $opt_in = false;
-            $opt_in_label = '';
-            $opt_in_displayed_value = 'false';
-        }
+        $opt_in_displayed_value = pg_consent_checkout_box($contact['id'] && $contact['opt_in']);
+        $opt_in = ($opt_in_displayed_value === 'true');
+        $opt_in_label = $opt_in ? OPT_IN_LABEL : '';
 
         // The SMS box: the layout draws it with its own opt_in_sms_shown mark.
         $opt_in_sms = pg_consent_sms_checkout_shown($contact);
@@ -823,7 +813,7 @@ function get_billing_information($properties) {
         }
         
         // If tax is on and tax-exempt is allowed, prepare tax-exempt checkbox.
-        if (ECOMMERCE_TAX && ECOMMERCE_TAX_EXEMPT) {
+        if (!empty($exempt_open['shown'])) {
             $tax_exempt = true;
 
             if (ECOMMERCE_TAX_EXEMPT_LABEL != '') {
@@ -1141,10 +1131,12 @@ function get_billing_information($properties) {
             'submit_button_label' => $submit_button_label,
             'system' => $system));
 
-        $output = pg_checkout_opt_in_marker($form->prepare($output));
+        $output = pg_layout_opt_in_marker($form->prepare($output));
         $output = pg_checkout_update_contact_marker($output);
 
     }
+
+    $output = pg_tax_exempt_box_finish($output, $exempt_open, $order_id);
 
     $form->remove();
 

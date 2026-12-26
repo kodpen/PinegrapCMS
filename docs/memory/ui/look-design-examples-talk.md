@@ -7,6 +7,7 @@ module: look_examples
 ## What does the section show?
 - Under Patterns, after "Assistant work card": "Assistant talk", two holders at the Assistant column's width (`.pg-look-talk`, 22.5rem, the column's surface), as tall as their talk.
 - At rest: an answer with its folded steps, the job's leave card ("For this job", "This time", "No"), the picture's card, the design's card with Download, the video's and the document's cards, two proposals and "Apply all (2)"; a later answer with "Leave given for this job · Take it back" and an applied card with Undo; the writing box with "+", the picker (two assistants), the context ring and Send.
+- Also at rest: an answer with a page design, a setting, a flow draft, a task and an applied design, so every asking card stands there (`workspace/assistant-asking-cards.md`).
 - While a request runs: the work list with "The server is drawing · 124 / 300 frames" and "Waiting for an open panel tab", "Working…", and Stop.
 
 ## How is it drawn without copying markup?

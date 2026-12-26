@@ -54,7 +54,7 @@ function test_product_access_without_a_folder_writes_no_row()
 {
 	$source = pg_test_access_grants_function('pg_order_complete_line_folder_access');
 
-	pg_assert_contains("if ((\$private_folder > 0) && pg_order_folder_access_extends(\$rights, \$expiration_date)) {", $source);
+	pg_assert_contains("if ((\$private_folder > 0) && pg_order_folder_access_extends(\$rights, \$expiration_date) && !pg_order_folder_access_closed(\$private_folder)) {", $source);
 	pg_assert_true(strpos($source, "if (\$line['send_to_page'])") > strpos($source, 'INSERT INTO aclfolder'), 'the start page is still set');
 }
 
@@ -74,10 +74,11 @@ function test_product_access_taken_away_adds_no_days_to_a_new_purchase()
 // column holds and was stored as 0000-00-00; a refund then left the access.
 function test_product_access_end_stays_inside_the_date_column()
 {
-	pg_assert_same('9999-12-31', pg_order_extended_until('', 9999999, 1, '2026-12-22'), 'past the year 9999');
-	pg_assert_same('9999-12-31', pg_order_extended_until('9999-12-31', 30, 1, '2026-12-22'), 'days added to the last date');
-	pg_assert_same('9999-12-31', pg_order_extended_until('', 4294967295, 4294967295, '2026-12-22'), 'a figure no date reader takes');
-	pg_assert_same(array('action' => 'delete', 'expiration_date' => ''), pg_order_folder_access_revoked('1', '9999-12-31', 9999999, 1, '2026-12-22'), 'the refund takes it back');
+	pg_assert_same('9999-12-30', pg_order_extended_until('', 9999999, 1, '2026-12-22'), 'past the year 9999');
+	pg_assert_same('9999-12-30', pg_order_extended_until('9999-12-31', 30, 1, '2026-12-22'), 'days added to the last date');
+	pg_assert_same('9999-12-30', pg_order_extended_until('', 4294967295, 4294967295, '2026-12-22'), 'a figure no date reader takes');
+	pg_assert_same('9999-12-30', pg_order_extended_until('9999-12-01', 30, 1, '2026-12-22'), 'the last day itself marks a deleted note\'s author');
+	pg_assert_same(array('action' => 'delete', 'expiration_date' => ''), pg_order_folder_access_revoked('1', '9999-12-30', 9999999, 1, '2026-12-22'), 'the refund takes it back');
 }
 
 // Contacts that share a member id are renewed together. One of them with a

@@ -127,7 +127,7 @@ function ws_canvas_design_read($path, $asked)
         return array('error' => 'scenes', 'read' => null);
     }
 
-    @set_time_limit(300);
+    pg_time_limit(300);
     $read = pg_image_editor_design_read($path, $pages);
 
     if (($read['error'] === '') && !$read['pages']) {
@@ -155,6 +155,7 @@ function ws_canvas_design_canvas(&$read, $path, $name, $file_id, $user)
     $folder = ((int) $file_id > 0) ? (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $file_id . "'") : 0;
 
     if ($folder > 0) {
+        pg_office_load();
         $zip = pg_office_open($path, $error);
 
         if ($zip !== null) {

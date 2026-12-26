@@ -30,7 +30,7 @@ module: legacy_bootstrap_twins
 - A trial made before LB6 has no twins: delete it and make it again.
 
 ## Sandbox (turkish_default)
-- home-1 set: 8 photos, 2 sliders twinned, flexslider off; photos show (Legacy loses them to the holder fault, `legacy-overview.md`); both carousels move on Next; phone fine.
+- home-1 set: 8 photos, 2 sliders twinned, flexslider off; photos show; both carousels move on Next; phone fine.
 - home-2 set: 80 photos, 7 sliders, 8 lightbox links; 3 sliders kept, so flexslider stays; a grid photo opens Fancybox's gallery.
 
 Tests: `tests/legacy_bootstrap_twins_test.php`, `test_lbst_assets_twins`.

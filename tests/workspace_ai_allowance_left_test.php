@@ -150,6 +150,7 @@ date_default_timezone_set('Europe/Istanbul');
 require $pg_dir . '/functions.php';
 require $pg_dir . '/includes/workspace/bootstrap.php';
 require_once $pg_dir . '/includes/workspace/ai.php';
+require_once $pg_dir . '/includes/workspace/ai_allowance.php';
 
 $now = time();
 pg_ai_quota_kept(array('enabled' => true, 'limit' => 5000, 'used' => 1900, 'resets_at' => $now + 7200, 'checked' => $now - 10));

@@ -5,7 +5,8 @@
  * Tests for the parts a design template adds to a starter layout
  * ('starter_add'): where they go, on the server and in the editor, that the
  * Online Store's product page shows the product's code and its attributes
- * with them, and that every other template keeps the starter as it is.
+ * with them, and that every other product page keeps the starter as it is.
+ * An order page's event lines are read in tests/order_event_lines_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -146,7 +147,7 @@ function test_starter_add_only_the_online_store_names_parts()
 		$tpl = _tpl_threads_tpl($id);
 
 		foreach ($tpl['widgets'] as $key => $w) {
-			if (isset($w['starter_add'])) {
+			if (isset($w['starter_add']) && pg_sw_widget_kind(isset($w['config']) ? $w['config'] : null) !== 'order_view') {
 				$with[] = $id . '/' . $key;
 			}
 		}
@@ -160,7 +161,7 @@ function test_starter_add_only_the_online_store_names_parts()
 	}
 
 	pg_assert_true($pages >= 36, 'the templates with a product page were read');
-	pg_assert_same(array('pinegrap-store/product_detail'), $with, 'no other widget');
+	pg_assert_same(array('pinegrap-store/product_detail'), $with, 'no other widget but the order pages');
 
 	$starter = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$from = strpos($starter, "case 'catalog_item_view': {", strpos($starter, 'function _buildStarterTree('));

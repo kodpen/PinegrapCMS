@@ -22,6 +22,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A function's source without its comment lines.
@@ -467,13 +468,7 @@ function test_workspace_flow_post_box_draft_says_it_first()
 		throw new Exception('nothing is read for a draft without the box');
 	}));
 
-	$notes = ws_flow_ai_sketch_notes(array('left_out' => array('Print it'), 'reason' => 'Writes it.', 'graph' => $graph), array('No place.'));
-	pg_assert_same('No place.', $notes[0]);
-	pg_assert_contains('Print it', $notes[1]);
-
-	foreach (array('ws_flow_draft_proposal_row', 'ws_flow_ai_sketch') as $function) {
-		pg_assert_contains('ws_flow_empty_notes(', workspace_flow_post_box_test_source($function), $function);
-	}
+	pg_assert_contains('ws_flow_empty_notes(', workspace_flow_post_box_test_source('ws_flow_draft_proposal_row'));
 }
 
 // What the "Where" field draws: a select while there is a place; the

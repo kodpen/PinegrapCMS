@@ -186,7 +186,8 @@ function pg_field_list_cells(array $row, $position, $url, $designer, array $quic
     $id = (int) $row['id'];
     $information = ($row['type'] === 'information');
     $field_edit = $information ? array_diff_key($quick_edit, array('label' => 1, 'required' => 1)) : $quick_edit;
-    $name = h($row['name']) . ($designer ? '<br><code class="user-select-all">^^' . h($row['name']) . '^^</code>' : '');
+    $name = h($row['name']) . ($designer ? '<br><code class="user-select-all">^^' . h($row['name']) . '^^</code>' : '')
+        . (!empty($row['retired']) ? '<br><span class="badge theme-secondary">' . h(lang('No longer asked')) . '</span>' : '');
     $yes = function ($on) {
         return $on ? '<span class="material-icons" role="img" aria-label="' . h(lang('Yes')) . '">task_alt</span>' : '';
     };
@@ -233,6 +234,7 @@ function pg_field_list_rows($form_type_filter, $id = 0)
             form_fields.id, form_fields.name, form_fields.rss_field, form_fields.label,
             form_fields.information, form_fields.type, form_fields.required,
             form_fields.office_use_only, form_fields.sort_order, form_fields.timestamp,
+            form_fields.page_id, " . (pg_schema_has('form_fields', 'rules') ? 'form_fields.rules' : "'' AS rules") . ",
             user.user_username AS username
         FROM form_fields
         LEFT JOIN user ON form_fields.user = user.user_id
@@ -282,6 +284,10 @@ function pg_field_quick_update($id, $field, $value, array $context)
 
     db_q("UPDATE form_fields SET `" . $field . "` = ?, user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?",
         array($value, (string) (int) $context['user_id'], (string) (int) $id)) or output_error('Query failed.');
+
+    if (($field === 'office_use_only') && ($context['form_type'] === 'custom') && pg_form_field_leaves_index($row['office_use_only'], $value)) {
+        pg_search_index_rebuild_soon();
+    }
 
     // The e-mails, view layouts and programmes that name the field follow.
     if (($field === 'name') && ($context['form_type'] === 'custom')) {

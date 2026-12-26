@@ -98,3 +98,8 @@ function test_sender_waits_pinegrap_ai()
 {
 	_sender_waits_check('includes/workspace/ai.php', '= pg_curl_run($method, WS_AI_ENDPOINT . $path, $options);', 'ws_ai_usage_add($out);');
 }
+
+function test_sender_waits_shipping_label()
+{
+	_sender_waits_check('includes/fn/shipment_labels.php', "pg_label_call(\$driver, 'create'", 'DELETE FROM shipment_labels');
+}

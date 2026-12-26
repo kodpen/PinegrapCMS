@@ -26,6 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_all.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_products.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/turning_object.php');
 
 /**
  * The kinds a picker may ask for, by name.
@@ -68,6 +70,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_products.php');
  * user for the commerce right instead of folder rights). erp_account is an
  * active ERP account by id, searched by name, tax number, e-mail and number;
  * its erp field asks for the ERP right (pg_picker_kind_open()).
+ * email_campaign_got is a campaign that reached somebody, by id, searched by
+ * subject (email_campaign_got.php).
  *
  * @return array name => definition
  */
@@ -89,6 +93,8 @@ function pg_picker_kinds()
         'channel_file' => array_merge($file, array('upload' => false, 'channel' => true)),
         'canvas_picture' => array_merge($file, array('types' => array('jpg', 'jpeg', 'png', 'gif', 'webp', 'svg'), 'pictures' => true)),
         'canvas_photo' => array_merge($file, array('types' => array('jpg', 'jpeg', 'png', 'gif', 'webp'), 'pictures' => true)),
+        // The views of a "Turning object", known by the end of their name.
+        'turning_object' => array_merge($file, array('types' => pg_turning_object_types(), 'value' => 'name', 'pictures' => true, 'turning' => true)),
         // A picture put into a Word document from the file window: the
         // types the document writer takes (office_docx_picture.php).
         'office_picture' => array_merge($file, array('types' => array('png', 'jpg', 'jpeg', 'gif'), 'pictures' => true)),
@@ -110,6 +116,7 @@ function pg_picker_kinds()
 
     $kinds['product'] = pg_picker_product_kind();
     $kinds['erp_account'] = pg_picker_erp_account_kind();
+    $kinds['email_campaign_got'] = pg_email_campaign_got_kind();
 
     return $kinds;
 }
@@ -622,6 +629,10 @@ function pg_picker_files_where($kind, $public_where, $bin_ids, $folders, $folder
         // the name's own extension must be one of the types as well.
         $where[] = "(type IN ('" . implode("', '", $types) . "'))";
         $where[] = '(' . implode(' OR ', array_map(function ($type) { return "(LOWER(name) LIKE '%." . $type . "')"; }, $types)) . ')';
+    }
+
+    if (!empty($kind['turning'])) {
+        $where[] = pg_turning_object_where();
     }
 
     // A public kind without its condition lists nothing.
@@ -1216,14 +1227,13 @@ function pg_picker_file_details($kind, $items, $paths = false, $granted = null, 
         $items[$index] = $item;
     }
 
-    // A team chat attachment this person may not open is listed marked: its
-    // channel copy would open for every member, so ws_library_file() refuses
-    // it (includes/fn/file_copy_gate.php).
-    if (!empty($kind['channel']) && is_array($user) && function_exists('pg_chat_attachment_refused_ids')) {
-        $items = pg_chat_attachment_mark_refused(
+    // A file this person may not open is listed marked: its channel copy
+    // would open for every member, so ws_library_file() refuses it.
+    if (!empty($kind['channel']) && is_array($user) && function_exists('pg_files_refused_ids')) {
+        $items = pg_files_mark_refused(
             $items,
-            pg_chat_attachment_refused_ids(array_column($items, 'id'), $user),
-            lang('A team chat conversation you are not part of carries this file.'));
+            pg_files_refused_ids(array_column($items, 'id'), $user),
+            lang('You may not open this file.'));
     }
 
     return $items;
@@ -1637,6 +1647,10 @@ function pg_picker_resolve_answer($request, $user)
         return pg_picker_erp_account_resolve_answer($request);
     }
 
+    if ($kind['source'] === 'email_campaigns') {
+        return pg_email_campaign_got_answer(array('request' => 'resolve') + $request, $user);
+    }
+
     $bin_ids = pg_recycle_bin_folder_ids();
     $granted = pg_picker_granted_folders($user, $kind);
     // The folders the kind closes beyond the Recycle Bin (a channel kind's
@@ -1899,6 +1913,10 @@ function pg_picker_upload_answer($request, $user, $file)
             'vars'   => array(strtoupper(implode(', ', pg_picker_kind_types($kind))))))));
     }
 
+    if (!empty($kind['turning']) && !pg_turning_object_set($name)) {
+        return array(415, array('error' => lang('The name of the file has to end in -turn and the number of its views (8 to 72), such as lamp-turn36.webp.')));
+    }
+
     $stored = pg_file_store_upload((string) $file['tmp_name'], $name, (int) ($file['size'] ?? 0), array(
         'folder'         => $request['folder'],
         'description'    => '',
@@ -1991,7 +2009,7 @@ function pg_picker_erp_account_search_sql($query)
     $code = pg_picker_erp_account_code($query);
 
     return "((LOWER(title) LIKE '%" . $term . "%') OR (tax_number LIKE '%" . $term . "%') OR (LOWER(email) LIKE '%" . $term . "%')"
-        . pg_phone_search_or_sql(array('phone'), $query)
+        . pg_email_search_or_sql(array('email'), $query) . pg_phone_search_or_sql(array('phone'), $query)
         . (($code > 0) ? " OR (id = " . $code . ")" : '') . ")";
 }
 
@@ -2148,6 +2166,10 @@ function pg_picker_answer($request, $user)
 
     if ($kinds[$request['kind']]['source'] === 'erp_accounts') {
         return $answer + pg_picker_erp_account_answer($request);
+    }
+
+    if ($kinds[$request['kind']]['source'] === 'email_campaigns') {
+        return $answer + pg_email_campaign_got_answer($request, $user);
     }
 
     switch ($request['request']) {
@@ -2516,6 +2538,10 @@ function pg_picker_field_view($kind, $value, $item)
         return $view;
     }
 
+    if ($kind['source'] === 'email_campaigns') {
+        return pg_email_campaign_got_view(array('state' => 'empty') + $view, $item);
+    }
+
     // Only an active account can be chosen: a passive or deleted one leaves
     // the field empty, and nothing of it is posted.
     if ($kind['source'] === 'erp_accounts') {
@@ -2595,7 +2621,10 @@ function pg_picker_field_view($kind, $value, $item)
  *                          invalid (a form's check refused the value: a red
  *                          box until another is chosen; the form shows the
  *                          message), required (the browser refuses to send
- *                          the form while nothing is chosen),
+ *                          the form while nothing is chosen), aria_required
+ *                          (the label carries the required mark and the
+ *                          server refuses an empty one, for a field a form
+ *                          can hide),
  *                          value_attributes (name => value,
  *                          more attributes of the posted hidden input, such
  *                          as a screen script's data-on hook), browse
@@ -2642,7 +2671,7 @@ function pg_picker_field_markup($kind_name, $name, $value, $view, $options = arr
         . '<div class="pg-pfield-box">'
         . '<span class="pg-pfield-thumb" aria-hidden="true">' . $thumb . '</span>'
         . '<span class="pg-pfield-text">'
-        . '<input type="text" id="' . h($id) . '" class="pg-pfield-input" value="' . h($view['text']) . '" placeholder="' . h($placeholder) . '" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="' . h($id) . '_list" aria-describedby="' . h($described) . '"' . ($invalid ? ' aria-invalid="true"' : '') . (!empty($options['required']) ? ' required' : '') . ' autocomplete="off" spellcheck="false"/>'
+        . '<input type="text" id="' . h($id) . '" class="pg-pfield-input" value="' . h($view['text']) . '" placeholder="' . h($placeholder) . '" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="' . h($id) . '_list" aria-describedby="' . h($described) . '"' . ($invalid ? ' aria-invalid="true"' : '') . (!empty($options['required']) ? ' required' : '') . (!empty($options['aria_required']) ? ' aria-required="true"' : '') . ' autocomplete="off" spellcheck="false"/>'
         . '<span class="pg-pfield-meta" id="' . h($id) . '_meta">' . h($view['meta']) . '</span>'
         . '</span>'
         . '<button type="button" class="pg-pfield-clear" aria-label="' . h(lang('Clear the choice')) . '" title="' . h(lang('Clear the choice')) . '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>'

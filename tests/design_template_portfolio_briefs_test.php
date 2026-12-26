@@ -197,7 +197,7 @@ function test_portfolio_brief_pages_and_widgets()
 		foreach ($nodes as $node) {
 			foreach ($node['props']['_bindings'] ?? array() as $prop => $token) {
 				if ($prop === 'eo_visible_if' || $prop === 'section') continue;
-				pg_assert_true(isset($controls[$token]) || in_array($token, $system, true), "$key binds a known field: $token");
+				pg_assert_true(isset($controls[preg_replace('/__file_name$/', '', $token)]) || in_array($token, $system, true), "$key binds a known field: $token");
 			}
 		}
 	}

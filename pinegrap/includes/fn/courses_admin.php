@@ -366,6 +366,87 @@ function pg_course_folder_pages(array $folder_ids, array $page_ids = array())
 }
 
 /**
+ * The columns that name the page an e-mail is drawn from, table => columns.
+ * No column says so of the page itself.
+ *
+ * @return array
+ */
+function pg_course_mail_page_columns()
+{
+    return array(
+        'custom_form_pages'   => array('submitter_email_page_id', 'administrator_email_page_id'),
+        'order_preview_pages' => array('order_receipt_email_page_id'),
+        'express_order_pages' => array('order_receipt_email_page_id'),
+        'products'            => array('email_page', 'gift_card_email_page_id', 'recurring_profile_disabled_email_page_id'),
+        'page'                => array('comments_submitter_email_page_id', 'comments_watcher_email_page_id'),
+        'config'              => array('membership_expiration_warning_email_page_id', 'ecommerce_reward_program_email_page_id'),
+        'email_campaigns'     => array('page_id'),
+    );
+}
+
+/**
+ * The pages a widget's stored settings name as its e-mail pages: the
+ * settings that end in "_email_page_id". Pure.
+ *
+ * @param string $config shared_components.system_region_config
+ * @return array page ids
+ */
+function pg_course_mail_page_ids_of_config($config)
+{
+    $ids = array();
+
+    foreach ((array) json_decode((string) $config, true) as $key => $value) {
+        if ((substr((string) $key, -14) === '_email_page_id') && is_scalar($value) && ((int) $value > 0)) {
+            $ids[] = (int) $value;
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * The pages an e-mail is drawn from, as forms, orders, products, comments,
+ * the site's settings, campaigns and widgets name them.
+ *
+ * @return array page ids
+ */
+function pg_course_mail_page_ids()
+{
+    $reads = array();
+
+    foreach (pg_course_mail_page_columns() as $table => $columns) {
+        foreach ($columns as $column) {
+            $reads[] = "SELECT " . $column . " AS page_id FROM " . $table . " WHERE " . $column . " > 0";
+        }
+    }
+
+    $ids = array_map('intval', (array) db_values(implode(' UNION ', $reads)));
+
+    foreach ((array) db_values("SELECT system_region_config FROM shared_components WHERE system_region_config LIKE '%\\_email\\_page\\_id%'") as $config) {
+        $ids = array_merge($ids, pg_course_mail_page_ids_of_config($config));
+    }
+
+    return array_values(array_unique($ids));
+}
+
+/**
+ * The pages offered as a course's classroom page: those of
+ * pg_course_folder_pages() without the pages an e-mail is drawn from; the
+ * one already chosen stays. Pure.
+ *
+ * @param array $pages    rows with page_id
+ * @param array $mail_ids pg_course_mail_page_ids()
+ * @param int   $chosen
+ * @return array rows
+ */
+function pg_course_classroom_pages(array $pages, array $mail_ids, $chosen)
+{
+    return array_values(array_filter($pages, function ($page) use ($mail_ids, $chosen) {
+        return ((int) $page['page_id'] === (int) $chosen) || !in_array((int) $page['page_id'], $mail_ids, true);
+    }));
+}
+
+/**
  * The quiz form pages a lesson can ask to pass: pages whose custom form has
  * quiz on, those in the Recycle Bin left out.
  *
@@ -466,18 +547,104 @@ function pg_course_page_folders(array $page_ids)
 }
 
 /**
- * A course's problems read from the database.
+ * The names pages have as lessons, as _pg_course_lesson_name() says one: the
+ * page's title, else its page name.
+ *
+ * @param array $page_ids
+ * @return array page_id => name (a missing page is left out)
+ */
+function pg_course_lesson_names(array $page_ids)
+{
+    $page_ids = array_values(array_unique(array_filter(array_map('intval', $page_ids))));
+
+    if (!$page_ids) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach ((array) db_items("SELECT page_id, page_name, page_title FROM page WHERE page_id IN (" . implode(',', $page_ids) . ")") as $row) {
+        $title = trim((string) $row['page_title']);
+        $out[(int) $row['page_id']] = ($title !== '') ? $title : pg_row_own_name((string) $row['page_name'], $row['page_id']);
+    }
+
+    return $out;
+}
+
+/**
+ * The pages a course's problems are looked for in: its lessons' pages,
+ * their quizzes and the classroom. Pure.
  *
  * @param array $course  a course row
  * @param array $lessons its lessons
+ * @return array page ids
+ */
+function pg_course_problem_pages(array $course, array $lessons)
+{
+    $page_ids = array_merge(array_column($lessons, 'page_id'), array_column($lessons, 'quiz_page_id'));
+    $page_ids[] = (int) $course['classroom_page_id'];
+
+    return array_values(array_unique(array_filter(array_map('intval', $page_ids))));
+}
+
+/**
+ * What the problems of some courses are found from, read once for all of
+ * them.
+ *
+ * @param array $courses course rows
+ * @param array $lessons course id => its lessons
+ * @return array folders (folder id => archived, a folder that is gone left
+ *               out), page_folders (page id => folder id), drafts (page id =>
+ *               true, the pages in the drafts folder)
+ */
+function pg_course_problem_reads(array $courses, array $lessons)
+{
+    $folders = array();
+    $page_ids = array();
+
+    foreach ($courses as $course) {
+        foreach (pg_course_problem_pages($course, $lessons[(int) $course['id']] ?? array()) as $page_id) {
+            $page_ids[] = $page_id;
+        }
+    }
+
+    $folder_ids = array_values(array_unique(array_filter(array_map('intval', array_column($courses, 'folder_id')))));
+
+    if ($folder_ids) {
+        foreach ((array) db_items("SELECT folder_id, folder_archived FROM folder WHERE folder_id IN (" . implode(',', $folder_ids) . ")") as $row) {
+            $folders[(int) $row['folder_id']] = (bool) $row['folder_archived'];
+        }
+    }
+
+    $page_folders = pg_course_page_folders($page_ids);
+
+    return array(
+        'folders'      => $folders,
+        'page_folders' => $page_folders,
+        // A draft made in the course's folder and one moved into the drafts by
+        // hand are both off the site; where it goes back to is not asked.
+        'drafts'       => array_fill_keys(array_keys(pg_course_draft_homes($page_folders)), true),
+    );
+}
+
+/**
+ * A course's problems read from the database.
+ *
+ * @param array      $course  a course row
+ * @param array      $lessons its lessons
+ * @param array|null $reads   pg_course_problem_reads() of the courses of a
+ *                            list, null to read this course's own
  * @return array from pg_course_problems()
  */
-function pg_course_read_problems(array $course, array $lessons)
+function pg_course_read_problems(array $course, array $lessons, $reads = null)
 {
+    if ($reads === null) {
+        $reads = pg_course_problem_reads(array($course), array((int) $course['id'] => $lessons));
+    }
+
     $folder_id = (int) $course['folder_id'];
-    $exists = ($folder_id > 0) && (bool) db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $folder_id . "'");
-    $page_ids = array_column($lessons, 'page_id');
-    $page_ids[] = (int) $course['classroom_page_id'];
+    $exists = isset($reads['folders'][$folder_id]);
+    $pages = array_fill_keys(pg_course_problem_pages($course, $lessons), true);
     // The quiz forms, read once for the whole Courses list; not read on a
     // site whose forms have no quiz column (no lesson can ask a quiz there).
     static $quizzes = false;
@@ -486,22 +653,82 @@ function pg_course_read_problems(array $course, array $lessons)
         $quizzes = pg_schema_has('custom_form_pages', 'quiz') ? pg_course_quiz_pages() : null;
     }
 
-    $page_folders = pg_course_page_folders(array_merge($page_ids, array_column($lessons, 'quiz_page_id')));
-    // A draft made in the course's folder and one moved into the drafts by
-    // hand are both off the site; where it goes back to is not asked.
     $off_site = array(
-        'archived' => $exists && (pg_folder_binned($folder_id) || (bool) db_value("SELECT folder_archived FROM folder WHERE folder_id = '" . $folder_id . "'")),
-        'drafts'   => array_keys(pg_course_draft_homes($page_folders)),
+        'archived' => $exists && ($reads['folders'][$folder_id] || pg_folder_binned($folder_id)),
+        'drafts'   => array_keys(array_intersect_key($reads['drafts'], $pages)),
     );
 
-    return pg_course_problems($course, $exists ? (string) get_access_control_type($folder_id) : '', $lessons, $page_folders, $quizzes, $off_site);
+    return pg_course_problems($course, $exists ? (string) get_access_control_type($folder_id) : '', $lessons, array_intersect_key($reads['page_folders'], $pages), $quizzes, $off_site);
+}
+
+/**
+ * The course folders a product gives access to, itself or a folder above
+ * it, in one read for all of them. A course without one still works: access
+ * can be given by hand.
+ *
+ * @param array $folder_ids the courses' folders
+ * @return array folder id => true
+ */
+function pg_course_folders_with_product(array $folder_ids)
+{
+    $chains = array();
+    $all = array();
+
+    foreach ($folder_ids as $folder_id) {
+        $chains[(int) $folder_id] = pg_course_folder_ids($folder_id);
+        $all = array_merge($all, $chains[(int) $folder_id]);
+    }
+
+    if (!$all) {
+        return array();
+    }
+
+    $granted = array_map('intval', (array) db_values(
+        "SELECT DISTINCT products.private_folder FROM products
+        WHERE (products.grant_private_access = '1') AND " . pg_course_grant_folder_sql(array_unique($all))));
+
+    return pg_course_folders_granted($chains, $granted);
+}
+
+/**
+ * The folders whose chain holds a granted folder. Pure.
+ *
+ * @param array $chains  folder id => itself and the folders above it
+ * @param array $granted folder ids products give access to
+ * @return array folder id => true
+ */
+function pg_course_folders_granted(array $chains, array $granted)
+{
+    $out = array();
+
+    foreach ($chains as $folder_id => $chain) {
+        if (array_intersect($chain, $granted)) {
+            $out[$folder_id] = true;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The gray line under a course no product opens, '' for none: a hint, no
+ * problem, so the course's state stays as it is. Not said of a folder that
+ * closes nothing, whose problem comes first. Pure but for lang().
+ *
+ * @param bool  $has_product from pg_course_folders_with_product()
+ * @param array $problems    pg_course_problems()
+ * @return string plain text
+ */
+function pg_course_no_product_hint($has_product, array $problems)
+{
+    return ($has_product || array_filter($problems, 'pg_course_problem_blocks')) ? '' : lang('No product opens this folder.');
 }
 
 /**
  * Every course with its figures and problems, for the Courses list.
  *
  * @return array rows: the course's columns, folder_name, lessons, learners,
- *               completions, problems
+ *               completions, problems, hint (pg_course_no_product_hint())
  */
 function pg_course_list()
 {
@@ -516,23 +743,35 @@ function pg_course_list()
         LEFT JOIN folder ON folder.folder_id = course.folder_id
         ORDER BY course.name ASC, course.id ASC");
 
-    $figures = array();
-
-    foreach ((array) db_items(
-        "SELECT course_id, COUNT(DISTINCT user_id) AS learners, SUM(kind = '" . PG_COURSE_KIND_COMPLETE . "') AS completions
-        FROM course_progress
-        GROUP BY course_id") as $row) {
-        $figures[(int) $row['course_id']] = $row;
+    if (!$courses) {
+        return array();
     }
 
+    $completions = array();
+
+    foreach ((array) db_items(
+        "SELECT course_id, COUNT(*) AS completions
+        FROM course_progress
+        WHERE kind = '" . PG_COURSE_KIND_COMPLETE . "'
+        GROUP BY course_id") as $row) {
+        $completions[(int) $row['course_id']] = (int) $row['completions'];
+    }
+
+    // Everything a row needs, one query a table for the whole list.
+    $lessons_of = pg_course_lessons_of(array_column($courses, 'id'));
+    $learners = pg_course_member_counts($courses);
+    $reads = pg_course_problem_reads($courses, $lessons_of);
+    $with_product = pg_course_folders_with_product(array_column($courses, 'folder_id'));
     $out = array();
 
-    foreach ((array) $courses as $course) {
-        $lessons = pg_course_lessons($course['id']);
+    foreach ($courses as $course) {
+        $course_id = (int) $course['id'];
+        $lessons = $lessons_of[$course_id] ?? array();
         $course['lessons'] = count($lessons);
-        $course['learners'] = pg_course_member_count((int) $course['folder_id'], (int) $course['id']);
-        $course['completions'] = (int) ($figures[(int) $course['id']]['completions'] ?? 0);
-        $course['problems'] = pg_course_read_problems($course, $lessons);
+        $course['learners'] = $learners[$course_id];
+        $course['completions'] = $completions[$course_id] ?? 0;
+        $course['problems'] = pg_course_read_problems($course, $lessons, $reads);
+        $course['hint'] = pg_course_no_product_hint(isset($with_product[(int) $course['folder_id']]), $course['problems']);
         $out[] = $course;
     }
 
@@ -588,21 +827,76 @@ function pg_course_member_ids($folder_id, $course_id)
 }
 
 /**
- * How many learners a course has.
+ * How many learners each course of a list has: the members
+ * pg_course_member_ids() names, counted from two reads for all the courses.
  *
- * @param int $folder_id
- * @param int $course_id
- * @return int
+ * @param array $courses course rows (id, folder_id)
+ * @return array course id => count
  */
-function pg_course_member_count($folder_id, $course_id)
+function pg_course_member_counts(array $courses)
 {
-    return count(pg_course_member_ids($folder_id, $course_id));
+    $chains = array();
+    $folder_ids = array();
+
+    foreach ($courses as $course) {
+        $chains[(int) $course['id']] = pg_course_folder_ids($course['folder_id']);
+        $folder_ids += array_fill_keys($chains[(int) $course['id']], true);
+    }
+
+    if (!$chains) {
+        return array();
+    }
+
+    // Each pair is read as one short text, not as a row: a site may have
+    // hundreds of thousands of them. Grouped by the two columns in the order
+    // of their key; a DISTINCT over the text would sort them all.
+    $granted = pg_course_member_pairs($folder_ids ? db_values(
+        "SELECT CONCAT(aclfolder_folder, ':', aclfolder_user)
+        FROM aclfolder
+        WHERE " . pg_course_member_acl_sql(array_keys($folder_ids)) . " AND (aclfolder_user > 0)
+        GROUP BY aclfolder_user, aclfolder_folder") : array());
+    $started = pg_course_member_pairs(db_values(
+        "SELECT CONCAT(course_id, ':', user_id)
+        FROM course_progress
+        WHERE (course_id IN (" . implode(',', array_keys($chains)) . ")) AND (user_id > 0)
+        GROUP BY user_id, course_id"));
+    $out = array();
+
+    foreach ($chains as $course_id => $chain) {
+        $ids = $started[$course_id] ?? array();
+
+        foreach ($chain as $folder_id) {
+            $ids += $granted[$folder_id] ?? array();
+        }
+
+        $out[$course_id] = count($ids);
+    }
+
+    return $out;
+}
+
+/**
+ * Pairs written "owner:user" as sets of users. Pure.
+ *
+ * @param array $pairs
+ * @return array owner id => (user id => true)
+ */
+function pg_course_member_pairs($pairs)
+{
+    $out = array();
+
+    foreach ((array) $pairs as $pair) {
+        $out[(int) $pair][(int) substr($pair, strpos($pair, ':') + 1)] = true;
+    }
+
+    return $out;
 }
 
 /**
  * One learner's row from what was read for the list. Pure.
  *
- * @param array $member         user_id, username, email, expiration_date ('' for none)
+ * @param array $member         user_id, username, email, and the contact's
+ *                              first_name, last_name and home_country
  * @param array $progress       done, first_open_at, completed_at, last_at, since
  *                              (the earliest row of any kind)
  * @param int   $first_order_at the first counting order's time, 0 for none
@@ -622,9 +916,11 @@ function pg_course_learner_row(array $member, array $progress, $first_order_at, 
         $last_at = 0;
     }
 
+    $name = pg_person_name($member['first_name'] ?? '', $member['last_name'] ?? '', (string) ($member['home_country'] ?? ''));
+
     return array(
         'user_id'      => (int) $member['user_id'],
-        'name'         => (string) ($member['username'] ?? ''),
+        'name'         => ($name !== '') ? $name : (string) ($member['username'] ?? ''),
         'email'        => (string) ($member['email'] ?? ''),
         'enrolled'     => pg_course_enrolment_day($orders, (int) ($progress['since'] ?? $first_open_at)),
         'done'         => min((int) $lesson_count, (int) ($progress['done'] ?? 0)),
@@ -659,7 +955,7 @@ function pg_course_learner_done_sql(array $lesson_ids)
 /**
  * Where the accounts' first orders are read from: their site orders by
  * user_id, and the counter sales made to their contacts, as
- * pg_order_rights_orders_sql() matches one account's. Pure.
+ * pg_order_given_orders_sql() matches one account's. Pure.
  *
  * @param string $in       account ids, comma separated integers
  * @param bool   $has_type whether orders.type exists
@@ -784,7 +1080,13 @@ function pg_course_learners(array $course)
     $lesson_count = count($lesson_ids);
     $out = array();
 
-    foreach ((array) db_items("SELECT user_id, user_username AS username, user_email AS email FROM user WHERE user_id IN (" . $in . ") ORDER BY user_username ASC") as $member) {
+    foreach ((array) db_items(
+        "SELECT user.user_id, user.user_username AS username, user.user_email AS email,
+            contacts.first_name, contacts.last_name, contacts.home_country
+        FROM user
+        LEFT JOIN contacts ON contacts.id = user.user_contact
+        WHERE user.user_id IN (" . $in . ")
+        ORDER BY contacts.last_name, contacts.first_name, user.user_username") as $member) {
         $user_id = (int) $member['user_id'];
         $out[] = pg_course_learner_row($member, $progress[$user_id] ?? array(), $first_orders[$user_id] ?? 0, $lesson_count);
     }

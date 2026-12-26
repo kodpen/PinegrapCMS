@@ -31,6 +31,8 @@ function local_order_test_line($id, $product_id, $quantity, $extra = array())
 		'rate' => 20.0,
 		'net' => 1000 * $quantity,
 		'tax' => 200 * $quantity,
+		'amount' => 1000 * $quantity,
+		'include_tax' => 0,
 		'gross' => 1200 * $quantity,
 	), $extra);
 }
@@ -267,13 +269,13 @@ function test_local_order_rights_user()
 	$completion = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	$points = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_credit_points.php');
 
-	pg_assert_contains("SELECT user_id FROM user WHERE user_contact = '\" . \$contact_id . \"' ORDER BY user_id ASC LIMIT 1", $completion, 'the contact\'s account');
+	pg_assert_contains("pg_order_rights_contact_account_sql(\"'\" . \$contact_id . \"'\")", $completion, 'the contact\'s account');
 
 	// What a cancellation, a restore and a refunded return take back follows
 	// the same account.
 	pg_assert_contains('pg_order_folder_access_take_back(pg_order_folder_access_lines($order[\'id\']), pg_order_rights_user_id($order), $order[\'id\']);', $completion, 'cancelled access');
 	pg_assert_same(3, substr_count($completion, 'pg_order_rights_user_id($order)'), 'cancelled, restored and refunded access');
-	pg_assert_contains(' . pg_order_rights_orders_sql($user_id) . ', $completion, 'another order holding the access');
+	pg_assert_contains(' . pg_order_given_orders_sql($user_id) . ', $completion, 'another order holding the access');
 	pg_assert_same(2, substr_count($points, 'pg_order_rights_user_id($order)'), 'cancelled and refunded points');
 	pg_assert_same(0, substr_count($points, "pg_credit_points_take_back(\$order['user_id']"), 'never the order\'s user_id');
 }
@@ -328,7 +330,7 @@ function test_local_order_complete_holds_the_stock_lock()
 
 	pg_assert_true(($taken !== false) && ($taken < $read), 'taken before the stock is read');
 	pg_assert_true(($stock !== false) && ($stock < $released), 'given back after the lines took theirs');
-	pg_assert_same(4, substr_count($code, 'SELECT RELEASE_LOCK('), 'given back on every way out before that');
+	pg_assert_same(5, substr_count($code, 'SELECT RELEASE_LOCK('), 'given back on every way out before that');
 }
 
 function test_local_order_stock_lock_held()

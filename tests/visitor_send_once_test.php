@@ -40,7 +40,7 @@ function test_visitor_send_once()
 		function clearTimeout(n) { if (timers[n - 1]) { timers[n - 1].live = false; } }
 		function pass(ms) { timers.forEach(function (t) { if (t.live && t.ms <= ms) { t.live = false; t.f(); } }); }
 		function node(name, attrs) { return { nodeName: name, style: {}, textContent: '', files: [], querySelectorAll: function () { return this.files; }, setAttribute: function () {}, getAttribute: function (k) { return attrs[k] || null; } }; }
-		var document = { currentScript: node('SCRIPT', { 'data-text': 'wait' }), createElement: function () { var n = node('DIV', {}); lines.push(n); return n; }, body: { appendChild: function () {} } };
+		var document = { currentScript: node('SCRIPT', { 'data-text': 'wait', 'data-offline': 'no line' }), createElement: function () { var n = node('DIV', {}); lines.push(n); return n; }, body: { appendChild: function () {} } };
 		function said() { return lines.length ? lines[0].textContent : ''; }
 		function press(form, button, stopped) { var gone = !stopped; on.submit({ target: form, submitter: button, defaultPrevented: !!stopped, preventDefault: function () { gone = false; } }); return gone; }
 		" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_send_once.js') . "
@@ -52,6 +52,15 @@ function test_visitor_send_once()
 		form.files = [{ value: 'a.pdf' }]; press(form, add); pass(20000); r.file = press(form, add); pass(180000); r.fileLate = press(form, add); on.pageshow({});
 		var get = node('FORM', { method: 'get' }), tab = node('FORM', { method: 'post', target: '_blank' });
 		r.get = [press(get, null), press(get, null)]; r.tab = [press(tab, null), press(tab, null)];
+		on.pageshow({});
+		var net = 'down', asked = 0, sentAgain = null;
+		window.navigator = { onLine: false };
+		window.fetch = function () { asked++; return { then: function (ok, no) { if (net === 'down') { no(); } else { ok({}); } } }; };
+		form.files = []; form.requestSubmit = function (b) { sentAgain = press(form, b); };
+		r.offline = press(form, add); r.offlineWord = said(); r.offlineAgain = press(form, add); r.asked = asked;
+		on.online({}); r.online = said();
+		net = 'local'; press(form, add); r.local = sentAgain; on.pageshow({});
+		window.navigator.onLine = true; r.backOnline = press(form, add);
 		console.log(JSON.stringify(r));");
 	$out = array();
 	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
@@ -63,6 +72,9 @@ function test_visitor_send_once()
 		'other' => true, 'cleared' => '', 'back' => true, 'slow' => 'wait', 'after' => '', 'late' => true,
 		'file' => false, 'fileLate' => true,
 		'get' => array(true, true), 'tab' => array(true, true),
+		// Without a connection the form stays with what was typed; a site
+		// on the same machine still answers, and then it goes.
+		'offline' => false, 'offlineWord' => 'no line', 'offlineAgain' => false, 'asked' => 2, 'online' => '', 'local' => true, 'backOnline' => true,
 	), json_decode(implode("\n", $out), true));
 }
 
@@ -72,4 +84,5 @@ function test_visitor_send_once_is_printed_on_site_pages()
 
 	pg_assert_contains('/assets/js/pg_send_once.js?v=', $page);
 	pg_assert_contains("data-text=\"' . h(lang('It is being sent. Please wait, there is no need to press again.')) . '\"", $page);
+	pg_assert_contains("data-offline=\"' . h(lang('There is no connection. What you typed is still here; send it again when the connection is back.')) . '\"", $page);
 }

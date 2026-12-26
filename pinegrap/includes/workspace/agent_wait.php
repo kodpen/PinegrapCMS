@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the wait at an agent's hourly brake. The hour
- * (WS_AGENT_HOURLY_MAX) counts the wakes no person asked for: an
+ * (ws_agent_hourly_max()) counts the wakes no person asked for: an
  * application's message, an agent's answer, a message through an OAuth
  * connection, a scheduled wake, what a flow or a scheduled action writes in
  * its owner's name. A person's message, answer or
@@ -134,6 +134,19 @@ function ws_agent_hour_sql($where, $now)
 function ws_agent_hour_count($value, $now = null)
 {
     return (int) db_value(ws_agent_hour_sql("agent = '" . e((string) $value) . "'", ($now === null) ? time() : (int) $now));
+}
+
+/**
+ * How often the agent was woken in the last hour and how often it may be, in
+ * words. Pure but for lang().
+ *
+ * @param int $count ws_agent_hour_count()
+ * @param int $max   ws_agent_hourly_max()
+ * @return string
+ */
+function ws_agent_hour_text($count, $max)
+{
+    return lang(array('string' => 'Woken in the last hour: {var:1} ({var:2} at most)', 'vars' => array((int) $count, (int) $max)));
 }
 
 /**
@@ -445,7 +458,7 @@ function ws_agent_waiting_turn($wait, $knock = true)
     }
 
     foreach (ws_agent_wait_groups($left, $now) as $group) {
-        if (ws_agent_brake(0, ws_agent_hour_count($value, $now)) !== '') {
+        if (ws_agent_brake(0, ws_agent_hour_count($value, $now), ws_agent_hourly_max($agent)) !== '') {
             break;
         }
 
@@ -499,7 +512,7 @@ function ws_agent_waiting_hand_over()
 
     $made = array();
 
-    foreach ((array) db_values("SELECT DISTINCT agent FROM ws_ai_requests WHERE (agent LIKE 'await:%' OR agent LIKE 'mwait:%') AND status = 'queued' LIMIT 50") as $wait) {
+    foreach ((array) db_values("SELECT DISTINCT agent FROM ws_ai_requests WHERE " . ws_agent_waiting_where() . " LIMIT 50") as $wait) {
         if (!empty(ws_agent_waiting_turn((string) $wait))) {
             $made[] = ws_agent_wait_target((string) $wait);
         }
@@ -581,6 +594,7 @@ function ws_agent_waited_row($row)
  */
 function ws_agent_waited_messages($row, $asker)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     $entries = array();
 
     foreach (ws_agent_waited_of($row) as $waited) {
@@ -597,7 +611,7 @@ function ws_agent_waited_messages($row, $asker)
             'writer'     => $app ? ws_agent_brief_asker_name($app) : ws_ai_author($message),
             'time'       => date('Y-m-d H:i', (int) $message['created_at']),
             'text'       => ws_ai_heard_text($asker, $message, 4000),
-            'item'       => $waited['item'],
+            'item'       => ws_request_item_open($waited['item'], $asker),
         );
     }
 
@@ -641,13 +655,16 @@ function ws_agent_waited_brief_lines($entries)
  * @param array $viewer
  * @param array $row     ws_ai_requests
  * @param array $present ws_api_claude_request_present()
+ * @param bool|null $open whether its place is open to the person who asked
+ *                        (request_place.php), read here when not given
  * @return array
  */
-function ws_agent_waited_present($viewer, $row, $present)
+function ws_agent_waited_present($viewer, $row, $present, $open = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     $entries = ws_agent_waited_messages($row, $viewer);
 
-    if (!empty($entries)) {
+    if (!empty($entries) && ($open ?? ws_request_place($row)['ok'])) {
         $present['message']['text'] = implode("\n\n", array_map(function ($entry) {
             return $entry['writer'] . ' (message ' . $entry['message_id'] . '): ' . $entry['text'];
         }, $entries));

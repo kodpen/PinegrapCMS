@@ -506,6 +506,7 @@ function _test_canvas_controls_editor_theme_js()
 		. "var tabs = ['light', 'dark'].map(function (m) { var t = { on: m === 'light', dataset: { themeMode: m } }; t.classList = { toggle: function (c, on) { t.on = !!on; } }; return t; });\n"
 		. "var editorDoc = { getElementById: function (id) { return id === 'sd-vb-theme' ? tb : null; }, querySelectorAll: function () { return tabs; } };\n"
 		. "var panelMode = null, _assetsApi = { setThemeMode: function (m) { panelMode = m; } };\n"
+		. "function _sdDotsSoon() {}\n"
 		. "var canvasDoc = document, canvasDarkTheme = (root.getAttribute('data-bs-theme') === 'dark');\n"
 		. "function _sdT(s) { return s; }\n"
 		. "var ed = {};\n"

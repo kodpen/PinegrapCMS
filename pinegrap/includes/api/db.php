@@ -31,6 +31,12 @@ function api_query($sql) {
 
 	}
 
+	if (function_exists('pg_folder_rights_drop')) {
+
+		pg_folder_rights_drop($sql);
+
+	}
+
 	// Caught, not just tested for false.
 	//
 	// mysqli reports errors as exceptions from PHP 8.1 onwards, and that is the

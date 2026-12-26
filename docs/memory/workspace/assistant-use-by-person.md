@@ -17,7 +17,7 @@ description: "Use by person" in Site Settings › Assistants and agents: who see
 - No request at all in the period: "Nobody asked an assistant in this period." in place of the table. Under 768 px the table keeps Person, Requests and Tokens; share, last question and switch fold under the name.
 
 ## Where do the figures come from?
-- One query, `ws_assistant_use_sql()`: `ws_ai_requests` grouped by `requested_by` (> 0), `created_at` in the period, tokens `tokens_in + tokens_out`. A flow's assistant job (`assist_job_id > 0`) is left out.
+- One query, `ws_assistant_use_sql()`: `ws_ai_requests` grouped by `requested_by` (> 0), `created_at` in the period, tokens `tokens_in + tokens_out`. Left out: `assistant-use-what-counts.md`.
 - All six statuses are named in `status IN (…)` with `USE INDEX (idx_status)`, so the period is six ranges of the existing `(status, created_at)`; no index was added. Without the hint MariaDB 10.11 scanned the whole table.
 - Names and pictures from `ws_people()`; the switches from one query of the team's user rows passed to `ws_user_may_use_assistants()`.
 

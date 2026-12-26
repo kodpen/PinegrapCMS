@@ -12,7 +12,7 @@ description: What a change to the Page Design Studio's Options panel, Overview, 
 - (K6) The Overview follows the selection (`_sdTreeRevealSelection`); several elements are selected with Shift and Ctrl.
 - (K7) Tab groups: the stored shape, its endpoint `designer/tab_layout`, both normalisers and `proto` (`designer-tab-groups.md`).
 - (K8) A bar hides labels, never controls (`designer-narrow-screen-bars.md`); the canvas chrome's places (`designer-canvas-chrome-placement.md`).
-- (K9) Every shortcut: Ctrl+Shift+P command palette, Ctrl+Alt+P preview, O outline, P the Prototype mode (`prototype-back-key.md`), `/` the options search, Ctrl+P the Pages window, M the Move window, Ctrl+F the tree search inside the Overview. A new one only where none exists in that focus.
+- (K9) Every shortcut: Ctrl+Shift+P command palette, Ctrl+Alt+P preview, O outline, P the Prototype mode (`prototype-back-key.md`), `/` the options search, Ctrl+P the Pages window, M the Move window, Ctrl+F the tree search inside the Overview, else Find & Replace (`designer-shortcut-letter.md`). A new one only where none exists in that focus.
 - (K10) A section's open or closed state per browser (`sd_cs_<sid>`); the per-screen-size toggles.
 - (K11) The Prototype view's K1 to K9 (`prototype-view-rules.md`).
 - (K12) Opening the editor loads no part (`designer-parts-on-demand.md`, `tests/designer_parts_test.php`).

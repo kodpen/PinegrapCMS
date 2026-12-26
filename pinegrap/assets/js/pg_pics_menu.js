@@ -563,6 +563,9 @@
      * ({name, on, own, src} from pure.variantSheet() with the picture's
      * address), label(key), toggle(name) (returns whether it is now on),
      * choose() and upload().
+     *
+     * With one: true a single picture is chosen: a click closes the sheet,
+     * and the foot holds opts.button ({text, icon, run}) or nothing.
      */
     function sheet(opts) {
         // A second press on the plus of the open sheet closes it.
@@ -589,10 +592,15 @@
             html += '</div>';
         }
 
-        html += '<div class="pg-pics-vsheet-foot">'
+        if (opts.one) {
+            html += opts.button ? '<div class="pg-pics-vsheet-foot"><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-sheet-item data-pg-key="button">'
+                + '<i class="bi ' + esc(opts.button.icon) + '" aria-hidden="true"></i>' + esc(opts.button.text) + '</button></div>' : '';
+        } else {
+            html += '<div class="pg-pics-vsheet-foot">'
             + '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-sheet-item data-pg-key="choose"><i class="bi bi-images" aria-hidden="true"></i>' + esc(label('Choose from Files')) + '</button>'
             + '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-sheet-item data-pg-key="upload"><i class="bi bi-upload" aria-hidden="true"></i>' + esc(label('Upload')) + '</button>'
             + '</div>';
+        }
 
         var menu = doc.createElement('div');
         menu.className = 'menu show pg-pics-menu pg-pics-vsheet' + (phone ? ' pg-pics-menu-sheet' : '');
@@ -633,6 +641,11 @@
             if (!key) {
                 var on = !!opts.toggle(item.getAttribute('data-pg-name'));
 
+                if (opts.one) {
+                    close(true);
+                    return;
+                }
+
                 item.classList.toggle('is-on', on);
                 item.setAttribute('aria-pressed', on ? 'true' : 'false');
                 return;
@@ -640,7 +653,9 @@
 
             close(true);
 
-            if (key === 'choose') {
+            if (key === 'button') {
+                opts.button.run();
+            } else if (key === 'choose') {
                 opts.choose();
             } else {
                 opts.upload();
@@ -652,7 +667,7 @@
         root.addEventListener('resize', closeQuietly);
         root.addEventListener('scroll', closeOnScroll, true);
 
-        var first = menu.querySelector('[data-pg-sheet-item]');
+        var first = (opts.one && menu.querySelector('.is-on')) || menu.querySelector('[data-pg-sheet-item]');
 
         if (first) {
             first.focus();

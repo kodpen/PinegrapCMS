@@ -14,7 +14,7 @@ module: order_completion, returns
 - A shop that means same day with 0 and 0 and no End of Day Time shows no estimate until it sets one (architect, 2026-12-24). Create and Edit Shipping Method say so under the two day boxes.
 
 ## What of a preparation time, a requested date, a carrier's date?
-- A product's preparation time gives the ship date; the delivery date stays empty.
+- A product's preparation time gives the ship date, as does the day of an address with only pre-orders; the delivery date stays empty.
 - A Requested Arrival Date stays the delivery date and the ship date is counted back from it (`order-ship-date-shipping-day.md`): picking needs that day.
 - `get_delivery_date()` still counts 0 days: an empty answer there refuses the method for every requested date. The day USPS or FedEx answers is shown at checkout as before.
 

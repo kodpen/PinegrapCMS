@@ -27,7 +27,7 @@ module: feedback_followup
 
 ## How is the outcome kept?
 - `outcome`: 1 Called back, 2 Solved, 3 Not reached (`pg_feedback_outcomes()`).
-- The task drawer's "Survey answer" part (`$detail['feedback']`, `pg_feedback_followup_part()`, found by the task's contact or record tag, so other tasks read nothing): survey, score, comment, "How did it end?" as a `pg-seg`. Marking the task done in the drawer asks it first; Mark done without a choice closes it with none.
+- The task drawer's "Survey answer" part (`$detail['feedback']`, `pg_feedback_followup_part()`, found by the task's contact or record tag, so other tasks read nothing): survey, score, comment, extra answers (`feedback-extra-answers.md`), "How did it end?" as a `pg-seg`. Marking the task done in the drawer asks it first; Mark done without a choice closes it with none.
 - Both post `ws_task_status` with `outcome` (`pg_feedback_outcome_set()`, the same edit right); the part sends the task's own status to change only the outcome. A task closed elsewhere (row, board, API) is not asked; its drawer part still sets it.
 
 ## Where are the events named?

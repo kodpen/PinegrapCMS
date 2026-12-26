@@ -151,6 +151,7 @@ function test_skiresort_enquiries_view_lists_and_mails_read_the_form()
 		foreach (_test_skl_nodes($w[$key]['tree']) as $n) {
 			$token = $n['props']['_bindings']['text'] ?? '';
 			if ($token === '' || strpos($token, '__') === 0 || in_array($token, array('reference_code', 'not_found', 'number_of_comments'), true)) continue;
+			$token = preg_replace('/__file_name$/', '', $token);
 			pg_assert_true(in_array($token, $fields, true), "$key: $token is a field of the form");
 		}
 	}
@@ -219,5 +220,18 @@ function test_skiresort_enquiries_turkish_words()
 		if (!isset($map[$key])) continue;
 		if (preg_match('/\bstay enquir/i', $key)) pg_assert_true(mb_stripos($map[$key], 'konaklama tale', 0, 'UTF-8') !== false, "'$key' says konaklama talebi");
 		if (preg_match('/\bski school\b/i', $key)) pg_assert_true(mb_stripos($map[$key], 'kayak okul', 0, 'UTF-8') !== false, "'$key' says kayak okulu");
+	}
+}
+
+/** Whatever the guest answers is read by who answers: the choice of e-mail or phone too. */
+function test_skiresort_enquiries_staff_read_every_answer()
+{
+	$w = _test_ske_load()['widgets'];
+	$answers = array_diff(array_keys(_test_skl_controls($w['enquiry_form']['tree'])), array('status', 'consent'));
+	foreach (array('email_enquiry_admin' => $answers, 'enquiry_detail' => array_diff($answers, array('email', 'phone'))) as $key => $wanted) {
+		$tree = json_encode($w[$key]['tree']);
+		foreach ($wanted as $field) {
+			pg_assert_true((strpos($tree, '"' . $field . '"') !== false) || (strpos($tree, '"' . $field . '__file_name"') !== false), "$key says $field");
+		}
 	}
 }

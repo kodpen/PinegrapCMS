@@ -8,10 +8,10 @@ module: order_refund_processed
 - All under `orders:write`, with `dry_run`, in `includes/api/resources/order_payment_refund.php`. Each calls the order screen's own writer.
 - `POST /orders/{id}/payment` (`orders.payment.record`): Payment Received, `pg_order_record_payment()`, gate `pg_order_awaiting_payment()`.
 - `POST /orders/{id}/payment/undo` (`orders.payment.undo`): Take Back Payment Received, `pg_order_unmark_paid()`, gate `pg_order_payment_undo_refusal()`. It answers the screen's warnings: `paid_invoice`, `auto_cancel_days`.
-- `POST /orders/{id}/refund` (`orders.refund.record`): "Mark refund as processed" of a cancelled order. `method` `manual` is `pg_order_refund_mark_processed()` (the screen's writer too), `store_credit` is `pg_credit_refund_cancelled_order()`.
+- `POST /orders/{id}/refund` (`orders.refund.record`): "Mark refund as processed" of a cancelled order. `method` `manual` is `pg_order_refund_mark_processed()` (the screen's writer too), `store_credit` is `pg_credit_refund_cancelled_order()`; `service` refunds an order that stays: `api-refund-through-service.md`.
 
 ## What does a repeat answer?
-- 200 with `changed` false; nothing written, no mail.
+- 200, `changed` false; nothing written or mailed.
 
 ## What if the amount sent is another one?
 - `amount` and `currency` are optional and only compared: 409 `amount_mismatch` / `currency_mismatch` names the right one and records nothing.
@@ -31,13 +31,13 @@ module: order_refund_processed
 - `customer_notice` on a payment: `email`, `none`, `marketplace`, `still_awaiting` (the other payment is awaited, no mail yet), `nothing_new`. The mail cannot be left out, as in the panel. Of the others only store credit mails.
 
 ## What may an app connected by sign-in do?
-- Everything but `store_credit` (`moves_money_path`, 403 `moves_money_closed`, a dry run too): the other calls move no money, credit is money to spend, as `customers.credit.issue`.
+- Everything but `store_credit` and `service` (`moves_money_path`, 403 `moves_money_closed`, a dry run too): the other calls move no money.
 
 ## Why has recording a payment no money mark?
 - With the ERP on it writes the automatic invoice and its account line, no till, bank or cheque row. Once an automatic receipt is posted for a paid order (`includes/erp/auto_receipts.php` holds only its setting) the route needs `moves_money_path`.
 - The undo leaves what ran at the payment, as the screen does (`workflow/decisions-made-product-278.md`). Sold access is given when an order is placed, not paid.
 
-## What is left out?
-- The refund through the payment service: the panel offers it only on an order that is not cancelled, so a cancelled one is refused it everywhere (architect, 2026-12-24).
+## Can a cancelled order be refunded through its payment service?
+- No: the panel offers that only on an order that is not cancelled, so a cancelled one is refused it everywhere (architect, 2026-12-24).
 
 Tests: `tests/api_order_payment_refund_test.php`. Related: docs/memory/commerce/gift-card-short-awaiting-payment.md, docs/memory/commerce/payment-refunds.md, docs/memory/api/api-moves-money-path.md

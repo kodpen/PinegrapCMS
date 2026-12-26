@@ -14,7 +14,7 @@ module: image_editor
 
 ## How far does a finger keep a selected layer?
 - 22 px outside its box (`touchReach()`), in Select, Text and Animate: `M.hitLayer()`'s `picked` option (`pickedReach()`, also in the picture's press), so a small text moves by a drag anywhere on it. A mouse keeps the 4 px slack; a layer above still takes the press where it lies (#10500).
-- Animate at a moment (`keyHit()`): the press goes back through the layer's move, scale and turn there (`M.restPoint()`), so a text that grows or turns is hit where it shows. A finger takes any layer up to its box's edge, a selected one 22 px beyond; a mouse 4 px inside, as before.
+- Animate at a moment (`keyHit()`): the press goes back through the layer's move, scale and turn there (`M.restPoint()`), so a text that grows or turns is hit where it shows. A finger takes any layer up to its box's edge, a selected one 22 px beyond; a mouse 4 px inside; shapes and masks: `image-editor-key-press.md`.
 
 ## How does a phone nudge a layer?
 - The bar at the stage's foot (`image-editor-actions.md`) adds four arrows, icons only, 44 px, after Delete when a selected layer moves (neither locked nor fixed): `M.actionList()` with `s.move`.

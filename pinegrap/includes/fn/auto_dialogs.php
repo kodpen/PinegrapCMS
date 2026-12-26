@@ -597,12 +597,17 @@ function pg_auto_dialogs_need_cart($rows)
 
 /**
  * Whether this visitor's session holds an order with a line in the cart (a
- * line saved for later does not count).
+ * line saved for later does not count). With the shop switched off nobody has
+ * one: the session keeps its order, but the cart page draws nothing.
  *
  * @return bool
  */
 function pg_auto_dialog_session_has_cart()
 {
+    if (pg_shop_off()) {
+        return false;
+    }
+
     $order_id = (isset($_SESSION['ecommerce']['order_id']) && is_scalar($_SESSION['ecommerce']['order_id']))
         ? (int) $_SESSION['ecommerce']['order_id'] : 0;
 

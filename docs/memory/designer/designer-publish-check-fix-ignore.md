@@ -6,7 +6,7 @@ description: The Publish check's "Fix", "Show me" and "Ignore on this page" (PC5
 ## Which button does a finding get?
 - One, in the card's row of buttons before "Ignore on this page": "Fix" where one press puts it right with no choice, else "Show me"; a check that failed has none (`PgPublishFindings.action(f, sizes)`). A missing H1 with headings on the page gets "Make it the H1" and its chooser (`designer-publish-sheet-suggestions.md`).
 - Fix: an empty heading (`audit:heading_empty`, removed), a picture without width and height (`weight:img_no_size`) when the measure knows its file's pixel size and it is an Image element whose Width and Height are both empty (a typed size is a choice), a left-over component value (`component:field_leftover`, no source gives it yet). Never inside a shared component: its tree is every page's.
-- "Show me" closes the sheet and selects the element as the path does (its options come with the selection); a finding of the page opens Page Settings of its tab. The card over the canvas follows both (`designer-publish-show-me-card.md`).
+- "Show me" closes the sheet and selects the element as the path does (its options come with the selection); a finding of the page opens Page Settings on its field's tab. The card over the canvas follows both (`designer-publish-show-me-card.md`).
 
 ## What does "Fix" do?
 - `_sdPageEdit(key, fn)` (core, in the part kit): the active page through `saveState()` and `render()`; another tab's page gets the step on its own `undoStack`. So it is one undo step and the same Publish saves it.

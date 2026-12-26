@@ -215,3 +215,16 @@ function test_workspace_templates_back_url_leaves_the_screen()
 	pg_assert_same('/pg/welcome.php#settings/workspace_channels/pgset-ws-templates', ws_template_back_url(array(5), $base));
 	pg_assert_same(false, strpos(ws_template_back_url(0, $base), 'settings_'));
 }
+
+// A channel shows its tasks on the Board tab; no tab is named Tasks there.
+function test_workspace_templates_builtin_name_the_tabs_as_shown()
+{
+	foreach (ws_templates_builtin() as $id => $template) {
+		pg_assert_same(false, strpos(json_encode($template), 'Tasks tab'), $id . ' names no Tasks tab');
+	}
+
+	$template = ws_templates_builtin()['builtin:new_customer'];
+
+	pg_assert_contains(lang('Board'), $template['pinned'], 'the pinned text');
+	pg_assert_contains(lang('Board'), $template['welcome'], 'the welcome message');
+}

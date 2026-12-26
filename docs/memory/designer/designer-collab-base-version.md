@@ -12,7 +12,7 @@ A lock lapses after `PG_COLLAB_STALE` (65 s) without a heartbeat (laptop asleep,
 - `designer/page_load` answers `baseHash` the same way (since #12490), so a tab opened later or laid again from the stored page carries it too.
 - Behind the tree hash the base carries a digest of every page setting, after a dot (`pg_page_base_with_settings()`); the client sends the text back unread. What a changed setting does: `page-draft-to-live-hunt.md`.
 - Publish sends `base_hash` with every page that carries a tree. The save path (`includes/designer_screen.php`, after the lock check) refuses the page when `pg_page_base_is_stale()` says the stored tree has another hash: skipped like a locked page, warning "The page "…" was changed by somebody else after you opened it, so your changes to it were not saved. Reload the editor to see the latest version."
-- The reply's `pages` entries carry `base_hash` of each written page, read after the save's own merges; the tab adopts it. A refused page keeps its old base, so it stays refused until reload.
+- The reply's `pages` entries carry `base_hash` of each written page, read after the save's own merges; the tab adopts it. A refused page keeps its old base and stays unsaved, so it stays refused until reload, or until its lock was away and came back (`designer-collab-page-freed.md`).
 - No base sent (an editor loaded before this fix, a picked-in page, the API) or a page without an id: not compared.
 - A tab laid again from `designer/page_load` (History panel, a withdrawn waiting change) adopts the answer's `baseHash` in `_pgContentLay()`; before the bug hunt of 2026-12-09 a withdraw kept the old base, and the next save was refused when the page had been written meanwhile.
 

@@ -160,3 +160,55 @@ function test_site_rules_run_for_a_visitor_edit_only_and_share_the_site_checks()
 	pg_assert_true(strpos($site, 'pg_cf_pattern_error(') !== false, 'custom_form.php uses the shared pattern check');
 	pg_assert_true(strpos($site, 'pg_cf_option_value_error(') !== false, 'custom_form.php uses the shared option check');
 }
+
+/**
+ * A firm's meals for a day: the errors of pg_submitted_form_check_visitor_rules()
+ * by field name, for the values posted over the stored ones.
+ */
+function pg_test_visitor_rules_errors($posted, $stored, $submit = true, $completing = false, $hidden = array())
+{
+	$fields = array(
+		pg_test_site_rules_field('1', 'date', array('name' => 'day', 'rules' => '{"min_date":"today"}')),
+		pg_test_site_rules_field('2', 'radio button', array('name' => 'allergies', 'rules' => null)),
+		pg_test_site_rules_field('3', 'text box', array('name' => 'which', 'rules' => '{"required_when":{"field":"allergies","answers":["Yes"]}}')),
+		pg_test_site_rules_field('4', 'file upload', array('name' => 'list', 'rules' => '{"required_when":{"field":"allergies","answers":["Yes"]}}')));
+	$liveform = new pg_test_site_rules_liveform($posted);
+
+	foreach ($fields as $field) {
+		pg_submitted_form_check_visitor_rules($liveform, $field, $fields, $posted + $stored, $stored, $hidden, array_key_exists($field['id'], $posted), $submit, $completing);
+	}
+
+	return $liveform->errors;
+}
+
+function test_visitor_rules_hold_an_edit_from_a_record_page()
+{
+	$yesterday = date('Y-m-d', strtotime('-1 day'));
+	$tomorrow = date('Y-m-d', strtotime('+1 day'));
+	$stored = array('1' => $tomorrow, '2' => 'No', '3' => '', '4' => '17');
+
+	pg_assert_same(array('1' => lang(array('string' => '{var:1} cannot be before today.', 'vars' => 'Field 1'))), pg_test_visitor_rules_errors(array('1' => $yesterday), $stored), 'a day moved before today');
+	pg_assert_same(array(), pg_test_visitor_rules_errors(array('1' => $tomorrow, '2' => 'No', '3' => ''), $stored));
+	pg_assert_same(array('3' => lang(array('string' => '{var:1} is required.', 'vars' => 'Field 3'))), pg_test_visitor_rules_errors(array('1' => $tomorrow, '2' => 'Yes', '3' => ''), $stored), 'an answer another answer asks for; the stored file is one');
+	pg_assert_same(array(), pg_test_visitor_rules_errors(array('2' => 'Yes', '3' => 'Nuts'), $stored));
+	pg_assert_same(array('3'), array_map('strval', array_keys(pg_test_visitor_rules_errors(array('3' => ''), array('2' => 'Yes') + $stored))), 'a field the page does not draw answers with what is stored');
+}
+
+function test_visitor_rules_leave_what_the_edit_did_not_change()
+{
+	$past = date('Y-m-d', strtotime('-9 days'));
+	$stored = array('1' => $past, '2' => 'No', '3' => '', '4' => '');
+
+	pg_assert_same(array(), pg_test_visitor_rules_errors(array('1' => $past, '2' => 'No', '3' => 'a note'), $stored), 'a day gone by since it was sent stays');
+	pg_assert_same(array('1'), array_map('strval', array_keys(pg_test_visitor_rules_errors(array('1' => $past), $stored, true, true))), 'a draft is finished for a day still to come');
+	pg_assert_same(array(), pg_test_visitor_rules_errors(array('2' => 'Yes', '3' => ''), $stored, false), 'saved for later asks for nothing');
+	pg_assert_same(array(), pg_test_visitor_rules_errors(array('2' => 'Yes', '3' => ''), $stored, true, false, array('3' => true)), 'nor does a question the rules hide');
+	pg_assert_same(array(), pg_test_visitor_rules_errors(array('2' => 'Yes'), $stored), 'nor a field the page does not draw');
+}
+
+function test_visitor_rules_are_not_for_staff_or_the_form_editor()
+{
+	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	pg_assert_true((bool) preg_match('/if \(!\$office_use_only_access\) \{\s*pg_submitted_form_check_visitor_rules\(/', $edit));
+	pg_assert_true((bool) preg_match('/\$office_use_only_access = \(\s*\(\$user\[\'role\'\] < 3\).*?\|\| \(\$user\[\'id\'\] == \$form_editor_user_id\)/s', $edit), 'managers, form managers and the record\'s form editor');
+}

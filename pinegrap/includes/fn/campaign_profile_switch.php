@@ -10,13 +10,13 @@
  * stay on while campaigns of a profile above them still wait, and are turned
  * off once none is left. A chain already switched is never switched again.
  *
- * The update step only marks the conversion due, in a file of data/ named
- * after the database (pg_profile_flow_switch_file()), with the highest
- * profile id of that moment; the general job converts chain by chain within
- * its time budget and keeps the result there for the E-mail Campaign
- * Profiles screen. What is converted stays where the switch writes it (the
- * flow's start box, the head turned off): a lost file converts nothing
- * more, and the profiles keep sending.
+ * The update step only marks the conversion due, in config_text
+ * (pg_profile_flow_switch_state()), with the highest profile id of that
+ * moment; the general job converts chain by chain within its time budget and
+ * keeps the result there for the E-mail Campaign Profiles screen. The mark is
+ * in every dump, so a restored database brings the one that fits its
+ * profiles, or none, and is then converted again. What is converted stays
+ * where the switch writes it (the flow's start box, the head turned off).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -49,6 +49,14 @@ if (!defined('PG_PROFILE_FLOW_REPORT_DAYS')) {
  */
 if (!defined('PG_PROFILE_FLOW_SWITCH_LOCK')) {
     define('PG_PROFILE_FLOW_SWITCH_LOCK', 'job_profile_flows');
+}
+
+/**
+ * The config_text row the conversion's state is kept in; one too long for a
+ * row goes on in rows of the same name with _2, _3 … behind it.
+ */
+if (!defined('PG_PROFILE_FLOW_SWITCH_ROW')) {
+    define('PG_PROFILE_FLOW_SWITCH_ROW', 'campaign_profile_flows');
 }
 
 /**
@@ -169,7 +177,7 @@ function pg_profile_flow_event_person_sql($email, $contact_id)
     $or = array();
 
     if ((string) $email !== '') {
-        $or[] = "r.email_address = '" . e((string) $email) . "'";
+        $or[] = pg_email_address_sql('r.email_address', $email);
     }
 
     if ((int) $contact_id > 0) {
@@ -408,6 +416,7 @@ function pg_profile_flow_switch_chain_write($head, $flow)
 
     db("UPDATE email_campaign_profiles SET enabled = 0 WHERE id = '" . (int) $head . "' AND enabled = 1");
     $turned_off = ((int) mysqli_affected_rows(db::$con) === 1);
+    pg_email_campaign_profile_texts_read($head);
 
     if (!$turned_off) {
         $row = db_item("SELECT * FROM ws_flows WHERE id = '" . $flow_id . "'");
@@ -509,28 +518,51 @@ function pg_profile_flow_followers_drain()
     foreach (pg_profile_flow_followers_done($profiles, $heads, $waiting) as $id) {
         db("UPDATE email_campaign_profiles SET enabled = 0 WHERE id = '" . (int) $id . "' AND enabled = 1");
         $turned += (int) mysqli_affected_rows(db::$con);
+        pg_email_campaign_profile_texts_read($id);
     }
 
     return $turned;
 }
 
 /**
- * The file that marks the conversion due and keeps its result: in data/,
- * not data/temp (the clean-up sweeps that), named after the database as the
- * upgrade lock is, since sites may share one software directory. A PHP file
- * that exits first, so the web server never serves what it holds.
+ * The file earlier betas of 2026.11.0 kept the conversion's state in: a PHP
+ * file of data/ that exits first, named after the database. It is only read,
+ * by the update step (pg_profile_flow_switch_mark()).
+ *
+ * An installation that finished in one request had no DB_DATABASE yet, as
+ * data/config.php is written on the way, and left its mark under the
+ * database's name alone.
  *
  * @return string
  */
 function pg_profile_flow_switch_file()
 {
-    $database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
+    $folder = PG_FUNCTIONS_DIR . '/data/campaign_profile_flows_';
 
-    return PG_FUNCTIONS_DIR . '/data/campaign_profile_flows_' . md5($database) . '.php';
+    if (!defined('DB_DATABASE')) {
+        return $folder . md5((string) db_value("SELECT DATABASE()")) . '.php';
+    }
+
+    return pg_profile_flow_switch_newer($folder . md5(DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '')) . '.php', $folder . md5(DB_DATABASE) . '.php');
 }
 
 /**
- * The guard line the file starts with.
+ * The file of an earlier beta: the site's own, unless an installation left
+ * a newer one (a reinstallation finds the file of the site before it).
+ *
+ * @param string $own
+ * @param string $installed
+ * @return string
+ */
+function pg_profile_flow_switch_newer($own, $installed)
+{
+    clearstatcache();
+
+    return (is_file($installed) && (!is_file($own) || (filemtime($installed) > filemtime($own)))) ? $installed : $own;
+}
+
+/**
+ * The guard line an earlier beta's file starts with.
  *
  * @return string
  */
@@ -540,13 +572,11 @@ function pg_profile_flow_switch_guard()
 }
 
 /**
- * The state the file holds, from its text, null for a file that is not
- * one. Pure.
+ * The state an earlier beta's file holds, from its text, null for a file that
+ * is not one. Pure.
  *
  * @param string $text
- * @return array|null status (due, running, done), ceiling, due_at,
- *                    done_at, switched (head => flow id), failed (head =>
- *                    reason), report (plan, profiles, stats; once done)
+ * @return array|null pg_profile_flow_switch_decode()
  */
 function pg_profile_flow_switch_parse($text)
 {
@@ -556,40 +586,108 @@ function pg_profile_flow_switch_parse($text)
         return null;
     }
 
-    $state = json_decode(substr((string) $text, strlen($guard)), true);
+    return pg_profile_flow_switch_decode(substr((string) $text, strlen($guard)));
+}
+
+/**
+ * The state from its JSON, null for anything else. Pure.
+ *
+ * @param string $json
+ * @return array|null status (due, running, done), ceiling, due_at,
+ *                    done_at, switched (head => flow id), failed (head =>
+ *                    reason), report (plan, profiles, stats; once done),
+ *                    new_site (true when the installer marked it)
+ */
+function pg_profile_flow_switch_decode($json)
+{
+    $state = json_decode((string) $json, true);
 
     return (is_array($state) && in_array(($state['status'] ?? ''), array('due', 'running', 'done'), true)) ? $state : null;
 }
 
 /**
- * The state of the conversion, null when none was marked due here.
+ * The config_text rows a state is kept in: the first says before a | how
+ * many there are. A row takes 65535 bytes and the report of a site with many
+ * profiles is longer; the JSON is plain ASCII, so it is cut anywhere. Pure.
  *
- * @return array|null pg_profile_flow_switch_parse()
+ * @param array $state
+ * @param int   $size  bytes of the JSON a row takes
+ * @return string[] name => value
  */
-function pg_profile_flow_switch_state()
+function pg_profile_flow_switch_rows($state, $size = 60000)
 {
-    $file = pg_profile_flow_switch_file();
+    $parts = str_split((string) json_encode($state, JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR), (int) $size);
+    $rows = array();
 
-    return is_file($file) ? pg_profile_flow_switch_parse((string) @file_get_contents($file)) : null;
+    foreach ($parts as $index => $part) {
+        $rows[PG_PROFILE_FLOW_SWITCH_ROW . (($index === 0) ? '' : '_' . ($index + 1))] = (($index === 0) ? count($parts) . '|' : '') . $part;
+    }
+
+    return $rows;
 }
 
 /**
- * Writes the state: beside the file and renamed, so a cut request never
- * leaves half of it.
+ * The state from its config_text rows, null when there is none or a part is
+ * missing. Rows past the number the first one says were left by a longer
+ * state and are not read. Pure.
+ *
+ * @param string[] $rows name => value
+ * @return array|null pg_profile_flow_switch_decode()
+ */
+function pg_profile_flow_switch_from_rows($rows)
+{
+    if (!preg_match('/^(\d{1,4})\|/', (string) ($rows[PG_PROFILE_FLOW_SWITCH_ROW] ?? ''), $count)) {
+        return null;
+    }
+
+    $json = substr($rows[PG_PROFILE_FLOW_SWITCH_ROW], strlen($count[0]));
+
+    for ($part = 2; $part <= (int) $count[1]; $part++) {
+        if (!isset($rows[PG_PROFILE_FLOW_SWITCH_ROW . '_' . $part])) {
+            return null;
+        }
+
+        $json .= $rows[PG_PROFILE_FLOW_SWITCH_ROW . '_' . $part];
+    }
+
+    return pg_profile_flow_switch_decode($json);
+}
+
+/**
+ * The state of the conversion, null when none was marked due here. Read from
+ * the table each time, as a tick reads it again once it holds the lock.
+ *
+ * @return array|null pg_profile_flow_switch_decode()
+ */
+function pg_profile_flow_switch_state()
+{
+    if (!pg_schema_has('config_text')) {
+        return null;
+    }
+
+    $rows = db_items("SELECT name, value FROM config_text WHERE name = '" . PG_PROFILE_FLOW_SWITCH_ROW . "'
+        OR name LIKE '" . e(escape_like(PG_PROFILE_FLOW_SWITCH_ROW . '_')) . "%'");
+
+    return pg_profile_flow_switch_from_rows(array_column(is_array($rows) ? $rows : array(), 'value', 'name'));
+}
+
+/**
+ * Writes the state, all its rows in one statement, so a cut request never
+ * leaves half of it. A write that fails ends the update's version or the
+ * job's part, as every failed db() does.
  *
  * @param array $state
  * @return bool
  */
 function pg_profile_flow_switch_write($state)
 {
-    $file = pg_profile_flow_switch_file();
-    $text = pg_profile_flow_switch_guard() . json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    $values = array();
 
-    if (@file_put_contents($file . '.tmp', $text) === false) {
-        return false;
+    foreach (pg_profile_flow_switch_rows($state) as $name => $value) {
+        $values[] = "('" . e($name) . "', '" . e($value) . "')";
     }
 
-    return @rename($file . '.tmp', $file);
+    return (bool) db("INSERT INTO config_text (name, value) VALUES " . implode(', ', $values) . " ON DUPLICATE KEY UPDATE value = VALUES(value)");
 }
 
 /**
@@ -606,29 +704,282 @@ function pg_profile_flow_switch_due($ceiling, $now)
 }
 
 /**
+ * Whether profiles a state counts as switched came back with a dump: a head
+ * whose flow is not in the database, or, once the conversion was done, one
+ * that is on again and was not saved since (loading a dump of before the
+ * update over the tables leaves the flows of this version beside it). Pure.
+ *
+ * @param array   $state
+ * @param int[]   $switched head id => flow id (pg_profile_flow_switched())
+ * @param array[] $profiles id => row (enabled, last_modified_timestamp)
+ * @return bool
+ */
+function pg_profile_flow_switch_came_back($state, $switched, $profiles)
+{
+    foreach ((array) ($state['switched'] ?? array()) as $head => $flow_id) {
+        if ((int) ($switched[$head] ?? 0) !== (int) $flow_id) {
+            return true;
+        }
+
+        if (($state['status'] === 'done') && ((int) ($profiles[$head]['enabled'] ?? 0) === 1)
+            && ((int) $profiles[$head]['last_modified_timestamp'] <= (int) $state['done_at'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether the database shows the conversion an earlier beta's file tells of:
+ * the flows it made, none of their profiles come back. A conversion that made
+ * no flow is shown by its bell line. The file outlives a restored dump, so on
+ * its own it says nothing. Pure.
+ *
+ * @param array   $state    the file's
+ * @param int[]   $switched head id => flow id (pg_profile_flow_switched())
+ * @param array[] $profiles id => row
+ * @param bool    $told     the bell line of a finished conversion is there
+ * @return bool
+ */
+function pg_profile_flow_switch_shown($state, $switched, $profiles, $told)
+{
+    if (pg_profile_flow_switch_came_back($state, $switched, $profiles)) {
+        return false;
+    }
+
+    // A tick cut before it wrote the file left a flow the file does not name.
+    return !empty($state['switched']) || $told || (($state['status'] !== 'done') && !empty($switched));
+}
+
+/**
  * The update step's part: marks the conversion due, once. Nothing is marked
- * when a file is there already, when a flow's start box already carries a
- * profile (a conversion ran), or when the site has no profile; a run of the
- * upgrade steps again never opens a second conversion.
+ * when it is marked already and its profiles did not come back, when the file
+ * of an earlier beta fits the database (its state is taken over), when a flow
+ * carries a profile and no state is left, or when the site has no profile. The
+ * chains a flow was already made of are kept as switched, so a second
+ * conversion never turns one again.
  *
  * @param int $now
- * @return array marked (bool), profiles (how many the job will look at),
- *               error ('' or why nothing could be marked)
+ * @return array marked (bool), profiles (how many the job will look at)
  */
 function pg_profile_flow_switch_mark($now)
 {
-    $none = array('marked' => false, 'profiles' => 0, 'error' => '');
-    $ceiling = (int) db_value("SELECT MAX(id) FROM email_campaign_profiles");
+    $none = array('marked' => false, 'profiles' => 0);
+    $profiles = array();
 
-    if (($ceiling <= 0) || is_file(pg_profile_flow_switch_file()) || !empty(pg_profile_flow_switched())) {
+    foreach ((array) db_items("SELECT id, enabled, last_modified_timestamp FROM email_campaign_profiles") as $row) {
+        $profiles[(int) $row['id']] = $row;
+    }
+
+    $switched = pg_profile_flow_switched();
+    $state = pg_profile_flow_switch_state();
+
+    if (is_array($state)) {
+        if (($state['status'] !== 'done') || !pg_profile_flow_switch_came_back($state, $switched, $profiles)) {
+            return $none;
+        }
+    } else {
+        $file = pg_profile_flow_switch_file();
+        $earlier = is_file($file) ? pg_profile_flow_switch_parse((string) @file_get_contents($file)) : null;
+
+        if (!is_array($earlier) && !empty($switched)) {
+            return $none;
+        }
+
+        if (is_array($earlier) && pg_profile_flow_switch_shown($earlier, $switched, $profiles,
+            (int) db_value("SELECT COUNT(*) FROM notifications WHERE action = 'profile_flows'") > 0)) {
+            pg_profile_flow_switch_write($earlier);
+
+            return $none;
+        }
+    }
+
+    if (empty($profiles)) {
         return $none;
     }
 
-    if (!pg_profile_flow_switch_write(pg_profile_flow_switch_due($ceiling, $now))) {
-        return array('error' => 'data/ cannot be written') + $none;
+    pg_profile_flow_switch_write(array('switched' => $switched) + pg_profile_flow_switch_due(max(array_keys($profiles)), $now));
+
+    return array('marked' => true, 'profiles' => count($profiles));
+}
+
+/**
+ * The state a new installation's conversion starts from: due for every
+ * profile there is, the chains a flow was already made of kept as switched.
+ * Nobody worked with these profiles, so no report and no bell line speaks
+ * of them (new_site). Pure.
+ *
+ * @param int   $ceiling  the highest profile id once the installer is done
+ * @param int   $now
+ * @param int[] $switched head id => flow id (pg_profile_flow_switched())
+ * @return array
+ */
+function pg_profile_flow_switch_new_site($ceiling, $now, $switched)
+{
+    return array('switched' => (array) $switched) + pg_profile_flow_switch_due($ceiling, $now) + array('new_site' => true);
+}
+
+/**
+ * The installer's part, once it wrote or enabled the "Order Shipped" e-mail:
+ * marks the conversion due for it and the starter's other profiles. It comes
+ * after the update steps, whose mark stops below the new profile, so a mark
+ * that is there is written over: the flows are the record of what was
+ * switched, and a conversion already done goes on with what is new, never
+ * over again.
+ *
+ * @param int $now
+ * @return bool false when there is no profile
+ */
+function pg_profile_flow_switch_mark_new_site($now)
+{
+    $ceiling = (int) db_value("SELECT MAX(id) FROM email_campaign_profiles");
+
+    return ($ceiling > 0) && pg_profile_flow_switch_write(pg_profile_flow_switch_new_site($ceiling, $now, pg_profile_flow_switched()));
+}
+
+/**
+ * Whether a profile is the "Order Shipped" e-mail the installer writes, as it
+ * wrote it: the values of pg_install_order_shipped_profile() in an offered
+ * language. The body is left out, as its lines grew between betas, and so is
+ * the sender, which follows the site's name and address. Pure but for lang().
+ *
+ * @param array $profile email_campaign_profiles row
+ * @return bool
+ */
+function pg_profile_flow_installer_made($profile)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+
+    if ((string) ($profile['action'] ?? '') !== 'order_shipped') {
+        return false;
     }
 
-    return array('marked' => true, 'profiles' => (int) db_value("SELECT COUNT(*) FROM email_campaign_profiles"), 'error' => '');
+    $left_out = array_flip(array('body', 'from_name', 'from_email_address', 'reply_email_address'));
+
+    foreach (array_keys(pg_software_languages()) as $language) {
+        $same = true;
+
+        foreach (array_diff_key(pg_install_order_shipped_profile($language, '', ''), $left_out) as $column => $value) {
+            $same = $same && isset($profile[$column]) && ((string) $profile[$column] === (string) $value);
+        }
+
+        if ($same) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a site is one installed from a beta whose installer wrote its
+ * shipping e-mail above the mark, with every profile still as the
+ * installation left it. The installer's e-mail is the last profile an
+ * installation writes, so a higher id is a person's, and so is a profile made
+ * later than the hour a design template may take. A profile whose two times
+ * differ was changed since; the starter's rows get theirs from two statements
+ * and may be a second apart. One profile a person made or changed is enough
+ * for a no, as the mark covers them all. Pure but for lang().
+ *
+ * @param int     $installed_at when the site was installed, 0 for a site
+ *                              that is not a new installation
+ * @param array[] $profiles     email_campaign_profiles rows
+ * @param int     $ceiling      the mark's ceiling, 0 without a mark
+ * @param int[]   $switched     head id => flow id
+ * @return bool
+ */
+function pg_profile_flow_switch_beta_site($installed_at, $profiles, $ceiling, $switched)
+{
+    if ((int) $installed_at <= 0) {
+        return false;
+    }
+
+    $last = null;
+
+    foreach ((array) $profiles as $profile) {
+        $created = (int) $profile['created_timestamp'];
+
+        if (($created > (int) $installed_at + 3600) || ((int) $profile['last_modified_timestamp'] > $created + 1)) {
+            return false;
+        }
+
+        if (($last === null) || ((int) $profile['id'] > (int) $last['id'])) {
+            $last = $profile;
+        }
+    }
+
+    return ($last !== null) && ((int) $last['id'] > (int) $ceiling) && !isset($switched[(int) $last['id']])
+        && pg_profile_flow_installer_made($last);
+}
+
+/**
+ * The update step's part for a site installed from a beta
+ * (pg_profile_flow_switch_beta_site()): the installer's mark, written late.
+ * Its people have seen the profile, so the report and the bell tell them
+ * where it went. A second run finds the profile under the mark. A site whose
+ * shop is switched off ships nothing and is left alone.
+ *
+ * @param int $now
+ * @return array marked (bool), error ('' or why it could not be marked)
+ */
+function pg_profile_flow_switch_mark_beta_site($now)
+{
+    $none = array('marked' => false, 'error' => '');
+
+    if ((int) db_value("SELECT ecommerce FROM config LIMIT 1") !== 1) {
+        return $none;
+    }
+
+    $state = pg_profile_flow_switch_state();
+    $switched = pg_profile_flow_switched();
+    $profiles = db_items("SELECT * FROM email_campaign_profiles");
+    $profiles = is_array($profiles) ? $profiles : array();
+    $installed_at = (int) db_value("SELECT value FROM config_text WHERE name = '" . e(pg_session_new_installation_name()) . "'");
+
+    if (!pg_profile_flow_switch_beta_site($installed_at, $profiles, (int) ($state['ceiling'] ?? 0), $switched)) {
+        return $none;
+    }
+
+    $due = array('switched' => $switched) + pg_profile_flow_switch_due(max(array_map('intval', array_column($profiles, 'id'))), $now);
+
+    return pg_profile_flow_switch_write($due) ? array('marked' => true) + $none : array('error' => 'data/ cannot be written') + $none;
+}
+
+/**
+ * What a tick writes when the installer marked again while it ran: its own
+ * work under the newer mark, still due, so the next tick takes the profiles
+ * the newer mark covers. Pure.
+ *
+ * @param array      $state the tick's state
+ * @param array|null $kept  the state the database holds now
+ * @return array
+ */
+function pg_profile_flow_switch_marked_again($state, $kept)
+{
+    $mark = function ($of) {
+        return array((int) ($of['ceiling'] ?? 0), (int) ($of['due_at'] ?? 0), !empty($of['new_site']));
+    };
+
+    if (!is_array($kept) || ($mark($kept) === $mark($state))) {
+        return $state;
+    }
+
+    return array('status' => 'due', 'ceiling' => $kept['ceiling'], 'due_at' => $kept['due_at'], 'done_at' => 0,
+        'report' => null, 'new_site' => !empty($kept['new_site'])) + $state;
+}
+
+/**
+ * Writes a tick's state, under a mark made meanwhile if there is one.
+ *
+ * @param array $state changed to what was written
+ * @return bool
+ */
+function pg_profile_flow_switch_keep(&$state)
+{
+    $state = pg_profile_flow_switch_marked_again($state, pg_profile_flow_switch_state());
+
+    return pg_profile_flow_switch_write($state);
 }
 
 /**
@@ -684,12 +1035,12 @@ function pg_profile_flow_heads_left_on($done, $profiles)
 }
 
 /**
- * The chains the file counts as switched, with those a tick switched whole
- * (flow live, head off) but was cut before it wrote the file: without them
+ * The chains the state counts as switched, with those a tick switched whole
+ * (flow live, head off) but was cut before it wrote the state: without them
  * "Flows made so far" and the bell's count were short of the report. A head
  * still on is not added; the tick turns it off first. Pure.
  *
- * @param int[] $switched head id => flow id the file holds
+ * @param int[] $switched head id => flow id the state holds
  * @param int[] $done     head id => flow id (pg_profile_flow_convert() done)
  * @param array $profiles id => row (enabled)
  * @return int[]
@@ -724,7 +1075,7 @@ function pg_profile_flow_switch_goes_on($started, $now, $budget, $tried)
 /**
  * A pass of the general job: switches the chains still to switch within the
  * budget, one Site Log line each; with none left, writes the result and
- * rings the administrators' bell once.
+ * rings the administrators' bell once (not on a new site).
  *
  * @param float $budget seconds
  * @return int chains switched in this pass
@@ -792,13 +1143,14 @@ function pg_profile_flow_switch_tick($budget)
         db("UPDATE email_campaign_profiles SET enabled = 0 WHERE id = '" . (int) $head . "' AND enabled = 1");
 
         if ((int) mysqli_affected_rows(db::$con) === 1) {
+            pg_email_campaign_profile_texts_read($head);
             $state['switched'][$head] = (int) $run['plan']['done'][$head];
             log_activity(lang(array('string' => 'e-mail campaign profile ({var:1}) was turned into flow #{var:2}', 'vars' => array((string) $run['profiles'][$head]['name'], (int) $run['plan']['done'][$head]))), 'UNKNOWN');
-            pg_profile_flow_switch_write($state);
+            pg_profile_flow_switch_keep($state);
         }
     }
 
-    // A chain a cut tick switched whole before it wrote the file.
+    // A chain a cut tick switched whole before it wrote the state.
     $state['switched'] = pg_profile_flow_switch_recorded((array) $state['switched'], $run['plan']['done'], $run['profiles']);
     $pending = false;
 
@@ -825,11 +1177,11 @@ function pg_profile_flow_switch_tick($budget)
         }
 
         // Written after every chain: a pass cut short keeps what it did.
-        pg_profile_flow_switch_write($state);
+        pg_profile_flow_switch_keep($state);
     }
 
     if ($pending) {
-        pg_profile_flow_switch_write($state);
+        pg_profile_flow_switch_keep($state);
         pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK);
 
         return $turned;
@@ -846,7 +1198,7 @@ function pg_profile_flow_switch_tick($budget)
     $state['done_at'] = time();
     $state['report'] = array('plan' => pg_profile_flow_switch_final($final['plan'], $state['failed'], $profiles), 'profiles' => $profiles, 'stats' => $final['stats']);
 
-    if (pg_profile_flow_switch_write($state)) {
+    if (pg_profile_flow_switch_keep($state) && ($state['status'] === 'done') && empty($state['new_site'])) {
         create_notification(array('action' => 'profile_flows', 'type' => 'info', 'title' => (string) count($state['switched']), 'user' => 'UNKNOWN'));
     }
 
@@ -860,7 +1212,8 @@ function pg_profile_flow_switch_tick($budget)
  * due or running, that it is under way; once done, "Profiles turned into
  * flows on <date>" opening to the report (the flows made, each linked; the
  * profiles left with their reasons), drawn in the reader's language. '' when
- * no conversion was marked here.
+ * no conversion was marked here, or the installer marked it: a new site has
+ * no profiles its people knew.
  *
  * @param array|null $state   pg_profile_flow_switch_state()
  * @param string     $date    the day it was done, as the reader reads it
@@ -877,7 +1230,7 @@ function pg_profile_flow_switch_tick($budget)
  */
 function pg_profile_flow_switch_notice($state, $date, $actions = array(), $quiet = false, $reader = null)
 {
-    if (!is_array($state)) {
+    if (!is_array($state) || !empty($state['new_site'])) {
         return '';
     }
 

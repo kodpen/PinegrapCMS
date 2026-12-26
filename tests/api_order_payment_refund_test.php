@@ -248,5 +248,6 @@ function test_api_order_payment_refund_routes()
 		pg_assert_true(empty($routes[$id]['moves_money']), $id . ' stays a tool of a sign-in connection');
 	}
 
-	pg_assert_true(empty($routes['orders.payment.record']['moves_money_path']), 'it records money that arrived and moves none');
+	pg_assert_true(!empty($routes['orders.payment.record']['moves_money_path']), 'it makes the gift cards that waited for the money');
+	pg_assert_true(empty($routes['orders.payment.undo']['moves_money_path']), 'the take-back makes and voids none');
 }

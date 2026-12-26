@@ -16,7 +16,7 @@ description: Veterinary template (pinegrap-veterinary): services, pets, emergenc
 ## How does it work without new product behaviour?
 - Services, pets, emergency signs, the first visit and the health plans are page content from parts.php's data; the plans page stands without the shop and links `plan_join`.
 - Vets: a collection ([[collection-fields]]) with a photo as share image; the list filters `?species=`, the vet page links `appointment?vet=` and the articles by species.
-- An appointment and a health plan sign-up are requests, never a confirmed slot: pick lists by `_cf.url_param`, the date with `min_date` today, consent linking `privacy`, office-only status, messages on the record page's Comments widget, `submitter_only` view, the account's and staff's lists. A free time is booked on `book_online` with the booking widget's starter.
+- An appointment and a health plan sign-up are requests, never a confirmed slot: pick lists by `_cf.url_param`, the date with `min_date` today, consent linking `privacy`, office-only status, messages on the record page's Comments widget, `submitter_only` view, the account's and staff's lists. A free time is booked on `book_online` with the booking widget's starter; it is a booking, not a request, so My Account lists it (section `bookings`, 1.4.10) and My Appointments does not.
 - Not built: a pet record per owner, medical history, vaccination reminders, repeat prescriptions.
 
 ## What is the pvt- look?

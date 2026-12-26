@@ -470,53 +470,6 @@ function pg_file_name_reserved($name, $role)
     return pg_file_withheld($name) && (($role === null) || ((int) $role >= 3));
 }
 
-// Whether the file manager may hand out a file's contents (the Office
-// preview, the file window's text) to this person, on top of the folder
-// check the reader already made. Readers that send the bytes in the answer
-// must refuse what get_file.php refuses: a submitted-form or comment
-// attachment needs edit rights on its folder (#1989, a form upload may be a
-// CV in the public default upload folder), and a team chat attachment opens
-// only for a side of its conversation or a role-0 administrator, whatever
-// the folder allows (#5973).
-//
-// $attachment is files.attachment, $can_edit_folder check_edit_access() on
-// the file's folder, $chat_conversations pg_file_chat_conversations().
-function pg_file_panel_content_verdict($attachment, $can_edit_folder, $user_id, $role, $chat_conversations)
-{
-    if ($chat_conversations && !pg_chat_attachment_access_verdict($user_id, $role, $chat_conversations)) {
-        return false;
-    }
-
-    if (((int) $attachment === 1) && !$can_edit_folder) {
-        return false;
-    }
-
-    return true;
-}
-
-// The panel chat conversations whose messages carry this file, as
-// get_file.php reads them. Before the chat tables or the attachment column
-// exist the query fails and the file is no chat attachment.
-function pg_file_chat_conversations($file_id)
-{
-    $conversations = array();
-
-    if ((int) $file_id <= 0) {
-        return $conversations;
-    }
-
-    $result = @mysqli_query(db::$con, "SELECT c.initiator_user_id, c.target_user_id
-        FROM chat_messages m
-        INNER JOIN chat_conversations c ON c.id = m.conversation_id AND c.channel = 'backend'
-        WHERE m.attachment_file_id = '" . (int) $file_id . "'");
-
-    while (($result !== false) && ($row = mysqli_fetch_assoc($result))) {
-        $conversations[] = $row;
-    }
-
-    return $conversations;
-}
-
 // The one sentence every door says when it refuses such a file.
 function pg_upload_blocked_message($name = '')
 {
@@ -726,6 +679,11 @@ function pg_clean_up_file_list()
         // form inline and nothing includes the template; dropped from the package
         // after 2026.4.10.
         'includes/templates/shipping_method_service.php',
+        // PHPMailer 5.2 and the helper script of its successor. mail.php loads
+        // PHPMailer 6 from includes/phpmailer/src and nothing named these.
+        'includes/phpmailer/class.phpmailer.php',
+        'includes/phpmailer/class.smtp.php',
+        'includes/phpmailer/get_oauth_token.php',
         // The XML endpoint of the old product-group tree widget. No screen or
         // script requests it any more.
         'get_product_group_tree.php',
@@ -870,6 +828,9 @@ function pg_clean_up_file_list()
         'assets/js/pg_ask_drawer.js',
         'assets/js/pg_ask_talk.js',
         'assets/js/pg_ask.min.js',
+        // The refund without an answer found by its Site Log line; the refund
+        // attempts (includes/fn/order_refund_attempts.php) took its place.
+        'includes/fn/order_refund_unclear.php',
         // The per-screen .ico and PNG favicons; the panel draws each screen's
         // tile from its menu row (includes/fn/panel_favicon.php).
         'assets/icons',
@@ -1451,15 +1412,38 @@ function pg_files_public_sql_for($folder_ids)
 
 /**
  * pg_files_public_sql_for() over this site's folder tree, read once per
- * request (pg_folder_access_tree()).
+ * request (pg_folder_access_tree()), without the folders of deleted notes
+ * and conversations and without the files chat messages
+ * carry: they lie in the public top folder by default, and get_file.php opens
+ * them only to the conversation's sides.
  *
  * @return string
  */
 function pg_files_public_sql()
 {
     $tree = pg_folder_access_tree();
+    $public = pg_folder_public_ids($tree['rows'], $tree['bin']);
 
-    return pg_files_public_sql_for(pg_folder_public_ids($tree['rows'], $tree['bin']));
+    return pg_files_public_sql_for(array_diff($public, pg_folders_left_ids($public)))
+        . pg_files_not_chat_sql('files.id');
+}
+
+/**
+ * The condition, starting with " AND ", that leaves out the files a chat
+ * message carries; '' before the chat's attachment column exists, where the
+ * query would fail.
+ *
+ * @param string $column files.id as the query names it
+ * @return string
+ */
+function pg_files_not_chat_sql($column)
+{
+    if (!pg_schema_has('chat_messages', 'attachment_file_id')) {
+        return '';
+    }
+
+    return " AND (" . $column . " NOT IN (SELECT m.attachment_file_id FROM chat_messages m
+        WHERE m.attachment_file_id > 0))";
 }
 
 /* ---------------------------------------------------------------------------
@@ -1659,14 +1643,22 @@ function pg_post_body_discarded()
  * post_max_size, naming the most one request may carry.
  *
  * @param int $post_max bytes, post_max_size (0: not known)
+ * @param int $file_max bytes, the largest single file, named as well when it
+ *                      is lower (0: not known)
  * @return string
  */
-function pg_upload_body_discarded_message($post_max)
+function pg_upload_body_discarded_message($post_max, $file_max = 0)
 {
     $sentence = lang('The request was too large for this server and arrived empty.');
 
     if ((int) $post_max <= 0) {
         return $sentence;
+    }
+
+    if (((int) $file_max > 0) && ((int) $file_max < (int) $post_max)) {
+        return $sentence . ' ' . lang(array(
+            'string' => 'One file can be at most {var:1}, and everything sent together at most {var:2}.',
+            'vars'   => array(convert_bytes_to_string((int) $file_max, 1), convert_bytes_to_string((int) $post_max, 1))));
     }
 
     return $sentence . ' ' . lang(array(
@@ -1688,7 +1680,7 @@ function pg_upload_refuse_discarded_body()
 
     $limits = pg_upload_limits();
 
-    output_error(h(pg_upload_body_discarded_message($limits['post_max'])) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 413);
+    output_error(h(pg_upload_body_discarded_message($limits['post_max'], $limits['file_max'])) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 413);
 }
 
 /**
@@ -2052,7 +2044,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
         // A 24 megapixel photo takes a couple of seconds to resample, and the
         // picker sends a whole selection in one request. The default 30
         // seconds is a page that dies half way through the third file.
-        @set_time_limit(120);
+        pg_time_limit(120);
 
         $image_report = pg_process_image_file($file_path, array(
             'max_dimension' => $image_settings['product_max_dimension'],
@@ -3057,7 +3049,7 @@ function pg_design_files_bin_where($bin_folder_ids = null)
 // Workspace writes a person.
 function pg_user_display_name($first_name, $last_name, $username)
 {
-    $name = trim(trim((string) $first_name) . ' ' . trim((string) $last_name));
+    $name = pg_person_name($first_name, $last_name);
 
     return ($name !== '') ? $name : (string) $username;
 }
@@ -3239,7 +3231,8 @@ function pg_file_rename_setting_changes($values, $old, $new)
 
 /**
  * The statements that give a renamed file's new name to the products and
- * product groups showing it, as the cover or as a gallery photo:
+ * product groups showing it, as the cover or as a gallery photo, to the
+ * swatch of an attribute's option and to a product's picture of one:
  * table => array(sql, params). The name is compared byte for byte, since
  * the tables' collation finds "kase.jpg" for "kaşe.jpg". Pure.
  *
@@ -3262,6 +3255,8 @@ function pg_file_rename_catalog_statements($old, $new)
         'product_groups' => 'image_name',
         'products_images_xref' => 'file_name',
         'product_groups_images_xref' => 'file_name',
+        'product_attribute_options' => 'image_name',
+        'products_attributes_xref' => 'image_name',
     );
 
     foreach ($columns as $table => $column) {
@@ -3312,7 +3307,8 @@ function pg_file_rename_follow_settings($old, $new)
     }
 
     foreach (pg_file_rename_catalog_statements($old, $new) as $table => $statement) {
-        if (pg_schema_has($table)) {
+        // The two of the attributes had no picture before the upgrade.
+        if (pg_schema_has($table) && ((strpos($table, 'attribute') === false) || pg_schema_has($table, 'image_name'))) {
             db_q($statement[0], $statement[1]);
         }
     }

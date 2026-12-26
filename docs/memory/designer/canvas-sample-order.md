@@ -6,6 +6,7 @@ description: The sample order the designer canvas draws in the order view, its r
 ## What does the order family draw on the canvas?
 - One sample order (`_sdOrderSample()` in `style_designer.src.js`), for widgets whose `regionType` is in `_SD_ORDER_SAMPLE_REGIONS`: `order_view` (the order page and the order receipt e-mail), `shopping_cart`, `express_order`, `order_preview`, `shipping_address_and_arrival`, `shipping_method`, `billing_information`.
 - `_displayValueForBinding()` reads it after the HTML previews and before every other map, so it beats the money, short label and name heuristics there; outside the family nothing changes.
+- The Order View's sample is written in the base currency, as its page prints; the others in the visitor's (`_sdOrderSampleMoney()`).
 - Canvas only: never in a tree, never on the site or in an e-mail (`canvas-sample-overview.md`).
 
 ## Which values agree?

@@ -71,6 +71,11 @@ function test_workspace_flow_catalogue_covers_every_kind()
 			pg_assert_same('tell', array_pop($keys), $kind . ' lists tell last');
 		}
 
+		// Kept only when on, so an empty box does not show it.
+		if ($kind === 'event') {
+			pg_assert_same('untracked', array_pop($keys));
+		}
+
 		pg_assert_same(array_map('strval', array_keys(ws_flow_config_normalize($kind, array()))), $keys, $kind . ' settings');
 
 		// A setting sent as the catalogue says is kept by the normalizer.

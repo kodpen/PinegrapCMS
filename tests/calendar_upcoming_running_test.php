@@ -86,6 +86,18 @@ function test_calendar_upcoming_event_without_an_end()
 	}
 }
 
+// The end was counted to the day of the question: an event of years ago with
+// no end ran until today, and its window grew every day.
+function test_calendar_upcoming_event_without_an_end_does_not_run_until_today()
+{
+	$start = strtotime('2020-03-05 19:00:00');
+
+	foreach (array('', '0000-00-00 00:00:00') as $end) {
+		pg_assert_same(array($start, $start), pg_calendar_occurrence_window('2020-03-05', '2020-03-05 19:00:00', $end), 'ends as it starts: "' . $end . '"');
+		pg_assert_true(calendar_upcoming_running_test_ended('2020-03-05', '2020-03-05 19:00:00', $end, '2020-03-05 19:00:01'), 'over: "' . $end . '"');
+	}
+}
+
 // "Now" and the stored times are both read in the site's time zone.
 function test_calendar_upcoming_is_measured_in_the_site_time_zone()
 {
@@ -126,4 +138,16 @@ function test_calendar_upcoming_feed_asks_the_one_measure()
 	$feed = substr($source, $start, strpos($source, "case 'catalog':", $start) - $start);
 
 	pg_assert_contains('!pg_calendar_occurrence_ended($event_start_date, $event_start_date_and_time, (string) $calendar_event[\'end_time\'], $now)', $feed);
+}
+
+// A tour sold a year ahead stood under "Thursday, June 10": nobody could
+// tell this June from the next.
+function test_calendar_upcoming_day_of_another_year_names_it()
+{
+	pg_assert_same(lang('June') . ' 10', pg_calendar_upcoming_day('2026-06-10', 'month_day', '2026'));
+	pg_assert_same('10 ' . lang('June'), pg_calendar_upcoming_day('2026-06-10', 'day_month', '2026'));
+	pg_assert_same(lang('June') . ' 10, 2027', pg_calendar_upcoming_day('2027-06-10', 'month_day', '2026'));
+	pg_assert_same('10 ' . lang('June') . ' 2027', pg_calendar_upcoming_day('2027-06-10', 'day_month', '2026'));
+	pg_assert_same('31 ' . lang('December') . ' 2025', pg_calendar_upcoming_day('2025-12-31', 'day_month', '2026'), 'one that began last year and still runs');
+	pg_assert_contains("pg_calendar_upcoming_day(\$event['event_start_date'], DATE_FORMAT, date('Y'))", calendar_upcoming_running_test_view());
 }

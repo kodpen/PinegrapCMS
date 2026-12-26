@@ -3,13 +3,17 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the flows and scheduled messages of a deleted account. A flow
- * runs with its owner's rights, so nobody else takes it over: a live one is
- * switched off as by hand (paused), and its open runs fail at their next box
- * as for any owner who is gone. The scheduled messages and actions that
+ * runs with its owner's rights, so it does not run on in anybody else's: a
+ * live one is switched off as by hand (paused), and its open runs fail at
+ * their next box as for any owner who is gone. The scheduled messages and actions that
  * still waited are cancelled then, not left to fail at their hour. The managers
  * of the team get one notification, and whoever deletes reads the same
- * sentence on the screen. The Flows list shows the managers the stopped
- * flows as rows that do not open, to be deleted there. A disabled account keeps all of it for its return.
+ * sentence on the screen. A disabled account keeps all of it for its return.
+ *
+ * The Flows list shows the managers the flows of an owner who is gone (the
+ * account deleted or disabled, or out of the team) as rows that do not open,
+ * to be taken over there (flow_takeover.php); that of a deleted account may
+ * be deleted there too.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -216,10 +220,51 @@ function ws_gone_flows_tell($text, $gone_id, $actor_id)
 }
 
 /**
- * The owners among these flows whose account is no longer there.
+ * How the owners of flows are gone, from their accounts as read: deleted (no
+ * account), or left (an account out of the team, a disabled one among
+ * them). Pure.
+ *
+ * @param int[]   $ids  the owners asked about
+ * @param array[] $rows user_id, in_team
+ * @return array owner id => deleted | left; none for an owner in the team
+ */
+function ws_flow_owner_states($ids, $rows)
+{
+    $in_team = array();
+
+    foreach ((array) $rows as $row) {
+        $in_team[(int) $row['user_id']] = ((int) $row['in_team'] === 1);
+    }
+
+    $out = array();
+
+    foreach ((array) $ids as $id) {
+        if (empty($in_team[(int) $id])) {
+            $out[(int) $id] = isset($in_team[(int) $id]) ? 'left' : 'deleted';
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The SQL condition of an owner who is gone. Expects the user table as "u"
+ * and the profile as "p", both LEFT JOINed on the flow's owner: an account
+ * that is not there answers NULL to the team's condition.
+ *
+ * @return string
+ */
+function ws_flow_owner_gone_where()
+{
+    return "COALESCE((" . ws_team_condition() . "), 0) = 0";
+}
+
+/**
+ * The owners among these flows who are gone (ws_flow_owner_states()), read
+ * from the database each time.
  *
  * @param array[] $rows ws_flows rows
- * @return array owner id => true
+ * @return array owner id => deleted | left
  */
 function ws_flow_owners_gone($rows)
 {
@@ -231,15 +276,49 @@ function ws_flow_owners_gone($rows)
         return array();
     }
 
-    $there = array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_id IN (" . implode(',', $ids) . ")"));
-
-    return array_fill_keys(array_values(array_diff($ids, $there)), true);
+    return ws_flow_owner_states($ids, (array) db_items("SELECT u.user_id, IF(" . ws_flow_owner_gone_where() . ", 0, 1) AS in_team
+        FROM user u LEFT JOIN ws_profiles p ON p.user_id = u.user_id
+        WHERE u.user_id IN (" . implode(',', $ids) . ")"));
 }
 
 /**
- * Is this flow one the person sees as a row only: paused, its owner's
- * account gone, the person a manager? The row says its name and state and
- * may be deleted; what is inside stays with ws_flow_access(). Pure.
+ * May the person take this flow over: published once (live or paused), its
+ * owner gone, the person a manager? A draft never published is its owner's
+ * alone. Pure.
+ *
+ * @param array  $viewer
+ * @param array  $flow  ws_flows row
+ * @param string $state ws_flow_owners_gone() of its owner, '' for one who is there
+ * @return bool
+ */
+function ws_flow_take_offered($viewer, $flow, $state)
+{
+    return ((string) $state !== '') && in_array((string) ($flow['status'] ?? ''), array('live', 'paused'), true) && ws_gone_flows_manager($viewer);
+}
+
+/**
+ * What the Flows list and an open flow say of an owner who is gone. Pure.
+ *
+ * @param array  $viewer
+ * @param array  $flow  ws_flows row
+ * @param string $state ws_flow_owners_gone() of its owner, '' for one who is there
+ * @return array owner_gone, owner_state (deleted | left | ''), take (the
+ *               person may take it over), gone_bin (they may delete it)
+ */
+function ws_flow_gone_words($viewer, $flow, $state)
+{
+    return array(
+        'owner_gone'  => ((string) $state !== ''),
+        'owner_state' => (string) $state,
+        'take'        => ws_flow_take_offered($viewer, $flow, $state),
+        'gone_bin'    => ws_flow_gone_row($viewer, $flow, (string) $state === 'deleted'),
+    );
+}
+
+/**
+ * May the person delete this flow from its row: paused, its owner's account
+ * deleted, the person a manager? What is inside stays with
+ * ws_flow_access(). Pure.
  *
  * @param array $viewer
  * @param array $flow       ws_flows row
@@ -252,7 +331,8 @@ function ws_flow_gone_row($viewer, $flow, $owner_gone)
 }
 
 /**
- * The paused flows of deleted accounts, for the panel's Flows list alone.
+ * The live and paused flows whose owner is gone, for the panel's Flows list
+ * alone.
  *
  * @param array $viewer
  * @return array[] ws_flows rows without draft; none for anybody but a manager
@@ -264,8 +344,8 @@ function ws_flows_gone_rows($viewer)
     }
 
     return (array) db_items("SELECT f.id, f.owner_id, f.channel_id, f.name, f.status, f.draft_rev, f.version_id, f.updated_by, f.created_at, f.updated_at, f.binned_at
-        FROM ws_flows f LEFT JOIN user u ON u.user_id = f.owner_id
-        WHERE f.status = 'paused' AND u.user_id IS NULL
+        FROM ws_flows f LEFT JOIN user u ON u.user_id = f.owner_id LEFT JOIN ws_profiles p ON p.user_id = f.owner_id
+        WHERE f.status IN ('live', 'paused') AND " . ws_flow_owner_gone_where() . "
         ORDER BY f.updated_at DESC, f.id DESC
         LIMIT 1000");
 }
@@ -274,11 +354,13 @@ function ws_flows_gone_rows($viewer)
  * Such a flow as the Flows list draws it for somebody it does not open for:
  * its name and state, nothing of what is inside. Pure.
  *
- * @param array $flow ws_flows row
- * @param int   $n    the number of its last version
+ * @param array  $viewer
+ * @param array  $flow  ws_flows row
+ * @param int    $n     the number of its last version
+ * @param string $state ws_flow_owners_gone() of its owner
  * @return array
  */
-function ws_flow_gone_brief($flow, $n)
+function ws_flow_gone_brief($viewer, $flow, $n, $state)
 {
     return array(
         'id'         => (int) $flow['id'],
@@ -287,10 +369,8 @@ function ws_flow_gone_brief($flow, $n)
         'access'     => '',
         'mine'       => false,
         'version'    => (int) $n,
-        'owner_gone' => true,
-        'gone_bin'   => true,
         'last_run'   => null,
-    );
+    ) + ws_flow_gone_words($viewer, $flow, $state);
 }
 
 /**
@@ -304,7 +384,7 @@ function ws_flow_gone_bin($viewer, $flow_id)
 {
     $flow = ws_flow($flow_id);
 
-    if (!is_array($flow) || !ws_flow_gone_row($viewer, $flow, !empty(ws_flow_owners_gone(array($flow))))) {
+    if (!is_array($flow) || !ws_flow_gone_row($viewer, $flow, (ws_flow_owners_gone(array($flow))[(int) $flow['owner_id']] ?? '') === 'deleted')) {
         return false;
     }
 

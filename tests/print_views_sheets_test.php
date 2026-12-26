@@ -46,7 +46,7 @@ function test_print_views_sheets_print_order_shop_country_by_name()
 {
 	$source = print_views_sheets_source('print_order.php');
 
-	pg_assert_contains('h(pg_order_view_country(ORGANIZATION_COUNTRY))', $source);
+	pg_assert_contains("pg_order_view_country(\$company['country'])", $source);
 	pg_assert_true(strpos($source, '? h(ORGANIZATION_COUNTRY) :') === false, 'shop country printed as its code');
 }
 

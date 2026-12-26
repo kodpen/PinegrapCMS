@@ -11,7 +11,7 @@ module: returns
 - Symptom fixed (#18838): the order returned in full kept a Pending or Payable commission, so the affiliate was paid for it; the same refund on the order screen cancels the order and voided it.
 
 ## When is it "in full"?
-- `pg_return_refund_completes_order($plan, $split)`: this refund takes all payment money left and all of the gift card and store credit part still owed, as `pg_return_refund_plan()` read them under the order's refund lock. Partial refunds of the order screen and of earlier returns count, so of several returns the one that reaches the total voids.
+- `pg_return_refund_completes_order($plan, $split)`: this refund takes all payment money left and all of the gift card and store credit part still owed, as `pg_return_refund_plan()` read them under the order's refund lock. An order paid in part is not in full while goods are kept (`return-refund-part-paid.md`). Partial refunds of the order screen and of earlier returns count, so of several returns the one that reaches the total voids.
 - Shipping or a fee kept by the shop leaves money on the order: nothing moves, even with every unit back. So does the first of two partial refunds.
 - While the payment has not arrived it is never in full: only the gift card part can go back then.
 - A refund of 0 (the money went back another way) voids nothing: a commission set to Payable by hand after the full return stays.

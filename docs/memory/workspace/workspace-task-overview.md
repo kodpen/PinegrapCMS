@@ -11,6 +11,7 @@ description: The workspace-task-* files as a whole: which file answers which que
 - Reading a task in the drawer: the page and how a value saves `workspace-task-read-page.md`, which answer draws after a save `workspace-task-read-saves.md` (#12491).
 - The page's parts: the top, its value chips, "Add to the task" and quick dates `workspace-task-page-top.md`; the description, parts, Files tiles, notes and the foot `workspace-task-page-under-chips.md`; New task `workspace-task-new-form.md`; the task menu as a phone sheet `workspace-task-menu-sheet.md`.
 - The drawings (both removed, in git): `workspace-task-read-drawing.md` (TM3), `workspace-task-look-drawing.md` (chips and "Add", 2026-12-12).
+- Who may change its channel, and the line the channel left gets: `workspace-task-channel-change.md`.
 - Labels, team and channel, the tables, rights, API and `workspace.task.labels_changed`: `workspace-task-labels.md` (#13170).
 - Files from the task's file tags, "Use as cover", `ws_tasks.cover_file_id`: `workspace-task-files-cover.md` (#13171).
 - "Duplicate" in the task's menu, `ws_task_duplicate`: `workspace-task-duplicate.md` (#13174).

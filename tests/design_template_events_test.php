@@ -498,7 +498,8 @@ function test_events_turkish_words_name_one_thing_one_way()
 	}
 	pg_assert_true(count($keys) > 100, 'template keys found');
 	foreach (array_keys($keys) as $k) {
-		if (!isset($map[$k])) continue;
+		// A passkey is a "geçiş anahtarı", no pass to an event.
+		if (!isset($map[$k]) || strpos($k, 'passkeys') !== false) continue;
 		pg_assert_true(!preg_match('/geçiş|\\bkol(u|un|unun|unda|lar)?\\b/u', $map[$k]), "one word for passes and tracks: $k");
 	}
 	$faq = 'Open Register, choose the event and your pass, fill in your details and send the form. Free events and invoiced passes need nothing more; a paid pass can also be bought on the tickets page.';

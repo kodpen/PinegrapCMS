@@ -5,7 +5,8 @@
  * A request to be told when an out-of-stock product is back
  * (includes/fn/stock_notify.php).
  *
- *   POST product_id, email_address, phone, push_secret, token, send_to
+ *   POST product_id, email_address, phone, push_secret, token, send_to,
+ *        drawn_address
  *
  * email_address may be left empty by a signed-in visitor: the account's
  * address is used then. phone, a mobile number, is optional and kept only
@@ -22,7 +23,10 @@
  * the field to post again with the same request to take it back;
  * any other POST is sent back to its send_to field (a path on the site, the
  * home page without one), with the sentence among the product page's
- * messages (the catalog_detail form). A request refused before it is read is
+ * messages (the catalog_detail form). drawn_address, sent by the page of a
+ * variant set, is the part of send_to that names the set or the variant the
+ * page was drawn for: the visitor comes back to the variant asked for
+ * (pg_stock_notify_return_to()). A request refused before it is read is
  * {"error": <code>, "message": <sentence>} with its status: method 405,
  * request 400 or 413, session 403 (the token), rate 429, failed 500.
  *
@@ -88,7 +92,7 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) !== 'POST') {
     stock_notify_refuse('method', lang('Method not allowed.'), 405);
 }
 
-pg_request_single_values(array('product_id', 'email_address', 'phone', 'push_secret', 'token', 'send_to', 'withdraw', 'calendar_event_id', 'recurrence_number'));
+pg_request_single_values(array('product_id', 'email_address', 'phone', 'push_secret', 'token', 'send_to', 'drawn_address', 'withdraw', 'calendar_event_id', 'recurrence_number'));
 
 // The token check of validate_token_field(), answered the way the request
 // was asked: that function always prints an HTML page. Without it a page on
@@ -193,7 +197,15 @@ if ($ok) {
     $liveform->mark_error(($status === 'phone') ? 'phone' : 'email_address', h($message));
 }
 
+$send_to = (string) ($_POST['send_to'] ?? '');
+$drawn_address = (string) ($_POST['drawn_address'] ?? '');
+
+if ($drawn_address !== '') {
+    $send_to = pg_stock_notify_return_to($send_to, $drawn_address,
+        (string) db_value("SELECT address_name FROM products WHERE (id = '" . $product_id . "') AND (enabled = '1')"));
+}
+
 session_write_close();
 
-header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_POST['send_to'] ?? ''));
+header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
 exit();

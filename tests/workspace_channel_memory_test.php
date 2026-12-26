@@ -417,7 +417,7 @@ function test_workspace_agent_questions_settle_in_the_agents_name()
 		$body = $function($case[0], $case[1]);
 
 		pg_assert_contains('$app_id = ws_message_app_id(' . $case[2] . ');', $body, $case[1] . ' finds the agent that asked');
-		pg_assert_contains("'kind' => 'decision', 'parent_id' => (int) " . $case[2] . ", 'app_id' => \$app_id)", $body, $case[1] . ' writes the outcome as the agent');
+		pg_assert_contains("'kind' => 'decision', 'parent_id' => (int) " . $case[2] . ", 'app_id' => \$app_id, 'unattended' => true)", $body, $case[1] . ' writes the outcome as the agent');
 	}
 
 	$send = $function('includes/workspace/messages.php', 'ws_message_send');

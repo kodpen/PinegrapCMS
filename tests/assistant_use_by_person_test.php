@@ -69,28 +69,83 @@ function test_assistant_use_query()
 {
 	$sql = ws_assistant_use_sql(1000, 2000, true);
 
-	pg_assert_contains('FROM ws_ai_requests USE INDEX (idx_status)', $sql, 'bounded on the status index');
+	pg_assert_contains('FROM ws_ai_requests r USE INDEX (idx_status)', $sql, 'bounded on the status index');
 	pg_assert_contains('created_at >= 1000', $sql, 'the period\'s start');
 	pg_assert_contains('created_at <= 2000', $sql, 'the period\'s end');
-	pg_assert_contains('GROUP BY requested_by', $sql, 'one row a person');
+	pg_assert_contains('GROUP BY r.requested_by', $sql, 'one row a person');
 	pg_assert_contains('requested_by > 0', $sql, 'a person asked it');
 	pg_assert_contains('assist_job_id = 0', $sql, 'a flow\'s job is no person\'s');
 	pg_assert_contains("status IN ('queued', 'sent', 'running', 'answered', 'failed', 'cancelled')", $sql, 'every status, so the status index bounds the period');
-	pg_assert_contains('SUM(tokens_in + tokens_out)', $sql, 'tokens in and out');
-	pg_assert_contains('MAX(created_at)', $sql, 'the last question');
+	pg_assert_contains('SUM(r.tokens_in + r.tokens_out)', $sql, 'tokens in and out');
 	pg_assert_same(false, strpos(ws_assistant_use_sql(1000, 2000, false), 'assist_job_id'), 'before the jobs\' column');
 	pg_assert_contains('0 AS cached', $sql, 'before the cached column, none read from the cache');
-	pg_assert_contains('SUM(tokens_cached) AS cached', ws_assistant_use_sql(1000, 2000, true, true), 'what the provider read from its cache');
+	pg_assert_contains('SUM(r.tokens_cached) AS cached', ws_assistant_use_sql(1000, 2000, true, true), 'what the provider read from its cache');
 
 	// Never a line, a question's words or a place.
-	foreach (array('note_text', 'note_reply', 'ai_state', 'message_id', 'channel_id', 'page_id', 'node_id', 'design_base', 'error') as $column) {
-		pg_assert_same(false, strpos($sql, $column), 'no ' . $column);
+	foreach (array('note_text', 'note_reply', 'ai_state', 'channel_id', 'page_id', 'node_id', 'design_base', 'error') as $column) {
+		pg_assert_same(false, strpos(ws_assistant_use_sql(1000, 2000, true, true, true), $column), 'no ' . $column);
 	}
+
+	// The message is only looked at, for what no person asked.
+	pg_assert_same(false, strpos(substr($sql, 0, strpos($sql, 'FROM ')), 'message_id'), 'no message in the answer');
 
 	// Bounds are numbers.
 	$cast = ws_assistant_use_sql('1; DROP', 'x', true);
 	pg_assert_same(false, strpos($cast, 'DROP'), 'a bound is an integer');
 	pg_assert_contains('created_at <= 0', $cast, 'a bound that is no number is 0');
+}
+
+// What the query counts, run over the rows each writer leaves: a person's
+// questions, and none of what an application or an agent did by itself in
+// its owner's name.
+function test_assistant_use_counts_what_a_person_asked()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$pdo = new PDO('sqlite::memory:');
+	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$pdo->exec("CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, message_id INTEGER, requested_by INTEGER, status, agent, mcp_task_note DEFAULT '',
+		tokens_in INTEGER DEFAULT 0, tokens_out INTEGER DEFAULT 0, tokens_cached INTEGER DEFAULT 0, assist_job_id INTEGER DEFAULT 0, created_at INTEGER)");
+	$pdo->exec('CREATE TABLE ws_polls (id INTEGER PRIMARY KEY, message_id INTEGER, agent_question INTEGER)');
+	// Message 50 carries an agent's question, 51 a person's poll.
+	$pdo->exec('INSERT INTO ws_polls (message_id, agent_question) VALUES (50, 1), (51, 0)');
+
+	$add = function ($user_id, $agent, $message_id, $at, $note = '', $tokens = 0, $job_id = 0) use ($pdo) {
+		$pdo->prepare("INSERT INTO ws_ai_requests (message_id, requested_by, status, agent, mcp_task_note, tokens_in, assist_job_id, created_at) VALUES (?, ?, 'answered', ?, ?, ?, ?, ?)")
+			->execute(array($message_id, $user_id, $agent, $note, $tokens, $job_id, $at));
+	};
+
+	// User 7 owns a busy agent and asked nothing.
+	$add(7, 'app:3', 0, 1500);
+	$add(7, 'app:3', 0, 1510);
+	$add(7, 'oauth:4', 0, 1520);
+	$add(7, 'agent:2', 50, 1600, 'person');
+	$add(7, 'agent:2', 0, 1610);
+	$add(7, 'agent:2', 60, 1620);
+	$add(7, 'await:2', 61, 1630);
+	$add(7, 'ai', 0, 1640, '', 90, 5);
+	// User 8 asked: Claude, Pinegrap AI on a poll's message, an agent, one
+	// older row of an application agent on a message.
+	$add(8, 'claude', 70, 1500);
+	$add(8, 'ai', 51, 1510, '', 100);
+	$add(8, 'agent:2', 71, 1520, 'person');
+	$add(8, 'app:9', 72, 1530);
+	// Pinegrap AI goes on with the answer to its question.
+	$add(8, 'ai', 50, 1700, '', 40);
+
+	$rows = array();
+
+	foreach ($pdo->query(str_replace(' USE INDEX (idx_status)', '', ws_assistant_use_sql(1000, 2000, true, true, true))) as $row) {
+		$rows[(int) $row['requested_by']] = array((int) $row['requests'], (int) $row['tokens'], (int) $row['last_at']);
+	}
+
+	pg_assert_same(array(0, 0, 0), $rows[7] ?? array(0, 0, 0), 'the owner of an agent asked nothing');
+	pg_assert_same(array(4, 140, 1530), $rows[8] ?? null, 'four questions; the answered one adds its tokens alone');
+
+	$table = ws_assistant_use_table(array(array('requested_by' => 7, 'requests' => 0, 'tokens' => 0, 'last_at' => 0)), array(7), array(7 => assistant_use_test_person(7, 'Erdal')), array(7 => true), 2000);
+	pg_assert_same(lang('Never asked'), $table['people'][0]['last']);
 }
 
 function test_assistant_use_shares_round_to_100()

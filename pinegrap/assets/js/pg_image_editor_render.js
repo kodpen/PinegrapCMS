@@ -170,8 +170,10 @@
 
     // A stroke being drawn on cannot be cut on a canvas (it has no path
     // length): its node with the stage's dash, as a picture, at scale k.
+    // Drawn without the masks clipping it (an empty list has none): they cut
+    // the frame where they stand then (clipPaint()).
     Editor.prototype.drawCut = function (l, draw, k) {
-        var node = this.layerNode(l), b = M.bounds([l]), pad = Math.max(b.w, b.h) * 0.1 + 20 + M.lightReach(l);
+        var node = this.layerNode(l, []), b = M.bounds([l]), pad = Math.max(b.w, b.h) * 0.1 + 20 + M.lightReach(l);
 
         if (!node) {
             return Promise.resolve(null);
@@ -1047,6 +1049,10 @@
             main.appendChild(this.dataStillLine());
         }
 
+        if (this.framesEmptyLine && this.framesEmptyLine()) {
+            main.appendChild(this.framesEmptyLine());
+        }
+
         this.animEls.limit = el('div', { class: 'pgie-anim-limit', 'aria-live': 'polite' });
         main.appendChild(this.animEls.limit);
 
@@ -1182,7 +1188,7 @@
     // (pictures), so its version keeps the document and the project opens
     // again.
     Editor.prototype.saveAnimationFile = function (blob, mode, name) {
-        var self = this, pictures = M.animPictures(this.doc), set = this.animSet, head = {
+        var self = this, pictures = M.animPictures(this.doc), turns = this.drawing3dTurns ? this.drawing3dTurns() : [], set = this.animSet, head = {
             // The dialog's choices go with the document (animation.save), so
             // a language's copy is made with the same size, rate, repeat,
             // dithering and sound; the server writes the rest of the member.
@@ -1202,8 +1208,18 @@
             head.pictures = pictures;
         }
 
+        // The views of its turning objects (pg_image_editor_drawing3dturning.js).
+        if (turns.length) {
+            head.turns = turns;
+        }
+
         return this.uploadSend(blob, 'animation', head, { error: t('animSaveError'), progress: this.uploadInto(this.animEls && this.animEls.caption) }).then(function (r) {
             M.picturesTaken(self.doc, r.pictures);
+
+            if (self.drawing3dTurnsTaken) {
+                self.drawing3dTurnsTaken(r.turns);
+            }
+
             // The next save replaces this file, as when it was opened.
             self.animFile = { id: r.id, name: r.name, format: r.format, replace: true };
 

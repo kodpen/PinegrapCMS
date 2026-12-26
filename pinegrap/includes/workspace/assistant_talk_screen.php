@@ -428,7 +428,7 @@ function ws_talk_screen_page_line($facts, $page, $claude)
 function ws_talk_screen_parts($asker, $message, $row, $claude)
 {
     $tag = (string) ($message['asked_place'] ?? '');
-    $named = function_exists('pg_design_ai_is_design_request') && ((int) ($row['page_id'] ?? 0) > 0) && pg_design_ai_is_design_request($row);
+    $named = ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row);
     $facts = ws_talk_screen_facts($asker, $tag, (string) ($message['body'] ?? ''), $named);
     $text = ws_talk_screen_text($facts);
 

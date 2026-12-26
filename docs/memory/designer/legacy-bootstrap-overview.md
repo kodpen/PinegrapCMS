@@ -21,6 +21,6 @@ description: Overview of the Legacy to Bootstrap 5.3.8 helper (#8856, LB1-LB7): 
 - The theme as a palette and a look (LB7): `legacy-bootstrap-theme.md`.
 
 ## What is outside it?
-- The two open faults of a Legacy design itself (a style moved alone without asset rows; the photos in `.background-image-holder`): `legacy-overview.md`. The trial design has its own photo backgrounds (LB6).
+- The open fault of a Legacy design itself (a style moved alone without asset rows): `legacy-overview.md`. The trial design has its own photo backgrounds (LB6).
 - The page types' custom layouts: `legacy-layouts-output-pass.md`. Bootstrap 6 on sites: a later framework key (`design-framework.md`).
 - Joining the designs moved one by one to their set's design: never proposed (#8671).

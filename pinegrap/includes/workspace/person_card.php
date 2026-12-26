@@ -291,6 +291,12 @@ function ws_person_card_action($action, $request)
 
     $card = ($action === 'ws_person_card') ? ws_person_card($viewer, $channel, (int) ($request['user_id'] ?? 0), time()) : null;
 
+    // Added here and not in ws_person_card(), which the API reads too.
+    if (is_array($card) && ws_enabled()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/time_rates.php');
+        $card['hourly_rate'] = ws_time_rate_card(validate_user(), (int) $card['id']);
+    }
+
     return is_array($card) ? ws_action_ok(array('card' => $card)) : ws_action_error(lang('That person could not be found.'));
 }
 
@@ -311,6 +317,10 @@ function ws_person_card_js_strings()
         'pc_away_now'    => lang('Now'),
         'pc_away_mail'   => lang('Automatic e-mail reply'),
         'pc_message'     => lang('Message'),
+        'pc_rate'        => lang('Hourly rate'),
+        'pc_rate_none'   => lang('No rate'),
+        'pc_rate_change' => lang('Change the hourly rate'),
+        'pc_rate_box'    => ws_js_template('Hourly rate ({var:1})', 1),
         'pc_days'        => array(lang('Mon'), lang('Tue'), lang('Wed'), lang('Thu'), lang('Fri'), lang('Sat'), lang('Sun')),
     );
 }

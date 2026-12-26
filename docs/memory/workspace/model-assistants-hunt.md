@@ -1,12 +1,11 @@
 ---
 name: model-assistants-hunt
-description: Bug hunts of the Workspace model assistants (#16174, 2026-12-19): Try error, cancelled requests, running state put back after a throw, key kept out of the error; what read clean
+description: Bug hunts of the Workspace model assistants (#16174, 2026-12-19): kept error, cancelled requests, running state put back after a throw, key kept out of the error; what read clean
 ---
 
 ## What did the hunt fix? (#16174)
-- An answer clears the error on the card also when no failure was counted (`ws_model_error_clears()`): the card's Try writes `door_error` without counting a failure, so it stayed under an assistant that answered requests again.
+- An answer clears the error on the card also when no failure was counted (`ws_model_error_clears()`): the ability test writes `door_error` without counting a failure, so it stayed under an assistant that answered requests again.
 - A model assistant's request cancelled by the site (queued a day, `ws_model_queue_expired_where()`; or its assistant removed, in `ws_model_kick()`) is closed with `ws_model_requests_cancel()`: `ws_agent_request_cancel()` lets a flow's agent box waiting on it go on, and the asking message is stamped so open screens redraw the line under it. Before, the row alone was cancelled; the box waited for its hourly look and the line said waiting.
-- The card's Try (`ws_model_agent_test()`) says a key that cannot be read before calling ("Its key is missing or cannot be read…"), not "refused the key (HTTP 401)". After an answer it adds "It does not answer requests yet:" and `ws_model_agent_missing()` (`ws_model_test_note()`): an assistant with no application or paused answered Try while `ws_model_kick()` passed its requests by.
 
 ## What did the second hunt fix? (2026-12-19)
 - A step that threw left `ws_model_running()` set and its lock held: the hourly job (`job_parts`) and the designer's status call (`pg_design_ai_site_fault()`) catch the fault and go on; every later Pinegrap AI call of that run went to the assistant's API with its key and wrote through its application.

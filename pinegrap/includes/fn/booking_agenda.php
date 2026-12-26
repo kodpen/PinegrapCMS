@@ -364,7 +364,8 @@ function pg_booking_agenda_check($fields, $services, $staff)
  */
 function pg_booking_agenda_contact_error($email, $phone)
 {
-    $email = trim((string) $email);
+    // Kept in its one spelling by pg_booking_customer().
+    $email = pg_email_one_spelling(trim((string) $email));
     $phone = trim((string) $phone);
 
     if (($email !== '') && (filter_var($email, FILTER_VALIDATE_EMAIL) === false)) {
@@ -401,7 +402,7 @@ function pg_booking_agenda_without_customer($booking)
  * contact rule of a new booking (pg_booking_agenda_contact_error()). A
  * booking with no customer yet (a visitor's hold) that is kept or cancelled
  * asks for neither, as there is nobody to write to; a typed address is still
- * checked.
+ * checked. Nor does the booking of an erased person ask how to reach them.
  *
  * @param array  $booking the bookings row read before
  * @param string $status  the status it moves to (or keeps)
@@ -419,7 +420,8 @@ function pg_booking_agenda_change_errors($booking, $status, $name, $email, $phon
         $errors['name'] = lang('Enter the customer\'s name.');
     }
 
-    $contact_error = pg_booking_agenda_contact_error($email, $phone);
+    $erased = pg_privacy_is_person_token($booking['email'] ?? '') && (trim((string) $email . $phone) === '');
+    $contact_error = $erased ? '' : pg_booking_agenda_contact_error($email, $phone);
 
     if (($contact_error !== '') && (!$spared || (trim((string) $email) !== ''))) {
         $errors['email'] = $contact_error;
@@ -749,7 +751,7 @@ function pg_booking_agenda_rows($start, $end, $staff_id, $statuses, $under_way =
         $rows[] = $row;
     }
 
-    return $rows;
+    return pg_booking_deposit_rows($rows);
 }
 
 /**
@@ -836,7 +838,8 @@ function pg_booking_agenda_ws_ranges($rows, $exceptions = '')
  * The free starts of a day for a staff-made booking: the slot engine over
  * the staff member's hours, their other bookings and their Workspace
  * calendar. Staff are not held to the visitors' lead time and horizon; a
- * start already past is not offered.
+ * start already past is not offered. The times the site offers a customer
+ * ("Times offered" in the booking rules) are among them.
  *
  * @param array  $service a booking_services row
  * @param array  $staff   pg_booking_agenda_staff()'s row
@@ -844,9 +847,10 @@ function pg_booking_agenda_ws_ranges($rows, $exceptions = '')
  * @param int    $now
  * @param int    $except  a booking whose own time is not busy (0: none): the
  *                        one being moved
+ * @param int[]  $also    unix starts asked for beside the steps
  * @return int[]
  */
-function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0)
+function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0, $also = array())
 {
     $zone = date_default_timezone_get();
 
@@ -872,7 +876,8 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0)
             AND bookings.id <> '" . (int) $except . "'
             AND bookings.status <> 'cancelled'");
 
-    return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until, $staff['exceptions']), $now, $zone);
+    return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until, $staff['exceptions']), $now, $zone,
+        (int) pg_booking_policy()['step_minutes'], $also);
 }
 
 /**
@@ -887,24 +892,51 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0)
  * @param array  $busy    [start, end] ranges
  * @param int    $now
  * @param string $zone
+ * @param int    $step    the site's distance between the times offered; its
+ *                        times are added to those one service length apart
+ *                        (0: the site offers those alone)
+ * @param int[]  $also    unix starts asked for beside the steps
  * @return int[]
  */
-function pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, $busy, $now, $zone)
+function pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, $busy, $now, $zone, $step = 0, $also = array())
 {
     $busy = array_merge(pg_booking_busy_from_rows((array) $rows, $now), (array) $busy);
 
-    return pg_booking_slots($service, $staff, $day, $busy, $now, array('zone' => $zone));
+    $slots = pg_booking_slots($service, $staff, $day, $busy, $now, array('zone' => $zone, 'starts' => $also));
+
+    if ((int) $step > 0) {
+        $slots = array_values(array_unique(array_merge($slots, pg_booking_slots($service, $staff, $day, $busy, $now, array('zone' => $zone, 'step_minutes' => (int) $step)))));
+        sort($slots);
+    }
+
+    return $slots;
 }
 
 /**
  * A moment as the agenda writes it: the time alone ('14:30' or '2:30 PM')
- * or with the date.
+ * or with the date. In the hour the clocks repeat it names which of the two
+ * it is (pg_booking_repeated_zone()).
  *
  * @param int  $timestamp
  * @param bool $with_date
  * @return string
  */
 function pg_booking_agenda_time($timestamp, $with_date = false)
+{
+    $repeated = pg_booking_repeated_zone($timestamp, date_default_timezone_get());
+
+    return pg_booking_agenda_clock($timestamp, $with_date) . (($repeated !== '') ? ' ' . $repeated : '');
+}
+
+/**
+ * pg_booking_agenda_time() without the zone of a repeated hour, for a range,
+ * which names it for both its ends.
+ *
+ * @param int  $timestamp
+ * @param bool $with_date
+ * @return string
+ */
+function pg_booking_agenda_clock($timestamp, $with_date = false)
 {
     $time = date(pg_time_format_code(), (int) $timestamp);
 
@@ -915,8 +947,8 @@ function pg_booking_agenda_time($timestamp, $with_date = false)
  * From when to when a booking lasts, as every staff screen writes it. The
  * end names its day when the range is a whole day (23 to 25 hours, as in
  * pg_booking_message_times()) or ends on another date; an evening until
- * exactly midnight keeps its two times. In the hour the clocks repeat, an
- * end that would read as no later than its start names the zone of both.
+ * exactly midnight keeps its two times. A range that touches the hour the
+ * clocks repeat names its zone (pg_booking_range_zones()).
  *
  * @param int  $start     unix
  * @param int  $end       unix
@@ -927,29 +959,52 @@ function pg_booking_agenda_range($start, $end, $with_date = false)
 {
     $start = (int) $start;
     $end = (int) $end;
-    $from = pg_booking_agenda_time($start, $with_date);
 
     if ($end <= $start) {
-        return $from;
+        return pg_booking_agenda_time($start, $with_date);
     }
 
     $same_day = (date('Y-m-d', $start) === date('Y-m-d', $end));
     $dated = ($end - $start >= 82800) || (!$same_day && (date('H:i', $end) !== '00:00'));
-    $to = pg_booking_agenda_time($end, $dated);
+    $zones = pg_booking_range_zones($start, $end, date_default_timezone_get());
 
-    if ($same_day && !$dated && (date('H:i', $end) <= date('H:i', $start))) {
-        $from .= ' ' . date('T', $start);
-        $to .= ' ' . date('T', $end);
+    return pg_booking_agenda_clock($start, $with_date) . $zones[0] . ' – ' . pg_booking_agenda_clock($end, $dated) . $zones[1];
+}
+
+/**
+ * The site's time zone in words on a staff screen, for a reader whose own
+ * clock differs from the site's now or in half a year. The heading's note
+ * says it already where the bar has room, so this one is drawn below that
+ * width alone (lg). Pure but for lang().
+ *
+ * @param string $reader_zone the reader's own zone, '' for none
+ * @param string $site_zone
+ * @param int    $now
+ * @return string HTML, '' when both clocks agree
+ */
+function pg_booking_agenda_zone_note($reader_zone, $site_zone, $now)
+{
+    try {
+        $reader = new DateTimeZone((string) $reader_zone);
+        $site = new DateTimeZone((string) $site_zone);
+    } catch (\Exception $exception) {
+        return '';
     }
 
-    return $from . ' – ' . $to;
+    foreach (array((int) $now, (int) $now + 15768000) as $moment) {
+        $at = new DateTime('@' . $moment);
+
+        if ($reader->getOffset($at) !== $site->getOffset($at)) {
+            return '<p class="fg-secondary small mb-5 lg:d-none">' . h(lang(array('string' => 'Times are in the site\'s time zone ({var:1}).', 'vars' => array((string) $site_zone)))) . '</p>';
+        }
+    }
+
+    return '';
 }
 
 /**
  * The free times staff choose from, each until the end the booking is stored
- * with (pg_booking_end_at()). Two times that read the same, in the hour the
- * clocks repeat, name their zone, as pg_booking_time_labels() does for the
- * customer.
+ * with (pg_booking_end_at()).
  *
  * @param int[] $starts         unix starts
  * @param int   $length_minutes booking_services.length_minutes
@@ -961,14 +1016,6 @@ function pg_booking_agenda_slot_labels($starts, $length_minutes)
 
     foreach ((array) $starts as $start) {
         $labels[(int) $start] = pg_booking_agenda_range($start, pg_booking_end_at($start, $length_minutes));
-    }
-
-    $counts = array_count_values($labels);
-
-    foreach ($labels as $start => $label) {
-        if ($counts[$label] > 1) {
-            $labels[$start] = $label . ' ' . date('T', $start);
-        }
     }
 
     return $labels;
@@ -1021,7 +1068,7 @@ function pg_booking_agenda_list_row(array $row, array $staff, $deposit = '')
 {
     $id = (int) $row['id'];
     $who = pg_booking_agenda_staff_label($staff, (int) $row['staff_id']);
-    $email = (string) $row['email'];
+    $email = pg_privacy_shown_address($row['email'], 'words');
     $phone = (string) $row['phone'];
     $contact = h($email) . ((($email !== '') && ($phone !== '')) ? '<br>' : '') . pg_phone_call_link($phone);
     $badges = pg_booking_agenda_status_badges();
@@ -1124,7 +1171,9 @@ function pg_booking_agenda_status_sets($from, $to)
  * UPDATE (slot_at NULL); a confirmed request takes it again
  * (pg_booking_agenda_status_sets()), refused with 1062 when another booking
  * sits on the start. A hold becoming a request or a confirmed booking goes
- * through pg_booking_confirm() instead, which stores the manage token.
+ * through pg_booking_confirm() instead, which stores the manage token. A
+ * booking handed to another customer (pg_booking_customer_replaced()) gets a
+ * link of its own in the same UPDATE and leaves the account of the one before.
  *
  * @param array  $booking  the bookings row read before
  * @param string $status   the status it moves to (or keeps)
@@ -1134,13 +1183,34 @@ function pg_booking_agenda_status_sets($from, $to)
  */
 function pg_booking_agenda_status_write($booking, $status, $customer, $now)
 {
+    $sets = pg_booking_agenda_status_sets((string) $booking['status'], (string) $status);
+    $values = array((string) $status, $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now);
+
+    $replaced = pg_booking_customer_replaced($booking, $customer);
+
+    if ($replaced) {
+        $sets .= ', user_id = 0';
+
+        if ((string) ($booking['manage_token'] ?? '') !== '') {
+            $sets .= ', manage_token = ?';
+            $values[] = pg_booking_manage_stored($customer + $booking, pg_booking_key());
+        }
+    }
+
     $result = db_q(
         "UPDATE bookings
-        SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . pg_booking_agenda_status_sets((string) $booking['status'], (string) $status) . "
+        SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . $sets . "
         WHERE id = ? AND status = ?",
-        array((string) $status, $customer['name'], $customer['email'], $customer['phone'], $customer['notes'], (int) $now, (int) $booking['id'], (string) $booking['status']));
+        array_merge($values, array((int) $booking['id'], (string) $booking['status'])));
+    $written = $result && (mysqli_affected_rows(db::$con) === 1);
 
-    return $result && (mysqli_affected_rows(db::$con) === 1);
+    // What still waits is addressed to the customer before, and would be
+    // written again from the booking as it is now.
+    if ($written && $replaced) {
+        pg_booking_messages_withdraw((int) $booking['id'], 'cancelled');
+    }
+
+    return $written;
 }
 
 /**

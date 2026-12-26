@@ -117,7 +117,16 @@ function test_workspace_parts_hold_everything_their_doors_reach()
 	$home = array();
 	$named = array();
 
-	foreach (workspace_parts_test_loaded('')['files'] as $path) {
+	// Some files only a part loads (job_looks.php).
+	$own = array();
+
+	foreach (ws_parts() as $lists) {
+		foreach ($lists['files'] as $file) {
+			$own[] = PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php';
+		}
+	}
+
+	foreach (array_unique(array_merge(workspace_parts_test_loaded('')['files'], $own)) as $path) {
 		list($declared, $names) = workspace_parts_test_read($path);
 		unset($names['']);
 		$home += array_fill_keys(array_keys($declared), $path);

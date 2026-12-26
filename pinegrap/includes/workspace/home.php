@@ -420,7 +420,7 @@ function ws_home_calendar($viewer, $today)
  * @param int     $start today's first second
  * @param int     $end   today's last second
  * @param int     $now
- * @return array[] id, title, kind, all_day, time, until, now, past, meeting_url, layer, url
+ * @return array[] id, title, kind, all_day, time, until, time_zone, until_zone, now, past, meeting_url, layer, url
  */
 function ws_home_calendar_rows($items, $start, $end, $now)
 {
@@ -439,6 +439,7 @@ function ws_home_calendar_rows($items, $start, $end, $now)
         $all_day = !empty($event['all_day']);
         $from = max((int) $start, (int) $event['starts_at']);
         $to = min((int) $end + 1, (int) $event['ends_at']);
+        $zones = ((string) ($event['kind'] ?? '') === 'booking') ? ws_booking_calendar_zones($event, $start, (int) $end + 1) : array('', '');
 
         $rows[] = array(
             'id'          => (int) ($event['id'] ?? 0),
@@ -448,6 +449,8 @@ function ws_home_calendar_rows($items, $start, $end, $now)
             'time'        => $all_day ? '' : date('H:i', $from),
             // "24:00" when it runs on past the day, as the calendars say.
             'until'       => ws_calendar_until($event, (int) $end + 1),
+            'time_zone'   => $zones[0],
+            'until_zone'  => $zones[1],
             'now'         => !$all_day && ($from <= $now) && ($now < $to),
             'past'        => !$all_day && ($to <= $now),
             'meeting_url' => (string) ($event['meeting_url'] ?? ''),
@@ -539,7 +542,7 @@ function ws_home_digest($viewer, $channels, $limit = 5)
 
         if (is_array($row)) {
             $sender = ws_message_row_sender($row, $people, $mail);
-            $text = ws_plain_line($viewer, $row['body']);
+            $text = ws_plain_line($viewer, ws_rows_as_read($viewer, array($row))[0]['body']);
 
             if (mb_strlen($text) > 120) {
                 $text = rtrim(mb_substr($text, 0, 119)) . '…';
@@ -660,6 +663,7 @@ function ws_home_talk($viewer, $limit = 5)
         }
     }
 
+    $kept = ws_rows_as_read($viewer, $kept);
     $refs = ws_refs_resolve($viewer, $tokens);
     list($people, $mail) = ws_message_rows_senders($kept);
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php';
@@ -866,7 +870,7 @@ function ws_home_js_strings()
         'home_members'        => ws_js_template('{var:1} member(s)', 1),
         'home_tables'         => lang('My tables'),
         'home_tables_all'     => lang('Data'),
-        'home_tables_rows'    => ws_js_template('{var:1} rows', 1),
+        'home_tables_rows'    => ws_js_template('{var:1} row{suffix:1}', 1),
         'home_about'          => lang('What is the Workspace?'),
         'home_about_text'     => lang('The team\'s conversations, decisions and work in one place. Open a channel for a customer or a piece of work, turn what is agreed into tasks and mark the decisions, so nothing is lost in notebooks and other apps.'),
         'home_about_channels' => lang('A public channel is open to the whole team, a private one only to the people invited. Mention people with @ and tag orders, products or customers with #.'),

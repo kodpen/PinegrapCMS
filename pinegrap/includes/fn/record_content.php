@@ -250,6 +250,8 @@ function pg_rec_content_read($user, $req, $io)
  */
 function pg_rec_content_io($user, $style_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $style_id = (int) $style_id;
 
     return array(

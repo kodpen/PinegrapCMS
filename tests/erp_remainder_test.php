@@ -95,7 +95,7 @@ function db_value($sql)
 function db_items($sql)
 {
 	if (strpos($sql, 'UNION ALL') !== false) { return array_map(function ($row) { return $row + array('doc_date' => $row['txn'] ? date('Y-m-d') : '2026-01-20'); }, array_values($GLOBALS['settled'])); }
-	return (strpos($sql, 'SELECT amount FROM erp_settlements') !== false) ? array_values($GLOBALS['settled']) : array();
+	return (strpos($sql, 'SELECT s.amount FROM (SELECT') !== false) ? array_values($GLOBALS['settled']) : array();
 }
 function db_item($sql)
 {
@@ -105,7 +105,7 @@ function db_item($sql)
 		return array('id' => 101, 'invoice_id' => 5, 'full_number' => 'INV-5', 'invoice_currency' => $case['currency'], 'settlement_id' => 9) + $GLOBALS['ledger'][0];
 	}
 	if (strpos($sql, 'SELECT id FROM erp_settlements') !== false) { return isset($GLOBALS['settled'][9]) ? array('id' => 9) : null; }
-	if (strpos($sql, 'COALESCE(SUM(amount_base), 0) AS base FROM erp_settlements') !== false) {
+	if (strpos($sql, 'SUM(e.amount_base), 0) FROM erp_settlements') !== false) {
 		return array('amount' => paid(), 'base' => array_sum(array_column($GLOBALS['settled'], 'amount_base')));
 	}
 	if (strpos($sql, 'AS returned') !== false || strpos($sql, 'parent_invoice_id') !== false) { return array('amount' => 0, 'base' => 0); }

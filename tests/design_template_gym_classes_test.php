@@ -192,7 +192,7 @@ function test_gym_classes_widgets_read_the_form()
 		foreach ($nodes as $n) {
 			foreach ($n['props']['_bindings'] ?? array() as $what => $token) {
 				if ($what === 'eo_visible_if' || in_array($token, $system, true)) continue;
-				pg_assert_true(isset($fields[$token]), "$key reads $token, a field of its form");
+				pg_assert_true(isset($fields[preg_replace('/__file_name$/', '', $token)]), "$key reads $token, a field of its form");
 				$read++;
 			}
 		}

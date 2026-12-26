@@ -8,14 +8,14 @@ module: order_view
 - The status column of `view_order.php` (`col-12 lg:col-4 2xl:col-3 order-2`) holds three cards, each a `.pg-kv` of the rows that hold a value (`pg_order_view_kv()`, '' for an empty value).
 - Customer: the contact's picture, name (a link when `pg_can_open_contact()`) and "Contact · N orders"; rows Email with a copy button, Phone, Fax, User, the member id, Opt-In, IP Address. With no contact: "No contact".
 - Billing Information: the address block with a copy button in the title (no button with no address), then the tax number (VKN / TCKN on a Turkish store), Tax Office, EU VAT ID with the VIES note, Tax-Exempt only when yes, PO Number, Salutation, Custom Field #1 and #2. No address, no row: a grey "No billing address" (#11204).
-- Order Information: Type, Order Date, the cancellation reason, Special Offer Code, Reference Code with a copy button, Currency; the Paraşüt status rows as a second list; then "Source" under a hairline: Tracking Code, Referring URL, Referral Source, and the UTM rows as a second list.
+- Order Information: Type, Order Date, the cancellation reason, Special Offer Code, Applied Offers, Reference Code with a copy button, Currency; the Paraşüt status rows as a second list; then "Source" under a hairline: Tracking Code, Referring URL, Referral Source, and the UTM rows as a second list.
 - The number and status rows are the head's (`order-screen-head.md`).
 
 ## Why does the status column no longer stick?
-- Three cards are taller than a laptop's window, so a sticking column hid its own end; the comment in the markup says so. The save bar still sticks.
+- Three cards are taller than a laptop's window, so a sticking column hid its own end. The save bar still sticks.
 
 ## How is an address drawn?
-- `pg_order_view_address_lines($address)` (pure) gives the postal lines as plain text: "name · company", address 1, address 2, "city, state postcode, country"; an empty part and an empty line are left out, the country named by `pg_order_view_country()`.
+- `pg_order_view_address_lines($address)` gives the postal lines as plain text (`address-in-country-order.md`), as "name · company", address 1, address 2, "city, state postcode, country" or in the country's order; the country named by `pg_order_view_country()`.
 - `pg_order_view_address_block($address, $id)` escapes them into `<address class="pg-address">`, the name line in `.pg-address-name`. The copy button copies the lines joined by a newline.
 - `pg_order_view_billing_address($order)` reads the `billing_*` columns into the keys of a `ship_tos` row, so OS3's shipment card can use the same block.
 - Under the block, grey lines with an icon (`.pg-address-same`): "Same as the shipping address", "Address verified" (only when verified); the postcode and district warnings stay. The billing card no longer names City and State (İlçe / İl): a postal address has no labels.

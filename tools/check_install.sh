@@ -12,12 +12,28 @@
 # installation is run twice: the second run is a reinstallation into the same
 # database, over the tables of the first.
 #
+# Then a backup of that site, with older character sets, is restored through the
+# same screen. After every run each column must have the character set and
+# comparison an upgraded site has (tools/check_exact_columns.php).
+#
+# The reinstallation loads another starter site (tests/fixtures/turkish_default)
+# and a third run a new site from the baseline (includes/install/baseline.sql):
+# the tables of all three must have one shape, or a site that went through the
+# upgrades differs from a new one.
+#
+# Before that restore the site is made one that was installed before the
+# installer kept the columns' character sets, and upgraded from the version
+# before the newest, twice: every table must be as it was.
+#
 # With PANEL_SMOKE=1 it then signs in to the panel and opens the dashboard and
 # every screen of the main menu once, and fails on a fatal error
 # (panel_smoke() below, tools/panel_smoke.php).
 #
+# With DESIGN_DATABASE set to a second, empty database of the same user it also
+# installs a new site with a design template there (design_install() below).
+#
 # CI runs it once per database server (.github/workflows/install-check.yml),
-# the panel smoke on one of them.
+# the panel smoke and the design template on one of them each.
 # Locally: start a server, create an empty database and a user for it, then
 #
 #   PANEL_SMOKE=1 DB_HOST=127.0.0.1 DB_USERNAME=pinegrap DB_PASSWORD=pinegrap \
@@ -77,9 +93,24 @@ echo "Database server: $SERVER_VERSION"
 echo "Starter site:    $STARTER"
 echo "Expected:        $EXPECTED"
 
+# The first value a query gives on the database being installed, '' when it fails.
+db_answer() {
+	php -r 'mysqli_report(MYSQLI_REPORT_OFF); $c = @mysqli_connect($argv[1], $argv[2], $argv[3], $argv[4]); $r = $c ? @mysqli_query($c, $argv[5]) : false; $row = $r ? mysqli_fetch_row($r) : null; echo $row ? $row[0] : "";' "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DATABASE" "$1"
+}
+
+# Runs a statement on that database; fails when it does.
+db_run() {
+	php -r 'mysqli_report(MYSQLI_REPORT_OFF); $c = @mysqli_connect($argv[1], $argv[2], $argv[3], $argv[4]); exit(($c && @mysqli_query($c, $argv[5])) ? 0 : 1);' "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DATABASE" "$1"
+}
+
 token_from() {
 	grep -oE 'name="token" value="[^"]+"' "$1" | head -1 | sed -E 's/.*value="([^"]+)".*/\1/' || true
 }
+
+# What design_install() posts beside the fields of every installation, and the
+# database it installs into.
+EXTRA=()
+DATABASE="$DB_DATABASE"
 
 # One installation: the form is posted, and as long as the answer asks for the next step of
 # loading the starter site it is posted again with the id of that load.
@@ -88,11 +119,13 @@ install_once() {
 	local cookies="$WORK/cookies_$label.txt"
 	local answer="$WORK/answer_$label.html"
 	local form="$WORK/form_$label.html"
-	local token restore_id
+	local token restore_id restore_accept
 
 	# The installer only runs against a config file without connection details; the
 	# second run replaces the first one's tables, as a reinstallation does.
-	printf '<?php ?>' > "$WEB_ROOT/data/config.php"
+	if [ "$label" != "design" ]; then
+		printf '<?php ?>' > "$WEB_ROOT/data/config.php"
+	fi
 	rm -f "$WEB_ROOT/data/temp/upgrade_last.json" "$WEB_ROOT/data/temp/upgrade_running.json"
 
 	curl -fsS -c "$cookies" "$BASE_URL/pinegrap/install/" > "$form"
@@ -105,6 +138,7 @@ install_once() {
 	fi
 
 	restore_id=""
+	restore_accept=""
 
 	for _ in $(seq 1 100); do
 		curl -sS -m 1800 -b "$cookies" -c "$cookies" \
@@ -115,7 +149,7 @@ install_once() {
 			-d "db_host=$DB_HOST" \
 			-d "db_username=$DB_USERNAME" \
 			-d "db_password=$DB_PASSWORD" \
-			-d "db_database=$DB_DATABASE" \
+			-d "db_database=$DATABASE" \
 			-d "admin_username=admin" \
 			-d "admin_password=Check-Install-2026" \
 			-d "admin_confirm_password=Check-Install-2026" \
@@ -126,9 +160,18 @@ install_once() {
 			-d "send_email=false" \
 			-d "reinstall_software=1" \
 			${restore_id:+-d "restore_id=$restore_id"} \
+			${restore_accept:+-d "restore_accept=$restore_accept"} \
+			"${EXTRA[@]}" \
 			"$BASE_URL/pinegrap/install/" > "$answer"
 
 		restore_id="$(grep -oE 'pg_install_stream_continue\("[^"]+"\)' "$answer" | head -1 | sed -E 's/.*\("([^"]+)"\).*/\1/' || true)"
+
+		# The Turkish starter of the tests holds only the text parts of its files, so the
+		# screen asks before it goes on; any other run that is asked fails.
+		if [ -z "$restore_id" ] && [ -z "$restore_accept" ] && [ "$label" = "reinstall" ]; then
+			restore_accept="$(grep 'id="pg_restore_question"' "$answer" | grep -oE "restore_accept[^>]*" | grep -oE '[a-f0-9]{16}' | head -1 || true)"
+			restore_id="$restore_accept"
+		fi
 
 		if [ -z "$restore_id" ]; then
 			break
@@ -147,7 +190,7 @@ install_once() {
 	grep -oE 'pg_install_stream_step\([^;]*' "$answer" | sed -E 's/^pg_install_stream_step\(//' > "$WORK/steps_$label.txt" || true
 
 	local version
-	version="$(php -r 'mysqli_report(MYSQLI_REPORT_OFF); $c = @mysqli_connect($argv[1], $argv[2], $argv[3], $argv[4]); $r = $c ? @mysqli_query($c, "SELECT version FROM config") : false; $row = $r ? mysqli_fetch_row($r) : null; echo $row ? $row[0] : "";' "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DB_DATABASE")"
+	version="$(db_answer "SELECT version FROM config")"
 
 	if grep -q '"error", [0-9]*)$' "$WORK/steps_$label.txt" || [ "$version" != "$EXPECTED" ] || ! grep -q 'The installation is complete' "$WORK/steps_$label.txt"; then
 		echo "FAIL ($label): the database is at '${version:-nothing}', expected $EXPECTED." >&2
@@ -166,13 +209,163 @@ install_once() {
 	# installer wrote but PHP cannot parse (a password with a quote in it) would still pass.
 	# The site only works when the file runs and names the database it was given.
 	if ! php -r 'include $argv[1]; exit(((DB_HOST === $argv[2]) && (DB_USERNAME === $argv[3]) && (DB_PASSWORD === $argv[4]) && (DB_DATABASE === $argv[5])) ? 0 : 1);' \
-		"$WEB_ROOT/data/config.php" "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DB_DATABASE" > /dev/null 2>&1; then
+		"$WEB_ROOT/data/config.php" "$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DATABASE" > /dev/null 2>&1; then
 		echo "FAIL ($label): data/config.php does not run, or does not hold the database it was given." >&2
 		php -l "$WEB_ROOT/data/config.php" >&2 || true
 		return 1
 	fi
 
-	echo "OK ($label): $(wc -l < "$WORK/steps_$label.txt") steps, the database is at $version."
+	if ! php "$ROOT/tools/check_exact_columns.php" check > "$WORK/columns_$label.txt" 2>&1; then
+		echo "FAIL ($label): columns without their character set or comparison:" >&2
+		head -20 "$WORK/columns_$label.txt" >&2
+		return 1
+	fi
+
+	echo "OK ($label): $(wc -l < "$WORK/steps_$label.txt") steps, the database is at $version. $(tail -1 "$WORK/columns_$label.txt")"
+}
+
+# The tables have the shape the first installation left.
+same_shape() {
+	if ! php "$ROOT/tools/check_exact_columns.php" same-shape "$WORK/first_shape.json" > "$WORK/same_$1.txt" 2>&1; then
+		echo "FAIL ($1): the tables differ from those of the first installation:" >&2
+		head -20 "$WORK/same_$1.txt" >&2
+		return 1
+	fi
+
+	echo "OK ($1): $(tail -1 "$WORK/same_$1.txt")"
+}
+
+# The starter sites and the baseline end in one shape.
+installs_have_one_shape() {
+	local folder="turkish_default"
+	local made=""
+
+	php "$ROOT/tools/check_exact_columns.php" shape "$WORK/first_shape.json" > /dev/null
+
+	if [ ! -d "$WEB_ROOT/data/backups/$folder" ]; then
+		cp -r "$ROOT/tests/fixtures/$folder" "$WEB_ROOT/data/backups/$folder"
+		made=1
+	fi
+
+	STARTER="$folder" install_once reinstall || return 1
+
+	if [ -n "$made" ]; then
+		rm -rf "${WEB_ROOT:?}/data/backups/$folder"
+	fi
+
+	same_shape reinstall || return 1
+
+	EXTRA=(-d "design_template=later")
+	install_once baseline || return 1
+	EXTRA=()
+	same_shape baseline
+}
+
+# A site installed earlier, upgraded by the command line; the second upgrade
+# finds everything in place.
+upgrade_earlier_site() {
+	local shape="$WORK/shape.json"
+	local run
+
+	for run in first second; do
+		if [ "$run" = "first" ]; then
+			php "$ROOT/tools/check_exact_columns.php" earlier-site "$shape" > "$WORK/earlier.txt" 2>&1 || { echo "FAIL (upgrade): the earlier site was not made." >&2; tail -5 "$WORK/earlier.txt" >&2; return 1; }
+		else
+			db_run "UPDATE config SET version = '$(sed -nE 's/.* at ([0-9.]+)\.$/\1/p' "$WORK/earlier.txt")'"
+		fi
+
+		(cd "$WEB_ROOT/install" && php index.php automated_upgrade) > "$WORK/upgrade_$run.txt" 2>&1 || true
+
+		if [ "$(db_answer "SELECT version FROM config")" != "$EXPECTED" ]; then
+			echo "FAIL (upgrade, $run): the database is not at $EXPECTED." >&2
+			tail -5 "$WORK/upgrade_$run.txt" >&2
+			return 1
+		fi
+
+		if ! php "$ROOT/tools/check_exact_columns.php" updated "$shape" > "$WORK/updated_$run.txt" 2>&1; then
+			echo "FAIL (upgrade, $run): the tables are not as on a new site:" >&2
+			head -20 "$WORK/updated_$run.txt" >&2
+			return 1
+		fi
+
+		echo "OK (upgrade, $run): $(tail -1 "$WORK/updated_$run.txt")"
+	done
+
+	db_run "DELETE FROM page_click_daily WHERE id = 'check'"
+	db_run "DELETE FROM iyzipay_3ds_state WHERE conversation_id = 'check-dated'"
+}
+
+# A backup whose columns have older character sets, restored over the site.
+restore_old_backup() {
+	local folder="check_install_old"
+
+	if ! php "$ROOT/tools/check_exact_columns.php" old-backup "$folder" > "$WORK/backup.txt" 2>&1; then
+		echo "FAIL (restore): the backup was not written." >&2
+		tail -5 "$WORK/backup.txt" >&2
+		return 1
+	fi
+
+	STARTER="$folder" install_once restore || return 1
+	rm -rf "${WEB_ROOT:?}/data/backups/$folder"
+}
+
+# A new site with the Online Store template, for a shop in Australia, while
+# data/config.php already names the database and the database is still empty:
+# the template is read before the first table is there. The browser builds the
+# layouts of the template's widgets; here each is a root with one text, of the
+# kinds the installation screen lists. The second request then writes the
+# design, and the site must speak its country's tax word and calling code.
+design_install() {
+	local starters key design
+	DATABASE="$DESIGN_DATABASE"
+
+	if [ "$(db_answer "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE()")" != "0" ]; then
+		echo "FAIL (design): the database $DESIGN_DATABASE is not empty, or cannot be read." >&2
+		return 1
+	fi
+
+	php -r 'echo "<?php\n"; foreach (array("DB_HOST", "DB_USERNAME", "DB_PASSWORD", "DB_DATABASE") as $i => $name) { echo "define(" . var_export($name, true) . ", " . var_export($argv[$i + 1], true) . ");\n"; }' \
+		"$DB_HOST" "$DB_USERNAME" "$DB_PASSWORD" "$DATABASE" > "$WEB_ROOT/data/config.php"
+
+	# The built-in server's opcache keeps the last config.php for two seconds.
+	sleep 3
+
+	curl -fsS "$BASE_URL/pinegrap/install/" > "$WORK/design_form.html"
+	starters="$(php -r '
+		$html = (string) file_get_contents($argv[1]);
+		$card = preg_match("/<[^>]*data-design=\"pinegrap-store\"[^>]*>/", $html, $m) ? $m[0] : "";
+		$kinds = preg_match("/data-kinds=\"([^\"]*)\"/", $card, $m) ? json_decode(html_entity_decode($m[1], ENT_QUOTES), true) : null;
+		$trees = array();
+		foreach ((array) $kinds as $kind) {
+			$trees[$kind] = array("id" => "root", "type" => "root", "props" => new stdClass(), "children" => array(
+				array("id" => "n1", "type" => "semantic", "props" => array("tag" => "p", "text" => "VAT"), "children" => array())));
+		}
+		echo $trees ? json_encode($trees) : "";' "$WORK/design_form.html")"
+
+	if [ -z "$starters" ]; then
+		echo "FAIL (design): the installation screen lists no Online Store template with its widgets." >&2
+		return 1
+	fi
+
+	EXTRA=(-d "design_template=pinegrap-store" --data-urlencode "design_template_starters=$starters" -d "install_country=AU")
+	install_once design || return 1
+
+	key="$(grep -oE 'data-key=[\\]*"[a-f0-9]{32}' "$WORK/answer_design.html" | head -1 | grep -oE '[a-f0-9]{32}$' || true)"
+	design="$(curl -sS -m 300 -d "key=$key" "$BASE_URL/pinegrap/install/?install_action=design_template")"
+
+	if ! printf '%s' "$design" | grep -q '"ok":true'; then
+		echo "FAIL (design): the design template was not written: $(printf '%s' "$design" | head -c 500)" >&2
+		return 1
+	fi
+
+	if [ "$(db_answer "SELECT erp_tax_name FROM config")" != "GST" ] \
+		|| ! curl -fsS "$BASE_URL/" -o "$WORK/design_home.html" \
+		|| ! grep -q 'tel:+61' "$WORK/design_home.html"; then
+		echo "FAIL (design): the shop has no tax word or calling code of its country, or its home page does not open." >&2
+		return 1
+	fi
+
+	echo "OK (design): $(db_answer "SELECT COUNT(*) FROM page") pages from the Online Store template."
 }
 
 # The size of a file in bytes, 0 when it is not there.
@@ -253,10 +446,16 @@ panel_smoke() {
 }
 
 install_once install
-install_once reinstall
+installs_have_one_shape
+upgrade_earlier_site
+restore_old_backup
 
 # One database server of the CI matrix runs it (PANEL_SMOKE=1): the others
 # would repeat the same PHP.
 if [ "${PANEL_SMOKE:-}" = "1" ]; then
 	panel_smoke
+fi
+
+if [ -n "${DESIGN_DATABASE:-}" ]; then
+	design_install
 fi

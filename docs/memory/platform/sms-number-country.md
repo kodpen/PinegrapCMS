@@ -22,7 +22,7 @@ module: sms
 - İYS: Turkish numbers only. Pushed is a number read by its own country (`pg_iys_push_row_read()`); a pulled change goes to every contact whose text is the Turkish number.
 
 ## What happens to a number that cannot be read in a campaign?
-- The SMS campaign screen says how many contacts have one and names the first twenty with a link (`pg_sms_campaign_unreadable_html()`; names only of contacts the person may open), before sending and beside the Result; the activity log's line of the queued campaign has the count. No column keeps it: the screen reads the contacts as they are now.
+- The SMS campaign screen says how many contacts have one and names the first twenty with a link (`pg_sms_campaign_unreadable_html()`; names only of contacts the person may open), before sending and beside the Result; the activity log's line of the queued campaign has the count. No column keeps it: the screen reads the contacts as they are now. The API says the count: [[api-sms-campaign-write]].
 
 ## What must a caller never do?
 - Pass digits kept as E.164 (`waiting_tickets.phone`, `sms_outbox.recipient`, `customer_phone`) without `pg_sms_dial()`: bare, they get the site's code in front of their own.

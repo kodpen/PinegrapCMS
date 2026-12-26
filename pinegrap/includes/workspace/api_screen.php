@@ -26,8 +26,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
-
 /**
  * The routes, merged into ws_api_routes().
  *
@@ -90,6 +88,8 @@ function ws_api_screen_schema()
 // What POST /workspace/screen/fill returns.
 function ws_api_screen_fill_schema()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_fill_claude.php');
+
     return array('look' => 'string', 'state' => 'string', 'repeated' => 'boolean', 'note' => 'string') + ws_claude_fill_schema();
 }
 
@@ -117,6 +117,7 @@ function ws_api_screen_caller()
 function ws_api_screen_get($params)
 {
     $caller = ws_api_screen_caller();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_outside.php');
     $last = ws_ai_outside_last($caller['user_id'], $caller['device_id']);
     $look = ws_ai_outside_look($caller['user_id'], $caller['device_id'], $caller['app']);
     $form = $look['seen'] ? ws_ai_fill_look_of($look['id']) : null;
@@ -139,6 +140,7 @@ function ws_api_screen_fill($params)
 {
     $caller = ws_api_screen_caller();
     $rehearse = function_exists('api_dry_run_requested') && api_dry_run_requested();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_outside.php');
     $sent = ws_ai_outside_fill($caller['user_id'], $caller['device_id'], (string) $params['look'], $params['fields'], $rehearse);
 
     if ($sent['code'] === 'unknown') {

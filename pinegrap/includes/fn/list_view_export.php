@@ -679,7 +679,7 @@ function pg_list_view_export_printed(array $source, array $rows)
     // Used once.
     unset($_SESSION['software']['list_view_export']);
 
-    @set_time_limit(0);
+    pg_time_limit(0);
 
     $columns = pg_list_view_export_columns($source['columns'], $kept['columns'] ?? array());
     $kept_rows = pg_list_view_export_rows_by_ids($rows, $kept['ids']);

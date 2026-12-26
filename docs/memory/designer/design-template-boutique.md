@@ -9,7 +9,7 @@ description: Boutique template: gift cards in the shop and Google reviews (1.3.0
 - `features`: `forms`, `commerce`; Publish switches on those that are off ([[design-template-features]]).
 
 ## Why do the gift cards carry the catalog's shared Details lines?
-- `_pg_tpl_catalog()` writes one `details` list for every product of a catalog, so the cards also say "Gift-wrapped for free" and "Returns within 30 days". A per-product list would change the shared function, outside a template step; the operator edits the card's Details tab.
+- `_pg_tpl_catalog()` writes one `details` list for every product of a catalog, so the cards also say "Gift-wrapped for free" and "Easy returns if you change your mind.". A per-product list would change the shared function, outside a template step; the operator edits the card's Details tab.
 
 ## Where are the Google reviews?
 - Home page, between Eyewear & Watches and From the Journal (kept in 1.4.0): a wrapper `div` named "Google Reviews" holding only the `google_reviews` widget, whose own tree is the whole section (heading "Reviews on Google", rating, cards, Google's attribution) under `has_reviews`.

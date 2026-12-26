@@ -327,6 +327,10 @@ function erp_audit_event_text($row)
         return lang('Quote changed');
     }
 
+    if (($event === 'erp.quote.rejected') && ((json_decode((string) ($row['detail'] ?? ''), true)['answered_by'] ?? '') === 'customer')) {
+        return lang('Quote declined by the customer');
+    }
+
     $texts = array(
         'erp.invoice.created' => lang('Invoice issued'),
         'erp.invoice.paid' => lang('Invoice paid in full'),
@@ -337,6 +341,7 @@ function erp_audit_event_text($row)
         'erp.edoc.received' => lang('E-document received'),
         'erp.account.created' => lang('Account opened'),
         'erp.account.erased' => lang('Personal data erased'),
+        'erp.account.address_told' => lang('Named in the overdue digest: its contact has another e-mail address'),
         'erp.waybill.created' => lang('Delivery note issued'),
         'erp.waybill.cancelled' => lang('Delivery note cancelled'),
         'erp.expense.created' => lang('Expense recorded'),
@@ -349,6 +354,7 @@ function erp_audit_event_text($row)
         'erp.quote.reopened' => lang('Quote opened again'),
         'erp.quote.invoiced' => lang('Quote turned into an invoice draft'),
         'erp.quote.signed' => lang('Quote signed'),
+        'erp.quote.change_requested' => lang('Change of the quote asked for'),
         'erp.purchase_order.created' => lang('Purchase order written'),
         'erp.purchase_order.changed' => lang('Purchase order changed'),
         'erp.purchase_order.sent' => lang('Purchase order sent to the supplier'),
@@ -362,6 +368,23 @@ function erp_audit_event_text($row)
     );
 
     return $texts[$event] ?? $event;
+}
+
+/**
+ * What the customer wrote with a quote's event line, '' for nothing. Pure.
+ *
+ * @param array $row  An erp_audit_log row
+ * @return string
+ */
+function erp_audit_event_note($row)
+{
+    if (strpos((string) $row['event'], 'erp.quote.') !== 0) {
+        return '';
+    }
+
+    $detail = json_decode((string) ($row['detail'] ?? ''), true);
+
+    return is_array($detail) ? (string) ($detail['note'] ?? '') : '';
 }
 
 /**
@@ -624,7 +647,7 @@ function erp_audit_csv($filters)
     };
 
     // A trail of many years takes longer than a page may.
-    @set_time_limit(0);
+    pg_time_limit(0);
 
     // Text a customer or user typed (an account title from a web order's
     // billing name, a log line) is guarded against formula injection;
@@ -1042,7 +1065,8 @@ function erp_audit_erase_account_sentence($line, array $titles, $name, array $se
  * @param string[] $emails  the person's addresses, in lower case
  * @param string[] $shared  those of them another living record has
  * @return array  changes: line id => column => new value; left: how many
- *                lines keep a shared address
+ *                lines keep a shared address; titles: those the accounts have
+ *                and had
  */
 function erp_audit_erase_changes(array $account_ids, array $fields, $name, $token, array $emails = array(), array $shared = array())
 {
@@ -1053,7 +1077,7 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
 
         return array('changes' => array_map(function ($line) {
             return array('description' => $line);
-        }, $mails['lines']), 'left' => $mails['left']);
+        }, $mails['lines']), 'left' => $mails['left'], 'titles' => array());
     }
 
     $in = implode(', ', $account_ids);
@@ -1148,7 +1172,7 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
     }
 
     if (!$only) {
-        return array('changes' => $changes, 'left' => $mails['left']);
+        return array('changes' => $changes, 'left' => $mails['left'], 'titles' => $titles);
     }
 
     // The log lines of the other requests.
@@ -1173,7 +1197,7 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
         $changes[$id] = array('description' => $line);
     }
 
-    return array('changes' => $changes, 'left' => $mails['left']);
+    return array('changes' => $changes, 'left' => $mails['left'], 'titles' => $titles);
 }
 
 /**

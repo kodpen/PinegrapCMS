@@ -102,7 +102,7 @@ function test_search_chips_role3_folder_editor()
 
 function test_search_chips_role3_rights_open_their_screens()
 {
-	pg_assert_same(array('ecommerce', 'shipping', 'help'), panel_search_chips_on(panel_search_chips_rights(3, array('manage_ecommerce' => true))), 'commerce right');
+	pg_assert_same(array('ecommerce', 'orders', 'shipping', 'help'), panel_search_chips_on(panel_search_chips_rights(3, array('manage_ecommerce' => true))), 'commerce right');
 	$cases = array(
 		'visitors'      => array('manage_visitors' => true),
 		'order_reports' => array('manage_ecommerce_reports' => true),

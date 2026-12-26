@@ -191,7 +191,7 @@ function test_base_move_in_flight_renewals_wait_for_the_profiles()
 {
 	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/recurring_payment_job.php');
 
-	pg_assert_same(1, preg_match("/if \\(pg_base_move_settle\\('recurring_commission_profiles'\\)\\) \\{\\s+pg_subscription_renewals_run\\(time\\(\\)\\);\\s+\\}/", $job));
+	pg_assert_same(1, preg_match("/if \\(pg_base_move_settle\\('recurring_commission_profiles'\\)\\) \\{\\s+(?:\\\$renewals = )?pg_subscription_renewals_run\\(time\\(\\)\\);\\s+\\}/", $job));
 
 	$body = base_move_in_flight_test_body('/includes/fn/subscription_renewal.php', 'pg_subscription_renewal_commission_write');
 	$settled = strpos($body, "pg_base_move_settle('recurring_commission_profiles', null, true);");

@@ -7,7 +7,7 @@ description: Decisions made, product part 325 (2026-12-23/24), architect: an ord
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-324.md`.
 
 ## When do an order's pills and filters say Shipped or Delivered? (architect, 2026-12-23, #19046)
-- By facts only. An address is Shipped when it has a parcel or every line's shipped quantity is full, Partially shipped when one is above zero, Delivered when every parcel of it is delivered and no quantity is left to ship.
+- By facts only. An address is Shipped when every line's shipped quantity is full, or it has a parcel and no line holds a figure below its quantity; Partially shipped when a figure is above zero and below (`decisions-made-product-398.md`); Delivered when every parcel is delivered and nothing is left to ship.
 - `ship_tos.ship_date` and `delivery_date` are the checkout's estimates and make nothing by themselves (#3454, #3574, `decisions-made-product-299.md`). Before, a new order read "Delivered" on its estimated day with nothing sent.
 - One rule for the order screen's pills, the quick filters, the main menu count and the shipping report. An order where staff typed only a date reads "To ship", as the dashboard has it.
 - Left open: an address with no parcel cannot read Delivered; a job of its own.

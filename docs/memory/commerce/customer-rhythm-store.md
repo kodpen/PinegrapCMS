@@ -18,12 +18,13 @@ module: customer_rhythm_pass
 
 ## When does a stage move?
 - `pg_customer_rhythm_pass_row()`: a move is an existing row whose stage changed; `stage_before` and `stage_at` keep it. A new row, or a row going from no stage to one, is not a move.
-- H7: between orders, if yesterday's stage worked out under today's curve already equals today's, the curve alone changed it: the new stage is written the same night with no move and no event; `stage_before` and `stage_at` keep the last told move. Tested, also the next night. Before (#16219), the stored stage was kept, so a customer held in Slipping away by a curve change never reached Lost.
+- H7: between orders, if yesterday's stage worked out under today's curve already equals today's, the curve alone changed it: the new stage is written the same night with no move and no event; `stage_before` and `stage_at` keep the last told move. Before (#16219), the stored stage was kept, so a customer held in Slipping away by a curve change never reached Lost.
 - H7 holds only while the last order is the stored one: when it was refunded or cancelled since, the customer is judged from the order before it and the move is real. Before, a Regular customer whose last order was refunded stayed Regular for weeks of silence.
+- Closed periods: no move, stages counted anew (`shop-closed-periods.md`).
 - The pass file announces nothing itself (tested): each written batch goes to `pg_customer_rhythm_tell()` (`customer-rhythm-events.md`).
 
 ## What do export and erase do?
 - `pg_privacy_customer_keys()` gives a person's keys from their addresses and contacts. Export section `customer_rhythm` (after `stock_notify`); erase deletes the rows by key or `contact_id`; contact merge moves `contact_id`. Inventory line: retention `orders`.
 
 ## What did the timing give? (2026-11-20, sandbox MariaDB, PHP 8.3)
-- 200,090 orders (400,355 lines, 500 products), 53,597 customers: whole pass 4.8 to 6.5 s in one run, peak about 49 MB above loading; state file 11 MB; summary 14 KB. Run in 1-second budgets: 5 to 7 runs, same rows.
+- 200,090 orders (400,355 lines, 500 products), 53,597 customers: whole pass 4.8 to 6.5 s in one run, peak about 49 MB above loading; state file 11 MB; summary 14 KB.

@@ -20,3 +20,6 @@ description: db_q($sql, $params) and its binder pg_db_bind(): how each ? is fill
 - New code that would call `mysqli_query()` with values uses `db_q()`. Old code switches when a file is touched for another reason; whole-file conversions go hottest first. An unbuffered read (`MYSQLI_USE_RESULT`) stays raw: `db_q()` does not take the flag.
 - Converted files, what each kept raw and the test that guards it: `db-q-converted-files.md`.
 - `get_file.php` keeps its own db copies and does not get `db_q()` (`core/get-file-shared-code.md`, `tools/check_copies.php`).
+
+## When is it `db_q_rows()`?
+- `db_q_rows($sql, $params)` binds the same way and gives the rows as `db_items()` does; a failure ends the request. A read an order page repeats uses it: only a helper's answer is kept while the page draws (`commerce/order-pages-query-count.md`).

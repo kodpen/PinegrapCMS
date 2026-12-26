@@ -327,7 +327,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('How do I book?'), lang('Open Book Now, choose the service, a stylist if you like, the day and a time of day, and send the form. We confirm the hour by e-mail.'), lang('book, appointment, reservation, online booking'), 'sl-help-faq'),
                             $faq(22, lang('How do I know my booking is confirmed?'), lang('We send you an e-mail, and the status on your booking\'s page changes to Confirmed. My Appointments lists every booking with its status.'), lang('confirmation, confirmed, status'), 'sl-help-faq'),
-                            $faq(23, lang('How do I cancel or move a booking?'), lang('Open the booking from My Appointments and write to us under it, or call us, at least a day ahead if you can.'), lang('cancel, change, reschedule'), 'sl-help-faq'),
+                            $faq(23, lang('How do I cancel or move a booking?'), lang('Open the booking from My Appointments and write to us under it, or call us, at least a day ahead if you can.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('cancel, change, reschedule'), 'sl-help-faq'),
                             $faq(24, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'sl-help-faq'),
                         ), array('id' => 'sl-help-faq')),
                     ), '', '9'),
@@ -771,6 +771,10 @@ $standard_widgets = array(
                                     $icon('bi-person-circle', 'fs-5 text-primary'),
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
+                                )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
                                 )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, I would like a gift voucher for a Pamper Day for my sister.')), $bind('message'))),

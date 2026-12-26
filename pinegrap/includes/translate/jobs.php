@@ -33,7 +33,8 @@ define('PG_TR_JOB_STALE', 86400);
  * form (a record save, pg_tr_records_saved()); 'file:9' the texts of one
  * Design Canvas picture (pg_picture_tr_texts_jobs()); 'product:5',
  * 'product_group:3', 'offer:2', 'form:14', 'booking_service:4',
- * 'shipping_method:6', 'contact_group:8' and 'calendar_event:7' one item,
+ * 'shipping_method:6', 'contact_group:8', 'campaign_profile:9' and
+ * 'calendar_event:7' one item,
  * 'menu:12' the names of one menu, opened by its save
  * (pg_tr_owner_auto_saved()).
  *
@@ -477,7 +478,7 @@ function pg_tr_job_run_server($job_id, $budget = 20)
     // A model call may take most of a minute on its own; the budget is
     // checked between batches, not inside one.
     if (function_exists('set_time_limit')) {
-        @set_time_limit(max(60, (int) $budget) + 90);
+        pg_time_limit(max(60, (int) $budget) + 90);
     }
 
     $started = microtime(true);
@@ -739,7 +740,7 @@ function pg_tr_update($language, $scope, $user_id = 0, $engine = '', $from = -1)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     $extracted = ($from >= 0) ? pg_tr_scope_extract($scope, microtime(true) + 20, $from) : pg_tr_scope_extract($scope);
@@ -1122,7 +1123,9 @@ function pg_tr_csv_row_untouched($mark, $language, $translation)
  * with no cell filled in are skipped. A refused row is counted as rejected
  * and named in 'problems' with its file line and reason. A file without the
  * hash or translation column writes nothing and says so in 'error', as does
- * one whose copy does not fit the temporary folder.
+ * one whose copy does not fit the temporary folder and one that cannot be in
+ * the character set $encoding, picked on the form ('' for none); 'read' says
+ * what the file was read as (pg_csv_read_state()).
  * Imported texts are written as reviewed unless $as_machine says otherwise.
  * A row whose translation is the one already stored is counted as unchanged
  * and not written: the export lists every text, so a file sent back after a
@@ -1133,17 +1136,17 @@ function pg_tr_csv_row_untouched($mark, $language, $translation)
  * correction stays.
  *
  * @return array('written' => int, 'unchanged' => int, 'skipped' => int, 'stale' => int,
- *               'rejected' => int, 'problems' => array of string, 'error' => string)
+ *               'rejected' => int, 'problems' => array of string, 'error' => string, 'read' => array)
  */
-function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
+function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false, $encoding = '')
 {
-    $summary = array('written' => 0, 'unchanged' => 0, 'skipped' => 0, 'stale' => 0, 'rejected' => 0, 'problems' => array(), 'error' => '');
+    $summary = array('written' => 0, 'unchanged' => 0, 'skipped' => 0, 'stale' => 0, 'rejected' => 0, 'problems' => array(), 'error' => '', 'read' => null);
     $missing_columns = lang('The file has no hash and translation columns. Import a file the Export CSV button wrote.');
     $delimiter = ';';
-    $handle = pg_tr_csv_import_open($csv, $delimiter);
+    $handle = pg_tr_csv_import_open($csv, $delimiter, $encoding, $summary['read']);
 
     if (!$handle) {
-        $summary['error'] = pg_csv_open_message('write');
+        $summary['error'] = pg_csv_open_message($summary['read']['error'], $summary['read']);
         return $summary;
     }
 
@@ -1231,7 +1234,7 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
  * "Unicode Text") is converted to UTF-8 first. The byte order mark is
  * stepped over, a file whose first line break is a lone CR has its CRs read
  * as line breaks, and
- * a line that is not UTF-8 is read as Windows-1254 (pg_csv_utf8_handle()),
+ * a file that is not UTF-8 in its country's code page (pg_csv_utf8_handle()),
  * as the other importers read a file Excel saved. Before, such a file wrote
  * each Turkish translation cut at its first letter outside ASCII, and a tab
  * or CR file was refused as having no hash column.
@@ -1241,11 +1244,20 @@ function pg_tr_csv_import($language, $csv, $user_id = 0, $as_machine = false)
  *
  * @param string $csv
  * @param string $delimiter set to the separator
- * @return resource|false false when the copy does not fit
+ * @param string $encoding the character set a person picked, '' for none; a
+ *                         byte order mark wins over it
+ * @param array|null $read set to what was read (pg_csv_read_state())
+ * @return resource|false false when the copy does not fit or the pick is
+ *                        refused, with the reason in $read
  */
-function pg_tr_csv_import_open($csv, &$delimiter)
+function pg_tr_csv_import_open($csv, &$delimiter, $encoding = '', &$read = null)
 {
     $csv = (string) $csv;
+
+    if (pg_csv_picked_set($encoding) === null) {
+        $read = pg_csv_read_state('', 'pick', 'set');
+        return false;
+    }
 
     // Excel's "Unicode Text" is UTF-16 with a byte order mark: it becomes
     // UTF-8 first, since the CR fix below would split its code units.
@@ -1253,10 +1265,12 @@ function pg_tr_csv_import_open($csv, &$delimiter)
 
     if ($utf16 !== '') {
         $csv = (string) mb_convert_encoding(substr($csv, 2), 'UTF-8', $utf16);
+        $encoding = '';
     }
 
     if (substr($csv, 0, 3) === "\xEF\xBB\xBF") {
         $csv = substr($csv, 3);
+        $encoding = '';
     }
 
     $cr = strpos($csv, "\r");
@@ -1270,12 +1284,13 @@ function pg_tr_csv_import_open($csv, &$delimiter)
 
     if (!pg_stream_write_all($handle, $csv)) {
         fclose($handle);
+        $read = pg_csv_read_state('', '', 'write');
         return false;
     }
 
     rewind($handle);
 
-    $handle = pg_csv_utf8_handle($handle);
+    $handle = pg_csv_utf8_handle($handle, $encoding, $read);
 
     if (!$handle) {
         return false;

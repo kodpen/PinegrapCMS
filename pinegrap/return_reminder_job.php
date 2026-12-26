@@ -28,9 +28,10 @@ if (!pg_cron_is_background_run()) {
 
 $result = array('due' => 0, 'overdue' => 0);
 
-// E-commerce switched off is not a failure: the run is recorded so the
-// scheduled-task health indicator stays green, and nothing else happens.
-if (defined('ECOMMERCE') && (ECOMMERCE === true)) {
+// A shop that is switched off still owes the refunds of its returns. With
+// none the run is recorded all the same, so the scheduled-task health
+// indicator stays green, and nothing else happens.
+if (pg_shop_part_open('returns')) {
     $result = pg_return_remind_refunds();
 }
 

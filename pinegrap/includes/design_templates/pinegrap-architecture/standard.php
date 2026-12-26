@@ -280,7 +280,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('Where do I see my project enquiry?'), lang('In My Project Enquiries, once you are signed in with the address you sent it from. Its page shows the status, the day of our call and the messages from your architect.'), lang('enquiry, project, status, proposal, my enquiries'), 'ai-help-faq'),
                             $faq(22, lang('How do I send drawings or photos after my enquiry?'), lang('Open the project enquiry\'s page and attach the file to a message there. Only you and the studio can open it.'), lang('plans, drawings, survey, photos, file, upload'), 'ai-help-faq'),
-                            $faq(23, lang('Where do I see the time of my consultation?'), lang('In My Consultation Requests: the time we propose is written under your request, and you confirm it or ask for another there.'), lang('consultation, meeting, time, appointment'), 'ai-help-faq'),
+                            $faq(23, lang('Where do I see the time of my consultation?'), lang('In My Consultation Requests: the time we propose is written under your request, and you confirm it or ask for another there.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('consultation, meeting, time, appointment'), 'ai-help-faq'),
                             $faq(24, lang('Where do I follow my job application?'), lang('In My Applications, once you are signed in. Its page shows where it stands, and the day of an interview is written there as a message.'), lang('job application, career, interview, status'), 'ai-help-faq'),
                             $faq(25, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'ai-help-faq'),
                         ), array('id' => 'ai-help-faq')),
@@ -654,6 +654,10 @@ $standard_widgets = array(
                                     $icon('bi-person-circle', 'fs-5'),
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
+                                )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
                                 )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, could you send last month\'s invoice again with our new company address?')), $bind('message'))),

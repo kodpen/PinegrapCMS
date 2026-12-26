@@ -220,7 +220,7 @@ foreach ($expenses as $expense) {
 }
 
 if ($output_rows === '') {
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="7" class="text-center fg-secondary py-7">' . lang('No expense in this period.') . '</td></tr>';
+    $output_rows = pg_table_empty_row(7, lang('No expense in this period.'));
 }
 
 // By category: a bar per category, as a share of the period.

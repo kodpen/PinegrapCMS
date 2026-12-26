@@ -22,6 +22,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(dirname(__FILE__)) . '/route_files.php');
+
 // The most entries one batch takes.
 function api_batch_limit() {
 
@@ -399,6 +401,8 @@ function api_batch_run_entry($index, $entry, $routes, $count_hit, $require_scope
 			}
 
 			$values = api_validate_input($route, $checked['query']);
+
+			api_route_load($route);
 
 			call_user_func($route['handler'], $values);
 

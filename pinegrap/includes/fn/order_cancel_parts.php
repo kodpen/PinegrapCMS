@@ -11,6 +11,7 @@
  * what the order still owes as store credit. pg_order_cancel_parts() works
  * the parts out; the order screen's cancel box, the notices after a cancel
  * and the cancellation e-mail all read it, so they name the same figures.
+ * The customer's cancel form takes its card sentence from here too.
  * Every amount is in the order's own currency.
  *
  * @author      Erdal Güral (Kodpen)
@@ -156,6 +157,21 @@ function pg_order_cancel_parts_lines(array $parts, $money, $before)
 }
 
 /**
+ * What the customer is told of the gift card and store credit money a cancel
+ * leaves for staff to give back: the order page before the cancel and the
+ * e-mail after it say the same. Pure but for the translation.
+ *
+ * @param array $parts pg_order_cancel_parts()
+ * @return string plain text, '' when the order owes the cards nothing
+ */
+function pg_order_cancel_cards_text(array $parts)
+{
+    return ($parts['cards'] > 0)
+        ? lang('What was paid by gift card or store credit is returned separately, by hand. Please contact us about it.')
+        : '';
+}
+
+/**
  * The rows of the cancellation e-mail: what was given back before, and what
  * gift cards and store credit paid that is still to go back. '' when there
  * is neither. Pure but for the translation.
@@ -179,8 +195,10 @@ function pg_order_cancel_parts_mail_html(array $parts, $money)
         }
     }
 
-    if ($parts['cards'] > 0) {
-        $html .= '<p style="margin:0 0 12px;">' . h(lang('What was paid by gift card or store credit is returned separately, by hand. Please contact us about it.')) . '</p>';
+    $cards = pg_order_cancel_cards_text($parts);
+
+    if ($cards !== '') {
+        $html .= '<p style="margin:0 0 12px;">' . h($cards) . '</p>';
     }
 
     return $html;

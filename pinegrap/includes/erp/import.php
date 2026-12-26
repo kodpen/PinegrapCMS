@@ -259,57 +259,22 @@ function erp_import_guess_field($header)
 /**
  * The bytes of a file as UTF-8 with Unix line endings.
  *
- * A byte order mark is dropped. Bytes that are not valid UTF-8 are taken to be
- * the Windows Turkish code page, which is what a Turkish Excel writes and a
- * superset of ISO-8859-9; a file in the code page of Japan, China, Korea or
- * Thailand is read as that (pg_csv_country_encoding()). CR-only and CR-LF endings both become LF so
- * fgetcsv() sees one convention.
+ * Read by pg_csv_bytes_utf8(): a byte order mark, the person's pick, UTF-8,
+ * the guess. CR-only and CR-LF endings both become LF so fgetcsv() sees one
+ * convention.
  *
- * @param string $bytes
- * @param string $encoding  Filled with the encoding the bytes were read as
- * @return string
+ * @param string     $bytes
+ * @param string     $encoding Filled with the encoding the bytes were read as
+ * @param string     $picked   The character set picked on the form, '' for none
+ * @param array|null $read     Set to what was read (pg_csv_read_state())
+ * @return string|null  null when the pick is refused, with the reason in $read
  */
-function erp_import_to_utf8($bytes, &$encoding = '')
+function erp_import_to_utf8($bytes, &$encoding = '', $picked = '', &$read = null)
 {
-    $bytes = (string) $bytes;
-    $encoding = 'UTF-8';
+    $text = pg_csv_bytes_utf8($bytes, $picked, $read);
+    $encoding = ($read['source'] === 'mark') ? strtoupper($read['encoding']) : pg_text_encoding_label($read['encoding']);
 
-    if (substr($bytes, 0, 3) === "\xEF\xBB\xBF") {
-        $bytes = substr($bytes, 3);
-    } elseif ((substr($bytes, 0, 2) === "\xFF\xFE") || (substr($bytes, 0, 2) === "\xFE\xFF")) {
-        // Excel's "Unicode Text" is UTF-16 with its mark. Its NUL bytes pass
-        // as UTF-8, so without this every heading came through unmapped.
-        $encoding = (substr($bytes, 0, 2) === "\xFF\xFE") ? 'UTF-16LE' : 'UTF-16BE';
-        $bytes = mb_convert_encoding(substr($bytes, 2), 'UTF-8', $encoding);
-    }
-
-    if (($encoding === 'UTF-8') && !mb_check_encoding($bytes, 'UTF-8')) {
-        $encoding = pg_csv_country_encoding($bytes, function_exists('pg_tr_source_language') ? pg_tr_source_language() : '');
-
-        if ($encoding !== '') {
-            $bytes = pg_csv_country_utf8($bytes, $encoding);
-        } else {
-            $encoding = erp_import_fallback_encoding();
-            $bytes = mb_convert_encoding($bytes, 'UTF-8', $encoding);
-        }
-    }
-
-    return str_replace(array("\r\n", "\r"), "\n", $bytes);
-}
-
-/**
- * The single-byte encoding a file that is not UTF-8 is read as.
- *
- * Windows-1254 where mbstring knows it, ISO-8859-9 otherwise; the two differ
- * only in the 0x80-0x9F range.
- *
- * @return string
- */
-function erp_import_fallback_encoding()
-{
-    $known = array_map('strtolower', mb_list_encodings());
-
-    return in_array('windows-1254', $known, true) ? 'Windows-1254' : 'ISO-8859-9';
+    return ($text === null) ? null : str_replace(array("\r\n", "\r"), "\n", $text);
 }
 
 /**
@@ -710,7 +675,7 @@ function erp_import_normalize_row($cells, $mapping, $defaults, $fields = null)
                 break;
 
             case 'email':
-                $account['email'] = mb_strtolower($value, 'UTF-8');
+                $account['email'] = mb_strtolower(pg_email_one_spelling($value), 'UTF-8');
                 break;
 
             default:
@@ -853,9 +818,9 @@ function erp_import_id_match_usable($account, $stored)
         }
     }
 
-    $row_phone = ltrim((string) preg_replace('/\D+/', '', (string) $account['phone']), '0');
+    $row_phone = erp_import_phone_key($account['phone']);
 
-    return ($row_phone !== '') && ($row_phone === ltrim((string) preg_replace('/\D+/', '', (string) $stored['phone']), '0'));
+    return ($row_phone !== '') && ($row_phone === erp_import_phone_key($stored['phone']));
 }
 
 /**
@@ -890,7 +855,7 @@ function erp_import_restore_numbers($account, $stored, $fields = array('tax_numb
  * else.
  *
  * @param array $account
- * @return array  ['id' => int, 'by' => 'tax_number'|'email'|'title'|'']
+ * @return array  ['id' => int, 'by' => 'tax_number'|'email'|'title'|'titles' (several of the name)|'']
  */
 function erp_import_find_existing($account)
 {
@@ -902,7 +867,7 @@ function erp_import_find_existing($account)
     }
 
     if ($account['email'] !== '') {
-        $rows = db_items("SELECT id, tax_number FROM erp_accounts WHERE LOWER(email) = '" . escape($account['email']) . "' ORDER BY id ASC");
+        $rows = db_items("SELECT id, tax_number FROM erp_accounts WHERE " . pg_email_address_sql('email', $account['email']) . " ORDER BY id ASC");
         foreach ((array) $rows as $row) {
             if (erp_import_email_match_usable($account['tax_number'], (string) $row['tax_number'])) {
                 return array('id' => (int) $row['id'], 'by' => 'email');
@@ -911,13 +876,52 @@ function erp_import_find_existing($account)
     }
 
     if (($account['tax_number'] === '') && ($account['email'] === '') && ($account['title'] !== '')) {
-        $id = (int) db_value("SELECT id FROM erp_accounts WHERE LOWER(title) = LOWER('" . escape($account['title']) . "') ORDER BY id ASC LIMIT 1");
-        if ($id > 0) {
-            return array('id' => $id, 'by' => 'title');
-        }
+        return erp_import_title_pick(
+            (array) db_items("SELECT id, phone FROM erp_accounts WHERE LOWER(title) = LOWER('" . escape($account['title']) . "') ORDER BY id ASC"),
+            (string) $account['phone']
+        );
     }
 
     return array('id' => 0, 'by' => '');
+}
+
+/**
+ * The account a row that carries only a name stands for: the one account of
+ * that name, or the one of several that has the row's phone. The first of two
+ * people of one name was taken, and the other's phone and address were
+ * written on that card. Pure.
+ *
+ * @param array  $rows   The accounts of the name: id, phone
+ * @param string $phone  The row's phone
+ * @return array  ['id' => int, 'by' => 'title'|'titles' (several, none told apart)|'']
+ */
+function erp_import_title_pick(array $rows, $phone)
+{
+    if (count($rows) > 1) {
+        $key = erp_import_phone_key($phone);
+        $same = array_values(array_filter($rows, function ($row) use ($key) {
+            return ($key !== '') && ($key === erp_import_phone_key($row['phone']));
+        }));
+
+        if (count($same) !== 1) {
+            return array('id' => 0, 'by' => 'titles');
+        }
+
+        $rows = $same;
+    }
+
+    return $rows ? array('id' => (int) $rows[0]['id'], 'by' => 'title') : array('id' => 0, 'by' => '');
+}
+
+/**
+ * A phone as the import compares it: its digits, without the first zeros. Pure.
+ *
+ * @param string $phone
+ * @return string  '' for none
+ */
+function erp_import_phone_key($phone)
+{
+    return ltrim((string) preg_replace('/\D+/', '', (string) $phone), '0');
 }
 
 /**
@@ -1032,15 +1036,25 @@ function erp_import_claim_existing($existing_id, $line, &$claimed)
  * @param array $rows      From erp_import_read()
  * @param array $mapping
  * @param array $defaults
- * @return array  One entry per row: line, account, errors, existing_id, match_by, duplicate_of (line or 0)
+ * @param array $marks     What an erasure of personal data marked on the file (pg_import_marks_read())
+ * @return array  One entry per row: line, account, errors, existing_id, match_by, duplicate_of (line or 0), digests (the addresses in any cell), erased
  */
-function erp_import_plan($rows, $mapping, $defaults)
+function erp_import_plan($rows, $mapping, $defaults, $marks = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
     $plan = array();
     $seen = array();
     $claimed = array();
 
     foreach ($rows as $row) {
+        $digests = pg_import_mark_digests($row['cells']);
+
+        // An erased person's row takes no part: no other row repeats it.
+        if (array_intersect($digests, $marks)) {
+            $plan[] = array('line' => (int) $row['line'], 'account' => array(), 'errors' => array(), 'existing_id' => 0, 'match_by' => '', 'duplicate_of' => 0, 'digests' => $digests, 'erased' => true);
+            continue;
+        }
+
         $account = erp_import_normalize_row($row['cells'], $mapping, $defaults);
         $named = ($account['account_id'] > 0) ? erp_account($account['account_id']) : null;
         $by_id = is_array($named) && erp_import_id_match_usable($account, $named);
@@ -1059,6 +1073,11 @@ function erp_import_plan($rows, $mapping, $defaults)
             // account's number is that account, whatever its Account ID.
             if ($by_id && ($existing['by'] !== 'tax_number')) {
                 $existing = array('id' => (int) $named['id'], 'by' => 'id');
+            } elseif ($existing['by'] === 'titles') {
+                $errors[] = lang(array(
+                    'string' => 'More than one account is named “{var:1}”. Put the tax number, the e-mail address or the Account ID on the row to say which one it is.',
+                    'vars' => array($account['title']),
+                ));
             } elseif (is_array($named) && !$by_id && ($existing['id'] === 0)) {
                 $errors[] = lang(array(
                     'string' => 'Account ID {var:1} is “{var:2}” here and nothing else on the row matches it. Skip the Account ID column to add the row as a new account.',
@@ -1089,6 +1108,8 @@ function erp_import_plan($rows, $mapping, $defaults)
             'existing_id' => 0,
             'match_by' => '',
             'duplicate_of' => 0,
+            'digests' => $digests,
+            'erased' => false,
         );
 
         if (empty($errors)) {
@@ -1209,19 +1230,26 @@ function erp_import_changes_nothing($existing, $data)
  * @param array  $plan     From erp_import_plan()
  * @param string $mode     'update' or 'skip' for rows that match an account
  * @param int    $user_id
- * @return array  counts (created, updated, unchanged, skipped, failed) and results (line => ['status' => string, 'reason' => string, 'id' => int])
+ * @param string $mark     The file's mark of erased addresses: their rows are left out
+ * @return array  counts (created, updated, unchanged, skipped, failed), results (line => ['status' => string, 'reason' => string, 'id' => int]) and erased (rows left out)
  */
-function erp_import_run($plan, $mode, $user_id)
+function erp_import_run($plan, $mode, $user_id, $mark = '')
 {
     $counts = array('created' => 0, 'updated' => 0, 'unchanged' => 0, 'skipped' => 0, 'failed' => 0);
     $results = array();
     $update = ($mode === 'update');
+    $erased = 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
 
     $batches = array_chunk($plan, ERP_IMPORT_BATCH_SIZE);
 
     foreach ($batches as $batch) {
         $batch_results = array();
         $failed_message = '';
+        // Held until the batch is on file: an erasure finds its rows whole or
+        // they are not written.
+        $held = ($mark !== '') ? pg_import_mark_hold($mark) : false;
+        $marks = ($mark !== '') ? pg_import_marks_read($mark) : array();
 
         if (!erp_tx_begin()) {
             $failed_message = erp_tx_error();
@@ -1230,6 +1258,11 @@ function erp_import_run($plan, $mode, $user_id)
         if ($failed_message === '') {
             foreach ($batch as $entry) {
                 $line = $entry['line'];
+
+                if (!empty($entry['erased']) || array_intersect($entry['digests'] ?? array(), $marks)) {
+                    $batch_results[$line] = array('status' => 'skipped', 'reason' => pg_import_erased_reason(), 'id' => 0, 'erased' => true);
+                    continue;
+                }
 
                 if (!empty($entry['errors'])) {
                     $batch_results[$line] = array('status' => 'failed', 'reason' => implode(' ', $entry['errors']), 'id' => 0);
@@ -1308,13 +1341,19 @@ function erp_import_run($plan, $mode, $user_id)
             }
         }
 
+        if ($held) {
+            fclose($held);
+        }
+
         foreach ($batch_results as $line => $result) {
             $counts[$result['status']]++;
+            $erased += empty($result['erased']) ? 0 : 1;
+            unset($result['erased']);
             $results[$line] = $result;
         }
     }
 
-    return array('counts' => $counts, 'results' => $results);
+    return array('counts' => $counts, 'results' => $results, 'erased' => $erased);
 }
 
 /**
@@ -1386,6 +1425,7 @@ function erp_import_sweep($max_age = 86400)
     foreach ((array) $files as $file) {
         if (is_file($file) && ((time() - (int) @filemtime($file)) > $max_age)) {
             if (@unlink($file)) {
+                @unlink($file . '.erased');
                 $removed++;
             }
         }

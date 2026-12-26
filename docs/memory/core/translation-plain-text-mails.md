@@ -19,7 +19,7 @@ module: form_mails, order_completion, custom_form
 
 ## Which plain-text mails are not translated?
 - The administrator's e-mail of a form: the site's language on purpose (`pg_staff_lang()`).
-- The form e-mails sent when staff or an application completes a record (`pg_send_custom_form_notifications()`): subject and body as written, no visitor's language is known.
+- The form e-mails sent when staff or an application completes a record (`pg_send_custom_form_notifications()`) and the record names no contact: subject and body as written. With a contact they are drawn in that person's language (`pg_outside_mail_lang()`).
 - A product's plain-text gift card e-mail (`gift_card_email_subject`, `gift_card_email_body`): neither is offered nor drawn, its HTML page is. Open.
 - Reminders, memberships and the other mails the software words itself go through `lang()`.
 

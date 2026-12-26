@@ -338,6 +338,32 @@ function pg_order_opened_save_request(array $post, array $address, array $rows, 
         $request += pg_order_opened_tracking_request($post, $id, $rows);
     }
 
+    $shipped = pg_order_opened_shipped_request($post, $items);
+
+    if ($shipped['error'] !== '') {
+        return $refuse($shipped['field'], $shipped['error']);
+    }
+
+    $request['items'] = $shipped['items'];
+
+    return array('request' => $request, 'field' => '', 'error' => '');
+}
+
+/**
+ * The shipped quantities changed on the order screen since it was opened, as
+ * update_order() takes them. The first one that is no whole number from 0 to
+ * the line's quantity is refused by its field. Pure but for lang().
+ *
+ * @param array $post  the posted fields
+ * @param array $items order_items rows: id, quantity, shipped_quantity,
+ *                     show_shipped_quantity
+ * @return array items (id, shipped_quantity as typed), field, error ('' for none)
+ */
+function pg_order_opened_shipped_request(array $post, array $items)
+{
+    $post = array_filter($post, 'is_scalar');
+    $request = array();
+
     foreach ($items as $item) {
         $field = 'order_item_id_' . (int) $item['id'] . '_shipped_quantity';
 
@@ -354,11 +380,34 @@ function pg_order_opened_save_request(array $post, array $address, array $rows, 
         }
 
         if (!pg_order_shipped_quantity($quantity, $item['quantity'])['ok']) {
-            return $refuse($field, lang(array('string' => 'The shipped quantity must be a whole number from 0 to {var:1}.', 'vars' => array((int) $item['quantity']))));
+            return array('items' => array(), 'field' => $field, 'error' => lang(array('string' => 'The shipped quantity must be a whole number from 0 to {var:1}.', 'vars' => array((int) $item['quantity']))));
         }
 
-        $request['items'][] = array('id' => $item['id'], 'shipped_quantity' => $quantity);
+        $request[] = array('id' => $item['id'], 'shipped_quantity' => $quantity);
     }
 
-    return array('request' => $request, 'field' => '', 'error' => '');
+    return array('items' => $request, 'field' => '', 'error' => '');
+}
+
+/**
+ * Whether a line's shipped quantity was recorded since the order screen was
+ * opened: its box was drawn with another figure than the one stored now.
+ * Pure.
+ *
+ * @param array $post  the posted fields
+ * @param array $items order_items rows: id, shipped_quantity,
+ *                     show_shipped_quantity
+ * @return bool
+ */
+function pg_order_opened_shipped_older(array $post, array $items)
+{
+    foreach ($items as $item) {
+        $was = $post['order_item_id_' . (int) $item['id'] . '_shipped_quantity_was'] ?? null;
+
+        if (is_scalar($was) && (trim((string) $was) !== pg_order_opened_quantity($item))) {
+            return true;
+        }
+    }
+
+    return false;
 }

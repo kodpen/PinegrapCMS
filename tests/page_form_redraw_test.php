@@ -165,7 +165,7 @@ function test_page_form_redraw_boxes()
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
 
-	foreach (array("? \$page_id : 0, \$posted)", 'pg_page_form_redraw_directory_links($selected_form_list_views,', "pg_page_form_redraw_box(\$posted, 'calendar_view_calendar_'", "pg_page_form_redraw_box(\$posted, 'calendar_event_view_calendar_'") as $use) {
+	foreach (array("? \$page_id : 0, \$posted)", 'pg_page_form_redraw_directory_links($selected_form_list_views,', 'pg_page_form_calendar_check_boxes($page_id, $posted)', 'pg_page_form_redraw_box($posted, $field, ') as $use) {
 		pg_assert_contains($use, $source, 'drawn from the refused save: ' . $use);
 	}
 }

@@ -108,6 +108,9 @@ function pg_maintenance_settings_development($on, $config)
                             <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . h($line) . '</p>';
     }
 
+    $lines .= '
+                            <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang(array('string' => 'There is also {var:1}, in {var:2}.', 'vars' => array('<a href="#settings/general/debug">' . h(lang('Verbose database errors')) . '</a>', h(lang('General') . ' › ' . lang('Software'))))) . '</p>';
+
     return '
                     <div class="col-12">
                         <input type="hidden" name="development_mode_card" value="1"/>

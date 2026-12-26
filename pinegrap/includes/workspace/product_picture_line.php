@@ -8,6 +8,9 @@
  * drawer. It never refuses and asks nothing before Apply. What counts as a
  * picture is product_own_picture.php's.
  *
+ * The same line says that the product is in no product group, where the
+ * shop's lists and its search do not show it (product_shown_in.php).
+ *
  * A line is text, url and link (the words of the link); url and link are ''
  * while there is no screen to send the person to.
  *
@@ -22,6 +25,53 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_shown_in.php');
+
+/**
+ * A line with a second fact behind it. The line keeps its own link; a fact
+ * that stands alone brings its own. Pure.
+ *
+ * @param array|null $line text, url, link
+ * @param string     $text '' when there is no second fact
+ * @param string     $url
+ * @param string     $link
+ * @return array|null text, url, link
+ */
+function ws_picture_line_and($line, $text, $url = '', $link = '')
+{
+    if ($text === '') {
+        return $line;
+    }
+
+    if (!$line) {
+        return array('text' => $text, 'url' => $url, 'link' => $link);
+    }
+
+    $line['text'] .= ' ' . $text;
+
+    return $line;
+}
+
+/**
+ * The address of a product's Parent Product Groups card.
+ *
+ * @param int $product_id
+ * @return string
+ */
+function ws_picture_line_groups_url($product_id)
+{
+    return OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_product.php?id=' . (int) $product_id . '#pg_pb_sec_groups';
+}
+
+/**
+ * The address of the products list's view, not escaped.
+ *
+ * @return string
+ */
+function ws_picture_line_no_group_list_url()
+{
+    return OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_products.php?filter=no_group_products';
+}
 
 /**
  * What is said of a new product put on sale: it has no screen yet.
@@ -35,7 +85,7 @@ function ws_picture_line_new_text()
 
 /**
  * The line of a product that is there, or null when it is off sale or has a
- * picture.
+ * picture and a product group.
  *
  * @param array|null $record its products row
  * @return array|null text, url, link
@@ -46,19 +96,34 @@ function ws_picture_line_product($record)
         return null;
     }
 
-    $missing = pg_products_picture_missing(array((int) $record['id']));
+    $id = (int) $record['id'];
+    $missing = pg_products_picture_missing(array($id));
 
-    if (!$missing) {
-        return null;
-    }
+    return ws_picture_line_and(
+        $missing ? array(
+            'text' => (current($missing) === 'gone')
+                ? lang('This product is on sale without a picture: the file of its picture was deleted.')
+                : lang('This product is on sale without a picture of its own.'),
+            'url'  => pg_product_pictures_url($id),
+            'link' => lang('Add a picture'),
+        ) : null,
+        pg_products_in_no_group(array($id)) ? pg_product_no_group_text() : '',
+        ws_picture_line_groups_url($id),
+        lang('Choose product groups'));
+}
 
-    return array(
-        'text' => (current($missing) === 'gone')
-            ? lang('This product is on sale without a picture: the file of its picture was deleted.')
-            : lang('This product is on sale without a picture of its own.'),
-        'url'  => pg_product_pictures_url((int) $record['id']),
-        'link' => lang('Add a picture'),
-    );
+/**
+ * The variants of a new variant set that show no picture: a row without
+ * pictures of its own shows the set's. Pure.
+ *
+ * @param array $values the set, field => value
+ * @return array[] the rows
+ */
+function ws_picture_line_set_bare($values)
+{
+    return empty($values['images']) ? array_filter((array) ($values['variants'] ?? array()), function ($row) {
+        return empty($row['images']);
+    }) : array();
 }
 
 /**
@@ -77,14 +142,8 @@ function ws_picture_line_change($type, $action, $record_id, $values)
         return null;
     }
 
-    // A row without pictures of its own shows the set's.
     if (($type === 'variant_set') && ($action === 'create')) {
-        $rows = (array) ($values['variants'] ?? array());
-        $bare = empty($values['images']) ? array_filter($rows, function ($row) {
-            return empty($row['images']);
-        }) : array();
-
-        return $bare ? ws_picture_line_many(count($bare), count($rows)) : null;
+        return ws_picture_line_many(count(ws_picture_line_set_bare($values)), count((array) ($values['variants'] ?? array())));
     }
 
     if ($type !== 'product') {
@@ -98,21 +157,29 @@ function ws_picture_line_change($type, $action, $record_id, $values)
         $missing = ($action === 'create') ? 'none' : (string) current(pg_products_picture_missing(array((int) $record_id)));
     }
 
+    // A new variant set files its products itself; a new product is in the
+    // groups the change names.
+    $no_group = (($action === 'create') ? empty($values['group_ids']) : (bool) pg_products_in_no_group(array((int) $record_id), false))
+        ? pg_product_no_group_text()
+        : '';
+
     if ($missing === '') {
-        return null;
+        return ($action === 'create')
+            ? ws_picture_line_and(null, $no_group)
+            : ws_picture_line_and(null, $no_group, ws_picture_line_groups_url($record_id), lang('Choose product groups'));
     }
 
     $gone = lang('It goes on sale without a picture: the file of its picture was deleted.');
 
     if ($action === 'create') {
-        return array('text' => ($missing === 'gone') ? $gone : ws_picture_line_new_text(), 'url' => '', 'link' => '');
+        return ws_picture_line_and(array('text' => ($missing === 'gone') ? $gone : ws_picture_line_new_text(), 'url' => '', 'link' => ''), $no_group);
     }
 
-    return array(
+    return ws_picture_line_and(array(
         'text' => ($missing === 'gone') ? $gone : lang('It goes on sale without a picture of its own.'),
         'url'  => pg_product_pictures_url((int) $record_id),
         'link' => lang('Add a picture'),
-    );
+    ), $no_group);
 }
 
 /**
@@ -131,10 +198,25 @@ function ws_picture_line_many($without, $count, $gone = 0)
     }
 
     return array(
-        'text' => lang(array('string' => 'On sale without a picture of their own once applied: {var:1} of {var:2} products.', 'vars' => array((int) $without, (int) $count))) . pg_product_pictures_gone_text($gone),
+        'text' => lang(array('string' => 'On sale without a picture of their own once applied: {var:1} of {var:2} product{suffix:2}.', 'vars' => array((int) $without, (int) $count), 'suffix' => array('', ((int) $count === 1) ? '' : 's'))) . pg_product_pictures_gone_text($gone),
         'url'  => pg_product_no_picture_list_url(),
         'link' => lang('Products on sale without a picture'),
     );
+}
+
+/**
+ * The same line's words on the products in no product group. Pure but for
+ * lang().
+ *
+ * @param int $without how many of them are in none
+ * @param int $count   how many the change puts on sale
+ * @return string '' when each is in one
+ */
+function ws_picture_line_no_group_many($without, $count)
+{
+    return ($without > 0)
+        ? lang(array('string' => 'In no product group once applied, so the shop\'s lists and its search do not show them: {var:1} of {var:2} product{suffix:2}.', 'vars' => array((int) $without, (int) $count), 'suffix' => array('', ((int) $count === 1) ? '' : 's')))
+        : '';
 }
 
 /**
@@ -147,6 +229,20 @@ function ws_picture_line_many($without, $count, $gone = 0)
  */
 function ws_picture_line_bulk($spec, $viewer = null)
 {
+    // New variant sets: their variants counted together.
+    if (ws_bulk_sets_is($spec)) {
+        $bare = $count = 0;
+
+        foreach ((array) ($spec['rows'] ?? array()) as $row) {
+            if (!empty($row['enabled'])) {
+                $count += count((array) $row['variants']);
+                $bare += count(ws_picture_line_set_bare($row));
+            }
+        }
+
+        return ws_picture_line_many($bare, $count);
+    }
+
     if (!is_array($spec) || (($spec['type'] ?? '') !== 'product')) {
         return null;
     }
@@ -167,7 +263,15 @@ function ws_picture_line_bulk($spec, $viewer = null)
             return pg_product_pictures_missing($row['images'] ?? array(), $read);
         }, $rows));
 
-        return ws_picture_line_many(count($missing), count($rows), count(array_keys($missing, 'gone', true)));
+        $no_group = array_filter($rows, function ($row) {
+            return empty($row['group_ids']);
+        });
+
+        return ws_picture_line_and(
+            ws_picture_line_many(count($missing), count($rows), count(array_keys($missing, 'gone', true))),
+            ws_picture_line_no_group_many(count($no_group), count($rows)),
+            ws_picture_line_no_group_list_url(),
+            lang('On sale, in no group'));
     }
 
     if ((($spec['action'] ?? '') !== 'update') || (($spec['field'] ?? '') !== 'enabled')) {
@@ -188,5 +292,9 @@ function ws_picture_line_bulk($spec, $viewer = null)
 
     $missing = pg_products_picture_missing($ids);
 
-    return ws_picture_line_many(count($missing), count($ids), count(array_keys($missing, 'gone', true)));
+    return ws_picture_line_and(
+        ws_picture_line_many(count($missing), count($ids), count(array_keys($missing, 'gone', true))),
+        ws_picture_line_no_group_many(count(pg_products_in_no_group($ids, false)), count($ids)),
+        ws_picture_line_no_group_list_url(),
+        lang('On sale, in no group'));
 }

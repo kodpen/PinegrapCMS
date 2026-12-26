@@ -172,7 +172,7 @@ function test_product_attribute_form_help_lines()
 		pg_assert_true($name !== false, $where . ' says what Name is for');
 		pg_assert_true($label !== false && $label > $name, $where . ' says what Label is for, under Name');
 		pg_assert_true($options !== false && $options > $label, $where . ' says what the No Thanks option means, under the options');
-		pg_assert_same(3, substr_count($source, 'class="form-text"'), $where . ' draws the three lines as field help');
+		pg_assert_same(3, substr_count(substr($source, $name - 60), ($where === 'the form') ? 'class="pg-field-help"' : 'class="form-text"'), $where . ' draws the three lines as field help');
 	}
 
 	pg_assert_contains("placeholder=\"' + h(label['Option']) + '\"", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js'), 'the form\'s option box reads Option');

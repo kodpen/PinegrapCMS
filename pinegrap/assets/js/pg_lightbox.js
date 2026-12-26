@@ -526,6 +526,7 @@
         if (!overlay.classList.contains('pgl-open')) opener = document.activeElement;
         buildThumbs();
         document.body.classList.add('pgl-lock');
+        placeOverlay();
         overlay.inert = false;
         overlay.setAttribute('aria-modal', 'true');
         overlay.classList.add('pgl-open');
@@ -537,6 +538,33 @@
         document.addEventListener('focusin', onFocusin, true);
         // Window resize → recompute fit
         window.addEventListener('resize', onResize);
+    }
+
+    // An open modal dialog keeps the rest of the page inert and under it: the
+    // viewer stands inside the topmost one, whose Escape and Back close the
+    // viewer first. Without one it stands in <body>.
+    function placeOverlay() {
+        var open = Array.prototype.filter.call(document.querySelectorAll('dialog[open]'), function (one) {
+            return one.matches(':modal') && !one.classList.contains('hiding');
+        });
+        var host = (opener && opener.closest && opener.closest('dialog[open]')) || open[open.length - 1] || document.body;
+
+        if (overlay.parentNode === host) return;
+        host.appendChild(overlay);
+        if (host !== document.body && !host.pglHosts) {
+            var shown = function (e) {
+                return e.target === host && overlay.parentNode === host && overlay.classList.contains('pgl-open');
+            };
+            host.pglHosts = true;
+            host.addEventListener('cancel', function (e) {
+                if (!shown(e)) return;
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                close();
+            }, true);
+            // The dialog went with the viewer in it: nothing stays locked.
+            host.addEventListener('close', function (e) { if (shown(e)) close(); });
+        }
     }
 
     function close() {

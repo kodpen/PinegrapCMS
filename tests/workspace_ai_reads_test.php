@@ -32,6 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 
 function workspace_ai_reads_source($file, $function)
 {
@@ -106,6 +107,12 @@ function test_workspace_ai_reads_catalogue_matches_routes()
 		foreach (array('search', 'status', 'of') as $field) {
 			if ($kind[$field] !== '') {
 				pg_assert_true(in_array($kind[$field], $params, true), $key . ': ' . $kind[$field] . ' is a parameter of ' . $kind['list']);
+			}
+
+			// Words typed to search are refused by a parameter of true or false.
+			if (($field === 'search') && ($kind[$field] !== '')) {
+				$types = array_column($routes[$kind['list']]['params'], 'type', 'name');
+				pg_assert_true($types[$kind[$field]] !== 'bool', $key . ': ' . $kind[$field] . ' takes words');
 			}
 		}
 

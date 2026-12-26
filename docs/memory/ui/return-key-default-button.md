@@ -11,7 +11,7 @@ description: Return in a drawer form or a Site Settings category saves through a
 - A button that does its own job can also go on a form of its own (`panel-save-shortcut.md`, "And Return in a text field?").
 
 ## Which drawers carry it?
-- `api_settings.php` `#api_drawer`: before PR #3190 Return in Name, Description or Requests per minute pressed Issue a new secret (`api_action=rotate`, which beats the hidden `update` because PHP keeps the last value). A server key was rotated with the old secret's 24-hour run-out, and the edits were never saved; for other app kinds the edit was simply lost.
+- `api_settings.php`, an application's form (`#api_window`): before PR #3190 Return in Name, Description or Requests per minute pressed Issue a new secret (`api_action=rotate`, which beats the hidden `update` because PHP keeps the last value). A server key was rotated with the old secret's 24-hour run-out, and the edits were never saved; for other app kinds the edit was simply lost.
 - `marketplace_settings.php` `#mp_drawer`: Return pressed Remove marketplace (`mp_action=delete`, behind a `confirm()`).
 - E-mail sending (`includes/settings/mail_sending.php`, formerly SMTP Settings): its cards bring no submit button of their own before their action buttons; in the dialog Return saves, and the page path's form starts with the hidden Save of `includes/settings/screen.php`. Before PR #3499 Return on the old screen pressed Send Test (sent with the stored settings) or Generate DKIM Key (the pair was replaced and the TXT record in DNS stopped matching).
 - Since PR #3886 each action runs the save first (`pg_mail_settings_save()`, `includes/fn/mail_settings.php`) and stops when config.php cannot be read or written.

@@ -24,6 +24,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import_consent.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
 
 /**
  * The e-mail address of an imported row as the contacts table stores it:
@@ -39,7 +42,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
  */
 function pg_contact_import_email($cell, $max_length = 0)
 {
-    $address = trim(pg_csv_formula_unguard(trim((string) $cell)));
+    $address = pg_email_address_pasted(trim(pg_csv_formula_unguard(trim((string) $cell))));
 
     if ($address === '') {
         return array('value' => '', 'problem' => '');
@@ -193,7 +196,7 @@ function pg_contact_import_value($column, $cell, $max_length, $heading)
             return array('value' => ($answer === null) ? '' : ($answer ? '1' : '0'), 'problem' => '');
         }
 
-        return array('value' => '', 'problem' => lang(array('string' => 'Column {var:1}: "{var:2}" is neither yes nor no, so it was read as an empty cell.', 'vars' => array($heading, $text))));
+        return array('value' => '', 'problem' => pg_contact_import_opt_in_problem($heading, $text));
     }
 
     // A date a spreadsheet wrote with "/" or with its midnight after it.
@@ -215,6 +218,18 @@ function pg_contact_import_value($column, $cell, $max_length, $heading)
     }
 
     return array('value' => '0.00', 'problem' => lang(array('string' => 'Column {var:1}: "{var:2}" is not a commission rate from 0 to 100, so it was left empty.', 'vars' => array($heading, $text))));
+}
+
+/**
+ * The sentence for a consent cell that is neither yes nor no.
+ *
+ * @param string $heading the file's heading
+ * @param string $text    the cell
+ * @return string
+ */
+function pg_contact_import_opt_in_problem($heading, $text)
+{
+    return lang(array('string' => 'Column {var:1}: "{var:2}" is neither yes nor no, so it was read as an empty cell.', 'vars' => array($heading, $text)));
 }
 
 /**
@@ -261,21 +276,106 @@ function pg_contact_import_row_empty($row, $column_names)
 }
 
 /**
+ * The contacts column of a heading the two screens' own lists do not know:
+ * the words a lead scanner, a mail program or a spreadsheet writes in
+ * English, and those of the languages the software ships. Case, accents,
+ * spaces and signs make no difference. A word that means something else in
+ * another of these languages (Service, a department in French) is not in the
+ * list and stays an unknown heading, which the result names. The consent
+ * column is known in more languages (pg_contact_import_consent_heading());
+ * one that asks the opposite is no contacts column. Pure.
+ *
+ * @param mixed $heading
+ * @return string|false
+ */
+function pg_contact_import_heading($heading)
+{
+    static $columns = null;
+
+    if ($columns === null) {
+        $columns = array();
+        $words = array(
+            'salutation' => 'anrede civilite tratamiento',
+            'first_name' => 'givenname forename vorname prenom nombre nombres',
+            'last_name' => 'surname familyname nachname familienname nom nomdefamille apellido apellidos',
+            'company' => 'companyname organisation organizationname organisationname firma firmenname unternehmen societe entreprise raisonsociale empresa compania',
+            'title' => 'jobfunction funktion berufsbezeichnung fonction poste cargo puesto',
+            'department' => 'abteilung departamento',
+            'business_address_1' => 'streetaddress adresse strasse anschrift rue direccion calle',
+            'business_city' => 'town citytown towncity ort stadt wohnort ville ciudad localidad poblacion',
+            'business_state' => 'stateprovince province county bundesland provincia',
+            'business_country' => 'countryregion land pays pais',
+            'business_zip_code' => 'postcode zippostalcode zippostcode postleitzahl plz codepostal codigopostal',
+            'business_phone' => 'telephone telephonenumber tel telefon telefonnummer telefono telephoneprofessionnel geschaftstelefon telefonodelaempresa',
+            'business_fax' => 'telefax faxnummer',
+            'mobile_phone' => 'mobilenumber mobil mobiltelefon mobilnummer handy handynummer telephonemobile telephoneportable portable movil telefonomovil',
+            'email_address' => 'mail emailaddress emailadresse adresseemail courriel adressecourriel correo correoelectronico direcciondecorreoelectronico',
+            'website' => 'webseite homepage siteweb siteinternet sitioweb paginaweb',
+            'lead_source' => 'leadquelle sourceduprospect origendelclientepotencial',
+            'description' => 'remark remarks beschreibung bemerkung bemerkungen notiz notizen kommentar remarque remarques commentaire commentaires descripcion nota notas observaciones comentario comentarios',
+        );
+
+        foreach ($words as $column => $list) {
+            foreach (explode(' ', $list) as $word) {
+                $columns[$word] = $column;
+            }
+        }
+    }
+
+    $word = str_replace('ß', 'ss', pg_list_search_bare(pg_list_search_fold((string) $heading)));
+    $word = (string) preg_replace('/[^\p{L}\p{N}]+/u', '', $word);
+
+    if (isset($columns[$word])) {
+        return $columns[$word];
+    }
+
+    return (pg_contact_import_consent_heading($heading) === 'asks') ? 'opt_in' : false;
+}
+
+/**
+ * The contacts column of each heading of a file. A German list writes the
+ * surname under "Name", beside "Vorname"; alone, "Name" is the first name.
+ *
+ * @param array    $headings
+ * @param callable $field    a heading's contacts column, false for none
+ * @return array  column names by the headings' keys, false for none
+ */
+function pg_contact_import_columns($headings, $field)
+{
+    $columns = array_map($field, $headings);
+    $words = array_map(function ($heading) {
+        return mb_strtolower(trim((string) $heading), 'UTF-8');
+    }, $headings);
+
+    if (in_array('vorname', $words, true) && !in_array('last_name', $columns, true)) {
+        foreach (array_keys($words, 'name', true) as $key) {
+            $columns[$key] = 'last_name';
+        }
+    }
+
+    return $columns;
+}
+
+/**
  * The heading rows of a file as the import reads them: one for a CSV file,
  * one a sheet for a workbook, whose sheet is chosen after the upload. A file
  * or a sheet without a heading row, or one that cannot be read, gives none.
  *
  * @param string $path the file on disk
  * @param string $name its name
+ * @param string     $encoding the character set picked for a CSV file
+ * @param array|null $read     set to what a CSV file was read as
+ *                             (pg_csv_read_state()), null for a workbook
  * @return array[] rows of headings, by the sheet's number (0 for a CSV file)
  */
-function pg_contact_import_headings($path, $name)
+function pg_contact_import_headings($path, $name, $encoding = '', &$read = null)
 {
     $kind = pg_sheet_import_content_kind($path, $name);
     $headings = array();
+    $read = null;
 
     if ($kind === '') {
-        $handle = pg_csv_open($path);
+        $handle = pg_csv_open($path, $error, $encoding, $read);
 
         if (!$handle) {
             return $headings;
@@ -404,9 +504,11 @@ function pg_contact_import_opt_in_script($url)
                 // and draws the switch when it has none. Of a CSV file only
                 // the start is sent; a workbook is read whole. Without an
                 // answer the switch is drawn: a column in the file counts
-                // over it anyway.
+                // over it anyway. On a form with pg_csv_set_field() the headings
+                // are read in the set picked there.
                 (function () {
                     var box = document.getElementById("file");
+                    var set = document.getElementById("csv_set");
                     var form = box.form;
                     var row = document.getElementById("opt_in_agreed_row");
                     var agreed = document.getElementById("opt_in_agreed");
@@ -426,6 +528,7 @@ function pg_contact_import_opt_in_script($url)
                             var data = new FormData();
                             data.append("token", form.elements.token.value);
                             data.append("read_headings", "1");
+                            if (set) { data.append(set.name, set.value); }
                             data.append("file", workbook ? file : file.slice(0, 1048576), file.name);
                             return fetch("' . escape_javascript($url) . '", { method: "POST", body: data, credentials: "same-origin" });
                         }).then(function (response) {
@@ -441,6 +544,7 @@ function pg_contact_import_opt_in_script($url)
                         agreed.checked = false;
                         ask();
                     });
+                    if (set) { set.addEventListener("change", ask); }
                     // A file the browser put back on return to the page.
                     window.addEventListener("pageshow", ask);
                 })();
@@ -474,9 +578,16 @@ function pg_contact_import_answer_headings($field)
         exit();
     }
 
+    // The script sends the first 1 MB: half a letter at its end would refuse a
+    // right pick of the character set.
+    if (((int) ($upload['size'] ?? 0) === 1048576) && (pg_sheet_import_content_kind($upload['tmp_name'], (string) $upload['name']) === '')) {
+        require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
+        pg_products_import_whole_lines($upload['tmp_name']);
+    }
+
     echo json_encode(array(
         'status' => 'success',
-        'asks_opt_in' => pg_contact_import_asks_opt_in(pg_contact_import_headings($upload['tmp_name'], (string) $upload['name']), $field),
+        'asks_opt_in' => pg_contact_import_asks_opt_in(pg_contact_import_headings($upload['tmp_name'], (string) $upload['name'], pg_csv_set_posted()), $field),
     ));
     exit();
 }
@@ -529,7 +640,9 @@ function pg_contact_import_opt_in_result($imported, $opted_in, $opted_out, $kept
 
 /**
  * Opts out the other contacts of an address the file says no for, as the
- * contact form and the API do, with their audit lines.
+ * contact form and the API do, with their audit lines. A no uploaded for a
+ * contact on file is staff's answer and kept as such (source panel); it is
+ * announced to nobody, an import being a bulk path.
  *
  * @param string $address
  * @param int    $contact_id the contact the row made, 0 for none
@@ -544,10 +657,10 @@ function pg_contact_import_refuse_address($address, $contact_id, array $unaudite
     }
 
     // The contacts of the address that are off already have their answer now.
-    pg_contact_answered('email_address = ?', array((string) $address));
+    pg_contact_answered(pg_email_address_sql('email_address', $address));
 
-    $where = "(email_address = ?) AND (id != ?) AND (opt_in != 0)";
-    $params = array((string) $address, (string) (int) $contact_id);
+    $where = "(" . pg_email_address_sql('email_address', $address) . ") AND (id != ?) AND (opt_in != 0)";
+    $params = array((string) (int) $contact_id);
     $result = db_q("SELECT id FROM contacts WHERE " . $where, $params) or output_error('Query failed.');
     $ids = array();
 
@@ -555,17 +668,46 @@ function pg_contact_import_refuse_address($address, $contact_id, array $unaudite
         $ids[] = (int) $row['id'];
     }
 
-    if (!$ids) {
-        return $ids;
+    if ($ids) {
+        $before = pg_audit_fetch_many('contacts', array_values(array_diff($ids, array_map('intval', $unaudited))));
+
+        db_q("UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE " . $where, $params) or output_error('Query failed.');
+
+        pg_audit_record_many('update', 'contacts', $before);
     }
 
-    $before = pg_audit_fetch_many('contacts', array_values(array_diff($ids, array_map('intval', $unaudited))));
+    $made = array_merge(array((int) $contact_id), array_map('intval', $unaudited));
+    $on_file = (int) db_value("SELECT id FROM contacts WHERE (" . pg_email_address_sql('email_address', $address) . ") AND (id NOT IN (" . implode(', ', $made) . ")) ORDER BY id LIMIT 1");
 
-    db_q("UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE " . $where, $params) or output_error('Query failed.');
-
-    pg_audit_record_many('update', 'contacts', $before);
+    if ($on_file > 0) {
+        pg_consent_log_staff($on_file, $address, false, array('source' => 'panel', 'announce' => false));
+    }
 
     return $ids;
+}
+
+/**
+ * A row's opt-in as the new contact takes it: a yes for an address that
+ * refused before, also through a contact that is gone, comes in as a no
+ * (pg_marketing_refused_before()). Nobody answered here, so no consent row is
+ * written for it. Asked before the contact is written.
+ *
+ * @param array  $row_opt_in pg_contact_import_row_opt_in()
+ * @param string $address
+ * @param bool   $has_column the file has an Opt In column
+ * @return array the same with 'held': whether the yes was not taken
+ */
+function pg_contact_import_hold_refusal(array $row_opt_in, $address, $has_column)
+{
+    $row_opt_in['held'] = ($row_opt_in['values']['opt_in'] === '1')
+        && ((string) $address !== '')
+        && pg_marketing_refused_before($address, 'email', $has_column);
+
+    if ($row_opt_in['held']) {
+        $row_opt_in['values']['opt_in'] = '0';
+    }
+
+    return $row_opt_in;
 }
 
 /**
@@ -833,10 +975,13 @@ function pg_contact_import_update($contact_id, array $values, $refused, $user_id
     $email = $values['email_address'] ?? '';
 
     if (!$refused && pg_email_given($before['email_address'], $email)) {
-        pg_email_keep_opt_out($contact_id, $email);
+        if (pg_email_keep_opt_out($contact_id, $email, false, true, false)) {
+            pg_consent_log_staff($contact_id, $email, false, array('source' => 'panel', 'announce' => false));
+        }
     }
 
     pg_audit_record('update', 'contacts', $contact_id, $audit_before);
+    pg_contact_left_behind(array($contact_id => $audit_before));
 
     $after = pg_contact_import_stored($contact_id);
     pg_email_move_waiting_mail($before['email_address'], $after['email_address']);
@@ -921,13 +1066,12 @@ function pg_contact_import_join_known($contact_id, $address, array $group_ids, $
     }
 
     $id = (string) (int) $contact_id;
-    $address = (string) $address;
-    $same = "(contacts.id = ?) OR ((contacts.email_address = ?) AND (contacts.email_address != ''))";
+    $same = "(contacts.id = ?) OR ((" . pg_email_address_sql('contacts.email_address', $address) . ") AND (contacts.email_address != ''))";
 
     $member_of = $by_address
-        ? pg_contact_import_ids("SELECT DISTINCT x.contact_group_id FROM contacts_contact_groups_xref x INNER JOIN contacts ON contacts.id = x.contact_id WHERE " . $same, array($id, $address))
+        ? pg_contact_import_ids("SELECT DISTINCT x.contact_group_id FROM contacts_contact_groups_xref x INNER JOIN contacts ON contacts.id = x.contact_id WHERE " . $same, array($id))
         : pg_contact_import_ids("SELECT contact_group_id FROM contacts_contact_groups_xref WHERE contact_id = ?", array($id));
-    $left = pg_contact_import_ids("SELECT DISTINCT opt_in.contact_group_id FROM opt_in INNER JOIN contacts ON contacts.id = opt_in.contact_id WHERE (opt_in.opt_in = 0) AND (" . $same . ")", array($id, $address));
+    $left = pg_contact_import_ids("SELECT DISTINCT opt_in.contact_group_id FROM opt_in INNER JOIN contacts ON contacts.id = opt_in.contact_id WHERE (opt_in.opt_in = 0) AND (" . $same . ")", array($id));
     $joined = pg_contact_import_known_joins($group_ids, $member_of, $left);
 
     foreach ($joined as $group_id) {

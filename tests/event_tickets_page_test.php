@@ -90,6 +90,73 @@ function test_event_tickets_page_guest_name_from_the_product_form()
 	)), 'no name asked');
 }
 
+/** A unit's answers by variable name, mapped to no contact field: the panel offers that on site forms only. */
+function _event_tickets_page_answers(array $answers)
+{
+	$rows = array();
+
+	foreach ($answers as $name => $data) {
+		$rows[] = array('name' => $name, 'data' => $data, 'contact_field' => '');
+	}
+
+	return $rows;
+}
+
+function test_event_tickets_page_guest_name_from_two_name_fields()
+{
+	foreach (array(
+		array('first_name' => 'Anna', 'last_name' => 'Müller'),
+		array('last_name' => 'Müller', 'first_name' => 'Anna'),
+		array('First Name' => 'Anna', 'Last Name' => 'Müller'),
+		array('attendee-firstname' => 'Anna', 'attendee-surname' => 'Müller'),
+		array('vorname' => 'Anna', 'nachname' => 'Müller'),
+		array('nom' => 'Müller', 'prénom' => 'Anna'),
+		array('Adı' => 'Anna', 'Soyadı' => 'Müller'),
+		array('nombre' => 'Anna', 'apellidos' => 'Müller'),
+		array('ad' => 'Anna', 'soyad' => 'Müller'),
+	) as $answers) {
+		pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers($answers)), implode(', ', array_keys($answers)));
+	}
+
+	pg_assert_same('Anna', pg_event_ticket_guest_name(_event_tickets_page_answers(array('first_name' => 'Anna', 'last_name' => ''))), 'one of the two answered');
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('name_surname' => 'Anna Müller'))), 'both in one field');
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('nombre_y_apellidos' => 'Anna Müller'))), 'both in one field, Spanish');
+}
+
+function test_event_tickets_page_guest_name_is_no_firm_and_no_other_answer()
+{
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array(
+		'company_name' => 'Ice Ltd', 'attendee_email' => 'anna@example.com', 'guest_diet' => 'Vegan', 'attendee_name' => 'Anna Müller',
+	))), 'the firm, the address and the diet asked before the name');
+	pg_assert_same('', pg_event_ticket_guest_name(_event_tickets_page_answers(array('company_name' => 'Ice Ltd', 'emergency_contact_name' => 'Tom'))), 'only names that are not the guest\'s');
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('attendee' => 'Anna Müller'))), 'the field is the guest');
+	pg_assert_same('Anna Müller', pg_event_ticket_guest_name(_event_tickets_page_answers(array('guest_1' => 'Anna Müller'))), 'a numbered guest');
+}
+
+function test_event_tickets_page_guest_name_is_not_the_table_or_the_name_before()
+{
+	// A dinner's form: who to sit with, and a name the guest no longer has.
+	foreach (array('table_name', 'friends_name', 'teacher_name', 'maiden_name', 'maiden_surname', 'former_name', 'birth_name', 'surname_at_birth', 'nom_de_naissance') as $name) {
+		pg_assert_same('', pg_event_ticket_name_part($name), $name);
+	}
+
+	// What the badge shall say is the guest's name, and so is a partner's.
+	foreach (array('badge_name', 'name_on_badge', 'partner_name', 'name_today') as $name) {
+		pg_assert_same('whole', pg_event_ticket_name_part($name), $name);
+	}
+
+	$field = function ($name, $data) {
+		return array('name' => $name, 'data' => $data, 'contact_field' => '');
+	};
+
+	pg_assert_same('Emma Hughes', pg_event_ticket_guest_name(array($field('maiden_name', 'Clarke'), $field('name', 'Emma Hughes'))));
+	pg_assert_same('Emma Hughes', pg_event_ticket_guest_name(array($field('first_name', 'Emma'), $field('surname_at_birth', 'Clarke'), $field('last_name', 'Hughes'))));
+	pg_assert_same('', pg_event_ticket_guest_name(array($field('diet', 'Vegan'), $field('table_name', 'Class of 1998'))));
+
+	// The door still finds a guest by the name of their school days.
+	pg_assert_true(preg_match('/' . PG_EVENT_TICKET_GUEST_FIELD_PATTERN . '/', 'maiden_name') === 1);
+}
+
 function test_event_tickets_page_when_in_the_site_date_format()
 {
 	$event = array('all_day' => '0', 'start_date_and_time' => '2026-12-04 20:00:00', 'end_date_and_time' => '2026-12-04 23:00:00',
@@ -259,6 +326,51 @@ function test_event_tickets_page_one_ticket_is_singular()
 
 // A ticket a refunded return voided said "its order was cancelled" while
 // the order stood: only a cancelled order's ticket says so.
+function test_event_tickets_page_names_the_child_and_not_the_parent_who_filled_the_form_in()
+{
+	foreach (array(
+		array('parent_name' => 'Mary Jones', 'child_name' => 'Tom Jones'),
+		array('Name of the mother' => 'Mary Jones', 'doctor_name' => 'Dr Ellis', 'child_name' => 'Tom Jones'),
+		array('guardian_first_name' => 'Mary', 'guardian_last_name' => 'Jones', 'first_name' => 'Tom', 'last_name' => 'Jones'),
+		array('veli_ad_soyad' => 'Mary Jones', 'ad_soyad' => 'Tom Jones'),
+		array('child_name' => 'Tom Jones', 'parent_first_name' => 'Mary', 'parent_last_name' => 'Jones'),
+		array('contact_name' => 'Mary Jones', 'name' => 'Tom Jones'),
+	) as $answers) {
+		pg_assert_same('Tom Jones', pg_event_ticket_guest_name(_event_tickets_page_answers($answers)), implode(', ', array_keys($answers)));
+	}
+
+	// Two brothers in two groups, one parent: their tickets differ.
+	$rows = array();
+
+	foreach (array(1 => 'Tom Jones', 2 => 'Sam Jones') as $item_id => $child) {
+		foreach (array('parent_name' => 'Mary Jones', 'child_name' => $child) as $name => $data) {
+			$rows[] = array('order_item_id' => $item_id, 'quantity_number' => 1, 'name' => $name, 'data' => $data, 'contact_field' => null);
+		}
+	}
+
+	pg_assert_same(array(1 => array(1 => 'Tom Jones'), 2 => array(1 => 'Sam Jones')), pg_event_tickets_guest_names_from_rows($rows));
+
+	// The only name the form asked for still says more than the buyer's.
+	pg_assert_same('Mary Jones', pg_event_ticket_guest_name(_event_tickets_page_answers(array('parent_name' => 'Mary Jones', 'diet' => 'None'))));
+}
+
+function test_event_tickets_page_reads_from_the_order_all_it_writes()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
+	$views = substr($source, strpos($source, 'function pg_event_tickets_page_views('));
+
+	pg_assert_same(1, preg_match('/"SELECT ([a-z_, ]+)\s+FROM orders/', $source, $select), 'the order\'s own read');
+	$columns = explode(', ', trim($select[1]));
+
+	// The buyer's name is written in the order of their country.
+	preg_match_all('/\$order\[\'([a-z_]+)\'\]/', $views, $read);
+	pg_assert_true(in_array('billing_country', $read[1], true));
+
+	foreach (array_unique($read[1]) as $column) {
+		pg_assert_true(in_array($column, $columns, true), $column);
+	}
+}
+
 function test_event_tickets_page_void_says_why()
 {
 	$key = event_tickets_page_test_key();

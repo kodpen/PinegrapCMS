@@ -19,6 +19,9 @@ module: calendar_month
 - `pg_calendar_event_panel_rights()`: a user who may not publish events reads a published event as plain text, with no button. Who sees which event is unchanged (`validate_calendar_event_access()`).
 - Past four chips the rest are behind "N more", a `<details>`: it opens in the cell, without a script, and the view stays the month.
 
+## What is a day's "…" menu?
+- "Close this day" (`commerce/calendar-close-a-day.md`), on a day where a date begins that this person can remove (`pg_calendar_day_close_offered()`); in the week's list in the day's head. In the month it shows under the pointer and in keyboard focus, on touch and on a phone always.
+
 ## What keeps the old table?
 - The site's calendar pages (their HTML is the same) and the classic dashboard's small table (`$output_minimal_calendar`, `.monthly_calendar`). The rows handed back as an array: `calendar-phone-and-card.md`.
 

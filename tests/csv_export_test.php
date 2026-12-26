@@ -146,7 +146,7 @@ function test_csv_export_formula_unguard_undoes_the_guard()
 	pg_assert_same("'quoted", pg_csv_formula_unguard("'quoted"), 'an apostrophe before plain text stays');
 	pg_assert_same("'", pg_csv_formula_unguard("'"), 'a lone apostrophe stays');
 	pg_assert_same('+1', pg_csv_formula_unguard("'+1"), 'one apostrophe is taken off');
-	pg_assert_same("''+1", pg_csv_formula_unguard("''+1"), 'two apostrophes are not a guard and stay');
+	pg_assert_same("'+1", pg_csv_formula_unguard("''+1"), 'of two apostrophes the guard is one');
 }
 
 function test_csv_export_submitted_forms_import_unguards_its_cells()
@@ -219,4 +219,33 @@ function test_csv_export_gift_cards_guard_shopper_typed_text()
 	pg_assert_true(strpos($source, "'\"' . output_gift_card_code(\$gift_card['code']) . '\",'") !== false, 'the code cell is unchanged');
 	pg_assert_true(strpos($source, "'\"' . sprintf('%01.2lf', \$gift_card['balance'] / 100) . '\",'") !== false, 'the balance cell is unchanged');
 	pg_assert_true(strpos($source, "'\"' . pg_csv_export_time(\$gift_card['created_timestamp']) . '\",'") !== false, 'the created date cell is unchanged');
+}
+
+// The full-width forms of the same signs, which a spreadsheet set to Japanese,
+// Chinese or Korean reads as the plain ones.
+function test_csv_formula_guard_full_width_signs()
+{
+	foreach (array('＝1+1', '＋90 532', '－5', '＠SUM(A1)') as $value) {
+		pg_assert_same("'" . $value, pg_csv_formula_guard($value));
+	}
+
+	foreach (array('Ａ＝1', '（1）', '、', '｜', '東京') as $value) {
+		pg_assert_same($value, pg_csv_formula_guard($value), 'no sign first: ' . $value);
+	}
+}
+
+// Whatever a cell held, an unchanged export gives it back.
+function test_csv_formula_guard_round_trip_of_any_text()
+{
+	foreach (array('', "'", "''", "'=1", "''+1", "'＝1", "'plain", '＝1', "\tx", "\rx", '+90 532', '-12.50', "\xEF\xBC", '東京') as $value) {
+		pg_assert_same($value, pg_csv_formula_unguard(pg_csv_formula_guard($value)), json_encode(bin2hex($value)));
+	}
+}
+
+// The two scripts that write a CSV themselves know the same signs.
+function test_csv_formula_guard_scripts_know_the_full_width_signs()
+{
+	foreach (array('pg_proto_hotspots.js', 'pg_office_view.js') as $file) {
+		pg_assert_contains("/^'*[=+\\-@\\t\\r\\uFF1D\\uFF0B\\uFF0D\\uFF20]/", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file), $file);
+	}
 }

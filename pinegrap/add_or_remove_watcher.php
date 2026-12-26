@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 validate_token_field();
 
@@ -59,10 +60,17 @@ $query =
     FROM page
     WHERE page_id = ?";
 $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
-// A page that does not exist (or none given) has no comments to watch: it
-// stops at the check below, as a page with comments turned off does.
-$row = mysqli_fetch_assoc($result) ?: array('page_name' => '', 'page_type' => '', 'folder_id' => 0, 'comments' => 0,
-    'comments_label' => '', 'comments_watcher_email_page_id' => 0);
+$row = mysqli_fetch_assoc($result);
+
+// A page the visitor may not open is answered as one that does not exist. One
+// that opens to whoever signs in, or goes on as a guest, is asked for below.
+if (!$row || (pg_page_for_visitor($page_id, '', true) === null)) {
+    if ($row) {
+        log_activity(pg_log_lang(array('string' => 'access denied to add or remove watcher for page ({var:1}) because user does not have access to view page', 'vars' => $row['page_name'])), $_SESSION['sessionusername'] ?? '');
+    }
+
+    pg_page_not_found();
+}
 
 $page_name = $row['page_name'];
 $page_type = $row['page_type'];
@@ -141,6 +149,23 @@ if ($watcher_thread['accept']) {
     log_activity(pg_log_lang(array('string' => 'access denied to add watcher to page ({var:1}) because the item type was not valid for the page type', 'vars' => $page_name)), $_SESSION['sessionusername'] ?? '');
     output_error(lang('Sorry, we could not add you as a watcher, because the item type was not valid for the page type. <a href="javascript:history.go(-1);">Go back</a>.'));
 }
+
+// The pages whose watchers follow this thread: of a record that moved between
+// pages of its form also those that no longer show it. A manager sees and
+// changes the ones on pages they may open.
+$watch_pages = array((int) $page_id);
+$record_form = is_array($watcher_record['form'] ?? null) ? $watcher_record['form'] : null;
+
+if (($record_form !== null) && ($item_type === 'submitted_form') && ((int) $record_form['id'] === (int) $item_id)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_record_threads.php');
+    $watch_pages = pg_comment_record_watch_pages($page_id, $record_form);
+
+    if ($management == TRUE) {
+        $watch_pages = pg_comment_record_watch_pages_open($page_id, $record_form, $watch_pages);
+    }
+}
+
+$sql_watch_pages = implode(',', $watch_pages);
 
 // If the user is attempting to manage watchers, then handle request in a certain way.
 if ($management == TRUE) {
@@ -234,9 +259,9 @@ if ($management == TRUE) {
             "SELECT user_id, user_email
             FROM user
             WHERE
-                (user_username = ?)
-                OR (user_email = ?)";
-        $result = db_q($query, array((string) $username_or_email_address, (string) $username_or_email_address)) or output_error('Query failed.');
+                (" . pg_email_address_sql('user_username', $username_or_email_address) . ")
+                OR (" . pg_email_address_sql('user_email', $username_or_email_address) . ")";
+        $result = db_q($query) or output_error('Query failed.');
 
         // If a user was found, then determine if we should add watcher in a certain way.
         if (mysqli_num_rows($result) > 0) {
@@ -252,15 +277,13 @@ if ($management == TRUE) {
                 WHERE
                     (
                         (user_id = ?)
-                        OR ((email_address = ?) AND (email_address != ''))
+                        OR ((" . pg_email_address_sql('email_address', $row['user_email']) . ") AND (email_address != ''))
                     )
-                    AND (page_id = ?)
+                    AND (page_id IN (" . $sql_watch_pages . "))
                     AND (item_id = ?)
                     AND (item_type = ?)";
             $result = db_q($query, array(
                 (string) $watcher_user_id,
-                (string) $row['user_email'],
-                (string) $page_id,
                 (string) $item_id,
                 (string) $item_type)) or output_error('Query failed.');
             $row = mysqli_fetch_row($result);
@@ -304,15 +327,13 @@ if ($management == TRUE) {
                 "SELECT COUNT(*)
                 FROM watchers
                 WHERE
-                    (page_id = ?)
+                    (page_id IN (" . $sql_watch_pages . "))
                     AND (item_id = ?)
                     AND (item_type = ?)
-                    AND (email_address = ?)";
+                    AND (" . pg_email_address_sql('email_address', $username_or_email_address) . ")";
             $result = db_q($query, array(
-                (string) $page_id,
                 (string) $item_id,
-                (string) $item_type,
-                (string) $username_or_email_address)) or output_error('Query failed.');
+                (string) $item_type)) or output_error('Query failed.');
             $row = mysqli_fetch_row($result);
             
             // If there is already a watcher for the entered e-mail address, then output error.
@@ -362,12 +383,11 @@ if ($management == TRUE) {
             FROM watchers
             WHERE
                 (id = ?)
-                AND (page_id = ?)
+                AND (page_id IN (" . $sql_watch_pages . "))
                 AND (item_id = ?)
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) $id,
-            (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');
         $row = mysqli_fetch_row($result);
@@ -379,9 +399,19 @@ if ($management == TRUE) {
             exit();
         }
         
-        // Delete record for watcher in database.
+        // Delete record for watcher in database, with those the same person has
+        // on the other pages of the thread.
+        $removed = db_item("SELECT user_id, email_address FROM watchers WHERE id = '" . (int) $id . "'");
         $query = "DELETE FROM watchers WHERE id = ?";
         $result = db_q($query, array((string) $id)) or output_error('Query failed.');
+
+        if ((count($watch_pages) > 1) && $removed) {
+            $same = ((int) $removed['user_id'] > 0)
+                ? "(user_id = '" . (int) $removed['user_id'] . "')"
+                : "((user_id = 0) AND (email_address != '') AND " . pg_email_address_sql('email_address', $removed['email_address']) . ")";
+            db_q("DELETE FROM watchers WHERE " . $same . " AND (page_id IN (" . $sql_watch_pages . ")) AND (item_id = ?) AND (item_type = ?)",
+                array((string) $item_id, (string) $item_type)) or output_error('Query failed.');
+        }
         
         // Remove form so that we get fresh values when we take the visitor back to the previous page.
         $liveform->remove_form();
@@ -486,7 +516,7 @@ if ($management == TRUE) {
                                 WHERE
                                     (
                                         (user_id = '" . USER_ID . "')
-                                        OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
+                                        OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                                     )
                                     AND (page_id = '" . escape($page_id) . "')
                                     AND (item_id = '" . $submitted_form['id'] . "')
@@ -514,15 +544,13 @@ if ($management == TRUE) {
             WHERE
                 (
                     (user_id = ?)
-                    || ((email_address = ?) && (email_address != ''))
+                    || ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") && (email_address != ''))
                 )
-                AND (page_id = ?)
+                AND (page_id IN (" . $sql_watch_pages . "))
                 AND (item_id = ?)
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) USER_ID,
-            pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS),
-            (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');
         
@@ -567,15 +595,13 @@ if ($management == TRUE) {
             WHERE
                 (
                     (user_id = ?)
-                    || ((email_address = ?) && (email_address != ''))
+                    || ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") && (email_address != ''))
                 )
-                AND (page_id = ?)
+                AND (page_id IN (" . $sql_watch_pages . "))
                 AND (item_id = ?)
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) USER_ID,
-            pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS),
-            (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');
         
@@ -593,15 +619,13 @@ if ($management == TRUE) {
             WHERE
                 (
                     ((user_id = ?) && (user_id != ''))
-                    || ((email_address = ?) && (email_address != ''))
+                    || ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") && (email_address != ''))
                 )
-                AND (page_id = ?)
+                AND (page_id IN (" . $sql_watch_pages . "))
                 AND (item_id = ?)
                 AND (item_type = ?)";
         $result = db_q($query, array(
             (string) USER_ID,
-            pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS),
-            (string) $page_id,
             (string) $item_id,
             (string) $item_type)) or output_error('Query failed.');
         

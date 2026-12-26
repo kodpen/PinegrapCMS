@@ -995,6 +995,48 @@ function pg_whatsapp_message_queue($event, $to, $values, $reference)
 }
 
 /**
+ * Why the site sends no WhatsApp message of some events, whoever it is for:
+ * what pg_whatsapp_message_queue() refuses before it looks at the number.
+ *
+ * @param array  $events      pg_whatsapp_message_events() keys; one that can
+ *                            go is enough
+ * @param string $no_template the sentence for no event on with a template
+ *                            that can be sent
+ * @return string '' when it does
+ */
+function pg_whatsapp_messages_refusal(array $events, $no_template)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php');
+
+    if (function_exists('pg_demo') && pg_demo()) {
+        return lang('No WhatsApp message is sent from a demonstration site.');
+    }
+
+    if (!pg_whatsapp_queue_ready() || !pg_whatsapp_ready()) {
+        return lang('WhatsApp is not set up.');
+    }
+
+    $settings = pg_whatsapp_message_settings();
+    $definitions = pg_whatsapp_message_events();
+
+    foreach ($events as $event) {
+        if (!$settings[$event]['on']) {
+            continue;
+        }
+
+        list($name, $language) = array_pad(explode('|', $settings[$event]['template'], 2), 2, '');
+        $template = pg_whatsapp_template_find($name, $language);
+
+        if (pg_whatsapp_message_components($template, $settings[$event]['vars'], array())['ok']
+            && (empty($definitions[$event]['service']) || (strtoupper((string) $template['category']) !== 'MARKETING'))) {
+            return '';
+        }
+    }
+
+    return (string) $no_template;
+}
+
+/**
  * An order was placed: called by submit_order() beside the text message.
  *
  * @param int $order_id

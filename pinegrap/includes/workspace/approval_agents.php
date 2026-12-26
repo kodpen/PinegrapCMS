@@ -174,10 +174,11 @@ function ws_approval_agents_offered_in($channel, $parent = null)
  * them. An application agent answers with its own key, the others in the
  * site's run.
  *
- * @param array $channel
+ * @param array        $channel
+ * @param array[]|null $rows    ws_agent_reach_rows() of it, read when not given
  * @return array[] value, id, kind, handle, name, app_id
  */
-function ws_approval_agent_options($channel)
+function ws_approval_agent_options($channel, $rows = null)
 {
     $out = array();
     $thread = is_array($channel) && ((string) ($channel['kind'] ?? '') === 'thread');
@@ -186,7 +187,9 @@ function ws_approval_agent_options($channel)
         return $out;
     }
 
-    $rows = (function_exists('ws_agent_reach_rows') && function_exists('ws_agents_ready') && ws_agents_ready()) ? ws_agent_reach_rows($channel) : array();
+    if (!is_array($rows)) {
+        $rows = (function_exists('ws_agent_reach_rows') && function_exists('ws_agents_ready') && ws_agents_ready()) ? ws_agent_reach_rows($channel) : array();
+    }
 
     foreach ($rows as $row) {
         $value = ws_agent_request_value($row);
@@ -231,10 +234,11 @@ function ws_approval_agent_options($channel)
  * The agents the form offers: value, @handle, name and picture, nothing a
  * reader of the channel may not see.
  *
- * @param array $channel
+ * @param array        $channel
+ * @param array[]|null $rows    ws_agent_reach_rows() of it, read when not given
  * @return array[] value, handle, name, avatar
  */
-function ws_approval_agent_choices($channel)
+function ws_approval_agent_choices($channel, $rows = null)
 {
     if (!ws_approval_agents_ready()) {
         return array();
@@ -242,7 +246,7 @@ function ws_approval_agent_choices($channel)
 
     $out = array();
 
-    foreach (ws_approval_agent_options($channel) as $option) {
+    foreach (ws_approval_agent_options($channel, $rows) as $option) {
         $row = ws_approval_agent_row($option['value']);
         $out[] = array(
             'value'  => $option['value'],

@@ -173,9 +173,9 @@ function pg_application_juror_send(array $program, array $reviewer)
 
     list($subject, $body) = pg_site_lang(function () use ($program, $reviewer, $url) {
         return array(
-            lang(array('string' => '{var:1}: your link to review entries', 'vars' => array($program['name']))),
+            lang(array('string' => '{var:1}: your link to review applications', 'vars' => array($program['name']))),
             lang(array('string' => 'Hello {var:1},', 'vars' => array((string) $reviewer['name']))) . "\n\n"
-                . lang(array('string' => 'You are a reviewer of "{var:1}". Your entries to score open with this link. It needs no sign-in and is yours alone: do not pass it on.', 'vars' => array($program['name']))) . "\n\n"
+                . lang(array('string' => 'You are a reviewer of "{var:1}". Your applications to score open with this link. It needs no sign-in and is yours alone: do not pass it on.', 'vars' => array($program['name']))) . "\n\n"
                 . $url,
         );
     });
@@ -298,13 +298,13 @@ function pg_application_fix_send(array $application)
     $fields = pg_application_fix_fields($entry['note']['reasons'] ?? array());
 
     if (!pg_application_entry_counts($entry['complete'], $entry['decision']) || pg_application_fix_link_state($entry, $program['status'], $program['closes_at'], time()) !== 'open' || !$fields) {
-        return lang('A correction link is sent only for a not eligible entry while the programme takes entries.');
+        return lang('A correction link is sent only for a not eligible application while the programme takes applications.');
     }
 
     $to = (string) get_submitter_email_address((int) $entry['form_id']);
 
     if (!validate_email_address($to)) {
-        return lang('The entry has no e-mail address to send the link to.');
+        return lang('The application has no e-mail address to send the link to.');
     }
 
     $token = bin2hex(random_bytes(32));
@@ -327,8 +327,8 @@ function pg_application_fix_send(array $application)
         $until = ((int) $program['closes_at'] > 0) ? lang(array('string' => 'The link works until {var:1}.', 'vars' => array(get_absolute_time(array('timestamp' => (int) $program['closes_at'], 'format' => 'plain_text'))))) : '';
 
         return array(
-            lang(array('string' => '{var:1}: please correct your entry', 'vars' => array($program['name']))),
-            lang(array('string' => 'Your entry to "{var:1}" does not meet the programme\'s rules yet. Correct these answers with the link below:', 'vars' => array($program['name']))) . "\n\n"
+            lang(array('string' => '{var:1}: please correct your application', 'vars' => array($program['name']))),
+            lang(array('string' => 'Your application to "{var:1}" does not meet the programme\'s rules yet. Correct these answers with the link below:', 'vars' => array($program['name']))) . "\n\n"
                 . implode("\n", $labels) . "\n\n"
                 . $url . "\n\n" . $until,
         );

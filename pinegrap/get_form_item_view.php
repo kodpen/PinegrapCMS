@@ -155,10 +155,16 @@ function get_form_item_view($properties) {
 
         // Get folder id that custom form is in, in order to check if user has edit access to custom form.
         // We will use this in several places below.
-        $query = "SELECT page_folder FROM page WHERE page_id = ?";
+        // Whether the form is switched on decides who may still change a sent answer.
+        $query =
+            "SELECT page.page_folder, custom_form_pages.enabled
+            FROM page
+            LEFT JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id
+            WHERE page.page_id = ?";
         $result = db_q($query, array((string) $custom_form_page_id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         $folder_id = $row['page_folder'];
+        $form_enabled = $row['enabled'] ?? null;
 
         // If submitter security is enabled, then determine if visitor has access to view this submitted form.
         // Edit Submitted Form asks the same rule before it saves an edit posted from this page.
@@ -183,6 +189,9 @@ function get_form_item_view($properties) {
             }
         }
         
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+        $submitted_form = is_array($submitted_form) ? pg_account_opening_record_shown($submitted_form) : $submitted_form;
+
         // assume that the visitor does not have edit access until we find out otherwise
         $edit_access = false;
         
@@ -218,6 +227,31 @@ function get_form_item_view($properties) {
             // else if the user is the form editor, then the user has access to edit the submitted form, but not delete it
             } else if ($user['id'] == $submitted_form['form_editor_user_id']) {
                 $edit_access = true;
+            }
+        }
+
+        // A form that is switched off keeps its sent answers from everybody but
+        // staff; Edit Submitted Form refuses the post by the same rule.
+        $output_answers_closed = '';
+
+        if (
+            $edit_access
+            && !(isset($user['id']) && (($user['role'] < 3) || ($user['manage_forms'] && check_edit_access($folder_id))))
+        ) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers_closed.php');
+
+            $answer = array(
+                'complete'            => $submitted_form['complete'] ?? 0,
+                'form_editor_user_id' => $submitted_form['form_editor_user_id'] ?? 0,
+            );
+
+            if (pg_form_answers_closed($form_enabled, $answer, $user['id'] ?? 0, true)) {
+                $delete_access = false;
+            }
+
+            if (pg_form_answers_closed($form_enabled, $answer, $user['id'] ?? 0)) {
+                $edit_access = false;
+                $output_answers_closed = '<p class="software_answers_closed">' . h(pg_form_answers_closed_sentence()) . '</p>';
             }
         }
         
@@ -409,6 +443,7 @@ function get_form_item_view($properties) {
             // The fields drawn below post what they opened with, for the save
             // (pg_submitted_form_keeps_stored()).
             $was_names = array();
+            $field_kinds = pg_coll_field_kinds((int) $custom_form_page_id);
             
             // loop through the fields in order to determine if we should output them
             foreach ($fields as $field) {
@@ -495,6 +530,17 @@ function get_form_item_view($properties) {
                             ) {
                                 $options[] = $row;
                             }
+                        }
+
+                        // A reference's choices are records: the ones the site
+                        // shows this person, and what the answer holds.
+                        $field_kind = $field_kinds[(int) $field['id']] ?? array('kind' => '', 'reference_page_id' => 0);
+
+                        if (($field_kind['kind'] === 'reference') && ($field_kind['reference_page_id'] > 0)) {
+                            $options = pg_reference_option_rows($field['id'], pg_reference_visitor_options(
+                                $field_kind['reference_page_id'],
+                                (array) ($submitted_form['field_' . $field['id']] ?? ''),
+                                $liveform->get_field_value($field['id'])));
                         }
 
                         // A stored choice the list has lost (renamed or taken
@@ -661,12 +707,16 @@ function get_form_item_view($properties) {
                                 $output_delete_option = '';
                             }
 
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                            $file_takes = pg_file_box_for_field($custom_form_page_id, $field['id']);
+
                             $output_fields .=
                                 '<tr' . $row_class . '>
                                     <td style="vertical-align: top' . $output_label_column_width . '">' . h($field['label']) . '</td>
                                     <td style="vertical-align: top">
                                         ' . $output_file_info . '
-                                        <div>' . $output_upload_label . $liveform->output_field(array('type'=>'file', 'name'=>$field['id'], 'size'=>$field['size'], 'class'=>'software_input_file')) . $output_delete_option . '</div>
+                                        <div>' . $output_upload_label . $liveform->output_field(array('type'=>'file', 'name'=>$field['id'], 'size'=>$field['size'], 'class'=>'software_input_file') + pg_file_box_attributes($file_takes, $field['id'])) . $output_delete_option . '</div>
+                                        ' . pg_file_box_line_html($file_takes, $field['id']) . '
                                     </td>
                                 </tr>';
 
@@ -738,26 +788,30 @@ function get_form_item_view($properties) {
             if (!$submitted_form['complete']) {
                 $output_buttons =
                     '<button type="submit" name="save_for_later_button" value="Save for Later" class="software_input_submit_secondary">' . lang('Save for Later') . '</button>&nbsp;&nbsp;
-                    <button type="submit" name="complete_button" value="Complete" class="software_input_submit_primary save_button">' . lang('Complete') . '</button>&nbsp;&nbsp;';
+                    <button type="submit" name="complete_button" value="Complete" class="software_input_submit_primary save_button">' . lang('Submit') . '</button>&nbsp;&nbsp;';
 
             // Otherwise the form is complete, so show different buttons.
             } else {
                 $output_buttons =
                     '<button type="submit" name="save_button" value="Save" class="software_input_submit_primary save_button">' . lang('Save') . '</button>&nbsp;&nbsp;
-                    <button type="submit" name="incomplete_button" value="Incomplete" class="software_input_submit_secondary">' . lang('Incomplete') . '</button>&nbsp;&nbsp;';
+                    <button type="submit" name="incomplete_button" value="Incomplete" class="software_input_submit_secondary">' . lang('Convert Incomplete') . '</button>&nbsp;&nbsp;';
             }
             
+            $output_delete_button = '';
+
             // if the user has access to delete the submitted form, then output delete button
             if ($delete_access == TRUE) {
                 // Example code desc.: Standardize confirmation via native browser confirm modal
-                $output_delete_button = '&nbsp;&nbsp;<button type="submit" name="delete_button" value="Delete" onclick="return confirm(\'' . addslashes(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form'))))) . '\');" class="software_input_submit_secondary delete_button">' . lang('Delete') . '</button>';
+                // Its unpaid fee order goes with it.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+                $delete_question = trim(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form')))) . ' ' . pg_form_fee_delete_question(pg_form_fee_delete_read(array($submitted_form['id'])), false, false)['text']);
+                $output_delete_button = '&nbsp;&nbsp;<button type="submit" name="delete_button" value="Delete" onclick="return confirm(\'' . h(addslashes($delete_question)) . '\');" class="software_input_submit_secondary delete_button">' . lang('Delete') . '</button>';
             }
             
             $output = 
                 $output_wysiwyg_javascript . '
-                ' . $liveform->output_errors() . '
-                ' . $liveform->output_notices() . '
-                <form' . $output_enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php" method="post" style="margin: 0px">
+                ' . $liveform->get_messages() . '
+                <form' . $output_enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php?form_item_view_page_id=' . (int) $page_id . '" method="post" style="margin: 0px">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . $submitted_form['id'] . '" />
                     <input type="hidden" name="form_item_view_page_id" value="' . $page_id . '" />
@@ -1153,7 +1207,7 @@ function get_form_item_view($properties) {
                     // get values differently based on the field group
                     switch ($field_group) {
                         case 'standard':
-                            $data = $submitted_form[$field_name] ?? '';
+                            $data = pg_form_standard_shown($field_name, $submitted_form[$field_name] ?? '');
                             // The newest comment is cut before it is escaped, so the cut
                             // never splits an entity or a line break's <br />.
                             if ($field_name == 'newest_comment') {
@@ -1282,7 +1336,9 @@ function get_form_item_view($properties) {
                 $output_auto_registration = pg_cf_new_account_html(
                     pg_cf_new_account_email($submitted_form['id']),
                     pg_cf_new_account_link($submitted_form['id']),
-                    pg_cf_new_account_for_submitter());
+                    pg_cf_new_account_for_submitter(),
+                    pg_cf_new_account_link_mailed($submitted_form['id']));
+                $output_auto_registration .= pg_account_opening_block(pg_account_opening_form_told($submitted_form['id']), true);
                 
                 $output_buttons = '';
                 
@@ -1305,7 +1361,7 @@ function get_form_item_view($properties) {
                         $output_edit_button = '<a href="' . h($edit_url) . '" class="software_button_primary">' . lang('Edit') . '</a>';
                     }
                     
-                    $output_buttons = '<div>' . $output_back_button . $output_edit_button . '<br />&nbsp;</div>';
+                    $output_buttons = $output_answers_closed . '<div>' . $output_back_button . $output_edit_button . '<br />&nbsp;</div>';
                 }
                 
                 $liveform = new liveform('form_item_view');
@@ -1354,9 +1410,9 @@ function get_form_item_view($properties) {
                 $auto_registration = ($auto_registration_email_address !== '');
                 $auto_registration_for_submitter = pg_cf_new_account_for_submitter();
                 $auto_registration_set_password_url = $auto_registration ? pg_cf_new_account_link($submitted_form['id']) : '';
-                $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_submitter) : '';
+                $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_submitter, pg_cf_new_account_link_mailed($submitted_form['id'])) : '';
 
-                $output = $output_application_result . render_layout(array(
+                $output = $output_application_result . pg_account_opening_alert(pg_account_opening_form_told($submitted_form['id'])) . render_layout(array(
                     'page_id' => $page_id,
                     'messages' => $liveform->get_messages(),
                     'content' => $output,
@@ -1369,6 +1425,12 @@ function get_form_item_view($properties) {
                     'auto_registration_for_submitter' => $auto_registration_for_submitter,
                     'back_button_url' => $back_button_url,
                     'edit_button_url' => $edit_button_url));
+
+                // Beside the layout, not through it: one written by hand prints
+                // only what it knows.
+                if (!$form_id) {
+                    $output .= $output_answers_closed;
+                }
 
                 $liveform->remove_form();
             }

@@ -119,7 +119,7 @@
 
             <?php if ($mode == 'browse'): ?>
 
-                <h5>Sorry, no products were found in this product proup.</h5>
+                <h5>Sorry, no products were found in this product group.</h5>
 
             <?php else: // Otherwise the mode is search ?>
 

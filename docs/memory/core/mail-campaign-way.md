@@ -7,6 +7,9 @@ description: How campaign e-mail leaves: the layers email() reads, the campaigns
 - `email()` with `type` `campaign` (`includes/fn/email_campaign_send.php`, Send now and the campaign job) reads, in order: the account chosen for campaigns (`CAMPAIGN_MAIL_CONNECTION`, a `connect_accounts` row of purpose `mail`), the sending service switched on (`pg_mail_transport()`, shared with system e-mail), the campaign server (`CAMPAIGN_SMTP_*`), PHP `mail()`.
 - It never reads system e-mail's account or server: a site with only a system server sends campaigns through `mail()`. Since EM2 (#11045) the Campaigns line of How e-mail leaves says so.
 
+## Who tells a new shop?
+- The set-up card's E-mail sending step (`mail:automatic_php`, a warning, a shop only) while system e-mail has a way and campaigns, the shipping e-mail with them, still leave by `mail()` (#20559). Where `mail()` works, hiding the step ends it.
+
 ## What does the campaigns' ways sheet store?
 - config_text `campaign_mail_way` (no schema): `system`, `google`, `microsoft`, `service` or `server`; missing on a site that never chose. Read by `pg_mail_campaign_way()` (`includes/fn/mail.php`), cached per request.
 - `pg_mail_kind_route()` (pure) turns it into the kind whose account and server `email()` reads and whether a service may take the message: `system` reads system e-mail's account, service and server; `server` reads the campaign server and skips the service; the rest and nothing keep the order above (the account or service way is in the defines already).

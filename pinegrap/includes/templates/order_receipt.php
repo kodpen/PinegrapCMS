@@ -297,8 +297,8 @@ if (!defined('PG_INIT_LOADED')) {
 						<dd><?=nl2br(h($gift_card['message']))?></dd>
 						<dt><?=h(lang('Delivery Date'))?></dt>
 						<dd>
-							<?php if ($gift_card['delivery_date'] == '0000-00-00'): ?>
-							<?=h(lang('Immediate'))?>
+							<?php if (($delivery_word = pg_order_gift_card_delivery_word($item['id'], $gift_card['delivery_date'])) !== ''): ?>
+							<?=h($delivery_word)?>
 							<?php else: ?>
 							<?=get_absolute_time(array('timestamp' => strtotime($gift_card['delivery_date']), 'type' => 'date', 'size' => 'long'))?>
 							<?php endif ?>
@@ -420,10 +420,16 @@ if (!defined('PG_INIT_LOADED')) {
 				<td class="text-right"><?=$shipping_info?></td>
 			</tr>
 			<?php endif ?>
-			<?php if ($gift_card_discount_info): ?>
+			<?php if ($store_credit_info): ?>
 			<tr>
-				<th scope="row" class="text-right"><?=h($number_of_applied_gift_cards > 1 ? lang('Gift Cards') : lang('Gift Card'))?>:</th>
-				<td class="text-right">-<?=$gift_card_discount_info?></td>
+				<th scope="row" class="text-right"><?=h(lang('Store credit'))?>:</th>
+				<td class="text-right">-<?=$store_credit_info?></td>
+			</tr>
+			<?php endif ?>
+			<?php if ($plain_gift_card_info): ?>
+			<tr>
+				<th scope="row" class="text-right"><?=h($gift_card_label)?>:</th>
+				<td class="text-right">-<?=$plain_gift_card_info?></td>
 			</tr>
 			<?php endif ?>
 			<?php if ($surcharge_info): ?>
@@ -883,7 +889,7 @@ if (!defined('PG_INIT_LOADED')) {
 </div>
 <?php if ($applied_gift_cards): ?>
 <h2>
-	<?=h($number_of_applied_gift_cards > 1 ? lang('Applied Gift Cards') : lang('Applied Gift Card'))?>
+	<?=h($applied_gift_cards_label)?>
 </h2>
 <?php if ($number_of_applied_gift_cards > 1): ?>
 <ul>
@@ -936,7 +942,7 @@ if (!defined('PG_INIT_LOADED')) {
 <?php if ($auto_registration_set_password_url): ?>
 <p><a href="<?=h($auto_registration_set_password_url)?>" class="btn btn-primary"><?=h(lang('Set your password'))?></a></p>
 <?php else: ?>
-<p><?=h(lang('You can set a password with "Forgot password" on the sign-in page.'))?></p>
+<p><?=h($auto_registration_password)?></p>
 <?php endif ?>
 <?php else: ?>
 <p><?=h(lang(array('string' => 'A new account was created with this order: {var:1}', 'vars' => array($auto_registration_email_address))))?></p>

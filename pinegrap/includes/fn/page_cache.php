@@ -145,6 +145,9 @@ function pg_page_cache_personal($reason = null)
  * The question of a form's CAPTCHA counts while nobody sent a form
  * (pg_page_cache_session_captcha_drawn()): looking at a page with a form is
  * no act of the visitor.
+ * Nor is looking at a calendar: last_calendar_view_url is the calendar page's
+ * address, kept for the event page's way back (pg_sw_keep_calendar_address()).
+ * The page that writes it and the one that prints it are never kept.
  * Anything else (a sign-in, an order, a currency, an offer code, a liveform
  * notice, a guest pass, a stored URL id) makes it personal, and so does a
  * key added later that is not on this list.
@@ -157,7 +160,7 @@ function pg_page_cache_session_anonymous(array $session)
     $allowed = array(
         'token', 'device_type', 'audience_visit', 'visitor_id', 'http_referer', 'tracking_code', 'affiliate_code',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'cookie_id',
-        'wishlist_cookie', 'visit_start_timestamp',
+        'wishlist_cookie', 'visit_start_timestamp', 'last_calendar_view_url',
     );
 
     // Every session says which install it belongs to.
@@ -2302,7 +2305,7 @@ function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client
 
     $script = strtolower(basename(str_replace('\\', '/', (string) $script)));
 
-    if (in_array($script, array('page_view.php', 'api.php', 'chat.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'sms_code.php', 'consent_answer.php', 'track_shipment.php', 'course_action.php', 'privacy_request.php', 'comment_like.php'), true)
+    if (in_array($script, array('page_view.php', 'api.php', 'chat.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'sms_code.php', 'consent_answer.php', 'track_shipment.php', 'proof.php', 'course_action.php', 'privacy_request.php', 'comment_like.php'), true)
         || (strpos($script, 'workspace') === 0)) {
         return false;
     }

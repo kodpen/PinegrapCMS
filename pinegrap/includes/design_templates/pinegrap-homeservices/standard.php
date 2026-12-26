@@ -292,7 +292,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(1, lang('Is a visit booking a confirmed visit?'), lang('Not yet. We check the day and the time window and confirm the visit under your booking within a working day, with the technician\'s name.'), lang('booking, confirm, day, time window, technician'), 'hs-help-faq'),
                             $faq(2, lang('When do I pay?'), sprintf(lang('Once the work is done, at the price agreed before it started. Outside the core areas a call-out charge of %s is added.'), $money($call_out)), lang('payment, price, call-out charge, invoice'), 'hs-help-faq'),
-                            $faq(3, lang('How do I change or cancel a visit?'), lang('Write a message under your booking in My Visits. We answer there, and the booking shows its new status.'), lang('change, cancel, day, visit, booking'), 'hs-help-faq'),
+                            $faq(3, lang('How do I change or cancel a visit?'), lang('Write a message under your booking in My Visits. We answer there, and the booking shows its new status.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, cancel, day, visit, booking'), 'hs-help-faq'),
                             $faq(4, lang('Is the work guaranteed?'), $company['licence'] . '.', lang('guarantee, insurance, warranty, workmanship'), 'hs-help-faq'),
                             $faq(5, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'hs-help-faq'),
                         ), array('id' => 'hs-help-faq')),
@@ -662,6 +662,10 @@ $standard_widgets = array(
                             $el('div', 'p-4 rounded-3 bg-body-tertiary', lang('First Message'), array(
                                 $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Sender'), array_merge(
                                     array($icon('bi-person-circle', 'fs-5 text-primary')), $sender_name())),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
+                                )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(array('text' => $sample_message), $bind('message'))),
                             )),
                         ), $show_when('record_found')),

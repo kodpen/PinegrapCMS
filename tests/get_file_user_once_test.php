@@ -40,17 +40,10 @@ function test_get_file_initialize_user_runs_once()
 		'a second call returns before it reads or defines anything');
 }
 
-function test_get_file_private_channel_file_reaches_initialize_user_twice()
+function test_get_file_reads_the_visitor_once_a_question()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_file.php');
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/file_open.php');
 
-	// The workspace block reads the visitor, and the folder check after it
-	// calls initialize_user() with no guard of its own: the function's own
-	// guard is what keeps that second call quiet.
-	$workspace = strpos($source, '$workspace_file = false;');
-	$folder = strpos($source, '$access_control_type = ($erp_document || $workspace_file || $product_form_upload || $volunteer_document)');
-
-	pg_assert_true(($workspace !== false) && ($folder !== false) && ($workspace < $folder), 'the workspace block comes before the folder check');
-	pg_assert_true(strpos(substr($source, (int) $workspace, (int) $folder - (int) $workspace), 'initialize_user();') !== false, 'the workspace block reads the visitor');
-	pg_assert_true(strpos($source, 'initialize_user();', (int) $folder) !== false, 'the folder check reads the visitor again');
+	pg_assert_same(1, substr_count($source, 'initialize_user();'), 'one place reads the visitor');
+	pg_assert_contains("!defined('USER_LOGGED_IN') && function_exists('initialize_user')", $source, 'and only when nobody has');
 }

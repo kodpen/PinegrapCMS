@@ -665,10 +665,12 @@ function ws_checklist_item_task_check($viewer, $message, $item)
         return $fail(lang('You may only give tasks to yourself or to the people in the departments you lead.'));
     }
 
-    // A clash with somebody's leave is only handed over from /task's card,
-    // where it is shown.
-    if (ws_assignment_check($viewer, $parsed, $parsed['assignees'])['hard']) {
-        return $fail(lang('Somebody on this task is away then. Write it with /task to see the clash.'));
+    // Whoever may hand it over anyway does so from /task's card, which shows
+    // the clash.
+    $check = ws_task_handover($viewer, $parsed, $parsed['assignees']);
+
+    if ($check['hard']) {
+        return $fail(($check['refusal'] !== '') ? $check['refusal'] : lang('Somebody on this task is away then. Write it with /task to see the clash.'));
     }
 
     $data = array(

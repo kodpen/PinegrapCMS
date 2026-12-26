@@ -28,6 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
 
 /**
@@ -290,23 +291,6 @@ function ws_claude_fill_fields($row)
     $look = (ws_claude_fill_refused_now($row) === '') ? ws_ai_fill_look_of((int) ($row['id'] ?? 0)) : null;
 
     return $look ? ws_ai_fill_look_text($look) : '';
-}
-
-/**
- * How a value is written, by its field's type. Pure.
- *
- * @param string[] $but types left out
- * @return string
- */
-function ws_claude_fill_types_text($but = array())
-{
-    $kinds = array();
-
-    foreach (array_diff_key(ws_ai_fill_types(), array_flip($but)) as $type => $words) {
-        $kinds[] = $type . ': ' . $words;
-    }
-
-    return implode('; ', $kinds);
 }
 
 /**

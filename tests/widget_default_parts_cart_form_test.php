@@ -319,7 +319,7 @@ function test_widget_parts_cart_form_editor_twin()
 		$src .= $cut("\n    function " . $fn . '(', "\n    }\n");
 	}
 	$tree = _pccf_tree(array(_pccf_node('content', array('contentType' => 'paragraph', 'text' => '^^__item_form_data_html^^'))));
-	$stubs = "var _n = 0; function gid() { return 'n' + (++_n); }\nfunction _sdT(s) { return s; }\n"
+	$stubs = "var _n = 0; function gid() { return 'n' + (++_n); }\nfunction _sdT(s, v, plain) { return plain || s; }\n"
 		. "function _sdListIsSourced(n) { return !!(n && n.type === 'loop_area' && n.props && typeof n.props.source === 'string' && n.props.source !== ''); }\n"
 		. "function createNode(type, props, children) { return { _id: gid(), type: type, props: props || {}, children: children || [] }; }\n";
 	$script = 'var tree = ' . json_encode($tree) . ', bare = ' . json_encode(_pccf_tree()) . ";\n"

@@ -211,7 +211,7 @@ function pg_credit_mail_content($card_id)
             'last_day'    => ($rows[0]['last_day'] !== '')
                 ? get_absolute_time(array('timestamp' => strtotime($rows[0]['last_day']), 'type' => 'date', 'format' => 'plain_text'))
                 : '',
-            'name'        => trim((string) $card['first_name'] . ' ' . (string) $card['last_name']),
+            'name'        => pg_person_name($card['first_name'], $card['last_name']),
             'account_url' => ($account && defined('URL_SCHEME')) ? URL_SCHEME . HOSTNAME_SETTING . $account : '',
         );
     });

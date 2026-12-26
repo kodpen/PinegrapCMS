@@ -516,8 +516,11 @@ if (((string) $liveform->get('glossary_form') === '1') && $liveform->check_form_
     }
 }
 
-// A refused import keeps its tick (translations_action.php).
+// A refused import keeps its tick and its character set, and its dialog opens
+// again with the reason, HTML (translations_action.php).
 $import_as_machine = ((string) $liveform->get('as_machine') === '1');
+$import_encoding = (string) $liveform->get('encoding');
+$import_refused = (string) $liveform->get('import_refused');
 $liveform_messages = $liveform->output_errors() . $liveform->output_notices();
 $liveform->remove_form();
 
@@ -1428,9 +1431,11 @@ echo pg_page_shell(array(
                     <div class="dialog-body">
                         <div class="mb-5">
                             <label class="form-label" for="pg_tr_import_file">' . lang('CSV file') . '</label>
-                            <input type="file" class="form-control" id="pg_tr_import_file" name="csv" accept=".csv,text/csv,' . PG_SHEET_IMPORT_ACCEPT . '" required="required"/>
+                            <input type="file" class="form-control" id="pg_tr_import_file" name="csv" accept=".csv,text/csv,' . PG_SHEET_IMPORT_ACCEPT . '"' . (($import_refused !== '') ? ' aria-invalid="true" aria-describedby="pg_tr_import_refused"' : '') . ' required="required"/>
+                            ' . (($import_refused !== '') ? '<div class="pg-field-help pg-field-error" id="pg_tr_import_refused">' . $import_refused . '</div>' : '') . '
                             ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                             <div class="form-text">' . lang('A file exported from this screen, with its translation column filled in. Rows are matched by the hash column; a row whose source text has since changed is skipped.') . '</div>
+                            ' . pg_csv_set_field($import_encoding) . '
                         </div>
                         <div class="form-field">
                             <input value="1" class="check" type="checkbox" id="pg_tr_import_machine" name="as_machine"' . ($import_as_machine ? ' checked="checked"' : '') . '/>
@@ -1442,7 +1447,12 @@ echo pg_page_shell(array(
                         <button type="submit" class="pg-button pg-button-fill">' . lang('Import') . '</button>
                     </div>
                 </form>
-        </dialog>
+        </dialog>' . (($import_refused !== '') ? '
+        <script>
+            window.addEventListener("load", function () {
+                if (window.pgUI) { window.pgUI.dialog.show(document.getElementById("pg_tr_import")); }
+            });
+        </script>' : '') . '
         <dialog class="dialog" id="pg_tr_clear_modal" aria-labelledby="pg_tr_clear_modal_title">
                     <div class="dialog-header">
                         <h5 class="dialog-title" id="pg_tr_clear_modal_title">' . lang('Clear translations') . '</h5>
@@ -1549,7 +1559,7 @@ echo pg_page_shell(array(
                         <div class="pg-card-inner mb-5"><div class="pg-card-inner-row">
                             <div class="flex-grow-1 min-w-0">
                                 <label class="pg-list-row-title d-block" for="pg_tr_auto_save">' . lang('Translate on save') . '</label>
-                                <div class="pg-text-meta">' . lang('A saved page, form, form record, product, product group, offer, bookable service, shipping method, mailing list, calendar event or picture is sent to the engine by itself.') . '</div>
+                                <div class="pg-text-meta">' . lang('A saved page, form, form record, product, product group, offer, bookable service, shipping method, mailing list, automatic e-mail, calendar event or picture is sent to the engine by itself.') . '</div>
                                 <div class="pg-text-meta pg-tr-automation-reason pg-tr-auto-save-off"' . (($engine_key === 'manual') ? '' : ' hidden') . '>' . lang('Off with "By hand": there is no engine to send the texts to.') . '</div>
                             </div>
                             <input type="checkbox" class="pg-switch" id="pg_tr_auto_save"' . ($auto_update_on ? ' checked="checked"' : '') . (($engine_key === 'manual') ? ' disabled="disabled"' : '') . '/>

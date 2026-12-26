@@ -16,12 +16,12 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+include('init.php');
+
 // The file is written a row at a time, several queries a row: a file of
 // tens of thousands of rows stopped at PHP's default 30 seconds part way
 // through, with no result screen.
-ini_set('max_execution_time', '9999');
-
-include('init.php');
+pg_ini_set('max_execution_time', '9999');
 
 // A file over post_max_size empties the whole request; say so instead of
 // drawing the form again as if nothing had been sent.
@@ -34,6 +34,7 @@ validate_email_access($user);
 // became are on the Automatic sends tab.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
 pg_profile_flow_screen_go();
 
 include_once('liveform.class.php');
@@ -74,6 +75,7 @@ if (!$_POST) {
                                     ' . $liveform->output_field(array('type'=>'file', 'id'=>'file', 'name'=>'file', 'accept'=>'.csv,text/csv,' . PG_SHEET_IMPORT_ACCEPT, 'class'=>'form-control', 'required'=>'required')) . '
                                     ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                                 </div>
+                                ' . pg_csv_set_field($liveform->get_field_value('encoding')) . '
                             </div>
                         </div>
                         <div class="card mb-7">
@@ -139,6 +141,9 @@ if (!$_POST) {
 
     validate_token_field();
 
+    // A refused file brings the form back with its choice.
+    $liveform->add_fields_to_session();
+
     // A workbook comes in as the CSV file of its chosen sheet.
     $sheet_refusal = pg_sheet_import_upload('file', lang('Import Campaign Profiles'));
 
@@ -162,10 +167,10 @@ if (!$_POST) {
     }
 
     // Get file handle for uploaded CSV file.
-    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+    $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error, pg_csv_set_posted(), $csv_read);
 
     if (!$handle) {
-        $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+        $liveform->mark_error('file', h(pg_csv_open_message($open_error, $csv_read)));
         go($_SERVER['PHP_SELF']);
     }
 
@@ -365,6 +370,14 @@ if (!$_POST) {
             $values[$column['name']] = $row[$column['number']];
         }
 
+        // What a new profile's file has no column for starts as the Create
+        // form's, by the action.
+        $starts = $existing_profile ? array() : array_diff_key(
+            pg_campaign_profile_start(trim((string) $values['action']), trim((string) $values['schedule_period']), trim((string) $values['schedule_base'])),
+            $columns
+        );
+        $values = array_replace($values, $starts);
+
         $action = (string) $values['action'];
         $action_item_id = (string) $values['action_item_id'];
         $follows_profile = ($action == 'email_campaign_sent');
@@ -463,6 +476,7 @@ if (!$_POST) {
                     last_modified_timestamp = UNIX_TIMESTAMP()
                 WHERE id = '" . e($id) . "'");
             
+            pg_email_campaign_profile_texts_read($id, USER_ID);
             pg_campaign_present_refresh_profile($id);
             $updated_count++;
 
@@ -473,6 +487,8 @@ if (!$_POST) {
             if (!isset($write['enabled'])) {
                 $write['enabled'] = '1';
             }
+
+            $write += $starts;
 
             $sql_columns = '';
             $sql_values = '';
@@ -499,6 +515,7 @@ if (!$_POST) {
             $imported_count++;
             $id = (int) mysqli_insert_id(db::$con);
             $profile_ids[$id] = true;
+            pg_email_campaign_profile_texts_read($id, USER_ID);
         }
 
         $written[$id] = $line;
@@ -509,6 +526,11 @@ if (!$_POST) {
         } else {
             unset($follows[$id]);
         }
+    }
+
+    // Site health names profiles.
+    if (($imported_count > 0) || ($updated_count > 0)) {
+        pg_system_status_forget();
     }
 
     $liveform_view_email_campaign_profiles = new liveform('view_email_campaign_profiles');
@@ -540,6 +562,12 @@ if (!$_POST) {
     }
 
     $liveform_view_email_campaign_profiles->add_notice($message);
+
+    if (pg_csv_read_text($csv_read) !== '') {
+        $liveform_view_email_campaign_profiles->add_notice(h(pg_csv_read_text($csv_read)));
+    }
+
+    $liveform->remove_form();
 
     // The first rows not written, each with its line and reason.
     if ($problems) {

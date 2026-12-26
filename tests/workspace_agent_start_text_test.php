@@ -32,6 +32,7 @@ function test_workspace_agent_start_text_names_the_route_and_basic()
 	pg_assert_contains('Site API: https://example.test/pinegrap/integration.php', $text, 'the Site API without its trailing slash');
 	pg_assert_contains('GET https://example.test/pinegrap/integration.php/workspace/agent-instructions', $text, 'the instructions route');
 	pg_assert_contains('HTTP Basic', $text);
+	pg_assert_contains('PINEGRAP_TOKEN', $text, 'the one token from the environment');
 	pg_assert_contains('PINEGRAP_KEY', $text, 'the key from the environment');
 	pg_assert_contains('PINEGRAP_SECRET', $text, 'the secret from the environment');
 	pg_assert_contains('"text"', $text, 'follows the answer\'s text');
@@ -40,9 +41,9 @@ function test_workspace_agent_start_text_names_the_route_and_basic()
 	pg_assert_contains('If none of them is set, ask the person who set you up', $text, 'unset variables: ask, never guess');
 }
 
-// The second sending form, for an environment that puts a secret into a
-// request only when it is sent word for word; -u stays the first.
-function test_workspace_agent_start_text_names_the_second_form()
+// The one token is the first form; the pair is the other, with two headers
+// for an environment that puts a secret into a request only word for word.
+function test_workspace_agent_start_text_names_the_token_first()
 {
 	$text = ws_agent_start_text('https://example.test/pinegrap/integration.php');
 
@@ -50,7 +51,27 @@ function test_workspace_agent_start_text_names_the_second_form()
 	pg_assert_contains('-H "X-Pinegrap-Secret: $PINEGRAP_SECRET"', $text, 'the secret header');
 	pg_assert_contains('-H "Authorization: Bearer $PINEGRAP_TOKEN"', $text, 'the single token');
 	pg_assert_contains('word for word', $text, 'when to use it');
-	pg_assert_true(strpos($text, '-u "$PINEGRAP_KEY:$PINEGRAP_SECRET"') < strpos($text, 'X-Pinegrap-Key'), '-u stays the default');
+	pg_assert_true(strpos($text, 'PINEGRAP_TOKEN') < strpos($text, 'PINEGRAP_KEY'), 'the token is named before the pair');
+	pg_assert_true(strpos($text, '-u "$PINEGRAP_KEY:$PINEGRAP_SECRET"') < strpos($text, 'X-Pinegrap-Key'), '-u before the headers');
+}
+
+function test_workspace_agent_start_text_names_both_ways_to_wait()
+{
+	$base = 'https://example.test/pinegrap/integration.php';
+	$texts = array('' => ws_agent_start_text($base), 'computer' => ws_agent_start_text($base, 'computer'), 'cloud' => ws_agent_start_text($base, 'cloud'));
+
+	foreach ($texts as $way => $text) {
+		pg_assert_contains('- On a computer, by a knock:', $text, $way . ': the knock');
+		pg_assert_contains('GET ' . $base . '/workspace/agent-door', $text, $way . ': where the knock is described');
+		pg_assert_contains('- In the cloud, by polling:', $text, $way . ': the polling');
+		pg_assert_contains('did not say which way, ask them; never guess.', $text, $way . ': the ask line');
+		pg_assert_contains('instructions describe the other way, follow them', $text, $way . ': the instructions win');
+	}
+
+	pg_assert_false(strpos($texts[''], 'you up chose') !== false, 'nothing chosen, nothing claimed');
+	pg_assert_contains('chose the first: on a computer, by a knock', $texts['computer']);
+	pg_assert_contains('chose the second: in the cloud, by polling', $texts['cloud']);
+	pg_assert_same($texts[''], ws_agent_start_text($base, 'elsewhere'), 'an unknown way is none');
 }
 
 function test_workspace_agent_start_text_holds_no_credential()

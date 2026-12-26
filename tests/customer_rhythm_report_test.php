@@ -317,3 +317,28 @@ function test_customer_rhythm_report_card_two_orders_one_day()
 	$row['last_order_at'] = _crr_test_now() - 86400;
 	pg_assert_true(pg_customer_rhythm_card_view($row, _crr_test_now())['own'], 'four days apart: own interval');
 }
+
+// "0 days ago" and "1 days ago" stood beside yesterday's date in one list:
+// the days were counted in whole 24 hours, the date by the calendar.
+function test_customer_rhythm_days_ago_go_by_the_calendar()
+{
+	$now = mktime(15, 0, 0, 12, 25, 2026);
+	$one = lang(array('string' => '{var:1} day{suffix:1} ago', 'vars' => 1, 'suffix' => ''));
+
+	pg_assert_same(lang('today'), pg_customer_rhythm_days_ago(mktime(0, 5, 0, 12, 25, 2026), $now));
+	pg_assert_same($one, pg_customer_rhythm_days_ago(mktime(23, 50, 0, 12, 24, 2026), $now), 'late yesterday');
+	pg_assert_same($one, pg_customer_rhythm_days_ago(mktime(0, 10, 0, 12, 24, 2026), $now), 'early yesterday');
+	pg_assert_same(lang(array('string' => '{var:1} day{suffix:1} ago', 'vars' => 2, 'suffix' => 's')), pg_customer_rhythm_days_ago(mktime(23, 50, 0, 12, 23, 2026), $now));
+	pg_assert_same(lang(array('string' => '{var:1} day{suffix:1} ago', 'vars' => 270, 'suffix' => 's')), pg_customer_rhythm_days_ago(mktime(12, 0, 0, 3, 30, 2026), $now), 'over a change of the clocks');
+	pg_assert_same(lang('today'), pg_customer_rhythm_days_ago($now + 90000, $now), 'a clock ahead');
+}
+
+// The sentence of an empty products list was a cell over five columns: a
+// phone showed its first half.
+function test_customer_rhythm_empty_products_say_so_outside_a_table()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/customer_rhythm_report.php');
+	$at = (int) strpos($source, 'No product has a rhythm yet');
+
+	pg_assert_same('<p class="fg-secondary m-5">', substr($source, (int) strrpos(substr($source, 0, $at), '<'), 28));
+}

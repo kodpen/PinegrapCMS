@@ -122,6 +122,7 @@ function pg_panel_actions()
         'assistant_talk_send' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_send', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_attach' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_attach', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_sync' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_sync', 'exempt' => true, 'token' => true, 'write' => false),
+        'assistant_talk_answers' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_answers', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_stop' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_stop', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_command' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_command', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_decide' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_decide', 'exempt' => true, 'token' => true, 'write' => true),
@@ -131,6 +132,11 @@ function pg_panel_actions()
         'assistant_talk_filled' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_filled', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_screen' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_screen', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_piece' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_piece', 'exempt' => true, 'token' => true, 'write' => true),
+        // The assistants an @ list names that are not set up on the site.
+        'assistant_setup' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_setup', 'exempt' => true, 'token' => true, 'write' => false),
+        // An assistant's pieces and "Draw again" in a channel.
+        'assistant_channel_sync' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_channel_sync', 'exempt' => true, 'token' => true, 'write' => false),
+        'assistant_channel_again' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_channel_again', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_download' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_download', 'exempt' => true, 'token' => true, 'write' => false),
         // The caller's own layout of the new dashboard, every backend role;
         // the handler checks the session, the token and the role's lock.
@@ -214,6 +220,9 @@ function pg_panel_actions()
         'delete_product_barcode' => array('file' => 'commerce.php', 'handler' => 'pg_panel_delete_product_barcode', 'exempt' => true, 'token' => true, 'write' => true),
         'bulk_assign_barcodes' => array('file' => 'commerce.php', 'handler' => 'pg_panel_bulk_assign_barcodes', 'exempt' => true, 'token' => true, 'write' => true),
         'save_barcode_template' => array('file' => 'commerce.php', 'handler' => 'pg_panel_save_barcode_template', 'exempt' => true, 'token' => true, 'write' => true),
+        // The main menu's To ship number, asked for after a page that was
+        // drawn with the last one; the handler checks the shop right.
+        'menu_to_ship_count' => array('file' => 'commerce.php', 'handler' => 'pg_panel_menu_to_ship_count', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'product_name_check' => array('file' => 'commerce.php', 'handler' => 'pg_panel_product_name_check', 'exempt' => true, 'token' => true, 'write' => false),
         // The order screen's Create Label chooser: whoever may open the order
         // screen (roles 0-2, or a basic user with manage_ecommerce); the
@@ -418,7 +427,7 @@ function pg_panel_actions()
         'ws_channel_pin', 'ws_channel_order', 'ws_channel_summary',
         'ws_channel_decisions', 'ws_channel_files', 'ws_channel_tasks', 'ws_conversation_timeline',
         'ws_memory_list', 'ws_memory_save', 'ws_memory_delete', 'ws_memory_move',
-        'ws_channel_agents_list', 'ws_channel_agents_set', 'ws_channel_agents_add_many', 'ws_channel_agents_remove', 'ws_person_card',
+        'ws_channel_agents_list', 'ws_channel_agents_set', 'ws_channel_agents_add_many', 'ws_channel_agents_remove', 'ws_person_card', 'ws_model_test_start', 'ws_model_test_step', 'ws_model_test_stop',
         'ws_canvas_undo', 'ws_page_source', 'ws_page_undo', 'ws_page_call', 'ws_page_consent', 'ws_page_tables', 'ws_page_bind', 'ws_page_unbind', 'ws_canvas_binding_undo',
         'ws_link_preview_remove', 'ws_share_link_make', 'ws_share_link_revoke', 'ws_share_link_board_make',
         'ws_search', 'ws_palette', 'ws_channel_board', 'ws_channel_board_rules', 'ws_channel_board_rule_set', 'ws_ref_search',
@@ -453,17 +462,18 @@ function pg_panel_actions()
         'ws_task_time_start', 'ws_task_time_stop', 'ws_task_time_add',
         'ws_task_time_update', 'ws_task_time_delete', 'ws_task_time_channel',
         'ws_task_time_invoice', 'ws_task_time_unlink', 'ws_task_time_mine',
+        'ws_time_rates', 'ws_time_rates_save',
         'ws_task_link_add', 'ws_task_link_remove', 'ws_task_delegate',
         'ws_task_delegation', 'ws_task_delegation_stop',
         'ws_task_approval_create', 'ws_approval_guest_resend',
         'ws_mcp_connect', 'ws_mcp_disconnect_me',
         'ws_flow_list', 'ws_flow_get', 'ws_flow_create', 'ws_flow_save',
-        'ws_flow_publish', 'ws_flow_pause', 'ws_flow_resume', 'ws_flow_bin',
+        'ws_flow_publish', 'ws_flow_pause', 'ws_flow_resume', 'ws_flow_bin', 'ws_flow_take',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get', 'ws_flow_run_cancel',
         'ws_flow_step_mend', 'ws_flow_runs_again', 'ws_flow_box_try', 'ws_flow_trial', 'ws_flow_assist_preview', 'ws_flow_counts', 'ws_flow_tidy', 'ws_flow_template_setup',
         'ws_flow_assist_trial',
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
-        'ws_flow_ai_sketch', 'ws_flow_quick_setup', 'ws_flow_quick_check',
+        'ws_flow_quick_setup', 'ws_flow_quick_check',
         'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove', 'ws_flow_web_address', 'ws_flow_variable_set',
         'ws_flow_from_draft', 'ws_flow_draft_graph', 'ws_flow_draft_view', 'ws_flow_embed_config', 'ws_flow_editor_config', 'ws_flow_scheduled_copy',
         'ws_flow_scheduled_edit',

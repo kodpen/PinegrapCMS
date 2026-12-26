@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Markup of the application programme's screens that no other test draws:
- * the tables of its Entries, Decisions and Report tabs, the Reviewers tab's
+ * the tables of its Applications, Decisions and Report tabs, the Reviewers tab's
  * rows, the Set-up tab's criterion rows and the scoring screen of "My
  * reviews" and an outside juror's page. Each holds a fault seen at 390 px
  * or on a card; the source is read, as the screens need a database.
@@ -29,7 +29,7 @@ function test_application_review_screen_card_tables_start_at_the_card_edge()
 {
 	preg_match_all('/<table class="table[^"]*"/', _application_review_screen_source('edit_application_program.php'), $tables);
 
-	pg_assert_same(3, count($tables[0]), 'the Entries, Decisions and Report tables');
+	pg_assert_same(3, count($tables[0]), 'the Applications, Decisions and Report tables');
 
 	foreach ($tables[0] as $table) {
 		pg_assert_contains(' mt-0', $table, $table);
@@ -79,7 +79,7 @@ function test_application_review_screen_category_switch_wraps_on_a_phone()
 	pg_assert_contains('<span class="pg-seg pg-seg-wrap" role="group" aria-label="\' . h(lang(\'Categories\'))', _application_review_screen_source('edit_application_program.php'));
 }
 
-// The empty words of the Entries and Decisions tables were centred in a cell
+// The empty words of the Applications and Decisions tables were centred in a cell
 // as wide as the table, so a phone cut them in the middle.
 function test_application_review_screen_empty_tables_begin_at_the_edge()
 {

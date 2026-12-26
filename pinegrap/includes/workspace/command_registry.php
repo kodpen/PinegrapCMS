@@ -510,7 +510,7 @@ function ws_command_registry_records()
                         $arg('tax_number', 'text', lang('tax number'), true, '', array('after' => ',')),
                         $arg('email', 'text', lang('e-mail'), true),
                     ),
-                    'example' => lang('/create account Acme Ltd, 1234567890, info@acme.com'),
+                    'example' => lang(array('string' => '/create account Acme Ltd, {var:1}, info@acme.com', 'vars' => array(ws_command_account_sample(strtoupper(trim(pg_address_default_country())))))),
                 ),
                 array(
                     'words'   => array('etkinlik', 'event'),

@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_stock_plan');
@@ -101,7 +102,7 @@ foreach ($all_rows as $row) {
     $state_html = pg_pill($states[$row['state']] ?? $row['state'], $state_tones[$row['state']] ?? 'secondary');
     if ($row['dead']) {
         $state_html .= ' ' . pg_pill(lang('Dead stock'), 'secondary')
-            . '<div class="pg-text-meta">' . (($row['dead_value'] === null) ? h(lang('Cost not known')) : h(erp_money_out((int) $row['dead_value']))) . '</div>';
+            . '<div class="pg-text-meta">' . (($row['dead_value'] === null) ? h(lang('Cost not known')) : h(erp_money_out(pg_round_to_step((int) $row['dead_value'], erp_home_unit())))) . '</div>';
     }
 
     $lead_html = ($lead === null) ? '<span class="fg-secondary">—</span>'
@@ -195,6 +196,8 @@ if ($can_order) {
     }
 }
 
+$closed_note = pg_stock_closed_note(pg_stock_closed_sum()['pieces']);
+
 $empty_text = empty($all_rows)
     ? (($marks['planned'] === '') ? lang('The plan is worked out every night once the daily record has begun; come back tomorrow.') : lang('No product that tracks stock is planned yet.'))
     : lang('No product matches the filters.');
@@ -231,6 +234,7 @@ pg_page_shell([
                 ' . ($list_rows ? pg_list_table_html($list['source'], $list['page'], lang('Stock Planning'), '')
                     : '<p class="text-center fg-secondary py-7 mb-0">' . h($empty_text) . '</p>') . '
                 <div class="form-text px-5 pb-5">' . h(lang('To order covers the lead time, the safety days and the cover days, less the stock and what open purchase orders still bring. A product without a lead time has no order-by day.')) . '</div>
+                ' . (($closed_note !== '') ? '<div class="form-text px-5 pb-5">' . h($closed_note) . '</div>' : '') . '
             </div>
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">
@@ -246,7 +250,7 @@ pg_page_shell([
                             <dt class="col-8 fw-normal fg-secondary">' . h($states['soon']) . '</dt>
                             <dd class="col-4 text-end mb-2">' . pg_format_number($counts['soon'], 0) . '</dd>
                             <dt class="col-8 fw-normal fg-secondary">' . h(lang('Dead stock value')) . '</dt>
-                            <dd class="col-4 text-end mb-2">' . h(erp_money_out($dead_value)) . '</dd>
+                            <dd class="col-4 text-end mb-2">' . h(erp_money_out(pg_round_to_step($dead_value, erp_home_unit()))) . '</dd>
                         </dl>
                         ' . ($dead_unknown ? '<div class="form-text">' . h(lang(array('string' => '{var:1} dead products have no cost yet and are not in the value.', 'vars' => $dead_unknown))) . '</div>' : '') . '
                         <div class="form-text mt-5">' . h(lang(array('string' => 'Safety {var:1} days, cover {var:2} days; dead stock after {var:3} days without a sale.', 'vars' => array($settings['safety'], $settings['cover'], $settings['dead'])))) . '</div>

@@ -104,6 +104,8 @@ function ws_canvas_ai_photo_fault($op)
         return 'type photo takes source ' . implode(' or ', ws_canvas_ai_photo_sources()) . ', as the photo search gave it.';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
+
     if (!is_string($id) || (trim($id) === '') || (strlen($id) > PG_PHOTO_ROUTE_ID)) {
         return 'type photo takes id, the photo\'s id from the photo search.';
     }
@@ -486,6 +488,8 @@ function ws_canvas_ai_photo_search_args($args)
 function ws_canvas_ai_photo_tool($tool)
 {
     $sources = (ws_canvas_ai_photo_key('unsplash') === null) ? array('openverse') : ws_canvas_ai_photo_sources();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
 
     return $tool('find_photos', 'Search free photos for a canvas: openverse (free photos of ' . pg_photo_route_source_names() . ', needs q)' . ((count($sources) > 1) ? ' or unsplash (its popular photos without q)' : '') . '. Each photo has an id, a preview address, its size, author, licence and credit line. Add one with an add operation of type photo, source and id (x, y, w, name optional): on the open canvas with change_canvas, on a design with edit_canvas. Its credit and alt text stay on the layer. At most ' . WS_CANVAS_AI_PHOTOS . ' photos an answer.', array(
         'source' => array('type' => 'string', 'enum' => $sources, 'description' => 'Where to search: openverse for the free photos, whichever of their sources they come from; openverse when left out.'),

@@ -263,7 +263,13 @@ function test_stock_moves_save_plan_refuses_a_name_another_location_has()
 function test_stock_moves_transfer_notice_escapes_the_sku()
 {
 	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_stock_moves.php');
+	$moved = array('from' => array('total_before' => 5), 'to' => array('total' => 5));
 
-	pg_assert_true(strpos($screen, "h(\$stock_product['name'])") !== false, 'the moved notice is HTML: the SKU is escaped before it goes in');
-	pg_assert_true(strpos($screen, "(int) \$_POST['transfer_quantity'], \$stock_product['name']") === false, 'never the raw SKU');
+	foreach (array(1, 2) as $quantity) {
+		$html = pg_stock_transfer_notice_html($quantity, '<b>SKU</b>', $moved);
+		pg_assert_contains('&lt;b&gt;SKU&lt;/b&gt;', $html, 'the moved notice is HTML: the SKU is escaped before it goes in');
+		pg_assert_false(strpos($html, '<b>') !== false, 'never the raw SKU');
+	}
+
+	pg_assert_contains('add_notice(pg_stock_transfer_notice_html(', $screen, 'the screen prints that notice');
 }

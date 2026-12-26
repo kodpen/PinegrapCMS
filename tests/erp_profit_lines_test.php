@@ -132,3 +132,21 @@ function test_erp_profit_order_refund_in_both_reads()
 	pg_assert_contains('erp_profit_order_left_sql(', erp_profit_lines_test_function_body('erp_profit_uninvoiced_orders'));
 	pg_assert_contains('erp_allocate(erp_profit_order_refunded(', erp_profit_lines_test_function_body('erp_profit_order_lines'));
 }
+
+// A tenant's heir takes the account over and it is renamed: the row that adds
+// up old and new documents carries the account's name, not the first document's.
+function test_erp_profit_account_row_takes_the_name_of_the_account_card()
+{
+	$rows = array(
+		2 => array('account_id' => 2, 'title' => 'Bob Mover'),
+		9 => array('account_id' => 9, 'title' => 'Deleted Ltd'),
+		'n:walter' => array('account_id' => 0, 'title' => 'Walter'),
+	);
+
+	pg_assert_same(array(2, 9), erp_profit_account_ids($rows), 'only the ERP accounts are asked for');
+
+	$titled = erp_profit_accounts_titled($rows, array(2 => 'Hilda Heir', 0 => 'Nobody'));
+
+	pg_assert_same('Hilda Heir', $titled[2]['title'], 'the card names the row');
+	pg_assert_same('Deleted Ltd', $titled[9]['title'], 'an account that is gone keeps the document name');
+}

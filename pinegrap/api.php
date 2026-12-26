@@ -171,6 +171,10 @@ if (isset($request['token'])) {
 // unless its row says any_role.
 require_once(dirname(__FILE__) . '/includes/panel/actions.php');
 
+// A visitor's page calls the public actions: figures and country names in
+// the answer are in the page's language, the panel's own calls in its own.
+pg_visitor_request(!empty(pg_panel_action($action)['public']));
+
 $panel_gate = pg_panel_gate($action);
 
 if ($panel_gate !== 'exempt') {

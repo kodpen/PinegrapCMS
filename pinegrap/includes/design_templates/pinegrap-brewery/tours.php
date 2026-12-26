@@ -608,6 +608,8 @@ $tour_widgets = array(
                                         $detail(lang('Start time'), '', lang('Start time'), $bound($tour_times[1], 'tour_time')),
                                         $detail(lang('Group size'), '', lang('Group size'), $bound($group_sizes[1], 'group_size')),
                                         $detail(lang('Visitor'), '', lang('Visitor'), $visitor_name(), true),
+                                        $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound(lang('E-mail'), 'contact_by')),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
                                         $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
@@ -661,7 +663,7 @@ $tour_widgets = array(
     ),
 
     'my_bookings_list' => $tour_booking_list('my_bookings', false,
-        lang('No tour bookings yet. Choose a tour and ask for a day.')),
+        lang('No tour requests yet. Choose a tour and ask for a day.')),
 
     'staff_bookings_list' => $tour_booking_list('staff_bookings', true, lang('No tour bookings yet.')),
 

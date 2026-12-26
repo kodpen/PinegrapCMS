@@ -14,6 +14,10 @@ description: What an ERP Exchange Rate box takes (one number, one decimal separa
 - The invoice editor's JavaScript (`assets/js/erp_invoice_editor.js`) only fills the box from the recorded rate and never reads it as a number, so it has no twin of the check.
 - The Site API's ERP routes declare `exchange_rate` as `decimal`; the router refuses what is not `is_numeric()`, so `1,5,0` never reaches them.
 
+## With which decimal separator is a recorded rate shown?
+- Read on the screen (the line under Exchange Rate on New invoice, quote and purchase order and Record a Receipt / Payment, the hint in the Rate box of Opening balances): `erp_fx_rate_text()`, the panel language's separator. With a point, 133.33333333 read as another number in Turkish (#20964, #20989).
+- As the value of the box: `erp_fx_rate_out()`, always a point.
+
 ## Why not erp_typed_number_ok()?
 - It was built for amounts and tax rates: any run of digits and separators with an optional `%`. `erp_fx_rate_in()` takes the last separator as the decimal one and drops the rest, so `1,5,0` was saved as 15, `1.2.3` as 12.3 and `12%` as 12, and every base figure of the document used that rate (#16649). Amounts keep their own check.
 

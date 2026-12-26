@@ -40,7 +40,7 @@ function ws_canvas_ai_tool_names()
 
 /**
  * The longest svg layer markup a read gives the model: the tool answer is
- * cut at 12000 characters as a whole.
+ * held to 12,000 characters as a whole (ai_answer_shapes.php).
  *
  * @return int
  */
@@ -146,7 +146,7 @@ function ws_canvas_ai_present($read, $message_id)
  */
 function ws_canvas_ai_offered($row, $asker, $app = null)
 {
-    if (!$asker || ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['page_id'] ?? 0) > 0) || ((int) ($row['mcp_server_id'] ?? 0) > 0)) {
+    if (!$asker || ((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['page_id'] ?? 0) > 0) || ((int) ($row['mcp_server_id'] ?? 0) > 0)) {
         return false;
     }
 
@@ -154,8 +154,15 @@ function ws_canvas_ai_offered($row, $asker, $app = null)
         return false;
     }
 
-    $channel = ws_ai_request_channel($row, $asker);
     $app = is_array($app) ? $app : ws_ai_app();
+
+    // On a task the tool runs and says why, where the person who asked may
+    // add no file (assistant_task_cards.php).
+    if ((int) ($row['task_id'] ?? 0) > 0) {
+        return (bool) $app;
+    }
+
+    $channel = ws_ai_request_channel($row, $asker);
 
     return $channel && $app && ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
 }
@@ -191,7 +198,7 @@ function ws_canvas_ai_tools($tool)
         $tool('read_canvas', 'Read a canvas of this channel, an assistant\'s or a person\'s: its artboard, its newest version, its layers (id, type, kind, box, name, grp: the groups it is in, a text layer\'s text, an svg layer\'s markup, a data layer\'s description, keys: its animation keys), groups (their layers and own keys), motion (duration: the animation\'s length in ms), attached (what a layer moves with), clip (a video\'s timing and sound), sounds and, for a presentation, its scenes (the layers are the open scene\'s). Read it before edit_canvas.', array(
             'message_id' => array('type' => 'integer', 'description' => 'The message the canvas is in.'),
         ), array('message_id')),
-        $tool('edit_canvas', 'Change a canvas of this channel in place, only when the request asks to change it. The operations are applied in order, all or none, to the newest version: add (svg; x, y, w, h, rot optional: a new layer on top; layers split for a layer per element, words for its texts and pictures apart from the art), replace (layer, svg: an svg layer\'s drawing, its box kept), remove (layer), text (layer, text; color #rrggbb optional), box (layer; any of x, y, w, h, rot: move, resize, turn), svg (svg; background, layers optional: the whole canvas anew, or on a canvas of several scenes the open scene alone, fitted to its board), style (layer and look: a text\'s font, size, weight, italic, align, color, bg; a shape\'s color, fill none, solid or soft, stroke, dash, radius; an icon\'s color; opacity), order (layer, to front, back, above or below, target), name (layer, name), lock (layer, locked true or false), size (preset square, portrait, story, share or banner, or width and height: the board keeps its middle), background (background #rrggbb or transparent: the open scene\'s) scene (action add with copy, name, duration optional; choose, remove with scene; transition with kind none, fade, slide, zoom or wipe and ms; duration with duration in ms; rename with name; move with position from 1; at most 30 scenes, the layer operations work on the open one), group (members: two layers or more, by id or name: one group on the place of the topmost), ungroup (group: a group id from grp) and ' . ws_canvas_chart_op_text() . ' add also takes type text (text, font sans, serif, hand, display, mono or g:<Google family>, size, weight, color, align), picture (file_id of a file of this channel), photo (source and id of a free photo from find_photos, with its credit; at most ' . WS_CANVAS_AI_PHOTOS . ' photos an answer), shape (shape rectangle or ellipse with x, y, w, h, or line with x1, y1, x2, y2; color, fill, stroke) or icon (icon, a Bootstrap Icons name, or a Tabler icon as tabler:<name>; color; a Tabler icon also stroke 0.5 to 3, and a style changes its color and stroke), name, and for one layer the fields of style and Looks of the drawing guide (gradient, shadow, glass, texture, blend and the rest, as style takes them too; a shape\'s outline is black unless color says otherwise, stroke 0 takes it away); a field it does not know is refused; a text may take preset heading, subheading or body, the Text panel\'s styles sized to the board. A data layer shows a Workspace table as a chart or a table and follows its rows: data (layer, data: the fields of its description to change, such as kind, label, values, group, sort, title, colours) changes it, and add with type data (data: table and the label and values column ids, as a data layer\'s description) adds one; prefer it to a drawn chart when the numbers live in a table. Animation keys, as the Animate tool keeps them, on a layer (layer) or a group (group: its id from grp, moving its layers as one): key (t in ms within motion.duration; any of x and y, how far it has moved from where it rests, scale 0.05 to 10, rot in degrees, opacity 0 to 1, ease linear, out, in, in-out, back or bounce) sets the key at t, key_move (t, new_t) moves it, key_remove (t, or every key without it) takes it away. attach (layer, to: a layer, or group:<id>) makes a layer move with another as the Attach to menu does, detach (layer) lets it go where it stands; follow (layer, video, points: 2 to 1800 of {t, x, y}, t the ms rising from where the video shows, x and y the tracked centre in the video\'s own pixels) writes the keys Follow would; detach_sound (layer: a video with sound at 1x) makes its sound a sound of its own and mutes the clip. A layer is named by its id or its name. A locked layer is not changed. Still call answer at the end.', array(
+        $tool('edit_canvas', 'Change a canvas of this channel in place, only when the request asks to change it. The operations are applied in order, all or none, to the newest version: add (svg; x, y, w, h, rot optional: a new layer on top; layers split for a layer per element, words for its texts and pictures apart from the art), replace (layer, svg: an svg layer\'s drawing, its box kept), remove (layer), text (layer, text; color #rrggbb optional), box (layer; any of x, y, w, h, rot: move, resize, turn), svg (svg; background, layers optional: the whole canvas anew, or on a canvas of several scenes the open scene alone, fitted to its board), style (layer and look: a text\'s font, size, weight, italic, align, color, bg; a shape\'s color, fill none, solid or soft, stroke, dash, radius; an icon\'s color; opacity), order (layer, to front, back, above or below, target), name (layer, name), lock (layer, locked true or false), size (preset square, portrait, story, share or banner, or width and height: the board keeps its middle), background (background #rrggbb or transparent: the open scene\'s) scene (action add with copy, name, duration optional; choose, remove with scene; transition with kind none, fade, slide, zoom or wipe and ms; duration with duration in ms; rename with name; move with position from 1; at most 30 scenes, the layer operations work on the open one), group (members: two layers or more, by id or name: one group on the place of the topmost), ungroup (group: a group id from grp) and ' . ws_canvas_chart_op_text() . ' add also takes type text (text, font sans, serif, hand, display, mono or g:<Google family>, size, weight, color, align), picture (file_id of a file of this channel), photo (source and id of a free photo from find_photos, with its credit; at most ' . WS_CANVAS_AI_PHOTOS . ' photos an answer), shape (shape rectangle or ellipse with x, y, w, h, or line with x1, y1, x2, y2; color, fill, stroke) or icon (icon, a Bootstrap Icons name, or a Tabler icon as tabler:<name>; color; a Tabler icon also stroke 0.5 to 3, and a style changes its color and stroke), name, and for one layer the fields of style and Looks of the drawing guide (gradient, shadow, glass, texture, blend and the rest, as style takes them too; a shape\'s outline is black unless color says otherwise, stroke 0 takes it away); a field it does not know is refused; a text may take preset heading, subheading or body, the Text panel\'s styles sized to the board. A data layer shows a Workspace table as a chart or a table and follows its rows: data (layer, data: the fields of its description to change, such as kind, label, values, group, sort, title, colours) changes it, and add with type data (data: table and the label and values column ids, as a data layer\'s description) adds one; prefer it to a drawn chart when the numbers live in a table. Animation keys, as the Animate tool keeps them, on a layer (layer) or a group (group: its id from grp, moving its layers as one): key (t in ms within motion.duration; any of x and y, how far it has moved from where it rests, scale 0.05 to 10, rot in degrees, opacity 0 to 1, ease linear (when left out), out, in, in-out, back or bounce) sets the key at t, key_move (t, new_t) moves it, key_remove (t, or every key without it) takes it away. attach (layer, to: a layer, or group:<id>) makes a layer move with another as the Attach to menu does, detach (layer) lets it go where it stands; follow (layer, video, points: 2 to 1800 of {t, x, y}, t the ms rising from where the video shows, x and y the tracked centre in the video\'s own pixels) writes the keys Follow would; detach_sound (layer: a video with sound at 1x) makes its sound a sound of its own and mutes the clip. A layer is named by its id or its name. A locked layer is not changed. Still call answer at the end.', array(
             'message_id' => array('type' => 'integer', 'description' => 'The message the canvas is in.'),
             'version'    => array('type' => 'integer', 'description' => 'The newest version, as read_canvas gave it.'),
             'operations' => array('type' => 'string', 'description' => 'A JSON list of at most 20 objects such as [{"op": "text", "layer": "l2", "text": "Q4"}, {"op": "box", "layer": "l0", "x": 40}].'),
@@ -272,6 +279,25 @@ function ws_canvas_ai_read($message, $doc)
 }
 
 /**
+ * Whether an edit has to do with a 3D drawing: an operation names one, or
+ * the answer has drawn one, whose things its texts then keep off.
+ *
+ * @param int   $request_id
+ * @param array $operations
+ * @return bool
+ */
+function ws_canvas_ai_drawing_near($request_id, $operations)
+{
+    foreach ($operations as $op) {
+        if ((($op['op'] ?? '') === 'redraw') || (($op['type'] ?? '') === 'drawing3d') || array_key_exists('on', $op)) {
+            return true;
+        }
+    }
+
+    return function_exists('ws_talk_work_file') && !empty(ws_talk_work_file($request_id)['drawings3d']);
+}
+
+/**
  * The refusal of a picture the edit cannot take: in a talk the asker's
  * Files are the pictures, elsewhere the channel's rule. Pure but for lang().
  *
@@ -305,9 +331,28 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         return array('error' => 'A canvas cannot be drawn or changed for this request.');
     }
 
-    $channel = ws_ai_request_channel($row, $asker);
-    $writer = ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
+    $task = ((int) ($row['task_id'] ?? 0) > 0);
+    // Claude's own turns are not made here: no picture reaches them.
+    $sees = ($by === null) && ws_ai_vision();
+    ws_ai_cards_load();
+
+    if ($task) {
+        $place = ws_ai_task_drawing_place($row, $asker, $name === 'draw_canvas');
+
+        if ($place['error'] !== '') {
+            return array('error' => $place['error']);
+        }
+    }
+
+    // On a task the person who asked writes, by their own right there.
+    $channel = $task ? $place['channel'] : ws_ai_request_channel($row, $asker);
+    $writer = $task ? $asker : ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
     $by = ws_canvas_ai_by(ws_model_running(), $by);
+
+    // What it has to do with 3D drawings: nothing of them is loaded for a
+    // canvas without one (canvas_ai_design3d.php).
+    $three = null;
+    $placing = 0;
 
     if ($name === 'draw_canvas') {
         $chart = ws_canvas_ai_chart($args['chart'] ?? null);
@@ -316,12 +361,24 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return $chart;
         }
 
-        $mode = ($chart !== null) ? 'split' : ws_canvas_split_mode($args['layers'] ?? null);
-        $drawn = ($chart !== null) ? ws_canvas_chart_svg($chart, ws_canvas_chart_channel_tone($channel)) : array('svg' => (string) ($args['svg'] ?? ''), 'background' => (string) ($args['background'] ?? ''));
-        $made = ($mode === null) ? array('error' => 'layers') : ws_canvas_from_svg($drawn['svg'], $drawn['background'], ($mode === 'words') ? 'words' : ($mode === 'split'), ws_canvas_split_resolver((int) $channel['id'], false));
+        if (($args['drawing'] ?? '') !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+            $three = ws_canvas_design3d_known((int) $row['id'], array(array('op' => 'redraw')));
+            $made = ws_canvas_design3d_made($args, $three, ws_canvas_split_resolver((int) $channel['id'], false), ws_canvas_write_file_resolver((int) $channel['id'], false));
 
-        if ($made['error'] !== '') {
-            return array('error' => ws_canvas_from_svg_error_text($made['error']));
+            if ($made['error'] !== '') {
+                return array('error' => $made['error']);
+            }
+
+            $placing = 1 + ws_canvas_design3d_count(ws_canvas_ai_operations($args['operations'] ?? null));
+        } else {
+            $mode = ($chart !== null) ? 'split' : ws_canvas_split_mode($args['layers'] ?? null);
+            $drawn = ($chart !== null) ? ws_canvas_chart_svg($chart, ws_canvas_chart_channel_tone($channel)) : array('svg' => (string) ($args['svg'] ?? ''), 'background' => (string) ($args['background'] ?? ''));
+            $made = ($mode === null) ? array('error' => 'layers') : ws_canvas_from_svg($drawn['svg'], $drawn['background'], ($mode === 'words') ? 'words' : ($mode === 'split'), ws_canvas_split_resolver((int) $channel['id'], false));
+
+            if ($made['error'] !== '') {
+                return array('error' => ws_canvas_from_svg_error_text($made['error']));
+            }
         }
 
         $doc = $made['doc'];
@@ -331,35 +388,79 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return array('error' => pg_image_editor_canvas_layers_why_text(pg_image_editor_canvas_unkept_why($doc)));
         }
 
+        // Read before anything is posted: without them there is no canvas.
+        $pixels = ($three !== null) ? ws_canvas_design3d_pixels($doc) : array();
+        $refused = ($pixels === null) ? ws_canvas_design3d_lost() : (($placing > 0) ? ws_canvas_design3d_placed((int) $row['id'], $placing) : '');
+
+        if ($refused !== '') {
+            return array('error' => $refused);
+        }
+
+        $loops = array('ids' => array(), 'told' => '');
+
+        if ($placing > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+            $loops = ws_canvas_loop3d_order($doc);
+        }
+
         $png = ws_canvas_blank_png($doc->artboard->width, $doc->artboard->height, $doc->artboard->background);
         $text = trim(mb_substr((string) ($args['text'] ?? ''), 0, 4000));
-        $sent = ws_message_send_file_bytes($writer, $channel, ws_tokens_normalise($text), ws_canvas_file_name($args['name'] ?? ''), $png, array(
-            'app_id'    => (int) $app['id'],
-            'parent_id' => (int) $row['message_id'],
-        ));
+        $sent = $task
+            ? ws_ai_task_file_add($asker, $row, array('name' => ws_canvas_file_name($args['name'] ?? ''), 'bytes' => $png), ws_tokens_normalise($text))
+            : ws_message_send_file_bytes($writer, $channel, ws_tokens_normalise($text), ws_canvas_file_name($args['name'] ?? ''), $png, array(
+                'app_id'    => (int) $app['id'],
+                'parent_id' => (int) $row['message_id'],
+            ));
 
-        if (empty($sent['ok'])) {
+        if (empty($sent['ok']) && ((int) $sent['message_id'] <= 0)) {
+            if ($loops['ids']) {
+                ws_canvas_loop3d_stop($loops['ids']);
+            }
+
             return array('error' => (string) $sent['error']);
         }
 
         $message = ws_message($sent['message_id']);
         $why = 'failed';
 
+        if ($pixels && $message && !ws_canvas_design3d_files($doc, $pixels, (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $message['file_id'] . "'"), $writer)) {
+            if ($loops['ids']) {
+                ws_canvas_loop3d_stop($loops['ids']);
+            }
+
+            return array('error' => 'The canvas was posted as an empty picture (message ' . (int) $message['id'] . '): the drawing\'s picture could not be kept. Say so in your answer and do not draw it again.');
+        }
+
         if (!$message || !pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $writer['id'], 'agent', false, 0, $why)) {
+            if ($loops['ids']) {
+                ws_canvas_loop3d_stop($loops['ids']);
+            }
+
             return array('error' => 'The canvas was posted as an empty picture. ' . pg_image_editor_canvas_layers_why_text($why));
         }
 
-        ws_canvas_draw_now($message);
+        $drawn = ws_canvas_draw_now($message);
 
         // A talk's design: its card under the answer (assistant_talk_design.php).
         if (function_exists('ws_talk_design_kept')) {
             ws_talk_design_kept($row, $message, (int) $asker['id']);
         }
 
-        $state['canvas_done'] = 1;
+        if ($loops['ids']) {
+            ws_canvas_loop3d_wait($row, $message, (int) $asker['id'], $loops['ids']);
+        }
 
-        return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => 1,
-            'note' => 'The canvas is posted under the request; the server or members\' browsers draw its picture. Do not draw it again.') + ($made['words'] ?? array());
+        $state['canvas_done'] = 1;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look.php');
+
+        if (empty($sent['ok'])) {
+            return array('error' => 'The canvas stands in the task\'s channel (message ' . (int) $message['id'] . '), but it was not attached to the task: ' . $sent['error'] . ' Say so in your answer and do not draw it again.');
+        }
+
+        // file is what make_video takes.
+        return array('ok' => true, 'message_id' => (int) $message['id'], 'file' => (int) $message['file_id'], 'version' => 1,
+            'note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.') . (($loops['told'] !== '') ? ' ' . $loops['told'] : '') . ' Do not draw it again.')
+            + ws_canvas_look($row, $state, $message, $doc, 1, $drawn, $asker, $sees) + ($made['words'] ?? array());
     }
 
     $target = ws_canvas_ai_target($channel, (int) ($args['message_id'] ?? 0));
@@ -369,7 +470,14 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     if ($name === 'read_canvas') {
-        return ws_canvas_ai_read($target['message'], $target['doc']);
+        $read = ws_canvas_ai_read($target['message'], $target['doc']);
+
+        // "Make the cup green" named no 3D drawing: its tools come now.
+        if (array_filter(array_column($read['layers'], 'drawing3d'))) {
+            $state['tools_loaded'] = array_values(array_unique(array_merge((array) ($state['tools_loaded'] ?? array()), array('drawing3d'))));
+        }
+
+        return $read;
     }
 
     if ((int) ($args['version'] ?? 0) !== $target['version']) {
@@ -390,6 +498,12 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         return array('error' => $photos['error']);
     }
 
+    if (ws_canvas_ai_drawing_near((int) $row['id'], $operations)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+        $three = ws_canvas_design3d_known((int) $row['id'], $operations);
+        $placing = ws_canvas_design3d_count($operations);
+    }
+
     // In a talk a design takes the asker's Files, as the open canvas's steps
     // do; a channel keeps its own files.
     $talk = function_exists('ws_channel_is_assistant_talk') && ws_channel_is_assistant_talk($channel) && function_exists('ws_talk_canvas_design_files');
@@ -407,8 +521,8 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return is_array($found) ? $found : $talk_files($op);
         };
     }
-    $apply = function ($pictures) use ($target, $photos, $files, $channel, $asker) {
-        return ws_canvas_edit_apply($target['doc'], $photos['operations'], ws_canvas_split_resolver((int) $target['message']['channel_id'], false), ws_canvas_ai_photo_resolver($pictures, $files), ws_canvas_chart_channel_tone($channel), ws_canvas_data_table_resolver($asker));
+    $apply = function ($pictures) use ($target, $photos, $files, $channel, $asker, $three) {
+        return ws_canvas_edit_apply($target['doc'], $photos['operations'], ws_canvas_split_resolver((int) $target['message']['channel_id'], false), ws_canvas_ai_photo_resolver($pictures, $files), ws_canvas_chart_channel_tone($channel), ws_canvas_data_table_resolver($asker), $three);
     };
 
     // Checked on the photos' own sizes before anything is downloaded.
@@ -444,6 +558,31 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     $message = $target['message'];
+    $loops = array('ids' => array(), 'told' => '');
+
+    if ($placing > 0) {
+        $pixels = ws_canvas_design3d_pixels($doc);
+        $newest = pg_file_versions_newest((int) $message['file_id']);
+
+        // Asked again before a file is made: the full size took its time.
+        if ($newest && ((int) $newest['version_no'] !== $target['version'])) {
+            return array('error' => 'The canvas changed since: its newest version is ' . (int) $newest['version_no'] . '. Read it again with read_canvas.');
+        }
+
+        $refused = ($pixels === null) ? ws_canvas_design3d_lost() : ws_canvas_design3d_placed((int) $row['id'], $placing);
+
+        if (($refused === '') && !ws_canvas_design3d_files($doc, $pixels, (int) db_value("SELECT folder FROM files WHERE id = '" . (int) $message['file_id'] . "'"), $writer)) {
+            ws_canvas_design3d_placed((int) $row['id'], -$placing);
+            $refused = ws_canvas_design3d_lost();
+        }
+
+        if ($refused !== '') {
+            return array('error' => $refused);
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
+        $loops = ws_canvas_loop3d_order($doc, array(), $target['doc']);
+    }
 
     // Kept only over the version the edit was made against: a save made
     // meanwhile (a person in the Artifact Canvas) is never buried under it.
@@ -452,22 +591,39 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     if (!pg_image_editor_canvas_keep((int) $message['file_id'], $doc, (int) $writer['id'], 'agent', false, $target['version'], $why)) {
         $newest = pg_file_versions_newest((int) $message['file_id']);
 
+        if ($placing > 0) {
+            ws_canvas_design3d_placed((int) $row['id'], -$placing);
+            ws_canvas_loop3d_stop($loops['ids']);
+        }
+
         return ($newest && ((int) $newest['version_no'] !== $target['version']))
             ? array('error' => 'The canvas changed since: its newest version is ' . (int) $newest['version_no'] . '. Read it again with read_canvas.')
             : array('error' => 'The canvas was not changed. ' . pg_image_editor_canvas_layers_why_text($why));
     }
 
     pg_file_versions_prune((int) $message['file_id']);
-    ws_canvas_draw_now($message);
+    $drawn = ws_canvas_draw_now($message);
+
+    if ($loops['ids']) {
+        ws_canvas_loop3d_wait($row, $message, (int) $asker['id'], $loops['ids']);
+    }
 
     if ($photos['found']) {
         ws_canvas_ai_photo_added($row, $state, count($photos['found']));
+    }
+
+    if ($task) {
+        ws_ai_task_made_kept($row, $message, 'designs');
     }
 
     // A talk's design drawn again: its picture, where the server left it.
     if (function_exists('ws_talk_design_pending')) {
         ws_talk_design_pending($row, $message, (int) $asker['id']);
     }
+
+    // The answer says how many picture frames the canvas still shows empty.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_empty_frames.php');
+    $edited['words'] = ws_canvas_empty_frames_told(count(ws_canvas_empty_frames($doc))) + ($edited['words'] ?? array());
 
     // A person's canvas: its author hears that an assistant changed it.
     if (($message['sender_kind'] === 'user') && ((int) $message['sender_id'] !== (int) $writer['id'])) {
@@ -479,6 +635,8 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     $state['canvas_done'] = 1;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look.php');
 
-    return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => $target['version'] + 1) + ($edited['words'] ?? array());
+    return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => $target['version'] + 1) + (($loops['told'] !== '') ? array('note' => $loops['told']) : array())
+        + ws_canvas_look($row, $state, $message, $doc, $target['version'] + 1, $drawn, $asker, $sees, $target['doc']) + ($edited['words'] ?? array());
 }

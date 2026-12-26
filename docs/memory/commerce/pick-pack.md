@@ -14,6 +14,7 @@ description: Pick and pack start file: shelf address, Orders › Pick waves, Ord
 - Tables, keys, deletions, the "Packing only" right: `pick-pack-tables.md`. Pure rules (sort, wave rule, verdicts, pack state): `pick-pack-rules.md`.
 - Shelf address on the product screen, Modify Selected, import, inventory API: `pick-pack-shelf-address.md`. Pick waves, a wave's screen, the printed pick list, the order code: `pick-pack-waves.md`.
 - Pack screen, scans, what a checked pack does, `order.packed`: `pick-pack-pack.md`. Notes: `pick-pack-notes.md`. The label switch: `pick-pack-label-gate.md`. Short…, count fix, `pack_short` alert, Packing card: `pick-pack-short.md`.
+- Marks (pre-order, back order, trial): `pick-pack-line-state.md`.
 - API routes and MCP tools: `api/api-pick-pack-routes.md`.
 
 ## Which features are built, and by which PR?
@@ -30,6 +31,6 @@ description: Pick and pack start file: shelf address, Orders › Pick waves, Ord
 - Left out by the plan, each a later yes: weighing scales, box size choice, photos of the box, robot or conveyor links, cycle counting as a screen, putaway of incoming goods; Trendyol's `agreedDeliveryDate` as the ship-by day.
 
 ## How was it checked?
-- Unit tests: `pick_pack_test.php`, `pick_waves_test.php`, `pick_pack_schema_test.php`, `product_bins_test.php`, `pack_screen_test.php`, `pack_before_label_test.php`, `pack_short_test.php`, `api_pick_waves_test.php`. `cod_pick_pack_test.php`. Pick waves, Pack and Short… were walked in a browser on a sandbox with a cash-on-delivery order (#17598).
+- Unit tests: `pick_pack_test.php`, `pick_waves_test.php`, `pick_pack_schema_test.php`, `product_bins_test.php`, `pack_screen_test.php`, `pack_before_label_test.php`, `pack_short_test.php`, `api_pick_waves_test.php`. `cod_pick_pack_test.php`. Walked in a browser on a sandbox (#17598).
 
 Related: docs/memory/commerce/stock-locations-model.md, docs/memory/commerce/shipment-labels.md, docs/memory/workflow/decisions-made-product-90.md

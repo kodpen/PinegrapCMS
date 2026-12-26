@@ -646,7 +646,7 @@ function pg_comments_recent_titles_sql($record_ids, $title_fields)
         ? "((form_fields.rss_field = 'title') OR (form_fields.name IN (" . implode(',', $quoted) . ")))"
         : "(form_fields.rss_field = 'title')";
 
-    return "SELECT form_data.form_id, form_fields.name, form_fields.rss_field, form_data.data, form_data.type
+    return "SELECT form_data.form_id, form_fields.name, form_fields.rss_field, form_fields.office_use_only, form_data.data, form_data.type
         FROM form_data
         LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
         WHERE (form_data.form_id IN (" . implode(',', $ids) . "))
@@ -1174,7 +1174,7 @@ function pg_comments_recent_sources($ids, $show, $viewer, $fetch = 'db_items', $
                 $form_staff = ($form_folder !== null) && ($form_folder !== '') && (check_edit_access($form_folder) == true);
             }
 
-            $clause = pg_sw_list_record_filter_clause($form_id, array('filters' => $list_filters), $view_cfg, $page_id, pg_sw_filter_request());
+            $clause = pg_sw_list_record_filter_clause($form_id, array('filters' => $list_filters, 'cancelled_tickets' => true), $view_cfg, $page_id, pg_sw_filter_request());
             $source += array(
                 'form_id' => $form_id,
                 'view_cfg' => $view_cfg,

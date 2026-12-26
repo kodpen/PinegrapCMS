@@ -11,7 +11,7 @@ module: calendar_event_changed
 
 ## And when a flow sends the reminder?
 - The converter makes a profile a flow that waits until `{{trigger.start_at}}`. Such a run knew nothing of a later change: it wrote at the old hour, and to people whose order was cancelled or whose date was removed.
-- A moved event moves its open runs (`pg_calendar_event_flow_runs_follow()`, called by `pg_calendar_event_messages_follow()`): the `start_at` the run carries, and a Wait box whose date is exactly `{{trigger.start_at}}`. A box waiting for a time or for a written date keeps its own.
+- A moved event moves its open runs (`pg_calendar_event_flow_runs_follow()`, called by `pg_calendar_event_messages_follow()`): the `start_at` and `end_at` the run carries, and a Wait box whose date is exactly `{{trigger.start_at}}` or `{{trigger.end_at}}`. A box waiting for a time or for a written date keeps its own.
 - The moment has passed but the event is still to come: the box ends now, as a waiting campaign goes at once. The new start has passed too: the wait is left as it was.
 - A moved wait may be longer than the box's 90 days; it is not cut, or the reminder would be lost.
 - The e-mail, SMS and WhatsApp boxes that write to the record's person ask as they send (`ws_flow_reservation_over_line()`): the date is gone, or this order line's place was given back. The box ends done with `sent` 0 and the reason; the run goes on.

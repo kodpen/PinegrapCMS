@@ -41,6 +41,11 @@ if ($_POST) {
         return (($typed !== '') && validate_date($typed)) ? prepare_form_data_for_input($typed, 'date') : '';
     };
 
+    if (($refusal = pg_money_fraction_refusal(lang('Amount'), erp_kurus($liveform->get_field_value('amount')), erp_base_currency(), null, $liveform->get_field_value('amount'))) !== '') {
+        $liveform->mark_error('amount', h($refusal));
+        go($self . '#erp_cheque_new');
+    }
+
     $created = erp_cheque_create(array(
         'direction' => (string) $liveform->get_field_value('direction'),
         'kind' => (string) $liveform->get_field_value('kind'),
@@ -117,7 +122,7 @@ foreach ($cheques as $row) {
 }
 
 if ($output_rows === '') {
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="6" class="text-center fg-secondary py-7">' . lang('No cheque or note here.') . '</td></tr>';
+    $output_rows = pg_table_empty_row(6, lang('No cheque or note here.'));
 }
 
 // The two filters: each keeps the other and the search, as the search form keeps both.
@@ -198,7 +203,7 @@ $output_new = (!$ready || $readonly) ? '' : '
                         ' . $liveform->output_field(array('type' => 'text', 'id' => 'notes', 'name' => 'notes', 'class' => 'form-control', 'maxlength' => '255')) . '
                     </div>
                     <div class="col-12">
-                        <button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-plus-lg me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>
+                        <button type="submit" class="pg-button pg-button-fill"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>
                         <span class="form-text ms-3">' . lang('Taken from a customer, it is a collection: their debt comes down now. Given to a supplier, it is a payment.') . '</span>
                     </div>
                     </div>

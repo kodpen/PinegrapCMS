@@ -76,6 +76,17 @@ function delete_order_locked($order_id, $put_stock_back) {
 
     $audit_before = pg_audit_fetch('orders', $order['id']);
 
+    // A form's record reads its fee from the order: whether the money went
+    // back is kept for it, or the record would read Paid again.
+    if (pg_form_payment_ready()) {
+        $fee_ended = (string) db_value("SELECT " . pg_form_payment_ended_sql('forms') . " FROM forms WHERE forms.order_id = '" . e($order['id']) . "' LIMIT 1");
+
+        if ($fee_ended !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/config_text.php');
+            pg_config_text_save('form_fee_ended_' . (int) $order['id'], $fee_ended);
+        }
+    }
+
     db("DELETE FROM orders WHERE id = '" . e($order['id']) . "'");
 
     pg_audit_record('delete', 'orders', (int) $order['id'], $audit_before);
@@ -84,6 +95,8 @@ function delete_order_locked($order_id, $put_stock_back) {
     // invoice it did not get) and their read marks.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
     pg_notification_delete_for_record('order_id', (int) $order['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+    pg_order_made_forms_forget('order_id', (int) $order['id']);
     db("DELETE FROM order_items WHERE order_id = '" . e($order['id']) . "'");
     pg_site_push_order_drop((int) $order['id']);
     db("DELETE FROM ship_tos WHERE order_id = '" . e($order['id']) . "'");
@@ -113,6 +126,19 @@ function delete_order_locked($order_id, $put_stock_back) {
     // The order's return requests and their lines name its order lines by id.
     pg_returns_delete_for_order($order['id']);
 
+    // The refunds of the order that were asked of its payment service.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    pg_refund_attempts_delete_for_order($order['id']);
+
+    // The proofs of its lines and their files.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    pg_order_proofs_delete_for_order($order['id']);
+
+    // The statements a buyer made to withdraw from it, with their name and
+    // address.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+    pg_withdrawals_delete_for_order($order['id']);
+
     // The order's event tickets: a row left behind would still pass at the
     // door.
     pg_event_tickets_delete_for_order($order['id']);
@@ -133,6 +159,9 @@ function delete_order_locked($order_id, $put_stock_back) {
         db("DELETE FROM erp_order_costs WHERE order_id = '" . e($order['id']) . "'");
         db("DELETE FROM erp_order_profit WHERE order_id = '" . e($order['id']) . "'");
     }
+
+    // What the order was charged under each named tax.
+    pg_order_tax_parts_delete($order['id']);
 
     // Cancel the order abandoned and review request auto campaigns of this
     // order that have not been sent yet: both would reach the customer about

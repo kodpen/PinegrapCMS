@@ -105,6 +105,18 @@ function ws_poll_withdrawn($poll)
 }
 
 /**
+ * Why nothing is done with a poll taken back any more: an agent question is
+ * called a question, as its box calls it. Pure but for lang().
+ *
+ * @param array $poll ws_polls row
+ * @return string
+ */
+function ws_poll_withdrawn_text($poll)
+{
+    return ws_agent_question_is($poll) ? lang('The question was taken back.') : lang('The poll was taken back.');
+}
+
+/**
  * Does the poll still take votes? Not closed, not taken back and not past
  * its closing moment: a poll whose time ran out is closed though nothing
  * has written closed_at yet (ws_polls_autoclose() does on the next read).
@@ -196,7 +208,7 @@ function ws_poll_withdraw_check($viewer, $poll, $as_app = 0)
     }
 
     if (ws_poll_withdrawn($poll)) {
-        return array('ok' => false, 'error' => lang('The poll was taken back.'), 'field' => 'withdrawn_at');
+        return array('ok' => false, 'error' => ws_poll_withdrawn_text($poll), 'field' => 'withdrawn_at');
     }
 
     // Past its closing moment the poll is closed and owes its result.
@@ -225,6 +237,11 @@ function ws_poll_withdraw_write($poll, $by)
     $done = (mysqli_affected_rows(db::$con) > 0);
 
     if ($done) {
+        // Taken back is closed for good: an anonymous poll lets its voters go.
+        if (ws_poll_anonymous_over(array('withdrawn_at' => $now) + $poll)) {
+            ws_poll_anonymise((int) $poll['id']);
+        }
+
         ws_message_touch($poll['message_id']);
     }
 

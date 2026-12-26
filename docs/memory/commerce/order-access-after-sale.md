@@ -6,6 +6,7 @@ module: order_access_account
 
 ## What does the receipt say while it waits (#18612)?
 - `pg_order_access_receipt_messages($order_id)` decides for the receipt page, both halves of the receipt e-mail and My Account's order; `pg_order_access_receipt_texts()` is the pure rule. The product's own message ("Download now") is left out and one sentence stands there: not open yet, the shop has been told. The reason is only on the staff's screen.
+- The designed order page and its e-mail (Order View widget) print the messages too: `pg_order_view_told_messages()`; none on a cancelled order (#20587).
 - A cancelled order prints "This order was cancelled." in place of every product message.
 - Once the bought time has ended: "Your access to what you bought ended on …" (`pg_order_access_ended_folders()`). The receipt e-mail is made before the order gives its access, so a last day before the order's own date is an earlier purchase's and is not named.
 - Two products with the same receipt message (the editions of one program) print it once.

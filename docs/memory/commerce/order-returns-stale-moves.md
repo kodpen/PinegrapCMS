@@ -5,7 +5,7 @@ description: A staff move posts the status its page showed (status_was) and is r
 
 ## Why does a staff move carry the status its page showed?
 - Before (PR #1612): `view_return.php` read the row again and checked only `pg_return_staff_actions(<status now>)`, so a move from a page that showed another status went through. A driver refund in flight shows `refunded` with a Close button; the service refused, the return went back to `received`, and Close closed it. Closed with `received_at > 0` still holds the goods (`pg_return_holds_goods()`), the reminder job reads only shipped/received: the money never went back and nobody was told.
-- Only close (from 5 statuses) and received (from approved or shipped) could act on an unseen state; every other move has one starting status, so `pg_return_can_move()` and the conditional UPDATE already refused it.
+- Only close (from 5 statuses) and received (from approved, shipped, or closed with the parcel on its way) could act on an unseen state; every other move has one starting status, so `pg_return_can_move()` and the conditional UPDATE already refused it.
 
 ## Where is it checked, and why twice?
 - Every form posts `status_was` (`$form_keys`: token, id, status). The screen compares it with the row before any action, so every stale page gets one sentence.
@@ -17,7 +17,7 @@ description: A staff move posts the status its page showed (status_was) and is r
 
 ## Who passes it, and who does not?
 - Only `view_return.php`. A caller that leaves the key out compares nothing (`array_key_exists`); `null` or '' never matches.
-- The refund: `pg_return_refund()` re-reads under the same lock and goes on only from `received`, the one status a refund starts from.
+- The refund: `pg_return_refund()` re-reads under the same lock and goes on only from `received`, or from approved without the goods ([[order-returns-without-goods]]).
 - Bulk approve (`view_returns.php`): only `requested` rows, and approved starts only from requested.
 - The customer's moves have one starting status each. `POST /returns/{id}` (api/api-returns.md) passes the status it read as `status_was` to `pg_return_staff_move()`, and the caller's optional `status_was` is compared before that; no Workspace route moves a return.
 

@@ -228,7 +228,7 @@ function test_preview_render_wiring()
 
 	$panel = designer_preview_render_test_source('includes/panel/designer.php');
 	$case  = substr($panel, (int) strpos($panel, "case 'preview_records':"), 1600);
-	pg_assert_contains('pg_designer_page_access(', $case, 'a hidden page filters as unsaved');
+	pg_assert_contains('pg_designer_page_opens(', $case, 'a hidden page filters as unsaved');
 	pg_assert_contains('pg_preview_as_record_search(', $case);
 	pg_assert_contains('$user', $case, 'the search is the operator\'s');
 	$wstart = (int) strpos($panel, "case 'preview_widgets':");
@@ -350,7 +350,7 @@ function test_preview_render_renderers_read_the_case()
 {
 	$reads = array(
 		'includes/fn/widgets.php'                     => array('pg_preview_as_empty_where()', "pg_preview_as_order('long'", "pg_preview_as_flag('empty')", 'pg_preview_as_custom_form_error(', "pg_preview_as_form_error(\$lf, 'login')", "pg_preview_as_form_error(\$lf, 'register')", "pg_preview_as_form_error(\$lf, 'forgot_password')", 'pg_preview_as_rows($events)'),
-		'includes/fn/widgets_catalog.php'             => array('pg_preview_as_empty_where()', "pg_preview_as_order('long'", "pg_preview_as_order('sold_out', \"products.inventory = 1 AND products.inventory_quantity <= 0 AND products.backorder = 0\")"),
+		'includes/fn/widgets_catalog.php'             => array('pg_preview_as_empty_where()', "pg_preview_as_order('long'", "pg_preview_as_order('sold_out', \"products.inventory = 1 AND \" . pg_stock_web_sql() . \" <= 0 AND products.backorder = 0\")"),
 		'includes/fn/widgets_cart.php'                => array("pg_preview_as_flag('empty')", 'pg_preview_as_rows($rows', 'pg_preview_as_rows($items', '!pg_seo_rendering()'),
 		'includes/fn/widgets_photo_gallery.php'       => array('pg_preview_as_rows($rows)'),
 		'includes/fn/widgets_folder_view.php'         => array('pg_preview_as_rows($top)'),
@@ -637,7 +637,7 @@ function designer_preview_render_test_calls($body, $calls)
 function test_preview_render_cart_widgets_leave_the_order_alone()
 {
 	$cart  = designer_preview_render_test_source('includes/fn/widgets_cart.php');
-	$calls = array('initialize_order()', 'check_inventory(', 'update_order_item_prices()', 'apply_offers_to_cart()', 'pg_express_order_tax_pass(');
+	$calls = array('initialize_order(true)', 'check_inventory(', 'update_order_item_prices()', 'apply_offers_to_cart()', 'pg_express_order_tax_pass(');
 	foreach (array('_render_system_widget_shopping_cart' => '$_pg_cart_write', '_render_system_widget_express_order' => '$_eo_write') as $fn => $flag) {
 		$start = (int) strpos($cart, 'function ' . $fn . '(');
 		$body  = substr($cart, $start, (int) strpos($cart, "\nfunction ", $start + 10) - $start);

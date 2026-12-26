@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/figma_import.php');
+
 function figma_test_answer($name)
 {
 	$path = dirname(__FILE__) . '/fixtures/figma/' . $name . '.json';
@@ -469,4 +471,13 @@ function test_figma_linear_gradient_follows_the_box_and_handles()
 	$down = array('type' => 'GRADIENT_LINEAR', 'gradientStops' => $stops,
 		'gradientHandlePositions' => array(array('x' => 0.5, 'y' => 0), array('x' => 0.5, 'y' => 1), array('x' => 0, 'y' => 0)));
 	pg_assert_same('linear-gradient(180deg,#ff0000 0%,#0000ff 100%)', pg_figma_linear_gradient($down), 'top to bottom without a box');
+}
+
+// Only the Figma start converts a frame: not with every request.
+function test_figma_import_is_loaded_where_it_is_used()
+{
+	$line = "/includes/fn/figma_import.php');";
+
+	pg_assert_same(false, strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php'), $line), 'not in functions.php');
+	pg_assert_contains($line, (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/figma_start.php'), 'the start loads it');
 }

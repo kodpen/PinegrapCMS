@@ -230,9 +230,10 @@ function pg_push_subscription_save($user_id, $endpoint, $p256dh, $auth, $user_ag
 	$now = time();
 
 	// Which browser this is, in the software's own terms: the selector half of
-	// the remember-me cookie. Stored so that signing out here - or an operator
-	// ending this session from the list - can take the subscription with it.
-	$selector = pg_sign_in_cookie_selector();
+	// the remember-me cookie, or the row a session without one is bound to.
+	// Stored so that signing out here - or an operator ending this session from
+	// the list - can take the subscription with it.
+	$selector = pg_account_current_selector(pg_sign_in_cookie_selector());
 
 	$selector_column = (pg_push_has_selector()) ? ', auth_selector' : '';
 	$selector_value = (pg_push_has_selector()) ? ", '" . escape($selector) . "'" : '';
@@ -734,7 +735,7 @@ function pg_push_badge($user_id)
 
 	$count = 0;
 
-	foreach (pg_notification_unread_rows((int) $user_id) as $notification) {
+	foreach (pg_notification_rows_ahead(pg_notification_unread_rows((int) $user_id), (int) $user_id) as $notification) {
 		if (pg_notification_visible_to_user($notification, $user_row)) {
 			$count++;
 		}
@@ -849,6 +850,11 @@ function pg_push_notify_user($user_id, $urgency = 'normal', $rows = array())
 // How long, in seconds, a run of the queue holds the rows it is sending.
 if (!defined('PG_PUSH_CLAIM')) {
 	define('PG_PUSH_CLAIM', 120);
+}
+
+// The tries after which a row is given up.
+if (!defined('PG_PUSH_TRIES')) {
+	define('PG_PUSH_TRIES', 6);
 }
 
 function pg_push_queue_available()
@@ -1012,7 +1018,7 @@ function pg_push_queue_still_relevant($row)
 			return false;
 		}
 
-		// Asked again at send time: a row waits here up to a day of retries,
+		// Asked again at send time: a row waits here through hours of retries,
 		// and somebody whose rights were taken in the meantime (an order
 		// right, a form folder, a channel left) is not woken about it.
 		include_once(dirname(__FILE__) . '/authentication.php');
@@ -1127,7 +1133,9 @@ function pg_push_queue_run($budget_seconds = 10)
 
 		foreach ($rows as $row) {
 
-			if (!pg_push_queue_still_relevant($row)) {
+			// A row whose claims alone have used up the tries (the outcome
+			// of the last one was never written) is given up unsent.
+			if (((int) $row['attempts'] >= PG_PUSH_TRIES) || !pg_push_queue_still_relevant($row)) {
 				$stale[] = (int) $row['id'];
 				continue;
 			}
@@ -1166,11 +1174,13 @@ function pg_push_queue_run($budget_seconds = 10)
 
 		// Claimed: a second run that read the same rows moves none of them
 		// and leaves the person to this one. A run that dies here leaves the
-		// rows to the next one after the claim.
-		db("UPDATE push_queue SET send_after = '" . ($now + PG_PUSH_CLAIM) . "'
+		// rows to the next one after the claim. The try is counted here,
+		// before any device is woken, so PG_PUSH_TRIES holds when the outcome
+		// cannot be written.
+		$claimed = db("UPDATE push_queue SET send_after = '" . ($now + PG_PUSH_CLAIM) . "', attempts = attempts + 1
 			WHERE id IN (" . implode(',', $relevant) . ") AND send_after <= '" . $now . "'");
 
-		if (mysqli_affected_rows(db::$con) < 1) {
+		if (!$claimed || (mysqli_affected_rows(db::$con) < 1)) {
 			continue;
 		}
 
@@ -1204,23 +1214,23 @@ function pg_push_queue_run($budget_seconds = 10)
 
 		} else {
 
-			// The push service is having a moment. Six tries over about a day,
-			// the same shape the webhook queue backs off with, then the row is
-			// given up: a banner nobody could be shown for a day is not news
-			// any more. A service that answered 429 is not asked again before
+			// The push service is having a moment. Six tries over about eight
+			// and a half hours, then the row is given up: a banner nobody
+			// could be shown for that long is not news any more. The waits are
+			// 1, 5 and 30 minutes, 2 and 6 hours, by the count the claim
+			// raised. A service that answered 429 is not asked again before
 			// its Retry-After.
 			db("UPDATE push_queue
-				SET attempts = attempts + 1,
-					send_after = '" . $now . "' + GREATEST(" . (int) $wait . ", CASE
-						WHEN attempts < 1 THEN 60
-						WHEN attempts < 2 THEN 300
-						WHEN attempts < 3 THEN 1800
-						WHEN attempts < 4 THEN 7200
+				SET send_after = '" . $now . "' + GREATEST(" . (int) $wait . ", CASE
+						WHEN attempts < 2 THEN 60
+						WHEN attempts < 3 THEN 300
+						WHEN attempts < 4 THEN 1800
+						WHEN attempts < 5 THEN 7200
 						ELSE 21600 END),
 					last_error = '" . escape(substr($error, 0, 255)) . "'
 				WHERE id IN (" . implode(',', $relevant) . ")");
 
-			db("DELETE FROM push_queue WHERE attempts >= 6 AND id IN (" . implode(',', $relevant) . ")");
+			db("DELETE FROM push_queue WHERE attempts >= " . PG_PUSH_TRIES . " AND id IN (" . implode(',', $relevant) . ")");
 		}
 	}
 

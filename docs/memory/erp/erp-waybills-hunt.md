@@ -22,6 +22,5 @@ description: The bug hunt of the ERP delivery notes (waybills.php, waybill_form.
 ## What was left?
 - A note for a typed invoice copies the invoice's full lines even after a return invoice took part of them back; the operator corrects the quantities on the form.
 - A shipment time typed as 00:00 is stored as "no time" (the column's empty value).
-- Two notes for one order from two tabs at once, as `erp/order-to-invoice-hunt.md` left it.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/erp/erp-internal-waybill.md, docs/memory/erp/erp-waybill-save-checks.md

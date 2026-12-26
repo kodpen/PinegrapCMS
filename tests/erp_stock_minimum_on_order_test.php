@@ -47,5 +47,5 @@ function test_erp_stock_minimum_on_order_is_read_by_the_new_order()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_purchase_order.php');
 
 	pg_assert_contains('erp_stock_minimum_on_order(', $source, 'the screen asks what is still to come');
-	pg_assert_contains('erp_purchase_order_rows_for_products($product_ids, $on_order)', $source, 'and hands it to the lines');
+	pg_assert_contains('erp_purchase_order_rows_for_products($product_ids, $on_order, $in_base)', $source, 'and hands it to the lines');
 }

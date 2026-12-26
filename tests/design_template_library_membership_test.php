@@ -192,7 +192,9 @@ function test_library_membership_card_request()
 	pg_assert_same('{{folder:private}}', $controls['proof_of_address']['cf']['upload_folder_id'] ?? '', 'the proof of address stays private');
 	pg_assert_contains('"href":"proof_of_address"', json_encode($d['widgets']['membership_detail']['tree']), 'the request\'s page opens the proof');
 	foreach (array('email_membership_admin', 'email_membership_client') as $key) {
-		pg_assert_false(strpos(json_encode($d['widgets'][$key]['tree']), 'proof_of_address') !== false, "$key carries no proof of address");
+		$json = json_encode($d['widgets'][$key]['tree']);
+		pg_assert_false((bool) preg_match('/"(?:text|href|src)":"proof_of_address|\^\^proof_of_address/', $json), "$key carries no proof of address");
+		pg_assert_contains('"show_if":"proof_of_address"', $json, "$key says that a proof came");
 	}
 }
 

@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
 
 /**
  * Whether a save gives a person an address they did not have. A change of
@@ -53,6 +54,25 @@ function pg_email_opt_in_answered($stored, $saved)
 }
 
 /**
+ * Whether an account has proven that an address is its own.
+ *
+ * @param int    $user_id
+ * @param string $email
+ * @return bool
+ */
+function pg_email_address_proven_by($user_id, $email)
+{
+    if ((int) $user_id <= 0) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
+
+    return pg_email_account_proven($user_id)
+        && pg_email_address_matches($email, db_value("SELECT user_email FROM user WHERE user_id = '" . (int) $user_id . "'"));
+}
+
+/**
  * Keeps the opt-out of an address a contact was just written to: with one
  * of its contacts opted out, all of them are. A contact that is off only
  * because nobody asked it (pg_contact_refused_sql()) is no such one, but a
@@ -62,15 +82,21 @@ function pg_email_opt_in_answered($stored, $saved)
  * person who unsubscribed under the old address through a contact that held
  * the new one. Call it after the contact's own write.
  *
+ * A visitor's save writes the visitor's contact alone: the refusal that
+ * contact brings reaches the others of the address when the account has
+ * proven it, at once or at the proof (pg_email_answers_kept_apply()).
+ *
  * @param int    $contact_id the contact written; its audit line is the caller's
  * @param string $email      its address now
  * @param bool   $site       the change is a visitor's, not staff's
  * @param bool   $own_counts false for a contact that started at 0 because
  *                           nobody was asked: its own 0 is no opt-out (the
  *                           mark says so by itself once the column is there)
+ * @param bool   $log        false where the caller keeps the refusal of a
+ *                           staff change in the consent log itself
  * @return bool  whether the address is opted out
  */
-function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts = true)
+function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts = true, $log = true)
 {
     $email = trim((string) $email);
 
@@ -78,23 +104,44 @@ function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts =
         return false;
     }
 
-    $refused = (int) db_value("SELECT COUNT(*) FROM contacts WHERE (email_address = '" . e($email) . "') AND " . pg_contact_refused_sql()
+    $refused = (int) db_value("SELECT COUNT(*) FROM contacts WHERE (" . pg_email_address_sql('email_address', $email) . ") AND " . pg_contact_refused_sql()
         . ($own_counts ? '' : " AND (id != '" . (int) $contact_id . "')"));
 
     if ($refused === 0) {
         return false;
     }
 
+    $reached = pg_email_address_sql('email_address', $email);
+
+    if ($site) {
+        $user_id = pg_session_signed_in() ? (int) pg_session_user_id($_SESSION) : 0;
+
+        if (!pg_email_address_proven_by($user_id, $email)) {
+            $reached = "(" . $reached . ") AND (id = '" . (int) $contact_id . "')";
+            $own = $own_counts && db_value("SELECT COUNT(*) FROM contacts WHERE (id = '" . (int) $contact_id . "') AND " . pg_contact_refused_sql());
+
+            if ($own) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+                pg_email_answer_keep($user_id, $contact_id, $email, 'marketing', false);
+            }
+        }
+    }
+
     $audit_before = pg_audit_fetch_by('contacts', 'email_address', $email);
     unset($audit_before[(int) $contact_id]);
 
-    db("UPDATE contacts SET opt_in = '0'" . pg_contact_answered_sql() . " WHERE (email_address = '" . e($email) . "') AND (opt_in = '1')");
-    pg_contact_answered('email_address = ?', array($email));
+    db("UPDATE contacts SET opt_in = '0'" . pg_contact_answered_sql() . " WHERE (" . $reached . ") AND (opt_in = '1')");
+    pg_contact_answered($reached);
 
     if ($site) {
         pg_audit_site_record_many('update', 'contacts', $audit_before);
     } else {
         pg_audit_record_many('update', 'contacts', $audit_before);
+
+        // The refusal now stands for this address too.
+        if ($log) {
+            pg_consent_log_staff($contact_id, $email, false);
+        }
     }
 
     return true;
@@ -149,7 +196,7 @@ function pg_email_unsubscribe_addresses($email)
 {
     $email = (string) $email;
 
-    if (((int) db_value("SELECT COUNT(*) FROM contacts WHERE email_address = '" . e($email) . "'") > 0) || !pg_audit_ready()) {
+    if (((int) db_value("SELECT COUNT(*) FROM contacts WHERE " . pg_email_address_sql('email_address', $email)) > 0) || !pg_audit_ready()) {
         return array($email);
     }
 
@@ -228,7 +275,8 @@ function pg_email_last_given_addresses(array $ids)
 
     $addresses = array();
 
-    foreach ((array) db_items("SELECT DISTINCT email_address FROM contacts WHERE email_address IN ('" . implode("', '", array_map('e', $last)) . "')") as $row) {
+    // By the bytes: two addresses may differ by an accent alone.
+    foreach ((array) db_items("SELECT DISTINCT CAST(email_address AS BINARY) AS email_address FROM contacts WHERE " . pg_email_addresses_sql('email_address', $last)) as $row) {
         $addresses[] = (string) $row['email_address'];
     }
 
@@ -252,7 +300,7 @@ function pg_email_unsubscribe($email)
         db(
             "UPDATE contacts
             SET opt_in = '0'" . pg_contact_answered_sql() . ", timestamp = UNIX_TIMESTAMP()
-            WHERE email_address = '" . e($target) . "'");
+            WHERE " . pg_email_address_sql('email_address', $target));
         pg_audit_site_record_many('update', 'contacts', $audit_same_address);
 
         // The person behind the address: the account that uses it and that
@@ -265,7 +313,7 @@ function pg_email_unsubscribe($email)
         $person = db_item(
             "SELECT user_id, user_contact AS contact_id
             FROM user
-            WHERE user_email = '" . e($target) . "'
+            WHERE " . pg_email_address_sql('user_email', $target) . "
             ORDER BY user_id
             LIMIT 1");
 
@@ -356,7 +404,7 @@ function pg_email_link_contact($email, $signature, $since = 0)
     $contact_id = pg_email_preferences_signature_contact(trim((string) $signature));
 
     if ($contact_id > 0) {
-        return (int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (email_address = '" . e((string) $email) . "')");
+        return (int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (" . pg_email_address_sql('email_address', (string) $email) . ")");
     }
 
     $contact_id = pg_contact_of_address($email);
@@ -447,9 +495,11 @@ function pg_email_link_left_page($email, $id, $signature, $done = false)
 }
 
 /**
- * Gives an account's coming bookings its new address, so that their mails
- * go there. One made with another address than the account's keeps that;
- * past bookings are left as they were.
+ * Gives an account's coming bookings, its waiting back-in-stock and waiting
+ * list requests and its unfinished carts its new address, so that their mails
+ * go there. One
+ * made with another address than the account's keeps that; past bookings and
+ * requests already answered are left as they were.
  *
  * @param int      $user_id
  * @param string   $old the account's address before
@@ -462,17 +512,32 @@ function pg_email_move_bookings($user_id, $old, $new, $now = null)
     $old = trim((string) $old);
     $new = trim((string) $new);
 
-    if (((int) $user_id <= 0) || ($old === '') || !pg_email_given($old, $new) || !pg_booking_ready()) {
+    if (((int) $user_id <= 0) || ($old === '') || !pg_email_given($old, $new)) {
         return;
     }
 
-    db("UPDATE bookings
-        SET email = '" . e($new) . "'
-        WHERE
-            (user_id = '" . (int) $user_id . "')
-            AND (email = '" . e($old) . "')
-            AND (end_at > '" . (($now === null) ? time() : (int) $now) . "')
-            AND (status IN ('held', 'requested', 'confirmed'))");
+    if (pg_booking_ready()) {
+        db("UPDATE bookings
+            SET email = '" . e($new) . "'
+            WHERE
+                (user_id = '" . (int) $user_id . "')
+                AND (" . pg_email_address_sql('email', $old) . ")
+                AND (end_at > '" . (($now === null) ? time() : (int) $now) . "')
+                AND (status IN ('held', 'requested', 'confirmed'))");
+    }
+
+    // The send prefers the request's own address to the account's.
+    if (pg_stock_notify_ready()) {
+        db("UPDATE stock_notify
+            SET email_address = '" . e($new) . "'
+            WHERE
+                (user_id = '" . (int) $user_id . "')
+                AND (" . pg_email_address_sql('email_address', $old) . ")
+                AND (sent_at = 0)");
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_details_moved.php');
+    pg_carts_take_details(array((int) $user_id), array('email_address' => $old), array('email_address' => $new));
 }
 
 /**
@@ -501,35 +566,36 @@ function pg_email_move_waiting_mail($old, $new)
         return;
     }
 
-    // The rows of the update below, so it comes before it.
-    db("INSERT INTO email_recipients (email_campaign_id, type, email_address, contact_id)
-        SELECT email_recipients.email_campaign_id, email_recipients.type, '" . e($old) . "', MIN(others.id)
+    // The rows of the update below, so it comes before it. The new row waits
+    // for the pick at the send when the first one does (its claim_token).
+    db("INSERT INTO email_recipients (email_campaign_id, type, email_address, contact_id, claim_token)
+        SELECT email_recipients.email_campaign_id, email_recipients.type, '" . e($old) . "', MIN(others.id), email_recipients.claim_token
         FROM email_recipients
         INNER JOIN contacts ON contacts.id = email_recipients.contact_id
         INNER JOIN email_campaigns ON email_campaigns.id = email_recipients.email_campaign_id
         INNER JOIN contact_groups_email_campaigns_xref AS lists
             ON (lists.email_campaign_id = email_recipients.email_campaign_id) AND (lists.type = 'included')
         INNER JOIN contacts_contact_groups_xref AS members ON members.contact_group_id = lists.contact_group_id
-        INNER JOIN contacts AS others ON (others.id = members.contact_id) AND (others.email_address = '" . e($old) . "')
+        INNER JOIN contacts AS others ON (others.id = members.contact_id) AND (" . pg_email_address_sql('others.email_address', $old) . ")
         LEFT JOIN email_recipients AS twin
-            ON (twin.email_campaign_id = email_recipients.email_campaign_id) AND (twin.email_address = '" . e($new) . "')
+            ON (twin.email_campaign_id = email_recipients.email_campaign_id) AND (" . pg_email_address_sql('twin.email_address', $new) . ")
         WHERE
-            (email_recipients.email_address = '" . e($old) . "')
-            AND (contacts.email_address = '" . e($new) . "')
+            (" . pg_email_address_sql('email_recipients.email_address', $old) . ")
+            AND (" . pg_email_address_sql('contacts.email_address', $new) . ")
             AND (email_recipients.complete = '0')
             AND (email_recipients.claimed_at = 0)
             AND (twin.id IS NULL)
             AND ((email_campaigns.purpose = 'transactional') OR (others.opt_in = '1'))
-        GROUP BY email_recipients.id, email_recipients.email_campaign_id, email_recipients.type");
+        GROUP BY email_recipients.id, email_recipients.email_campaign_id, email_recipients.type, email_recipients.claim_token");
 
     db("UPDATE email_recipients
         INNER JOIN contacts ON contacts.id = email_recipients.contact_id
         LEFT JOIN email_recipients AS twin
-            ON (twin.email_campaign_id = email_recipients.email_campaign_id) AND (twin.email_address = '" . e($new) . "')
+            ON (twin.email_campaign_id = email_recipients.email_campaign_id) AND (" . pg_email_address_sql('twin.email_address', $new) . ")
         SET email_recipients.email_address = '" . e($new) . "'
         WHERE
-            (email_recipients.email_address = '" . e($old) . "')
-            AND (contacts.email_address = '" . e($new) . "')
+            (" . pg_email_address_sql('email_recipients.email_address', $old) . ")
+            AND (" . pg_email_address_sql('contacts.email_address', $new) . ")
             AND (email_recipients.complete = '0')
             AND (email_recipients.claimed_at = 0)
             AND (twin.id IS NULL)");

@@ -51,7 +51,7 @@ function test_image_editor_parts_keep_their_own_labels()
 	}
 
 	foreach ($scripts as $script) {
-		if (preg_match('#^assets/js/pg_image_editor_([a-z]+)\.js$#', $script, $m) && ($m[1] !== 'model')) {
+		if (preg_match('#^assets/js/pg_image_editor_([a-z0-9]+)\.js$#', $script, $m) && ($m[1] !== 'model')) {
 			pg_assert_true(in_array($m[1], pg_image_editor_parts(), true), $script . ' has a part');
 		}
 	}

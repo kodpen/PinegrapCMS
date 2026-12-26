@@ -16,7 +16,7 @@ module: form_unread
 - Opening in Edit Submitted Form marks read only for a person who manages that submission; a save (POST) marks nothing.
 - Export, Delete All and paging/sorting follow the session `unread` filter; the toolbar toggle keeps `view=summary`.
 - A count over 99 shows `99+` (`pg_menu_count_badge()`); the hover sentence is translated.
-- Staff edits and Add a submission create no `form_submited` row, so they never count.
+- Staff edits and Add a submission create no `form_submited` row, so they never count. A draft its sender finishes on the record page creates one, as a form sent in one go does (#20181).
 
 ## What was left, and why?
 - A deleted submission kept its "A custom form was submitted" bell row, which opened a record that was gone. Fixed for every record kind after the hunt: `ui/bell-row-deleted-record.md`.

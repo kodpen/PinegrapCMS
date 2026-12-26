@@ -4,8 +4,8 @@ description: How a stock and price batch claims its queue rows (lease token in r
 ---
 
 ## How does a pass claim its rows?
-- `mp_sync_send_batch()` picks up to 500 due ids, then claims them with one `UPDATE … SET run_after = now + 300, remote_task_id = 'lease:<token>' WHERE id IN (…) AND status = 'waiting' AND run_after <= now`. It reads back only the rows carrying its own token (`mp_sync_lease_token()`), and only then reads the products.
-- Status stays `waiting`: a pass that dies leaves the lease to expire, and the next pass claims the rows again with its own token.
+- `mp_sync_send_batch()` picks up to 500 due ids, then claims them with one `UPDATE … SET run_after = now + 300, remote_task_id = 'lease:<token>', attempts = attempts + 1 WHERE id IN (…) AND status = 'waiting' AND run_after <= now`. It reads back only the rows carrying its own token (`mp_sync_lease_token()`), and only then reads the products.
+- Status stays `waiting`: a pass that dies leaves the lease to expire, and the next pass claims the rows again with its own token, up to the limit of attempts (`marketplace-batch-attempt-counted.md`).
 - An overlapping cron run finds `run_after` moved and claims none of them, so a batch is never sent twice.
 
 ## What happens to a change while a batch is out?

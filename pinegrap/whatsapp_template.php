@@ -514,7 +514,7 @@ $business = ($app['verified_name'] ?? '') !== '' ? (string) $app['verified_name'
 $output_phone =
     '<div class="pg-wa-phone" aria-hidden="true">
         <div class="pg-wa-screen">
-            <div class="pg-wa-bar"><span>' . h(date('H:i')) . '</span><span class="pg-wa-bar-icons"><i class="bi bi-reception-4"></i><i class="bi bi-wifi"></i><i class="bi bi-battery-full"></i></span></div>
+            <div class="pg-wa-bar"><span>' . h(pg_short_time_text(time(), 'time')) . '</span><span class="pg-wa-bar-icons"><i class="bi bi-reception-4"></i><i class="bi bi-wifi"></i><i class="bi bi-battery-full"></i></span></div>
             <div class="pg-wa-head"><i class="bi bi-arrow-left"></i><span class="pg-wa-avatar"><i class="bi bi-shop"></i></span><div class="pg-wa-head-name"><b>' . h($business) . '<i class="bi bi-patch-check-fill"></i></b><small>' . h(lang('Business account')) . '</small></div><span class="pg-wa-head-icons"><i class="bi bi-camera-video"></i><i class="bi bi-telephone"></i><i class="bi bi-three-dots-vertical"></i></span></div>
             <div class="pg-wa-chat">
                 <div class="pg-wa-day">' . h(lang('Today')) . '</div>
@@ -522,7 +522,7 @@ $output_phone =
                     ' . $output_header . '
                     <div class="pg-wa-msg-body" id="pg_wa_preview_body">' . pg_whatsapp_design_format_html($design['body'], $design['samples']) . '</div>
                     <div class="pg-wa-msg-footer" id="pg_wa_preview_footer"' . (($design['footer'] === '') ? ' hidden' : '') . '>' . h($design['footer']) . '</div>
-                    <time>' . h(date('H:i')) . '</time>
+                    <time>' . h(pg_short_time_text(time(), 'time')) . '</time>
                     ' . $output_buttons_preview . '
                 </div>
             </div>

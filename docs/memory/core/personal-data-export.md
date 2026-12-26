@@ -13,7 +13,7 @@ module: privacy_export
 
 ## What do the sections read?
 - `pg_privacy_export_sections()` pins the section keys and their order (the file's format, tested). Every section is written, empty ones too; each holds at most 5000 rows (`truncated` when cut); one read in parts is cut by `pg_privacy_export_join()` (#4589).
-- Orders include carts; a line saved for later is an `order_items` row of the cart (`saved_for_later`), not the wishlist. A product form's answers sit in the order row as `form_answers`; a form submission's fields as `fields`, found also by the address typed in any field (`form_data.data`, prefix index).
+- Orders include carts; a line saved for later is an `order_items` row of the cart (`saved_for_later`), not the wishlist. A product form's answers sit in the order row as `form_answers`; a submission's fields as `fields`. The erasure's list; one of others gives the field with the address ([[personal-data-request-one-person]]).
 - Comments also by a Fediverse address; its follows and likes in `fediverse` (`api/api-fediverse.md`).
 - Favourites (`wishlist`, after `watchers`): the account's `wishlist_items` with SKU and name; a visitor's list (a cookie hash) only once joined to the account (`commerce/wishlist.md`).
 - Back-in-stock requests (`stock_notify`, after `wishlist`): by account or address, with SKU and name.

@@ -20,17 +20,26 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/orders.php');
+
 // The actions POST /returns/{id} takes, each with the status it moves the
 // return to: the buttons of view_return.php but the return label, which may
-// cost money at the carrier and stays on the screen.
+// cost money at the carrier and stays on the screen. stock moves no status: it
+// says where the goods of a received return went, or puts that right. Nor does
+// not_sent: a closed return stays closed and gives its goods free. without_goods
+// approves a request, or leaves an approved return approved, and says that its
+// goods are not wanted back.
 function api_return_actions() {
 
 	return array(
 		'approve' => 'approved',
+		'without_goods' => 'without_goods',
 		'reject'  => 'rejected',
 		'ship'    => 'shipped',
 		'receive' => 'received',
+		'stock'   => 'stock',
 		'close'   => 'closed',
+		'not_sent' => 'not_sent',
 		'give_back' => 'given_back',
 		'refund'  => 'refunded'
 	);
@@ -42,14 +51,106 @@ function api_return_actions() {
 function api_return_action_fields() {
 
 	return array(
-		'approve' => array('note', 'carrier', 'carrier_code'),
-		'reject'  => array('note'),
+		'approve' => array('note', 'carrier', 'carrier_code', 'notify'),
+		'reject'  => array('note', 'notify'),
 		'ship'    => array('tracking_number', 'carrier'),
-		'receive' => array(),
+		'receive' => array('items'),
+		'stock'   => array('items'),
 		'close'   => array(),
+		'not_sent' => array(),
+		'without_goods' => array('note', 'notify'),
 		'give_back' => array(),
-		'refund'  => array('amount', 'method', 'reference', 'confirm_money_elsewhere')
+		'refund'  => array('amount', 'method', 'reference', 'confirm_money_elsewhere', 'notify', 'money_to_buyer')
 	);
+
+}
+
+// Whether a fit_quantity is a whole number that needs no guess: a JSON number
+// without a fraction, or text of digits alone, as the quantity of a new
+// return (pg_return_check_lines()). "1.000" is a thousand to one caller and
+// one to another. Pure.
+function api_return_fit_quantity_ok($value) {
+
+	if (is_string($value) && (preg_match('/^\s*\d{1,9}\s*$/D', $value) !== 1)) {
+
+		return false;
+
+	}
+
+	return pg_stock_clean_quantity($value) !== null;
+
+}
+
+// The items of receive and stock as pg_return_stock_check() takes them: ok,
+// message and said (order line id => what is said of it). Pure.
+function api_return_goods_read($items) {
+
+	$said = array();
+
+	$numbers = array('fit_quantity', 'fit_location_id', 'unfit_location_id');
+
+	foreach ((array)$items as $item) {
+
+		$id = (is_array($item) && isset($item['order_item_id'])) ? (int)pg_stock_clean_quantity($item['order_item_id']) : 0;
+
+		if (($id <= 0) || isset($said[$id])) {
+
+			return array('ok' => false, 'message' => lang('Each entry of items names an order_item_id of the return, each once.'), 'said' => array());
+
+		}
+
+		foreach ($numbers as $name) {
+
+			if (isset($item[$name]) && !(($name === 'fit_quantity') ? api_return_fit_quantity_ok($item[$name]) : (pg_stock_clean_quantity($item[$name]) !== null))) {
+
+				return array('ok' => false, 'message' => lang(array('string' => '{var:1} has to be a whole number.', 'vars' => array($name))), 'said' => array());
+
+			}
+
+		}
+
+		$parts = array();
+
+		$kept = array();
+
+		foreach ((isset($item['parts']) && is_array($item['parts'])) ? $item['parts'] : array() as $part) {
+
+			$product_id = (is_array($part) && isset($part['product_id'])) ? (int)pg_stock_clean_quantity($part['product_id']) : 0;
+
+			if (($product_id <= 0) || isset($parts[$product_id]) || isset($kept[$product_id])
+				|| (!isset($part['fit_quantity']) && !isset($part['kept_quantity']))
+				|| (isset($part['fit_quantity']) && !api_return_fit_quantity_ok($part['fit_quantity']))
+				|| (isset($part['kept_quantity']) && !api_return_fit_quantity_ok($part['kept_quantity']))) {
+
+				return array('ok' => false, 'message' => lang('Each entry of parts names a product_id of the set, each once, with its fit_quantity, its kept_quantity or both.'), 'said' => array());
+
+			}
+
+			if (isset($part['fit_quantity'])) {
+
+				$parts[$product_id] = (int)$part['fit_quantity'];
+
+			}
+
+			if (isset($part['kept_quantity'])) {
+
+				$kept[$product_id] = (int)$part['kept_quantity'];
+
+			}
+
+		}
+
+		$said[$id] = array(
+			'fit_quantity'   => isset($item['fit_quantity']) ? (int)$item['fit_quantity'] : null,
+			'parts'          => $parts,
+			'location'       => isset($item['fit_location_id']) ? (int)$item['fit_location_id'] : 0,
+			'unfit_location' => isset($item['unfit_location_id']) ? (int)$item['unfit_location_id'] : 0,
+			'reason'         => (isset($item['unfit_reason']) && is_scalar($item['unfit_reason'])) ? (string)$item['unfit_reason'] : ''
+		) + ($kept ? array('kept' => $kept) : array());
+
+	}
+
+	return array('ok' => true, 'message' => '', 'said' => $said);
 
 }
 
@@ -194,7 +295,7 @@ function api_returns_list($params) {
 	$limit = (int)$params['limit'];
 
 	$rows = pg_returns_ready()
-		? api_rows(api_returns_list_sql($where, $order, $cursor, $limit))
+		? pg_return_rows_waived(api_rows(api_returns_list_sql($where, $order, $cursor, $limit)))
 		: array();
 
 	$next = null;
@@ -220,11 +321,15 @@ function api_returns_list($params) {
 
 	$windows = api_return_windows_of_orders($rows);
 
+	$payments = api_order_return_payments($rows);
+
+	$rows = api_order_returns_with_parts($rows);
+
 	$out = array();
 
 	foreach ($rows as $row) {
 
-		$out[] = api_order_return_present($row, $reasons, isset($windows[(int)$row['order_id']]) ? $windows[(int)$row['order_id']] : array());
+		$out[] = api_order_return_present($row, $reasons, isset($windows[(int)$row['order_id']]) ? $windows[(int)$row['order_id']] : array(), $payments);
 
 	}
 
@@ -232,7 +337,7 @@ function api_returns_list($params) {
 
 }
 
-// The withdrawal windows of returns of several orders: order id => the map
+// The return windows of returns of several orders: order id => the map
 // api_order_return_windows() makes for that order's returns. A delivery id is
 // an id of the order's own ship_tos, so the maps are kept per order.
 function api_return_windows_of_orders($rows) {
@@ -277,7 +382,7 @@ function api_returns_get($params) {
 
 	$row = api_return_load_or_fail($params['id']);
 
-	api_ok(api_order_return_present($row, null, api_order_return_windows(array($row))));
+	api_ok(api_order_return_present($row, null, api_order_return_windows(array($row)), api_order_return_payments(array($row))));
 
 }
 
@@ -311,13 +416,19 @@ function api_return_action_check($row, $params, $context = array()) {
 
 	$fields = api_return_action_fields();
 
-	foreach (array('note', 'carrier', 'carrier_code', 'tracking_number', 'amount', 'method', 'reference', 'confirm_money_elsewhere') as $field) {
+	foreach (array('note', 'carrier', 'carrier_code', 'tracking_number', 'amount', 'method', 'reference', 'confirm_money_elsewhere', 'notify', 'money_to_buyer') as $field) {
 
 		if (array_key_exists($field, $params) && !in_array($field, $fields[$action], true)) {
 
 			return $refuse(422, 'validation_failed', lang(array('string' => '{var:1} is not read by the action {var:2}.', 'vars' => array($field, $action))), $field);
 
 		}
+
+	}
+
+	if (array_key_exists('items', $params) && !in_array('items', $fields[$action], true)) {
+
+		return $refuse(422, 'validation_failed', lang(array('string' => '{var:1} is not read by the action {var:2}.', 'vars' => array('items', $action))), 'items');
 
 	}
 
@@ -334,7 +445,51 @@ function api_return_action_check($row, $params, $context = array()) {
 
 	$to = $actions[$action];
 
-	$allowed = ($to === 'refunded') ? ($status === 'received') : in_array($to, pg_return_staff_actions($status, $row), true);
+	if ($to === 'stock') {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+		if (!pg_return_stock_open($row)) {
+
+			return $refuse(409, 'return_not_movable', lang('Only goods that were received can go into stock.'), 'action');
+
+		}
+
+		if (empty($params['items'])) {
+
+			return $refuse(422, 'validation_failed', lang('items is needed: which units of which line are fit for sale.'), 'items');
+
+		}
+
+	}
+
+	// The two moves of a return closed while its parcel was on its way.
+	if ((($to === 'not_sent') || (($to === 'received') && ($status === 'closed'))) && !pg_return_can_take_up($row)) {
+
+		return $refuse(409, 'return_not_movable', pg_return_take_up_text(), 'action');
+
+	}
+
+	if (($to === 'without_goods') && !pg_return_can_waive_goods($row)) {
+
+		return $refuse(409, 'return_not_movable', pg_return_waive_text(), 'action');
+
+	}
+
+	// It promises a refund: a cancelled order's money went back already.
+	if (($to === 'without_goods') && isset($context['order_open']) && !$context['order_open']) {
+
+		return $refuse(409, 'refund_order_cancelled', lang('The order was cancelled: its money goes back with the cancellation, not with the return.'));
+
+	}
+
+	if (($to === 'refunded') && ($status === 'approved') && !pg_return_can_refund($row)) {
+
+		return $refuse(409, 'return_not_movable', pg_return_not_refundable_text(), 'action');
+
+	}
+
+	$allowed = in_array($to, array('stock', 'not_sent', 'without_goods'), true) ? true : (($to === 'refunded') ? pg_return_can_refund($row) : in_array($to, pg_return_staff_actions($status, $row), true));
 
 	if (!$allowed) {
 
@@ -350,6 +505,38 @@ function api_return_action_check($row, $params, $context = array()) {
 	$options = array();
 
 	switch ($action) {
+
+		case 'receive':
+		case 'stock':
+
+			// What was read of the items and planned with them (goods), or
+			// why not. Left out with receive, no stock moves.
+			$goods = isset($context['goods']) ? $context['goods'] : null;
+
+			if ($goods !== null) {
+
+				if (!$goods['ok']) {
+
+					return $refuse(422, 'validation_failed', $goods['message'], 'items');
+
+				}
+
+				$options['stock'] = $goods['said'];
+
+			}
+
+			break;
+
+		case 'without_goods':
+
+			// Left out, an approved return keeps the note it has.
+			if (array_key_exists('note', $params)) {
+
+				$options['note'] = $note;
+
+			}
+
+			break;
 
 		case 'reject':
 
@@ -461,6 +648,14 @@ function api_return_action_check($row, $params, $context = array()) {
 
 			}
 
+			$fraction = pg_return_refund_fraction_refusal($plan, $amount);
+
+			if ($fraction !== '') {
+
+				return $refuse(422, 'validation_failed', $fraction, 'amount');
+
+			}
+
 			// A recorded refund may also give back the gift card part still
 			// owed; the payment service gives back payment money alone.
 			if (pg_return_refund_split($method, $amount, (int)$plan['remaining'], isset($plan['gift_card_owed']) ? (int)$plan['gift_card_owed'] : 0) === null) {
@@ -475,7 +670,7 @@ function api_return_action_check($row, $params, $context = array()) {
 
 				}
 
-				return $refuse(422, 'validation_failed', !empty($plan['payment_waiting']) ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount');
+				return $refuse(422, 'validation_failed', (!empty($plan['payment_waiting']) || !empty($plan['part'])) ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount');
 
 			}
 
@@ -486,11 +681,25 @@ function api_return_action_check($row, $params, $context = array()) {
 				'money_elsewhere' => !empty($params['confirm_money_elsewhere'])
 			);
 
+			// Left out, the write function reads it from where the goods went.
+			if (($method === 'manual') && isset($params['money_to_buyer'])) {
+
+				$options['money_to_buyer'] = (bool)$params['money_to_buyer'];
+
+			}
+
 			break;
 
 	}
 
-	if ($to !== 'refunded') {
+	// Left out, the write function mails the customer.
+	if (isset($params['notify'])) {
+
+		$options['notify'] = (bool)$params['notify'];
+
+	}
+
+	if (!in_array($to, array('refunded', 'stock'), true)) {
 
 		$options['status_was'] = $status;
 
@@ -506,6 +715,12 @@ function api_return_action_check($row, $params, $context = array()) {
 function api_return_write_refuse($code, $message) {
 
 	switch ($code) {
+
+		case 'stock':
+			api_fail(409, 'stock_refused', $message, 'items');
+
+		case 'not_received':
+			api_fail(409, 'return_not_movable', $message, 'action');
 
 		case 'busy':
 			api_fail(409, 'return_in_progress', $message);
@@ -548,7 +763,8 @@ function api_return_write_refuse($code, $message) {
 // and order.return.approved, .received and .refunded. A refund through the
 // payment service whose answer was unclear keeps the return refunded with
 // refund.unclear true, as the screen does; the answer is 200 with that
-// return, and staff check the service's own screen.
+// return, nothing is booked, and order.return.refunded is announced once the
+// refund attempt is settled as paid on the order's screen.
 function api_returns_update($params) {
 
 	$row = api_return_load_or_fail($params['id']);
@@ -559,7 +775,13 @@ function api_returns_update($params) {
 
 	if ($action === 'refund') {
 
-		$context['plan'] = ((string)$row['status'] === 'received') ? pg_return_refund_plan($row) : array('driver' => '', 'remaining' => 0);
+		$context['plan'] = pg_return_can_refund($row) ? pg_return_refund_plan($row) : array('driver' => '', 'remaining' => 0);
+
+	}
+
+	if ($action === 'without_goods') {
+
+		$context['order_open'] = pg_return_refund_order_open((string)db_value("SELECT status FROM orders WHERE id = '" . (int)$row['order_id'] . "'"));
 
 	}
 
@@ -569,7 +791,35 @@ function api_returns_update($params) {
 
 		$context['codes'] = pg_return_approval_codes(pg_return_previous_approvals((int)$row['id']));
 
-		$context['send_address'] = pg_return_send_address();
+		// A parcel nobody collected is on its way back: its customer is told
+		// that, and needs no address.
+		$context['send_address'] = pg_return_came_back($row) ? pg_return_came_back_text() : pg_return_send_address();
+
+	}
+
+	// Checked against the lines before anything is written, so that a
+	// rehearsal says what would move.
+	if (in_array($action, array('receive', 'stock'), true) && !empty($params['items'])) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+		$goods = api_return_goods_read($params['items']);
+
+		if ($goods['ok']) {
+
+			$plan = pg_return_stock_prepare($row, $goods['said']);
+
+			$goods['ok'] = $plan['ok'];
+
+			$goods['message'] = $plan['error'];
+
+			$goods['changes'] = $plan['changes'];
+
+			$goods['seen'] = pg_return_stock_seen($plan['lines']);
+
+		}
+
+		$context['goods'] = $goods;
 
 	}
 
@@ -614,9 +864,9 @@ function api_returns_update($params) {
 	api_dry_run_stop('updated', 'order_return', array(
 		'id'              => (int)$row['id'],
 		'action'          => $action,
-		'status'          => $checked['to'],
+		'status'          => in_array($checked['to'], array('stock', 'not_sent'), true) ? (string)$row['status'] : (($checked['to'] === 'without_goods') ? 'approved' : $checked['to']),
 		'previous_status' => (string)$row['status']
-	));
+	) + (isset($context['goods']) ? array('stock_moves' => api_return_stock_moves_present($context['goods']['changes'])) : array()));
 
 	$app = api_current_app();
 
@@ -633,6 +883,35 @@ function api_returns_update($params) {
 		$done = pg_return_refund((int)$row['id'], $options, $user_id);
 
 		if (!$done['ok'] && ($done['code'] !== 'unclear')) {
+
+			// Another refund of the order waits for a clear answer.
+			if ($done['code'] === 'refund_unclear') {
+
+				api_fail(409, 'refund_unclear', $done['error'], null, null, (int)$done['attempt']);
+
+			}
+
+			api_return_write_refuse($done['code'], $done['error']);
+
+		}
+
+	} elseif ($checked['to'] === 'stock') {
+
+		$done = pg_return_stock_save((int)$row['id'], $options['stock'], $user_id, array('log_user' => $log_user, 'seen' => $context['goods']['seen']));
+
+		if (!$done['ok']) {
+
+			api_return_write_refuse($done['code'], $done['error']);
+
+		}
+
+		$done['stock'] = array('done' => $done['done']);
+
+	} elseif (in_array($checked['to'], array('not_sent', 'without_goods'), true)) {
+
+		$done = ($checked['to'] === 'not_sent') ? pg_return_not_sent((int)$row['id'], $options) : pg_return_waive_goods((int)$row['id'], $options, $user_id);
+
+		if (!$done['ok']) {
 
 			api_return_write_refuse($done['code'], $done['error']);
 
@@ -658,6 +937,8 @@ function api_returns_update($params) {
 
 	}
 
-	api_ok(api_order_return_present($after, null, api_order_return_windows(array($after))));
+	$after['stock_moves'] = isset($done['stock']['done']) ? $done['stock']['done'] : array();
+
+	api_ok(api_order_return_present($after, null, api_order_return_windows(array($after)), api_order_return_payments(array($after))));
 
 }

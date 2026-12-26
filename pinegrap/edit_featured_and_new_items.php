@@ -481,11 +481,15 @@ if (!$_POST) {
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_featured_and_new_items.php' . $view_query);
 }
 
+// The rows of the screen, the tree under a product group from the top down:
+// each group followed by what is in it. The groups are read in one query and
+// the products of the groups the walk opens in another, however many groups
+// there are.
 function get_items_that_can_be_featured_and_new($parent_product_group_id = 0, $level = 0)
 {
-    $items = array();
-    
-    // get product groups under this parent product group
+    $groups = array();
+
+    // get all product groups, by the group they are in
     $query =
         "SELECT
             id,
@@ -498,12 +502,71 @@ function get_items_that_can_be_featured_and_new($parent_product_group_id = 0, $l
             featured_sort_order,
             new_date
         FROM product_groups
-        WHERE parent_id = ?" . pg_catalog_bin_live_sql('product_groups');
-    $result = db_q($query, array((string) $parent_product_group_id)) or output_error('Query failed.');
-    
+        WHERE 1 = 1" . pg_catalog_bin_live_sql('product_groups') . "
+        ORDER BY id";
+    $result = db_q($query) or output_error('Query failed.');
+
     while ($row = mysqli_fetch_assoc($result)) {
+        $groups[(int) $row['parent_id']][] = $row;
+    }
+
+    // The groups the walk opens: this one and the browse groups under it. A
+    // group is opened once, so a loop in the parents ends.
+    $opened = array((int) $parent_product_group_id => true);
+    $waiting = array((int) $parent_product_group_id);
+
+    while (count($waiting) > 0) {
+        $group_id = array_pop($waiting);
+
+        foreach ($groups[$group_id] ?? array() as $row) {
+            if (($row['display_type'] == 'browse') && !isset($opened[(int) $row['id']])) {
+                $opened[(int) $row['id']] = true;
+                $waiting[] = (int) $row['id'];
+            }
+        }
+    }
+
+    $products = array();
+
+    // get the products of the opened groups, by group
+    $query =
+        "SELECT
+            products.id,
+            products.name,
+            products.enabled,
+            products.short_description,
+            products_groups_xref.product_group,
+            products_groups_xref.sort_order,
+            products_groups_xref.featured,
+            products_groups_xref.featured_sort_order,
+            products_groups_xref.new_date
+        FROM products_groups_xref
+        LEFT JOIN products ON products_groups_xref.product = products.id
+        WHERE products_groups_xref.product_group IN (" . implode(',', array_keys($opened)) . ")" . pg_catalog_bin_live_sql('products') . "
+        ORDER BY products.name, products.id";
+    $result = db_q($query) or output_error('Query failed.');
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $products[(int) $row['product_group']][] = $row;
+    }
+
+    $items = array();
+    add_items_that_can_be_featured_and_new($items, $groups, $products, (int) $parent_product_group_id, $level);
+
+    return $items;
+}
+
+// Adds what is in one product group to $items_for_returning, and under each
+// browse group what is in that one. $groups and $products are the rows by the
+// id of the group they are in; the rows of an opened group are taken out
+// of both, so a loop in the parents ends.
+function add_items_that_can_be_featured_and_new(&$items_for_returning, &$groups, &$products, $parent_product_group_id, $level)
+{
+    $items = array();
+
+    foreach ($groups[$parent_product_group_id] ?? array() as $row) {
         // add product_group to items array
-        $items[] = 
+        $items[] =
             array (
                 'type' => 'product group',
                 'id' => $row['id'],
@@ -518,28 +581,12 @@ function get_items_that_can_be_featured_and_new($parent_product_group_id = 0, $l
                 'level' => $level
             );
     }
-    
-    // get products under this parent id
-    $query =
-        "SELECT
-            products.id,
-            products.name,
-            products.enabled,
-            products.short_description,
-            products_groups_xref.product_group,
-            products_groups_xref.sort_order,
-            products_groups_xref.featured,
-            products_groups_xref.featured_sort_order,
-            products_groups_xref.new_date
-        FROM products_groups_xref
-        LEFT JOIN products ON products_groups_xref.product = products.id
-        WHERE products_groups_xref.product_group = ?" . pg_catalog_bin_live_sql('products') . "
-        ORDER BY name";
-    $result = db_q($query, array((string) $parent_product_group_id)) or output_error('Query failed.');
-    
-    while ($row = mysqli_fetch_assoc($result)) {
+
+    unset($groups[$parent_product_group_id]);
+
+    foreach ($products[$parent_product_group_id] ?? array() as $row) {
         // add product to items array
-        $items[] = 
+        $items[] =
             array (
                 'type' => 'product',
                 'id' => $row['id'],
@@ -554,22 +601,20 @@ function get_items_that_can_be_featured_and_new($parent_product_group_id = 0, $l
                 'level' => $level
             );
     }
-    
+
+    unset($products[$parent_product_group_id]);
+
     // sort the items by sort order and then by name
     $items = pg_list_sort_by_order_and_name($items);
-    
-    $items_for_returning = array();
-    
+
     // loop through the items in order to return them
     foreach ($items as $item) {
         $items_for_returning[] = $item;
-        
+
         // if this item is a product group and the product group is a browse product group, then get items under this product group
         if (($item['type'] == 'product group') && ($item['display_type'] == 'browse')) {
-            $items_for_returning = array_merge($items_for_returning, get_items_that_can_be_featured_and_new($item['id'], $level + 1));
+            add_items_that_can_be_featured_and_new($items_for_returning, $groups, $products, (int) $item['id'], $level + 1);
         }
     }
-    
-    return $items_for_returning;
 }
 ?>

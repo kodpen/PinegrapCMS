@@ -18,6 +18,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
 /**
  * The product kind's registry row (pg_picker_kinds()). commerce: a role 3
  * user needs the commerce right instead of folder edit rights. Pure.
@@ -75,7 +77,8 @@ function pg_picker_commerce_rights($user)
 
 /**
  * The right a role 3 user needs for a kind (pg_picker_access_verdict()):
- * the commerce right for a commerce kind, otherwise edit rights to a folder.
+ * the commerce right for a commerce kind, the right to manage campaigns for
+ * the campaigns' kind, otherwise edit rights to a folder.
  *
  * @param string $kind_name
  * @param array  $user validate_user()
@@ -85,6 +88,12 @@ function pg_picker_role_rights($kind_name, $user)
 {
     if ((int) $user['role'] < 3) {
         return false;
+    }
+
+    $kinds = pg_picker_kinds();
+
+    if (is_string($kind_name) && !empty($kinds[$kind_name]['email'])) {
+        return in_array($user['manage_emails'] ?? false, array(true, 1, '1', 'yes'), true);
     }
 
     return pg_picker_commerce_kind($kind_name) ? pg_picker_commerce_rights($user) : (bool) no_acl_check($user['id']);
@@ -241,7 +250,7 @@ function pg_picker_product_answer($request, $user)
             $rows = array_slice(pg_picker_product_matches(is_array($rows) ? $rows : array(), $query), pg_picker_offset($request['page'], $request['per_page']), $request['per_page'] + 1);
             $slice = pg_picker_page_slice($rows, $request['per_page']);
 
-            return array('items' => pg_picker_product_items($slice['items']), 'page' => $request['page'], 'per_page' => $request['per_page'], 'more' => $slice['more']);
+            return array('items' => pg_picker_product_items(pg_product_rows_pictures_shown($slice['items'])), 'page' => $request['page'], 'per_page' => $request['per_page'], 'more' => $slice['more']);
 
         case 'list':
             $rows = db_items(
@@ -251,7 +260,7 @@ function pg_picker_product_answer($request, $user)
                 LIMIT " . pg_picker_offset($request['page'], $request['per_page']) . ", " . ($request['per_page'] + 1));
             $slice = pg_picker_page_slice(is_array($rows) ? $rows : array(), $request['per_page']);
 
-            return array('folder' => 0, 'crumbs' => array(), 'items' => pg_picker_product_items($slice['items']), 'page' => $request['page'], 'per_page' => $request['per_page'], 'more' => $slice['more'], 'next' => '');
+            return array('folder' => 0, 'crumbs' => array(), 'items' => pg_picker_product_items(pg_product_rows_pictures_shown($slice['items'])), 'page' => $request['page'], 'per_page' => $request['per_page'], 'more' => $slice['more'], 'next' => '');
 
         case 'tree':
             return array('types' => array(), 'nodes' => array(), 'total' => (int) db_value("SELECT COUNT(*) FROM products WHERE " . $live));
@@ -284,6 +293,8 @@ function pg_picker_product_resolve_answer($request, $user)
         foreach ((is_array($rows) ? $rows : array()) as $row) {
             $found[(int) $row['id']] = $row;
         }
+
+        $found = pg_product_rows_pictures_shown($found);
     }
 
     $items = array();

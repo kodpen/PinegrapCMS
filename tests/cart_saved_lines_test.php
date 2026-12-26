@@ -67,7 +67,7 @@ function test_cart_saved_lines_restore_goes_through_its_helpers()
 // refused the order until it was filled in.
 function test_cart_saved_lines_recipient_is_not_asked_for()
 {
-	foreach (array('express_order.php' => 2, 'includes/fn/widgets_cart.php' => 2, 'shopping_cart.php' => 2, 'includes/fn/checkout_next_recipient.php' => 1, 'submit_order.php' => 1) as $file => $uses) {
+	foreach (array('express_order.php' => 2, 'includes/fn/widgets_cart.php' => 2, 'shopping_cart.php' => 1, 'includes/fn/cart_restored_shipping.php' => 1, 'includes/fn/checkout_next_recipient.php' => 1, 'submit_order.php' => 1) as $file => $uses) {
 		pg_assert_same($uses, substr_count(cart_saved_lines_test_source($file), 'pg_ship_to_active_sql()'), $file);
 	}
 }

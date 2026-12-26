@@ -45,3 +45,14 @@ function test_page_content_asks_the_rule_and_builds_product_jsonld()
 	pg_assert_true((bool) preg_match('/\$_pg_sw_detail_only\)\s*\?\s*\$canonical_url/', $src), 'the catalog detail case uses the page canonical URL');
 	pg_assert_true(substr_count($src, '_pg_build_product_jsonld(') === 1, 'one widget Product builder call serves both page types');
 }
+
+// The widget's Product block names the price the page around it shows: in a
+// market the market's price, currency and offer end, as the classic one.
+function test_widget_jsonld_names_the_price_of_the_visitor_market()
+{
+	$src = (string) pg_test_function_source('_pg_build_product_jsonld');
+
+	pg_assert_contains('pg_product_jsonld_price(', $src, 'the price through the function the classic page reads');
+	pg_assert_contains("'priceCurrency'   => \$price['currency']", $src);
+	pg_assert_true(strpos($src, 'BASE_CURRENCY_CODE') === false, 'no price fixed to the base currency');
+}

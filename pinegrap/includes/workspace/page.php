@@ -214,18 +214,20 @@ function ws_page_version_add($file_id, $html, $agent, $user_id, $libraries = arr
         return null;
     }
 
-    $doc = ws_page_version_doc($agent, $libraries);
-    $saved = db_q("INSERT INTO file_versions (file_id, version_no, doc_json, doc_hash, stored_name, format, width, height, size, redacted, user_id, source, created_at)
-        VALUES (?, ?, ?, ?, ?, 'html', 0, 0, ?, 0, ?, ?, UNIX_TIMESTAMP())", array(
-        (int) $file_id, $version_no, $doc, sha1($html), $name, strlen($html), (int) $user_id, ($source === 'restore') ? 'restore' : 'agent'));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_version_rows.php');
 
-    if (!$saved) {
+    $version_id = pg_file_version_insert(array(
+        'file_id' => (int) $file_id, 'version_no' => $version_no, 'doc_json' => ws_page_version_doc($agent, $libraries), 'doc_hash' => sha1($html),
+        'stored_name' => $name, 'format' => 'html', 'width' => 0, 'height' => 0, 'size' => strlen($html),
+        'redacted' => 0, 'user_id' => (int) $user_id, 'source' => ($source === 'restore') ? 'restore' : 'agent'));
+
+    if (!$version_id) {
         @unlink($path);
 
         return null;
     }
 
-    return pg_file_versions_row($file_id, mysqli_insert_id(db::$con));
+    return pg_file_versions_row($file_id, $version_id);
 }
 
 /**

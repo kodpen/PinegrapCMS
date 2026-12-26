@@ -7,18 +7,18 @@ module: courses_admin
 ## Where is it, and who opens it?
 - Site Settings, Features, card "Courses" (`pgset-courses`): the switch `courses` in `config_text`, saved by `pg_course_switch_save()`. Off on every site.
 - With the switch on, the Pages menu shows "Courses" to managers and above (role < 3, `pg_course_staff_allowed()`); both screens call `validate_area_access($user, 'manager')` and answer an error while the switch is off or the tables are missing.
-- Help: both screens open `pages#courses` (`get_help_url.php`), a section pinegrap.com does not have yet.
+- Help: `pages#courses` (not written yet).
 - Architect (2026-11-17): managers and above, on both screens and the menu row.
 
 ## What does the list show?
-- `view_courses.php`, a printed list (`pg_list_table_printed()`, name `view_courses`): course, folder, lessons, learners (link to the learners view), completions and a state pill: Working (teal), Needs a look (amber), Closes nothing (rose). The problems are written under the course's name.
+- `view_courses.php`, a printed list (`pg_list_table_printed()`, name `view_courses`): course, folder, lessons, learners (link to the learners view), completions and a state pill: Working (teal), Needs a look (amber), Closes nothing (rose). The problems are written under the course's name; so is the gray hint "No product opens this folder.", which is no problem (access can be given by hand).
 
 ## How is a course edited?
 - `edit_course.php`: name, private folder (only folders whose access, own or inherited, is private), classroom page, "Lessons in order", "Certificate"; a plain table of lessons (page, days after enrolment, quiz form, score needed), add, remove, move up and down. Page selects offer every private folder's pages and the script shows only the chosen folder's.
 - A stored folder no longer private stays on offer as "<name> (not private)" (`pg_course_folder_choices()`, #16086; `courses-admin-hunt.md`).
 - A page the course already uses stays on offer wherever it sits now (`pg_course_folder_pages()`), so a lesson whose page left the folder is not emptied and dropped by the next save.
 - Likewise a quiz a lesson already asks stays in its "Quiz to pass" select when its form is no longer a quiz or its page was deleted (`pg_course_quiz_choices()`).
-- The lessons table (`.pg-course-lessons`, `backend.src.css`): from 768 px fixed columns, the days and score columns as wide as their heading on one line (architect, 2026-11-17); below it each lesson stacks under its labels (page, quiz, days and score, buttons), nothing scrolled sideways at 390.
+- The lessons table (`.pg-course-lessons`, `backend.src.css`): from 768 px fixed columns, the days and score columns as wide as their heading on one line; below it each lesson stacks under its labels (page, quiz, days and score, buttons), nothing scrolled sideways at 390.
 - `pg_course_input()` (pure) reads the parallel lists `lesson_id[]`, `lesson_page[]`, `lesson_days[]`, `lesson_quiz[]`, `lesson_score[]`; a row without a page is skipped; a page twice, days outside 0–3650, a quiz without a score from 1 to 100 are refused.
 - Each row posts one value to every list (`pg_course_lesson_row_html()`): a no-quiz score is read-only, never disabled (a disabled field is not posted).
 - `pg_course_save()` refuses a page that is another course's lesson and names that course. A page still in the course keeps its row and its done rows, whichever line it came back in (`pg_course_lesson_rows()`); a row whose page left the course is deleted with its done rows first (the page key is unique), then the kept ones are updated and new ones inserted.

@@ -94,9 +94,9 @@ function test_phone_search_filter_boxes_compare_digits()
 	pg_assert_contains("pg_phone_search_where('contacts.' . \$box, \$value)", $source);
 }
 
-// The Filters panel of Orders: the billing and the shipping Phone box find
-// the number as typed and the same number written another way.
-function test_phone_search_order_list_boxes_compare_digits()
+// The Filters panel's reading of Orders, with the settings and the connection
+// class a request has by then.
+function phone_search_test_order_list()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 
@@ -109,6 +109,13 @@ function test_phone_search_order_list_boxes_compare_digits()
 			define($setting, $value);
 		}
 	}
+}
+
+// The Filters panel of Orders: the billing and the shipping Phone box find
+// the number as typed and the same number written another way.
+function test_phone_search_order_list_boxes_compare_digits()
+{
+	phone_search_test_order_list();
 
 	foreach (array('billing_phone_number' => 'orders.billing_phone_number', 'shipping_phone_number' => 'ship_tos.phone_number') as $box => $column) {
 		$read = pg_order_page_list_advanced(array($box => '+90 532 000 00 01'), '');
@@ -175,7 +182,7 @@ function phone_search_test_countries()
 
 function test_phone_search_every_box_finds_any_country()
 {
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
+	phone_search_test_order_list();
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker.php');
 

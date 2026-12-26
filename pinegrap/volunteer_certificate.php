@@ -108,11 +108,11 @@ if ($vf_throttled) {
             $vf_site = pg_company_name_at(pg_company_day_end($vf_found['to']));
             $vf_result = '<div class="alert theme-success" role="status">' . h(lang('This certificate is valid.')) . '</div>'
                 . '<dl class="pg-certificate-found">'
-                . '<dt>' . h(lang('Name')) . '</dt><dd>' . h($vf_found['name']) . '</dd>'
-                . '<dt>' . h(lang('Programme')) . '</dt><dd>' . h($vf_found['programme']) . '</dd>'
+                . '<dt>' . h(lang('Name')) . '</dt><dd>' . pg_rtl_isolate(h($vf_found['name'])) . '</dd>'
+                . '<dt>' . h(lang('Programme')) . '</dt><dd>' . pg_rtl_isolate(h($vf_found['programme'])) . '</dd>'
                 . '<dt>' . h(lang('Approved hours')) . '</dt><dd>' . h(pg_volunteer_hours_number($vf_found['minutes'])) . '</dd>'
                 . '<dt>' . h(lang('Period')) . '</dt><dd>' . h(pg_volunteer_certificate_day($vf_found['from']) . ' – ' . pg_volunteer_certificate_day($vf_found['to'])) . '</dd>'
-                . '<dt>' . h(lang('Certificate code')) . '</dt><dd>' . h($vf_found['code']) . '</dd>'
+                . '<dt>' . h(lang('Certificate code')) . '</dt><dd>' . pg_rtl_isolate(h($vf_found['code'])) . '</dd>'
                 . '</dl>';
         }
     }
@@ -132,7 +132,7 @@ $vf_version = function ($path) {
 };
 
 echo '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html lang="' . h(lang(array('info' => ''))) . '"' . pg_tr_dir_attr(lang(array('info' => ''))) . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

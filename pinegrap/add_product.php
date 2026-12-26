@@ -106,7 +106,7 @@ if ($_POST) {
     }
 
     // Said on whichever screen the save lands on, beside its notice.
-    $picture_warning = pg_product_no_picture_warning($result['product_ids']);
+    $picture_warning = trim(pg_product_no_picture_warning($result['product_ids']) . ' ' . h($result['several_note']));
 
     // A product form is drawn on the field editor, which needs the row to exist
     // first. When the operator asked for one, the save lands there instead of on

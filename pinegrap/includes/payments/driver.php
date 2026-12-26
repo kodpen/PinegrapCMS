@@ -38,6 +38,19 @@
  *                                               authorize(); one that is over, or was
  *                                               given back, answers none; anything else
  *                                               is a failure and nothing new starts
+ *   pg_payment_<key>_look($order, $amount)       what became of the payment the order
+ *                                               was sent away with, only read: nothing
+ *                                               is ended, given back or written. paid
+ *                                               and authorized are for the order's
+ *                                               total; waiting is a payment that may
+ *                                               still come, or whose money is not the
+ *                                               order's total; none is one that no
+ *                                               longer can (raw.withdraw: the service
+ *                                               may still have it open, earlier() ends
+ *                                               it there). A payment nobody has begun,
+ *                                               or that was left, ends with
+ *                                               pg_payment_look_seconds(); one whose
+ *                                               money is on its way never by the clock
  *   pg_payment_<key>_complete($order, $amount, $return, $state)
  *                                               the visitor is back from a 3-D Secure
  *                                               or hosted page ($amount: what the
@@ -49,7 +62,24 @@
  *   pg_payment_<key>_refund($order, $amount, $lines)
  *                                               give back all or part of a payment
  *                                               ($lines: order_items rows, for a
- *                                               service that refunds per line)
+ *                                               service that refunds per line).
+ *                                               $order['refund_key'], when the row
+ *                                               carries it, is the refund's own name:
+ *                                               40 characters 0-9 and a-f, the same for
+ *                                               every repeat of one refund. The driver
+ *                                               sends it as the idempotency key where
+ *                                               the service takes one, and where
+ *                                               refund_result() finds it again
+ *   pg_payment_<key>_refund_result($order, $sent)
+ *                                               what became of a refund whose answer was
+ *                                               lost ($sent: key, amount in hundredths,
+ *                                               at). Asks only, never refunds. Answers
+ *                                               refunded or pending with
+ *                                               refund_reference, failed for one that
+ *                                               was made and came back, none when the
+ *                                               service lists no such refund
+ *                                               (pg_payment_refund_found()). Any failure
+ *                                               means that nobody knows
  *   pg_payment_<key>_cancel($order, $transaction_id)
  *                                               void a payment before it settles
  *   pg_payment_<key>_notify($headers, $body)    a message the service sends on its
@@ -92,12 +122,40 @@
  *                                               charge_renewal(), or none when the
  *                                               service has no such charge or it can
  *                                               no longer be taken
+ *   pg_payment_<key>_renewal_payment($subscription, $number)
+ *                                               the payment with that number at the
+ *                                               service, when it paid a renewal of
+ *                                               this subscription: paid with the
+ *                                               number as notify() names it. Asks
+ *                                               only. A failure says in raw.misfit
+ *                                               what does not fit (unknown, customer,
+ *                                               currency, amount, status, refunded),
+ *                                               with raw.found and raw.expected
+ *                                               (hundredths, currency) for a money
+ *                                               misfit; without raw.misfit the
+ *                                               service did not answer
  *   pg_payment_<key>_update_card($subscription) the service's hosted page where the
  *                                               customer replaces the stored card
  *   pg_payment_<key>_subscription_cancel($subscription)
  *                                               forget the stored card at the
  *                                               service; the subscription itself
  *                                               ends store-side
+ *   pg_payment_<key>_new_card($subscription)    the service's hosted page where the
+ *                                               customer enters a card for a
+ *                                               subscription another service charged
+ *                                               until now (card_ref is ''; order: the
+ *                                               first order; return_url). The card is
+ *                                               kept for charges without the customer,
+ *                                               nothing is charged. Answers redirect
+ *                                               with state.page, the name
+ *                                               new_card_result() asks by (at most 100
+ *                                               characters)
+ *   pg_payment_<key>_new_card_result($subscription, $page)
+ *                                               what became of that page, asked of the
+ *                                               service: saved with card_ref (and
+ *                                               card_last4), none while no card was
+ *                                               saved there, or a failure when the
+ *                                               service did not say
  *
  * One more operation of the store mode belongs to the checkout: an order that
  * charges nothing today but has a subscription to renew
@@ -218,18 +276,23 @@ function pg_payment_operations()
         'prepare'   => 2,
         'authorize' => 3,
         'earlier'   => 3,
+        'look'      => 2,
         'complete'  => 4,
         'capture'   => 3,
         'refund'    => 3,
+        'refund_result' => 2,
         'cancel'    => 2,
         'notify'    => 2,
 
         // Store-run subscriptions (recurring mode 'store').
         'charge_renewal'      => 1,
         'renewal_result'      => 2,
+        'renewal_payment'     => 2,
         'update_card'         => 1,
         'subscription_cancel' => 1,
         'save_card'           => 2,
+        'new_card'            => 1,
+        'new_card_result'     => 2,
     );
 }
 
@@ -270,13 +333,32 @@ function pg_payment_capability_names()
  *   cancelled  cancel() voided the payment
  *   saved      nothing was charged; the card is kept for renewals (card_ref)
  *   none       earlier() found nothing left of an order's earlier payment, or
- *              renewal_result() of a renewal's: a new one may start
+ *              renewal_result() of a renewal's: a new one may start;
+ *              new_card_result(): no card was saved; look(): nothing of an
+ *              order's payment can come any more; refund_result(): the
+ *              service has no such refund
+ *   waiting    look(): the payment may still come
+ *   failed     refund_result(), notify(): the service made the refund, and
+ *              the money came back to the store; notify() names it in
+ *              raw.refund (key, reference, message)
  *
  * @return array
  */
 function pg_payment_statuses()
 {
-    return array('paid', 'authorized', 'pending', 'redirect', 'refunded', 'cancelled', 'saved', 'none');
+    return array('paid', 'authorized', 'pending', 'redirect', 'refunded', 'cancelled', 'saved', 'none', 'waiting', 'failed');
+}
+
+/**
+ * How long look() waits for a payment the service reports as not begun or
+ * left: PayTR's page stays open for 30 minutes, iyzico's as long, and the
+ * request that carries the result needs a moment more.
+ *
+ * @return int
+ */
+function pg_payment_look_seconds()
+{
+    return 35 * 60;
 }
 
 /**
@@ -296,11 +378,20 @@ function pg_payment_operation_statuses($operation)
         case 'earlier':
             return array('paid', 'authorized', 'pending', 'redirect', 'none');
 
+        case 'look':
+            return array('paid', 'authorized', 'waiting', 'none');
+
         case 'complete':
             return array('paid', 'authorized', 'pending', 'redirect', 'saved');
 
         case 'save_card':
             return array('saved', 'redirect');
+
+        case 'new_card':
+            return array('redirect');
+
+        case 'new_card_result':
+            return array('saved', 'none');
 
         case 'capture':
             return array('paid');
@@ -311,6 +402,9 @@ function pg_payment_operation_statuses($operation)
         case 'renewal_result':
             return array('paid', 'pending', 'redirect', 'none');
 
+        case 'renewal_payment':
+            return array('paid');
+
         case 'update_card':
             return array('redirect');
 
@@ -320,11 +414,14 @@ function pg_payment_operation_statuses($operation)
         case 'refund':
             return array('refunded', 'pending');
 
+        case 'refund_result':
+            return array('refunded', 'pending', 'failed', 'none');
+
         case 'cancel':
             return array('cancelled');
 
         case 'notify':
-            return array('paid', 'authorized', 'pending', 'refunded', 'cancelled', 'saved');
+            return array('paid', 'authorized', 'pending', 'refunded', 'cancelled', 'saved', 'failed');
     }
 
     return array();
@@ -756,7 +853,8 @@ function pg_payment_answer($operation, $answer)
         || (($shape['status'] === 'redirect')
             && ($shape['html'] === '')
             && (preg_match('#^https://[^\s/]+#i', $shape['redirect_url']) !== 1))
-        || (($operation === 'notify') && ($shape['order_reference'] === ''));
+        // A refund that failed is found by its own name, not by the order's.
+        || (($operation === 'notify') && ($shape['order_reference'] === '') && (($shape['status'] !== 'failed') || ($shape['refund_reference'] === '')));
 
     if ($unreadable) {
         // The service said success in a shape the store cannot act on: it is
@@ -828,6 +926,19 @@ function pg_payment_answer_charge($operation, $answer, $shape)
     $shape['unclear'] = ($shape['charge'] === 'unclear');
 
     return $shape;
+}
+
+/**
+ * A payment that does not pay the renewal it was named for (renewal_payment()).
+ *
+ * @param string $misfit   unknown, customer, currency, amount, status, refunded
+ * @param array  $found    hundredths, currency of the payment; empty for none
+ * @param array  $expected the same of the renewal
+ * @return array
+ */
+function pg_payment_renewal_misfit($misfit, $found = array(), $expected = array())
+{
+    return pg_payment_failure(lang('The payment was not accepted.'), array('misfit' => (string) $misfit, 'found' => $found, 'expected' => $expected));
 }
 
 /**
@@ -1144,6 +1255,23 @@ function pg_payment_call($key, $operation, $args = array())
         $args[0] = $priced + $returned;
     }
 
+    // Money is taken only for the payment the order holds now, whoever calls
+    // (a checkout, a form's fee, a deposit).
+    if (($operation === 'complete') && isset($returned['transaction_id'])) {
+        $reference = pg_payment_return_reference($key, $args[3], $args[2]);
+
+        if (($reference !== '') && !pg_payment_is_current($returned, $reference)) {
+            return pg_payment_answer($operation, pg_payment_not_current_answer($key, $returned, (int) ($returned['id'] ?? 0), $reference));
+        }
+    }
+
+    // Before the driver is asked: a request that ends in the middle has started
+    // the payment all the same.
+    if ($operation === 'authorize') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+        pg_order_payment_started_here(is_array($args[0]) ? ($args[0]['id'] ?? 0) : 0);
+    }
+
     try {
         $answer = call_user_func_array($function, $args);
     } catch (\Throwable $exception) {
@@ -1286,4 +1414,52 @@ function pg_payment_keep_record($key, $operation, $answer)
             . $key . ' ' . $operation . ', ' . (!empty($answer['success']) ? (string) ($answer['status'] ?? '') : 'unclear')
             . ', transaction ' . (string) ($answer['transaction_id'] ?? ''));
     }
+}
+
+/**
+ * An amount shared over the order lines charged today, for a payment service
+ * that is shown a basket: over the lines above zero by what they come to,
+ * largest remainder first, so the shares add up to it. A subscription that
+ * starts later and a line whose share comes to nothing are left out. Pure
+ * but for today's date.
+ *
+ * @param array  $lines  order lines as submit_order.php reads them
+ * @param int    $amount minor units
+ * @param string $today  Y-m-d, today's date when ''
+ * @return array list of [line, quantity, share in minor units]
+ */
+function pg_payment_basket_shares($lines, $amount, $today = '')
+{
+    $kept = array();
+    $totals = array();
+    $today = ($today !== '') ? (string) $today : date('Y-m-d');
+
+    foreach ((is_array($lines) ? $lines : array()) as $line) {
+        $price = (isset($line['price']) && is_numeric($line['price'])) ? (int) $line['price'] : 0;
+        $quantity = isset($line['quantity']) ? (int) $line['quantity'] : 1;
+
+        // The same rule as submit_order.php's charged-today lines.
+        if (!empty($line['recurring']) && isset($line['recurring_start_date']) && ((string) $line['recurring_start_date'] > $today)) {
+            continue;
+        }
+
+        if (($price > 0) && ($quantity > 0)) {
+            $kept[] = array($line, $quantity);
+            $totals[] = $price * $quantity;
+        }
+    }
+
+    if (((int) $amount <= 0) || empty($totals)) {
+        return array();
+    }
+
+    $shares = array();
+
+    foreach (pg_tax_spread((int) $amount, $totals) as $index => $share) {
+        if ($share > 0) {
+            $shares[] = array($kept[$index][0], $kept[$index][1], $share);
+        }
+    }
+
+    return $shares;
 }

@@ -6,7 +6,8 @@
  * software.init_shipping() of frontend.src.js and of its twin frontend.min.js,
  * run under Node against a small stand-in for jQuery: after a failed request
  * the page says so and the same address is asked for again, and an answer that
- * belongs to an older address is not drawn.
+ * belongs to an older address is not drawn; the method the visitor chose is
+ * never replaced by the page.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -34,11 +35,11 @@ function express_order_methods_retry_test_harness()
 var vm = require('vm');
 
 // steps, in turn: ["set", field, value], ["fire", field, event], ["window", event],
-// ["wait", ms], ["answer", request, method name], ["refuse", request, text],
+// ["wait", ms], ["pick", method], ["answer", request, method name, the server's choice], ["refuse", request, text],
 // ["fail", request, status], ["hold"] and ["release"] (a fade that has not ended yet).
 function report(script, steps) {
     var values = { address_1: '1 Main St', state: 'TX', zip_code: '78701', country: 'US' };
-    var listeners = [], requests = [], timers = [], clock = 0, held = null, drawn = [], errors = [];
+    var picked = 0, onPick = null, listeners = [], requests = [], timers = [], clock = 0, held = null, drawn = [], errors = [];
 
     function box(shown) {
         var set = { shown: shown, text: '', hide: function () { set.shown = false; return set; },
@@ -76,9 +77,12 @@ function report(script, steps) {
         if (selector === '<row>') { return { row: true, name: '' }; }
         if (scope && scope.row) {
             var part = nothing();
+            if (selector === 'input') { part.prop = function (name, value) { if (name === 'value') { scope.id = value; } if (name === 'checked') { scope.ticked = value; } return part; }; }
             if (selector === '.name') { part.html = function (text) { scope.name = text; return part; }; }
             return part;
         }
+        if (selector === '[name=p_method]') { return { on: function (events, fn) { onPick = fn; } }; }
+        if (selector === '[name=p_method]:checked') { return { val: function () { return String(picked); } }; }
         var field = /^\[name=p_(\w+)\]$/.exec(selector);
         if (field && values[field[1]] !== undefined) {
             return { length: 1, val: function () { return values[field[1]]; }, prop: function () { return true; } };
@@ -106,7 +110,7 @@ function report(script, steps) {
     var world = vm.createContext({
         software_$: $, window: win, software_path: '/', software_directory: 'software', JSON: JSON,
         lang: function (text) { return 'tr:' + text; },
-        software: { h: function (text) { return text; }, gift_card_discount: true },
+        software: { h: function (text) { return text; }, find: function (list, key, value) { return list.filter(function (one) { return one[key] == value; })[0]; } },
         setTimeout: function (fn, ms) { timers.push({ at: clock + ms, fn: fn }); return timers.length; },
         clearTimeout: function (id) { if (timers[id - 1]) { timers[id - 1].fn = null; } }
     });
@@ -128,7 +132,9 @@ function report(script, steps) {
                 clock += step[1];
                 for (i = 0; i < timers.length; i++) { if (timers[i].fn && timers[i].at <= clock) { var due = timers[i].fn; timers[i].fn = null; due(); } }
                 break;
-            case 'answer': requests[step[1]].answer({ status: 'success', arrival_date: '', shipping_methods: [{ id: 1, name: step[2] }, { id: 2, name: step[2] + ' 2' }] }); break;
+            case 'answer': requests[step[1]].answer({ status: 'success', arrival_date: '', shipping_methods: [{ id: 1, name: step[2], cost: 5 }, { id: 2, name: step[2] + ' 2', cost: 9 }],
+                choice: step[3] || { chosen: '', default: '1', state: '', notice: '' } }); break;
+            case 'pick': picked = step[1]; drawn.forEach(function (row) { row.ticked = row.id == picked; }); onPick(); break;
             case 'refuse': requests[step[1]].answer({ status: 'error', message: step[2] }); break;
             case 'fail': requests[step[1]].refuse(step[2]); break;
             case 'hold': held = []; break;
@@ -144,6 +150,9 @@ function report(script, steps) {
     return {
         errors: errors,
         asked: requests.map(function (request) { return request.data.zip_code; }),
+        own: requests.map(function (request) { return request.data.chosen_method_id; }),
+        ticked: drawn.filter(function (row) { return row.ticked; }).map(function (row) { return row.id; }),
+        cost: world.software.recipients ? world.software.recipients[5].shipping_cost : null,
         message: message.shown ? message.text : '',
         methods: methods.shown ? drawn.map(function (row) { return row.name; }) : [],
         left: drawn.length
@@ -306,5 +315,53 @@ function test_express_order_methods_of_an_address_taken_back_are_not_drawn()
 
 	foreach (express_order_methods_retry_test_run($steps) as $file => $answer) {
 		pg_assert_same(array('Ground', 'Ground 2'), $answer['methods'], $file . ': the same address, typed again');
+	}
+}
+
+function test_express_order_methods_a_chosen_one_that_goes_is_asked_for_again()
+{
+	$change = array(array('set', 'zip_code', '10001'), array('fire', 'zip_code', 'change'));
+	$first = array(array('answer', 0, 'Ground'), array('pick', 2));
+	$gone = array_merge($first, $change, array(array('answer', 1, 'Ground', array('chosen' => '', 'default' => '', 'state' => 'gone', 'notice' => 'Not for this date.'))));
+
+	foreach (express_order_methods_retry_test_run(array_merge($first, array(array('fire', 'zip_code', 'blur')))) as $file => $answer) {
+		pg_assert_same(array(2), $answer['ticked'], $file);
+		pg_assert_same(9, $answer['cost'], $file);
+		pg_assert_same(array('78701'), $answer['asked'], $file . ': a pick alone asks for nothing');
+	}
+
+	foreach (express_order_methods_retry_test_run($gone) as $file => $answer) {
+		pg_assert_same(array(0, '2'), $answer['own'], $file . ': the visitor\'s own method is sent');
+		pg_assert_same(array(), $answer['ticked'], $file . ': nothing is chosen for them');
+		pg_assert_same(0, $answer['cost'], $file . ': no shipping in the totals');
+		pg_assert_same('Not for this date.', $answer['message'], $file);
+	}
+
+	$back = array(array('set', 'zip_code', '78701'), array('fire', 'zip_code', 'change'), array('answer', 2, 'Ground', array('chosen' => '2', 'default' => '', 'state' => '', 'notice' => '')));
+
+	foreach (express_order_methods_retry_test_run(array_merge($gone, $back)) as $file => $answer) {
+		pg_assert_same('2', $answer['own'][2], $file . ': asked for with the first choice');
+		pg_assert_same(array(2), $answer['ticked'], $file . ': and it is back');
+		pg_assert_same(9, $answer['cost'], $file);
+		pg_assert_same('', $answer['message'], $file);
+	}
+}
+
+// A method the page ticked, not the visitor, leaves the totals with its list.
+function test_express_order_methods_the_pages_own_tick_leaves_no_cost()
+{
+	$steps = array(array('answer', 0, 'Ground', array('chosen' => '1', 'default' => '1', 'state' => '', 'notice' => '')),
+		array('set', 'zip_code', '10001'), array('fire', 'zip_code', 'change'), array('answer', 1, 'Ground'));
+
+	foreach (express_order_methods_retry_test_run($steps) as $file => $answer) {
+		pg_assert_same(array(), $answer['ticked'], $file);
+		pg_assert_same(0, $answer['cost'], $file);
+		pg_assert_same(array(0, 0), $answer['own'], $file);
+	}
+
+	$steps[3] = array('refuse', 1, 'Not there.');
+
+	foreach (express_order_methods_retry_test_run($steps) as $file => $answer) {
+		pg_assert_same(0, $answer['cost'], $file . ': no method at all');
 	}
 }

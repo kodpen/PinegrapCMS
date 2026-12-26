@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // Nothing is sold while the shop is switched off.
 pg_shop_off_refuse();
@@ -57,7 +58,12 @@ if ($row['order_id'] != ($_SESSION['ecommerce']['order_id'] ?? '')) {
     output_error(lang('You do not have access to this recipient.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
-// get page info and make sure that a shipping address & arrival page exists for the id that the user passed
+// The id must name a shipping address & arrival page the visitor may open.
+if (pg_page_for_visitor($_POST['page_id'] ?? '', 'shipping address and arrival', true) === null) {
+    pg_page_not_found();
+}
+
+// get page info
 $query =
     "SELECT
         page.page_id,
@@ -71,11 +77,6 @@ $query =
         (page.page_id = ?)
         AND ((page.page_type = 'shipping address and arrival') OR (shipping_address_and_arrival_pages.page_id IS NOT NULL))";
 $result = db_q($query, array((string) ((isset($_POST['page_id']) && is_string($_POST['page_id'])) ? $_POST['page_id'] : ''))) or output_error('Query failed.');
-
-// if a shipping address & arrival page was not found for the id that was passed, then output error
-if (mysqli_num_rows($result) == 0) {
-    output_error(lang('A shipping address &amp; arrival page could not be found for the id that was passed.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
-}
 
 $row = mysqli_fetch_assoc($result);
 

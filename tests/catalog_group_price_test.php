@@ -46,3 +46,20 @@ function test_catalog_group_price_without_an_offer()
 		pg_catalog_group_card_price(array(2 => 8500, 3 => 6000), array(9 => 100)));
 	pg_assert_same(null, pg_catalog_group_card_price(array(), array()), 'no priced product');
 }
+
+// A bundle of ¥19 and ¥49 less 10% is stored as 61.20: the card's range is in
+// the whole units the product's own page sells it at. The base currency is a
+// constant, so each shop is a PHP process of its own.
+function test_catalog_group_price_in_a_currency_without_decimals()
+{
+	foreach (array('JPY' => array(1900, 6100, 8000), 'USD' => array(1900, 6120, 7995)) as $base => $expected) {
+		$code = 'define("BASE_CURRENCY_CODE", "' . $base . '"); define("VISITOR_CURRENCY_CODE", "' . $base . '");'
+			. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ';'
+			. '$own = pg_catalog_own_prices(array(7 => array(1 => 1900, 2 => 6120)), array(3 => 7995.0));'
+			. '$folded = pg_catalog_group_card_price($own["prices"][7], $own["offers"]);'
+			. 'echo json_encode(array($folded["min"], $folded["max"], (int) $own["offers"][3]));';
+		$out = array();
+		exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1', $out);
+		pg_assert_same(json_encode($expected), implode('', $out), $base);
+	}
+}

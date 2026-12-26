@@ -1,6 +1,6 @@
 ---
 name: designer-canvas-theme-view
-description: The editor's Dark/Light canvas view and the theme switchers on the canvas are one state on the canvas <html>, never stored: applyCanvasTheme(), pgThemeNoStore, why not <body>.
+description: The Dark/Light canvas view and the canvas switchers are one state on the canvas <html>, never stored (applyCanvasTheme(), pgThemeNoStore); where the colour list reads its colours
 ---
 
 ## Where does the editor's Dark/Light view live?
@@ -17,6 +17,10 @@ description: The editor's Dark/Light canvas view and the theme switchers on the 
 - Toolbar / Themes panel → `applyCanvasTheme()` → `_sdThemeEngineShow(mode)` calls the canvas engine's `pgSetTheme()` (only an engine in no-store mode: an engine a page brought along itself would store the choice), which redraws every switcher.
 - Canvas switcher → engine → `pg-theme-change` on the canvas document → `_sdCanvasThemeChanged()` reads `<html>` ("System" is resolved there to light or dark) and calls `applyCanvasTheme(mode, {source: 'canvas'})`, so the toolbar button and the Themes panel follow. The switchers are never clicked by the editor.
 - The editor's preview window is a separate document and is not covered here.
+
+## Where do the colours of the colour list come from?
+- The list for text, background and border colours (`colorSelectGroup()`) shows what the page takes: `_sdPageColours()` puts one hidden element (class `sd-dz`, which mirrors and observers skip) into the selected canvas element, reads every class in one go and takes it out. So a block's own `data-bs-theme`, the design's theme and the dark view are followed; the panel's `bg-*` classes are never used for a swatch.
+- Read when the list opens, and for the one chosen colour when a row or summary is drawn. A colour the page's stylesheets lack gives no value and its row is left out, unless it is the chosen one (`tests/designer_colour_list_test.php`).
 
 ## Which group buttons does the Themes tab draw?
 - Only each group's reset (`data-act="reset-all"`). Copy and Paste buttons that did nothing were removed (#4494); they come back only with a working feature (`tests/page_editor_fixes_test.php`).

@@ -84,7 +84,8 @@ function ws_agents_settings_app_ids($apps, $current)
  * @return array kind, handle, name, role, app_id, provider, model, status,
  *               door_kind, door_url, base, wake_every, wake_note, key,
  *               key_clear, door_secret, door_secret_clear, token_limit,
- *               context_size
+ *               context_size, hourly_max (null when the form did not carry
+ *               it, as before the upgrade: the stored one stays)
  */
 function ws_agents_settings_input($source)
 {
@@ -95,6 +96,9 @@ function ws_agents_settings_input($source)
         $value = is_array($source) ? ($source[$field] ?? null) : null;
         $input[$field] = is_scalar($value) ? (string) $value : '';
     }
+
+    $hourly = is_array($source) ? ($source['hourly_max'] ?? null) : null;
+    $input['hourly_max'] = ($hourly === null) ? null : (is_scalar($hourly) ? (string) $hourly : '');
 
     return $input;
 }
@@ -238,11 +242,10 @@ function ws_agents_settings_write($viewer, $checked)
 }
 
 /**
- * Deletes or tries an agent: a model agent's Try asks its model for one
- * short answer (model_agents.php).
+ * Deletes an agent.
  *
  * @param array    $viewer
- * @param string   $action   agent_delete | agent_test
+ * @param string   $action   agent_delete
  * @param int      $id
  * @param liveform $liveform
  * @param callable $refuse   takes a refusal's sentence
@@ -271,16 +274,13 @@ function ws_agents_settings_act($viewer, $action, $id, $liveform, $refuse)
         ws_agents_settings_close_requests($current);
 
         if (ws_agent_delete($current)) {
+            // A run of its test under way ends with it (model_test_run.php).
+            pg_config_text_save('ws_model_test_run_' . (int) $current['id'], '');
             log_activity(lang(array('string' => 'the agent @{var:1} was deleted', 'vars' => $current['handle'])), $_SESSION['sessionusername'] ?? '');
             $liveform->add_notice(lang('The agent was deleted.'));
         }
 
         return;
-    }
-
-    if ($current['kind'] === 'model') {
-        $result = ws_model_agent_test($current['id']);
-        $result['ok'] ? $liveform->add_notice(h($result['message'])) : $refuse(h($result['message']));
     }
 }
 
@@ -325,12 +325,13 @@ function ws_agents_settings_close_requests($agent)
  * the form shows only that kind's fields (an application's handle, name,
  * application and door, the push address and token only for a push door; a
  * model's handle, name, provider, model and key, the address only for a
- * provider without one of its own); status, the wake interval and note and
- * the monthly token limit sit under a closed Advanced part.
+ * provider without one of its own); status, the wake interval and note, how
+ * often it may be woken in an hour and the monthly token limit sit under a
+ * closed Advanced part.
  *
  * It has no form of its own: its fields are named ws_agent[<id>][<field>]
  * and join the Site Settings form ($form, its id), whose named submit
- * buttons ws_agent_save, ws_agent_test and ws_agent_delete (value: the id)
+ * buttons ws_agent_save and ws_agent_delete (value: the id)
  * stand in the drawer's foot (ws_agents_settings_buttons()).
  *
  * @param array|null $agent ws_agent_shape()
@@ -363,14 +364,25 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
     };
     // $when: field=value[|value] of the field it hangs on; hidden while that
     // field holds another value.
-    $field = function ($field, $label, $control, $help = '', $when = '', $shown = true) use ($p) {
+    // A help line that depends on the provider: the chosen one's alone shows.
+    $chosen = ($agent && ($agent['kind'] === 'model')) ? $agent['provider'] : 'openai';
+    $by_provider = function ($lines) use ($chosen) {
+        $out = '';
+
+        foreach ($lines as $provider_id => $line) {
+            $out .= '<span' . (($provider_id === $chosen) ? '' : ' class="d-none"') . ' data-ws-agent-when="provider=' . h($provider_id) . '">' . h($line) . '</span>';
+        }
+
+        return $out;
+    };
+    $field = function ($field, $label, $control, $help = '', $when = '', $shown = true) use ($p, $by_provider) {
         // The help is the field's description (the look's field recipe).
         if ($help !== '') {
             $control = preg_replace('~ id="' . preg_quote($p . $field, '~') . '"~', '$0 aria-describedby="' . $p . $field . '-help"', $control, 1);
         }
 
         return '<div class="md:col-6' . ($shown ? '' : ' d-none') . '"' . (($when !== '') ? ' data-ws-agent-when="' . h($when) . '"' : '') . '><label class="pg-field-label" for="' . $p . $field . '">' . h($label) . '</label>' . $control
-            . (($help !== '') ? '<div class="pg-field-help" id="' . $p . $field . '-help">' . h($help) . '</div>' : '') . '</div>';
+            . (($help !== '') ? '<div class="pg-field-help" id="' . $p . $field . '-help">' . (is_array($help) ? $by_provider($help) : h($help)) . '</div>' : '') . '</div>';
     };
     $input = function ($field, $current, $extra = '') use ($p, $disabled, $name) {
         return '<input class="pg-input pg-input-sm" name="' . h($name($field)) . '" id="' . $p . $field . '" value="' . $current . '"' . $extra . $disabled . '>';
@@ -459,23 +471,24 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
         $providers = array();
         $hints = array();
         $own_address = array();
+        $addresses = array();
 
         foreach (ws_model_providers() as $provider_id => $provider) {
             $providers[$provider_id] = ws_model_provider_name($provider_id);
-            $hints[] = $providers[$provider_id] . ': ' . (!empty($provider['hint_lang']) ? lang($provider['model_hint']) : $provider['model_hint']);
+            $hints[$provider_id] = $providers[$provider_id] . ': ' . (!empty($provider['hint_lang']) ? lang($provider['model_hint']) : $provider['model_hint']);
 
             if ((string) $provider['base'] === '') {
                 $own_address[] = $provider_id;
+                $addresses[$provider_id] = lang('The chat API\'s address, such as') . ' ' . $provider['base_example'];
             }
         }
 
-        $chosen = $agent ? $agent['provider'] : 'openai';
         $terms = ($agent && ws_model_provider_terms($chosen) !== '') ? lang(ws_model_provider_terms($chosen)) : lang('For an agent that runs on a model.');
         $shown = (bool) $agent;
 
         $rows .= $field('provider', lang('Provider'), $select('provider', $providers, $chosen), $terms, $when_kind('model'), $shown);
-        $rows .= $field('model', lang('Model'), $input('model', $value('model'), ' maxlength="100"'), implode(' · ', $hints), $when_kind('model'), $shown);
-        $rows .= $field('base', lang('Address'), $input('base', ($kind === 'model') ? $value('door_url') : '', ' type="url" maxlength="500" placeholder="https://your-resource.openai.azure.com/openai/v1"'), lang('Only for Azure OpenAI and a custom address: the chat API\'s address.'),
+        $rows .= $field('model', lang('Model'), $input('model', $value('model'), ' maxlength="100"'), $hints, $when_kind('model'), $shown);
+        $rows .= $field('base', lang('Address'), $input('base', ($kind === 'model') ? $value('door_url') : '', ' type="url" maxlength="500" placeholder="https://…"'), $addresses,
             'provider=' . implode('|', $own_address), in_array($chosen, $own_address, true));
         // A provider with a connection shows it instead of a key field; only
         // the others (a custom address) take a key on the form.
@@ -504,9 +517,19 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
         }
     }
 
+    // How often it may be woken in an hour, once the upgrade has added the
+    // column. Claude's routine goes by no hourly count.
+    $hourly = '';
+
+    if (!$claude && pg_schema_has('ws_agents', 'hourly_max')) {
+        $hourly = $field('hourly_max', lang('Wakes in an hour at most'), $input('hourly_max', (string) ws_agent_hourly_max($agent), ' inputmode="numeric" maxlength="20" autocomplete="off"'),
+            lang(array('string' => '1 to {var:1}. A person\'s message always wakes it and is not counted.', 'vars' => WS_AGENT_HOURLY_MOST)));
+    }
+
     $advanced = $field('status', lang('Status'), $select('status', array('active' => lang('Active'), 'paused' => lang('Paused'), 'off' => lang('Off')), $agent ? $agent['status'] : 'active'))
         . $field('wake_every', lang('Wake it every (minutes)'), $input('wake_every', $value('wake_every', '0'), ' type="number" min="0" max="1440"'), lang('0: only when it is called.'))
         . $field('wake_note', lang('Wake note'), $input('wake_note', $value('wake_note'), ' maxlength="250"'))
+        . $hourly
         . $advanced;
 
     // In a section of its own each: who it is, how it is reached, Advanced
@@ -527,10 +550,10 @@ function ws_agents_settings_form($agent, $apps, $admin, $form)
 }
 
 /**
- * An agent form's buttons: Save (Add for a new agent), Try for a model
- * agent, Delete at the end. Each is a named submit button of the Site
+ * An agent form's buttons: Save (Add for a new agent), Delete at the
+ * end. Each is a named submit button of the Site
  * Settings form ($form, its id) carrying the agent's id (ws_agent_save,
- * ws_agent_test, ws_agent_delete), drawn in the drawer's foot.
+ * ws_agent_delete), drawn in the drawer's foot.
  *
  * @param array|null $agent ws_agent_shape()
  * @param bool       $admin
@@ -551,7 +574,6 @@ function ws_agents_settings_buttons($agent, $admin, $form)
     };
 
     return $button('agent_save', 'pg-button pg-button-fill pg-button-sm', $agent ? lang('Save') : lang('Add'))
-        . (($agent && ($agent['kind'] === 'model')) ? $button('agent_test', 'pg-button pg-button-quiet pg-button-sm', lang('Try')) : '')
         . (($agent && ($agent['kind'] !== 'claude')) ? $button('agent_delete', 'pg-button pg-button-danger pg-button-sm ws-agset-delete', lang('Delete'), lang('Delete this agent? It leaves every channel it is in.')) : '');
 }
 
@@ -758,7 +780,7 @@ function ws_agents_settings_facts_html($agent, $counts, $now)
         return '<div class="ws-agent-card-row' . $class . '"><span class="ws-agent-card-key">' . h($key) . '</span><span class="ws-agent-card-value">' . $value_html . '</span></div>';
     };
     $rows = $row(lang('State now'), '<span class="pg-pill ' . $state['tone'] . '">' . h($state['words']) . '</span>')
-        . $row(lang('Waiting for it'), h(lang(array('string' => '{var:1} requests', 'vars' => (int) $mine['queued']))), ' pg-tabular');
+        . $row(lang('Waiting for it'), h(lang(array('string' => '{var:1} request{suffix:1}', 'vars' => (int) $mine['queued'], 'suffix' => ((int) $mine['queued'] === 1) ? '' : 's'))), ' pg-tabular');
 
     if ($state['seen'] !== '') {
         $rows .= $row(lang('Last seen'), h($state['seen']));
@@ -917,6 +939,12 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
         $activity = function_exists('ws_agent_activity_block') ? ws_agent_activity_block($viewer, $agent, $counts, $form) : '';
     }
     $role = ws_agent_role_label($agent['role'] ?? '');
+    $test = '';
+
+    if ($agent['kind'] === 'model') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
+        $test = '<section class="ws-agset-section">' . ws_model_test_card($agent, $admin) . '</section>' . ($admin ? ws_model_test_card_script() : '');
+    }
 
     // Who it is at the top, then what it is doing now, its requests, how to
     // start it, and its form.
@@ -927,6 +955,7 @@ function ws_settings_agent_drawer($agent, $viewer, $apps, $counts, $form, $in_di
     $body = $head
         . '<section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Now')) . '</h4>' . ws_agents_settings_facts_html($agent, $requests, $now) . $error . '</section>'
         . (($activity !== '') ? '<section class="ws-agset-section"><h4 class="pg-group-label">' . h(lang('Requests')) . '</h4>' . $activity . '</section>' : '')
+        . $test
         . ws_agent_start_box($agent)
         . ws_agent_door_box($agent)
         . ws_agents_settings_form($agent, $apps, $admin, $form);

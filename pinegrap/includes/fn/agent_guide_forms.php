@@ -41,7 +41,7 @@ function pg_agent_guide_forms_sections() {
 				'Find the form: {tool:forms.list}; read its facts with {tool:forms.get} (is_collection, record_url_pattern, framework) and its fields with {tool:forms.fields}.',
 				'Read what came in: {tool:forms.submissions} (cursor paged, oldest first), one with {tool:forms.submission_get}.',
 				'A new submission or collection record: {tool:forms.submission_create}.',
-				'Change one: {tool:forms.submission_update} writes every field the create writes, with the same checks; a check box group or multiple pick list keeps only the choices sent, an empty value clears a field.',
+				'Change one: {tool:forms.submission_update} writes every field the create writes, with the same checks; a check box group or multiple pick list keeps only the choices sent, an empty value clears a field. A new e-mail address of the record: ask whether the account that sent it goes on seeing it; remove_sender true ends that.',
 				'A picture for a record: {tool:files.create} with form_id, then its url in an <img> of the rich text answer.',
 				'A record\'s history: {tool:forms.submission_revisions}, {tool:forms.submission_revision_get}; put one back with {tool:forms.submission_revision_restore}.',
 				'Remove one: {tool:forms.submission_delete}; it cannot be undone.'

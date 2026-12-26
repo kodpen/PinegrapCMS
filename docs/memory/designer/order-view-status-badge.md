@@ -5,7 +5,8 @@ module: ecommerce
 ---
 
 ## What does the badge say?
-- `__order_status_text` (the Status Badge part of the order view widget) is `pg_order_log_status($order['status'])`: "Complete", "Exported", "Cancelled", "Incomplete" through `lang()` (Turkish "Tamamlanmış", "Dışa Aktarılmış", "İptal edildi").
+- `__order_status_text` (the Status Badge part of the order view widget) is `pg_order_log_status($order['status'])`: "Complete", "Cancelled", "Incomplete" through `lang()` (Turkish "Tamamlanmış", "İptal edildi").
+- An exported order reads "Complete" to its buyer, there and on the printed summary (`pg_order_customer_state()`, #20732): that the shop downloaded its orders is no state of theirs. The panel keeps "Exported".
 - An unpaid bank transfer order still reads "Awaiting Payment" (`pg_order_awaiting_payment()`), with the pending colour.
 - The badge's colour (`__order_status_stage`) is still read from the stored key by `_pg_order_status_stage()`.
 - `__order_status` stays the raw stored key, for designs that compare it.

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Runs the widget's script on a form with the payment part and returns, after
 // each step, whether the methods, the "nothing to pay" line and the card
 // fields show, whether the card fields are required and whether a method is
@@ -45,7 +47,7 @@ function node(attrs) {
 function fire(target) { (listeners.change || []).forEach(function (f) { f({ target: target }); }); }
 function Event() {}
 function CustomEvent() {}
-var form = node(), box = node(' . json_encode((object)$box_attrs) . '), note = node(), method = node(), cc = node();
+var form = node(), box = node(' . json_encode((object)$box_attrs) . '), note = node(), method = node(), cc = node(), buy = node();
 var number = node({ required: "" }), code = node({ "data-pg-cc-required": "1" }), span = node(), total = node(), hosted = node();
 method.name = "payment_method"; method.value = ' . json_encode($single ? substr($method, 7) : $method) . ';
 total.value = ' . json_encode(number_format($total / 100, 2, '.', '')) . ';
@@ -59,6 +61,7 @@ function all(s) {
 	if (s === "[data-pg-eo-methods]") return [box];
 	if (s === "[data-pg-eo-nothing-due]") return [note];
 	if (s === "[data-pg-eo-cc-fields]") return [cc];
+	if (s === "[name=\"submit_purchase_now\"]") return [buy];
 	if (s === "[data-pg-payment-hosted]") return ' . ($hosted_box ? '[hosted]' : '[]') . ';
 	if (s === "input[name=\"payment_method\"]") return [method];
 	if (s === "input[name=\"payment_method\"]:checked") return ' . ($single ? '[]' : '[method]') . ';
@@ -93,7 +96,7 @@ function tax(cents) {
 }
 function state() {
 	var shows = function (el) { return el.style.display !== "none"; };
-	states.push([shows(box), shows(note), shows(cc), number.hasAttribute("required") && code.hasAttribute("required"), !method.disabled]);
+	states.push([shows(box), shows(note), shows(cc), number.hasAttribute("required") && code.hasAttribute("required"), !method.disabled].concat(box.hasAttribute("data-pg-eo-none") ? [shows(buy) && !buy.disabled] : []));
 }
 ' . end($m[1]) . '
 state();
@@ -161,6 +164,21 @@ function test_eo_payment_hosted_card_never_falls_back()
 	if ($states === null) return;
 	pg_assert_same(array(_eopf_free(), _eopf_other()), $states);
 	pg_assert_same(array(_eopf_card()), _eopf_run(5000, 'Credit/Debit Card', array(), array('data-pg-eo-hosted' => '1'), true));
+}
+
+// No method is left: no purchase button while there is something to pay.
+function test_eo_payment_no_method_left_no_purchase_button()
+{
+	$button = function ($states) { return array_map(function ($state) { return $state[5]; }, $states); };
+	$states = _eopf_run(5000, 'single:', array('tax(0);', 'tax(300);'), array('data-pg-eo-none' => '1'));
+	if ($states === null) return;
+	pg_assert_same(array(false, true, false), $button($states), 'it follows the total');
+	pg_assert_same(array(false), $button(_eopf_run(0, 'single:', array(), array('data-pg-eo-none' => '1', 'data-pg-eo-recurring' => '1'))), 'a line paid again later');
+
+	pg_assert_contains('data-pg-eo-none="1"', _eo_payment_box_html('', true));
+	pg_assert_false(strpos(_eo_payment_box_html(''), 'data-pg-eo-none'));
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
+	pg_assert_same(2, substr_count($source, '_eo_payment_box_html(_eo_no_payment_method_html($recurring || !$offline_offered), true)'), 'both ways the methods are drawn');
 }
 
 function test_eo_payment_box_markup()

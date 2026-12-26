@@ -52,7 +52,7 @@ function test_workspace_flow_choice_kinds_follow_the_palette()
 
 	pg_assert_false(in_array('start_action', $staff, true), 'no new scheduled action box');
 
-	foreach (array('mcp', 'row', 'row_get', 'rows_get', 'row_add', 'row_set', 'ai', 'sms', 'whatsapp', 'agent', 'assist', 'no_order', 'record_get', 'contact_group', 'list_records') as $kind) {
+	foreach (array('mcp', 'row', 'row_get', 'rows_get', 'row_add', 'row_set', 'ai', 'sms', 'whatsapp', 'agent', 'assist', 'no_order', 'record_get', 'records_find', 'contact_group', 'list_records') as $kind) {
 		pg_assert_false(in_array($kind, $staff, true), $kind . ' waits for its choices');
 	}
 
@@ -84,6 +84,7 @@ function test_workspace_flow_choices_events_and_channels()
 			'workspace.task.column_changed'  => array('label' => 'A task comes to a column', 'filter' => 'stage', 'filter_label' => 'Column it comes to', 'per_channel' => true, 'channel' => true),
 			'workspace.task.status_changed'  => array('label' => 'A task moves', 'filter' => 'task_status', 'filter_label' => 'Status', 'options' => array(array('done', 'Done'))),
 			'contact.created'                => array('label' => 'A contact', 'filter' => ''),
+			'order.shipped'                  => array('label' => 'An order is shipped', 'filter' => '', 'untracked' => array('label' => 'Also when no tracking number is entered')),
 		),
 		'forms'    => array(array(12, 'Contact us')),
 		'statuses' => array(array('shipped', 'Shipped')),
@@ -107,6 +108,8 @@ function test_workspace_flow_choices_events_and_channels()
 	pg_assert_same(array(), $by['workspace.task.column_changed']['options'], 'a column is the channel\'s');
 	pg_assert_true($by['workspace.task.column_changed']['per_channel'] && $by['workspace.task.column_changed']['channel']);
 	pg_assert_same(null, $by['contact.created']['filter']);
+	pg_assert_true($by['order.shipped']['untracked'], 'the start takes the setting');
+	pg_assert_false($by['contact.created']['untracked']);
 	pg_assert_same(array('event', 'record_id', 'title'), array_column($by['workspace.task.status_changed']['outputs'], 'key'), 'record_id once');
 	pg_assert_true($by['workspace.task.status_changed']['task_fields']);
 	pg_assert_false($by['contact.created']['task_fields']);
@@ -164,7 +167,7 @@ function test_workspace_flow_choices_route()
 	$function = new ReflectionFunction('ws_api_flow_choices_get');
 	$source = implode('', array_slice(file($function->getFileName()), $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 	pg_assert_contains("ws_flow_js_config(\$viewer, 'flows')", $source);
-	pg_assert_contains('ws_flow_choices($config, array_keys(ws_flow_kinds()))', $source);
+	pg_assert_contains('ws_flow_choices($config, array_keys(ws_flow_kinds()), ws_change_reader_scopes())', $source);
 }
 
 // A part, an event or a record type narrows the answer; none sent leaves it

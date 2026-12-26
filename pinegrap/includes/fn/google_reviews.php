@@ -321,6 +321,11 @@ function pg_grev_fetch($key, $place_id, $language)
         return array('ok' => false, 'place' => null, 'error' => lang('The API key or the Place ID is missing or not valid.'));
     }
 
+    // The address check of an API call; the job has it loaded.
+    if (defined('PG_API_ENTRY')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+    }
+
     $answer = pg_curl_run('GET', $request['url'], array(
         'headers'       => $request['headers'],
         'timeout'       => 10,

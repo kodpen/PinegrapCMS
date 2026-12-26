@@ -216,9 +216,15 @@ function pg_design_ai_work_line_of($name, $args, $result, $where = '')
             $line['n'] = (int) ($result['errors'] ?? 0);
             break;
 
+        // Its answer names what was loaded; the calls that follow are listed.
+        case 'load_tools':
+            return null;
+
         default:
+            // A tool of the talk (assistant_studio_records.php).
             if (!in_array($name, pg_design_ai_tool_names(), true)) {
-                return null;
+                $line['kind'] = 'talk';
+                $line['where'] = '';
             }
     }
 
@@ -269,8 +275,21 @@ function pg_design_ai_work_tool($row, $name, $args, $result)
     $line = pg_design_ai_work_line_of($name, $args, $result, $where);
 
     if ($line) {
-        pg_design_ai_work_change((int) $row['id'], function ($work) use ($line) {
-            $work['lines'] = pg_design_ai_work_append($work['lines'], $line);
+        $lines = array($line);
+
+        // The look the call took at what it made (ai_look_rounds.php).
+        if (is_array($result) && isset($result['looked'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+
+            foreach (ws_look_lines_after((int) $row['id'], $result, time()) as $look) {
+                $lines[] = array('kind' => 'talk', 'where' => '') + $look;
+            }
+        }
+
+        pg_design_ai_work_change((int) $row['id'], function ($work) use ($lines) {
+            foreach ($lines as $line) {
+                $work['lines'] = pg_design_ai_work_append($work['lines'], $line);
+            }
 
             return $work;
         });
@@ -566,7 +585,7 @@ function pg_design_ai_work_brief($row)
 }
 
 /**
- * A list as the editor shows it: icon state (done, refused, proposed),
+ * A list as the editor shows it: icon state (done, left, refused, proposed),
  * what, where and the result in the person's language.
  *
  * @param array $lines
@@ -602,6 +621,7 @@ function pg_design_ai_work_present($lines)
         $n = (int) ($line['n'] ?? 0);
         $result = '';
         $refused = lang('Not done');
+        $left = false;
 
         switch ($kind) {
             case 'read':
@@ -663,6 +683,13 @@ function pg_design_ai_work_present($lines)
                 $result = (string) ($line['q'] ?? '');
                 break;
 
+            case 'talk':
+                $row = ws_talk_work_rows(array($line))[0];
+                $what = $row['text'];
+                $result = (string) ($row['note'] ?? '');
+                $left = !empty($row['warn']);
+                break;
+
             case 'proposed':
                 $what = ($n === 1) ? lang('Proposed 1 change') : lang(array('string' => 'Proposed {var:1} changes', 'vars' => $n));
                 break;
@@ -675,7 +702,7 @@ function pg_design_ai_work_present($lines)
         $ok = !empty($line['ok']);
 
         $out[] = array(
-            'state'  => $ok ? (($kind === 'proposed') ? 'proposed' : 'done') : 'refused',
+            'state'  => $ok ? (($kind === 'proposed') ? 'proposed' : ($left ? 'left' : 'done')) : 'refused',
             'what'   => $what,
             'where'  => (string) ($line['where'] ?? ''),
             'result' => $ok ? $result : $refused,
@@ -701,6 +728,9 @@ function pg_design_ai_work_for_card($row, $viewer_id)
     $work = pg_design_ai_work_read((int) $row['id']);
 
     return array(
+        // A model assistant's own name, kept once it is offered no more.
+        'agent_label'  => ((string) $row['agent'] !== 'ai') && pg_design_ai_in_steps($row['agent']) && pg_design_ai_workspace()
+            ? ws_talk_assistant_name($row['agent']) : '',
         'work'         => pg_design_ai_work_present($work['lines']),
         'resumable'    => pg_design_ai_work_resumable($row, $viewer_id, $work),
         'continued_by' => (int) $work['continued_by'],
@@ -714,7 +744,7 @@ function pg_design_ai_work_for_card($row, $viewer_id)
         'attachments'  => function_exists('pg_design_ai_attach_present') ? pg_design_ai_attach_present((array) $work['attachments']) : array(),
         // Compress reaches Pinegrap AI's conversation while it runs, or the
         // transcript a stopped request keeps for "Go on".
-        'compressible' => ((string) $row['agent'] === 'ai') && ((int) $row['requested_by'] === (int) $viewer_id)
+        'compressible' => pg_design_ai_in_steps($row['agent']) && ((int) $row['requested_by'] === (int) $viewer_id)
             && (in_array((string) $row['status'], array('queued', 'sent', 'running'), true) || !empty($work['transcript'])),
     );
 }

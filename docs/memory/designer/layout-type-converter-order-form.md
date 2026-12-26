@@ -24,4 +24,4 @@ module: layout_convert
 - A donation row's `__price_formatted` is empty, ordered or not, as on the classic page (before, an out-of-stock donation showed its price).
 
 ## What did the starting sites give?
-- 20 file pages, 11 texts (en 283, 266, 251, 496; tr 283, 266, 251, 394, 418, 639, 496): all convert with nothing dropped, so each converts in the move run. `tests/layout_convert_test.php` runs every text and a converted row through `pg_of_row_html()`.
+- 20 file pages, 11 texts (en 283, 266, 251, 496; tr 283, 266, 251, 394, 418, 639, 496): all convert with nothing dropped, so the editor's Convert takes each whole (the run converts no kind yet: [[legacy-types-measured]]). `tests/layout_convert_test.php` runs every text and a converted row through `pg_of_row_html()`.

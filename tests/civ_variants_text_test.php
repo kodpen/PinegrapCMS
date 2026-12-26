@@ -91,7 +91,9 @@ function civ_variants_text_test_variant($id, $option)
 // attribute is drawn a second time, as buttons, and every second pick is made
 // there) and 'typed' (what the visitor writes in the quantity box before each
 // pick, '' for nothing) and 'late' (the requests, counted from 0, whose answers
-// come only after the last pick, in this order). Prints what each element was given after the
+// come only after the last pick, in this order) and 'payload' (fields that
+// replace the payload's; the controls of its other attributes come with
+// 'more', and 'options' of each look says what they show). Prints what each element was given after the
 // load (the refresh of the variant shown), after each pick and after its
 // refresh; a rich element also its markup; what the status region says and
 // the notice, with the class of the element holding it; which buttons are
@@ -128,6 +130,7 @@ function civ_variants_text_test_run($replies, $options = array())
 		'api_url'            => '/software/api.php',
 		'labels'             => array('no_match' => 'Nothing fits.', 'out_of_stock' => 'Sold out'),
 	);
+	$payload = array_merge($payload, isset($options['payload']) ? $options['payload'] : array());
 
 	$script = <<<'JS'
 var vm = require('vm');
@@ -220,7 +223,7 @@ El.prototype.contains = function (n) {
 };
 El.prototype.getAttribute = function (n) { return Object.prototype.hasOwnProperty.call(this.attrs, n) ? this.attrs[n] : null; };
 El.prototype.setAttribute = function (n, v) { this.attrs[n] = String(v); };
-El.prototype.removeAttribute = function (n) { delete this.attrs[n]; };
+El.prototype.removeAttribute = function (n) { delete this.attrs[n]; if (n === 'title') this.title = ''; };
 El.prototype.hasAttribute = function (n) { return Object.prototype.hasOwnProperty.call(this.attrs, n); };
 El.prototype.matches = function (sel) {
 	var self = this;
@@ -305,6 +308,12 @@ var rich = RICH.map(function (r) {
 // Other parts of the page, looked at by 'parts': a quantity box, a carousel.
 var more = MORE;
 build(form, more);
+form.querySelectorAll('[data-option]').forEach(function (o) {
+	o.id = o.attrs.id; o.value = o.attrs.value; o.type = o.attrs.type; o.disabled = false; o.checked = o.hasAttribute('checked');
+	var l = form.querySelector('label[for="' + o.id + '"]');
+	if (l) { l.style = {}; l.title = ''; }
+});
+form.querySelectorAll('[data-list]').forEach(function (s) { s.options = s.children; s.value = s.attrs['data-list']; });
 var typed = TYPED;
 form.querySelectorAll('input[name="quantity"]').forEach(function (q) { q.value = q.attrs.value || ''; });
 
@@ -355,6 +364,14 @@ function look() {
 		var oids = Object.keys(c.radios);
 		return [c.select.value, oids.filter(function (o) { return c.radios[o].checked; }).join(), oids.filter(function (o) { return c.radios[o].label.classList.contains('active'); }).join()];
 	});
+	// Each option of the controls in 'more': closed or not, its label's or its
+	// own text, the label's title, class and line.
+	seen.options = {};
+	form.querySelectorAll('[data-option]').forEach(function (o) {
+		var l = form.querySelector('label[for="' + o.id + '"]');
+		seen.options[o.value] = [o.disabled, (l || o).textContent, l ? l.title : null, l ? l.className : null, (l && l.style.textDecoration) || ''];
+	});
+	seen.chosen = form.querySelectorAll('[data-pg-civ-attr-chosen]').map(function (el) { return el.textContent; });
 	seen.said = status.length ? status[0].textContent : null;
 	var notice = form.querySelector('.pg-civ-picker-notice');
 	seen.notice = notice ? [notice.parentNode.className, notice.getAttribute('role'), notice.textContent] : null;

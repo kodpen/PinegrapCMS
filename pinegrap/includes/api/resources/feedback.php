@@ -357,6 +357,8 @@ function api_feedback_summary($params) {
 
 	$open = 0;
 
+	$hold = array('rows' => array(), 'table' => false, 'total' => false);
+
 	$labels = array();
 
 	$words = array();
@@ -393,6 +395,8 @@ function api_feedback_summary($params) {
 
 		$open = $report['open'];
 
+		$hold = $report['hold'];
+
 		if ($group !== 'month') {
 
 			$labels = pg_feedback_report_labels($group, array_keys($fold['rows']));
@@ -416,6 +420,7 @@ function api_feedback_summary($params) {
 		'fold'       => $fold,
 		'labels'     => $labels,
 		'open'       => $open,
+		'hold'       => $hold,
 		'words'      => $words
 	)));
 
@@ -449,10 +454,28 @@ function api_feedback_figures_present($kind, array $row) {
 
 }
 
+// Figures held back, as on the screen: the sent and answered counts only.
+// Pure.
+function api_feedback_figures_held(array $figures) {
+
+	foreach ($figures as $name => $value) {
+
+		if (!in_array($name, array('sent', 'answered'), true)) {
+
+			$figures[$name] = null;
+
+		}
+
+	}
+
+	return $figures;
+
+}
+
 // The answer of GET /feedback/summary. Pure: $report holds ready, kind,
 // survey_id, touchpoint, period, months, group, fold
 // (pg_feedback_report_fold()), labels (key => name), open, words
-// (word => comments).
+// (word => comments), hold (pg_feedback_report_read()).
 function api_feedback_summary_present(array $report) {
 
 	$kind = (int)$report['kind'];
@@ -465,30 +488,21 @@ function api_feedback_summary_present(array $report) {
 
 		$key = (string)$key;
 
-		$few = pg_feedback_report_few($report['group'], $row);
-
 		$figures = api_feedback_figures_present($kind, $row);
 
-		if ($few) {
+		$held = pg_feedback_report_row_held($report['hold'], $report['group'], $key, $row);
 
-			// A staff member under the minimum keeps the sent and answered
-			// counts only, as on the screen.
-			foreach ($figures as $name => $value) {
+		if ($held !== '') {
 
-				if (!in_array($name, array('sent', 'answered'), true)) {
-
-					$figures[$name] = null;
-
-				}
-
-			}
+			$figures = api_feedback_figures_held($figures);
 
 		}
 
 		$rows[] = array(
 			'key'  => $key,
 			'name' => (isset($report['labels'][$key]) && ($report['labels'][$key] !== '')) ? (string)$report['labels'][$key] : $key,
-			'few'  => $few
+			'few'  => ($held === 'few'),
+			'held' => ($held !== '')
 		) + $figures;
 
 	}
@@ -517,6 +531,10 @@ function api_feedback_summary_present(array $report) {
 
 	}
 
+	$held = (bool)$report['hold']['total'];
+
+	$total = api_feedback_figures_present($kind, $report['fold']['total']);
+
 	return array(
 		'ready'          => (bool)$report['ready'],
 		'kind'           => isset($kinds[$kind]) ? $kinds[$kind] : '',
@@ -527,8 +545,9 @@ function api_feedback_summary_present(array $report) {
 		'to_month'       => (string)end($report['months']),
 		'group'          => (string)$report['group'],
 		'staff_min'      => PG_FEEDBACK_STAFF_MIN,
-		'total'          => api_feedback_figures_present($kind, $report['fold']['total']),
-		'open_followups' => (int)$report['open'],
+		'total_held'     => $held,
+		'total'          => $held ? api_feedback_figures_held($total) : $total,
+		'open_followups' => $held ? null : (int)$report['open'],
 		'rows'           => $rows,
 		'words'          => $words
 	);
@@ -549,8 +568,9 @@ function api_feedback_summary_schema() {
 		'to_month'       => 'string',
 		'group'          => 'string',
 		'staff_min'      => 'integer',
+		'total_held'     => 'boolean',
 		'total'          => 'object',
-		'open_followups' => 'integer',
+		'open_followups' => 'integer?',
 		'rows'           => 'array',
 		'words'          => 'array'
 	);

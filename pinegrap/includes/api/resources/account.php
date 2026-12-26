@@ -762,7 +762,7 @@ function api_notifications_visible_count($rows, $rights) {
 
 	$count = 0;
 
-	foreach ($rows as $notification) {
+	foreach (pg_notification_rows_ahead($rows, (int)($rights['id'] ?? 0)) as $notification) {
 
 		if (pg_notification_visible($notification, $rights)) {
 
@@ -912,6 +912,8 @@ function api_notification_subjects() {
 		'out_stock'     => array('product', 'product_id'),
 		'oversold'      => array('order', 'order_id'),
 		'access_waits'  => array('order', 'order_id'),
+		'gift_cards_wait' => array('order', 'order_id'),
+		'order_proof'   => array('order', 'order_id'),
 		'subscription_no_card' => array('order', 'order_id'),
 		'form_submited' => array('form_submission', 'form_id'),
 		'new_comment'   => array('comment', 'comment_id'),
@@ -919,6 +921,8 @@ function api_notification_subjects() {
 		'erp_low_stock' => array('product', 'product_id'),
 		'erp_profit_loss' => array('product', 'product_id'),
 		'erp_quote_signed' => array('erp_quote', 'form_id'),
+		'erp_quote_declined' => array('erp_quote', 'form_id'),
+		'erp_quote_change' => array('erp_quote', 'form_id'),
 		'workspace'     => array('workspace_inbox', 'reference_id')
 	);
 
@@ -1040,7 +1044,7 @@ function api_notifications_list($params) {
 			ORDER BY notifications.timestamp DESC, notifications.id DESC
 			LIMIT " . $size);
 
-		foreach ($rows as $row) {
+		foreach (pg_notification_rows_ahead($rows, $user_id, true) as $row) {
 
 			$position = array('v' => (int)$row['timestamp'], 'i' => (int)$row['id']);
 
@@ -1106,7 +1110,7 @@ function api_notifications_targets($params, $rights, $read) {
 
 	if (!empty($params['all']) && $read) {
 
-		foreach (pg_notification_unread_rows($rights['id']) as $row) {
+		foreach (pg_notification_rows_ahead(pg_notification_unread_rows($rights['id']), $rights['id']) as $row) {
 
 			if (pg_notification_visible($row, $rights)) {
 

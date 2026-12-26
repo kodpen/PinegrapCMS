@@ -1059,9 +1059,13 @@ function pg_consent_markup($content)
         ? ' data-log="' . h((defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : '') . '/consent_answer.php') . '"'
         : '';
 
+    // pg_consent.js tells the page's Google tags "denied" while staff act as
+    // the customer; the browser's stored answer stays as it is.
+    $output_staff = pg_consent_staff_session($_SESSION['software'] ?? null) ? ' data-staff="1"' : '';
+
     return '
 <link rel="stylesheet" href="' . $assets . '/css/pg_consent.css?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/css/pg_consent.css') . '">
-<div id="pg-cc" class="pg-cc" data-path="' . h($path) . '" data-categories="' . h(implode(',', $optional)) . '"' . $output_log . '>
+<div id="pg-cc" class="pg-cc" data-path="' . h($path) . '" data-categories="' . h(implode(',', $optional)) . '"' . $output_log . $output_staff . '>
     <button type="button" class="pg-cc-fab" hidden aria-label="' . h(lang('Cookie settings')) . '" title="' . h(lang('Cookie settings')) . '" aria-controls="pg-cc-card" aria-expanded="false">' . pg_consent_icon() . '</button>
     <div class="pg-cc-card" id="pg-cc-card" role="dialog" aria-modal="false" aria-labelledby="pg-cc-title" hidden>
         <div class="pg-cc-head">
@@ -1181,16 +1185,25 @@ function pg_consent_without_notice($build = null)
 
 /**
  * The notice's place and the Consent Mode default added to a visitor page
- * (pg_consent_place()); pg_consent_finish() draws the notice there. Nothing for a crawler, nor for a page built for an
- * e-mail (pg_consent_without_notice()).
+ * (pg_consent_place()); pg_consent_finish() draws the notice there. Nothing
+ * for a crawler, nor for a page built for an e-mail
+ * (pg_consent_without_notice()).
  *
  * @param string $content
  * @return string
  */
 function pg_consent_inject($content)
 {
-    if (pg_consent_without_notice() || !pg_consent_enabled()) {
+    if (pg_consent_without_notice()) {
         return $content;
+    }
+
+    $staff = pg_consent_staff_session($_SESSION['software'] ?? null);
+
+    // No notice to place; the mark alone has pg_consent_finish() stop the
+    // marked scripts.
+    if (!pg_consent_enabled()) {
+        return $staff ? $content . pg_consent_marker() : $content;
     }
 
     if (defined('IS_BOT') && IS_BOT) {
@@ -1202,7 +1215,9 @@ function pg_consent_inject($content)
         return $content;
     }
 
-    return pg_consent_place($content, pg_consent_choices());
+    // The answer in a staff member's browser is not the customer's: Google
+    // tags of the page start as denied.
+    return pg_consent_place($content, $staff ? array() : pg_consent_choices());
 }
 
 /**
@@ -1226,7 +1241,9 @@ function pg_consent_marker()
  * The notice put in its place, and what waits for an answer held, on the
  * finished page: page regions, common regions, ads and System regions are
  * filled in after pg_consent_inject(), so what stands in them is seen only
- * here. A page without the marker (no notice) comes out as it is.
+ * here. A page without the marker (no notice) comes out as it is. While staff
+ * act as the customer the scripts marked for a category are listed as ever
+ * and never start.
  *
  * @param string     $content
  * @param array|null $choices the stored answers; null reads the visitor's
@@ -1240,14 +1257,41 @@ function pg_consent_finish($content, $choices = null)
         return $content;
     }
 
-    // A tag marked for a category but written to run waits like the others.
-    $content = pg_consent_hold_marked($content);
+    $staff = pg_consent_staff_session($_SESSION['software'] ?? null);
+    $notice = '';
 
-    if (pg_consent_players_on()) {
-        $content = pg_consent_hold_players($content, ($choices === null) ? pg_consent_choices() : $choices);
+    // With the notice off only a staff session has the mark.
+    if (!$staff || pg_consent_enabled()) {
+        // A tag marked for a category but written to run waits like the others.
+        $content = pg_consent_hold_marked($content);
+
+        if (pg_consent_players_on()) {
+            $content = pg_consent_hold_players($content, ($choices === null) ? pg_consent_choices() : $choices);
+        }
+
+        $notice = pg_consent_markup($content);
     }
 
-    return str_replace(pg_consent_marker(), pg_consent_markup($content), $content);
+    if ($staff) {
+        $content = pg_consent_stop_marked($content);
+    }
+
+    return str_replace(pg_consent_marker(), $notice, $content);
+}
+
+/**
+ * Makes every script marked for a category inert for good: without its mark
+ * and its address pg_consent.js does not start it, whatever the stored
+ * answer. A script nobody marked and a marked player stay as written.
+ *
+ * @param string $content the page
+ * @return string
+ */
+function pg_consent_stop_marked($content)
+{
+    return pg_consent_walk($content, function ($kind, $tag, $attributes) {
+        return (($kind === 'script') && preg_match('/\sdata-pg-consent\s*=/i', $attributes)) ? '<script type="text/plain">' : $tag;
+    });
 }
 
 /**

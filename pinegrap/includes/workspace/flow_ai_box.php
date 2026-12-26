@@ -877,12 +877,12 @@ function ws_step_ai_flush()
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     foreach ($ids as $id) {
         if (function_exists('set_time_limit')) {
-            @set_time_limit((function_exists('ws_ai_call_timeout') ? ws_ai_call_timeout() : 500) + 30);
+            pg_time_limit((function_exists('ws_ai_call_timeout') ? ws_ai_call_timeout() : 500) + 30);
         }
 
         ws_step_ai_call($id);

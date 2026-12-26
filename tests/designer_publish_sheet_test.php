@@ -560,3 +560,40 @@ function test_designer_publish_sheet_count_line()
 	pg_assert_contains("'count-one'", $screen);
 	pg_assert_contains("'count-held-1'", $screen);
 }
+
+// "Back to Publish": the ticks the person set by hand and the pages
+// published anyway come back over the default ones. A page unticked by hand
+// stays unticked, a page that is gone or cannot go is left out.
+function test_designer_publish_sheet_comes_back_with_its_choices()
+{
+	$got = designer_publish_sheet_test_eval('['
+		. 'PgDesignerPublish.cameBack(rows, {}, {}),'
+		. 'PgDesignerPublish.cameBack(rows, { b: false, a: true, f: true, zz: true }, {}),'
+		. 'PgDesignerPublish.cameBack(rows, { c: false }, { d: "why" })'
+		. ']');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('b', 'c', 'g'), $got[0], 'nothing chosen: the default ticks');
+	pg_assert_same(array('a', 'c', 'g'), $got[1], 'ticked and unticked by hand');
+	pg_assert_same(array('b', 'd', 'g'), $got[2], 'a page published anyway is ticked');
+}
+
+// "Publish anyway" on the way back stays while the page's blocking findings
+// are the ones the reason was written for, or fewer of them. A new one takes
+// it away; a page without a block needs it no more, a held one still does.
+function test_designer_publish_sheet_anyway_after_coming_back()
+{
+	$got = designer_publish_sheet_test_eval('['
+		. '["draft", ["t"], ["t"]], ["draft", ["t"], ["t", "l"]], ["draft", ["t", "n"], ["t"]], ["draft", ["n"], ["t"]],'
+		. '["draft", ["t"], []], ["draft", [], ["t"]], ["held", [], []], ["held", ["n"], []]'
+		. '].map(function (c) { return PgDesignerPublish.anywayStays({ state: c[0] }, c[1], c[2]); })');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('stay', 'stay', 'new', 'new', 'new', 'done', 'stay', 'new'), $got);
+}

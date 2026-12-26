@@ -15,7 +15,8 @@ module: tax_zone_list_edit
 - Before, the list had no quick edit.
 
 ## How does the rate open and how is it read?
-- It opens trimmed to its decimals (`format_tax_rate()`, 18.500 -> 18.5) in the panel's decimal separator (`pg_tax_zone_quick_value()`). The write reads it with `parse_tax_rate()` like the screen: a comma is a decimal point, above 100 becomes 100, an unreadable value is refused with the screen's message.
+- It opens trimmed to its decimals (`format_tax_rate()`, 18.500 -> 18.5) in the panel's decimal separator (`pg_tax_zone_quick_value()`). The write reads it with `parse_tax_rate()` like the screen: a comma is a decimal point; an unreadable value or one above 100 is refused with the screen's message.
+- A zone with named taxes shows them under its rate ("GST 5%, QST 9.975%", read once for the list) and has no rate field: the rate is their sum. Sent all the same, it is refused (`commerce/tax-named-parts-zone.md`).
 
 ## Who may change them, and how is a change written?
 - The screen's rights (`validate_ecommerce_access()`: role below 3 or manage commerce); `view_tax_zones.php` answers `pg_list_edit_request()` before its own access check, so a refusal is JSON.

@@ -22,6 +22,6 @@ description: Scripts minified from a list (pg_js_bundles(), tools/build_js.php):
 - `tests/js_bundles_test.php`: every bundle and source exists, a source sits in one bundle only (a screen loading both would run it twice), every `assets/js/workspace*.js` is in a bundle (one written into its own `<script>` would be served unminified and drift), `workspace.js` runs last. A new Workspace script: add it to a bundle, or add a bundle to the list, and run the tool.
 
 ## Why is there no workspace.js when a record screen opens?
-- Record screens with a Workspace button (`ws_record_button()`: order, product, contact, invoice, receipt, waybill, ERP account, calendar event, submitted form, incoming e-invoice) print `ws_record_loader()` (`includes/workspace/screen.php`) instead: the first click on a `[data-ws-record]` button fetches the bundle's files in order, then opens that record's drawer (`window.PGWsPendingRecord`). Code on those screens cannot assume `workspace.js` is there at page open.
+- Record screens with a Workspace button (`ws_record_button()`) carry `workspace_record.min.js` alone; the first click reads the drawer's settings and fetches the Workspace script (`workspace/record-drawer-first-opening.md`). Code on those screens cannot assume `workspace.js` is there at page open.
 
 Related: docs/memory/core/important-files-and-js-twins.md

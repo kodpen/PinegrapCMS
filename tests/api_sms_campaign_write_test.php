@@ -291,3 +291,64 @@ function test_sms_campaign_rehearse_shares_the_checks()
 		pg_assert_false(strpos($source, 'UPDATE sms_campaigns') !== false, $file . ' writes no campaign itself');
 	}
 }
+
+// Group rows as pg_sms_campaign_group_contacts() reads them, of a UK, a German
+// and a Turkish contact, two numbers nobody can read and one of them in the
+// excluded group too.
+function api_sms_campaign_write_test_contacts()
+{
+	$row = function ($id, $phone, $country) {
+		return array('id' => (string) $id, 'mobile_phone' => $phone, 'home_country' => $country, 'business_country' => '');
+	};
+
+	return array(
+		'included' => array($row(1, '07911 123 456', 'GB'), $row(2, '0176 12345678', 'DE'), $row(3, '0532 111 22 33', 'TR'), $row(4, 'ask reception', 'GB'), $row(5, '12', 'DE'), $row(5, '12', 'DE'), $row(6, 'none', 'TR')),
+		'excluded' => array($row(6, 'none', 'TR'), $row(2, '0176 12345678', 'DE')),
+	);
+}
+
+// The contacts whose number cannot be read are in no other count; a contact in
+// two groups counts once and one of an excluded group not at all.
+function test_api_sms_campaign_rehearsal_counts_unreadable_numbers()
+{
+	$options = array('marketing' => api_sms_campaign_write_test_shop(), 'site' => '', 'refusals' => function ($numbers) {
+		return array_fill_keys($numbers, '');
+	}, 'reachable' => function ($number) {
+		return true;
+	});
+	$contacts = api_sms_campaign_write_test_contacts();
+	$out = api_sms_campaign_rehearsal('Spring sale', $contacts, $options);
+
+	pg_assert_same(array(2, 0, 2), array($out['numbers'], $out['refused'], $out['unreadable']));
+	pg_assert_same(count(pg_sms_campaign_unreadable_pick($contacts['included'], $contacts['excluded'])), $out['unreadable'], 'the figure of the screen');
+
+	$contacts['included'] = array_slice($contacts['included'], 0, 3);
+	pg_assert_same(0, api_sms_campaign_rehearsal('Spring sale', $contacts, $options)['unreadable'], 'none is said as 0');
+	pg_assert_same(0, api_sms_campaign_rehearsal('Spring sale', array('included' => array(), 'excluded' => array()), $options)['unreadable'], 'no group yet');
+}
+
+// The answer of a write carries the count, the list and a cancelled campaign
+// null; it is a number alone, and the calls' descriptions name it.
+function test_api_sms_campaign_answer_says_unreadable_numbers()
+{
+	$row = array(
+		'id' => '4', 'name' => 'Sale', 'body' => 'Today only', 'status' => 'ready', 'start_at' => '0', 'queued_at' => '0',
+		'queued_count' => '0', 'refused_count' => '0', 'created_username' => '', 'created_at' => '0', 'updated_at' => '0',
+	);
+
+	pg_assert_same(null, api_sms_campaign_present($row, array(), array())['unreadable'], 'the list');
+	pg_assert_same(0, api_sms_campaign_present($row + array('unreadable' => 0), array(), array())['unreadable']);
+	pg_assert_same(3, api_sms_campaign_present($row + array('unreadable' => 3), array(), array())['unreadable']);
+	pg_assert_same('integer?', api_sms_campaign_schema()['unreadable']);
+
+	pg_assert_contains('pg_sms_campaign_unreadable_pick(', pg_test_function_source('api_sms_campaign_answer'), 'the figure of the screen');
+	pg_assert_same(false, strpos(pg_test_function_source('api_campaigns_sms_list_for'), 'unreadable'), 'the list reads no contacts');
+
+	$routes = api_sms_campaign_write_test_routes();
+
+	foreach (array('create', 'schedule') as $call) {
+		pg_assert_contains('unreadable', $routes['campaigns.sms.' . $call]['description'], $call);
+	}
+
+	pg_assert_contains('unreadable', $routes['campaigns.sms.list']['details'], 'list');
+}

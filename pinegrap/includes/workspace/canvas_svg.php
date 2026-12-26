@@ -508,6 +508,7 @@ function ws_canvas_from_svg($svg, $background = '', $split = false, $resolve = n
     );
 
     if ($split) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
         $doc = ws_canvas_split_into($doc, $parts, array('x' => 0, 'y' => 0, 'w' => $made['w'], 'h' => $made['h'], 'rot' => 0));
     } else {
         $doc['layers'][] = array('id' => 'l0') + $made['layer'];

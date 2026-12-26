@@ -15,4 +15,4 @@ module: forms
 - A designed page (membership widget) redirects with a notice of its own: `pg_membership_activated_notice()` (`includes/fn/membership.php`) puts the same "ended" sentence there, before the site's own message when it has one (#18484). Before, it said "Your membership is active".
 
 ## Which rule says a membership has ended?
-- `pg_membership_ended($expiration_date, $today)`: the date (stored Y-m-d or as a panel form shows it) is before the site's today. The last day still counts; empty, `0000-00-00` or no real date is a lifetime membership. The contact's Ended pill (`pg_contact_form_membership_state()`) uses the same function. Tests: `tests/membership_confirmation_ended_test.php`.
+- `pg_membership_ended($expiration_date, $today)`: the date (stored Y-m-d or as a panel form shows it) is before the site's today. The last day still counts; empty, `0000-00-00` or no real date is a lifetime membership. The contact's Ended pill (`pg_contact_form_membership_state()`) uses the same function. Tests: `tests/membership_confirmation_ended_test.php`. (confirmed 1, 2026-12-25)

@@ -26,7 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 // What a running job touched in the last day is never listed: the backup
-// module drops its own leftovers after a day too (pg_backup_run_zip()).
+// module drops its own leftovers after a day too (pg_backup_run_open()), but goes on with an
+// unfinished backup for a week, so those parts are never listed.
 if (!defined('PG_CLEAN_UP_KEEP_SECONDS')) {
     define('PG_CLEAN_UP_KEEP_SECONDS', 86400);
 }
@@ -188,6 +189,11 @@ function pg_clean_up_temp_items($root, $since)
 
     foreach (array_diff((array) @scandir($root . $temp), pg_clean_up_temp_keep()) as $name) {
         $path = $root . $temp . '/' . $name;
+
+        // The parts of an automatic backup the next run goes on with.
+        if (preg_match('/^auto_backup_\d{14}_[0-9a-f]{8}$/', $name) && !pg_clean_up_touched_since($path, $since) && pg_clean_up_touched_since($path, time() - PG_BACKUP_PARTS_AGE)) {
+            continue;
+        }
 
         if (!pg_clean_up_touched_since($path, $since)) {
             $folder = is_dir($path) && !is_link($path);

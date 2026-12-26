@@ -37,7 +37,7 @@ function pg_import_user_by_email($email)
         return 0;
     }
 
-    return (int) db_value("SELECT user_id FROM user WHERE user_email = '" . e($email) . "' ORDER BY user_id LIMIT 1");
+    return (int) db_value("SELECT user_id FROM user WHERE " . pg_email_address_sql('user_email', $email) . " ORDER BY user_id LIMIT 1");
 }
 
 /**
@@ -49,7 +49,7 @@ function pg_import_user_by_email($email)
  */
 function pg_import_precheck_user($item)
 {
-    $email = trim((string) (((array) ($item['data'] ?? array()))['email'] ?? ''));
+    $email = pg_email_one_spelling(trim((string) (((array) ($item['data'] ?? array()))['email'] ?? '')));
 
     if (!validate_email_address($email)) {
         return lang('The author has no valid e-mail address.');

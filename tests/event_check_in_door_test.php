@@ -345,6 +345,46 @@ JS
 	}
 }
 
+// An order that awaits its payment is marked on the row, which keeps its
+// button, and on the card; the next guest's card does not carry the mark on.
+function test_event_door_marks_an_order_that_awaits_its_payment()
+{
+	$run = event_door_test_run(<<<'JS'
+const mark = function () { const pill = door.el('answer_awaiting'); return pill.classList.contains('d-none') ? '' : pill.textContent; };
+const owes = { awaiting: 'Awaits' };
+door.server(function (v) {
+    if (v.request === 'list') { return { ok: true, more: false, next: 5, rows: [door.row(5, 'Ali', 'valid', owes), door.row(6, 'Zoe', 'valid', { awaiting: '' })] }; }
+    if (v.request === 'scan' && v.code === 'AAAA-AAAA-AAAA') {
+        const given = Object.assign(door.valid(5), { row: door.row(5, 'Ali', 'used', owes) });
+        given.text.awaiting = 'Awaits';
+        return given;
+    }
+    if (v.request === 'scan') { return door.valid(6); }
+    return { ok: true };
+});
+door.el('reload').fire('click');
+await door.wait(100);
+const listed = door.rows();
+door.el('code').value = 'AAAA-AAAA-AAAA';
+door.el('code_form').fire('submit');
+await door.wait(100);
+const first = [door.says(), mark(), door.rows()[0]];
+door.el('code').value = 'BBBB-BBBB-BBBB';
+door.el('code_form').fire('submit');
+await door.wait(100);
+return [listed, first, [door.says(), mark()]];
+JS
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(
+			array('Ali Awaits ticket 1 of 1 check_in', 'Zoe ticket 1 of 1 check_in'),
+			array('Valid ticket', 'Awaits', 'Ali In Awaits ticket 1 of 1 undo'),
+			array('Valid ticket', ''),
+		), $run, 'the mark follows the guest');
+	}
+}
+
 // A slow answer to the last filter or search does not fill the list of the
 // new one, and the files' addresses ask for what is on the screen.
 function test_event_door_late_list_is_dropped()

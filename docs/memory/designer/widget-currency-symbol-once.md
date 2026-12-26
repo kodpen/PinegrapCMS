@@ -23,6 +23,9 @@ module: widgets_order_form, widgets_catalog, widgets_lists_cart, widgets_lists_c
 - Catalog listing and detail, shown only with an offer, a reference price or a bundle saving: `__original_price_formatted` (product and group cards, detail), `__discount_amount_formatted`, `__reference_price` (`pg_price_reference_tokens()`), `__bundle_saving_formatted` (`_pg_catalog_bundle_values()`).
 - Lists: the cart list's `__item_price` / `__item_total` (cart widget, express order, the mini cart in the cart link) and the express order's `__gift_card_amount` / `__gift_card_balance`.
 
+## Why was the Order Form's donation box without its sign?
+- A row's sweep of unused tokens emptied `^^__currency_symbol^^` before the form filled it (#20158): `pg_of_row_html()` now takes the form's own tokens (`pg_of_tokens()`); the row's values win.
+
 ## What holds it?
 - `tests/widget_currency_symbol_test.php`: `pg_visitor_money_text()`, the catalog tokens (the five map entries pinned to it), the list rows, a mini cart drawn end to end.
 - `tests/order_form_widget_test.php`: `pg_of_tokens()`. `tests/panel_currency_symbol_text_test.php` also refuses `h(defined('…_CURRENCY_SYMBOL') ? …)`.

@@ -64,7 +64,7 @@ if ($changes && pg_consent_enabled() && pg_consent_log_ready() && pg_consent_ans
     // While staff browse as a customer the answer is the staff member's, not
     // the customer's: it is recorded without a person. The user comes from
     // initialize_user(), loaded by id, so a renamed account still matches.
-    if (defined('USER_LOGGED_IN') && USER_LOGGED_IN && empty($_SESSION['software']['ghost'])) {
+    if (defined('USER_LOGGED_IN') && USER_LOGGED_IN && !pg_consent_staff_session($_SESSION['software'] ?? null)) {
         $person = array('user_id' => (int) USER_ID, 'email' => (string) USER_EMAIL_ADDRESS);
     }
 

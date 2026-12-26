@@ -76,7 +76,7 @@ function test_custom_form_hidden_inputs_are_found_in_the_tree()
 // The membership's end is a calendar day, whatever the clock does between.
 function test_custom_form_membership_counts_calendar_days()
 {
-	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/custom_form.php');
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
 
 	pg_assert_true(strpos($source, '$membership_days * 86400') === false, 'no count in seconds');
 	pg_assert_true(strpos($source, "date('Y-m-d', pg_calendar_days_later(\$membership_days))") !== false);

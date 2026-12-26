@@ -106,7 +106,7 @@ function ws_api_message_highlights_map($viewer, $rows)
     // The panel's own payload: its body as drawn for this reader, and the
     // highlights it carries (ws_highlights_map()), so both match the panel.
     // A message hidden by the person is left out of it.
-    $payloads = ws_message_payloads($viewer, array_values($alive));
+    $payloads = ws_message_payloads($viewer, array_values($alive), array('words' => true));
     $personal = ws_api_highlights_personal();
     $posts = array();
     $out = array();
@@ -129,10 +129,17 @@ function ws_api_message_highlights_map($viewer, $rows)
 
         $can_react = $posts[$channel_id] && !(function_exists('ws_message_in_past') && ws_message_in_past($row));
 
+        $text = ws_highlight_plain((string) ($payload['html'] ?? ''));
+        // Words marked in a record's name are given with the name.
+        $marked = !isset($viewer['record_scopes']) ? ($payload['highlights'] ?? array())
+            : array_values(array_filter((array) ($payload['highlights'] ?? array()), function ($one) use ($text) {
+                return ws_highlight_find($text, (string) $one['quote'], (int) $one['occurrence']) !== null;
+            }));
+
         $out[$id] = array(
-            'text'    => ws_highlight_plain((string) ($payload['html'] ?? '')),
+            'text'    => $text,
             'can_all' => $can_react,
-            'rows'    => ws_api_message_highlights_rows($payload['highlights'] ?? array(), $viewer['id'], $can_react, $personal),
+            'rows'    => ws_api_message_highlights_rows($marked, $viewer['id'], $can_react, $personal),
         );
     }
 

@@ -471,7 +471,7 @@ $file_link = function ($field, $sample) use ($link, $span, $bind) {
     return array(
         $span($sample, 'pg-field-value d-none', lang('Value'), $bind($field)),
         $link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-            '_bindings' => array('href' => $field, 'text' => $field))),
+            '_bindings' => array('href' => $field, 'text' => $field . '__file_name'))),
     );
 };
 
@@ -668,6 +668,10 @@ $consultation_widgets = array(
                             $detail(lang('Preferred Time'), '', lang('Time'), array_merge(array('text' => lang('Morning (09:00–12:00)')), $bind('preferred_time'))),
                             $detail(lang('Client'), '', lang('Client'), $person_name(), true),
                             $detail(lang('Documents'), 'text-break', lang('Documents'), $file_link('documents', 'contract.pdf'), true),
+                            $detail(lang('You are asking as'), '', lang('You are asking as'), array_merge(array('text' => lang('A company')), $bind('client_type'))),
+                            $detail(lang('Company name'), '', lang('Company name'), array_merge(array('text' => lang('Sample Holding Inc.')), $bind('company'))),
+                            $detail(lang('Email'), 'text-break', lang('Email'), array_merge(array('text' => 'jane.cooper@example.com'), $bind('email'))),
+                            $detail(lang('Phone'), '', lang('Phone'), array_merge(array('text' => '+90 555 000 00 00'), $bind('phone'))),
                             $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), array_merge(array('text' => 'ABC123'), $bind('reference_code')))
                         )),
                     )),
@@ -814,6 +818,8 @@ $consultation_widgets = array(
                                 $link('https://example.com/profile', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                     '_bindings' => array('href' => 'profile_link', 'text' => 'profile_link'))),
                             ), true),
+                            $detail(lang('Email'), 'text-break', lang('Email'), array_merge(array('text' => 'jane.cooper@example.com'), $bind('email'))),
+                            $detail(lang('Phone'), '', lang('Phone'), array_merge(array('text' => '+90 555 000 00 00'), $bind('phone'))),
                             $detail(lang('CV'), 'mb-0 text-break', lang('CV'), $file_link('cv', 'cv.pdf'), true)
                         )),
                     )),
@@ -854,12 +860,14 @@ $consultation_widgets = array(
             $mail_consultation(),
             $mail_box(array(
                 $mail_line(lang('Client'), $person_name()),
+                $mail_line(lang('You are asking as'), array($span(lang('A company'), '', lang('You are asking as'), $bind('client_type')))),
                 $mail_line(lang('Company name'), array($span(lang('Sample Holding Inc.'), '', lang('Company'), $bind('company')))),
                 $mail_line(lang('The other party'), array($span(lang('Sample Holding Inc.'), '', lang('Other Party'), $bind('other_party')))),
                 $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
                 $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
                 $mail_line(lang('Deadline, if any'), array($span('2026-12-01', '', lang('Deadline'), $bind('deadline')))),
                 $mail_line(lang('What happened?'), array($span($sample_summary, '', lang('Summary'), $bind('summary')))),
+                $mail_line(lang('Documents'), array($span('contract.pdf', '', lang('Value'), $bind('documents__file_name')))),
             ), lang('Client')),
             $mail_button(lang('Open the request'), '{{page:consultation_view}}?r=^^reference_code^^'),
             $mail_reference(),
@@ -886,6 +894,7 @@ $consultation_widgets = array(
                 $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
                 $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
                 $mail_line(lang('Profile link'), array($span('https://example.com/profile', '', lang('Link'), $bind('profile_link')))),
+                $mail_line(lang('CV'), array($span('cv.pdf', '', lang('Value'), $bind('cv__file_name')))),
                 $mail_line(lang('A few words about you'), array($span($sample_letter, '', lang('Text'), $bind('cover_letter')))),
             ), lang('Job Application')),
             $mail_button(lang('Open the application'), '{{page:application_view}}?r=^^reference_code^^'),

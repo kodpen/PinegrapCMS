@@ -25,6 +25,7 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_credit_tie.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
@@ -165,7 +166,7 @@ function erp_order_flow_state($order_id)
     $order_id = (int) $order_id;
     $order = db_item("SELECT id, order_number, order_date, status, contact_id, erp_invoice_id, erp_account_id,
             " . (erp_invoiced_outside_ready() ? 'erp_invoiced_outside' : '0 AS erp_invoiced_outside') . ",
-            payment_method, transaction_id, refunded_amount, refund_status,
+            payment_method, transaction_id, refunded_amount, refund_status, tax,
             billing_company, billing_first_name, billing_last_name, billing_address_1, billing_address_2,
             billing_city, billing_state, billing_zip_code, billing_country, billing_email_address, billing_phone_number
         FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
@@ -286,11 +287,12 @@ function erp_order_flow_state($order_id)
             }
         }
 
-        // A contact card whose tax number is not the account's holds the
+        // An order whose tax number is not the account's holds the
         // automatic invoice (erp_auto_invoice_decision()); the step says so
         // with both numbers and stays offered: issuing by hand is the
         // operator's call. The contact is offered for editing only when the
-        // account is the contact's own, not one the order was billed to.
+        // number is its card's and the account is its own: an order's own
+        // number does not follow the card.
         $difference = erp_order_tax_number_difference($order);
 
         if (!empty($difference)) {
@@ -310,14 +312,45 @@ function erp_order_flow_state($order_id)
                 $step['links'][] = array('label' => lang('Edit the account'), 'url' => $account_url);
             }
 
-            if (!empty($difference['own']) && pg_can_open_contact(null, (int) $difference['contact_id'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_edit.php');
+
+            if (pg_order_tax_edit_refusal((string) $order['status'], pg_order_tax_edit_document($order)) === '') {
+                $step['links'][] = array('label' => lang('Correct the tax number'), 'url' => pg_order_tax_edit_url((int) $order['id']));
+            }
+
+            if (!empty($difference['own']) && empty($difference['on_order']) && pg_can_open_contact(null, (int) $difference['contact_id'])) {
                 $step['links'][] = array('label' => lang('Edit Contact'), 'url' => 'edit_contact.php?id=' . (int) $difference['contact_id']);
             }
+        }
+
+        // The seller's own gaps: the issued PDF is kept as it was, so they
+        // are said while the button is still there.
+        $seller = pg_invoice_seller_gaps_text(pg_invoice_seller_gaps(pg_organization_address(),
+            defined('ERP_SELLER_VKN') ? (string) ERP_SELLER_VKN : '', (int) $order['tax']));
+
+        if (($step['action'] === 'invoice') && ($seller !== '')) {
+            if (!empty($step['warn'])) {
+                $step['facts'][] = array('text' => $seller);
+            } else {
+                $step['warn'] = true;
+                $step['reason'] = $seller;
+            }
+
+            $step['links'][] = array('label' => lang('Organization'), 'url' => pg_settings_link('general', 'pgset-organization'));
         }
     }
 
     if (!is_array($invoice) && $complete && erp_invoiced_outside_ready()) {
         $step = erp_order_flow_outside_step($step, (int) $order['erp_invoiced_outside'] === 1);
+    }
+
+    // A web order opens the buyer's own account even where another active
+    // one holds the number; the step names the other.
+    $shared = $complete ? erp_order_shared_number_note($order, $invoice) : null;
+
+    if ($shared !== null) {
+        $step['facts'][] = array('text' => $shared['text']);
+        $step['links'] = array_merge($step['links'], $shared['links']);
     }
     $steps['invoice'] = $step;
 
@@ -439,13 +472,15 @@ function erp_order_flow_state($order_id)
         $step['state'] = 'blocked';
         $step['disabled_action'] = 'waybill';
         $step['reason'] = lang('This order is not linked to a contact, so there is no account to bill.');
-    } elseif (erp_waybill_order_address($order_id)['code'] === 'no_goods') {
+    } elseif (($delivery = erp_waybill_order_address($order_id))['code'] === 'no_goods') {
         $step['state'] = 'unavailable';
-        $step['reason'] = erp_waybill_no_goods_text();
+        $step['reason'] = $delivery['error'];
     } else {
         $step['state'] = 'ready';
         $step['action'] = 'waybill';
-        $step['reason'] = lang('The note takes the order\'s items, its first recipient and the carrier recorded on the order.');
+        $step['reason'] = lang('The note takes the order\'s items, its first recipient and the carrier recorded on the order.')
+            . ((is_array($delivery['units']) && ($delivery['units']['offered'] < $delivery['units']['left']))
+                ? ' ' . lang(array('string' => 'Recorded as sent: {var:1} of {var:2}. The note lists those.', 'vars' => array(erp_quantity_text($delivery['units']['offered']), erp_quantity_text($delivery['units']['left'])))) : '');
         $step['links'][] = array('label' => lang('Write it on the form'), 'url' => is_array($invoice) ? ('add_erp_waybill.php?invoice_id=' . (int) $invoice['id']) : ('add_erp_waybill.php?order_id=' . $order_id));
     }
     $steps['waybill'] = erp_waybill_addresses_step($step, $addresses, $complete);
@@ -664,10 +699,8 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
 
     // A document dated inside the locked period cannot be cancelled: the
     // step offers the return instead, before the provider or the
-    // allocations are touched. So does one whose money came in inside it, as
-    // that money cannot be taken off the invoice.
+    // allocations are touched.
     $locked = ((string) $invoice['status'] !== 'cancelled') && (erp_lock_refusal((string) $invoice['issue_date']) !== '');
-    $money_locked = ((string) $invoice['status'] !== 'cancelled') && !$locked && (erp_invoice_settlements_lock_refusal($invoice_id) !== '');
 
     if ((string) $invoice['status'] === 'cancelled') {
         $step['state'] = 'done';
@@ -677,7 +710,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     } elseif (erp_order_flow_returned_in_full($grand, $returned, count($returns))) {
         $step['state'] = 'done';
         $step['title'] = lang('Returned in full');
-    } elseif ($cancelled_order && !$locked && !$money_locked && !empty($cancellable['ok']) && empty($returns)
+    } elseif ($cancelled_order && !$locked && !empty($cancellable['ok']) && empty($returns)
         && (erp_order_flow_cancel_refusal(erp_invoice_receipt_count($invoice_id), erp_order_flow_can_cash()) !== '')) {
         // Cancelling takes the invoice's allocations off first, which moves
         // money about on paper: the same cash right the invoice screen's
@@ -685,7 +718,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         $step['state'] = 'blocked';
         $step['reason'] = erp_order_flow_cancel_refusal(erp_invoice_receipt_count($invoice_id), false);
         $step['links'][] = array('label' => lang('View'), 'url' => 'edit_erp_invoice.php?id=' . $invoice_id);
-    } elseif ($cancelled_order && !$locked && !$money_locked && !empty($cancellable['ok']) && empty($returns)) {
+    } elseif ($cancelled_order && !$locked && !empty($cancellable['ok']) && empty($returns)) {
         $step['action'] = 'invoice_cancel';
         // Cancelling cannot be undone, so the button asks first, the way the
         // invoice screen's cancel button does.
@@ -718,8 +751,6 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
             $step['reason'] = lang(array('string' => 'Part of the invoice has been returned ({var:1} of {var:2}); the return form comes up with what is left.', 'vars' => array(erp_money_out_currency($returned, $currency), erp_money_out_currency($grand, $currency))));
         } elseif ($locked) {
             $step['reason'] = lang(array('string' => 'The invoice is dated inside the books locked up to {var:1}, so it cannot be cancelled; a return invoice takes it back.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false))) . ' ' . lang('The form comes up with every line.');
-        } elseif ($money_locked) {
-            $step['reason'] = lang(array('string' => 'Money on the invoice came in inside the books locked up to {var:1} and cannot be taken off it, so the invoice cannot be cancelled; a return invoice takes it back.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false))) . ' ' . lang('The form comes up with every line.');
         } else {
             $step['reason'] = trim((($has_edoc && ((string) $cancellable['reason'] !== '')) ? (string) $cancellable['reason'] . ' ' : '') . lang('The form comes up with every line.'));
         }
@@ -741,7 +772,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     $money = erp_order_flow_money($order, $invoice);
 
     foreach ($money['refunds'] as $refund) {
-        $step['facts'][] = lang(array('string' => '{var:1} paid back on {var:2}', 'vars' => array(erp_money_out_currency((int) $refund['amount'], (string) $refund['currency']), prepare_form_data_for_output($refund['doc_date'], 'date'))));
+        $step['facts'][] = lang(array('string' => '{var:1} paid back on {var:2}', 'vars' => array(erp_money_out_currency((int) ($refund['cash'] ?? $refund['amount']), (string) $refund['currency']), prepare_form_data_for_output($refund['doc_date'], 'date'))));
     }
 
     if ($steps['reverse']['state'] !== 'done') {
@@ -754,13 +785,12 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         $step['state'] = 'blocked';
         $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back.', 'vars' => erp_money_out_currency($money['owed'], $money['currency']))) . ' ' . erp_order_flow_refund_refusal(false);
     } elseif ($money['owed'] > 0) {
-        $card = ((string) ($order['transaction_id'] ?? '') !== '') || (stripos((string) ($order['payment_method'] ?? ''), 'card') !== false);
         $step['state'] = 'ready';
         $step['goto'] = array(
             'label' => lang('Record the refund'),
             'icon' => 'bi-box-arrow-up',
             'url' => 'add_erp_receipt.php?direction=payment&account_id=' . (int) $invoice['account_id'] . '&amount=' . $money['owed'] . '&currency=' . rawurlencode($money['currency'])
-                . '&method=' . ($card ? 'card' : 'cash') . '&back_order=' . $order_id
+                . '&method=' . rawurlencode(erp_order_flow_refund_method($money['receipts'], $order)) . '&back_order=' . $order_id
                 . '&description=' . rawurlencode(lang(array('string' => 'Refund for order {var:1}', 'vars' => (string) $order['order_number'])))
         );
         $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back. Once the money has gone, record which till or bank it left.', 'vars' => erp_money_out_currency($money['owed'], $money['currency'])));
@@ -801,6 +831,40 @@ function erp_order_flow_refund_cover_reason($refunded, $returned, $currency)
 }
 
 /**
+ * The method the payment form opens with for an order's refund: the one its
+ * money came in with. The form takes one, so of several receipts it is the
+ * method most of the money came in with, of two alike the later receipt's.
+ * Only an order no receipt is tied to goes by its own payment method. Pure.
+ *
+ * @param array $receipts erp_order_flow_money()'s
+ * @param array $order    transaction_id, payment_method
+ * @return string one of erp_cash_payment_methods()
+ */
+function erp_order_flow_refund_method(array $receipts, $order)
+{
+    $methods = array();
+
+    foreach ($receipts as $receipt) {
+        $method = (string) ($receipt['payment_method'] ?? '');
+
+        if (($method !== '') && ((int) $receipt['amount_base'] > 0)) {
+            $sum = $methods[$method] ?? array(0, '');
+            $methods[$method] = array($sum[0] + (int) $receipt['amount_base'], max($sum[1], (string) $receipt['doc_date']));
+        }
+    }
+
+    if ($methods) {
+        arsort($methods);
+
+        return (string) key($methods);
+    }
+
+    $card = ((string) ($order['transaction_id'] ?? '') !== '') || (stripos((string) ($order['payment_method'] ?? ''), 'card') !== false);
+
+    return $card ? 'card' : 'cash';
+}
+
+/**
  * The money of one order, for the refund step.
  *
  * receipts: allocated to the invoice, plus recorded from the order's card
@@ -822,7 +886,7 @@ function erp_order_flow_refund_cover_reason($refunded, $returned, $currency)
  *
  * @param array $order
  * @param array $invoice
- * @return array ['currency' => string, 'in' => int, 'worth' => int, 'refunds' => array, 'owed' => int, 'guessed' => bool]
+ * @return array ['currency' => string, 'in' => int, 'worth' => int, 'receipts' => array, 'refunds' => array, 'owed' => int, 'guessed' => bool]
  *               in, worth and owed in minor units of currency; each refund in its own currency
  */
 function erp_order_flow_money($order, $invoice)
@@ -849,13 +913,14 @@ function erp_order_flow_money($order, $invoice)
     $money = erp_order_flow_money_count($receipts, $refunds, $worth, $store_credit['amount'], $currency, function ($code, $date) use ($currency, $rate) {
         return erp_fx_day_rate($code, $date, $currency, $rate);
     });
-    $money += array('refunds' => $refunds, 'guessed' => false);
+    $money += array('receipts' => $receipts, 'refunds' => $refunds, 'guessed' => false);
 
     // A cancelled invoice has no allocations left to count. If nothing tied
     // to the order says what came in, the account's credit stands in for it
     // until a refund has been recorded from here. An invoice of 0.00 took
     // no money, so a credit on the account belongs to other sales. A
-    // cancelled order given back as store credit owes nothing more: paying
+    // cancelled order given back as store credit owes nothing more, and a
+    // deposit to be given back is no order's money: paying
     // the account's credit out as well would refund it twice.
     if ($cancelled && ($money['in'] === 0) && empty($refunds) && ((int) $invoice['grand_total'] !== 0)
         && !(pg_schema_has('order_refunds', 'refund_type') && ((int) db_value("SELECT COUNT(*) FROM order_refunds
@@ -867,7 +932,7 @@ function erp_order_flow_money($order, $invoice)
         if ($currency !== $base) {
             $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount ELSE -amount END), 0)
                 FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'
-                  AND currency = '" . escape($currency) . "' AND kind <> 'fx_diff'");
+                  AND currency = '" . escape($currency) . "' AND kind <> 'fx_diff'") - erp_held_deposit_position((int) $invoice['account_id'], $currency);
             $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total'] - $store_credit['amount']);
         }
 
@@ -875,7 +940,7 @@ function erp_order_flow_money($order, $invoice)
             $money['currency'] = $currency;
         } else {
             $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
-                FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'");
+                FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'") - erp_held_deposit_position((int) $invoice['account_id']);
             $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base'] - $store_credit['base']);
             $money['currency'] = ($owed > 0) ? $base : $currency;
         }
@@ -1222,13 +1287,6 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
                 return array('success' => false, 'messages' => array(), 'error' => $refusal);
             }
 
-            // Before the provider lets the document go: an allocation the
-            // period lock holds would leave the invoice standing here.
-            $refusal = erp_invoice_settlements_lock_refusal($cancel_id);
-            if ($refusal !== '') {
-                return array('success' => false, 'messages' => array(), 'error' => $refusal);
-            }
-
             // The provider first: a draft there is deleted, a document there
             // must have been let go. If it will not, nothing changes here.
             // It refuses a document in the locked period before asking the
@@ -1237,22 +1295,23 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
             if (!$provider_cancel['success']) {
                 return array('success' => false, 'messages' => array(), 'error' => (string) $provider_cancel['error']);
             }
-            $settlements = (array) db_items("SELECT s.id, s.amount_base, t.doc_type AS source_type, t.doc_id AS cash_id FROM erp_settlements s
+            $settlements = (array) db_items("SELECT s.id, s.amount_base, t.doc_type AS source_type, t.doc_id AS cash_id
+                FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $cancel_id . "'") . " s
                 LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-                WHERE s.invoice_id = '" . $cancel_id . "' AND (t.id IS NULL OR t.doc_type <> 'gift_card')");
+                WHERE (t.id IS NULL OR t.doc_type NOT IN ('gift_card', 'cash_rounding'))");
             if (erp_overdue_column_exists('erp_cash_transactions', 'order_id')) {
                 foreach ($settlements as $settlement) {
                     if ((string) $settlement['source_type'] !== 'collection') {
                         continue;
                     }
                     $cash = db_item("SELECT c.id, c.amount_base, c.order_id,
-                            (SELECT COALESCE(SUM(s2.amount_base), 0) FROM erp_settlements s2
-                                INNER JOIN erp_account_transactions t2 ON s2.account_txn_id = t2.id
-                                WHERE t2.doc_type = 'collection' AND t2.doc_id = c.id) AS allocated
+                            " . pg_erp_settled_sql(pg_erp_settled_receipt_sql('c.id'), '', 'amount_base') . " AS allocated
                         FROM erp_cash_transactions c WHERE c.id = '" . (int) $settlement['cash_id'] . "' LIMIT 1");
+                    // Cash rounded up pays the invoice with all but the rounding.
+                    $rounded_up = min(0, pg_cash_rounding_of(array((int) $settlement['cash_id']))[(int) $settlement['cash_id']]['amount_base'] ?? 0);
                     if (is_array($cash) && ((int) $cash['order_id'] === 0)
                         && ((int) $cash['allocated'] === (int) $settlement['amount_base'])
-                        && ((int) $cash['amount_base'] === (int) $settlement['amount_base'])) {
+                        && ((int) $cash['amount_base'] + $rounded_up === (int) $settlement['amount_base'])) {
                         erp_query("UPDATE erp_cash_transactions SET order_id = '" . (int) $state['order']['id'] . "' WHERE id = '" . (int) $cash['id'] . "'");
                     }
                 }
@@ -1328,6 +1387,8 @@ function erp_order_flow_card($order_id, $state = null)
     if ($state === null) {
         return '';
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow_returns.php');
 
     $actions = erp_order_flow_actions();
     $tones = array(
@@ -1423,6 +1484,7 @@ function erp_order_flow_card($order_id, $state = null)
                         ' . erp_waybill_addresses_rows((array) ($step['rows'] ?? array())) . '
                         ' . (($choices !== '') ? '<div class="d-flex flex-wrap gap-3 mt-3">' . $choices . '</div>' : '') . '
                         ' . (($links !== '') ? '<div class="d-flex flex-wrap gap-3 mt-3">' . $links . '</div>' : '') . '
+                        ' . (($key === 'invoice') ? erp_order_flow_returns_rows(erp_order_flow_returns($state['invoice'] ?? null)) : '') . '
                     </div>
                     ' . (($output_step_buttons !== '') ? '<div class="d-flex flex-wrap gap-3">' . $output_step_buttons . '</div>' : '') . '
                 </li>';
@@ -1451,27 +1513,40 @@ function erp_order_flow_card($order_id, $state = null)
 }
 
 /**
- * An order as a picker lists it: its number and who bought. An order that
- * carries no billing name is known by its contact, else by the account named
- * on it, else by the e-mail address; with none of them the number stands
- * alone. Plain text.
+ * Who bought, plain text: an order that carries no billing name is known by
+ * its contact, else by the account named on it, else by the e-mail address;
+ * '' with none of them.
  *
  * @param array $order order_number, billing_company, billing_first_name,
- *                     billing_last_name, billing_email_address,
- *                     contact_company, contact_name, account_title
+ *                     billing_last_name, billing_country, billing_email_address,
+ *                     contact_company, contact_first_name,
+ *                     contact_last_name, contact_country, account_title
+ * @return string
+ */
+function erp_order_buyer_name($order)
+{
+    $person = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
+    $contact = pg_person_name($order['contact_first_name'] ?? '', $order['contact_last_name'] ?? '', $order['contact_country'] ?? '');
+
+    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $contact, $order['account_title'] ?? '', pg_privacy_shown_address($order['billing_email_address'] ?? '')) as $name) {
+        if (trim((string) $name) !== '') {
+            return trim((string) $name);
+        }
+    }
+
+    return '';
+}
+
+/**
+ * An order as a picker lists it: its number and who bought; without a buyer
+ * the number stands alone. Plain text.
+ *
+ * @param array $order order_number and what erp_order_buyer_name() reads
  * @return string
  */
 function erp_order_picker_label($order)
 {
-    $person = trim(($order['billing_first_name'] ?? '') . ' ' . ($order['billing_last_name'] ?? ''));
-    $who = '';
-
-    foreach (array($order['billing_company'] ?? '', $person, $order['contact_company'] ?? '', $order['contact_name'] ?? '', $order['account_title'] ?? '', $order['billing_email_address'] ?? '') as $name) {
-        if (trim((string) $name) !== '') {
-            $who = trim((string) $name);
-            break;
-        }
-    }
+    $who = erp_order_buyer_name($order);
 
     return '#' . $order['order_number'] . (($who !== '') ? ' - ' . $who : '');
 }

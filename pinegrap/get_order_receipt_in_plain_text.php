@@ -16,7 +16,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
 function get_order_receipt_in_plain_text($order_id)
@@ -70,6 +73,9 @@ function get_order_receipt_in_plain_text_content($order_id)
 
     // The discount, tax and total the order was charged (pg_order_page_figures()).
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
+
+    // Whether the order's prices hold their tax: it is then said, not added.
+    $include_tax = pg_order_include_tax($order_id);
 
     // The shipping the order was charged stays after Shipping is switched off.
     $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
@@ -212,9 +218,9 @@ function get_order_receipt_in_plain_text_content($order_id)
                     order_items.recurring_start_date,
                     order_items.calendar_event_id,
                     order_items.recurrence_number,
-                    products.short_description,
+                    " . pg_order_line_title_sql() . " AS short_description,
                     products.price as product_price,
-                    products.recurring,
+                    " . pg_order_line_recurring_sql('order_items') . " AS recurring,
                     products.recurring_schedule_editable_by_customer,
                     products.selection_type,
                     products.gift_card,
@@ -223,7 +229,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                     products.form_label_column_width,
                     products.form_quantity_type,
                     products.inventory,
-                    products.inventory_quantity" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_preorder_line_select_sql('order_items', pg_order_item_preorder_ready()) . "
+                    " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_preorder_line_select_sql('order_items', pg_order_item_preorder_ready()) . "
                 FROM order_items
                 LEFT JOIN products ON order_items.product_id = products.id
                 WHERE
@@ -272,14 +278,18 @@ function get_order_receipt_in_plain_text_content($order_id)
                 
                 // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to full description
                 if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                    $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                    $calendar_event = pg_calendar_event_order_line($calendar_event_id, $recurrence_number);
                     
-                    $short_description = pg_product_pair_name($short_description, pg_tr_data_text((string) $calendar_event['name']) . ' - ' . $calendar_event['date_and_time_range']);
+                    $short_description = pg_product_pair_name($short_description, pg_product_pair_name(pg_tr_data_text((string) $calendar_event['name']), html_entity_decode($calendar_event['date_and_time_range'], ENT_QUOTES, 'UTF-8')));
                 }
 
                 // "Pre-order, ships from <date>" when the line was sold on
                 // pre-order (its stored date, includes/fn/preorder.php).
                 $preorder_label = pg_preorder_order_line_label($order_item, pg_preorder_today(), pg_order_item_preorder_ready());
+
+                // "Sent when your payment arrives", for a gift card.
+                $gift_cards_waiting = $gift_cards_waiting ?? pg_order_gift_card_waiting_labels($order_id);
+                $preorder_label = pg_order_gift_card_label_with($preorder_label, $gift_cards_waiting, $order_item['id']);
 
                 if ($preorder_label !== '') {
                     $short_description = pg_product_pair_name($short_description, $preorder_label);
@@ -312,8 +322,8 @@ function get_order_receipt_in_plain_text_content($order_id)
                 // assume that we don't need to output a recurring schedule, until we find out otherwise
                 $output_recurring_schedule = '';
                 
-                // if the product is a recurring product and the recurring schedule is editable by the customer, then output recurring schedule
-                if (($recurring == 1) && ($recurring_schedule_editable_by_customer == 1)) {
+                // if the line's payment schedule is to be told, then output recurring schedule
+                if (pg_order_view_schedule_told($recurring, $recurring_schedule_editable_by_customer, $recurring_number_of_payments)) {
                     $output_recurring_number_of_payments = '';
 
                     // if the number of payments is not 0, then show the number of payments
@@ -372,8 +382,8 @@ function get_order_receipt_in_plain_text_content($order_id)
 
                         $output_delivery_date = '';
 
-                        if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                            $output_delivery_date = lang('Immediate');
+                        if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                            $output_delivery_date = $delivery_word;
 
                         } else {
                             $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text'));
@@ -424,6 +434,9 @@ function get_order_receipt_in_plain_text_content($order_id)
                             rtrim($plain_text('<table>' . get_submitted_product_form_content_with_form_fields($order_item_id, $quantity_number) . '</table>')) . "\n" .
                             "\n";
                     }
+
+                    $pieces_without = pg_product_form_pieces_without_text($form_quantity_type, $quantity, $number_of_forms);
+                    $output_forms .= ($pieces_without !== '') ? $pieces_without . "\n\n" : '';
                 }
                 
                 // if product is not a recurring product or if start date is less than or equal to the order date and payment gateway is not ClearCommerce, then it is in the non-recurring order
@@ -496,83 +509,11 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $output_ship_to_name = ' ' . $ship_to_name;
                     }
 
-                    $address = '';
-                    
-                    // if there is a salutation and a last name, then add salutation to address
-                    if (($salutation != '') && ($last_name != '')) {
-                        $address .= $salutation;
-                    }
-                    
-                    // if there is a first name, then add it to address
-                    if ($first_name != '') {
-                        // if the address is not blank, then add a space
-                        if ($address != '') {
-                            $address .= ' ';
-                        }
-                        
-                        $address .= $first_name;
-                    }
-                    
-                    // if there is a last name, then add it to address
-                    if ($last_name != '') {
-                        // if the address is not blank, then add a space
-                        if ($address != '') {
-                            $address .= ' ';
-                        }
-                        
-                        $address .= $last_name;
-                    }
-                    
-                    // if the address is not blank, then add a line break
-                    if ($address != '') {
-                        $address .= "\n";
-                    }
-                    
-                    if ($company) {
-                        $address .= $company . ', ';
-                    }
-                    
-                    $address .= $address_1;
-
-                    if ($address_2) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $address_2;
-                    }
-
-                    if ($city) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $city;
-                    }
-                    
-                    if ($state) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $state;
-                    }
-
-                    if ($zip_code) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $zip_code;
-                    }
-
-                    if ($country) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $country;
-                    }
+                    $address = implode("\n", pg_address_lines(array(
+                        'salutation' => ($last_name != '') ? $salutation : '', 'first_name' => $first_name, 'last_name' => $last_name,
+                        'company' => $company, 'address_1' => $address_1, 'address_2' => $address_2, 'city' => $city, 'state' => $state,
+                        'zip_code' => $zip_code, 'country' => $country_code, 'country_label' => $country,
+                    ), 'recipient'));
 
                     $output_shipping_form = rtrim($plain_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id, 'skip_empty' => true))));
 
@@ -647,83 +588,11 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $output_ship_to_name = ' ' . $ship_to_name;
                     }
                     
-                    $address = '';
-                    
-                    // if there is a salutation and a last name, then add salutation to address
-                    if (($salutation != '') && ($last_name != '')) {
-                        $address .= $salutation;
-                    }
-                    
-                    // if there is a first name, then add it to address
-                    if ($first_name != '') {
-                        // if the address is not blank, then add a space
-                        if ($address != '') {
-                            $address .= ' ';
-                        }
-                        
-                        $address .= $first_name;
-                    }
-                    
-                    // if there is a last name, then add it to address
-                    if ($last_name != '') {
-                        // if the address is not blank, then add a space
-                        if ($address != '') {
-                            $address .= ' ';
-                        }
-                        
-                        $address .= $last_name;
-                    }
-                    
-                    // if the address is not blank, then add a line break
-                    if ($address != '') {
-                        $address .= "\n";
-                    }
-                    
-                    if ($company) {
-                        $address .= $company . ', ';
-                    }
-                    
-                    $address .= $address_1;
-
-                    if ($address_2) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $address_2;
-                    }
-
-                    if ($city) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $city;
-                    }
-                    
-                    if ($state) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $state;
-                    }
-
-                    if ($zip_code) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $zip_code;
-                    }
-
-                    if ($country) {
-                        if ($address) {
-                            $address .= ', ';
-                        }
-                        
-                        $address .= $country;
-                    }
+                    $address = implode("\n", pg_address_lines(array(
+                        'salutation' => ($last_name != '') ? $salutation : '', 'first_name' => $first_name, 'last_name' => $last_name,
+                        'company' => $company, 'address_1' => $address_1, 'address_2' => $address_2, 'city' => $city, 'state' => $state,
+                        'zip_code' => $zip_code, 'country' => $country_code, 'country_label' => $country,
+                    ), 'recipient'));
 
                     $output_shipping_form = rtrim($plain_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id, 'skip_empty' => true))));
 
@@ -833,10 +702,17 @@ function get_order_receipt_in_plain_text_content($order_id)
             $grand_tax = 0;
         }
         
-        $grand_total = $grand_total + $grand_tax;
+        $grand_total += $include_tax ? 0 : $grand_tax;
 
-        $output_grand_tax =
-            lang('Tax') . ': ' . prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n";
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+        $tax_text = function ($cents) use ($include_tax) {
+            return pg_order_tax_words($include_tax, $cents, prepare_price_for_output($cents, FALSE, '', 'plain_text', TRUE, FALSE));
+        };
+        $output_grand_tax = '';
+
+        foreach (pg_tax_rows(pg_order_tax_lines($order_id, (int) round($grand_tax * 100)), lang('Tax'), $tax_text((int) round($grand_tax * 100)), $tax_text) as $tax_row) {
+            $output_grand_tax .= $tax_row['label'] . ': ' . $tax_row['amount'] . "\n";
+        }
     }
 
     // if there was at least one shipping recipient for this order, output grand shipping total
@@ -871,8 +747,6 @@ function get_order_receipt_in_plain_text_content($order_id)
             $applied_gift_cards[] = $row;
         }
         
-        $output_gift_card_label = (count($applied_gift_cards) > 1) ? lang('Gift Cards') : lang('Gift Card');
-        
         // update the grand total
         $grand_total = $grand_total - $gift_card_discount;
         
@@ -883,9 +757,13 @@ function get_order_receipt_in_plain_text_content($order_id)
             $grand_total = 0;
         }
 
-        $output_gift_card_discount =
-            $output_gift_card_label . ': -' . prepare_price_for_output($gift_card_discount * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n" .
-            "\n";
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+        foreach (pg_credit_order_totals_lines($order_id, $gift_card_discount * 100) as $totals_line) {
+            $output_gift_card_discount .= $totals_line['label'] . ': -' . prepare_price_for_output($totals_line['amount'], FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n";
+        }
+
+        $output_gift_card_discount .= "\n";
     }
 
     $output_surcharge = '';
@@ -939,9 +817,9 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $payment_period['tax'] = 0;
                     }
                     
-                    $payment_period_total = $payment_period['subtotal'] + $payment_period['tax'];
+                    $payment_period_total = $payment_period['subtotal'] + ($include_tax ? 0 : $payment_period['tax']);
 
-                    $output_payment_periods .= trim(lang(array('string' => '{var:1} Tax', 'vars' => lang($payment_period_name)))) . ': ' . prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . "\n";
+                    $output_payment_periods .= trim(lang(array('string' => '{var:1} Tax', 'vars' => lang($payment_period_name)))) . ': ' . pg_order_tax_words($include_tax, (int) round($payment_period['tax'] * 100), prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE)) . "\n";
                     
                 // else there is no tax to show, so just update total
                 } else {
@@ -978,7 +856,7 @@ function get_order_receipt_in_plain_text_content($order_id)
     $billing_country = $row['billing_country'];
     $billing_phone_number = $row['billing_phone_number'];
     $billing_fax_number = $row['billing_fax_number'];
-    $billing_email_address = $row['billing_email_address'];
+    $billing_email_address = pg_privacy_shown_address($row['billing_email_address']);
     $custom_field_1 = $row['custom_field_1'];
     $custom_field_2 = $row['custom_field_2'];
     $po_number = $row['po_number'];
@@ -1105,28 +983,12 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_billing_information .= $custom_field_2_label . ': ' . $custom_field_2 . "\n";
     }
     
-    if ($billing_salutation) {
-        $output_billing_information .= $billing_salutation . ' ' . $billing_first_name . ' ' . $billing_last_name . "\n";
-    } else {
-        $output_billing_information .= $billing_first_name . ' ' . $billing_last_name . "\n";
-    }
-
-    if ($billing_company) {
-        $output_billing_information .= $billing_company . "\n";
-    }
-
-    $output_billing_information .= $billing_address_1 . "\n";
-
-    if ($billing_address_2) {
-        $output_billing_information .= $billing_address_2 . "\n";
-    }
-
-    // The parts the address does not have leave no lone comma behind.
-    $billing_city_line = pg_order_receipt_city_line($billing_city, $billing_state, $billing_zip_code);
-
-    $output_billing_information .=
-        (($billing_city_line !== '') ? $billing_city_line . "\n" : '') .
-        (((string) $billing_country !== '') ? $billing_country . "\n" : '') .
+    $output_billing_information .= implode("\n", pg_address_lines(array(
+        'salutation' => $billing_salutation, 'first_name' => $billing_first_name, 'last_name' => $billing_last_name,
+        'company' => $billing_company, 'address_1' => $billing_address_1, 'address_2' => $billing_address_2,
+        'city' => $billing_city, 'state' => $billing_state, 'zip_code' => $billing_zip_code,
+        'country' => $billing_country_code, 'country_label' => $billing_country,
+    ), 'receipt')) . "\n" .
         lang('Phone') . ': ' . $billing_phone_number . "\n";
 
     if ($billing_fax_number) {
@@ -1181,7 +1043,7 @@ function get_order_receipt_in_plain_text_content($order_id)
     // this double check is not redundant, because there can be a situation where there is a discount with no gift cards if there was an error when the gift card transaction was submitted
     if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
         $output_applied_gift_cards .=
-            ((count($applied_gift_cards) > 1) ? lang('Applied Gift Cards') : lang('Applied Gift Card')) . ':' . "\n" .
+            pg_credit_applied_heading(pg_credit_applied_cards($order_id)) . ':' . "\n" .
             '-------------------------' . "\n";
         
         // loop through applied gift cards in order to prepare to output them
@@ -1191,7 +1053,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         foreach ($applied_gift_cards as $applied_gift_card) {
             $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
             
-            $output_applied_gift_cards .= '- ' . $protected_gift_card_code . ' (' . lang('Remaining Balance') . ': ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'plain_text', $show_code = TRUE, $show_html_entity_symbol = FALSE) . ')' . "\n";
+            $output_applied_gift_cards .= '- ' . $protected_gift_card_code . ' (' . lang('Remaining Balance') . ': ' . pg_base_move_past_card_text($order_id, $applied_gift_card['new_balance'], 'plain_text') . ')' . "\n";
         }
 
         $output_applied_gift_cards .= "\n";
@@ -1238,6 +1100,8 @@ function get_order_receipt_in_plain_text_content($order_id)
         pg_order_new_account_link(),
         pg_order_new_account_drawn_for_customer(),
         false);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+    $output_auto_registration .= pg_account_opening_block(pg_account_opening_order_told(), false);
     
     return
         $output_order_receipt_messages .
@@ -1267,6 +1131,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_order_note .
         $output_applied_gift_cards .
         $output_payment_information .
-        $output_auto_registration;
+        $output_auto_registration .
+        (($receipt_notes['return_shipping'] !== '') ? "\n\n" . $receipt_notes['return_shipping'] : '');
 }
 ?>

@@ -56,8 +56,6 @@
     var rateUrl = root.getAttribute('data-rate-url');
     var fxOn = root.getAttribute('data-fx') === '1';
     var baseCurrency = root.getAttribute('data-base-currency') || '';
-    // Codes of the select without a smaller unit (pg_currency_decimals()).
-    var wholeCurrencies = (root.getAttribute('data-whole-currencies') || '').split(' ');
     var dateFormat = root.getAttribute('data-date-format') || 'day_month';
     // How a single comma with three digits behind it is read (erp_decimal_comma()).
     var decimalComma = root.getAttribute('data-decimal-comma') !== '0';
@@ -113,41 +111,14 @@
         currencySteps = {};
     }
 
-    /* ------------------------------------------------------------ parsing */
+    // The codes written with three decimals (pg_currency_thousandths()).
+    var currencyThousandths = (root.getAttribute('data-currency-thousandths') || '').split(' ');
 
-    // erp_kurus(): both separators in either role; the last separator with at
-    // most two digits behind it is the decimal point. Returns whole kurus.
-    function parseKurus(raw) {
-        raw = String(raw || '').trim();
-        if (raw === '') {
-            return 0;
-        }
-        var negative = raw.indexOf('-') !== -1;
-        var digits = raw.replace(/[^0-9.,]/g, '');
-        if (digits === '') {
-            return 0;
-        }
-        var lastDot = digits.lastIndexOf('.');
-        var lastComma = digits.lastIndexOf(',');
-        var position = Math.max(lastDot, lastComma);
-        var separator = '';
-        if (position >= 0 && (digits.length - position - 1) <= 2) {
-            separator = digits.charAt(position);
-        }
-        var whole;
-        var fraction;
-        if (separator === '') {
-            whole = digits.replace(/[^0-9]/g, '');
-            fraction = '';
-        } else {
-            var parts = digits.split(separator);
-            fraction = parts.pop().replace(/[^0-9]/g, '');
-            whole = parts.join('').replace(/[^0-9]/g, '');
-        }
-        fraction = (fraction + '00').substring(0, 2);
-        var kurus = (parseInt(whole || '0', 10) * 100) + parseInt(fraction, 10);
-        return negative ? -kurus : kurus;
+    function countsThousandths(code) {
+        return (code !== '') && (currencyThousandths.indexOf(code) !== -1);
     }
+
+    /* ------------------------------------------------------------ parsing */
 
     // erp_typed_number_ok(): digits and separators only, spaces and a
     // trailing percent sign allowed. A minus sign or a letter makes the box
@@ -257,9 +228,52 @@
         return multiplyUnits(kurus, decimalUnits(rate, 3), 100000);
     }
 
-    // erp_line_total(): the quantity at four places, the exact product rounded.
-    function lineTotal(unitPrice, quantity) {
-        return multiplyUnits(unitPrice, decimalUnits(quantity, 4), 10000);
+    // The exact price of a line is a decimal text ("0.085"), as in PHP: a
+    // number has no 0.085. ERP_PRICE_DECIMALS.
+    var priceDecimals = 4;
+
+    // The marks and the limit of a unit price box (pg_price_box.js).
+    var priceMarks = { decimal: decimalMark, thousands: root.getAttribute('data-thousands-mark') || '', places: priceDecimals };
+
+    // erp_price_typed(): the unit price box as an exact price, '0' when it is
+    // empty, null for what is no figure or has too many decimals.
+    function typedPrice(raw) {
+        return window.pgPriceBox.read(raw, priceMarks);
+    }
+
+    // erp_price_line_total(): the exact price times the quantity at four
+    // places, in hundredths, rounded once.
+    function priceLineTotal(price, quantity) {
+        var parts = price.split('.');
+        var fraction = parts[1] || '';
+        while (fraction.length < 2) {
+            fraction += '0';
+        }
+        return multiplyUnits(Number(parts[0] + fraction), decimalUnits(quantity, 4), 10000 * Math.pow(10, fraction.length - 2));
+    }
+
+    // erp_price_text(): the currency's decimals, more only where the price
+    // has them, with the code as formatMoney() writes it.
+    function priceText(price, code) {
+        var decimals = (price.split('.')[1] || '').length;
+        if (decimals <= 2) {
+            return formatMoney(priceLineTotal(price, 1), code);
+        }
+        code = (code === undefined) ? currentCurrency() : code;
+        var text;
+        try {
+            text = new Intl.NumberFormat(document.documentElement.lang || undefined, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Number(price));
+        } catch (error) {
+            text = Number(price).toFixed(decimals);
+        }
+        return code ? (text + ' ' + code) : text;
+    }
+
+    // erp_price_box_text(): what the box is filled with, so typedPrice()
+    // reads the same price back; "1.085" itself is 1085 where a comma is
+    // written.
+    function priceInput(price) {
+        return window.pgPriceBox.text(price, priceMarks);
     }
 
     // erp_allocate(): the total split in proportion to the weights, each its
@@ -409,15 +423,18 @@
 
     var numberFormat = null;
     var wholeFormat = null;
+    var threeFormat = null;
     try {
         numberFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         });
         wholeFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 });
+        threeFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, { minimumFractionDigits: 3, maximumFractionDigits: 3 });
     } catch (error) {
         numberFormat = null;
         wholeFormat = null;
+        threeFormat = null;
     }
 
     function currentCurrency() {
@@ -436,9 +453,12 @@
         var amount = kurus / 100;
         code = (code === undefined) ? currentCurrency() : code;
         // A whole amount of a currency without a smaller unit prints none.
-        var whole = (wholeCurrencies.indexOf(code) !== -1) && (kurus % 100 === 0);
+        var whole = (currencySteps[code] === 100) && (kurus % 100 === 0);
         var format = whole ? wholeFormat : numberFormat;
         var text = format ? format.format(amount) : amount.toFixed(whole ? 0 : 2);
+        if (countsThousandths(code)) {
+            text = threeFormat ? threeFormat.format(amount) : amount.toFixed(3);
+        }
         return code ? (text + ' ' + code) : text;
     }
 
@@ -544,9 +564,10 @@
     }
 
     // A line's total and its discounts, as erp_manual_lines_build() takes
-    // them: the campaign first, the typed discount on what it leaves.
-    function lineAmounts(unitPrice, quantity, offerRate, discountRate, step) {
-        var total = roundToStep(lineTotal(unitPrice, quantity), step);
+    // them: the campaign first, the typed discount on what it leaves. The
+    // price is an exact one (typedPrice()).
+    function lineAmounts(price, quantity, offerRate, discountRate, step) {
+        var total = roundToStep(priceLineTotal(price, quantity), step);
         var offer = offerRate > 0 ? roundToStep(applyRate(total, offerRate), step) : 0;
         var typed = discountRate > 0 ? roundToStep(applyRate(total - offer, discountRate), step) : 0;
         return { total: total, discount: offer + typed };
@@ -557,13 +578,14 @@
             var box = field(row, name);
             return box && !typedOk(box.value);
         });
-        if (refused) {
+        // A price the server refuses, as one with a fifth decimal, is null.
+        var price = typedPrice(field(row, 'unit_price') ? field(row, 'unit_price').value : '');
+        if (refused || price === null) {
             return { lineTotal: 0, discount: 0, net: 0, taxRate: 0, tax2Rate: 0, withholdingRate: 0, isEmpty: true };
         }
 
         // Priced at the places it is saved with, as the server prices it.
         var quantity = quantityRound(parseQuantity(field(row, 'quantity') ? field(row, 'quantity').value : ''));
-        var unitPrice = parseKurus(field(row, 'unit_price') ? field(row, 'unit_price').value : '');
         var discountRate = parseDecimal(field(row, 'discount_rate') ? field(row, 'discount_rate').value : '');
         var offerRate = parseDecimal(field(row, 'offer_discount_rate') ? field(row, 'offer_discount_rate').value : '');
         var taxRate = parseDecimal(field(row, 'tax_rate') ? field(row, 'tax_rate').value : '');
@@ -572,7 +594,7 @@
         // The taxes come from the document's groups (rateTaxes()): a second
         // tax, where the store names one, is its own rate on the same net,
         // and withholding stays a share of the first.
-        var amounts = lineAmounts(unitPrice, quantity, offerRate, discountRate, currentStep());
+        var amounts = lineAmounts(price, quantity, offerRate, discountRate, currentStep());
 
         return {
             lineTotal: amounts.total,
@@ -581,7 +603,7 @@
             taxRate: taxRate,
             tax2Rate: tax2Rate,
             withholdingRate: withholdingShare(row),
-            isEmpty: (quantity === 0 && unitPrice === 0)
+            isEmpty: (quantity === 0 && price === '0')
         };
     }
 
@@ -645,6 +667,10 @@
         var taxes = rateTaxes(figures, currentStep());
 
         lineRows.forEach(function (row, index) {
+            // A price a pick or an emptied row changed has no line under it.
+            if (field(row, 'unit_price')) {
+                window.pgPriceBox.settle(field(row, 'unit_price'));
+            }
             var line = figures[index];
             var lineTaxes = taxes[index];
             var cell = row.querySelector('[data-erp-line-total]');
@@ -807,8 +833,20 @@
         return openList ? Array.prototype.slice.call(openList.menu.querySelectorAll('.menu-item')) : [];
     }
 
+    // A price of whole hundredths, as the unit price box is filled with it.
     function formatPrice(kurus) {
-        return (kurus / 100).toFixed(2);
+        return priceInput((kurus / 100).toFixed(2).replace(/\.?0+$/, ''));
+    }
+
+    // The unit price box beside a price of whole hundredths: its hundredths,
+    // null when it is empty, NaN, which is no other price, for a finer one or
+    // no figure. comparedPrice() gives the finer ones too.
+    function typedHundredths(raw) {
+        var price = typedPrice(raw);
+        if (String(raw).trim() === '') {
+            return null;
+        }
+        return (price === null || (price.split('.')[1] || '').length > 2) ? NaN : priceLineTotal(price, 1);
     }
 
     function trimNumber(value) {
@@ -931,7 +969,17 @@
         }
 
         showThumb(row, product.image_url || '');
+        noteProduct(row, product);
 
+        askReplacement(row, true);
+        updateHint(row);
+        recalc();
+    }
+
+    // What the hint under a line says of its product, and the product itself
+    // for a change of currency (repriceForCurrency()).
+    function noteProduct(row, product) {
+        row.erpProduct = product;
         row.dataset.erpSku = product.sku || '';
         row.dataset.erpStock = (product.stock === null || product.stock === undefined) ? '' : String(product.stock);
         row.dataset.erpDisabled = (product.enabled === false) ? '1' : '0';
@@ -940,10 +988,6 @@
             : '';
         row.dataset.erpAvgCost = (product.cost && product.cost.avg > 0) ? product.cost.avg_text : '';
         row.dataset.erpZoneRate = (product.tax_rate_source === 'zone') ? '1' : '0';
-
-        askReplacement(row, true);
-        updateHint(row);
-        recalc();
     }
 
     // A line made from a purchase order that holds another product than the
@@ -1019,13 +1063,15 @@
             }
             row.dataset.erpTermsDiscount = '';
         }
-        if (terms && terms.price > 0 && unitPrice) {
+        // An own price finer than a hundredth comes as its exact text too.
+        var own = !!(terms && (terms.price_exact || terms.price > 0));
+        if (own && unitPrice) {
             if (parts.price) {
-                unitPrice.value = inBase ? formatPrice(terms.price) : '';
+                unitPrice.value = !inBase ? '' : (terms.price_exact ? priceInput(terms.price_exact) : formatPrice(terms.price));
             }
             termsText = inBase
                 ? fill(texts.accountPrice, formatMoney(product.price, baseCurrency))
-                : fill(texts.accountPriceBase, formatMoney(terms.price, baseCurrency));
+                : fill(texts.accountPriceBase, terms.price_exact ? priceText(terms.price_exact, baseCurrency) : formatMoney(terms.price, baseCurrency));
         } else if (terms && terms.discount_rate > 0 && discount) {
             if (parts.discount) {
                 discount.value = trimNumber(Number(terms.discount_rate).toFixed(3));
@@ -1035,14 +1081,15 @@
         }
         // In another currency the box was left empty: the hint gives the list
         // price to convert from.
-        if (!isPurchase() && !inBase && unitPrice && !(terms && terms.price > 0) && texts.listPriceBase) {
+        if (!isPurchase() && !inBase && unitPrice && !own && texts.listPriceBase) {
             termsText = fill(texts.listPriceBase, formatMoney(product.price, baseCurrency)) + (termsText ? ' \u00b7 ' + termsText : '');
         }
         row.dataset.erpTerms = termsText;
 
         // The store's campaign is a discount on a sale; a purchase bill has
-        // none. The delivery note form has neither box, hence the checks.
-        if (parts.price) {
+        // none. The delivery note form has neither box, hence the checks. A
+        // change of currency writes the price alone.
+        if (parts.price && !parts.priceOnly) {
             var offer = (!isPurchase() && product.offer && !terms) ? product.offer : null;
             if (offerId) {
                 offerId.value = offer ? String(offer.id) : '0';
@@ -1051,6 +1098,8 @@
                 offerRate.value = offer ? trimNumber(Number(offer.rate).toFixed(3)) : '';
             }
             row.dataset.erpOffer = offer ? ('\u2212' + percentText(offer.rate)) : '';
+        }
+        if (parts.price) {
             row.dataset.erpPickPrice = unitPrice ? unitPrice.value.trim() : '';
         }
         if (parts.discount) {
@@ -1059,23 +1108,31 @@
     }
 
     // What a pick writes on a sales line for the account the product was
-    // read with (applyPricing()): the unit price in kurus, null where the box
+    // read with (applyPricing()): the unit price in kurus (the exact text of
+    // a price finer than that), null where the box
     // is left empty (a document in another currency), the discount the
     // account's terms give and the campaign rate, 0 for none.
     function pickFigures(product, inBase) {
         var terms = product.account_terms || null;
-        var own = !!(terms && terms.price > 0);
+        var own = !!(terms && (terms.price_exact || terms.price > 0));
         return {
-            price: inBase ? (own ? terms.price : product.price) : null,
+            price: inBase ? (own ? (terms.price_exact || terms.price) : product.price) : null,
             discount: (!own && terms && terms.discount_rate > 0) ? Number(terms.discount_rate) : 0,
             offer: (!terms && product.offer) ? Number(product.offer.rate) : 0
         };
     }
 
+    // A unit price box as pickFigures() gives a price: kurus, or the exact
+    // text of a price finer than a hundredth.
+    function comparedPrice(raw) {
+        var exact = typedPrice(raw);
+        return (exact && (exact.split('.')[1] || '').length > 2) ? exact : typedHundredths(raw);
+    }
+
     // Which parts of each line a change of account writes again, and the
     // two counts of the note under the lines. A line is {price, discount}
-    // (whether the part still holds what a pick wrote), unitPrice (kurus,
-    // null for an empty box), discountRate, offerRate and figures
+    // (whether the part still holds what a pick wrote), unitPrice (as
+    // pickFigures() gives it, null for an empty box), discountRate, offerRate and figures
     // (pickFigures() for the new account, null for a line without a
     // product). repriced counts the lines whose figures change; differing,
     // among the others, those whose price (not compared in another
@@ -1464,7 +1521,7 @@
                     lines.push({
                         price: row.dataset.erpPickPrice !== undefined && priceText === row.dataset.erpPickPrice,
                         discount: row.dataset.erpPickDiscount !== undefined && discountText === row.dataset.erpPickDiscount,
-                        unitPrice: (priceText === '') ? null : parseKurus(priceText),
+                        unitPrice: comparedPrice(priceText),
                         discountRate: parseDecimal(discountText),
                         offerRate: offerRate ? parseDecimal(offerRate.value) : 0,
                         figures: product ? pickFigures(product, inBase) : null
@@ -1473,6 +1530,10 @@
                 var plan = repricePlan(lines);
                 rows().forEach(function (row, index) {
                     var parts = plan.lines[index];
+                    if (lineRows[index]) {
+                        // A later change of currency prices by these terms.
+                        row.erpProduct = lineRows[index];
+                    }
                     if (lineRows[index] && (parts.price || parts.discount)) {
                         applyPricing(row, lineRows[index], parts);
                         updateHint(row);
@@ -1487,6 +1548,91 @@
     if (accountSelect) {
         accountSelect.addEventListener('change', repriceForAccount);
     }
+
+    /* ----------------------------------------------- currency of the lines */
+
+    // Whether the unit price box holds what a pick wrote and nobody edited.
+    function pickedPriceStands(price, picked) {
+        return picked !== undefined && String(price).trim() === picked;
+    }
+
+    // A price a pick wrote is in the home currency: left standing after the
+    // currency changed, 599.58 liras became 599.58 dollars. It is written
+    // again for the new one, which leaves the box to be typed in another
+    // currency and names the price in the hint. A typed price stays.
+    function repriceForCurrency() {
+        rows().forEach(function (row) {
+            var idInput = row.querySelector('[data-erp-product-id]');
+            var unitPrice = field(row, 'unit_price');
+            var product = row.erpProduct;
+            if (!product || !idInput || !unitPrice || parseInt(idInput.value, 10) !== Number(product.id)
+                || !pickedPriceStands(unitPrice.value, row.dataset.erpPickPrice)) {
+                return;
+            }
+            applyPricing(row, product, { price: true, discount: false, priceOnly: true });
+            updateHint(row);
+        });
+    }
+
+    var currencyFollows = root.getAttribute('data-currency-follows') === '1';
+    var currencyRequest = 0;
+
+    // A new document takes the currency of the account picked, until somebody
+    // picks one by hand or types a price, which is in the currency shown.
+    function followAccountCurrency() {
+        var request = ++currencyRequest;
+        if (!currencyFollows || !fxOn || !currencySelect || !productsUrl) {
+            return;
+        }
+        fetch(productsUrl + '?zone_rate=1' + accountParam(), { credentials: 'same-origin' })
+            .then(function (response) {
+                return response.ok ? response.json() : null;
+            })
+            .then(function (data) {
+                if (request !== currencyRequest || !currencyFollows || !data || !data.currency || data.currency === currencySelect.value) {
+                    return;
+                }
+                var typed = rows().some(function (row) {
+                    var unitPrice = field(row, 'unit_price');
+                    return unitPrice && unitPrice.value.trim() !== '' && !pickedPriceStands(unitPrice.value, row.dataset.erpPickPrice);
+                });
+                var offered = Array.prototype.some.call(currencySelect.options, function (option) {
+                    return option.value === data.currency;
+                });
+                if (typed || !offered) {
+                    return;
+                }
+                currencySelect.value = data.currency;
+                currencyChanged();
+            })
+            .catch(function () {});
+    }
+
+    if (accountSelect) {
+        accountSelect.addEventListener('change', followAccountCurrency);
+    }
+
+    function currencyChanged() {
+        refreshRate();
+        repriceForCurrency();
+        recalc();
+    }
+
+    // Lines the server filled from products are products picked there.
+    rows().forEach(function (row) {
+        var picked = null;
+        try {
+            picked = JSON.parse(row.getAttribute('data-erp-picked') || 'null');
+        } catch (error) {
+            picked = null;
+        }
+        row.removeAttribute('data-erp-picked');
+        if (picked) {
+            noteProduct(row, picked);
+            row.dataset.erpPickPrice = field(row, 'unit_price') ? field(row, 'unit_price').value.trim() : '';
+            updateHint(row);
+        }
+    });
 
     /* ------------------------------------------------------ exchange rate */
 
@@ -1786,8 +1932,8 @@
 
     if (currencySelect) {
         currencySelect.addEventListener('change', function () {
-            refreshRate();
-            recalc();
+            currencyFollows = false;
+            currencyChanged();
         });
     }
 

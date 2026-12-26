@@ -70,9 +70,10 @@ function ws_assist_card_state($job, $items)
  * @param string $state   ws_assist_card_state()
  * @param string $outcome the job's
  * @param array  $counts  ws_assist_counts()
+ * @param bool   $made    the job proposed nothing: what it did is what it made
  * @return array label, tone
  */
-function ws_assist_card_pill($state, $outcome, $counts)
+function ws_assist_card_pill($state, $outcome, $counts, $made = false)
 {
     switch ($state) {
         case 'working':
@@ -92,6 +93,10 @@ function ws_assist_card_pill($state, $outcome, $counts)
 
         case 'unfinished':
             return array('label' => lang('Left unfinished'), 'tone' => 'amber');
+    }
+
+    if (($outcome === 'changed') && $made) {
+        return array('label' => lang('Made'), 'tone' => 'teal');
     }
 
     if ($outcome === 'changed') {
@@ -204,6 +209,9 @@ function ws_assist_card_stop_reason($log, $name = '')
         case 'changes':
             return lang('The job reached its limit of changes.');
 
+        case 'made':
+            return lang('The job reached its limit of made things.');
+
         case 'tokens':
             return lang('The assistant\'s tokens ran out.');
 
@@ -215,6 +223,32 @@ function ws_assist_card_stop_reason($log, $name = '')
     }
 
     return lang('The job ended before its list did.');
+}
+
+/**
+ * Why something the job made was not saved, from its last refused save: the
+ * folder was opened to visitors or closed to the person the flow runs for.
+ * '' when none was refused. Pure but for lang().
+ *
+ * @param array $log ws_assist_log_lines()
+ * @return string
+ */
+function ws_assist_card_unsaved($log)
+{
+    $why = '';
+
+    foreach ((array) $log as $line) {
+        if (((string) ($line['kind'] ?? '') === 'refused') && ((string) ($line['values']['tool'] ?? '') === 'made_folder')) {
+            $why = (string) ($line['values']['why'] ?? 'right');
+        }
+    }
+
+    if ($why === '') {
+        return '';
+    }
+
+    return ($why === 'public') ? lang('What it made was not saved: any visitor may open the folder now.')
+        : lang('What it made was not saved: the person the flow runs for may not add files to the folder.');
 }
 
 /**
@@ -242,7 +276,8 @@ function ws_assist_card_tile($type, $question = false)
  * @param array[] $items   ws_assist_items, in their order
  * @param array[] $changes ws_ai_changes of the job (id, record_type, record_id, status, error)
  * @param array   $entries change id => ws_changes_map() entry for this reader
- * @param array   $reader  sees (record type => bool), may_stop, run_url, actor (name),
+ * @param array   $reader  sees (record type => bool), closed (record type => ids
+ *                         not theirs to open), may_stop, run_url, actor (name),
  *                         stopped_by (name)
  * @param int     $now
  * @return array
@@ -270,7 +305,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         'job_id'    => (int) $job['id'],
         'state'     => $state,
         'title'     => ((string) ($config['box_title'] ?? '') !== '') ? (string) $config['box_title'] : lang('Complete with an assistant'),
-        'pill'      => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts),
+        'pill'      => ws_assist_card_pill($state, (string) ($job['outcome'] ?? ''), $counts, (int) ($job['proposed'] ?? 1) === 0),
         'progress'  => null,
         'line'      => '',
         'rows'      => array(),
@@ -286,7 +321,9 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     foreach ($items as $item) {
         $status = (string) $item['status'];
         $type = (string) $item['record_type'];
-        $title = !empty($sees[$type]) ? (string) $item['title'] : lang('A record');
+        // A record of a kind the reader sees, and one they could open.
+        $seen = ws_assist_record_open($reader, $type, (int) $item['record_id']);
+        $title = $seen ? (string) $item['title'] : lang('A record');
         $done += in_array($status, array('queued', 'running'), true) ? 0 : 1;
 
         if ($status === 'running') {
@@ -301,14 +338,14 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
         // A question answered on the card (assist_answers.php): "Answer:
         // <choice>" and what came of it.
-        $answer = !empty($sees[$type]) ? (string) ($item['answer'] ?? '') : '';
+        $answer = $seen ? (string) ($item['answer'] ?? '') : '';
         $said = ($answer !== '') ? lang(array('string' => 'Answer: {var:1}', 'vars' => $answer)) : '';
 
-        if (($said !== '') && empty($by_record[$type . ':' . (int) $item['record_id']]) && ($status !== 'question')) {
+        if (((string) ($item['answer'] ?? '') !== '') && empty($by_record[$type . ':' . (int) $item['record_id']]) && ($status !== 'question')) {
             $card['rows'][] = array(
                 'kind'    => 'item',
                 'title'   => $title,
-                'line'    => $said . (((string) ($item['note'] ?? '') !== '') ? ' · ' . (string) $item['note'] : ''),
+                'line'    => $said . (($seen && ((string) ($item['note'] ?? '') !== '')) ? ' · ' . (string) $item['note'] : ''),
                 'tile'    => ws_assist_card_tile($type, true),
                 'pill'    => ($status === 'answered') ? array('label' => lang('Answered'), 'tone' => 'violet') : (($status === 'failed') ? array('label' => lang('Failed'), 'tone' => 'rose') : null),
                 'change'  => 0,
@@ -329,7 +366,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
                 $entry['edited'] = true;
             }
 
-            $row = ws_assist_card_change_row($state, $title, $type, $change, $entry, !empty($sees[$type]));
+            $row = ws_assist_card_change_row($state, $title, $type, $change, $entry, $seen);
 
             // "Winter care · EN, DE", "Translation written".
             if (isset(ws_assist_tr_kinds()[(string) $change['record_type']])) {
@@ -339,6 +376,10 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
                     $row['line'] = lang('Translation written') . (($approved !== '') ? ' · ' . $approved : '');
                 }
             }
+
+            // What is said beside the row of a record the reader could not
+            // open stays off it (assist_second.php, assist_record_new.php).
+            $row['closed'] = !$seen;
 
             if ($said !== '') {
                 $row['tile'] = ws_assist_card_tile($type, true);
@@ -362,9 +403,11 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
                 // Answered by a choice, a typed answer or "Leave it" by the
                 // box's deciders (assist_answers.php).
                 'may_answer' => !empty($reader['answers'][(int) ($item['id'] ?? 0)]),
+                // Of a record the reader does not open, only "Leave it".
+                'closed'     => !$seen,
                 'title'      => $title,
-                'text'    => !empty($sees[$type]) ? (string) ($question['text'] ?? '') : '',
-                'choices' => !empty($sees[$type]) ? array_values((array) ($question['choices'] ?? array())) : array(),
+                'text'    => $seen ? (string) ($question['text'] ?? '') : '',
+                'choices' => $seen ? array_values((array) ($question['choices'] ?? array())) : array(),
             );
             continue;
         }
@@ -372,7 +415,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $card['rows'][] = array(
             'kind'   => 'item',
             'title'  => $title,
-            'line'   => !empty($sees[$type]) ? (($status === 'question') ? (string) ($question['text'] ?? '') : (string) ($item['note'] ?? '')) : '',
+            'line'   => $seen ? (($status === 'question') ? (string) ($question['text'] ?? '') : (string) ($item['note'] ?? '')) : '',
             'tile'   => ws_assist_card_tile($type, $status === 'question'),
             'pill'   => ($status === 'question') ? array('label' => lang('Question'), 'tone' => 'violet')
                 : (($status === 'failed') ? array('label' => lang('Failed'), 'tone' => 'rose') : array('label' => ws_assist_state_label($status), 'tone' => 'gray')),
@@ -396,8 +439,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         if ($list && ($total > 0)) {
             $card['progress'] = array('done' => $done, 'total' => $total, 'percent' => (int) floor($done * 100 / $total));
             $card['line'] = ($reading !== '')
-                ? lang(array('string' => '{var:1} / {var:2} records · reading {var:3}', 'vars' => array($done, $total, $reading)))
-                : lang(array('string' => '{var:1} / {var:2} records', 'vars' => array($done, $total)));
+                ? lang(array('string' => '{var:1} / {var:2} record{suffix:2} · reading {var:3}', 'vars' => array($done, $total, $reading), 'suffix' => array('', ((int) $total === 1) ? '' : 's')))
+                : lang(array('string' => '{var:1} / {var:2} record{suffix:2}', 'vars' => array($done, $total), 'suffix' => array('', ((int) $total === 1) ? '' : 's')));
         } else {
             $card['line'] = ($reading !== '') ? lang(array('string' => 'Reading {var:1}', 'vars' => $reading)) : lang('The assistant is at work on the job.');
         }
@@ -415,9 +458,13 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         return $card;
     }
 
+    // A made file that could not be saved is told before anything else.
+    $unsaved = ws_assist_card_unsaved(ws_assist_log_lines((string) ($job['log'] ?? '')));
+
     if ($state === 'waiting') {
-        $card['line'] = lang(array('string' => 'Looked at {var:1} records: {var:2} changes wait for a yes, {var:3} are up to date.',
-            'vars' => array((int) $counts['looked'] + $skipped, (int) $counts['pending'], $current + $skipped)));
+        $card['line'] = lang(array('string' => 'Looked at {var:1} record{suffix:1}: {var:2} waiting for a yes, {var:3} up to date.',
+            'vars' => array((int) $counts['looked'] + $skipped, (int) $counts['pending'], $current + $skipped),
+            'suffix' => (((int) $counts['looked'] + $skipped) === 1) ? '' : 's'));
 
         // A job stopped before its list ended says so while its proposals
         // still wait, not only once it ends.
@@ -426,6 +473,8 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         if (in_array('stopped', array_column($log, 'kind'), true)) {
             $card['line'] = ws_assist_card_stop_reason($log, (string) ($reader['stopped_by'] ?? '')) . ' ' . $card['line'];
         }
+
+        $card['line'] = trim($unsaved . ' ' . $card['line']);
         $approve = 0;
         $dismiss = 0;
 
@@ -453,8 +502,9 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     }
 
     if ($state === 'empty') {
-        $summary = $list ? '' : ws_assist_two_sentences((string) ($job['summary'] ?? ''));
-        $card['line'] = ($summary !== '') ? $summary : lang('There was nothing to look at in this run.');
+        $summary = ($list || !ws_assist_records_open($reader, $items)) ? '' : ws_assist_two_sentences((string) ($job['summary'] ?? ''));
+        $card['line'] = ($summary !== '') ? $summary : (($unsaved !== '') ? '' : lang('There was nothing to look at in this run.'));
+        $card['line'] = trim($unsaved . ' ' . $card['line']);
         $card['foot']['run_url'] = (string) ($reader['run_url'] ?? '');
 
         return $card;
@@ -464,9 +514,11 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $card['line'] = ((string) ($job['error'] ?? '') !== '') ? (string) $job['error'] : lang('The assistant could not do the job.');
     } elseif ($state === 'unfinished') {
         $card['line'] = ws_assist_card_stop_reason(ws_assist_log_lines((string) ($job['log'] ?? '')), (string) ($reader['stopped_by'] ?? ''));
-    } elseif (!$list) {
+    } elseif (!$list && ws_assist_records_open($reader, $items)) {
         $card['line'] = ws_assist_two_sentences((string) ($job['summary'] ?? ''));
     }
+
+    $card['line'] = trim($unsaved . ' ' . $card['line']);
 
     // The foot line: what was looked at, the tokens, the time it took and
     // what waits for the next run; a zero is left out.
@@ -528,7 +580,7 @@ function ws_assist_undo_run_count($changes, $entries)
  * @param string     $type
  * @param array      $change ws_ai_changes (id, status, error)
  * @param array|null $entry  its ws_changes_map() entry for the reader
- * @param bool       $sees   the reader sees records of the kind
+ * @param bool       $sees   the reader opens the record: its words are told
  * @return array
  */
 function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees)
@@ -563,6 +615,9 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
             $row['buttons'][] = 'dismiss';
         }
 
+        // What the person sets as they approve it (change_choices.php).
+        $row['choices_html'] = $sees ? (string) ($entry['choices_html'] ?? '') : '';
+
         // Whoever may decide nothing sees the row's state.
         if (count($row['buttons']) === 1) {
             $row['pill'] = array('label' => lang('Proposal'), 'tone' => 'amber');
@@ -590,6 +645,8 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
         } else {
             $row['line'] = lang(array('string' => 'Applied · approved by {var:1}', 'vars' => $by));
         }
+
+        $row['line'] = implode(' · ', array_merge(($row['line'] !== '') ? array($row['line']) : array(), $sees ? (array) ($entry['chosen'] ?? array()) : array()));
     } elseif ($status === 'undone') {
         $row['pill'] = array('label' => lang('Undone'), 'tone' => 'gray');
 
@@ -599,13 +656,13 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
     } elseif ($status === 'dismissed') {
         $row['pill'] = array('label' => lang('Dismissed'), 'tone' => 'rose');
 
-        if ((string) ($change['error'] ?? '') !== '') {
+        if ($sees && ((string) ($change['error'] ?? '') !== '')) {
             $row['line'] = (string) $change['error'];
         }
     } else {
         // Stale or failed: the record changed meanwhile, or the write failed.
         $row['pill'] = array('label' => lang('Not applied'), 'tone' => 'rose');
-        $row['line'] = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : $row['line'];
+        $row['line'] = ($sees && ((string) ($change['error'] ?? '') !== '')) ? (string) $change['error'] : $row['line'];
     }
 
     return $row;
@@ -636,6 +693,11 @@ function ws_assist_card_html($card)
 
     if ((string) $card['line'] !== '') {
         $html .= '<p class="pg-text-2 ws-assist-line">' . h($card['line']) . '</p>';
+    }
+
+    // The pictures and designs it made (assist_making.php).
+    if (!empty($card['made'])) {
+        $html .= ws_assist_made_html($card['made'], (string) ($card['base'] ?? ''));
     }
 
     if (!empty($card['rows'])) {
@@ -709,7 +771,8 @@ function ws_assist_card_html($card)
 
 /**
  * The answers a decider gives a question on the card: a button for each
- * choice, "Leave it", and a typed answer. Pure but for lang().
+ * choice, "Leave it", and a typed answer; "Leave it" alone where the record
+ * is closed to them. Pure but for lang().
  *
  * @param array $question ws_assist_card_data()'s questions entry
  * @return string
@@ -724,8 +787,13 @@ function ws_assist_card_answer_html($question)
     }
 
     $label = lang('Write an answer');
+    $html .= '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-assist="leave" data-item="' . $item . '">' . h(lang('Leave it')) . '</button></div>';
 
-    return $html . '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-ws-assist="leave" data-item="' . $item . '">' . h(lang('Leave it')) . '</button></div>'
+    if (!empty($question['closed'])) {
+        return $html;
+    }
+
+    return $html
         . '<div class="ws-assist-answer-row"><input type="text" class="pg-input pg-input-sm ws-assist-answer-input" maxlength="500" data-ws-assist-input="' . $item . '" placeholder="' . h($label) . '" aria-label="' . h($label) . '">'
         . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-assist="answer-text" data-item="' . $item . '">' . h(lang('Send')) . '</button></div>';
 }
@@ -764,7 +832,7 @@ function ws_assist_card_row_html($row, $pill)
     return '<div class="pg-card-inner-row ws-assist-row" role="listitem">'
         . '<span class="pg-icon-tile pg-tone-' . h($row['tile']['tone']) . '" aria-hidden="true"><i class="bi ' . h($row['tile']['icon']) . '"></i></span>'
         . '<div class="ws-assist-row-text"><strong class="ws-assist-row-title" title="' . h($row['title']) . '">' . h($row['title']) . '</strong>'
-        . (((string) $row['line'] !== '') ? '<span class="pg-text-meta ws-assist-row-line">' . h($row['line']) . '</span>' : '') . '</div>'
+        . (((string) $row['line'] !== '') ? '<span class="pg-text-meta ws-assist-row-line">' . h($row['line']) . '</span>' : '') . ($row['choices_html'] ?? '') . '</div>'
         . (($side !== '') ? '<div class="ws-assist-row-side">' . $side . '</div>' : '')
         . '</div>';
 }
@@ -799,7 +867,11 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     $items = array();
     $proposed = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_assist_items WHERE job_id IN (" . implode(',', $job_ids) . ") ORDER BY job_id, position, id") as $item) {
+    // The records are named as the reader may read them now, those of every
+    // card of the page together.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+
+    foreach (ws_assist_api_items_as_read($viewer, (array) db_items("SELECT * FROM ws_assist_items WHERE job_id IN (" . implode(',', $job_ids) . ") ORDER BY job_id, position, id")) as $item) {
         $items[(int) $item['job_id']][] = $item;
     }
 
@@ -819,6 +891,18 @@ function ws_assist_cards_map($viewer, $ids, $changes)
 
     $now = time();
     $out = array();
+    $made = array();
+
+    // The files every card's job made, by the reader's right on each
+    // (assist_making.php).
+    foreach ($jobs as $job) {
+        if (strpos((string) $job['config'], '"made":[{') !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+            $made[(int) $job['id']] = json_decode((string) $job['config'], true);
+        }
+    }
+
+    $made = $made ? ws_assist_made_rows($viewer, $made) : array();
 
     foreach ($jobs as $job) {
         $message_id = (int) $job['message_id'];
@@ -832,6 +916,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $entries = ws_assist_decide_entries($viewer, $job, $entries);
         $reader = ws_assist_card_reader($viewer, $job);
         $reader['sees'] = $sees;
+        $reader['closed'] = ws_assist_card_closed($viewer, $job, $items[(int) $job['id']] ?? array());
         $reader['answers'] = array();
 
         // Who answers each open question (assist_answers.php).
@@ -850,6 +935,12 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $card['rule'] = ws_assist_notes_card_rule($viewer, $job, $card['state']);
         $config = json_decode((string) $job['config'], true);
 
+        // A working card that shows no progress keeps to its line and Stop.
+        if (isset($made[(int) $job['id']]) && (($card['state'] !== 'working') || ws_assist_job_settings($job)['live'])) {
+            $card['made'] = $made[(int) $job['id']];
+            $card['base'] = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
+        }
+
         $out[$message_id] = array(
             'job_id'  => (int) $job['id'],
             'state'   => $card['state'],
@@ -861,6 +952,74 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     }
 
     return $out;
+}
+
+/**
+ * Whether a job tells its reader the name and the words of a record: they
+ * hold the kind's right and open the record. Pure.
+ *
+ * @param array  $reader sees (record type => bool), closed (record type => ids)
+ * @param string $type
+ * @param int    $id
+ * @return bool
+ */
+function ws_assist_record_open($reader, $type, $id)
+{
+    return !empty($reader['sees'][(string) $type]) && !in_array((int) $id, (array) ($reader['closed'][(string) $type] ?? array()), true);
+}
+
+/**
+ * Whether a job's reader opens every record it worked on: what the assistant
+ * wrote of the job as a whole may speak of any of them. Pure.
+ *
+ * @param array   $reader
+ * @param array[] $rows   rows with record_type and record_id
+ * @return bool
+ */
+function ws_assist_records_open($reader, $rows)
+{
+    foreach ((array) $rows as $row) {
+        if (!ws_assist_record_open($reader, (string) $row['record_type'], (int) $row['record_id'])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * The records of a job whose words a reader is not told now: the card, the
+ * run view, a trial and the API's answer leave out what was asked, answered
+ * and noted of them, by the rule their titles follow (assist_names.php). For
+ * the person the job runs for and the managers too; anybody else also needs
+ * what the record's own card asks (ws_change_closed()).
+ *
+ * @param array   $viewer
+ * @param array   $job
+ * @param array[] $items ws_assist_items of the job
+ * @return array record type => ids
+ */
+function ws_assist_card_closed($viewer, $job, $items)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+    $closed = ws_assist_records_closed($viewer, $items);
+
+    if (((int) $job['actor_id'] === (int) $viewer['id']) || ((int) ($viewer['role'] ?? 9) < 3)) {
+        return $closed;
+    }
+
+    ws_change_open_load();
+    $ids = array();
+
+    foreach ($items as $item) {
+        $ids[(string) $item['record_type']][] = (int) $item['record_id'];
+    }
+
+    foreach ($ids as $type => $of_type) {
+        $closed[$type] = array_values(array_unique(array_merge($closed[$type] ?? array(), ws_change_closed($viewer, $type, $of_type))));
+    }
+
+    return $closed;
 }
 
 /**
@@ -913,7 +1072,7 @@ function ws_assist_card_post($job, $channel, $config)
     }
 
     $name = trim((string) ($config['flow_name'] ?? ''));
-    $sent = ws_message_send($writer['writer'], $channel, ($name !== '') ? $name : lang('Complete with an assistant'), array('app_id' => (int) $writer['app_id']));
+    $sent = ws_message_send($writer['writer'], $channel, ($name !== '') ? $name : lang('Complete with an assistant'), array('app_id' => (int) $writer['app_id'], 'flow_id' => (int) ($job['flow_id'] ?? 0)));
 
     if (!$sent['ok']) {
         return 0;
@@ -1274,13 +1433,13 @@ function ws_assist_card_js_strings()
     return array(
         'assist_edited'      => lang('The proposal was changed. It still waits for a decision.'),
         'assist_apply_all'   => lang('Approve all'),
-        'assist_apply_ask'   => ws_js_template('Apply the {var:1} changes you may decide?', 1),
+        'assist_apply_ask'   => ws_js_template('Apply the {var:1} change{suffix:1} you may decide?', 1),
         'assist_stop_ask'    => lang('Stop the job? What is done stays; the records left wait for the next run.'),
         'assist_stop'        => lang('Stop'),
         'assist_stopped'     => lang('The job stops once the record in hand is done.'),
         'assist_gone'        => lang('This change is no longer on the card.'),
         'assist_undo_run'    => lang('Undo this run'),
-        'assist_undo_ask'    => ws_js_template('Undo the {var:1} changes this run applied? A record changed since stays as it is.', 1),
+        'assist_undo_ask'    => ws_js_template('Undo the {var:1} change{suffix:1} this run applied? A record changed since stays as it is.', 1),
         'assist_undone'      => lang('The change was undone.'),
         'assist_answered'    => lang('The answer went to the assistant.'),
     );

@@ -15,7 +15,7 @@ module: order_completion
 ## What read clean?
 - The lock (`pg_order_complete_query()`, `mysqli_affected_rows() < 1` → null), the order number under `LOCK TABLES` (a failed query ends the request, the connection drops the lock), every stage after the lock only, the second submit's path in `submit_order.php`.
 - From the payment message: the kept values, the amount and installment check, the subtotal check of the lines, the shipping compare-and-set, auto-registration, legal documents, the ERP invoice only after a completion.
-- Lines: the fresh stock read, `$stock_left`, the unsigned stop at 0, the out-of-stock flag once, bundles, the hold freed per line, spots under the date's lock; a deleted product (NULL columns) passes every stage without a notice.
+- Lines: the fresh stock read, the unsigned stop at 0, the out-of-stock flag once, bundles, the hold freed per line, spots under the date's lock; a deleted product (NULL columns) passes every stage without a notice.
 - Gift card redemption's compare-and-set, key code, commission rows, private access, contact groups, abandoned campaigns, ship dates and address book.
 
 ## What was left?

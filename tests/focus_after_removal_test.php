@@ -55,12 +55,13 @@ function test_focus_after_removal_contact_photo()
 function test_focus_after_removal_api_sheet()
 {
 	$php = focus_after_removal_source('api_settings.php');
+	$js = focus_after_removal_source('assets/js/api_app_new.js');
 
-	// Step 3 is the New application drawer, modal by itself; closing it
+	// Step 3 stands in New application's window, modal by itself; closing it
 	// takes the values out and focuses New application.
-	pg_assert_contains('var focus = (number === 3) ? document.querySelector("#n_step_3 button, #n_done")', $php, 'step 3 takes focus');
-	pg_assert_contains('if (document.getElementById("n_step_3") && !doneAck.checked) { e.preventDefault(); }', $php, 'a shown secret keeps the sheet open until it is copied');
-	pg_assert_contains('var newButton = document.querySelector("[data-bs-target=\\"#api_new\\"]");', $php, 'Close focuses New application');
+	pg_assert_contains("if (step === 3) { return byId('nc_token_copy') ||", $js, 'step 3 takes focus on the token\'s Copy');
+	pg_assert_contains("e.preventDefault();\n\t\t\t\tsayWhy();", $js, 'a shown token keeps the window open until it is copied, and says why');
+	pg_assert_contains("doc.querySelector('[data-bs-target=\"#api_new\"]')", $js, 'Close focuses New application');
 	pg_assert_contains('document.querySelector("#d_delete_confirm .pg-button-danger").focus();', $php, 'Delete focuses Yes, delete');
 	pg_assert_contains("ask.classList.remove(\"d-none\");\n\t\task.focus();", $php, 'Cancel focuses Delete this application');
 }

@@ -24,6 +24,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_task_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The part of a function's switch that handles one kind.
@@ -190,7 +191,7 @@ function test_ws_ai_tk_words()
 	pg_assert_same(array('text'), ws_change_decision_left_out('task_note_edit'));
 	pg_assert_same(array('note'), ws_change_decision_left_out('task_time'));
 	pg_assert_same('<#task:4>', ws_change_decision_name(array('label' => 'Deleted task', 'tag' => '', 'done_tag' => 'task'), 'task_restore', '', 4), 'a task brought back has its tag again');
-	pg_assert_true(ws_ai_tk_sees(array('id' => 5), 'task_note_edit', array('record_id' => 3, 'requested_by' => 5)), 'the person who asked');
+	pg_assert_true(ws_ai_tk_sees(array('id' => 5, 'role' => 3), 'task_time', array('record_id' => 0, 'requested_by' => 5)), 'the person who asked for a new one');
 }
 
 // What a read gave is known to propose_change, and nothing else.

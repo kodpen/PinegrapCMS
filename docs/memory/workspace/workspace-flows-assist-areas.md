@@ -7,11 +7,11 @@ description: The Permissions tab of the assistant box: areas and levels, presets
 - `includes/workspace/assist_areas.php` (prefix `ws_assist_`), tests `tests/workspace_assist_areas_test.php`. The tab: `assets/js/workspace_flow_assist_perm.js` (`window.PGWsFlowAssistPerm`, in `workspace_flow.min.js` after `workspace_flow.js`); CSS in `backend_ws_assist.src.css`. Gate use: `workspace-flows-assist-jobs.md`.
 
 ## Which areas, which levels?
-- `ws_assist_area_rows()`: twelve areas in the tab's order, each with kinds of `ws_change_types()` and the actions a job may propose, `ready`, `narrow` (`forms`, `folder`, `languages`, '').
+- `ws_assist_area_rows()`: thirteen areas in the tab's order, each with kinds of `ws_change_types()` and the actions a job may propose, `ready`, `narrow` (`forms`, `folder`, `languages`, '').
 - Ready: `page_info`, `records` (+ `record_new`), `files`, `products` (+ `product_new`; variant_set read only), `workspace` (task, notes, calendar_event). New records and products: `workspace-flows-assist-record-new.md`.
-- Also ready: `translations` (`workspace-flows-assist-translations.md`), `page_text` and `review_dates` (`workspace-flows-assist-page-text.md`), `comments` and `redirects` (`workspace-flows-assist-upkeep.md`), `form_new` (`workspace-flows-assist-form-new.md`), `page_new` (`workspace-flows-assist-page-new.md`).
+- Also: `makes` (`-made.md`), `translations` (`workspace-flows-assist-translations.md`), `page_text` and `review_dates` (`workspace-flows-assist-page-text.md`), `comments` and `redirects` (`workspace-flows-assist-upkeep.md`), `form_new` (`workspace-flows-assist-form-new.md`), `page_new` (`workspace-flows-assist-page-new.md`).
 - A deletion only with the box's `tier3` on, where the catalogue has one.
-- Levels `off`, `read`, `propose`, `apply`; the tab offers all four, Off, Reads, Proposes, Applies (`ws_assist_levels_offered()`). Applying and tier 3: `workspace-flows-assist-applies.md`.
+- Levels `off`, `read`, `propose`, `apply`; the tab offers all four (`makes`: Off, Makes; `ws_assist_levels_offered()`). Applying and tier 3: `workspace-flows-assist-applies.md`.
 - `ws_assist_area_of($type, $action)`: for `read` the area holding the kind, else the area listing that action; '' for none.
 
 ## What do presets do?
@@ -24,7 +24,7 @@ description: The Permissions tab of the assistant box: areas and levels, presets
 - `never` [{type, id, label}] ≤50, added by searching `ws_ref_search` over page, form, product, file. The site's list (`ws_assist_site_settings()['never']`) shows as chips marked "site", not removable here.
 
 ## In which order does the gate decide?
-- `ws_assist_gate_answer($facts)`, pure, each line only lowers: 1 actor cannot read: off, cannot change: read; 2 in "Do not touch" (site's or box's; a stock change is its product's): read; 3 the kind's area off: off, the action's area level (a kind or action in no ready area: read).
+- `ws_assist_gate_answer($facts)`, pure, each line only lowers: 1 actor cannot read: off, cannot change: read; 2 in "Do not touch" (site's or box's; `workspace-flows-assist-never-owner.md`): read; 3 the kind's area off: off, the action's area level (a kind or action in no ready area: read).
 - Then: 4 outside the narrowing (`ws_assist_scope_reaches()`: a record's form, a page's folder or one below it, every language a translation writes): read; 5 the site's `ceiling`; 6 tier 3: read unless the box's `tier3`, propose unless the site's too; 7 publishing: propose unless the box's `publish`; 8 outside the box's hours: propose (`workspace-flows-assist-limits.md`).
 
 ## What else does it change?

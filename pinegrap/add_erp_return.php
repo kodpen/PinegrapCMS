@@ -126,7 +126,7 @@ if (!$_POST) {
                     . (($returned > 0) ? '<div class="small fg-warning sm:d-none">' . lang('Already Returned') . ': ' . h(erp_quantity_text($returned)) . '</div>' : '') . '</td>
                 <td class="align-middle text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="align-middle text-end text-nowrap d-none sm:d-table-cell ' . (($returned > 0) ? 'fg-warning' : 'fg-secondary') . '">' . h(erp_quantity_text($returned)) . '</td>
-                <td class="align-middle text-end text-nowrap d-none sm:d-table-cell">' . h(erp_money_out_currency((int) $line['unit_price'], (string) $invoice['currency'])) . '</td>
+                <td class="align-middle text-end text-nowrap d-none sm:d-table-cell">' . h(erp_price_out(erp_price_exact($line, 'unit_price'), (string) $invoice['currency'])) . '</td>
                 <td class="align-middle" style="width:7rem;min-width:6rem">'
                     . (($line['remaining_qty'] > 0.00001)
                         ? $liveform->output_field(array(
@@ -317,6 +317,18 @@ if (!$_POST) {
 
     foreach (array_merge(erp_stock_shortage_warnings((int) $result['invoice_id']), erp_stock_fraction_warnings((int) $result['invoice_id'])) as $stock_warning) {
         $liveform_document->add_warning($stock_warning);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+
+    if (($measure_notice = erp_stock_measure_notice((int) $result['invoice_id'])) !== '') {
+        $liveform_document->add_notice($measure_notice);
+    }
+
+    $repeat_warning = erp_invoice_recurring_returned_html(erp_invoice_recurrence_reaching($invoice_id), 'edit_erp_invoice.php?id=');
+
+    if ($repeat_warning !== '') {
+        $liveform_document->add_warning($repeat_warning);
     }
 
     go(PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id']);

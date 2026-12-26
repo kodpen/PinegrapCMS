@@ -18,6 +18,10 @@
 //   order.parcels    the tracking numbers, or one recipient's;
 //   order.steps      the order's steps (created, paid, shipped, delivered,
 //                    cancelled), what the order timeline part draws;
+//   order.offers     the offers applied to the order, as its receipt names
+//                    them;
+//   order.proofs     the proofs of the order's lines, a row a version, what
+//                    the proofs part draws;
 //   order.item_forms       an item's product form blocks (one per quantity
 //                          or one), keyed by ^^__item_id^^;
 //   order.item_form_fields a form block's fields and answers, keyed by
@@ -48,12 +52,17 @@
 //   account.referrals the member's referrals, the referral section's rows
 //                    (widgets_referral.php);
 //   account.volunteering the member's coming volunteer shifts, the
-//                    volunteering section's next shifts (widgets_volunteering.php).
+//                    volunteering section's next shifts (widgets_volunteering.php);
+//   account.volunteer_programmes the member's volunteer programmes, the
+//                    volunteering section's cards, and, keyed by
+//                    ^^__volunteer_id^^, account.volunteer_shifts,
+//   account.volunteer_offers and account.volunteer_documents: a card's
+//                    next shifts, shifts for the member and documents.
 //
 // The order lists read ^^__ship_to_key^^: 0 outside a shipments list (the
 // static value: the whole order), the recipient's id inside one, so an items
-// or parcels list there lists that recipient's. Shipments and steps have
-// rows under 0 only. The item lists read the item they stand in (the item
+// or parcels list there lists that recipient's. Shipments, steps and offers
+// have rows under 0 only. The item lists read the item they stand in (the item
 // loop's row, or an items list's). The account list reads ^^account_id^^.
 //
 // The row tokens carry the names the widgets already fill (an item row the
@@ -111,6 +120,7 @@ function pg_sw_list_order_sources()
                 array('__item_summary', lang('Description summary (one line, plain text)')),
                 array('__item_qty', lang('Quantity')),
                 array('__item_price', lang('Unit price')),
+                array('__item_original_price', lang('Original unit price (when discounted, to be struck through)')),
                 array('__item_total', lang('Row total')),
                 array('__item_image', lang('Image URL')),
                 array('__item_image_alt', lang('Image alt text')),
@@ -146,6 +156,44 @@ function pg_sw_list_order_sources()
                 array('__step_kind', lang('Kind of step (created, paid, shipped, delivered, cancelled)')),
                 array('__step_note', lang('Note (the reason of a cancellation)')),
                 array('__step_is_estimate', lang('Estimated (1 or empty)')),
+            ),
+        ),
+        'order.offers' => array(
+            'family'       => 'order',
+            'key'          => '__ship_to_key',
+            'label'        => lang('Offers applied to the order'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__offer_code', lang('Offer code')),
+                array('__offer_text', lang('Offer text')),
+            ),
+        ),
+        'order.proofs' => array(
+            'family'       => 'order',
+            'key'          => '__ship_to_key',
+            'label'        => lang('Proofs of the order'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__proof_id', lang('Proof version ID')),
+                array('__proof_product', lang('Product name')),
+                array('__proof_version', lang('Number of the version, empty while none was sent')),
+                array('__proof_version_label', lang('Version (Version 2)')),
+                array('__proof_sent', lang('Date sent')),
+                array('__proof_newest', lang('The newest version of its item (1 or empty)')),
+                array('__proof_status', lang('Status code (to_send, sent, changes, approved, replaced)')),
+                array('__proof_status_label', lang('Status')),
+                array('__proof_file_name', lang('File name')),
+                array('__proof_file_url', lang('File address')),
+                array('__proof_file_gone', lang('Text for a file that is no longer there')),
+                array('__proof_note', lang('Note from the shop')),
+                array('__proof_note_html', lang('Note from the shop (HTML)')),
+                array('__proof_answer', lang('Who answered and when')),
+                array('__proof_answer_note', lang('The buyer\'s words')),
+                array('__proof_answer_note_html', lang('The buyer\'s words (HTML)')),
+                array('__proof_page_url', lang('Address of the page that shows and answers the proof')),
+                array('__proof_page_label', lang('Label of the button to that page')),
             ),
         ),
         'order.item_forms' => array(
@@ -245,6 +293,7 @@ function pg_sw_list_order_sources()
                 array('__return_delivery_label', lang('Recipient')),
                 array('__return_delivery_several', lang('The order has several deliveries (1 or empty)')),
                 array('__return_delivery_deadline', lang('Return requests accepted until')),
+                array('__return_delivery_shipping', lang('Who pays for sending the goods back')),
                 array('__return_reason_options_html', lang('Choices of the reason (HTML)')),
                 array('__return_delivery_note', lang('Note entered')),
             ),
@@ -261,8 +310,11 @@ function pg_sw_list_order_sources()
                 array('__return_item_ordered', lang('Ordered')),
                 array('__return_item_left', lang('How many may go back')),
                 array('__return_item_gift_card', lang('Gift card (1 or empty)')),
+                array('__return_item_none', lang('Why nothing may go back')),
                 array('__return_item_qty_label', lang('Label of the quantity box')),
                 array('__return_item_qty', lang('Quantity entered')),
+                array('__return_item_qty_invalid', lang('Error class of the quantity box')),
+                array('__return_item_pieces_html', lang('Pieces to tick, and money back or another size or colour (HTML)')),
             ),
         ),
         'account.orders' => array(
@@ -321,7 +373,7 @@ function pg_sw_list_order_sources()
             ),
         ),
         // The member's subscriptions (pg_subscription_customer_view_rows()),
-        // newest first; the action forms are the section's own, with the
+        // those that can still charge first; the action forms are the section's own, with the
         // form token.
         'account.subscriptions' => array(
             'family'       => 'account',
@@ -340,6 +392,8 @@ function pg_sw_list_order_sources()
                 array('__subscription_price', lang('Price change notice')),
                 array('__subscription_card', lang('Card')),
                 array('__subscription_event', lang('Last event')),
+                array('__subscription_address', lang('Delivery address')),
+                array('__subscription_address_note', lang('Why the delivery address is not the chosen one')),
                 array('__subscription_confirm_url', lang('Payment confirmation URL')),
                 array('__subscription_actions_html', lang('Pause, resume, cancel and card update forms (HTML)')),
                 array('__subscription_has_actions', lang('Offers an action (yes/no)')),
@@ -455,18 +509,78 @@ function pg_sw_list_order_sources()
                 array('__volunteering_tone', lang('State colour (success, warning or info)')),
             ),
         ),
+        // The member's volunteer programmes (pg_sw_list_account_volunteer_rows()),
+        // one card each, and in a card its shifts, offers and documents.
+        'account.volunteer_programmes' => array(
+            'family'       => 'account',
+            'key'          => 'account_id',
+            'label'        => lang('Volunteer programmes of the member'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__volunteer_id', lang('Volunteer ID')),
+                array('__volunteer_programme', lang('Programme')),
+                array('__volunteer_note', lang('Note')),
+                array('__volunteer_has_shifts', lang('Has next shifts (yes/no)')),
+                array('__volunteer_takes_shifts', lang('Takes sign-ups (yes/no)')),
+                array('__volunteer_has_offers', lang('Has shifts for the member (yes/no)')),
+                array('__volunteer_is_active', lang('Active volunteer (yes/no)')),
+                array('__volunteer_hours', lang('Approved hours this year')),
+                array('__volunteer_poster_url', lang('Poster scan page URL')),
+                array('__volunteer_certificate_url', lang('Certificate page URL')),
+                array('__volunteer_hours_form_html', lang('Form for hours outside a shift (HTML)')),
+                array('__volunteer_shows_documents', lang('Shows documents (yes/no)')),
+                array('__volunteer_has_documents', lang('Has documents (yes/no)')),
+                array('__volunteer_takes_documents', lang('Takes a new document (yes/no)')),
+                array('__volunteer_document_form_html', lang('Document upload form (HTML)')),
+                array('__volunteer_has_calls', lang('Has shift calls (yes/no)')),
+                array('__volunteer_calls_form_html', lang('Shift calls form (HTML)')),
+                array('__volunteer_has_moves', lang('Can pause or leave (yes/no)')),
+                array('__volunteer_moves_html', lang('Pause and leave buttons (HTML)')),
+            ),
+        ),
+        'account.volunteer_shifts' => array(
+            'family'       => 'account',
+            'key'          => '__volunteer_id',
+            'label'        => lang('Next shifts of the programme'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__volunteer_shift_when', lang('Date, time and place')),
+                array('__volunteer_shift_role', lang('Role')),
+                array('__volunteer_shift_state_label', lang('Status')),
+                array('__volunteer_shift_tone', lang('State colour (success, warning or info)')),
+                array('__volunteer_shift_note', lang('Note')),
+                array('__volunteer_shift_has_actions', lang('Offers an action (yes/no)')),
+                array('__volunteer_shift_actions_html', lang('Cancel, offer and keep buttons (HTML)')),
+            ),
+        ),
+        'account.volunteer_offers' => array(
+            'family'       => 'account',
+            'key'          => '__volunteer_id',
+            'label'        => lang('Shifts for the member'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__volunteer_offer_when', lang('Date, time and place')),
+                array('__volunteer_offer_note', lang('Note')),
+                array('__volunteer_offer_actions_html', lang('Sign-up buttons (HTML)')),
+            ),
+        ),
+        'account.volunteer_documents' => array(
+            'family'       => 'account',
+            'key'          => '__volunteer_id',
+            'label'        => lang('Documents of the volunteer'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__volunteer_document_kind', lang('Document')),
+                array('__volunteer_document_url', lang('Document URL')),
+                array('__volunteer_document_date', lang('Validity (words)')),
+                array('__volunteer_document_is_expired', lang('Expired (yes/no)')),
+            ),
+        ),
     );
-}
-
-// "zip city state" of an address row, a state named like its city written
-// once, as the order view writes it.
-function _pg_sw_list_order_city_line($zip, $city, $state, $district = '')
-{
-    $state = pg_order_view_same_place($state, $city) ? '' : trim((string)$state);
-    // The district before the city, left out when it repeats the city, as
-    // the panel's order screen prints it.
-    $district = pg_order_view_district($district, $city);
-    return implode(' ', array_filter(array(trim((string)$zip), $district, trim((string)$city), $state)));
 }
 
 // The allow-listed values (pg_sw_entity_fields($entity)) a row of the
@@ -527,6 +641,97 @@ function pg_sw_list_order_entity_tokens($entity)
     return $out;
 }
 
+// The order's shipping method as an order page names it: a pickup with the
+// place the goods wait at, also when that location was turned off since; a
+// delivery by its name alone. $ship_to: a row with shipping_method_id and
+// shipping_method. Plain text.
+function pg_ov_shipping_method_text(array $ship_to)
+{
+    $method = (string)($ship_to['shipping_method'] ?? '');
+    $method_id = (int)($ship_to['shipping_method_id'] ?? 0);
+    if ($method === '' || $method_id <= 0) return $method;
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/stock_pickup.php';
+    $place = pg_stock_pickup_location($method_id, false);
+    return $place ? pg_stock_pickup_describe($method_id, $method, false, false) : $method;
+}
+
+// The total of an order page is what is left to pay after the gift cards,
+// and the designs drew no line that says so: 300.00 and 5.00 of shipping
+// stood over 155.00. A tree that prints a figure beside the total and names
+// the gift cards nowhere gets a line under its last figure, a copy of that
+// figure's line, shown only where a card paid. A tree of another shape is
+// left alone, and the stored tree is not written.
+function pg_ov_add_gift_card_row(&$tree)
+{
+    if (!is_array($tree) || strpos((string)json_encode($tree), 'gift_card_discount') !== false) return;
+    _pg_ov_gift_card_row_into($tree);
+}
+
+// pg_ov_add_gift_card_row() for one node and its children; true once a line
+// was put in.
+function _pg_ov_gift_card_row_into(&$node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return false;
+    $figures = array('__order_subtotal', '__order_discount', '__order_tax', '__order_shipping', '__order_surcharge');
+    $node['children'] = array_values($node['children']);
+    $after = -1;
+    $row = null;
+    foreach ($node['children'] as $i => $child) {
+        $tokens = array_keys(_pg_op_subtree_marks($child)['tokens']);
+        if (count($tokens) !== 1) continue;
+        if ($tokens[0] === '__order_total') {
+            if ($row === null) return false;
+            array_splice($node['children'], $after + 1, 0, array($row));
+            return true;
+        }
+        if (!in_array($tokens[0], $figures, true)) continue;
+        $copy = pg_ov_gift_card_row_from($child);
+        if ($copy !== null) {
+            $row = $copy;
+            $after = $i;
+        }
+    }
+    foreach ($node['children'] as &$child) {
+        if (_pg_ov_gift_card_row_into($child)) return true;
+    }
+    unset($child);
+    return false;
+}
+
+// The gift card line made from a figure's line: its one text becomes the
+// label and its one bound value the amount with a minus. null for a line
+// with more or fewer texts than one label and one value. Pure.
+function pg_ov_gift_card_row_from(array $row)
+{
+    $labels = 0;
+    $values = 0;
+    $walk = function (&$node) use (&$walk, &$labels, &$values) {
+        unset($node['id']);
+        $props = isset($node['props']) && is_array($node['props']) ? $node['props'] : array();
+        if (!empty($props['_bindings']['text'])) {
+            $values++;
+            unset($props['_bindings']['text'], $props['_bindParams'], $props['_bindFormats']);
+            $props['text'] = '-^^__order_gift_card_discount^^';
+            $node['props'] = $props;
+        } elseif (isset($props['text']) && is_scalar($props['text']) && trim((string)$props['text']) !== '') {
+            $labels++;
+            $node['props']['text'] = lang('Gift card');
+        }
+        if (!empty($node['children']) && is_array($node['children'])) {
+            foreach ($node['children'] as &$child) {
+                if (is_array($child)) $walk($child);
+            }
+            unset($child);
+        }
+    };
+    $walk($row);
+    if ($labels !== 1 || $values !== 1) return null;
+    if (!isset($row['props']['_bindings']) || !is_array($row['props']['_bindings'])) $row['props']['_bindings'] = array();
+    $row['props']['_bindings']['eo_visible_if'] = 'has_gift_card_discount';
+    if (isset($row['props']['customName'])) $row['props']['customName'] = lang('Gift card');
+    return $row;
+}
+
 // One recipient's row from its ship_tos row (first_name, last_name,
 // company, phone_number, address_1, address_2, city, state, zip_code,
 // country, arrival_date, shipping_method: the order view's shipping
@@ -539,12 +744,8 @@ function pg_sw_list_order_entity_tokens($entity)
 function pg_sw_list_order_shipment_row($st, $arrival)
 {
     $g = function ($k) use ($st) { return isset($st[$k]) ? (string)$st[$k] : ''; };
-    $name = implode(' ', array_filter(array(trim($g('first_name')), trim($g('last_name')))));
-    $full = implode(', ', array_filter(array(
-        $name, $g('company'), $g('address_1'), $g('address_2'),
-        _pg_sw_list_order_city_line($g('zip_code'), $g('city'), $g('state'), $g('district')),
-        isset($st['country_label']) ? (string)$st['country_label'] : $g('country'),
-    )));
+    $name = pg_person_name($g('first_name'), $g('last_name'), $g('country'));
+    $full = implode(', ', pg_address_lines(array('name' => $name) + $st));
     $date = $g('arrival_date');
     return array(
         '__ship_to_key'           => (string)(isset($st['id']) ? (int)$st['id'] : 0),
@@ -568,20 +769,18 @@ function pg_sw_list_order_shipment_row($st, $arrival)
     ));
 }
 
-// An item's shipping address on one line (__item_ship_to): name, first
-// address line, the city line as the recipient's address writes it, the
-// country. $r: the order view's item query row (st_first_name, st_last_name,
+// An item's shipping address on one line (__item_ship_to), in the order of
+// its country, without the second address line and the company. $r: the order view's item query row (st_first_name, st_last_name,
 // st_address_1, st_city, st_state, st_zip, st_district, st_country and
 // st_country_label, the name the caller gave it). '' without a recipient.
 function pg_sw_list_order_item_ship_to($r)
 {
     $g = function ($k) use ($r) { return isset($r[$k]) ? (string)$r[$k] : ''; };
-    return implode(', ', array_filter(array(
-        trim($g('st_first_name') . ' ' . $g('st_last_name')),
-        trim($g('st_address_1')),
-        _pg_sw_list_order_city_line($g('st_zip'), $g('st_city'), $g('st_state'), $g('st_district')),
-        isset($r['st_country_label']) ? trim((string)$r['st_country_label']) : trim($g('st_country')),
-    ), 'strlen'));
+    return implode(', ', pg_address_lines(array(
+        'first_name' => $g('st_first_name'), 'last_name' => $g('st_last_name'), 'address_1' => $g('st_address_1'),
+        'district' => $g('st_district'), 'city' => $g('st_city'), 'state' => $g('st_state'), 'zip_code' => $g('st_zip'),
+        'country' => $g('st_country'), 'country_label' => $r['st_country_label'] ?? $g('st_country'),
+    )));
 }
 
 // One item's row from the order view's item (its $items entry), raw: the
@@ -603,6 +802,7 @@ function pg_sw_list_order_item_row($item)
         '__item_summary'           => pg_sw_item_summary($g('full_description')),
         '__item_qty'               => (string)(int)$g('qty'),
         '__item_price'             => $g('unit_price'),
+        '__item_original_price'    => $g('original_price'),
         '__item_total'             => $g('line_total'),
         '__item_image'             => $g('image'),
         '__item_image_alt'         => pg_product_store_name($g('short_description'), $g('name')),
@@ -673,13 +873,50 @@ function pg_sw_order_returned_step($name, $date)
     );
 }
 
-// A recipient's ship_tos row whose parcels all come back: without the days
-// it was to arrive, which the order view would name as a delivery to come.
-// Pure.
-function pg_sw_order_returned_recipient($ship_to)
+// The timeline steps of the money that went back, one for each refund kept
+// in order_refunds ($rows: amount_cents, at as a unix time), its amount as
+// the note. A cancellation's refund may leave only its time on the order
+// ($order: refund_status, refunded_at). Of the kind "paid", for the icon a
+// saved timeline has. $date and $money print a time and minor units. Pure.
+function pg_sw_order_refund_steps($rows, array $order, $date, $money)
 {
-    foreach (array('arrival_date', 'delivery_date') as $column) {
-        if (isset($ship_to[$column])) $ship_to[$column] = '';
+    $steps = array();
+    $step = function ($ts, $note) use ($date) {
+        return array('label' => lang('Refunded'), 'ts' => $date((int)$ts), 'kind' => 'paid', 'note' => $note);
+    };
+    foreach ((array)$rows as $row) {
+        if ((int)$row['amount_cents'] > 0) $steps[] = $step($row['at'], $money((int)$row['amount_cents']));
+    }
+    if (!$steps && (string)($order['refund_status'] ?? '') === 'refunded' && (int)($order['refunded_at'] ?? 0) > 0) {
+        $steps[] = $step($order['refunded_at'], '');
+    }
+    return $steps;
+}
+
+// The timeline with its refund steps: before the first day still to come,
+// else at the end. Pure.
+function pg_sw_order_steps_with_refunds(array $events, array $refunds)
+{
+    foreach ($events as $i => $e) {
+        if (!empty($e['estimate']) && empty($e['returned'])) {
+            array_splice($events, $i, 0, $refunds);
+            return $events;
+        }
+    }
+    return array_merge($events, $refunds);
+}
+
+// A recipient's ship_tos row with the days that are true now. While something
+// is on its way or left to ship ($address, as pg_shipment_timeline_steps()
+// takes one) arrival_date stays, "Estimated delivery date"; after that no
+// estimate is left. delivery_date, stored as the checkout's estimate, becomes
+// the day the last parcel arrived, "Delivered date", or ''. Pure.
+function pg_sw_order_recipient_days($ship_to, $address)
+{
+    $progress = pg_shipment_address_progress($address);
+    if (isset($ship_to['arrival_date']) && !$progress['waits']) $ship_to['arrival_date'] = '';
+    if (isset($ship_to['delivery_date'])) {
+        $ship_to['delivery_date'] = (!$progress['waits'] && $progress['last'] > 0) ? date('Y-m-d', $progress['last']) : '';
     }
     return $ship_to;
 }
@@ -718,6 +955,69 @@ function pg_sw_order_item_url($address_name, $enabled, $detail_page_name, $base)
     $detail_page_name = (string)$detail_page_name;
     if ($address_name === '' || !$enabled || $detail_page_name === '') return '';
     return (string)$base . encode_url_path($detail_page_name) . '/' . encode_url_path($address_name);
+}
+
+// The offers applied to a placed order, in the order its receipt names them:
+// the lines' offers recipient by recipient, a recipient's own (free shipping)
+// after its lines, the order's discount offer last; each once. $lines:
+// order_items.offer_id and the recipient's ship_to_offer_id by ship_to_id
+// and id. Pure.
+function pg_sw_list_order_applied_offer_ids($lines, $discount_offer_id)
+{
+    $by_recipient = array();
+    foreach ((array)$lines as $line) {
+        $key = (int)($line['ship_to_id'] ?? 0) . ':' . (int)($line['ship_to_offer_id'] ?? 0);
+        if (!isset($by_recipient[$key])) $by_recipient[$key] = array('lines' => array(), 'own' => (int)($line['ship_to_offer_id'] ?? 0));
+        $by_recipient[$key]['lines'][] = (int)($line['offer_id'] ?? 0);
+    }
+    $ids = array();
+    foreach ($by_recipient as $recipient) {
+        $ids = array_merge($ids, $recipient['lines'], array($recipient['own']));
+    }
+    $ids[] = (int)$discount_offer_id;
+    return array_values(array_unique(array_filter($ids, function ($id) { return $id > 0; })));
+}
+
+// The offers of the placed order $order_id, each array('id', 'code',
+// 'description'), as pg_sw_list_offer_rows() takes them. An offer that ended
+// or was switched off since was applied all the same, so its status is not
+// asked (a cart's reader, pg_sw_list_checkout_applied_offers(), asks); one
+// deleted since has no words left and is not named.
+function pg_sw_list_order_applied_offers($order_id)
+{
+    $order_id = (int)$order_id;
+    if ($order_id <= 0) return array();
+    $lines = db_items(
+        "SELECT order_items.ship_to_id, order_items.offer_id, ship_tos.offer_id AS ship_to_offer_id
+         FROM order_items
+         LEFT JOIN ship_tos ON order_items.ship_to_id = ship_tos.id
+         WHERE order_items.order_id = '" . $order_id . "'
+         ORDER BY order_items.ship_to_id ASC, order_items.id ASC"
+    );
+    $ids = pg_sw_list_order_applied_offer_ids($lines, db_value("SELECT discount_offer_id FROM orders WHERE id = '" . $order_id . "' LIMIT 1"));
+    if (!$ids) return array();
+    $offers = array();
+    foreach ((array)db_items("SELECT id, code, description FROM offers WHERE id IN (" . implode(',', $ids) . ")") as $offer) {
+        $offers[(int)$offer['id']] = $offer;
+    }
+    return array_values(array_filter(array_map(function ($id) use ($offers) { return $offers[$id] ?? null; }, $ids)));
+}
+
+// The unit price an offer lowered on an order's line, minor units of the base
+// currency, null when there is none to strike through: decided as the receipt
+// does (pg_order_line_original(), pg_order_line_was_minor_for()), so an order
+// kept in another currency than the shop's has none. $order: status and
+// order_date; $line: product_id, product_price (products.price), price and
+// discounted_by_offer; $charged: orders.charged_currency, '' the base.
+function pg_sw_order_item_was_minor($order, $line, $charged, $base)
+{
+    $charged = pg_order_currency_code($charged);
+    if ($charged !== '' && $charged !== pg_order_currency_code($base)) return null;
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php';
+    $was = pg_order_line_original($order['status'], (int)$order['order_date'], (int)$line['product_id'],
+        (int)$line['product_price'], (int)$line['price'], (int)$line['discounted_by_offer'] === 1);
+    // A cart's price of today may be the line's own: nothing to strike.
+    return pg_order_line_was_minor_for((int)$was, (int)$line['price'], (int)$was > (int)$line['price'], false);
 }
 
 // The rows of the order lists, as pg_sw_list_publish('order') files them:
@@ -769,13 +1069,14 @@ function pg_sw_list_order_rows($shipments, $items, $parcels, $steps)
 }
 
 // An order history row's total as plain text: in the order's own currency
-// when it is kept in another than the base (charged_currency), else with the
-// base symbol as before. $o['total'] is in major units.
+// when it is kept in another than the base (charged_currency; the old base
+// while a move of the base has not reached the order, pg_order_in_move()),
+// else with the base symbol as before. $o['total'] is in major units.
 function pg_sw_list_account_order_total($o)
 {
     $total = isset($o['total']) ? $o['total'] : 0;
-    $code = pg_order_currency_code(isset($o['charged_currency']) ? $o['charged_currency'] : '');
-    if (($code !== '') && ($code !== pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''))) {
+    $base = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
+    if (pg_order_amount_currency($o, $base) !== pg_order_currency_code($base)) {
         return pg_order_money($o, (int)round((float)$total * 100));
     }
     return html_entity_decode(prepare_amount($total), ENT_QUOTES | ENT_HTML5, 'UTF-8');
@@ -861,6 +1162,8 @@ function pg_sw_list_account_subscription_rows($account_id, $view)
             '__subscription_price'        => (string)$s['price'],
             '__subscription_card'         => (string)$s['card'],
             '__subscription_event'        => (string)$s['event'],
+            '__subscription_address'      => (string)$s['address'],
+            '__subscription_address_note' => (string)$s['address_note'],
             '__subscription_confirm_url'  => (string)$s['confirm_url'],
             '__subscription_actions_html' => (string)$s['actions_html'],
             '__subscription_has_actions'  => ((string)$s['actions_html'] !== '') ? '1' : '',
@@ -920,7 +1223,9 @@ function pg_sw_list_account_credit_rows($account_id, $cards)
 // values of one field joined with ", ", rich text filtered, the rest
 // prepared for HTML; an information field gives its label and text (an
 // empty one nothing). A File Upload answer's row may carry file_html
-// (pg_pfu_order_answer_html()), drawn in place of its text.
+// (pg_pfu_order_answer_html()), drawn in place of its text. A line of more
+// pieces than forms says so in an information field of the last form, as a
+// custom layout does (pg_product_form_reviews_with_pieces_without()).
 function pg_sw_list_order_item_form_rows($item, $fields, $data)
 {
     $out = array('order.item_forms' => array(), 'order.item_form_fields' => array());
@@ -968,6 +1273,8 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
                 : prepare_form_data_for_output($value, $type, true));
             $rows[] = array('__field_label' => $label, '__field_value_html' => (string)$html, '__field_info_html' => '', '__field_is_info' => '');
         }
+        $without = ($q === $count) ? pg_product_form_pieces_without_html($item['form_quantity_type'] ?? '', $item['qty'] ?? 1, $count) : '';
+        if ($without !== '') $rows[] = array('__field_label' => '', '__field_value_html' => '', '__field_info_html' => $without, '__field_is_info' => '1');
         if ($rows) $out['order.item_form_fields'][$key] = $rows;
     }
     return $out;
@@ -979,7 +1286,8 @@ function pg_sw_list_order_item_form_rows($item, $fields, $data)
 // recipient_email_address, message, delivery_date); $amount: one card's
 // amount as the order view prints it; $fmt_date formats a Y-m-d date. One
 // row per card filled in, numbered among the item's quantity (at most
-// 100); a card without a delivery date is delivered at once ("Immediate").
+// 100); a card without a delivery date is delivered at once ("Immediate"),
+// or as its delivery_word (pg_order_gift_card_delivery_word()) says.
 function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
 {
     $id  = isset($item['id']) ? (int)$item['id'] : 0;
@@ -994,6 +1302,7 @@ function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
         if (!isset($by_q[$q])) continue;
         $c    = $by_q[$q];
         $date = isset($c['delivery_date']) ? (string)$c['delivery_date'] : '';
+        $word = (string)($c['delivery_word'] ?? (($date === '' || $date === '0000-00-00') ? lang('Immediate') : ''));
         $rows[] = array(
             '__gift_card_number'       => (string)$q,
             '__gift_card_count'        => (string)$count,
@@ -1001,7 +1310,7 @@ function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
             '__gift_card_email'        => isset($c['recipient_email_address']) ? (string)$c['recipient_email_address'] : '',
             '__gift_card_from_name'    => isset($c['from_name']) ? (string)$c['from_name'] : '',
             '__gift_card_message_html' => nl2br(h(isset($c['message']) ? (string)$c['message'] : '')),
-            '__gift_card_delivery'     => ($date === '' || $date === '0000-00-00') ? lang('Immediate') : (string)call_user_func($fmt_date, $date),
+            '__gift_card_delivery'     => $word !== '' ? $word : (string)call_user_func($fmt_date, $date),
         );
     }
     return array('order.item_gift_cards' => $rows ? array($id => $rows) : array());
@@ -1056,6 +1365,7 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
              WHERE order_item_id IN (" . implode(',', array_keys($card_items)) . ")
              ORDER BY quantity_number ASC"
         ) as $c) {
+            $c['delivery_word'] = pg_order_gift_card_delivery_word($c['order_item_id'], $c['delivery_date']);
             $gift_cards[(int)$c['order_item_id']][] = $c;
         }
     }
@@ -1097,10 +1407,18 @@ function pg_sw_list_order_item_parts_rows(&$items, $fields, $data, $gift_cards, 
     return $out;
 }
 
+// Why nothing of a delivery line may go back, where the design's own words
+// (a gift card, already in a return) do not say it; else ''.
+function pg_sw_order_return_item_none($line)
+{
+    $text = ((int)$line['returnable'] > 0 || !empty($line['gift_card'])) ? '' : pg_return_none_text($line);
+    return ($text === lang('Already in a return')) ? '' : $text;
+}
+
 // The rows of the return form lists: array('order.return_deliveries' =>
 // array(0 => rows), 'order.return_delivery_lines' => array(delivery id =>
 // rows)). $deliveries: pg_return_customer_view()'s deliveries (ship_to_id,
-// label, deadline, lines: id, name, quantity, returnable, gift_card); a
+// label, deadline, shipping, lines: id, name, quantity, returnable, gift_card); a
 // gift card line is marked, as it is never returnable; a delivery with
 // nothing left to give back gets no form, as pg_return_form_html() skips
 // it. $sent: what a refused request sent (pg_return_form_sent()): the
@@ -1109,11 +1427,14 @@ function pg_sw_list_order_item_parts_rows(&$items, $fields, $data, $gift_cards, 
 // Raw words: the pass escapes them once, the reasons are markup.
 function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
     $out = array('order.return_deliveries' => array(), 'order.return_delivery_lines' => array());
+    $rule = true;
     $deliveries = is_array($deliveries) ? $deliveries : array();
     $sent_id = (is_array($sent) && isset($sent['ship_to_id'])) ? (int)$sent['ship_to_id'] : 0;
     $reasons = pg_return_reasons();
     $several = (count($deliveries) > 1);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_sent.php');
     foreach ($deliveries as $delivery) {
         if (!is_array($delivery)) continue;
         $id = (int)$delivery['ship_to_id'];
@@ -1126,17 +1447,27 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
         $lines = array();
         $any = false;
         foreach ((array)$delivery['lines'] as $line) {
+            $wish = pg_return_exchange_form_html($line, $mine ? ($sent['exchange'][(int)$line['id']] ?? 0) : 0, false, $rule);
+            $rule = $rule && ($wish === '');
             $left = max(0, (int)$line['returnable']);
             if ($left > 0) $any = true;
+            $box = pg_return_quantity_box(($mine && isset($sent['qty'][(int)$line['id']])) ? (string)$sent['qty'][(int)$line['id']] : null, $left);
             $lines[] = array(
                 '__return_item_id'        => (string)(int)$line['id'],
                 '__return_item_name'      => (string)$line['name'],
                 '__return_item_ordered'   => (string)(int)$line['quantity'],
                 '__return_item_left'      => (string)$left,
                 '__return_item_gift_card' => !empty($line['gift_card']) ? '1' : '',
+                '__return_item_none'      => pg_sw_order_return_item_none($line),
                 '__return_item_qty_label' => lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string)$line['name']))),
-                '__return_item_qty'       => ($mine && isset($sent['qty'][(int)$line['id']])) ? (string)$sent['qty'][(int)$line['id']] : '0',
+                '__return_item_qty'       => $box['value'],
+                '__return_item_qty_invalid' => $box['invalid'] ? 'is-invalid' : '',
+                // The system's own ticks (pg_sw_order_return_pieces_wire()),
+                // after how many were sent.
+                '__return_item_pieces_html' => pg_return_sent_html($line, 'small text-muted') . pg_return_pieces_form_html($line, $mine ? ($sent['pieces'][(int)$line['id']] ?? array()) : array()),
             );
+            // Money back or another variant stands under the ticks.
+            $lines[count($lines) - 1]['__return_item_pieces_html'] .= $wish;
         }
         if (!$any) continue;
         $label = isset($delivery['label']) ? (string)$delivery['label'] : '';
@@ -1145,12 +1476,46 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
             '__return_delivery_label'      => $label,
             '__return_delivery_several'    => ($several && $label !== '') ? '1' : '',
             '__return_delivery_deadline'   => isset($delivery['deadline']) ? (string)$delivery['deadline'] : '',
+            '__return_delivery_shipping'   => isset($delivery['shipping']) ? (string)$delivery['shipping'] : '',
             '__return_reason_options_html' => $options,
             '__return_delivery_note'       => $mine ? (string)$sent['note'] : '',
         );
         $out['order.return_delivery_lines'][$id] = $lines;
     }
     return $out;
+}
+
+// The rows of the proofs list: array('order.proofs' => array(0 => rows)).
+// $proofs: pg_order_proof_buyer_rows(), whose words the classic order view
+// writes too, raw: the pass escapes them once; the notes keep their line
+// breaks in the two HTML values.
+function pg_sw_list_order_proof_rows($proofs)
+{
+    $rows = array();
+    foreach ((array)$proofs as $proof) {
+        $sent = ((int)$proof['version'] > 0);
+        $rows[] = array(
+            '__proof_id'               => $sent ? (string)(int)$proof['proof_id'] : '',
+            '__proof_product'          => (string)$proof['product'],
+            '__proof_version'          => $sent ? (string)(int)$proof['version'] : '',
+            '__proof_version_label'    => $sent ? lang(array('string' => 'Version {var:1}', 'vars' => array((int)$proof['version']))) : '',
+            '__proof_sent'             => (string)$proof['sent'],
+            '__proof_newest'           => !empty($proof['newest']) ? '1' : '',
+            '__proof_status'           => (string)$proof['state'],
+            '__proof_status_label'     => (string)$proof['label'],
+            '__proof_file_name'        => (string)$proof['file_name'],
+            '__proof_file_url'         => (string)$proof['file_url'],
+            '__proof_file_gone'        => ($sent && (string)$proof['file_name'] === '') ? pg_order_proof_file_gone_text() : '',
+            '__proof_note'             => (string)$proof['note'],
+            '__proof_note_html'        => nl2br(h((string)$proof['note'])),
+            '__proof_answer'           => (string)$proof['answer'],
+            '__proof_answer_note'      => (string)$proof['answer_note'],
+            '__proof_answer_note_html' => nl2br(h((string)$proof['answer_note'])),
+            '__proof_page_url'         => (string)$proof['page_url'],
+            '__proof_page_label'       => ((string)$proof['page_url'] !== '') ? pg_order_proof_open_label((string)$proof['state']) : '',
+        );
+    }
+    return array('order.proofs' => array(0 => $rows));
 }
 
 // The rows of the returns lists: array('order.returns' => array(0 =>
@@ -1167,7 +1532,10 @@ function pg_sw_list_order_return_rows($returns, $form)
         $id = (int)$return['id'];
         $lines = array();
         foreach ((array)$return['lines'] as $line) {
-            $lines[] = array('__return_line_name' => (string)$line['name'], '__return_line_qty' => (string)(int)$line['quantity']);
+            // The pieces that come back stand beside the name: every layout
+            // prints it.
+            $told = pg_return_pieces_told($line);
+            $lines[] = array('__return_line_name' => (string)$line['name'] . ($told ? ' (' . implode('; ', $told) . ')' : ''), '__return_line_qty' => (string)(int)$line['quantity']);
         }
         if ($lines) $out['order.return_lines'][$id] = $lines;
         $how = ((string)$return['status'] === 'approved') ? pg_return_how($return) : array('text' => '');

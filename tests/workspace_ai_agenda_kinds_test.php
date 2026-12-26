@@ -26,6 +26,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Pinegrap AI proposes a calendar or a booking only with the kind's read
@@ -99,6 +100,13 @@ function test_ws_ai_agenda_form_answers_refusal()
 	pg_assert_contains('Full name', ws_ai_agenda_form_answers_refusal($fields, array('email' => ''), true), 'a required text left empty');
 	pg_assert_contains('I agree', ws_ai_agenda_form_answers_refusal($fields, array('full_name' => 'Ada'), true), 'a required choice stops it');
 	pg_assert_same('', ws_ai_agenda_form_answers_refusal($fields, array('full_name' => 'Ada'), false), 'saved for later');
+}
+
+// The card names the form a new submission is made on, not its number.
+function test_ws_ai_agenda_form_named()
+{
+	pg_assert_contains('ws_ai_agenda_form_name((int) $value)', pg_test_function_source('ws_change_show'));
+	pg_assert_contains("'form_name'      => ws_ai_agenda_form_name($" . 'form_id)', pg_test_function_source('ws_ai_agenda_form_write'), 'and the event says the same name');
 }
 
 // A start is read in the site's zone.

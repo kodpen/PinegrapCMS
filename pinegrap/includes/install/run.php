@@ -66,8 +66,10 @@ function pg_install_ui_run_row($label, $detail, $seconds, $state = 'ok')
 // a line about the administrator, the actions ($actions, the primary one
 // first), what a copy of a site has to know ($copy, pg_install_ui_copy()) and
 // the notes under them. .pg-install-done is what the design
-// template's second half hides while it runs.
-function pg_install_ui_result($title, $line, $person, $actions, $notes, $copy = '')
+// template's second half hides while it runs. With steps left undone
+// ($undone, install_undone_texts()) what they lack stands in place of the
+// green line.
+function pg_install_ui_result($title, $line, $person, $actions, $notes, $copy = '', $undone = array())
 {
     $output_notes = '';
 
@@ -76,11 +78,11 @@ function pg_install_ui_result($title, $line, $person, $actions, $notes, $copy = 
     }
 
     return '<div class="pg-install-done pg-install-result">'
-        . '<div class="pg-result" role="status">'
+        . ($undone ? pg_install_ui_undone($undone) : '<div class="pg-result" role="status">'
         . '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-teal" aria-hidden="true"><i class="bi bi-check-lg"></i></span>'
         . '<div><span class="pg-result-title">' . h($title) . '</span>'
         . (((string) $line !== '') ? '<span class="pg-result-line">' . h($line) . '</span>' : '')
-        . '</div></div>'
+        . '</div></div>')
         . (((string) $person !== '') ? '<p class="pg-install-result-person"><i class="bi bi-person-check" aria-hidden="true"></i> ' . h($person) . '</p>' : '')
         . $actions
         . $copy
@@ -103,7 +105,7 @@ function pg_install_ui_copy($from, $list, $base)
 // The result of a run the server finished after the web server had cut the
 // request off for the browser: the screen read the end from the progress
 // file, without the answer's own result, so it has the way on here.
-function pg_install_ui_cut_done()
+function pg_install_ui_cut_done($undone = array())
 {
     return pg_install_ui_result(
         lang('The installation is complete'),
@@ -113,8 +115,31 @@ function pg_install_ui_cut_done()
             '<a class="pg-button pg-button-fill" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/') . '" target="_top"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Control Panel')) . '</a>',
             '<a class="pg-button pg-button-quiet" href="' . h(OUTPUT_PATH) . '" target="_blank"><i class="bi bi-eye" aria-hidden="true"></i>' . h(lang('View site')) . '</a>'
         ),
-        array()
+        array(),
+        '',
+        $undone
     );
+}
+
+// How a run ended, in the words of its heading and its last step: complete,
+// or not when steps could not do their work ($undone).
+function pg_install_end_title($complete, $undone)
+{
+    return $undone ? lang('The update is not finished') : (string) $complete;
+}
+
+// The steps of the update that could not do their work, each saying what it
+// lacks, and how the update is run again. The page's script tells by the id
+// that the run did not end complete.
+function pg_install_ui_undone($undone)
+{
+    return '<div class="alert theme-warning d-flex gap-3 align-items-start mb-0" role="alert" id="pg_install_undone">'
+        . '<i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>'
+        . '<div class="flex-grow-1 text-break"><b>' . h(pg_install_end_title('', $undone)) . '</b>'
+        . '<div class="small mt-1">' . h(lang('The site works, but these steps could not do their work:')) . '</div>'
+        . '<ul class="small my-1 ps-6"><li>' . implode('</li><li>', array_map('h', $undone)) . '</li></ul>'
+        . '<div class="small">' . h(lang('Run the update again: in the control panel open Settings, Jobs, Repair Software and choose "Run the database upgrade steps again". The next update runs them too.')) . '</div>'
+        . '</div></div>';
 }
 
 // A run that stopped: the red notice with what stopped it ($title), the
@@ -128,6 +153,98 @@ function pg_install_ui_fault($title, $body, $actions)
         . '<div class="flex-grow-1"><b>' . h($title) . '</b>' . $body . '</div>'
         . '</div>'
         . pg_install_ui_result_actions($actions)
+        . '</div>';
+}
+
+// The question before a restore replaces the site, when the end of the
+// backup's dump could not be known or its folder lacks files: what the backup
+// does not bring ($report, pg_restore_report()), then stopping as the primary
+// action. Stop drops what was loaded; going on posts the form again with the
+// id of this restore ($id) as the answer.
+function pg_install_ui_restore_question($report, $id)
+{
+    $count = function ($rows) {
+        return ($rows > 100000)
+            ? lang(array('string' => 'more than {var:1} rows', 'vars' => number_format(100000)))
+            : lang(array('string' => '{var:1} rows', 'vars' => number_format($rows)));
+    };
+
+    $body = '';
+
+    if ($report['whole'] == false) {
+        $body .= '<div class="small mt-1">' . h(lang(array('string' => 'The database file (sql.sql) of {var:1} does not say where it ends. Another program may have written it, or its end was lost while it was copied. To be sure, compare its size with the original: the file here has {var:2} bytes.', 'vars' => array($report['folder'], number_format($report['bytes'], 0, '.', ' '))))) . '</div>';
+    }
+
+    if ($report['files']) {
+        $body .= '<div class="small mt-1">' . h(lang(array('string' => 'The folder of the backup lacks {var:1} files that its own database names, and going on deletes them from this site: {var:2}', 'vars' => array(count($report['files']), implode(', ', array_slice($report['files'], 0, 5)) . ((count($report['files']) > 5) ? ', ...' : ''))))) . '</div>';
+    }
+
+    if (pg_restore_may_lack_emoji($report['version'])) {
+        $body .= '<div class="small mt-1">' . h(lang('Emoji in its texts may have been lost: a backup of version 2026.4.10 or older may hold a question mark in their place.')) . '</div>';
+    }
+
+    $body .= '<div class="small mt-1">' . h(lang('Nothing of the site has been changed yet.')) . '</div>';
+
+    $lists = '';
+
+    if ($report['whole'] == false) {
+
+        $rows = '';
+        $empty = 0;
+
+        foreach ($report['lost'] as $table => $number) {
+            if ($number > 0) {
+                $rows .= pg_install_ui_upgrade_row('bi-exclamation-triangle-fill', 'warning', $table, '', $count($number));
+            } else {
+                $empty++;
+            }
+        }
+
+        if ($rows !== '') {
+            $lists .= '<div><b>' . h(lang(array('string' => 'Going on deletes the rows of these {var:1} tables of the site. The backup does not have them:', 'vars' => count($report['lost']) - $empty))) . '</b>'
+                . '<ul class="pg-install-check-list pg-install-run-list" id="pg_restore_lost" tabindex="0">' . $rows . '</ul></div>';
+        }
+
+        if ($empty > 0) {
+            $lists .= '<p class="pg-field-help m-0">' . h(lang(array('string' => '{var:1} more tables are missing from the backup. They hold no rows on this site.', 'vars' => $empty))) . '</p>';
+        }
+
+        if (!$report['lost']) {
+            $lists .= '<p class="pg-field-help m-0">' . h(lang('No table is missing from the backup.')) . '</p>';
+        }
+
+        if ($report['last'] !== null) {
+            $lists .= '<p class="pg-field-help m-0">' . h(lang(array('string' => 'The last table in the file is {var:1}: {var:2} in the backup, {var:3} on this site.', 'vars' => array($report['last']['table'], $count($report['last']['rows']), $count($report['last']['site']))))) . '</p>';
+        }
+
+        if ($report['newer']) {
+
+            $filled = array();
+
+            foreach ($report['newer'] as $table => $number) {
+                if ($number > 0) {
+                    $filled[] = $table . ' (' . $count($number) . ')';
+                }
+            }
+
+            $lists .= '<p class="pg-field-help m-0">' . h(lang(array('string' => 'As expected, the backup of version {var:1} does not have {var:2} tables that later versions added. The upgrade after the restore makes them again, empty.', 'vars' => array($report['version'], count($report['newer'])))))
+                . ($filled ? ' ' . h(lang(array('string' => 'These hold rows on this site: {var:1}', 'vars' => implode(', ', $filled)))) : '') . '</p>';
+        }
+    }
+
+    $go_on = "var form = document.getElementById('install_form'), field = document.createElement('input');"
+        . " field.type = 'hidden'; field.name = 'restore_accept'; field.value = '" . $id . "'; form.appendChild(field); pg_install_retry();";
+
+    return '<div class="pg-install-fault" id="pg_restore_question">'
+        . '<div class="alert theme-warning d-flex gap-3 align-items-start mb-0" role="alert">'
+        . '<i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>'
+        . '<div class="flex-grow-1 text-break"><b>' . h(lang('This backup may not be whole. Do you want to restore it?')) . '</b>' . $body . '</div>'
+        . '</div>'
+        . $lists
+        . pg_install_ui_result_actions(
+            '<button type="submit" form="install_form" formtarget="_self" formnovalidate class="pg-button pg-button-fill" name="install_action" value="restore_discard"><i class="bi bi-x-lg" aria-hidden="true"></i>' . h(lang('Stop and keep the site')) . '</button>',
+            '<button type="button" class="pg-button pg-button-danger" onclick="' . h($go_on) . '">' . h(lang('Restore it anyway')) . '</button>'
+        )
         . '</div>';
 }
 
@@ -347,4 +464,34 @@ function pg_install_backup_version($sql_path, $max_lines = 20000)
     fclose($handle);
 
     return $version;
+}
+
+// The buttons of a restore whose tables are in place and whose files are not. While it can be
+// finished there is nothing but finishing it. When files of the backup are gone, Discard asks
+// first ($asking): it deletes the site before the restore for good.
+function pg_install_ui_restore_closed(array $lost, $asking)
+{
+    if (!$lost) {
+        return '<div class="small mt-1">' . h(lang('Until it is finished, visitors are told that the site is temporarily unavailable.')) . '</div>';
+    }
+
+    $names = implode(', ', array_slice($lost, 0, 5)) . ((count($lost) > 5) ? ', ...' : '');
+    $body = '<div class="small mt-1 text-break">' . h(lang(array('string' => 'It cannot be finished: these files of the backup are no longer on the server: {var:1}', 'vars' => $names))) . '</div>';
+
+    if (!$asking) {
+        return $body . '<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Discard')) . '</button>';
+    }
+
+    $state = pg_restore_state_read();
+
+    return $body
+        . '<div class="small mt-3" id="pg_restore_discard_question"><b>' . h(lang('Discard this restore?')) . '</b> '
+        . h(lang('The tables and files of the site before the restore are deleted. This cannot be undone.')) . ' '
+        . h(lang('No copy of that site was made before the restore. Backups in data/backups are not touched.')) . ' '
+        . h(lang('The site stays closed to visitors until a backup is restored.')) . '</div>'
+        . '<input type="hidden" name="restore_discard_confirm" value="' . h($state['id']) . '">'
+        . '<div class="d-flex flex-wrap gap-3 mt-3">'
+        . '<a class="pg-button pg-button-sm" href="./">' . h(lang('Cancel')) . '</a>'
+        . '<button type="submit" class="pg-button pg-button-danger pg-button-sm" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . h(lang('Discard')) . '</button>'
+        . '</div>';
 }

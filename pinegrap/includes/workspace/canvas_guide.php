@@ -220,3 +220,24 @@ function ws_canvas_guide_short()
         . ', light board ' . $v['palettes']['light']['background'] . ' with series ' . implode(' ', $v['palettes']['light']['series'])
         . '; text in ink, never in a series colour; a chart in solid colours, with thin horizontal gridlines and values only where they matter.';
 }
+
+/**
+ * The chart operation as the edit route and edit_canvas describe it. Pure.
+ *
+ * @return string
+ */
+function ws_canvas_chart_op_text()
+{
+    return 'chart (kind bar, stacked_bar, line, area, donut, sparkline or figure_tile; theme dark or light, light when left out; board card (the default), slide, square, portrait or story; title, subtitle and note; labels and values for one series, or series of up to five {name, values}, a value of 0 or more per label; highlight, the label (its text, or its place from 0) whose value is written, on a line or area beside or above its dot, the highest bar or the end of a line or area when left out; format en or tr for the numbers; a sparkline or a figure tile takes label, value and values, a tile also delta such as +12% and vs): the whole canvas drawn anew by the drawing guide (on a canvas of two scenes or more the open scene alone, fitted to the board it keeps and centred), every text a text layer and every mark its own layer. A chart of one series takes the channel\'s colour at a tone that reads on its board; send it again with changed data to redraw it.';
+}
+
+/**
+ * The text an agent reads about data layers in a canvas edit's
+ * description.
+ *
+ * @return string
+ */
+function ws_canvas_data_op_text()
+{
+    return 'add with type data (data: table, the id of a Workspace table you may read; show chart or table; kind bar, stacked_bar, line, area or donut; label, the column id of the labels; values, up to five column ids of numbers, a donut one; group none, sum, count or average; sort none, label or value with dir asc or desc; limit 0 to 50; title; format en or tr; colours, up to five #rrggbb; theme light or dark; legend true or false, legendAt top or bottom; size s, m or l; x, y, w, h, rot optional, 60 % of the board wide at 16:9 in the middle when left out) and data (layer, data: the fields of a data layer\'s description to change): a table shown as a chart or a plain table that follows its rows, drawn from the rows of whoever opens the canvas, never kept in it. When the numbers live in a Workspace table, add a data layer instead of drawing a chart: the canvas then follows the table.';
+}

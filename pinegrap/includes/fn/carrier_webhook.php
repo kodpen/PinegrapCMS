@@ -534,7 +534,7 @@ function pg_carrier_webhook_receive()
     $settings = pg_label_settings($driver);
     $stored = isset($settings['secrets']['webhook_key']) ? $settings['secrets']['webhook_key'] : '';
 
-    if (!defined('ECOMMERCE') || (ECOMMERCE !== true) || !$settings['enabled'] || ($stored === '')) {
+    if (!$settings['enabled'] || ($stored === '') || !pg_shop_part_open('parcels')) {
         pg_carrier_webhook_answer(403, array('status' => 'off'));
     }
 

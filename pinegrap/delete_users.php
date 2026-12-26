@@ -52,6 +52,18 @@ if ($bulk_gone_text !== '') {
 // if at least one user was selected
 if ($user_ids) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_tables_left.php');
+
+    // Each table of the accounts that will go is handed over or deleted;
+    // until all have their answer the question is shown and nobody is deleted.
+    $tables_left = pg_user_tables_answered(pg_user_deletable_ids($user, $user_ids), array(
+        'action' => 'delete_users.php',
+        'fields' => array('selection' => $_POST['selection'] ?? '', 'list_params' => $_POST['list_params'] ?? '', 'cancel_subscriptions' => $_POST['cancel_subscriptions'] ?? '', 'send_to' => $_REQUEST['send_to'] ?? ''),
+        'button' => lang('Delete the users'),
+        'back'   => 'view_users.php',
+    ));
+    $tables_handed = 0;
+    $tables_deleted = 0;
     $number_of_users = 0;
     $number_of_cancelled = 0;
     $left_behind = array();
@@ -107,8 +119,10 @@ if ($user_ids) {
                 }
 
                 // What is closed with the account is said by the deletion.
-                $left_behind[] = array_diff_key(pg_user_left_behind($user_id), array('flows' => 0, 'waiting' => 0));
+                $left_behind[] = array_diff_key(pg_user_left_behind($user_id), array('flows' => 0, 'waiting' => 0, 'tables' => 0));
+                $tables_handed += count(pg_user_tables_hand_over($tables_left['answer'], $tables_left['tables'], (int) $user['id'], (string) $_SESSION['sessionusername'], (int) $user_id));
                 $closed = pg_user_delete($user_id, (int) $user['id']);
+                $tables_deleted += pg_user_tables_delete($tables_left['answer'], $tables_left['tables'], (string) $_SESSION['sessionusername'], (int) $user_id);
 
                 if ($closed !== '') {
                     $closed_texts[] = $closed;
@@ -138,6 +152,12 @@ if ($user_ids) {
 
         foreach ($closed_texts as $closed_text) {
             $liveform_view_users->add_notice(h($closed_text));
+        }
+
+        $tables_text = pg_user_tables_done_text($tables_handed, $tables_deleted, $tables_left['to_name']);
+
+        if ($tables_text !== '') {
+            $liveform_view_users->add_notice(h($tables_text));
         }
 
         $left_behind_text = pg_user_left_behind_text(pg_user_left_behind_sum($left_behind));

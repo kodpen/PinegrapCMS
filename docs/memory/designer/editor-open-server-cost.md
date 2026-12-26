@@ -17,7 +17,7 @@ module: page_base_version
 ## What cost is left, largest first?
 - Response size: every page's whole tree goes into `sdDesign.pages` on open (9.3 MB for 32 big pages). Sending only the open tab's tree would change how `style_designer.src.js` switches tabs.
 - `sdDesign.i18n`: on a site not in English, 14,750 `_sdT()` keys and 1.25 MB on every open (`pg_designer_i18n_map()`, 16 ms to build, 3 ms to encode). A separate script the browser keeps would take it off each open.
-- Per-page queries, one row each: `pg_cf_load_page_form_settings()` (`custom_form_pages`), `pg_of_page_group()` (`order_form_pages`) and `pg_page_bundle_hold()` (from `pg_experiment_editor_config()`). Three per page; one `IN (…)` query each would do.
-- `pg_page_draft_folder_id()` (`includes/fn/designer.php`) keeps only an id above 0: on a site with no drafts folder it queries `config` for every call, two per page on open (64 of the 264 queries).
+- Per-page queries, one row each: `pg_cf_load_page_form_settings()` (`custom_form_pages`), `pg_of_page_group()` (`order_form_pages`) and `pg_page_bundle_hold()` (from `pg_experiment_editor_config()`). Three per page; one `IN (…)` query each would do. (confirmed 2, 2026-12-25)
+- `pg_page_draft_folder_id()` (`includes/fn/designer.php`) keeps only an id above 0: on a site with no drafts folder it queries `config` for every call, two per page on open (64 of the 264 queries). (confirmed 2, 2026-12-25)
 
 Related: designer/designer-performance.md, designer/multi-page-designer-editor.md, platform/performance-monitor-cost.md

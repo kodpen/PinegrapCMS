@@ -25,7 +25,8 @@ module: product_feeds
 - The base price's saving was converted and taken off the market's price, so a percentage missed on a fixed or a rounded price (#18974): base 100.10, rate 0.90, fixed 120.00, 20% off gave 101.98 in the feed and 96.00 in the cart. Google compares the feed with the page and the checkout, and turns such a product down.
 
 ## Does the feed's link open the page in the feed's market?
-- Only for a reader whose own country is in that market. The link is the plain product address and names no market: the page's prices, its structured data and the cart follow the visitor's country (or the one picked in the country list). A reader from a country in no market, such as a crawler elsewhere, reads the base price and currency under a link the feed gave in the market's currency.
+- Yes: every link names a country of the market (`?pg_country=DE`, `market-country-link.md`), so a reader anywhere, a price checker too, gets the feed's price and currency. A visitor who chose another country, or whose cart holds something, keeps their own. A feed in the base currency has plain links.
+- The parameter is `pg_country`, never `country`: a shop's own list filter or form field may already read that name.
 - The catalog RSS (`?rss=true`) always names the base price and sale price in the base currency, whatever the visitor's market.
 
 ## Tests?

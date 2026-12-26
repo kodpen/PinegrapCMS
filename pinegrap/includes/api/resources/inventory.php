@@ -630,13 +630,14 @@ function api_inventory_apply($id, $sku, $op, $quantity, $write_log = true, $dry 
 	//
 	// On the crossing rather than on every write: a product sitting at two with
 	// a threshold of five would otherwise produce an event on every sale, and a
-	// reorder notice that arrives four times a day stops being read. The store
-	// has to be running a threshold at all, and the product has to track stock -
+	// reorder notice that arrives four times a day stops being read. The line is
+	// the product's own minimum, else the store's threshold; with neither
+	// nothing is crossed, and the product has to track stock -
 	// a gift card that was deliberately sold without a stock limit has no low
 	// to cross. A set that switches tracking on had no level before, so a
 	// count at or under the line is a crossing, as for every other writer
 	// (pg_product_stock_low_crossed()).
-	$threshold = pg_product_stock_threshold();
+	$threshold = pg_product_stock_low_line_of((int)$row['id']);
 
 	$low_before = ((int)$product['inventory'] === 1) ? (int)$product['inventory_quantity'] : null;
 
@@ -809,31 +810,7 @@ function api_inventory_level_present(array $product, array $rows, array $locatio
 // pg_bundle_items() rows, $rows product id => (location id => units). Pure.
 function api_inventory_bundle_rows(array $components, array $rows, array $location_ids, $default_id) {
 
-	$out = array();
-
-	foreach ($location_ids as $location_id) {
-
-		$there = array();
-
-		foreach ($components as $component) {
-
-			$product_id = (int)$component['product_id'];
-
-			$component['inventory_quantity'] = pg_stock_available_at(
-				isset($rows[$product_id]) ? $rows[$product_id] : array(),
-				$location_id, $default_id, $component['inventory_quantity']);
-
-			$there[] = $component;
-
-		}
-
-		$stock = pg_bundle_stock($there);
-
-		$out[(int)$location_id] = $stock['inventory_quantity'];
-
-	}
-
-	return $out;
+	return pg_bundle_stock_by_location($components, $rows, $location_ids, $default_id);
 
 }
 
@@ -927,6 +904,8 @@ function api_inventory_list_where($params, $location, $default_id, $bin, $bundle
 
 function api_inventory_list($params) {
 
+	require_once(dirname(__FILE__) . '/products.php');
+
 	$location = api_inventory_location(isset($params['location']) ? $params['location'] : null);
 
 	if ($location === null) {
@@ -998,17 +977,11 @@ function api_inventory_list($params) {
 
 		}
 
-		foreach (array_keys(pg_bundle_ids_among($ids)) as $bundle_id) {
+		$contents = pg_bundle_items_of(array_keys(pg_bundle_ids_among($ids)));
 
-			$components = pg_bundle_items($bundle_id);
+		$component_rows = pg_bundle_part_rows($contents);
 
-			$component_rows = array();
-
-			foreach ($components as $component) {
-
-				$component_rows[(int)$component['product_id']] = pg_stock_rows((int)$component['product_id']);
-
-			}
+		foreach ($contents as $bundle_id => $components) {
 
 			$rows[(int)$bundle_id] = api_inventory_bundle_rows($components, $component_rows, $location_ids, $default_id);
 

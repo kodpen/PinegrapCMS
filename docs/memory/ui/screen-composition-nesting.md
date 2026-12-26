@@ -5,7 +5,7 @@ description: Frames and field sizes inside a settings pane's opened row: no card
 
 ## Why is this here?
 - Owner (2026-11-21, agent channel message 11675), of the settings panes moved to folded rows: "ayar kartları içinde kart içinde kart ve iç içe girmiş görünümler hatalı olmuş", "bir yeri düzenlerken 2. kez 3. kez geri dönmek çok pahalı o yüzden bilmediğin birşeyi mimara sor".
-- A scan of 19 panes at 1440 and 390 px the same day found the same faults on many of them (`plans/settings-scan-findings.md`). These lines add to `screen-composition-rules.md`; a step that moves a pane keeps them and its PR's Screen check says each was looked at.
+- A scan of 19 panes at 1440 and 390 px the same day found the same faults on many of them (all settled: `plans/settings-tidy-census.md`). These lines add to `screen-composition-rules.md`; a step that moves a pane keeps them and its PR's Screen check says each was looked at.
 
 ## How many frames may stand inside an opened row?
 - The row is the frame. Fields, switches and help lines stand straight on its surface with the row's own padding, never against its edge and never in a card of their own.

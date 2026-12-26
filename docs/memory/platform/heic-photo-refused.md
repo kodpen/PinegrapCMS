@@ -16,6 +16,7 @@ module: image, picker, editor, launch_summary
 - A form's image field, on the site and on Add / Edit Submitted Form: `pg_coll_image_refusal()`, asked by `pg_coll_check_field()`. Before, `image.jpg` holding a HEIC passed and stood broken in the gallery, and `IMG_1.HEIC` was refused without saying what to do.
 - `pg_panel_upload_files()` (product and product group pictures) through `pg_image_heic_split()`: the rest of the batch is stored. `product_builder.js` lets .heic through `UPLOAD_TYPES`, so the server's sentence stands on the tile instead of "is not a picture". On a phone the tile cuts it after two lines, so the line under the tiles says the first reason whole (`failWhy()`); a failed row with `final` gets no Try again.
 - `editor_add_file.php` when the address carries `picture=1`, which only the Image dialog's address does (`_pg_wysiwyg_file_properties()`).
+- A product form's File Upload field with Images on (`pg_pfu_file_refusal()`, #20203), unless its other file types name heic or heif; a field with no type chosen takes it as a file.
 - `pg_picker_upload_answer()` for a kind whose types are all pictures; `pg_launch_summary_files_add_held()` for a customer's answer.
 
 Pinned by `tests/image_heic_refusal_test.php`.

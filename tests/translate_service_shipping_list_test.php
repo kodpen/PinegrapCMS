@@ -45,7 +45,7 @@ function test_translate_named_rows_groups()
 	pg_assert_same(lang('Mailing Lists'), $groups['lists']['label']);
 
 	$extract = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/translate/extract.php');
-	pg_assert_contains("\$groups = array('catalog', 'services', 'events', 'shipping', 'lists', 'forms', 'pictures');", $extract, 'the whole site reads them');
+	pg_assert_contains("\$groups = array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms', 'pictures');", $extract, 'the whole site reads them');
 }
 
 // The name and the description are a text each, in order; an empty one is none.

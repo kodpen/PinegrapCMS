@@ -22,6 +22,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The list table driver is not loaded with every screen.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 
+// What is left of an erasure stands on the row of its request.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
+
 $requests_labels = pg_privacy_request_labels();
 $requests_operator = array('role' => (int) $user['role'], 'id' => (int) $user['id']);
 $requests_now = time();
@@ -58,7 +61,8 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
     } elseif ($requests_request !== null) {
         // A send or a refusal that fails brings the drawer back with the
         // text staff wrote, kept for that one drawing.
-        $requests_draft = pg_privacy_request_draft((int) $requests_request['id'], $_POST);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
+        $requests_draft = pg_privacy_request_draft((int) $requests_request['id'], $_POST) + array('gift_recipients' => pg_privacy_gift_ticked($_POST));
         $requests_back .= '&request=' . (int) $requests_request['id'] . ((($_POST['tab'] ?? '') === 'answer') ? '&tab=answer' : '');
 
         if ($requests_action === 'save') {
@@ -66,7 +70,8 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             $liveform->add_notice(lang('The request was saved.'));
         } elseif ($requests_action === 'people') {
             // Who is meant, for the gather; sending takes the same ticks.
-            if (!pg_privacy_request_people_keep((int) $requests_request['id'], pg_privacy_people_input($_POST))) {
+            // The tick of a number alone may stay off.
+            if (!pg_privacy_request_people_keep((int) $requests_request['id'], pg_privacy_people_input($_POST)) && (($_POST['number_shown'] ?? '') !== '1')) {
                 $liveform->add_error(pg_privacy_people_none_text());
             }
 
@@ -78,17 +83,21 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             $_SESSION['pg_privacy_request_draft'] = $requests_draft;
             $liveform->add_error(lang('The people ticked have changed. Look at their records, then send.'));
         } elseif ($requests_action === 'send') {
-            $requests_sent = pg_privacy_request_send($requests_request, is_string($_POST['answer'] ?? null) ? $_POST['answer'] : '', $requests_operator, false, pg_privacy_people_input($_POST));
+            $requests_sent = pg_privacy_request_send($requests_request, is_string($_POST['answer'] ?? null) ? $_POST['answer'] : '', $requests_operator, false, pg_privacy_people_input($_POST) + array('gift_recipients' => $requests_draft['gift_recipients']));
             $requests_errors = array(
                 'open'       => lang('This request is already closed.'),
                 'empty'      => lang('Write the answer.'),
                 'unverified' => lang('Check who asks first.'),
-                'mail'       => lang('The e-mail could not be sent. Nothing was erased; try again.'),
+                'mail'       => lang('The e-mail could not be sent; try again.'),
                 'refused'    => lang('Your role may not see this person\'s data: someone with a higher role answers this request.'),
                 'request'    => lang('This person has another open privacy request. Answer or refuse it first, then erase.'),
                 'link'       => lang('The person has not downloaded the copy of their data sent to them yet. Erasing waits until it is downloaded, the link ends or the link is withdrawn.'),
                 'file'       => lang('The export file could not be written. Nothing was sent; try again.'),
+                'busy'       => lang('Another erasure is running now. Try again in a minute.'),
+                'unfinished' => lang('The erasure is not finished: the Answer tab says what is left.'),
+                'answer'     => lang('The person\'s data was erased, but the answer could not be sent. Send it again from the Answer tab.'),
                 'choose'     => pg_privacy_people_none_text(),
+                'gifts'      => lang('The orders sent to this person have changed. Nothing was erased; look at the list and tick again.'),
             );
 
             if ($requests_sent !== 'ok') {
@@ -98,6 +107,22 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             if ($requests_sent === 'ok') {
                 unset($_SESSION['pg_privacy_request_people']);
                 $liveform->add_notice(($requests_request['kind'] === 'erasure') ? lang('The answer was sent and the person\'s data erased.') : lang('The answer was sent.'));
+            } else {
+                $liveform->add_error($requests_errors[$requests_sent] ?? lang('The request could not be saved.'));
+            }
+        } elseif ($requests_action === 'finish_unsent') {
+            $requests_sent = pg_privacy_request_send($requests_request, '', $requests_operator, false, pg_privacy_people_input($_POST), true);
+            $requests_errors = array(
+                'open'       => lang('This request is already closed.'),
+                'busy'       => lang('Another erasure is running now. Try again in a minute.'),
+                'refused'    => lang('Your role may not see this person\'s data: someone with a higher role answers this request.'),
+                'request'    => lang('This person has another open privacy request. Answer or refuse it first, then erase.'),
+                'unfinished' => lang('The erasure is not finished: the Answer tab says what is left.'),
+            );
+
+            if ($requests_sent === 'ok') {
+                unset($_SESSION['pg_privacy_request_people']);
+                $liveform->add_notice(lang('The request was closed without an answer; the address is no longer kept.'));
             } else {
                 $liveform->add_error($requests_errors[$requests_sent] ?? lang('The request could not be saved.'));
             }
@@ -130,7 +155,9 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             $requests_errors = array(
                 'open'  => lang('This request is already closed.'),
                 'empty' => lang('Write why the request is refused.'),
-                'mail'  => lang('The e-mail could not be sent. Nothing was erased; try again.'),
+                'begun' => lang('The erasure of this person has begun: finish it on the Answer tab.'),
+                'busy'  => lang('Another erasure is running now. Try again in a minute.'),
+                'mail'  => lang('The e-mail could not be sent; try again.'),
             );
 
             if ($requests_sent !== 'ok') {
@@ -154,9 +181,10 @@ $requests_counts = pg_privacy_requests_counts($requests_now);
 
 // The list.
 $requests_rows = array();
+$requests_works = pg_privacy_erase_left_works();
 
 foreach (pg_privacy_requests_list($requests_filter) as $requests_row) {
-    $requests_rows[] = array('id' => (int) $requests_row['id'], 'cells' => pg_privacy_request_list_cells($requests_row, $requests_labels, $requests_now));
+    $requests_rows[] = array('id' => (int) $requests_row['id'], 'cells' => pg_privacy_request_list_cells($requests_row, $requests_labels, $requests_now, $requests_works));
 }
 
 $requests_list = pg_list_table_printed(array(
@@ -185,7 +213,7 @@ unset($_SESSION['pg_privacy_request_draft']);
 if ($requests_open !== null) {
     // The gather step runs once who asks has been checked: the export's
     // counts or the erase dry run, nothing written.
-    $requests_gathered = (($requests_open['status'] === 'open') && ((int) $requests_open['verified_at'] > 0)) ? pg_privacy_request_gather($requests_open, $requests_operator, pg_privacy_request_people_kept((int) $requests_open['id'])) : null;
+    $requests_gathered = (($requests_open['status'] === 'open') && ((int) $requests_open['verified_at'] > 0)) ? pg_privacy_request_gather($requests_open, $requests_operator, pg_privacy_request_people_kept((int) $requests_open['id']) + array('gift_recipients' => $requests_draft['gift_recipients'] ?? array())) : null;
     $requests_tab = is_string($_GET['tab'] ?? null) ? $_GET['tab'] : 'request';
     $requests_drawers .= pg_privacy_request_drawer($requests_open, $requests_labels, $requests_now, $requests_tab, $requests_gathered, $requests_draft, $requests_messages);
 }

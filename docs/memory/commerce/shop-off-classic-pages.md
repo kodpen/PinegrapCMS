@@ -23,14 +23,15 @@ module: shop_switch
 - No Reserve button and no "Tell me when a place frees" line: the classic event page, the event widget (`pg_sw_calendar_reserve_form_html()`, `pg_stock_notify_event_line()`). The classic calendar's dot reads as closed.
 
 ## Where are Reorder and Retrieve?
-- My Account lists no order while the shop is off. The classic View Order page and its layout template still show a placed order, without the two buttons. The order view widget draws only the order this session has just completed, and in the receipt e-mail the order it is sent for (`pg_shop_off_order_drawn()`), without Cancel, Print Invoice and returns, whose endpoints refuse; for any other order it draws nothing (#18111). A layout a site saved before keeps its buttons, and the endpoint refuses.
+- My Account, the classic View Order page and the order view widget show a placed order while the shop is off, as long as the shop holds one (`shop-off-what-is-owed.md`), without Reorder and Retrieve (the widget's reorder link is empty) and without the carts My Account lists otherwise.
+- The order view widget still draws the order this session has just completed and, in the receipt e-mail, the order it is sent for (`pg_shop_off_order_drawn()`). It leaves out Cancel, whose endpoint refuses (#18111). A layout a site saved before keeps its buttons, and the endpoint refuses.
 - `cart_quote.php` and `reorder.php` answered "This link is not valid." with the shop off before this.
 
 ## What is not checked?
-- The order receipt, the view order page and `payment_callback.php` (an order already placed), and a designed form with a fee (`form_payments.php` writes its own order). `order_invoice_print.php` and `cancel_order.php` refused with the shop off before this and still do.
+- The order receipt, the view order page and `payment_callback.php` (an order already placed), and a designed form with a fee (`form_payments.php` writes its own order). `cancel_order.php` refuses with the shop off; `order_invoice_print.php` asks `pg_shop_part_open('orders')`.
 
 ## Why?
 - #17796, PR #17813: with the shop off the Order Form page took a product into an order and Express Order offered "Purchase Now". `tests/shop_off_classic_pages_test.php`.
 - #17806: reorder, retrieve, Reserve and Remove still wrote an order.
 
-Related: docs/memory/designer/catalog-binding-disabled-no-output.md, docs/memory/commerce/payment-return-after-message.md
+Related: docs/memory/commerce/shop-off-what-is-owed.md, docs/memory/designer/catalog-binding-disabled-no-output.md, docs/memory/commerce/payment-return-after-message.md

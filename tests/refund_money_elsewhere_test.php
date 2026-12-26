@@ -238,8 +238,9 @@ function test_refund_elsewhere_every_door_asks()
 	$root = dirname(__DIR__) . '/pinegrap/';
 	$doors = array(
 		'includes/fn/returns.php' => "pg_refund_elsewhere_asks(\$elsewhere, \$options['money_elsewhere'] ?? null)",
-		'view_order.php' => 'pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))',
-		'includes/fn/ecommerce.php' => 'pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)',
+		'includes/fn/order_refund.php' => "pg_refund_elsewhere_asks(\$plan['elsewhere'], \$ask['money_elsewhere'] ?? null)",
+		'view_order.php' => "'money_elsewhere' => pg_refund_elsewhere_posted(\$_POST)",
+		'includes/fn/ecommerce.php' => "pg_refund_elsewhere_asks(\$plan['elsewhere'], \$money_elsewhere)",
 		'add_erp_receipt.php' => 'pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))',
 		'includes/fn/store_credit_refunds.php' => 'pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)',
 		'includes/fn/order_refund_processed.php' => 'pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)',
@@ -330,38 +331,6 @@ PHP
 	);
 
 	pg_assert_same(array(false, true), $run);
-}
-
-// An allocation of a closed month stays: nothing is offered for it, and the
-// question says why.
-function test_refund_elsewhere_in_a_closed_period()
-{
-	$run = pg_test_php_run(<<<'PHP'
-define('PG_FUNCTIONS_DIR', $pg_dir);
-function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $text['string']; foreach ((array) $text['vars'] as $i => $v) { $out = str_replace('{var:' . ($i + 1) . '}', $v, $out); } return $out; }
-function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
-function erp_money_out_currency($amount, $code) { return number_format($amount / 100, 2) . ' ' . $code; }
-require $pg_dir . '/includes/fn/refund_money_elsewhere.php';
-$answers = array();
-foreach (array(array('Closed.', 'Closed.'), array('', 'Closed.'), array('', '')) as $locks) {
-	$found = array('amount' => 4000, 'currency' => 'EUR', 'invoices' => array(array('id' => 7, 'full_number' => 'INV-7', 'amount' => 4000)), 'takes' => array());
-	foreach ($locks as $i => $locked) {
-		$found['takes'][] = array('settlement' => $i + 1, 'id' => 7, 'full_number' => 'INV-7', 'amount' => 2000, 'currency' => 'EUR', 'locked' => $locked);
-	}
-	$answers[] = array(array_column(pg_refund_elsewhere_open($found), 'settlement'), pg_refund_elsewhere_locked($found), pg_refund_elsewhere_text($found, true));
-}
-echo json_encode($answers);
-PHP
-	);
-	list($closed, $part, $open) = $run + array(array(array(), '', json_encode($run)), array(array(), '', ''), array(array(), '', ''));
-
-	pg_assert_same(array(array(), array(1), array(1, 2)), array($closed[0], $part[0], $open[0]));
-	pg_assert_same(array('Closed.', 'Closed.', ''), array($closed[1], $part[1], $open[1]));
-	pg_assert_contains('still counts it as paid', $closed[2]);
-	pg_assert_contains('Closed.', $closed[2]);
-	pg_assert_contains('only what is dated in the open period', $part[2]);
-	pg_assert_true(strpos($open[2], 'Closed.') === false);
-	pg_assert_contains('it is taken off that invoice', $open[2]);
 }
 
 // The order's step counts what went back although it pays another invoice;

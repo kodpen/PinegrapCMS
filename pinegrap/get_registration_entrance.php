@@ -30,6 +30,11 @@ function get_registration_entrance($properties = array()) {
     $send_to = (isset($_GET['send_to']) && is_string($_GET['send_to'])) ? $_GET['send_to'] : '';
 
     $layout_type = get_layout_type($page_id);
+
+    // While the site does not say whether an address has an account, the
+    // password is chosen after the link of the e-mail (confirm_sign_up.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
+    $after_link = pg_email_confirmation_on();
     
     $login_form = new liveform('login');
     $register_form = new liveform('register');
@@ -159,7 +164,7 @@ function get_registration_entrance($properties = array()) {
         $output_strong_password_requirement_row = '';
         
         // if strong password is enabled, then display password requirements
-        if (STRONG_PASSWORD == true) {
+        if (!$after_link && (STRONG_PASSWORD == true)) {
             $output_strong_password_requirement_row =
                 '<tr>
                     <td colspan="2">
@@ -169,7 +174,7 @@ function get_registration_entrance($properties = array()) {
         }
         
         // If Password_hint is enabled in the settings, then display the password hint field
-        if (PASSWORD_HINT == true) {
+        if (!$after_link && (PASSWORD_HINT == true)) {
             $output_password_hint_field =
                 '<tr>
                     <td><label for="password_hint">' . lang('Password Hint') . ':</label></td>
@@ -269,6 +274,7 @@ function get_registration_entrance($properties = array()) {
                     <form class="data" action="' . $action_url . '" method="post" class="software" style="margin: 0em" id="register-form">
                         ' . get_token_field() . '
                         <input type="hidden" name="register" value="true">
+                        <input type="hidden" name="opt_in_displayed" value="true">
                         <input type="hidden" name="send_to" value="' . h($send_to) . '">
                         <input type="hidden" name="require_cookies" value="true">
                         <table style="margin-bottom: 1em">
@@ -323,7 +329,7 @@ function get_registration_entrance($properties = array()) {
                                         'spellcheck' => 'false')) . '
                                 </td>
                             </tr>
-                            ' . $output_strong_password_requirement_row . '
+                            ' . $output_strong_password_requirement_row . ($after_link ? '' : '
                             <tr>
                                 <td><label for="register_password">' . lang('Password') . '*:</label></td>
                                 <td>' .
@@ -349,7 +355,7 @@ function get_registration_entrance($properties = array()) {
                                         'autocomplete' => 'new-password',
                                         'spellcheck' => 'false')) . '
                                 </td>
-                            </tr>
+                            </tr>') . '
                             ' . $output_password_hint_field . '
                             ' . $output_register_remember_me_checkbox . '
 
@@ -434,6 +440,7 @@ function get_registration_entrance($properties = array()) {
                                 <form class="data" action="' . $action_url . '" method="post" class="software" style="margin: 0em" id="register-form">
                                     ' . get_token_field() . '
                                     <input type="hidden" name="register" value="true">
+                                    <input type="hidden" name="opt_in_displayed" value="true">
                                     <input type="hidden" name="send_to" value="' . h($send_to) . '" />
                                     <input type="hidden" name="require_cookies" value="true" />
                                     <table style="margin-bottom: 1em">
@@ -488,7 +495,7 @@ function get_registration_entrance($properties = array()) {
                                                     'spellcheck' => 'false')) . '
                                             </td>
                                         </tr>
-                                        ' . $output_strong_password_requirement_row . '
+                                        ' . $output_strong_password_requirement_row . ($after_link ? '' : '
                                         <tr>
                                             <td><label for="register_password">' . lang('Password') . '*:</label></td>
                                             <td>' .
@@ -514,7 +521,7 @@ function get_registration_entrance($properties = array()) {
                                                     'autocomplete' => 'new-password',
                                                     'spellcheck' => 'false')) . '
                                             </td>
-                                        </tr>
+                                        </tr>') . '
                                         ' . $output_password_hint_field . '
                                         ' . $output_register_remember_me_checkbox . '
 
@@ -595,7 +602,7 @@ function get_registration_entrance($properties = array()) {
         $register_form->set('password_verify', 'required', true);
         
         // If strong password is enabled, then display password requirements.
-        if (STRONG_PASSWORD) {
+        if (!$after_link && STRONG_PASSWORD) {
             $strong_password_help = get_strong_password_requirements();
         } else {
             $strong_password_help = '';
@@ -610,6 +617,7 @@ function get_registration_entrance($properties = array()) {
         $register_system =
             get_token_field() . '
             <input type="hidden" name="register" value="true">
+            <input type="hidden" name="opt_in_displayed" value="true">
             <input type="hidden" name="send_to" value="' . h($send_to) . '">
             <input type="hidden" name="require_cookies" value="true">
             ' . $allow_guest_hidden_field .
@@ -637,11 +645,17 @@ function get_registration_entrance($properties = array()) {
 
         $output = $login_form->prepare($output, 'login-form');
         $output = $register_form->prepare($output, 'register-form');
+
+        // The boxes a site's own layout still draws are taken out.
+        if ($after_link) {
+            $output = pg_link_request_form_html($output, 'register');
+        }
         
     }
 
     $login_form->remove();
     $register_form->remove();
 
-    return $output;
+    // Says whether the layout drew the e-mail box, for the handler.
+    return pg_layout_opt_in_marker($output);
 }

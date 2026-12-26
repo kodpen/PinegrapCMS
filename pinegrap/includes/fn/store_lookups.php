@@ -386,7 +386,9 @@ function pg_shipping_report_column($ship_date, $start_date, $end_date)
  * The first and last order date of the lines the Shipping Report counts under
  * "No date": the period its heading opens All Orders with.
  *
- * @param array $order_items rows with order_date (Unix time) and ship_date
+ * @param array $order_items rows with order_date (Unix time) and ship_date; a
+ *                           row that sums several lines has the latest of
+ *                           their order dates in last_order_date
  * @return string[]|null array(first, last), YYYY-MM-DD; null without one
  */
 function pg_shipping_report_no_date_bounds(array $order_items)
@@ -396,6 +398,7 @@ function pg_shipping_report_no_date_bounds(array $order_items)
     foreach ($order_items as $order_item) {
         if (pg_shipping_report_column($order_item['ship_date'] ?? '', '', '') === 'no_date') {
             $times[] = (int) $order_item['order_date'];
+            $times[] = (int) ($order_item['last_order_date'] ?? $order_item['order_date']);
         }
     }
 
@@ -407,12 +410,16 @@ function pg_shipping_report_no_date_bounds(array $order_items)
  * product by column (pg_shipping_report_column()) and in all. Each line
  * counts once, so the columns always add up to the total. Pure.
  *
- * @param array  $order_items rows with quantity, shipped_quantity, ship_date
- *                            and what pg_shipping_report_line_product() reads
+ * @param array  $order_items rows with quantity, shipped_quantity,
+ *                            units_to_send (the ordered units less those sent
+ *                            when not given), ship_date and what
+ *                            pg_shipping_report_line_product() reads; a row
+ *                            that sums the lines of the status has their
+ *                            units in place of the three
  * @param array  $dates       the period's dates (YYYY-MM-DD), in order
  * @param string $status      'unshipped' (units still to send), 'shipped'
- *                            (units sent) or 'any' (the larger of ordered
- *                            and sent)
+ *                            (units sent) or 'any' (both; units refunded
+ *                            before they were sent are neither)
  * @return array array(products by key, totals); no line gives two empty arrays
  */
 function pg_shipping_report_count(array $order_items, array $dates, $status)
@@ -438,15 +445,17 @@ function pg_shipping_report_count(array $order_items, array $dates, $status)
             ) + array_fill_keys($columns, 0);
         }
 
-        $ordered = $order_item['quantity'];
-        $shipped = $order_item['shipped_quantity'];
+        $shipped = $order_item['shipped_quantity'] ?? 0;
+        $to_send = $order_item['units_to_send'] ?? max(0, ($order_item['quantity'] ?? 0) - $shipped);
 
-        if ($status === 'unshipped') {
-            $quantity = $ordered - $shipped;
+        if (isset($order_item['units'])) {
+            $quantity = (int) $order_item['units'];
+        } else if ($status === 'unshipped') {
+            $quantity = $to_send;
         } else if ($status === 'shipped') {
             $quantity = $shipped;
         } else {
-            $quantity = max($ordered, $shipped);
+            $quantity = $shipped + $to_send;
         }
 
         foreach (array(pg_shipping_report_column($order_item['ship_date'] ?? '', reset($dates), end($dates)), 'total') as $column) {

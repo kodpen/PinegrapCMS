@@ -50,7 +50,8 @@ function pg_announce($event, $data = array(), $options = array())
 
     // The workspace hears about it first, and whether or not the API is here:
     // a site with no webhooks still wants the new order in its channel.
-    pg_event_record($event, (array) $data);
+    // The option kept is what its copy alone says, never a webhook's body.
+    pg_event_record($event, (array) ($options['kept'] ?? array()) + (array) $data);
 
     if (!isset($options['listeners']) || $options['listeners']) {
         pg_announce_listeners($event, $data);
@@ -122,10 +123,11 @@ function pg_announce_listeners($event, $data)
 
 // What customer.consent_changed carries for a consent_log row, or null when
 // the row announces nothing: a cookie answer (no customer), a pending one (no
-// answer yet), an import (a bulk path), or no customer record to name.
+// answer yet), an import (a bulk path), an erasure (the customer is gone), the upgrade, or
+// no customer record to name.
 function pg_consent_changed_event($id, $row, $contact_id)
 {
-    if (($row['channel'] === 'cookie') || ($row['status'] === 'pending') || ($row['source'] === 'import') || ((int) $contact_id <= 0)) {
+    if (($row['channel'] === 'cookie') || ($row['status'] === 'pending') || in_array($row['source'], array('import', 'erasure', 'upgrade'), true) || ((int) $contact_id <= 0)) {
         return null;
     }
 
@@ -359,6 +361,9 @@ function pg_event_workspace_events()
         'order.return.approved',
         'order.return.received',
         'order.return.refunded',
+        'order.proof.sent',
+        'order.proof.approved',
+        'order.proof.changes_requested',
         'cart_quote.created',
         'cart_quote.ordered',
         'marketplace.order.imported',
@@ -368,6 +373,8 @@ function pg_event_workspace_events()
         'customer.reorder_due',
         'customer.hot',
         'customer.returned',
+        'affiliate.applied',
+        'affiliate.approved',
         'subscription.failed',
         'subscription.renewed',
         'subscription.cancelled',
@@ -408,6 +415,7 @@ function pg_event_workspace_events()
         'erp.edoc.received',
         'erp.quote.accepted',
         'erp.quote.rejected',
+        'erp.quote.change_requested',
     );
 }
 
@@ -415,8 +423,11 @@ function pg_event_workspace_events()
 // be a single value (ws_flow_event_outputs()), so a consent's nested answer
 // is laid out flat, a bounce's yes/no becomes 0/1 and a bounce names the
 // contact of its address ($contact_of: address => contact id, 0 for none).
-// The webhook's own body is left as it is. Pure but for $contact_of.
-function pg_event_workspace_payload($event, $payload, $contact_of = 'pg_contact_of_address')
+// A shipment names whose parcel it is, as the shipping e-mail does
+// ($names_of: ship_tos ids => names, '' for an order with one address).
+// The webhook's own body is left as it is: it names no person of a shipment.
+// Pure but for $contact_of and $names_of.
+function pg_event_workspace_payload($event, $payload, $contact_of = 'pg_contact_of_address', $names_of = 'pg_shipment_recipient_names')
 {
     $payload = (array) $payload;
 
@@ -436,6 +447,10 @@ function pg_event_workspace_payload($event, $payload, $contact_of = 'pg_contact_
     if ((string) $event === 'mail.bounced') {
         $payload['suppressed'] = empty($payload['suppressed']) ? 0 : 1;
         $payload['contact_id'] = (int) call_user_func($contact_of, (string) ($payload['address'] ?? ''));
+    }
+
+    if (in_array((string) $event, array('order.shipped', 'order.delivered'), true)) {
+        $payload['recipient_names'] = (string) call_user_func($names_of, array((int) ($payload['ship_to_id'] ?? 0)));
     }
 
     return $payload;

@@ -202,7 +202,7 @@ function test_boutique_pages_on_the_boutique_blocks()
 	// reader; three free wraps, one marked; both sections found by the
 	// site search.
 	$guide = _tpl_threads_page($tpl, 'gift_guide');
-	$rings = $wraps = $marked = 0;
+	$rings = $wraps = $marked = $checks = 0;
 	$anchors = array();
 	foreach (_tpl_threads_nodes($guide['tree']) as $n) {
 		$cls = ' ' . (isset($n['props']['cssClass']) ? $n['props']['cssClass'] : '') . ' ';
@@ -211,11 +211,13 @@ function test_boutique_pages_on_the_boutique_blocks()
 			pg_assert_same(array(array('name' => 'aria-hidden', 'value' => 'true')), $n['props']['_attrs'], 'a ring drawing is hidden from a screen reader');
 			pg_assert_true((bool)preg_match('/ pg-boutique-ring-(5|6|7|8|9|10) /', $cls), 'a ring drawn at its size');
 		}
+		if (strpos($cls, ' pg-boutique-ring-check ') !== false) $checks++;
 		if (strpos($cls, ' pg-boutique-wrap-pic ') !== false) $wraps++;
 		if (strpos($cls, ' badge text-bg-primary ') !== false) $marked++;
 		if (!empty($n['props']['searchSection'])) $anchors[] = $n['props']['id'];
 	}
 	pg_assert_same(6, $rings, 'six rings');
+	pg_assert_same(1, $checks, 'one line to check the scale of the screen with');
 	pg_assert_same(3, $wraps, 'three wraps');
 	pg_assert_same(1, $marked, 'one wrap marked');
 	pg_assert_same(array('bq-ring-sizes', 'bq-gift-wrapping'), $anchors, 'the search finds the sizes and the wrapping');

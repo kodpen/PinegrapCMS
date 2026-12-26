@@ -9,17 +9,16 @@ module: general_settings_fold
 - The purpose line is the category's description in `registry.php`: "Who runs the site, where it is, its licence and its clock." One Save, the pane's fill.
 
 ## What does each row say and hold?
-- Organization (`pgset-organization`): line "name, city" or "Not filled". Three groups under `h3.pg-group-label`: "Name and address" (name, two address lines, city, state, zip code, country); "E-mail" (the "Support E-mail Address" row with its line "System mail is sent from this address; DKIM signs with its domain when none is set."); "Seller" (logo, tax number, tax office in Türkiye).
-- Every field of the card is one settings row: its `form-label`, field and `form-text` in one `pg-f-*` cell: name left, field right, line under (`settings-card-row-layout.md`). Until #12612 the support address's label was a group heading of its own cell, unlike every row around it.
+- Organization (`pgset-organization`): line "name, city" or "Not filled". Three groups under `h3.pg-group-label`: "Name and address" (name, two address lines, city, state, zip code, country, with one line under it while the Countries list's default is another one, [[shop-country]]); "E-mail" (the "Support E-mail Address" row with its line "System mail is sent from this address; DKIM signs with its domain when none is set."); "Seller" (logo, tax number, tax office in Türkiye).
+- Every field of the card is one settings row: its `form-label`, field and `form-text` in one `pg-f-*` cell: name left, field right, line under (`settings-card-row-layout.md`).
 - Site address (`pgset-server`): line the Hostname or "No hostname set". Hostname with the meta line "This server's IP: …". Value rows (#11071): "Other host names" (Redirected / Not redirected / on with no usable Hostname, in amber; Change to `#settings/seo/pgset-seo`) and "HTTPS" (Secure Mode on / off, Change to `#settings/firewall/pgset-headers`). Then "Outgoing proxy" (`proxy_address`) with its line linking Trusted proxies (`#settings/firewall/pgset-proxies`).
-- Software (`pgset-software`): line "Licence set" / "No licence key", "· verbose database errors on" while on. A Hostname the licence check refuses or knows only locally adds a line and a pill (bug hunt #14640). Language, Subscription Key with its licence warning, "Verbose database errors" a `pg-switch` (`debug`) with its warning line.
+- Software (`pgset-software`): line "Licence set" / "No licence key", "· verbose database errors on" while on. A Hostname the licence check refuses or knows only locally adds a line and a pill (bug hunt #14640). Language, Subscription Key with its licence warning, "Verbose database errors" a `pg-switch` (`debug`) with its warning line and one naming Development mode, which names it back (#21025).
 - Date and time (`pgset-datetime`): line "time zone, today's date" in the chosen format. Current Site Time as a meta line, Timezone, Date Format and Time Format (`pg-seg`); under Date Format the line that a page in another language uses that language's format, linking `#settings/languages/pgset-languages` (`pg_sw_default_date_format()`).
 
 ## What moved, and why?
-- The cards Organization, Server & Domain, Software, Date & Time became rows; Server & Domain is "Site address".
 - "Proxy Address" is labelled "Outgoing proxy": it is `PROXY_ADDRESS` (payments, updates, Mailchimp, Cloudflare), not the proxies in front of the site (Firewall's Trusted proxies).
 - The value rows only show the redirect (SEO) and Secure Mode (Firewall and HTTPS) and write nothing: the site address was set in three panes and General named neither. Each setting stays in its pane (one place per setting, `workflow/decisions-made-product-14.md`).
-- "Verbose Database Errors" in a `div.switch` is "Verbose database errors", a `pg-switch`.
+- "What is this site for?" and the set-up card's switch went to Appearance › Dashboard (#21025); `#settings/general/launch_show` still lands on them.
 
 ## What stayed?
 - Card ids, field names and `general.save.php`; `pgset-general` still lands on Site address. The client opens the row an anchored card or field sits in (`#settings/general/proxy_address`).

@@ -114,15 +114,15 @@ if ($review_action === 'make_task') {
 $review_counts = pg_content_review_list_apply($review_action, $review_ids['ids'], $review_values, $user);
 
 if ($review_counts['done'] > 0) {
-    $liveform->add_notice(h(lang(array('string' => '{var:1} items were updated.', 'vars' => array($review_counts['done'])))));
+    $liveform->add_notice(h(($review_counts['done'] === 1) ? lang('1 item was updated.') : lang(array('string' => '{var:1} items were updated.', 'vars' => array($review_counts['done'])))));
 }
 
 if ($review_counts['person'] > 0) {
-    $liveform->add_error(h(lang(array('string' => '{var:1} items were left as they were: the person may not edit them.', 'vars' => array($review_counts['person'])))));
+    $liveform->add_error(h(($review_counts['person'] === 1) ? lang('1 item was left as it was: the person may not edit it.') : lang(array('string' => '{var:1} items were left as they were: the person may not edit them.', 'vars' => array($review_counts['person'])))));
 }
 
 if ($review_counts['refused'] > 0) {
-    $liveform->add_error(h(lang(array('string' => '{var:1} items could not be changed.', 'vars' => array($review_counts['refused'])))));
+    $liveform->add_error(h(($review_counts['refused'] === 1) ? lang('1 item could not be changed.') : lang(array('string' => '{var:1} items could not be changed.', 'vars' => array($review_counts['refused'])))));
 }
 
 go($review_back);

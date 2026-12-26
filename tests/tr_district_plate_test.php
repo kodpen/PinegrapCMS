@@ -129,6 +129,7 @@ function test_tr_district_renewal_copies_district()
 {
 	$body = tr_district_plate_test_body(tr_district_plate_test_source('includes/fn/subscription_renewal.php'), 'pg_subscription_renewal_order_write');
 
-	pg_assert_contains("pg_ship_to_district_ready()", $body);
-	pg_assert_contains("', district'", $body);
+	pg_assert_contains("pg_subscription_renewal_recipient_sql(pg_ship_to_district_ready())", $body);
+	pg_assert_same(2, substr_count(pg_subscription_renewal_recipient_sql(true), ', district'), 'written and read');
+	pg_assert_same(0, substr_count(pg_subscription_renewal_recipient_sql(false), 'district'), 'a site without the column');
 }

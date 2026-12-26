@@ -8,6 +8,7 @@ module: comments
 - The site's name, `pg_comment_site_name()` (`includes/fn/comments.php`): `ORGANIZATION_NAME`, else the host. A typed name is kept; the empty name field says "If left empty: <site's name>" (`pg_comment_name_hint()`), on the widget and on the classic comments block.
 - Only on a conversation, a form record's page that only its sender may open: a record view with `submitter_only`, a classic Form Item View page with submitter security (`pg_comment_is_conversation()`). A comment on a public record (a blog post, a topic) keeps `Anonymous`; its item type is `submitted_form` too, so the item type alone does not tell a conversation.
 - Only for a signed-in writer who may type a name and is not the record's sender: a guest or a member of staff writing in their own conversation is never signed as the site (`pg_comment_signed_by_site()`).
+- A form staff filled in for a customer (Add a submission) carries the staff member's id, yet the conversation is the customer's: `pg_comment_conversation_sender()` asks the e-mail's own rule, `pg_comment_form_filled_for_other()`. Before #20256 that answer reached the customer as "Anonymous".
 - A user made with Create User has no contact either (`user_contact` NULL), so the same rule covers them.
 
 ## What does the customer's e-mail open with?

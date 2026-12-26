@@ -56,14 +56,18 @@ function test_api_sms_campaigns_present()
 		'created_at' => '0', 'updated_at' => '0',
 	);
 
-	$queued = api_sms_campaign_present($row, array('included' => array(2, 5)), array('sent' => 100, 'queued' => 10, 'sending' => 2, 'failed' => 7, 'uncertain' => 1));
+	$queued = api_sms_campaign_present($row, array('included' => array(2, 5)), array('sent' => 100, 'queued' => 10, 'sending' => 2, 'failed' => 7, 'uncertain' => 1, 'expired' => 4));
 
-	pg_assert_same(array('sent' => 100, 'waiting' => 12, 'failed' => 8), $queued['outbox'], 'outbox');
+	pg_assert_same(array('sent' => 100, 'waiting' => 12, 'failed' => 8, 'expired' => 4), $queued['outbox'], 'outbox');
 	pg_assert_same(array(2, 5), $queued['contact_group_ids'], 'included groups');
 	pg_assert_same(array(), $queued['excluded_contact_group_ids'], 'no excluded group');
 	pg_assert_same(120, $queued['queued'], 'queued');
 	pg_assert_same(3, $queued['refused'], 'refused');
 	pg_assert_same(null, $queued['created_by'], 'no user name');
+
+	$stopped = api_sms_campaign_present(array('status' => 'cancelled', 'queued_at' => '5') + $row, array(), array('sent' => 40));
+	pg_assert_same(40, $stopped['outbox']['sent'], 'a stopped one says what went out');
+	pg_assert_same(null, api_sms_campaign_present(array('status' => 'cancelled') + $row, array(), array())['outbox'], 'one cancelled before it was queued has none');
 
 	$draft = api_sms_campaign_present(array('status' => 'draft') + $row, array(), array());
 	pg_assert_same(null, $draft['outbox'], 'a draft has no queue figures');

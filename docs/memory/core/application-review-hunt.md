@@ -13,7 +13,7 @@ module: application_report
 - Reviewers tab at 390 px: a long outside juror's name ran out of the card and the page scrolled sideways. The name is a `<strong>`, and the row title's ellipsis has no effect on an inline element. Now it has `d-block`.
 - Scoring screen ("My reviews" and the juror's page): a long criterion name was cut with "…", so the reviewer could not read what they were scoring. Its heading now has `pg-list-row-head-wrap`, so the name wraps.
 - Set-up at 390 px: the number field kept its own width (about 8rem), so the criterion's name field shrank to a few letters. The weight is now `.pg-ap-weight`, 5.5rem.
-- Report on a phone: an empty card ("No reviewers yet.", "No entries yet.") centred its words in a cell spanning a table wider than the screen, so the words were off screen. Now a card with no rows shows the words under its title, with no table.
+- Report on a phone: an empty card ("No reviewers yet.", "No applications yet.") centred its words in a cell spanning a table wider than the screen, so the words were off screen. Now a card with no rows shows the words under its title, with no table.
 - Checked by `tests/application_review_screen_test.php`, which reads the source because the screens need a database.
 
 ## What read clean?

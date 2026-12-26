@@ -246,7 +246,7 @@ function ws_side_js_strings()
             // The Channels heading's "+" while it opens a menu.
             'side_channels_add' => lang('New channel or group'),
             'side_find'   => lang('Search or go to'),
-            'side_join'   => ws_js_template('{var:1} channels you could join', 1),
+            'side_join'   => ws_js_template('{var:1} channel{suffix:1} you could join', 1),
             'side_draft'  => lang('Unsent draft'),
             'side_unread' => lang('Unread messages'),
             'side_due'    => ws_js_template('{var:1} due today or before', 1),
@@ -260,7 +260,7 @@ function ws_side_js_strings()
             // row over the discussions behind the first ones.
             'side_branch_hide' => lang('Hide discussions'),
             'side_branch_show' => lang('Show discussions'),
-            'side_branch_more' => ws_js_template('{var:1} more discussions', 1),
+            'side_branch_more' => ws_js_template('{var:1} more discussion{suffix:1}', 1),
             'side_branch_less' => lang('Show less'),
             // The All / Unread filter, Mark all as read and the keys.
             'side_filter'     => lang('Show'),
@@ -268,7 +268,7 @@ function ws_side_js_strings()
             'side_unread_tab' => lang('Unread'),
             'side_keys'       => lang('Alt+Up and Alt+Down: the channel before or after; with Shift: the next unread one'),
             'side_read_all'   => lang('Mark all as read'),
-            'side_read_ask'   => ws_js_template('Mark {var:1} conversations as read?', 1),
+            'side_read_ask'   => ws_js_template('Mark {var:1} conversation{suffix:1} as read?', 1),
             'side_read_yes'   => lang('Mark as read'),
             'side_all_read'   => lang('Everything is read'),
             // The talks-only list (the Workspace off): its search field

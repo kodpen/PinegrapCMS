@@ -90,7 +90,7 @@ function test_talk_task_card_decided()
 
 	$dismissed = ws_talk_task_card(pg_test_talk_task_draft(array('status' => 'dismissed', 'decided_by' => 'Zehra', 'can_decide' => false)));
 	pg_assert_same('dismissed', $dismissed['status']);
-	pg_assert_same(lang(array('string' => 'Set aside by {var:1}', 'vars' => 'Zehra')), $dismissed['line']);
+	pg_assert_same(lang(array('string' => 'Dismissed by {var:1}', 'vars' => 'Zehra')), $dismissed['line']);
 	pg_assert_same('', $dismissed['flow_url']);
 }
 

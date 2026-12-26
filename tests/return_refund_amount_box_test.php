@@ -28,7 +28,7 @@ function test_return_refund_amount_box_is_text()
 	pg_assert_contains("'type' => 'text'", $box[0]);
 	pg_assert_contains("'inputmode' => 'decimal'", $box[0], 'a phone shows its number keys');
 	pg_assert_contains("'autocomplete' => 'off'", $box[0]);
-	pg_assert_contains("pg_format_input_amount(\$refund_plan['suggested'] / 100)", $box[0]);
+	pg_assert_contains("pg_money_box(\$refund_plan['suggested'], pg_order_amount_currency(\$refund_plan['order'], BASE_CURRENCY_CODE))", $box[0]);
 	pg_assert_false(strpos($source, "'type' => 'number'"), 'no other number box on the screen');
 }
 

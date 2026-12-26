@@ -209,9 +209,11 @@ function test_designer_block_rule_fixes_only_user_styles()
 
 // Runs the walk in PHP processes of their own over fake tables, one process
 // per entry of $budgets: how many rows a pass reads before its time is up
-// (0: no limit). Returns the tables, the updates and what each run said, or
-// null when PHP cannot be started again.
-function designer_block_rule_fixes_test_run($tables, $budgets)
+// (0: no limit). Each process is a pass that runs the walk $steps times, as
+// the version's steps do. $texts is what config_text holds at the start.
+// Returns the tables, texts, updates, the rows each pass read and what each
+// run said, or null when PHP cannot be started again.
+function designer_block_rule_fixes_test_run($tables, $budgets, $steps = 1, $texts = array())
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -220,12 +222,9 @@ function designer_block_rule_fixes_test_run($tables, $budgets)
 	$script = @tempnam(sys_get_temp_dir(), 'pgrules');
 	$state = @tempnam(sys_get_temp_dir(), 'pgrulesdb');
 
-	file_put_contents($state, json_encode(array('tables' => $tables, 'updates' => array(), 'said' => array(), 'bumps' => array())));
+	file_put_contents($state, json_encode(array('tables' => $tables, 'texts' => $texts, 'updates' => array(), 'said' => array(), 'bumps' => array(), 'read' => array())));
 
 	$body = <<<'PHP'
-define('DB_DATABASE', 'pg_test_block_rules_' . getmypid_of_parent());
-define('DB_HOST', 'test');
-
 $GLOBALS['fake'] = json_decode(file_get_contents($state), true);
 $GLOBALS['reads'] = 0;
 
@@ -236,11 +235,11 @@ function db_item($sql)
 	if (!preg_match("/SELECT `(\w+)` AS id, `(\w+)` AS value FROM `(\w+)`\s+WHERE \(`\\1` > '(\d+)'\) AND \(`\\2` LIKE '%user-styles%'\)\s+ORDER BY `\\1`\s+LIMIT 1/", $sql, $m)) {
 		throw new Exception('unexpected query: ' . $sql);
 	}
-	$GLOBALS['reads']++;
 	$rows = $GLOBALS['fake']['tables'][$m[3] . '.' . $m[2]];
 	ksort($rows);
 	foreach ($rows as $id => $value) {
 		if (($id > (int) $m[4]) && (strpos($value, 'user-styles') !== false)) {
+			$GLOBALS['reads']++;
 			return array('id' => (string) $id, 'value' => $value);
 		}
 	}
@@ -257,12 +256,15 @@ function db($sql)
 	return true;
 }
 
+function install_place($name) { return isset($GLOBALS['fake']['texts'][$name]) ? $GLOBALS['fake']['texts'][$name] : ''; }
+function install_place_keep($name, $value) { $GLOBALS['fake']['texts'][$name] = $value; }
+
 class FakePause extends Exception {}
 
 function install_table_exists($table) { return $table !== 'page'; }
 function install_column_exists($table, $column) { return true; }
-function install_pause_budget() { return 30; }
-function install_pass_seconds() { return ($GLOBALS['budget'] && ($GLOBALS['reads'] >= $GLOBALS['budget'])) ? 31 : 0; }
+function install_pass_seconds() { return 0; }
+function install_slice_spent($since) { return $GLOBALS['budget'] && ($GLOBALS['reads'] >= $GLOBALS['budget']); }
 function install_pause($note) { throw new FakePause($note); }
 function install_ran($text) { $GLOBALS['fake']['said'][] = 'ran: ' . $text; }
 function install_skipped($text) { $GLOBALS['fake']['said'][] = 'skipped: ' . $text; }
@@ -274,21 +276,22 @@ require $pg_dir . '/includes/fn/designer_theme_vars.php';
 require $pg_dir . '/includes/fn/designer_block_rule_fixes.php';
 
 try {
-	pg_designer_block_rule_fixes_run();
-	$GLOBALS['fake']['said'][] = is_file(pg_designer_block_rule_fixes_progress_file()) ? 'file left' : 'file gone';
+	for ($step = 0; $step < $GLOBALS['steps']; $step++) {
+		pg_designer_block_rule_fixes_run();
+	}
 } catch (FakePause $pause) {
 	$GLOBALS['fake']['said'][] = 'paused';
 }
 
+$GLOBALS['fake']['read'][] = $GLOBALS['reads'];
 file_put_contents($state, json_encode($GLOBALS['fake']));
 PHP;
 
 	$failed = '';
 
 	foreach ($budgets as $budget) {
-		file_put_contents($script, "<?php\nfunction getmypid_of_parent() { return " . (int) getmypid() . "; }\n"
-			. "define('PG_FUNCTIONS_DIR', " . var_export(PG_FUNCTIONS_DIR, true) . ");\n"
-			. "\$pg_dir = PG_FUNCTIONS_DIR;\n\$state = " . var_export($state, true) . ";\n\$GLOBALS['budget'] = " . (int) $budget . ";\n" . $body);
+		file_put_contents($script, "<?php\ndefine('PG_FUNCTIONS_DIR', " . var_export(PG_FUNCTIONS_DIR, true) . ");\n"
+			. "\$pg_dir = PG_FUNCTIONS_DIR;\n\$state = " . var_export($state, true) . ";\n\$GLOBALS['budget'] = " . (int) $budget . ";\n\$GLOBALS['steps'] = " . (int) $steps . ";\n" . $body);
 
 		$out = array();
 		$status = 0;
@@ -337,10 +340,10 @@ function test_designer_block_rule_fixes_walk_and_second_run()
 	pg_assert_same('', $result['failed'], 'the walk ran without a message');
 	pg_assert_same(array('style 3', 'style 9', 'design_template 2'), $result['updates'], 'each row with the old rule once; a table that is missing is passed over; the second run writes nothing');
 	pg_assert_same($tables['style.style_custom_css'][4], $result['tables']['style.style_custom_css'][4], 'a changed rule stays');
-	pg_assert_same(4, count($result['said']), 'one note a run');
+	pg_assert_same(2, count($result['said']), 'one note a run');
 	pg_assert_contains('(designs: 2, pages: 0, design templates: 1)', $result['said'][0], 'the counts');
-	pg_assert_same('file gone', $result['said'][1], 'the progress file is deleted at the end');
-	pg_assert_same(0, strpos($result['said'][2], 'skipped: '), 'the second run says there is nothing to do');
+	pg_assert_same(0, strpos($result['said'][1], 'skipped: '), 'the second run says there is nothing to do');
+	pg_assert_same(array(4, 0), $result['read'], 'and reads no design');
 }
 
 function test_designer_block_rule_fixes_walk_goes_on_after_a_pause()
@@ -355,6 +358,57 @@ function test_designer_block_rule_fixes_walk_goes_on_after_a_pause()
 	pg_assert_same(array('style 3', 'style 9', 'design_template 2'), $result['updates'], 'every row once over three passes');
 	pg_assert_same(array('paused', 'paused'), array_slice($result['said'], 0, 2), 'two passes ran out of time');
 	pg_assert_contains('(designs: 2, pages: 0, design templates: 1)', $result['said'][2], 'the last pass counts the rows of all three');
+}
+
+// Three steps of the version call the walk, and every pass runs the version
+// from its first step: the designs are walked once for all of them.
+function test_designer_block_rule_fixes_three_steps_walk_once()
+{
+	$result = designer_block_rule_fixes_test_run(designer_block_rule_fixes_test_tables(), array(3, 3, 3), 3);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('', $result['failed'], 'the walk ran without a message');
+	pg_assert_same(array(3, 1, 0), $result['read'], 'the four designs over two passes, none in the third');
+	pg_assert_same('paused', $result['said'][0], 'the first pass runs out of time');
+	pg_assert_same(0, count(array_keys(array_slice($result['said'], 1), 'paused', true)), 'and no other does');
+}
+
+// The dump of the site as it was comes back between two passes, with its
+// config_text: every design of it is corrected.
+function test_designer_block_rule_fixes_restored_database_starts_anew()
+{
+	$tables = designer_block_rule_fixes_test_tables();
+	$paused = designer_block_rule_fixes_test_run($tables, array(3), 3);
+
+	if ($paused === null) {
+		return;
+	}
+
+	pg_assert_same(array('paused'), $paused['said'], 'the run pauses in the middle');
+
+	$again = designer_block_rule_fixes_test_run($tables, array(0), 3);
+	pg_assert_same(array('style 3', 'style 9', 'design_template 2'), $again['updates'], 'every design of the restored database');
+
+	// A dump taken at the pause brings the place back with its designs.
+	$middle = designer_block_rule_fixes_test_run($paused['tables'], array(0), 3, $paused['texts']);
+	pg_assert_same(array('design_template 2'), $middle['updates'], 'the rest, from the place in the dump');
+	pg_assert_same($again['tables'], $middle['tables'], 'the same designs in the end');
+}
+
+// Only the same list is done: another rule in it is walked for.
+function test_designer_block_rule_fixes_another_list_is_walked()
+{
+	$tables = designer_block_rule_fixes_test_tables();
+	$result = designer_block_rule_fixes_test_run($tables, array(0), 1, array('block_rule_fixes' => json_encode(array('list' => 'another', 'done' => 1))));
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(4), $result['read'], 'every design is read');
 }
 
 function test_designer_block_rule_fixes_walk_makes_stored_pages_old()

@@ -656,6 +656,50 @@ function ws_task_run_may_read($is_agent, $agent_problem, $has_channel, $channel_
 }
 
 /**
+ * The task a request gives the assistant it is addressed to: what the task
+ * block of the request and its brief both read. Handing the task over, or
+ * asking on it, is the permission, for that task and that assistant alone,
+ * whatever the scopes of its application. It is given while the request is
+ * open, the person who asked sees the task, and the task is in no channel or
+ * in one that still lets the assistant be asked (ws_task_run_may_read()).
+ * Whose request it is, is the caller's to know: each reads only its own.
+ *
+ * @param array|null $asker
+ * @param array      $row   ws_ai_requests, with task_id
+ * @param array|null $refs  ws_task_delegation_context()
+ * @return array context (ws_task_delegation_context(), null when nothing is
+ *               given), error (why, '' when it is given)
+ */
+function ws_task_run_given($asker, $row, $refs = null)
+{
+    $none = function ($error) {
+        return array('context' => null, 'error' => $error);
+    };
+
+    if (!ws_delegation_status_open($row['status'] ?? '')) {
+        return $none(lang('This request is already closed.'));
+    }
+
+    $context = is_array($asker) ? ws_task_delegation_context($asker, $row, $refs) : null;
+
+    if (!$context) {
+        return $none(lang('The task could not be found, or the person who asked may no longer see it.'));
+    }
+
+    $task = $context['task'];
+    $agent = (string) ($row['agent'] ?? '');
+    $is_agent = ws_assistant_is_agent($agent);
+    $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
+    $problem = $is_agent ? ws_agent_task_problem($agent, $task) : '';
+
+    if (!ws_task_run_may_read($is_agent, $problem, (bool) $channel, !$is_agent && $channel && ws_claude_channel_allowed($channel))) {
+        return $none($is_agent ? $problem : lang('Claude may not be asked in the channel of this task.'));
+    }
+
+    return array('context' => $context, 'error' => '');
+}
+
+/**
  * An instruction as it is kept: one block of text, tags as tokens, cut to
  * the length a run takes.
  *
@@ -767,7 +811,7 @@ function ws_task_delegation_run_check($viewer, $task, $key)
     // person's run is never held back, an application's call is refused once
     // the hour is full and is told so at once.
     if (ws_assistant_is_agent($key)) {
-        if (!ws_agent_call_by_person() && (ws_agent_brake(0, ws_agent_hour_count($key)) !== '')) {
+        if (!ws_agent_call_by_person() && (ws_agent_brake(0, ws_agent_hour_count($key), ws_agent_hourly_max(ws_assistant_agent_row($key))) !== '')) {
             return $fail(lang(array('string' => '@{var:1} was not woken: it was woken too often in the last hour.', 'vars' => ltrim((string) ws_assistant($key)['handle'], '@'))));
         }
 
@@ -1008,7 +1052,7 @@ function ws_task_delegation_stop($viewer, $task, $undelegate)
         // stopped on the server too (mcp_agent.php).
         if (((string) ($run['agent'] ?? '') === 'mcp') && function_exists('ws_mcp_agent_task_stop')) {
             if (function_exists('set_time_limit')) {
-                @set_time_limit(WS_MCP_AGENT_POLL_TIMEOUT * 2 + 30);
+                pg_time_limit(WS_MCP_AGENT_POLL_TIMEOUT * 2 + 30);
             }
 
             ws_mcp_agent_task_stop($run, $reason, 'cancelled');
@@ -1066,7 +1110,12 @@ function ws_task_delegation_told($row, $status)
         return;
     }
 
-    ws_notify((int) $row['requested_by'], 'task_assistant', array('task_id' => (int) $task['id'], 'actor_id' => 0));
+    // Nobody is told about a task they can no longer see.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+
+    if (ws_request_place($row)['ok']) {
+        ws_notify((int) $row['requested_by'], 'task_assistant', array('task_id' => (int) $task['id'], 'actor_id' => 0));
+    }
 
     if (function_exists('pg_announce')) {
         pg_announce('workspace.task.assistant_answered', ws_task_event_payload($task, ws_task_assignee_ids($task['id'])) + array(
@@ -1076,6 +1125,22 @@ function ws_task_delegation_told($row, $status)
             'outcome'      => $status,
         ));
     }
+}
+
+/**
+ * The read of ws_task_delegation_earlier(), the latest first.
+ *
+ * @param int $task_id
+ * @param int $before_id
+ * @return string
+ */
+function ws_task_delegation_earlier_sql($task_id, $before_id)
+{
+    return "SELECT id, agent, note_text, note_reply, status, error, requested_by, created_at" . ws_delegation_server_column() . " FROM ws_ai_requests
+        WHERE task_id = '" . (int) $task_id . "' AND status IN ('answered', 'failed')"
+        . (((int) $before_id > 0) ? " AND id < '" . (int) $before_id . "'" : '')
+        . (function_exists('ws_proposal_where') ? " AND " . ws_proposal_where('', false) : '') . "
+        ORDER BY id DESC LIMIT " . WS_DELEGATION_EARLIER;
 }
 
 /**
@@ -1094,11 +1159,11 @@ function ws_task_delegation_earlier($task, $before_id = 0)
         return array();
     }
 
-    $rows = (array) db_items("SELECT id, agent, note_text, note_reply, status, error, requested_by, created_at" . ws_delegation_server_column() . " FROM ws_ai_requests
-        WHERE task_id = '" . (int) $task['id'] . "' AND status IN ('answered', 'failed')"
-        . (((int) $before_id > 0) ? " AND id < '" . (int) $before_id . "'" : '')
-        . (function_exists('ws_proposal_where') ? " AND " . ws_proposal_where('', false) : '') . "
-        ORDER BY id DESC LIMIT " . WS_DELEGATION_EARLIER);
+    $rows = ws_row_ahead('earlier_runs', $before_id);
+
+    if ($rows === false) {
+        $rows = (array) db_items(ws_task_delegation_earlier_sql($task['id'], $before_id));
+    }
 
     $out = array();
 
@@ -1239,6 +1304,9 @@ function ws_task_delegation_detail($viewer, $task)
     $runs = array();
     $open = false;
     $waiting = 0;
+    $drawing = false;
+    ws_ai_cards_load();
+    $pages = ws_ai_pages_places(array_column($rows, 'id'));
 
     foreach ($rows as $row) {
         $agent = (string) ($row['agent'] ?? 'claude');
@@ -1253,6 +1321,12 @@ function ws_task_delegation_detail($viewer, $task)
             $waiting += ($change['status'] === 'pending') ? 1 : 0;
         }
 
+        $made = ws_ai_made_of($viewer, $row);
+        $drawing = $drawing || !empty($made['waiting']);
+
+        // A page it proposed to change stands in the asker's talk.
+        $line = ws_ai_task_page_line($viewer, $row, $pages[(int) $row['id']] ?? null);
+
         $runs[] = array(
             'id'          => (int) $row['id'],
             'agent'       => $agent,
@@ -1263,7 +1337,7 @@ function ws_task_delegation_detail($viewer, $task)
             'asked_by'    => $people[(int) $row['requested_by']]['name'] ?? ws_person_name($row['requested_by']),
             'asked_at'    => ws_time_label($row['created_at']),
             'instruction' => ((string) $row['note_text'] !== '') ? ws_render_body((string) $row['note_text'], $refs) : '',
-            'answer'      => (($row['status'] === 'answered') && ((string) $row['note_reply'] !== '')) ? ws_render_body((string) $row['note_reply'], $refs) : '',
+            'answer'      => (($row['status'] === 'answered') && ((string) $row['note_reply'] !== '')) ? ws_render_body((string) $row['note_reply'] . (($line !== '') ? "\n\n" . $line : ''), $refs) : '',
             'answered_at' => ((int) $row['answered_at'] > 0) ? ws_time_label($row['answered_at']) : '',
             'status'      => (string) $row['status'],
             'label'       => $state['label'],
@@ -1271,6 +1345,10 @@ function ws_task_delegation_detail($viewer, $task)
             'open'        => $running,
             'mine'        => ((int) $row['requested_by'] === (int) $viewer['id']),
             'changes'     => $proposed,
+            // A permission its application lacked (assistant_permission_card.php).
+            'permission'  => ws_ai_permission_card_seen($row, $viewer),
+            // What it drew and wrote (assistant_task_cards.php).
+            'made'        => $made,
         );
     }
 
@@ -1300,6 +1378,8 @@ function ws_task_delegation_detail($viewer, $task)
         'assistants' => $assistants,
         'runs'       => $runs,
         'open'       => $open,
+        // Something of a run is still being drawn.
+        'drawing'    => $drawing,
         'open_agent' => $carried ? (string) $first['agent'] : '',
         'can_hand'   => $can_edit && ws_task_is_open($task['status']) && !empty($assistants),
         'can_stop'   => $open && ($can_edit || ($first && ((int) $first['requested_by'] === (int) $viewer['id']))),
@@ -1439,12 +1519,14 @@ function ws_task_delegation_alias_problem($viewer, $body)
  * The task a run is for, as the assistant reads it: the task, the people,
  * its notes, and what the assistants were asked and answered on it before.
  *
- * @param array $asker
- * @param array $row the request
+ * @param array      $asker
+ * @param array      $row   the request
+ * @param array|null $refs  the tagged records of the earlier runs as the
+ *                          asker sees them, read here when the caller has none
  * @return array|null null when the task is gone or the person who asked may
  *                    no longer see it
  */
-function ws_task_delegation_context($asker, $row)
+function ws_task_delegation_context($asker, $row, $refs = null)
 {
     $task = ws_task((int) $row['task_id']);
 
@@ -1458,8 +1540,8 @@ function ws_task_delegation_context($asker, $row)
         $earlier[] = array(
             'agent'       => ws_assistant_name($item['agent']),
             'asked_by'    => ws_person_name($item['asked_by']),
-            'instruction' => ws_plain_text($asker, $item['instruction']),
-            'answer'      => ($item['status'] === 'answered') ? ws_plain_text($asker, $item['answer']) : '',
+            'instruction' => ws_plain_text($asker, $item['instruction'], $refs),
+            'answer'      => ($item['status'] === 'answered') ? ws_plain_text($asker, $item['answer'], $refs) : '',
             'error'       => $item['error'],
         );
     }

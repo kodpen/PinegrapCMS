@@ -181,13 +181,13 @@
   color: var(--pg-fg-2);
 }
 
-.sdh-first-steps {
+.sdh-first > .sdh-first-steps {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: .25rem .625rem;
-  margin: 1.25rem 0 0;
+  margin: 1.5rem 0 0;
   font-size: .8125rem;
   color: var(--pg-fg-2);
 }

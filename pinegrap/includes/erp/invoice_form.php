@@ -25,6 +25,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/price_box.php');
+
 /** Blank rows shown when there is nothing to show yet. */
 if (!defined('ERP_INVOICE_FORM_BLANK_ROWS')) {
     define('ERP_INVOICE_FORM_BLANK_ROWS', 4);
@@ -45,7 +47,7 @@ function erp_invoice_form_unit_codes()
  * One line of the form as a display row.
  *
  * Every value is a string ready for an input: what the operator typed, or the
- * stored figure written the way erp_kurus() and erp_fx_rate_in() read it back.
+ * stored figure written the way erp_price_typed() and erp_fx_rate_in() read it back.
  *
  * @param array $source  A posted lines[n] array or an erp_invoice_items row
  * @param bool  $stored  true when $source is a database row
@@ -53,6 +55,9 @@ function erp_invoice_form_unit_codes()
  */
 function erp_invoice_form_line($source, $stored = false)
 {
+    // The product behind a line the server filled, never one of the request.
+    $picked = ($stored && is_array($source['picked'] ?? null)) ? $source['picked'] : null;
+
     // A field that came back as an array (lines[0][description][]=x) is
     // not given; the row is drawn with that box empty.
     $source = pg_request_row_values($source);
@@ -72,7 +77,8 @@ function erp_invoice_form_line($source, $stored = false)
             'description' => (string) ($source['description'] ?? ''),
             'quantity' => $trim_number($source['quantity'] ?? 0, 4),
             'unit_code' => (string) ($source['unit_code'] ?? 'C62'),
-            'unit_price' => number_format(((int) ($source['unit_price'] ?? 0)) / 100, 2, '.', ''),
+            // '' is a price left to be typed, not one of 0.
+            'unit_price' => (($source['unit_price'] ?? 0) === '') ? '' : erp_price_box_text(erp_price_exact($source, 'unit_price')),
             'offer_id' => (int) ($source['offer_id'] ?? 0),
             'offer_discount_rate' => ((float) ($source['offer_discount_rate'] ?? 0) > 0) ? $trim_number($source['offer_discount_rate'], 3) : '',
             'discount_rate' => ((float) ($source['discount_rate'] ?? 0) > 0) ? $trim_number($source['discount_rate'], 3) : '',
@@ -82,6 +88,7 @@ function erp_invoice_form_line($source, $stored = false)
             'withholding_rate' => ((float) ($source['withholding_rate'] ?? 0) > 0) ? $trim_number($source['withholding_rate'], 3) : '',
             'source_line' => $tie['key'],
             'replacement' => $tie['answer'],
+            'picked' => $picked,
         );
     }
 
@@ -222,7 +229,7 @@ function erp_invoice_form_terms_discount($discount_rate, $terms)
 
     // An own price wins over a discount on the same row: the terms then put
     // nothing in the discount box.
-    if (($discount_rate === '') || !is_array($terms) || ((int) ($terms['price'] ?? 0) > 0)) {
+    if (($discount_rate === '') || !is_array($terms) || erp_account_terms_own_price($terms)) {
         return '';
     }
 
@@ -418,7 +425,8 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
     }
 
     return '
-            <tr class="erp-line" data-erp-line' . (((string) ($line['terms_discount'] ?? '') !== '') ? ' data-erp-terms-discount="' . h((string) $line['terms_discount']) . '"' : '') . '>
+            <tr class="erp-line" data-erp-line' . (((string) ($line['terms_discount'] ?? '') !== '') ? ' data-erp-terms-discount="' . h((string) $line['terms_discount']) . '"' : '')
+                . (is_array($line['picked'] ?? null) ? ' data-erp-picked="' . h(json_encode(erp_storefront_line_product($line['picked']), JSON_UNESCAPED_UNICODE)) . '"' : '') . '>
                 <td class="fg-secondary align-middle text-nowrap" data-erp-line-no>' . (is_int($index) ? ($index + 1) : '') . '</td>
                 <td class="position-relative">
                     <input type="hidden" name="' . h($name('product_id')) . '" value="' . (int) $line['product_id'] . '" data-erp-product-id />
@@ -452,8 +460,8 @@ function erp_invoice_form_line_row($liveform, $index, $line, $withholding_shown 
                 <td>' . $liveform->output_field(array(
                     'type' => 'text', 'id' => $id('unit_price'), 'name' => $name('unit_price'),
                     'value' => $line['unit_price'],
-                    'class' => 'form-control form-control-sm text-end', 'maxlength' => '15', 'inputmode' => 'decimal', 'autocomplete' => 'off',
-                    'aria-label' => lang('Unit price'))) . '</td>
+                    'class' => 'form-control form-control-sm text-end', 'maxlength' => '24', 'inputmode' => 'decimal', 'autocomplete' => 'off',
+                    'aria-label' => lang('Unit price')) + erp_price_box_attributes()) . '</td>
                 <td' . ($campaign_shown ? '' : ' class="d-none"') . '>
                     <input type="hidden" name="' . h($name('offer_id')) . '" value="' . (int) $line['offer_id'] . '" data-erp-offer-id />
                     ' . $liveform->output_field(array(
@@ -549,19 +557,38 @@ function erp_invoice_form_keep_currency($currency_options, $stored)
 }
 
 /**
- * The codes the editor's script prints whole amounts of without decimals:
- * those of the base currency and the select that have no smaller unit
- * (pg_currency_decimals()). Pure.
+ * The smallest unit of each currency a document can be in that has none
+ * smaller than a whole one, for a form's script to round as the save does.
  *
- * @param string $base              erp_base_currency()
- * @param array  $currency_options  label => code; array() without the select
- * @return string  codes with a space between them
+ * @param array $codes currency codes, empty ones passed over
+ * @return array code => step in hundredths
  */
-function erp_invoice_form_whole_currencies($base, $currency_options)
+function erp_invoice_form_currency_steps($codes)
 {
-    return implode(' ', array_unique(array_filter(array_merge(array((string) $base), array_values($currency_options)), function ($code) {
-        return pg_currency_decimals($code) === 0;
-    })));
+    $steps = array();
+
+    foreach ($codes as $code) {
+        $code = strtoupper(trim((string) $code));
+
+        if (($code !== '') && (pg_currency_minor_step($code) > 1)) {
+            $steps[$code] = pg_currency_minor_step($code);
+        }
+    }
+
+    return $steps;
+}
+
+/**
+ * The codes among those a form offers that are counted in thousandths
+ * (pg_currency_thousandths()), for its script: it reads and writes three
+ * digits behind the decimal mark there. Pure.
+ *
+ * @param array $codes
+ * @return string  separated by spaces
+ */
+function erp_invoice_form_currency_thousandths($codes)
+{
+    return implode(' ', array_unique(array_filter(array_map('pg_order_currency_code', $codes), 'pg_currency_thousandths')));
 }
 
 /**
@@ -608,7 +635,9 @@ function erp_invoice_form_currency($posted, $fx_on, $stored, $base)
  *                           new document, which print pg_picker_script()),
  *                           lead (HTML at the top of the form column, above
  *                           the document card), stored (the stored draft,
- *                           quote or purchase order an edit screen shows)
+ *                           quote or purchase order an edit screen shows),
+ *                           currency_follows (bool: a new document, whose
+ *                           currency follows the account picked)
  * @return string  HTML
  */
 function erp_invoice_form_cards($liveform, $options = array())
@@ -629,11 +658,12 @@ function erp_invoice_form_cards($liveform, $options = array())
     $account_options = array();
     $account_options[lang('Choose an account')] = '';
     // liveform prints option labels as-is; account titles come from contact names typed at checkout.
-    // Keyed by id with the title as the label, so two accounts of the same name stay two options.
+    // Keyed by id, so two accounts of the same name stay two options.
     // A purchase order goes to a supplier: accounts kept as customers only
     // are left out (erp_purchase_order_account_refusal()).
-    foreach ($account_picker ? array() : erp_accounts(array('status' => 'active', 'kind' => $is_order ? 'supplier' : '')) as $account) {
-        $account_options['account_' . (int) $account['id']] = array('label' => h($account['title']), 'value' => (string) (int) $account['id']);
+    $listed_accounts = $account_picker ? array() : erp_accounts(array('status' => 'active', 'kind' => $is_order ? 'supplier' : ''));
+    foreach (erp_account_list_labels($listed_accounts) as $listed_id => $listed_label) {
+        $account_options['account_' . $listed_id] = array('label' => h($listed_label), 'value' => (string) $listed_id);
     }
 
     $keep_account_id = isset($options['keep_account_id']) ? (int) $options['keep_account_id'] : 0;
@@ -657,7 +687,7 @@ function erp_invoice_form_cards($liveform, $options = array())
         foreach (erp_fx_currencies() as $code) {
             $known = erp_fx_rate_for($code, date('Y-m-d'));
             $rate_hints[] = $code . ': ' . (is_array($known)
-                ? (erp_fx_rate_out($known['rate']) . ' (' . prepare_form_data_for_output($known['rate_date'], 'date') . ')')
+                ? (erp_fx_rate_text($known['rate']) . ' (' . prepare_form_data_for_output($known['rate_date'], 'date') . ')')
                 : lang('no rate recorded'));
         }
 
@@ -711,15 +741,8 @@ function erp_invoice_form_cards($liveform, $options = array())
 
     $columns = !empty($options['columns']);
 
-    // The smallest unit of each currency the document can be in, for the
-    // editor to round as the save does (erp_manual_lines_build()).
-    $currency_steps = array();
-    foreach (array_merge(array($base, (string) ($options['stored']['currency'] ?? '')), array_values(erp_fx_currency_options())) as $code) {
-        $code = strtoupper(trim((string) $code));
-        if (($code !== '') && (pg_currency_minor_step($code) > 1)) {
-            $currency_steps[$code] = pg_currency_minor_step($code);
-        }
-    }
+    $form_currencies = array_merge(array($base, $options['stored']['currency'] ?? ''), array_values(erp_fx_currency_options()));
+    $currency_steps = erp_invoice_form_currency_steps($form_currencies);
 
     return '
     <div id="erp_invoice_editor"' . ($columns ? ' class="row"' : '') . '
@@ -728,11 +751,12 @@ function erp_invoice_form_cards($liveform, $options = array())
          data-rate-url="get_erp_rate.php"
          data-fx="' . ($fx_on ? '1' : '0') . '"
          data-base-currency="' . h($base) . '"
-         data-whole-currencies="' . h(erp_invoice_form_whole_currencies($base, $fx_on ? erp_invoice_form_keep_currency(erp_fx_currency_options(), $options['stored'] ?? null) : array())) . '"
+         data-currency-follows="' . (!empty($options['currency_follows']) ? '1' : '0') . '"
          data-date-format="' . $date_format . '"
          data-decimal-comma="' . (erp_decimal_comma() ? '1' : '0') . '"
          data-max-lines="' . (int) ERP_MANUAL_MAX_LINES . '"
          data-currency-steps="' . h(json_encode((object) $currency_steps)) . '"
+         data-currency-thousandths="' . h(erp_invoice_form_currency_thousandths($form_currencies)) . '"
          data-withholding-rates="' . h(json_encode($withholding_rates)) . '"
          data-text-no-results="' . lang('No products match.') . '"
          data-text-stock="' . h(lang('In stock: {var:1}')) . '"
@@ -754,6 +778,7 @@ function erp_invoice_form_cards($liveform, $options = array())
          data-text-repriced="' . h(lang('Lines repriced for the new account: {var:1}.')) . '"
          data-text-reprice-differing="' . h(lang('Lines that keep a price or discount other than the new account\'s terms: {var:1}.')) . '"
          data-decimal-mark="' . h(erp_number_separators()['decimal']) . '"
+         data-thousands-mark="' . h(erp_price_box_marks()['thousands']) . '"
          data-text-max-lines="' . lang(array('string' => 'An invoice can carry at most {var:1} lines.', 'vars' => ERP_MANUAL_MAX_LINES)) . '">' . ($columns
         // The columns split only from 2xl: the lines table needs about
         // 1,060px and scrolled sideways in an lg:col-8 at 1280px.
@@ -926,6 +951,7 @@ function erp_invoice_form_cards($liveform, $options = array())
     </div>
     <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">' . ((string) ($options['save_bar'] ?? '')) . '</div>' : '') . '
     </div>
+    ' . trim(erp_price_box_scripts()) . '
     <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/erp_invoice_editor.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js') . '"></script>';
 }
 
@@ -1205,9 +1231,19 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
             // One value per field: one posted as an array is not given,
             // rather than a line described as "Array".
             $line = pg_request_row_values($line);
-            // erp_kurus() drops letters, so 'abc' would save as a price of 0.
             if (!erp_typed_price_ok($line['unit_price'] ?? '')) {
                 return $fail('lines[' . $index . '][unit_price]', lang(array('string' => 'Line {var:1}: enter the unit price as a number.', 'vars' => $index + 1)));
+            }
+            $price_label = lang(array('string' => 'Line {var:1}: unit price', 'vars' => $index + 1));
+            if (($refusal = erp_price_decimals_refusal($price_label, $line['unit_price'] ?? '', $currency, true, ERP_PRICE_DECIMALS)) !== '') {
+                return $fail('lines[' . $index . '][unit_price]', $refusal);
+            }
+            $price = erp_price_typed($line['unit_price'] ?? '');
+            $pair = erp_price_pair($price);
+            $fine = ($pair['fine'] !== 0) ? array('unit_price_fine' => $pair['fine']) : array();
+            // Until the site's update has run there is no column for it.
+            if ($fine && !erp_invoice_lines_have_fine_price()) {
+                return $fail('lines[' . $index . '][unit_price]', lang(array('string' => '{var:1}: {var:2} has more than two decimals. Enter the price of 100 or 1,000 and divide the quantity by it.', 'vars' => array($price_label, erp_price_text($price, '')))));
             }
             // Another product than the order's: a draft may wait for the
             // answer, an issue may not.
@@ -1220,7 +1256,7 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
                 'description' => (string) ($line['description'] ?? ''),
                 'quantity' => $number($line['quantity'] ?? '', 'erp_quantity_in'),
                 'unit_code' => (string) ($line['unit_code'] ?? 'C62'),
-                'unit_price' => erp_kurus($line['unit_price'] ?? ''),
+                'unit_price' => $pair['price'],
                 'offer_id' => (int) ($line['offer_id'] ?? 0),
                 'offer_discount_rate' => $number($line['offer_discount_rate'] ?? '', 'erp_fx_rate_in'),
                 'discount_rate' => $number($line['discount_rate'] ?? '', 'erp_fx_rate_in'),
@@ -1229,7 +1265,7 @@ function erp_invoice_form_read($liveform, $user, $stored = null)
                 'withholding_code' => trim((string) ($line['withholding_code'] ?? '')),
                 'withholding_rate' => $number($line['withholding_rate'] ?? '', 'erp_fx_rate_in'),
                 'source_line' => $tie['source_line'],
-            );
+            ) + $fine;
         }
     }
 

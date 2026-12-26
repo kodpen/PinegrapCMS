@@ -14,13 +14,13 @@ description: Webhook events follow the read scope of their data: the event → s
 
 ## What is refused?
 - `POST /webhooks` and the panel's New subscription (`api_webhook_create_check(..., $granted)`), `PATCH /webhooks/{id}` with `events`, `POST /webhooks/{id}/test` with `event` and Send a sample (`api_webhook_test_refusal(..., $granted)`).
-- The answer: 403 `insufficient_scope`, field `events`, "The application lacks {scope}, which reads the data of {events}. Give it that permission first." (`api_webhook_scope_refusal()`). The API passes the effective scopes; the panel the stored ones.
+- The answer: 403 `insufficient_scope`, field `events`, "The application lacks {scope}, which reads the data of {events}. Give it that permission first." (`api_webhook_scope_refusal()`). Both callers pass the permissions in force ([[event-subscription-permissions-in-force]]).
 
 ## What happens to a subscription made before?
-- `api_webhook_enqueue()` reads `api_apps.scopes` with each subscription; one whose application lacks the event's scope is skipped, never queued.
+- `api_webhook_enqueue()` asks the application's permissions in force; a subscription that lacks the event's scope, or its own `webhooks:manage`, is skipped, never queued.
 - The Events tab shows under it, per missing scope, "Not delivered: the application lacks {scope}. Give it that permission and save." with "Open Permissions", which opens the drawer's Permissions tab (`blocked` of the row, `api_webhook_hook_blocked()`).
 - The first skip writes one bell row (`api_webhook_scope_skip_note()`): action `webhook_scope`, `form_id` the subscription, `order_id` the application, `title` the scope; seen by administrators (role 0); opens `api_settings.php`. Once per subscription while that row is kept (looked up by `action` and `form_id`), not once per event.
-- The owner ceiling (`api_owner_scopes()`) is not asked at enqueue: only the application's own scopes.
+- The owner's rights count too, as they do for a call; their line and bell row are in `event-subscription-permissions-in-force.md`.
 
 ## And a row queued before the scope was taken away?
-- Dropped when it comes up for delivery (`api_webhook_delivery_scope_lost()` in `api_webhook_deliver()`), with the same bell line: a ladder row or a held row sent by Send again never carries data the application can no longer read (`webhook-delivery-hunt.md`).
+- Dropped when it comes up for delivery (`api_webhook_scope_lost()` in `api_webhook_deliver()`), with the same bell line: a ladder row or a held row sent by Send again never carries data the application can no longer read (`webhook-delivery-hunt.md`).

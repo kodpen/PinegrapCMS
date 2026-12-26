@@ -134,8 +134,8 @@ function test_comment_sign_in_links_skip_the_bin()
 
 	// The function as it stands, over the live entrance page.
 	$body = str_replace(
-		array('pg_page_type_live_row(', 'get_page_name(', 'pg_sw_sign_in_url(', 'OUTPUT_PATH', 'OUTPUT_SOFTWARE_DIRECTORY'),
-		array('$live(', '$name(', '$fallback_url(', "'/'", "'pinegrap'"),
+		array('function () {', 'pg_page_type_live_row(', 'get_page_name(', 'pg_sw_sign_in_url(', 'OUTPUT_PATH', 'OUTPUT_SOFTWARE_DIRECTORY'),
+		array('function () use ($live, $name) {', '$live(', '$name(', '$fallback_url(', "'/'", "'pinegrap'"),
 		$m[1]
 	);
 	$url = eval('return function ($page_id, $back, $live, $name, $fallback_url) {' . $body . '};');

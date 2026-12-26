@@ -317,7 +317,7 @@ function test_designer_search_index_anonymous_record_access()
 function test_designer_search_index_caches_per_record()
 {
 	$body = _designer_search_index_function_body(_designer_search_index_source('includes/fn/seo.php'), 'pg_sw_page_item');
-	pg_assert_contains("array('page', 'r', 'cat', 'pid')", $body);
+	pg_assert_contains("array('page', 'r', 'cat', 'pid', 'id', 'recurrence_number')", $body);
 	pg_assert_contains('count($cache) >=', $body);
 	pg_assert_false(strpos($body, '$cache[$page_id]') !== false);
 

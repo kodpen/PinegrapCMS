@@ -21,6 +21,6 @@ module: cart_form_reads
 - Yes, 4.4 MB for that cart: every unit has its own form fields. Nothing was taken out of the page.
 
 ## Is the designed Cart widget slow too?
-- No: 0.2 s for the same 100 lines with forms, 0.08 s without. It never calls `prepare()`; `_pg_cart_item_form()` still asks three queries per line.
+- No: 0.2 s for the same 100 lines with forms, 0.08 s without. It never calls `prepare()`; the forms of its lines are read together (`order-pages-query-count.md`).
 
 Related: docs/memory/commerce/order-hundred-lines-hunt.md

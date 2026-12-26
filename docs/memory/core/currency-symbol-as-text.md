@@ -18,9 +18,14 @@ description: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded 
 - #8391, all showed `&#8378;`: Edit User › Store Credit, the balance and the cards' amount and balance (`pg_credit_staff_money()`, `includes/fn/store_credit_staff.php`); the container form's Summary cost (`data-symbol`, written with `.text()`, `includes/forms/container_form.php`); the orders list's total sparkline tooltip (`$orders_chart_data['currency']`, `view_orders.php`).
 - #8393, the site widgets: the order form's `__currency_symbol`, the catalog's escaped price tokens, the cart and express order list rows (`pg_visitor_money_text()`, [[widget-currency-symbol-once]]).
 - Earlier: the API (`api_currency_symbol_text()`, #1010, `api/api-currency-symbol.md`), the new dashboard cards (`pg_dashboard_v2_money()`, #6359, `ui/dashboard-v2-shop-cards.md`), Site Log lines (`pg_order_log_currency_symbol()`), the Workspace (`ws_money_out()`).
-
 - #12920: the Add/Edit Currency Summary's Symbol row showed `&euro;`; drawn through `pg_currency_form_symbol_text()` and decoded by the screen's script (`DOMParser`) as the box is typed in (`includes/forms/currency_form.php`).
+
+- #20899, both showed `&#8378;50,00` (euro, pound and yen alike): "Get access:" of a sold private page, on the sign-in page, the refusal and the account page (`pg_order_access_sales_html()`: the price is decoded, then escaped with the product's name), and Modify Selected's Price Change Method samples (`pg_product_mass_price_method_options()` takes `pg_money_text()`).
+
+## Is a price made as `plain_text` plain text?
+- No: `prepare_price_for_output(…, 'plain_text')` and `pg_product_price_output()` leave out the styling only. The symbol is still the stored entity, so decode it before `h()`, or pass `$show_html_entity_symbol = false`.
 
 ## What holds it?
 - `tests/panel_currency_symbol_text_test.php` reads every product file (`data/` and `includes/local/` left out) for `h()` around `pg_format_money(`, `pg_visitor_money(`, `prepare_price_for_output(`, `prepare_amount(` or a stored symbol constant (also behind `defined('…') ?`), and pins the container Summary and the orders chart.
 - `tests/store_credit_staff_test.php`: the card's money (`&#8378;`, `&euro;`, `$`, a symbol typed as markup).
+- `tests/price_symbol_escaped_once_test.php`: the two spots of #20899 with lira, euro, yen and `$`.

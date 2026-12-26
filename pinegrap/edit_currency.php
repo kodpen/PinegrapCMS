@@ -34,6 +34,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM currencies WHERE id = '" 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/base_move_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 $liveform = new liveform('edit_currency', $id);
 
 // Whether the stored row is the base currency: it can be neither deleted nor
@@ -66,6 +67,7 @@ if (!$_POST) {
         $liveform->assign_field_value('symbol', $row['symbol']);
         $liveform->assign_field_value('exchange_rate', pg_format_input_amount($row['exchange_rate'], PG_STORE_CURRENCY_RATE_DECIMALS));
         $liveform->assign_field_value('keep_rate', $row['keep_rate'] ?? 0);
+        $liveform->assign_field_value('opened_values', pg_form_opened_text($row, pg_currency_form_opened_kinds()));
     }
 
     // A save that changes the base currency came back to be answered: the
@@ -100,6 +102,7 @@ if (!$_POST) {
                 ' . (($question !== '') ? $question : '<form name="form" action="edit_currency.php" method="post">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . h($id) . '" />
+                    ' . pg_form_opened_field($liveform->get_field_value('opened_values')) . '
                     ' . pg_currency_form_layout(
                         pg_currency_form_cards($liveform, $stored_base == 1, pg_store_currency_keep_rate_ready()),
                         '
@@ -236,14 +239,16 @@ if (!$_POST) {
         // The one way to save a currency (includes/fn/base_move_door.php): a
         // changed base that has to be answered comes back as the question.
         $answer = pg_base_move_posted_answer($_POST);
-        $saved = pg_base_move_save($id, array(
+        $values = array(
             'name' => (string) $liveform->get_field_value('name'),
             'base' => (int) $liveform->get_field_value('base'),
             'code' => (string) $liveform->get_field_value('code'),
             'symbol' => (string) $liveform->get_field_value('symbol'),
             'exchange_rate' => (string) $exchange_rate,
-        'keep_rate' => (int) $liveform->get_field_value('keep_rate'),
-        ), (int) $user['id'], array(), $answer['answer'], $answer['rate']);
+            'keep_rate' => (int) $liveform->get_field_value('keep_rate'),
+        );
+        $saved = pg_base_move_save($id, $values, (int) $user['id'],
+            pg_currency_form_kept($liveform->get_field_value('opened_values'), $values), $answer['answer'], $answer['rate']);
 
         if ($saved['id'] <= 0) {
             pg_currency_form_not_saved($liveform, $saved, $answer);

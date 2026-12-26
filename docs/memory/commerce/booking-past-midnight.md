@@ -21,7 +21,7 @@ module: bookings, booking_agenda
 - The bookings screens call `log_activity()` without a second argument: it is the user name, and a word there ("ACTIVITY") stood in the Site Log as the user.
 - What the customer reads (`pg_booking_message_times()`) dates the end of a whole day only; a night booking stays `22:00 – 02:00` there.
 - An end that is offered comes from `pg_booking_end_at()`, never from start plus minutes: a whole day is 23 or 25 hours when the clocks change.
-- In the hour the clocks repeat, New booking and "Move or hand over" name the zone of two times that read the same (`1:00 AM – 1:30 AM CDT`, `… CST`: `pg_booking_agenda_slot_labels()`), and a range that would read backwards names it on both ends. Before, New booking kept its times by their text and offered only the second of the two.
+- In the hour the clocks repeat every time names its zone (`1:00 AM – 1:30 AM CDT`): [[booking-repeated-hour]]. Before that, New booking kept its times by their text and offered only the second of the two.
 
 ## On which days do the staff screens draw it?
 - Bookings by day and by week: on every day it touches (#20061), as the Workspace calendars do. On a later day it reads from the day's first minute, `00:00 – 02:00`, with "Started at 12/23/2026 22:00" under it; both pieces open the same booking, and each day's count holds it. One that ends exactly at midnight is not on the next day.

@@ -73,6 +73,44 @@ function pg_import_page_style($folder_id)
 }
 
 /**
+ * Why no page of an import can be written on this site, '' when they can.
+ * Asked by the check and by the writer, so the check never counts a page as
+ * new that the run refuses. The folder plays no part: a page falls back to
+ * any design of the site (pg_import_page_style()).
+ *
+ * @param array $import pg_import_get()
+ * @return string
+ */
+function pg_import_page_refusal($import)
+{
+    $role = db_value("SELECT user_role FROM user WHERE user_id = '" . (int) ($import['user_id'] ?? 0) . "'");
+
+    // A page's tree is the design's markup: only a designer or an
+    // administrator writes one (pg_designer_is_full()).
+    if (!is_numeric($role) || ((int) $role > 1)) {
+        return lang('Only a designer or an administrator can import pages.');
+    }
+
+    if ((int) db_value("SELECT COUNT(*) FROM style WHERE style_layout = 'visual_designer'") <= 0) {
+        return lang('The site has no design to place the page in.');
+    }
+
+    return '';
+}
+
+/**
+ * The check's question for one page item (pg_import_precheck()).
+ *
+ * @param array $item
+ * @param array $import pg_import_get()
+ * @return string
+ */
+function pg_import_precheck_page($item, $import = array())
+{
+    return pg_import_page_refusal($import);
+}
+
+/**
  * Writes one page item as a draft page.
  *
  * @param array $item
@@ -85,22 +123,17 @@ function pg_import_write_page($item, $import)
         return array('result' => 'failed', 'id' => 0, 'reason' => $reason);
     };
 
-    $owner = db_item("SELECT user_id AS id, user_role AS role, user_username AS username FROM user WHERE user_id = '" . (int) $import['user_id'] . "'");
+    $refusal = pg_import_page_refusal($import);
 
-    // A page's tree is the design's markup: only a designer or an
-    // administrator writes one (pg_designer_is_full()).
-    if (!is_array($owner) || ((int) $owner['role'] > 1)) {
-        return $fail(lang('Only a designer or an administrator can import pages.'));
+    if ($refusal !== '') {
+        return $fail($refusal);
     }
 
+    $owner = db_item("SELECT user_id AS id, user_role AS role, user_username AS username FROM user WHERE user_id = '" . (int) $import['user_id'] . "'");
     $user = array('id' => (int) $owner['id'], 'role' => (int) $owner['role'], 'username' => (string) $owner['username']);
 
     $folder = (int) ($import['mapping']['page_folder'] ?? 0);
     $style_id = pg_import_page_style($folder);
-
-    if ($style_id <= 0) {
-        return $fail(lang('The site has no design to place the page in.'));
-    }
 
     $data = (array) ($item['data'] ?? array());
     $title = trim((string) ($item['title'] ?? ''));

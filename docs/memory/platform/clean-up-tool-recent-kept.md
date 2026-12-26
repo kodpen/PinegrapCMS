@@ -9,4 +9,4 @@ module: clean_up_tool
 - A folder in `data/files`, and a file a `files` row names in another case (a case-insensitive disk serves it): `pg_clean_up_orphans()`.
 
 ## Why a day?
-- The backup module drops its own leftovers after a day (`pg_backup_run_zip()`) and the image editor its untouched uploads; a running job keeps touching its files, so a day never takes one, and a cache only waits a day longer.
+- The parts of an unfinished automatic backup are kept a week (`auto-backup-resume.md`) and the image editor its untouched uploads; a running job keeps touching its files, so a day never takes one, and a cache only waits a day longer.

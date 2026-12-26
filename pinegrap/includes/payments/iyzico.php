@@ -47,6 +47,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_refund_result.php');
+
 /* ---------------------------------------------------------------------------
    iyzico (card)
    --------------------------------------------------------------------------- */
@@ -79,9 +81,24 @@ function pg_payment_iyzico_renewal_result($subscription, $sent)
     return pg_payment_iyzico_renewal_result_with($subscription, $sent, pg_payment_iyzico_settings(true));
 }
 
+function pg_payment_iyzico_renewal_payment($subscription, $number)
+{
+    return pg_payment_iyzico_renewal_payment_with($subscription, $number, pg_payment_iyzico_settings(true));
+}
+
 function pg_payment_iyzico_update_card($subscription)
 {
     return pg_payment_iyzico_update_card_with($subscription, pg_payment_iyzico_settings());
+}
+
+function pg_payment_iyzico_new_card($subscription)
+{
+    return pg_payment_iyzico_new_card_with($subscription, pg_payment_iyzico_settings());
+}
+
+function pg_payment_iyzico_new_card_result($subscription, $page)
+{
+    return pg_payment_iyzico_new_card_result_with($subscription, $page, pg_payment_iyzico_settings());
 }
 
 function pg_payment_iyzico_subscription_cancel($subscription)
@@ -110,6 +127,11 @@ function pg_payment_iyzico_earlier($order, $amount, $context)
     return pg_payment_iyzico_earlier_with($order, $amount, $context, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_started_row', pg_payment_iyzico_wait());
 }
 
+function pg_payment_iyzico_look($order, $amount)
+{
+    return pg_payment_iyzico_look_with($order, $amount, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_started_row');
+}
+
 function pg_payment_iyzico_complete($order, $amount, $return, $state)
 {
     return pg_payment_iyzico_complete_with($order, $amount, $return, $state, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_threeds_find', 'pg_payment_iyzico_threeds_claim', 'pg_payment_iyzico_threeds_release', pg_payment_iyzico_wait());
@@ -118,6 +140,11 @@ function pg_payment_iyzico_complete($order, $amount, $return, $state)
 function pg_payment_iyzico_refund($order, $amount, $lines)
 {
     return pg_payment_iyzico_card_refund_with($order, $amount, pg_payment_iyzico_settings());
+}
+
+function pg_payment_iyzico_refund_result($order, $sent)
+{
+    return pg_payment_iyzico_refund_result_with($order, $sent, pg_payment_iyzico_settings());
 }
 
 function pg_payment_iyzico_cancel($order, $transaction_id)
@@ -147,6 +174,11 @@ function pg_payment_pay_with_iyzico_authorize($order, $amount, $payment)
 function pg_payment_pay_with_iyzico_earlier($order, $amount, $context)
 {
     return pg_payment_iyzico_earlier_with($order, $amount, $context, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_started_row', pg_payment_iyzico_wait());
+}
+
+function pg_payment_pay_with_iyzico_look($order, $amount)
+{
+    return pg_payment_iyzico_look_with($order, $amount, pg_payment_iyzico_settings(true), 'pg_payment_iyzico_started_row');
 }
 
 function pg_payment_pay_with_iyzico_complete($order, $amount, $return, $state)
@@ -196,6 +228,11 @@ function pg_payment_pay_with_iyzico_earlier_state($ecommerce)
 function pg_payment_pay_with_iyzico_refund($order, $amount, $lines)
 {
     return pg_payment_iyzico_refund_with($order, $amount, pg_payment_iyzico_settings());
+}
+
+function pg_payment_pay_with_iyzico_refund_result($order, $sent)
+{
+    return pg_payment_iyzico_refund_result_with($order, $sent, pg_payment_iyzico_settings());
 }
 
 function pg_payment_pay_with_iyzico_cancel($order, $transaction_id)
@@ -414,6 +451,20 @@ function pg_payment_iyzico_buyer($order, $payment)
 }
 
 /**
+ * The request's price: the goods charged today. iyzico refuses a price of
+ * 0.00, so where the goods cost nothing and the delivery does, the price is
+ * what is to be paid. Pure.
+ *
+ * @param int $subtotal the goods charged today, minor units
+ * @param int $total    the order total without an instalment charge
+ * @return int
+ */
+function pg_payment_iyzico_price($subtotal, $total)
+{
+    return ((int) $subtotal > 0) ? (int) $subtotal : max(0, (int) $total);
+}
+
+/**
  * The basket iyzico is shown: one item per order line charged today, the
  * items adding up to the request's price.
  *
@@ -424,7 +475,8 @@ function pg_payment_iyzico_buyer($order, $payment)
  * first (pg_tax_spread()): a line below zero lowers the others, and in the
  * protected currency the subtotal converted as a whole is shared instead of
  * each unit being converted and rounded on its own. A line whose share comes
- * to nothing is left out.
+ * to nothing is left out. With no line above zero the amount is the delivery
+ * (pg_payment_iyzico_price()), one item of its own.
  *
  * @param array  $lines  order lines as submit_order.php reads them
  * @param int    $amount the request's price in minor units, in the currency
@@ -435,41 +487,9 @@ function pg_payment_iyzico_buyer($order, $payment)
 function pg_payment_iyzico_basket($lines, $amount, $today = '')
 {
     $items = array();
-    $kept = array();
-    $totals = array();
-    $amount = (int) $amount;
-    $today = ($today !== '') ? (string) $today : date('Y-m-d');
 
-    foreach ((is_array($lines) ? $lines : array()) as $line) {
-        $price_cents = (isset($line['price']) && is_numeric($line['price'])) ? (int) $line['price'] : 0;
-        $quantity = isset($line['quantity']) ? (int) $line['quantity'] : 1;
-
-        // The same rule as submit_order.php's charged-today lines.
-        if (!empty($line['recurring']) && isset($line['recurring_start_date']) && ((string) $line['recurring_start_date'] > $today)) {
-            continue;
-        }
-
-        if (($price_cents <= 0) || ($quantity <= 0)) {
-            continue;
-        }
-
-        $kept[] = array($line, $quantity);
-        $totals[] = $price_cents * $quantity;
-    }
-
-    if (($amount <= 0) || empty($totals)) {
-        return array();
-    }
-
-    $totals = pg_tax_spread($amount, $totals);
-
-    foreach ($kept as $index => $pair) {
-        list($line, $quantity) = $pair;
-        $line_cents = $totals[$index];
-
-        if ($line_cents <= 0) {
-            continue;
-        }
+    foreach (pg_payment_basket_shares($lines, $amount, $today) as $share) {
+        list($line, $quantity, $line_cents) = $share;
 
         // iyzico refuses an item without an id, a name or a category. A short
         // description may be empty and a deleted product's line has neither
@@ -495,6 +515,17 @@ function pg_payment_iyzico_basket($lines, $amount, $today = '')
         $item->setPrice(sprintf('%01.2lf', $line_cents / 100));
         $item->setItemType(!empty($line['shippable']) ? \Iyzipay\Model\BasketItemType::PHYSICAL : \Iyzipay\Model\BasketItemType::VIRTUAL);
         $item->setCategory1($description);
+
+        $items[] = $item;
+    }
+
+    if (empty($items) && ((int) $amount > 0)) {
+        $item = new \Iyzipay\Model\BasketItem();
+        $item->setId('shipping');
+        $item->setName(lang('Shipping'));
+        $item->setPrice(sprintf('%01.2lf', $amount / 100));
+        $item->setItemType(\Iyzipay\Model\BasketItemType::VIRTUAL);
+        $item->setCategory1(lang('Shipping'));
 
         $items[] = $item;
     }
@@ -648,12 +679,12 @@ function pg_payment_iyzico_refusal_log($refused, $order_id, $payment_id, $conver
         $vars[] = $shown($md_status);
 
         $log = array(pg_log_lang(array(
-            'string' => 'Iyzipay 3D Secure payment for order #{var:1} was not accepted: code {var:2}, group {var:3}, message {var:4} (payment {var:5}, conversation {var:6}, mdStatus {var:7}).',
+            'string' => 'iyzico 3D Secure payment for order #{var:1} was not accepted: code {var:2}, group {var:3}, message {var:4} (payment {var:5}, conversation {var:6}, mdStatus {var:7}).',
             'vars'   => $vars,
         )));
     } else {
         $log = array(pg_log_lang(array(
-            'string' => 'Iyzipay payment for order #{var:1} was not accepted: code {var:2}, group {var:3}, message {var:4} (payment {var:5}, conversation {var:6}).',
+            'string' => 'iyzico payment for order #{var:1} was not accepted: code {var:2}, group {var:3}, message {var:4} (payment {var:5}, conversation {var:6}).',
             'vars'   => $vars,
         )));
     }
@@ -770,7 +801,7 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
     // the cause. The renewals refuse it the same way.
     if (($settings['protected_currency'] !== '') && !((float) $settings['protected_rate'] > 0)) {
         $log[] = pg_log_lang(array(
-            'string' => 'Iyzipay payment for order #{var:1} was not started: the protected currency {var:2} has no exchange rate. Check it under Currencies.',
+            'string' => 'iyzico payment for order #{var:1} was not started: the protected currency {var:2} has no exchange rate. Check it under Currencies.',
             'vars'   => array((int) pg_payment_iyzico_order_value($order, 'id'), (string) $settings['protected_currency']),
         ));
 
@@ -819,7 +850,8 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
                                 $discount,
                                 isset($payment['charges']) ? $payment['charges'] : array(),
                                 $installment_charge,
-                                pg_currency_minor_step($settings['currency']));
+                                pg_currency_minor_step($settings['currency']),
+                                isset($payment['prices_include_tax']) ? $payment['prices_include_tax'] : 0);
                         }
 
                         $total = $total + $installment_charge;
@@ -866,15 +898,16 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
     // In the protected currency the amounts are converted at today's rate.
     $currency = $settings['currency'];
     $rate = 0.0;
-    $charged_subtotal = $subtotal;
+    $price = pg_payment_iyzico_price($subtotal, $total - $installment_charge);
+    $charged_subtotal = $price;
     $charged_total = $total;
 
     if ($settings['protected_currency'] !== '') {
         $currency = $settings['protected_currency'];
         $rate = (float) $settings['protected_rate'];
 
-        if ($subtotal > 0) {
-            $charged_subtotal = (int) round(($subtotal / 100.0) * $rate * 100);
+        if ($price > 0) {
+            $charged_subtotal = (int) round(($price / 100.0) * $rate * 100);
         }
 
         if ($total > 0) {
@@ -966,7 +999,7 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
 
         if ($status !== 'success') {
             $raw = (string) $initialize->getRawResult();
-            $log[] = pg_log_lang(array('string' => 'Iyzipay 3D Secure could not be started: status {var:1}, code {var:2}, message {var:3}. Answer: {var:4}', 'vars' => array((string) $status, (string) $error_code, (string) $error_message, substr($raw, 0, 1500))));
+            $log[] = pg_log_lang(array('string' => 'iyzico 3D Secure could not be started: status {var:1}, code {var:2}, message {var:3}. Answer: {var:4}', 'vars' => array((string) $status, (string) $error_code, (string) $error_message, substr($raw, 0, 1500))));
             $let_go();
 
             return pg_payment_failure_logged(pg_payment_iyzico_start_error($error_message, $raw), $log);
@@ -1021,13 +1054,13 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
 
     if ($fraud_status === -1) {
         $let_go();
-        $log[] = pg_log_lang(array('string' => 'Iyzipay rejected payment {var:1} as fraud.', 'vars' => array((string) $payment_id)));
+        $log[] = pg_log_lang(array('string' => 'iyzico rejected payment {var:1} as fraud.', 'vars' => array((string) $payment_id)));
 
         return pg_payment_failure_logged(lang('Payment was found to be risky and rejected.'), $log);
     }
 
     if ($fraud_status === 0) {
-        $log[] = pg_log_lang(array('string' => 'Iyzipay holds payment {var:1} for a fraud review.', 'vars' => array((string) $payment_id)));
+        $log[] = pg_log_lang(array('string' => 'iyzico holds payment {var:1} for a fraud review.', 'vars' => array((string) $payment_id)));
     }
 
     return array(
@@ -1388,7 +1421,7 @@ function pg_payment_iyzico_complete_with($order, $amount, $return, $state, $sett
     if ($matched && ($posted_status !== '') && (strtolower($posted_status) !== 'success')) {
         // Posted values, so the log takes no more of them than an answer has.
         $log[] = pg_log_lang(array(
-            'string' => 'Iyzipay 3D Secure verification was not passed for order #{var:1}: status {var:2}, mdStatus {var:3} ({var:4}), payment {var:5}, conversation {var:6}.',
+            'string' => 'iyzico 3D Secure verification was not passed for order #{var:1}: status {var:2}, mdStatus {var:3} ({var:4}), payment {var:5}, conversation {var:6}.',
             'vars'   => array(
                 $order_id,
                 mb_substr($posted_status, 0, 20),
@@ -1403,7 +1436,7 @@ function pg_payment_iyzico_complete_with($order, $amount, $return, $state, $sett
     }
 
     if (!$matched || ($posted_payment_id === '')) {
-        $log[] = pg_log_lang(array('string' => 'Iyzipay 3D Secure answer matches no payment started for order #{var:1} (conversation {var:2}).', 'vars' => array($order_id, $conversation_id)));
+        $log[] = pg_log_lang(array('string' => 'iyzico 3D Secure answer matches no payment started for order #{var:1} (conversation {var:2}).', 'vars' => array($order_id, $conversation_id)));
 
         $answer = pg_payment_failure_logged(lang('Session could not be verified. Please try again.'), $log);
         $answer['state'] = $state;
@@ -1420,7 +1453,7 @@ function pg_payment_iyzico_complete_with($order, $amount, $return, $state, $sett
     }
 
     if (!call_user_func($claim, $row, $posted_payment_id)) {
-        $log[] = pg_log_lang(array('string' => 'Iyzipay 3D Secure answer was already used (conversation {var:1}).', 'vars' => array($conversation_id)));
+        $log[] = pg_log_lang(array('string' => 'iyzico 3D Secure answer was already used (conversation {var:1}).', 'vars' => array($conversation_id)));
 
         $answer = pg_payment_failure_logged(lang('Session could not be verified. Please try again.'), $log);
         $answer['state'] = $state;
@@ -1512,7 +1545,7 @@ function pg_payment_iyzico_complete_with($order, $amount, $return, $state, $sett
     $paid_cents = (int) round((float) $paid->getPaidPrice() * 100);
 
     if ($error_code === '5002') {
-        $log[] = pg_log_lang(array('string' => 'Iyzipay 3D Secure verification failed (error 5002) for payment {var:1}.', 'vars' => array((string) $payment_id)));
+        $log[] = pg_log_lang(array('string' => 'iyzico 3D Secure verification failed (error 5002) for payment {var:1}.', 'vars' => array((string) $payment_id)));
         $let_go();
 
         return pg_payment_failure_logged(lang('3D Secure verification failed. Please try again.'), $log);
@@ -1526,20 +1559,20 @@ function pg_payment_iyzico_complete_with($order, $amount, $return, $state, $sett
     }
 
     if ($fraud_status === -1) {
-        $log[] = pg_log_lang(array('string' => 'Iyzipay rejected payment {var:1} as fraud.', 'vars' => array((string) $payment_id)));
+        $log[] = pg_log_lang(array('string' => 'iyzico rejected payment {var:1} as fraud.', 'vars' => array((string) $payment_id)));
 
         return pg_payment_failure_logged(lang('Payment was found to be risky and rejected.'), $log);
     }
 
     if ($fraud_status === 0) {
-        $log[] = pg_log_lang(array('string' => 'Iyzipay holds payment {var:1} for a fraud review.', 'vars' => array((string) $payment_id)));
+        $log[] = pg_log_lang(array('string' => 'iyzico holds payment {var:1} for a fraud review.', 'vars' => array((string) $payment_id)));
     }
 
     // The order must still total what the payment was started with (the cart
     // may have changed in another tab), and iyzico must have taken exactly
     // that plus the instalment charge.
     if (($base_total <= 0) || ($current_total !== $base_total) || (abs($paid_cents - $expected_cents) > $tolerance)) {
-        $log[] = pg_log_lang(array('string' => 'Iyzipay payment {var:1} does not match order #{var:2}: the order totals {var:3}, the payment was started for {var:4}, iyzico took {var:5} (expected {var:6}).', 'vars' => array($payment_id, $order_id, pg_payment_decimal($current_total), pg_payment_decimal($base_total), pg_payment_decimal($paid_cents), pg_payment_decimal($expected_cents))));
+        $log[] = pg_log_lang(array('string' => 'iyzico payment {var:1} does not match order #{var:2}: the order totals {var:3}, the payment was started for {var:4}, iyzico took {var:5} (expected {var:6}).', 'vars' => array($payment_id, $order_id, pg_payment_decimal($current_total), pg_payment_decimal($base_total), pg_payment_decimal($paid_cents), pg_payment_decimal($expected_cents))));
         $void = pg_payment_iyzico_void($options, $payment_id, $conversation_id, 'Order total changed during 3D Secure verification');
 
         if ($void['cancelled']) {
@@ -1603,12 +1636,13 @@ function pg_payment_pay_with_iyzico_authorize_with($order, $amount, $payment, $s
 
     $total = (int) $amount;
     $subtotal = isset($payment['subtotal']) ? (int) $payment['subtotal'] : 0;
+    $price = pg_payment_iyzico_price($subtotal, $total);
     $conversation_id = pg_payment_iyzico_conversation_id();
 
     $request = new \Iyzipay\Request\CreatePayWithIyzicoInitializeRequest();
     $request->setLocale($settings['locale']);
     $request->setConversationId($conversation_id);
-    $request->setPrice(sprintf('%01.2lf', $subtotal / 100));
+    $request->setPrice(sprintf('%01.2lf', $price / 100));
     $request->setPaidPrice(sprintf('%01.2lf', $total / 100));
     $request->setCurrency($settings['currency']);
     $request->setBasketId(isset($payment['basket_id']) ? (string) $payment['basket_id'] : '');
@@ -1627,7 +1661,7 @@ function pg_payment_pay_with_iyzico_authorize_with($order, $amount, $payment, $s
     $shipping->setZipCode(pg_payment_iyzico_order_value($order, 'billing_zip_code'));
     $request->setShippingAddress($shipping);
 
-    $request->setBasketItems(pg_payment_iyzico_basket(isset($payment['lines']) ? $payment['lines'] : array(), $subtotal));
+    $request->setBasketItems(pg_payment_iyzico_basket(isset($payment['lines']) ? $payment['lines'] : array(), $price));
     $request->setCallbackUrl(isset($payment['return_url']) ? (string) $payment['return_url'] : '');
 
     $result = \Iyzipay\Model\PayWithIyzicoInitialize::create($request, $options);
@@ -1664,7 +1698,7 @@ function pg_payment_pay_with_iyzico_authorize_with($order, $amount, $payment, $s
     }
 
     $log[] = pg_log_lang(array(
-        'string' => 'Pay with Iyzico has been started by {var:1} {var:2} ({var:3}).',
+        'string' => 'Pay with iyzico has been started by {var:1} {var:2} ({var:3}).',
         'vars'   => array(
             pg_payment_iyzico_order_value($order, 'billing_first_name'),
             pg_payment_iyzico_order_value($order, 'billing_last_name'),
@@ -1857,13 +1891,13 @@ function pg_payment_pay_with_iyzico_complete_with($order, $amount, $return, $sta
 
     if ($fraud_status === -1) {
         $let_go();
-        $log[] = pg_log_lang(array('string' => 'Iyzipay rejected payment {var:1} as fraud.', 'vars' => array($payment_id)));
+        $log[] = pg_log_lang(array('string' => 'iyzico rejected payment {var:1} as fraud.', 'vars' => array($payment_id)));
 
         return pg_payment_failure_logged(lang('Payment was found to be risky and rejected.'), $log);
     }
 
     if ($fraud_status === 0) {
-        $log[] = pg_log_lang(array('string' => 'Iyzipay holds payment {var:1} for a fraud review.', 'vars' => array($payment_id)));
+        $log[] = pg_log_lang(array('string' => 'iyzico holds payment {var:1} for a fraud review.', 'vars' => array($payment_id)));
     }
 
     // The order must still total what the payment was started for, and iyzico
@@ -1886,7 +1920,7 @@ function pg_payment_pay_with_iyzico_complete_with($order, $amount, $return, $sta
     }
 
     $log[] = pg_log_lang(array(
-        'string' => 'Pay with Iyzico has been completed by {var:1} {var:2} ({var:3}).',
+        'string' => 'Pay with iyzico has been completed by {var:1} {var:2} ({var:3}).',
         'vars'   => array(
             pg_payment_iyzico_order_value($order, 'billing_first_name'),
             pg_payment_iyzico_order_value($order, 'billing_last_name'),
@@ -2124,7 +2158,7 @@ function pg_payment_iyzico_earlier_with($order, $amount, $context, $settings, $r
 
         $answer = pg_payment_failure(lang(array(
             'string' => 'A payment for this order is still open on iyzico\'s page until {var:1}, so nothing new was charged. Finish it there, or try again after that time.',
-            'vars'   => array(date('H:i', $open_until)))));
+            'vars'   => array(pg_short_time_text($open_until, 'time')))));
         $answer['state'] = $state;
 
         return $answer;
@@ -2148,6 +2182,79 @@ function pg_payment_iyzico_earlier_with($order, $amount, $context, $settings, $r
     // A direct payment iyzico has no record of never arrived there, once the
     // request that carried it can no longer be under way.
     return (!$open && $asked['unknown']) ? $over() : $unclear($asked['message']);
+}
+
+/**
+ * What iyzico says of an order's payment, with nothing closed or given back
+ * (pg_payment_<key>_look() in driver.php). A payment that is over can still
+ * have its row or its page open here: earlier() withdraws it.
+ *
+ * @param array    $order    orders row (id, status, transaction_id)
+ * @param int      $amount   hundredths the order totals now
+ * @param array    $settings pg_payment_iyzico_settings(true)
+ * @param callable $row      reads the row (pg_payment_iyzico_started_row())
+ * @return array an answer: paid, waiting, none, or a failure
+ */
+function pg_payment_iyzico_look_with($order, $amount, $settings, $row)
+{
+    $mark = pg_payment_iyzico_mark_parts(pg_payment_iyzico_order_value($order, 'transaction_id'));
+    $order_id = (int) pg_payment_iyzico_order_value($order, 'id');
+
+    if (($mark === null) || ($order_id <= 0) || (pg_payment_iyzico_order_value($order, 'status') !== 'incomplete')) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    $settings = pg_payment_iyzico_order_settings($settings, $order);
+    $row = call_user_func($row, $mark['key'], $order_id);
+    $waiting = array('success' => true, 'status' => 'waiting');
+
+    $unclear = function ($message, $payment_id = '') use ($order, $mark) {
+        return pg_payment_iyzico_unanswered($order, $payment_id, $mark['key'], $message, array());
+    };
+
+    $over = function () {
+        return array('success' => true, 'status' => 'none', 'raw' => array('withdraw' => true));
+    };
+
+    if (($settings['api_key'] === '') || ($settings['secret_key'] === '')) {
+        return $unclear(pg_payment_no_keys_message());
+    }
+
+    $options = pg_payment_iyzico_options($settings);
+    $asked = ($mark['kind'] === 'page')
+        ? pg_payment_iyzico_ask_page($mark['key'], $settings, $options)
+        : pg_payment_iyzico_ask_card($mark['key'], $settings, $options);
+
+    if (!$asked['answered']) {
+        return $unclear($asked['message']);
+    }
+
+    if ($asked['result'] === 'SUCCESS') {
+        return ($asked['payment']->getFraudStatus() === -1)
+            ? $over()
+            : pg_payment_iyzico_earlier_taken($order, (int) $amount, $mark, $row, $asked['payment'], $settings, $options, $unclear, $over, true);
+    }
+
+    if ($asked['result'] === 'FAILURE') {
+        return $over();
+    }
+
+    $open = ($row !== null) && ((int) $row['age'] < pg_payment_iyzico_open_seconds());
+
+    if ($open) {
+        return (($mark['kind'] === 'bank') && ($row['payment_id'] === 'closed')) ? $over() : $waiting;
+    }
+
+    if ($mark['kind'] === 'page') {
+        return $over();
+    }
+
+    // iyzico takes a payment at the bank only on the store's own request.
+    if (($mark['kind'] === 'bank') && ($row !== null) && (($row['payment_id'] === null) || ($row['payment_id'] === 'closed'))) {
+        return $over();
+    }
+
+    return ($asked['unknown'] || (($mark['kind'] === 'bank') && $asked['open'])) ? $over() : $unclear($asked['message']);
 }
 
 /**
@@ -2347,9 +2454,11 @@ function pg_payment_iyzico_report($payment_id, $conversation_id, $options)
  * @param \Iyzipay\Options $options
  * @param callable         $unclear  the answer while nobody knows
  * @param callable         $over     the answer once nothing of it is left
+ * @param bool             $look     only read: one that would be given back
+ *                                   answers waiting
  * @return array an answer: paid, none or a failure
  */
-function pg_payment_iyzico_earlier_taken($order, $amount, $mark, $row, $payment, $settings, $options, $unclear, $over)
+function pg_payment_iyzico_earlier_taken($order, $amount, $mark, $row, $payment, $settings, $options, $unclear, $over, $look = false)
 {
     $order_id = (int) pg_payment_iyzico_order_value($order, 'id');
     $payment_id = (string) $payment->getPaymentId();
@@ -2406,13 +2515,13 @@ function pg_payment_iyzico_earlier_taken($order, $amount, $mark, $row, $payment,
     }
 
     if ($base !== $amount) {
-        return pg_payment_iyzico_earlier_give_back($order, $amount, $mark, $payment_id, $paid, $settings, $options, $unclear, $over);
+        return $look ? array('success' => true, 'status' => 'waiting') : pg_payment_iyzico_earlier_give_back($order, $amount, $mark, $payment_id, $paid, $settings, $options, $unclear, $over);
     }
 
     $log = array(pg_log_lang(array('string' => 'Order #{var:1} was already paid by payment {var:2}, whose result had not reached the store: it was not charged again.', 'vars' => array($order_id, $payment_id))));
 
     if ($payment->getFraudStatus() === 0) {
-        $log[] = pg_log_lang(array('string' => 'Iyzipay holds payment {var:1} for a fraud review.', 'vars' => array($payment_id)));
+        $log[] = pg_log_lang(array('string' => 'iyzico holds payment {var:1} for a fraud review.', 'vars' => array($payment_id)));
     }
 
     $card = ($mark['kind'] === 'page') ? array() : array(
@@ -2507,7 +2616,7 @@ function pg_payment_iyzico_void($options, $payment_id, $conversation_id, $reason
     $logged_reason = pg_log_lang(array('string' => $reason));
 
     if ($payment_id === '') {
-        return array('cancelled' => false, 'refused' => true, 'log' => array(pg_log_lang(array('string' => 'Iyzipay payment could not be cancelled because the payment id is empty ({var:1}).', 'vars' => array($logged_reason)))));
+        return array('cancelled' => false, 'refused' => true, 'log' => array(pg_log_lang(array('string' => 'iyzico payment could not be cancelled because the payment id is empty ({var:1}).', 'vars' => array($logged_reason)))));
     }
 
     try {
@@ -2521,17 +2630,17 @@ function pg_payment_iyzico_void($options, $payment_id, $conversation_id, $reason
         $cancel = \Iyzipay\Model\Cancel::create($request, $options);
 
         if ($cancel->getStatus() == 'success') {
-            return array('cancelled' => true, 'refused' => false, 'log' => array(pg_log_lang(array('string' => 'Iyzipay payment {var:1} was cancelled: {var:2}.', 'vars' => array($payment_id, $logged_reason)))));
+            return array('cancelled' => true, 'refused' => false, 'log' => array(pg_log_lang(array('string' => 'iyzico payment {var:1} was cancelled: {var:2}.', 'vars' => array($payment_id, $logged_reason)))));
         }
 
         $error_message = (string) $cancel->getErrorMessage();
 
         return array('cancelled' => false, 'refused' => !pg_payment_iyzico_answer_lost($cancel->getStatus(), $cancel->getErrorCode()), 'log' => array(pg_log_lang(array(
-            'string' => 'Iyzipay payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}',
+            'string' => 'iyzico payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. Gateway message: {var:3}',
             'vars'   => array($payment_id, $logged_reason, ($error_message !== '') ? $error_message : pg_log_lang(array('string' => '(no message)'))),
         ))));
     } catch (\Throwable $exception) {
-        return array('cancelled' => false, 'refused' => false, 'log' => array(pg_log_lang(array('string' => 'Iyzipay payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. {var:3}', 'vars' => array($payment_id, $logged_reason, $exception->getMessage())))));
+        return array('cancelled' => false, 'refused' => false, 'log' => array(pg_log_lang(array('string' => 'iyzico payment {var:1} could not be cancelled ({var:2}). MANUAL REFUND REQUIRED. {var:3}', 'vars' => array($payment_id, $logged_reason, $exception->getMessage())))));
     }
 }
 
@@ -2562,9 +2671,12 @@ function pg_payment_iyzico_refund_with($order, $amount, $settings)
 {
     pg_payment_iyzico_sdk();
 
+    // The refund's own name: iyzico takes no idempotency key, but it lists the
+    // refund under this one (pg_payment_iyzico_refund_result_with()).
+    $key = pg_payment_refund_key($order);
     $request = new \Iyzipay\Request\AmountBaseRefundRequest();
     $request->setLocale(\Iyzipay\Model\Locale::TR);
-    $request->setConversationId((string) pg_payment_iyzico_conversation_id());
+    $request->setConversationId(($key !== '') ? $key : (string) pg_payment_iyzico_conversation_id());
     $request->setPaymentId(pg_payment_iyzico_order_value($order, 'transaction_id'));
     $request->setPrice(pg_payment_decimal($amount));
     $request->setIp(pg_payment_iyzico_request_ip());
@@ -2791,6 +2903,73 @@ function pg_payment_iyzico_refund_answer($amount, $readable, $status, $error_cod
 }
 
 /**
+ * What became of a refund whose answer was lost, from iyzico's report of the
+ * payment: its refunds, line by line, and what was given back on the day of
+ * the payment (cancels), each under the conversation id it was sent with.
+ *
+ * @param array $order    orders row (transaction_id)
+ * @param array $sent     key, amount, at
+ * @param array $settings pg_payment_iyzico_settings()
+ * @return array an answer (pg_payment_refund_found())
+ */
+function pg_payment_iyzico_refund_result_with($order, $sent, $settings)
+{
+    $payment_id = trim((string) pg_payment_iyzico_order_value($order, 'transaction_id'));
+
+    if (($payment_id === '') || pg_payment_iyzico_foreign_payment($payment_id)) {
+        return pg_payment_refund_unknown('not an iyzico payment: ' . $payment_id);
+    }
+
+    // The SDK's mapper throws a TypeError on a body that is not JSON.
+    try {
+        pg_payment_iyzico_sdk();
+
+        // The payment id alone: the SDK joins a second value to the address
+        // with another question mark.
+        $request = new \Iyzipay\Request\ReportingPaymentDetailRequest();
+        $request->setPaymentId($payment_id);
+
+        $report = \Iyzipay\Model\ReportingPaymentDetail::create($request, pg_payment_iyzico_options($settings));
+        $payments = json_decode((string) json_encode($report->getPayments()), true);
+    } catch (\Throwable $exception) {
+        return pg_payment_refund_unknown($exception->getMessage());
+    }
+
+    $payment = null;
+
+    foreach (is_array($payments) ? $payments : array() as $row) {
+        if (is_array($row) && ((string) ($row['paymentId'] ?? '') === $payment_id)) {
+            $payment = $row;
+        }
+    }
+
+    if (((string) $report->getStatus() !== 'success') || ($payment === null)) {
+        return pg_payment_refund_unknown((string) $report->getErrorMessage());
+    }
+
+    $refunds = array();
+    $add = function ($rows, $key, $id) use (&$refunds) {
+        foreach (is_array($rows) ? $rows : array() as $row) {
+            $refunds[] = array(
+                'key'       => is_scalar($row[$key] ?? null) ? (string) $row[$key] : '',
+                'amount'    => pg_payment_hundredths($row['refundPrice'] ?? null),
+                // 1 is a refund that was made; no other value is documented.
+                'state'     => ((string) ($row['refundStatus'] ?? '') === '1') ? 'refunded' : '',
+                'reference' => is_scalar($row[$id] ?? null) ? (string) $row[$id] : '',
+                'at'        => null,
+            );
+        }
+    };
+    $add($payment['cancels'] ?? null, 'cancelConversationId', 'refundId');
+
+    foreach (is_array($payment['itemTransactions'] ?? null) ? $payment['itemTransactions'] : array() as $line) {
+        $add($line['refunds'] ?? null, 'refundConversationId', 'refundTxId');
+    }
+
+    return pg_payment_refund_found($sent, $refunds);
+}
+
+/**
  * Voids a payment that has not settled (iyzico's cancel), with the order's
  * cancellation reason as the description.
  *
@@ -2811,7 +2990,9 @@ function pg_payment_iyzico_cancel_with($order, $transaction_id, $settings)
 
     $request = new \Iyzipay\Request\CreateCancelRequest();
     $request->setLocale(\Iyzipay\Model\Locale::TR);
-    $request->setConversationId((string) pg_payment_iyzico_order_value($order, 'id') . '-' . time());
+    // The void's own name, by which iyzico's report lists it.
+    $key = pg_payment_refund_key($order);
+    $request->setConversationId(($key !== '') ? $key : (string) pg_payment_iyzico_order_value($order, 'id') . '-' . time());
     $request->setPaymentId((string) $transaction_id);
     $request->setIp(pg_payment_iyzico_request_ip());
 
@@ -2819,12 +3000,19 @@ function pg_payment_iyzico_cancel_with($order, $transaction_id, $settings)
         $request->setDescription(mb_substr($reason, 0, 240));
     }
 
-    $cancel = \Iyzipay\Model\Cancel::create($request, pg_payment_iyzico_options($settings));
+    // A body that is not iyzico's JSON fails in the SDK's mapper, after the
+    // request went out.
+    try {
+        $cancel = \Iyzipay\Model\Cancel::create($request, pg_payment_iyzico_options($settings));
+    } catch (\TypeError $exception) {
+        return pg_payment_unclear(lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), array('message' => $exception->getMessage(), 'exception' => get_class($exception)));
+    }
 
     if ($cancel->getStatus() != 'success') {
         $message = (string) $cancel->getErrorMessage();
+        $read = pg_payment_iyzico_refund_answer(0, true, (string) $cancel->getStatus(), (string) $cancel->getErrorCode(), $message, '');
 
-        return pg_payment_failure($message, array('message' => $message));
+        return !empty($read['unclear']) ? pg_payment_unclear($message, array('message' => $message)) : pg_payment_failure($message, array('message' => $message));
     }
 
     $reference = (string) $cancel->getPaymentId();
@@ -3367,13 +3555,13 @@ function pg_payment_iyzico_charge_renewal_steps($subscription, $settings, &$sent
             unset($refusal['charge']);
         }
 
-        $refusal['log'] = array(pg_log_lang(array('string' => 'Iyzipay renewal of subscription #{var:1} was not accepted: code {var:2}, message {var:3}', 'vars' => array($id, (string) $paid->getErrorCode(), (string) $paid->getErrorMessage()))));
+        $refusal['log'] = array(pg_log_lang(array('string' => 'iyzico renewal of subscription #{var:1} was not accepted: code {var:2}, message {var:3}', 'vars' => array($id, (string) $paid->getErrorCode(), (string) $paid->getErrorMessage()))));
 
         return $refusal;
     }
 
     if ($paid->getFraudStatus() === -1) {
-        return array('charge' => 'refused') + pg_payment_failure_logged(lang('Payment was found to be risky and rejected.'), array(pg_log_lang(array('string' => 'Iyzipay rejected the renewal of subscription #{var:1} as fraud (payment {var:2}).', 'vars' => array($id, $payment_id)))));
+        return array('charge' => 'refused') + pg_payment_failure_logged(lang('Payment was found to be risky and rejected.'), array(pg_log_lang(array('string' => 'iyzico rejected the renewal of subscription #{var:1} as fraud (payment {var:2}).', 'vars' => array($id, $payment_id)))));
     }
 
     $answer = array(
@@ -3386,7 +3574,7 @@ function pg_payment_iyzico_charge_renewal_steps($subscription, $settings, &$sent
         'installments'   => 1,
         'card_brand'     => (string) $paid->getCardAssociation(),
         'card_last4'     => (string) $paid->getLastFourDigits(),
-        'log'            => ($paid->getFraudStatus() === 0) ? array(pg_log_lang(array('string' => 'Iyzipay holds the renewal of subscription #{var:1} for a fraud review (payment {var:2}).', 'vars' => array($id, $payment_id)))) : array(),
+        'log'            => ($paid->getFraudStatus() === 0) ? array(pg_log_lang(array('string' => 'iyzico holds the renewal of subscription #{var:1} for a fraud review (payment {var:2}).', 'vars' => array($id, $payment_id)))) : array(),
     );
 
     if ($token !== $card[1]) {
@@ -3431,26 +3619,15 @@ function pg_payment_iyzico_renewal_result_with($subscription, $sent, $settings)
     $amount = ($amount > 0) ? $amount : (int) ($subscription['amount'] ?? 0);
     $money = pg_payment_iyzico_renewal_money($amount, strtoupper((string) ($subscription['currency'] ?? '')), $settings);
 
-    $unclear = function ($message, $raw = array()) {
-        return array(
-            'success' => false,
-            'unclear' => true,
-            'error'   => lang(array(
-                'string' => 'No clear answer came from the payment service ({var:1}). Check the payment on the service\'s own screen before trying again.',
-                'vars'   => array(((string) $message !== '') ? (string) $message : lang('no answer')))),
-            'raw'     => $raw + array('message' => (string) $message),
-        );
-    };
-
     if (($reference === '') || ($id <= 0) || ($money === null)) {
-        return $unclear('');
+        return pg_payment_iyzico_renewal_unclear('');
     }
 
     $options = pg_payment_iyzico_options($settings);
     $asked = pg_payment_iyzico_ask_card($reference, $settings, $options);
 
     if (!$asked['answered']) {
-        return $unclear($asked['message'], array('unreached' => true));
+        return pg_payment_iyzico_renewal_unclear($asked['message'], array('unreached' => true));
     }
 
     if ($asked['unknown']) {
@@ -3460,20 +3637,100 @@ function pg_payment_iyzico_renewal_result_with($subscription, $sent, $settings)
     $payment = $asked['payment'];
 
     if (!in_array($asked['result'], array('SUCCESS', 'FAILURE'), true)) {
-        return $unclear($asked['message']);
+        return pg_payment_iyzico_renewal_unclear($asked['message']);
     }
 
+    return pg_payment_iyzico_renewal_payment_answer($payment, $asked['result'], $subscription, $amount, $money, $options);
+}
+
+/**
+ * A renewal's charge iyzico said nothing certain about.
+ *
+ * @param string $message
+ * @param array  $raw
+ * @return array an answer
+ */
+function pg_payment_iyzico_renewal_unclear($message, $raw = array())
+{
+    return array(
+        'success' => false,
+        'unclear' => true,
+        'error'   => lang(array(
+            'string' => 'No clear answer came from the payment service ({var:1}). Check the payment on the service\'s own screen before trying again.',
+            'vars'   => array(((string) $message !== '') ? (string) $message : lang('no answer')))),
+        'raw'     => $raw + array('message' => (string) $message),
+    );
+}
+
+/**
+ * The payment with a number the staff read on iyzico's screen, when it paid a
+ * renewal of this subscription.
+ *
+ * @param array  $subscription pg_subscription_driver_row()
+ * @param string $number       iyzico's payment id
+ * @param array  $settings     pg_payment_iyzico_settings(true)
+ * @return array an answer: paid, or a failure with raw.misfit; without it
+ *               iyzico did not answer
+ */
+function pg_payment_iyzico_renewal_payment_with($subscription, $number, $settings)
+{
+    $amount = (int) ($subscription['amount'] ?? 0);
+    $money = pg_payment_iyzico_renewal_money($amount, strtoupper((string) ($subscription['currency'] ?? '')), $settings);
+
+    if (((int) ($subscription['id'] ?? 0) <= 0) || ($money === null)) {
+        return pg_payment_iyzico_renewal_unclear('');
+    }
+
+    if (preg_match('/^[0-9]{1,20}$/D', (string) $number) !== 1) {
+        return pg_payment_renewal_misfit('unknown');
+    }
+
+    $options = pg_payment_iyzico_options($settings);
+    $detail = pg_payment_iyzico_detail((string) $number, '', $settings, $options);
+
+    if (!$detail['answered']) {
+        return pg_payment_iyzico_renewal_unclear($detail['message'], array('unreached' => true));
+    }
+
+    if (($detail['payment'] === null) || ((string) $detail['payment']->getPaymentId() !== (string) $number)) {
+        return pg_payment_renewal_misfit('unknown');
+    }
+
+    $result = strtoupper(trim((string) $detail['payment']->getPaymentStatus()));
+
+    return in_array($result, array('SUCCESS', 'FAILURE'), true)
+        ? pg_payment_iyzico_renewal_payment_answer($detail['payment'], $result, $subscription, $amount, $money, $options)
+        : pg_payment_renewal_misfit('status');
+}
+
+/**
+ * What a payment iyzico named says about a renewal: its basket is the
+ * subscription's, its amount and currency are the renewal's, and it was not
+ * given back.
+ *
+ * @param object           $payment      the SDK's
+ * @param string           $result       SUCCESS or FAILURE
+ * @param array            $subscription
+ * @param int              $amount       hundredths of the subscription's currency
+ * @param array            $money        pg_payment_iyzico_renewal_money()
+ * @param \Iyzipay\Options $options
+ * @return array an answer: paid, a refusal, or unclear; raw.misfit says what
+ *               does not fit
+ */
+function pg_payment_iyzico_renewal_payment_answer($payment, $result, $subscription, $amount, $money, $options)
+{
+    $id = (int) ($subscription['id'] ?? 0);
     $payment_id = (string) $payment->getPaymentId();
 
     if ((string) $payment->getBasketId() !== 'subscription-' . $id) {
-        return $unclear(pg_log_lang(array('string' => 'payment {var:1} is not this renewal\'s', 'vars' => array(($payment_id !== '') ? $payment_id : '-'))));
+        return pg_payment_iyzico_renewal_unclear(pg_log_lang(array('string' => 'payment {var:1} is not this renewal\'s', 'vars' => array(($payment_id !== '') ? $payment_id : '-'))), array('misfit' => 'customer'));
     }
 
-    if (($asked['result'] === 'FAILURE') || ($payment->getFraudStatus() === -1)) {
+    if (($result === 'FAILURE') || ($payment->getFraudStatus() === -1)) {
         $message = (string) $payment->getErrorMessage();
 
         return array('success' => false, 'charge' => 'refused', 'error' => ($message !== '') ? $message : lang('The payment was not accepted.'),
-            'raw' => array('message' => $message, 'code' => (string) $payment->getErrorCode()));
+            'raw' => array('message' => $message, 'code' => (string) $payment->getErrorCode(), 'misfit' => 'status'));
     }
 
     // In the protected currency the rate of the charge's day may differ a
@@ -3481,20 +3738,26 @@ function pg_payment_iyzico_renewal_result_with($subscription, $sent, $settings)
     $paid = (int) round((float) $payment->getPaidPrice() * 100);
     $tolerance = ($money[1] === strtoupper((string) ($subscription['currency'] ?? ''))) ? 0 : (int) ceil($money[0] * 0.05);
 
-    if (($payment_id === '') || (pg_order_currency_code($payment->getCurrency()) !== $money[1]) || (abs($paid - $money[0]) > $tolerance)) {
-        return $unclear(pg_log_lang(array('string' => 'payment {var:1} is not this renewal\'s', 'vars' => array(($payment_id !== '') ? $payment_id : '-'))));
+    $paid_in = pg_order_currency_code($payment->getCurrency());
+
+    if (($payment_id === '') || ($paid_in !== $money[1]) || (abs($paid - $money[0]) > $tolerance)) {
+        return pg_payment_iyzico_renewal_unclear(pg_log_lang(array('string' => 'payment {var:1} is not this renewal\'s', 'vars' => array(($payment_id !== '') ? $payment_id : '-'))), array(
+            'misfit'   => ($payment_id === '') ? 'unknown' : (($paid_in !== $money[1]) ? 'currency' : 'amount'),
+            'found'    => array($paid, $paid_in),
+            'expected' => $money,
+        ));
     }
 
     // Its detail stays SUCCESS after it was given back; the report says so.
     $report = pg_payment_iyzico_report($payment_id, '', $options);
 
     if (!$report['answered']) {
-        return $unclear($report['message'], array('unreached' => true));
+        return pg_payment_iyzico_renewal_unclear($report['message'], array('unreached' => true));
     }
 
     if (($report['payment'] !== null) && (!empty($report['payment']->cancels)
         || in_array((string) ($report['payment']->paymentRefundStatus ?? ''), array('PARTIALLY_REFUNDED', 'TOTALLY_REFUNDED'), true))) {
-        return $unclear(pg_log_lang(array('string' => 'payment {var:1} was given back', 'vars' => array($payment_id))));
+        return pg_payment_iyzico_renewal_unclear(pg_log_lang(array('string' => 'payment {var:1} was given back', 'vars' => array($payment_id))), array('misfit' => 'refunded'));
     }
 
     return array(
@@ -3532,6 +3795,20 @@ function pg_payment_iyzico_update_card_with($subscription, $settings)
         return pg_payment_failure(lang('The subscription has no stored card.'));
     }
 
+    return pg_payment_iyzico_card_page($subscription, $card[0], $settings);
+}
+
+/**
+ * Asks iyzico for its card management page.
+ *
+ * @param array  $subscription pg_subscription_driver_row(), order, return_url
+ * @param string $user_key     the customer's cardUserKey; '' for one iyzico
+ *                             does not know, who gets a wallet by the page
+ * @param array  $settings     pg_payment_iyzico_settings()
+ * @return array an answer: redirect to iyzico's page, state.page its token
+ */
+function pg_payment_iyzico_card_page($subscription, $user_key, $settings)
+{
     $return_url = (string) ($subscription['return_url'] ?? '');
 
     if (($return_url === '') && defined('URL_SCHEME') && defined('HOSTNAME_SETTING') && defined('PATH')) {
@@ -3546,12 +3823,16 @@ function pg_payment_iyzico_update_card_with($subscription, $settings)
         'conversationId'    => (string) pg_payment_iyzico_conversation_id(),
         'externalId'        => 'subscription-' . (int) ($subscription['id'] ?? 0),
         'email'             => (string) pg_payment_iyzico_order_value($subscription['order'] ?? array(), 'billing_email_address'),
-        'cardUserKey'       => $card[0],
+        'cardUserKey'       => $user_key,
         'callbackUrl'       => $return_url,
         'addNewCardEnabled' => true,
         'validateNewCard'   => true,
         'debitCardAllowed'  => true,
     );
+
+    if ($user_key === '') {
+        unset($fields['cardUserKey']);
+    }
 
     $request = new class($fields) extends \Iyzipay\Request {
         private $fields;
@@ -3594,7 +3875,117 @@ function pg_payment_iyzico_update_card_with($subscription, $settings)
         'success'      => true,
         'status'       => 'redirect',
         'redirect_url' => (string) ($data['cardPageUrl'] ?? ''),
+        'state'        => array('page' => (isset($data['token']) && is_scalar($data['token'])) ? (string) $data['token'] : ''),
     );
+}
+
+/**
+ * iyzico's card management page for a subscription another service charged
+ * until now. No cardUserKey is sent: the customer gets a wallet of their own
+ * for it, in which the card entered there stands alone. validateNewCard has
+ * the bank confirm the card while the customer is there.
+ *
+ * @param array $subscription pg_subscription_driver_row(), order, return_url
+ * @param array $settings     pg_payment_iyzico_settings()
+ * @return array an answer: redirect to iyzico's page, state.page its token
+ */
+function pg_payment_iyzico_new_card_with($subscription, $settings)
+{
+    $answer = pg_payment_iyzico_card_page(is_array($subscription) ? $subscription : array(), '', $settings);
+
+    // Without the page's token nobody could ask what was entered there.
+    if (!empty($answer['success']) && (preg_match('/^[A-Za-z0-9_-]{1,100}$/', $answer['state']['page']) !== 1)) {
+        return pg_payment_failure(lang('The payment service gave no answer.'));
+    }
+
+    return $answer;
+}
+
+/**
+ * What was entered on the page pg_payment_iyzico_new_card_with() opened: the
+ * cards of the wallet the page stands for, read by its token.
+ *
+ * iyzico's documentation signs a request by its path and the body sent, and
+ * a GET sends none; iyzico's own Java library signs the request's fields as
+ * well. A request refused for its signature is asked once more the second way.
+ *
+ * @param array  $subscription pg_subscription_driver_row(); cards_elsewhere:
+ *                             the card_refs of the customer's other
+ *                             subscriptions here, '' for one that cannot be read
+ * @param string $page         the page's token
+ * @param array  $settings     pg_payment_iyzico_settings()
+ * @return array an answer: saved with card_ref, none, or a failure when
+ *               iyzico did not say
+ */
+function pg_payment_iyzico_new_card_result_with($subscription, $page, $settings)
+{
+    $subscription = is_array($subscription) ? $subscription : array();
+
+    if (preg_match('/^[A-Za-z0-9_-]{1,100}$/', (string) $page) !== 1) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    pg_payment_iyzico_sdk();
+
+    $path = '/v1/card-management/pages/' . $page . '/cards';
+    $fields = array('locale' => $settings['locale'], 'conversationId' => (string) pg_payment_iyzico_conversation_id());
+    $body = array();
+
+    foreach (array('', (string) json_encode(array('pageToken' => (string) $page) + $fields)) as $signed) {
+        $random = uniqid();
+        $raw = (string) \Iyzipay\ApiResource::httpClient()->getV2($settings['base_url'] . $path . '?' . http_build_query($fields, '', '&'), array(
+            'Accept: application/json',
+            'Content-type: application/json',
+            'Authorization: IYZWSv2 ' . \Iyzipay\IyziAuthV2Generator::generateAuthContent($path . $signed, $settings['api_key'], $settings['secret_key'], $random),
+            'x-iyzi-rnd: ' . $random,
+            'x-iyzi-client-version: iyzipay-php-2.0.59',
+        ));
+        $body = json_decode($raw, true);
+        $body = is_array($body) ? $body : array();
+
+        if ((($body['status'] ?? '') === 'success') || (pg_payment_iyzico_keys_raw($body['errorCode'] ?? '') === array())) {
+            break;
+        }
+    }
+
+    $refusal = pg_payment_iyzico_refusal((string) ($body['status'] ?? ''), (string) ($body['errorCode'] ?? ''), (string) ($body['errorMessage'] ?? ''));
+
+    if ($refusal !== null) {
+        // Only asked: never unclear.
+        unset($refusal['unclear']);
+
+        return $refusal;
+    }
+
+    $data = (isset($body['data']) && is_array($body['data'])) ? $body['data'] : $body;
+    $user_key = (string) ($data['cardUserKey'] ?? '');
+    $elsewhere = (array) ($subscription['cards_elsewhere'] ?? array());
+    $known = in_array('', $elsewhere, true);
+    $cards = array();
+
+    foreach ($elsewhere as $other) {
+        $known = $known || ((string) strstr((string) $other, '|', true) === $user_key);
+    }
+
+    foreach ((array) ($data['cardDetails'] ?? array()) as $detail) {
+        $card_ref = pg_payment_iyzico_card_ref($user_key, is_array($detail) ? ($detail['cardToken'] ?? '') : '');
+
+        if (($card_ref !== '') && !in_array($card_ref, $elsewhere, true)) {
+            $cards[] = array('card_ref' => $card_ref, 'card_last4' => (string) ($detail['lastFourDigits'] ?? ''));
+        }
+    }
+
+    $external_id = (string) ($data['externalId'] ?? '');
+
+    // In a wallet made by this page every card was entered for this
+    // subscription. In one another subscription is charged from, a card that is
+    // one of several is not guessed.
+    if (!$cards || ($known && (count($cards) > 1))
+        || (($external_id !== '') && ($external_id !== 'subscription-' . (int) ($subscription['id'] ?? 0)))) {
+        return array('success' => true, 'status' => 'none');
+    }
+
+    return array('success' => true, 'status' => 'saved') + end($cards);
 }
 
 /**

@@ -256,7 +256,7 @@ function test_salon_booking_views()
 	foreach ($nodes as $n) {
 		if (isset($n['props']['tag']) && $n['props']['tag'] === 'dd' && isset($n['props']['_bindings']['text'])) $bound[] = $n['props']['_bindings']['text'];
 	}
-	pg_assert_same(array('preferred_date', 'preferred_time', 'stylist', 'reference_code'), $bound, 'detail values bound');
+	pg_assert_same(array('preferred_date', 'preferred_time', 'stylist', 'first_visit', 'email', 'phone', 'reference_code'), $bound, 'detail values bound');
 }
 
 // The standard pages of the first part, their folders, and every page or

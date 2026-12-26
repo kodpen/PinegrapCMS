@@ -355,7 +355,7 @@ if (!$_POST) {
 
     // Helper function to get POST value or NULL if not set
     function post_value($key) {
-        return array_key_exists($key, $_POST) ? $_POST[$key] : NULL;
+        return array_key_exists($key, $_POST) ? (is_string($_POST[$key]) ? pg_email_one_spelling($_POST[$key]) : $_POST[$key]) : NULL;
     }
 
     // Only this category's writes run. Nothing else on the site's settings can

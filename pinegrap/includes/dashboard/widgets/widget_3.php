@@ -97,6 +97,12 @@ function pg_dashboard_widget_3($request, $user)
                 'vars' => $pg_count($quantity_total),
                 'suffix' => ($quantity_total == 1) ? '' : 's'));
 
+        // The value above counts the pieces that are not for sale too.
+        if ($stock_summary['closed_pieces'] > 0) {
+            $output_stock_sub .= ' <span class="pg-ec-dot">&middot;</span> '
+                . h(lang(array('string' => '{var:1} more closed to sale', 'vars' => $pg_count($stock_summary['closed_pieces']))));
+        }
+
         // Only when there is something to act on. A steady "0
         // out of stock" is a phrase the eye learns to skip, and then the
         // day it says 3 it gets skipped too.
@@ -108,6 +114,10 @@ function pg_dashboard_widget_3($request, $user)
                     'vars' => $pg_count($out_of_stock_count),
                 ))
                 . '</span>';
+        }
+
+        if ($stock_summary['closed_pieces'] > 0) {
+            $output_stock_sub .= '<div>' . pg_stock_closed_split_text($pg_money($stock_value - $stock_summary['closed_value']), $pg_money($stock_summary['closed_value']), $stock_summary['closed_pieces']) . '</div>';
         }
 
         // Average basket and the age of the last order: the two
@@ -204,6 +214,8 @@ function pg_dashboard_widget_3($request, $user)
             $best_window = lang('All Time');
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        $best_sellers = pg_product_rows_pictures_shown($best_sellers);
         $output_best = '';
 
         // edit_product.php asks for commerce, not for commerce reports: a
@@ -301,7 +313,7 @@ function pg_dashboard_best_sellers($since, $limit)
 
     $out = array();
 
-    foreach (db_items(pg_dashboard_best_sellers_sql($since, $limit, pg_order_base_sql(pg_order_line_charged_sql('(oi.price * oi.quantity)', $since, 'oi', 'o'), 'o'), pg_gift_card_sale_products())) as $row) {
+    foreach (db_items(pg_dashboard_best_sellers_sql($since, $limit, pg_order_base_sql(pg_order_line_charged_sql(pg_line_amount_without_tax_sql('(oi.price * oi.quantity)', 'oi.tax_total', 'o'), $since, 'oi', 'o'), 'o'), pg_gift_card_sale_products())) as $row) {
 
         $out[] = array(
             'id'         => (int) $row['id'],
@@ -334,7 +346,7 @@ function pg_dashboard_best_sellers_gift_cards($since)
 
     $row = db_item("SELECT
             COALESCE(SUM(oi.quantity), 0) AS qty,
-            COALESCE(SUM(" . pg_order_base_sql(pg_order_line_charged_sql('(oi.price * oi.quantity)', $since, 'oi', 'o'), 'o') . "), 0) AS revenue
+            COALESCE(SUM(" . pg_order_base_sql(pg_order_line_charged_sql(pg_line_amount_without_tax_sql('(oi.price * oi.quantity)', 'oi.tax_total', 'o'), $since, 'oi', 'o'), 'o') . "), 0) AS revenue
         FROM order_items oi
         JOIN orders o ON oi.order_id = o.id
         WHERE o.status IN ('complete', 'exported')

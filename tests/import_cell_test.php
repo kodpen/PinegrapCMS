@@ -216,7 +216,7 @@ function import_cell_test_check_form($result, $order)
 	$allowed = array(
 		// A year-first date with slashes, and a midnight after a date.
 		'date|now read' => '#^\d{4}[-/]\d{1,2}[-/]\d{1,2}(?:$|[ T])|[ ]0?0:00(?::00)?$| 12:00 AM$#',
-		'date and time|now read' => '#^\d{4}[-/]\d{1,2}/\d{1,2}[ T]#',
+		'date and time|now read' => '#^\d{4}[-/]\d{1,2}/\d{1,2}[ T]|^ 00:00(?::00)?$#',
 		// Two times are no time; the first was taken and the second lost.
 		'date and time|now refused' => '# - 6:00 PM$#',
 		'time|now refused' => '# - 6:00 PM$#',
@@ -397,4 +397,19 @@ function test_import_cell_says_the_date_order()
 
 		pg_assert_same(array($case[2], $case[3]), $said, $case[0] . ', ' . $case[1]);
 	}
+}
+
+// The marks French and Swiss figures group thousands with, as a phone types
+// the apostrophe and a page or a workbook prints the narrow space.
+function test_import_cell_number_takes_the_typographic_thousands_marks()
+{
+	foreach (array("100\u{202F}000", "100\u{2009}000", "100\u{2019}000") as $text) {
+		pg_assert_same('100000', pg_import_cell_number($text, '.'), json_encode($text));
+		pg_assert_same('100000', pg_import_cell_number($text, ','), json_encode($text));
+	}
+	pg_assert_same('1234567.50', pg_import_cell_number("1\u{202F}234\u{202F}567,50", '.'));
+	pg_assert_same(null, pg_import_cell_number("1,\u{202F}2", '.'), 'a list of numbers stays none');
+	pg_assert_same(null, pg_import_cell_number("\u{2019}", '.'));
+	pg_assert_same(true, ws_wtable_import_code_like("532\u{202F}123\u{202F}45\u{202F}67"), 'a phone number is no quantity');
+	pg_assert_same(false, ws_wtable_import_code_like("100\u{202F}000"));
 }

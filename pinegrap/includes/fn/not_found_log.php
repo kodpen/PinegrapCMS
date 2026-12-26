@@ -925,8 +925,29 @@ function pg_not_found_log_search_input($value)
  */
 function pg_not_found_log_where($filters)
 {
+    $condition = pg_not_found_log_condition($filters);
+    $pieces = explode('?', $condition['sql']);
+    $sql = array_shift($pieces);
+
+    foreach ($pieces as $i => $piece) {
+        $sql .= "'" . e((string) $condition['params'][$i]) . "'" . $piece;
+    }
+
+    return $sql;
+}
+
+/**
+ * The condition of pg_not_found_log_where() with its searched values as ?
+ * placeholders, as db_q() and the list table driver bind them.
+ *
+ * @param array $filters as pg_not_found_log_where()
+ * @return array array('sql', 'params')
+ */
+function pg_not_found_log_condition($filters)
+{
     $filters = (array) $filters;
     $where = array("last_seen >= '" . (int) ($filters['since'] ?? 0) . "'");
+    $params = array();
 
     $asked = pg_not_found_log_who_sql($filters['who'] ?? '');
 
@@ -939,20 +960,11 @@ function pg_not_found_log_where($filters)
 
     if ($search !== '') {
         $condition = pg_list_search_where(array($search), array('path'), array(), (string) ($filters['turkish'] ?? ''));
-
-        // The values go into the text of the query: the list is read with
-        // db_items(), and the parts between the placeholders are fixed SQL.
-        $pieces = explode('?', $condition['sql']);
-        $sql = array_shift($pieces);
-
-        foreach ($pieces as $i => $piece) {
-            $sql .= "'" . e((string) $condition['params'][$i]) . "'" . $piece;
-        }
-
-        $where[] = $sql;
+        $where[] = $condition['sql'];
+        $params = $condition['params'];
     }
 
-    return implode(' AND ', $where);
+    return array('sql' => implode(' AND ', $where), 'params' => $params);
 }
 
 /**

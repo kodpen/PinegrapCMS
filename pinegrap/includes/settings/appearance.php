@@ -87,6 +87,40 @@ $pg_settings_scripts[] = '
 // then puts the widgets back in their default order.
 if ($dashboard_card_shown) {
 
+    // What the site is for, the set-up card (includes/fn/launch_journey.php)
+    // and the agency summary's drawer (assets/js/pg_launch_summary.js),
+    // reachable here whether the card is drawn, hidden or closed: an
+    // administrator's alone, as the card is.
+    $output_dashboard_launch = '';
+
+    if ((int) $user['role'] === 0) {
+        $dashboard_launch = pg_launch_journey_stored();
+        $dashboard_launch_options = '<option value="">' . h(lang('Not chosen yet')) . '</option>';
+
+        foreach (pg_launch_journey_purpose_cards() as $dashboard_launch_key => $dashboard_launch_card) {
+            $dashboard_launch_options .= '<option value="' . h($dashboard_launch_key) . '"' . (($dashboard_launch['purpose'] === $dashboard_launch_key) ? ' selected' : '') . '>' . h($dashboard_launch_card['name']) . '</option>';
+        }
+
+        $output_dashboard_launch = '
+                                        <div class="col-12"><h3 class="pg-group-label mb-0">' . lang('Set-up') . '</h3></div>
+                                        <div class="pg-f-md">
+                                            <label for="launch_purpose" class="form-label">' . lang('What is this site for?') . '</label>
+                                            <select class="form-control" id="launch_purpose" name="launch_purpose" aria-describedby="launch_purpose_help">' . $dashboard_launch_options . '</select>
+                                            <div class="form-text" id="launch_purpose_help">' . h(lang('Picks and orders the set-up steps on the dashboard.')) . '</div>
+                                        </div>
+                                        <div class="col-12">
+                                            <input type="hidden" name="launch_form" value="1"/>
+                                            <div class="d-flex align-items-center gap-3">
+                                                <input type="checkbox" class="pg-switch" value="1"' . ($dashboard_launch['closed'] ? '' : ' checked') . ' id="launch_show" name="launch_show"/>
+                                                <label class="pg-text-2" for="launch_show">' . lang('Show the set-up card on the dashboard') . '</label>
+                                            </div>
+                                        </div>
+                                        <div class="col-12">
+                                            <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-launch-summary aria-describedby="launch_summary_help"><i class="bi bi-person-lines-fill" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Agency summary')) . '</span></button>
+                                            <div class="form-text" id="launch_summary_help">' . h(lang('What you ask the customer for, their answers and their link. It opens here even while the set-up card is hidden.')) . '</div>
+                                        </div>';
+    }
+
     $output_dashboard_appearance = '
                                         <div class="col-12 ">
                                             <div class="alert theme-secondary mb-0 py-3 small">' . lang('Run the upgrade to use this setting.') . '</div>
@@ -125,7 +159,7 @@ if ($dashboard_card_shown) {
                                         <div class="col-12">
                                             <button type="submit" name="dashboard_reset_widgets" value="1" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>' . lang('Reset widgets') . '</button>
                                             <div class="form-text">' . lang('Puts the dashboard cards back in their default order. This button also saves the other settings on this screen.') . '</div>
-                                        </div>
+                                        </div>' . $output_dashboard_launch . '
                                         <div class="col-12"><h3 class="pg-group-label mb-0">' . lang('Only for you, until you sign out') . '</h3></div>
                                         <div class="pg-f-xs">
                                             <label for="dashboard_refresh" class="form-label">' . lang('Refresh every') . '</label>

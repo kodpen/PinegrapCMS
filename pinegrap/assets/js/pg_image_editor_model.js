@@ -165,15 +165,15 @@
     // ---- tools ----
 
     var PROFILES = {
-        photo: ['select', 'photos', 'crop', 'artboard', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'motion'],
-        canvas: ['select', 'photos', 'crop', 'adjust', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
+        photo: ['select', 'photos', 'drawing3d', 'crop', 'artboard', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'motion'],
+        canvas: ['select', 'photos', 'drawing3d', 'crop', 'adjust', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
         annotate: ['arrow', 'rect', 'text', 'pen', 'redact'],
         optimise: ['export']
     };
 
     // Tools a caller may name: the rail's and the marking tools of the mini
     // bar (one draw kind each).
-    var TOOLS = ['select', 'photos', 'crop', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'artboard', 'image', 'export', 'motion',
+    var TOOLS = ['select', 'photos', 'drawing3d', 'crop', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'artboard', 'image', 'export', 'motion',
         'arrow', 'line', 'rect', 'ellipse', 'pen'];
 
     // The tools of one call: the caller's list (known names, first mention
@@ -212,9 +212,10 @@
     // Rail items that hold several tools, each a mode of the item's switch
     // at the top of its panel, in the switch's order. Photos (free photos
     // and the ways a picture comes in) is the Photo item's first mode on
-    // every canvas.
+    // every canvas; 3D is there while the site offers it
+    // (pg_image_editor_drawing3d.js).
     var RAIL_GROUPS = {
-        photo: ['photos', 'crop', 'adjust', 'redact', 'area', 'frame'],
+        photo: ['photos', 'drawing3d', 'crop', 'adjust', 'redact', 'area', 'frame'],
         vectors: ['vector', 'scissors', 'builder', 'warp', 'puppet']
     };
 
@@ -958,21 +959,43 @@
     // as reach instead of slack, so a finger keeps the layer it picked
     // (touchReach()) over a layer under it; a layer above still takes the
     // press where it lies.
-    function hitLayer(doc, x, y, slack, test, picked) {
+    // moment { t, end, still }: the layers and their masks as they stand at t
+    // on a timeline of end ms: the press is taken back through each one's
+    // move, turn and scale then (restPoint()), and slack and reach are
+    // screen lengths there too. still: the types passed over. Without a
+    // moment: at rest. slack may be a function of the layer, and negative: a
+    // press must then be that far inside the box.
+    // test's fourth argument is the press in the document, the layer at rest.
+    function hitLayer(doc, x, y, slack, test, picked, moment) {
         for (var i = doc.layers.length - 1; i >= 0; i--) {
-            var l = doc.layers[i], p, e, s;
+            var l = doc.layers[i], q = [x, y], k = 1, p, e, s, st;
 
             // A clipping mask is not drawn: a press goes to what it shows.
             if (l.hidden || l.locked || clipIsMask(l)) {
                 continue;
             }
 
-            p = local(l, x, y);
+            if (moment) {
+                if (moment.still && (moment.still.indexOf(l.type) >= 0)) {
+                    continue;
+                }
+
+                st = groupMotionAt(doc.layers, l, moment.t, moment.end);
+                q = (st.opacity > 0) ? restPoint(l, st, x, y) : null;
+                k = st.scale;
+
+                if (!q) {
+                    continue;
+                }
+            }
+
+            p = local(l, q[0], q[1]);
             e = drawnExtent(l);
-            s = (picked && picked.ids && (picked.ids.indexOf(l.id) >= 0)) ? Math.max(slack, Number(picked.reach) || 0) : slack;
+            s = (typeof slack === 'function') ? slack(l) : slack;
+            s = ((picked && picked.ids && (picked.ids.indexOf(l.id) >= 0)) ? Math.max(s, Number(picked.reach) || 0) : s) / k;
 
             if ((p[0] >= e[0] - s) && (p[1] >= e[1] - s) && (p[0] <= e[2] + s) && (p[1] <= e[3] + s)
-                    && (!test || test(l, p, s)) && clipShows(doc.layers, l, x, y)) {
+                    && (!test || test(l, p, s, q)) && clipShows(doc.layers, l, x, y, moment)) {
                 return l;
             }
         }
@@ -2534,9 +2557,111 @@
         }).filter(Boolean).slice(0, TEXT_MARK_MAX);
     }
 
+    // The letters written from right to left (Hebrew, Arabic and their
+    // kin), those from left to right, and the digits, which run from left to
+    // right inside either.
+    var TEXT_RTL = /^[\u05be-\u05f4\u0608-\u065f\u066e-\u06ef\u06fa-\u08ff\u200f\ufb1d-\ufdff\ufe70-\ufefc]|^\ud802|^\ud803|^\ud83a|^\ud83b/;
+    var TEXT_LTR = /^[A-Za-z\u00aa\u00b5\u00ba\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u02b8\u0370-\u058f\u0900-\u1fff\u200e\u2c00-\u2dff\u3021-\ud7ff\uf900-\ufb1c\uff21-\uff3a\uff41-\uff5a\uff66-\uffdc]/;
+    var TEXT_DIGIT = /^[0-9\u0660-\u0669\u06f0-\u06f9]/;
+
+    // The stretches of a line's characters (list) drawn from right to left,
+    // each [from, to, numbers], numbers the stretches inside it that run
+    // from left to right. A stretch starts at a letter of such a script and
+    // goes on over the spaces, the signs and the digits up to its last
+    // letter or digit before a letter written from left to right; the line
+    // itself runs from left to right, as the stage and the typing box do.
+    function textRtlRuns(list) {
+        var runs = [], run = null;
+
+        list.forEach(function (c, i) {
+            var last;
+
+            if (TEXT_DIGIT.test(c)) {
+                if (!run) {
+                    return;
+                }
+
+                last = run[2][run[2].length - 1];
+
+                // One separator between two digits belongs to the number.
+                if (last && ((last[1] === i) || ((last[1] === i - 1) && /[.,:\/]/.test(list[i - 1])))) {
+                    last[1] = i + 1;
+                } else {
+                    run[2].push([i, i + 1]);
+                }
+
+                run[1] = i + 1;
+            } else if (TEXT_RTL.test(c)) {
+                if (!run) {
+                    run = [i, i, []];
+                    runs.push(run);
+                }
+
+                run[1] = i + 1;
+            } else if (TEXT_LTR.test(c)) {
+                run = null;
+            }
+        });
+
+        return runs;
+    }
+
+    // Where the characters a to b of a line are drawn: [[x0, x1]] from the
+    // line's left, one for each piece that stands apart. A spaced line puts
+    // every character at its own place from the left (line.chars).
+    function textSpans(line, a, b) {
+        var stops = line.stops, runs = line.chars ? [] : textRtlRuns(Array.from(line.text || '')), out = [], at = a;
+        var put = function (x0, x1) { if (x1 > x0) { out.push([x0, x1]); } };
+
+        runs.forEach(function (run) {
+            var end = Math.min(run[1], stops.length - 1), lo = Math.max(a, run[0]), hi = Math.min(b, end), turn = stops[run[0]] + stops[end];
+            var turned = function (from, to) { put(turn - stops[to], turn - stops[from]); };
+
+            if (hi <= lo) {
+                return;
+            }
+
+            if (lo > at) {
+                put(stops[at], stops[lo]);
+            }
+
+            at = lo;
+            run[2].forEach(function (n) {
+                var from = Math.max(lo, n[0]), to = Math.min(hi, n[1]), left = turn - stops[Math.min(n[1], end)];
+
+                if (to > from) {
+                    turned(at, from);
+                    put(left + stops[from] - stops[n[0]], left + stops[to] - stops[n[0]]);
+                    at = to;
+                }
+            });
+            turned(at, hi);
+            at = hi;
+        });
+
+        if (b > at) {
+            put(stops[at], stops[b]);
+        }
+
+        // Pieces that touch are one.
+        return out.sort(function (p, q) { return p[0] - q[0]; }).reduce(function (list, p) {
+            var last = list[list.length - 1];
+
+            if (last && (p[0] - last[1] < 0.01)) {
+                last[1] = Math.max(last[1], p[1]);
+            } else {
+                list.push(p);
+            }
+
+            return list;
+        }, []);
+    }
+
     // The rectangles a layout's marks draw, in the box's frame: one per
     // line a range touches, from the first character's left edge to the
-    // last one's right (textLayout() measures them as stops). A marker
+    // last one's right (textLayout() measures them as stops); one for each
+    // piece where a text of both directions draws the range apart
+    // (textSpans()). A marker
     // covers the letters' middle and lower part, a brush the whole line a
     // little past the letters, an underline a band under the baseline.
     // Each: { x, y, w, h, kind, color, seed } (seed for brushPath()). A
@@ -2555,14 +2680,11 @@
                 }
 
                 var count = line.stops.length - 1, a = Math.max(0, m.from - line.start), b = Math.min(count, m.to - line.start);
-                var size = lay.size, x0, x1, reach, top, h;
+                var size = lay.size, reach, top, h;
 
                 if (b <= a) {
                     return;
                 }
-
-                x0 = line.x + line.stops[a];
-                x1 = line.x + line.stops[b];
 
                 if (m.kind === 'underline') {
                     reach = 0;
@@ -2578,7 +2700,9 @@
                     h = size * 0.72;
                 }
 
-                out.push({ x: textRound(x0 - reach), y: textRound(top), w: textRound(x1 - x0 + 2 * reach), h: textRound(h), kind: m.kind, color: m.color, seed: (m.from + 1) * 97 + j + 1 });
+                textSpans(line, a, b).forEach(function (p) {
+                    out.push({ x: textRound(line.x + p[0] - reach), y: textRound(top), w: textRound(p[1] - p[0] + 2 * reach), h: textRound(h), kind: m.kind, color: m.color, seed: (m.from + 1) * 97 + j + 1 });
+                });
             });
         });
 
@@ -2661,6 +2785,36 @@
         return Array.from(String(text || '').slice(0, Math.max(0, Math.floor(Number(unit) || 0)))).length;
     }
 
+    // The other way: a place counted in characters as a text box's caret
+    // counts it, never inside a character of two units (an emoji).
+    function textUnitAt(text, at) {
+        return Array.from(String(text || '')).slice(0, Math.max(0, Math.floor(Number(at) || 0))).join('').length;
+    }
+
+    // What a press of Highlight works on with the characters from to to
+    // selected (from = to: the caret): { from, to, marked }, marked when
+    // they meet a mark, so the press takes it away (marksToggle()). At a
+    // caret it is the word there; where that word is bare, the mark the
+    // caret is in or at the end of, so a mark just made with the space or
+    // the sign after its word is the one met. null with no word.
+    function textMarkAt(text, marks, from, to) {
+        var list = textMarks(marks), at, range;
+        var meets = function (r) { return list.some(function (m) { return (m.to > r[0]) && (m.from < r[1]); }); };
+
+        if (to > from) {
+            return { from: from, to: to, marked: meets([from, to]) };
+        }
+
+        range = textWordAt(text, from);
+
+        if (!range || !meets(range)) {
+            at = list.filter(function (m) { return (m.from < from) && (m.to >= from); })[0];
+            range = at ? [at.from, at.to] : range;
+        }
+
+        return range ? { from: range[0], to: range[1], marked: meets(range) } : null;
+    }
+
     // A rough brush stroke over rect ({ x, y, w, h }) as an SVG path: its
     // edges wander a little and its ends are torn, from a seeded generator,
     // so the same seed draws the same stroke on the stage and the save.
@@ -2690,7 +2844,7 @@
         TEXT_ECHO_MAX: TEXT_ECHO_MAX, TEXT_EFFECT_REACH: TEXT_EFFECT_REACH, TEXT_EFFECT_READY: TEXT_EFFECT_READY, textEcho: textEcho, textSplice: textSplice,
         textEchoCopies: textEchoCopies, textEffectKind: textEffectKind, textEffectReach: textEffectReach,
         TEXT_MARK_KINDS: TEXT_MARK_KINDS, TEXT_MARK_COLORS: TEXT_MARK_COLORS, TEXT_MARK_MAX: TEXT_MARK_MAX, textMarks: textMarks, marksRects: marksRects,
-        marksAfterEdit: marksAfterEdit, marksToggle: marksToggle, textWordAt: textWordAt, textCharAt: textCharAt, brushPath: brushPath
+        marksAfterEdit: marksAfterEdit, marksToggle: marksToggle, textWordAt: textWordAt, textCharAt: textCharAt, textUnitAt: textUnitAt, textMarkAt: textMarkAt, brushPath: brushPath
     };
 
     // -- stickers and frames (pg_image_editor_sticker.js) --
@@ -3862,6 +4016,13 @@
             return null;
         }
 
+        // Words on a thing of a 3D drawing keep to their place on it.
+        var laid = (layers[at].on && api.drawing3dRoom) ? api.drawing3dRoom(layers, layers[at]) : null;
+
+        if (laid) {
+            return laid;
+        }
+
         var a = s.rot * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), cx = s.x + s.w / 2, cy = s.y + s.h / 2;
         var gap = Math.max(0, Number(layers[at].size) || 0) / 2, mine = roomCorners(s), picture = [[0, 0], [W, 0], [W, H], [0, H]];
         var planes = [], blocks = [];
@@ -4071,6 +4232,11 @@
             }
 
             var fit = languageFit(before.w, before.h, wide.w, wide.h, src.size, side, roomW, roomH);
+
+            // On a thing: under its floor rather than past its place.
+            if (fit.mark && room && room.tight) {
+                fit.scale = Math.floor(Math.min(roomW / wide.w, roomH / wide.h) * 10000) / 10000;
+            }
 
             l.size = Math.round((Number(src.size) || 1) * fit.scale * 100) / 100;
 
@@ -4756,7 +4922,7 @@
 
     var ARTBOARD = {
         LANGUAGE_FLOOR: LANGUAGE_FLOOR, languageAnimSet: languageAnimSet, languageAnimStep: languageAnimStep, languageAnimWork: languageAnimWork, languageFloor: languageFloor, languageFit: languageFit, languageRoom: languageRoom, languagePlace: languagePlace,
-        languageWrap: languageWrap, languageWraps: languageWraps, languageFitted: languageFitted, languageDoc: languageDoc,
+        languageWrap: languageWrap, languageWraps: languageWraps, languageWrapped: languageWrapped, languageFitted: languageFitted, languageDoc: languageDoc,
         languageScenes: languageScenes, languageNodeId: languageNodeId, languageKeyScale: languageKeyScale, sha1Hex: sha1Hex,
         languageCorrection: languageCorrection, languageCorrect: languageCorrect, languageCorrected: languageCorrected, languageDrawable: languageDrawable, languagesToDraw: languagesToDraw,
         languageCorrectedPut: languageCorrectedPut, languagePast: languagePast, languageCorrectionAt: languageCorrectionAt, languageView: languageView,
@@ -6671,12 +6837,15 @@
     // order; x and y move the layer (document units), scale and opacity
     // multiply, rot adds degrees, as M.motionAt()'s state does. Between two
     // keys the later key's ease runs; before the first and after the last
-    // the state holds. Times are ms, rounded to KEY_STEP.
+    // the state holds. Times are ms, rounded to KEY_STEP. A key without an
+    // ease has KEY_EASE: even, so a path through several keys passes through
+    // each of them; an eased span slows to a stop at its key. The server
+    // reads the same default (pg_picture_motion_lists()).
 
-    var KEY_STEP = 10, KEY_NEAR = 5, KEY_SCALE = [0.05, 10];
+    var KEY_STEP = 10, KEY_NEAR = 5, KEY_SCALE = [0.05, 10], KEY_EASE = 'linear';
 
     function keyRest(t) {
-        return { t: t, x: 0, y: 0, scale: 1, rot: 0, opacity: 1, ease: 'in-out' };
+        return { t: t, x: 0, y: 0, scale: 1, rot: 0, opacity: 1, ease: KEY_EASE };
     }
 
     function keyNumber(v, fallback) {
@@ -6698,7 +6867,7 @@
                 scale: clamp(keyNumber(k.scale, 1), KEY_SCALE[0], KEY_SCALE[1]),
                 rot: keyNumber(k.rot, 0),
                 opacity: clamp(keyNumber(k.opacity, 1), 0, 1),
-                ease: (MOTION_EASES.indexOf(k.ease) >= 0) ? k.ease : 'in-out'
+                ease: (MOTION_EASES.indexOf(k.ease) >= 0) ? k.ease : KEY_EASE
             };
         }).sort(function (a, b) { return a.t - b.t; });
     }
@@ -6773,7 +6942,7 @@
             keys[i] = keyClean(Object.assign({}, keys[i], patch, { t: keys[i].t }));
         } else {
             k = keyAt({ anim: { keys: keys } }, t);
-            keys.push(keyClean(Object.assign(k ? Object.assign({}, k) : keyRest(t), { ease: 'in-out' }, patch, { t: t })));
+            keys.push(keyClean(Object.assign(k ? Object.assign({}, k) : keyRest(t), { ease: KEY_EASE }, patch, { t: t })));
         }
 
         return keyList({ anim: { keys: keys } });
@@ -6799,6 +6968,14 @@
         return keys.filter(function (k, n) { return n !== i; });
     }
 
+    // The spans between two of keys (keyList()) that an ease shapes, the
+    // later key's: [{ from, to, ease }]. An even one is not listed.
+    function keyEases(keys) {
+        return keys.map(function (k, i) {
+            return { from: i ? keys[i - 1].t : k.t, to: k.t, ease: k.ease };
+        }).filter(function (s) { return (s.to > s.from) && (s.ease !== KEY_EASE); });
+    }
+
     // The path the layer's centre takes: a dot [x, y, t] at each key and a
     // line sampled at n steps from the first key to the last; null without
     // keys.
@@ -6822,7 +6999,7 @@
         return { line: line, dots: keys.map(function (q) { return [cx + q.x, cy + q.y, q.t]; }) };
     }
 
-    var KEYS = { KEY_STEP: KEY_STEP, keyList: keyList, keyAt: keyAt, keyIndex: keyIndex, keySet: keySet, keyMove: keyMove, keyDrop: keyDrop, keyPath: keyPath };
+    var KEYS = { KEY_STEP: KEY_STEP, KEY_EASE: KEY_EASE, keyEases: keyEases, keyList: keyList, keyAt: keyAt, keyIndex: keyIndex, keySet: keySet, keyMove: keyMove, keyDrop: keyDrop, keyPath: keyPath };
 
     // -- a recorded move (pg_image_editor_record.js) --
     //
@@ -7584,20 +7761,19 @@
     // layers (in the file's order) that moves, its index n (its group's
     // class pgm-n), the centre it turns about and frames [percent, opacity,
     // x, y, scale, rot]. A wipe, a drawn stroke or typed letters show as the
-    // share revealed, faded: a style sheet cannot cut them. null when
-    // nothing moves.
+    // share revealed, faded: a style sheet cannot cut them. A clipped layer
+    // whose masks move otherwise than it does (clipApart()) lies inside
+    // them, not at the top of the file: its entry is marked deep, and each
+    // of its masks that moves has a deep entry of its own ({ of: l's id,
+    // mask: the mask's id }), numbered after the layers. null when nothing
+    // moves.
     function svgMotion(doc, layers) {
-        var m = docMotion(doc), out = [];
-
-        (layers || []).forEach(function (l, n) {
-            if (!attachMoves((doc && doc.layers) || layers, l) || (l.type === 'redact')) {
-                return;
-            }
-
+        var m = docMotion(doc), out = [], all = (doc && doc.layers) || layers, next = (layers || []).length;
+        var add = function (l, n, stateAt, more) {
             var frames = [], len = Array.from(String(l.text || '')).length;
 
             for (var i = 0; i <= SVG_MOTION_STEPS; i++) {
-                var t = Math.min(m.duration - 1, m.duration * i / SVG_MOTION_STEPS), st = groupMotionAt((doc && doc.layers) || layers, l, t, m.duration);
+                var t = Math.min(m.duration - 1, m.duration * i / SVG_MOTION_STEPS), st = stateAt(all, l, t, m.duration);
                 var shown = (st.clip ? clamp(Number(st.clip.f) || 0, 0, 1) : 1) * clamp(st.draw, 0, 1) * ((st.chars !== null) && len ? clamp(st.chars / len, 0, 1) : 1);
 
                 frames.push([Math.round(10000 * i / SVG_MOTION_STEPS) / 100].concat([clamp(st.opacity, 0, 1) * shown, st.x, st.y, st.scale, st.rot].map(function (v) {
@@ -7612,7 +7788,21 @@
                 return !a || !b || (f.slice(1).join() !== a.slice(1).join()) || (f.slice(1).join() !== b.slice(1).join());
             });
 
-            out.push({ n: n, cx: Math.round(((Number(l.x) || 0) + (Number(l.w) || 0) / 2) * 1000) / 1000, cy: Math.round(((Number(l.y) || 0) + (Number(l.h) || 0) / 2) * 1000) / 1000, frames: frames });
+            out.push(Object.assign({ n: n, cx: Math.round(((Number(l.x) || 0) + (Number(l.w) || 0) / 2) * 1000) / 1000, cy: Math.round(((Number(l.y) || 0) + (Number(l.h) || 0) / 2) * 1000) / 1000, frames: frames }, more));
+        };
+
+        (layers || []).forEach(function (l, n) {
+            var apart = clipApart({ layers: all, motion: doc && doc.motion }, l);
+
+            if (attachMoves(all, l) && (l.type !== 'redact')) {
+                add(l, n, groupMotionAt, apart ? { deep: true } : null);
+            }
+
+            (apart ? clipMasks(all, l) : []).forEach(function (k) {
+                if (attachMoves(all, k)) {
+                    add(k, next++, clipMotionAt, { deep: true, of: l.id, mask: k.id });
+                }
+            });
         });
 
         return out.length ? { duration: m.duration, loop: m.loop, layers: out } : null;
@@ -10186,6 +10376,29 @@
         return (c.presentation || ((Number(c.scenes) || 0) > 1)) ? 'pptx' : 'png';
     }
 
+    // What a save of a document nothing was changed in does (c: { mode,
+    // blank, reopened, doc }): over its file the canvas stays as it is
+    // (stay); one opened for another place (url) closes (close), but a new
+    // canvas is sent when it opened with something on it (save) and says
+    // that it is empty when not (empty).
+    function saveUnchanged(c) {
+        c = c || {};
+
+        if (c.mode === 'replace') {
+            return 'stay';
+        }
+
+        if (c.mode !== 'url') {
+            return 'save';
+        }
+
+        if (!c.blank || c.reopened) {
+            return 'close';
+        }
+
+        return (((c.doc || {}).layers || []).length || (sceneCount(c.doc) > 1)) ? 'save' : 'empty';
+    }
+
     // Whether a canvas kept as a .png that gained a second scene is told,
     // once an editor (c.said), it can be saved as a presentation.
     function pptxNoticeDue(c) {
@@ -10224,7 +10437,7 @@
     // Fields a layer may carry and still be a box, by type; any other field
     // that is set (an effect, a mask, a warp, an attachment, a motion) keeps
     // the scene one picture.
-    var SLIDE_COMMON = ['id', 'type', 'x', 'y', 'w', 'h', 'rot', 'opacity', 'hidden', 'locked', 'name', 'grp', 'gfx', 'credit', 'fileId', 'fileName'];
+    var SLIDE_COMMON = ['id', 'type', 'x', 'y', 'w', 'h', 'rot', 'opacity', 'hidden', 'locked', 'name', 'grp', 'gfx', 'credit', 'fileId', 'fileName', 'drawing3d'];
     var SLIDE_FIELDS = {
         text: ['text', 'font', 'size', 'weight', 'italic', 'align', 'lineHeight', 'spacing', 'color', 'bg', 'pad', 'radius', 'outline', 'shadow', 'corrections', 'maxW'],
         image: ['src'],
@@ -10343,7 +10556,7 @@
 
     var SCENES = {
         sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, sceneStripScroll: sceneStripScroll, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
-        canvasSaveKind: canvasSaveKind, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
+        canvasSaveKind: canvasSaveKind, saveUnchanged: saveUnchanged, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
         sceneStart: sceneStart, sceneOpen: sceneOpen, sceneAdd: sceneAdd, sceneDelete: sceneDelete, sceneMove: sceneMove, sceneSet: sceneSet,
@@ -13219,6 +13432,11 @@
 
         end = c.start + (c.to - c.from) / c.speed;
 
+        // A 3D drawing's loop starts again until the timeline ends.
+        if (l && l.loop3d && (t >= end) && (end > c.start)) {
+            t = c.start + (t - c.start) % (end - c.start);
+        }
+
         if ((t < c.start) || (t >= end)) {
             return null;
         }
@@ -13992,6 +14210,12 @@
     // over the first ms of the next one; no clip's span changes.
     function clipShowAt(layers, l, t) {
         var at = clipAt(l, t), other, ms, p, states, idx;
+
+        // The loop of a 3D drawing shows nothing over the drawing at rest,
+        // nor over a hidden one.
+        if (l.loop3d && (layers || []).some(function (o) { return o && (o.id === l.loop3d) && ((t === null) || (t === undefined) || !!o.hidden); })) {
+            return { at: null, state: null };
+        }
 
         if ((t === null) || (t === undefined)) {
             return { at: at, state: null };
@@ -14858,6 +15082,21 @@
         return st;
     }
 
+    // The box round group gid's layers where they show at t: each at its
+    // place, size and turn then (groupMotionAt()); null while none of them
+    // is away from its rest place, and without a group.
+    function groupBoxAt(layers, gid, t, end) {
+        var moved = false, list = (layers || []).filter(function (l) { return groupPath(l).indexOf(gid) >= 0; }).map(function (l) {
+            var st = groupMotionAt(layers, l, t, end), w = l.w * st.scale, h = l.h * st.scale;
+
+            moved = moved || !!(st.x || st.y);
+
+            return Object.assign({}, l, { x: l.x + l.w / 2 + st.x - w / 2, y: l.y + l.h / 2 + st.y - h / 2, w: w, h: h, rot: (Number(l.rot) || 0) + st.rot });
+        });
+
+        return moved ? bounds(list) : null;
+    }
+
     // The layers with group gid's key at t set by patch (keySet()).
     function groupKeySet(layers, gid, t, patch, end) {
         return groupFxSet(layers, gid, { keys: keySet({ anim: { keys: groupFx(layers, gid).keys } }, t, patch, end) });
@@ -14927,7 +15166,7 @@
         groupMake: groupMake, groupBreak: groupBreak, groupOfSelection: groupOfSelection, groupReorder: groupReorder,
         groupCopy: groupCopy, groupRows: groupRows, groupNumber: groupNumber, groupCan: groupCan,
         groupFx: groupFx, groupFxSet: groupFxSet, groupAlpha: groupAlpha, groupLook: groupLook, groupPicked: groupPicked, groupBox: groupBox,
-        groupScale: groupScale, groupTurn: groupTurn, groupMotionAt: groupMotionAt, groupKeySet: groupKeySet, groupKeyLayer: groupKeyLayer,
+        groupScale: groupScale, groupTurn: groupTurn, groupMotionAt: groupMotionAt, groupBoxAt: groupBoxAt, groupKeySet: groupKeySet, groupKeyLayer: groupKeyLayer,
         groupRecordApply: groupRecordApply, groupOwnPaths: groupOwnPaths, groupDropPaths: groupDropPaths, groupTrackRows: groupTrackRows
     };
 
@@ -15122,12 +15361,13 @@
 
     // Whether x, y lies inside every mask clipping l (on each mask's box,
     // its drawn extent for a warped one), so a press on a part a mask hides
-    // passes through.
-    function clipShows(layers, l, x, y) {
+    // passes through. moment { t, end }: each mask where it stands at t
+    // (clipMotionAt()); a mask scaled to nothing then shows nothing.
+    function clipShows(layers, l, x, y, moment) {
         return clipMasks(layers, l).every(function (m) {
-            var p = local(m, x, y), e = drawnExtent(m);
+            var q = moment ? restPoint(m, clipMotionAt(layers, m, moment.t, moment.end), x, y) : [x, y], p = q && local(m, q[0], q[1]), e = drawnExtent(m);
 
-            return (p[0] >= e[0]) && (p[1] >= e[1]) && (p[0] <= e[2]) && (p[1] <= e[3]);
+            return !!p && (p[0] >= e[0]) && (p[1] >= e[1]) && (p[0] <= e[2]) && (p[1] <= e[3]);
         });
     }
 
@@ -15201,6 +15441,58 @@
         return c;
     }
 
+    // The mask m at playhead t on a timeline of end ms, a state as
+    // groupMotionAt() gives a drawn layer: its own keys and presets, its
+    // target's motion and its groups' keys, as place, size and turn alone.
+    // A mask cuts with its whole shape at every moment, so its opacity, a
+    // wipe, a drawn stroke and typed letters are left out, and past an end
+    // of its own (out.at) it stays where its exit left it.
+    function clipMotionAt(layers, m, t, end) {
+        var st;
+
+        if ((t !== null) && (t !== undefined) && (motionAt0(m && m.anim) !== null) && (t >= layerUntil(m, end))) {
+            m = clone(m);
+            m.anim.out.delay = end - layerUntil(m, end);
+            delete m.anim.out.at;
+        }
+
+        st = groupMotionAt(layers, m, t, end);
+
+        return Object.assign(motionRest(), { x: st.x, y: st.y, scale: st.scale, rot: st.rot });
+    }
+
+    // State st of layer l (motionAt()) as a matrix: moved by st.x, st.y,
+    // turned and scaled around the centre of l's box, as the stage and a
+    // frame's canvas place the layer.
+    function motionMatrix(l, st) {
+        var cx = (Number(l.x) || 0) + (Number(l.w) || 0) / 2, cy = (Number(l.y) || 0) + (Number(l.h) || 0) / 2;
+
+        return mul(mul(translate(cx + st.x, cy + st.y), rotate(st.rot)), mul(scale(st.scale), translate(-cx, -cy)));
+    }
+
+    // Whether a mask clipping l ever moves otherwise than l does, so that a
+    // file cannot carry the two in one moving group: a motion of the mask's
+    // own, or of l's own under a mask that stands still. A redaction never
+    // moves, nor does what clips it.
+    function clipApart(doc, l) {
+        var layers = (doc && doc.layers) || [], masks = clipMasks(layers, l), end = docMotion(doc).duration;
+
+        return !!l && (l.type !== 'redact') && masks.some(function (m) {
+            for (var i = 0; i <= SVG_MOTION_STEPS; i++) {
+                var t = Math.min(end - 1, end * i / SVG_MOTION_STEPS), a, b;
+
+                a = motionMatrix(l, groupMotionAt(layers, l, t, end));
+                b = motionMatrix(m, clipMotionAt(layers, m, t, end));
+
+                if (a.some(function (v, k) { return Math.abs(v - b[k]) > ((k < 4) ? 1e-6 : 1e-3); })) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
+    }
+
     // The group path copies of list (duplicate, paste) are kept inside: the
     // groups around list down to the innermost clipping group that still
     // clips in layers and whose mask is not among them, so a copy made in a
@@ -15228,7 +15520,7 @@
     var CLIPMASK = {
         clipMaskable: clipMaskable, clipIsMask: clipIsMask, clipMaskLayer: clipMaskLayer, clipMasks: clipMasks, clipShows: clipShows,
         clipMake: clipMake, clipOfSelection: clipOfSelection, clipRelease: clipRelease, clipCan: clipCan, clipSolid: clipSolid,
-        clipCopyInto: clipCopyInto
+        clipCopyInto: clipCopyInto, clipMotionAt: clipMotionAt, clipApart: clipApart, motionMatrix: motionMatrix
     };
 
     // ---- ATTACH (pg_image_editor_layers.js, the menu, the Path tab) ----
@@ -18447,7 +18739,70 @@
         return colorMatrix(colorValues({ adjust: l.adjust || {}, filter: l.filter || 'none', duo: l.duo }));
     }
 
-    var FRAMES = { FRAME_ZOOM: FRAME_ZOOM, frameShapes: frameShapes, frameLayer: frameLayer, frameClear: frameClear, frameFill: frameFill,
+    // Whether a frame comes out empty: no photo in it, not hidden, and some
+    // of its turned box on the board (board: { x, y, w, h }).
+    function frameEmptyOn(l, board) {
+        var b;
+
+        if (!l || (l.type !== 'frame') || l.hidden || frameFit(l)) {
+            return false;
+        }
+
+        b = bounds([l]);
+
+        return (b.x < board.x + board.w) && (b.x + b.w > board.x) && (b.y < board.y + board.h) && (b.y + b.h > board.y);
+    }
+
+    // The empty frames a document would be drawn with, by scene in playing
+    // order: [{ index, id, name, ids }], only the scenes that have one (id ''
+    // without scenes); openOnly looks at the open scene alone.
+    function framesEmpty(doc, openOnly) {
+        var size, crop, board;
+
+        if (!doc) {
+            return [];
+        }
+
+        size = docSize(doc);
+        crop = (!doc.artboard && doc.geometry && doc.geometry.crop) || { x: 0, y: 0 };
+        board = { x: crop.x || 0, y: crop.y || 0, w: size.w, h: size.h };
+
+        return sceneList(doc).map(function (s, i) {
+            return { index: i, id: s.id, name: s.name, open: s.open, ids: s.layers.filter(function (l) { return frameEmptyOn(l, board); }).map(function (l) { return l.id; }) };
+        }).filter(function (s) {
+            return (s.ids.length > 0) && (!openOnly || s.open);
+        });
+    }
+
+    // Those frames (framesEmpty()'s answer) taken out of their scenes; a
+    // layer attached to one lets go where it stands. doc changed in place,
+    // returned.
+    function framesDrop(doc, found) {
+        var drop = function (layers, ids) {
+            return groupTidy(layers.filter(function (l) { return ids.indexOf(l.id) < 0; }));
+        };
+
+        found.forEach(function (f) {
+            var kept;
+
+            if (f.open) {
+                doc.layers = drop(doc.layers || [], f.ids);
+
+                return;
+            }
+
+            doc.scenes.forEach(function (s) {
+                if (s.id === f.id) {
+                    kept = { scene: s.id, layers: drop(s.layers || [], f.ids) };
+                    s.layers = attachKeep({ scene: s.id, layers: s.layers }, kept).layers;
+                }
+            });
+        });
+
+        return doc;
+    }
+
+    var FRAMES = { FRAME_ZOOM: FRAME_ZOOM, framesEmpty: framesEmpty, framesDrop: framesDrop, frameShapes: frameShapes, frameLayer: frameLayer, frameClear: frameClear, frameFill: frameFill,
         frameFit: frameFit, frameMove: frameMove, frameZoom: frameZoom,
         cropRefusal: cropRefusal, cropPhoto: cropPhoto, cropPoint: cropPoint, cropPlace: cropPlace, cropHeld: cropHeld, cropLayer: cropLayer,
         layerAdjustable: layerAdjustable, layerColor: layerColor,
@@ -18756,27 +19111,33 @@
 
     // What a request is told of the open canvas, built from the document:
     // its name and size, its scenes, and the layers in scope, bottom first
-    // (id, kind, name, box, text cut to ASSIST_TEXT, fill, and locked or
-    // hidden only on a layer that is), at most
+    // (id, kind, name, box, text cut to ASSIST_TEXT, fill, and locked,
+    // hidden or drawing3d only on a layer that is), at most
     // ASSIST_LAYERS with the count of the rest. Never a picture's bytes.
-    // opts: name, scope, sel, size ({w, h}, else the document's),
-    // layerName(l).
+    // opts: name, scope, sel, size ({w, h}, else the document's; x, y its
+    // top left, of a cropped photo), layerName(l), notes (the notes pinned
+    // on the canvas, scene the index of their scene: their layers are
+    // named first when there are more than ASSIST_LAYERS).
     function assistOutline(doc, opts) {
         var scope = assistScope(opts.scope, opts.sel), sel = opts.sel || [], size = opts.size || docSize(doc);
         var layers = (doc.layers || []).filter(function (l) {
             return (scope === 'canvas') || (sel.indexOf(l.id) >= 0);
         });
         var scenes = (doc.scenes && (doc.scenes.length > 1)) ? doc.scenes : [];
-        var open = scenes.filter(function (s) { return s.id === doc.scene; })[0];
+        var open = scenes.filter(function (s) { return s.id === doc.scene; })[0], notes = opts.notes || [], all = layers.length, out;
 
-        return {
+        if (all > ASSIST_LAYERS) {
+            layers = assistNoted(layers, notes);
+        }
+
+        out = {
             name: assistWords(opts.name, 120),
             size: { w: Math.max(1, Math.round(size.w)), h: Math.max(1, Math.round(size.h)) },
             scenes: scenes.map(function (s, i) { return assistWords(s.name, 80) || String(i + 1); }),
             scene: open ? assistWords(open.name, 80) : '',
             scope: scope,
             chosen: (scope === 'selection') ? layers.length : 0,
-            layers: layers.slice(0, ASSIST_LAYERS).map(function (l) {
+            layers: layers.map(function (l) {
                 var b = bounds([l]) || { x: l.x || 0, y: l.y || 0, w: l.w || 0, h: l.h || 0 };
                 var fill = ((typeof l.fill === 'string') && (l.fill !== 'none') && l.fill) ? l.fill : ((typeof l.color === 'string') ? l.color : '');
 
@@ -18790,7 +19151,7 @@
                     box: [Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h)], text: assistWords(l.text, ASSIST_TEXT), fill: fill
                 };
 
-                ['locked', 'hidden'].forEach(function (k) {
+                ['locked', 'hidden', 'drawing3d'].forEach(function (k) {
                     if (l[k]) {
                         told[k] = true;
                     }
@@ -18798,10 +19159,35 @@
 
                 return told;
             }),
-            left_out: Math.max(0, layers.length - ASSIST_LAYERS),
+            left_out: Math.max(0, all - ASSIST_LAYERS),
             // A photo has no board: no background, scene, size or look.
             photo: !doc.artboard
         };
+
+        // Where the canvas starts among the layers' boxes, when not at 0.
+        if (Math.round(size.x || 0) || Math.round(size.y || 0)) {
+            out.origin = [Math.round(size.x || 0), Math.round(size.y || 0)];
+        }
+
+        if (notes.length) {
+            out.notes = notes.map(function (note) {
+                var other = scenes[note.scene] && (scenes[note.scene] !== open);
+
+                return Object.assign({}, note, { scene: other ? out.scenes[note.scene] : out.scene });
+            });
+        }
+
+        return out;
+    }
+
+    // ASSIST_LAYERS of the layers, in their order: those a note stands on,
+    // then the lowest others.
+    function assistNoted(layers, notes) {
+        var noted = notes.reduce(function (ids, note) { return ids.concat(note.layers || note.layer || []); }, []);
+        var on = layers.filter(function (l) { return noted.indexOf(l.id) >= 0; });
+        var told = on.concat(layers.filter(function (l) { return noted.indexOf(l.id) < 0; })).slice(0, ASSIST_LAYERS);
+
+        return layers.filter(function (l) { return told.indexOf(l) >= 0; });
     }
 
     // Whether an operation of the assistant may run in the scope the

@@ -23,15 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/**
- * The kinds that write what is the asker's own, never another person's. Pure.
- *
- * @return string[]
- */
-function ws_ai_pk_own_kinds()
-{
-    return array('own_status', 'own_quiet_hours', 'own_plan');
-}
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_list.php');
 
 /**
  * The permissions of the application the own kinds are proposed under:
@@ -164,18 +156,6 @@ function ws_ai_pk_own_plan_fields()
 /* ---------------------------------------------------------------------------
    Where the own kinds may be proposed and applied
    --------------------------------------------------------------------------- */
-
-/**
- * Whether a channel is this person's own talk with an assistant. Pure.
- *
- * @param array|null $channel
- * @param int        $user_id
- * @return bool
- */
-function ws_ai_pk_own_talk($channel, $user_id)
-{
-    return ((int) $user_id > 0) && ws_channel_is_assistant_talk($channel) && ((int) ($channel['created_by'] ?? 0) === (int) $user_id);
-}
 
 /**
  * Why an own kind may not be proposed or applied in this channel: '' in the
@@ -399,6 +379,7 @@ function ws_ai_pk_show($type, $name, $value)
             return $department ? (string) $department['name'] : (((int) $value > 0) ? '#' . (int) $value : lang('(empty)'));
 
         case 'plan_item.contact_id':
+        case 'form.contact_id':
             return ((int) $value > 0) ? lang('A customer') : lang('(empty)');
 
         case 'own_plan.repeat':
@@ -969,6 +950,25 @@ function ws_ai_pk_plan_keep($before, $id, $type = 'plan_item')
 }
 
 /**
+ * The bookings a leave or a holiday just written falls on, for the person who
+ * applies it (ws_change_apply()): never part of notice, which the channel's
+ * decision repeats to people who may not see bookings.
+ *
+ * @param array $viewer
+ * @param int   $event_id
+ * @return array|null ws_leave_bookings_saved()
+ */
+function ws_ai_pk_plan_bookings($viewer, $event_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/leave_bookings.php');
+
+    // Applied through the API, the key has to hold bookings:read as well.
+    $scopes = (function_exists('api_current_app') && api_current_app()) ? api_current_scopes() : null;
+
+    return ws_leave_bookings_saved($event_id, $viewer, $scopes);
+}
+
+/**
  * A plan item changed or deleted, as the person who applies it.
  *
  * @return array ok, error, id (the item)
@@ -993,7 +993,7 @@ function ws_ai_pk_plan_write($viewer, $action, $record, $values)
         ws_ai_pk_plan_keep($record, (int) $record['id']);
     }
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $record['id']);
+    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'bookings' => ($action !== 'delete') ? ws_ai_pk_plan_bookings($viewer, (int) $record['id']) : null);
 }
 
 /**

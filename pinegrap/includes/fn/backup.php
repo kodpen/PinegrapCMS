@@ -379,6 +379,9 @@ function pg_backup_move_in($file, $target)
         return true;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+    pg_backup_full_disk_look(dirname($target));
+
     if (is_file($part)) {
         @unlink($part);
     }
@@ -416,6 +419,11 @@ function pg_backup_folder_sweep($directory = null)
 
         if (($parts[2] === 'old') && !file_exists($directory . '/' . $parts[1])) {
             @rename($path, $directory . '/' . $parts[1]);
+            continue;
+        }
+
+        // Runs of one automatic backup may lie more than a day apart.
+        if (($parts[2] === 'new') && function_exists('pg_backup_parts_own') && pg_backup_parts_own($parts[1])) {
             continue;
         }
 
@@ -592,6 +600,8 @@ function pg_backup_zip_create($zip_path, array $sources)
     }
 
     if (!$closed || !pg_looks_like_zip($head)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($zip_path));
         if (is_file($zip_path)) {
             @unlink($zip_path);
         }
@@ -688,11 +698,14 @@ function pg_backup_zip_entry_name($root, $path)
  *
  * @param string $folder   the backup folder
  * @param string $zip_path where to write the archive; replaced if it exists
+ * @param string $disk_message set to the sentence for the person when the
+ *                             disk was full, '' otherwise
  * @return int|false how many files went in; false when the folder cannot be
  *                   read or the archive cannot be written
  */
-function pg_backup_folder_zip_write($folder, $zip_path)
+function pg_backup_folder_zip_write($folder, $zip_path, &$disk_message = '')
 {
+    $disk_message = '';
     $root = realpath($folder);
 
     if (($root === false) || !is_dir($root) || !class_exists('ZipArchive')) {
@@ -718,6 +731,7 @@ function pg_backup_folder_zip_write($folder, $zip_path)
     }
 
     $added = 0;
+    $bytes = 0;
 
     try {
         $iterator = new RecursiveIteratorIterator(
@@ -742,6 +756,7 @@ function pg_backup_folder_zip_write($folder, $zip_path)
                 $zip->addEmptyDir($name);
             } elseif ($item->isFile() && is_readable($item_path)) {
                 $zip->addFile($item_path, $name);
+                $bytes += (float) $item->getSize();
                 $added++;
             }
         }
@@ -750,12 +765,73 @@ function pg_backup_folder_zip_write($folder, $zip_path)
         return false;
     }
 
-    // A failed close() also raises a warning; the return value is what counts.
-    if (!@$zip->close() || !is_file($zip_path)) {
+    // Everything is written at close(). A failed one raises a warning, the
+    // only place where the system's reason stands.
+    $warning = '';
+
+    set_error_handler(function ($level, $text) use (&$warning) {
+        $warning = (string) $text;
+        return true;
+    });
+
+    try {
+        $closed = $zip->close();
+    } finally {
+        restore_error_handler();
+    }
+
+    if (!$closed || !is_file($zip_path)) {
+        // Without a reason from the system the failure is not called a full disk.
+        $disk_message = ($warning !== '') ? pg_disk_full_message($zip_path, $bytes, $warning) : '';
+
+        if ($disk_message !== '') {
+            $disk_message = lang('The archive could not be made; the backup itself is unchanged.') . ' ' . $disk_message;
+        }
+
         return false;
     }
 
     return $added;
+}
+
+
+/**
+ * What the person is told when something could not be written because the
+ * disk, or the account's share of it, is full; '' when that is not why. The
+ * caller adds what it was doing. Ask before a half-made file is removed: its
+ * space is free again afterwards.
+ *
+ * @param string               $path   the file or folder that was written to
+ * @param int|float            $needed bytes it may need at most
+ * @param string               $reason what the system said (a warning's text);
+ *                                     '' to tell by the free space alone
+ * @param int|float|false|null $free   bytes free, false when unknown, null to
+ *                                     measure it here
+ * @return string plain text
+ */
+function pg_disk_full_message($path, $needed, $reason = '', $free = null)
+{
+    if ($free === null) {
+        $folder = is_dir($path) ? $path : dirname($path);
+        $free = function_exists('disk_free_space') ? @disk_free_space($folder) : false;
+    }
+
+    $short = ($free !== false) && ((float) $free < (float) $needed);
+
+    if (((string) $reason !== '') ? !preg_match('/no space left|quota exceeded/i', (string) $reason) : !$short) {
+        return '';
+    }
+
+    // More free than needed: a quota is full, and the disk's figures would
+    // only puzzle.
+    if (!$short) {
+        return lang('The server\'s disk is full. Free some disk space and try again.');
+    }
+
+    return lang(array(
+        'string' => 'The server\'s disk is full: up to {var:1} may be needed, and {var:2} is free. Free some disk space and try again.',
+        'vars' => array(convert_bytes_to_string($needed, 'auto'), convert_bytes_to_string($free, 'floor')),
+    ));
 }
 
 
@@ -833,34 +909,12 @@ function pg_backup_copy_folder($source, $target)
 
     closedir($handle);
 
+    if ($failed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look($target);
+    }
+
     return $failed;
-}
-
-
-/**
- * The message a backup gives when files could not be copied.
- *
- * Names the count and the first few files, so the person can see whether
- * it is one broken file or the disk running out.
- *
- * @param array $failed names returned by pg_backup_copy_folder()
- * @param int $shown how many names to list
- * @param bool $kept an earlier backup of this name is still there
- * @return string
- */
-function pg_backup_copy_failure_message(array $failed, $shown = 3, $kept = false)
-{
-    $names = implode(', ', array_slice($failed, 0, $shown));
-
-    if (count($failed) > $shown) {
-        $names .= ', ...';
-    }
-
-    if ($kept) {
-        return lang(array('string' => '{var:1} files could not be copied into the new backup ({var:2}). The earlier backup was kept. Free some disk space and try again.', 'vars' => array(count($failed), $names)));
-    }
-
-    return lang(array('string' => '{var:1} files could not be copied into the backup ({var:2}), so it was removed. Free some disk space and try again.', 'vars' => array(count($failed), $names)));
 }
 
 
@@ -1056,8 +1110,49 @@ function pg_backup_dump_note()
     $lines[] = '-- The daily visitor summary (visitor_stats_daily) and the hourly visitor';
     $lines[] = '-- chart (visitor_stats_hourly) are backed up with their rows.';
     $lines[] = '--';
+    $lines[] = '-- This file ends with a line that says how many tables it holds.';
+    $lines[] = '--';
 
     return implode(PHP_EOL, $lines) . PHP_EOL;
+}
+
+
+/**
+ * The last line of a backup's sql.sql, which the note at its start announces:
+ * a restore tells by it that the file is whole (pg_restore_dump_end()), and
+ * counts the tables against it. Written once everything before it is on disk.
+ *
+ * @param int $tables tables in the file
+ * @return string
+ */
+function pg_backup_dump_closing($tables)
+{
+    return '-- Pinegrap database backup ends: ' . (int) $tables . ' tables' . PHP_EOL;
+}
+
+
+/**
+ * The tables a dump of mysqldump.php holds, counted in the file by the heading
+ * each one has. The library's own hook leaves out the tables dumped without
+ * their rows. A text never starts a line: line breaks in it are escaped.
+ *
+ * @param string $path
+ * @return int
+ */
+function pg_backup_dump_tables($path)
+{
+    $tables = 0;
+    $handle = @fopen($path, 'rb');
+
+    while (($handle !== false) && (($line = fgets($handle)) !== false)) {
+        $tables += (strncmp($line, '-- Table structure for table `', 30) === 0) ? 1 : 0;
+    }
+
+    if ($handle !== false) {
+        fclose($handle);
+    }
+
+    return $tables;
 }
 
 
@@ -1082,6 +1177,8 @@ function pg_backup_dump_database($file)
         $dump = new \Ifsnop\Mysqldump\Mysqldump('mysql:host=' . DB_HOST . ';dbname=' . DB_DATABASE, DB_USERNAME, DB_PASSWORD, pg_backup_dump_settings());
         $dump->start($part);
     } catch (\Exception $e) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($file));
         @unlink($part);
         throw $e;
     }
@@ -1089,6 +1186,7 @@ function pg_backup_dump_database($file)
     clearstatcache(true, $part);
 
     $note = pg_backup_dump_note();
+    $closing = pg_backup_dump_closing(pg_backup_dump_tables($part));
     $size = @filesize($part);
     $in = @fopen($part, 'rb');
     $out = ($in !== false) ? @fopen($file, 'wb') : false;
@@ -1097,7 +1195,8 @@ function pg_backup_dump_database($file)
     $written = ($size !== false)
         && ($out !== false)
         && (@fwrite($out, $note) === strlen($note))
-        && (@stream_copy_to_stream($in, $out) === $size);
+        && (@stream_copy_to_stream($in, $out) === $size)
+        && (@fwrite($out, $closing) === strlen($closing));
 
     if ($in !== false) {
         fclose($in);
@@ -1105,6 +1204,11 @@ function pg_backup_dump_database($file)
 
     if ($out !== false) {
         $written = @fclose($out) && $written;
+    }
+
+    if (!$written) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_full_disk.php');
+        pg_backup_full_disk_look(dirname($file));
     }
 
     @unlink($part);
@@ -1510,250 +1614,8 @@ function pg_backup_last_error($set = null)
 
 
 // ----------------------------------------------------------------------------
-// The automatic backup
+// The retention of the automatic backups (written by backup_auto.php)
 // ----------------------------------------------------------------------------
-
-/**
- * Take the automatic backup, apply the retention and send the remote copy.
- *
- * With ZipArchive the week's backup is one archive, data/backups/<name>.zip,
- * holding sql.sql, files/ and layouts/. The archive is built under data/temp
- * and moved into place only once it is complete, so a failed run never
- * replaces the week's earlier archive with a broken one. Without ZipArchive
- * the backup is the folder it has always been, and no remote copy is made.
- *
- * @return bool true when a backup was written
- */
-function pg_backup_run_auto()
-{
-    pg_backup_last_error('');
-
-    $directory = pg_backup_directory();
-
-    if (!is_dir($directory)) {
-        @mkdir($directory, 0777, true);
-    }
-
-    pg_backup_folder_sweep($directory);
-
-    $name = pg_backup_auto_name(time());
-
-    $zip_path = '';
-
-    if (class_exists('ZipArchive')) {
-        $zip_path = pg_backup_run_zip($name);
-        if ($zip_path === '') {
-            return false;
-        }
-    } elseif (!pg_backup_run_folder($name)) {
-        return false;
-    }
-
-    db("UPDATE config SET last_software_auto_backup = UNIX_TIMESTAMP()");
-
-    // Scheduled job: there is no signed-in user to attribute the entry to.
-    log_activity(lang('Software Auto Backup Success'), 'SYSTEM');
-
-    // Retention starts once the operator can see the setting: on a site that
-    // has the code but not yet the 2026.4.8 columns, nothing is deleted.
-    $settings = pg_backup_settings();
-
-    if (pg_backup_settings_ready()) {
-        pg_backup_prune($settings['backup_keep']);
-    }
-
-    if (($zip_path !== '') && ($settings['backup_remote_type'] !== '')) {
-
-        list($type, $config) = pg_backup_remote_config();
-
-        // Under the same names this archive would replace the week's archive of
-        // the site at the address before, and the retention would delete its
-        // older ones.
-        if (pg_backup_remote_shared($type, $config) && pg_outside_waits()) {
-            log_activity(lang(array('string' => 'The remote backup copy was not sent: the backups there belong to {var:1}.', 'vars' => array(pg_outside_other_site()))), 'SYSTEM');
-
-            // A failure on record is the other site's: this copy tried nothing.
-            if ($settings['backup_remote_error'] !== '') {
-                db("UPDATE config SET backup_remote_error = ''");
-            }
-
-            return true;
-        }
-
-        $sent = pg_backup_remote_send($zip_path, $type, $config);
-
-        pg_backup_remote_record($sent);
-
-        if ($sent['ok'] && pg_backup_cloud_is_type($type)) {
-            pg_backup_cloud_folder_record($type, $config);
-        }
-
-        // The bucket or cloud folder keeps as many weeks as data/backups does.
-        if ($sent['ok'] && (($type === 's3') || pg_backup_cloud_is_type($type))) {
-
-            $pruned = ($type === 's3')
-                ? pg_backup_s3_prune($config, $settings['backup_keep'])
-                : pg_backup_cloud_prune($type, $config, $settings['backup_keep']);
-
-            foreach ($pruned['deleted'] as $name) {
-                log_activity(lang(array('string' => 'Old automatic backup {var:1} was deleted from the remote copy.', 'vars' => array($name))), 'SYSTEM');
-            }
-
-            if (!$pruned['ok']) {
-                log_activity(lang(array('string' => 'Old automatic backups could not be deleted from the remote copy: {var:1}', 'vars' => array($pruned['error']))), 'SYSTEM');
-            }
-        }
-    }
-
-    return true;
-}
-
-
-/**
- * Dump the database and archive it with the files and layouts.
- *
- * @param string $name the week's backup name, without extension
- * @return string the archive's path, or '' when the run failed (already logged)
- */
-function pg_backup_run_zip($name)
-{
-    $temp = PG_FUNCTIONS_DIR . '/data/temp';
-
-    // A run the server killed half-way (time limit, restart) leaves its
-    // working folder behind with a full database dump in it. Anything of this
-    // module's own naming older than a day is such a leftover.
-    $leftovers = is_dir($temp) ? @scandir($temp) : false;
-
-    if ($leftovers !== false) {
-        foreach ($leftovers as $leftover) {
-            if (preg_match('/^auto_backup_\d{14}_[0-9a-f]{8}$/', $leftover)
-                && is_dir($temp . '/' . $leftover)
-                && ((int) @filemtime($temp . '/' . $leftover) < (time() - 86400))
-            ) {
-                pg_backup_delete_tree($temp . '/' . $leftover);
-            }
-        }
-    }
-
-    $work = $temp . '/auto_backup_' . date('YmdHis') . '_' . substr(md5(uniqid('', true)), 0, 8);
-
-    if (!@mkdir($work, 0755, true)) {
-        log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: the folder {var:1} could not be created.', 'vars' => array('data/temp/' . basename($work))))), 'SYSTEM');
-        return '';
-    }
-
-    // The database first: if the run is cut short while the files are being
-    // added, the dump is what matters most.
-    try {
-        pg_backup_dump_database($work . '/sql.sql');
-    } catch (\Exception $e) {
-        pg_backup_delete_tree($work);
-        log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: {var:1}', 'vars' => array($e->getMessage())))), 'SYSTEM');
-        return '';
-    }
-
-    $sources = array(array('path' => $work . '/sql.sql', 'local' => 'sql.sql'));
-
-    foreach (array('files' => FILE_DIRECTORY_PATH, 'layouts' => LAYOUT_DIRECTORY_PATH) as $folder => $path) {
-
-        $entries = is_dir($path) ? @scandir($path) : false;
-
-        if ($entries === false) {
-            continue;
-        }
-
-        foreach ($entries as $entry) {
-            if (($entry !== '.') && ($entry !== '..') && is_file($path . '/' . $entry)) {
-                $sources[] = array('path' => $path . '/' . $entry, 'local' => $folder . '/' . $entry);
-            }
-        }
-    }
-
-    $work_zip = $work . '/' . $name . '.zip';
-    $zip_path = pg_backup_directory() . '/' . $name . '.zip';
-
-    $written = pg_backup_zip_create($work_zip, $sources) && pg_backup_move_in($work_zip, $zip_path);
-
-    pg_backup_delete_tree($work);
-
-    if (!$written) {
-        log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: the archive {var:1} could not be written.', 'vars' => array($name . '.zip')))), 'SYSTEM');
-        return '';
-    }
-
-    return $zip_path;
-}
-
-
-/**
- * The folder backup, for a server without ZipArchive.
- *
- * Writes what auto_backup.php has always written: sql.sql, files/, layouts/
- * and a deny-all .htaccess in data/backups/<name>/.
- *
- * @param string $name
- * @return bool
- */
-function pg_backup_run_folder($name)
-{
-    $place = pg_backup_directory() . '/' . $name;
-
-    // The week's earlier backup stays until this one is whole.
-    $folder = pg_backup_folder_target($place, true);
-
-    if (!file_exists($folder)) {
-        @mkdir($folder, 0777, true);
-    }
-
-    // Until the last file is copied the folder is listed as incomplete, not
-    // as the week's backup.
-    pg_backup_folder_writing($folder, true);
-
-    try {
-        pg_backup_dump_database($folder . '/sql.sql');
-    } catch (\Exception $e) {
-        // An empty folder left by a failed dump is not a backup.
-        if (is_dir($folder) && (($folder !== $place) || (count(glob($folder . '/*')) === 0))) {
-            pg_backup_delete_tree($folder);
-        }
-        log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: {var:1}', 'vars' => array($e->getMessage())))), 'SYSTEM');
-        return false;
-    }
-
-    foreach (array('files' => FILE_DIRECTORY_PATH, 'layouts' => LAYOUT_DIRECTORY_PATH) as $sub => $source) {
-
-        $target = $folder . '/' . $sub;
-
-        if (!file_exists($target)) {
-            @mkdir($target, 0777, true);
-        }
-
-        // An unfinished run is written over: clear what it copied, so a file
-        // deleted from the site does not linger here.
-        foreach (pg_glob_brace($target . '/{,.}*') as $old) {
-            if (is_file($old)) {
-                @unlink($old);
-            }
-        }
-
-        $failed = pg_backup_copy_folder($source, $target);
-
-        if ($failed) {
-            pg_backup_delete_tree($folder);
-            log_activity(pg_backup_last_error(lang(array('string' => 'Software Auto Backup error: {var:1}', 'vars' => array(pg_backup_copy_failure_message($failed, 3, $folder !== $place))))), 'SYSTEM');
-            return false;
-        }
-    }
-
-    file_put_contents($folder . '/.htaccess', 'deny from all');
-
-    if (!(file_exists($folder . '/sql.sql') && is_dir($folder . '/files') && is_dir($folder . '/layouts'))) {
-        return false;
-    }
-
-    return pg_backup_folder_finish($place);
-}
-
 
 /**
  * Delete the automatic backups beyond the retention.
@@ -2248,16 +2110,14 @@ function pg_backup_s3_fetch(array $row)
     pg_backup_s3_fetch_sweep($temp);
 
     // The archive itself and room to restore from it.
-    if (function_exists('disk_free_space')) {
-        $free = @disk_free_space($temp);
+    $full = pg_disk_full_message($temp, (float) $size + 67108864);
 
-        if (($free !== false) && ((float) $free < ((float) $size + 67108864))) {
-            return array('ok' => false, 'error' => lang('There is not enough free disk space for this archive.'));
-        }
+    if ($full !== '') {
+        return array('ok' => false, 'error' => $full);
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(0);
+        pg_time_limit(0);
     }
 
     list(, $config) = pg_backup_remote_config();
@@ -2286,12 +2146,15 @@ function pg_backup_s3_fetch(array $row)
         $error = lang(array('string' => 'A backup named {var:1} is already on this server.', 'vars' => array($name)));
     }
 
-    if (($error === '') && !pg_backup_move_in($work, $target)) {
-        $error = lang('The data/temp or data/backups folder cannot be written.');
-    }
+    $moved = ($error !== '') || pg_backup_move_in($work, $target);
 
     if (is_file($work)) {
         @unlink($work);
+    }
+
+    if (!$moved) {
+        $full = pg_backup_full_disk_text($size, lang('The archive was not brought to this server.'));
+        $error = ($full !== '') ? $full : lang('The data/temp or data/backups folder cannot be written.');
     }
 
     return array('ok' => ($error === ''), 'error' => $error);

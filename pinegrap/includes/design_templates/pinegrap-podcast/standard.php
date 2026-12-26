@@ -313,7 +313,7 @@ $standard_pages[] = array(
                     $col(array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(1, lang('How do I follow a podcast in my app?'), lang('Open How to Listen: it links every podcast in the common apps. Follow it there, and each new episode reaches your phone on the day it comes out.'), lang('follow, subscribe, app, feed, rss'), 'pd-help-faq'),
-                            $faq(2, lang('Where are the bonus episodes?'), lang('In the supporters\' area. Support the network from the Support Us page and sign in with the same address: the bonus episodes play in the browser.'), lang('bonus, supporters, members, extra episodes'), 'pd-help-faq'),
+                            $faq(2, lang('Where are the bonus episodes?'), lang('In the supporters\' area, where they play in the browser. Support the network from the Support Us page: the area opens in the account you bought your support with, or with the member number from our e-mail.'), lang('bonus, supporters, members, extra episodes'), 'pd-help-faq'),
                             $faq(3, lang('Is a sponsorship enquiry a booked campaign?'), lang('Not yet. Our team answers with a proposal; the enquiry in your account shows each answer and its status, and only a confirmed enquiry is a sponsorship.'), lang('sponsor, advertise, proposal, price'), 'pd-help-faq'),
                             $faq(4, lang('Can I suggest a guest, or myself?'), lang('Yes. The guest pitch asks who the guest is, the podcast and the subject; the producers answer under it, and an invitation comes as a message.'), lang('guest, pitch, interview, be on the show'), 'pd-help-faq'),
                             $faq(5, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'pd-help-faq'),
@@ -621,6 +621,10 @@ $standard_widgets = array(
                                     $icon('bi-person-circle', 'fs-5 text-primary'),
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
+                                )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
                                 )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(array('text' => $sample_message), $bind('message'))),
                             )),

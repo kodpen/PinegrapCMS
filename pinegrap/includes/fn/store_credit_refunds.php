@@ -308,7 +308,8 @@ function pg_credit_refund_cancel_mail_body($data)
  *                        (pg_refund_elsewhere_asks())
  * @return array ok, error, card_id, amount, credit, mailed; without that
  *               confirmation also code 'money_elsewhere' and elsewhere
- *               (pg_refund_elsewhere())
+ *               (pg_refund_elsewhere()); code 'refund_unclear' and attempt
+ *               (its id) while a refund attempt of the order is open
  */
 function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null, $money_elsewhere = null)
 {
@@ -362,6 +363,14 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
 
     if (((string) $order['status'] !== 'cancelled') || !in_array((string) $order['refund_status'], array('manual_required', 'failed', 'pending'), true)) {
         return $fail(lang('This order is not waiting for a refund.'));
+    }
+
+    // An attempt nobody knows the end of may have sent this money already.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    $attempt = pg_refund_attempt_open((int) $order['id']);
+
+    if ($attempt !== null) {
+        return array('code' => 'refund_unclear', 'attempt' => (int) $attempt['id']) + $fail(pg_refund_attempt_held_text($order, $attempt));
     }
 
     // A counter sale's user_id is the cashier: the credit is its buyer's.
@@ -566,7 +575,7 @@ function pg_credit_refund_cancel_mail(array $order, $amount, $credit)
         return false;
     }
 
-    $customer = trim(trim((string) $order['billing_first_name']) . ' ' . trim((string) $order['billing_last_name']));
+    $customer = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
     $from_name = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== ''))
         ? ORGANIZATION_NAME
         : (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : 'Pinegrap');

@@ -23,7 +23,7 @@ module: volunteer_shifts
 
 ## Show-up rate, hours and notices?
 - `pg_volunteer_show_up_rate()`: whole percent `came` of `came` + `no_show` over the last 10 (`PG_VOLUNTEER_SHOW_UP_SHIFTS`); cancels not counted; null with none.
-- `pg_volunteer_signup_minutes()`: check-in to check-out, else the shift's length, else the row's own `minutes` (hours outside a shift). `pg_volunteer_hours_total()` / `pg_volunteer_hours_by()` count approved rows only, period ends included.
+- `pg_volunteer_signup_minutes()`: check-in to check-out, else the shift's length, both as time that passed (22:00 to 06:00 is 7 or 9 hours on a night the clocks change), else the row's own `minutes` (hours outside a shift). An approved row shows what was approved (`pg_volunteer_signup_minutes_shown()`). `pg_volunteer_hours_total()` / `pg_volunteer_hours_by()` count approved rows only, period ends included.
 - `pg_volunteer_document_notice($valid_until, $today, $sent)`: 30 from 30 days before, 7 from 7 days before, each once; in the last 7 days only the 7; a missed day still sends; 0 after the date.
 
 ## Who opens a document's file?

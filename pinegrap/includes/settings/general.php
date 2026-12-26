@@ -28,45 +28,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 // end in pg_general_fold_order().
 $general_parts = array();
 
-// The site's purpose, the set-up card (includes/fn/launch_journey.php) and
-// the agency summary's drawer (assets/js/pg_launch_summary.js), reachable
-// here whether the card is drawn, hidden or closed: an administrator's
-// alone, as the card is.
-$general_launch_html = '';
-
-if (defined('USER_ROLE') && ((int) USER_ROLE === 0)) {
-    $general_launch = pg_launch_journey_stored();
-    $general_launch_options = '<option value="">' . h(lang('Not chosen yet')) . '</option>';
-
-    foreach (pg_launch_journey_purpose_cards() as $general_launch_key => $general_launch_card) {
-        $general_launch_options .= '<option value="' . h($general_launch_key) . '"' . (($general_launch['purpose'] === $general_launch_key) ? ' selected' : '') . '>' . h($general_launch_card['name']) . '</option>';
-    }
-
-    $general_launch_html = '
-                    <div class="col-12"><h3 class="pg-group-label mb-0">' . lang('Set-up') . '</h3></div>
-                    <div class="pg-f-md">
-                        <label for="launch_purpose" class="form-label">' . lang('What is this site for?') . '</label>
-                        <select class="form-control" id="launch_purpose" name="launch_purpose" aria-describedby="launch_purpose_help">' . $general_launch_options . '</select>
-                        <div class="form-text" id="launch_purpose_help">' . h(lang('Picks and orders the set-up steps on the dashboard.')) . '</div>
-                    </div>
-                    <div class="col-12">
-                        <input type="hidden" name="launch_form" value="1"/>
-                        <div class="d-flex align-items-center gap-3">
-                            <input type="checkbox" class="pg-switch" value="1"' . ($general_launch['closed'] ? '' : ' checked') . ' id="launch_show" name="launch_show"/>
-                            <label class="pg-text-2" for="launch_show">' . lang('Show the set-up card on the dashboard') . '</label>
-                        </div>
-                    </div>
-                    <div class="col-12">
-                        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-launch-summary aria-describedby="launch_summary_help"><i class="bi bi-person-lines-fill" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Agency summary')) . '</span></button>
-                        <div class="form-text" id="launch_summary_help">' . h(lang('What you ask the customer for, their answers and their link. It opens here even while the set-up card is hidden.')) . '</div>
-                    </div>';
-}
-
 // ── Organization ──
 // Who runs the site, in one place: the name and address the campaigns, the
 // invoices and the legal texts print, the address system mail comes from,
 // and the seller: the logo of the structured data and the tax number. Each
 // field keeps its column; general.save.php writes them all.
+$general_country_differs = pg_shop_country_differs_html($organization_country, pg_erp_store_country(),
+    (string) db_value("SELECT name FROM countries WHERE default_selected = 1 ORDER BY id ASC LIMIT 1"));
+
 $general_parts['organization'] = array('html' => '
     <div id="pgset-organization" class="pg-set-card">
         <div class="card">
@@ -102,7 +71,13 @@ $general_parts['organization'] = array('html' => '
                     </div>
                     <div class="pg-f-md">
                         <label for="organization_country" class="form-label">' . lang('Organization Country') . '</label>
-                        <input type="text" name="organization_country" id="organization_country" class="form-control" value="' . h($organization_country) . '"/>
+                        <input type="text" name="organization_country" id="organization_country" class="form-control" value="' . h($organization_country) . '"' . (($general_country_differs !== '') ? ' aria-describedby="organization_country_differs"' : '') . '/>' . (($general_country_differs !== '') ? '
+                        <div class="form-text" id="organization_country_differs">' . $general_country_differs . '</div>' : '') . '
+                    </div>
+                    <div class="pg-f-md">
+                        <label for="organization_phone" class="form-label">' . lang('Organization Phone') . '</label>
+                        <input type="tel" name="organization_phone" id="organization_phone" class="form-control" value="' . h($organization_phone) . '" maxlength="100" autocomplete="off" aria-describedby="organization_phone_help"/>
+                        <div class="form-text" id="organization_phone_help">' . h(lang('Customers read it as you type it, on quotes, invoices and payment reminders. With the country code, customers abroad can call it too.')) . '</div>
                     </div>
                     <div class="col-12"><h3 class="pg-group-label mb-0">' . lang('E-mail') . '</h3></div>
                     <div class="pg-f-md">
@@ -123,7 +98,7 @@ $general_parts['organization'] = array('html' => '
                     <div class="pg-f-md' . ((pg_erp_store_country() === 'TR') ? '' : ' d-none') . '">
                         <label class="form-label" for="erp_seller_tax_office">' . lang('Seller Tax Office') . '</label>
                         <input type="text" class="form-control" id="erp_seller_tax_office" name="erp_seller_tax_office" value="' . h($erp_seller_tax_office) . '" maxlength="100" autocomplete="off" />
-                    </div>' . $general_launch_html . '
+                    </div>
                 </div>
             </div>
         </div>
@@ -241,10 +216,11 @@ $general_parts['software'] = array('html' => '
                     </div>
                     <div class="col-12">
                         <div class="d-flex align-items-center gap-3">
-                            <input type="checkbox" class="pg-switch" value="1"' . $debug_checked . ' id="debug" name="debug" aria-describedby="debug_help"/>
+                            <input type="checkbox" class="pg-switch" value="1"' . $debug_checked . ' id="debug" name="debug" aria-describedby="debug_help debug_neighbour"/>
                             <label class="pg-text-2" for="debug">' . lang('Verbose database errors') . '</label>
                         </div>
                         <div class="form-text fg-warning" id="debug_help">' . lang('Keep this on only while developing; the error text is shown to visitors.') . '</div>
+                        <div class="form-text" id="debug_neighbour">' . lang(array('string' => 'For a site under development there is also {var:1}, in {var:2}.', 'vars' => array('<a href="#settings/maintenance/development_mode">' . h(lang('Development mode')) . '</a>', h(lang('Updates and maintenance'))))) . '</div>
                     </div>
                 </div>
             </div>

@@ -118,3 +118,33 @@ function test_designer_blocks_market_rules_reach_the_stylesheet()
 	$css = pg_designer_block_css(array('market-basket'));
 	pg_assert_true(strpos($css, '.pg-market-basket') !== false && strpos($css, '.pg-market-collage') === false, 'a template gets only the rules its blocks need');
 }
+
+// Each price is a translation key of its own, so a Turkish basket adds up
+// only when its keys are written to match.
+function test_designer_blocks_market_turkish_prices_add_up()
+{
+	$got = pg_test_designer_family_run('market');
+	if ($got === null) {
+		pg_assert_true(true, 'Node is not installed: the run is skipped');
+		return;
+	}
+	$words = json_decode((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/local/tr/_.json'), true);
+	$lira = array();
+	foreach (array('market-maker', 'market-basket') as $block) {
+		$lira[$block] = array();
+		foreach ($got['blocks'][$block]['texts'] as $text) {
+			if (!preg_match('/^\$[0-9]+$/', $text)) {
+				continue;
+			}
+			$shown = isset($words[$text]) ? $words[$text] : $text;
+			pg_assert_same(1, preg_match('/^₺[0-9.]+$/u', $shown), $block . ' shows ' . $text . ' in lira: ' . $shown);
+			$lira[$block][] = (int) preg_replace('/[^0-9]/', '', $shown);
+		}
+	}
+	pg_assert_same(3, count($lira['market-maker']), 'three pieces in the spotlight');
+	pg_assert_same(6, count($lira['market-basket']), 'three pieces and three sums in the basket');
+	list($first, $second, $third, $subtotal, $delivery, $total) = array_pad($lira['market-basket'], 6, 0);
+	pg_assert_same($first + $second + $third, $subtotal, 'the pieces make the subtotal');
+	pg_assert_same($subtotal + $delivery, $total, 'the delivery makes the total');
+	pg_assert_same($first, $lira['market-maker'][0], 'the bowl costs the same in both blocks');
+}

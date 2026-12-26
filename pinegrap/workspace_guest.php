@@ -44,7 +44,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
 // A file or a picture staff put in the room, for the guest of that room.
 if (isset($_GET['file'])) {
-    ws_guest_file_send(ws_guest_context(), (int) $_GET['file']);
+    ws_guest_file_send(ws_guest_context(), (int) $_GET['file'], (int) ($_GET['made'] ?? 0));
 }
 
 // An agent's live page in the guarded frame, for the guest of that room:

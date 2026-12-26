@@ -613,6 +613,13 @@ function pg_seo_word_count($html)
     return pg_text_word_count(strip_tags((string) $html));
 }
 
+// The details of a length check: the length, and whether a wide letter counted
+// as two in it, which the check's line then says.
+function pg_seo_length_details($text, $length)
+{
+    return array('len' => $length) + (($length > mb_strlen($text, 'UTF-8')) ? array('wide' => 1) : array());
+}
+
 // Evaluate one record. Pure: reads its arguments, runs no queries, writes
 // nothing. $context carries the site-wide state that cannot be derived from
 // a single row (duplicate maps, the account wide title).
@@ -628,8 +635,8 @@ function pg_seo_evaluate_meta($entity, $context)
 
     $title = $entity['title'];
     $description = $entity['description'];
-    $title_len = mb_strlen($title, 'UTF-8');
-    $description_len = mb_strlen($description, 'UTF-8');
+    $title_len = pg_seo_text_length($title);
+    $description_len = pg_seo_text_length($description);
 
     // ---- Title -------------------------------------------------------------
 
@@ -665,7 +672,7 @@ function pg_seo_evaluate_meta($entity, $context)
                 $flags |= $defs['title_long'];
             }
 
-            $checks[] = array('c' => 'title_length', 'w' => 10, 'e' => $earned, 's' => $status, 'd' => array('len' => $title_len));
+            $checks[] = array('c' => 'title_length', 'w' => 10, 'e' => $earned, 's' => $status, 'd' => pg_seo_length_details($title, $title_len));
 
             $copies = isset($context['duplicate_titles'][pg_seo_dup_key($title)])
                 ? $context['duplicate_titles'][pg_seo_dup_key($title)]
@@ -725,7 +732,7 @@ function pg_seo_evaluate_meta($entity, $context)
                 $flags |= $defs['desc_long'];
             }
 
-            $checks[] = array('c' => 'desc_length', 'w' => 10, 'e' => $earned, 's' => $status, 'd' => array('len' => $description_len));
+            $checks[] = array('c' => 'desc_length', 'w' => 10, 'e' => $earned, 's' => $status, 'd' => pg_seo_length_details($description, $description_len));
 
             $copies = isset($context['duplicate_descriptions'][pg_seo_dup_key($description)])
                 ? $context['duplicate_descriptions'][pg_seo_dup_key($description)]
@@ -1236,8 +1243,8 @@ function pg_seo_build_context($type, $ids = null)
             foreach (db_items(
                 "SELECT
                     page_id,
-                    SUM(rss_field = 'title') AS has_title,
-                    SUM(rss_field = 'description') AS has_description
+                    SUM(rss_field = 'title' AND office_use_only = 0) AS has_title,
+                    SUM(rss_field = 'description' AND office_use_only = 0) AS has_description
                 FROM form_fields
                 GROUP BY page_id") as $form_field_row
             ) {
@@ -1338,7 +1345,14 @@ function pg_seo_impact_window_days()
 //
 // Returns an empty string when there is no traffic to read, and the caller
 // then has no impact column rather than a broken query.
-function pg_seo_traffic_join($type, $id_expression)
+//
+// $whole is for a read that needs the visits of every page, as a list sorted
+// by them does: page_id + 0 there, and CONCAT() for the other records, keep
+// the servers from walking the index of the record. It hands over the visits
+// record by record, each row from another place of the table, which took from
+// 20 s to minutes where reading the table through takes one or two. Without
+// $whole MariaDB may look up the pages of a short read alone.
+function pg_seo_traffic_join($type, $id_expression, $whole = false)
 {
     if (!pg_seo_traffic_ready()) {
         return '';
@@ -1347,12 +1361,14 @@ function pg_seo_traffic_join($type, $id_expression)
     $since = pg_seo_impact_since(pg_seo_impact_window_days());
 
     if ($type == 'page') {
+        $page_id = $whole ? 'page_id + 0' : 'page_id';
+
         return
             "LEFT JOIN (
-                SELECT page_id AS entity_id, SUM(views) AS views
+                SELECT " . $page_id . " AS entity_id, SUM(views) AS views
                 FROM visitor_content_hourly
                 WHERE (stat_date >= '" . e($since) . "') AND (page_id > 0)
-                GROUP BY page_id
+                GROUP BY " . $page_id . "
             ) AS seo_traffic ON seo_traffic.entity_id = " . $id_expression;
     }
 
@@ -1362,10 +1378,40 @@ function pg_seo_traffic_join($type, $id_expression)
             FROM visitor_content_hourly
             WHERE
                 (stat_date >= '" . e($since) . "')
-                AND (item_type = '" . e($type) . "')
+                AND (CONCAT(item_type) = '" . e($type) . "')
                 AND (item_id > 0)
             GROUP BY item_id
         ) AS seo_traffic ON seo_traffic.entity_id = " . $id_expression;
+}
+
+// The views pg_seo_traffic_join() counts, for some records alone: what a page
+// of a list needs, read through the index of the record: (page_id, stat_date)
+// for pages, (item_type, item_id, stat_date, views) for the others.
+//
+// Returns id => views, without the records nobody has visited.
+function pg_seo_traffic_views($type, $ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
+
+    if (!$ids || !pg_seo_traffic_ready()) {
+        return array();
+    }
+
+    // A page's visits are the ones made on it, whatever record it showed.
+    $page = ($type === 'page');
+    $column = $page ? 'page_id' : 'item_id';
+    $views = array();
+    $result = db_q(
+        'SELECT ' . $column . ', SUM(views) AS views FROM visitor_content_hourly
+        WHERE ' . ($page ? '' : '(item_type = ?) AND ') . '(' . $column . ' IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')) AND (stat_date >= ?)
+        GROUP BY ' . $column,
+        array_merge($page ? array() : array((string) $type), $ids, array(pg_seo_impact_since(pg_seo_impact_window_days()))));
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $views[(int) $row[$column]] = (int) $row['views'];
+    }
+
+    return $views;
 }
 
 // The impact figure, as select-list SQL to sit beside pg_seo_traffic_join().
@@ -2483,7 +2529,8 @@ function pg_seo_check_label($check)
             return ($check['s'] == 'ok') ? lang('Title is filled in') : lang('Title is empty');
 
         case 'title_length':
-            return lang(array('string' => 'Title length: {var:1} character{suffix:1} (50-60 is ideal)', 'vars' => (int) ($d['len'] ?? 0), 'suffix' => ((($d['len'] ?? 0) == 1) ? '' : 's')));
+            return lang(array('string' => 'Title length: {var:1} character{suffix:1} (50-60 is ideal)', 'vars' => (int) ($d['len'] ?? 0), 'suffix' => ((($d['len'] ?? 0) == 1) ? '' : 's')))
+                . (!empty($d['wide']) ? '. ' . pg_seo_wide_letters_line() : '');
 
         case 'title_unique':
             if ($check['s'] == 'ok') {
@@ -2499,7 +2546,8 @@ function pg_seo_check_label($check)
             return ($check['s'] == 'ok') ? lang('Description is filled in') : lang('Description is empty');
 
         case 'desc_length':
-            return lang(array('string' => 'Description length: {var:1} character{suffix:1} (150-160 is ideal)', 'vars' => (int) ($d['len'] ?? 0), 'suffix' => ((($d['len'] ?? 0) == 1) ? '' : 's')));
+            return lang(array('string' => 'Description length: {var:1} character{suffix:1} (150-160 is ideal)', 'vars' => (int) ($d['len'] ?? 0), 'suffix' => ((($d['len'] ?? 0) == 1) ? '' : 's')))
+                . (!empty($d['wide']) ? '. ' . pg_seo_wide_letters_line() : '');
 
         case 'desc_unique':
             if ($check['s'] == 'ok') {

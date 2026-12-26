@@ -66,6 +66,8 @@ function pg_sw_starters($kind)
             return _pg_st_form_item_view();
         case 'data_view':
             return _pg_st_data_view();
+        case 'calendar_view':
+            return _pg_st_calendar_view();
     }
     return array();
 }
@@ -77,7 +79,7 @@ function pg_sw_starters($kind)
  */
 function pg_sw_starter_kinds()
 {
-    return array('catalog_listing', 'form_list_view', 'comments_recent', 'catalog_item_view', 'shopping_cart', 'order_preview', 'form_item_view', 'data_view');
+    return array('catalog_listing', 'form_list_view', 'comments_recent', 'catalog_item_view', 'shopping_cart', 'order_preview', 'form_item_view', 'data_view', 'calendar_view');
 }
 
 // ── Node builders ───────────────────────────────────────────────────────
@@ -172,7 +174,7 @@ function _pg_st_product_picture($frame)
     ));
 }
 
-// A card's price and, under it, the reference price line, in one box: beside
+// A card's price and, under it, the reference price line and the stock note, in one box: beside
 // the price a product without the line keeps the same gaps. On a picture the
 // line takes $line_class without the muted colour.
 function _pg_st_card_price($box_class, $class, $line_class = 'small text-body-secondary')
@@ -180,6 +182,26 @@ function _pg_st_card_price($box_class, $class, $line_class = 'small text-body-se
     return _pg_st_el('div', $box_class, lang('Price'), array(
         _pg_st_text('p', $class . ' mb-0', lang('Price'), lang('Price'), array('text' => '__price_formatted')),
         _pg_st_reference_line($line_class),
+        pg_sw_stock_note(),
+    ));
+}
+
+/**
+ * What a product card says of the stock, under its price: "Out of stock" for
+ * a sold-out product, whose Add to Cart the listing leaves out, and "Pre-order,
+ * ships from <date>" while a pre-order runs. Both are empty for any other
+ * product, a back order included, and the note is then left out. The shipped
+ * design templates' cards place it too; the editor's default catalog list
+ * draws the same (style_designer.src.js). Its text is small whatever size the
+ * price around it has.
+ *
+ * @return array a node of a card's tree
+ */
+function pg_sw_stock_note()
+{
+    return _pg_st_el('div', 'pg-hide-if-empty fs-6 fw-normal', lang('Stock Note'), array(
+        _pg_st_value('span', 'badge text-bg-secondary', lang('Out of Stock Badge'), lang('Out of stock'), '__out_of_stock_label'),
+        _pg_st_value('span', 'small fw-semibold', lang('Pre-order Note'), lang('Pre-order'), '__preorder_label'),
     ));
 }
 
@@ -435,6 +457,23 @@ function _pg_st_product_price($class)
     ));
 }
 
+// What a bundle holds, a quantity and a linked name each: drawn for a bundle
+// alone, and gone with its heading when no part can be listed.
+function _pg_st_product_bundle()
+{
+    return _pg_st_el('div', 'pg-hide-if-empty mb-4', lang('Contents of the bundle'), array(
+        _pg_st_heading('h2', 'h6 mb-2', lang('Contents of the bundle')),
+        _pg_st_el('ul', 'pg-field-value list-unstyled mb-0', lang('Contents of the bundle'), array(
+            array('type' => 'loop_area', 'props' => array('source' => 'product.bundle_items'), 'children' => array(
+                _pg_st_el('li', 'd-flex gap-2 align-items-baseline mb-1', lang('Bundle product'), array(
+                    _pg_st_text('span', 'badge text-bg-light border', lang('Quantity in the bundle'), '1', array('text' => '__bundle_item_quantity')),
+                    _pg_st_link(lang('Product name'), 'link-body-emphasis text-break', lang('Product name'), array('href' => '__bundle_item_url', 'text' => '__bundle_item_short_description')),
+                )),
+            )),
+        )),
+    ), array('_bindings' => array('eo_visible_if' => 'is_bundle')));
+}
+
 // What the visitor buys with: the stock note, the variant pickers, the
 // recipient, quantity with Add to Cart and the favourite heart, and the
 // back-in-stock form, the pickers and forms as the default layout draws them.
@@ -488,7 +527,7 @@ function _pg_st_catalog_item_view()
             _pg_st_el('div', 'col-12 col-lg-7', lang('Pictures'), array(_pg_st_keep('content:carousel'))),
             _pg_st_el('div', 'col-12 col-lg-5', lang('Buying'), array_merge(
                 _pg_st_product_head('h2 mb-2'),
-                array(_pg_st_product_price('fs-3 fw-bold mb-0')),
+                array(_pg_st_product_price('fs-3 fw-bold mb-0'), _pg_st_product_bundle()),
                 _pg_st_product_buy()
             )),
         ))),
@@ -511,7 +550,7 @@ function _pg_st_catalog_item_view()
                     _pg_st_el('div', 'mb-4', lang('Pictures'), array(_pg_st_keep('content:carousel'))),
                 ),
                 _pg_st_product_head('h3 mb-2'),
-                array(_pg_st_product_price('fs-4 fw-bold mb-0')),
+                array(_pg_st_product_price('fs-4 fw-bold mb-0'), _pg_st_product_bundle()),
                 _pg_st_product_buy(),
                 array(
                     _pg_st_el('div', 'mt-4 border-top', lang('More about the product'), array(
@@ -710,6 +749,26 @@ function _pg_st_shopping_cart()
         array('key' => 'stacked', 'label' => lang('One column, the summary below the items'), 'body' => array($stacked)),
         array('key' => 'cards', 'label' => lang('Product cards, the summary beside them'), 'body' => array($cards)),
     );
+}
+
+// ── Order view ──────────────────────────────────────────────────────────
+
+/**
+ * The event an order line reserved, under the product's name: its name, then
+ * its day and hours as the site writes them. Two lines of one class on two
+ * days read apart by it. A line that reserved no event has neither value and
+ * the whole box is left out. The design templates' order pages place it with
+ * 'starter_add', their receipts in the row of an order line.
+ *
+ * @param bool $mail in an e-mail, whose reader may know no stylesheet
+ * @return array a node of an order line's tree
+ */
+function pg_sw_order_event_lines($mail = false)
+{
+    return _pg_st_el('div', 'small text-break', lang('Calendar Event'), array(
+        _pg_st_value('div', '', lang('Reserved event name'), lang('Reserved event name'), '__item_event_name', true),
+        _pg_st_value('div', 'text-body-secondary', lang('Reserved event date and time'), lang('Reserved event date and time'), '__item_event_date', true),
+    ), _pg_st_if_value('__item_event_name', $mail ? array('_attrs' => array(array('name' => 'style', 'value' => 'font-size:13px;overflow-wrap:anywhere;padding-right:12px'))) : array()));
 }
 
 // ── Order preview ───────────────────────────────────────────────────────
@@ -977,4 +1036,101 @@ function _pg_st_data_view()
         array('key' => 'cards', 'label' => lang('Data cards'), 'body' => $cards),
         array('key' => 'list', 'label' => lang('Data list'), 'body' => $list),
     );
+}
+
+// ── Calendar view: the layout of its "Day with times" view ──────────────
+
+// One day of the strip: the short name of the day and its number, read out
+// as the whole date. The picked day and the others are two links with
+// opposite conditions, since a class cannot depend on a value. Today has a
+// dot under its number on a phone, where the word is too long for a seventh
+// of the screen, and the word beside it where the days stand in a column.
+function _pg_st_calendar_day($picked)
+{
+    $if = function ($token, $op, $props = array()) {
+        $props['_bindings'] = array_merge(isset($props['_bindings']) ? $props['_bindings'] : array(), array('show_if' => $token));
+        $props['_bindParams'] = array('show_if' => array('op' => $op));
+        return $props;
+    };
+    $hidden = array('_attrs' => array(array('name' => 'aria-hidden', 'value' => 'true')));
+    $attrs = $picked ? array('_attrs' => array(array('name' => 'aria-current', 'value' => 'date'))) : array();
+
+    return _pg_st_el('a', 'col d-flex flex-column flex-lg-row align-items-center justify-content-center justify-content-lg-start gap-lg-2'
+        . ' px-1 px-lg-3 py-2 rounded text-decoration-none ' . ($picked ? 'border border-primary text-bg-primary' : 'border link-body-emphasis'),
+        $picked ? lang('The day shown') : lang('Day'), array(
+            _pg_st_el('span', 'visually-hidden', lang('Date'), array(), array('text' => lang('Monday, 5 October 2026'), '_bindings' => array('text' => '__day_long_date'))),
+            _pg_st_el('span', 'visually-hidden', lang('Today'), array(), $if('__day_is_today', 'not_empty', array('text' => lang('Today')))),
+            _pg_st_el('span', 'small', lang('Short day name'), array(), array('text' => lang('Mon'), '_bindings' => array('text' => '__day_weekday_short')) + $hidden),
+            _pg_st_el('span', 'fw-semibold', lang('Day number'), array(), array('text' => '5', '_bindings' => array('text' => '__day_number')) + $hidden),
+            _pg_st_el('span', 'd-lg-none lh-1', lang('Today'), array(), $if('__day_is_today', 'not_empty', array('text' => '•') + $hidden)),
+            _pg_st_el('span', 'd-none d-lg-inline small ms-auto', lang('Today'), array(), $if('__day_is_today', 'not_empty', array('text' => lang('Today')) + $hidden)),
+        ), $if('__day_is_picked', $picked ? 'not_empty' : 'empty', array('href' => '#', '_bindings' => array('href' => '__day_url')) + $attrs));
+}
+
+function _pg_st_calendar_view()
+{
+    $show = function ($token, $op, $props) {
+        $props['_bindings'] = array_merge(isset($props['_bindings']) ? $props['_bindings'] : array(), array('show_if' => $token));
+        $props['_bindParams'] = array('show_if' => array('op' => $op));
+        return $props;
+    };
+    $step = function ($text, $token, $label) {
+        $link = _pg_st_link($text, 'btn btn-outline-secondary px-4 py-2', ($label !== '') ? $label : $text, array('href' => $token));
+        if ($label !== '') $link['props']['_attrs'] = array(array('name' => 'aria-label', 'value' => $label));
+        return $link;
+    };
+
+    // An entry: its hour, its name and its places. One that began on an
+    // earlier day says from when to when it runs in place of an hour that is
+    // not this day's.
+    $entry = _pg_st_el('a', 'list-group-item list-group-item-action d-flex align-items-center gap-3 py-3', lang('Event Row'), array(
+        _pg_st_el('span', 'col-3 col-md-2 fw-semibold', lang('Start time'), array(
+            _pg_st_el('span', 'text-nowrap', lang('Start time'), array(), array('text' => '10:00', '_bindings' => array('text' => '__event_time'))),
+            _pg_st_el('span', '', lang('All day'), array(), $show('__event_is_all_day', 'not_empty', array('text' => lang('All day')))),
+        ), $show('__event_began_earlier', 'empty', array())),
+        _pg_st_el('span', 'flex-grow-1 text-break', lang('Event Details'), array(
+            _pg_st_el('span', 'd-block', lang('Event title'), array(), array('text' => lang('Event title'), '_bindings' => array('text' => '__event_title'))),
+            _pg_st_el('span', 'd-block small text-body-secondary', lang('Full date and time range'), array(),
+                $show('__event_began_earlier', 'not_empty', array('text' => lang('Wednesday, 23 September 2026, 10:00 – 12:00'), '_bindings' => array('text' => '__event_date_range')))),
+        )),
+        _pg_st_el('span', 'small text-nowrap', lang('Places left'), array(),
+            $show('__event_is_bookable', 'not_empty', array('text' => lang(array('string' => '{var:1} left', 'vars' => '12')), '_bindings' => array('text' => '__event_places_text')))),
+        // "Full", or "Closed" once the sale has closed.
+        _pg_st_el('span', 'badge text-bg-secondary', lang('Full'), array(), array(
+            'text'        => lang('Full'),
+            '_bindings'   => array('text' => '__event_places_text', 'show_if' => '__event_places_text', 'show_if_2' => '__event_is_bookable'),
+            '_bindParams' => array('show_if' => array('op' => 'not_empty'), 'show_if_2' => array('op' => 'empty')),
+        )),
+    ), array('href' => '#', '_bindings' => array('href' => '__event_url')));
+
+    return array(array('key' => 'day_times', 'label' => lang('Day with times'), 'body' => array(_pg_st_container(array(
+        _pg_st_el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mb-3', lang('Calendar Header'), array(
+            _pg_st_el('h2', 'fs-4 mb-0', lang('Date'), array(), array('text' => lang('Monday, 5 October 2026'), '_bindings' => array('text' => '__period_label'))),
+            _pg_st_el('div', 'btn-group', lang('Navigation'), array(
+                $step('‹', '__prev_url', lang('Previous week')),
+                $step(lang('Today'), '__today_url', ''),
+                $step('›', '__next_url', lang('Next week')),
+            ), array('_attrs' => array(array('name' => 'role', 'value' => 'group'), array('name' => 'aria-label', 'value' => lang('Calendar navigation'))))),
+        )),
+        _pg_st_el('p', 'fw-semibold', lang('Next entries'), array(), _pg_st_if_value('__next_entries',
+            array('text' => lang('Next entries'), '_bindings' => array('text' => '__next_entries')))),
+        _pg_st_keep('section:calendar_picker'),
+        _pg_st_el('div', 'row g-4', lang('Day with times'), array(
+            _pg_st_col(array(
+                _pg_st_el('nav', 'd-flex flex-lg-column gap-1', lang('Days of the calendar'), array(
+                    array('type' => 'loop_area', 'props' => array('source' => 'calendar.days'), 'children' => array(
+                        _pg_st_calendar_day(true),
+                        _pg_st_calendar_day(false),
+                    )),
+                ), array('_attrs' => array(array('name' => 'aria-label', 'value' => lang('Days of the calendar'))))),
+            ), '12', '', '', '3'),
+            _pg_st_col(array(
+                _pg_st_text('p', 'text-body-secondary', lang('No Events Message'), lang('There are no events to show.'),
+                    array('text' => '__empty_message', 'eo_visible_if' => 'no_events')),
+                _pg_st_el('div', 'list-group', lang('Events of the day'), array(
+                    array('type' => 'loop_area', 'props' => array(), 'children' => array($entry)),
+                ), array('_bindings' => array('eo_visible_if' => 'has_events'))),
+            ), '12', '', '', '9'),
+        )),
+    )))));
 }

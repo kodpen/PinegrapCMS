@@ -231,6 +231,10 @@
                                             <?=h($item['short_description'])?>
                                         <?php endif ?>
 
+                                        <?php if ($item['preorder_label']): ?>
+                                        <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                                        <?php endif ?>
+
                                         <?php if ($item['calendar_event']): ?>
                                             <p>
                                                 <?=h($item['calendar_event']['name'])?><br>
@@ -767,6 +771,10 @@
                                             <?=$item['full_description']?>
                                         <?php else: ?>
                                             <?=h($item['short_description'])?>
+                                        <?php endif ?>
+
+                                        <?php if ($item['preorder_label']): ?>
+                                        <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
                                         <?php endif ?>
 
                                         <?php if ($item['calendar_event']): ?>

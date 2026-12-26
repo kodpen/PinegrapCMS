@@ -9,6 +9,7 @@ module: geo
 - Names that carry numbers ("Depo 2" before "Depo 10"): the third argument, `pg_geo_label_compare($x, $y, true)`.
 - JavaScript: `localeCompare(b, lang)` or `Intl.Collator(lang)` with `document.documentElement.lang`. Without a language the order is the browser's, not the panel's.
 - An empty or malformed tag (`tr_TR`) makes both throw a RangeError, and a script run in Node has no `document`: `pg_designer_activity.js` and `designer_canva.js` compare inside a `try` and fall back to no language.
+- SQL: `ORDER BY` under `utf8mb4_unicode_ci` puts č and ch among c. `pg_language_collation($language, $charset)` names the language's own collation (the catalogue's "Name: A → Z", `commerce/central-eastern-europe-shop-hunt.md`).
 - First letters: `pg_initials_upper()` in PHP; `mb_strtoupper('i')` is I in every language.
 
 ## How are the values of a form list view's browse and dynamic fields ordered?

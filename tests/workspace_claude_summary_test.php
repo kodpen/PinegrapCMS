@@ -27,6 +27,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
 
 function test_workspace_claude_summary_due()
 {

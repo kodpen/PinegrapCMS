@@ -62,6 +62,30 @@ function test_company_renamed_footer_of_a_waiting_campaign()
 	pg_assert_same('<div class="software_email_footer"> <br></div>', pg_company_renamed_body('<div class="software_email_footer"> <br></div>', $blank, $new), 'a site without a name had no footer to change');
 }
 
+// A footer stored before footers followed the country's order holds the
+// software's own; one stored since holds the country's. Both are found.
+function test_company_renamed_footer_in_either_order()
+{
+	$changes = array('organization_name' => 'Régi Kft', 'organization_address_1' => 'Váci utca 1', 'organization_address_2' => '', 'organization_city' => 'Budapest',
+		'organization_state' => '', 'organization_zip_code' => '1051', 'organization_country' => 'Hungary');
+	$old = company_renamed_test_identity($changes);
+	$new = company_renamed_test_identity(array('organization_name' => 'Új Kft') + $changes);
+	$organization = pg_company_mail_organization($old);
+	$before = "Régi Kft\nVáci utca 1\n\nBudapest  1051 Hungary";
+	$since = pg_mail_organization_html($organization);
+	pg_assert_same("Régi Kft\nBudapest\nVáci utca 1\n1051\nHungary", $since);
+
+	foreach (array($before, $since) as $line) {
+		pg_assert_same("<div class=\"software_email_footer\"><br>\nÚj Kft\nBudapest\nVáci utca 1\n1051\nHungary<br></div>",
+			pg_company_renamed_body('<div class="software_email_footer"><br>' . $line . '<br></div>', $old, $new), $line);
+	}
+
+	foreach (array('Régi Kft, Váci utca 1, Budapest 1051 Hungary', pg_mail_footer_address($organization)) as $line) {
+		pg_assert_same('<td data-pg-mail-address="1">Új Kft, Budapest, Váci utca 1, 1051, Hungary</td>',
+			pg_company_renamed_body('<td data-pg-mail-address="1">' . $line . '</td>', $old, $new), $line);
+	}
+}
+
 function test_company_renamed_seller_of_an_older_document()
 {
 	$a = company_renamed_test_identity(array('organization_name' => 'First'));

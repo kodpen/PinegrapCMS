@@ -343,6 +343,68 @@ function test_payment_stripe_save_card_message_names_the_order_and_the_card()
 	}
 }
 
+// The message with a stand-in for Stripe's API.
+function payment_stripe_save_test_message_read($answers, $changes = array(), $settings = array())
+{
+	$body = payment_stripe_webhook_test_event('setup_intent.succeeded', payment_stripe_save_test_intent($changes + array('payment_method' => 'pm_1')));
+
+	return pg_payment_answer('notify', pg_payment_stripe_notify_with(
+		array('stripe-signature' => payment_stripe_webhook_test_header($body, 1760950000)), $body,
+		payment_stripe_webhook_test_settings($settings), 1760950000, payment_stripe_test_http($answers)));
+}
+
+// The message names the payment method alone: it is read once for the digits.
+function test_payment_stripe_save_card_message_reads_the_cards_digits()
+{
+	$card = payment_stripe_save_test_intent()['payment_method'];
+	$answer = payment_stripe_save_test_message_read(array('GET /v1/payment_methods/pm_1' => array(200, $card)));
+
+	pg_assert_same(array('saved', 'Visa', '4242', '12', '2030'), array($answer['status'], $answer['card_brand'], $answer['card_last4'], $answer['card_exp_month'], $answer['card_exp_year']));
+	pg_assert_same(array('GET /v1/payment_methods/pm_1'), payment_stripe_save_test_paths());
+	pg_assert_same(1, count($answer['log']), 'nothing to add');
+
+	// A message that carries the method, and one the store does not use, ask nothing.
+	$answer = payment_stripe_save_test_message_read(array(), array('payment_method' => $card));
+	pg_assert_same(array('4242', 0), array($answer['card_last4'], count(payment_stripe_test_calls())));
+	payment_stripe_save_test_message_read(array(), array('metadata' => array('subscription_id' => '7')));
+	pg_assert_same(0, count(payment_stripe_test_calls()));
+
+	// Link has no digits to give: no failure.
+	$answer = payment_stripe_save_test_message_read(array('GET /v1/payment_methods/pm_1' => array(200, array('id' => 'pm_1', 'type' => 'link'))));
+	pg_assert_same(array('Link', '', 1), array($answer['card_brand'], $answer['card_last4'], count($answer['log'])));
+}
+
+function test_payment_stripe_save_card_message_stands_when_the_digits_cannot_be_read()
+{
+	foreach (array(
+		'not reached'    => array(array(), array()),
+		'refused'        => array(array('GET /v1/payment_methods/pm_1' => array(404, array('error' => array('code' => 'resource_missing', 'message' => 'No such PaymentMethod')))), array()),
+		'server error'   => array(array('GET /v1/payment_methods/pm_1' => array(500, null)), array()),
+		'another method' => array(array('GET /v1/payment_methods/pm_1' => array(200, array('id' => 'pm_2', 'type' => 'card', 'card' => array('last4' => '9999')))), array()),
+		'no key'         => array(array(), array('secret_key' => '')),
+	) as $label => $case) {
+		$answer = payment_stripe_save_test_message_read($case[0], array(), $case[1]);
+
+		pg_assert_same(array(true, 'saved', 'cus_Q1|pm_1', '', ''), array($answer['success'], $answer['status'], $answer['card_ref'], $answer['card_last4'], $answer['card_brand']), $label);
+		pg_assert_same(2, count($answer['log']), $label . ': said in the log');
+		pg_assert_contains('pm_1', $answer['log'][1], $label);
+		pg_assert_true(count(payment_stripe_test_calls()) <= 1, $label . ': asked once');
+		pg_assert_same('complete', pg_payment_notify_outcome('stripe', $answer, payment_stripe_save_test_waiting(), 'TRY')['status'], $label);
+	}
+}
+
+function test_payment_stripe_save_card_message_hands_the_digits_on()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
+	$receive = substr($source, strpos($source, 'function pg_payment_callback_receive('));
+
+	foreach (array('card_last4', 'card_exp_month', 'card_exp_year') as $name) {
+		pg_assert_contains("'" . $name . "' => \$answer['" . $name . "']", $receive);
+	}
+
+	pg_assert_contains("array_slice(\$answer['log'], 1)", $receive, 'the driver\'s further lines reach the log');
+}
+
 function test_payment_stripe_save_card_message_completes_its_own_free_order()
 {
 	$outcome = pg_payment_notify_outcome('stripe', payment_stripe_save_test_message(), payment_stripe_save_test_waiting(), 'TRY');

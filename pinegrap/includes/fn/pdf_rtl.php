@@ -16,6 +16,12 @@
  * A document without such a letter is not touched: pg_pdf_rtl_prepare() looks
  * at its text once and does nothing.
  *
+ * A paper written in one of these languages is also laid out from right to
+ * left. dompdf lays it out from left to right as ever, and what it draws lands
+ * on the other side of the sheet (pg_pdf_rtl_canvas, includes/pdf_rtl_canvas.php);
+ * a line, a picture and a number keep their own order. The paper asks for it
+ * with pg_pdf_rtl_mirror_attr() on its <html>.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -74,20 +80,69 @@ function pg_pdf_rtl_prepare($dompdf, $html)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/pdf_rtl_metrics.php');
 
+    $mirror = (bool) preg_match('~<html\b[^>]*\sdata-pg-mirror\b~i', (string) $html);
+
+    if ($mirror) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/pdf_rtl_canvas.php');
+
+        // dompdf makes its canvas anew for another paper size, by this name.
+        $options = $dompdf->getOptions();
+        $options->setPdfBackend('pg_pdf_rtl_canvas');
+        $dompdf->setOptions($options);
+    }
+
     $metrics = new pg_pdf_rtl_metrics($dompdf->getCanvas(), $dompdf->getOptions());
     $dompdf->setFontMetrics($metrics);
     $dompdf->getCss()->setFontMetrics($metrics);
 
-    $language_rtl = (bool) preg_match('~<html\b[^>]*\s(?:dir\s*=\s*["\']?rtl\b|lang\s*=\s*["\']?(?:ar|arc|ckb|dv|fa|he|iw|ku-arab|ps|sd|syr|ug|ur|yi)(?![a-z]))~i', (string) $html);
+    $language_rtl = $mirror || preg_match('~<html\b[^>]*\s(?:dir\s*=\s*["\']?rtl\b|lang\s*=\s*["\']?(?:ar|arc|ckb|dv|fa|he|iw|ku-arab|ps|sd|syr|ug|ur|yi)(?![a-z]))~i', (string) $html);
 
-    $dompdf->setCallbacks(array(array(
+    $callbacks = array(array(
         'event' => 'begin_page_render',
-        'f' => function ($body, $canvas, $font_metrics) use ($language_rtl) {
-            pg_pdf_rtl_page($body, $font_metrics, $language_rtl ? 1 : 0);
+        'f' => function ($body, $canvas, $font_metrics) use ($language_rtl, $mirror) {
+            pg_pdf_rtl_page($body, $font_metrics, $language_rtl ? 1 : 0, $mirror);
         },
-    )));
+    ));
+
+    if ($mirror) {
+        $callbacks[] = array(
+            'event' => 'begin_frame',
+            'f' => function ($frame, $canvas) {
+                $canvas->pg_list_number = ($frame instanceof \Dompdf\FrameDecorator\ListBullet);
+            },
+        );
+    }
+
+    $dompdf->setCallbacks($callbacks);
 
     return true;
+}
+
+/**
+ * What a paper's <html> carries to be laid out from right to left: an
+ * attribute for a language read that way, nothing for any other, so the HTML
+ * of those stays as it was. Pure.
+ *
+ * @param string $language the language the paper is written in
+ * @return string
+ */
+function pg_pdf_rtl_mirror_attr($language)
+{
+    return pg_tr_language_rtl($language) ? ' data-pg-mirror="1"' : '';
+}
+
+/**
+ * Whether a text of no known language is written from right to left: most of
+ * its letters are. Pure.
+ *
+ * @param string $text plain text
+ * @return bool
+ */
+function pg_pdf_rtl_written($text)
+{
+    $right = preg_match_all('/(?=\p{L})[\x{590}-\x{8FF}\x{FB1D}-\x{FDFF}\x{FE70}-\x{FEFC}]/u', (string) $text);
+
+    return ($right > 0) && ($right * 2 > preg_match_all('/\p{L}/u', (string) $text));
 }
 
 /**
@@ -914,8 +969,9 @@ function pg_pdf_rtl_paragraph(array $codes, $text, $base, $fallback)
  * @param \Dompdf\Frame $frame
  * @param pg_pdf_rtl_metrics $metrics
  * @param int           $fallback the document's own direction, 0 or 1
+ * @param bool          $mirror   whether the page is drawn on pg_pdf_rtl_canvas
  */
-function pg_pdf_rtl_page($frame, $metrics, $fallback)
+function pg_pdf_rtl_page($frame, $metrics, $fallback, $mirror = false)
 {
     if ($frame instanceof \Dompdf\FrameDecorator\Block) {
         $lines = array();
@@ -931,13 +987,13 @@ function pg_pdf_rtl_page($frame, $metrics, $fallback)
             // A line break ends the paragraph, one of its own in a text that
             // keeps them (white-space: pre-line) as well.
             if ($line->br || ($frames && $last->is_text_node() && (substr($last->get_text(), -1) === "\n"))) {
-                pg_pdf_rtl_lines($frame, $lines, $metrics, $fallback);
+                pg_pdf_rtl_lines($frame, $lines, $metrics, $fallback, $mirror);
                 $lines = array();
             }
         }
 
         if ($lines) {
-            pg_pdf_rtl_lines($frame, $lines, $metrics, $fallback);
+            pg_pdf_rtl_lines($frame, $lines, $metrics, $fallback, $mirror);
         }
     }
 
@@ -950,7 +1006,7 @@ function pg_pdf_rtl_page($frame, $metrics, $fallback)
 
     foreach ($children as $child) {
         if (!$child->is_text_node()) {
-            pg_pdf_rtl_page($child, $metrics, $fallback);
+            pg_pdf_rtl_page($child, $metrics, $fallback, $mirror);
         }
     }
 }
@@ -1031,8 +1087,9 @@ function pg_pdf_rtl_parts($text)
  * @param array         $lines    lists of a line's frames, in reading order
  * @param pg_pdf_rtl_metrics $metrics
  * @param int           $fallback
+ * @param bool          $mirror
  */
-function pg_pdf_rtl_lines($block, array $lines, $metrics, $fallback)
+function pg_pdf_rtl_lines($block, array $lines, $metrics, $fallback, $mirror = false)
 {
     $text = '';
 
@@ -1042,7 +1099,13 @@ function pg_pdf_rtl_lines($block, array $lines, $metrics, $fallback)
         }
     }
 
-    if (!pg_pdf_rtl_has($text)) {
+    // On a mirrored page the parts of a Latin line follow each other from right
+    // to left too.
+    if (!pg_pdf_rtl_has($text) && (!$mirror || !pg_pdf_rtl_parts($text))) {
+        foreach ($mirror ? $lines : array() as $frames) {
+            pg_pdf_rtl_line_turn($block, $frames, pg_pdf_rtl_line_edges($frames));
+        }
+
         return;
     }
 
@@ -1121,7 +1184,73 @@ function pg_pdf_rtl_lines($block, array $lines, $metrics, $fallback)
     }
 
     foreach ($line_levels as $number => $of_line) {
-        pg_pdf_rtl_place($lines[$number], $owners, $line_codes[$number], $of_line, pg_pdf_rtl_order($of_line, $classes, $base), $metrics);
+        $edges = $mirror ? pg_pdf_rtl_line_edges($lines[$number]) : null;
+        $placed = pg_pdf_rtl_place($lines[$number], $owners, $line_codes[$number], $of_line, pg_pdf_rtl_order($of_line, $classes, $base), $metrics);
+
+        if ($mirror) {
+            pg_pdf_rtl_line_turn($block, $placed, $edges);
+        }
+    }
+}
+
+/**
+ * Where the frames of a line begin and end.
+ *
+ * @param \Dompdf\Frame[] $frames
+ * @return float[] left, right
+ */
+function pg_pdf_rtl_line_edges(array $frames)
+{
+    $left = array();
+    $right = array();
+
+    foreach ($frames as $frame) {
+        $left[] = $frame->get_position('x');
+        $right[] = $frame->get_position('x') + $frame->get_margin_width();
+    }
+
+    return array(min($left), max($right));
+}
+
+/**
+ * Turn the places of a line's frames round, so that the mirrored page shows
+ * them in the order they have now. The line as a whole goes to the other side;
+ * one of a block read from left to right (dir="ltr", <pre>) keeps its side.
+ *
+ * @param \Dompdf\Frame   $block
+ * @param \Dompdf\Frame[] $frames
+ * @param float[]         $edges the line's edges as dompdf laid it out
+ */
+function pg_pdf_rtl_line_turn($block, array $frames, array $edges)
+{
+    list($left, $right) = pg_pdf_rtl_line_edges($frames);
+    $sum = $left + $right;
+    $keeps = false;
+
+    for ($parent = $block; $parent && !$keeps; $parent = $parent->get_parent()) {
+        $node = $parent->get_node();
+        $direction = ($node instanceof \DOMElement) ? strtolower($node->getAttribute('dir')) : '';
+
+        if ($direction === 'rtl') {
+            break;
+        }
+
+        $keeps = ($direction === 'ltr') || ($node->nodeName === 'pre');
+    }
+
+    if ($keeps) {
+        $box = $block->get_content_box();
+        $sum = 2 * $box['x'] + $box['w'];
+    } elseif ($right < $edges[1]) {
+        // Joined letters are set without letter spacing, so the line is
+        // shorter than it was laid out: it stays at the edge it stood at.
+        $align = $block->get_style()->text_align;
+        $sum += ($edges[1] - $right) * (($align === 'right') ? 2 : (($align === 'center') ? 1 : 0));
+    }
+
+    foreach ($frames as $frame) {
+        $x = $frame->get_position('x');
+        $frame->move($sum - $x - $frame->get_margin_width() - $x, 0);
     }
 }
 
@@ -1181,6 +1310,7 @@ function pg_pdf_rtl_mark_shift($mark, $letter, $width, array $marks)
  * @param int[]  $levels  place => level
  * @param int[]  $order   the places from left to right
  * @param pg_pdf_rtl_metrics $metrics
+ * @return \Dompdf\Frame[] the line's frames as they stand now
  */
 function pg_pdf_rtl_place(array $frames, array $owners, array $codes, array $levels, array $order, $metrics)
 {
@@ -1317,4 +1447,6 @@ function pg_pdf_rtl_place(array $frames, array $owners, array $codes, array $lev
         $frame->move($x - $frame->get_position('x'), 0);
         $x += $frame->get_margin_width();
     }
+
+    return $parts;
 }

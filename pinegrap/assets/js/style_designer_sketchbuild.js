@@ -576,7 +576,7 @@ StyleDesigner.definePart('sketchbuild', function (K) {
         var d = (page && page.details) || {};
         var names = {};
         host.kinds().forEach(function (k) { names[k.key] = host.kindLabel(k.key); });
-        names.form = _sdT('Contact');
+        names.form = _sdT('Contact (ways to get in touch)', null, 'Contact');
         return {
             site: site ? { name: site.name || _sdT('Your site'), year: new Date().getFullYear(), path: site.path, pages: site.pages, toggle: _sdT('Toggle navigation') } : null,
             page: { title: d.title || '', description: d.description || '', name: page ? host.name(page) : '' },

@@ -60,8 +60,8 @@ foreach ($rows as $row) {
 }
 
 if ($output_rows === '') {
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="6" class="text-center fg-secondary py-7">'
-        . ((($status === '') && ($search === '') && ($account_id === 0)) ? lang('No purchase order yet. "New purchase order" writes what to ask a supplier for.') : lang('No purchase order matches.')) . '</td></tr>';
+    $output_rows = pg_table_empty_row(6,
+        (($status === '') && ($search === '') && ($account_id === 0)) ? lang('No purchase order yet. "New purchase order" writes what to ask a supplier for.') : lang('No purchase order matches.'));
 }
 
 // One supplier's orders, from its card: said above the list, with the way

@@ -260,7 +260,7 @@ function pg_shipping_method_quick_value($method, $field)
         case 'primary_weight_rate':
         case 'secondary_weight_rate':
         case 'item_rate':
-            return pg_format_input_amount(((int) $stored) / 100);
+            return pg_money_box((int) $stored, pg_shop_currency_code());
 
         case 'handling':
             return ((int) $stored > 0) ? (string) (int) $stored : '';
@@ -376,6 +376,12 @@ function pg_shipping_method_quick_change($method, $field, $value, array $ready)
                 return $refuse(lang(array('string' => '{var:1} is too large.', 'vars' => array($label))));
             }
 
+            $refusal = pg_money_fraction_refusal($label, $cents, pg_shop_currency_code(), $method[$field] ?? null, $value);
+
+            if ($refusal !== '') {
+                return $refuse($refusal);
+            }
+
             $columns[$field] = (string) $cents;
             break;
 
@@ -480,15 +486,32 @@ function pg_shipping_method_sample_text($methods)
  */
 function pg_shipping_method_list_zones($id)
 {
+    return pg_shipping_method_list_zones_of(array($id))[(int) $id] ?? array();
+}
+
+/**
+ * The zones several methods ship to, read in one query.
+ *
+ * @param array $ids
+ * @return array method id => (zone id => name), a method with no zone left out
+ */
+function pg_shipping_method_list_zones_of(array $ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+    if (!$ids) {
+        return array();
+    }
+
     $zones = array();
 
     foreach ((array) db_items(
-        "SELECT zones.id, zones.name
+        "SELECT shipping_methods_zones_xref.shipping_method_id, zones.id, zones.name
         FROM shipping_methods_zones_xref
         JOIN zones ON shipping_methods_zones_xref.zone_id = zones.id
-        WHERE shipping_methods_zones_xref.shipping_method_id = '" . (int) $id . "'
+        WHERE shipping_methods_zones_xref.shipping_method_id IN (" . implode(',', $ids) . ")
         ORDER BY zones.name") as $zone) {
-        $zones[(string) $zone['id']] = (string) $zone['name'];
+        $zones[(int) $zone['shipping_method_id']][(string) $zone['id']] = (string) $zone['name'];
     }
 
     return $zones;
@@ -654,13 +677,19 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
     }
 
     if ($field === 'zones') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+        $unserved = pg_zone_unserved();
+
         if (!isset($quick_edit['zones']) || !pg_shipping_method_quick_zones_write($method, (array) $value, $user_id, $quick_edit['zones']['options'])) {
             return array('ok' => false, 'code' => 'invalid', 'message' => lang('The value could not be saved.'));
         }
 
         $method = db_item(pg_shipping_method_list_sql($method_id));
+        $answer = pg_shipping_method_quick_saved(pg_shipping_method_list_cells($method, pg_shipping_method_list_zones($method_id), $quick_edit), $field);
+        $left = pg_zone_left_text(pg_zone_left_names($unserved, pg_zone_unserved()));
 
-        return pg_shipping_method_quick_saved(pg_shipping_method_list_cells($method, pg_shipping_method_list_zones($method_id), $quick_edit), $field);
+        // The list shows it as a toast: the zones no method serves any more.
+        return ($left === '') ? $answer : $answer + array('notice_html' => h($left));
     }
 
     $change = pg_shipping_method_quick_change($method, $field, $value, pg_shipping_method_quick_ready());
@@ -669,6 +698,8 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
         return $change;
     }
 
+    $left = '';
+    $renamed = '';
     $changed = array();
 
     foreach ($change['columns'] as $column => $new) {
@@ -678,6 +709,14 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
     }
 
     if ($changed) {
+        // A method made Protected serves its zones to staff alone.
+        $protects = !empty($changed['protected']);
+
+        if ($protects) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/zone_without_method.php');
+            $unserved = pg_zone_unserved();
+        }
+
         $assignments = array();
 
         foreach (array_keys($changed) as $column) {
@@ -691,6 +730,18 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
         if (!db_q("UPDATE shipping_methods SET " . implode(', ', $assignments) . ", user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", $parameters)) {
             return array('ok' => false, 'code' => 'invalid', 'message' => lang('The value could not be saved.'));
         }
+
+        if ($protects) {
+            $left = pg_zone_left_text(pg_zone_left_names($unserved, pg_zone_unserved()), true);
+        }
+
+        // The orders of a method that has another name now show it too.
+        if (isset($changed['name'])) {
+            $renamed = pg_shipping_method_renamed_text($method_id, (string) $method['name'], $changed['name']);
+        }
+
+        // Switched on or off, or made protected or public again.
+        pg_stock_web_places_changed();
 
         $label = $quick_edit[$field]['label'] ?? $field;
         $column = pg_shipping_method_quick_column_names()[$field];
@@ -713,5 +764,10 @@ function pg_shipping_method_quick_update($method_id, $field, $value, $user_id, a
         $method = db_item(pg_shipping_method_list_sql($method_id));
     }
 
-    return pg_shipping_method_quick_saved(pg_shipping_method_list_cells($method, pg_shipping_method_list_zones($method_id), $quick_edit), $field);
+    $answer = pg_shipping_method_quick_saved(pg_shipping_method_list_cells($method, pg_shipping_method_list_zones($method_id), $quick_edit), $field);
+
+    // One field is written at a time, so one of the two is said.
+    $notice = $left . $renamed;
+
+    return ($notice === '') ? $answer : $answer + array('notice_html' => h($notice));
 }

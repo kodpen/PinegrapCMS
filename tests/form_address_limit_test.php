@@ -151,7 +151,7 @@ function test_form_address_limit_custom_form_asks_once()
 	}
 
 	pg_assert_true(strpos($source, "if (\$form_address_outcome === 'hold') {") < strpos($source, 'create_member_user('), 'before the account');
-	pg_assert_true(preg_match('/if \(\$form_address_outcome === \'\'\) \{\s*create_auto_email_campaigns\(/', $source) === 1, 'the campaigns');
+	pg_assert_true(preg_match('/if \(\(\$form_address_outcome === \'\'\) && \(\$form_fee === null\)\) \{\s*create_auto_email_campaigns\(/', $source) === 1, 'the campaigns');
 	pg_assert_true(preg_match('/if \(\$form_address_outcome === \'\'\) \{\s*pg_feedback_heard\(/', $source) === 1, 'the surveys');
 	pg_assert_contains("'address_held'   => (\$form_address_outcome !== '')", $source, 'the event');
 	pg_assert_contains("'address_held'                  => (\$form_address_outcome === 'hold')", $source, 'the e-mails');
@@ -168,4 +168,14 @@ function test_form_address_limit_templates_promise_no_sent_mail()
 			pg_assert_same(0, preg_match('/(have|just) (sent|e-?mailed) you|check your (inbox|e-?mail)/i', $message), basename($file) . ': ' . $message);
 		}
 	}
+}
+
+// Forty people at a stand fill the form in on one tablet: the setting's help
+// says that they share the limit, or the eleventh of an hour is refused and
+// nobody knows why.
+function test_form_limits_help_names_a_shared_device()
+{
+	pg_assert_contains(
+		"lang('People who use one device or one connection, at a stand, in a shop or in an office, share the visitor address limit: raise it, or turn it off, for the days when many of them fill in a form.')",
+		(string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/security.php'));
 }

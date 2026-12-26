@@ -597,22 +597,32 @@ $rg_messages = function ($page_key, $empty) use ($comment_thread) {
     );
 };
 
+// A line of an e-mail for an answer a mailbox must not hold: $word says that
+// the question was answered. The line leaves with an empty field.
+$mail_answered = function ($label, $field, $word) use ($mail_line, $span) {
+    return $mail_line($label, array($span($word, '', lang('Value'), array(
+        '_bindings'   => array('show_if' => $field),
+        '_bindParams' => array('show_if' => array('op' => 'not_empty')),
+    ))));
+};
 // The lines of a registration, for its e-mails.
-$rg_mail_registration = function () use ($mail_box, $mail_line, $rg_value, $rg_child_name, $rg_sample_team, $rg_sample_birth, $rg_sample_medical) {
+$rg_mail_registration = function ($word) use ($mail_box, $mail_line, $rg_value, $rg_child_name, $rg_sample_team, $experience_choices, $mail_answered) {
     return $mail_box(array(
         $mail_line(lang('Child'), $rg_child_name()),
-        $mail_line(lang('Date of Birth'), $rg_value($rg_sample_birth, lang('Date of Birth'), 'child_birth_date')),
+        $mail_answered(lang('Date of Birth'), 'child_birth_date', $word),
         $mail_line(lang('Age Group'), $rg_value($rg_sample_team, lang('Age Group'), 'team')),
-        $mail_line(lang('Health notes'), $rg_value($rg_sample_medical, lang('Health notes'), 'medical_notes')),
+        $mail_line(lang('Experience'), $rg_value($experience_choices[1][0], lang('Experience'), 'experience')),
+        $mail_answered(lang('Health notes'), 'medical_notes', $word),
     ), lang('Academy Registration'));
 };
 // The lines of a trial request, for its e-mails.
-$rg_mail_trial = function () use ($mail_box, $mail_line, $rg_value, $rg_sample_trial_team, $rg_sample_position, $rg_sample_club, $experience_choices) {
+$rg_mail_trial = function ($word) use ($mail_box, $mail_line, $rg_value, $rg_sample_trial_team, $rg_sample_position, $rg_sample_club, $experience_choices, $mail_answered) {
     return $mail_box(array(
         $mail_line(lang('Team Name'), $rg_value($rg_sample_trial_team, lang('Team Name'), 'team')),
         $mail_line(lang('Playing Position'), $rg_value($rg_sample_position, lang('Playing Position'), 'position')),
         $mail_line(lang('Experience'), $rg_value($experience_choices[2][0], lang('Experience'), 'experience')),
         $mail_line(lang('Last club'), $rg_value($rg_sample_club, lang('Last club'), 'last_club')),
+        $mail_answered(lang('Date of Birth'), 'birth_date', $word),
     ), lang('Trial Request'));
 };
 // The sender's lines of a staff e-mail.
@@ -717,6 +727,9 @@ $registration_widgets = array(
                 $rg_detail(lang('Date of Birth'), $rg_value($rg_sample_birth, lang('Date of Birth'), 'child_birth_date')),
                 $rg_detail(lang('Experience'), $rg_value($experience_choices[1][0], lang('Experience'), 'experience')),
                 $rg_detail(lang('Parent or Guardian'), $rg_parent_name()),
+                $rg_detail(lang('Contact by'), $rg_value(lang('Phone'), lang('Contact by'), 'contact_method')),
+                $rg_detail(lang('Email'), $rg_value('jane.cooper@example.com', lang('Email'), 'email'), 'text-break'),
+                $rg_detail(lang('Phone'), $rg_value('+90 555 000 00 00', lang('Phone'), 'phone')),
                 $rg_detail(lang('Reference Code'), $rg_value('ABC123', lang('Reference Code'), 'reference_code'), 'mb-0 font-monospace'),
             ),
             'long'            => array(
@@ -779,6 +792,10 @@ $registration_widgets = array(
                 $rg_detail(lang('Playing Position'), $rg_value($rg_sample_position, lang('Playing Position'), 'position')),
                 $rg_detail(lang('Experience'), $rg_value($experience_choices[2][0], lang('Experience'), 'experience')),
                 $rg_detail(lang('Last club'), $rg_value($rg_sample_club, lang('Last club'), 'last_club')),
+                $rg_detail(lang('Date of Birth'), $rg_value($rg_sample_birth, lang('Date of Birth'), 'birth_date')),
+                $rg_detail(lang('Contact by'), $rg_value(lang('Phone'), lang('Contact by'), 'contact_method')),
+                $rg_detail(lang('Email'), $rg_value('jane.cooper@example.com', lang('Email'), 'email'), 'text-break'),
+                $rg_detail(lang('Phone'), $rg_value('+90 555 000 00 00', lang('Phone'), 'phone')),
                 $rg_detail(lang('Reference Code'), $rg_value('ABC123', lang('Reference Code'), 'reference_code'), 'mb-0 font-monospace'),
             ),
             'long'            => array(array(lang('Notes'), 'notes', $rg_sample_notes)),
@@ -800,7 +817,7 @@ $registration_widgets = array(
         'tree' => $widget_root(array(
             $mail_heading(lang('A new academy registration')),
             $mail_para(lang('It came from the academy form. Call the family to book a taster session, write the day under the registration on its page and set the status; what you write there reaches the family by e-mail.')),
-            $rg_mail_registration(),
+            $rg_mail_registration(lang('Answered, see the record')),
             $rg_mail_sender(lang('Parent or Guardian')),
             $mail_button(lang('Open the registration'), '{{page:registration_view}}?r=^^reference_code^^'),
             $rg_mail_reference(),
@@ -811,7 +828,7 @@ $registration_widgets = array(
             $mail_heading(lang('We received your academy registration')),
             $mail_greeting(),
             $mail_para(lang('Thank you. The coach of the age group calls you within a week to book a free taster session; the status and our answers are on the registration\'s page and come by e-mail.')),
-            $rg_mail_registration(),
+            $rg_mail_registration(lang('Your answer has reached us')),
             $mail_button(lang('Open my registration'), '{{page:registration_view}}?r=^^reference_code^^'),
             $rg_mail_new_account(),
         )),
@@ -820,7 +837,7 @@ $registration_widgets = array(
         'tree' => $widget_root(array(
             $mail_heading(lang('A new trial request')),
             $mail_para(lang('It came from the trial form. Pass it to the coach of the team, write the training night under the request on its page and set the status; what you write there reaches the player by e-mail.')),
-            $rg_mail_trial(),
+            $rg_mail_trial(lang('Answered, see the record')),
             $rg_mail_sender(lang('Player Name')),
             $mail_button(lang('Open the request'), '{{page:trial_view}}?r=^^reference_code^^'),
             $rg_mail_reference(),
@@ -831,7 +848,7 @@ $registration_widgets = array(
             $mail_heading(lang('We received your trial request')),
             $mail_greeting(),
             $mail_para(lang('Thank you. The coach of the team writes to you within a week with a training night to come to; the status and our answers are on the request\'s page.')),
-            $rg_mail_trial(),
+            $rg_mail_trial(lang('Your answer has reached us')),
             $mail_button(lang('Open my request'), '{{page:trial_view}}?r=^^reference_code^^'),
             $rg_mail_new_account(),
         )),

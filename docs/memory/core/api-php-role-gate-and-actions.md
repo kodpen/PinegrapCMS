@@ -11,7 +11,8 @@ description: api.php general role gate before handlers, the exempt column, the d
 
 ## Are read and write gated together?
 - No, separately. Closing the `shared_component` endpoint entirely opened a widget-carrying page to a content role with 2 rows instead of 34: the page cannot be drawn without the widget's tree.
-- Reads stay open (`list`, `get`, `prefetch`, `usage_all` and five `list_*` endpoints: custom forms, form item view pages, product groups, calendars, calendar event pages); every write is role <= 1. The one write below role 1 is `content_update`: a component a designer opened to content editors, saved under the page's merge, with its own checks in `includes/designer_access.php` (`designer/shared-component-content-editing.md`).
+- Reads stay open (`list`, `prefetch`, `usage_all`, each for what belongs to the pages the person may open: `designer/designer-content-roles-component-read.md`; `get`, `list_calendars` and `list_product_groups` are a designer's; and `list_regions` with the page choosers `list_custom_forms`, `list_form_item_view_pages` and `list_calendar_event_pages`, which name the pages the person may open, and `list_form_fields`, cut to what a visitor sees).
+- Every write is role <= 1. The one write below role 1 is `content_update`: a component a designer opened to content editors, saved under the page's merge, with its own checks in `includes/designer_access.php` (`designer/shared-component-content-editing.md`).
 
 ## Which role numbers do I compare against?
 - `0 = Administrator, 1 = Designer, 2 = Manager, 3 = User` (docs/memory/core/access-control-and-roles.md).

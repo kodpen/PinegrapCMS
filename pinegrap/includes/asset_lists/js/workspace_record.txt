@@ -1,0 +1,6 @@
+# assets/js/workspace_record.min.js
+# The Workspace button of a record's screen: small, printed with the
+# button; it reads the drawer's settings and fetches workspace.min.js the
+# first time the drawer is opened.
+
+assets/js/workspace_record.js

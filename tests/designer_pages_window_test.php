@@ -23,6 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/designer_overview_move_test.php');
 
 // One four-space function of a designer script, from its declaration to its
 // closing brace.
@@ -229,9 +230,10 @@ function test_designer_pages_window_is_a_part_opened_by_ctrl_p()
 	pg_assert_false(strpos($screen, 'sd-tabs-all-filter') !== false, 'the All pages menu is gone');
 	pg_assert_true(strpos($screen, 'id="sd-tabs-all-btn" aria-haspopup="dialog"') !== false, 'the Pages button opens a window');
 	pg_assert_true(strpos($core, "all.addEventListener('click', _pgPagesOpen);") !== false, 'on a click');
-	pg_assert_true(strpos($core, "if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'p') { e.preventDefault(); e.stopPropagation(); _pgPagesOpen(); return; }") !== false, 'Ctrl+P opens it');
-	pg_assert_true(strpos($core, "if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); e.stopPropagation(); openCommandPalette(); return; }") !== false, 'Ctrl+Shift+P stays the command palette');
-	pg_assert_true(strpos($core, "if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.key.toLowerCase() === 'p') { e.preventDefault(); openPreview(); }") !== false, 'Ctrl+Alt+P stays the preview');
+	$run = designer_overview_move_fn($core, '_sdCtrlShortcut');
+	pg_assert_contains("else if (act === 'pages') _pgPagesOpen();", $run, 'Ctrl+P opens it');
+	pg_assert_contains("else if (act === 'palette') openCommandPalette();", $run, 'Ctrl+Shift+P stays the command palette');
+	pg_assert_contains("else if (act === 'preview') openPreview();", $run, 'Ctrl+Alt+P stays the preview');
 }
 
 // The "Content" tab: a group's head names posts for the blog and records for the others; "N more" adds rows once.

@@ -116,6 +116,7 @@ function pg_gal_file_is_photo($file) { return false; }
 function pg_fv_pages_listing_file($file) { return array(); }
 function pg_geo_sort_by_label($rows, $key) { uasort($rows, function ($a, $b) use ($key) { return strcmp($a[$key], $b[$key]); }); return array_values($rows); }
 function db_q($sql, $values) { return false; }
+function pg_schema_has($table, $column = null) { return true; }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 
 function db_items($sql) {

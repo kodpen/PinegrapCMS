@@ -9,7 +9,7 @@ description: A bell row's in-place action (BP4): Approve, Try again, Mark as don
 
 ## When does a row get `act`?
 - `pg_panel_get_notifications()` sends `act` for a Workspace row through `ws_bell_row_act($inbox_id, $user['id'])`: the reader's own inbox row, visible to them, then `ws_bell_act()` runs the dry-run check of the action it would call and gives null when it refuses:
-  - approve: `ws_approval_decide_check($viewer, $approval, 'approve', '')`: asked, not answered, open, may post in the channel; an approval that asks for an answer is refused here, so it is approved where it was asked.
+  - approve: `ws_approval_decide_check($viewer, $approval, 'approve', '')`: asked, not answered, open, may post in the channel; an approval that asks for an answer is refused here, so it is approved where it was asked. A reader who answered already gets no Approve at all (`workspace/approval-line-who-decided.md`).
   - retry: the run's latest failed box, `ws_flow_step_mend_check()`: only the flow's owner (`ws_flow_share_manager()`).
   - done: a task not done that the reader sees and may change (`ws_can_see_task()`, `ws_task_set_status_check()`).
 - `act` = kind plus its ids: `approval_id`; `run_id`, `node_id`; `task_id`. A read row keeps it while the action is still open.

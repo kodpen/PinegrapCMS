@@ -73,6 +73,6 @@ function test_shipping_report_screen_draws_the_view()
 	pg_assert_false(strpos($source, 'pg_dash.min.js') !== false, 'not the dashboard bundle');
 	pg_assert_false(strpos($source, 'pg_dashboard_v2_style_url') !== false, 'nor the dashboard sheet');
 	pg_assert_true(strpos($source, 'id="pg_report_view"') < strpos($source, '<section class="pg-card pg-report-frame"'), 'the view sits over the table');
-	pg_assert_contains("AND (orders.status IN ('complete', 'exported'))", $source, 'the same orders');
+	pg_assert_contains("AND (orders.status IN ('complete', 'exported'))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_report.php'), 'the same orders');
 	pg_assert_contains('list($start_date, $end_date) = pg_shipping_report_period(', $source, 'the same period rule');
 }

@@ -248,6 +248,7 @@ pg_page_shell(array(
     )) . '
 <main id="content" class="container-fluid">
     ' . $bookings_toolbar . '
+    ' . pg_booking_agenda_zone_note(defined('USER_TIMEZONE') ? USER_TIMEZONE : '', date_default_timezone_get(), time()) . '
     ' . $bookings_filters . '
     ' . $bookings_body . '
 </main>

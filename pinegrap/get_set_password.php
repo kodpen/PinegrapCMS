@@ -46,6 +46,11 @@ function get_set_password($properties) {
         // If there is a token in the query string, then validate it.
         if ($token) {
 
+            // A link this session asked for confirms the account's address
+            // and goes to My Account; any other one sets a password.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+            pg_confirm_address_open($token);
+
             // Create a hash of the token, because that is what we store in db.
             $token_hash = hash('sha256', $token);
 

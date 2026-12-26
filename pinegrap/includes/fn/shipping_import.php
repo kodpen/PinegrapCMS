@@ -171,12 +171,14 @@ function pg_shipping_import_number_key($number)
  * @param  string $path  the uploaded file
  * @param  int    $limit the most rows read
  * @param  string $error set to why there is no answer (pg_csv_open())
+ * @param  string $encoding the character set a person picked, '' for none
+ * @param  array  $set   set to what the file was read as (pg_csv_read_state())
  * @return array|null as pg_shipping_import_read(); null when the file cannot
  *                    be opened, or its copy does not fit the temporary folder
  */
-function pg_shipping_import_read_file($path, $limit, &$error = '')
+function pg_shipping_import_read_file($path, $limit, &$error = '', $encoding = '', &$set = null)
 {
-    $handle = pg_csv_open($path, $error);
+    $handle = pg_csv_open($path, $error, $encoding, $set);
 
     if (!$handle) {
         return null;
@@ -422,14 +424,18 @@ function pg_shipping_import_labels($rows)
  * One address's part of the update_order() request a bulk "mark shipped"
  * sends: the customer is told ('shipped' true), the ship date is today, the
  * delivery date goes back as it is (update_order() writes the two together
- * and one sent alone blanks the other), and every line is shipped in full, so
+ * and one sent alone blanks the other), and every line is shipped in full, one
+ * the shop holds a part of as far as it does, so
  * the Unshipped filter, the shipping report and the dashboard read the order
- * as shipped. No tracking numbers: the address's list stays as it is, and a
+ * as shipped. What a pack closed short left out of its box waits for the next
+ * mark (pg_shipping_mark_items()). No tracking numbers: the address's list stays as it is, and a
  * mark without a number is no parcel, so the order does not count as shipped
- * for the customer's cancel gate (_order_has_shipped()).
+ * for the customer's cancel gate (pg_order_parcels_left()).
  *
- * @param  array  $recipient ship_tos row: id, ship_date, delivery_date
- * @param  array  $items     the address's order_items rows: id, quantity
+ * @param  array  $recipient ship_tos row: id, ship_date, delivery_date, and
+ *                           pack (pg_shipping_sent_pack()) where it has one
+ * @param  array  $items     the address's order_items rows, as
+ *                           pg_shipping_mark_items() takes them
  * @param  string $today     Y-m-d
  * @return array
  */
@@ -440,32 +446,148 @@ function pg_shipping_bulk_mark_recipient($recipient, $items, $today)
         'shipped'       => true,
         'ship_date'     => (string) $today,
         'delivery_date' => (string) $recipient['delivery_date'],
-        'items'         => pg_shipping_full_items($items),
+        'items'         => pg_shipping_mark_items($items, $recipient['pack'] ?? null),
     );
+}
+
+/**
+ * The items part of a mark without a parcel of its own. After a pack closed
+ * short it counts what is in the box; the rest is counted by a mark made once
+ * the box is counted, when the missing pieces leave. Any other address ships
+ * every line in full, one the shop holds a part of as far as it does. Pure.
+ *
+ * @param  array      $items as pg_shipping_sent_items() takes them;
+ *                           product_id and components only with a short pack
+ * @param  array|null $pack  pg_shipping_sent_pack(), or null
+ * @param  bool       $rest  false never counts the rest: a report that may be
+ *                           the same box told again, so a line that has a
+ *                           shipped quantity (show_shipped_quantity) keeps it
+ * @return array as pg_shipping_full_items()
+ */
+function pg_shipping_mark_items($items, $pack, $rest = true)
+{
+    $left_out = pg_shipping_mark_left_out($items, $pack);
+    $sent = pg_shipping_full_items($items, ($rest && pg_shipping_mark_box_counted($items, $left_out)) ? array() : $left_out);
+
+    if ($rest) {
+        return $sent;
+    }
+
+    // What came in since the first report is in no box it could tell of.
+    foreach (array_values((array) $items) as $i => $item) {
+        if (!empty($item['show_shipped_quantity']) && ($sent[$i]['shipped_quantity'] > (int) $item['shipped_quantity'])) {
+            $sent[$i]['shipped_quantity'] = (int) $item['shipped_quantity'];
+        }
+    }
+
+    return $sent;
+}
+
+/**
+ * The units of each line that are not in the box of a pack closed short;
+ * none for any other pack, or for one closed with an empty box. Pure.
+ *
+ * @param  array      $items as pg_shipping_mark_items() takes them
+ * @param  array|null $pack
+ * @return array order_items.id => units
+ */
+function pg_shipping_mark_left_out($items, $pack)
+{
+    if (!$pack || !$pack['short'] || ((int) $pack['scanned'] <= 0)) {
+        return array();
+    }
+
+    foreach ((array) $items as $i => $item) {
+        $items[$i]['quantity'] = max(0, (int) $item['quantity'] - (int) ($item['refunded'] ?? 0));
+    }
+
+    return pg_shipping_sent_left_out($items, $pack['missing']);
+}
+
+/**
+ * Whether the lines count everything but what was left out of the box. Pure.
+ *
+ * @param  array $items
+ * @param  array $left_out pg_shipping_mark_left_out()
+ * @return bool
+ */
+function pg_shipping_mark_box_counted($items, $left_out)
+{
+    foreach (pg_shipping_full_items($items, $left_out) as $i => $line) {
+        if ($line['shipped_quantity'] > (int) (array_values((array) $items)[$i]['shipped_quantity'] ?? 0)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Whether a mark now would count the rest of a pack closed short: its box is
+ * counted already and pieces are left. Whoever marks has to have seen that:
+ * the second of two people who mark the same box would count pieces that are
+ * still in the shop and mail the customer again. Pure.
+ *
+ * @param  array      $items as pg_shipping_mark_items() takes them
+ * @param  array|null $pack
+ * @return bool
+ */
+function pg_shipping_mark_rest($items, $pack)
+{
+    $left_out = pg_shipping_mark_left_out($items, $pack);
+
+    return $left_out && pg_shipping_bulk_mark_left($items) && pg_shipping_mark_box_counted($items, $left_out);
 }
 
 /**
  * The items part of an update_order() recipient that ships every line in
  * full: each line's shipped quantity is its quantity, less what was refunded
- * before it was sent. A quantity counted before is never lowered.
+ * before it was sent. A quantity counted before is never lowered. A line the
+ * shop holds a part of counts no more than that.
  *
- * @param  array $items order_items rows: id, quantity, and where known
- *                      shipped_quantity and refunded (before sending,
- *                      pg_pack_items_refunded())
- * @return array
+ * @param  array $items    order_items rows: id, quantity, and where known
+ *                         shipped_quantity, refunded (before sending,
+ *                         pg_pack_items_refunded()) and held
+ *                         (pg_units_held_lines())
+ * @param  array $left_out order_items.id => units that stay behind
+ * @return array list of id, shipped_quantity, and waits on a line that is
+ *               short: its units that are not in the shop yet
  */
-function pg_shipping_full_items($items)
+function pg_shipping_full_items($items, $left_out = array())
 {
     $out = array();
 
     foreach ((array) $items as $item) {
-        $out[] = array(
-            'id'               => (int) $item['id'],
-            'shipped_quantity' => max((int) ($item['shipped_quantity'] ?? 0), (int) $item['quantity'] - (int) ($item['refunded'] ?? 0)),
-        );
+        $ordered = (int) $item['quantity'] - (int) ($item['refunded'] ?? 0);
+        $out[] = pg_shipping_held_line($item, $ordered, max((int) ($item['shipped_quantity'] ?? 0), $ordered - (int) ($left_out[(int) $item['id']] ?? 0)));
     }
 
     return $out;
+}
+
+/**
+ * One line of a report: the units it counts, cut to what the shop holds of a
+ * line that is short. Pure.
+ *
+ * @param  array $item    id, shipped_quantity, held (pg_units_held_lines(),
+ *                        only on a line that is short)
+ * @param  int   $ordered its units less those refunded before they were sent
+ * @param  int   $units   what the report would count of it
+ * @return array id, shipped_quantity, and waits on a line that is short
+ */
+function pg_shipping_held_line($item, $ordered, $units)
+{
+    $line = array('id' => (int) $item['id'], 'shipped_quantity' => (int) $units);
+
+    if (isset($item['held'])) {
+        $line['shipped_quantity'] = max((int) ($item['shipped_quantity'] ?? 0), min($line['shipped_quantity'], (int) $item['held']));
+
+        if ($line['shipped_quantity'] < (int) $ordered) {
+            $line['waits'] = (int) $ordered - $line['shipped_quantity'];
+        }
+    }
+
+    return $line;
 }
 
 /**
@@ -474,7 +596,7 @@ function pg_shipping_full_items($items)
  * of the address in full, a gift card, a download and a bundle like any
  * other, less the pieces a pack closed "Short" left out of its box and
  * those refunded before they were sent. A quantity counted before is never
- * lowered.
+ * lowered, and a line the shop holds a part of counts no more than that.
  *
  * The rest of a short pack is counted with the second parcel recorded since
  * the pack was closed (pg_shipping_sent_boxes()). A parcel told again, or a
@@ -485,13 +607,15 @@ function pg_shipping_full_items($items)
  * @param  array      $items   order_items rows: id, quantity,
  *                             shipped_quantity, product_id, components (rows:
  *                             product_id, quantity per bundle), refunded
- *                             (before sending, none without it)
+ *                             (before sending, none without it), held
+ *                             (pg_units_held_lines()), show_shipped_quantity
  * @param  array      $numbers every number the address has once the report is
  *                             written; none counts nothing
  * @param  array      $stored  the address's parcels before it: number,
- *                             source, created_at
+ *                             source, created_at, counted (a label older
+ *                             than what the software counted of a line)
  * @param  array|null $pack    pg_shipping_sent_pack(), or null
- * @return array list of id, shipped_quantity
+ * @return array as pg_shipping_full_items()
  */
 function pg_shipping_sent_items($items, $numbers, $stored, $pack)
 {
@@ -531,10 +655,13 @@ function pg_shipping_sent_items($items, $numbers, $stored, $pack)
             // A bought label leaves the shop only now. After a short pack its
             // box may be the one counted already: the boxes above decide.
             $label = isset($by_key[$key]) && !pg_order_ship_mark_told(array($by_key[$key]));
+            // One bought before a line was counted is on the box counted then.
+            $label = $label && empty($by_key[$key]['counted']);
             $added = $added || !isset($by_key[$key]) || ($label && ($short_at === 0));
         }
 
-        $counted = array_sum(array_map('intval', array_column((array) $items, 'shipped_quantity'))) > 0;
+        // A 0 recorded for goods that were not in is a count too.
+        $counted = array_sum(array_map('intval', array_merge(array_column((array) $items, 'shipped_quantity'), array_column((array) $items, 'show_shipped_quantity')))) > 0;
         $keep = $counted && !$rest && (!$added || (count($keys) <= $told));
     }
 
@@ -545,7 +672,7 @@ function pg_shipping_sent_items($items, $numbers, $stored, $pack)
         $before = (int) $item['shipped_quantity'];
         $sent = (int) $item['quantity'] - (isset($left_out[$id]) ? $left_out[$id] : 0);
 
-        $out[] = array('id' => $id, 'shipped_quantity' => $keep ? $before : max($before, $sent));
+        $out[] = pg_shipping_held_line($item, (int) $item['quantity'], $keep ? $before : max($before, $sent));
     }
 
     return $out;
@@ -580,6 +707,24 @@ function pg_shipping_sent_boxes($keys, $by_key, $short_at)
 }
 
 /**
+ * The pieces of each product in one unit of an order line. Pure.
+ *
+ * @param  array $item product_id, components
+ * @return array product_id => pieces
+ */
+function pg_shipping_sent_line_pieces($item)
+{
+    $pieces = array();
+
+    foreach (!empty($item['components']) ? $item['components'] : array(array('product_id' => $item['product_id'], 'quantity' => 1)) as $part) {
+        $id = (int) $part['product_id'];
+        $pieces[$id] = ($pieces[$id] ?? 0) + max(1, (int) $part['quantity']);
+    }
+
+    return $pieces;
+}
+
+/**
  * The units of each order line a short pack left out. A pack counts by
  * product, so of two lines of one product the last stays short; a bundle
  * that misses a component is left out whole. Pure.
@@ -594,13 +739,7 @@ function pg_shipping_sent_left_out($items, $missing)
     $out = array();
 
     foreach (array_reverse((array) $items) as $item) {
-        $parts = array();
-
-        foreach (!empty($item['components']) ? $item['components'] : array(array('product_id' => $item['product_id'], 'quantity' => 1)) as $part) {
-            $id = (int) $part['product_id'];
-            $parts[$id] = (isset($parts[$id]) ? $parts[$id] : 0) + max(1, (int) $part['quantity']);
-        }
-
+        $parts = pg_shipping_sent_line_pieces($item);
         $units = 0;
 
         foreach ($parts as $id => $each) {
@@ -640,6 +779,7 @@ function pg_shipping_sent_pack($ship_to_id)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
     $row = db_item("SELECT status, short_at, scanned, missing FROM order_packs WHERE ship_to_id = '" . (int) $ship_to_id . "'");
 
     if (!is_array($row) || !$row) {
@@ -651,7 +791,22 @@ function pg_shipping_sent_pack($ship_to_id)
     if ($missing) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
         $pack = pg_pack_read(array('ship_to_id' => (int) $ship_to_id, 'order_id' => 0, 'wave_id' => 0));
+        $closed = $missing;
         $missing = pg_pack_missing_now($missing, $pack['lines']);
+
+        // The pack's lines take its box as counted among the units sent. While
+        // it is not, what was refunded since the close tells what is missing.
+        $since = $missing ? pg_shipping_refunded_since($ship_to_id, (int) $row['short_at']) : array();
+
+        if ($since) {
+            $after = pg_shipping_missing_after($closed, array_column($since, 'units', 'id'), array_column($since, 'parts', 'id'));
+
+            foreach ($missing as $id => $units) {
+                $missing[$id] = min($units, $after[$id] ?? 0);
+            }
+
+            $missing = array_filter($missing);
+        }
     }
 
     return array(
@@ -663,35 +818,94 @@ function pg_shipping_sent_pack($ship_to_id)
 }
 
 /**
- * pg_shipping_sent_items() of one address, read from the database. The caller
- * holds the order's ship mark lock.
+ * What a short pack misses once units were refunded since it was closed: they
+ * were among the missing. Pure.
  *
- * @param  int      $order_id
- * @param  int      $ship_to_id
- * @param  string[] $numbers every number the address has once the report is
- *                           written
- * @return array list of id, shipped_quantity
+ * @param  array $missing product_id => units, as the pack was closed
+ * @param  array $units   order_items.id => units refunded since
+ * @param  array $parts   order_items.id => product_id => pieces in one unit
+ * @return array product_id => units
  */
-function pg_shipping_sent_items_read($order_id, $ship_to_id, $numbers)
+function pg_shipping_missing_after($missing, $units, $parts)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+    foreach ($units as $line_id => $count) {
+        foreach ($parts[$line_id] ?? array() as $id => $each) {
+            if (isset($missing[$id])) {
+                $missing[$id] = (int) $missing[$id] - (int) $count * (int) $each;
+            }
+        }
+    }
 
-    // A product deleted since the sale is product 0 on the pack.
-    $items = (array) db_items(
-        "SELECT order_items.id, order_items.quantity, order_items.shipped_quantity,
-            IFNULL(products.id, 0) AS product_id
-        FROM order_items
-        LEFT JOIN products ON products.id = order_items.product_id
-        WHERE order_items.ship_to_id = '" . (int) $ship_to_id . "' AND order_items.order_id = '" . (int) $order_id . "'
-        ORDER BY order_items.id");
+    return array_filter($missing, function ($left) {
+        return $left > 0;
+    });
+}
+
+/**
+ * The lines of an address with units refunded, before they were sent, after
+ * a time.
+ *
+ * @param  int $ship_to_id
+ * @param  int $since      unix time
+ * @return array list of id, units, parts (product_id => pieces in one unit)
+ */
+function pg_shipping_refunded_since($ship_to_id, $since)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
-    $items = pg_pack_items_refunded($items, $ship_to_id);
-    $components = pg_pick_pack_bundle_components(array_column($items, 'id'));
+
+    $order_id = (int) db_value("SELECT order_id FROM ship_tos WHERE id = '" . (int) $ship_to_id . "'");
+    $notes = array_filter(pg_orders_refund_notes(array($order_id))[$order_id] ?? array(), function ($note) use ($since) {
+        return $note['at'] > (int) $since;
+    });
+
+    if (!$notes) {
+        return array();
+    }
+
+    $items = (array) db_items("SELECT id, quantity FROM order_items WHERE ship_to_id = '" . (int) $ship_to_id . "' ORDER BY id");
+    $out = array();
+
+    foreach (pg_shipping_sent_lines_parts(pg_pack_items_refunded($items, $ship_to_id)) as $item) {
+        $units = min((int) $item['refunded'], array_sum(array_map(function ($note) use ($item) {
+            return $note['lines'][(int) $item['id']] ?? 0;
+        }, $notes)));
+
+        if ($units > 0) {
+            $out[] = array('id' => (int) $item['id'], 'units' => $units, 'parts' => pg_shipping_sent_line_pieces($item));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Order lines with what a pack counts them by: product_id (0 for a product
+ * deleted since the sale) and the components of a bundle.
+ *
+ * @param  array $items order_items rows: id
+ * @return array the rows with product_id, components (rows: product_id,
+ *               quantity per bundle)
+ */
+function pg_shipping_sent_lines_parts(array $items)
+{
+    if (!$items) {
+        return array();
+    }
+
+    $ids = array_map('intval', array_column($items, 'id'));
+    $products = array_column((array) db_items(
+        "SELECT order_items.id, products.id AS product_id
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE order_items.id IN (" . implode(',', $ids) . ")"), 'product_id', 'id');
+    $components = pg_pick_pack_bundle_components($ids);
 
     foreach ($items as $i => $item) {
+        $items[$i]['product_id'] = (int) ($products[(int) $item['id']] ?? 0);
         $items[$i]['components'] = array();
 
-        foreach (isset($components[(int) $item['id']]) ? $components[(int) $item['id']] : array() as $part) {
+        foreach ($components[(int) $item['id']] ?? array() as $part) {
             $items[$i]['components'][] = array(
                 'product_id' => ($part['catalog_id'] !== null) ? (int) $part['product_id'] : 0,
                 'quantity'   => (int) $part['quantity'],
@@ -699,7 +913,38 @@ function pg_shipping_sent_items_read($order_id, $ship_to_id, $numbers)
         }
     }
 
-    return pg_shipping_sent_items($items, $numbers, pg_shipping_sent_parcels($ship_to_id), pg_shipping_sent_pack($ship_to_id));
+    return $items;
+}
+
+/**
+ * pg_shipping_sent_items() of one address, read from the database. The caller
+ * holds the order's ship mark lock.
+ *
+ * @param  int      $order_id
+ * @param  int      $ship_to_id
+ * @param  string[] $numbers every number the address has once the report is
+ *                           written
+ * @return array as pg_shipping_full_items()
+ */
+function pg_shipping_sent_items_read($order_id, $ship_to_id, $numbers)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
+    $items = (array) db_items(
+        "SELECT id, quantity, shipped_quantity, show_shipped_quantity FROM order_items
+        WHERE ship_to_id = '" . (int) $ship_to_id . "' AND order_id = '" . (int) $order_id . "'
+        ORDER BY id");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
+    $items = pg_units_held_lines(pg_shipping_sent_lines_parts(pg_pack_items_refunded($items, $ship_to_id)), $ship_to_id);
+
+    $parcels = pg_shipping_sent_parcels($ship_to_id);
+    $marks = $parcels ? array_column(pg_units_left_marks($order_id, $ship_to_id), 'at') : array();
+
+    foreach ($marks ? $parcels : array() as $i => $parcel) {
+        $parcels[$i]['counted'] = (int) $parcel['created_at'] <= max($marks);
+    }
+
+    return pg_shipping_sent_items($items, $numbers, $parcels, pg_shipping_sent_pack($ship_to_id));
 }
 
 /**
@@ -750,12 +995,32 @@ function pg_shipping_import_request($recipient, $entries, $items, $notify, $toda
 }
 
 /**
+ * What a mark reads of an address's lines beside their quantities: what was
+ * refunded before it was sent, what the shop holds of a line that is short,
+ * and for a pack closed short what the pack counts them by.
+ *
+ * @param  array      $items      the address's order_items rows: id, quantity,
+ *                                shipped_quantity, show_shipped_quantity
+ * @param  int        $ship_to_id
+ * @param  array|null $pack       pg_shipping_sent_pack()
+ * @return array the rows as pg_shipping_mark_items() takes them
+ */
+function pg_shipping_mark_lines(array $items, $ship_to_id, $pack)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
+    $items = pg_units_held_lines(pg_pack_items_refunded($items, $ship_to_id), $ship_to_id);
+
+    return ($pack && $pack['short']) ? pg_shipping_sent_lines_parts($items) : $items;
+}
+
+/**
  * The recipients part of a bulk "mark shipped" update_order() request: the
  * addresses that still have a line to ship (pg_shipping_bulk_mark_recipient()).
  * An address shipped in full before is left out, so its ship date stays and
  * the shipping e-mail does not name it as shipped again.
  *
- * @param  array  $recipients ship_tos rows: id, ship_date, delivery_date
+ * @param  array  $recipients ship_tos rows, as
+ *                            pg_shipping_bulk_mark_recipient() takes them
  * @param  array  $items      ship_tos id => its order_items rows: id,
  *                            quantity, shipped_quantity
  * @param  string $today      Y-m-d
@@ -779,21 +1044,37 @@ function pg_shipping_bulk_mark_request($recipients, $items, $today)
 
 /**
  * Whether any of the lines still has something to ship; what was refunded
- * before it was sent is not.
+ * before it was sent is not, nor are units that are not in the shop yet once
+ * the line's quantity is recorded: a mark would tell the customer of the same
+ * parcel again.
  *
  * @param  array $items order_items rows: quantity, shipped_quantity, and
- *                      where known refunded (before sending)
+ *                      where known refunded (before sending), held
+ *                      (pg_units_held_lines()), show_shipped_quantity
  * @return bool
  */
 function pg_shipping_bulk_mark_left($items)
 {
     foreach ((array) $items as $item) {
-        if ((int) $item['quantity'] - (int) ($item['refunded'] ?? 0) > (int) $item['shipped_quantity']) {
+        if (((int) $item['quantity'] - (int) ($item['refunded'] ?? 0) > (int) $item['shipped_quantity']) && !pg_shipping_mark_waits($item)) {
             return true;
         }
     }
 
     return false;
+}
+
+/**
+ * Whether all the shop holds of a line that is short is counted: the rest is
+ * sent when it comes in. Pure.
+ *
+ * @param  array $item as pg_shipping_bulk_mark_left() takes it
+ * @return bool
+ */
+function pg_shipping_mark_waits($item)
+{
+    return isset($item['held']) && ((int) $item['held'] <= (int) $item['shipped_quantity'])
+        && (!empty($item['show_shipped_quantity']) || ((int) $item['shipped_quantity'] > 0));
 }
 
 /**
@@ -805,7 +1086,7 @@ function pg_shipping_bulk_mark_left($items)
  *
  * @param  string $status        orders.status
  * @param  int    $address_count the order's ship_tos rows
- * @param  bool   $has_parcel    _order_has_shipped()
+ * @param  bool   $has_parcel    a parcel of the order left
  * @param  bool   $left          pg_shipping_bulk_mark_left() over its lines
  * @return string '', 'cancelled', 'incomplete', 'no_address', 'shipped' or
  *                'shipped_in_full'
@@ -865,14 +1146,15 @@ function pg_shipping_import_orders($rows)
  * @param  string $path      the uploaded file
  * @param  bool   $notify    whether customers get the shipping e-mail
  * @param  int    $max_rows
+ * @param  string $encoding  the character set a person picked, '' for none
  * @return string
  */
-function pg_shipping_import_run($path, $notify, $max_rows)
+function pg_shipping_import_run($path, $notify, $max_rows, $encoding = '')
 {
-    $read = pg_shipping_import_read_file($path, $max_rows, $open_error);
+    $read = pg_shipping_import_read_file($path, $max_rows, $open_error, $encoding, $set);
 
     if ($read === null) {
-        return '<div class="alert theme-danger">' . h(pg_csv_open_message($open_error)) . '</div>';
+        return '<div class="alert theme-danger">' . h(pg_csv_open_message($open_error, $set)) . '</div>';
     }
 
     // line => array(class, message[, 'sent']); rows are listed in the file's order.
@@ -965,6 +1247,11 @@ function pg_shipping_import_run($path, $notify, $max_rows)
                 'vars'   => array(pg_format_number($counts['sent'], 0)),
             ))) : '') . '
         </div>';
+
+    if (pg_csv_read_text($set) !== '') {
+        $output .= '
+        <p class="small mb-2"><i class="bi bi-fonts me-1" aria-hidden="true"></i>' . h(pg_csv_read_text($set)) . '</p>';
+    }
 
     if ($read['more']) {
         $output .= '
@@ -1128,7 +1415,7 @@ function pg_shipping_import_order_write($order, $recipient, $rows, $notify, $lab
             : array('secondary', lang('Already on the order'));
 
         if ($status === 'add') {
-            $added[] = $row['number'];
+            $added[$row['line']] = $row['number'];
         } elseif ($status === 'label') {
             $sent[$row['line']] = $unreported[pg_shipment_number_key($row['number'])];
         }
@@ -1148,9 +1435,12 @@ function pg_shipping_import_order_write($order, $recipient, $rows, $notify, $lab
     $left = pg_shipping_import_left_numbers($numbers, array_merge($added, array_values($sent)), $stored, $pack ? $pack['short_at'] : 0);
     $items = pg_shipping_sent_items_read($order['id'], $recipient['id'], $left);
 
-    $counted = (int) db_value("SELECT SUM(shipped_quantity) FROM order_items
+    $counted = db_item("SELECT SUM(shipped_quantity) AS units, SUM(show_shipped_quantity) AS recorded FROM order_items
         WHERE ship_to_id = '" . (int) $recipient['id'] . "' AND order_id = '" . (int) $order['id'] . "'");
-    $news = pg_order_ship_report_new($sent, $stored, array_sum(array_column($items, 'shipped_quantity')) > $counted, false);
+    // The 0 of an address whose goods are not in yet is recorded too, once.
+    $counts_more = (array_sum(array_column($items, 'shipped_quantity')) > (int) $counted['units'])
+        || (((int) $counted['units'] + (int) $counted['recorded'] === 0) && (pg_units_waiting($items) > 0));
+    $news = pg_order_ship_report_new($sent, $stored, $counts_more, false);
 
     if ($added || $news) {
         $request = pg_shipping_import_request($recipient, $entries['entries'], $items, $notify, date('Y-m-d'));
@@ -1159,6 +1449,10 @@ function pg_shipping_import_order_write($order, $recipient, $rows, $notify, $lab
             'id'         => (int) $order['id'],
             'recipients' => array($request),
         )));
+
+        if (is_array($outcome) && (($outcome['code'] ?? '') === 'proof_waits')) {
+            return array_fill_keys(array_column($rows, 'line'), array('danger', (string) $outcome['message']));
+        }
 
         if (!is_array($outcome) || (($outcome['status'] ?? '') !== 'success')) {
             return null;
@@ -1186,8 +1480,16 @@ function pg_shipping_import_order_write($order, $recipient, $rows, $notify, $lab
 
     foreach ($rows as $row) {
         if ($out[$row['line']][0] === 'success' && !isset($out[$row['line']][2]) && isset($warned[mb_strtolower($row['number'])])) {
-            $out[$row['line']] = array('warning', lang('Added to the order') . ' ' . pg_shipment_warning_text(''));
+            $out[$row['line']] = array('warning', lang('Added to the order') . '. ' . pg_shipment_warning_text(''));
         }
+    }
+
+    // Said once an order, on the first of its rows that sent something.
+    $waiting = ($added || $news) ? pg_units_waiting_text(pg_units_waiting($items)) : '';
+    $line = key($added + $sent);
+
+    if (($waiting !== '') && isset($out[$line])) {
+        $out[$line][1] = rtrim($out[$line][1], '.') . '. ' . $waiting;
     }
 
     return $out;

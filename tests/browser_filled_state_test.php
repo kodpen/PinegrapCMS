@@ -68,14 +68,17 @@ function page(country) {
 	var held = ""; Object.defineProperty(l, "value", { get: function () { return held; },
 		set: function (v) { held = l.options.some(function (o) { return o.value === v; }) ? v : ""; } });
 	var star = { textContent: "*", hidden: false }, label = { htmlFor: "t", querySelectorAll: function () { return [star]; } };
+	var zipStar = { textContent: "*", hidden: false }, zipLabel = { htmlFor: "z", querySelectorAll: function () { return [zipStar]; } };
+	z.id = "z"; z.required = true; z.setAttribute("data-pg-eo-req", "1");
 	t.id = "t"; l.id = "l"; c.required = true; t.required = true; t.setAttribute("data-pg-eo-req", "1"); l.setAttribute("data-pg-eo-req", "1");
-	var form = { addEventListener: function () {}, querySelectorAll: function (s) { return s.indexOf("\"" + label.htmlFor + "\"") > 0 ? [label] : []; },
+	var form = { addEventListener: function () {}, querySelectorAll: function (s) { return s.indexOf("\"z\"") > 0 ? [zipLabel] : s.indexOf("\"" + label.htmlFor + "\"") > 0 ? [label] : []; },
 		querySelector: function (s) { return s.indexOf("=text]") > 0 ? t : s.indexOf("=list]") > 0 ? l : s.indexOf("zip_code") > 0 ? z : c; } };
 	globalThis.document = { getElementById: function () { return form; } };
 	run();
 	function fill(e, v) { e.value = v; e.dispatchEvent(new Event("input")); e.dispatchEvent(new Event("change")); }
 	return { country: function (v) { fill(c, v); }, text: function (v) { fill(t, v); }, list: function (v) { fill(l, v); },
 		asks: function () { return [t.required, l.required, "data-pg-eo-req" in t.marks, "data-pg-eo-req" in l.marks, !star.hidden].map(Number).join(""); },
+		zip: function () { return [z.required, "data-pg-eo-req" in z.marks, !zipStar.hidden].map(Number).join(""); },
 		posted: function () { return l.name === "state" ? l.value : t.value; } };
 }
 var r = {}, p;
@@ -87,6 +90,7 @@ p = page("US"); p.list("CA"); p.country("US"); r.same = p.posted();
 p = page("FR"); p.text("Bretagne"); now += 5000; p.country("DE"); r.left = p.posted();
 p = page("US"); p.list("WA"); p.country("AU"); r.other = p.posted();
 p = page("DE"); r.none = p.asks(); p.country("US"); r.some = p.asks(); p.country("FR"); r.back = p.asks();
+p = page("DE"); r.zipNone = p.zip(); p.country("US"); r.zipSome = p.zip().charAt(0) + p.zip().charAt(2); p.country("DE"); r.zipBack = p.zip();
 console.log(JSON.stringify(r));
 JS;
 
@@ -103,6 +107,11 @@ JS;
 	pg_assert_same('CA', $r['same'], 'the same country again keeps the state');
 	pg_assert_same('', $r['left'], 'a state typed for the country left behind is emptied');
 	pg_assert_same('', $r['other'], 'a code two countries share is not carried over');
+
+	// The zip code required, its mark, its label's star.
+	pg_assert_same('000', $r['zipNone'], 'a country without postcodes marks the box with no star');
+	pg_assert_same('11', $r['zipSome'], 'a country that requires one has the star');
+	pg_assert_same('000', $r['zipBack'], 'and it goes again');
 
 	// Text box required, pick list required, each one's mark for "required
 	// again when the billing address differs", the label's star.
@@ -132,14 +141,14 @@ function test_browser_filled_state_classic_forms()
 	foreach ($bodies as $which => $body) {
 		$r = browser_filled_state_test_node('var software_$ = { makeArray: function (a) { return a; }, grep: function (a, f) { return a.filter(f); } };'
 			. 'var pick = ' . $body . ';'
-			. 'var list = { options: [{ value: "", text: "" }, { value: "CA", text: "California" }, { value: "34", text: "İstanbul" }] };'
-			. 'console.log(JSON.stringify(["CA", "california", "Istanbul", "Bavaria", "", null].map(function (v) { return pick(list, v); })));');
+			. 'var list = { options: [{ value: "", text: "" }, { value: "CA", text: "California" }, { value: "34", text: "İstanbul" }, { value: "東京都", text: "東京都 (Tokyo)" }, { value: "VI", text: "Virgin Islands (US)" }] };'
+			. 'console.log(JSON.stringify(["CA", "california", "Istanbul", "Bavaria", "", null, "Tokyo", "東京都", "Tokio", "US"].map(function (v) { return pick(list, v); })));');
 
 		if ($r === null) {
 			return;
 		}
 
-		pg_assert_same(array('CA', 'CA', '34', '', '', ''), $r, "$which: by code or name");
+		pg_assert_same(array('CA', 'CA', '34', '', '', '', '東京都', '東京都', '', ''), $r, "$which: by code or name");
 	}
 
 	$start = (int) strpos($src, 'init_country: function(');

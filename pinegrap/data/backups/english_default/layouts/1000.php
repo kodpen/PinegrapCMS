@@ -106,6 +106,9 @@
                         <?php if ($item['price_info']): ?>
                             <div class="mb16 text-center"><?=$item['price_info']?></div>
                         <?php endif ?>
+                        <?php if ($item['preorder_label']): ?>
+                        <div class="preorder_label text-center" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                        <?php endif ?>
 
                         <?=$item['edit_end'] // Close the edit grid ?>
                         
@@ -119,7 +122,7 @@
 
             <?php if ($mode == 'browse'): ?>
 
-                <h5>Sorry, no products were found in this product proup.</h5>
+                <h5>Sorry, no products were found in this product group.</h5>
 
             <?php else: // Otherwise the mode is search ?>
 

@@ -46,6 +46,7 @@ function pg_email_campaign_claim_query($ids, $token)
             (id IN (" . implode(',', $ids) . "))
             AND (complete = '0')
             AND (claimed_at = 0)
+            AND (claim_token = '')
             AND (next_attempt_at <= UNIX_TIMESTAMP())";
 }
 
@@ -71,6 +72,31 @@ function pg_email_campaign_stale_claim_query($campaign_id = 0)
             AND (claimed_at > 0)
             AND (claimed_at < (UNIX_TIMESTAMP() - 900))" . (($campaign_id > 0) ? "
             AND (email_campaign_id = '" . $campaign_id . "')" : "");
+}
+
+/**
+ * Whether a run still holds a recipient it claimed, asked right before the
+ * message is sent; the claim then counts from now. A run whose messages took
+ * more than fifteen minutes together (a slow mail server, many e-mails a run)
+ * had its last recipients freed and taken by the next run, and both sent to
+ * them. False too once the campaign is no longer ready: a long run stops
+ * where the campaign was paused or cancelled.
+ *
+ * @param int    $id    email_recipients.id
+ * @param string $token the run's claim token
+ * @return bool
+ */
+function pg_email_campaign_claim_renew($id, $token)
+{
+    $held = "(id = '" . (int) $id . "')
+            AND (claim_token = '" . e((string) $token) . "')
+            AND (complete = '0')
+            AND EXISTS (SELECT 1 FROM email_campaigns WHERE (email_campaigns.id = email_recipients.email_campaign_id) AND (email_campaigns.status = 'ready'))";
+
+    db("UPDATE email_recipients SET claimed_at = UNIX_TIMESTAMP() WHERE " . $held);
+
+    // Read back: an UPDATE in the second of the claim changes no row.
+    return (int) db_value("SELECT COUNT(*) FROM email_recipients WHERE " . $held) === 1;
 }
 
 /**
@@ -175,17 +201,18 @@ function pg_email_campaign_left_lists($opted_out, $still_in)
  */
 function pg_email_campaign_list_counts_query($campaign_id, $email_address)
 {
-    $campaign_id = (int) $campaign_id;
-    $address = e((string) $email_address);
+    $campaign_ids = array_map('intval', array_values((array) $campaign_id));
+    $campaign = (count($campaign_ids) === 1) ? "= '" . $campaign_ids[0] . "'" : "IN ('" . implode("', '", $campaign_ids) . "')";
+    $address = pg_email_address_sql('contacts.email_address', $email_address);
     $groups = "FROM contact_groups_email_campaigns_xref
             INNER JOIN contact_groups ON contact_groups.id = contact_groups_email_campaigns_xref.contact_group_id";
-    $where = "(contact_groups_email_campaigns_xref.email_campaign_id = '" . $campaign_id . "')
+    $where = "(contact_groups_email_campaigns_xref.email_campaign_id " . $campaign . ")
                 AND (contact_groups_email_campaigns_xref.type = 'included')";
 
     return "SELECT
         (SELECT COUNT(*)
             " . $groups . "
-            INNER JOIN contacts ON contacts.email_address = '" . $address . "'
+            INNER JOIN contacts ON " . $address . "
             INNER JOIN opt_in ON (opt_in.contact_id = contacts.id) AND (opt_in.contact_group_id = contact_groups.id)
             WHERE
                 " . $where . "
@@ -194,7 +221,7 @@ function pg_email_campaign_list_counts_query($campaign_id, $email_address)
         (SELECT COUNT(*)
             " . $groups . "
             INNER JOIN contacts_contact_groups_xref ON contacts_contact_groups_xref.contact_group_id = contact_groups.id
-            INNER JOIN contacts ON (contacts.id = contacts_contact_groups_xref.contact_id) AND (contacts.email_address = '" . $address . "')
+            INNER JOIN contacts ON (contacts.id = contacts_contact_groups_xref.contact_id) AND (" . $address . ")
             LEFT JOIN opt_in ON (opt_in.contact_id = contacts.id) AND (opt_in.contact_group_id = contact_groups.id)
             WHERE
                 " . $where . "
@@ -252,7 +279,7 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
     $counts = db_item(
         "SELECT COUNT(*) AS contacts, COALESCE(SUM(opt_in = '1'), 0) AS opted_in
         FROM contacts
-        WHERE email_address = '" . e((string) $email_address) . "'");
+        WHERE " . pg_email_address_sql('email_address', (string) $email_address));
     $contacts = $counts ? (int) $counts['contacts'] : 0;
     $opted_in = $counts ? (int) $counts['opted_in'] : 0;
 
@@ -282,9 +309,11 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
     }
 
     // A recipient picked from the campaign's groups who unticked them on the
-    // e-mail preferences screen after the campaign was scheduled.
+    // e-mail preferences screen after the campaign was scheduled. One made
+    // for the people who got another campaign has that one's groups too.
     if ($rule === 'contact') {
-        $lists = db_item(pg_email_campaign_list_counts_query($campaign_id, $email_address));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
+        $lists = db_item(pg_email_campaign_list_counts_query(pg_email_campaign_got_list_ids($campaign_id, $action, $action_item_id), $email_address));
 
         if ($lists && pg_email_campaign_left_lists($lists['opted_out'], $lists['still_in'])) {
             return true;
@@ -292,6 +321,28 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
     }
 
     return false;
+}
+
+/**
+ * Whether an automatic campaign that asks the customer to come back (a review
+ * request, an abandoned cart reminder, store credit about to end) is for an
+ * address whose accounts are all disabled, so it is dropped rather than sent:
+ * the campaign may have been made before the account was disabled, and none
+ * of the review form, the account's cart and its credit opens for it. News of an order still goes. An address
+ * without an account is not refused (pg_comment_address_disabled()).
+ *
+ * @param string|null $action        the campaign's action
+ * @param string      $email_address
+ * @param callable    $accounts      as pg_comment_mail_accounts()
+ * @return bool
+ */
+function pg_email_campaign_account_disabled($action, $email_address, $accounts = 'pg_comment_mail_accounts')
+{
+    if (!in_array((string) $action, array('order_abandoned', 'order_review_request', 'credit_expiring'), true)) {
+        return false;
+    }
+
+    return pg_comment_address_disabled($email_address, call_user_func($accounts, array(), array((string) $email_address)));
 }
 
 /**

@@ -62,7 +62,7 @@ function test_ws_voice_assistants_are_wired()
 	pg_assert_contains('$request_text = ws_ai_heard_text($asker, $message, 4000);', $read('includes/workspace/mcp_ask.php'), 'the MCP ask');
 
 	$claude = $read('includes/workspace/api_claude.php');
-	pg_assert_contains("'transcript'          => (\$message && (\$body === (string) \$message['body'])) ? ws_api_voice_transcript(\$message) : '',", $claude, 'the request Claude claims');
+	pg_assert_contains("'transcript'          => (\$message && (\$body === (string) \$message['body'])) ? ws_api_requests_transcript(\$message, \$read) : '',", $claude, 'the request Claude claims');
 	pg_assert_contains("'transcript'  => \$transcript(\$row),", $claude, 'the channel context messages');
 	pg_assert_contains("'transcript' => 'string?'", $claude, 'declared in the schema');
 

@@ -30,6 +30,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 // The highest limit taken, in minor units.
 define('ERP_REMAINDER_LIMIT_MAX', 4294967295);
 
@@ -57,22 +59,6 @@ function erp_remainder_limit()
 }
 
 /**
- * How many decimals a currency is written with: none for a currency without
- * a minor unit, three for the dinars and the rial, two for any other. Pure.
- *
- * @param string $code
- * @return int
- */
-function erp_remainder_decimals($code)
-{
-    if (in_array(pg_order_currency_code($code), array('BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND'), true)) {
-        return 3;
-    }
-
-    return pg_currency_decimals($code);
-}
-
-/**
  * The limit as its box holds it: the currency's own decimals and the
  * reader's separators, no symbol. Pure.
  *
@@ -83,7 +69,7 @@ function erp_remainder_decimals($code)
  */
 function erp_remainder_limit_text($minor, $code, $separators)
 {
-    return number_format(max(0, (int) $minor) / 100, erp_remainder_decimals($code), $separators['decimal'], $separators['thousands']);
+    return number_format(max(0, (int) $minor) / 100, pg_currency_written_decimals($code), $separators['decimal'], $separators['thousands']);
 }
 
 /**
@@ -128,7 +114,7 @@ function erp_remainder_limit_read($text, $code, $separators)
 
     $fraction = rtrim($parts[2] ?? '', '0');
 
-    if (strlen($fraction) > min(2, erp_remainder_decimals($code))) {
+    if (strlen($fraction) > min(2, pg_currency_written_decimals($code))) {
         return null;
     }
 
@@ -149,7 +135,7 @@ function erp_remainder_limit_refusal($text)
         return '';
     }
 
-    return (erp_remainder_decimals(erp_base_currency()) === 0)
+    return (pg_currency_written_decimals(erp_base_currency()) === 0)
         ? lang(array('string' => 'Enter the largest remainder as a whole amount in {var:1}, or 0.', 'vars' => erp_base_currency()))
         : lang(array('string' => 'Enter the largest remainder as an amount in {var:1} with at most two decimals, or 0.', 'vars' => erp_base_currency()));
 }
@@ -194,7 +180,7 @@ function erp_remainder_limit_save($text)
  * was booked at, which is what the limit is compared with. Pure but for the
  * base currency.
  *
- * @param array $invoice  currency, exchange_rate
+ * @param array $invoice  currency, exchange_rate, grand_total_base
  * @param int   $open     minor units of the invoice's currency
  * @return int|null  null for a foreign invoice without a rate
  */
@@ -206,7 +192,7 @@ function erp_remainder_worth($invoice, $open)
 
     $rate = (float) ($invoice['exchange_rate'] ?? 0);
 
-    return ($rate > 0) ? erp_to_base((int) $open, $rate) : null;
+    return ($rate > 0) ? erp_home_value((int) $open, $rate, array((int) ($invoice['grand_total_base'] ?? 0))) : null;
 }
 
 /**
@@ -256,8 +242,10 @@ function erp_remainder_refusal($invoice, $open, $limit)
  */
 function erp_remainder_base($booked, $allocations, $rate)
 {
+    $step = erp_home_step(array((int) $booked));
+
     foreach ((array) $allocations as $amount) {
-        $booked -= erp_to_base((int) $amount, (float) $rate);
+        $booked -= erp_to_step((int) $amount, (float) $rate, $step);
     }
 
     return max(0, (int) $booked);
@@ -366,7 +354,7 @@ function erp_remainder_close($invoice_id, $created_by = 0, $seen = null)
             WHERE parent_invoice_id = '" . $invoice_id . "' AND doc_type = 'return' AND status <> 'cancelled'");
         $amount_base = erp_remainder_base(
             (int) $invoice['grand_total_base'] - $returned_base,
-            array_column((array) db_items("SELECT amount FROM erp_settlements WHERE invoice_id = '" . $invoice_id . "'"), 'amount'),
+            array_column((array) db_items("SELECT s.amount FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s"), 'amount'),
             (float) $invoice['exchange_rate']
         );
     }
@@ -442,10 +430,10 @@ function erp_remainder_take_back($settlement_id, $created_by = 0)
     };
 
     $entry = db_item("SELECT t.*, s.invoice_id, i.full_number, i.currency AS invoice_currency
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_by_id_sql(array($settlement_id)) . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
         INNER JOIN erp_invoices i ON i.id = s.invoice_id
-        WHERE s.id = '" . $settlement_id . "' AND t.doc_type = 'remainder' LIMIT 1");
+        WHERE t.doc_type = 'remainder' LIMIT 1");
 
     if (!is_array($entry)) {
         return $fail(lang('The allocation could not be found.'));
@@ -473,7 +461,7 @@ function erp_remainder_take_back($settlement_id, $created_by = 0)
         return $fail(lang('The allocation could not be found.'));
     }
 
-    if (!erp_unsettle($settlement_id) || !erp_settlement_after_reopen($invoice_id, (string) $entry['invoice_currency'], (int) $created_by, date('Y-m-d'))) {
+    if (!erp_unsettle($settlement_id, (int) $created_by) || !erp_settlement_after_reopen($invoice_id, (string) $entry['invoice_currency'], (int) $created_by, date('Y-m-d'))) {
         return $undo();
     }
 
@@ -515,9 +503,9 @@ function erp_remainder_take_back($settlement_id, $created_by = 0)
  */
 function erp_remainder_standing($invoice_id)
 {
-    $row = db_item("SELECT s.id AS settlement_id, s.amount, s.doc_date FROM erp_settlements s
+    $row = db_item("SELECT s.id AS settlement_id, s.amount, s.doc_date FROM " . pg_erp_settlements_sql("e.invoice_id = '" . (int) $invoice_id . "'") . " s
         INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
-        WHERE s.invoice_id = '" . (int) $invoice_id . "' AND t.doc_type = 'remainder' LIMIT 1");
+        WHERE t.doc_type = 'remainder' LIMIT 1");
 
     return is_array($row) ? $row : null;
 }
@@ -587,9 +575,8 @@ function erp_remainder_after_return($invoice_id, $created_by = 0)
 function erp_remainder_late_fee_sql($ids)
 {
     return "SELECT s.invoice_id, IF(t.doc_type = 'remainder', '1000-01-01', s.doc_date) AS doc_date, s.amount
-        FROM erp_settlements s
-        LEFT JOIN erp_account_transactions t ON t.id = s.account_txn_id
-        WHERE s.invoice_id IN (" . $ids . ")";
+        FROM " . pg_erp_settlement_days_sql('e.invoice_id IN (' . $ids . ')') . " s
+        LEFT JOIN erp_account_transactions t ON t.id = s.account_txn_id";
 }
 
 /**

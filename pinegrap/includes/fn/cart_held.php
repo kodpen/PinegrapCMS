@@ -70,14 +70,14 @@ function pg_cart_held_lines($order_id)
     $rows = db_items(
         "SELECT order_items.id, order_items.product_name, order_items.quantity, order_items.price, order_items.ship_to_id,
             order_items.added_by_offer, order_items.offer_id, order_items.offer_action_id,
-            products.short_description, products.image_name, products.address_name, products.enabled,
+            products.id AS product_id, products.short_description, products.image_name, products.address_name, products.enabled,
             products.selection_type, products.form, products.gift_card
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . (int) $order_id . "')" . pg_order_item_active_sql() . "
         ORDER BY order_items.ship_to_id, order_items.id");
 
-    return pg_cart_held_lines_read((array) $rows, pg_sw_catalog_detail_page_name(), PATH);
+    return pg_cart_held_lines_read(pg_shop_rows_pictures($rows, 'product_id'), pg_sw_catalog_detail_page_name(), PATH);
 }
 
 /**
@@ -108,7 +108,7 @@ function pg_cart_held_lines_read(array $rows, $detail_page, $path)
             'name'            => ($title !== '') ? $title : (string) $row['product_name'],
             'quantity'        => (int) $row['quantity'],
             'price'           => (int) $row['price'],
-            'image'           => ((string) $row['image_name'] !== '') ? ($path . encode_url_path((string) $row['image_name'])) : '',
+            'image'           => pg_product_picture_url($row['image_name'], $path),
             'url'             => pg_sw_order_item_url($row['address_name'], !empty($row['enabled']), $detail_page, $path),
             'recipient'       => $recipients[$ship_to_id] ?? 0,
             'donation'        => $donation,
@@ -207,6 +207,7 @@ function pg_cart_held_remove($order_id, array $line)
 
     db_q("DELETE FROM order_items WHERE id = ? AND order_id = ?", array($line['id'], $order_id));
     db_q("DELETE FROM order_item_gift_cards WHERE order_item_id = ?", array($line['id']));
+    pg_tax_parts_lines_left($line['id']);
     pg_pfu_remove_line_files($line['id']);
     db_q("DELETE FROM form_data WHERE order_item_id = ? AND order_id = ?", array($line['id'], $order_id));
 }

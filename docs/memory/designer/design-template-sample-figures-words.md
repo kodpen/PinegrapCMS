@@ -25,7 +25,7 @@ description: Booking prices per base currency in every design template, words th
 
 ## Which services does each of these offer?
 
-- Coworking: The Boardroom and The Huddle Room by the hour, the Day desk at the day pass's price. "Meeting room" at $25 matched no room card.
+- Coworking: The Boardroom and The Huddle Room by the hour. The day pass is a product (`CW-DAYPASS`), no service: the sample services belong to one staff member, so a day booked would close the rooms. "Meeting room" at $25 matched no room card.
 - Clinic: Family Medicine, Paediatrics and Cardiology with the length and price of the services page.
 
 ## Which words are shared and read wrong?

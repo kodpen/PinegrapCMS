@@ -137,7 +137,7 @@ function pg_order_auto_receipt_defer($order_id, $back = null)
 
                 // A host can disable it, and PHP 8 then has no such function.
                 if (function_exists('ignore_user_abort')) {
-                    @ignore_user_abort(true);
+                    pg_ignore_user_abort(true);
                 }
 
                 foreach ($orders as $order) {

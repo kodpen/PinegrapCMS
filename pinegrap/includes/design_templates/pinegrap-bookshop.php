@@ -400,7 +400,7 @@ $hours = function ($class = 'row small mb-0') use ($el) {
 };
 
 // The footer, on a dark band: the opening hours, the links, how to reach
-// the shop; under them the payment marks and the copyright.
+// the shop; under them the copyright, centred.
 // The guest parcel lookup (track_shipment.php in the software folder):
 // the order number and the billing e-mail show an order's parcels without
 // signing in.
@@ -461,14 +461,9 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $hours, $c
                     )),
                 )),
             )),
-            $el('div', 'd-flex flex-column flex-md-row justify-content-between align-items-center gap-3 border-top mt-4 pt-4', lang('Footer Bottom'), array(
+            // No payment marks: the text is written once, the shop's methods change.
+            $el('div', 'border-top mt-4 pt-4 text-center', lang('Footer Bottom'), array(
                 $para('© {{year}} {{site_name}}', 'small text-body-secondary mb-0'),
-                $el('p', 'd-flex align-items-center gap-3 fs-4 text-body-secondary mb-0', lang('Payment Methods'), array(
-                    $span(lang('We accept cards, PayPal and bank transfer.'), 'visually-hidden', lang('Text')),
-                    $icon('bi-credit-card-2-front'),
-                    $icon('bi-paypal'),
-                    $icon('bi-bank'),
-                )),
             )),
         )),
     ), array('_attrs' => array($attr('data-bs-theme', 'dark'))));
@@ -604,6 +599,7 @@ $price = function ($class) use ($el, $span, $bind) {
             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
             $span(lang('$24.00'), '', lang('Price'), $bind('__reference_price')),
         )),
+        pg_sw_stock_note(),
     ));
 };
 
@@ -913,7 +909,7 @@ $messages = function ($class = '') {
 // visitor. $w: the words (title, empty, heading, label, sign_in, submit,
 // watch_box, follow, unfollow, close, reopen), reply (each comment can be
 // answered and shared), watch (the boxes to follow the thread).
-$comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
+$comment_thread = function ($w) use ($el, $heading, $para, $link, $image, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
     $actions = array();
     if ($w['reply']) {
         $actions[] = $link(lang('Reply'), '#', 'link-primary', array(), array('_bindings' => array('action' => 'comment_reply')));
@@ -945,6 +941,10 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
                 $el('p', 'mb-0 pg-hide-if-empty', lang('Quoted text'), array(), array('text' => lang('Quoted text'), '_bindings' => array('text' => '__comment_quote'))),
             ), $show_when('comment_has_quote')),
             $el('div', 'mt-2', lang('Message'), array(), array('text' => lang('Comment text'), '_bindings' => array('text' => '__comment_message_html'))),
+            $el('div', 'mt-3', lang('Photo'), array(
+                $image('', lang('Photo'), 'img-thumbnail', array('loading' => 'lazy', 'maxWidth' => '160px', 'maxHeight' => '160px',
+                    '_bindings' => array('src' => '__comment_file_url'))),
+            ), $show_when('comment_has_image')),
             $el('p', 'small mt-3 mb-0', lang('Attachment'), array(
                 $link('file.pdf', '#', 'me-2', array(), array('target' => '_blank', 'rel' => 'noopener', '_bindings' => array('href' => '__comment_file_url', 'text' => '__comment_file_name'))),
                 $span('12 KB', 'text-body-secondary', lang('Value'), $bind('__comment_file_size')),
@@ -2518,6 +2518,7 @@ $widgets = array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The newsletter's own form, on its page: the address and the consent.
@@ -3049,6 +3050,10 @@ $widgets = array(
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
                                 )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
+                                )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, I would like two seats for the reading night on Thursday.')), $bind('message'))),
                             )),
@@ -3187,6 +3192,11 @@ $widgets = array(
             $mail_account_greeting(),
             $mail_para(lang('Your account is ready.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#6b6a5e;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#6b6a5e;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
             $mail_para(lang('Happy reading!'), 'small text-body-secondary mb-0', 'font-size:13px;color:#6b6a5e;margin:0'),
         )),
     ),
@@ -3452,6 +3462,7 @@ $widgets = array(
                                 $span(lang('Hardback Novel'), 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #e7e2d6')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span(lang('$24.00'), '', lang('Amount'), $bind('__item_total')),
@@ -3519,9 +3530,9 @@ $product = function ($sku, $image, $title, $description, $usd, $try, $flags = ar
 // the entity the setting may hold (&#8378;): the e-mail is plain text.
 $card_symbol = html_entity_decode(defined('BASE_CURRENCY_SYMBOL') ? (string)BASE_CURRENCY_SYMBOL : '$', ENT_QUOTES, 'UTF-8');
 $card_email = array(
-    'subject' => sprintf(lang('Your %s gift card for the bookshop'), $card_symbol . '^^amount^^'),
+    'subject' => sprintf(lang('Your %s gift card for the bookshop'), pg_money_placed('^^amount^^', $card_symbol)),
     'body'    => implode("\n\n", array(
-        sprintf(lang('Someone thought of you: a %s gift card for the bookshop.'), $card_symbol . '^^amount^^'),
+        sprintf(lang('Someone thought of you: a %s gift card for the bookshop.'), pg_money_placed('^^amount^^', $card_symbol)),
         lang('From') . ': ^^from_name^^' . "\n" . lang('Message') . ': ^^message^^',
         lang('Your code') . ': ^^code^^',
         lang('Enter the code at the checkout of our online shop, or show it at the counter.'),
@@ -3699,7 +3710,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.7.2',
+    'version'     => '1.7.7',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',

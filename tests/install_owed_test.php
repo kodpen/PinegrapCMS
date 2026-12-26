@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 function install_owed_test_source($path)
 {
@@ -124,7 +125,7 @@ function test_install_owed_restore_takes_the_fixed_id()
 {
 	$source = install_owed_test_source('includes/fn/backup_restore.php');
 
-	pg_assert_contains("function pg_restore_begin(\$folder, \$database, \$host, \$id = '')", $source, 'the restore can begin with the id the installation fixed');
+	pg_assert_contains("function pg_restore_begin(\$folder, \$database, \$host, \$id = '', \$fresh = false)", $source, 'the restore can begin with the id the installation fixed');
 	pg_assert_contains("(preg_match('/^[a-f0-9]{16}$/', \$id) === 1)) ? \$id : bin2hex(random_bytes(8))", $source, 'only a well-formed id is taken');
 }
 
@@ -317,8 +318,8 @@ function test_install_owed_cut_last_request_keeps_the_key()
 	pg_assert_true(($unset_at > $clear_at) && (strpos(substr($source, $clear_at, $unset_at - $clear_at), 'if ($install_note_waits == false) {') !== false), 'and the session keeps the id that opens the lock');
 
 	$owed = install_owed_test_source('includes/fn/install_owed.php');
-	pg_assert_contains("if (!pg_install_owed_outstanding(\$state['owed'], is_file(pg_install_owed_design_note_path()), time())) {", $owed, 'the other doors do not drop a state whose note waits');
-	pg_assert_contains("if (!\$answer['busy'] && !\$answer['gone'] && !pg_install_owed_outstanding(\$state['owed'], is_file(pg_install_owed_design_note_path()), time())) {", $owed, 'and drop it only when nothing is owed');
+	pg_assert_contains("if (!pg_install_owed_outstanding(\$state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {", $owed, 'the other doors do not drop a state whose note waits');
+	pg_assert_contains("if (!\$answer['busy'] && !\$answer['gone'] && !pg_install_owed_outstanding(\$state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {", $owed, 'and drop it only when nothing is owed');
 }
 
 // The template's own request puts it in place: that pays the debt.
@@ -410,4 +411,45 @@ function test_install_owed_the_old_address_of_a_moved_backup()
 	$starter = pg_install_owed_new('en', array(), 1, false, null, 1000);
 	$starter['moved'] = null;
 	pg_assert_false(in_array('old_address', pg_install_owed_pending($starter), true), 'a new site was nowhere before');
+}
+
+// A door that loads this file alone reaches every step: what the installer's other
+// files write is loaded by the step itself. One child run a step, so none loads for the
+// next. What functions.php defines is stubbed or missing there, so only a function of
+// includes/fn/install_*.php counts.
+function test_install_owed_steps_run_with_only_their_own_file_loaded()
+{
+	$script = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function install_column_exists($table, $column) { return false; }
+function pg_booking_settings_start() {}
+function db($sql) { return ''; }
+require $pg_dir . '/includes/fn/install_owed.php';
+$own = '';
+foreach (glob($pg_dir . '/includes/fn/install_*.php') as $file) {
+    $own .= file_get_contents($file);
+}
+$owed = pg_install_owed_new('en', array('title' => 'A', 'organization_name' => 'A'), 1, true, null);
+$owed['answers'] = array('purpose' => 'shop', 'design_later' => true);
+$missing = '';
+try {
+    pg_install_owed_step($step, $owed);
+} catch (Error $error) {
+    if (preg_match('/undefined function (\w+)\(/', $error->getMessage(), $name) && (strpos($own, 'function ' . $name[1] . '(') !== false)) {
+        $missing = $name[1];
+    }
+}
+echo json_encode(array('missing' => $missing));
+PHP;
+
+	foreach (array('search_closed', 'secure_settings', 'new_site_mark', 'shipping_mail', 'site_purpose', 'design_later') as $step) {
+		$result = pg_test_php_run('$step = ' . var_export($step, true) . ";\n" . $script);
+
+		if ($result === null) {
+			return;
+		}
+
+		pg_assert_same(array('missing' => ''), $result, $step . ' finds the functions it calls');
+	}
 }

@@ -11,7 +11,7 @@ description: Take back and Ask again on a poll (poll_again.php): the asker (a pe
 ## What does taking back do?
 - `ws_poll_withdraw()`: an open poll only (`ws_poll_open_now()`: not closed, not taken back, not past `closes_at`), not in an earlier version. Sets `withdrawn_at` and `withdrawn_by` (the person, an application's owner).
 - One past `closes_at` not yet closed owes its result: refused ("The poll is closed."), in the write's SQL too. Before #14401 it was taken back with no result.
-- The poll stays in the channel; the box draws it greyed (`poll-box.md`). `ws_poll_vote_state()` refuses a vote ("The poll was taken back.", field `withdrawn_at`) before it looks at the closing time, so a vote past `closes_at` does not close it. `ws_guest_vote()` refuses too.
+- The poll stays in the channel; the box draws it greyed (`poll-box.md`). `ws_poll_vote_state()` refuses a vote (`ws_poll_withdrawn_text()`, field `withdrawn_at`) before it looks at the closing time, so a vote past `closes_at` does not close it. `ws_guest_vote()` refuses too.
 - `ws_poll_close()` returns without a result and `ws_polls_autoclose()` skips it: a taken-back poll never writes a decision or a tie line. Votes already cast stay stored and are never counted into a result.
 - The change (`ws_poll_edit_check()`) refuses it.
 

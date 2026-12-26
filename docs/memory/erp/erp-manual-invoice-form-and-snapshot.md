@@ -16,7 +16,8 @@ description: Manual invoice form mechanics (lines[n][field] arrays, template row
 ## What is the account snapshot on an invoice (4.51)?
 - Columns `erp_invoices.account_title / account_tax_number / account_tax_office / account_address / account_city / account_country_code / account_email`, plus `account_district` and `account_postcode` (4.64) and `account_state` (4.71), copied from the account card by `erp_invoice_snapshot_account()` (`accounts.php`) at issue (also copied on draft save, re-copied at issue).
 - The order bridge and the return (`erp_invoice_return()`, #19194) call the same helper; it runs inside the caller's transaction. The newer columns are written only where they exist.
-- `document.php`, `edit_erp_invoice.php` and `erp_invoices.php` read the copy FIRST and fall back to the live card when `account_title` is empty (backward compatibility; the migration backfills older issued invoices).
+- `document.php`, `edit_erp_invoice.php` and `erp_invoices.php` read the copy FIRST and fall back to the live card when `account_title` is empty.
+- A draft's preview and PDF read the live card (`erp_invoice_reads_live_account()`, `document.php`, #20537): issuing copies the card anew, and the copy of the last save showed an address the issued invoice would not. A draft whose account is gone prints its copy; the invoice list still names a draft by it.
 - District and postcode have their own columns since 4.64: templates print them on their own lines and the e-document providers ask for them as separate fields. Before, they were folded into the address line (`address, postcode district`) and read live from the card; the 4.64 backfill cut that tail off where it still matched the card.
 - Join aliases are now `live_*`: writing `a.title AS account_title` shadows the column; do not do it in new queries.
 
@@ -24,6 +25,6 @@ description: Manual invoice form mechanics (lines[n][field] arrays, template row
 - Template unchanged, placeholders only: line `unit` (UN/ECE unit code, default `C62`); header `is_purchase`, `supplier_invoice_no`, `supplier_invoice_date` (on a purchase invoice the supplier's number; our own number still comes from the `purchase_invoice` series).
 
 ## Why does the line table have a minimum width?
-- `[data-erp-lines-table]` in `includes/erp/invoice_form.php` (invoice, quote and purchase order editors) carries `min-width:60rem`: its columns are percentages, and on a 375 px phone they shrank to 33-40 px boxes (product, unit price, VAT, unit select unreadable). Now the table scrolls sideways at a readable width (#4529, from #4434). The waybill editor's line table (`includes/erp/waybill_form.php`) carries `min-width:55rem`, the sum of its column widths: without it Quantity (`8rem`) and Unit (`11rem`) shrank to 50 and 40 px beside the product and description minimums (#4696).
+- `[data-erp-lines-table]` in `includes/erp/invoice_form.php` (invoice, quote and purchase order editors) carries `min-width:60rem`: its columns are percentages, and on a 375 px phone they shrank to 33-40 px boxes (product, unit price, VAT, unit select unreadable). Now the table scrolls sideways at a readable width (#4529, from #4434). The waybill editor's line table (`includes/erp/waybill_form.php`) carries `min-width:55rem`, the sum of its column widths (#4696).
 
 Related: docs/memory/erp/erp-manual-invoice-draft-issue.md

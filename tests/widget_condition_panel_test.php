@@ -345,3 +345,33 @@ JS;
 	pg_assert_same(array('op' => 'lt', 'value' => '3'), $a['kept']['_bindParams']['show_if_2']);
 	pg_assert_same(array(), pg_sw_cond_specs($a['kept']) === false ? array('invalid') : array(), 'the server reads what the panel writes');
 }
+
+// Outside a widget the chip names a value picked from the panel's list as
+// the list does; a value the list no longer holds, and one typed by hand,
+// print as they are stored.
+function test_widget_condition_panel_chip_names_a_picked_value()
+{
+	$script = <<<'JS'
+KIND = ''; INSIDE = 0;
+var SD_PAGE_FACTS = [['__visit_signed_in', 'Visitor is signed in']];
+function _sdAudienceOptions() {
+    return [{ token: '__audience_device', label: 'Audience: device', choices: [{ label: 'Phone', value: 'phone' }, { label: 'Tablet', value: 'tablet' }] },
+        { token: '__audience_country', label: 'Audience: country' }];
+}
+function _sdPageRecordOptions() { return []; }
+var n = { type: 'content', props: {} }, answer = {};
+_sdCondWrite(n, '__audience_device', 'eq', 'phone', 0);
+_sdCondWrite(n, '__audience_country', 'eq', 'TR', 1);
+answer.picked = _sdCondSentence(n);
+_sdCondWrite(n, '__audience_device', 'eq', 'watch', 0);
+_sdCondWrite(n, '__visit_signed_in', 'not_empty', '', 1);
+answer.gone = _sdCondSentence(n);
+console.log(JSON.stringify(answer));
+JS;
+	$a = _widget_cond_panel_run_js($script);
+	if ($a === null) {
+		return;
+	}
+	pg_assert_same('Only when: Audience: device is equal to Phone and Audience: country is equal to TR', $a['picked']);
+	pg_assert_same('Only when: Audience: device is equal to watch and Visitor is signed in is not empty', $a['gone']);
+}

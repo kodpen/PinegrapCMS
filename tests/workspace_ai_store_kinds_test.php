@@ -26,6 +26,7 @@ if (!defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai_site.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The two kinds as ws_ai_store_kinds() makes them, without the tables'
@@ -92,7 +93,7 @@ function test_ws_ai_store_return_refusal_moves()
 // the payment service (a recorded refund may give back nothing more).
 function test_ws_ai_store_return_refusal_refund()
 {
-	$moves = pg_return_staff_actions('received');
+	$moves = array_merge(pg_return_staff_actions('received'), array('refunded'));
 
 	pg_assert_same('', ws_ai_store_return_refusal('received', array('status' => 'refunded', 'amount' => 2500, 'method' => 'driver'), $moves), 'a received return refunded through the payment service');
 	pg_assert_same('', ws_ai_store_return_refusal('received', array('status' => 'refunded', 'amount' => 0, 'method' => 'manual', 'reference' => 'Bank 12'), $moves), 'a recorded refund of 0');

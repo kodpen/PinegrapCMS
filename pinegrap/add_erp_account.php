@@ -73,7 +73,7 @@ if (!$_POST) {
                 ? db_item("SELECT * FROM orders WHERE id = '" . $from_order . "' AND contact_id = '" . $from_contact . "' LIMIT 1")
                 : null;
 
-            // Without the contacts right the form names the contact and no
+            // A contact the viewer may not open is named on the form and no
             // more; the order's own billing block still fills it for who may
             // open the order. The save takes the rest from the contact.
             if (erp_contact_search_scope($user, $from_contact) === 'all') {
@@ -199,7 +199,7 @@ if (!$_POST) {
 
     // A foreign-currency opening figure is booked at the recorded rate of
     // its date; without one the account cannot be opened in that currency.
-    $opening = erp_kurus($opening_amount);
+    $opening = erp_kurus($opening_amount, $currency);
     $opening_date_sql = ($opening_date !== '') ? prepare_form_data_for_input($opening_date, 'date') : date('Y-m-d');
     $opening_rate = array('rate' => 1.0, 'rate_date' => $opening_date_sql, 'source' => 'base');
 
@@ -207,6 +207,10 @@ if (!$_POST) {
     // ledger row; checked again below at the opening rate.
     if (($opening !== 0) && !$liveform->check_field_error('opening_amount') && (($refusal = erp_account_opening_refusal($opening)) !== '')) {
         $liveform->mark_error('opening_amount', $refusal);
+    }
+
+    if (!$liveform->check_field_error('opening_amount') && (($refusal = pg_money_fraction_refusal(lang('Opening Balance'), $opening, $currency, null, $opening_amount)) !== '')) {
+        $liveform->mark_error('opening_amount', h($refusal));
     }
 
     // The opening entry is refused in a locked period. Asked before the card

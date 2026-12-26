@@ -177,6 +177,7 @@ function erp_api_purchase_order_line_present($line, $position, $progress, $sku, 
         'withholding_code' => (string) ($line['withholding_code'] ?? ''),
         'withholding_amount' => api_money($line['withholding_amount'] ?? 0),
         'line_total' => api_money($line['line_total'] ?? 0),
+        'on_behalf' => erp_on_behalf_marked($line),
         'received_quantity' => (float) ($progress['received'] ?? 0),
         'drafted_quantity' => (float) ($progress['drafted'] ?? 0),
         'outstanding_quantity' => (float) ($progress['open'] ?? 0),
@@ -300,6 +301,7 @@ function erp_api_purchase_order_schema()
             'withholding_code' => 'string',
             'withholding_amount' => 'integer',
             'line_total' => 'integer',
+            'on_behalf' => 'boolean',
             'received_quantity' => 'number',
             'drafted_quantity' => 'number',
             'outstanding_quantity' => 'number',
@@ -401,6 +403,8 @@ function erp_api_purchase_orders_document($params)
         api_fail(503, 'service_unavailable', lang('The PDF library is not installed.'));
     }
 
+    erp_pdf_letters_api_warn('purchase_order', (int) $order['id'], (string) $order['full_number']);
+
     api_ok(erp_api_document_present(erp_purchase_order_file_name($order) . '.pdf', 'application/pdf', $pdf));
 }
 
@@ -498,7 +502,10 @@ function erp_api_purchase_order_in($params, $order)
 
     // A line sent back with its key stays the line it was, so the drafts made
     // from the order keep counting against it. A new order gives the keys.
-    $lines = $sent('lines') ? erp_api_lines_in($params['lines'], $account_id, empty($order) ? '' : 'key') : erp_purchase_order_lines($order);
+    $lines = $sent('lines') ? erp_api_lines_in($params['lines'], $account_id, empty($order) ? '' : 'key', 'purchase') : erp_purchase_order_lines($order);
+
+    // Filled here as the save fills it, so a dry run comes to the same total.
+    $lines = erp_on_behalf_fill_lines($lines, empty($order) ? array() : erp_purchase_order_lines($order));
 
     if ($sent('lines') && !empty($order) && (($unknown = erp_api_purchase_order_unknown_key($lines, erp_purchase_order_lines($order))) >= 0)) {
         $field = 'lines[' . $unknown . '].key';
@@ -680,6 +687,8 @@ function erp_api_purchase_orders_email($params)
     if (erp_reconciliation_sender() === '') {
         api_fail_validation(lang('The store has no e-mail address to send from. Set one under Settings.'));
     }
+
+    erp_pdf_letters_api_warn('purchase_order', (int) $order['id'], (string) $order['full_number']);
 
     api_dry_run_stop('sent', 'erp_purchase_order_email', array('purchase_order_id' => (int) $order['id'], 'to' => $addresses['addresses']));
 

@@ -59,7 +59,9 @@ if ($order_id > 0) {
     }
 
     $document = (string) $kept[$type]['html'];
-    $note = pg_legal_document_acceptance_note($kept[$type]);
+    $note = (defined('USER_MANAGE_ECOMMERCE') && (USER_MANAGE_ECOMMERCE === true))
+        ? pg_legal_document_acceptance_proof($kept[$type])
+        : pg_legal_document_acceptance_note($kept[$type]);
 
 } else {
     // The KVKK notice is a page of the site; only a kept copy is shown here.

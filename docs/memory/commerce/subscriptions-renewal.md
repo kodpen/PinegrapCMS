@@ -6,10 +6,10 @@ module: subscription_renewal
 
 ## Where does it run?
 - `recurring_payment_job.php` calls `pg_subscription_renewals_run(time())` first, before the legacy PayPal Payments Pro branch (its `exit()` cannot hold renewals up). Module `includes/fn/subscription_renewal.php`.
-- Due: `status` active or past_due and `next_charge_at` above 0 and its day come (`subscriber-card-expires-hunt.md`), oldest first, batches of 25, at most 200 a run; the job runs daily. `next_charge_at` 0 = held, never due.
+- Due: `status` active or past_due and `next_charge_at` above 0 and its day come (`subscriber-card-expires-hunt.md`), oldest first, batches of 25, at most 200 a run; the job runs daily, and again in a minute while due rows are left (`pg_cron_due_again()`); before, the 201st was charged a day late. `next_charge_at` 0 = held, never due.
 
 ## How is a double charge kept out?
-- `pg_subscription_renewal_run_row()`: `GET_LOCK('pg_subscription_renewal_<id>', 0)`, the row read again and charged only while due; the update is conditional on the status and `next_charge_at` read. The row moves before the order is written, so a run dying there leaves it not due. A run cut short before the update keeps the date: Stripe's key repeats the attempt.
+- `pg_subscription_renewal_run_row()`: `GET_LOCK('pg_subscription_renewal_<id>', 0)`, the row read again and charged only while due; the update is conditional on the status and `next_charge_at` read. The row moves before the order is written, so a run dying there leaves it not due. A run cut short before keeps the date: Stripe's key repeats the attempt.
 
 ## What does each answer do?
 - `pg_subscription_renewal_outcome()`: paid, pending, confirm (redirect with a link), unclear, failed, unsent; `pg_subscription_renewal_plan()` (pure): columns and event.
@@ -22,10 +22,9 @@ module: subscription_renewal
 - Never sent, or the first order gone: the row waits; a charge that may have gone out is asked about first (`subscriptions-renewal-not-sent.md`).
 
 ## What is the renewal order?
-- `pg_subscription_renewal_order_write()`: an `incomplete` online order with the first order's customer, billing and currency and the account's current e-mail; the recipient, method and answers: `subscriptions-delivery-address.md`, `monthly-box-year-hunt.md`.
+- `pg_subscription_renewal_order_write()`: an `incomplete` online order with the first order's customer, billing and currency and the account's current e-mail. It goes to the address chosen for it, else the first order's: `subscriptions-delivery-address.md` (method, answers), `monthly-box-year-hunt.md`.
 - One line with its payment schedule, its tax making up the amount (`subscriptions-renewal-tax-rate.md`); then `pg_order_complete()` with the checkout page's receipt and `pg_erp_auto_invoice()`.
 - All else as for any order; no shipping cost or discount; commission: `subscriptions-affiliate-commission.md`. Marked only through `subscription_events.order_id`.
-- `charge_renewal` gets the first order as `order` (iyzico's buyer and address).
 
 ## Which mails?
 - Renewed, failed (incl. the confirmation link) and cancelled, once per event: `subscriptions-mails.md`.
@@ -34,4 +33,4 @@ module: subscription_renewal
 - `tests/subscriptions_renewal_test.php` (pure rules; stand-in io: lock, one charge), `tests/subscription_series_dst_test.php`.
 - `tests/payment_stripe_webhook_test.php`: Stripe's paid report.
 
-Related: commerce/subscriptions-held-renewal.md, commerce/subscriptions.md, commerce/subscriptions-stripe.md, commerce/subscriptions-decisions.md
+Related: commerce/subscriptions-held-renewal.md, commerce/subscriptions.md, commerce/subscriptions-stripe.md

@@ -119,7 +119,7 @@ function test_short_link_closed_destination_is_answered_after_the_destinations_c
 	$file = short_link_closed_destination_test_source('get_file.php');
 	$open = strpos($file, 'pg_short_link_answer_open();');
 
-	foreach (array('if (!is_array($erp_user)', "switch (\$access_control_type) {", 'if ($attachment_access == false) {', 'if (!$chat_allowed) {', 'if (!$volunteer_allowed) {', 'if (!$pfu_allowed) {') as $check) {
+	foreach (array('pg_file_open($file)', "=== 'chat')", "switch (\$file_open['reason']) {", "case 'private_ended':", 'default:') as $check) {
 		pg_assert_true((strpos($file, $check) !== false) && (strpos($file, $check) < $open), 'the file: ' . $check);
 	}
 

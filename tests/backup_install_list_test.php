@@ -48,6 +48,22 @@ function test_backup_install_list_refuses_an_unfinished_folder()
 	$start = strpos($source, 'function get_site_backups() {');
 	$list = substr($source, (int) $start, (int) strpos($source, 'function get_site_backup(', (int) $start) - (int) $start);
 
-	pg_assert_contains("'installable' => pg_backup_folder_complete(\$directory_path . \$entry),", $list, 'a folder is asked whether it is finished');
-	pg_assert_contains("lang('the backup was not finished')", $list, 'and says so');
+	pg_assert_contains("'installable' => pg_backup_folder_complete(\$directory_path . \$entry) && (pg_restore_dump_cut(\$directory_path . \$entry . '/sql.sql') == false),", $list, 'a folder is asked whether it is finished');
+	pg_assert_contains("'problem' => pg_restore_folder_problem(\$directory_path . \$entry)", $list, 'and the reason is asked');
+
+	$folder = sys_get_temp_dir() . '/pg_list_' . bin2hex(random_bytes(4));
+	mkdir($folder);
+	$none = pg_restore_folder_problem($folder);
+	file_put_contents($folder . '/sql.sql', "-- mysqldump-php https\nCREATE TABLE `config` (id int);\n");
+	$cut = pg_restore_folder_problem($folder);
+	file_put_contents($folder . '/sql.sql', "-- Dump completed\n", FILE_APPEND);
+	$whole = pg_restore_folder_problem($folder);
+	touch($folder . '/' . PG_BACKUP_WRITING_MARKER);
+	$unfinished = pg_restore_folder_problem($folder);
+	pg_backup_delete_tree($folder);
+
+	pg_assert_same(lang('no database file'), $none, 'no dump');
+	pg_assert_true(($cut !== '') && ($cut !== $none), 'a cut-off dump');
+	pg_assert_same('', $whole, 'a whole one');
+	pg_assert_same(lang('the backup was not finished'), $unfinished, 'an unfinished one');
 }

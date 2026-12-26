@@ -233,3 +233,75 @@ function test_oss_report_names_member_states_in_the_panel_language()
 
 	pg_assert_contains("pg_geo_country_label(\$names[\$row['country']] ?? '', \$row['country'])", $source, 'the screen names a state through the panel label');
 }
+
+// The report of a quarter of 2026 over these orders of 100.00 sold to Germany at 19 %.
+function tax_oss_quarter($quarter, array $orders, array $refunds = array())
+{
+	$case = array('oss' => true, 'zone' => 'Europe/Berlin', 'orders' => array(), 'order_items' => array(), 'products' => array(array('id' => 1), array('id' => 2, 'selection_type' => 'donation')), 'order_refunds' => $refunds)
+		+ array_intersect_key(pg_oss_period('quarter', '2026-Q' . $quarter, '2026-12-01'), array('from' => true, 'to' => true));
+
+	foreach ($orders as $key => $order) {
+		$day = (new DateTime($order['day'] . ' 12:00', new DateTimeZone('Europe/Berlin')))->getTimestamp();
+		unset($order['day']);
+		$case['orders'][] = $order + array('id' => $key + 1, 'order_date' => $day, 'billing_country' => 'DE', 'tax' => 1900, 'total' => 11900);
+		$case['order_items'][] = array('id' => $key + 1, 'order_id' => $key + 1, 'price' => 10000, 'tax_total' => 1900, 'tax_rate' => '19.000', 'tax_country' => 'DE');
+	}
+
+	$printed = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/tax_report_run.php') . ' ' . escapeshellarg(json_encode($case)) . ' 2>&1');
+	$answer = json_decode($printed, true);
+	pg_assert_true(is_array($answer), 'the run answers: ' . substr($printed, 0, 600));
+
+	return $answer;
+}
+
+function test_tax_oss_filed_quarter_keeps_an_order_refunded_later()
+{
+	$other = array('day' => '2026-02-10');
+	$sold = array('day' => '2026-03-20');
+	$before = tax_oss_quarter(1, array($other, $sold));
+	pg_assert_same(array(20000, 3800), array($before['stored']['taxable'], $before['stored']['tax']));
+
+	// A full refund cancels the order; the money went back in the second quarter.
+	$refund = array(array('order_id' => 2, 'amount_cents' => 11900, 'created_at' => '2026-05-04 10:00:00'));
+	$refunded = array($other, array('status' => 'cancelled') + $sold);
+	pg_assert_same($before['stored'], tax_oss_quarter(1, $refunded, $refund)['stored'], 'the filed quarter is as it was');
+	pg_assert_same(array(), tax_oss_quarter(2, $refunded, $refund)['stored']['rows'], 'and the order is in no other quarter');
+
+	// A payment voided at the cancellation leaves only the order's own mark.
+	$marked = array($other, array('status' => 'cancelled', 'refund_status' => 'refunded') + $sold);
+	pg_assert_same($before['stored'], tax_oss_quarter(1, $marked)['stored']);
+}
+
+function test_tax_oss_order_cancelled_with_nothing_given_back_is_in_no_quarter()
+{
+	$orders = array(array('day' => '2026-03-20', 'status' => 'cancelled'), array('day' => '2026-03-21', 'status' => 'incomplete'));
+
+	foreach (array(1, 2) as $quarter) {
+		pg_assert_same(array(), tax_oss_quarter($quarter, $orders)['stored']['rows']);
+	}
+
+	// Store credit points taken back write a row of no money.
+	pg_assert_same(array(), tax_oss_quarter(1, $orders, array(array('order_id' => 1, 'amount_cents' => 0, 'created_at' => '2026-05-04 10:00:00')))['stored']['rows']);
+}
+
+function test_tax_oss_reads_no_query_an_order()
+{
+	$count = function ($orders) {
+		$case = array('oss' => true, 'from' => '2026-01-01', 'to' => '2026-03-31', 'products' => array(array('id' => 2, 'selection_type' => 'donation')));
+
+		for ($id = 1; $id <= $orders; $id++) {
+			$case['orders'][] = array('id' => $id, 'order_date' => strtotime('2026-02-10 12:00:00 UTC') + $id, 'discount' => 1000, 'tax' => 1710, 'billing_country' => 'DE');
+			$case['order_items'][] = array('id' => $id, 'order_id' => $id, 'product_id' => 2, 'price' => 10000, 'tax_total' => 1900, 'tax_rate' => '19.000', 'tax_country' => 'DE');
+		}
+
+		$printed = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/tax_report_run.php') . ' ' . escapeshellarg(json_encode($case)) . ' 2>&1');
+		$answer = json_decode($printed, true);
+		pg_assert_true(is_array($answer), 'the run answers: ' . substr($printed, 0, 600));
+		pg_assert_same($orders, $answer['stored']['rows'][0]['lines'] ?? null);
+
+		return $answer['queries'];
+	};
+
+	// A donation's order was read again by itself.
+	pg_assert_same($count(1), $count(12));
+}

@@ -17,7 +17,7 @@ module: image_editor
 - The photo covers the frame at zoom 1; `fx`, `fy` are -1 to 1 of the room the photo has past the frame on each axis (0 centred), so it never shows the frame's ground, and a resized (AC9) or turned frame keeps the place. A drag is taken along the frame's own axes.
 
 ## How does it save, animate, export and translate?
-- As any layer: `node()` draws the photo clipped to the shape on the stage, `paint()` the same on the save's canvas (Path2D clip). An empty frame saves as drawn, its words in the panel's language.
+- `node()` draws the photo clipped to the shape on the stage, `paint()` the same on the save's canvas (Path2D clip). An empty frame saves as drawn, asked first (`image-editor-frames-empty.md`).
 - A save into Files sends a frame's data picture with the picture layers' (`M.animPictures()` and the artboard save hook take `frame`), and the server points it at its new files row by layer id, as a picture layer's.
 - Motion, export, scenes and the browser's draw of a translated picture go through `paintLayers()`; a frame has no text. The server's drawing (`platform/image-server-draw.md`) lacks the type, so a canvas with a frame waits for a browser.
 

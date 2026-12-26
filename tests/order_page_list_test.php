@@ -139,7 +139,7 @@ function test_order_page_list_screen_reads_a_batch()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
 
 	pg_assert_contains('pg_order_page_list_source(', $source, 'the screen asks the list\'s source');
-	pg_assert_contains('pg_list_table_page(', $source, 'and prints one batch');
+	pg_assert_contains('pg_order_list_first_page(', $source, 'and prints one batch');
 	pg_assert_contains('pg_list_table_html(', $source, 'by the driver');
 	pg_assert_same(false, strpos($source, 'FROM shipping_tracking_numbers'), 'no query of tracking numbers on the screen');
 	pg_assert_contains('GROUP BY order_id', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php'), 'one tracking query for the rows read');
@@ -188,7 +188,7 @@ function test_order_page_list_failed_opening_is_forgotten()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
 	$set = strpos($source, "['view_orders_opening'] = ");
 	$unset = strpos($source, "unset(\$_SESSION['software']['view_orders_opening'])");
-	pg_assert_true(($set !== false) && ($unset !== false) && ($set < strpos($source, 'pg_list_table_page(')) && ($unset > strpos($source, 'pg_list_table_html(')), 'the mark stands while the list is read');
+	pg_assert_true(($set !== false) && ($unset !== false) && ($set < strpos($source, 'pg_order_list_figures_read(')) && ($unset > strpos($source, 'pg_list_table_html(')), 'the mark stands while the list is read');
 }
 
 function test_order_page_list_amount_search()

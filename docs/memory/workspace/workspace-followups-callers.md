@@ -11,4 +11,7 @@ description: Who opens a Workspace follow-up besides the customer card (ERP jobs
 - A low survey score (FD5, `pg_feedback_followup_start()`): as the answer's owner, on the survey's channel, the contact and record tagged, `$once` false (platform/feedback-followup.md).
 - Content review's "Make a task" (CH3, `pg_content_review_task_open()`): as whoever pressed, for the item's person, the page or form tagged, no channel, `$once` true (platform/content-review-announce.md).
 
+## Which of them are jobs?
+- Quote expiry, overdue receivables and the low survey score pass `$job` true; the others are a person's and are asked about somebody away (`task-handover-away.md`). `$once` does not tell the two apart.
+
 Related: docs/memory/workspace/workspace-followups.md

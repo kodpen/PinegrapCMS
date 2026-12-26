@@ -22,6 +22,10 @@ description: Kiosk mode's page script (software.kiosk, frontend.src.js): the tim
 - No start page after 10 seconds and somebody looks at the hidden tab: that tab resets the kiosk itself.
 - The reset page empties `localStorage`; a missing round is made anew by the next page. A page the browser kept (Back) compares its round and leaves too.
 
+## What happens without a connection?
+- `software.kiosk.leave(go)`: before the reset (time-out, Exit, another tab's reset) the page asks `kiosk.php?action=keep_alive`. No answer in 15 seconds, an error or an error status: the page is emptied of what the visitor left, says "There is no connection. This page starts again as soon as it is back." and asks again every three seconds.
+- Before, the browser's own error page took its place, which no script leaves: a tablet at a stand stayed on it until somebody reloaded it.
+
 ## What counts as activity?
 - `keydown mousedown mousemove wheel pointerdown touchstart touchmove`, listened to while capturing. `scroll` is left out on purpose: a slider that scrolls by itself would keep the kiosk from ever being reset.
 - One listener starts the timer once. jQuery's `.one()` with several names ran once per name and added up to five Exit buttons (#17719).

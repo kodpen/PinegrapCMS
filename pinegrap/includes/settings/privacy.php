@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Site Settings - the Visitors and privacy cards: visitor tracking, how long
- * the site keeps data, cookie consent, the checkout's legal documents, the
- * KVKK notice, the accessibility statement and the way to the Privacy centre.
+ * the site keeps data, cookie consent, the location database, the checkout's
+ * legal documents, the KVKK notice, the accessibility statement and the way to the Privacy centre.
  *
  * Each part is one folded row (includes/settings/fold.php) holding its card;
  * the rows' order, names and lines are includes/fn/privacy_settings_fold.php.
@@ -71,7 +71,7 @@ $privacy_parts['analytics'] = array('html' => '
                                             <label for="tracking_code_duration" class="form-label">' . lang('Remember a tracking code for') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                             <label class="form-control form-adorn form-adorn-end">
                                                 <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
-                                                <input type="text" required name="tracking_code_duration" id="tracking_code_duration" class="form-ghost text-end" value="' . h($tracking_code_duration) . '" size="7" maxlength="3" inputmode="numeric" data-inputmask-alias="decimal" data-inputmask-placeholder="1" aria-describedby="tracking_code_duration_help" />
+                                                <input type="text" required name="tracking_code_duration" id="tracking_code_duration" class="form-ghost text-end" value="' . h($tracking_code_duration) . '" size="7" maxlength="3" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-placeholder="1" aria-describedby="tracking_code_duration_help" />
                                             </label>
                                         </div>
                                         <div class="col-12">
@@ -350,6 +350,26 @@ if (pg_schema_has('contact_scores', 'interest') && pg_schema_has('config_text'))
     </script>';
 }
 
+// ── Location database ──
+// The one place the database is shown and downloaded; the settings that read
+// a visitor's location lead here (pg_geo_settings_lead()).
+$location_database = pg_geo_db_meta();
+
+$privacy_parts['location-database'] = array('html' => '
+                        <div id="pgset-location-database" class="pg-set-card">
+                            <div class="card">
+                                <div class="card-header bg-reset border-0 pg-title-section">
+                                    ' . lang('Location database') . '
+                                </div>
+                                <div class="card-body">' . pg_geo_settings_note() . '
+                                </div>
+                            </div>
+                        </div>') + pg_privacy_fold_location_database(
+    is_array($location_database) ? (string) $location_database['version'] : '',
+    is_array($location_database) ? get_absolute_time(array('timestamp' => (int) $location_database['built_at'], 'type' => 'date', 'format' => 'plain_text')) : '',
+    pg_geo_db_needed()
+);
+
 // ── Legal Documents ──
 // The pre-information form and the distance sales contract, filled from the
 // order. Drawn once the schema has its fields; the save writes them only then.
@@ -392,7 +412,7 @@ if ($legal_documents_ready) {
                     </div>
                     <div class="col-12">
                         <div class="form-text mt-0">' . lang('The templates are a starting point. Have them reviewed for your business before switching this on, and add what only you know, such as your MERSİS number and your return carrier. Clear a template to go back to the built-in one.') . '</div>
-                    </div>' . $legal_template_fields . '
+                    </div>' . pg_legal_document_field_note_html(pg_legal_document_field_news_now()) . $legal_template_fields . '
                     <div class="col-12">
                         <details>
                             <summary class="form-text">' . lang('Fields you can use in a template') . '</summary>

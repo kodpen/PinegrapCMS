@@ -5,7 +5,7 @@ description: Which day an ERP invoice, delivery note or e-document states as the
 
 ## Which day does a document made from an order state as the day of dispatch?
 - Only an address whose goods left has one (`erp_order_shipment_day()`, `includes/erp/order_bridge.php`), by the order screen's own reader (`pg_order_view_address_shipping()`, `commerce/order-shipped-from-facts.md`). Of several addresses, the first that left.
-- A parcel that left names its day (`shipped_at`, the first of several). A bought label's is the moment it was bought, once the carrier moved it.
+- A parcel that left names its day (`shipped_at`, the first of several). A bought label's is the carrier's first report on it (`commerce/label-parcel-day-left.md`).
 - Units recorded as sent without such a parcel: the address's ship date, when it has come.
 - An order nobody has sent gives no day, however long checkout's estimated `ship_tos.ship_date` has passed. Before #20017 the invoice carried that estimate and the e-document sent it.
 

@@ -65,5 +65,5 @@ function test_erp_audit_export_writes_what_is_read_without_a_time_limit()
 	$source = pg_test_function_source('erp_audit_csv');
 
 	pg_assert_contains('foreach (erp_audit_lines($read) as $row)', $source, 'the file takes every line');
-	pg_assert_contains('set_time_limit(0)', $source, 'and may take longer than a page');
+	pg_assert_contains('pg_time_limit(0)', $source, 'and may take longer than a page');
 }

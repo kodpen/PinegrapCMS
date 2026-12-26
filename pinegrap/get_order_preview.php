@@ -57,7 +57,7 @@ function get_order_preview_content($properties) {
     $terms_page_id = $properties['terms_page_id'];
     $terms_page_name = get_page_name($terms_page_id);
     $submit_button_label = $properties['submit_button_label'];
-    $offline_payment_always_allowed = $properties['offline_payment_always_allowed'];
+    $offline_payment_always_allowed = pg_checkout_page_drawn_always($page_id, $properties['offline_payment_always_allowed']);
     $offline_payment_label = $properties['offline_payment_label'];
 
     $layout_type = $layout_data_only ? 'custom' : get_layout_type($page_id);
@@ -96,6 +96,7 @@ function get_order_preview_content($properties) {
     // so there is no row: no offer code and no offline payment setting.
     $discount_offer_id = $row['discount_offer_id'] ?? '';
     $offline_payment_allowed = $row['offline_payment_allowed'] ?? '';
+    $offline_payment_offered = pg_offline_payment_offered($offline_payment_always_allowed, $offline_payment_allowed);
     
     $order_id = ($_SESSION['ecommerce']['order_id'] ?? '');
 
@@ -108,6 +109,11 @@ function get_order_preview_content($properties) {
     if (ECOMMERCE_TAX == true) {
         // A VAT id confirmed on an earlier day is asked about again first.
         $vat_notice = pg_vat_order_recheck($order_id);
+
+        // And a certificate that ran out, or holds nowhere the order goes.
+        if ($vat_notice === '') {
+            $vat_notice = pg_checkout_exempt_settle($order_id);
+        }
 
         if ($vat_notice !== '') {
             $vat_form = new liveform('order_preview');
@@ -132,6 +138,7 @@ function get_order_preview_content($properties) {
         $subtotal = 0;
         $grand_tax = 0;
         $grand_shipping = 0;
+        $shipping_costs = pg_order_shipping_costs($order_id);
         $output_discount = '';
         $output_card_verification_number_help = '';
 
@@ -229,14 +236,16 @@ function get_order_preview_content($properties) {
                 $state = $row['state'];
                 $zip_code = $row['zip_code'];
                 $country = $row['country'];
+                $country_code = (string) $country;
                 $address_verified = $row['address_verified'];
                 $arrival_date = $row['arrival_date'];
                 $arrival_date_id = $row['arrival_date_id'];
                 $shipping_method_id = $row['shipping_method_id'];
                 $shipping_method_name = pg_tr_data_text((string) $row['shipping_method_name']);
                 $shipping_method_description = pg_stock_pickup_describe($row['shipping_method_id'], $row['shipping_method_description'], true);
-                $shipping_cost = $row['shipping_cost'] / 100;
-                $original_shipping_cost = $row['original_shipping_cost'] / 100;
+                // One who pays no tax is charged it without the tax it holds.
+                $shipping_cost = ($shipping_costs[(int) $ship_to_id]['cost'] ?? 0) / 100;
+                $original_shipping_cost = ($shipping_costs[(int) $ship_to_id]['original'] ?? 0) / 100;
                 $ship_to_offer_id = $row['offer_id'];
                 
                 // Named in the visitor's language from the stored code, also
@@ -269,7 +278,7 @@ function get_order_preview_content($properties) {
                         products.short_description,
                         products.full_description,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price as product_price,
                         products.recurring,
@@ -378,7 +387,7 @@ function get_order_preview_content($properties) {
 
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                        $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                        $calendar_event = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
                         
                         $output_description .=
                             '<p>
@@ -410,7 +419,7 @@ function get_order_preview_content($properties) {
                             $discounted = TRUE;
                         }
                         
-                        $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted), $discounted, $product_price * 100, 'html');
+                        $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html');
                     }
 
                     $total_price = $product_price * $quantity;
@@ -420,11 +429,11 @@ function get_order_preview_content($properties) {
                     // assume that we don't need to output a recurring schedule fieldset, until we find out otherwise
                     $output_recurring_schedule_fieldset = '';
                     
-                    // if the product is a recurring product and the recurring schedule is editable by the customer, then output recurring schedule fieldset
-                    if (($recurring == 1) && ($recurring_schedule_editable_by_customer == 1)) {
+                    // if the line's payment schedule is to be told, then output recurring schedule fieldset
+                    if (pg_order_view_schedule_told($recurring, $recurring_schedule_editable_by_customer, $recurring_number_of_payments)) {
                         // if the number of payments is set to 0, then change value to [no limit]
                         if ($recurring_number_of_payments == 0) {
-                            $output_recurring_number_of_payments = '[no limit]';
+                            $output_recurring_number_of_payments = '[' . h(lang('no limit')) . ']';
                             
                         // else the number of payments is greater than 0, so show value
                         } else {
@@ -449,7 +458,7 @@ function get_order_preview_content($properties) {
                                     <table>
                                         <tr>
                                             <td>' . h(lang('Frequency')) . ':</td>
-                                            <td>' . h($recurring_payment_period) . '</td>
+                                            <td>' . h(lang($recurring_payment_period)) . '</td>
                                         </tr>
                                         <tr>
                                             <td>' . h(lang('Number of Payments')) . ':</td>
@@ -658,8 +667,8 @@ function get_order_preview_content($properties) {
                                 <td class="mobile_hide"></td>';
                         } else {
                             $output_products .=
-                                '<td class="mobile_left" style="vertical-align: top; margin-right: .5em">' . $output_quantity . '</td>
-                                <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap; margin-right: .5em">' . $output_product_price . '</td>';
+                                '<td class="mobile_left" style="vertical-align: top; margin-inline-end: .5em">' . $output_quantity . '</td>
+                                <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap; margin-inline-end: .5em">' . $output_product_price . '</td>';
                         }
 
                         $output_products .=
@@ -730,9 +739,9 @@ function get_order_preview_content($properties) {
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
                                 <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . '</td>
-                                <td class="mobile_left" style="vertical-align: top">' . h($recurring_payment_period) . '</td>
-                                <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
-                                <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
+                                <td class="mobile_left" style="vertical-align: top; margin-inline-end: .5em">' . h(lang($recurring_payment_period)) . '</td>
+                                <td class="mobile_left" style="vertical-align: top; text-align: center; margin-inline-end: .5em">' . $output_quantity . '</td>
+                                <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap">' . $output_product_price . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right">' . prepare_price_for_output($total_price * 100, FALSE, $discounted_price = '', 'html') . '</td>
                             </tr>
                             ' . $output_recurring_schedule_row . '
@@ -776,83 +785,11 @@ function get_order_preview_content($properties) {
                             $output_ship_to_name = '&nbsp;';
                         }
 
-                        $address = '';
-                        
-                        // if there is a salutation and a last name, then add salutation to address
-                        if (($salutation != '') && ($last_name != '')) {
-                            $address .= h($salutation);
-                        }
-                        
-                        // if there is a first name, then add it to address
-                        if ($first_name != '') {
-                            // if the address is not blank, then add a space
-                            if ($address != '') {
-                                $address .= ' ';
-                            }
-                            
-                            $address .= h($first_name);
-                        }
-                        
-                        // if there is a last name, then add it to address
-                        if ($last_name != '') {
-                            // if the address is not blank, then add a space
-                            if ($address != '') {
-                                $address .= ' ';
-                            }
-                            
-                            $address .= h($last_name);
-                        }
-                        
-                        // if the address is not blank, then add a line break
-                        if ($address != '') {
-                            $address .= '<br />';
-                        }
-                        
-                        if ($company) {
-                            $address .= h($company) . ', ';
-                        }
-                        
-                        $address .= h($address_1);
-
-                        if ($address_2) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($address_2);
-                        }
-
-                        if ($city) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($city);
-                        }
-                        
-                        if ($state) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($state);
-                        }
-
-                        if ($zip_code) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($zip_code);
-                        }
-
-                        if ($country) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($country);
-                        }
+                        $address = pg_address_html(array(
+                            'salutation' => ($last_name != '') ? $salutation : '', 'first_name' => $first_name, 'last_name' => $last_name,
+                            'company' => $company, 'address_1' => $address_1, 'address_2' => $address_2, 'city' => $city, 'state' => $state,
+                            'zip_code' => $zip_code, 'country' => $country_code, 'country_label' => $country,
+                        ), 'recipient');
 
                         $output_ship_tos .=
                             '<tr class="ship_tos">
@@ -966,83 +903,11 @@ function get_order_preview_content($properties) {
                             $output_ship_to_name = '&nbsp;';
                         }
 
-                        $address = '';
-                        
-                        // if there is a salutation and a last name, then add salutation to address
-                        if (($salutation != '') && ($last_name != '')) {
-                            $address .= h($salutation);
-                        }
-                        
-                        // if there is a first name, then add it to address
-                        if ($first_name != '') {
-                            // if the address is not blank, then add a space
-                            if ($address != '') {
-                                $address .= ' ';
-                            }
-                            
-                            $address .= h($first_name);
-                        }
-                        
-                        // if there is a last name, then add it to address
-                        if ($last_name != '') {
-                            // if the address is not blank, then add a space
-                            if ($address != '') {
-                                $address .= ' ';
-                            }
-                            
-                            $address .= h($last_name);
-                        }
-                        
-                        // if the address is not blank, then add a line break
-                        if ($address != '') {
-                            $address .= '<br />';
-                        }
-                        
-                        if ($company) {
-                            $address .= h($company) . ', ';
-                        }
-                        
-                        $address .= h($address_1);
-
-                        if ($address_2) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($address_2);
-                        }
-
-                        if ($city) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($city);
-                        }
-                        
-                        if ($state) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($state);
-                        }
-
-                        if ($zip_code) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($zip_code);
-                        }
-
-                        if ($country) {
-                            if ($address) {
-                                $address .= ', ';
-                            }
-                            
-                            $address .= h($country);
-                        }
+                        $address = pg_address_html(array(
+                            'salutation' => ($last_name != '') ? $salutation : '', 'first_name' => $first_name, 'last_name' => $last_name,
+                            'company' => $company, 'address_1' => $address_1, 'address_2' => $address_2, 'city' => $city, 'state' => $state,
+                            'zip_code' => $zip_code, 'country' => $country_code, 'country_label' => $country,
+                        ), 'recipient');
 
                         $output_recurring_ship_tos .=
                             '<tr class="ship_tos">
@@ -1120,13 +985,21 @@ function get_order_preview_content($properties) {
                 $grand_tax = 0;
             }
 
-            $grand_total = $grand_total + $grand_tax;
+            $grand_total = $grand_total + (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $grand_tax);
 
-            $output_grand_tax =
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+            $money = function ($cents) {
+                return pg_order_tax_words_html(pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $cents, prepare_price_for_output($cents, false, '', 'html'));
+            };
+            $output_grand_tax = '';
+
+            foreach (pg_tax_rows(pg_order_tax_lines((int) ($_SESSION['ecommerce']['order_id'] ?? 0), (int) round($grand_tax * 100), (int) round($order_discount * 100)), lang('Tax'), pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html'), (int) round($grand_tax * 100), true, array()), $money) as $tax_row) {
+                $output_grand_tax .=
                     '<tr class="order_totals data">
-                        <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html') . '</td>
+                        <td class="mobile_left" colspan="4" style="text-align: right">' . $tax_row['label_html'] . ':</td>
+                        <td class="mobile_right" style="text-align: right">' . $tax_row['amount'] . '</td>
                     </tr>';
+            }
         }
 
         // if there was at least one shipping recipient for this order, output grand shipping total
@@ -1145,7 +1018,7 @@ function get_order_preview_content($properties) {
             $output_grand_shipping =
                 '<tr class="order_totals data">
                     <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Shipping')) . ':</td>
-                    <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($grand_shipping * 100, FALSE, $discounted_price = '', 'html') . '</td>
+                    <td class="mobile_right" style="text-align: right">' . pg_order_shipping_amount_html($order_id, prepare_price_for_output($grand_shipping * 100, FALSE, $discounted_price = '', 'html')) . '</td>
                 </tr>';
         }
         
@@ -1182,13 +1055,6 @@ function get_order_preview_content($properties) {
             
             // if the total is greater than 0 and there is at least 1 applied gift card, then prepare to output gift card discount
             if (($grand_total > 0) && (count($applied_gift_cards) > 0)) {
-                $output_gift_card_label_plural_suffix = '';
-                
-                // if there is more than 1 applied gift card, then prepare to output gift card label plural suffix
-                if (count($applied_gift_cards) > 1) {
-                    $output_gift_card_label_plural_suffix = 's';
-                }
-                
                 // Store credit and plain cards together pay at most the part of the
                 // total that is not gift card lines, as submit_order.php charges it
                 // (pg_gift_card_applied_discount()).
@@ -1200,11 +1066,15 @@ function get_order_preview_content($properties) {
                 // update the grand total
                 $grand_total = $grand_total - $gift_card_discount;
                 
-                $output_gift_card_discount =
-                    '<tr class="gift_card_discount">
-                        <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang($output_gift_card_label_plural_suffix !== '' ? 'Gift Cards' : 'Gift Card')) . ':</td>
-                        <td class="mobile_right" style="text-align: right; white-space: nowrap">-' . prepare_price_for_output($gift_card_discount * 100, FALSE, $discounted_price = '', 'html') . '</td>
-                    </tr>';
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+                foreach (pg_credit_order_totals_lines((int) $order_id, $gift_card_discount * 100) as $totals_line) {
+                    $output_gift_card_discount .=
+                        '<tr class="gift_card_discount">
+                            <td class="mobile_left" colspan="4" style="text-align: right">' . h($totals_line['label']) . ':</td>
+                            <td class="mobile_right" style="text-align: right; white-space: nowrap">-' . prepare_price_for_output($totals_line['amount'], FALSE, $discounted_price = '', 'html') . '</td>
+                        </tr>';
+                }
             }
         }
 
@@ -1242,12 +1112,12 @@ function get_order_preview_content($properties) {
                             $payment_period['tax'] = 0;
                         }
 
-                        $payment_period_total = $payment_period['subtotal'] + $payment_period['tax'];
+                        $payment_period_total = $payment_period['subtotal'] + (pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $payment_period['tax']);
 
                         $output_payment_periods .=
                                 '<tr class="order_totals data">
                                     <td class="mobile_left" colspan="5" style="text-align: right">' . h(lang($payment_period_name)) . ' ' . h(lang('Tax')) . ':</td>
-                                    <td class="mobile_right" style="text-align: right">' . prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'html') . '</td>
+                                    <td class="mobile_right" style="text-align: right">' . pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), prepare_price_for_output($payment_period['tax'] * 100, FALSE, $discounted_price = '', 'html'), (int) round($payment_period['tax'] * 100), false) . '</td>
                                 </tr>';
                     } else {
                         $payment_period_total = $payment_period['subtotal'];
@@ -1405,35 +1275,12 @@ function get_order_preview_content($properties) {
             $output_billing_information .= h($custom_field_2_label) . ': ' . h($custom_field_2) . '<br />';
         }
 
-        if ($billing_salutation) {
-            $output_billing_information .= h($billing_salutation) . ' ' . h($billing_first_name) . ' ' . h($billing_last_name) . '<br />';
-        } else {
-            $output_billing_information .= h($billing_first_name) . ' ' . h($billing_last_name) . '<br />';
-        }
-
-        if ($billing_company) {
-            $output_billing_information .= h($billing_company) . '<br />';
-        }
-
-        $output_billing_information .= h($billing_address_1) . '<br />';
-
-        if ($billing_address_2) {
-            $output_billing_information .= h($billing_address_2) . '<br />';
-        }
-
-        // The parts the address does not have leave no lone comma behind,
-        // as on the receipt.
-        $billing_city_line = pg_order_receipt_city_line($billing_city, $billing_state, $billing_zip_code);
-
-        if ($billing_city_line !== '') {
-            $output_billing_information .= h($billing_city_line) . '<br />';
-        }
-
-        $billing_country_label = pg_geo_country_label_site($billing_country);
-
-        if ((string) $billing_country_label !== '') {
-            $output_billing_information .= h($billing_country_label) . '<br />';
-        }
+        $output_billing_information .= pg_address_html(array(
+            'salutation' => $billing_salutation, 'first_name' => $billing_first_name, 'last_name' => $billing_last_name,
+            'company' => $billing_company, 'address_1' => $billing_address_1, 'address_2' => $billing_address_2,
+            'city' => $billing_city, 'state' => $billing_state, 'zip_code' => $billing_zip_code,
+            'country' => $billing_country, 'country_label' => pg_geo_country_label_site($billing_country),
+        ), 'receipt') . '<br />';
 
         if ($billing_phone_number) {
             $output_billing_information .= h(lang('Phone')) . ': ' . h($billing_phone_number) . '<br />';
@@ -1469,7 +1316,7 @@ function get_order_preview_content($properties) {
         if ((ECOMMERCE_GIFT_CARD == true) && (count($applied_gift_cards) > 0)) {
             $output_applied_gift_cards =
                 '<div class="applied_gift_cards" style="margin-bottom: 1em">
-                    <div class="heading">' . h((count($applied_gift_cards) > 1) ? lang('Applied Gift Cards') : lang('Applied Gift Card')) . '</div>
+                    <div class="heading">' . h(pg_credit_applied_heading(pg_credit_applied_cards((int) $order_id))) . '</div>
                     <div class="data">
                     <ul style="margin-top: 0em">';
             
@@ -1507,7 +1354,7 @@ function get_order_preview_content($properties) {
         }
         
         // if PayPal Express Checkout payment method is active, then prepare PayPal Express Checkout submit button label
-        if (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == true) {
+        if (pg_payment_builtin_offered('PayPal Express Checkout')) {
             $paypal_express_checkout_submit_button_label = lang('Continue to PayPal');
         }
         
@@ -1542,6 +1389,7 @@ function get_order_preview_content($properties) {
         // credit limit; submit_order.php weighs the order against it and refuses it
         // for a recurring line.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
         $on_account_option = pg_checkout_on_account_choice(pg_erp_open_account_option(), $recurring_transaction == TRUE, null);
 
         // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
@@ -1554,17 +1402,10 @@ function get_order_preview_content($properties) {
             &&
             (
                 ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
+                || pg_checkout_preview_redirect_open($recurring_transaction == TRUE, true)
                 || ($payment_driver_methods !== array())
                 ||
-                (
-                    (ECOMMERCE_OFFLINE_PAYMENT == TRUE)
-                    &&
-                    (
-                        ($offline_payment_allowed == '1')
-                        || ($offline_payment_always_allowed == 1)
-                    )
-                )
+                $offline_payment_offered
                 || ($on_account_option !== null)
                 || ((ECOMMERCE_GIFT_CARD == true) && ($nonrecurring_transaction == true))
             )
@@ -1575,12 +1416,12 @@ function get_order_preview_content($properties) {
             }
             
             // if the PayPal Express Checkout payment method is on and a recurring transaction is not required, then remember that the payment method should be shown
-            if ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('PayPal Express Checkout')) {
+            if (pg_payment_builtin_offered('PayPal Express Checkout') && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('PayPal Express Checkout')) {
                 $show_paypal_express_checkout_payment_method = TRUE;
             }
 
             // if Pay with Iyzico is on and a recurring transaction is not required, then remember that the payment method should be shown
-            if ((ECOMMERCE_PAY_WITH_IYZICO == TRUE) && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('Pay With Iyzico')) {
+            if (pg_payment_builtin_offered('Pay With Iyzico') && ($recurring_transaction == FALSE) && pg_payment_method_takes_order('Pay With Iyzico')) {
                 $show_pay_with_iyzico_payment_method = TRUE;
             }
             
@@ -1601,14 +1442,7 @@ function get_order_preview_content($properties) {
                     && ($show_pay_with_iyzico_payment_method == FALSE)
                     && ($payment_driver_methods === array())
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE)
-                        ||
-                        (
-                            ($offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 ) {
                     $credit_debit_card_checked = 'checked';
                     
@@ -1682,14 +1516,7 @@ function get_order_preview_content($properties) {
                         || ($show_pay_with_iyzico_payment_method)
                         || ($payment_driver_methods !== array())
                         ||
-                        (
-                            (ECOMMERCE_OFFLINE_PAYMENT)
-                            &&
-                            (
-                                ($offline_payment_allowed == '1')
-                                || ($offline_payment_always_allowed == 1)
-                            )
-                        )
+                        $offline_payment_offered
                     ) {
                         // Output surcharge percentage with unnecessary zeros removed.
                         $output_surcharge_message = '<div class="software_surcharge_message" style="margin-top: .25em">' . h(lang(array('string' => '{var:1}% surcharge has been added.', 'vars' => array(floatval(ECOMMERCE_SURCHARGE_PERCENTAGE))))) . '</div>';
@@ -1832,14 +1659,7 @@ function get_order_preview_content($properties) {
                     && ($show_pay_with_iyzico_payment_method == FALSE)
                     && ($payment_driver_methods === array())
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE)
-                        ||
-                        (
-                            ($offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 ) {
                     $paypal_express_checkout_checked = 'checked';
 
@@ -1858,14 +1678,7 @@ function get_order_preview_content($properties) {
                     && ($show_paypal_express_checkout_payment_method == FALSE)
                     && ($payment_driver_methods === array())
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE)
-                        ||
-                        (
-                            ($offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 ) {
                     $pay_with_iyzico_checked = 'checked';
 
@@ -1873,7 +1686,7 @@ function get_order_preview_content($properties) {
                     $pay_with_iyzico_checked = '';
                 }
 
-                $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_pay_with_iyzico', 'value'=>'Pay With Iyzico', 'checked'=>$pay_with_iyzico_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_pay_with_iyzico"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/iyzico.png" width="80" height="26" border="0" alt="' . h(lang('Pay with Iyzico')) . '" onclick="document.getElementById(\'payment_method_pay_with_iyzico\').checked = true;"></label></div>';
+                $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>'payment_method_pay_with_iyzico', 'value'=>'Pay With Iyzico', 'checked'=>$pay_with_iyzico_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="payment_method_pay_with_iyzico"> <img src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/images/iyzico.png" width="176" height="26" border="0" alt="' . h(lang('Pay with iyzico')) . '" onclick="document.getElementById(\'payment_method_pay_with_iyzico\').checked = true;"></label></div>';
             }
 
             // A redirect driver's method: its own radio, selected when it is the only method.
@@ -1886,28 +1699,14 @@ function get_order_preview_content($properties) {
                     && ($show_pay_with_iyzico_payment_method == FALSE)
                     && (count($payment_driver_methods) == 1)
                     &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE)
-                        ||
-                        (
-                            ($offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
+                    !$offline_payment_offered
                 ) ? 'checked' : '';
 
                 $output_payment_methods .= '<div class="payment data" style="margin-bottom: 1em">' . $form->output_field(array('type'=>'radio', 'name'=>'payment_method', 'id'=>$payment_driver_method_id, 'value'=>$payment_driver_method, 'checked'=>$payment_driver_method_checked, 'class'=>'software_input_radio', 'required' => 'true')) . '<label for="' . h($payment_driver_method_id) . '"> ' . h($payment_driver_label) . '</label></div>';
             }
 
             // if allow offline orders is on, and if this order is allowed to be paid for offline, then output the offline payment method
-            if (
-                (ECOMMERCE_OFFLINE_PAYMENT == TRUE)
-                &&
-                (
-                    ($offline_payment_allowed == '1')
-                    || ($offline_payment_always_allowed == 1)
-                )
-            ) {
+            if ($offline_payment_offered) {
                 // if the offline payment label is blank, then default it to the default label
                 if ($offline_payment_label == '') {
                     $offline_payment_label = pg_transfer_checkout_label('Offline Payment');
@@ -1966,40 +1765,16 @@ function get_order_preview_content($properties) {
             $output_multicurrency_disclaimer = '<div style="margin-bottom: 15px">' . lang(array('string' => '*This amount is based on our current currency exchange rate to {var:1} and may differ from the exact charges (displayed above in {var:1}).', 'vars' => h($base_currency_name))) . '</div>';
         }
         
-        // if the total is greater than 0 and there is not an active payment method, then prepare error and do not show purchase now button
-        if (
-            ($grand_total > 0)
-            &&
-            (
-                (ECOMMERCE_GIFT_CARD == FALSE)
-                && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
-                && ($payment_driver_methods === array())
-                && ($on_account_option === null)
-                &&
-                (
-                    (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
-                    ||
-                    (
-                        (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE)
-                        && ($recurring_transaction == TRUE)
-                    )
-                )
-                &&
-                (
-                    (ECOMMERCE_OFFLINE_PAYMENT == FALSE) 
-                    ||
-                    (
-                        ($offline_payment_allowed == '0')
-                        && ($offline_payment_always_allowed == 0)
-                    )
-                )
-            )
-        ) {
+        // if the order asks for a payment method and none is left, then prepare error and do not show purchase now button
+        if (pg_checkout_no_method_left(($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE), array(
+            $show_credit_debit_card_payment_method, $show_paypal_express_checkout_payment_method, $show_pay_with_iyzico_payment_method,
+            $payment_driver_methods, $offline_payment_offered, $on_account_option,
+        ))) {
             $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
             
             $output_purchase_now_button = '';
             
-        // else the total is 0 or there is an active payment method, so prepare to output purchase now button
+        // else no method is asked or there is one, so prepare to output purchase now button
         } else {
 
             $paypal_label = '';
@@ -2014,7 +1789,7 @@ function get_order_preview_content($properties) {
 
             // If Pay with Iyzico method is shown, then store label in purchase now button.
             if ($show_pay_with_iyzico_payment_method) {
-                $iyzico_label = ' data-iyzico-label="' . h(lang('Continue to Iyzico')) . '"';
+                $iyzico_label = ' data-iyzico-label="' . h(lang('Continue to iyzico')) . '"';
             }
             
             $output_purchase_now_button =
@@ -2127,6 +1902,7 @@ function get_order_preview_content($properties) {
             LEFT JOIN arrival_dates ON ship_tos.arrival_date_id = arrival_dates.id
             WHERE ship_tos.order_id = '" . e($order_id) . "'
             ORDER BY ship_tos.id");
+        $ship_tos = pg_order_ship_to_rows($order_id, $ship_tos, 100);
 
         // The pickup place follows the method's description; the country is
         // named in the visitor's language from the stored code, also when the
@@ -2219,6 +1995,7 @@ function get_order_preview_content($properties) {
         $billing_state = '';
         $billing_zip_code = '';
         $billing_country = '';
+        $billing_country_code = '';
         $billing_phone_number = '';
         $billing_fax_number = '';
         $billing_email_address = '';
@@ -2284,6 +2061,10 @@ function get_order_preview_content($properties) {
             // so that we can determine if out of stock message should be shown for an order item
             $inventory_quantities = array();
 
+            // The products' pictures, read once for all recipients: none whose file
+            // was deleted.
+            $line_pictures = pg_shop_order_pictures($order_id);
+
             foreach ($recipients as $key => $recipient) {
 
                 // The layout templates always read these, and 'name' is also read while it is being
@@ -2313,79 +2094,8 @@ function get_order_preview_content($properties) {
                     // '' without a shipping step page: the Change link is left out.
                     $recipient['update_url'] = pg_op_step_url('shipping_address_and_arrival_page_id', '?ship_to_id=' . $recipient['id']);
 
-                    if ($recipient['salutation'] and $recipient['last_name']) {
-                        $recipient['name'] = $recipient['salutation'];
-                    }
-
-                    if ($recipient['first_name']) {
-                        if ($recipient['name']) {
-                            $recipient['name'] .= ' ';
-                        }
-                        
-                        $recipient['name'] .= $recipient['first_name'];
-                    }
-
-                    if ($recipient['last_name']) {
-                        if ($recipient['name']) {
-                            $recipient['name'] .= ' ';
-                        }
-                        
-                        $recipient['name'] .= $recipient['last_name'];
-                    }
-
-                    $recipient['address'] = $recipient['company'];
-
-                    if ($recipient['address_1']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['address_1'];
-                    }
-                    
-                    if ($recipient['address_2']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['address_2'];
-                    }
-                    
-                    if ($recipient['city']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['city'];
-                    }
-                    
-                    if ($recipient['state']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['state'];
-                    }
-                    
-                    if ($recipient['zip_code']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['zip_code'];
-                    }
-                    
-                    if ($recipient['country']) {
-                        if ($recipient['address']) {
-                            if (!$recipient['zip_code']) {
-                                $recipient['address'] .= ',';
-                            }
-
-                            $recipient['address'] .= ' ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['country'];
-                    }
+                    $recipient['name'] = pg_person_name($recipient['first_name'], $recipient['last_name'], $recipient['country'], $recipient['last_name'] ? $recipient['salutation'] : '');
+                    $recipient['address'] = implode(', ', pg_address_lines(array('name' => '') + $recipient, 'line'));
 
                     $recipient['form'] = false;
 
@@ -2448,7 +2158,7 @@ function get_order_preview_content($properties) {
                         products.short_description,
                         products.full_description,
                         products.inventory,
-                        products.inventory_quantity,
+                        " . pg_stock_web_sql('products') . " AS inventory_quantity,
                         products.out_of_stock_message,
                         products.price / 100 AS product_price,
                         products.recurring,
@@ -2490,9 +2200,8 @@ function get_order_preview_content($properties) {
 
                     $item['recurring_schedule'] = false;
 
-                    // If this is a recurring item and the schedule is editable
-                    // by the customer, then remember that.
-                    if ($item['recurring'] and $item['recurring_schedule_editable_by_customer']) {
+                    // If the line's payment schedule is to be told, then remember that.
+                    if (pg_order_view_schedule_told($item['recurring'], $item['recurring_schedule_editable_by_customer'], $item['recurring_number_of_payments'])) {
                         $item['recurring_schedule'] = true;
                     }
 
@@ -2537,6 +2246,8 @@ function get_order_preview_content($properties) {
 
                     $item['image_url'] = '';
 
+                    $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
+
                     if ($item['image_name'] != '') {
                         $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                     }
@@ -2571,7 +2282,7 @@ function get_order_preview_content($properties) {
                     $item['calendar_event'] = false;
 
                     if (CALENDARS and $item['calendar_event_id']) {
-                        $item['calendar_event'] = get_calendar_event($item['calendar_event_id'], $item['recurrence_number']);
+                        $item['calendar_event'] = pg_calendar_event_reserved($item['calendar_event_id'], $item['recurrence_number']);
                     }
 
                     // If this item is a gift card, then prepare info.
@@ -2663,7 +2374,7 @@ function get_order_preview_content($properties) {
 
                     // If this item is not a donation then prepare price.
                     if ($item['selection_type'] != 'donation') {
-                        $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted']), $item['discounted'], $item['price'] * 100, 'html');
+                        $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html');
                     }
 
                     $item['amount_info'] = prepare_price_for_output($item['amount'] * 100, false, $discounted_price = '', 'html');
@@ -2753,9 +2464,10 @@ function get_order_preview_content($properties) {
                     $tax = 0;
                 }
 
-                $total += $tax;
+                $total += pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $tax;
 
-                $tax_info = prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html');
+                $tax_info = pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                    prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html'), (int) round($tax * 100));
             }
 
             if ($shippable_items) {
@@ -2769,7 +2481,7 @@ function get_order_preview_content($properties) {
 
                 $total += $shipping;
 
-                $shipping_info = prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html');
+                $shipping_info = pg_order_shipping_amount_html($order_id, prepare_price_for_output($shipping * 100, false, $discounted_price = '', 'html'));
             }
 
             // If gift cards are enabled then get applied gift cards
@@ -2898,9 +2610,10 @@ function get_order_preview_content($properties) {
                                 $payment_period['tax'] = 0;
                             }
 
-                            $payment_period['total'] += $payment_period['tax'];
+                            $payment_period['total'] += pg_order_include_tax((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) ? 0 : $payment_period['tax'];
 
-                            $payment_period['tax_info'] = prepare_price_for_output($payment_period['tax'] * 100, false, $discounted_price = '', 'html');
+                            $payment_period['tax_info'] = pg_order_tax_amount_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                                prepare_price_for_output($payment_period['tax'] * 100, false, $discounted_price = '', 'html'), (int) round($payment_period['tax'] * 100), false);
                             
                         }
 
@@ -2979,7 +2692,8 @@ function get_order_preview_content($properties) {
             $billing_zip_code = $order['billing_zip_code'];
             // The country in the visitor's language, as the receipt prints it,
             // also when the country was deleted meanwhile.
-            $billing_country = pg_geo_country_label_site($order['billing_country'] ?? '');
+            $billing_country_code = (string) ($order['billing_country'] ?? '');
+            $billing_country = pg_geo_country_label_site($billing_country_code);
             $billing_phone_number = $order['billing_phone_number'];
             $billing_fax_number = $order['billing_fax_number'];
             $billing_email_address = $order['billing_email_address'];
@@ -3035,7 +2749,11 @@ function get_order_preview_content($properties) {
             // "Put it on my account" (ERP), when the layout that draws the page prints it.
             // The order preview widget, which reads these values, adds it itself.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_on_account.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_page_methods.php');
             $on_account = $layout_data_only ? null : pg_checkout_on_account_for_layout($page_id, $recurring_transaction == TRUE);
+
+            // The Order Preview widget draws the method itself.
+            $iyzico_drawn = $layout_data_only || pg_checkout_page_draws_iyzico($page_id);
 
             // if a non-recurring or recurring transaction is required and at least one payment method will be outputted,
             // then the payment information should be outputted, so prepare to output it
@@ -3047,17 +2765,10 @@ function get_order_preview_content($properties) {
                 &&
                 (
                     ((ECOMMERCE_CREDIT_DEBIT_CARD == true) && ((ECOMMERCE_AMERICAN_EXPRESS == true) || (ECOMMERCE_DINERS_CLUB == true) || (ECOMMERCE_DISCOVER_CARD == true) || (ECOMMERCE_MASTERCARD == true) || (ECOMMERCE_VISA == true)))
-                    || ((ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE) && ($recurring_transaction == FALSE))
+                    || pg_checkout_preview_redirect_open($recurring_transaction == TRUE, $iyzico_drawn)
                     || (pg_payment_checkout_driver_methods($recurring_transaction == TRUE) !== array())
                     ||
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == TRUE)
-                        &&
-                        (
-                            ($order_offline_payment_allowed)
-                            || ($offline_payment_always_allowed)
-                        )
-                    )
+                    $offline_payment_offered
                     || ($on_account !== null)
                     || ((ECOMMERCE_GIFT_CARD == true) && ($nonrecurring_transaction == true))
                 )
@@ -3077,14 +2788,14 @@ function get_order_preview_content($properties) {
                 // If the PayPal Express Checkout payment method is on
                 // and a recurring transaction is not required,
                 // then remember that the payment method should be shown
-                if (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT and !$recurring_transaction and pg_payment_method_takes_order('PayPal Express Checkout')) {
+                if (pg_payment_builtin_offered('PayPal Express Checkout') and !$recurring_transaction and pg_payment_method_takes_order('PayPal Express Checkout')) {
                     $paypal_express_checkout = true;
                     $number_of_payment_methods++;
                 }
 
                 // If Pay with Iyzico is on and a recurring transaction is not required,
                 // then remember that the payment method should be shown
-                if (ECOMMERCE_PAY_WITH_IYZICO and !$recurring_transaction and pg_payment_method_takes_order('Pay With Iyzico')) {
+                if (pg_payment_builtin_offered('Pay With Iyzico') and !$recurring_transaction and pg_payment_method_takes_order('Pay With Iyzico')) {
                     $pay_with_iyzico = true;
                     $number_of_payment_methods++;
                 }
@@ -3096,14 +2807,7 @@ function get_order_preview_content($properties) {
 
                 // If offline payment method should be available to this order,
                 // then remember that.
-                if (
-                    ECOMMERCE_OFFLINE_PAYMENT
-                    and
-                    (
-                        $order_offline_payment_allowed
-                        or $offline_payment_always_allowed
-                    )
-                ) {
+                if ($offline_payment_offered) {
                     $offline_payment = true;
                     $number_of_payment_methods++;
                 }
@@ -3393,38 +3097,13 @@ function get_order_preview_content($properties) {
                 $form->set('terms', 'required', true);
             }
 
-            // if the total is greater than 0 and there is not an active payment method, then prepare error and do not show purchase now button
-            if (
-                ($total > 0)
-                &&
-                (
-                    (ECOMMERCE_GIFT_CARD == FALSE)
-                    && (ECOMMERCE_CREDIT_DEBIT_CARD == FALSE)
-                    && ($payment_driver_methods === array())
-                    && ($on_account === null)
-                    &&
-                    (
-                        (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == FALSE)
-                        ||
-                        (
-                            (ECOMMERCE_PAYPAL_EXPRESS_CHECKOUT == TRUE)
-                            && ($recurring_transaction == TRUE)
-                        )
-                    )
-                    &&
-                    (
-                        (ECOMMERCE_OFFLINE_PAYMENT == FALSE) 
-                        ||
-                        (
-                            ($order_offline_payment_allowed == '0')
-                            && ($offline_payment_always_allowed == 0)
-                        )
-                    )
-                )
-            ) {
+            // if the order asks for a payment method and none is left, then prepare error and do not show purchase now button
+            if (pg_checkout_no_method_left(($nonrecurring_transaction == TRUE) || ($recurring_transaction == TRUE), array(
+                $credit_debit_card, $paypal_express_checkout, $pay_with_iyzico, $payment_driver_methods, $offline_payment, $on_account,
+            ))) {
                 $form->mark_error('payment_method', lang('Sorry, this order may not be submitted, because there is not an available payment method. Please contact the administrator of this website.'));
                 
-            // else the total is 0 or there is an active payment method, so prepare to output purchase now button
+            // else no method is asked or there is one, so prepare to output purchase now button
             } else {
                 $purchase_now_button = true;
             }
@@ -3492,6 +3171,10 @@ function get_order_preview_content($properties) {
         // the order.
         $card_saved_message = ($card_saved_text !== '') ? pg_subscription_card_saved_page_message($card_saved_text, $page_id, $number_of_payment_methods > 1) : '';
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+        $gift_card_fields = pg_credit_layout_fields((int) $order_id, (float) $gift_card_discount * 100,
+            function ($minor) { return prepare_price_for_output($minor, false, $discounted_price = '', 'html'); });
+
         $layout_data = array(
             'page_id' => $page_id,
             'messages' => $form->get_messages() . $access_account_line . $card_saved_message,
@@ -3513,6 +3196,11 @@ function get_order_preview_content($properties) {
             'number_of_applied_gift_cards' => count($applied_gift_cards),
             'gift_card_discount' => $gift_card_discount,
             'gift_card_discount_info' => $gift_card_discount_info,
+            // Its two parts by name: the customer's store credit and the plain cards.
+            'store_credit_info' => $gift_card_fields['store_credit_info'],
+            'plain_gift_card_info' => $gift_card_fields['plain_gift_card_info'],
+            'gift_card_label' => $gift_card_fields['gift_card_label'],
+            'applied_gift_cards_label' => $gift_card_fields['applied_gift_cards_label'],
             'show_surcharge' => $show_surcharge,
             'surcharge' => $surcharge,
             'surcharge_info' => $surcharge_info,
@@ -3552,6 +3240,7 @@ function get_order_preview_content($properties) {
             'billing_state' => $billing_state,
             'billing_zip_code' => $billing_zip_code,
             'billing_country' => $billing_country,
+            'billing_country_code' => $billing_country_code,
             'billing_phone_number' => $billing_phone_number,
             'billing_fax_number' => $billing_fax_number,
             'billing_email_address' => $billing_email_address,

@@ -139,7 +139,7 @@ $catalog = array(
     'folder'  => 'pinegrap_podcast_catalog',
     // The Details tab of every product's page.
     'details' => array(
-        lang('Your support starts as soon as the order is paid; sign in with the address you paid with to hear the bonus episodes.'),
+        lang('Your support starts as soon as the order is paid. Bought while signed in, it opens the supporters\' area in your account; bought without an account, it opens with the member number we send you by e-mail.'),
         lang('A tier runs for a month: buy it again before it ends to keep the bonus episodes, or choose the tier renewed monthly. A gift is opened for the person you name within one working day.'),
         lang('A one-off gift opens no membership: type the amount you give in the cart; the suggested amount is only a start.'),
     ),
@@ -152,7 +152,7 @@ $catalog = array(
 $su_steps = array(
     $step(1, lang('Choose a tier'), lang('Listener, Friend or Patron: each runs for a month and you can change it any time.')),
     $step(2, lang('Pay online'), lang('Pay at the checkout as for any order; the receipt comes by e-mail at once.')),
-    $step(3, lang('Listen to the bonus episodes'), lang('Sign in with the address you paid with and the supporters\' area opens.')),
+    $step(3, lang('Listen to the bonus episodes'), lang('The supporters\' area opens in the account you bought your support with, or with the member number from our e-mail.')),
 );
 
 // The Friend tier renewed monthly: what it is, its price and its buy box,
@@ -268,8 +268,8 @@ $supporter_pages[] = array(
                     ), '', '4'),
                     $col(array(
                         $el('div', 'accordion', lang('Questions'), array(
-                            $faq(1, lang('Does my support renew by itself?'), lang('Only if you choose the tier renewed monthly: your card is charged each month until you pause or cancel it under My Account. Any other tier runs for a month from the day the order is paid; buy it again to keep the bonus episodes.'), lang('renew, cancel, subscription, automatic'), 'pd-support'),
-                            $faq(2, lang('Where do I hear the bonus episodes?'), lang('In the supporters\' area: sign in with the address you paid with and the bonus episodes play in the browser.'), lang('bonus episodes, where, listen, sign in'), 'pd-support'),
+                            $faq(1, lang('Does my support renew by itself?'), lang('Only if you choose the tier renewed monthly: you pay each month until you pause or cancel it under My Account. Any other tier runs for a month from the day the order is paid; buy it again to keep the bonus episodes.'), lang('renew, cancel, subscription, automatic'), 'pd-support'),
+                            $faq(2, lang('Where do I hear the bonus episodes?'), lang('In the supporters\' area, where they play in the browser. It opens in the account you bought your support with, or with the member number from our e-mail.'), lang('bonus episodes, where, listen, sign in'), 'pd-support'),
                             $faq(3, lang('Can I support without paying online?'), lang('Yes. Write to us and we send you our bank details; your support starts when it arrives.'), lang('bank transfer, pay, without card'), 'pd-support'),
                         ), array('id' => 'pd-support')),
                     ), '', '8'),
@@ -451,6 +451,7 @@ $su_price = function ($prices, $label) use ($el, $span, $bind, $money) {
             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
             $span($money($prices), '', lang('Price'), $bind('__reference_price')),
         )),
+        pg_sw_stock_note(),
     ));
 };
 
@@ -584,6 +585,7 @@ $supporter_widgets += array(
         'slug'     => lang('order'),
         'config'   => array('regionType' => 'order_view', 'date_format' => ''),
         'tree'     => 'starter',
+        'starter_add' => array(array('after' => '__item_short_description', 'nodes' => array(pg_sw_order_event_lines()))),
     ),
 
     // The receipt: the order's number and date, its tiers, the totals,
@@ -609,6 +611,7 @@ $supporter_widgets += array(
                                 $span($tiers['friend']['title'], 'fw-semibold', lang('Product Name'), $bind('__item_short_description')),
                                 $span(' × ', 'text-body-secondary', lang('Text')),
                                 $span('1', '', lang('Quantity'), $bind('__item_qty')),
+                                pg_sw_order_event_lines(true),
                             ), $mail_style('padding:8px 0;border-bottom:1px solid #fed7aa')),
                             $el('td', 'pe-0 text-end', lang('Total'), array(
                                 $span($su_sample_price, '', lang('Amount'), $bind('__item_total')),
@@ -631,7 +634,7 @@ $supporter_widgets += array(
             ), $mail_style('margin:0 0 16px')),
             $mail_box(array(
                 $el('p', 'fw-semibold mb-1', lang('Title'), array(), array_merge(array('text' => lang('Your bonus episodes are waiting')), $mail_style('font-weight:600;margin:0 0 4px'))),
-                $mail_para(lang('Once the payment is confirmed, the supporters\' area opens. Sign in with the address you paid with. A gift is opened for the person you named within one working day.'), 'mb-0', 'margin:0'),
+                $mail_para(lang('Once the payment is confirmed, the supporters\' area opens in the account you bought your support with, or with the member number we send you by e-mail. A gift is opened for the person you named within one working day.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Go to the Supporters\' Area'), '{{page:supporters_home}}'),
             $mail_para(lang('Your order and its receipt are also on the order page:'), 'small mb-1', 'margin:0 0 4px;font-size:13px'),

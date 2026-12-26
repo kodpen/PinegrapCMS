@@ -43,7 +43,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param mixed $doc     the canvas document, arrays or objects
  * @param array $options folder; name (the wanted name); paths (a picture
  *                       layer's address => the local path of a file the
- *                       picture may be drawn from, or ''); description;
+ *                       picture may be drawn from, or ''); own (address =>
+ *                       local path of the pictures the caller has just made
+ *                       for it, whoever may open their folder); description;
  *                       photo (pg_picture_drawing_photo_of(): the layers
  *                       are laid over this photo and its format is kept);
  *                       panel (a pending picture waits for an open panel
@@ -61,7 +63,7 @@ function pg_picture_drawing_write($user_id, $doc, $options)
     $photo = $options['photo'] ?? null;
     $wanted = (string) ($options['name'] ?? '');
     $doc = json_decode(json_encode($doc));
-    $made = $photo ? pg_picture_drawing_photo($doc, $photo, $wanted) : pg_picture_drawing_canvas($doc, $options['paths'] ?? null);
+    $made = $photo ? pg_picture_drawing_photo($doc, $photo, $wanted) : pg_picture_drawing_canvas($doc, pg_picture_drawing_paths($options));
 
     if ($made['error'] !== '') {
         return $fail($made['error']);
@@ -114,6 +116,22 @@ function pg_picture_drawing_write($user_id, $doc, $options)
     }
 
     return array('error' => '', 'file_id' => $file_id, 'name' => (string) $saved['name'], 'pending' => $made['pending'], 'kept' => $kept, 'why' => $why);
+}
+
+/**
+ * The writer's paths with the caller's own pictures before them. Pure.
+ *
+ * @param array $options pg_picture_drawing_write()'s
+ * @return callable|null
+ */
+function pg_picture_drawing_paths($options)
+{
+    $own = (array) ($options['own'] ?? array());
+    $paths = $options['paths'] ?? null;
+
+    return !$own ? $paths : function ($src) use ($own, $paths) {
+        return $own[(string) $src] ?? ($paths ? call_user_func($paths, $src) : '');
+    };
 }
 
 /**
@@ -374,7 +392,7 @@ function pg_picture_drawing_bake($doc, $overlay, $name, $type, $source)
         return $refused;
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
 
     $edit = $check['edit'];
     $edit['first_frame'] = true;

@@ -233,7 +233,7 @@ function test_application_programs_reasons_are_told_in_plain_words()
 	pg_assert_same('age: not one of the choices allowed', pg_application_reason_text(array('code' => 'not_listed', 'field' => 'age'), ''));
 }
 
-// "Open for entries" and "Close" pressed on a page drawn before the status
+// "Open for applications" and "Close" pressed on a page drawn before the status
 // changed (a second press, another tab) end there with a word, never in the
 // Set-up save below them: that read the state form's empty post as the
 // settings, refused it for a missing name and drew the Set-up form blank,

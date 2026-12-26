@@ -86,7 +86,7 @@ if ($view['state'] === 'open') {
     $card .= '<table class="table pg-cart-quote-lines"><thead><tr><th scope="col">' . h(lang('Product')) . '</th><th scope="col" class="text-end">' . h(lang('Quantity')) . '</th></tr></thead><tbody>';
 
     foreach ($view['lines'] as $line) {
-        $card .= '<tr><td>' . h($line['name']) . '</td><td class="text-end">' . h(pg_format_number($line['quantity'], 0)) . '</td></tr>';
+        $card .= '<tr><td>' . pg_rtl_isolate(h($line['name'])) . '</td><td class="text-end">' . h(pg_format_number($line['quantity'], 0)) . '</td></tr>';
     }
 
     $card .= '</tbody></table>';
@@ -133,7 +133,7 @@ echo '<!DOCTYPE html>
 </head>
 <body class="pg-cart-quote">
 <main class="pg-cart-quote-card">
-    <div class="pg-cart-quote-site"><i class="bi bi-cart3 me-1" aria-hidden="true"></i>' . h(lang('Cart quote')) . (($site !== '') ? ' · ' . h($site) : '') . '</div>
+    <div class="pg-cart-quote-site"><i class="bi bi-cart3 me-1" aria-hidden="true"></i>' . h(lang('Cart quote')) . (($site !== '') ? ' · ' . pg_rtl_isolate(h($site)) : '') . '</div>
     ' . $card . '
 </main>
 </body>

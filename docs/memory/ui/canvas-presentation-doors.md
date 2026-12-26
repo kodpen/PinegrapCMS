@@ -23,7 +23,7 @@ module: image_editor
 
 ## Which doors may answer a canvas's document? (CP5, #12897)
 - Architect (2026-12-02): the File Manager's own doors, nothing new. The file window's `explorer_file_get` may answer `canvas_doc`; its reader passed `pg_explorer_file_editable_by()`, nothing widened.
-- Architect (2026-12-02): Quick Look reads the document through `explorer_office_preview` (`canvas: 1`) under its existing checks (the ERP rule, `check_view_access()`, `pg_file_panel_content_verdict()`), with no new action name.
+- Architect (2026-12-02): Quick Look reads the document through `explorer_office_preview` (`canvas: 1`) under its existing checks (the ERP rule, `pg_file_refused()`), with no new action name.
 - Architect (2026-12-02): only the newest version (`pg_image_editor_canvas_slides_doc()`: none once changed outside the editor); the whole document only for a PNG canvas of two scenes or more; no version list, no table rows.
 - Architect (2026-12-12): for a .pptx the canvas saved, `explorer_office_preview` answers `canvas_present`: the kept document's `present` member alone, never the whole document, only while the newest version still holds the saved bytes (#15019); a .pptx edited elsewhere gets null.
 - Architect (2026-12-02): the folder list reads no document per row; a canvas is learnt as such when opened.

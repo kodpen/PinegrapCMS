@@ -24,6 +24,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/email_campaign_profile_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
 
 // Why a stored profile may not be written over or deleted, '' when it may: a
 // flow was made of it, and the flow sends its mail now. Pure.
@@ -204,6 +205,17 @@ function api_campaign_profile_values($row, $params) {
 		'schedule_base'       => '',
 		'purpose'             => 'commercial'
 	);
+
+	// What a new profile's caller leaves out starts as the Create form's.
+	if ($row === null) {
+
+		$values = array_replace($values, pg_campaign_profile_start(
+			trim((string)($params['action'] ?? '')),
+			trim((string)($params['schedule_period'] ?? '')),
+			trim((string)($params['schedule_base'] ?? ''))
+		));
+
+	}
 
 	if ($row !== null) {
 
@@ -450,6 +462,12 @@ function api_campaign_profile_prepare($params, $row) {
 
 	}
 
+	if (($values['schedule_base'] === 'calendar_event_end_time') && !pg_email_campaign_profile_end_base_ready()) {
+
+		api_fail(503, 'service_unavailable', lang('Counting from the end of an event waits for the database update that adds it.'), 'schedule_base');
+
+	}
+
 	if (in_array($values['action'], pg_email_campaign_profile_group_actions(), true) && !pg_email_campaign_profile_group_action_ready()) {
 
 		api_fail(503, 'service_unavailable', lang('The contact group action waits for the database update that adds it.'), 'action');
@@ -502,6 +520,8 @@ function api_campaign_profile_prepare($params, $row) {
 
 function api_campaign_profile_commit($prepared) {
 
+	require_once(dirname(__FILE__) . '/store_regions.php');
+
 	$app = api_current_app();
 
 	$saved = pg_email_campaign_profile_save($prepared['id'], $prepared['values'], (int)$app['owner']['id']);
@@ -544,6 +564,8 @@ function api_campaign_profiles_update($params) {
 
 // DELETE /campaigns/profiles/{id} and its POST twin
 function api_campaign_profiles_delete($params) {
+
+	require_once(dirname(__FILE__) . '/store_regions.php');
 
 	$row = api_campaign_profile_load_or_fail($params['id'], api_current_app()['owner']);
 

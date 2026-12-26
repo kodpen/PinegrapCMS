@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_list.php');
+
 /**
  * The permissions of the application each kind of the design is read and
  * written under: the scopes of the Site API's /design routes. Pure.
@@ -93,36 +95,6 @@ function ws_ai_dk_kinds($ready = null)
     }
 
     return $kinds + ws_ai_dp_kinds();
-}
-
-/**
- * Whether only a person's own press applies a kind: no leave given for a
- * job, no agent's tier, no flow and no scheduled change. Pure but for the
- * catalogue.
- *
- * @param string     $type
- * @param array|null $types ws_change_types()
- * @return bool
- */
-function ws_change_person_only($type, $types = null)
-{
-    $types = ($types === null) ? ws_change_types() : $types;
-
-    return !empty($types[(string) $type]['person_only']);
-}
-
-/**
- * The kinds a flow's boxes may offer, from a list keyed by kind: the ones
- * only a person applies are left out. Pure but for the catalogue.
- *
- * @param array $kinds
- * @return array
- */
-function ws_change_flow_kinds($kinds)
-{
-    return array_filter((array) $kinds, function ($type) {
-        return !ws_change_person_only($type);
-    }, ARRAY_FILTER_USE_KEY);
 }
 
 /**
@@ -673,6 +645,8 @@ function ws_ai_dk_design_rows($viewer, $id, $like, $max)
 
     $params = array('id' => (int) $id, 'limit' => (int) $max);
     $review = ws_ai_setting_call(function () use ($viewer, $params) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/design.php');
+
         return array(
             'prototype_comments'  => array_map('api_design_prototype_comment_present', api_design_prototype_review_rows($viewer, $params, 'prototype_comments', pg_proto_comments_ready(), array('resolved_at = 0'))['rows']),
             'prototype_approvals' => api_design_prototype_verdicts_read($viewer, $params)['rows'],

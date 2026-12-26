@@ -9,6 +9,7 @@ description: News Portal 1.4.0: the front page on News: Trending Topics and Cate
 
 ## Why are the topics pn-pill and not the block's buttons?
 - The block draws `btn-secondary` pills. The topics take the template's own `pn-pill` in its `pn-strip`: theme colours, the accent dot, the strip's focus scrolling and fade.
+- The fade is at the end the row goes on to: a gradient's angle does not turn with the direction, so `[dir="rtl"]` has a 270deg rule of its own (1.6.7, #20967). Sites installed before keep their CSS.
 
 ## Where does it move?
 - `$fx` / `$rise` / `$list_in` (the same shape as the store template's): a widget's list fades in on a plain wrapper, never on the widget node.

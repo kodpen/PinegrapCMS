@@ -212,6 +212,7 @@ $qu_field = function ($name, $type, $label, $value, $extra = '') {
         . '<input type="' . $type . '" class="pg-input" id="qu_' . $name . '" name="' . $name . '" value="' . h((string) $value) . '"' . $extra . '></div>';
 };
 
+$qu_promise = pg_waiting_notice_promise($qu_place['settings']['notices']);
 $qu_content .= '<form method="post" action="' . h($qu_page) . '">' . get_token_field()
     . '<input type="hidden" name="place" value="' . (int) $qu_place['id'] . '"><input type="hidden" name="from" value="' . h($qu_from) . '">'
     . '<fieldset class="mb-5"><legend class="pg-field-label">' . h(lang('What do you come for?')) . '</legend>' . $qu_choices . '</fieldset>'
@@ -219,7 +220,7 @@ $qu_content .= '<form method="post" action="' . h($qu_page) . '">' . get_token_f
     . $qu_field('name', 'text', lang('Name (optional)'), $qu_values['name'], ' maxlength="100" autocomplete="name"')
     . $qu_field('phone', 'tel', lang('Phone (optional)'), $qu_values['phone'], ' maxlength="40" autocomplete="tel"')
     . ((empty($qu_place['settings']['notices']['email']) && !$qu_bookings) ? '' : $qu_field('email', 'email', lang('E-mail (optional)'), $qu_values['email'], ' maxlength="190" autocomplete="email"'))
-    . ((pg_waiting_notice_channel($qu_place['settings']['notices'], '1', '') === '') ? '' : '<p class="pg-field-help mb-5">' . h(lang('Give a phone number to get a message when your turn comes.')) . '</p>')
+    . (($qu_promise === '') ? '' : '<p class="pg-field-help mb-5">' . h($qu_promise) . '</p>')
     . (!$qu_bookings ? '' : '<div class="d-flex align-items-start gap-3 mb-5"><input type="checkbox" class="pg-switch" id="qu_booking" name="booking" value="1" aria-describedby="qu_booking_help"' . (($qu_values['booking'] !== '') ? ' checked' : '') . '>'
         . '<div><label class="pg-text-2" for="qu_booking">' . h(lang('I have a booking')) . '</label><p class="pg-field-help mb-0" id="qu_booking_help">' . h(lang('Your booking for today is found by the phone or e-mail you booked with; you are called at its time.')) . '</p></div></div>')
     . '<button type="submit" name="action" value="take" class="pg-button pg-button-fill w-100">' . h(lang('Take a number')) . '</button></form>';

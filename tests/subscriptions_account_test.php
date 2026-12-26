@@ -371,7 +371,7 @@ function test_subscription_customer_rows_name_the_product()
 	$row = subscriptions_account_test_row(array('product_name' => 'Recurring Donation',
 		'last_kind' => '', 'last_at' => 0, 'renewal_kind' => '', 'renewal_detail' => ''));
 	$html = pg_subscription_customer_section_html(array($row), '/s/subscription_action.php', '/account', 'tok');
-	pg_assert_contains('<span class="fw-semibold">Recurring Donation</span>', $html);
+	pg_assert_contains('<span class="fw-semibold text-break">Recurring Donation</span>', $html);
 }
 
 // A paused row was paid up to its next charge date and a cancel keeps that

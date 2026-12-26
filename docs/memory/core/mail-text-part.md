@@ -15,6 +15,9 @@ module: mail
 ## What sets a heading apart in the text?
 An empty line above and below it, also when a paragraph follows; the pass that closes up empty lines (table rows would stand apart otherwise) used to take the one below.
 
+## What does a block (`<div>`) do?
+It starts a line of its own. At a line's start or end its edge writes nothing, so blocks inside each other, one alone in a table cell or in a button add no empty line. Before (#20219) the edge was dropped and the words stood glued: "Monthly membershipMember ID: 5D6…".
+
 ## Which links keep their address?
 - "text (address)" for every `<a>` with an `href`, wherever it stands in the tag, in double, single or no quotes, with a `>` inside another attribute's value, and with a heading, a picture or a line break inside the link.
 - `data-href` is not an `href`; an `<a name>` stays text; a link with nothing in it writes nothing.

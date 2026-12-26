@@ -27,7 +27,6 @@ function workspace_lead_departments_readers_test_listed()
 			'includes/workspace/access.php'        => 2, // ws_led_people(); overruling a clash with leave (ws_may_override())
 			'includes/workspace/actions.php'       => 1, // what the forms offer a lead
 			'includes/workspace/api_resources.php' => 1, // ws_api_task_seen_sql() lists by it: fewer of an archived department's tasks, never more
-			'includes/workspace/commands.php'      => 1, // overruling from /task
 			'includes/workspace/schedule.php'      => 2, // a department's plan item, made and changed
 		),
 		'ws_led_people' => array(
@@ -42,6 +41,7 @@ function workspace_lead_departments_readers_test_listed()
 		// The department's own tasks: archived ones too.
 		'ws_lead_task_departments' => array(
 			'includes/workspace/access.php'              => 2, // seeing and editing a task
+			'includes/workspace/flow_records_find.php'   => 1, // the tasks a flow's box finds
 			'includes/workspace/my_tasks_over_limit.php' => 1,
 			'includes/workspace/tasks.php'               => 1, // My Tasks' counts
 		),

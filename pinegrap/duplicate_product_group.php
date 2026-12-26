@@ -424,7 +424,7 @@ if (!$_POST) {
                 sort_order,
                 default_option_id
             FROM product_groups_attributes_xref
-            WHERE product_group_id = '" . $product_group['id'] . "'");
+            WHERE (product_group_id = '" . $product_group['id'] . "')" . pg_product_attribute_several_sql('attribute_id'));
 
         foreach ($attributes as $attribute) {
             db(

@@ -116,12 +116,53 @@ function test_designer_publish_check_runs_and_keeps()
 	pg_assert_same(2, $got[0][0]['look'], 'lorem ipsum and an empty heading left: two to look at');
 	pg_assert_same(2, $got[0][0]['groups']['content']);
 	pg_assert_same(1, $got[0][0]['failed'], 'the failed links read is counted apart');
-	pg_assert_same('ready', $got[0][1]['state'], 'a new page is ready but for its failed links read');
+	pg_assert_same('block', $got[0][1]['state'], 'a new page without a title is blocked at its first publish too');
+	pg_assert_same(1, $got[0][1]['block']);
 	pg_assert_same(array('seo_check'), array_values(array_filter($got[0][2], function ($c) { return $c === 'seo_check'; })), 'one render, for the saved page only');
 	pg_assert_same(count($got[0][2]), $got[1], 'unchanged: no new call');
 	pg_assert_same('look', $got[2][0]['state'], 'checked again once the page changed');
 	pg_assert_true($got[2][1] > $got[1]);
 	pg_assert_same(array('state' => 'failed'), $got[3], 'a page that is gone');
+}
+
+// A new page's empty title: the finding of its first publish is the one of
+// the next, once the page is saved; filled in, the page is ready.
+function test_designer_publish_check_empty_title_same_at_each_publish()
+{
+	$got = designer_publish_check_test_run('(async function () {'
+		. 'var pick = function () { return api.state("b").shown.filter(function (f) { return f.level === "block"; }).map(function (f) { return [f.id, f.text]; }); };'
+		. 'await run(["b"]); out(pick()); out(api.state("b").sum.blocks);'
+		. 'pages.b.page_id = 9; await run(["b"]); out(pick());'
+		. 'pages.b.page_id = 0; pages.b.page_title = "News"; await run(["b"]); out(pick());'
+		. '})();');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('seo:title_present::0', 'The browser title is empty.')), $got[0], 'not saved yet');
+	pg_assert_same(array('seo:title_present::0'), $got[1], 'the sheet is told which findings block');
+	pg_assert_same($got[0], $got[2], 'saved');
+	pg_assert_same(array(), $got[3], 'filled in');
+}
+
+// "Show me" on a finding of the page opens the settings on the tab of its
+// field; one without a field opens the page's own tab.
+function test_designer_publish_check_show_me_opens_the_fields_tab()
+{
+	$got = designer_publish_check_test_run('(async function () {'
+		. 'var opened = []; K.activeKey = "a"; K._pgTabsSwitch = function (k) { opened.push("tab " + k); };'
+		. 'K._pgTabsOpenPageSettings = function (pane, field) { opened.push(pane + ":" + field); };'
+		. '["title_present", "desc_present", "keywords", "a11y_landmark"].forEach(function (c) { api.go("a", { code: c, node: "" }); });'
+		. 'api.go("b", { code: "title_present", node: "" });'
+		. 'out(opened);'
+		. '})();');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('seo:pg_page_title', 'seo:pg_page_meta_description', 'page:pg_search_keywords', 'page:', 'tab b', 'seo:pg_page_title'), $got[0]);
 }
 
 // The Publish check asks seo_check for the weight; its findings go to the
@@ -181,6 +222,12 @@ function test_designer_publish_check_editor_wiring()
 
 	$sheet = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
 	pg_assert_contains('update: update', $sheet);
+
+	// The card over the canvas: an Escape in a window over it is that
+	// window's, and Page Settings closed gives the focus to the card.
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_publishcheck.js');
+	pg_assert_contains("e.target.closest('dialog[open]'))) _pcWalkOff();", $part);
+	pg_assert_contains("pgUI.dialog.on(settings, 'hidden', function () {", $part);
 }
 
 // A missing H1: "Make it the H1" sets the chosen heading's level (the first

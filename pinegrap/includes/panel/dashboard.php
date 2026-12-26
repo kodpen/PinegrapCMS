@@ -660,7 +660,7 @@ function pg_panel_launch_journey_save($request, $action)
 function pg_panel_launch_summary($request, $action)
 {
     // Behind the general gate; the agency summary is an administrator's
-    // alone, from the set-up card or Site Settings > General. Every answer is
+    // alone, from the set-up card or Site Settings > Appearance. Every answer is
     // the drawer's data after the change.
     validate_token();
 

@@ -16,7 +16,7 @@ module: feedback_sends
 - A course row keeps no member id: `pg_feedback_course_member()` finds them by the event's user, else the row's address, else (SMS, WhatsApp) its contact; the number is the contact's `mobile_phone` (`feedback-loop-hunt.md`).
 
 ## What cancels a waiting survey at once?
-- `booking.cancelled` (in `pg_feedback_heard()`), an order cancelled (`process_order_cancellation()`) or fully refunded (`pg_return_refund()`), beside `pg_review_request_cancel()`; a conversation opened again by hand (`ws_mail_conversation_set()`), a check-in undone at the door (`event_check_in.php`, #15000): `pg_feedback_cancel_record()` sets queued rows to 3. The send looks again too: [[feedback-send-pass]].
+- `booking.cancelled` (in `pg_feedback_heard()`), an order cancelled (`process_order_cancellation()`) or with every unit refunded (`pg_review_order_refunded()`), beside `pg_review_request_cancel()`; a conversation opened again by hand (`ws_mail_conversation_set()`), a check-in undone at the door (`event_check_in.php`, #15000): `pg_feedback_cancel_record()` sets queued rows to 3. The send looks again too: [[feedback-send-pass]].
 
 ## Which events did FD3 add?
 - `booking.completed`: `pg_booking_status_event()` and the API's `api_booking_move_event()` give `completed` for a move to `done`; `pg_booking_changed()` announces it and mails nothing (`commerce/booking-messages.md`).

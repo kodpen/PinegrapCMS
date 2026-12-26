@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 function test_merchant_push_item()
 {
 	$product = array('id' => '7', 'price' => '12990', 'enabled' => '1', 'out_of_stock' => '0',
@@ -78,11 +80,13 @@ function test_merchant_push_item_in_feed_market()
 
 	// 20% off the fixed price, not the converted 10.00 off it, and the day
 	// that offer ends: what the feed writes for the same product.
-	$sale = pg_merchant_push_item($product, 8000, 'TRY', 5500, $market, '', $offers);
+	list($sale, $sale_window, $feed) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($product, $market, $offers, $end) {
+		return array(pg_merchant_push_item($product, 8000, 'TRY', 5500, $market, '', $offers), pg_product_feed_sale_window($end, time()),
+			pg_product_feed_priced(10000, 8000, '', 5500, $market, $offers, time()));
+	});
 	pg_assert_same(4400, $sale['sale_price']);
-	pg_assert_same(pg_product_feed_sale_window($end, time()), $sale['sale_window']);
+	pg_assert_same($sale_window, $sale['sale_window']);
 
-	$feed = pg_product_feed_priced(10000, 8000, '', 5500, $market, $offers, time());
 	pg_assert_same($feed, array_intersect_key($sale, $feed), 'the same figures the feed writes');
 }
 
@@ -92,10 +96,12 @@ function test_merchant_push_sale_dates()
 {
 	$product = array('id' => 7, 'price' => 12990, 'enabled' => 1, 'inventory' => 0, 'inventory_quantity' => 0, 'backorder' => 0, 'out_of_stock' => 0);
 	$end = date('Y-m-d', strtotime('+3 days'));
-	$item = pg_merchant_push_item($product, 9990, 'TRY', null, null, $end);
+	list($today, $item) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($product, $end) {
+		return array(strtotime('today'), pg_merchant_push_item($product, 9990, 'TRY', null, null, $end));
+	});
 	$dates = pg_merchant_push_input($item, 'tr', 'TR', true, true)['productAttributes']['salePriceEffectiveDate'];
 
-	pg_assert_same(strtotime('today'), strtotime($dates['startTime']));
+	pg_assert_same($today, strtotime($dates['startTime']));
 	pg_assert_same(strtotime($end . ' 23:59:59') + 1, strtotime($dates['endTime']), 'the last day counts whole');
 	pg_assert_same(false, isset(pg_merchant_push_input($item, 'tr', 'TR', false, true)['productAttributes']['salePriceEffectiveDate']), 'no price, no dates');
 

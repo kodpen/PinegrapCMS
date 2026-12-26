@@ -107,6 +107,7 @@ function test_srl_stock_template()
 	pg_assert_same(array(), $r['dropped'], 'template drops nothing');
 	pg_assert_same(3, count(_test_srl_loops($r['tree'])), 'template three places');
 	pg_assert_true(strpos(json_encode($r['tree']), '^^__results_heading^^') !== false, 'template heading');
+	pg_assert_contains('"__result_preorder_label"', json_encode($r['tree']), 'the pre-order note becomes the widget\'s value');
 }
 
 function test_srl_row_flags()

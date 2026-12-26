@@ -140,7 +140,8 @@ $match_pages[] = array(
         'collection'           => 1,
         'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The match is published.'),
-        'confirmation_page_id' => '{{tab:fixtures}}',
+        // The match itself: one already played is not on the fixtures.
+        'confirmation_page_id' => '{{tab:match}}',
         'sample_records'       => $sample_matches,
     ),
     'tree'    => $sp_form_page(lang('New Match'),
@@ -169,7 +170,7 @@ $match_widgets = array(
                 $col(array($field('sp-match-venue', lang('Home or Away'), $select('sp-match-venue', 'venue', '', $venue_titles, true, $venue_titles[0]))), '6'),
                 $col(array($field('sp-match-date', lang('Match Date'), $input('sp-match-date', 'date', 'match_date', 'off'))), '6'),
                 $col(array($field('sp-match-kickoff', lang('Kick-off'), $input('sp-match-kickoff', 'text', 'kickoff', 'off'), 'mb-3',
-                    lang('The time the match starts, for example 15:00.'))), '6'),
+                    lang('The time the match starts, for example 09:30 or 15:00.'))), '6'),
             ), '3'),
             $form_step(2, lang('After the final whistle')),
             $row(array(
@@ -194,6 +195,8 @@ $match_widgets = array(
         'slug'   => lang('form-list'),
         'config' => $sp_list_config('match_new', 'match', 'match_date', 'ASC',
             lang('No match planned for this team yet. Check back soon.'), array(
+            'order_by_2_field'     => 'kickoff',
+            'order_by_2_direction' => 'ASC',
             'items_per_page' => 20,
             'filters'        => array(
                 $sp_date_filter('match_date', 'is greater than or equal to'),
@@ -209,6 +212,8 @@ $match_widgets = array(
         'page'   => 'results',
         'slug'   => lang('form-list'),
         'config' => $sp_list_config('match_new', 'match', 'match_date', 'DESC', lang('No result for this team yet.'), array(
+            'order_by_2_field'     => 'kickoff',
+            'order_by_2_direction' => 'DESC',
             'items_per_page' => 20,
             'filters'        => array(
                 $sp_date_filter('match_date', 'is less than'),
@@ -223,6 +228,8 @@ $match_widgets = array(
         'page'   => 'home',
         'slug'   => lang('form-list'),
         'config' => $sp_list_config('match_new', 'match', 'match_date', 'ASC', lang('No match planned yet.'), array(
+            'order_by_2_field'     => 'kickoff',
+            'order_by_2_direction' => 'ASC',
             'items_per_page' => 4,
             'max_results'    => 4,
             'filters'        => array($sp_date_filter('match_date', 'is greater than or equal to')),
@@ -235,6 +242,8 @@ $match_widgets = array(
         'page'   => 'home',
         'slug'   => lang('form-list'),
         'config' => $sp_list_config('match_new', 'match', 'match_date', 'DESC', lang('No result yet.'), array(
+            'order_by_2_field'     => 'kickoff',
+            'order_by_2_direction' => 'DESC',
             'items_per_page' => 4,
             'max_results'    => 4,
             'filters'        => array($sp_date_filter('match_date', 'is less than')),

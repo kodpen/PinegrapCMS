@@ -19,4 +19,4 @@ module: layout_convert
 - `pg_gal_flags()`: `has_gallery_items`, `no_gallery_items`, `has_albums`, `has_photos`, `in_album`, and new `not_in_album`, `only_photos`, `no_photos`. `pg_gal_row_flags()`: the three row flags. Each row is drawn by `pg_gal_row_html()` from the list's nodes, its own flags deciding what shows (before, one template filled per row). The editor's flag list carries them.
 
 ## What did the starting sites give?
-- 12 file pages, 11 texts (343, 994, 995, 996, 1049, 1050 on each site; 1049 the same on both): all convert with nothing dropped, so each converts in the move run. `tests/layout_convert_test.php` runs every text and draws converted rows through `pg_gal_row_html()`.
+- 12 file pages, 11 texts (343, 994, 995, 996, 1049, 1050 on each site; 1049 the same on both): all convert with nothing dropped, so the editor's Convert takes each whole (the run converts no kind yet: [[legacy-types-measured]]). `tests/layout_convert_test.php` runs every text and draws converted rows through `pg_gal_row_html()`.

@@ -158,6 +158,38 @@ function pg_comment_form_publish_columns($liveform)
 }
 
 /**
+ * The columns of Edit Comment compared with what the form was drawn with;
+ * question_answer is the text of the staff answer, a row of its own.
+ *
+ * @return array column => kind (includes/fn/form_opened_values.php)
+ */
+function pg_comment_form_opened_kinds()
+{
+    return array(
+        'name' => 'text', 'message' => 'text', 'featured' => 'number', 'rating' => 'number',
+        'published' => 'number', 'publish_date_and_time' => 'date', 'publish_cancel' => 'number',
+        'seller_reply' => 'text', 'question_answer' => 'text',
+    );
+}
+
+/**
+ * The columns nobody changed on Edit Comment. Published, its date and its end
+ * are one choice on the form; the reply's date goes with the reply. Pure.
+ *
+ * @param mixed $opened  the posted opened_values
+ * @param array $columns column => value the save would write
+ * @return array column names
+ */
+function pg_comment_form_untouched($opened, array $columns)
+{
+    $untouched = pg_form_opened_untouched($opened, $columns, pg_comment_form_opened_kinds(), array(
+        array('published', 'publish_date_and_time', 'publish_cancel'),
+    ));
+
+    return in_array('seller_reply', $untouched, true) ? array_merge($untouched, array('seller_reply_at')) : $untouched;
+}
+
+/**
  * Writes a comment's changed columns and stamps the change. Only the
  * columns the edit screen writes are taken; any other key is left out, and
  * so are a verified review's message and rating

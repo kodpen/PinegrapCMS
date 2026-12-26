@@ -33,6 +33,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
 
 if (!defined('ERP_EXPENSE_FILE_MAX_BYTES')) {
     define('ERP_EXPENSE_FILE_MAX_BYTES', 10 * 1048576);
@@ -396,8 +397,8 @@ function erp_expense_categories_new_row_blank($new)
  * leaves the list as it was.
  *
  * @param array $rows  id => ['name', 'code', 'sort_order', 'is_active',
- *                     'tax_deductible']
- * @param array $new   ['name', 'code', 'tax_deductible']
+ *                     'tax_deductible', 'on_behalf']; a mark left out stays
+ * @param array $new   ['name', 'code', 'tax_deductible', 'on_behalf']
  * @return array ['success' => bool, 'error' => string, 'added' => int,
  *               'id' => the refused row, when one is]
  */
@@ -413,6 +414,7 @@ function erp_expense_categories_save($rows, $new = array())
     }
 
     $with_deductible = erp_expense_categories_have_deductible();
+    $with_on_behalf = erp_on_behalf_ready('erp_expense_categories');
 
     // Every row is checked before any is written: a blank name further down
     // used to leave the rows above it saved behind a "nothing saved" error.
@@ -462,7 +464,8 @@ function erp_expense_categories_save($rows, $new = array())
                 sort_order = '" . (int) ($row['sort_order'] ?? $known[$id]['sort_order']) . "',
                 is_active = '" . (!empty($row['is_active']) ? 1 : 0) . "',"
                 . (($with_deductible && array_key_exists('tax_deductible', $row)) ? "
-                tax_deductible = '" . (!empty($row['tax_deductible']) ? 1 : 0) . "'," : "") . "
+                tax_deductible = '" . (!empty($row['tax_deductible']) ? 1 : 0) . "'," : "")
+                . (array_key_exists('on_behalf', $row) ? erp_on_behalf_sql($row, 'erp_expense_categories') : '') . "
                 updated_at = '" . time() . "'
             WHERE id = '" . $id . "'");
 
@@ -480,11 +483,11 @@ function erp_expense_categories_save($rows, $new = array())
     if ($new_name !== '') {
         $order = (int) db_value("SELECT COALESCE(MAX(sort_order), 0) FROM erp_expense_categories") + 10;
 
-        $inserted = db("INSERT INTO erp_expense_categories (name, code, sort_order, is_active, " . ($with_deductible ? "tax_deductible, " : "") . "created_at, updated_at)
+        $inserted = db("INSERT INTO erp_expense_categories (name, code, sort_order, is_active, " . ($with_deductible ? "tax_deductible, " : "") . ($with_on_behalf ? "on_behalf, " : "") . "created_at, updated_at)
             VALUES (
                 '" . escape(mb_substr($new_name, 0, 100)) . "',
                 '" . escape(mb_substr(trim((string) ($new['code'] ?? '')), 0, 32)) . "',
-                '" . $order . "', 1, " . ($with_deductible ? "'" . ((!array_key_exists('tax_deductible', $new) || !empty($new['tax_deductible'])) ? 1 : 0) . "', " : "") . "'" . time() . "', '" . time() . "')");
+                '" . $order . "', 1, " . ($with_deductible ? "'" . ((!array_key_exists('tax_deductible', $new) || !empty($new['tax_deductible'])) ? 1 : 0) . "', " : "") . ($with_on_behalf ? "'" . (erp_on_behalf_marked($new) ? 1 : 0) . "', " : "") . "'" . time() . "', '" . time() . "')");
 
         if ($inserted === false) {
             $error = erp_db_error();
@@ -541,14 +544,23 @@ function erp_expense_number_typed($value, $signed)
  * kurus; it has to be one the rate could give, give or take the rounding of a
  * receipt with several lines.
  *
+ * An amount that is all tax (import tax paid at customs, on a paper with no
+ * goods on it) has a net of 0 and is taken only with $tax_only, so
+ * erp_expense_tax_only() can read it back from the figures.
+ *
  * @param int      $amount        Kurus
  * @param bool     $includes_tax
  * @param float    $rate          Percentage
  * @param int|null $typed_tax     Kurus, or null to work it out
+ * @param int      $step          pg_currency_minor_step() of the expense's currency: the tax is worked
+ *                                out in whole units of one without decimals, unless a figure typed is
+ *                                not whole
+ * @param string   $currency      the expense's currency, for the refusal; '' the home one
+ * @param bool     $tax_only      the whole amount is tax; $includes_tax is not read
  * @return array ['net', 'tax', 'total', 'error', 'field']: field is the
  *               form field the error belongs to (amount, tax_rate, tax_amount)
  */
-function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null)
+function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null, $step = 1, $currency = '', $tax_only = false)
 {
     $amount = (int) $amount;
     $rate = (float) $rate;
@@ -563,13 +575,30 @@ function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null)
         return $fail(lang('Enter a tax rate between 0 and 100.'), 'tax_rate');
     }
 
+    if ($tax_only) {
+        // The rate as the column keeps it: one that is stored as 0 is 0.
+        if (round($rate, 3) <= 0) {
+            return $fail(lang(array(
+                'string' => 'An amount that is all {var:1} needs the rate it was charged at: at 0, or exempt, there is no {var:1} to pay.',
+                'vars' => erp_tax_label('tax'),
+            )), 'tax_rate');
+        }
+        if (($typed_tax !== null) && ((int) $typed_tax !== $amount)) {
+            return $fail(lang('When the whole amount is tax, the tax amount is the amount itself. Leave the tax amount empty.'), 'tax_amount');
+        }
+
+        return array('net' => 0, 'tax' => $amount, 'total' => $amount, 'error' => '', 'field' => '');
+    }
+
+    $step = pg_money_step_kept($step, array($amount, (int) $typed_tax));
+
     if ($includes_tax) {
-        $split = erp_split_gross($amount, $rate);
-        $net = $split['net'];
-        $tax = $split['tax'];
+        $split = erp_split_gross(intdiv($amount, $step), $rate);
+        $net = $split['net'] * $step;
+        $tax = $split['tax'] * $step;
     } else {
         $net = $amount;
-        $tax = erp_apply_rate($net, $rate);
+        $tax = erp_apply_rate(intdiv($net, $step), $rate) * $step;
     }
 
     if ($typed_tax !== null) {
@@ -583,24 +612,44 @@ function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null)
         }
 
         // A receipt rounds each of its lines; allow a kurus per ten units
-        // of the net, and never more than a tenth of the worked-out tax.
-        $slack = max(2, min((int) round($tax / 10), (int) ceil($net / 1000)));
+        // of the net, and never more than a tenth of the worked-out tax; two
+        // of the currency's smallest units always.
+        $slack = max(2, min((int) round($tax / $step / 10), (int) ceil($net / $step / 1000))) * $step;
 
         if (abs($typed_tax - $tax) > $slack) {
             return $fail(lang(array(
                 'string' => 'The tax amount does not fit the rate: at {var:1} it would be about {var:2}. Check the rate, or leave the tax amount empty.',
-                'vars' => array(erp_percent_text($rate), erp_money_out($tax, false)),
+                'vars' => array(erp_percent_text($rate), ((string) $currency !== '') ? erp_money_out_currency($tax, (string) $currency, false) : erp_money_out($tax, false)),
             )), 'tax_amount');
         }
 
         if ($includes_tax) {
             $net = $amount - $typed_tax;
+
+            // The slack of a receipt of a few kurus is as large as the receipt.
+            if ($net <= 0) {
+                return $fail(lang('The tax amount has to be less than the total.'), 'tax_amount');
+            }
         }
 
         $tax = $typed_tax;
     }
 
     return array('net' => $net, 'tax' => $tax, 'total' => $net + $tax, 'error' => '', 'field' => '');
+}
+
+/**
+ * Whether the whole amount of an expense is tax, as paid at customs: a net of
+ * 0 with a tax, which erp_expense_figures() takes only when it is told so.
+ * Read from the document's own figures, since a small net can be 0 in the
+ * home currency. Pure.
+ *
+ * @param array $expense  net_amount, tax_amount
+ * @return bool
+ */
+function erp_expense_tax_only($expense)
+{
+    return ((int) ($expense['net_amount'] ?? 0) === 0) && ((int) ($expense['tax_amount'] ?? 0) !== 0);
 }
 
 /**
@@ -1097,6 +1146,12 @@ function erp_expense_save_check($data, $id = 0)
         'tax_deductible' => !empty($data['tax_deductible']) ? 1 : 0,
     );
 
+    // Money paid for a customer; the receipt's tax figures stay as printed
+    // and none of it is taken back.
+    if (erp_on_behalf_ready('erp_expenses')) {
+        $columns = erp_on_behalf_expense_columns($columns, erp_on_behalf_expense((array) $data, $existing));
+    }
+
     if (!$paid) {
         $date_pattern = '/^\d{4}-\d{2}-\d{2}$/';
         $expense_date = (string) ($data['expense_date'] ?? '');
@@ -1140,11 +1195,19 @@ function erp_expense_save_check($data, $id = 0)
             (int) ($data['amount'] ?? 0),
             !empty($data['includes_tax']),
             (float) ($data['tax_rate'] ?? 0),
-            (array_key_exists('tax_amount', $data) && ($data['tax_amount'] !== null)) ? (int) $data['tax_amount'] : null
+            (array_key_exists('tax_amount', $data) && ($data['tax_amount'] !== null)) ? (int) $data['tax_amount'] : null,
+            pg_currency_minor_step($currency),
+            $currency,
+            !empty($data['tax_only'])
         );
 
         if ($figures['error'] !== '') {
             return $fail($figures['error'], $figures['field']);
+        }
+
+        // The coming ones of a repeat are written from their total and rate.
+        if (!empty($data['tax_only']) && is_array($existing) && !erp_expense_tax_only($existing) && erp_expense_repeats($existing)) {
+            return $fail(erp_expense_tax_only_repeat_refusal(), 'tax_only');
         }
 
         // erp_to_base() of a total past the integer range gave a random
@@ -1155,8 +1218,8 @@ function erp_expense_save_check($data, $id = 0)
 
         // The base figures add up the way the document ones do: the total
         // is converted once, the tax once, and the net is what is left.
-        $total_base = ($currency === $base) ? $figures['total'] : erp_to_base($figures['total'], $exchange_rate);
-        $tax_base = ($currency === $base) ? $figures['tax'] : erp_to_base($figures['tax'], $exchange_rate);
+        $total_base = ($currency === $base) ? $figures['total'] : erp_home_value($figures['total'], $exchange_rate);
+        $tax_base = ($currency === $base) ? $figures['tax'] : erp_home_value($figures['tax'], $exchange_rate);
 
         $due_date = (string) ($data['due_date'] ?? '');
 
@@ -1229,7 +1292,9 @@ function erp_expense_save_payment($data, $expense_date)
  *                        document_no, description, currency, exchange_rate,
  *                        exchange_rate_date, exchange_rate_source, amount (kurus),
  *                        includes_tax (bool), tax_rate, tax_amount (kurus or null),
- *                        tax_deductible (bool), due_date; to pay it now:
+ *                        tax_only (bool: the whole amount is tax, paid at customs),
+ *                        tax_deductible (bool), on_behalf (bool; left out, the
+ *                        stored one or the category's), due_date; to pay it now:
  *                        pay (bool), cash_account_id, payment_method, paid_date
  * @param int   $user_id
  * @param int   $id       0 to record a new one

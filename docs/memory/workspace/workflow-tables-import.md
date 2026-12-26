@@ -10,6 +10,8 @@ description: The import route workspace.tables.import (TX2, #8427): a site file 
 - A `map` giving one column to two sources: 422 `column_mapped_twice <id>` (the dry run checked the first source, the write took the last, before PR #10370). `types` names are compared as text, so a year (`"2025"`, an integer key once decoded) is found (`ws_api_wtable_import_pairs()`, `_types_refusal()`).
 - Sending both or neither of a pair, `map` with `name`, `types` with `table_id`, an unknown source name or column: 422 naming the field.
 
+- `encoding` with `file_id`: the set a CSV is read in, the names of the screens' "Character set" (`ws_api_file_set_param()`). Another name, a set the file cannot be in (with the line), or `encoding` with `note_id`: 422 on `encoding`. The answer and the dry run say the set used, null for a workbook or a note.
+
 ## How is it checked before writing?
 - `ws_wtable_import_check($viewer, $table, $read, $choice)` (wtable_import.php) asks what the panel's import asks: the table writable or the new table and its columns allowed (`ws_wtable_create_check()`, `ws_wtable_column_input_check()`, stand-in ids for unmade columns), `no_rows`, `map_empty`; then `ws_wtable_import_rows_check()` (pure) runs every row through `ws_wtable_row_cells_input()` and the rows left (`too_many_rows` for the rest).
 - On a table with a key, a row whose key the table or an earlier row holds counts as `updated` and takes no room, and a new row without its key is refused `key_empty`, as the write does (before PR #14322 the dry run counted them as added and refused them past the room).

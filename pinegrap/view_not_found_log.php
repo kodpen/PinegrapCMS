@@ -17,6 +17,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/not_found_log_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_clear.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/log_notices.php');
 $user = validate_user();
@@ -29,21 +30,12 @@ $ready = pg_not_found_log_ready();
 
 // ---- Filters --------------------------------------------------------------
 
-// Each filter is one value; one sent as a list counts as not given.
-$who_options = array(
-    ''         => lang('Everyone'),
-    'visitors' => lang('Visitors'),
-    'crawlers' => lang('Search engines'),
-);
-
-$who = (isset($_GET['who']) && is_string($_GET['who']) && isset($who_options[$_GET['who']])) ? $_GET['who'] : '';
-$search = pg_not_found_log_search_input($_GET['q'] ?? null);
-
-$kept = array_filter(array('who' => $who, 'q' => $search), 'strlen');
-
-// The log as filtered now: a removal posts to it and lands on it, and the
-// short link screens opened from a row come back to it (send_to).
-$log_url = PATH . SOFTWARE_DIRECTORY . '/view_not_found_log.php' . ($kept ? '?' . http_build_query($kept) : '');
+$filters = pg_not_found_log_list_filters($_GET);
+$who_options = pg_not_found_log_list_who();
+$who = $filters['who'];
+$search = $filters['q'];
+$kept = array_filter($filters, 'strlen');
+$log_url = pg_not_found_log_list_url($filters);
 
 // ---- Actions ---------------------------------------------------------------
 
@@ -115,29 +107,10 @@ if (!$ready) {
 
 // ---- Sort ------------------------------------------------------------------
 
-$sort_columns = array(
-    'path'       => lang('Address'),
-    'hits'       => lang('Requests'),
-    'crawlers'   => lang('Search engines'),
-    'first_seen' => lang('First asked for'),
-    'last_seen'  => lang('Last asked for'),
-);
-
-$sort_default = array('sort' => 'hits', 'order' => 'desc');
-$list_state = pg_list_state('view_not_found_log', $sort_columns, $sort_default);
-$sort_levels = $list_state['sorts'];
-
-// Only the codes pg_list_state() let through reach pg_list_order_by(); the id
-// keeps rows with equal values in one order.
-$order_by = pg_list_order_by($sort_levels, array(
-    'path'       => 'path',
-    'hits'       => 'hit_count',
-    'crawlers'   => 'crawler_hits',
-    'first_seen' => 'first_seen',
-    'last_seen'  => 'last_seen',
-)) . ', id DESC';
-
-$where = pg_not_found_log_where(array('since' => pg_not_found_log_since(), 'who' => $who, 'search' => $search, 'turkish' => pg_list_search_turkish_charset()));
+$list_sort = pg_not_found_log_list_sort();
+$sort_columns = $list_sort['sort_columns'];
+$sort_default = $list_sort['sort_default'];
+$sort_levels = $list_sort['sort_levels'];
 
 // One row per address, so the counts are sums and the rows are counted.
 $summary_result = db_q(
@@ -146,110 +119,17 @@ $summary_result = db_q(
         COALESCE(SUM(hit_count), 0) AS hits,
         COALESCE(SUM(crawler_hits), 0) AS crawler_hits
     FROM not_found_log
-    WHERE " . $where);
+    WHERE " . pg_not_found_log_where(pg_not_found_log_list_asked($filters)));
 
 // The query always answers one row; null means that the database did not
 // finish it.
 $summary = $summary_result ? mysqli_fetch_assoc($summary_result) : null;
 
-$row_limit = 1000;
-
-$rows_result = db_q(
-    "SELECT id, path, referrer, hit_count, crawler_hits, first_seen, last_seen
-    FROM not_found_log
-    WHERE " . $where . "
-    ORDER BY " . $order_by . "
-    LIMIT " . $row_limit);
-
-$rows = $rows_result ? mysqli_fetch_items($rows_result) : array();
-$unread_notice = pg_log_unread_notice(($summary === null) || !$rows_result, false);
-
-$answers = pg_not_found_log_answers(array_column($rows, 'path'));
-
-// ---- Rows ------------------------------------------------------------------
-
-// Every row read is printed: the list table driver sorts the printed rows in
-// the browser (browser mode) and keeps a heading's sort; the toolbar's search
-// box and filter still ask the server, which also finds the addresses past
-// the first rows.
-$list_rows = array();
-
-// The address, its note and the referrer wrap inside a bounded width
-// (.pg-404-cell-wrap), so a long address or the Recycle Bin note does not
-// push the counts and dates off the screen.
-
-foreach ($rows as $row) {
-    $path = (string) $row['path'];
-    $answer = isset($answers[$path]) ? $answers[$path] : null;
-    $address = OUTPUT_PATH . h($path);
-
-    $output_state = '';
-    $output_create = '';
-
-    if ($answer === null) {
-        $output_create = '<a class="m-1 btn-data-control btn btn-outline theme-primary border-2" href="' . h(pg_not_found_log_redirect_url($path, $log_url)) . '" title="' . h(lang('Create redirect')) . '" aria-label="' . h(lang('Create redirect')) . '"><i class="bi bi-signpost-split" aria-hidden="true"></i></a>';
-    } elseif (($answer['state'] === 'redirect') || ($answer['state'] === 'pattern')) {
-        // A short link answers the address now (a * pattern only once no page
-        // does): no new 404 comes, and an exact link would take it from the
-        // pattern.
-        $output_state = ' <span class="badge rounded-pill badge-subtle theme-secondary border">' . h(($answer['state'] === 'pattern') ? lang('Wildcard') : lang('Short link')) . '</span>';
-    } elseif ($answer['state'] === 'reserved') {
-        $output_state = '<div class="small fg-secondary">' . h(lang('This address starts with a language directory, so a short link cannot have this name.')) . '</div>';
-    } elseif ($answer['state'] === 'gone') {
-        // The router drops a link whose page or file was deleted, so the
-        // address still answers 404 until the link gets a destination.
-        $output_state = '<div class="small fg-secondary">' . h(!empty($answer['pattern'])
-            ? lang('A wildcard short link matches this address, but its page or file was deleted: give it a new destination.')
-            : lang('A short link has this name, but its page or file was deleted: give it a new destination.')) . '</div>';
-    } elseif ($answer['state'] === 'binned') {
-        $output_state = '<div class="small fg-secondary">' . h(lang('A short link in the Recycle Bin has this name: restore it, or delete it for good, in the File Manager.')) . '</div>';
-    } else {
-        $output_state = ' <span class="badge rounded-pill badge-subtle theme-secondary border">' . h(($answer['state'] === 'page') ? lang('A page answers now') : lang('A file answers now')) . '</span>';
-    }
-
-    // A short link the operator edits: one that answers the address, or one
-    // whose page or file was deleted.
-    if (($answer !== null) && in_array($answer['state'], array('redirect', 'pattern', 'gone'), true)) {
-        $output_create = '<a class="m-1 btn-data-control btn btn-outline theme-primary border-2" href="edit_short_link.php?id=' . (int) $answer['id'] . h('&send_to=' . urlencode($log_url)) . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang('Edit')) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a>';
-    }
-
-    $hits = (int) $row['hit_count'];
-    $crawler_hits = (int) $row['crawler_hits'];
-    $referrer = (string) $row['referrer'];
-
-    $list_rows[] = array(
-        'id' => (int) $row['id'],
-        'cells' => array(
-            // The file writes the address alone, not the state note beside it,
-            // and the whole referrer the cell cuts.
-            'path' => pg_list_cell_export(pg_list_cell('<div class="pg-404-cell-wrap"><span class="font-monospace text-break">' . $address . '</span>' . $output_state . '</div>', 'align-middle', array('data-pg-sort-value' => $path)), 'text', PATH . $path),
-            'hits' => pg_list_cell_export(pg_list_cell(pg_format_number($hits, 0), 'align-middle', array('data-pg-sort-value' => $hits)), 'number', (int) $hits),
-            // The file writes 0 where the screen shows a dash: a count sums.
-            'crawlers' => pg_list_cell_export(pg_list_cell(($crawler_hits > 0) ? pg_format_number($crawler_hits, 0) : '<span class="fg-secondary">-</span>', 'align-middle', array('data-pg-sort-value' => $crawler_hits)), 'number', (int) $crawler_hits),
-            'referrer' => pg_list_cell_export(pg_list_cell(($referrer !== '') ? '<div class="text-break pg-404-cell-wrap">' . h(mb_substr($referrer, 0, 90, 'UTF-8')) . ((mb_strlen($referrer, 'UTF-8') > 90) ? '…' : '') . '</div>' : '<span class="fg-secondary">-</span>', 'align-middle small'), 'text', $referrer),
-            'first_seen' => pg_list_table_when_cell((int) $row['first_seen']),
-            'last_seen' => pg_list_table_when_cell((int) $row['last_seen']),
-            'actions' => pg_list_cell($output_create
-                . '<a class="m-1 btn-data-control btn btn-outline theme-secondary border-2" href="' . OUTPUT_PATH . h(encode_url_path($path)) . '" target="_blank" rel="noopener" title="' . h(lang('Visit')) . '" aria-label="' . h(lang('Visit')) . '"><i class="bi bi-link" aria-hidden="true"></i></a>'
-                . '<button type="button" class="m-1 btn-data-control btn btn-outline theme-danger border-2 no-submit pg-404-delete" data-id="' . (int) $row['id'] . '" data-path="' . h($path) . '" title="' . h(lang('Delete')) . '" aria-label="' . h(lang('Delete')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button>', 'align-middle text-nowrap'),
-        ),
-    );
-}
-
-$list = pg_list_table_printed(array(
-    'list' => 'view_not_found_log',
-    'columns' => array(
-        'path' => array('heading' => lang('Address')),
-        'hits' => array('heading' => lang('Requests'), 'kind' => 'number'),
-        'crawlers' => array('heading' => lang('Search engines'), 'kind' => 'number'),
-        'referrer' => array('heading' => lang('Referrer'), 'sortable' => false),
-        'first_seen' => array('heading' => lang('First asked for'), 'kind' => 'date'),
-        'last_seen' => array('heading' => lang('Last asked for'), 'kind' => 'date'),
-        'actions' => array('heading' => lang('Action'), 'kind' => 'actions'),
-    ),
-    'levels' => $sort_levels,
-    'rows' => $list_rows,
-));
+// The list table driver prints the first addresses; the next ones come from
+// its list_table_rows action as the list scrolls, sorted by the kept sort.
+$list_source = pg_not_found_log_list_source($user, array('filters' => $filters));
+$list_page = ($list_source === null) ? false : pg_list_table_page($list_source, array(), null);
+$unread_notice = pg_log_unread_notice(($summary === null) || ($list_page === false), false);
 
 $figure = function ($key) use ($summary) {
     return ($summary === null) ? '—' : pg_format_number((int) $summary[$key], 0);
@@ -260,18 +140,14 @@ $output_summary = h(lang(array(
     'vars'   => array($figure('addresses'), $figure('hits'), $figure('crawler_hits')),
 )));
 
-if (($summary !== null) && $rows_result && ((int) $summary['addresses'] > $row_limit)) {
-    $output_summary .= ' ' . h(lang(array('string' => 'The first {var:1} are shown; search to find the others.', 'vars' => array(pg_format_number($row_limit, 0)))));
-}
-
 // ---- Screen ----------------------------------------------------------------
 
-if (!$rows_result) {
+if ($list_page === false) {
     $output_table = pg_log_unread_list();
-} elseif ($list_rows === array()) {
+} elseif ($list_page['rows'] === array()) {
     $output_table = '<div class="card my-7"><p class="fg-secondary m-7">' . h(($search !== '' || $who !== '') ? lang('No address in the log matches.') : lang('No missing addresses were recorded in the last 90 days.')) . '</p></div>';
 } else {
-    $output_table = pg_list_table_html($list['source'], $list['page'], lang('404 Log'));
+    $output_table = pg_list_table_html($list_source, $list_page, lang('404 Log'));
 }
 
 echo pg_page_shell($shell) . '

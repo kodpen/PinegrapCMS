@@ -17,7 +17,7 @@ module: legacy_earlier_designs
 - "Dry run" opens `?earlier=<id>#ltd-earlier`: a GET, nothing written; the drawer (`#ltd_earlier`, `pg_lte_drawer_html()`) opens with the screen, a bottom sheet under 576 px.
 - `pg_lte_plan()` reads the design's pages and the components they place (`pg_lte_components()`) into an entry shaped like a style's dry run (`pg_lte_plan_entry()`, pure), so `pg_ltd_plan_groups()` draws the three groups: no Page content row (it is in the trees), a held page under Skipped, `file` page types counted as Pages with a custom layout.
 - Becomes editable also counts the region nodes in the frame parts the pages place; other components holding region nodes are under Skipped (`legacy-earlier-designs-frame.md`).
-- A page drawn by its own layout file is read as the run reads it: its drops first (`pg_ltd_type_file_dropped()`), so a file the converter takes whole is under Page types and its kind gets a starter.
+- A page drawn by its own layout file is read as the run reads it: its drops first (`pg_ltd_type_file_dropped()`), so a file the converter takes whole is under Page types; both read their targets in `pg_ltd_type_targets()`.
 - Foot: "Close" quiet, "Convert" filled; no Convert while a move runs or with nothing under Becomes editable. Convert always carries `pg_ltd_convert_script()`, page types or none, and the script disables the button before it posts: a second press would answer "A move is already under way."
 
 ## What does its run do?

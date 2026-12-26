@@ -452,7 +452,8 @@ function mp_listing_items($account, $group_id) {
 
 		}
 
-		$quantity = max(0, (int)$product['inventory_quantity']);
+		// With several stock locations, what one order from there can take.
+		$quantity = pg_stock_web_row_quantity($product, 'channel');
 
 		if (empty($product['enabled']) || !empty($product['out_of_stock'])) {
 
@@ -681,6 +682,12 @@ function mp_listing_image_urls($names, $base) {
 // what the category demands of the article was answered once on the mapping
 // screen, and what tells the variants apart is read from the product itself.
 //
+// An attribute marked "A product can have several of these" is no part of it:
+// a variant attribute is answered by one value, and one of the thirty models a
+// part fits would list it as made for that model alone. It is sent nowhere
+// else either, since the category cache does not know which attributes of a
+// marketplace take several values.
+//
 // Answers null when a variant attribute has no answer on this product, because
 // that is not something to send half of - the marketplace would put every
 // variant on one page as the same thing.
@@ -688,14 +695,20 @@ function mp_listing_attributes($definitions, $chosen, $product_id) {
 
 	$own = array();
 
-	foreach ((array) db_items("SELECT product_attributes.name AS attribute_name,
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
+
+	$meanings = pg_product_attribute_meaning_ids();
+
+	foreach ((array) db_items("SELECT products_attributes_xref.attribute_id, product_attributes.name AS attribute_name,
 			product_attribute_options.label AS option_label
 		FROM products_attributes_xref
 		INNER JOIN product_attributes ON product_attributes.id = products_attributes_xref.attribute_id
 		INNER JOIN product_attribute_options ON product_attribute_options.id = products_attributes_xref.option_id
-		WHERE products_attributes_xref.product_id = '" . e((int)$product_id) . "'") as $row) {
+		WHERE products_attributes_xref.product_id = '" . e((int)$product_id) . "'"
+			. pg_product_attribute_several_sql('products_attributes_xref.attribute_id')) as $row) {
 
-		$own[] = array('name' => (string)$row['attribute_name'], 'value' => (string)$row['option_label']);
+		$own[] = array('name' => (string)$row['attribute_name'], 'value' => (string)$row['option_label'],
+			'meaning' => $meanings[(int)$row['attribute_id']] ?? '');
 
 	}
 
@@ -704,7 +717,8 @@ function mp_listing_attributes($definitions, $chosen, $product_id) {
 }
 
 // The same, from the product's own options already read: array(name, value)
-// pairs, the shop's attribute name and the option's label.
+// pairs, the shop's attribute name and the option's label, with the meaning
+// of the attribute ('' for none).
 //
 // A variant attribute takes the product's own option first. A product whose
 // options do not match it (no option of that name, no label on the category's
@@ -712,7 +726,8 @@ function mp_listing_attributes($definitions, $chosen, $product_id) {
 // single colour still lists when the category splits its pages by colour, and
 // an article whose products are its colours sends each one's own colour rather
 // than the article's. Products that end up the same are refused afterwards by
-// mp_listing_variant_clash().
+// mp_listing_variant_clash(). What an attribute's meaning alone pairs, with a
+// value that is on no list, comes after the value a person chose.
 function mp_listing_attributes_of($definitions, $chosen, $own) {
 
 	$attributes = array();
@@ -728,6 +743,14 @@ function mp_listing_attributes_of($definitions, $chosen, $own) {
 			if (($value === null) && isset($chosen[$id]) && (trim((string)$chosen[$id]) !== '')) {
 
 				$value = mp_listing_value($definition, (string)$chosen[$id]);
+
+			}
+
+			if (($value === null) && !empty($definition['custom_allowed'])) {
+
+				$meant = mp_listing_meant_option($definition, $own);
+
+				$value = ($meant === null) ? null : mp_listing_value($definition, $meant['value'], false);
 
 			}
 
@@ -839,7 +862,9 @@ function mp_listing_variant_clash($definitions, $items) {
 // By name first - a shop whose attribute is called "Renk" and a category whose
 // variant attribute is called "Renk" are talking about the same thing - and
 // then by the value alone, because a shop that calls it "Colour" still sends
-// "Red", and that is what the marketplace matches on anyway.
+// "Red", and that is what the marketplace matches on anyway. Before that guess
+// the option whose attribute means what the marketplace's name says is asked:
+// of a width 40 and a size 40, a "Beden" takes the size.
 function mp_listing_variant_value($definition, $own) {
 
 	$named = mp_match_text_pick(array_column((array)$own, 'name'), $definition['name']);
@@ -847,6 +872,16 @@ function mp_listing_variant_value($definition, $own) {
 	if ($named !== null) {
 
 		return mp_listing_value($definition, array_values((array)$own)[$named]['value']);
+
+	}
+
+	$meant = mp_listing_meant_option($definition, $own);
+
+	$value = ($meant === null) ? null : mp_listing_value($definition, $meant['value'], false);
+
+	if (($value !== null) && ($value['value_id'] !== '')) {
+
+		return $value;
 
 	}
 
@@ -865,6 +900,25 @@ function mp_listing_variant_value($definition, $own) {
 	}
 
 	return null;
+
+}
+
+// The one option of the product whose attribute means what the marketplace's
+// attribute is called, or null: with two of them (a size of the waist and one
+// of the leg) nothing says which.
+function mp_listing_meant_option($definition, $own) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
+
+	$meaning = pg_product_meaning_of_name($definition['name']);
+
+	$found = array_values(array_filter((array)$own, function ($option) use ($meaning) {
+
+		return ($meaning !== '') && (($option['meaning'] ?? '') === $meaning);
+
+	}));
+
+	return (count($found) === 1) ? $found[0] : null;
 
 }
 

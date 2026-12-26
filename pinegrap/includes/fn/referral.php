@@ -154,7 +154,7 @@ function pg_referral_row_sql($column, $is = true)
  */
 function pg_referral_fold_email($email)
 {
-    $email = function_exists('mb_strtolower') ? mb_strtolower(trim((string) $email), 'UTF-8') : strtolower(trim((string) $email));
+    $email = pg_email_fold(pg_email_one_spelling(trim((string) $email)));
     $at = strrpos($email, '@');
 
     if (($at === false) || ($at === 0) || (strpos($email, ' ') !== false)) {
@@ -1426,12 +1426,21 @@ function pg_referral_settings_whole($raw, $max)
  *                               referral_reward, referral_reward_days,
  *                               referral_smallest, referral_month_cap
  * @param callable $offer_exists function (int $offer_id): bool
+ * @param array|null $stored  the amounts kept now, field => minor units;
+ *                            null reads them from config_text
  * @return array values (config_text name => string), errors (field =>
- *               'reward', 'reward_needed', 'days', 'smallest',
+ *               'reward', 'reward_needed', 'reward_fraction', 'days',
+ *               'smallest', 'smallest_fraction',
  *               'month_cap' or 'offer'); values is empty when errors is not
  */
-function pg_referral_settings_check(array $post, $offer_exists)
+function pg_referral_settings_check(array $post, $offer_exists, $stored = null)
 {
+    // The stored amount is asked for only once a fraction was typed.
+    $fraction = function ($field, $minor, $typed) use ($stored) {
+        return (pg_money_fraction_refusal('', $minor, pg_shop_currency_code(), null, $typed) !== '')
+            && (pg_money_fraction_refusal('', $minor, pg_shop_currency_code(), ($stored === null) ? pg_config_text($field) : ($stored[$field] ?? null), $typed) !== '');
+    };
+
     $errors = array();
     $on = isset($post['referral_on']) && ((string) $post['referral_on'] === '1');
 
@@ -1441,6 +1450,8 @@ function pg_referral_settings_check(array $post, $offer_exists)
         $errors['referral_reward'] = 'reward';
     } elseif ($on && ($reward === 0)) {
         $errors['referral_reward'] = 'reward_needed';
+    } elseif ($fraction('referral_reward', $reward, $post['referral_reward'] ?? '')) {
+        $errors['referral_reward'] = 'reward_fraction';
     }
 
     $days = pg_referral_settings_whole($post['referral_reward_days'] ?? '', PG_REFERRAL_DAYS_MAX);
@@ -1453,6 +1464,8 @@ function pg_referral_settings_check(array $post, $offer_exists)
 
     if ($smallest === null) {
         $errors['referral_smallest'] = 'smallest';
+    } elseif ($fraction('referral_smallest', $smallest, $post['referral_smallest'] ?? '')) {
+        $errors['referral_smallest'] = 'smallest_fraction';
     }
 
     $month_cap = pg_referral_settings_whole($post['referral_month_cap'] ?? '', PG_REFERRAL_MONTH_CAP_MAX);
@@ -1497,15 +1510,18 @@ function pg_referral_settings_check(array $post, $offer_exists)
  * What the settings card says for each refusal of
  * pg_referral_settings_check().
  *
+ * @param array $post the boxes as they were typed
  * @return array code => sentence
  */
-function pg_referral_settings_errors()
+function pg_referral_settings_errors(array $post = array())
 {
     return array(
         'reward'        => lang('Type the reward as an amount, such as 50 or 12.50.'),
         'reward_needed' => lang('Type a reward above zero to turn the referral programme on.'),
         'days'          => lang(array('string' => 'Type a whole number of days from 0 to {var:1}; 0 means the credit never expires.', 'vars' => array(PG_REFERRAL_DAYS_MAX))),
         'smallest'      => lang('Type the smallest order as an amount, or leave it empty.'),
+        'reward_fraction'   => h(pg_money_fraction_sentence(lang('Reward'), pg_shop_currency_code(), $post['referral_reward'] ?? null)),
+        'smallest_fraction' => h(pg_money_fraction_sentence(lang('Smallest order that counts'), pg_shop_currency_code(), $post['referral_smallest'] ?? null)),
         'month_cap'     => lang(array('string' => 'Type a whole number from 0 to {var:1}; 0 means no limit.', 'vars' => array(PG_REFERRAL_MONTH_CAP_MAX))),
         'offer'         => lang('Choose an offer that exists, or none.'),
     );
@@ -1522,7 +1538,7 @@ function pg_referral_settings_for_input()
 {
     $settings = pg_referral_settings();
     $amount = function ($minor) {
-        return ($minor > 0) ? pg_format_number($minor / 100, 2) : '';
+        return ($minor > 0) ? pg_format_number($minor / 100, pg_money_decimals($minor / 100, pg_shop_currency_code())) : '';
     };
 
     return array(
@@ -1538,7 +1554,8 @@ function pg_referral_settings_for_input()
 /**
  * The referrer's mail after a reward (E10): what they earned and their
  * whole store credit balance, the last day when the credit expires, and
- * a link to My Account. The friend is not named. Pure.
+ * a link to My Account. The friend is not named. Worded in the language
+ * held, which the document names. Pure.
  *
  * @param array $data customer, amount, balance, last_day ('' = never),
  *                    account_url ('' = no link), from_name (all text)
@@ -1557,7 +1574,10 @@ function pg_referral_mail_body(array $data)
     $last_day = $value('last_day');
     $account_url = $value('account_url');
 
-    return '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
+    // English, and its direction, where the language held has no wording.
+    $language = (string) lang(array('info' => ''));
+
+    return '<!doctype html><html' . pg_guest_page_html_attrs(pg_lang_map($language) ? $language : 'en') . '><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
         . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;">'
         . '<h2 style="margin:0 0 16px;font-size:18px;">' . h(lang('You earned a referral reward')) . '</h2>'
         . $paragraph(h(lang('Hello')) . (($customer !== '') ? ' ' . h($customer) : '') . ',')
@@ -1576,8 +1596,9 @@ function pg_referral_mail_body(array $data)
 }
 
 /**
- * Sends the referrer's mail through the mail queue. A failure is logged
- * and stops nothing: the reward stands.
+ * Sends the referrer's mail through the mail queue, in the referrer's own
+ * language: the reward is given by a friend's request, the panel's or the
+ * job's. A failure is logged and stops nothing: the reward stands.
  *
  * @param int $contact_id the referrer's contact
  * @param int $amount     the reward in minor units
@@ -1609,28 +1630,47 @@ function pg_referral_mail_reward($contact_id, $amount, $days)
         $from_name = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== ''))
             ? ORGANIZATION_NAME
             : (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : 'Pinegrap');
-        $money = function ($minor) {
-            return html_entity_decode(pg_order_log_money((int) $minor), ENT_QUOTES, 'UTF-8');
-        };
+        $balance = pg_credit_balance((int) $row['user_id']);
         $account = get_page_type_url('my account');
+        $account_url = ($account && defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING . $account : '';
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+
+        // The amounts and the last day are written inside too: their figures
+        // and order follow the language as the words do.
+        list($subject, $body) = pg_outside_mail_lang(array('contact_id' => (int) $contact_id, 'user_id' => (int) $row['user_id'], 'email' => $to), function () use ($customer, $amount, $balance, $days, $account_url, $from_name) {
+            $money = function ($minor) {
+                return html_entity_decode(pg_order_log_money((int) $minor), ENT_QUOTES, 'UTF-8');
+            };
+
+            if (($account_url !== '') && pg_auto_campaign_translated()) {
+                pg_tr_load();
+                $account_url = html_entity_decode(pg_tr_rewrite_url(h($account_url), pg_tr_prefix(pg_tr_language()), true), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+
+            return array(
+                lang(array('string' => 'You earned {var:1} in store credit', 'vars' => array($money($amount)))),
+                pg_referral_mail_body(array(
+                    'customer'    => $customer,
+                    'amount'      => $money($amount),
+                    'balance'     => $money($balance),
+                    'last_day'    => ((int) $days > 0)
+                        ? get_absolute_time(array('timestamp' => time() + ((int) $days * 86400), 'type' => 'date', 'format' => 'plain_text'))
+                        : '',
+                    'account_url' => $account_url,
+                    'from_name'   => $from_name,
+                )),
+            );
+        });
 
         return (bool) email(array(
             'to'                 => $to,
             'to_name'            => $customer,
             'from_name'          => $from_name,
             'from_email_address' => EMAIL_ADDRESS,
-            'subject'            => lang(array('string' => 'You earned {var:1} in store credit', 'vars' => array($money($amount)))),
+            'subject'            => $subject,
             'format'             => 'html',
-            'body'               => pg_referral_mail_body(array(
-                'customer'    => $customer,
-                'amount'      => $money($amount),
-                'balance'     => $money(pg_credit_balance((int) $row['user_id'])),
-                'last_day'    => ((int) $days > 0)
-                    ? get_absolute_time(array('timestamp' => time() + ((int) $days * 86400), 'type' => 'date', 'format' => 'plain_text'))
-                    : '',
-                'account_url' => ($account && defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING . $account : '',
-                'from_name'   => $from_name,
-            )),
+            'body'               => $body,
             'type'               => 'system',
             'source'             => 'account',
             'queue'              => true,

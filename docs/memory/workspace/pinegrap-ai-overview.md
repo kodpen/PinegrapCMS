@@ -22,7 +22,7 @@ description: Start file of Pinegrap AI's writes: what a change kind is, the rule
 - The register of what Claude reaches and Pinegrap AI has: `pinegrap-ai-parity-register.md`, its write routes `pinegrap-ai-parity-writes.md`.
 
 ## How is a new kind added?
-- In a file of its own beside these: scopes, the kind for `ws_change_types()`, who may (`ws_change_allowed()`), its check, `ws_change_write_<kind>()`, its rows for `search_records`.
+- In a file of its own beside these, named in `ai_kind_files.php` (`workspace-assistant-load.md`): scopes, the kind for `ws_change_types()`, who may (`ws_change_allowed()`), its check, `ws_change_write_<kind>()`, its rows for `search_records`.
 - Then: its case in `ws_change_check()`, its class in `ws_talk_leave_kinds()`, its name in `ws_change_reader_name()`, a field without a column in `ws_change_moves()` (`workspace-change-moves.md`), the page cache test's list, its routes in `ws_ai_parity()`.
 - Its name has at most 20 characters (`pinegrap-ai-translation-writes.md`).
 

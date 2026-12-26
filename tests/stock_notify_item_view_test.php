@@ -265,3 +265,22 @@ function test_stock_notify_item_view_phone_field()
 
 	pg_assert_contains("'stock_notify_sms'       => (\$_civ_notify_form !== '') && pg_stock_notify_phone_asked()", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php'), 'the renderer asks');
 }
+
+// The form of a variant set's page was drawn at the set's address or at
+// another variant's; the visitor comes back to the variant asked for.
+function test_stock_notify_returns_to_the_variant_asked_for()
+{
+	pg_assert_same('/product/Orange-Chair', pg_stock_notify_return_to('/product/Office_Chair', 'Office_Chair', 'Orange-Chair'));
+	pg_assert_same('/shop/en/product/Orange-Chair?a=1#x', pg_stock_notify_return_to('/shop/en/product/Mocha?a=1#x', 'Mocha', 'Orange-Chair'), 'folder, language, query and hash stay');
+	pg_assert_same('/product/Ye%C5%9Fil', pg_stock_notify_return_to('/product/K%C4%B1rm%C4%B1z%C4%B1', 'Kırmızı', 'Yeşil'), 'encoded letters');
+	pg_assert_same('/chair/Orange', pg_stock_notify_return_to('/chair/chair', 'chair', 'Orange'), 'the last part, not the page of the same name');
+
+	foreach (array(array('', 'Orange'), array('Office_Chair', ''), array('Another', 'Orange')) as $given) {
+		pg_assert_same('/product/Office_Chair', pg_stock_notify_return_to('/product/Office_Chair', $given[0], $given[1]), 'left as it is');
+	}
+
+	$root = dirname(PG_FUNCTIONS_DIR . '/includes') . '/';
+
+	pg_assert_contains('pg_stock_notify_return_to($send_to, $drawn_address,', file_get_contents($root . 'stock_notify.php'));
+	pg_assert_contains('name="drawn_address"', file_get_contents($root . 'includes/fn/widgets_catalog.php'));
+}

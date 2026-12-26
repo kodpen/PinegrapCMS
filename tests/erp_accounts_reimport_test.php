@@ -92,3 +92,19 @@ function test_erp_import_plan_and_template_know_the_account_id()
 	pg_assert_contains("array_diff_key(erp_import_fields(), array('account_id' => true))", $source, 'the template of new accounts has no such column');
 	pg_assert_contains('$account[\'account_id\']);', $source, 'and a new account is saved without it');
 }
+
+// Two people of one name: the row with the second one's phone and address was
+// written over the first one's card.
+function test_erp_import_name_of_two_accounts_names_neither()
+{
+	$two = array(array('id' => '1', 'phone' => '+43 664 111'), array('id' => '2', 'phone' => '0664 222'));
+
+	pg_assert_same(array('id' => 1, 'by' => 'title'), erp_import_title_pick(array($two[0]), ''), 'one account of the name');
+	pg_assert_same(array('id' => 0, 'by' => ''), erp_import_title_pick(array(), '1'), 'no account of the name');
+	pg_assert_same(array('id' => 2, 'by' => 'title'), erp_import_title_pick($two, '664-222'), 'the phone says which');
+	pg_assert_same(array('id' => 0, 'by' => 'titles'), erp_import_title_pick($two, '0664 333'), 'another phone does not');
+	pg_assert_same(array('id' => 0, 'by' => 'titles'), erp_import_title_pick($two, ''), 'nor does none');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/import.php');
+	pg_assert_contains("\$existing['by'] === 'titles'", $source, 'the plan refuses such a row');
+}

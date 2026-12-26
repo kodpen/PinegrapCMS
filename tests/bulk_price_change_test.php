@@ -84,8 +84,9 @@ function test_bulk_price_change_screen_refuses_a_value_that_is_no_amount()
 
 	// The shared reader refuses a value that is empty, no number, zero or below.
 	pg_assert_contains("\$price_value = pg_products_mass_price_value(\$edit_change_price_method", $source);
-	pg_assert_contains("if(\$price_value === null){", $source);
-	pg_assert_contains("\$liveform->add_error(lang('Enter an amount for the price change.'))", $source);
+	pg_assert_contains("if(\$price_refusal !== ''){", $source);
+	pg_assert_contains('$liveform->add_error(h($price_refusal));', $source);
+	pg_assert_same('Enter an amount for the price change.', pg_products_mass_price_refusal('1', null));
 	pg_assert_contains("(\$_POST['edit_change_price_method'] != '') && !\$price_value_refused", $source);
 }
 
@@ -101,6 +102,29 @@ function test_bulk_price_change_percentage_is_the_exact_product()
 	$source = pg_test_function_source('pg_bulk_price_change');
 	pg_assert_false(strpos($source, '/ 100) * $price') !== false, 'no float percentage formula');
 	pg_assert_true(strpos($source, 'pg_percent_off(') !== false, 'the percentage goes through pg_percent_off()');
+}
+
+// A currency without a smaller unit (step 100) keeps whole amounts: the exact
+// figure is rounded once to the unit, up or down.
+function test_bulk_price_change_rounds_to_the_currency_unit()
+{
+	$price = function ($price, $method, $value, $step = 100) {
+		$change = pg_bulk_price_change($price, $method, $value, $step);
+
+		return $change['refused'] ? 'refused' : $change['price'];
+	};
+
+	pg_assert_same(219900, $price(199900, '4', 10), '1,999 raised by 10% is 2,198.90');
+	pg_assert_same(219890, $price(199900, '4', 10, 1), 'a currency with cents is as before');
+	pg_assert_same(179900, $price(199900, '3', 10), '1,799.10');
+	pg_assert_same(10000, $price(10100, '3', 0.5), '100.495 is rounded once');
+	pg_assert_same(200, $price(300, '3', 50), 'a half goes up');
+	pg_assert_same(2500, $price(1999, '2', 500), 'an old fraction is made whole');
+	pg_assert_same(1500, $price(1999, '1', 500));
+	pg_assert_same('refused', $price(100, '3', 60), 'a price that would round to nothing stays');
+	pg_assert_same('refused', $price(500, '1', 500), 'down to zero');
+	pg_assert_same('refused', $price(PG_PRODUCT_PRICE_MAX, '4', 10), 'too large');
+	pg_assert_same(0, $price(0, '4', 10), 'a free product raised stays free');
 }
 
 // The result and the Site Log said "price changed" whatever was typed: with
@@ -146,4 +170,24 @@ function test_bulk_price_change_modify_selected_says_how_much()
 	pg_assert_contains('$price_changed_ids[] = (int) $product_id;', $source, 'the products whose price moved');
 	pg_assert_contains('pg_products_mass_market_price_text(pg_market_prices_count_products($price_changed_ids))', $source, 'the market prices');
 	pg_assert_contains('$liveform->add_warning(h($market_price_text));', $source, 'said as a warning');
+}
+
+// What the dialogs say under the price: the offer is named always, the
+// missing old price only under a lowest-price rule, the link only with an
+// address.
+function test_bulk_price_change_hint_follows_the_rule_and_the_right()
+{
+	$alone = h(lang('A price lowered here shows no old price beside it; only an offer does.'));
+	$offer = h(lang('Prices change at once and stay changed. For a sale of a few days, make an offer on a product group instead: it starts and ends by itself and shows the old price.'));
+
+	foreach (array('lowest_30d' => true, 'lowest_10d' => true, 'manual' => false) as $rule => $said) {
+		$hint = pg_bulk_price_change_hint($rule, 'view_offers.php');
+		pg_assert_contains($offer, $hint, $rule);
+		pg_assert_contains('href="view_offers.php"', $hint, $rule);
+		pg_assert_same($said, strpos($hint, $alone) !== false, $rule . ': no old price beside it');
+	}
+
+	$hint = pg_bulk_price_change_hint('manual', '');
+	pg_assert_contains($offer, $hint, 'words without the link');
+	pg_assert_false(strpos($hint, '<a ') !== false, 'no link for whoever may not open the offers');
 }

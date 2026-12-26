@@ -17,6 +17,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
 require_once(dirname(__FILE__) . '/includes/forms/email_campaign_form.php');
 
 $user = validate_user();
@@ -65,6 +66,7 @@ $readonly = !in_array($campaign['status'], array('draft', 'ready', 'paused'), tr
 $body_limit = pg_sms_campaign_body_limit(pg_sms_marketing_settings());
 $groups = pg_sms_campaign_groups($user);
 $errors = array();
+$ask_unfilled = false;
 
 // "Stop Sending" on a campaign whose texts are going out. The button's screen
 // has no other form.
@@ -119,7 +121,13 @@ if ($_POST && !$readonly) {
         $held_answer = is_string($_POST['held_answer']) ? $_POST['held_answer'] : '';
         $liveform = new liveform('view_email_campaigns');
 
-        if (!pg_sms_campaign_held_answer($id, $held_answer, $user['id'], time())) {
+        if (($held_answer === 'send') && (pg_sms_campaign_sender_refusal($user['id'], array('id' => $id, 'created_user_id' => $campaign['created_by'])) !== '')) {
+            $liveform->add_error(h(pg_email_campaign_sender_refused_text('sms')));
+        } elseif (($held_answer === 'send') && pg_campaign_unfilled_unread(pg_campaign_unfilled_fields('sms', $campaign), $_POST['unfilled_shown'] ?? '')) {
+            // Not released: the screen names the fields first.
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_sms_campaign.php?id=' . $id . '&unfilled=ask');
+            exit;
+        } elseif (!pg_sms_campaign_held_answer($id, $held_answer, $user['id'], time())) {
             $liveform->add_error(lang('Nothing was changed: the campaign is no longer paused.'));
         } elseif ($held_answer === 'send') {
             log_activity(lang(array('string' => 'SMS campaign released to be sent now: {var:1}', 'vars' => array($campaign['name']))), $_SESSION['sessionusername']);
@@ -140,10 +148,15 @@ if ($_POST && !$readonly) {
     $start_at = preg_match('/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/', $parsed, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])
         && ((int) $m[4] < 24) && ((int) $m[5] < 60) ? strtotime($parsed . ':00') : null;
 
-    $decision = pg_sms_campaign_decide($_POST, array_keys($groups), time(), ($start_at === false) ? null : $start_at, $body_limit);
+    $decision = pg_sms_campaign_decide($_POST, array_keys($groups), time(), ($start_at === false) ? null : $start_at, $body_limit, $id ? pg_sms_campaign_saved_groups($id) : array());
     $errors = $decision['errors'];
 
-    if (!$errors) {
+    // Fields the texts would carry as written, not shown to the person yet: a
+    // save that sends or schedules draws the form once more with them named.
+    $ask_unfilled = !$errors && ($decision['values']['status'] === 'ready')
+        && pg_campaign_unfilled_unread(pg_campaign_unfilled_fields('sms', $decision['values']), $_POST['unfilled_shown'] ?? '');
+
+    if (!$errors && !$ask_unfilled) {
         $saved = pg_sms_campaign_save($id, $decision['values'], $user['id']);
 
         // Queued by the job, cancelled or deleted after this screen read it:
@@ -163,9 +176,20 @@ if ($_POST && !$readonly) {
         log_activity(lang(array('string' => 'SMS campaign saved: {var:1}', 'vars' => array($decision['values']['name']))), $_SESSION['sessionusername']);
 
         $liveform = new liveform('view_email_campaigns');
-        $liveform->add_notice(($decision['values']['status'] === 'ready')
-            ? lang('The SMS campaign was scheduled. The scheduled job queues it at its time.')
-            : lang('The SMS campaign was saved as a draft.'));
+        // Scheduled by somebody who may not send it: said now, not first at
+        // its send time.
+        $refused_text = pg_campaign_save_refused_text(
+            pg_sms_campaign_sender_refusal($user['id'], array('id' => $saved, 'created_user_id' => $campaign['created_by'])),
+            $decision['values']['status'], 'sms');
+
+        if ($refused_text !== '') {
+            $liveform->add_notice(lang('The campaign has been saved.'));
+            $liveform->add_warning(h($refused_text));
+        } else {
+            $liveform->add_notice(($decision['values']['status'] === 'ready')
+                ? lang('The SMS campaign was scheduled. The scheduled job queues it at its time.')
+                : lang('The SMS campaign was saved as a draft.'));
+        }
 
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_email_campaigns.php?channel=sms');
         exit;
@@ -199,8 +223,9 @@ if ($readonly) {
         </div>
         <div class="col-12 my-3">
             <label class="form-label" for="body">' . lang('Text') . '</label>
-            <textarea class="form-control" id="body" name="body" rows="5" data-pg-sms-limit="' . (int) $body_limit . '" aria-describedby="body_help body_count">' . h($campaign['body']) . '</textarea>
+            <textarea class="form-control" id="body" name="body" rows="5" data-pg-sms-limit="' . (int) $body_limit . '" aria-describedby="body_help body_fields_help body_count">' . h($campaign['body']) . '</textarea>
             <div class="form-text" id="body_help">' . lang('The sender identity and the type label from Settings, Communication, SMS Messages are added below the text of every message.') . '</div>
+            <div class="form-text" id="body_fields_help">' . h(pg_campaign_fields_help('sms')) . '</div>
             <div class="form-text" id="body_count" aria-live="polite" data-pg-sms-template="' . h(lang('{var:1} characters left')) . '"></div>
         </div>
         <script>
@@ -291,16 +316,14 @@ if ($readonly) {
         // A message that expired unsent is not counted as queued.
         $counts = pg_sms_campaign_result_counts($campaign['queued_count'], $outbox);
         $waiting = ($campaign['status'] === 'queued') ? (int) ($outbox['queued'] ?? 0) : 0;
+        $queue_text = $outbox ? pg_sms_campaign_queue_words($counts, $campaign['queued_at'], time())['text'] : '';
 
         $output_delivery .=
             '<div class="col-12 my-3"><div class="form-label">' . lang('Result') . '</div><p class="mb-0">'
             . ($counts['expired']
                 ? lang(array('string' => '{var:1} queued, {var:2} refused, {var:3} expired', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0), pg_format_number($counts['expired'], 0))))
                 : lang(array('string' => '{var:1} queued, {var:2} refused', 'vars' => array(pg_format_number($counts['queued'], 0), pg_format_number($campaign['refused_count'], 0)))))
-            . ($outbox ? '<br>' . lang(array('string' => 'In the SMS queue: {var:1} sent, {var:2} waiting, {var:3} failed', 'vars' => array(
-                pg_format_number($counts['sent'], 0),
-                pg_format_number($counts['waiting'], 0),
-                pg_format_number($counts['failed'], 0)))) : '')
+            . (($queue_text !== '') ? '<br>' . h($queue_text) : '')
             . '</p></div>';
     }
 
@@ -367,9 +390,19 @@ if ($errors) {
     $output_errors = '<div class="alert theme-danger" role="alert"><p class="mb-0">' . implode('<br>', array_map('h', $errors)) . '</p></div>';
 }
 
-// A campaign held for being more than a day late asks what to do with it.
+// Named while the campaign can still go; the marks say with the next save
+// that they were read.
+$unfilled = $readonly ? array() : pg_campaign_unfilled_fields('sms', $campaign);
+$output_unfilled = pg_campaign_unfilled_alert($unfilled, lang('Write the text without them.'),
+    $ask_unfilled
+        ? lang('Nothing has been saved yet. Correct the text, or press the same button again to go on as it is.')
+        : ((($_GET['unfilled'] ?? '') === 'ask') ? lang('Nothing has been sent yet.') : ''));
+
+// A campaign held for its scheduler's right, or for being more than a day
+// late, asks what to do with it.
 $held = pg_sms_campaign_held($campaign, time());
-$output_held = ($held === null) ? '' : pg_campaign_held_card('edit_sms_campaign.php', $id, $held);
+$output_held = ($held === null) ? '' : pg_campaign_held_card('edit_sms_campaign.php', $id, $held,
+    pg_sms_campaign_sender_refusal($user['id'], array('id' => $id, 'created_user_id' => $campaign['created_by'])) === '', 'sms', pg_campaign_unfilled_field($unfilled));
 
 $output_buttons = '';
 
@@ -407,8 +440,8 @@ pg_page_shell(
 <main id="content" class="container-fluid">
     <div class="row">
         <div class="col-12">
-            ' . $output_held . $output_errors . '
-            ' . ($readonly ? '' : '<form name="form" action="edit_sms_campaign.php' . ($id ? '?id=' . $id : '') . '" method="post">' . get_token_field()) . '
+            ' . $output_held . $output_errors . $output_unfilled . '
+            ' . ($readonly ? '' : '<form name="form" action="edit_sms_campaign.php' . ($id ? '?id=' . $id : '') . '" method="post">' . get_token_field() . pg_campaign_unfilled_field($unfilled)) . '
                 ' . pg_email_campaign_layout(
                     pg_email_campaign_card(lang('SMS Message'), $output_message)
                     . pg_email_campaign_card(lang('SMS Message To My Contact Groups'), '<div class="col-12 my-3">' . $output_groups . '</div>'),

@@ -4,7 +4,7 @@ description: Cart widget low-stock warning (define, tokens, exact condition), ca
 ---
 
 ## How does the low-stock warning work? (2026.1.28)
-- Config define `ECOMMERCE_LOW_STOCK_THRESHOLD` (int; undefined = feature OFF). Operator enables it in `data/config.php`: `define('ECOMMERCE_LOW_STOCK_THRESHOLD', 5);`.
+- By the shop's threshold alone, never a product's ERP minimum: `pg_product_stock_threshold()` (config.php, else the box in Site Settings; `low-stock-one-answer.md`). None set = feature OFF.
 | Cart loop token | Returns |
 |---|---|
 | `__item_has_low_stock` | `'1'` (low) or `''` (normal/unlimited); usable as a visibility flag |

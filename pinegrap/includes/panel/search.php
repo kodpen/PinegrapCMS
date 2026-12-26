@@ -281,7 +281,8 @@ function pg_panel_backend_search($request, $action)
         // one found only by its words last.
         $rows = $find('product', 'products.name, products.short_description, products.image_name, ' . pg_product_search_rank_sql($words) . ' AS found', '', pg_product_search_order_sql($words) . 'products.id');
         $found_scores = array(90, 0, 10, 0);
-        foreach ($rows as $r) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        foreach (pg_product_rows_pictures_shown($rows) as $r) {
             $add(
                 'product',
                 $r['id'],
@@ -309,25 +310,30 @@ function pg_panel_backend_search($request, $action)
                 $score_fn($r['code'], $r['description'])
             );
         }
+    }
 
+    // ── Orders (the same people; a shop switched off keeps those it has) ─
+    if ($gate['orders']) {
         // Orders: the customer is the contact, else who was billed (an
         // order placed without an account).
         $rows = $find(
             'order',
             "orders.order_number,
-             COALESCE(NULLIF(TRIM(" . ws_record_name_sql('contacts.first_name', 'contacts.last_name') . "), ''),
-                 NULLIF(TRIM(" . ws_record_name_sql('orders.billing_first_name', 'orders.billing_last_name') . "), ''),
-                 orders.billing_company) AS customer",
+             contacts.first_name, contacts.last_name, contacts.business_country,
+             orders.billing_first_name, orders.billing_last_name, orders.billing_country, orders.billing_company",
             '',
             'orders.order_date DESC, orders.id'
         );
         foreach ($rows as $r) {
+            $customer = pg_person_name($r['first_name'], $r['last_name'], $r['business_country']);
+            $customer = ($customer !== '') ? $customer : pg_person_name($r['billing_first_name'], $r['billing_last_name'], $r['billing_country']);
+            $customer = ($customer !== '') ? $customer : $r['billing_company'];
             $add(
                 'order',
                 $r['id'],
                 '#' . $r['order_number'],
-                $r['customer'],
-                pg_panel_search_score($r['order_number'], $words, $r['customer'])
+                $customer,
+                pg_panel_search_score($r['order_number'], $words, $customer)
             );
         }
     }
@@ -358,6 +364,7 @@ function pg_panel_backend_search($request, $action)
     // ── Bookings (the agenda's viewers: roles 0-2, a role-3 staff member
     //    their own) by the customer, the service or the number ───────────
     if (pg_booking_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
         $rows = $find('booking', 'bookings.name, bookings.email, bookings.start_at', '', 'bookings.start_at DESC, bookings.id');
 
         foreach ($rows as $r) {

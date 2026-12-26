@@ -17,7 +17,7 @@ description: Bug hunt of the visitor location (IP to country) (2026-12-05, #1377
 ## What read clean?
 - The record merge (holes, overlaps, sub-/64 IPv6 ranges, the ends), the binary search, IPv4-mapped addresses, the edge-header trust rules, the server-module rule.
 - The firewall save refuses a code that is not ISO (`UK`, `EL`), so a typed alias cannot sit in the list unmatched.
-- The "Download the location database now" button reaches the save: the dialog adds the clicked button's name to the posted form.
+- The "Download the location database now" button (Visitors and privacy › Location database) reaches the save: the dialog adds the clicked button's name to the posted form.
 
 ## What was left?
 - The firewall save judges the operator's own country before the first download at its end, so the first save with no database checks an unknown country; the panel stays open (`waf/waf-country-panel-exemption.md`) and the card then says the country is refused.

@@ -40,7 +40,7 @@ function member_accounts_test_body($file, $function)
 // remembered or not, so the session is bound to it (session-token-binding).
 function test_member_sign_up_binds_its_token()
 {
-	foreach (array('pg_member_register', 'pg_member_activate_write') as $function) {
+	foreach (array('pg_member_register_write', 'pg_member_activate_write') as $function) {
 		$body = member_accounts_test_body('includes/fn/auth.php', $function);
 
 		pg_assert_true($body !== '', $function . ' found');
@@ -90,7 +90,7 @@ function test_admin_email_change_clears_pending_reset_link()
 {
 	$body = member_accounts_test_body('includes/fn/user_write.php', 'pg_user_update');
 	$clear = strpos($body, "pg_user_reset_link_clear_sql(\$fields['email'] ?? '')");
-	$write = strpos($body, "user_email = '\" . escape(\$fields['email'] ?? '')");
+	$write = strpos($body, "user_email = '\" . escape(pg_email_one_spelling(\$fields['email'] ?? ''))");
 
 	pg_assert_true($clear !== false, 'Edit User clears the link');
 	pg_assert_true(($clear !== false) && ($write !== false) && ($clear < $write), 'before the address is written');
@@ -129,7 +129,7 @@ function test_user_reset_link_clear_sql_resets_proof()
 {
 	$sql = pg_user_reset_link_clear_sql('jane@example.com', true);
 
-	pg_assert_contains("user_email_verified_at = IF(BINARY user_email = BINARY 'jane@example.com', user_email_verified_at, 0),", $sql, 'the proof ends with the address');
+	pg_assert_contains("user_email_verified_at = IF(CAST(LOWER(RTRIM(user_email)) AS BINARY) = CAST(LOWER(RTRIM('jane@example.com')) AS BINARY), user_email_verified_at, 0),", $sql, 'the proof ends with the address, not with its letter case');
 	pg_assert_true(strpos(pg_user_reset_link_clear_sql('jane@example.com', false), 'user_email_verified_at') === false, 'no column, nothing written');
 
 	foreach (array('email_preferences.php', 'affiliate_sign_up_form.php') as $file) {

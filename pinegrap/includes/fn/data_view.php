@@ -589,7 +589,8 @@ function pg_data_view_date($value, $format)
 }
 
 /**
- * A figure written with its separators (en 1,234.5, tr 1.234,5) and at most
+ * A figure written with its separators (en 1,234.5, tr 1.234,5, else the
+ * sample's: pg_image_draw_data_separators()) and at most
  * $places decimals: padded to them when $pad, else without trailing zeros.
  * A whole figure is written whole either way. Pure.
  *
@@ -601,7 +602,7 @@ function pg_data_view_date($value, $format)
  */
 function pg_data_view_figure($n, $places, $pad, $format)
 {
-    $tr = ($format === 'tr');
+    $marks = pg_image_draw_data_separators($format) ?: array('.', ',');
     $parts = explode('.', number_format(abs((float) $n), max(0, min(6, (int) $places)), '.', ''));
     $fraction = $parts[1] ?? '';
 
@@ -613,10 +614,10 @@ function pg_data_view_figure($n, $places, $pad, $format)
         $fraction = '';
     }
 
-    $whole = (string) preg_replace('/\B(?=(\d{3})+(?!\d))/', $tr ? '.' : ',', $parts[0]);
+    $whole = (string) preg_replace('/\B(?=(\d{3})+(?!\d))/', $marks[1], $parts[0]);
     $minus = (($n < 0) && (($parts[0] !== '0') || ($fraction !== ''))) ? '-' : '';
 
-    return $minus . $whole . (($fraction !== '') ? ($tr ? ',' : '.') . $fraction : '');
+    return $minus . $whole . (($fraction !== '') ? $marks[0] . $fraction : '');
 }
 
 /**

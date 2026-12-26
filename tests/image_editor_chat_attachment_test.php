@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 function test_image_editor_request_files()
 {
 	pg_assert_same(array('ids' => array(5, 7, 9), 'names' => array('a.png')), pg_image_editor_request_files(array(
@@ -29,25 +31,17 @@ function test_image_editor_request_files()
 	pg_assert_same(array('ids' => array(), 'names' => array()), pg_image_editor_request_files(null), 'no request');
 }
 
-function test_chat_attachment_files_refused()
+function test_image_editor_files_refused_names_nothing()
 {
-	$conversations = array(
-		12 => array(array('initiator_user_id' => '4', 'target_user_id' => '9')),
-		13 => array(array('initiator_user_id' => '7', 'target_user_id' => '8')));
-
-	pg_assert_false(pg_chat_attachment_files_refused(array(12 => $conversations[12]), 4, 2), 'a side of the conversation');
-	pg_assert_true(pg_chat_attachment_files_refused($conversations, 9, 2), 'a side of one but not of the other');
-	pg_assert_true(pg_chat_attachment_files_refused($conversations, 5, 1), 'another designer');
-	pg_assert_false(pg_chat_attachment_files_refused($conversations, 5, 0), 'an administrator');
-	pg_assert_false(pg_chat_attachment_files_refused(array(), 5, 2), 'no chat attachment named');
+	pg_assert_false(pg_image_editor_files_refused(array('ids' => array(), 'names' => array()), array('id' => 5, 'role' => 2)), 'a request naming no file');
 }
 
 function test_image_editor_api_gates_chat_attachments()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/image_editor_api.php');
-	$gate = strpos($source, 'pg_chat_attachment_files_refused(');
+	$gate = strpos($source, 'pg_image_editor_files_refused(');
 
 	pg_assert_true($gate !== false, 'the door asks the gate');
 	pg_assert_true($gate < strpos($source, 'pg_image_editor_api($image_editor_body'), 'before any action runs');
-	pg_assert_contains('pg_chat_attachment_conversations_by_file(', $source, 'with the conversations of the files the request names');
+	pg_assert_contains('pg_files_open(', pg_test_function_source('pg_image_editor_files_refused'), 'of the files the request names');
 }

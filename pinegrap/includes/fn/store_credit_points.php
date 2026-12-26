@@ -77,6 +77,18 @@ function pg_credit_points_parse_smallest($raw)
 }
 
 /**
+ * Why the smallest conversion typed in Site Settings is refused: a third
+ * decimal other than 0. '' when it is taken. Plain text.
+ *
+ * @param mixed $raw
+ * @return string
+ */
+function pg_credit_points_smallest_refusal($raw)
+{
+    return pg_money_decimals_refusal(lang('Smallest conversion'), $raw, pg_shop_currency_code());
+}
+
+/**
  * The rate as the settings screen shows it, with the panel's decimal mark.
  *
  * @param string $stored  pg_credit_points_parse_rate()'s answer
@@ -151,14 +163,16 @@ function pg_credit_points_settings_moved(array $settings, $moved, $code)
  * customer. Rounding half up here would let a customer split a conversion
  * into small pieces that each round up and get more than the points are
  * worth. Under the smallest conversion (or one minor unit) nothing is
- * converted.
+ * converted. In a currency without decimals the value is in whole units: a
+ * card of 2.33 yen cannot be spent.
  *
  * @param int       $points
  * @param int|float $rate      points per unit of money
  * @param int       $smallest  minor units
+ * @param int       $step      the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return array  value (minor units), points (spent)
  */
-function pg_credit_points_take($points, $rate, $smallest = 0)
+function pg_credit_points_take($points, $rate, $smallest = 0, $step = 1)
 {
     $points = (int) $points;
     // The rate is stored with at most four decimals
@@ -173,6 +187,7 @@ function pg_credit_points_take($points, $rate, $smallest = 0)
     }
 
     $value = intdiv($points * 1000000, $rate);
+    $value -= $value % max(1, (int) $step);
 
     if ($value < max(1, (int) $smallest)) {
         return $none;
@@ -184,6 +199,30 @@ function pg_credit_points_take($points, $rate, $smallest = 0)
 }
 
 /**
+ * The points typed into the conversion box, as digits: a plain figure, or one
+ * grouped the site's way ("1.250" where thousands take a point). Pure with
+ * $separators.
+ *
+ * @param mixed      $raw        the posted value
+ * @param array|null $separators pg_number_separators() (null: the site's)
+ * @return string  '' when it is no whole number ("1,5"), which
+ *                 pg_credit_points_check() refuses
+ */
+function pg_credit_points_posted($raw, $separators = null)
+{
+    $raw = is_scalar($raw) ? trim((string) $raw) : '';
+
+    // pg_cart_posted_quantity() stops at nine digits, a balance at ten.
+    if (ctype_digit($raw)) {
+        return $raw;
+    }
+
+    $points = pg_cart_posted_quantity($raw, $separators);
+
+    return ($points === null) ? '' : (string) $points;
+}
+
+/**
  * Why a conversion of $points out of $balance is refused, '' when it may go
  * ahead.
  *
@@ -191,9 +230,10 @@ function pg_credit_points_take($points, $rate, $smallest = 0)
  * @param int       $balance   user.user_reward_points
  * @param int|float $rate      points per unit, 0 = conversion off
  * @param int       $smallest  minor units
+ * @param int       $step      the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return string  '', 'off', 'points', 'balance' or 'small'
  */
-function pg_credit_points_check($points, $balance, $rate, $smallest)
+function pg_credit_points_check($points, $balance, $rate, $smallest, $step = 1)
 {
     if ((float) $rate <= 0) {
         return 'off';
@@ -211,7 +251,7 @@ function pg_credit_points_check($points, $balance, $rate, $smallest)
         return 'balance';
     }
 
-    if (pg_credit_points_take((int) $points, $rate, $smallest)['value'] <= 0) {
+    if (pg_credit_points_take((int) $points, $rate, $smallest, $step)['value'] <= 0) {
         return 'small';
     }
 
@@ -224,9 +264,10 @@ function pg_credit_points_check($points, $balance, $rate, $smallest)
  *
  * @param int|float $rate
  * @param int       $smallest  minor units
+ * @param int       $step      the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return int  0 when conversion is off
  */
-function pg_credit_points_minimum($rate, $smallest)
+function pg_credit_points_minimum($rate, $smallest, $step = 1)
 {
     $rate = (float) $rate;
 
@@ -234,14 +275,15 @@ function pg_credit_points_minimum($rate, $smallest)
         return 0;
     }
 
-    $target = max(1, (int) $smallest);
+    $step = max(1, (int) $step);
+    $target = max($step, intdiv((int) $smallest + $step - 1, $step) * $step);
     $points = max(1, (int) ceil(($target * $rate / 100) - 1e-9));
 
-    while (pg_credit_points_take($points, $rate, $smallest)['value'] < $target) {
+    while (pg_credit_points_take($points, $rate, $smallest, $step)['value'] < $target) {
         $points++;
     }
 
-    while (($points > 1) && (pg_credit_points_take($points - 1, $rate, $smallest)['value'] >= $target)) {
+    while (($points > 1) && (pg_credit_points_take($points - 1, $rate, $smallest, $step)['value'] >= $target)) {
         $points--;
     }
 
@@ -264,8 +306,8 @@ function pg_credit_points_offer($balance)
     return array(
         'enabled' => $enabled,
         'points'  => $balance,
-        'value'   => $enabled ? pg_credit_points_take($balance, $settings['rate'], $settings['smallest'])['value'] : 0,
-        'minimum' => $enabled ? pg_credit_points_minimum($settings['rate'], $settings['smallest']) : 0,
+        'value'   => $enabled ? pg_credit_points_take($balance, $settings['rate'], $settings['smallest'], pg_shop_money_step())['value'] : 0,
+        'minimum' => $enabled ? pg_credit_points_minimum($settings['rate'], $settings['smallest'], pg_shop_money_step()) : 0,
     );
 }
 
@@ -292,14 +334,14 @@ function pg_credit_points_convert($user_id, $points)
 
     $settings = pg_credit_points_settings();
     $balance = (int) db_value("SELECT user_reward_points FROM user WHERE user_id = " . $user_id);
-    $error = pg_credit_points_check($points, $balance, $settings['rate'], $settings['smallest']);
+    $error = pg_credit_points_check($points, $balance, $settings['rate'], $settings['smallest'], pg_shop_money_step());
 
     if ($error !== '') {
         $answer['error'] = $error;
         return $answer;
     }
 
-    $take = pg_credit_points_take((int) $points, $settings['rate'], $settings['smallest']);
+    $take = pg_credit_points_take((int) $points, $settings['rate'], $settings['smallest'], pg_shop_money_step());
     $points = $take['points'];
     $value = $take['value'];
 
@@ -452,15 +494,17 @@ function pg_credit_points_marked(array $notes)
  * never below zero; the points the customer no longer has were converted, so
  * their worth at today's rate comes off the store credit, rounded up to the
  * minor unit (a conversion rounds down, so the customer never keeps more
- * than the points were worth). With no rate nothing can be valued. Pure.
+ * than the points were worth): the whole unit in a currency without
+ * decimals. With no rate nothing can be valued. Pure.
  *
  * @param int       $balance  user.user_reward_points
  * @param int       $points   the points to take back
  * @param int|float $rate     points per unit of money, 0 = off
+ * @param int       $step     the smallest unit the cards count in, in hundredths
  * @return array  points (off the balance), short (points not there), value
  *                (minor units off the credit)
  */
-function pg_credit_points_take_back_plan($balance, $points, $rate)
+function pg_credit_points_take_back_plan($balance, $points, $rate, $step = 1)
 {
     $points = max(0, (int) $points);
     $from_balance = min(max(0, (int) $balance), $points);
@@ -469,6 +513,8 @@ function pg_credit_points_take_back_plan($balance, $points, $rate)
     // the rounding up is exact on large values too.
     $rate = (int) round((float) $rate * 10000);
     $value = (($short > 0) && ($rate > 0)) ? intdiv($short * 1000000 + $rate - 1, $rate) : 0;
+    $step = max(1, (int) $step);
+    $value = intdiv($value + $step - 1, $step) * $step;
 
     return array('points' => $from_balance, 'short' => $short, 'value' => $value);
 }
@@ -552,9 +598,48 @@ function pg_credit_points_order_lines($order_id)
 }
 
 /**
- * The quantities of an order's lines its refunded returns gave back (a
- * return closed after its refund included), and the notes of the order
- * screen's refunds by lines that took points back.
+ * The units of an order's lines whose money went back, a unit both a refund
+ * by lines and a return recorded with 0 name once
+ * (pg_credit_points_units_taken()). Pure.
+ *
+ * @param array $counts pg_credit_points_lines_counted()
+ * @return array  order item id => units
+ */
+function pg_credit_points_units_back(array $counts)
+{
+    $units = array();
+
+    foreach ($counts as $item_id => $count) {
+        $units[(int) $item_id] = pg_credit_points_units_taken(PHP_INT_MAX, (array) $count);
+    }
+
+    return $units;
+}
+
+/**
+ * Units a screen asks about before their refund:
+ * pg_credit_points_order_refunded() counts them as given back until they are
+ * set to none.
+ *
+ * @param int        $order_id
+ * @param array|null $units    order item id => units to set, null to read
+ * @return array
+ */
+function pg_credit_points_units_asked($order_id, $units = null)
+{
+    static $asked = array();
+
+    if ($units !== null) {
+        $asked[(int) $order_id] = $units;
+    }
+
+    return $asked[(int) $order_id] ?? array();
+}
+
+/**
+ * The quantities of an order's lines its refunds gave back, by returns (one
+ * closed after its refund included) and by lines on the order screen, and
+ * the notes of the order screen's refunds by lines that took points back.
  *
  * @param int $order_id
  * @return array  returned (order item id => quantity), notes
@@ -562,19 +647,10 @@ function pg_credit_points_order_lines($order_id)
 function pg_credit_points_order_refunded($order_id)
 {
     $order_id = (int) $order_id;
-    $returned = array();
+    $returned = pg_credit_points_units_back(pg_credit_points_lines_counted($order_id));
 
-    if (pg_returns_ready()) {
-        $rows = db_items(
-            "SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity
-            FROM order_return_items
-            JOIN order_returns ON order_returns.id = order_return_items.return_id
-            WHERE order_returns.order_id = '" . $order_id . "' AND order_returns.refunded_at > 0
-            GROUP BY order_return_items.order_item_id");
-
-        foreach ((array) $rows as $row) {
-            $returned[(int) $row['order_item_id']] = (int) $row['quantity'];
-        }
+    foreach (pg_credit_points_units_asked($order_id) as $item_id => $units) {
+        $returned[(int) $item_id] = ($returned[(int) $item_id] ?? 0) + (int) $units;
     }
 
     $notes = pg_schema_has('order_refunds', 'notes')
@@ -650,12 +726,18 @@ function pg_credit_points_take_back($user_id, $points, $order_number)
             "SELECT id, balance FROM gift_cards
             WHERE " . pg_credit_open_sql($user_id, time()) . " AND kind = 'points'
             ORDER BY id DESC");
+        $cards = is_array($cards) ? $cards : array();
+
+        // In whole units of a currency without decimals, unless a card was
+        // given in hundredths before: it goes back as it was given.
+        $plan = pg_credit_points_take_back_plan((int) $balance, $points, $settings['rate'],
+            pg_money_step_kept(pg_shop_money_step(), array_column($cards, 'balance')));
 
         $note = pg_log_lang(array(
             'string' => '{var:1} taken off on {var:2}: the reward points of order #{var:3} were taken back after they had been converted.',
             'vars'   => array(pg_order_log_money($plan['value']), date('Y-m-d'), $order_number)));
 
-        foreach (pg_credit_points_card_cuts(is_array($cards) ? $cards : array(), $plan['value']) as $card_id => $cut) {
+        foreach (pg_credit_points_card_cuts($cards, $plan['value']) as $card_id => $cut) {
             $taken['value'] += pg_credit_reduce($card_id, $cut, $note);
         }
     }
@@ -1021,33 +1103,57 @@ function pg_credit_points_screen_noted(array $notes)
  */
 function pg_credit_points_lines_counted($order_id, $except_return_id = 0)
 {
-    $order_id = (int) $order_id;
+    return pg_credit_points_orders_counted(array((int) $order_id), $except_return_id)[(int) $order_id] ?? array();
+}
+
+/**
+ * pg_credit_points_lines_counted() of many orders, in two queries for every
+ * 500 of them. An order whose lines no refund names is not in the answer.
+ *
+ * @param int[] $order_ids
+ * @param int   $except_return_id  the return being refunded, 0 for none
+ * @return array  order id => order item id => screen, paid, recorded
+ */
+function pg_credit_points_orders_counted(array $order_ids, $except_return_id = 0)
+{
     $counts = array();
 
-    if (pg_returns_ready()) {
-        // Before the refund columns (11.0.34) a return's amount is unknown;
-        // it counts as paid, which takes its points as before.
-        $kept = pg_schema_has('order_returns', 'refund_amount');
-        $rows = db_items(
-            "SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity, "
-            . ($kept ? "(order_returns.refund_amount = 0)" : "0") . " AS recorded
-            FROM order_return_items
-            JOIN order_returns ON order_returns.id = order_return_items.return_id
-            WHERE order_returns.order_id = '" . $order_id . "' AND order_returns.refunded_at > 0
-                AND order_returns.id <> '" . (int) $except_return_id . "'
-            GROUP BY order_return_items.order_item_id, recorded");
+    foreach (array_chunk(array_unique(array_map('intval', $order_ids)), 500) as $chunk) {
+        $in = implode(',', $chunk);
 
-        foreach ((array) $rows as $row) {
-            $kind = ((int) $row['recorded'] === 1) ? 'recorded' : 'paid';
-            $counts[(int) $row['order_item_id']][$kind] = ($counts[(int) $row['order_item_id']][$kind] ?? 0) + (int) $row['quantity'];
+        if (pg_returns_ready()) {
+            // Before the refund columns (11.0.34) a return's amount is unknown;
+            // it counts as paid, which takes its points as before.
+            $kept = pg_schema_has('order_returns', 'refund_amount');
+            $rows = db_items(
+                "SELECT order_returns.order_id, order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity, "
+                . ($kept ? "(order_returns.refund_amount = 0)" : "0") . " AS recorded
+                FROM order_return_items
+                JOIN order_returns ON order_returns.id = order_return_items.return_id
+                WHERE order_returns.order_id IN (" . $in . ") AND order_returns.refunded_at > 0
+                    AND order_returns.id <> '" . (int) $except_return_id . "'
+                GROUP BY order_returns.order_id, order_return_items.order_item_id, recorded
+                ORDER BY order_returns.order_id, order_return_items.order_item_id, recorded");
+
+            foreach (is_array($rows) ? $rows : array() as $row) {
+                $kind = ((int) $row['recorded'] === 1) ? 'recorded' : 'paid';
+                $counts[(int) $row['order_id']][(int) $row['order_item_id']][$kind] = (int) $row['quantity'];
+            }
         }
-    }
 
-    if (pg_schema_has('order_refunds', 'notes')) {
-        $notes = db_values("SELECT notes FROM order_refunds WHERE order_id = '" . $order_id . "' AND refund_type = 'refund' AND notes LIKE '%lines:%'");
+        if (pg_schema_has('order_refunds', 'notes')) {
+            $rows = db_items("SELECT order_id, notes FROM order_refunds WHERE order_id IN (" . $in . ") AND refund_type = 'refund' AND notes LIKE '%lines:%'");
+            $notes = array();
 
-        foreach (pg_credit_points_screen_noted(is_array($notes) ? $notes : array()) as $item_id => $quantity) {
-            $counts[$item_id]['screen'] = ($counts[$item_id]['screen'] ?? 0) + $quantity;
+            foreach (is_array($rows) ? $rows : array() as $row) {
+                $notes[(int) $row['order_id']][] = $row['notes'];
+            }
+
+            foreach ($notes as $order_id => $noted) {
+                foreach (pg_credit_points_screen_noted($noted) as $item_id => $quantity) {
+                    $counts[$order_id][$item_id]['screen'] = $quantity;
+                }
+            }
         }
     }
 

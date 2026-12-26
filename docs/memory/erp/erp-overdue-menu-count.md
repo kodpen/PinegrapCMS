@@ -12,7 +12,7 @@ description: The ERP row's overdue count in the main menu, and the Workspace's s
 
 ## Do the Workspace's scheduled counts read the same rule?
 - Yes. "Overdue sales invoices" and "Amount overdue on sales invoices" (`ws_scheduled_metric_value()`, `includes/workspace/scheduled.php`) run `pg_erp_overdue_badge_sql()` and `pg_erp_overdue_amount_sql()`; both share `pg_erp_overdue_where_sql()`.
-- The amount is in the base currency: booked `grand_total_base` less `amount_base` of settlements and live returns' `grand_total_base`, both dated up to today, never below zero per invoice (the aging's `open_base`).
+- The amount is in the base currency: of each booked `grand_total_base` the share still open in the invoice's own currency, less settlements and live returns dated up to today (the aging's `open_base`, `erp_aging_open_base()`).
 - Before, the Workspace counted an invoice returned in full as overdue, skipped one with no due date, and summed `grand_total - paid_total` across currencies. Test: `tests/erp_overdue_badge_test.php`.
 
 Related: docs/memory/ui/main-menu-counts.md, docs/memory/erp/erp-aging-and-due-date.md

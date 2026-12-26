@@ -570,10 +570,10 @@ function ws_mcp_probe_text($probe)
             }
 
             if ((int) $probe['reads'] > 0) {
-                return lang(array('string' => '{var:1} answers without an account and has {var:2} tools; the {var:3} it marks as reading only are turned on when it is added.', 'vars' => array($host, (int) $probe['tools'], (int) $probe['reads'])));
+                return lang(array('string' => '{var:1} answers without an account and has {var:2} tool{suffix:2}; the ones it marks as reading only ({var:3}) are turned on when it is added.', 'vars' => array($host, (int) $probe['tools'], (int) $probe['reads']), 'suffix' => array('', ((int) $probe['tools'] === 1) ? '' : 's')));
             }
 
-            return lang(array('string' => '{var:1} answers without an account and has {var:2} tools. It does not say which of them only read, so turn on the ones you trust after adding it.', 'vars' => array($host, (int) $probe['tools'])));
+            return lang(array('string' => '{var:1} answers without an account and has {var:2} tool{suffix:2}. It does not say which of them only read, so turn on the ones you trust after adding it.', 'vars' => array($host, (int) $probe['tools']), 'suffix' => array('', ((int) $probe['tools'] === 1) ? '' : 's')));
 
         case 'oauth':
             return lang(array('string' => '{var:1} asks for a sign-in and registers the site on its own: add it, then sign in to the service on its own page.', 'vars' => $host));

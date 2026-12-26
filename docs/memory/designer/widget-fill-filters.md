@@ -5,12 +5,12 @@ module: widgets_fill
 ---
 
 ## What can a bound value's format be?
-- `props._bindFormats[prop]`, written by `_apply_bindings()` after the token as `^^token^^%%format%%` (only `[A-Za-z0-9 /.:,-]` survive).
-- Text filters (`pg_sw_fill_filters()`, `includes/fn/widgets_fill.php`): `upper`, `lower`, `capitalize`, `number:N` (decimals 0-6), `truncate:N` (characters 1-1000), `yesno`, `nl2br`, `url`. Words are space separated and run left to right: `truncate:120 nl2br`.
+- `props._bindFormats[prop]`, written by `_apply_bindings()` after the token as `^^token^^%%format%%` (only `[A-Za-z0-9 /.:,-]`).
+- Text filters (`pg_sw_fill_filters()`, `includes/fn/widgets_fill.php`): `upper`, `lower`, `capitalize`, `number:N` (decimals 0-6), `figure` (`number-field-figure.md`), `truncate:N` (characters 1-1000), `yesno`, `nl2br`, `url`. Words run left to right: `truncate:120 nl2br`.
 - `yesno` is No for '', 0, no, false, off, Hayır, Nein, the page's No, any case (`pg_sw_fill_no_words()`).
-- A date format (`d.m.Y`, `j F Y, H:i`, `relative`) for a date value.
-- The panel's Format row (`_sdFormatRows()`) writes one filter; a chain written by hand shows as "Written: …" and is kept. `url` is server only (addresses).
-- The canvas's first card shows the value unformatted; Preview, the page and server-drawn ghost records show the format.
+- A date format (`d.m.Y`, `j F Y, H:i`, `relative`) for a date.
+- The panel's Format row (`_sdFormatRows()`) writes one filter; a chain written by hand shows as "Written: …" and is kept. `url` is server only (URLs).
+- The canvas's first card shows the value unformatted, except `figure`; Preview, the page and ghost records show the format.
 
 ## How is a filter chain told from a date format?
 - The suffix's entities are decoded (`&nbsp;` too) and a no-break space splits words.

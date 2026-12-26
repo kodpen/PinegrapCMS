@@ -349,7 +349,8 @@ function test_erp_audit_erase_the_persons_address_in_any_sending_line()
 		PgTestErpAuditErase::$trail[$id]['description'] = $change['description'];
 	}
 
-	pg_assert_same(array('changes' => array(), 'left' => 0), erp_audit_erased_address_result(array(5), array('defne@example.com')), 'a second erasure changes nothing');
+	$again = erp_audit_erased_address_result(array(5), array('defne@example.com'));
+	pg_assert_same(array(array(), 0), array($again['changes'], $again['left']), 'a second erasure changes nothing');
 
 	// The other recipient of that e-mail, erased later.
 	$later = erp_audit_erased_address_result(array(), array('muhasebe@example.net'));

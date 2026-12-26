@@ -26,8 +26,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The model's motion lists: MOTION_IN, MOTION_LOOP, MOTION_EASES,
- * MOTION_BASES, the scenes' SCENE_TRANSITIONS and the time limits. Pure.
+ * The model's motion lists: MOTION_IN, MOTION_LOOP, MOTION_EASES, a key's
+ * ease when it names none (KEY_EASE), MOTION_BASES, the scenes'
+ * SCENE_TRANSITIONS and the time limits. Pure.
  *
  * @return array
  */
@@ -37,6 +38,7 @@ function pg_picture_motion_lists()
         'in' => array('fade', 'slide', 'rise', 'pop', 'zoom', 'wipe', 'spin', 'type', 'draw'),
         'loop' => array('pulse', 'float', 'spin', 'blink', 'wiggle', 'swing'),
         'eases' => array('linear', 'out', 'in', 'in-out', 'back', 'bounce'),
+        'key_ease' => 'linear',
         'bases' => array('none', 'zoomin', 'zoomout', 'panleft', 'panright'),
         'transitions' => array('none', 'fade', 'slide', 'zoom', 'wipe'),
         'min' => 1000,
@@ -434,7 +436,7 @@ function pg_picture_motion_compose($a, $b)
 
 /**
  * A layer's keys cleaned as M.keyList() cleans them: objects only,
- * numbers, scale 0.05-10, opacity 0-1, a known ease (else in-out), in time
+ * numbers, scale 0.05-10, opacity 0-1, a known ease (else 'key_ease'), in time
  * order. Pure.
  *
  * @param mixed $keys
@@ -462,7 +464,7 @@ function pg_picture_motion_key_list($keys)
             'scale' => pg_picture_motion_clamp($num($k, 'scale', 1), 0.05, 10),
             'rot' => $num($k, 'rot', 0),
             'opacity' => pg_picture_motion_clamp($num($k, 'opacity', 1), 0, 1),
-            'ease' => (isset($k['ease']) && is_string($k['ease']) && in_array($k['ease'], $lists['eases'], true)) ? $k['ease'] : 'in-out',
+            'ease' => (isset($k['ease']) && is_string($k['ease']) && in_array($k['ease'], $lists['eases'], true)) ? $k['ease'] : $lists['key_ease'],
         );
     }
 

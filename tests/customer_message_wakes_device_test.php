@@ -91,7 +91,6 @@ function db($sql) {
 	return true;
 }
 function db_item($sql) {
-	if (preg_match("/user\.user_id = '(\d+)'/", $sql, $m)) { return array('id' => (int) $m[1], 'role' => array(1 => 0, 2 => 2, 3 => 3)[(int) $m[1]], 'manage_ecommerce' => 'yes', 'manage_forms' => 'yes', 'manage_contacts' => ''); }
 	return array('contact_id' => 0, 'from_number' => '', 'profile_name' => '');
 }
 function db_values($sql) {
@@ -100,7 +99,10 @@ function db_values($sql) {
 	if (strpos($sql, 'FROM whatsapp_inbox') !== false) { return $GLOBALS['earlier'] ? array(5, 6) : array(); }
 	return array();
 }
-function db_items($sql) { if (strpos($sql, 'FROM notifications') === false) { return array(); } $GLOBALS['asked'][] = $sql; return $GLOBALS['earlier']; }
+function db_items($sql) {
+	if (preg_match("/user\.user_id IN \((\d+)\)/", $sql, $m)) { return array(array('id' => (int) $m[1], 'role' => array(1 => 0, 2 => 2, 3 => 3)[(int) $m[1]], 'manage_ecommerce' => 'yes', 'manage_forms' => 'yes', 'manage_contacts' => '')); }
+	if (strpos($sql, 'FROM notifications') === false) { return array(); } $GLOBALS['asked'][] = $sql; return $GLOBALS['earlier'];
+}
 require PG_FUNCTIONS_DIR . '/includes/fn/whatsapp.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_webhook.php';
 foreach ($earlier as $i => $row) { $earlier[$i] = array('id' => $row[0], 'timestamp' => time() - $row[1], 'readed' => 0); }

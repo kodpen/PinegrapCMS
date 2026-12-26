@@ -7,7 +7,7 @@ module: stock_notify
 ## When do places come back?
 - `process_order_cancellation()` calls `pg_order_event_places_cancelled()` after the tickets are voided; `pg_order_restore_cancelled()` calls `pg_order_event_places_restored()` (`includes/fn/ecommerce.php`).
 - Only with tickets on (`pg_event_tickets_on()`) and the calendars on; off, a cancel gives nothing back, as before (owner, agent channel poll 88).
-- `pg_order_event_places()` (pure): reservation lines of an event with `reservations = 1` and `limit_reservations = 1`, quantities summed per date. The date is `pg_stock_notify_event_date()`: the occurrence for a recurring event with separate spots, else 0.
+- `pg_order_event_places()` (pure): reservation lines of an event with `reservations = 1` and `limit_reservations = 1`, places summed per date (a piece takes its kind's, `event-ticket-kinds.md`). The date is `pg_stock_notify_event_date()`: the occurrence for a recurring event with separate spots, else 0.
 - Cancel: the places the lines got, less those refunds opened (`order-places-taken.md`). Restore: down again, never below 0 (a place a waiting visitor took stays theirs). A date with no `remaining_reservation_spots` row is left alone: it reads the initial spots already.
 - The cancel's guarded status write runs it once per cancellation. A switch turned off between cancel and restore leaves the places given back.
 - Architect (2026-12-20, agent channel message 4592): a restore takes places only for the units whose ticket it brought back from void (`pg_order_event_tickets_restored_units()`); an order cancelled with tickets off takes none when they were switched on before the restore (#17077, PR #17079).

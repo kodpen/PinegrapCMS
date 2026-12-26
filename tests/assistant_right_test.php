@@ -104,7 +104,7 @@ function test_assistant_right_channel_line()
 	pg_assert_same('', ws_message_writer_notice(array(), array('ai' => false)), 'nothing to say');
 	pg_assert_same('Off line.', ws_message_writer_notice(array(), array('off' => 'Off line.')), 'the off line');
 	pg_assert_contains(' Off line.', ws_message_writer_notice(array('Shop bot'), array('off' => 'Off line.')), 'after the applications\' line');
-	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), "ws_message_writer_notice(\$result['apps_unread'] ?? array(), \$asked)"), 'send and edit');
+	pg_assert_same(2, substr_count((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'), "ws_message_writer_notice(\$result['apps_unread'] ?? array(), \$asked, \$result['apps_untold'] ?? array())"), 'send and edit');
 
 	// No request is queued: both are skipped before anything is asked.
 	$body = assistant_right_test_body('includes/workspace/messages.php', 'ws_message_ask_assistants');

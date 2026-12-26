@@ -15,6 +15,10 @@
  * auto-drafts are not imported. Source keys carry the old site's host, so
  * exports of two sites never share a key.
  *
+ * An export that breaks off (an interrupted download) or holds what XML does
+ * not allow ends the reading there: the item it breaks in is not given, and
+ * pg_import_wordpress_cut() names the last whole one.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -429,11 +433,134 @@ function pg_import_wp_reader($file)
     return @$reader->open((string) $file, null, LIBXML_NONET) ? $reader : null;
 }
 
+/**
+ * Runs $work with libxml's errors kept to be asked for instead of written to
+ * the error log as warnings, and leaves the setting as it was.
+ *
+ * @param callable $work
+ * @return mixed its answer
+ */
+function pg_import_wp_quietly($work)
+{
+    $before = libxml_use_internal_errors(true);
+    libxml_clear_errors();
+
+    try {
+        return $work();
+    } finally {
+        libxml_clear_errors();
+        libxml_use_internal_errors($before);
+    }
+}
+
+/**
+ * The code of the first error since the last call that stops the parser, 0
+ * for none.
+ *
+ * @return int
+ */
+function pg_import_wp_fatal_error()
+{
+    $code = 0;
+
+    foreach (libxml_get_errors() as $error) {
+        if (((int) $error->level === LIBXML_ERR_FATAL) && ($code === 0)) {
+            $code = (int) $error->code;
+        }
+    }
+
+    libxml_clear_errors();
+
+    return $code;
+}
+
+/**
+ * Whether the last 64 KB of an export hold its closing tag with no item
+ * opened before it (a post's text may speak of </rss>): a look that costs the
+ * same for a file of any size.
+ *
+ * @param string $file
+ * @return bool
+ */
+function pg_import_wp_closed($file)
+{
+    $size = (int) @filesize($file);
+    $tail = (string) @file_get_contents($file, false, null, max(0, $size - 65536));
+    $end = strrpos($tail, '</rss>');
+
+    if ($end === false) {
+        return false;
+    }
+
+    $tail = substr($tail, 0, $end);
+
+    return strpos((string) substr($tail, (int) strrpos($tail, '</item>')), '<item>') === false;
+}
+
+/**
+ * The whole <item>s the parser left at the end of an export it could not read
+ * through: it stops as soon as it sees the fault and does not hand out what
+ * ends within a few hundred bytes before it. Read back from the last closed
+ * item, in the last megabyte, to the last one that was read. Null when they do
+ * not lead back to it: the fault lies between.
+ *
+ * @param string     $file
+ * @param string     $ns
+ * @param array|null $last pg_import_wp_mark() of the last item read, null for none
+ * @return SimpleXMLElement[]|null
+ */
+function pg_import_wp_left_items($file, $ns, $last)
+{
+    $size = (int) @filesize($file);
+    $tail = (string) @file_get_contents($file, false, null, max(0, $size - 1048576));
+    $length = strlen($tail);
+    $end = strrpos($tail, '</item>');
+    $items = array();
+
+    while ($end !== false) {
+
+        $start = strrpos($tail, '<item>', $end - $length);
+        $item = ($start !== false) ? pg_import_wp_node(substr($tail, $start, $end + 7 - $start), $ns) : null;
+
+        if ($item === null) {
+            return null;
+        }
+
+        if (pg_import_wp_mark($item, $ns) === $last) {
+            return $items;
+        }
+
+        array_unshift($items, $item);
+        $end = strrpos($tail, '</item>', $start - $length);
+    }
+
+    return (($last === null) && ($size <= 1048576)) ? $items : null;
+}
+
+// One <item>'s XML as an element, null when it is not whole.
+function pg_import_wp_node($xml, $ns)
+{
+    $node = ($xml !== '') ? simplexml_load_string(pg_import_wp_wrap($xml, $ns), 'SimpleXMLElement', LIBXML_NONET | LIBXML_NOCDATA) : false;
+    libxml_clear_errors();
+
+    return (($node !== false) && isset($node->item)) ? $node->item : null;
+}
+
+// An item's number and title, what the last one read is known by.
+function pg_import_wp_mark($item, $ns)
+{
+    $title = trim((string) $item->title);
+
+    return array('id' => trim((string) $item->children($ns)->post_id), 'title' => mb_substr(($title !== '') ? $title : trim((string) $item->link), 0, 200));
+}
+
 // ---- The reader contract --------------------------------------------------
 
 function pg_import_wordpress_open($file)
 {
-    $site = pg_import_wp_site((string) $file);
+    $site = pg_import_wp_quietly(function () use ($file) {
+        return pg_import_wp_site((string) $file);
+    });
 
     return array(
         'file'    => (string) $file,
@@ -471,21 +598,53 @@ function pg_import_wp_author_items($site)
  * The next item; null at the end. The cursor counts the <item> elements
  * read and holds the comments of the last one still to hand out. Within one
  * request the XMLReader stays open between calls; a new request opens the
- * file again and skips the items already read.
+ * file again and skips the items already read. last is the last whole <item>
+ * (pg_import_wp_mark()); at the end cut says whether the file breaks off there.
  *
  * @param array $cursor
  * @return array|null
  */
 function pg_import_wordpress_next(&$cursor)
 {
-    static $open = null;
-
     if (!empty($cursor['pending'])) {
         return array_shift($cursor['pending']);
     }
 
+    return pg_import_wp_quietly(function () use (&$cursor) {
+        return pg_import_wp_read_next($cursor);
+    });
+}
+
+/**
+ * Where the export breaks off: what the reader found when it came to its
+ * end, else (the check's time ran out before) what the file's tail shows,
+ * without the item. Null for a whole file.
+ *
+ * @param array $cursor
+ * @return array{last:string}|null
+ */
+function pg_import_wordpress_cut($cursor)
+{
+    if (isset($cursor['cut'])) {
+        return $cursor['cut'] ? array('last' => (string) ($cursor['last']['title'] ?? '')) : null;
+    }
+
+    return pg_import_wp_closed((string) ($cursor['file'] ?? '')) ? null : array('last' => '');
+}
+
+// pg_import_wordpress_next() from the file, libxml's errors at hand.
+function pg_import_wp_read_next(&$cursor)
+{
+    static $open = null;
+
+    // The end was reached: the file is not walked again to find it.
+    if (isset($cursor['cut'])) {
+        return null;
+    }
+
     $file = (string) ($cursor['file'] ?? '');
     $index = (int) ($cursor['index'] ?? 0);
+    $ns = (string) ($cursor['site']['ns'] ?? PG_IMPORT_WP_NS . '1.2/');
 
     if (($open === null) || ($open['file'] !== $file) || ($open['index'] !== $index)) {
 
@@ -501,7 +660,7 @@ function pg_import_wordpress_next(&$cursor)
             return null;
         }
 
-        $open = array('file' => $file, 'index' => 0, 'reader' => $reader);
+        $open = array('file' => $file, 'index' => 0, 'reader' => $reader, 'half' => false, 'error' => 0);
         $found = pg_import_wp_seek($reader);
 
         while ($found && ($open['index'] < $index)) {
@@ -511,18 +670,28 @@ function pg_import_wordpress_next(&$cursor)
         }
 
         $open['at_item'] = $found;
+        $open['error'] = pg_import_wp_fatal_error();
     }
 
     while (!empty($open['at_item'])) {
 
         $xml = $open['reader']->readOuterXml();
+        $error = pg_import_wp_fatal_error();
+        $node = ($error === 0) ? pg_import_wp_node($xml, $ns) : null;
+
+        // The parser could not finish this item: the file breaks off.
+        if ($node === null) {
+            $open['half'] = true;
+            break;
+        }
+
         $open['reader']->next('item');
         $open['index']++;
         $open['at_item'] = ($open['reader']->nodeType === XMLReader::ELEMENT) && ($open['reader']->localName === 'item');
+        $open['error'] = $open['error'] ?: pg_import_wp_fatal_error();
         $cursor['index'] = $open['index'];
-
-        $node = @simplexml_load_string(pg_import_wp_wrap($xml, (string) ($cursor['site']['ns'] ?? PG_IMPORT_WP_NS . '1.2/')), 'SimpleXMLElement', LIBXML_NONET | LIBXML_NOCDATA);
-        $items = ($node !== false) ? pg_import_wp_item($node->item, (array) $cursor['site']) : array();
+        $cursor['last'] = pg_import_wp_mark($node, $ns);
+        $items = pg_import_wp_item($node, (array) $cursor['site']);
 
         if ($items) {
             $first = array_shift($items);
@@ -532,10 +701,22 @@ function pg_import_wordpress_next(&$cursor)
         }
     }
 
+    // The parser stops at a file's break, and at other text after a closed
+    // </rss>, where nothing is missing once the items it left are read.
+    $stopped = $open['half'] || ($open['error'] !== 0);
     $open['reader']->close();
     $open = null;
+    $left = $stopped ? pg_import_wp_left_items($file, $ns, $cursor['last'] ?? null) : array();
+    $cursor['cut'] = $stopped && (($left === null) || !pg_import_wp_closed($file));
+    $cursor['pending'] = array();
 
-    return null;
+    foreach ((array) $left as $node) {
+        $cursor['index'] = (int) ($cursor['index'] ?? 0) + 1;
+        $cursor['last'] = pg_import_wp_mark($node, $ns);
+        $cursor['pending'] = array_merge($cursor['pending'], pg_import_wp_item($node, (array) $cursor['site']));
+    }
+
+    return array_shift($cursor['pending']);
 }
 
 // Moves a fresh reader to the first <item>; false when there is none.

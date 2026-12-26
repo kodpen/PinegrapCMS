@@ -41,7 +41,7 @@ $translation_languages = $translation_settings_ready ? pg_tr_languages(false, tr
 $translation_engine_options = pg_tr_engine_options();
 $translation_source = ($translation_source_language !== '') ? $translation_source_language : pg_tr_source_language();
 
-// ── Site Languages ──
+// ── Site languages ──
 
 // The source language: every language the list knows, the panel language
 // first when nothing is set.
@@ -278,6 +278,27 @@ foreach ($translation_known as $translation_code => $translation_info) {
     $output_translation_add_options .= '<option value="' . h($translation_code) . '">' . h(lang($translation_info[0])) . ' - ' . h($translation_info[1]) . ' (' . h($translation_code) . ')</option>';
 }
 
+// Where the currency sign stands beside a figure (pg_money_sign_pattern()).
+$output_currency_sign = '';
+
+if (pg_schema_has('config_text')) {
+    $currency_sign_choice = pg_money_sign_choice();
+    $output_currency_sign_options = '';
+
+    foreach (array('' => lang('By language'), 'before' => lang('Always before the amount'), 'after' => lang('Always after the amount')) as $currency_sign_key => $currency_sign_label) {
+        $output_currency_sign_options .= '<option value="' . $currency_sign_key . '"' . (((string) $currency_sign_key === $currency_sign_choice) ? ' selected="selected"' : '') . '>' . h($currency_sign_label) . '</option>';
+    }
+
+    $output_currency_sign = '
+                    <div class="col-12">
+                        <div class="pg-f-md">
+                            <label for="currency_sign" class="form-label">' . lang('Currency sign') . '</label>
+                            <select name="currency_sign" id="currency_sign" class="form-control" aria-describedby="currency_sign_help">' . $output_currency_sign_options . '</select>
+                            <div class="form-text" id="currency_sign_help">' . lang('By language, an amount reads 1.234,56 € on a German page, € 1.234,56 on a Dutch one and €1,234.56 on an English one. It applies to the pages, e-mails and documents, and to the panel in its own language.') . '</div>
+                        </div>
+                    </div>';
+}
+
 $output_translation_languages = '
                     <div class="col-12">
                         <div class="pg-f-md">
@@ -285,7 +306,7 @@ $output_translation_languages = '
                             <select name="translation_source_language" id="translation_source_language" class="form-control">' . $output_translation_source_options . '</select>
                             <div class="form-text">' . lang('The language the pages are written in. It is separate from the panel language and starts out equal to it.') . '</div>
                         </div>
-                    </div>
+                    </div>' . $output_currency_sign . '
                     <div class="col-12" role="group" aria-labelledby="translation_targets_title">
                         <h3 class="pg-group-label" id="translation_targets_title">' . lang('Target languages') . '</h3>
                         <div>' . $output_translation_rows . '
@@ -375,7 +396,7 @@ $languages_parts['languages'] = array('html' => '
     <div id="pgset-languages" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
-                ' . lang('Site Languages') . '
+                ' . lang('Site languages') . '
             </div>
             <div class="card-body">
                 <div class="row gy-5">' . ($translation_settings_ready ? $output_translation_languages : $output_translation_not_ready) . '
@@ -386,7 +407,7 @@ $languages_parts['languages'] = array('html' => '
     ? pg_languages_fold_languages(isset($translation_known[$translation_source]) ? lang($translation_known[$translation_source][0]) : pg_tr_language_label($translation_source), $translation_fold_targets)
     : pg_languages_fold_not_ready());
 
-// ── Automatic Language Redirect ──
+// ── Automatic language redirect ──
 
 if (!empty($language_redirect_ready)) {
 
@@ -507,7 +528,7 @@ if (!empty($language_redirect_ready)) {
                             </div>
                         </div>
                     </div>' . $output_language_redirect_check . '
-                    <div class="col-12">' . pg_geo_settings_note() . '
+                    <div class="col-12">' . pg_geo_settings_lead(lang('When the location decides, the redirect finds it through Cloudflare or the location database.')) . '
                     </div>';
 }
 
@@ -515,7 +536,7 @@ $languages_parts['language-redirect'] = array('html' => '
     <div id="pgset-language-redirect" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
-                ' . lang('Automatic Language Redirect') . '
+                ' . lang('Automatic language redirect') . '
             </div>
             <div class="card-body">
                 <div class="row gy-5">' . (!empty($language_redirect_ready) ? $output_language_redirect : '
@@ -529,7 +550,7 @@ $languages_parts['language-redirect'] = array('html' => '
     ? pg_languages_fold_redirect(!empty($language_redirect), $language_redirect_mode, $language_redirect_scope, $language_redirect_targets, $language_redirect_home_designed)
     : pg_languages_fold_not_ready());
 
-// ── Translation Engines ──
+// ── Translation engines ──
 
 // The Google Cloud Translation key is typed on its page of Connections; this
 // card shows the connection and leads there.
@@ -605,7 +626,7 @@ $languages_parts['translation-engines'] = array('html' => '
     <div id="pgset-translation-engines" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
-                ' . lang('Translation Engines') . '
+                ' . lang('Translation engines') . '
             </div>
             <div class="card-body">
                 <div class="row gy-5">' . ($translation_settings_ready ? $output_translation_engines_card : $output_translation_not_ready) . '

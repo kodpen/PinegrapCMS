@@ -16,6 +16,9 @@
  * A file that grows one of PHP's own tables shows some megabytes that are not
  * its own (1 to 3, at most three such files in a run).
  *
+ * The last lines are the loads that test holds to a ceiling, measured as the
+ * test measures them (tools/load_peaks.php): the figure of a cut's proof.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -33,6 +36,8 @@ if (ini_get('opcache.enable_cli') && extension_loaded('Zend OPcache')) {
 }
 
 ini_set('memory_limit', '-1');
+
+require __DIR__ . '/load_peaks.php';
 
 define('PG_FUNCTIONS_DIR', dirname(__DIR__) . '/pinegrap');
 define('ECOMMERCE', true);
@@ -65,10 +70,10 @@ $source = (string) file_get_contents(PG_FUNCTIONS_DIR . $lists[$asked]);
 
 // The list's own lines, each file loaded on its own; what a file requires
 // itself counts to it.
-preg_match_all('/^require_once\s*\(?\s*(?:PG_FUNCTIONS_DIR|dirname\(__FILE__\)|__DIR__|\$pg_api_directory) \. \'([^\']+)\'/m', $source, $match);
+preg_match_all('/^require_once\s*\(?\s*(PG_FUNCTIONS_DIR|dirname\(__FILE__\)|__DIR__|\$pg_api_directory) \. \'([^\']+)\'/m', $source, $match);
 
-foreach ($match[1] as $file) {
-	$path = is_file(PG_FUNCTIONS_DIR . $file) ? PG_FUNCTIONS_DIR . $file : dirname(PG_FUNCTIONS_DIR . $lists[$asked]) . $file;
+foreach ($match[2] as $at => $file) {
+	$path = (($match[1][$at] === 'PG_FUNCTIONS_DIR') ? PG_FUNCTIONS_DIR : dirname(PG_FUNCTIONS_DIR . $lists[$asked])) . $file;
 	$before = memory_get_usage();
 	$files = count(get_included_files());
 
@@ -88,3 +93,11 @@ foreach (array_slice($rows, 0, isset($argv[2]) ? (int) $argv[2] : null) as $row)
 }
 
 printf("%6.2f MB  %s, %d lines, PHP %s\n", $total / 1048576, ltrim($lists[$asked], '/'), count($rows), PHP_VERSION);
+
+echo "\n";
+
+foreach (pg_loads() as $name => $load) {
+	$peak = pg_load_peak($load);
+
+	echo is_array($peak) ? pg_load_line($name, $load, $peak) : $name . ' ended under ' . $load[1] . ': ' . substr($peak, 0, 300), "\n";
+}

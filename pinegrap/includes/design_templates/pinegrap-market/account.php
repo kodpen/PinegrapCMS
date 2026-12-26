@@ -199,7 +199,7 @@ $sample_posts = array(
         'title'       => lang('What happens after you apply to sell'),
         'summary'     => lang('From the application to the first order: how a maker joins the market, step by step.'),
         'content'     => $post_body(array(
-            lang('A maker tells us about the work and sends a few photos; we read every application and answer under it within a week.'),
+            lang('A maker tells us about the work and sends a few photos; we read every application and answer under it within two weeks.'),
             lang('When the shop is approved we add it to the maker list with its story, its cover and its first products.'),
             lang('Orders come to us and we pass them on; the maker packs, we deliver and look after the customer from the cart to the return.'),
         )),
@@ -542,6 +542,11 @@ $account_widgets = array(
             $mail_account_greeting(),
             $mail_para(lang('Your account is ready. Your orders, your help requests and your application to sell, and our messages about them, are all in one place.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
             $mail_para(lang('If you have any questions, we are here to help.'), 'small text-body-secondary mb-0', 'font-size:13px;color:#4b5563;margin:24px 0 0'),
         )),
     ),

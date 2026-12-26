@@ -33,6 +33,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * Whether the 10.58 table is there.
  *
@@ -286,7 +288,9 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
         return $fail($account_refusal, 'account_id');
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
+    // A caller that does not know the on-behalf mark leaves the stored one.
+    $lines_in = erp_on_behalf_fill_lines($data['lines'] ?? array(), is_array($stored) ? erp_purchase_order_lines($stored) : array());
+    $built = erp_manual_lines_build($lines_in, pg_currency_minor_step($header['currency']), 'purchase');
 
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
@@ -312,7 +316,7 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
     $base = erp_base_currency();
     $grand_total_base = ($header['currency'] === $base)
         ? $totals['grand_total']
-        : (($header['exchange_rate'] > 0) ? erp_to_base($totals['grand_total'], $header['exchange_rate']) : 0);
+        : (($header['exchange_rate'] > 0) ? erp_home_value($totals['grand_total'], $header['exchange_rate']) : 0);
 
     // The keys the lines came with (the form's hidden source_line) are kept;
     // a new line is given one.
@@ -704,7 +708,7 @@ function erp_purchase_order_file_name($order)
  */
 function erp_purchase_order_mail_defaults($order)
 {
-    $to = trim((string) ($order['invoice_email'] ?? ''));
+    $to = erp_mail_paper_recipient($order['account_email'] ?? '', $order['invoice_email'] ?? '');
 
     return erp_outsider_lang(erp_account_language($order['account_id'] ?? 0), function () use ($order, $to) {
         $expected = ((string) $order['expected_date'] > '0000-00-00')
@@ -712,7 +716,7 @@ function erp_purchase_order_mail_defaults($order)
             : '';
 
         return array(
-            'to' => ($to !== '') ? $to : trim((string) ($order['account_email'] ?? '')),
+            'to' => $to,
             'subject' => ORGANIZATION_NAME . ' - ' . lang('Purchase order') . ' ' . (string) $order['full_number'],
             'message' => trim(lang('Please find our purchase order attached and confirm it by replying to this e-mail.') . ' ' . $expected),
         );
@@ -1030,14 +1034,17 @@ function erp_purchase_order_product_split(array $ids)
  * Editor rows for a new order from products (the minimum stock screen, or
  * Stock Planning with its quantities): the quantity, the last purchase
  * price and the product's own tax rate, or the store's default. The
- * operator checks the figures before saving.
+ * operator checks the figures before saving. The price is a cost in the home
+ * currency, so an order in another one leaves it to be typed; the product goes
+ * with the row, and the editor treats it as a product picked there.
  *
  * @param array $product_ids
  * @param array<int,int> $quantities erp_purchase_order_plan_quantities(); a
  *                       product without one gets back to its minimum
+ * @param bool  $in_base the order is in the home currency
  * @return array  Rows shaped like erp_purchase_order_editor_rows()
  */
-function erp_purchase_order_rows_for_products($product_ids, array $quantities = array())
+function erp_purchase_order_rows_for_products($product_ids, array $quantities = array(), $in_base = true)
 {
     $split = erp_purchase_order_product_split(erp_purchase_order_product_ids((array) $product_ids));
     $ids = $split['lines'];
@@ -1046,12 +1053,11 @@ function erp_purchase_order_rows_for_products($product_ids, array $quantities = 
         return array();
     }
 
-    $minimums = (function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready())
-        ? "COALESCE((SELECT m.min_quantity FROM erp_stock_minimums m WHERE m.product_id = p.id), 0)"
-        : "0";
+    $minimums = function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready();
 
     $found = array();
-    foreach ((array) db_items("SELECT p.*, " . $minimums . " AS min_quantity FROM products p WHERE p.id IN (" . implode(', ', $ids) . ")") as $row) {
+    foreach ((array) db_items("SELECT p.*, " . ($minimums ? erp_stock_minimum_columns_sql() : '0 AS min_quantity')
+        . " FROM products p" . ($minimums ? " LEFT JOIN erp_stock_minimums m ON m.product_id = p.id" : '') . " WHERE p.id IN (" . implode(', ', $ids) . ")") as $row) {
         $found[(int) $row['id']] = $row;
     }
 
@@ -1068,11 +1074,12 @@ function erp_purchase_order_rows_for_products($product_ids, array $quantities = 
             'product_id' => $id,
             'product_name' => (string) $product['name'],
             'description' => (string) $product['name'],
-            'quantity' => erp_purchase_order_product_quantity($quantities, $id, (int) $found[$id]['min_quantity'], $current),
+            'quantity' => erp_purchase_order_product_quantity($quantities, $id, $minimums ? erp_stock_order_need($found[$id]) : 0, $current),
             'unit_code' => 'C62',
-            'unit_price' => is_array($product['cost']) ? (int) $product['cost']['last'] : 0,
+            'unit_price' => $in_base ? (is_array($product['cost']) ? (int) $product['cost']['last'] : 0) : '',
             'tax_rate' => (float) $product['tax_rate'],
             'source_line' => '',
+            'picked' => $product,
         );
     }
 
@@ -1482,7 +1489,7 @@ function erp_purchase_order_invoice_data($order, $progress, $user_id)
             continue;
         }
 
-        $lines[] = array(
+        $lines[] = erp_price_fine_of($line, 'unit_price') + array(
             'product_id' => (int) ($line['product_id'] ?? 0),
             'description' => (string) ($line['description'] ?? ''),
             'quantity' => $remaining,
@@ -1494,6 +1501,7 @@ function erp_purchase_order_invoice_data($order, $progress, $user_id)
             'withholding_code' => (string) ($line['withholding_code'] ?? ''),
             'withholding_rate' => (float) ($line['withholding_rate'] ?? 0),
             'source_line' => (string) ($line['source_line'] ?? ''),
+            'on_behalf' => erp_on_behalf_marked($line) ? 1 : 0,
         );
     }
 

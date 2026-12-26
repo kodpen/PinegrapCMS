@@ -45,6 +45,15 @@ function test_eo_no_method_left_is_said()
 	pg_assert_contains('No payment methods are configured.', _eo_no_payment_method_html(false));
 }
 
+function test_eo_offline_payment_follows_the_offer()
+{
+	pg_assert_same(
+		pg_payment_checkout_methods(array('card_brands' => true, 'recurring' => false, 'offline_allowed' => false)),
+		_eo_payment_methods_offered(false, null, false)
+	);
+	pg_assert_false(in_array('Offline Payment', _eo_payment_methods_offered(false, null, false), true));
+}
+
 // Both drawings of the payment part ask for the order's own list.
 function test_eo_both_payment_parts_ask_for_the_order()
 {
@@ -53,6 +62,6 @@ function test_eo_both_payment_parts_ask_for_the_order()
 	foreach (array('function _eo_render_payment_methods_only(', 'function _eo_render_payment_methods(') as $name) {
 		$body = substr($source, (int) strpos($source, $name), 900);
 		pg_assert_contains('pg_payment_order_recurring(', $body, $name);
-		pg_assert_contains('_eo_payment_methods_offered($recurring, pg_erp_open_account_option())', $body, $name);
+		pg_assert_contains('_eo_payment_methods_offered($recurring, pg_erp_open_account_option(), $offline_offered)', $body, $name);
 	}
 }

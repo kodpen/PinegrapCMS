@@ -54,6 +54,9 @@ foreach (pg_look_examples_not_done() as $group) {
     $not_done .= '</ul></div>';
 }
 
+// The words of the sample "Watching this screen" are the assistant's own.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_outside.php');
+
 echo
 pg_page_shell(array(
         'title'               => lang('Design examples'),
@@ -90,7 +93,8 @@ pg_page_shell(array(
     document.addEventListener("DOMContentLoaded", function () {
         var data = document.getElementById("pg_look_talk_data");
         if (!window.pgAssistantTalk || !window.jQuery || !data) return;
-        data = JSON.parse(data.textContent);
+        var text = data.textContent;
+        data = JSON.parse(text);
         var watched = ' . json_encode(array(
             'words'  => array('on' => lang('Watching this screen'), 'stop' => lang('Stop')),
             'looked' => ws_ai_outside_looked_line('', 'Claude', ws_ai_outside_looked_time(time(), time())),
@@ -99,8 +103,21 @@ pg_page_shell(array(
             return jQuery.Deferred().resolve({status: "error", message: data.said}).promise();
         };
         document.querySelectorAll("[data-pg-look-talk]").forEach(function (host) {
-            var talk = window.pgAssistantTalk.mount(host, data[host.getAttribute("data-pg-look-talk")], {id: host.getAttribute("data-pg-look-talk-id"), here: "panel", send: sample});
+            // A permission card is kept by its id: each pane\'s is its own.
+            var own = JSON.parse(text)[host.getAttribute("data-pg-look-talk")];
+            own.lines.forEach(function (line) {
+                if (line.permission) line.permission.id += "-" + host.getAttribute("data-pg-look-talk-id");
+            });
+            var talk = window.pgAssistantTalk.mount(host, own, {id: host.getAttribute("data-pg-look-talk-id"), here: "panel", send: sample});
             if (talk) talk.pause();
+            // The card of an assistant that is not set up, above the box.
+            var form = host.querySelector("form");
+            if (form && window.pgAssistantSetup && host.getAttribute("data-pg-look-talk") === "rest") {
+                var place = document.createElement("div");
+                place.className = "pg-assistant-setup";
+                place.appendChild(window.pgAssistantSetup.card(data.setup.row, data.setup.words, function () {}));
+                form.parentNode.insertBefore(place, form);
+            }
             // The talk at rest, watched: the two rows above its Context row.
             var context = host.querySelector(".pg-assistant-context");
             if (context && window.pgAssistantWatching && host.getAttribute("data-pg-look-talk") === "rest") {

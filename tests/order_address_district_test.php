@@ -48,9 +48,9 @@ function test_order_address_district_screens_use_the_helper()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
 
-	foreach (array('view_order.php' => 1, 'print_order.php' => 2, 'print_packing_slip.php' => 1) as $file => $count) {
+	foreach (array('view_order.php' => 'pg_order_view_address_block($shipping_address,', 'print_order.php' => ') + $st, \'receipt\'', 'print_packing_slip.php' => ' + $ship_to, \'slip\')') as $file => $call) {
 		$source = (string) file_get_contents($root . $file);
-		pg_assert_same($count, substr_count($source, 'pg_order_view_district('), $file);
+		pg_assert_contains($call, $source, $file . ': the whole recipient, the district with it, goes to the one function');
 		pg_assert_true(strpos($source, "!empty(\$ship_tos[\$key]['district'])") === false, $file . ': district printed without the city check');
 		pg_assert_true(strpos($source, "!empty(\$st['district'])") === false, $file . ': district printed without the city check');
 		pg_assert_true(strpos($source, "!empty(\$ship_to['district'])") === false, $file . ': district printed without the city check');

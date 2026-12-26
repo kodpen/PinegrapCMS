@@ -5,7 +5,7 @@ description: Canvas ghost records of listing widgets (designer/widget_ghosts); t
 
 ## What are ghost records?
 - A listing widget's card is followed on the canvas by real records the server draws from the same tree: `_sdAppendGhosts()` → `designer/widget_ghosts` → `pg_designer_widget_ghosts($page_id, $widget, $limit)`, a background render through `pg_designer_preview_widgets()` (`designer-live-preview.md`).
-- DOM only: no `data-sd-id`, `inert`, never selectable, never in the tree JSON. Redrawn with every render, asked for again 600 ms after the widget's tree or settings change. A browser can switch them off (`localStorage` `pg_sd_ghosts` = `'0'`).
+- DOM only: no `data-sd-id`, `inert`, never selectable, never in the tree JSON. Redrawn with every render, asked for 600 ms after the widget's tree or settings change, drawn together (`designer-big-page-draw.md`). Off in a browser: `localStorage` `pg_sd_ghosts` = `'0'`.
 - Kinds: the server's list in `pg_designer_widget_ghosts()` (`form_list_view` and its old names, `catalog_listing`) and JS `_SD_GHOST_TYPES`; a new listing kind goes into both. `data_view` JS only (`data-view-widget-canvas-rows.md`).
 - The count follows what the page shows: the server draws the first page (`items_per_page`, capped by `max_results`), drops the first record (its place is the card's) and returns the rest, at most `_SD_GHOST_LIMIT` (10) after the card.
 - The card's bound image takes the natural size of the first ghost image bound to the same field (`data-sd-bind-src`, `_sdBindsSrc()`; the site's "no image" picture is skipped).
@@ -25,4 +25,4 @@ description: Canvas ghost records of listing widgets (designer/widget_ghosts); t
 - `pg_sw_edit_chip_css_inject()` at the end of `get_page_content()` (not in an e-mail) puts `<style id="pg-edit-chip-css">` once before `</head>` when the finished page holds a chip.
 - It used to come with the request's first chip. A list hidden by "Show only when" draws its rows before it is cut (the Magazine's `issue_list`), so the stylesheet went with them and later chips had none.
 - `:where(.pg-edit-host){position:relative}` makes the record the pencil's box at zero specificity: a design that positions the record wins. Nothing is written on the record.
-- The cost: a design rule that makes the record `position:static` wins too, and its pencils pile up in the next positioned ancestor's corner. No shipped template does.
+- The cost: a design's `position:static` wins too, and its pencils pile up in the next positioned ancestor's corner. No shipped template does.

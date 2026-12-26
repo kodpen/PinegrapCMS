@@ -378,6 +378,86 @@ function pg_explorer_page_usage_take_paged($fetch, $keep, $item, $cap, $window, 
     return array('items' => $items, 'truncated' => is_array($rest) && (count($rest) > 0));
 }
 
+// The flows, of rows with their published graph, that send one of the pages
+// as an e-mail: a Send an e-mail box keeps its id. Pure.
+function pg_explorer_page_mail_flows_of($rows, $page_ids)
+{
+    $page_ids = array_filter(array_map('intval', (array) $page_ids));
+
+    return array_values(array_filter((array) $rows, function ($row) use ($page_ids) {
+        $graph = json_decode((string) $row['graph'], true);
+
+        foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+            if ((($node['kind'] ?? '') === 'email') && in_array((int) ($node['config']['page_id'] ?? 0), $page_ids, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }));
+}
+
+// The names of the live flows that send one of the pages as an e-mail, only
+// those the person reaches, as "Where used" lists them. The Workspace's
+// files are loaded only when a flow does.
+function pg_explorer_page_mail_flows($user, $page_ids)
+{
+    if (!$page_ids || !defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !pg_flows_enabled()) {
+        return array();
+    }
+
+    $rows = pg_explorer_page_mail_flows_of(
+        db_items(
+            "SELECT ws_flows.id, ws_flows.owner_id, ws_flows.channel_id, ws_flows.name, ws_flows.status, ws_flow_versions.graph
+            FROM ws_flows
+            INNER JOIN ws_flow_versions ON ws_flow_versions.id = ws_flows.version_id
+            WHERE ws_flows.status = 'live'
+            AND ws_flow_versions.graph LIKE '%\"email\"%'
+            ORDER BY ws_flows.name"),
+        $page_ids);
+
+    if (!$rows) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    $viewer = ws_viewer($user);
+
+    return array_column(array_filter($rows, function ($row) use ($viewer) {
+        return ws_flow_access($viewer, $row) !== '';
+    }), 'name');
+}
+
+// How many flows there are, and the first five by name: a long list is cut
+// alike in every question and in the Site API's answer. Pure.
+function pg_explorer_page_mail_flows_first($names)
+{
+    return array('count' => count($names), 'names' => array_slice(array_values($names), 0, 5));
+}
+
+// What the question before a page is moved to the Recycle Bin or deleted
+// adds: the flows that send it. From the bin it is still sent, so their
+// e-mail ends with the page itself. $many: the question is about several
+// pages, 'bin' for all those in the Recycle Bin. Pure but for lang().
+function pg_explorer_page_mail_flows_text($names, $many)
+{
+    if (!$names) {
+        return '';
+    }
+
+    $first = pg_explorer_page_mail_flows_first($names);
+    $more = $first['count'] - count($first['names']);
+    $list = implode(', ', $first['names']) . (($more > 0) ? ' ' . lang(array('string' => 'and {var:1} more', 'vars' => array($more))) : '');
+
+    if ($many === 'bin') {
+        return lang(array('string' => 'Live flows send pages in the Recycle Bin as an e-mail: {var:1}. Once the bin is emptied, those e-mails are no longer sent.', 'vars' => array($list)));
+    }
+
+    return $many
+        ? lang(array('string' => 'Live flows send selected pages as an e-mail: {var:1}. Once such a page is deleted for good, that e-mail is no longer sent.', 'vars' => array($list)))
+        : lang(array('string' => 'Live flows send this page as an e-mail: {var:1}. Once it is deleted for good, that e-mail is no longer sent.', 'vars' => array($list)));
+}
+
 // "Can I delete, move or rename this page?" Menus, short links and settings
 // keep the page by id, so deleting it leaves them pointing nowhere; content
 // keeps its address, so renaming or moving it under another name breaks

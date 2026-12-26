@@ -724,9 +724,83 @@ function pg_sales_watch_flow_alerts(array $judged)
     return $stopped;
 }
 
+/**
+ * The seconds a channel told as closed is not told so again: the 8 weeks its
+ * norm looks back, after which nothing is expected of it any more.
+ */
+define('PG_SALES_WATCH_CLOSED_WINDOW', 8 * 7 * 86400);
+
+/**
+ * Whether orders stopped because what was bought is not for sale now: the
+ * orders of the 8 weeks that hold something still for sale would not call
+ * the same windows unusual.
+ *
+ * @param array|null $result     pg_sales_watch_judge_orders() of all orders
+ * @param array|null $still_norm pg_sales_watch_norm() of the orders that hold
+ *                               something still for sale
+ * @param int[]      $times      the channel's order times
+ * @param int        $end
+ * @param int        $interval
+ * @param float      $alpha
+ * @return bool
+ */
+function pg_sales_watch_closed_for_now($result, $still_norm, array $times, $end, $interval, $alpha)
+{
+    return is_array($result) && (pg_sales_watch_judge_orders($still_norm, $times, $end, $interval, $alpha) === null);
+}
+
+/**
+ * The orders-stopped sentence of a channel whose goods are not for sale.
+ *
+ * @param string $label
+ * @param array  $result pg_sales_watch_judge_orders()
+ * @return string
+ */
+function pg_sales_watch_closed_sentence($label, array $result)
+{
+    return pg_sales_watch_orders_sentence($label, $result) . '. '
+        . lang('Most of what was bought in the last 8 weeks is off sale or out of stock now, so this is told only once.');
+}
+
 // ----------------------------------------------------------------------------
 // Reading the orders
 // ----------------------------------------------------------------------------
+
+/**
+ * The hourly counts of a channel's orders that hold something still for sale:
+ * a product on sale that is in stock, not tracked or sold on back order. A
+ * line that names no product (a marketplace line not matched yet) says
+ * nothing about it and counts. Read only when a channel's orders stopped.
+ *
+ * @param int $cut        hour index the norm ends before
+ * @param int $account_id the marketplace account, 0 for the site
+ * @return array hour index => orders
+ */
+function pg_sales_watch_still_for_sale_counts($cut, $account_id)
+{
+    $counts = array();
+
+    foreach ((array) db_items(
+        "SELECT FLOOR(orders.order_date / 3600) AS hour, COUNT(DISTINCT orders.id) AS orders
+        FROM orders
+        INNER JOIN order_items ON order_items.order_id = orders.id
+        LEFT JOIN products ON products.id = order_items.product_id"
+        . (((int) $account_id > 0) ? "
+        INNER JOIN marketplace_order_map ON marketplace_order_map.order_id = orders.id" : '') . "
+        WHERE
+            (orders.order_date >= '" . (((int) $cut - (8 * 168) - 26) * 3600) . "')
+            AND (orders.order_date < '" . ((int) $cut * 3600) . "')
+            AND " . (((int) $account_id > 0)
+                ? "(marketplace_order_map.account_id = '" . (int) $account_id . "')"
+                : "(orders.type = 'online') AND (orders.status <> 'incomplete')") . "
+            AND ((order_items.product_id = 0)
+                OR ((products.enabled = 1) AND ((products.inventory = 0) OR (products.inventory_quantity > 0) OR (products.backorder = 1))))
+        GROUP BY hour") as $row) {
+        $counts[(int) $row['hour']] = (int) $row['orders'];
+    }
+
+    return $counts;
+}
 
 /**
  * Where the norm cache is.
@@ -919,7 +993,7 @@ function pg_sales_watch_norm_data($now)
     }
 
     // Written whole and renamed into place, so a reader never sees half.
-    $temp = $path . '.' . getmypid() . '.tmp';
+    $temp = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
 
     if (@file_put_contents($temp, (string) json_encode($data)) !== false) {
         if (!@rename($temp, $path)) {
@@ -1000,6 +1074,7 @@ function pg_sales_watch_check($now)
         }
 
         $judged = array();
+        $closed = array();
 
         foreach ($channels as $key => $channel) {
 
@@ -1009,10 +1084,28 @@ function pg_sales_watch_check($now)
                 continue;
             }
 
-            $judged[$key] = array(
-                'label'  => $channel['label'],
-                'result' => pg_sales_watch_judge_orders($norm, isset($times[$key]) ? $times[$key] : array(), $channel['end'], $channel['interval'], $alpha),
-            );
+            $own = isset($times[$key]) ? $times[$key] : array();
+            $result = pg_sales_watch_judge_orders($norm, $own, $channel['end'], $channel['interval'], $alpha);
+
+            // A shop whose season is over sells nothing on purpose: told once,
+            // and not judged beside the channels that go on.
+            if (is_array($result) && pg_sales_watch_closed_for_now(
+                $result,
+                pg_sales_watch_norm(pg_sales_watch_still_for_sale_counts($data['cut'], $channel['account_id']), $data['cut']),
+                $own, $channel['end'], $channel['interval'], $alpha
+            )) {
+                $closed[$key] = pg_sales_watch_closed_sentence($channel['label'], $result);
+                continue;
+            }
+
+            $judged[$key] = array('label' => $channel['label'], 'result' => $result);
+        }
+
+        foreach ($closed as $key => $detail) {
+            if (pg_ops_alert_due(pg_ops_alert_last_sent('orders_stopped', $key . '_closed'), $now, PG_SALES_WATCH_CLOSED_WINDOW)) {
+                pg_ops_alert('orders_stopped', $detail, $key . '_closed');
+                $found['orders_stopped'] = 'orders_stopped';
+            }
         }
 
         foreach (pg_sales_watch_flow_alerts($judged) as $subject => $detail) {
@@ -1363,11 +1456,57 @@ function pg_sales_watch_price_plan(array $flagged, array $record, $now, $close)
  * price, usual price and units. No cost figure: the text also goes by e-mail
  * and chat, to people who may not read the books.
  *
- * @param array $flagged product id => array('name', 'price', 'usual', 'units', 'reason')
- * @param array $plan    pg_sales_watch_price_plan()
+ * The alert is cut at PG_OPS_ALERT_DETAIL_MAX characters. Where the products
+ * taken off go on being sold is what a person has to act on, so the rest gives
+ * way to it: fewer products named, then the hint on putting one back, then
+ * the bundles' names, and the last product's name only after those.
+ *
+ * @param array    $flagged product id => array('name', 'price', 'usual', 'units', 'reason')
+ * @param array    $plan    pg_sales_watch_price_plan()
+ * @param string[] $goes_on where the products taken off go on being sold,
+ *                          plain, the fuller sentence first; empty for nowhere
  * @return string
  */
-function pg_sales_watch_price_detail(array $flagged, array $plan)
+function pg_sales_watch_price_detail(array $flagged, array $plan, array $goes_on = array())
+{
+    $goes_on = array_values(array_filter(array_map('trim', $goes_on), 'strlen'));
+
+    if (!$goes_on) {
+        return pg_sales_watch_price_text($flagged, $plan, 3, true);
+    }
+
+    $tries = array();
+
+    foreach ($goes_on as $sentence) {
+        foreach (array(array(3, true), array(2, true), array(1, true), array(1, false)) as $try) {
+            $tries[] = array($sentence, $try[0], $try[1]);
+        }
+    }
+
+    $tries[] = array(end($goes_on), 0, false);
+    $text = '';
+
+    foreach ($tries as $try) {
+        $text = pg_sales_watch_price_text($flagged, $plan, $try[1], $try[2]) . ' ' . $try[0];
+
+        if (mb_strlen($text, 'UTF-8') <= PG_OPS_ALERT_DETAIL_MAX) {
+            break;
+        }
+    }
+
+    return $text;
+}
+
+/**
+ * The alert's text without that sentence.
+ *
+ * @param array $flagged
+ * @param array $plan
+ * @param int   $named how many products are named
+ * @param bool  $hint  how a product is put back on sale is said
+ * @return string
+ */
+function pg_sales_watch_price_text(array $flagged, array $plan, $named, $hint)
 {
     $symbol = defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '';
     $money = function ($minor) use ($symbol) {
@@ -1378,7 +1517,7 @@ function pg_sales_watch_price_detail(array $flagged, array $plan)
 
     $parts = array();
 
-    foreach (array_slice($plan['told'], 0, 3) as $id) {
+    foreach (array_slice($plan['told'], 0, $named) as $id) {
 
         $item = $flagged[$id];
 
@@ -1400,10 +1539,12 @@ function pg_sales_watch_price_detail(array $flagged, array $plan)
     }
 
     // A question ends its own sentence, and an ellipsis takes no full stop.
-    $text .= implode('; ', $parts) . (($count > 3) ? '; …' : '.');
+    $text = $parts ? $text . implode('; ', $parts) . (($count > $named) ? '; …' : '.') : rtrim($text);
 
     if ($plan['close']) {
-        $text .= ' ' . lang(array('string' => 'Taken off sale: {var:1}. Enabling a product again puts it back.', 'vars' => array(count($plan['close']))));
+        $text .= ' ' . ($hint
+            ? lang(array('string' => 'Taken off sale: {var:1}. Enabling a product again puts it back.', 'vars' => array(count($plan['close']))))
+            : lang(array('string' => 'Taken off sale: {var:1}.', 'vars' => array(count($plan['close'])))));
     } elseif ($plan['campaign']) {
         $text .= ' ' . lang('None was taken off sale.');
     }
@@ -1729,7 +1870,16 @@ function pg_sales_watch_price_check($now)
     // One row for the pass; it links the first product closed, else the
     // first named.
     $first = $plan['close'] ? $plan['close'][0] : $plan['told'][0];
-    $sent = pg_ops_alert('price_error', pg_sales_watch_price_detail($flagged, $plan), 'p' . $first, $first);
+    $goes_on = array();
+
+    // The alert names the products itself, so the sentence does not.
+    if ($plan['close']) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+        $facts = pg_product_off_sale_facts($plan['close']);
+        $goes_on = array(pg_product_off_sale_sentence($facts, false), pg_product_off_sale_sentence($facts, false, true));
+    }
+
+    $sent = pg_ops_alert('price_error', pg_sales_watch_price_detail($flagged, $plan, $goes_on), 'p' . $first, $first);
 
     if ($sent['sent']) {
         pg_ops_alert_state(function ($state) use ($plan, $now) {

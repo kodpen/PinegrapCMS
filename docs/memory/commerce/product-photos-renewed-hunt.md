@@ -19,6 +19,6 @@ module: product_pictures, product_feeds
 - Resizing, the phone's rotation, see-through PNG, names on upload (`explorer` and product screen), duplicating a product's gallery in its order.
 
 ## What is left?
-- Issue #19338: designed product pages, RSS feeds and JSON-LD sort a gallery by file name; the product screen's label and the order print use the bare name.
+- Nothing: issue #19338 (galleries sorted by file name, the label's and the order print's address without the file's version) is fixed, `data/products-images-xref-columns.md`.
 
 Related: docs/memory/commerce/product-picture-deleted.md, docs/memory/commerce/product-own-picture.md, docs/memory/ui/picture-tiles-card.md, docs/memory/commerce/product-file-every-week-hunt.md, docs/memory/commerce/product-variants-hunt.md

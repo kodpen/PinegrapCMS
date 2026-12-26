@@ -18,7 +18,7 @@ module: shipment_later
 ## What read clean?
 - The order is found by its number, a part of it, the name and the contact's address; View Order, Print Order and the packing slip keep the form answers after the product is deleted; prices and totals are the stored ones.
 - A late return is recorded with a warning, received and closed; the reorder reminder leaves out refunded goods; a fresh order still starts everything.
-- Decided: a return puts nothing back in stock; no exchange; 0 as refund marks goods the order screen refunded.
+- Decided: no exchange; 0 as refund marks goods the order screen refunded.
 
 ## What was left?
 - Issue: Ctrl+K by the order's own e-mail, phone or parcel number (#19174). The five about returns and form answers (#19173, #19175 to #19178) are answered in order-returns-after-a-repair.md.

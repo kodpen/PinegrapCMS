@@ -191,7 +191,7 @@ function ws_mail_list_box_rows($viewer)
 {
     static $cache = array();
 
-    $key = (int) ($viewer['id'] ?? 0);
+    $key = ws_person_key($viewer['id'] ?? 0);
 
     if (!isset($cache[$key])) {
         $channel_ids = ws_mail_list_channels($viewer);

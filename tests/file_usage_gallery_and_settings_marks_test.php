@@ -24,7 +24,8 @@ function test_file_usage_gallery_sources()
 {
 	$sources = pg_explorer_file_usage_gallery_sources();
 
-	pg_assert_same(2, count($sources), 'two gallery sources');
+	pg_assert_same(4, count($sources), 'two gallery sources and the two of the attributes');
+	pg_assert_same(array('file_name', 'file_name', 'image_name', 'image_name'), array_column($sources, 'column'), 'the column of the name');
 	pg_assert_same('products_images_xref', $sources[0]['xref'], 'product photos');
 	pg_assert_same('product', $sources[0]['owner_column'], 'product owner column');
 	pg_assert_same('products', $sources[0]['owner_table'], 'product owner table');

@@ -400,7 +400,7 @@ function test_workspace_side_join_row_is_a_fold()
 	pg_assert_contains("typeof hooks.joinChannel === 'function'", $script, 'Join only on the channel screen');
 	pg_assert_contains("api('ws_channel_join', { channel_id: channel.id })", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'));
 	pg_assert_same(lang('Search or go to'), ws_side_js_strings()['side_find'] ?? '', 'the search field\'s words');
-	pg_assert_same(lang(array('string' => '{var:1} channels you could join', 'vars' => '{1}')), ws_side_js_strings()['side_join'] ?? '');
+	pg_assert_same(ws_js_template('{var:1} channel{suffix:1} you could join', 1), ws_side_js_strings()['side_join'] ?? '');
 }
 
 // Pointing at a row puts "⋯" in the place of its marks; Join, a mark of a

@@ -214,7 +214,7 @@ function test_workspace_assist_limits_overlap()
 function test_workspace_assist_limits_report()
 {
 	// Show progress live: off, a record read does not redraw the card.
-	pg_assert_contains("in_array((string) \$kind, array('record_read', 'skipped', 'memory_read'), true)", workspace_assist_limits_test_source('ws_assist_log'));
+	pg_assert_contains("in_array((string) \$kind, array('record_read', 'skipped', 'memory_read', 'looked'), true)", workspace_assist_limits_test_source('ws_assist_log'));
 	pg_assert_contains('if ($progress && !ws_assist_card_live($job_id))', workspace_assist_limits_test_source('ws_assist_card_touch'));
 
 	$job = array('id' => 4, 'status' => 'running', 'mode' => 'list', 'outcome' => '', 'config' => json_encode(array('live' => false)));
@@ -230,6 +230,7 @@ function test_workspace_assist_limits_report()
 
 	// No card when there is nothing to do: a quiet list posts after it finds a record;
 	// a job that ended on nothing takes its card away.
-	pg_assert_contains("if ((\$outcome === 'nothing') && !empty(ws_assist_job_settings(\$job)['quiet_nothing']))", workspace_assist_limits_test_source('ws_assist_job_settle'));
+	pg_assert_contains("if ((\$outcome === 'nothing') && !empty(ws_assist_job_settings(\$job)['quiet_nothing'])", workspace_assist_limits_test_source('ws_assist_job_settle'));
+	pg_assert_contains('&& (ws_assist_card_unsaved(', workspace_assist_limits_test_source('ws_assist_job_settle'), 'a card that says why a made file was not saved stays');
 	pg_assert_contains('deleted_at', workspace_assist_limits_test_source('ws_assist_card_remove'));
 }

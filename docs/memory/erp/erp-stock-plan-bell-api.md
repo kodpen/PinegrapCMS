@@ -13,13 +13,14 @@ description: Stock plan low stock bell and GET /erp/stock-plan (PR #10687): prod
 - The days left are the night's; the plan state changes only at the night rebuild, so a planned product is announced at most once a night.
 
 ## What happens to the minimum notice?
-- A product with a plan row whose state is not `no_history` gets no minimum notice (`erp_alert_low_stock_minimum_where(true)`); a product without history, or every product before the plan table exists, keeps the minimum notice as before.
+- A product with a plan row whose state is not `no_history` gets no minimum notice (`erp_alert_low_stock_minimum_where(true)`), but for a part switched off that a set still needs (the plan tells of products on sale alone); a product without history, or every product before the plan table exists, keeps the minimum notice as before.
+- A set is never announced; its parts are (`commerce/product-set-shown-whole.md`). A part without a minimum of its own gets a row with minimum 0 for its stamp, deleted once it is no longer low.
 - The job's result: `count` is both notices' products, `planned` and `plan_notification_id` the plan's.
 
 ## What does GET /erp/stock-plan return?
 - Route `erp.stock_plan.list` (`erp:read`), reader `includes/erp/api_stock_plan.php`, object `ErpStockPlanRow` (schema pair in `tools/check_api_schema.php`). Its MCP tool `erp_stock_plan_list` comes from the route.
-- Filters: `state` (runs_out, order_now, soon, fine, no_history), `supplier_id`, `product_id`; tracked products only; cursor paged by product id.
-- Fields: product, stock now, `units_per_day`, `season`, `supplier_id`/`supplier_title` (null with none), `lead_days`, `lead_source`, `days_left`, `runout_date`, `order_by_date`, `quantity`, `state`, `last_sale_date`, `dead`, `dead_value` (kurus at `avg_cost`, null when no cost).
+- Filters: `state` (runs_out, order_now, soon, fine, no_history), `supplier_id`, `product_id`; tracked products only, no set; cursor paged by product id.
+- Fields: product, stock now, `closed_quantity` (`commerce/stock-closed-in-reports.md`), `units_per_day`, `season`, `supplier_id`/`supplier_title` (null with none), `lead_days`, `lead_source`, `days_left`, `runout_date`, `order_by_date`, `quantity`, `state`, `last_sale_date`, `dead`, `dead_value` (kurus at `avg_cost`, null when no cost).
 - Dead stock is worked out when read with `erp_stock_plan_dead()`, the history start from the marks and the dead-stock days of `erp_stock_plan_settings()`. 503 `service_unavailable` before the plan table exists.
 
 ## What about the catalogue's Recycle Bin?

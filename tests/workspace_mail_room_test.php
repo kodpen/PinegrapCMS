@@ -350,3 +350,15 @@ function test_workspace_mail_room_team_card_puts_rooms_in_step()
 	pg_assert_true(strpos($save, 'ws_mail_rooms_follow_team(') > strpos($save, 'ws_settings_people_write('), 'after the rows are written');
 	pg_assert_contains('ws_mail_room_wanted($settings, $team_ids)', pg_test_function_source('ws_mail_rooms_follow'), 'the team as it is now, not as the request read it first');
 }
+
+// The refusal of a box nobody reads stands under the name "People", not
+// inside the first person's row.
+function test_workspace_mail_room_readers_name_the_place_of_their_message()
+{
+	$html = ws_mail_room_fields_html('p_', null, '', true, array(5 => 'Ada', 7 => 'Deniz'), array(2 => 'Sales'));
+
+	pg_assert_contains('<legend class="pg-field-label">' . h(lang('People')) . '</legend>
+                        <div id="p_room_people_said"></div>', $html, 'a place of its own under the name');
+	pg_assert_same(2, substr_count($html, 'data-pg-feedback-in="p_room_people_said"'), 'every person names it');
+	pg_assert_same(1, substr_count($html, 'data-pg-feedback-in="p_room_departments_said"'), 'and every department its own');
+}

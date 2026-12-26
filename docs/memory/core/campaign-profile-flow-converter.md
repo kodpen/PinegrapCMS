@@ -11,8 +11,8 @@ module: campaign_profile_flow
 
 ## Which box does a profile become?
 - Start: `pg_profile_flow_event()` (the map in [[campaign-profile-flow-map]]); a form's page as `page_id`, a group as `status`; a calendar event a Condition `{{trigger.record_id}}` eq the event (box `calendar`).
-- Wait (`pg_profile_flow_wait()`): none for length 0 and any time; `for` its length in days or hours, time of day the send time (00:00:00 none). Calendar start base: `until {{trigger.start_at}}` less the length, `passed` end.
-- Stays: a wait over `WS_FLOW_DELAY_MAX` (a calendar's time before the start too), before its action (a length, or a send time: #16989), after a calendar event's start, a send time before the start, length 0 too (the Wait box moves a moment on, never back; #13359).
+- Wait (`pg_profile_flow_wait()`): none for length 0 and any time; `for` its length in days or hours, time of day the send time (00:00:00 none). Calendar start base: `until {{trigger.start_at}}` less the length, `passed` end. After the start, or at or after the end: `until` its value, `side` after the length.
+- Stays: a wait over `WS_FLOW_DELAY_MAX` (a calendar's time before the start too), before its action (a length, or a send time: #16989), before a calendar event's end, a send time before the start, length 0 too (the Wait box moves a moment on, never back; #13359).
 - E-mail (`pg_profile_flow_email()`): the record's person, commercial → marketing, plain text or the page, the sender carried ([[workspace/workspace-flows-email-campaign]]).
 - Follower: after its leader's `mail_<id>` a Condition `{{node.mail_<leader>.sent}}` gte 1 (`sent_<id>`), its Wait (`wait_<id>`), its e-mail (`mail_<id>`).
 

@@ -76,12 +76,11 @@ function test_canvas_slides_changed_file_answers_none()
 function test_canvas_slides_doors_keep_their_checks()
 {
 	$media = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_files_media.php');
-	$refused = strpos($media, "(check_view_access(\$office_file['folder']) == false)");
-	$verdict = strpos($media, 'pg_file_panel_content_verdict($office_file[\'attachment\']');
+	$refused = strpos($media, "pg_file_refused(\$office_file['id'], \$user)");
 	$answer = strpos($media, "'canvas_doc' => \$canvas_doc");
 
-	pg_assert_true(($refused !== false) && ($verdict !== false) && ($answer !== false), 'the checks and the answer are there');
-	pg_assert_true(($refused < $answer) && ($verdict < $answer), 'a reader without view access is refused before the document');
+	pg_assert_true(($refused !== false) && ($answer !== false), 'the checks and the answer are there');
+	pg_assert_true($refused < $answer, 'a reader without view access is refused before the document');
 	pg_assert_contains('pg_explorer_file_editable_by($office_file, $user)', $media, 'Edit in Artifact Canvas only for whoever may edit');
 
 	$window = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_file_window.php');

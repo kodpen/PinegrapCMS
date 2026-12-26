@@ -55,7 +55,7 @@ function settings_privacy_fold_test_card($id)
 
 function test_settings_privacy_fold_order_and_names()
 {
-	pg_assert_same(array('analytics', 'retention', 'cookies', 'interest-score', 'legal', 'kvkk', 'a11y-statement', 'privacy-centre'), pg_privacy_fold_order(), 'the rows in the description\'s order');
+	pg_assert_same(array('analytics', 'retention', 'cookies', 'interest-score', 'location-database', 'legal', 'kvkk', 'a11y-statement', 'privacy-centre'), pg_privacy_fold_order(), 'the rows in the description\'s order');
 
 	$names = array();
 
@@ -66,7 +66,7 @@ function test_settings_privacy_fold_order_and_names()
 		pg_assert_false(stripos($face['name'], 'Enable') === 0, $key . ': a name never starts with Enable');
 	}
 
-	pg_assert_same(array(lang('Visitor tracking'), lang('How long we keep data'), lang('Cookie consent'), lang('Interest score'), lang('Legal documents'), lang('KVKK notice'), lang('Accessibility statement'), lang('Privacy centre')), $names, 'the rows\' names');
+	pg_assert_same(array(lang('Visitor tracking'), lang('How long we keep data'), lang('Cookie consent'), lang('Interest score'), lang('Location database'), lang('Legal documents'), lang('KVKK notice'), lang('Accessibility statement'), lang('Privacy centre')), $names, 'the rows\' names');
 }
 
 function test_settings_privacy_fold_lines()

@@ -134,8 +134,6 @@ function test_settings_assistants_fold_count_lines()
 	pg_assert_same(lang('1 template'), ws_assistants_fold_templates(1)['line'], 'one template');
 	pg_assert_same(lang(array('string' => '{var:1} templates', 'vars' => 6)), ws_assistants_fold_templates(6)['line'], 'six templates');
 
-	pg_assert_same(lang('Bulk deletes are off'), ws_assistants_fold_bulk(false)['line'], 'bulk delete off');
-	pg_assert_same(lang('Bulk deletes may be proposed'), ws_assistants_fold_bulk(true)['line'], 'bulk delete on');
 }
 
 function test_settings_assistants_fold_default_open()
@@ -266,11 +264,11 @@ function test_settings_assistants_fold_pane_order_and_names()
 	$pane = settings_assistants_fold_test_source('includes/settings/workspace_assistants.php');
 
 	pg_assert_contains('pg_settings_fold(', $pane, 'the pane is drawn as folded rows');
-	pg_assert_same(array('ws-claude', 'ws-ai', 'ws-digest', 'ws-agents', 'ws-use', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-bulk', 'ws-assist'), ws_assistants_fold_order(), 'the rows in the drawing\'s order, the daily digest after the two assistants, Use by person after the agents');
+	pg_assert_same(array('ws-claude', 'ws-ai', 'ws-digest', 'ws-agents', 'ws-use', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-assist'), ws_assistants_fold_order(), 'the rows in the drawing\'s order, the daily digest after the two assistants, Use by person after the agents');
 
 	// The cards and drawers are still drawn by their own functions, so field
 	// names, button names, values and drawer ids do not change.
-	foreach (array('ws_claude_settings_card(', 'ws_agents_settings_card(', 'ws_ai_settings_card(', 'ws_voice_settings_card(', 'ws_mcp_settings_card(', 'ws_bulk_settings_card(', 'ws_canvas_templates_settings_card(', 'ws_settings_agent_drawer(', 'ws_settings_mcp_drawer(') as $call) {
+	foreach (array('ws_claude_settings_card(', 'ws_agents_settings_card(', 'ws_ai_settings_card(', 'ws_voice_settings_card(', 'ws_mcp_settings_card(', 'ws_canvas_templates_settings_card(', 'ws_settings_agent_drawer(', 'ws_settings_mcp_drawer(') as $call) {
 		pg_assert_contains($call, $pane, $call . ' still draws its part');
 	}
 

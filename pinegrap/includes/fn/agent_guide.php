@@ -40,7 +40,8 @@ function pg_agent_guide_sizes() {
 // The topics, in the order they are listed. Each one:
 //   title    the heading of its text
 //   when     one sentence: when to read it
-//   module   the module that must be on ('' for none): store, workspace, erp
+//   module   what must be on ('' for none): store, workspace, erp, or
+//            drawing_3d while the site can make 3D drawings
 //   tools    route id prefixes; beside start (and a topic with none), a topic
 //            is listed only to a caller holding a tool that starts with one,
 //            and those tools' descriptions end with "Guide: <topic>."
@@ -56,7 +57,7 @@ function pg_agent_guide_registry() {
 	$topics = array(
 		'start' => array(
 			'title'  => 'Start here',
-			'when'   => 'First: what the site is made of, which tools do which job, the rules of every call.',
+			'when'   => 'First: the site\'s parts, which tools do which job, the rules of every call.',
 			'module' => '',
 			'tools'  => array()
 		),
@@ -66,9 +67,16 @@ function pg_agent_guide_registry() {
 			'module' => '',
 			'tools'  => array('design.')
 		),
+		// Before content, whose files. holds its routes too.
+		'3d' => array(
+			'title'  => '3D drawings',
+			'when'   => 'Before making one.',
+			'module' => 'drawing_3d',
+			'tools'  => array('files.drawings.3d_')
+		),
 		'content' => array(
 			'title'  => 'Pages, folders and files',
-			'when'   => 'Before changing pages\' settings, folders or files.',
+			'when'   => 'Before changing page settings, folders or files.',
 			'module' => '',
 			'tools'  => array('pages.', 'folders.', 'files.')
 		),
@@ -80,7 +88,7 @@ function pg_agent_guide_registry() {
 		),
 		'store' => array(
 			'title'  => 'Store',
-			'when'   => 'Before working on products, orders or the store\'s settings.',
+			'when'   => 'Before work on products, orders or the store\'s settings.',
 			'module' => 'store',
 			'tools'  => array('products.', 'product_groups.', 'inventory.', 'orders.', 'returns.', 'store.')
 		),
@@ -92,13 +100,13 @@ function pg_agent_guide_registry() {
 		),
 		'erp' => array(
 			'title'  => 'Accounting',
-			'when'   => 'Before working on accounts, invoices, stock or other accounting records.',
+			'when'   => 'Before work on accounts, invoices, stock or other accounting records.',
 			'module' => 'erp',
 			'tools'  => array('erp.')
 		),
 		'panel' => array(
 			'title'  => 'The panel in a browser',
-			'when'   => 'When working in the person\'s signed-in browser rather than through tools.',
+			'when'   => 'For work in the person\'s signed-in browser, not through tools.',
 			'module' => '',
 			'tools'  => array()
 		)
@@ -131,6 +139,9 @@ function pg_agent_guide_module_on($module) {
 		case 'erp':
 			return defined('ERP_ENABLED') && (ERP_ENABLED == true);
 
+		case 'drawing_3d':
+			return pg_drawing_3d_offered();
+
 	}
 
 	return false;
@@ -142,7 +153,7 @@ function pg_agent_guide_modules_on() {
 
 	$on = array();
 
-	foreach (array('store', 'workspace', 'erp') as $module) {
+	foreach (array('store', 'workspace', 'erp', 'drawing_3d') as $module) {
 
 		if (pg_agent_guide_module_on($module)) {
 
@@ -261,11 +272,11 @@ function pg_agent_guide_split($id) {
 
 }
 
-// Whether $id is written as a topic or a sub-topic id: a lowercase word, or
-// one, a slash and a name of lowercase letters and hyphens.
+// Whether $id is written as a topic or a sub-topic id: a lowercase word (or
+// 3d), or one, a slash and a name of lowercase letters and hyphens.
 function pg_agent_guide_id_valid($id) {
 
-	return preg_match('#^[a-z][a-z_]{0,31}(?:/[a-z][a-z-]{0,31})?\z#', (string)$id) === 1;
+	return preg_match('#^(?:3d|[a-z][a-z_]{0,31})(?:/[a-z][a-z-]{0,31})?\z#', (string)$id) === 1;
 
 }
 

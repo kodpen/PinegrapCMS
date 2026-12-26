@@ -49,7 +49,7 @@ if (!$_POST) {
 
     erp_invoice_form_prefill($liveform, null, 'sales');
 
-    $card_options = array('quote' => true, 'valid_days' => ERP_QUOTE_VALID_DAYS);
+    $card_options = array('quote' => true, 'valid_days' => ERP_QUOTE_VALID_DAYS, 'currency_follows' => $fresh);
     // The document to copy and the account card the screen was opened from
     // are one value each: an array (?copy[]=x) cast to 1 and took the first.
     $copy_id = max(0, is_scalar($_GET['copy'] ?? null) ? (int) $_GET['copy'] : 0);
@@ -82,6 +82,7 @@ if (!$_POST) {
     $card_account_id = is_scalar($_GET['account_id'] ?? null) ? (int) $_GET['account_id'] : 0;
     if (($card_account_id > 0) && !$liveform->field_in_session('account_id')) {
         $liveform->assign_field_value('account_id', (string) $card_account_id);
+        $liveform->assign_field_value('currency', erp_fx_account_currency($card_account_id));
     }
 
     if (!erp_quotes_ready()) {
@@ -171,6 +172,9 @@ if (!$_POST) {
                 $display[] = $line;
             }
             $liveform->assign_field_value('lines', $display);
+            // The lines as they were posted (erp_invoice_form_take_packed())
+            // would take the template's place when the form is drawn.
+            $liveform->assign_field_value('lines_packed', '');
             $liveform->add_notice(h(lang(array('string' => 'Lines filled from the template {var:1}.', 'vars' => (string) $template['name']))));
             if ($priced['emptied'] > 0) {
                 $liveform->add_warning(h(lang(array('string' => 'The template\'s prices are in {var:1}, so {var:2} unit prices were left empty; type them in the quote\'s currency.', 'vars' => array($template_currency, pg_format_number($priced['emptied'], 0))))));

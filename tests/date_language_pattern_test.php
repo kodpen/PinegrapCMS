@@ -8,7 +8,8 @@
  * 1. Dezember 2026", "Mo., 17. Mai 2021", "31. Okt. – 1. Dez. 2026");
  * Spanish joins the day, the month's full name and the year with "de"
  * ("martes, 1 de diciembre de 2026"); French writes no comma ("mardi 1
- * décembre 2026"); English and Turkish keep their patterns.
+ * décembre 2026"); only the month-first order has a comma before the year
+ * ("Cuma, 25 Aralık 2026", "Friday, December 25, 2026").
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -52,10 +53,10 @@ function test_date_language_german_patterns()
 	pg_assert_same('Mon., 17. May 2021', date(pg_date_pattern('short', 'day_month', true, 'de'), mktime(12, 0, 0, 5, 17, 2021)), 'short drawn');
 }
 
-function test_date_language_english_and_turkish_patterns_are_kept()
+function test_date_language_english_and_turkish_patterns()
 {
 	foreach (array('en', 'tr') as $language) {
-		pg_assert_same('l, j F, Y', pg_date_pattern('long', 'day_month', true, $language), $language . ' long');
+		pg_assert_same('l, j F Y', pg_date_pattern('long', 'day_month', true, $language), $language . ' long: no comma before the year, day first');
 		pg_assert_same('l, j F', pg_date_pattern('long', 'day_month', false, $language), $language . ' long, no year');
 		pg_assert_same('l, F j, Y', pg_date_pattern('long', 'month_day', true, $language), $language . ' long, month first');
 		pg_assert_same('D j M Y', pg_date_pattern('short', 'day_month', true, $language), $language . ' short');

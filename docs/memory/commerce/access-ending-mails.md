@@ -27,4 +27,4 @@ module: access_ending_mails
 - The cart link lives 30 days; opened later (a notice of more than 30 days) it leads to the order history.
 
 ## In which language?
-- The language of the last order that sold the access (`pg_order_mail_lang()`): product name, date and the system's lines, and the body of a page made in the visual designer. The subject, a plain-text body and a classic page's body stay as the shop wrote them, as in every campaign profile.
+- The language of the last order that sold the access (`pg_order_mail_lang()`): product name, date, the system's lines, a page's stored translations and links, and the subject and plain-text body once they are translated under "Automatic e-mails" on the Translations screen (`docs/memory/core/translation-automatic-mails.md`). A text without a translation goes out as the shop wrote it.

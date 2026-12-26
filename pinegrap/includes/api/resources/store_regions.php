@@ -206,6 +206,8 @@ function api_store_country_load_or_fail($id) {
 
 function api_store_country_answer($id, $status_code = 200) {
 
+	require_once(dirname(__FILE__) . '/store.php');
+
 	$row = api_store_country_load_or_fail($id);
 
 	$states = array();
@@ -334,6 +336,45 @@ function api_store_countries_delete($params) {
 	api_store_region_log('Country ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).', (string)$row['name']);
 
 	api_ok(array('id' => (int)$row['id'], 'deleted' => true));
+
+}
+
+// POST /store/countries/{id}/states: the states of the country's ready list the
+// site lacks, as the panel's "Add the states of" button adds them.
+function api_store_countries_add_states($params) {
+
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/country_states_add.php';
+
+	$row = api_store_country_load_or_fail($params['id']);
+	$offer = pg_country_states_offer((int)$row['id']);
+	$zones = pg_country_states_zones((int)$row['id']);
+	$answer = array('country_id' => (int)$row['id'], 'country_code' => (string)$row['code'], 'added' => 0, 'states' => array(), 'zones' => $zones);
+
+	foreach (($offer === null) ? array() : $offer['states'] as $state) {
+
+		$answer['states'][] = array('code' => (string)$state['code'], 'name' => (string)$state['name']);
+
+	}
+
+	$answer['added'] = count($answer['states']);
+
+	api_dry_run_stop('created', 'state', $answer);
+
+	if ($offer !== null) {
+
+		$app = api_current_app();
+
+		if (!pg_country_states_add($offer, $zones, (int)$app['owner']['id'])) {
+
+			api_fail_server();
+
+		}
+
+		api_store_region_log('The states of a country ({var:1}) were added through the API by the application {var:2} (key {var:3}).', (string)$row['name']);
+
+	}
+
+	api_ok($answer);
 
 }
 

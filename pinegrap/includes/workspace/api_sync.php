@@ -308,9 +308,11 @@ function ws_api_sync_tab_counts_schema()
  */
 function ws_api_sync_bell($owner, $scopes)
 {
-    if (!api_has_scope($scopes, 'account:read') || !function_exists('api_notifications_unread_count')) {
+    if (!api_has_scope($scopes, 'account:read')) {
         return null;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/account.php');
 
     return api_notifications_unread_count($owner);
 }

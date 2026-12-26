@@ -307,77 +307,50 @@ function pg_speculation_widget_kept($region_type, array $page_type_widgets)
 }
 
 /**
- * The widget kinds pg_speculation_widget_kept() leaves out, for the query
- * that finds them; the account_ kinds are found by their prefix.
+ * The shared component ids a page's tree places: the "sharedId" values,
+ * closed by a comma or a brace, as the tree JSON is written. Pure.
  *
- * @param array $page_type_widgets  page type => widget kind
+ * @param string $tree  the tree JSON
  * @return array
  */
-function pg_speculation_acting_widget_types(array $page_type_widgets)
+function pg_speculation_tree_ids($tree)
 {
-    $out = array('wishlist');
-
-    foreach ($page_type_widgets as $widget_type) {
-        if (!pg_speculation_widget_kept($widget_type, $page_type_widgets)) {
-            $out[] = (string) $widget_type;
-        }
+    if (!preg_match_all('~"sharedId":([1-9][0-9]*)[,}]~', (string) $tree, $found)) {
+        return array();
     }
 
-    return array_values(array_unique($out));
+    return array_values(array_unique(array_map('intval', $found[1])));
 }
 
 /**
- * An SQL condition true when a tree column holds a shared_ref to one of the
- * ids: the exact "sharedId" value, closed by a comma or a brace, as the tree
- * JSON is written. '0' for no ids.
+ * Those of some shared component ids that are system widgets
+ * pg_speculation_widget_kept() leaves out. One query, none for no ids.
  *
- * @param string $tree_expr  the SQL expression of the tree JSON
- * @param array  $ids        shared component ids
- * @return string
+ * @param array $ids
+ * @return array id => true
  */
-function pg_speculation_tree_sql($tree_expr, array $ids)
+function pg_speculation_acting_widget_ids(array $ids)
 {
-    $likes = array();
+    $ids = array_filter(array_unique(array_map('intval', $ids)));
+    $acting = array();
 
-    foreach (array_unique(array_map('intval', $ids)) as $id) {
-        if ($id > 0) {
-            $likes[] = $tree_expr . " LIKE '%\"sharedId\":" . $id . ",%'";
-            $likes[] = $tree_expr . " LIKE '%\"sharedId\":" . $id . "}%'";
-        }
+    if (!$ids) {
+        return $acting;
     }
 
-    return $likes ? '(' . implode(' OR ', $likes) . ')' : '0';
-}
-
-/**
- * Ids of the shared component rows that are system widgets
- * pg_speculation_widget_kept() leaves out. One query per request.
- *
- * @return array
- */
-function pg_speculation_acting_widget_ids()
-{
     $map = pg_sw_page_type_widgets();
-    $likes = array("system_region_config LIKE '%\"regionType\":\"account\\_%'");
 
-    foreach (pg_speculation_acting_widget_types($map) as $type) {
-        $likes[] = "system_region_config LIKE '%\"regionType\":\"" . e($type) . "\"%'";
-    }
-
-    $rows = db_items(
+    foreach ((array) db_items(
         "SELECT id, system_region_config FROM shared_components
-        WHERE " . implode(' OR ', $likes));
-    $ids = array();
-
-    foreach ((array) $rows as $row) {
+        WHERE id IN (" . implode(',', $ids) . ")") as $row) {
         $cfg = json_decode((string) $row['system_region_config'], true);
 
         if (is_array($cfg) && isset($cfg['regionType']) && !pg_speculation_widget_kept($cfg['regionType'], $map)) {
-            $ids[] = (int) $row['id'];
+            $acting[(int) $row['id']] = true;
         }
     }
 
-    return $ids;
+    return $acting;
 }
 
 /**
@@ -572,34 +545,40 @@ function pg_speculation_rules_inject($content, $page_name, $home)
 
     // A page of the visual designer whose tree places a system widget that
     // signs in or out, registers, sets a password, runs the cart or checkout,
-    // shows an account or search results. Before the multi-page editor no
-    // page can carry a widget.
-    $acting_sql = '0';
+    // shows an account or search results. The trees are searched here, not by
+    // the query: a LIKE for each widget of the site over each whole tree took
+    // most of the time of the block. Before the multi-page editor no page can
+    // carry a widget.
+    $tree_sql = "''";
     $style_join = '';
 
     if (function_exists('pg_sw_page_type_widgets') && function_exists('pg_multi_page_design_ready') && pg_multi_page_design_ready()) {
-        $acting_sql = pg_speculation_tree_sql(pg_page_tree_sql_expr(), pg_speculation_acting_widget_ids());
-
-        if ($acting_sql !== '0') {
-            $style_join = 'LEFT JOIN style ON page.page_style = style.style_id';
-        }
+        $tree_sql = pg_page_tree_sql_expr();
+        $style_join = 'LEFT JOIN style ON page.page_style = style.style_id';
     }
 
     $rows = db_items(
         "SELECT page.page_name, page.page_type, page.page_folder, page.page_home,
             folder.folder_archived,
-            COALESCE(" . $acting_sql . ", 0) AS acting
+            " . $tree_sql . " AS tree
         FROM page
         LEFT JOIN folder ON page.page_folder = folder.folder_id
         " . $style_join . "
         WHERE " . ($sql_names ? "page.page_name IN (" . implode(',', $sql_names) . ") OR " : '') . "page.page_home = 'yes'");
+    $placed = array();
 
-    foreach ((array) $rows as $row) {
+    foreach ((array) $rows as $key => $row) {
+        $placed[$key] = pg_speculation_tree_ids($row['tree']);
+    }
+
+    $acting = pg_speculation_acting_widget_ids($placed ? array_merge(...array_values($placed)) : array());
+
+    foreach ((array) $rows as $key => $row) {
         $page = array(
             'type'   => (string) $row['page_type'],
             'public' => (get_access_control_type($row['page_folder']) === 'public'),
             'home'   => ($row['page_home'] === 'yes'),
-            'acting' => !empty($row['acting']),
+            'acting' => (bool) array_intersect_key(array_flip($placed[$key]), $acting),
             'archived' => ((string) $row['folder_archived'] === '1'),
         );
 

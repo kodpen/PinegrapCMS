@@ -201,11 +201,67 @@ function ws_task_is_binned($task_id)
  */
 function ws_task_bin_invoiced($task_id)
 {
-    if (!function_exists('ws_task_time_ready') || !ws_task_time_ready()) {
-        return false;
+    return (bool) ws_task_bin_invoiced_ids(array($task_id));
+}
+
+/**
+ * Which of these tasks have time on an invoice.
+ *
+ * @param int[] $task_ids
+ * @return int[]
+ */
+function ws_task_bin_invoiced_ids($task_ids)
+{
+    if (empty($task_ids) || !function_exists('ws_task_time_ready') || !ws_task_time_ready()) {
+        return array();
     }
 
-    return (bool) db_value("SELECT id FROM ws_task_time WHERE task_id = '" . (int) $task_id . "' AND invoice_id > 0 LIMIT 1");
+    return array_map('intval', (array) db_values("SELECT DISTINCT task_id FROM ws_task_time
+        WHERE task_id IN (" . implode(',', array_map('intval', $task_ids)) . ") AND invoice_id > 0"));
+}
+
+/**
+ * Who deleted each of these tasks. A personal task is deleted by its maker
+ * alone; a channel's task names who did in the line its delete wrote.
+ *
+ * @param array[] $tasks binned ws_tasks rows
+ * @return array task id => user id, 0 when not known
+ */
+function ws_task_bin_deleters($tasks)
+{
+    $out = array();
+    $of_channels = array();
+
+    foreach ($tasks as $task) {
+        $in_channel = ((int) $task['channel_id'] > 0);
+        $out[(int) $task['id']] = $in_channel ? 0 : (int) $task['creator_id'];
+
+        if ($in_channel) {
+            $of_channels[(int) $task['id']] = $task;
+        }
+    }
+
+    if (empty($of_channels)) {
+        return $out;
+    }
+
+    $found = array();
+
+    foreach ((array) db_items("SELECT channel_id, task_id, created_at, body FROM ws_messages
+        WHERE channel_id IN (" . implode(',', array_unique(array_map('intval', array_column($of_channels, 'channel_id')))) . ") AND kind = 'system'
+        AND task_id IN (" . implode(',', array_keys($of_channels)) . ")
+        AND created_at >= '" . min(array_map('intval', array_column($of_channels, 'deleted_at'))) . "' ORDER BY id") as $line) {
+        $task_id = (int) $line['task_id'];
+        $task = $of_channels[$task_id];
+
+        // The first line of its own channel since it was deleted.
+        if (!isset($found[$task_id]) && ((int) $line['channel_id'] === (int) $task['channel_id']) && ((int) $line['created_at'] >= (int) $task['deleted_at'])) {
+            $found[$task_id] = true;
+            $out[$task_id] = ws_task_bin_deleter_from_line((string) $line['body']);
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -247,12 +303,18 @@ function ws_task_can_delete($viewer, $task)
 function ws_task_bin_mine_sql($viewer, $alias = '')
 {
     $managed = array();
+    $channel_ids = (array) db_values("SELECT DISTINCT channel_id FROM ws_tasks WHERE deleted_at > 0 AND channel_id > 0");
+    $before = ws_tasks_ahead($viewer, array_map(function ($channel_id) {
+        return array('id' => 0, 'channel_id' => $channel_id);
+    }, $channel_ids), null, false);
 
-    foreach ((array) db_values("SELECT DISTINCT channel_id FROM ws_tasks WHERE deleted_at > 0 AND channel_id > 0") as $channel_id) {
+    foreach ($channel_ids as $channel_id) {
         if (ws_task_can_delete($viewer, array('creator_id' => 0, 'channel_id' => (int) $channel_id))) {
             $managed[] = (int) $channel_id;
         }
     }
+
+    ws_tasks_ahead_end($before);
 
     return ws_task_bin_mine_sql_for((int) $viewer['id'], $managed, $alias);
 }
@@ -309,23 +371,26 @@ function ws_task_bin_list($viewer, $channel_id = 0)
     $where = ((int) $channel_id > 0) ? " AND channel_id = '" . (int) $channel_id . "'" : '';
     $days = ws_task_bin_days();
     $now = time();
+    $rows = (array) db_items("SELECT * FROM ws_tasks WHERE deleted_at > 0 AND " . ws_task_bin_mine_sql($viewer) . $where . " ORDER BY deleted_at DESC, id DESC LIMIT 500");
+    $before = ws_tasks_ahead($viewer, $rows, ws_task_assignees_map(array_column($rows, 'id')), false);
+    $tasks = array();
+
+    foreach ($rows as $task) {
+        if (ws_task_restore_check($viewer, $task)['ok']) {
+            $tasks[] = $task;
+        }
+
+        if (count($tasks) >= 200) {
+            break;
+        }
+    }
+
+    $deleters = ws_task_bin_deleters($tasks);
+    $invoiced = ws_task_bin_invoiced_ids(array_column($tasks, 'id'));
+    $people = ws_people($deleters);
     $out = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE deleted_at > 0 AND " . ws_task_bin_mine_sql($viewer) . $where . " ORDER BY deleted_at DESC, id DESC LIMIT 500") as $task) {
-        if (!ws_task_restore_check($viewer, $task)['ok']) {
-            continue;
-        }
-
-        // A personal task is deleted by its maker alone; a channel's task
-        // names who did in the line its delete wrote.
-        $deleter = (int) $task['creator_id'];
-
-        if ((int) $task['channel_id'] > 0) {
-            $deleter = ws_task_bin_deleter_from_line((string) db_value("SELECT body FROM ws_messages
-                WHERE channel_id = '" . (int) $task['channel_id'] . "' AND task_id = '" . (int) $task['id'] . "' AND kind = 'system'
-                AND created_at >= '" . (int) $task['deleted_at'] . "' ORDER BY id LIMIT 1"));
-        }
-
+    foreach ($tasks as $task) {
         $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
 
         $out[] = array(
@@ -333,16 +398,14 @@ function ws_task_bin_list($viewer, $channel_id = 0)
             'number'        => ws_task_number($task['id']),
             'title'         => (string) $task['title'],
             'channel'       => ($channel && ws_can_read_channel($viewer, $channel)) ? (string) $channel['name'] : '',
-            'deleted_by'    => ($deleter > 0) ? ws_person_name($deleter) : '',
+            'deleted_by'    => (string) ($people[$deleters[(int) $task['id']]]['name'] ?? ''),
             'deleted_label' => ws_time_label($task['deleted_at']),
             'days_left'     => ws_task_bin_days_left($task['deleted_at'], $days, $now),
-            'can_purge'     => !ws_task_bin_invoiced($task['id']),
+            'can_purge'     => !in_array((int) $task['id'], $invoiced, true),
         );
-
-        if (count($out) >= 200) {
-            break;
-        }
     }
+
+    ws_tasks_ahead_end($before);
 
     return $out;
 }

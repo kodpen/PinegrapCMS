@@ -402,7 +402,7 @@ function test_ws_api_change_proposals_never_write_records()
 
 	// A proposal is no earlier answer an assistant gave on the task: nobody
 	// asked for it, so the next run is not told somebody did.
-	pg_assert_contains("ws_proposal_where('', false)", ws_api_test_handler_source('ws_task_delegation_earlier'), 'proposals are left out of a run\'s earlier work');
+	pg_assert_contains("ws_proposal_where('', false)", ws_api_test_handler_source('ws_task_delegation_earlier_sql'), 'proposals are left out of a run\'s earlier work');
 	pg_assert_contains('ws_task_delegation_open_row(', ws_api_test_handler_source('ws_task_delegation_detail'), 'the drawer carries on the open run, not the newest row');
 }
 
@@ -1400,7 +1400,7 @@ function test_ws_api_files_routes()
 	pg_assert_same('POST', $routes['workspace.files.create']['method']);
 	pg_assert_same('/workspace/channels/{id}/files', $routes['workspace.files.create']['path']);
 	pg_assert_same('workspace:write', $routes['workspace.files.create']['scope']);
-	pg_assert_same('WorkspaceMessage', $routes['workspace.files.create']['returns']);
+	pg_assert_same('WorkspaceMessageSaved', $routes['workspace.files.create']['returns']);
 	pg_assert_true(pg_mcp_route_is_offered($routes['workspace.files.create']), 'posting a small file is an MCP tool');
 
 	pg_assert_true(isset($routes['workspace.files.get']), 'workspace.files.get is declared');
@@ -2465,7 +2465,7 @@ function test_ws_template_apply_refusals_live_in_the_check()
 
 	$check = preg_replace('~^\s*//.*$~m', '', ws_api_test_handler_source('ws_template_apply_check'));
 
-	foreach (array('ws_templates_ready(', 'ws_can_post_channel(', 'ws_template_body_clean(', 'ws_task_validate(', 'WS_NOTE_LIMIT', '> 20') as $needle) {
+	foreach (array('ws_templates_ready(', 'ws_can_post_channel(', 'ws_template_body_clean(', 'ws_task_validate(', 'WS_NOTE_LIMIT', '> WS_MESSAGES_A_MINUTE') as $needle) {
 		pg_assert_true(strpos($check, $needle) !== false, 'the check holds ' . $needle);
 	}
 
@@ -2545,7 +2545,7 @@ function test_ws_api_rehearsal_stops_before_the_write()
 
 	// The answer in a channel is written through ws_assistant_writer(): the
 	// owner of the application, or the person who asked.
-	foreach (array('ws_assist_claude_answer(', 'pg_design_ai_request_answer(', "UPDATE ws_ai_requests", 'ws_task_delegation_answer(', 'ws_talk_answer_send($place[\'writer\']') as $write) {
+	foreach (array('ws_assist_claude_answer(', 'ws_ai_studio_answer(', "UPDATE ws_ai_requests", 'ws_ai_task_answer(', 'ws_talk_answer_send($place[\'writer\']') as $write) {
 		$before = substr($answer, 0, (int) strpos($answer, $write));
 
 		pg_assert_true(strrpos($before, 'api_dry_run_stop(') > (int) strrpos($before, 'api_fail_validation('), $write . ' follows its own stop');

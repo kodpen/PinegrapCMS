@@ -90,14 +90,14 @@ function pg_product_feed_columns($format)
         return array(
             'id', 'title', 'description', 'link', 'image_link', 'additional_image_link',
             'availability', 'availability_date', 'price', 'sale_price', 'sale_price_effective_date', 'brand', 'gtin', 'mpn', 'identifier_exists',
-            'condition', 'item_group_id', 'product_type', 'google_product_category',
+            'condition', 'item_group_id', 'color', 'size', 'material', 'pattern', 'gender', 'age_group', 'product_type', 'google_product_category',
         );
     }
 
     return array(
         'item_id', 'title', 'description', 'url', 'brand', 'seller_name', 'image_url',
         'availability', 'price', 'sale_price', 'additional_image_urls', 'gtin', 'mpn',
-        'condition', 'product_category', 'group_id', 'listing_has_variations', 'variant_dict',
+        'condition', 'product_category', 'color', 'size', 'material', 'gender', 'age_group', 'group_id', 'listing_has_variations', 'variant_dict',
         'is_eligible_search', 'is_eligible_checkout', 'seller_url', 'seller_privacy_policy',
         'seller_tos',
     );
@@ -248,9 +248,14 @@ function pg_product_feed_truncate($text, $max)
 
 // in_stock, out_of_stock or backorder, by the rule the catalog and the RSS
 // feed use (_pg_product_is_out_of_stock()): only a product whose stock is
-// tracked can run out, and one that takes back orders keeps selling.
+// tracked can run out, and one that takes back orders keeps selling. A
+// pre-order whose limit is reached is sold out until its stock is in.
 function pg_product_feed_availability($product)
 {
+    if (pg_preorder_full($product, pg_preorder_today())) {
+        return 'out_of_stock';
+    }
+
     if (empty($product['inventory']) || ((int) $product['inventory_quantity'] > 0)) {
         return 'in_stock';
     }
@@ -258,11 +263,11 @@ function pg_product_feed_availability($product)
     return empty($product['backorder']) ? 'out_of_stock' : 'backorder';
 }
 
-// The day a product on pre-order comes out (Y-m-d), '' when none runs or the
-// row was read without the two columns.
+// The day a product on pre-order comes out (Y-m-d), '' when none runs, its
+// limit is reached or the row was read without the two columns.
 function pg_product_feed_preorder_date($product, $today)
 {
-    return pg_preorder_active_date($product, $today);
+    return pg_preorder_full($product, $today) ? '' : pg_preorder_active_date($product, $today);
 }
 
 // Lower-case file extension of an image address, without its query string.
@@ -474,7 +479,7 @@ function pg_product_feed_row_skip($product)
 //
 // $extra: 'category_path', 'group_id' (variant chooser group, 0 for none),
 // 'gallery' (file names after the main image), 'choices' (attribute label =>
-// option label), 'sale_price' (offer price in base minor units or null),
+// option label), 'meanings' (pg_product_meanings_google()), 'sale_price' (offer price in base minor units or null),
 // 'sale_end' (the last day of the offer that gives it, Y-m-d), and in a
 // market 'fixed_price' (the product's fixed price there, or null) and
 // 'offers' (the product's rows of pg_market_visitor_offers()).
@@ -558,7 +563,8 @@ function pg_product_feed_item($product, $extra, $site)
         'id'                      => (string) (int) $product['id'],
         'title'                   => $title,
         'description'             => ($description !== '') ? $description : $title,
-        'url'                     => $base_url . (($detail_page !== '') ? encode_url_path($detail_page) . '/' : '') . encode_url_path(trim((string) $product['address_name'])),
+        // A market's feed opens the page in the price the feed names.
+        'url'                     => pg_market_link_url($base_url . (($detail_page !== '') ? encode_url_path($detail_page) . '/' : '') . encode_url_path(trim((string) $product['address_name'])), $site['market']['country'] ?? ''),
         'image_urls'              => $image_urls,
         'outside_image_urls' => $outside_image_urls,
         'price'                   => $priced['price'],
@@ -577,6 +583,7 @@ function pg_product_feed_item($product, $extra, $site)
         // specification requires of a variant family id.
         'group_id'                => ($group_id > 0) ? 'G' . $group_id : '',
         'choices'                 => ($group_id > 0) ? $choices : array(),
+        'meanings'                => $extra['meanings'] ?? array(),
     );
 }
 
@@ -798,6 +805,10 @@ function pg_product_feed_openai_row($item, $seller, &$reason = null)
         $row['product_category'] = $item['category_path'];
     }
 
+    // Free text but for gender and age group, whose words are Google's; the
+    // specification has no pattern.
+    $row += array_intersect_key($item['meanings'] ?? array(), array('color' => true, 'size' => true, 'material' => true, 'gender' => true, 'age_group' => true));
+
     if ($item['group_id'] !== '') {
         $row['group_id'] = $item['group_id'];
         $row['listing_has_variations'] = true;
@@ -857,7 +868,7 @@ function pg_product_feed_google_row($item, &$reason = null)
 
     if (!empty($item['preorder_date'])) {
         $row['availability'] = 'preorder';
-        $row['availability_date'] = date('Y-m-d\TH:iO', (int) strtotime($item['preorder_date']));
+        $row['availability_date'] = pg_preorder_moment($item['preorder_date']);
     } else {
         $row['availability'] = ($item['availability'] === 'out_of_stock') ? 'out_of_stock' : 'in_stock';
     }
@@ -893,6 +904,10 @@ function pg_product_feed_google_row($item, &$reason = null)
     if ($item['group_id'] !== '') {
         $row['item_group_id'] = $item['group_id'];
     }
+
+    // Of a product outside a variant set too: Google asks for a color or a
+    // size of the product, not only of what tells two variants apart.
+    $row += $item['meanings'] ?? array();
 
     if ($item['category_path'] !== '') {
         $row['product_type'] = $item['category_path'];
@@ -1088,8 +1103,8 @@ function pg_product_feed_xml_head($options = array())
     $seller = pg_product_feed_seller($options);
     $title = ($seller['name'] !== '') ? $seller['name'] : 'Products';
 
-    if ((trim($seller['url']) === '') && defined('URL_SCHEME') && defined('HOSTNAME_SETTING') && defined('PATH')) {
-        $seller['url'] = URL_SCHEME . HOSTNAME_SETTING . PATH;
+    if (trim($seller['url']) === '') {
+        $seller['url'] = pg_product_feed_seller_fallback()['seller_url'];
     }
 
     return '<?xml version="1.0" encoding="UTF-8"?>' . "\n"
@@ -1257,59 +1272,27 @@ function pg_product_feed_site($options = array())
     return $site;
 }
 
-// The product groups the shop's catalogs show, as the sitemap finds them: the
-// group of each legacy catalog page and of each Catalog widget on a designed
-// page (0 there means the top-level group), when the page sits in a folder
-// visitors can open. A page in the Recycle Bin is left out by
-// pg_sw_widget_pages().
+// The product groups the shop's catalogs show: the group of each Catalog page
+// and of the first Catalog widget of each designed page (none chosen there
+// means the top-level group), when the page sits in a folder visitors can
+// open. Read from what the shop's own pages ask (catalog_reach.php).
 function pg_product_feed_catalog_roots()
 {
-    $top_group_id = (int) db_value("SELECT id FROM product_groups WHERE parent_id = '0' ORDER BY id ASC LIMIT 1");
-    $public = array();
-
-    $is_public = function ($folder_id) use (&$public) {
-        $folder_id = (int) $folder_id;
-
-        if (!isset($public[$folder_id])) {
-            $public[$folder_id] = ($folder_id > 0) && (get_access_control_type($folder_id) === 'public');
-        }
-
-        return $public[$folder_id];
-    };
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
 
     $roots = array();
 
-    foreach (db_items(
-        "SELECT catalog_pages.product_group_id, page.page_folder
-        FROM catalog_pages
-        INNER JOIN page ON page.page_id = catalog_pages.page_id
-        WHERE page.page_type = 'catalog'") as $row) {
-        $group_id = ((int) $row['product_group_id'] > 0) ? (int) $row['product_group_id'] : $top_group_id;
+    foreach (pg_catalog_reach_map()['listers'] as $lister) {
+        list($group_id, $folder_id, $kind) = $lister;
 
-        if (($group_id > 0) && $is_public($row['page_folder'])) {
-            $roots[$group_id] = true;
+        if (($kind !== 'catalog') || ($folder_id <= 0) || (get_access_control_type($folder_id) !== 'public')) {
+            continue;
         }
-    }
 
-    if (function_exists('pg_sw_widget_pages') && function_exists('_pg_find_system_widget_on_page')) {
-        foreach (pg_sw_widget_pages('catalog_listing') as $host) {
-            $folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $host['page_id'] . "' LIMIT 1");
+        $group_id = ($group_id > 0) ? $group_id : pg_catalog_reach_top_group();
 
-            if (!$is_public($folder_id)) {
-                continue;
-            }
-
-            $listing = _pg_find_system_widget_on_page((int) $host['page_id'], 'catalog_listing');
-
-            if (!$listing) {
-                continue;
-            }
-
-            $group_id = ((int) $listing['product_group_id'] > 0) ? (int) $listing['product_group_id'] : $top_group_id;
-
-            if ($group_id > 0) {
-                $roots[$group_id] = true;
-            }
+        if ($group_id > 0) {
+            $roots[$group_id] = true;
         }
     }
 
@@ -1353,6 +1336,7 @@ function pg_product_feed_products($options = array(), $each = null)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
 
     $market = pg_product_feed_market(isset($options['market_id']) ? $options['market_id'] : 0);
 
@@ -1364,6 +1348,7 @@ function pg_product_feed_products($options = array(), $each = null)
     $site['market'] = $market;
 
     if ($market !== null) {
+        $site['market']['country'] = pg_market_link_country_of($market['id']);
         $site['currency'] = $market['currency'];
     }
 
@@ -1403,7 +1388,7 @@ function pg_product_feed_products($options = array(), $each = null)
         $products = db_items(
             "SELECT id, name, title, short_description, full_description, meta_description,
                 price, image_name, address_name, selection_type, recurring,
-                inventory, inventory_quantity, backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . ",
+                inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity, backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . ",
                 gtin, brand, mpn, google_product_category
             FROM products
             WHERE (enabled = 1) AND (id > " . (int) $last_id . ")
@@ -1442,21 +1427,8 @@ function pg_product_feed_products($options = array(), $each = null)
 
         // The choices each variant stands for (Size: Large), by the label the
         // shop shows; the "nothing selected" option is no choice.
-        $choices = array();
-
-        foreach ((array) db_items("SELECT products_attributes_xref.product_id,
-                product_attributes.name AS attribute_name,
-                product_attributes.label AS attribute_label,
-                product_attribute_options.label AS option_label
-            FROM products_attributes_xref
-            INNER JOIN product_attributes ON product_attributes.id = products_attributes_xref.attribute_id
-            INNER JOIN product_attribute_options ON product_attribute_options.id = products_attributes_xref.option_id
-            WHERE (products_attributes_xref.product_id IN (" . $ids . "))
-                AND (product_attribute_options.no_value = 0)
-            ORDER BY products_attributes_xref.product_id ASC, products_attributes_xref.sort_order ASC") as $row) {
-            $label = pg_product_attribute_title($row['attribute_label'], $row['attribute_name']);
-            $choices[(int) $row['product_id']][$label] = (string) $row['option_label'];
-        }
+        $options = pg_product_several_rows(array_column($products, 'id'));
+        $choices = array_map('pg_product_option_values', $options);
 
         // The fixed prices of the feed's market (market_prices).
         $fixed = array();
@@ -1496,6 +1468,7 @@ function pg_product_feed_products($options = array(), $each = null)
                 'group_id'      => $placement['group_id'],
                 'gallery'       => array_slice($pictures, 1),
                 'choices'       => isset($choices[$id]) ? $choices[$id] : array(),
+                'meanings'      => pg_product_meanings_google(pg_product_meanings_of($options[$id] ?? array())),
                 'sale_price'    => isset($sale_prices[$id]) ? $sale_prices[$id] : null,
                 'sale_end'      => isset($sale_ends[$id]) ? $sale_ends[$id] : '',
                 'fixed_price'   => isset($fixed[$id]) ? $fixed[$id] : null,
@@ -1511,7 +1484,7 @@ function pg_product_feed_products($options = array(), $each = null)
             }
         }
 
-        unset($items, $groups, $gallery, $choices, $fixed);
+        unset($items, $groups, $gallery, $options, $choices, $fixed);
     } while (count($products) === PG_PRODUCT_FEED_CHUNK);
 
     return $result;
@@ -1641,13 +1614,27 @@ function pg_product_feed_settings_parse($json)
     return $settings;
 }
 
-// The options pg_product_feed_products() and pg_product_feed_render() take,
-// from the setup.
-function pg_product_feed_settings_options($settings)
+// Who the seller is where the setup names none: the organization's name
+// (General > Organization) and the site's address. The settings screen shows
+// them as the placeholders of the two boxes.
+function pg_product_feed_seller_fallback()
 {
     return array(
-        'seller_name'        => $settings['seller_name'],
-        'seller_url'         => $settings['seller_url'],
+        'seller_name' => defined('ORGANIZATION_NAME') ? trim((string) ORGANIZATION_NAME) : '',
+        'seller_url'  => (defined('URL_SCHEME') && defined('HOSTNAME_SETTING') && defined('PATH') && ((string) HOSTNAME_SETTING !== '')) ? URL_SCHEME . HOSTNAME_SETTING . PATH : '',
+    );
+}
+
+// The options pg_product_feed_products() and pg_product_feed_render() take,
+// from the setup. An empty seller name or website is $fallback's
+// (pg_product_feed_seller_fallback() when left out); what was typed wins.
+function pg_product_feed_settings_options($settings, $fallback = null)
+{
+    $fallback = is_array($fallback) ? $fallback : pg_product_feed_seller_fallback();
+
+    return array(
+        'seller_name'        => ($settings['seller_name'] !== '') ? $settings['seller_name'] : $fallback['seller_name'],
+        'seller_url'         => ($settings['seller_url'] !== '') ? $settings['seller_url'] : $fallback['seller_url'],
         'privacy_policy_url' => $settings['privacy_policy_url'],
         'terms_url'          => $settings['terms_url'],
         'default_brand'      => $settings['default_brand'],
@@ -2133,7 +2120,7 @@ function pg_product_feed_refresh($only = null)
     // ("Save and build now", the job opened from the panel); a build cut off
     // there writes no status and keeps the old file.
     if (function_exists('set_time_limit')) {
-        @set_time_limit(600);
+        pg_time_limit(600);
     }
 
     pg_product_feed_sweep_work(dirname(pg_product_feed_path('openai_jsonl')), time());

@@ -4,7 +4,7 @@ description: The Workspace people picker (peoplePicker() in workspace.js): rows 
 ---
 
 ## Where is it, and who calls it?
-- `peoplePicker(selected, allowed)` in `assets/js/workspace.js`, handed to other scripts as `h.peoplePicker` / `kit.peoplePicker` / `K.peoplePicker`. Callers: a task's people, a new channel's members, "Edit discussion" (Bring people in), Add to the plan, New plan, approvals, group shares, flows and the other forms found by searching `peoplePicker(`.
+- `peoplePicker(selected, allowed, left)` (left: whom the record names, so that one no longer on the team is drawn, marked "Not in the team") in `assets/js/workspace.js`, handed to other scripts as `h.peoplePicker` / `kit.peoplePicker` / `K.peoplePicker`. Callers: a task's people, a new channel's members, "Edit discussion" (Bring people in), Add to the plan, New plan, approvals, group shares, flows and the other forms found by searching `peoplePicker(`.
 - What a caller gets is unchanged: a `div.ws-people-select.ws-pp[role=group]` with `value()` (chosen ids as numbers), `set(ids)` (no event) and a `change` event on each toggle. `aria-invalid="true"` on the box turns its line rose. The caller names it (`formParts.field()` gives `aria-labelledby`).
 
 ## What does it draw?

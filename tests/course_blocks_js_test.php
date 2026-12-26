@@ -51,6 +51,21 @@ function course_blocks_js_test_node($code)
 	return json_decode(implode("\n", $out), true);
 }
 
+// The fill gets its share, and holds open a bar its theme left without a
+// height, at 0% too; a least height the fill already has is kept.
+function test_course_blocks_js_fill_holds_the_bar_open()
+{
+	$res = course_blocks_js_test_node('function f(h, c) { var s = {style: {minHeight: h}}; C.drawFill(s, c); return [s.style.width, s.style.minHeight]; }'
+		. ' out = typeof C.drawFill !== "function" ? "missing" : ['
+		. ' f("", {done: 0, total: 2}), f("", {done: 1, total: 2}), f("20px", {done: 2, total: 2})];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(array('0%', '.75rem'), array('50%', '.75rem'), array('100%', '20px')), $res);
+}
+
 // A member whose session ended, or whose access ended, is told why the
 // press was refused: "Please try again" cannot help them.
 function test_course_blocks_js_refusal_words()
@@ -127,4 +142,28 @@ function test_course_blocks_js_lesson_not_available()
 	}
 
 	pg_assert_same(array('gone', 'failed', 'away'), $res);
+}
+
+// "Opens on 1 January 2027" on a site whose dates start with the day: an
+// English page writes the month first by itself. A language that starts with
+// the day or the year keeps its own order.
+function test_course_blocks_js_day_follows_the_sites_order()
+{
+	$res = course_blocks_js_test_node('out = [C.day("2027-01-04", "en", true), C.day("2027-01-04", "en", false), C.day("2027-01-04", "de", true), C.day("2027-01-04", "ja", true), C.day("", "en", true)];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same('4 January 2027', $res[0], 'day first');
+	pg_assert_same('January 4, 2027', $res[1], 'month first');
+	pg_assert_same('4. Januar 2027', $res[2], 'German keeps its own form');
+	pg_assert_true(strpos($res[3], '2027') === 0, 'the year stays first in Japanese');
+	pg_assert_same('', $res[4], 'no day');
+}
+
+function test_course_blocks_settings_carry_the_date_order()
+{
+	pg_assert_same(true, pg_course_blocks_settings('/x', 4, array(), 'day_month')['dayFirst']);
+	pg_assert_same(false, pg_course_blocks_settings('/x', 4, array(), 'month_day')['dayFirst']);
 }

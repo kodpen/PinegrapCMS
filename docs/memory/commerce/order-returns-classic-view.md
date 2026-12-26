@@ -8,7 +8,7 @@ description: Returns in the classic My Account order view: listed for the owner 
 
 ## What does it show, and to whom?
 - Only to the signed-in account that owns the order: `pg_return_classic_visible(USER_ID, orders.user_id, email)`, the `USER_ID` rule `order_return.php` applies. The page's own check (user looked up by `sessionusername`) still runs first. Never in a page drawn as an e-mail (`pg_sw_render_context()['email']`); guests are sent to sign in by `get_page.php`.
-- The order's returns always when it has some (decided 2026-10-25): a return staff or an app recorded is visible with the switch off, read-only. The request form and the customer's moves (withdraw, "I have sent it") only while `ECOMMERCE_ORDER_RETURNS_ALLOWED` is on, under `pg_return_customer_view()`'s rules. `pg_return_classic_view_html()` (pure) also drops the moves when the view says the switch is off.
+- The order's returns always when it has some (decided 2026-10-25): a return staff or an app recorded is visible with the switch off, read-only. The request form and the customer's moves (withdraw, "I have sent it") only while the switch of Site Settings is on, under `pg_return_customer_view()`'s rules. `pg_return_classic_view_html()` (pure) also drops the moves when the view says the switch is off.
 - An order with no returns and nothing to ask for draws byte for byte as before, unless an `order_return.php` answer is waiting, which the owner's page prints.
 
 ## How does the answer come back?

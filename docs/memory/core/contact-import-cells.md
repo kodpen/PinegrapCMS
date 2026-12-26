@@ -9,7 +9,7 @@ module: ecommerce, contact_import
 - Every cell is trimmed and loses the apostrophe the export's `csv_cell()` put before `= + - @` (`pg_csv_formula_unguard()`), so an export imports back unchanged (#5335).
 - `opt_in`: `pg_opt_in_answer()`, empty or unknown says nothing (`contact-import-opt-in.md`).
 - `affiliate_approved`: `pg_import_yes_no()` reads 1/0, y/n, true/false, on/off, e/h, yes and no in every shipped language (`pg_yes_no_words()`) and Excel's TRUE/FALSE in them (WAHR, FAUX, …), any case, accents or not; the contact, user and product imports share it, and a test keeps a word from meaning yes in one language and no in another. Empty or unknown is 0, an unknown one with a problem: consent is never guessed. Before, "Evet" became 0 without a word (#5331).
-- `expiration_date`: `pg_import_cell_date()` (site order with `/ - , .`, ISO with `-` or `/`, a time after it dropped); empty or `0000-00-00` is no end. An unreadable date is left empty with a problem, but a row that also has a member ID is not imported (`pg_contact_import_member_end_problem()`), as the contact form refuses such a date. Dates already stored are not repaired: nobody can tell which were meant.
+- `expiration_date`: `pg_import_cell_date()` (site order with `/ - , .`, ISO with `-` or `/`, a time after it dropped); empty or zeros only (`pg_date_input_zero()`, `import-zero-dates.md`) is no end. An unreadable date is left empty with a problem, but a row that also has a member ID is not imported (`pg_contact_import_member_end_problem()`), as the contact form refuses it. Dates already stored are not repaired.
 - Text longer than its column is cut with a problem. The lengths come from `SHOW COLUMNS FROM contacts` (`pg_import_column_lengths()`), not a list in the code, so a migration that widens a column needs nothing here.
 - `affiliate_commission_rate`: `pg_contact_import_value()` (`includes/fn/contact_import.php`) keeps 0 to 100, as the contact form; anything else is left empty with a problem.
 - `email_address`: `pg_contact_import_email()` once, before the unique mode and the opt-out look-up, so both compare the address that is stored.
@@ -20,6 +20,7 @@ module: ecommerce, contact_import
 
 ## Which headings are known?
 - `convert_column_name()` folds the heading with `pg_list_search_fold()` (İ, I, ı are i; lower case), drops spaces, `_` and `-`, then looks in a Turkish map (Ad, Soyad, E-posta, Şirket, Unvan, Cep Telefonu, İş Telefonu, Adres, Şehir/İlçe = city, İl = state, Posta Kodu, Ülke, Açıklama/Not, İleti İzni, Üye Kimliği, Bitiş Tarihi, …) and then the English names (#5332).
+- What neither list knows goes to `pg_contact_import_heading()` (`includes/fn/contact_import.php`): a lead scanner's English (Given name, Surname, Telephone, Postcode, Town) and German, French and Spanish, without case, accents or signs. Import Users asks it too. "Name" beside "Vorname" is the surname (`pg_contact_import_columns()`). Before, a German scanner's file made contacts with no name.
 - The file box takes `accept=".csv,.txt,text/csv"` and a hint says the first row names the columns, an export imports as it is, and which headings are known.
 
 Related: docs/memory/core/export-import-columns.md

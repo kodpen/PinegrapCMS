@@ -21,6 +21,9 @@ module: widgets_attrs
 - A refused token prints nothing (fail closed); the words around it stay.
 - A switch or limit (`pg_sw_attr_dropped_when_empty()`: required, multiple, checked, maxlength …) whose whole value is one empty token is left out, so a row decides whether a control has it.
 
+## A count in a bar
+- `<progress max="5000" value="{{__result_count}}">`: a number attribute (`pg_sw_attr_number_names()`) takes a widget's count (`pg_sw_attr_count_tokens()`) without separators; "6.317" was six. A record's own number stays as stored; aria-label keeps the page's figure.
+
 ## What does the editor offer?
 - Code view: `{{` in any attribute `_sdAttrBindNameOk()` passes, on an element inside a widget, offers `_swBindTokenOptions()` minus `_sdAttrTokenOk()`; href/src/alt/value keep their binding completion ([[designer-code-view-bindings]]). The Attributes panel takes the token as typed.
 - Twins: `SW_ATTR_DENY_NAMES` = `pg_sw_attr_denied_names()`, `SW_ATTR_MARKUP` = `pg_sw_raw_token_keys()` (no TOKEN in their names: check_bindings reads those as palettes). `tests/widget_attr_bindings_test.php` checks them under Node.

@@ -21,11 +21,11 @@ description: Legal documents (pre-information form, distance sales contract): se
 - `ip` is `waf_client_ip()`, the visitor behind a CDN or trusted proxy (the proxy's `REMOTE_ADDR` until #626).
 - `legal_document.php?order_id=N&type=...` shows the kept copy with "Accepted by the customer on …" (`pg_legal_document_acceptance_note()`) to `pg_legal_document_may_view()`: staff with `USER_MANAGE_ECOMMERCE`, the signed-in owner (`orders.user_id`), the guest whose `completed_order_id` it is. Anyone else, an incomplete order or a missing type gets "This page is not available.". Readable after the switch is turned off.
 - The order receipt e-mail (`submit_order.php`) carries both copies as HTML attachments (`pg_legal_documents_attachments()`, names like `mesafeli-satis-sozlesmesi-1173.html`); they travel through the mail queue as base64.
-- Panel order view (`view_order.php`, left column under Affiliate): `pg_legal_documents_panel_card()` lists each document, its acceptance time or "Not accepted", the IP as title, a link to the copy. No rows, no card.
+- Panel order view (`view_order.php`, left column under Affiliate): `pg_legal_documents_panel_card()` lists each document, its acceptance time or "Not accepted", the IP under it, a link to the copy (staff read the IP and browser on it too). No rows, no card.
 
 ## How does the API read them?
 - `GET /orders/{id}/documents` (`orders:read`, `api_orders_documents()`, object `OrderDocument`): one page, every `order_documents` row of the order in id order, each with `type`, `label` (`pg_legal_document_labels()`, `kvkk` included), `accepted` + `accepted_at`, `ip`, `user_agent`, `created_at` and the stored `html`. Missing table or no rows → empty list, never an error; the switch being off does not hide kept copies. `?fields=` drops the HTML. The MCP tool comes with the route.
 
 ## Why, and what next?
 - Turkish distance-selling rules (Mesafeli Sözleşmeler Yönetmeliği, 1 Jan 2026 text) require both documents. HTML only; a PDF (dompdf is vendored for ERP) when customers ask.
-- See checkout-legal-checkboxes.md, checkout-kvkk-notice.md, order-view-legal-documents.md, order-withdrawal-deadline.md.
+- See order-legal-preorder-delivery.md, checkout-legal-checkboxes.md, checkout-kvkk-notice.md, order-view-legal-documents.md, order-withdrawal-deadline.md.

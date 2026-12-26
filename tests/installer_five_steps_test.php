@@ -50,8 +50,8 @@ function test_installer_five_steps_rail_order()
 	$php = installer_five_steps_source();
 	$panels = array(
 		strpos($php, "' . pg_install_ui_language_step(array("),
-		strpos($php, "' . pg_install_ui_database_step(\$liveform) . '"),
-		strpos($php, "' . pg_install_ui_administrator_step(\$liveform) . '"),
+		strpos($php, "' . pg_install_ui_database_step(\$liveform, in_array("),
+		strpos($php, "' . pg_install_ui_administrator_step(\$liveform, in_array("),
 		strpos($php, "' . pg_install_ui_design_step(array("),
 		strpos($php, "' . pg_install_ui_summary_step(\$reinstallation_verification, pg_install_ui_run()) . '"),
 	);
@@ -67,7 +67,7 @@ function test_installer_five_steps_language_first()
 	$php = installer_five_steps_source();
 
 	$language = strpos($php, "' . pg_install_ui_language_step(array(");
-	$database = strpos($php, "' . pg_install_ui_database_step(\$liveform) . '");
+	$database = strpos($php, "' . pg_install_ui_database_step(\$liveform, in_array(");
 	$first = substr($php, $language, $database - $language);
 
 	pg_assert_contains("'name' => 'default_software_language'", $first, 'the language is asked on the first step');

@@ -275,6 +275,7 @@ function pg_explorer_handle_files_bulk_edit($type, $request, $user)
 
     $allowed = array();
     $errors = array();
+    $held = ($target_folder_id > 0) ? pg_explorer_refused_files($items, $user, true) : array();
 
     foreach ($items as $item) {
 
@@ -304,6 +305,12 @@ function pg_explorer_handle_files_bulk_edit($type, $request, $user)
         // restore, never by a folder written alone.
         if (($target_folder_id > 0) && pg_folder_holds_binned_row($file['folder'], pg_recycle_folder_id(false))) {
             $errors[] = pg_recycle_binned_message($file['name'], $file['id']);
+            continue;
+        }
+
+        // Closed by the folder it lies in, it would open in another.
+        if (in_array((int) $file['id'], $held, true)) {
+            $errors[] = pg_file_held_message($file['name']);
             continue;
         }
 

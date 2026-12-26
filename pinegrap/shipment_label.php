@@ -170,6 +170,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
     $liveform = new liveform('view_order');
 
+    // Goods whose proof is not approved go only with a reason, which the
+    // order screen's shipment card asks for.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+    $proof_lines = array();
+
+    if (in_array($match[1], array('create', 'marketplace'), true)) {
+        pg_order_proof_ship_release((int) $match[2], is_scalar($_POST['proof_reason'] ?? null) ? (string) $_POST['proof_reason'] : '');
+        $proof_lines = pg_order_proof_ship_lines($order_id, (int) $match[2]);
+    }
+
     if ($match[1] === 'cancel') {
         $result = pg_shipment_label_cancel((int) $match[2]);
         $notice = lang('The shipping label was cancelled.');
@@ -187,11 +197,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $chosen = ($match[1] === 'create' && is_scalar($_POST['label_driver'] ?? null)) ? (string) $_POST['label_driver'] : '';
         // The yeses to the order screen's questions: a cash-on-delivery order
         // whose carrier does not collect (confirm_no_collection), a box with
-        // units refunded before sending (confirm_refunded).
+        // units refunded before sending (confirm_refunded), a label the
+        // service did not say it made (confirm_unclear, a return label's too).
         $confirm_names = pg_shipment_label_confirm_names();
-        $confirmed = ($match[1] === 'create') ? array_values(array_filter($confirm_names, function ($name) {
-            return ($_POST[$name] ?? '') === '1';
-        })) : array();
+        $confirmed = array_values(array_filter($confirm_names, function ($name) use ($match) {
+            return (($_POST[$name] ?? '') === '1') && (($match[1] === 'create') || ($name === 'confirm_unclear'));
+        }));
+
+        if (in_array('confirm_unclear', $confirmed, true)) {
+            pg_shipment_label_asked_looked((int) $match[2], $match[1] === 'return');
+        }
+
         $result = pg_shipment_label_create((int) $match[2], USER_ID, $match[1] === 'return', $chosen,
             in_array('confirm_no_collection', $confirmed, true), in_array('confirm_refunded', $confirmed, true));
         $notice = lang(array('string' => 'The shipping label was created. Tracking number: {var:1}', 'vars' => array(h($result['number']))))
@@ -208,6 +224,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
 
     if ($result['ok']) {
+        if (empty($result['existing'])) {
+            pg_order_proof_ship_log($order_id, $proof_lines);
+        }
+
         $liveform->add_notice($notice);
     } elseif (!empty($result['pending'])) {
         $liveform->add_notice(h($result['error']));

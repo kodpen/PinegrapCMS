@@ -145,8 +145,7 @@ function test_product_picture_other_site_rss()
 	pg_assert_same(false, strpos(_pg_build_product_rss_item($row, 'https://shop.example/bag'), 'g:image_link'), 'none stored');
 
 	$galleries = pg_test_function_source('_pg_product_rss_galleries');
-	pg_assert_contains('LEFT JOIN files', $galleries, 'a picture with no row in Files is read');
-	pg_assert_contains("(\" . pg_product_picture_address_sql('products_images_xref.file_name') . \" OR (\" . pg_files_public_sql() . \"))", $galleries, 'and a file only when it is open');
+	pg_assert_contains('pg_product_pictures_keep_open($names, $open)', $galleries, 'a picture with no row in Files is read, and a file only when it is open');
 }
 
 // The API: what a GET names is taken back by a PATCH.
@@ -161,10 +160,15 @@ function test_product_picture_other_site_api_held()
 	pg_assert_same('', api_products_held_picture('https://cdn.example.com/back.jpg', array()), 'a new product has none');
 }
 
-// The counter sale looks for a file before it draws one.
+// The counter sale asks which of its pictures are there; an address is no
+// file to be asked for and is drawn.
 function test_product_picture_other_site_local_sale()
 {
-	pg_assert_contains("(pg_product_picture_outside(\$line['image_name']) !== '')\n            || (", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/local_sale.php'), 'an address is drawn, not looked for');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+	$lines = array(array('image_name' => 'https://cdn.example.com/bag.jpg'), array('image_name' => ''));
+
+	pg_assert_same($lines, pg_product_rows_pictures_shown($lines), 'an address is drawn, not looked for');
+	pg_assert_contains('$lines = pg_product_rows_pictures_shown($lines);', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/local_sale.php'));
 }
 
 // Every place that wrote the site's address in front of a picture's
@@ -183,7 +187,8 @@ function test_product_picture_other_site_callers()
 		'includes/fn/widgets.php', 'includes/fn/designer.php', 'includes/fn/seo.php',
 	) as $file) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
-		pg_assert_contains('pg_product_picture_url(', $source, $file);
+		// pg_file_page_address() gives the same address with the file's version.
+		pg_assert_same(1, preg_match('/pg_product_picture_url\(|pg_file_page_address\(/', $source), $file . ' asks for the picture\'s address');
 		pg_assert_same(0, preg_match('/encode_url_path\((\(string\) ?)?\$\w+\[\'(image_name|image)\'\]\)|OUTPUT_PATH \. \$image\[\'file_name\'\]|PATH \. (h\(|encode_url_path\()?\$(image_name|values\[\'image_name\'\])/', $source), $file . ' writes no picture address by hand');
 	}
 }

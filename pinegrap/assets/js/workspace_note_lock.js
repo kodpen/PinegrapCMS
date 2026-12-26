@@ -159,60 +159,91 @@
         return wrap;
     }
 
-    // A dialog of fields (kit.ask()); send(values) answers a promise, and a
-    // refusal opens the dialog again with what was typed and the reason.
+    // Does this key press the dialog's button? Enter in a field, once: not
+    // while an input method composes, not held down, not with a modifier. Pure.
+    function pressesOk(event) {
+        return (event.key === 'Enter') && !event.isComposing && (event.keyCode !== 229) && !event.repeat
+            && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey
+            && !!event.target && (event.target.tagName === 'INPUT');
+    }
+
+    // A dialog of fields (kit.ask()); send(values) answers a promise. A
+    // refusal is told in the dialog, which stays open with what was typed.
+    // Answers the action's data once the dialog has closed, so that another
+    // question can follow; null when the person closed it.
     function form(ctx, title, okLabel, fields, send, danger) {
         var kit = ctx.kit;
         var box = kit.el('div', 'ws-nb-lock-form');
-        var note = kit.el('div', 'small fg-danger mt-2 d-none');
+        var sent = null;
 
-        // The reason of a refusal is read with each field and announced.
-        note.id = 'ws-nb-lock-form-note';
-        note.setAttribute('role', 'alert');
-        fields.forEach(function (field) {
-            box.appendChild(field);
+        function refused(shown) {
+            // The question's own notice, read with each field too.
+            var note = box.parentNode ? box.parentNode.querySelector('[role="alert"]') : null;
 
-            if (field.input) {
-                field.input.setAttribute('aria-describedby', note.id);
+            if (note) {
+                note.id = 'ws-nb-lock-form-note';
             }
-        });
-        box.appendChild(note);
 
-        function round(message) {
-            note.textContent = message || '';
-            note.classList.toggle('d-none', !message);
             fields.forEach(function (field) {
-                if (field.input) {
-                    field.input.setAttribute('aria-invalid', message ? 'true' : 'false');
+                // A refusal is about a PIN, never the time chosen beside it.
+                if (field.input && (field.input.tagName !== 'SELECT')) {
+                    field.input.setAttribute('aria-invalid', shown ? 'true' : 'false');
+
+                    if (note) {
+                        field.input.setAttribute('aria-describedby', note.id);
+                    }
                 }
             });
+        }
 
-            window.setTimeout(function () {
-                var first = box.querySelector('input, select');
+        fields.forEach(function (field) {
+            box.appendChild(field);
+        });
 
-                if (first) {
-                    first.focus();
-                }
-            }, 60);
+        // The fields stand in no <form>, so the browser presses nothing.
+        box.addEventListener('keydown', function (event) {
+            var dialog = pressesOk(event) ? box.closest('dialog') : null;
+            var ok = dialog ? dialog.querySelector('[data-ws-ask-ok]') : null;
 
-            return kit.ask(title, okLabel, !!danger, box).then(function (yes) {
-                if (!yes) {
-                    return null;
-                }
+            if (ok) {
+                event.preventDefault();
+                // A disabled button, while the answer is on its way, ignores it.
+                ok.click();
+            }
+        });
 
-                return send().then(function (data) {
+        window.setTimeout(function () {
+            var first = box.querySelector('input, select');
+
+            if (first) {
+                first.focus();
+            }
+        }, 60);
+
+        return kit.ask(title, okLabel, !!danger, box, {
+            run: function () {
+                refused(false);
+                sent = send().then(function (data) {
                     remember(data);
 
                     return data;
                 }, function (error) {
                     remember(error);
+                    refused(true);
 
-                    return round(reason(kit, error));
+                    throw new Error(reason(kit, error) || '');
                 });
-            });
-        }
 
-        return round('');
+                return sent;
+            }
+        }).then(function () {
+            // Closed while the request ran: what it did still counts.
+            return sent ? sent.catch(function () { return null; }) : null;
+        }).then(function (data) {
+            return kit.askClosed().then(function () {
+                return data;
+            });
+        });
     }
 
     // The dialog that sets the lock up: a PIN twice and the time.
@@ -396,8 +427,8 @@
     }
 
     // An action an answer refused with code note_locked, sent again with
-    // the PIN typed in a dialog (send(pin) answers a promise); a wrong PIN
-    // opens the dialog again with the reason. Answers the action's data, or
+    // the PIN typed in a dialog (send(pin) answers a promise), which stays
+    // open with the reason on a wrong PIN. Answers the action's data, or
     // null when the dialog was closed.
     function withPin(ctx, title, okLabel, send, danger) {
         var pin = pinField(ctx.kit, ctx.kit.t('nlock_pin'), 'ws-nb-lock-action-pin');
@@ -662,6 +693,7 @@
             waitMinutes: waitMinutes,
             asksPin: asksPin,
             openAfterNewPin: openAfterNewPin,
+            pressesOk: pressesOk,
             EVERY_TIME: EVERY_TIME,
             UNTIL_SIGN_OUT: UNTIL_SIGN_OUT
         }

@@ -5,8 +5,8 @@ module: privacy_request_form
 ---
 
 ## Who can send a request?
-- `privacy_request.php` (root, URL-called). Signed in (`pg_credit_checkout_user()`, a ghost session counts as a visitor): always, source `account`, open at once, the 30 days from now, the address is the account's (`user.user_email`), never one typed.
-- A visitor: only while the Privacy centre's "Public request form" is on; off, the page and its proof links answer 404 (`pg_privacy_request_form_access()`). Source `form`, status `unproven`, `received_at` 0, `due_at` its 7-day sweep moment, as `core/privacy-requests.md` says.
+- `privacy_request.php` (root, URL-called). Signed in (`pg_credit_checkout_user()`, a ghost session counts as a visitor): always, source `account`, the address is the account's (`user.user_email`), never one typed. Open at once, the 30 days from now, when that address is proven; else `unproven` with a proof link ([[account-speaks-for-proven-address]]).
+- A visitor: only while the Privacy centre's "Public request form" is on; off, the page and a visitor's proof links answer 404 (`pg_privacy_request_form_access()`). Source `form`, status `unproven`, `received_at` 0, `due_at` its 7-day sweep moment, as `core/privacy-requests.md` says.
 - Fields: kind (the five of `pg_privacy_request_kinds()`), a message (`request_message`, 10,000 characters; `body` is the spam honeypot's name); a visitor also e-mail and name and the site's spam check (`get_captcha_info()`, `validate_captcha_answer()`; staff skip it).
 - The answer after a send is one sentence whether the address is known; the page never looks it up itself (`pg_privacy_request_submit()` links contact and user quietly).
 
@@ -15,7 +15,7 @@ module: privacy_request_form
 - Who: `pg_privacy_rules_may_change()` (role <= 2), as the retention rules.
 
 ## How does the proof link work?
-- Mailed to the address typed (plain text, queued, `secret`). Stateless, as `confirm_subscription.php`: `r` (request), `t` (issued), `s` = HMAC-SHA256 of `privacy-request-proof:<id>:<t>:<email>` under `ENCRYPTION_KEY` (`pg_fs_key()`), its own prefix. 48 hours; a `t` more than 5 minutes ahead is invalid.
+- Mailed to the request's address (plain text, queued, `secret`). Stateless, as `confirm_subscription.php`: `r` (request), `t` (issued), `s` = HMAC-SHA256 of `privacy-request-proof:<id>:<t>:<email>` under `ENCRYPTION_KEY` (`pg_fs_key()`), its own prefix. 48 hours; a `t` more than 5 minutes ahead is invalid.
 - GET shows a button; only the POST with the form token proves: `status` open, `received_at` now, `due_at` +30 days, only where the row is still unproven (two presses prove once), one audit `update` line.
 
 ## How is it limited?

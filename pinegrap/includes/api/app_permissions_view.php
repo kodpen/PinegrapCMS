@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The permission picker of Application Access, drawn in New application's
- * sheet and in an application's drawer: a bar with the search, the count,
+ * sheet and in an application's window: a bar with the search, the count,
  * three bulk buttons and the heads None / Read / Write, then a row an area
  * (store, content, design, Workspace, accounting, site) with a rail
  * (pg_reach_scale()) that sets every permission of it. An area's chevron
@@ -84,6 +84,7 @@ function api_app_permission_area_keys() {
 		'orders'             => 'store',
 		'store'              => 'store',
 		'customers'          => 'store',
+		'customers_addresses' => 'store',
 		'offers'             => 'store',
 		'key_codes'          => 'store',
 		'gift_cards'         => 'store',
@@ -141,6 +142,7 @@ function api_settings_group_text($key, $group = array()) {
 		'orders'    => array(lang('Orders'),     lang('Reading orders and their lines, and the shipping methods, zones, taxes, countries and currencies they are computed with; writing status and notes'), 'bi-cart3'),
 		'store'     => array(lang('Store settings'), lang('Writing the shipping methods, shipping zones and tax zones checkout charges by - reading them is under Orders'), 'bi-geo-alt'),
 		'customers' => array(lang('Customers'),  lang('The people who buy (address book records); writing includes deleting one'), 'bi-person-lines-fill'),
+		'customers_addresses' => array(lang('Customer address books'), lang('Reading the addresses a customer saved, to send their subscription to one of them. Sending it there is under Customers'), 'bi-journal-text'),
 		'pages'     => array(lang('Pages'),      lang('Page details, comment settings, folders, menus and short links'), 'bi-file-earmark'),
 		'design'    => array(lang('Page design'), lang('The layout of the Page Design Studio\'s pages and the site\'s ads; writing means proposing a change a designer applies, adding a page as a draft, setting when a page goes on the site and comes off it, putting back a published revision, sharing the drafts as a prototype by a link, or adding, changing and removing ads and ad regions, which go live at once'), 'bi-palette'),
 		'experiments' => array(lang('Experiments'), lang('A/B experiments of the designed pages and their results; writing starts, pauses or ends one'), 'bi-signpost-split'),
@@ -469,11 +471,11 @@ function api_app_permission_style() {
 <style>
 @layer custom {
 	.api-pick { container-type: inline-size; --api-pick-rail: 13.5rem; }
-	.api-pick-bar { position: sticky; top: 0; z-index: 2; padding: 8px 0 6px; background: var(--pg-surface-1); }
-	/* The body of a drawer has 16px of padding above the bar; stuck at 0 the rows
-	   showed through that band, so the bar sticks over it. In the
-	   Permissions tab of the drawer it is the first part and keeps its place. */
-	.drawer-body .api-pick-bar { top: -16px; padding-top: 24px; }
+	.api-pick-bar { position: sticky; top: 0; z-index: 2; padding: 8px 0 6px; background: var(--bs-dialog-bg, var(--pg-surface-1)); }
+	/* The body of a drawer or a window has 16px of padding above the bar; stuck
+	   at 0 the rows showed through that band, so the bar sticks over it. In the
+	   Permissions tab of the window it is the first part and keeps its place. */
+	:is(.drawer-body, .dialog-body) .api-pick-bar { top: -16px; padding-top: 24px; }
 	#d_perms .api-pick > .api-pick-bar { margin-top: -16px; }
 	.api-pick-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 	.api-pick-search { position: relative; flex: 1 1 12rem; min-width: 0; }
@@ -526,10 +528,10 @@ function api_app_permission_style() {
 	}
 	@container (max-width: 559.98px) {
 		/* On a phone the names of the stops alone stay in sight: the search
-		   and the buttons above them would take a third of the drawer. */
+		   and the buttons above them would take a third of the window. */
 		.api-pick-bar, .api-pick-bar > .api-pick-cols { display: contents; }
-		.api-pick-stops { position: sticky; top: 0; z-index: 2; width: 100%; padding: 8px 0 6px; background: var(--pg-surface-1); }
-		.drawer-body .api-pick-stops { top: -16px; padding-top: 16px; margin-top: 0; }
+		.api-pick-stops { position: sticky; top: 0; z-index: 2; width: 100%; padding: 8px 0 6px; background: var(--bs-dialog-bg, var(--pg-surface-1)); }
+		:is(.drawer-body, .dialog-body) .api-pick-stops { top: -16px; padding-top: 16px; margin-top: 0; }
 		.api-pick-head, .api-perm { grid-template-columns: minmax(0, 1fr); row-gap: 6px; }
 		.api-pick-head { padding: 6px 0 12px; }
 		.api-perm { grid-template-columns: 18px minmax(0, 1fr); padding-inline-start: 0; padding-bottom: 12px; }
@@ -555,7 +557,7 @@ function api_app_permission_script_tag() {
 
 }
 
-// The picker as Application Access draws it, for the drawer ('scope',
+// The picker as Application Access draws it, for the window ('scope',
 // 'd_scope') and the sheet ('scope', 'n_scope'). The first copy on the page
 // brings the style and the script.
 function api_settings_permission_rows($prefix, $id_prefix = '') {

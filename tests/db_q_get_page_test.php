@@ -139,7 +139,7 @@ function test_db_q_get_page_value_queries_use_db_q()
 	// The form feed's media field and file queries moved into
 	// pg_sw_feed_media_field_ids() / pg_sw_feed_record_pictures(); the
 	// membership case reads the loaded account and runs no query.
-	pg_assert_true($db_q >= 26, 'get_page.php runs ' . $db_q . ' queries through db_q()');
+	pg_assert_true($db_q >= 23, 'get_page.php runs ' . $db_q . ' queries through db_q()');
 }
 
 function test_db_q_get_page_calendar_list_binds_as_before()

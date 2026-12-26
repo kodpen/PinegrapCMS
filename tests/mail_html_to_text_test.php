@@ -157,3 +157,16 @@ function test_mail_html_to_text_links_written_otherwise()
 	pg_assert_same('Top and Next (https://x.test/n)', convert_html_to_text('<a href="https://x.test/e"></a>Top and <a href="https://x.test/n">Next</a>'), 'an empty link takes nothing after it');
 	pg_assert_same('Plain', convert_html_to_text('<a class="btn" data-href="https://x.test/no">Plain</a>'), 'no href');
 }
+
+// A block starts a line of its own: the receipt's member line stood glued to
+// the product's name ("Monthly membershipMember ID"). Blocks inside each
+// other, and one alone in a cell or a button, add no empty line.
+function test_mail_html_to_text_a_block_is_a_line_of_its_own()
+{
+	pg_assert_same("Monthly membership\nMember ID: 5D6", convert_html_to_text('Monthly membership<div class="m">Member ID: <strong>5D6</strong></div>'), 'after a text');
+	pg_assert_same("a\nb\nc", convert_html_to_text("<div><div>a</div>\n\t<div>b</div></div><div></div> c"), 'blocks inside each other');
+	pg_assert_same("\n\t\tPen\n\t\t2\n", convert_html_to_text('<table><tr><td><div>Pen</div></td><td><div> 2 </div></td></tr></table>'), 'alone in a cell');
+	pg_assert_same("Go (https://x.test/a)\nnext", convert_html_to_text('<a href="https://x.test/a"><div>Go</div></a><div>next</div>'), 'inside a button');
+	pg_assert_same("a\nb", convert_html_to_text('<div>a</div><br><div>b</div>'), 'a line break beside it');
+	pg_assert_same("ab", convert_html_to_text("a\x03b"), 'a control character in the text is no block');
+}

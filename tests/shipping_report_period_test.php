@@ -64,7 +64,7 @@ function test_shipping_report_period_longest()
 // links open (complete or exported).
 function test_shipping_report_counts_complete_or_exported()
 {
-	$src = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/view_shipping_report.php');
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_report.php');
 
 	pg_assert_contains("orders.status IN ('complete', 'exported')", $src);
 	pg_assert_true(strpos($src, "orders.status != 'incomplete'") === false);

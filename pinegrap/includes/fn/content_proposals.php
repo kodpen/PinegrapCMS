@@ -1291,6 +1291,8 @@ function pg_content_proposals_apply($user, $id)
  */
 function _pg_cp_apply_locked($user, $id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $row = pg_content_proposals_get($id);
 
     if (!$row || ((string) $row['status'] !== 'pending')) {

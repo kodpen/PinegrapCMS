@@ -27,6 +27,6 @@ module: order_currency, store_credit_refunds
 
 ## What is not changed?
 - Credit written one to one before this change (a foreign order's refund taken as base units) is not corrected.
-- View Order and Print Order: a card's applied amount in the order's currency (#17260; base symbol before), its remaining balance in base.
+- View Order and Print Order: a card's applied amount in the order's currency (#17260; base symbol before), its remaining balance in base (customer pages: the order's).
 
 Test: `tests/order_card_currency_test.php`.

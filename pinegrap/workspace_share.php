@@ -14,7 +14,7 @@
  * channel's note is a read-only page, and with &raw=1 its Markdown; a
  * channel's board is a read-only page of its columns and cards. Every
  * fault (a bad shape, an unknown token, a link ended, taken back or closed)
- * is the same 404 line, and a token no link has counts against the address.
+ * is the same 404 notice page, and a token no link has counts against the address.
  * Counted on the firewall's sensitive allowance (waf_sensitive_scripts()).
  *
  * @author      Erdal Güral (Kodpen)
@@ -44,22 +44,13 @@ $answer = function_exists('ws_share_link_answer') ? ws_share_link_answer($_GET['
 
 if (!is_array($answer)) {
     http_response_code(404);
-    header('Content-Type: text/html; charset=utf-8');
     pg_send_nosniff();
 
-    echo '<!DOCTYPE html>
-<html' . pg_guest_page_html_attrs() . '>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
-<meta name="referrer" content="no-referrer">
-<title>' . h(lang('This link is not valid.')) . '</title>
-</head>
-<body>
-<p>' . h(lang('This link is not valid.')) . '</p>
-</body>
-</html>';
+    // The site's notice page. One text for every fault, so the answer never
+    // tells whether there was a link.
+    print output_header_secure(array('title' => lang('This link is not valid.')))
+        . pg_secure_card('bi-link-45deg', lang('This link is not valid.'), '<p>' . h(lang('It has ended, was taken back or is not whole; ask the person who sent it for a new one.')) . '</p>')
+        . output_footer_secure();
     exit;
 }
 

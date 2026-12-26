@@ -34,7 +34,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_flow_change_kinds()
 {
-    return array('made', 'published', 'paused', 'resumed', 'deleted');
+    return array('made', 'published', 'paused', 'resumed', 'taken_over', 'deleted');
 }
 
 /**

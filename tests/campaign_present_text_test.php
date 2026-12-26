@@ -65,6 +65,7 @@ function pg_auto_campaign_order_language($order_id) { return ''; }
 function pg_site_lang(callable $build) { return $build(); }
 function pg_credit_mail_actions() { return array('credit_issued', 'credit_expiring'); }
 function pg_credit_mail_content($id) { global $fields; return $fields ? array('card' => array('id' => $id), 'fields' => $fields) : null; }
+function pg_mail_merge_contact_fields($contact) { return array(array('name' => 'name', 'data' => ''), array('name' => 'first_name', 'data' => ''), array('name' => 'last_name', 'data' => '')); }
 function replace_variables($properties)
 {
 	foreach ($properties['fields'] as $field) {

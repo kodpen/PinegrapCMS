@@ -5,14 +5,14 @@ module: site_search_stats
 ---
 
 ## What does the table hold?
-- `site_search_daily` (`upgrade_2026_11_0_site_search_daily()`, decision #5047): `id` CHAR(40) = `sha1("Y-m-d|term")`, `day`, `term` VARCHAR(191), `searches`, `zero_results`, `clicks`; `idx_day (day, searches)` for the report's top terms. One `INSERT … ON DUPLICATE KEY UPDATE` per count (`pg_site_search_upsert_sql()`), by `visitors/high-volume-counter-rules.md`. Listed in `get_tables()`.
+- `site_search_daily` (`upgrade_2026_11_0_site_search_daily()`, decision #5047): `id` CHAR(40) = `sha1("Y-m-d|term")`, `day`, `term` VARCHAR(191), `searches`, `zero_results`, `clicks`; `idx_day (day, searches)` for the report's top terms. One `INSERT … ON DUPLICATE KEY UPDATE` per count (`pg_site_search_upsert_sql()`), by `visitors/high-volume-counter-rules.md`.
 - The term is `pg_site_search_term()`: lower case by page language (`site-search-term-turkish-i.md`), spaces folded, ≤ 100 characters, '' without a letter or digit. Days are PHP `date('Y-m-d')`, the site's time zone.
 
 ## Who counts a search?
-- The search results widget (`_render_system_widget_search_results()`, first results page only, with the shown total after `offset`) and the legacy `get_search_results.php` (featured + catalog + pages, `pg_search_legacy_result_count()`), both through `pg_site_search_count($query, $results)`; 0 results raises `zero_results` too.
+- The search results widget (`_render_system_widget_search_results()`, first results page only, with the shown total after `offset`) and the legacy `get_search_results.php` (`pg_search_legacy_result_count()`), both through `pg_site_search_count($query, $results)`; 0 results raises `zero_results` too.
 - Once a day per visit and term: the session keeps the counted keys (`$_SESSION['software']['site_search_seen']`, last 200, `pg_site_search_seen_add()`); without a session every request counts.
-- Not counted: crawlers and scripts (`pg_request_is_automated()`), the SEO render and the search index render, a site that has not run 11.0.147 (`pg_site_search_stats_ready()`), signed-in staff (role < 3): no search, no click (`pg_site_search_user_countable()` on `USER_ROLE`, #9872). Members (role 3) and signed-out visitors count.
-- Counted whether visitor tracking is on or not: the rollup holds no visitor data. The visit's own term list (`pg_search_record_visit_term()`) still follows the switch.
+- Not counted: crawlers and scripts (`pg_request_is_automated()`), the SEO render and the search index render, a site that has not run 11.0.147 (`pg_site_search_stats_ready()`), signed-in staff (role < 3): no search, no click (`pg_site_search_user_countable()` on `USER_ROLE`, #9872), nor staff as a customer (`staff-session-counts-nothing.md`). Members (role 3) and signed-out visitors count.
+- Counted with visitor tracking off too: no visitor data is held. The visit's own term list (`pg_search_record_visit_term()`) still follows the switch.
 
 ## How is a result click counted?
 - The widget appends `pg_site_search_click_script_for()` after its results: a document click listener that, for a link whose `href` is one of the shown result addresses, posts `sc` (term), `ss` (HMAC-SHA256 of `'search-click:' . term` over `ENCRYPTION_KEY`) and `u` (the href) to `page_view.php` with `sendBeacon`, else `fetch` keepalive. No key, no script.

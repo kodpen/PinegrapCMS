@@ -188,7 +188,7 @@ function ws_call_background_fetch()
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     foreach (ws_call_background_files() as $file) {

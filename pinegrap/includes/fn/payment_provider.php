@@ -173,8 +173,7 @@ function pg_payment_provider_keys_stored($key)
 
     // Both iyzico drivers read the store's config.
     if ($definition['settings'] === 'config') {
-        return defined('ECOMMERCE_IYZIPAY_API_KEY') && ((string) ECOMMERCE_IYZIPAY_API_KEY !== '')
-            && defined('ECOMMERCE_IYZIPAY_SECRET_KEY') && ((string) ECOMMERCE_IYZIPAY_SECRET_KEY !== '');
+        return pg_payment_builtin_keys_stored('Pay With Iyzico');
     }
 
     $fields = pg_payment_fields($key);
@@ -332,8 +331,8 @@ function pg_payment_provider_cancel_effects(array $effects, array $plan, $servic
 }
 
 /**
- * How the site log names what an order was paid with: the method, and the
- * provider when it is known.
+ * How the site log names what an order was paid with: the method as the panel
+ * names it, in the panel's language, and the provider when it is known.
  *
  * @param array $order
  * @return string
@@ -342,8 +341,11 @@ function pg_payment_provider_log_method(array $order)
 {
     $method = (string) ($order['payment_method'] ?? '');
     $name = ($method === 'Credit/Debit Card') ? pg_payment_provider_name($order) : '';
+    $label = pg_staff_lang(function () use ($method) {
+        return pg_payment_method_label($method);
+    });
 
-    return ($name !== '') ? $method . ' (' . $name . ')' : $method;
+    return ($name !== '') ? $label . ' (' . $name . ')' : $label;
 }
 
 /**
@@ -392,7 +394,7 @@ function pg_payment_provider_panel(array $order, $gateway = null, $mode = null)
     }
 
     return array(
-        'label' => 'Iyzipay',
+        'label' => 'iyzico',
         'url'   => 'https://' . (((string) $mode === 'test') ? 'sandbox-merchant' : 'merchant') . '.iyzipay.com/'
             . ((($provider['key'] !== '') && ($transaction_id !== '')) ? 'transactions/' . rawurlencode($transaction_id) : 'dashboard'),
     );
@@ -456,7 +458,7 @@ function pg_payment_express_totals($kept, $token, $total)
 function pg_payment_express_refusal($recurring, $total, $token, $ecommerce, $methods = null)
 {
     if ($methods === null) {
-        $methods = pg_payment_checkout_methods(array('recurring' => (bool) $recurring));
+        $methods = pg_payment_checkout_methods(array('recurring' => (bool) $recurring, 'returned' => true));
     }
 
     if (!in_array('PayPal Express Checkout', $methods, true)) {

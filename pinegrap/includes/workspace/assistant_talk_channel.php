@@ -81,7 +81,7 @@ function ws_talk_choices($channel_id, $user_id)
 
     foreach ((array) db_items("SELECT assistant, remember FROM ws_assistant_memory_choices
         WHERE channel_id = '" . (int) $channel_id . "' AND user_id = '" . (int) $user_id . "'") as $row) {
-        if (ws_talk_assistant_known((string) $row['assistant'])) {
+        if (in_array((string) $row['assistant'], ws_talk_assistants_own(), true)) {
             $out[(string) $row['assistant']] = ((int) $row['remember'] === 1) ? 1 : 0;
         }
     }
@@ -153,7 +153,7 @@ function ws_talk_hold_plan($named, $history, $chosen)
 {
     $out = array();
 
-    foreach (ws_talk_assistants() as $assistant) {
+    foreach (ws_talk_assistants_own() as $assistant) {
         if (!empty($named[$assistant]) && !empty($history[$assistant]) && !array_key_exists($assistant, (array) $chosen)) {
             $out[] = $assistant;
         }
@@ -357,7 +357,7 @@ function ws_talk_memory_choose($viewer, $channel, $request)
     $me = (int) ($viewer['id'] ?? 0);
     $choice = ws_talk_choices_ready() ? ws_talk_choice_channel($channel) : null;
 
-    if (!$choice || !ws_talk_assistant_known($assistant)) {
+    if (!$choice || !in_array($assistant, ws_talk_assistants_own(), true)) {
         return array('ok' => false, 'error' => lang('This assistant is not available.'));
     }
 
@@ -394,7 +394,7 @@ function ws_talk_memory_rows($can_ask, $chosen)
 {
     $out = array();
 
-    foreach (ws_talk_assistants() as $assistant) {
+    foreach (ws_talk_assistants_own() as $assistant) {
         if (!empty($can_ask[$assistant])) {
             $out[] = array('assistant' => $assistant, 'name' => ws_talk_assistant_name($assistant), 'remember' => !empty($chosen[$assistant]));
         }
@@ -459,7 +459,7 @@ function ws_talk_request_assistant($row)
 
     $agent = (string) ($row['agent'] ?? '');
 
-    return ws_talk_assistant_known($agent) ? $agent : '';
+    return in_array($agent, ws_talk_assistants_own(), true) ? $agent : '';
 }
 
 /**

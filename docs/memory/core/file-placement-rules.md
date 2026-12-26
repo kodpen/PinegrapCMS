@@ -39,6 +39,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 - The check covers the files directly in the software directory plus the folders `pg_integrity_scope_directories()` returns (`includes/fn/system_status.php`; today only `includes`). The dev machine's reference generator reads the same function; never write the scope list a second time.
 - A new subsystem under `includes/` is covered automatically. A new folder OUTSIDE `includes/` is never checked unless it is added to `pg_integrity_scope_directories()`.
 - `data/` (config, caches, backups change by design) and `install/` (operators delete it) stay out on purpose.
-- An embedded library cannot write into `includes/` at runtime (it would read as tampered every hour): its caches and temp files go to `data/cache/<library>/` (dompdf: `data/cache/dompdf/`).
+- An embedded library never writes into `includes/` at runtime (the folder may be closed to PHP, an update replaces it; the check itself does not report an extra file): its caches and temp files go to `data/cache/<library>/` (dompdf: `data/cache/dompdf/`).
 
 Related: docs/memory/core/file-integrity-check.md

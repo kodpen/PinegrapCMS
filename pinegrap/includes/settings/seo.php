@@ -283,7 +283,7 @@ $seo_lines = array(
     'seo'        => pg_seo_fold_search($title, $meta_description, $additional_robots_content, $indexnow_connected, !empty($seo_home_noindex)),
     'site-icon'  => pg_seo_fold_site_icon($seo_site_icon, $output_app_icon_picker !== '', $app_icon, pg_seo_fold_site_icon_fault($seo_site_icon)),
     'social'     => pg_seo_fold_social(isset($share_card_on) ? (bool) $share_card_on : null, $og_default_image, !empty($share_card_drawn)),
-    'structured' => pg_seo_fold_structured($strutured_data == 1, ($output_structured_data_dependent !== '') ? pg_seo_fold_merchant_told($merchant_country, $merchant_shipping_rate, $merchant_return_days) : ''),
+    'structured' => pg_seo_fold_structured($strutured_data == 1, ($output_structured_data_dependent !== '') ? pg_seo_fold_merchant_told(pg_merchant_country((string) $merchant_country, (string) $organization_country), $merchant_shipping_rate, $merchant_return_days) : ''),
     'ai'         => pg_seo_fold_ai($ai_crawlers, $output_waf_ai_block !== ''),
 );
 

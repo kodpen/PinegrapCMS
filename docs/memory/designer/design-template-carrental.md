@@ -13,7 +13,7 @@ description: Car Rental template (pinegrap-carrental): the fleet as a collection
 
 ## Which shipped features does it reuse? (no new schema, module or behaviour)
 - The fleet is a collection (the Vehicles pattern of Dealership, [[design-template-dealership]]): sample cars from `$cars`, shown "or similar".
-- A booking is a request, never a reservation, as Hotel's ([[design-template-hotel]]): `?car=`, `?class=`, `?location=`, `?deal=`, pick-up and return days `min_date` today, extras as check boxes, office-only status, messages on the Comments widget, `submitter_only` view, own and staff lists. The price is sent by the desk in a message.
+- A booking is a request, never a reservation, as Hotel's ([[design-template-hotel]]): `?car=`, `?class=`, `?location=`, `?deal=`, pick-up and return days `min_date` today, the return `not_before` the pick-up (2.1.11), extras as check boxes, office-only status, messages on the Comments widget, `submitter_only` view, own and staff lists. The price is sent by the desk in a message.
 - Business rentals: an enquiry form the same way (`?plan=`, start date `min_date` today).
 - Desks, extras, deals and terms are fixed content. No shop: only `address_book` carries `requires => ecommerce`; no catalog.
 - Not built: live availability, a computed price, online deposit or payment, one-way fees, licence checks, damage reports, fleet stock per desk.

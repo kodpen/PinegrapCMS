@@ -92,15 +92,13 @@ function test_edit_field_without_its_form()
 	pg_assert_true(strpos($source, "((\$_POST['rss_field'] ?? '') == 'title')") !== false, 'title field may be absent');
 }
 
-// A page that is not a form item view has no row; a send-to without a query
-// string has no query part.
-function test_edit_submitted_form_missing_row_and_query()
+// A page that is not a form item view has no row.
+function test_edit_submitted_form_missing_row()
 {
 	$source = forms_missing_rows_test_source('edit_submitted_form.php');
 
 	pg_assert_true(strpos($source, "\$row = mysqli_fetch_assoc(\$result) ?: array();") !== false, 'form item view row fallback');
 	pg_assert_true(strpos($source, "\$hook_code = \$row['hook_code'] ?? '';") !== false, 'hook code default');
-	pg_assert_true(strpos($source, "((\$send_to_parts['query'] ?? '') != '')") !== false, 'query part may be absent');
 
 	// A save posted without any of the four buttons reads as saved: the
 	// notice was an undefined variable.

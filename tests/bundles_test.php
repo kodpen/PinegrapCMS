@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
+
 // Ids and quantities become whole numbers; the bundle itself, empty rows and
 // quantities below one are left out; a product named twice adds up.
 function test_bundle_items_normalize()
@@ -449,5 +451,62 @@ function test_bundle_refresh_writes_the_price_to_the_audit_trail()
 
 	pg_assert_true($branch !== false, 'inside the price branch');
 	pg_assert_same(1, substr_count($body, 'pg_audit('), 'and nowhere else');
-	pg_assert_contains('SELECT name, short_description, price,', $body, 'the label\'s columns are read');
+	pg_assert_contains('SELECT id, name, short_description, price,', pg_test_function_source('pg_bundle_rows_now'), 'the label\'s columns are read');
+}
+
+// A part's own price is kept in the currency the order's lines are in: as it
+// is in the base, over the rate in another, 0 only when nothing is known.
+function test_bundle_part_unit_price_in_the_orders_currency()
+{
+	pg_assert_same(4000, pg_bundle_part_unit_price('4000', array('charged_currency' => '', 'charged_rate' => '0'), 'TRY'), 'a base order');
+	pg_assert_same(4000, pg_bundle_part_unit_price(4000, array('charged_currency' => 'TRY', 'charged_rate' => '0'), 'TRY'), 'the base code');
+	pg_assert_same(4000, pg_bundle_part_unit_price(4000, null, 'TRY'), 'an order that cannot be read');
+	pg_assert_same(100, pg_bundle_part_unit_price(4000, array('charged_currency' => 'USD', 'charged_rate' => '40.00000000'), 'TRY'));
+	pg_assert_same(33, pg_bundle_part_unit_price(100, array('charged_currency' => 'USD', 'charged_rate' => '3'), 'TRY'), 'rounded, never cut');
+	pg_assert_same(67, pg_bundle_part_unit_price(200, array('charged_currency' => 'USD', 'charged_rate' => '3'), 'TRY'), 'rounded, never cut');
+	pg_assert_same(200, pg_bundle_part_unit_price(150, array('charged_currency' => 'JPY', 'charged_rate' => '1'), 'TRY'), 'whole yen');
+	pg_assert_same(100, pg_bundle_part_unit_price(1, array('charged_currency' => 'JPY', 'charged_rate' => '1'), 'TRY'), 'a priced part is never "not kept"');
+	pg_assert_same(1, pg_bundle_part_unit_price(1, array('charged_currency' => 'USD', 'charged_rate' => '40'), 'TRY'));
+	pg_assert_same(0, pg_bundle_part_unit_price(4000, array('charged_currency' => 'USD', 'charged_rate' => '0'), 'TRY'), 'the rate is not known');
+	pg_assert_same(0, pg_bundle_part_unit_price(0, array('charged_currency' => 'USD', 'charged_rate' => '40'), 'TRY'), 'a free part');
+}
+
+// Every sale of a set writes its parts through this one function: the price
+// goes in beside the cost, and only when the column is there.
+function test_bundle_take_stock_keeps_each_parts_price()
+{
+	$body = pg_test_function_source('pg_bundle_take_stock');
+
+	pg_assert_contains("pg_schema_has('order_item_components', 'unit_price')", $body);
+	pg_assert_contains("!pg_base_move_waits('catalogue')", $body, 'a price of the old base is never kept as one of the new');
+	pg_assert_contains("pg_bundle_part_unit_price(\$component['price'], \$order)", $body);
+
+	$writers = array();
+
+	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS)) as $file) {
+		if ((substr($file->getPathname(), -4) === '.php') && (strpos((string) file_get_contents($file->getPathname()), 'INSERT INTO order_item_components') !== false)) {
+			$writers[] = basename($file->getPathname());
+		}
+	}
+
+	pg_assert_same(array('bundles.php'), $writers, 'one writer of what a set was sold with');
+}
+
+// A set's page reads the parts a sale takes: one switched off, one in the
+// Recycle Bin, never one whose product is gone. Those without an open page
+// come without their address and image, their price kept for the saving.
+function test_bundle_contents_are_what_a_sale_takes()
+{
+	$out = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/bundle_contents_run.php')), true);
+	pg_assert_true(is_array($out), 'the helper answers');
+	$shown = $out['contents'][9];
+	$sold = $out['sold'][9];
+
+	pg_assert_same(array(1, 2, 3), array_map('intval', array_column($shown, 'product_id')));
+	pg_assert_same(array_column($sold, 'product_id'), array_column($shown, 'product_id'), 'the parts the sale takes');
+	pg_assert_same(array_column($sold, 'quantity'), array_column($shown, 'quantity'), 'as many of each');
+	pg_assert_same(array('on', '', ''), array_column($shown, 'address_name'));
+	pg_assert_same(array('on.jpg', '', ''), array_column($shown, 'image_name'));
+	pg_assert_same(array(100, 200, 300), array_map('intval', array_column($shown, 'price')));
+	pg_assert_same(1, $out['queries'], 'one query');
 }

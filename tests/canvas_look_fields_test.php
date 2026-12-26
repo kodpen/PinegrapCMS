@@ -33,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/svg_sanitize.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_board.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
 
 // A canvas of a text, a rectangle, a picture and an svg layer, scope Canvas.
 function canvas_look_fields_asked()

@@ -25,10 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * A recipient's address as lines: company, address lines, "zip district
- * city state", country, the empty ones left out. The district and the
- * state go when they repeat the city, as the order documents print them
- * (_pg_sw_list_order_city_line()).
+ * A recipient's address as lines, without the name the widget prints by
+ * itself (pg_address_rows()).
  *
  * @param array  $recipient    ship_tos columns
  * @param string $country_name the country's name ('' to print its code)
@@ -37,33 +35,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function pg_sm_address_lines($recipient, $country_name = '')
 {
     $r = is_array($recipient) ? $recipient : array();
-    $get = function ($k) use ($r) { return isset($r[$k]) ? trim((string)$r[$k]) : ''; };
-    return array_values(array_filter(array(
-        $get('company'),
-        $get('address_1'),
-        $get('address_2'),
-        _pg_sw_list_order_city_line($get('zip_code'), $get('city'), $get('state'), $get('district')),
-        $country_name !== '' ? $country_name : $get('country'),
-    ), 'strlen'));
-}
-
-/**
- * The method chosen when the page opens: the one posted before a refused
- * post, else the one stored on the recipient, while it is still offered;
- * the only method when there is one; else none.
- *
- * @param array  $method_ids the offered methods' ids
- * @param string $posted     the liveform's value ('' when none)
- * @param string $stored     ship_tos.shipping_method_id
- * @return string
- */
-function pg_sm_chosen_method($method_ids, $posted, $stored)
-{
-    $ids = array_map('strval', (array)$method_ids);
-    foreach (array((string)$posted, (string)$stored) as $want) {
-        if ($want !== '' && $want !== '0' && in_array($want, $ids, true)) return $want;
-    }
-    return count($ids) === 1 ? $ids[0] : '';
+    return pg_address_lines(array('name' => '', 'country_label' => ($country_name !== '') ? $country_name : ($r['country'] ?? '')) + $r);
 }
 
 /**
@@ -122,8 +94,9 @@ function _pg_sm_items($ship_to_id, $order_id, $country, $state)
         WHERE (order_items.order_id = '" . (int)$order_id . "')" . pg_order_item_active_sql() . "
             AND (order_items.ship_to_id = '" . (int)$ship_to_id . "')
         ORDER BY order_items.id");
+    $may_go = pg_products_for_destination(array_column($lines, 'product_id'), $country, $state);
     foreach ($lines as $i => $line) {
-        $lines[$i]['restricted'] = !validate_product_for_destination($line['product_id'], $country, $state);
+        $lines[$i]['restricted'] = !$may_go[(int)$line['product_id']];
     }
     return pg_sm_items_shown($lines,
         (defined('ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE') && ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE)
@@ -237,7 +210,7 @@ function pg_sm_items_tokens($items)
 //
 // loop_area: one row per method offered, cheapest first. A radio named
 // shipping_method (its value set per row, required) is checked for the
-// method chosen (pg_sm_chosen_method()). Row tokens:
+// method chosen (pg_shipping_method_step_choice()). Row tokens:
 // ^^__shipping_method_name^^, ^^__shipping_method_description^^,
 // ^^__shipping_method_cost^^ (HTML: struck through when an offer lowers it).
 // Row flag: shipping_method_discounted.
@@ -364,9 +337,18 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
 
     $ids = array();
     foreach ($methods as $m) $ids[] = (string)$m['id'];
-    $chosen = pg_sm_chosen_method($ids,
-        $lf->field_in_session('shipping_method') ? (string)$lf->get_field_value('shipping_method') : '',
-        $has_recipient ? (string)$recipient['shipping_method_id'] : '');
+    $chosen = '';
+    if ($ids) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_choice.php');
+        $chosen = pg_shipping_method_step_choice($lf, $ids, (string)$recipient['shipping_method_id'], array(
+            'ship_to_id'   => $ship_to_id,
+            'address_1'    => (string)$recipient['address_1'],
+            'state'        => (string)$recipient['state'],
+            'zip_code'     => (string)$recipient['zip_code'],
+            'country'      => (string)$recipient['country'],
+            'arrival_date' => (string)$recipient['arrival_date'],
+        ));
+    }
 
     $split = _split_widget_tree($tree);
     $rows = '';
@@ -395,8 +377,8 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
     pg_sw_list_publish('shipping', pg_sm_list_rows($items));
     $lf->remove();
 
-    $full_name = $has_recipient ? trim(implode(' ', array_filter(array((string)$recipient['salutation'],
-        (string)$recipient['first_name'], (string)$recipient['last_name']), 'strlen'))) : '';
+    $full_name = $has_recipient ? pg_person_name($recipient['first_name'], $recipient['last_name'],
+        $recipient['country'], $recipient['salutation']) : '';
     $lines = $has_recipient ? pg_sm_address_lines($recipient, $country_name) : array();
     $tokens = array(
         '__recipient_name'             => h($has_recipient ? (string)$recipient['ship_to_name'] : ''),

@@ -148,7 +148,7 @@ function test_whole_unit_follows_the_language()
 // did: two decimals, whatever the amount.
 function test_whole_unit_other_currencies_unchanged()
 {
-	foreach (array(array('USD', '$', '1,234.56', '3,300.00', '0.00'), array('EUR', '&euro;', '1.234,56', '3.300,00', '0,00'), array('TRY', '&#8378;', '1.234,56', '3.300,00', '0,00'), array('KWD', 'KD', '1,234.56', '3,300.00', '0.00')) as $case) {
+	foreach (array(array('USD', '$', '1,234.56', '3,300.00', '0.00'), array('EUR', '&euro;', '1.234,56', '3.300,00', '0,00'), array('TRY', '&#8378;', '1.234,56', '3.300,00', '0,00'), array('KWD', 'KD', '1,234.56', '3,300.000', '0.000')) as $case) {
 		list($base, $symbol, $sample, $figure, $zero) = $case;
 		$shop = whole_unit_test_shop($base, $symbol, array(), false, $sample);
 
@@ -162,7 +162,7 @@ function test_whole_unit_other_currencies_unchanged()
 		pg_assert_same($figure . ' ' . $base, $shop['whole']['after'], $base);
 		pg_assert_same('<span style="white-space: nowrap">' . $symbol . $figure . '</span>', $shop['whole']['html'], $base);
 		pg_assert_contains($figure, $shop['whole']['erp'], $base);
-		pg_assert_same('¥' . str_replace(array('.00', ',00'), '', $figure), $shop['order']['JPY'], $base . ' shop, a yen market\'s order');
+		pg_assert_same('¥' . str_replace(array('.000', '.00', ',00'), '', $figure), $shop['order']['JPY'], $base . ' shop, a yen market\'s order');
 	}
 }
 
@@ -200,7 +200,7 @@ function test_whole_unit_reader()
 	pg_assert_same(2, pg_money_decimals(3300.5, 'JPY'));
 	pg_assert_same(0, pg_money_decimals(0.1 + 0.2 + 2.7, 'KRW'), 'binary dust is no fraction');
 	pg_assert_same(2, pg_money_decimals(3300, 'USD'));
-	pg_assert_same(2, pg_money_decimals(3300, 'KWD'));
+	pg_assert_same(3, pg_money_decimals(3300, 'KWD'));
 	pg_assert_same(2, pg_money_decimals(3300, ''), 'no code: as before');
 	pg_assert_same('XOF', pg_money_code_of('', ' XOF'));
 	pg_assert_same('', pg_money_code_of('zł'), 'a symbol nobody knows');
@@ -217,9 +217,11 @@ function test_whole_unit_minimum_order_missing()
 
 function test_whole_unit_erp_editor_currencies()
 {
-	require_once PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php';
-	pg_assert_same('JPY KRW', erp_invoice_form_whole_currencies('JPY', array('a' => 'JPY', 'b' => 'EUR', 'c' => 'KRW')));
-	pg_assert_same('', erp_invoice_form_whole_currencies('TRY', array()));
+	$form = file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
+	$editor = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js');
+	pg_assert_contains('data-currency-steps=', $form, 'the editor is handed the step of each currency');
+	pg_assert_contains('(currencySteps[code] === 100)', $editor, 'and prints by it');
+	pg_assert_false(strpos($form . $editor, 'whole-currencies'), 'with no second list');
 }
 
 // The storefront script reads the decimals the server hands it by currency

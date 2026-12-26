@@ -172,7 +172,8 @@ function pg_auto_dialog_count_allowed()
         return false;
     }
 
-    if (!pg_site_search_user_countable(defined('USER_LOGGED_IN') && USER_LOGGED_IN, defined('USER_ROLE') ? USER_ROLE : null)) {
+    if (!pg_site_search_user_countable(defined('USER_LOGGED_IN') && USER_LOGGED_IN, defined('USER_ROLE') ? USER_ROLE : null)
+        || pg_consent_staff_session($_SESSION['software'] ?? null)) {
         return false;
     }
 

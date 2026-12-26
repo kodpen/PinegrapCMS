@@ -90,7 +90,7 @@ function test_product_low_stock_condition()
 {
 	pg_assert_same('', pg_product_low_stock_where(0), 'no threshold, nothing runs low');
 	pg_assert_same('', pg_product_low_stock_where(-3));
-	pg_assert_same("(products.inventory = '1' AND products.backorder != '1' AND products.inventory_quantity BETWEEN 1 AND 5)", pg_product_low_stock_where('5'));
+	pg_assert_same("(products.enabled = '1' AND products.inventory = '1' AND products.backorder != '1' AND products.inventory_quantity BETWEEN 1 AND 5)", pg_product_low_stock_where('5'));
 }
 
 function test_product_list_low_stock_view()

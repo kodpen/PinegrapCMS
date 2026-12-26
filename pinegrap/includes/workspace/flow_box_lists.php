@@ -62,6 +62,7 @@ function ws_flow_box_choice($node)
             return $choice('list_pages', 'page_id', array('page_id' => 1));
 
         case 'record_get':
+        case 'records_find':
             return $choice('reads', 'record', array('record' => 'order'));
 
         case 'agent':

@@ -146,6 +146,10 @@ function test_theatre_account_emails_and_widgets()
 	$menu = json_encode($w['my_account']['tree']);
 	pg_assert_contains('"order_history"', $menu, 'order history');
 	pg_assert_contains('"has_orders"', $menu, 'its heading only with orders');
+	// A member whose ticket e-mail is lost had no way back to the tickets.
+	pg_assert_contains('"section":"tickets"', $menu, 'the tickets, each order linking to its own');
+	pg_assert_contains('"has_tickets"', $menu, 'their heading only with tickets');
+	pg_assert_true(strpos($menu, '"section":"tickets"') < strpos($menu, '"section":"order_history"'), 'before the orders');
 	foreach (array('my_hire', 'my_school_groups', 'my_youth_places', 'hire', 'whats_on', 'inbox') as $key) {
 		pg_assert_contains('{{page:' . $key . '}}', $menu, "account menu links $key");
 	}

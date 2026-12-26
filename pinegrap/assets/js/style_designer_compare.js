@@ -593,7 +593,10 @@ StyleDesigner.definePart('compare', function (K) {
             pic.frame = f;
             // Filled before it is placed: a frame placed empty first fires a
             // load for about:blank, which would be measured as the page.
-            f.srcdoc = html;
+            // No script runs in it, but the parts the site's stylesheet opens
+            // for a visitor without scripts stay closed, as in a page's
+            // picture (design_preview.php; assets/css/themes/base.css).
+            f.srcdoc = html.replace(/<html\b/i, '<html data-pg-still');
             w.q('.sd-cmp-pic[data-side="' + k + '"] .sd-cmp-box').appendChild(f);
         }, function () { fail(k, seq); });
     }

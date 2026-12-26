@@ -510,9 +510,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     pg_waf_save_refresh_mirror();
 
 
-    // The location database, when the button asks for it or the country
-    // restriction is on and the site has none yet. Last, so a slow download
-    // comes after everything this screen saves.
+    // The location database, when the country restriction is on and the site
+    // has none yet. Last, so a slow download comes after everything this
+    // screen saves.
     if ($waf_country_save) {
-        pg_geo_db_refresh_for_screen($liveform, (bool) post_value('geo_db_refresh'), $waf_country_post_mode !== 'off');
+        pg_geo_db_refresh_for_screen($liveform, false, $waf_country_post_mode !== 'off');
     }

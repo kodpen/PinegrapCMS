@@ -153,7 +153,7 @@ function db_q_commerce_tail_test_files()
 		'delete_key_codes.php' => 0,
 		'add_to_cart.php' => 1,
 		'includes/settings/appearance.save.php' => 1,
-		'includes/panel/commerce.php' => 2,
+		'includes/panel/commerce.php' => 0,
 		'includes/settings/general.save.php' => 0,
 		'includes/dashboard/widgets/widget_5.php' => 1,
 		'includes/dashboard/widgets/widget_16.php' => 0,

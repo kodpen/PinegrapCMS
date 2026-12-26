@@ -294,6 +294,12 @@ if (waf_table_has_column('config', 'translation_prefixes')) {
     pg_tr_invalidate_pages('', 0, ($translation_effective_source !== $translation_source_before) || $translation_policy_changed);
 }
 
+// ── the place of the currency sign: a config_text row, none for "by language" ──
+if (array_key_exists('currency_sign', $_POST)) {
+    $currency_sign = (string) post_value('currency_sign');
+    pg_config_text_save('currency_sign', in_array($currency_sign, array('before', 'after'), true) ? $currency_sign : '');
+}
+
 // ── the automatic language redirect (2026.4.10) ──
 if (waf_table_has_column('config', 'language_redirect')) {
 
@@ -322,7 +328,7 @@ if (waf_table_has_column('config', 'language_redirect')) {
         language_redirect_scope = '" . e($language_redirect_scope) . "',
         language_redirect_fallback = '" . e($language_redirect_fallback) . "'");
 
-    // The location database, when the button asks for it or the redirect
-    // reads the visitor's location and the site has none yet.
-    pg_geo_db_refresh_for_screen($liveform, (bool) post_value('geo_db_refresh'), $language_redirect_on && ($language_redirect_mode !== 'language'));
+    // The location database, when the redirect reads the visitor's location
+    // and the site has none yet.
+    pg_geo_db_refresh_for_screen($liveform, false, $language_redirect_on && ($language_redirect_mode !== 'language'));
 }

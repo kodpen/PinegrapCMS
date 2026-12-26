@@ -37,12 +37,19 @@
  * window.pgAssistantPanel.open(from, fresh, key) opens it from elsewhere on the
  * screen (the dashboard's Assistant card), with the talk read again when
  * fresh is set: a line was just written into it, and on key's talk.
+ * shown() is the assistant whose talk it shows, "" while it is shut; the
+ * document hears each change as pg-assistant-shown ({assistant, read}).
  *
  * window.pgAssistantPanel.ask(ref) opens it with a record's tag ({token,
  * label, icon}) at the caret of its field: "Ask the assistant" of a
  * Workspace record's menu on a panel screen (workspace.js). A record
  * dragged onto the field puts its tag there the same way
  * (workspace_ref_drag.js, PGWsRefDrag.intoTalk()).
+ *
+ * window.pgAssistantPanel.guide(guide, from) opens it with what the talk
+ * says first and examples that fill its field ({text, examples}): New flow's
+ * card on the Flows screen (workspace_flow.js). aside() shuts it where it
+ * lies over the page or covers it, unless its field holds words.
  *
  * Opening puts the focus in the field, closing gives it back to the
  * button. Escape shuts the column only where it lies over the page or
@@ -54,7 +61,11 @@
  * While a modal window is open (Site Settings, any panel dialog) the column
  * lives in it, above its backdrop and inside its focus loop; Escape there
  * closes the window, and shutting the column gives the focus back inside
- * the window.
+ * the window. The Workspace's flow layer (.ws-flow-layer, workspace.js) takes
+ * it the same way, told by place(); Escape there shuts a column that lies
+ * over the layer. body.pg-assistant-over (workspace.js) says that a docked
+ * column would leave the Workspace's centre too narrow, so it lies over the
+ * page at that width too.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -170,10 +181,17 @@
         // A record's tag waiting for the field: put there once the talk is
         // drawn (ask()).
         var tagWanted = null;
+        // The guide the talk is to open with, until it is drawn.
+        var guideWanted = null;
         // The assistant chosen in the picker; the server keeps it too.
         var chosen = "";
         // The assistant whose talk is drawn.
         var drawn = "";
+        // The readings asked for: only the last one's answer is drawn.
+        var readings = 0;
+        // Where a line sent from here says it was asked, "" for the panel's
+        // screen.
+        var askedIn = column.getAttribute("data-pg-assistant-place") || "";
         // "Watch my screen": as the server printed it for the session.
         var watchButton = column.querySelector("[data-pg-assistant-watch]");
         var watching = !!watchButton && (watchButton.getAttribute("aria-pressed") === "true");
@@ -254,7 +272,8 @@
             tabs.onmessage = function (event) {
                 var on = !!(event.data && event.data.on);
 
-                if (on !== watching) {
+                // No switch on this screen: nothing of it is read.
+                if (watchButton && (on !== watching)) {
                     watching = on;
                     pictureNote = "";
                     drawWatch();
@@ -510,6 +529,21 @@
             return !column.hidden;
         }
 
+        // The assistant whose talk is on the screen, or is being read.
+        function shownKey() {
+            return isOpen() ? (((state === "loading") && chosen) || drawn || chosen) : "";
+        }
+
+        // read: its lines are drawn, so nothing of it waits unread.
+        function tell() {
+            document.dispatchEvent(new CustomEvent("pg-assistant-shown", {detail: {assistant: shownKey(), read: isOpen() && (state === "drawn")}}));
+        }
+
+        // Does the column lie over the page or cover it? Docked, it does not.
+        function over() {
+            return (!!covering && covering.matches) || (!host() && document.body.classList.contains("pg-assistant-over"));
+        }
+
         // The window the column lives in while one is open, or null.
         function host() {
             return (column.parentNode === home) ? null : column.parentNode;
@@ -552,7 +586,6 @@
         // Where the column is not docked it would cover a window that one of
         // its own cards opened (Compare, "Apply 2 changes?"): that window
         // stands over the column, which waits behind it.
-        var docked = window.matchMedia ? window.matchMedia("(min-width: 1200px)") : null;
         var pressedHere = false;
 
         ["pointerdown", "keydown"].forEach(function (name) {
@@ -567,7 +600,7 @@
         });
 
         function covered(node) {
-            return node.hasAttribute("data-pg-assistant-own") && !!docked && !docked.matches;
+            return node.hasAttribute("data-pg-assistant-own") && over();
         }
 
         function modal(node) {
@@ -587,7 +620,9 @@
                 }
             }
 
-            return null;
+            // A layer over the whole page (the Workspace's flow layer) makes
+            // the page inert as a modal window does.
+            return document.querySelector(".ws-flow-layer:not(.hiding)");
         }
 
         function place() {
@@ -636,8 +671,15 @@
             }
         });
 
+        // The assistant goes with it once one was chosen here, so the next
+        // screen opens on the same one.
         function keep(open) {
-            pgAssistantTalk.send({action: "assistant_panel_state", open: open ? 1 : 0}).always(function () {
+            var kept = {action: "assistant_panel_state", open: open ? 1 : 0};
+
+            if (chosen) {
+                kept.assistant = chosen;
+            }
+            pgAssistantTalk.send(kept).always(function () {
                 lookLater(0);
             });
         }
@@ -655,6 +697,7 @@
 
         function failed(message) {
             state = "failed";
+            tell();
             tagWanted = null;
             talkBox.textContent = "";
             var line = document.createElement("p");
@@ -727,10 +770,17 @@
         function load() {
             state = "loading";
             column.setAttribute("aria-busy", "true");
+            tell();
 
             var request = opening();
+            var reading = ++readings;
 
             pgAssistantTalk.send(request).done(function (answer) {
+                // Another assistant's talk was asked for meanwhile.
+                if (reading !== readings) {
+                    return;
+                }
+
                 var data = (answer && answer.status === "success") ? answer.data : null;
 
                 if (!data) {
@@ -741,15 +791,9 @@
                 state = "drawn";
                 drawn = data.assistant || "";
 
-                // "Open in Workspace" lands on this assistant's talk there.
-                var away = column.querySelector("[data-pg-assistant-workspace]");
-
-                if (away && data.assistant) {
-                    away.href = "workspace.php?assistant=" + encodeURIComponent(data.assistant);
-                }
-
                 talk = pgAssistantTalk.mount(column, data, {
                     id: "pg_assistant",
+                    place: askedIn,
                     screen: column.getAttribute("data-pg-assistant-screen") || "",
                     // Read again when the line goes: the list may have
                     // been sorted or scrolled since.
@@ -795,8 +839,8 @@
                     under: function (item) {
                         return window.pgAssistantFill ? pgAssistantFill.under(item, column, pgAssistantTalk.send) : null;
                     },
-                    // Lines asked in the Studio, the canvas, the Workspace or
-                    // the dashboard fold.
+                    // Lines asked in the Studio, the canvas or the dashboard
+                    // fold.
                     here: "panel",
                     // The picker: that assistant's talk, kept for the session.
                     onPick: function (key) {
@@ -812,6 +856,7 @@
                 });
 
                 drawWatch();
+                tell();
 
                 if (talk && !isOpen()) {
                     talk.pause();
@@ -820,13 +865,21 @@
                     talk.focus();
                 }
                 focusWanted = false;
+                if (talk && guideWanted) {
+                    talk.guide(guideWanted);
+                }
+                guideWanted = null;
                 if (talk && tagWanted) {
                     putTag();
                 }
             }).fail(function () {
-                failed("");
+                if (reading === readings) {
+                    failed("");
+                }
             }).always(function () {
-                column.removeAttribute("aria-busy");
+                if (reading === readings) {
+                    column.removeAttribute("aria-busy");
+                }
             });
         }
 
@@ -847,6 +900,21 @@
                 talk.resume();
                 talk.focus();
             }
+            tell();
+        }
+
+        // What opened the column, drawn again since (a row of the Workspace's
+        // list): the same row as it stands now, else the button.
+        function standing(node) {
+            var key = (node && !node.isConnected) ? node.getAttribute("data-ws-side-key") : "";
+
+            if (!key) {
+                return (node && node.isConnected) ? node : toggle;
+            }
+
+            return Array.prototype.filter.call(document.querySelectorAll("[data-ws-side-key]"), function (row) {
+                return row.getAttribute("data-ws-side-key") === key;
+            })[0] || toggle;
         }
 
         function shut() {
@@ -857,12 +925,13 @@
             }
             keep(false);
             shield();
+            tell();
 
             if (talk) {
                 talk.pause();
             }
 
-            var back = opener || toggle;
+            var back = standing(opener);
             opener = null;
 
             // Inside a window the page behind it is inert: the focus goes
@@ -877,6 +946,10 @@
             }
             if (back && back.focus) {
                 back.focus();
+            }
+            // A row of the main menu, shut again on a phone, takes no focus.
+            if (!host() && toggle && (document.activeElement !== back)) {
+                toggle.focus();
             }
         }
 
@@ -911,9 +984,10 @@
 
         // Escape shuts the column where it lies over the page or covers it;
         // a dialog or menu open in it takes the key first. Inside a window the
-        // key is the window's: it closes the window, not the column.
+        // key is the window's: it closes the window, not the column; the
+        // flow layer leaves the column its own.
         document.addEventListener("keydown", function (event) {
-            if ((event.key !== "Escape") || event.defaultPrevented || !isOpen() || host() || !covering || !covering.matches) {
+            if ((event.key !== "Escape") || event.defaultPrevented || !isOpen() || (host() && (host().tagName === "DIALOG")) || !over()) {
                 return;
             }
             if (column.contains(document.activeElement) || (document.activeElement === document.body)) {
@@ -927,11 +1001,12 @@
             // key: the assistant whose talk to show (the dashboard card's
             // field wrote into it); another than the drawn one is read.
             open: function (from, fresh, key) {
-                if (key && (key !== drawn)) {
+                var other = !!key && (key !== ((state === "loading") ? chosen : drawn));
+
+                if (other) {
                     chosen = key;
-                    fresh = true;
                 }
-                if (fresh && (state === "drawn")) {
+                if ((other && state) || (fresh && (state === "drawn"))) {
                     if (talk) {
                         talk.pause();
                     }
@@ -945,6 +1020,9 @@
                 }
 
                 opener = from || opener;
+                if (other) {
+                    keep(true);
+                }
                 if (state === null || state === "failed") {
                     focusWanted = true;
                     load();
@@ -960,7 +1038,28 @@
                 if (state === "drawn" && talk) {
                     putTag();
                 }
-            }
+            },
+            guide: function (guide, from) {
+                guideWanted = guide || null;
+                window.pgAssistantPanel.open(from, false);
+                if (state === "drawn" && talk && guideWanted) {
+                    talk.guide(guideWanted);
+                    guideWanted = null;
+                }
+            },
+            aside: function () {
+                var field = column.querySelector(".pg-assistant-field");
+
+                if (!isOpen() || host() || !over() || (field && field.value.trim())) {
+                    return false;
+                }
+                shut();
+
+                return true;
+            },
+            shown: shownKey,
+            // A layer over the page opened or is about to close.
+            place: place
         };
 
         // The bell's line opens the column with #assistant; the mark is

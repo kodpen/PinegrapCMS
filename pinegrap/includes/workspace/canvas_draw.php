@@ -60,6 +60,31 @@ function ws_canvas_draw_picture_path($src, $channel_id, $folder_id)
 }
 
 /**
+ * The full sizes a canvas's 3D drawings still wait for, put in their
+ * drafts' places (pg_drawing_3d_settle()); each is kept as a file beside
+ * the canvas, as a picture from a member's computer is.
+ *
+ * @param object $doc       decoded as objects; its layers are changed
+ * @param int    $folder_id the canvas's folder
+ * @param int    $user_id   whose files they become
+ * @return bool changed
+ */
+function ws_canvas_drawings_settle($doc, $folder_id, $user_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_layer.php');
+
+    if (((int) $folder_id <= 0) || !pg_drawing_3d_wanted($doc)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
+
+    return pg_drawing_3d_settle($doc, function ($bytes, $type, $name) use ($folder_id, $user_id) {
+        return pg_image_editor_keep_picture($bytes, ($type === 'image/png') ? 'png' : 'webp', (int) $folder_id, array('id' => (int) $user_id), ws_canvas_photo_file_stem($name, lang('3D drawing')));
+    }) > 0;
+}
+
+/**
  * Draws the picture of a message's canvas on the server, when its newest
  * version is an agent's, still pending, the file still that version's
  * picture, and this server draws all of the document. The picture is
@@ -67,10 +92,12 @@ function ws_canvas_draw_picture_path($src, $channel_id, $folder_id)
  * is, claimed by the same conditional UPDATE, and the version's mark
  * becomes "server". Any failure leaves the canvas pending for a browser.
  *
- * @param array $message ws_messages row: id, channel_id, file_id
+ * @param array  $message ws_messages row: id, channel_id, file_id
+ * @param string $png     the picture when the caller has drawn this document
+ *                        already (assist_making.php)
  * @return bool drawn
  */
-function ws_canvas_draw_now($message)
+function ws_canvas_draw_now($message, $png = '')
 {
     try {
         $file_id = (int) ($message['file_id'] ?? 0);
@@ -90,14 +117,21 @@ function ws_canvas_draw_now($message)
         $before = @file_get_contents(pg_file_versions_path($newest));
         $channel_id = (int) $message['channel_id'];
         $folder_id = (int) $file['folder'];
+        $object = json_decode((string) $newest['doc_json']);
 
-        // The font files its words lack, while the request has the time;
-        // without them the canvas waits for a browser.
-        pg_image_font_fetch_now($doc);
+        if (ws_canvas_drawings_settle($object, $folder_id, (int) $newest['user_id'])) {
+            $doc = json_decode((string) json_encode($object), true);
+        }
 
-        $png = pg_image_draw_document($doc, function ($src) use ($channel_id, $folder_id) {
-            return ws_canvas_draw_picture_path($src, $channel_id, $folder_id);
-        });
+        if ($png === '') {
+            // The font files its words lack, while the request has the time;
+            // without them the canvas waits for a browser.
+            pg_image_font_fetch_now($doc);
+
+            $png = pg_image_draw_document($doc, function ($src) use ($channel_id, $folder_id) {
+                return ws_canvas_draw_picture_path($src, $channel_id, $folder_id);
+            });
+        }
 
         if ($png === '') {
             return false;
@@ -115,7 +149,6 @@ function ws_canvas_draw_now($message)
 
         @unlink($temporary);
 
-        $object = json_decode((string) $newest['doc_json']);
         $object->picture = 'server';
         $json = ws_canvas_doc_json($object);
 

@@ -6,7 +6,7 @@ module: email_campaign_list
 
 ## Which screens and how are they drawn?
 - `view_email_campaigns.php` lists e-mail and SMS campaigns together since MA3 (`messages-area-campaigns-tab.md`); the history and SMS list addresses are doors.
-- `view_visitor_reports.php`, `view_not_found_log.php`, `backups.php`, `cloudflare.php` (DNS records, list `cloudflare_dns`), `database_engine.php` (All tables): printed whole in browser mode (`ui/list-table-printed.md`), each in `pg_list_table_printed_lists()` under its `pg_list_state()` name. Column keys are the sort codes, so a heading click and the toolbar sort menu agree.
+- `view_visitor_reports.php`, `backups.php`, `cloudflare.php` (DNS records, list `cloudflare_dns`), `database_engine.php` (All tables): printed whole in browser mode (`ui/list-table-printed.md`), each in `pg_list_table_printed_lists()` under its `pg_list_state()` name. Column keys are the sort codes, so a heading click and the toolbar sort menu agree.
 - The SMS campaigns, backups, DNS records and database tables had no kept sort before; they now have one (`pg_list_state()`), defaults: last change newest first, newest backup first, type, largest table first.
 
 ## How do the two e-mail campaign lists share their code?
@@ -19,7 +19,7 @@ module: email_campaign_list
 - A DNS row held a `<form>` for Delete; it is now a `.pg-cf-delete` button that asks and posts the one `#pg-cf-delete-form` below the list (no form inside a row). Its listener and the 404 log's are delegated to `document`, since the driver draws rows again.
 
 ## What stays as it was?
-- The 404 log keeps its server search box and Who asked filter (they find addresses past the 1,000 rows read); it has no driver search box.
+- The 404 log keeps its server search box and Who asked filter; it has no driver search box. It is a server list since #21102 (`ui/log-and-explorer-links-paging.md`).
 - The gift card redemption history (`edit_gift_card.php`) is a ledger: newest first, each row with the balance it left. It is a plain `table table-hover` in a `table-responsive`, no sorting; the order number links to the order.
 - `view_email_campaign_profiles.php` (TD12b): printed whole, list `view_email_campaign_profiles`; the name opens the profile (a disabled one in the danger colour), Action Item and Schedule do not sort. Its select boxes were disabled and its form posted to the campaign delete endpoint; there is no bulk delete for profiles, so the list has no selection.
 

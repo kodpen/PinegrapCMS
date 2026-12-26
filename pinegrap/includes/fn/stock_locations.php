@@ -48,6 +48,9 @@ define('PG_STOCK_NAME_LENGTH', 100);
 define('PG_STOCK_REF_LENGTH', 64);
 define('PG_STOCK_NOTE_LENGTH', 255);
 
+/** Seconds pg_stock_locations() answers from the rows it read before it reads them again. */
+define('PG_STOCK_LOCATIONS_KEEP_SECONDS', 1);
+
 /**
  * Whether the upgrade has created the stock location tables.
  *
@@ -161,7 +164,8 @@ function pg_stock_closed_hold()
 
 /**
  * Whether a change of this reason may lower the units at a location closed
- * to sale: a person correcting the shelf, a count, an import or a transfer.
+ * to sale: a person correcting the shelf, a count, an import, a transfer or
+ * a return put right (its units leave the shelf it had put them on).
  * Whatever sells or scans goods out, and a program over the API, may not.
  * Units may be added there for any reason. Pure.
  *
@@ -170,12 +174,13 @@ function pg_stock_closed_hold()
  */
 function pg_stock_reason_lowers_closed($reason)
 {
-    return in_array((string) $reason, array('panel', 'bulk_edit', 'import', 'count', 'transfer'), true);
+    return in_array((string) $reason, array('panel', 'bulk_edit', 'import', 'count', 'transfer', 'return'), true);
 }
 
 /**
  * Whether the site keeps stock per location: at least one location exists.
- * Read once per request; pass true to read again after a location is added.
+ * Read once per request; pass true to read again after a location is added,
+ * the kept rows of pg_stock_locations() too.
  *
  * @param bool $reset
  * @return bool
@@ -186,6 +191,7 @@ function pg_stock_has_locations($reset = false)
 
     if ($reset) {
         $answer = null;
+        pg_stock_locations_forget();
     }
 
     if ($answer === null) {
@@ -473,22 +479,73 @@ function pg_stock_total_sql($product_id, $delta)
  * The locations, default first, then in their order. One closed to sale is
  * among them: pg_stock_location_sells() says where units may be sold from.
  *
+ * Screens ask once a line, so the rows are kept for the request, for
+ * PG_STOCK_LOCATIONS_KEEP_SECONDS at most: a job that runs for minutes goes
+ * on seeing what others change. Whatever writes a location drops them with
+ * pg_stock_locations_forget(). Quantities are never among them.
+ *
  * @param bool $enabled_only
+ * @param bool $fresh read them now, for a writer of stock
  * @return array rows with id, name, address, enabled, is_default,
  *               sort_order, closed_to_sale (0 before its column exists)
  */
-function pg_stock_locations($enabled_only = false)
+function pg_stock_locations($enabled_only = false, $fresh = false)
 {
     if (!pg_stock_ready()) {
         return array();
     }
 
-    return db_items(
-        "SELECT id, name, address, enabled, is_default, sort_order, "
-            . (pg_stock_closed_ready() ? 'closed_to_sale' : '0 AS closed_to_sale') . "
-        FROM stock_locations
-        " . ($enabled_only ? "WHERE enabled = '1'" : "") . "
-        ORDER BY is_default DESC, sort_order, id");
+    $kept = &pg_stock_locations_kept();
+    $age = $kept ? (microtime(true) - $kept['read_at']) : 0;
+
+    // A negative age is a clock that was set back.
+    if (!$kept || $fresh || ($age < 0) || ($age >= PG_STOCK_LOCATIONS_KEEP_SECONDS)) {
+        // Timed before the query: the rows age from its start.
+        $read_at = microtime(true);
+        $rows = db_items(
+            "SELECT id, name, address, enabled, is_default, sort_order, "
+                . (pg_stock_closed_ready() ? 'closed_to_sale' : '0 AS closed_to_sale') . "
+            FROM stock_locations
+            ORDER BY is_default DESC, sort_order, id");
+
+        // No rows may be a read that failed, so that answer is not kept.
+        $kept = $rows ? array('read_at' => $read_at, 'rows' => $rows) : null;
+    } else {
+        $rows = $kept['rows'];
+    }
+
+    if (!$enabled_only) {
+        return $rows;
+    }
+
+    return array_values(array_filter($rows, function ($row) {
+        return (int) $row['enabled'] === 1;
+    }));
+}
+
+/**
+ * Where pg_stock_locations() keeps its rows.
+ *
+ * @return array|null by reference: read_at, rows
+ */
+function &pg_stock_locations_kept()
+{
+    static $kept = null;
+
+    return $kept;
+}
+
+/**
+ * Drop the kept rows, so that the next pg_stock_locations() reads them.
+ * Called after every write of stock_locations, or after the commit or the
+ * rollback that ends it.
+ *
+ * @return void
+ */
+function pg_stock_locations_forget()
+{
+    $kept = &pg_stock_locations_kept();
+    $kept = null;
 }
 
 /**
@@ -753,7 +810,7 @@ function pg_stock_change($product_id, $location_id, $delta, $reason, $ref = '', 
         return $refuse('untracked');
     }
 
-    $locations = pg_stock_locations();
+    $locations = pg_stock_locations(false, true);
     $location_id = pg_stock_resolve_location($locations, $location_id);
 
     if (!$location_id) {
@@ -890,7 +947,7 @@ function pg_stock_set($product_id, $location_id, $quantity, $reason, $ref = '', 
         return pg_stock_change($product_id, 0, $quantity - $current, $reason, $ref, $options);
     }
 
-    $locations = pg_stock_locations();
+    $locations = pg_stock_locations(false, true);
     $resolved = pg_stock_resolve_location($locations, $location_id);
 
     // A product with no row yet gets its default row first, so the
@@ -960,4 +1017,88 @@ function pg_stock_change_total($product_id, $before, $delta)
     $result['total'] = $after;
 
     return $result;
+}
+
+/**
+ * The locations an order of the web shop can take its units from: the
+ * default, and every one a shipping method the public can choose names, a
+ * delivery as well as a pickup. Only those that are on and open to sale. An
+ * order uses one of them, so what the shop offers is the most one holds,
+ * never a sum. Pure.
+ *
+ * @param array $locations pg_stock_locations()
+ * @param array $named     location ids the public's shipping methods name
+ * @return array rows of $locations, the default first; never empty while the
+ *               site has locations
+ */
+function pg_stock_web_places_of(array $locations, array $named)
+{
+    $places = array();
+    $default_id = pg_stock_pick_default($locations);
+    $named = array_map('intval', $named);
+
+    foreach ($locations as $location) {
+        if ((int) $location['id'] === $default_id) {
+            array_unshift($places, $location);
+        } elseif (pg_stock_location_sells($location) && in_array((int) $location['id'], $named, true)) {
+            $places[] = $location;
+        }
+    }
+
+    return $places;
+}
+
+/**
+ * pg_stock_web_places_of() as the site stands. The public's methods count,
+ * whoever asks: on, not protected and within their dates. The weekday and
+ * the cut-off time are not asked, or a figure built from the places would
+ * change every day. A site where one location sells asks no methods. With
+ * $protected the methods only the staff may choose count too: the places of
+ * such a visitor's own page (pg_stock_web_asked()).
+ *
+ * @param array|null $locations pg_stock_locations(), when the caller has them
+ * @param bool       $protected
+ * @return array empty without locations
+ */
+function pg_stock_web_places($locations = null, $protected = false)
+{
+    if (!pg_stock_has_locations()) {
+        return array();
+    }
+
+    $locations = ($locations === null) ? pg_stock_locations() : $locations;
+    $named = (count(array_filter($locations, 'pg_stock_location_sells')) < 2) ? array() : db_values(
+        "SELECT DISTINCT stock_location_id
+        FROM shipping_methods
+        WHERE (stock_location_id > 0)
+            AND (status = 'enabled')" . ($protected ? '' : "
+            AND (protected = '0')") . "
+            AND (start_time <= NOW())
+            AND (end_time >= NOW())");
+
+    return pg_stock_web_places_of($locations, (array) $named);
+}
+
+/**
+ * The places may be others than before: a stock location or a shipping
+ * method was written. Works out again what is stored by them: the stock of
+ * the bundles, and the pages kept in the page cache are made old. What the
+ * channels and the API are told follows with the general job
+ * (pg_stock_web_places_due()), once however many writes there were; so do the
+ * back in stock notices, whose pass reads the figure itself. Nothing without
+ * locations.
+ *
+ * @return void
+ */
+function pg_stock_web_places_changed()
+{
+    pg_stock_web_asked('', true);
+
+    if (pg_stock_has_locations()) {
+        pg_bundle_refresh_all();
+
+        if (function_exists('pg_page_cache_mark_dirty')) {
+            pg_page_cache_mark_dirty();
+        }
+    }
 }

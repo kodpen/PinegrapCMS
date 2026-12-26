@@ -30,6 +30,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_outside.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_list.php');
+
 // The most fields of a look and choices of a field, the most bytes of the
 // list as the browser sends it, and the characters of it told to a model.
 if (!defined('WS_AI_FILL_FIELDS')) {
@@ -54,11 +58,8 @@ if (!defined('WS_AI_FILL_VARIANTS')) {
     define('WS_AI_FILL_VARIANTS', 250);
 }
 
-// The most fields one answer fills, the characters of one value and of all.
-if (!defined('WS_AI_FILL_MOST')) {
-    define('WS_AI_FILL_MOST', 100);
-}
-
+// The characters of one value and of all an answer fills; how many fields is
+// WS_AI_FILL_MOST (ai_list.php).
 if (!defined('WS_AI_FILL_VALUE')) {
     define('WS_AI_FILL_VALUE', 20000);
 }
@@ -75,39 +76,6 @@ if (!defined('WS_AI_FILL_TOTAL')) {
 function ws_ai_fill_tool_names()
 {
     return array('fill_screen');
-}
-
-/**
- * The types of field that may be filled, each with what its value looks
- * like, for the model. A type that is not here (a file, a password, a
- * hidden or code field) is never filled. Pure.
- *
- * @return array type => words
- */
-function ws_ai_fill_types()
-{
-    return array(
-        'text'     => 'one line of text',
-        'textarea' => 'text',
-        'rich'     => 'simple HTML (p, h2, h3, ul, ol, li, strong, em, a)',
-        'number'   => 'a plain number, such as 12.5',
-        'money'    => 'a plain number with a dot, such as 1234.56',
-        'date'     => 'YYYY-MM-DD',
-        'datetime' => 'YYYY-MM-DD HH:MM',
-        'time'     => 'HH:MM, 24-hour',
-        'checkbox' => 'on or off',
-        'radio'    => 'one of its choices',
-        'select'   => 'one of its choices',
-        'multi'    => 'a list of its choices',
-        'chips'    => 'a list of words',
-        'picker'   => 'the id or the exact name of the record',
-        'email'    => 'an e-mail address',
-        'url'      => 'a web address',
-        'tel'      => 'a phone number',
-        'color'    => '#rrggbb',
-        'pictures' => 'the whole list, the cover first: a file id, or the exact name of a picture already there',
-        'variants' => 'JSON, as its line in screen_fields says',
-    );
 }
 
 /**

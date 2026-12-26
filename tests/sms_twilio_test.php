@@ -39,6 +39,16 @@ function test_sms_twilio_number()
 	pg_assert_same('', pg_sms_twilio_number('0532123456'));
 }
 
+// The help of a provider that sends to every country says whose country reads a
+// number typed without a code, and names no single one.
+function test_sms_twilio_help_names_no_country()
+{
+	$help = pg_sms_providers()['twilio']['help'];
+
+	pg_assert_same(0, preg_match('/turk|türk/iu', $help), $help);
+	pg_assert_contains('country of the contact', $help);
+}
+
 // A sender is a phone number of the account in E.164 or a Messaging Service
 // SID.
 function test_sms_twilio_sender_kind()

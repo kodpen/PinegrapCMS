@@ -181,6 +181,32 @@ function ws_mail_sent_to_customer($customer_email, $parsed)
 }
 
 /**
+ * Whether a conversation's customer is among a sent mail's recipients, at
+ * any address their account had in it: a mail sent before the address
+ * changed is read after it.
+ *
+ * @param array $conversation ws_mail_conversations row
+ * @param array $parsed       pg_mail_parse()
+ * @return bool
+ */
+function ws_mail_sent_to_account($conversation, $parsed)
+{
+    if (ws_mail_sent_to_customer((string) $conversation['customer_email'], $parsed)) {
+        return true;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+
+    foreach (array_merge(pg_support_request_addresses($conversation), array(pg_support_request_address_now($conversation))) as $address) {
+        if (ws_mail_sent_to_customer($address, $parsed)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The box's conversation a sent mail answers: one of the mails it names in
  * In-Reply-To or References, else the conversation its subject's tag names
  * when its customer is among the recipients; null for none.
@@ -216,7 +242,7 @@ function ws_mail_sent_conversation($box, $parsed)
     if ($tag > 0) {
         $row = db_item("SELECT * FROM ws_mail_conversations WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "'");
 
-        if (is_array($row) && $row && ws_mail_sent_to_customer((string) $row['customer_email'], $parsed)) {
+        if (is_array($row) && $row && ws_mail_sent_to_account($row, $parsed)) {
             return $row;
         }
     }
@@ -298,7 +324,7 @@ function ws_mail_sent_store($raw, $box)
 
     // Only a mail the customer got answers; its time is laid against the
     // customer's newest mail by that mail's own Date.
-    $to_customer = ws_mail_sent_to_customer((string) $conversation['customer_email'], $parsed);
+    $to_customer = ws_mail_sent_to_account($conversation, $parsed);
     $customer_at = (int) db_value("SELECT sent_at FROM ws_mail_items
         WHERE conversation_id = '" . (int) $conversation['id'] . "' AND direction = 'in' ORDER BY id DESC LIMIT 1");
     $sets = array();
@@ -309,6 +335,8 @@ function ws_mail_sent_store($raw, $box)
     }
 
     db("UPDATE ws_mail_conversations SET " . implode(', ', $sets) . " WHERE id = '" . (int) $conversation['id'] . "'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    pg_support_request_address_follow((int) $conversation['id']);
 
     // An answer to the customer's last mail, sent from another mail program.
     if (($changes['status'] ?? '') === 'waiting') {

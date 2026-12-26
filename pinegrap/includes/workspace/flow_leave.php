@@ -154,7 +154,7 @@ function ws_flow_leave_run_subject($event, $payload, $contact_of)
  */
 function ws_flow_leave_rule($leave, $event, $payload)
 {
-    if ((int) ($payload['_depth'] ?? 0) > 0) {
+    if (((int) ($payload['_depth'] ?? 0) > 0) || ws_events_untracked($payload)) {
         return -1;
     }
 

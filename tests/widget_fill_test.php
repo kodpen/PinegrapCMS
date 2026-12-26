@@ -167,7 +167,7 @@ function test_widget_fill_parse()
 	pg_assert_same(array(array('truncate', 1000)), pg_sw_fill_parse('truncate:99999999999999999999999'), 'a huge number');
 
 	$keys = array_keys(pg_sw_fill_filters());
-	pg_assert_same(array('upper', 'lower', 'capitalize', 'number', 'truncate', 'yesno', 'nl2br', 'url'), $keys, 'the filters in order');
+	pg_assert_same(array('upper', 'lower', 'capitalize', 'number', 'figure', 'truncate', 'yesno', 'nl2br', 'url'), $keys, 'the filters in order');
 }
 
 // Upper, lower and first-letter capitals know the Turkish i: the dotted and
@@ -524,6 +524,7 @@ function _widget_fill_run_js($script)
 		. "function _sdPartSidAt() { return 0; }\n"
 		. "function _sdWithValueSid(sid, fn) { return fn(); }\n"
 		. "function _sdFormFieldIsDate() { return false; }\n"
+		. "function _sdNumberFieldOf(token) { return token === 'mileage' ? { type: 'text box' } : null; }\n"
 		. "var SW_STANDARD_FIELD_OPTIONS = [['submitted_date_and_time', 'Submitted', 'date'], ['reference_code', 'Reference', 'text']];\n";
 
 	$file = tempnam(sys_get_temp_dir(), 'pgfill');
@@ -537,6 +538,30 @@ function _widget_fill_run_js($script)
 	$answer = json_decode($printed, true);
 	pg_assert_true(($printed !== '') && (json_last_error() === JSON_ERROR_NONE), 'Node printed JSON: ' . (($printed === '') ? '(nothing)' : $printed));
 	return $answer;
+}
+
+function test_widget_fill_editor_number_field()
+{
+	$script = "_sharedCache[3] = { system_region_config: JSON.stringify({ regionType: 'form_list_view' }) };\n"
+		. "function html(token, fmt) { var p = { _bindings: { text: token } }; if (fmt) p._bindFormats = { text: fmt }; return _sdFormatRows({ sid: 3, props: p }); }\n"
+		. "function opts(h) { return (h.match(/<option value=\"[^\"]*\"/g) || []).map(function (o) { return o.slice(15, -1); }); }\n"
+		. "function on(h) { var m = /<option value=\"([^\"]*)\"[^>]* selected/.exec(h); return m ? m[1] : null; }\n"
+		. "var plain = html('mileage'), set = html('mileage', 'figure'), text = html('section'), kept = html('section', 'figure');\n"
+		. "console.log(JSON.stringify({ first: opts(plain).slice(0, 3), count: opts(plain).length, onPlain: on(plain), asStored: plain.indexOf('>As stored<') !== -1,\n"
+		. "	label: plain.indexOf('label=\"Number format\"') !== -1, onSet: on(set), text: opts(text).indexOf('figure'), kept: on(kept),\n"
+		. "	chain: ['figure', 'figure nl2br', 'upper', '', 'd.m.Y', undefined].map(_sdHasFigure) }));\n";
+	$answer = _widget_fill_run_js($script);
+	if ($answer === null) {
+		return;
+	}
+	pg_assert_same(array('', 'figure', 'upper'), $answer['first'], 'how the number is written comes first');
+	pg_assert_same(8 + 1, $answer['count'], 'every other format is still offered');
+	pg_assert_same('', $answer['onPlain'], 'a design without the choice reads as stored');
+	pg_assert_true($answer['asStored'] && $answer['label'], 'the row names the choice');
+	pg_assert_same('figure', $answer['onSet']);
+	pg_assert_same(-1, $answer['text'], 'a text field is not offered it');
+	pg_assert_same('figure', $answer['kept'], 'a choice already set is shown and kept');
+	pg_assert_same(array(true, true, false, false, false, false), $answer['chain']);
 }
 
 function test_widget_fill_editor_twins()

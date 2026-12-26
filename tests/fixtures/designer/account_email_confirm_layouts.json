@@ -1,0 +1,343 @@
+[
+    {
+        "case": "an empty layout",
+        "carries": false,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": []
+        }
+    },
+    {
+        "case": "a link to the account only",
+        "carries": false,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": [
+                {
+                    "type": "content",
+                    "props": {
+                        "contentType": "paragraph",
+                        "text": "Hi"
+                    },
+                    "children": []
+                },
+                {
+                    "type": "semantic",
+                    "props": {
+                        "tag": "div"
+                    },
+                    "children": [
+                        {
+                            "type": "content",
+                            "props": {
+                                "contentType": "link",
+                                "text": "Open",
+                                "href": "#",
+                                "_bindings": {
+                                    "href": "__my_account_url"
+                                }
+                            },
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "case": "the link bound",
+        "carries": true,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": [
+                {
+                    "type": "semantic",
+                    "props": {
+                        "tag": "div"
+                    },
+                    "children": [
+                        {
+                            "type": "content",
+                            "props": {
+                                "contentType": "link",
+                                "text": "Open",
+                                "href": "#",
+                                "_bindings": {
+                                    "href": "__confirm_address_url"
+                                }
+                            },
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "case": "the link under its condition in the welcome part",
+        "carries": true,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": [
+                {
+                    "type": "semantic",
+                    "props": {
+                        "tag": "div",
+                        "_bindings": {
+                            "eo_visible_if": "is_welcome"
+                        }
+                    },
+                    "children": [
+                        {
+                            "type": "semantic",
+                            "props": {
+                                "tag": "div",
+                                "_bindings": {
+                                    "eo_visible_if": "can_confirm_address"
+                                }
+                            },
+                            "children": [
+                                {
+                                    "type": "content",
+                                    "props": {
+                                        "contentType": "link",
+                                        "text": "Open",
+                                        "href": "#",
+                                        "_bindings": {
+                                            "href": "__confirm_address_url"
+                                        }
+                                    },
+                                    "children": []
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "case": "the link in the reset part, which a welcome leaves out",
+        "carries": false,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": [
+                {
+                    "type": "semantic",
+                    "props": {
+                        "tag": "div",
+                        "_bindings": {
+                            "eo_visible_if": "is_password_reset"
+                        }
+                    },
+                    "children": [
+                        {
+                            "type": "content",
+                            "props": {
+                                "contentType": "link",
+                                "text": "Open",
+                                "href": "#",
+                                "_bindings": {
+                                    "href": "__confirm_address_url"
+                                }
+                            },
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "case": "the link under a condition the widget does not know",
+        "carries": false,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": [
+                {
+                    "type": "semantic",
+                    "props": {
+                        "tag": "div",
+                        "_bindings": {
+                            "eo_visible_if": "has_orders"
+                        }
+                    },
+                    "children": [
+                        {
+                            "type": "content",
+                            "props": {
+                                "contentType": "link",
+                                "text": "Open",
+                                "href": "#",
+                                "_bindings": {
+                                    "href": "__confirm_address_url"
+                                }
+                            },
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "case": "the link in the row of the main loop, which an e-mail drops",
+        "carries": false,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": [
+                {
+                    "type": "loop_area",
+                    "props": {},
+                    "children": [
+                        {
+                            "type": "content",
+                            "props": {
+                                "contentType": "link",
+                                "text": "Open",
+                                "href": "#",
+                                "_bindings": {
+                                    "href": "__confirm_address_url"
+                                }
+                            },
+                            "children": []
+                        }
+                    ]
+                }
+            ]
+        }
+    },
+    {
+        "case": "the address as text",
+        "carries": true,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": [
+                {
+                    "type": "content",
+                    "props": {
+                        "contentType": "paragraph",
+                        "text": "x",
+                        "_bindings": {
+                            "text": "__confirm_address_url"
+                        }
+                    },
+                    "children": []
+                }
+            ]
+        }
+    },
+    {
+        "case": "the token written into a text",
+        "carries": true,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": [
+                {
+                    "type": "content",
+                    "props": {
+                        "contentType": "paragraph",
+                        "text": "Open <a href=\"^^__confirm_address_url^^\">this</a>"
+                    },
+                    "children": []
+                }
+            ]
+        }
+    },
+    {
+        "case": "the token in an attribute",
+        "carries": true,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": [
+                {
+                    "type": "semantic",
+                    "props": {
+                        "tag": "a",
+                        "_attrs": [
+                            {
+                                "name": "href",
+                                "value": "^^__confirm_address_url^^"
+                            }
+                        ]
+                    },
+                    "children": []
+                }
+            ]
+        }
+    },
+    {
+        "case": "a condition that only asks about the link",
+        "carries": false,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": [
+                {
+                    "type": "content",
+                    "props": {
+                        "contentType": "paragraph",
+                        "text": "x",
+                        "_bindings": {
+                            "show_if": {
+                                "token": "__confirm_address_url",
+                                "op": "filled"
+                            }
+                        }
+                    },
+                    "children": []
+                }
+            ]
+        }
+    },
+    {
+        "case": "the token's name without its marks",
+        "carries": false,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": [
+                {
+                    "type": "content",
+                    "props": {
+                        "contentType": "paragraph",
+                        "text": "__confirm_address_url"
+                    },
+                    "children": []
+                }
+            ]
+        }
+    },
+    {
+        "case": "a name that only begins like it",
+        "carries": false,
+        "tree": {
+            "type": "root",
+            "props": {},
+            "children": [
+                {
+                    "type": "content",
+                    "props": {
+                        "contentType": "link",
+                        "text": "Open",
+                        "href": "#",
+                        "_bindings": {
+                            "href": "__confirm_address_url_old"
+                        }
+                    },
+                    "children": []
+                }
+            ]
+        }
+    }
+]

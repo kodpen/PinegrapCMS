@@ -7,7 +7,7 @@ module: languages_settings_fold
 ## How is the pane drawn?
 - Folded rows (`pg_settings_fold()`, `ui/settings-fold-rows.md`) in this order: Site languages (`pgset-languages`), Automatic language redirect (`pgset-language-redirect`), Translation engines (`pgset-translation-engines`). Ids, field names, `languages.save.php` and the search words stay.
 - Order, names, icons and lines: `includes/fn/languages_settings_fold.php` (`pg_languages_fold_order()`, `pg_languages_fold_face()`, `pg_languages_fold_<part>()`, `pg_languages_engine_rows()`, pure but for `lang()`). Test: `tests/settings_languages_fold_test.php`.
-- The registry's section labels ("Site Languages" and the rest) are unchanged; the rows' names are in sentence case.
+- The registry's section labels, which the settings search shows, are the rows' names (`tests/settings_integrations_fold_test.php`).
 
 ## What does each closed row say?
 - Site languages: the source language by its panel-language name, then "also in English and German" (`pg_languages_fold_names()`: up to four names, then "A, B, C and 2 more languages"; its own key, as the shared "{var:1} and {var:2} more" counts people in Turkish, PR #14343); pill "1 not served" (gray) when a target is off; "Only Turkish: no other language yet" with no target.

@@ -15,6 +15,7 @@ module: order_view, order_opened_earlier
 ## Which file holds what?
 - Head, title and the order, payment and shipping pills: `order-screen-head.md`; the buttons and the three-dots menu: `order-screen-toolbar.md`.
 - "Shipment" cards and the line rows: `order-screen-shipment-card.md`; parcels, carriers and tracking numbers: `order-screen-shipments.md`; how dates and shipped quantities are read, and the cancelled order: `order-screen-shipping-input.md`.
+- The offers applied to the order: `order-screen-applied-offers.md`.
 - What a line says of a deleted calendar event: `order-screen-deleted-event.md`.
 - Customer, Billing Information, Order Information and Payment with its totals: `order-screen-side-panel.md`.
 - "Invoice and delivery documents": `erp/erp-order-documents-flow.md`; refunds and cancelling with the ERP on: `erp/erp-order-cancel-and-refund.md`; store credit: `erp/erp-store-credit-receipt-tie.md`.

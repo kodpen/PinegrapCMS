@@ -341,7 +341,7 @@ $standard_pages[] = array(
                     $col(array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('Where do I see my viewing or valuation request?'), lang('In My Viewings or My Valuations, once you are signed in with the address you sent it from. Its page shows the status and the messages from your agent.'), lang('viewing, valuation, request, status, my viewings'), 're-help-faq'),
-                            $faq(22, lang('How do I change the day of my viewing?'), lang('Open the viewing\'s page and write to your agent there; we confirm the new day by e-mail.'), lang('change, reschedule, cancel, viewing day'), 're-help-faq'),
+                            $faq(22, lang('How do I change the day of my viewing?'), lang('Open the viewing\'s page and write to your agent there; we confirm the new day by e-mail.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, reschedule, cancel, viewing day'), 're-help-faq'),
                             $faq(23, lang('How do I send more photos for my valuation?'), lang('Open the valuation\'s page and attach them to a message there. Only you and the agency can open them.'), lang('photos, documents, attach, title deed, floor plan'), 're-help-faq'),
                             $faq(24, lang('How do I hear about new listings first?'), lang('Sign up for listing alerts: new homes reach your inbox before they reach the property portals.'), lang('alerts, new listings, newsletter, notify'), 're-help-faq'),
                             $faq(25, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 're-help-faq'),
@@ -786,6 +786,10 @@ $standard_widgets = array(
                                     $icon('bi-person-circle', 'fs-5 text-primary'),
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
+                                )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
                                 )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, is the flat by the park still available, and can I bring a dog?')), $bind('message'))),

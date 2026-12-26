@@ -160,6 +160,27 @@ var PgDesignerPublish = (function () {
         }).map(function (r) { return r.key; });
     }
 
+    // The keys checked when the sheet comes back ("Back to Publish"): the
+    // default ones, less those unticked by hand, with those ticked by hand
+    // (`hand`: key => true or false) and the pages published anyway.
+    function cameBack(rows, hand, anyway) {
+        var on = defaults(rows);
+        return (rows || []).filter(function (r) {
+            if (!selectable(r, anyway, null)) return false;
+            if (has(hand, r.key)) return hand[r.key];
+            return has(anyway, r.key) || on.indexOf(r.key) !== -1;
+        }).map(function (r) { return r.key; });
+    }
+
+    // "Publish anyway" on a page checked again after coming back: 'stay'
+    // while every blocking finding (`blocks`: their ids) is one the reason
+    // was written for (`accepted`), 'new' when one was not there then,
+    // 'done' without a block (a held row still needs it: 'stay').
+    function anywayStays(r, blocks, accepted) {
+        if (!blocks.length) return r && r.state === 'held' ? 'stay' : 'done';
+        return blocks.every(function (id) { return accepted.indexOf(id) !== -1; }) ? 'stay' : 'new';
+    }
+
     // What the main button does with the checked keys: `publish` the
     // drafts to put on the site, `hold` the changed pages on the site left
     // out of the save, `versions` the new versions published by their
@@ -333,6 +354,11 @@ var PgDesignerPublish = (function () {
     var current = [];   // the rows read when the sheet opened
     var checked = {};
     var anyway = {};    // held or blocking rows published anyway: key => reason
+    // Kept for "Back to Publish" while the editor is open, never stored.
+    var hand = {};      // key => true or false: ticked or unticked by hand
+    var accepted = {};  // key => the blocking findings the reason was written for
+    var typed = {};     // key => a reason no longer applied, offered again
+    var recheck = {};   // key => true: published anyway, checked after coming back
     var naming = {};    // pages opened without a name: key => the words shown for none
     var saving = false;
     var results = {};   // the Publish check: key => summary
@@ -354,6 +380,23 @@ var PgDesignerPublish = (function () {
         return out;
     }
 
+    // The ids of a page's blocking findings.
+    function blocksOf(key) {
+        return (results[key] && results[key].blocks) || [];
+    }
+
+    // A page published anyway has its answer after coming back.
+    function settleAnyway(key) {
+        if (!has(recheck, key)) return;
+        delete recheck[key];
+        if (!has(anyway, key)) return;
+        var row = current.filter(function (r) { return r.key === key; })[0];
+        var how = anywayStays(row, blocksOf(key), accepted[key] || []);
+        if (how === 'stay') return;
+        if (how === 'new') typed[key] = anyway[key];
+        delete anyway[key];
+    }
+
     function checkState() {
         return { blocked: blockedKeys(), pending: pending };
     }
@@ -369,6 +412,7 @@ var PgDesignerPublish = (function () {
             if (mine !== round || !has(pending, key)) return;
             delete pending[key];
             results[key] = sum || { state: 'failed' };
+            settleAnyway(key);
             // A blocking page is unticked until "Publish anyway".
             if (results[key].state === 'block' && !has(anyway, key)) delete checked[key];
             if (!saving) draw();
@@ -450,6 +494,7 @@ var PgDesignerPublish = (function () {
         box.disabled = !selectable(r, anyway, blocked) || !!vrun;
         box.addEventListener('change', function () {
             if (box.checked) checked[r.key] = true; else delete checked[r.key];
+            hand[r.key] = box.checked;
             // Unchecked, a draft published anyway is held again.
             if (!box.checked && has(anyway, r.key)) { delete anyway[r.key]; draw(); return; }
             // Ticked, a page is checked.
@@ -504,8 +549,10 @@ var PgDesignerPublish = (function () {
             any.type = 'button';
             any.addEventListener('click', function (e) {
                 e.preventDefault();
-                anyway[r.key] = '';
+                anyway[r.key] = typed[r.key] || '';
+                accepted[r.key] = blocksOf(r.key);
                 checked[r.key] = true;
+                delete hand[r.key];
                 draw();
                 var f = el() && el().querySelector('[data-sdp-reason="' + r.key + '"]');
                 if (f) f.focus();
@@ -670,7 +717,12 @@ var PgDesignerPublish = (function () {
         input.required = true;
         input.setAttribute('data-sdp-reason', r.key);
         input.value = anyway[r.key] || '';
-        input.addEventListener('input', function () { anyway[r.key] = input.value; sync(); });
+        input.addEventListener('input', function () {
+            anyway[r.key] = input.value;
+            // While the page is checked its blocks are not known.
+            if (has(results, r.key)) accepted[r.key] = blocksOf(r.key);
+            sync();
+        });
         wrap.appendChild(lab);
         wrap.appendChild(input);
         return wrap;
@@ -1372,7 +1424,7 @@ var PgDesignerPublish = (function () {
                 // second press unticks them.
                 var all = rows.filter(function (r) { return going(r) && selectable(r, anyway, blockedKeys()); }).map(function (r) { return r.key; });
                 var every = all.every(function (k) { return checked[k]; });
-                all.forEach(function (k) { if (every) delete checked[k]; else checked[k] = true; });
+                all.forEach(function (k) { if (every) delete checked[k]; else checked[k] = true; hand[k] = !every; });
                 ask(Object.keys(checked));
                 draw();
             } else if (act === 'publish') {
@@ -1416,7 +1468,11 @@ var PgDesignerPublish = (function () {
                 var was = openKey;
                 openKey = '';
                 draw();
-                var again = root.querySelector('[data-sdp-result-key="' + String(was).replace(/["\\]/g, '\\$&') + '"]');
+                var its = String(was).replace(/["\\]/g, '\\$&');
+                // One blocking finding has no such button: its row's first
+                // control then.
+                var again = root.querySelector('[data-sdp-result-key="' + its + '"]')
+                    || root.querySelector('[data-key="' + its + '"] :is(button, input):not(:disabled)');
                 if (again) again.focus();
             } else if (act === 'done') {
                 closeThen(function () {});
@@ -1432,7 +1488,9 @@ var PgDesignerPublish = (function () {
         });
     }
 
-    // `b.reopen`: the page whose suggestions open again ("Back to Publish").
+    // `b.reopen`: the page whose suggestions open again ("Back to Publish"),
+    // with the ticks and "Publish anyway" as they were left. Without it the
+    // sheet starts fresh.
     function open(b) {
         var root = el();
         if (!root || !b) return false;
@@ -1442,7 +1500,9 @@ var PgDesignerPublish = (function () {
         view(false);
         current = bridge.rows() || [];
         checked = {};
-        anyway = {};
+        if (!b.reopen) { anyway = {}; hand = {}; accepted = {}; typed = {}; }
+        recheck = {};
+        Object.keys(anyway).forEach(function (k) { recheck[k] = true; });
         naming = {};
         readNaming();
         results = {};
@@ -1451,8 +1511,8 @@ var PgDesignerPublish = (function () {
         openKey = b.reopen ? String(b.reopen) : '';
         // "Back to Publish" to an unchanged page opens the fold.
         unfold = !!openKey && current.some(function (r) { return r.key === openKey && !going(r); });
-        defaults(current).forEach(function (k) { checked[k] = true; });
-        if (openKey) checked[openKey] = true;
+        cameBack(current, hand, anyway).forEach(function (k) { checked[k] = true; });
+        if (openKey && hand[openKey] !== false) checked[openKey] = true;
         // What Publish sets up for the template: asked once a design, kept
         // until it runs.
         var tpl = setupTemplate();
@@ -1497,6 +1557,6 @@ var PgDesignerPublish = (function () {
         return Promise.resolve();
     }
 
-    return { defaults: defaults, plan: plan, nameless: nameless, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits, going: going,
+    return { defaults: defaults, cameBack: cameBack, anywayStays: anywayStays, plan: plan, nameless: nameless, saved: saved, outcome: outcome, result: result, relink: relink, waits: setupWaits, going: going,
              sugCount: sugCount, sugShows: sugShows, countLine: countLine, open: open, close: close, update: update };
 })();

@@ -287,7 +287,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(1, lang('Is a reservation request a confirmed table?'), lang('Not yet. We check the evening and confirm the table by e-mail the same day; the request in your account shows each answer, and only a confirmed request holds the table.'), lang('booking, reservation, confirm, request, table'), 'rt-help-faq'),
                             $faq(2, lang('When are you open?'), lang('Dinner from Tuesday to Saturday, lunch from Friday to Sunday; we are closed on Monday. The kitchen takes its last table an hour and a half before closing.'), lang('opening hours, open, closed, lunch, dinner, monday'), 'rt-help-faq'),
-                            $faq(3, lang('How do I change or cancel my reservation?'), lang('Write a message on your reservation in My Reservations. We answer there, and the request shows its new state.'), lang('change, cancel, late, reservation, guests'), 'rt-help-faq'),
+                            $faq(3, lang('How do I change or cancel my reservation?'), lang('Write a message on your reservation in My Reservations. We answer there, and the request shows its new state.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, cancel, late, reservation, guests'), 'rt-help-faq'),
                             $faq(4, lang('Can you cook for an allergy or a diet?'), lang('Yes. Every dish on the menu carries its diet tags; tell us an allergy with your reservation and the kitchen plans your plates.'), lang('allergy, allergies, gluten, vegan, vegetarian, nuts'), 'rt-help-faq'),
                             $faq(5, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'rt-help-faq'),
                         ), array('id' => 'rt-help-faq')),
@@ -664,6 +664,10 @@ $standard_widgets = array(
                                     $icon('bi-person-circle', 'fs-5 text-primary'),
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
+                                )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
                                 )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, we are coming for dinner with our little daughter. Do you have a high chair, and can the kitchen make a small plate without nuts?')), $bind('message'))),

@@ -143,7 +143,7 @@ function ws_assist_fallback_wake($config, $request, $now)
  */
 function ws_assist_passed_text($from, $to, $at)
 {
-    return lang(array('string' => 'The job passed from {var:1} to {var:2} at {var:3}.', 'vars' => array((string) $from, (string) $to, date('H:i', (int) $at))));
+    return lang(array('string' => 'The job passed from {var:1} to {var:2} at {var:3}.', 'vars' => array((string) $from, (string) $to, pg_short_time_text((int) $at, 'time'))));
 }
 
 /**
@@ -240,7 +240,11 @@ function ws_assist_second_line($verdict)
         return lang('Second pair of eyes: looking');
     }
 
-    return !empty($verdict['ok']) ? lang('Second pair of eyes: suitable')
+    if (!empty($verdict['ok'])) {
+        return lang('Second pair of eyes: suitable');
+    }
+
+    return ((string) ($verdict['reason'] ?? '') === '') ? lang('Second pair of eyes: not suitable')
         : lang(array('string' => 'Second pair of eyes: not suitable · "{var:1}"', 'vars' => (string) ($verdict['reason'] ?? '')));
 }
 
@@ -490,7 +494,9 @@ function ws_assist_fallback_run($job, $now)
     // goes on waiting for the first.
     if (!$channel || !ws_step_assist_channel_allowed($to, $model, $channel)) {
         $config['passed']['refused'] = 1;
-        db_q("UPDATE ws_assist_jobs SET config = ? WHERE id = ?", array((string) json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $job['id']));
+        ws_assist_config_change((int) $job['id'], function ($now_kept) use ($config) {
+            return array('passed' => $config['passed']) + $now_kept;
+        });
         ws_assist_log((int) $job['id'], 'refused', array('tool' => 'fallback', 'error' => ws_step_assist_channel_refusal($config['passed']['to_name'], $channel ? (string) $channel['name'] : '?', false)));
 
         return false;
@@ -505,8 +511,10 @@ function ws_assist_fallback_run($job, $now)
 
     $config['assistant'] = $to;
     $config['token_budget'] = ws_step_assist_tokens_budget($config['tokens'] ?? null, $to, function_exists('pg_ai_quota') ? pg_ai_quota() : null);
-    db_q("UPDATE ws_assist_jobs SET assistant = ?, config = ?, updated_at = ? WHERE id = ?",
-        array($to, (string) json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $now, (int) $job['id']));
+    ws_assist_config_change((int) $job['id'], function ($now_kept) use ($config) {
+        return array('assistant' => $config['assistant'], 'token_budget' => $config['token_budget'], 'passed' => $config['passed']) + $now_kept;
+    });
+    db_q("UPDATE ws_assist_jobs SET assistant = ?, updated_at = ? WHERE id = ?", array($to, (int) $now, (int) $job['id']));
     $job = ws_assist_job((int) $job['id']);
 
     // The card is the second's from now on.
@@ -765,15 +773,14 @@ function ws_assist_second_keep($row, $verdicts)
         return;
     }
 
-    $config = json_decode((string) $job['config'], true);
-    $config = is_array($config) ? $config : array();
     $name = ws_assist_second_name((string) $row['agent']);
+    ws_assist_config_change((int) $job['id'], function ($config) use ($verdicts) {
+        foreach ($verdicts as $id => $verdict) {
+            $config['second_seen'][(string) (int) $id] = $verdict;
+        }
 
-    foreach ($verdicts as $id => $verdict) {
-        $config['second_seen'][(string) (int) $id] = $verdict;
-    }
-
-    db_q("UPDATE ws_assist_jobs SET config = ? WHERE id = ?", array((string) json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $job['id']));
+        return $config;
+    });
     db("UPDATE ws_assist_jobs SET " . ws_assist_job_tokens_set((int) $job['id']) . " WHERE id = '" . (int) $job['id'] . "'");
 
     $job = ws_assist_job((int) $job['id']);
@@ -893,7 +900,9 @@ function ws_assist_second_card($card, $job)
             continue;
         }
 
-        $card['rows'][$index]['line'] = trim((string) $row['line'] . (((string) $row['line'] !== '') ? ' · ' : '') . ws_assist_second_line($verdict));
+        if (empty($row['closed'])) {
+            $card['rows'][$index]['line'] = trim((string) $row['line'] . (((string) $row['line'] !== '') ? ' · ' : '') . ws_assist_second_line($verdict));
+        }
 
         if (is_array($verdict) && empty($verdict['ok']) && in_array('diff', (array) $row['buttons'], true)) {
             $card['foot']['approve'] -= in_array('apply', (array) $row['buttons'], true) ? 1 : 0;

@@ -216,7 +216,7 @@ function test_db_q_small_functions_values_fit_placeholders()
 
 			$tokens = token_get_all('<?php ' . $call['values'] . ';');
 			$depth = 0;
-			$elements = 1;
+			$elements = ($call['values'] === 'array()') ? 0 : 1;
 			$trailing = false;
 
 			foreach ($tokens as $token) {

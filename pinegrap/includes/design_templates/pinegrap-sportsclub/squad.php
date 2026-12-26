@@ -218,7 +218,7 @@ $squad_widgets = array(
                 $col(array($field('sp-player-position', lang('Playing Position'), $select('sp-player-position', 'position', lang('Choose the position…'), $position_titles))), '6'),
             ), '3'),
             $field('sp-player-number', lang('Shirt Number'),
-                $input('sp-player-number', 'number', 'shirt_number', 'off', true, array('kind' => 'number'), array($attr('min', '1'), $attr('max', '99'), $attr('step', '1')))),
+                $input('sp-player-number', 'number', 'shirt_number', 'off', true, array('kind' => 'number'), array($attr('min', '0'), $attr('max', '99'), $attr('step', '1')))),
             $form_step(2, lang('Words')),
             $field('sp-player-summary', lang('Summary'), pg_cf_with_role($textarea('sp-player-summary', 'summary', 2), 'description'), 'mb-3',
                 lang('Two lines for the squad\'s cards.')),

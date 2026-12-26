@@ -25,7 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_privacy_fold_order()
 {
-    return array('analytics', 'retention', 'cookies', 'interest-score', 'legal', 'kvkk', 'a11y-statement', 'privacy-centre');
+    return array('analytics', 'retention', 'cookies', 'interest-score', 'location-database', 'legal', 'kvkk', 'a11y-statement', 'privacy-centre');
 }
 
 /**
@@ -45,6 +45,8 @@ function pg_privacy_fold_face($key)
             return array('name' => lang('Cookie consent'), 'icon' => 'bi-cookie', 'tone' => 'pg-tone-amber');
         case 'interest-score':
             return array('name' => lang('Interest score'), 'icon' => 'bi-fire', 'tone' => 'pg-tone-rose');
+        case 'location-database':
+            return array('name' => lang('Location database'), 'icon' => 'bi-geo-alt', 'tone' => 'pg-tone-teal');
         case 'legal':
             return array('name' => lang('Legal documents'), 'icon' => 'bi-file-earmark-text', 'tone' => 'pg-tone-shop');
         case 'kvkk':
@@ -200,6 +202,34 @@ function pg_privacy_fold_interest($tracking, $consent, $threshold)
     return array(
         'line'      => $on ? lang(array('string' => 'Hot from a score of {var:1}', 'vars' => array((int) $threshold))) : lang('Needs visitor tracking and the cookie notice'),
         'pill'      => pg_privacy_fold_switch_pill($on),
+        'attention' => false,
+    );
+}
+
+/**
+ * The location database's line: which month's list the site holds and when
+ * it was downloaded; without one, whether a setting needs it. Nothing asks
+ * for attention: the general job fetches a needed database by itself, and
+ * behind Cloudflare the country comes without it.
+ *
+ * @param string $version the list's month, '' without a database
+ * @param string $date    the day it was downloaded, as the site writes dates
+ * @param bool   $needed  a setting reads the visitor's location (pg_geo_db_needed())
+ * @return array line, pill, attention
+ */
+function pg_privacy_fold_location_database($version, $date, $needed)
+{
+    if ((string) $version !== '') {
+        return array(
+            'line'      => lang(array('string' => 'List of {var:1} · downloaded on {var:2}', 'vars' => array((string) $version, (string) $date))),
+            'pill'      => array(lang('Ready'), 'pg-tone-teal'),
+            'attention' => false,
+        );
+    }
+
+    return array(
+        'line'      => $needed ? lang('Not downloaded, and a setting needs it') : lang('Not downloaded; no setting needs it yet'),
+        'pill'      => array(lang('Not ready'), $needed ? 'pg-tone-amber' : 'pg-tone-gray'),
         'attention' => false,
     );
 }

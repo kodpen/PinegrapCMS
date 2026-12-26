@@ -512,7 +512,10 @@ function pg_cron_jobs()
             'stale_after' => 1209600,
             'dispatch'    => true,
             'lane'        => 'heavy',
-            'lock'        => 14400,
+            // Extended after every part of the backup and before the remote
+            // copy (pg_cron_lock_extend()); a run the server stops frees the
+            // lane in minutes, and the next one goes on where it stopped.
+            'lock'        => 1200,
         ),
         'waf_ranges_job' => array(
             'label'       => lang('Bot IP lists'),
@@ -1624,6 +1627,47 @@ function pg_cron_lock_stamp($name, $stamp = null)
 }
 
 /**
+ * Keep the lock this request's pg_cron_claim() took for another stretch from
+ * now: a job that works in parts takes a short lock and extends it after each,
+ * so a run the server stops does not hold its lane for hours. A lock that ran
+ * out and was taken by another run is left alone.
+ *
+ * @param string   $name
+ * @param int|null $seconds null for the catalogue's
+ * @return void
+ */
+function pg_cron_lock_extend($name, $seconds = null)
+{
+    static $extended = array();
+
+    $stamp = pg_cron_lock_stamp($name);
+
+    if (($stamp <= 0) || !pg_cron_lock_ready()) {
+        return;
+    }
+
+    // Once a minute is enough, whatever the size of the parts.
+    if (($seconds === null) && isset($extended[$name]) && ((time() - $extended[$name]) < 60)) {
+        return;
+    }
+
+    $extended[$name] = time();
+
+    $seconds = ($seconds !== null) ? max(60, (int) $seconds) : pg_cron_lock_seconds(pg_cron_jobs(), $name, null);
+    $until = (int) db_value("SELECT UNIX_TIMESTAMP()") + $seconds;
+
+    if ($until <= $stamp) {
+        return;
+    }
+
+    db("UPDATE cron_runs SET locked_until = " . $until . " WHERE (job_name = '" . e($name) . "') AND (locked_until = " . $stamp . ")");
+
+    if (mysqli_affected_rows(db::$con) > 0) {
+        pg_cron_lock_stamp($name, $until);
+    }
+}
+
+/**
  * The statement that gives back the lock carrying $stamp, '' when there is
  * none to give back. Pure.
  *
@@ -2006,9 +2050,9 @@ function pg_cron_inactive_jobs()
  * ended cards are still closed), 'access_ending_notice' (the mails before
  * bought access ends, pg_access_ending_mails_run()), 'stock_notify'
  * (back-in-stock notices and the event waiting list,
- * includes/fn/stock_notify.php) and
- * 'volunteer_calls' (shift calls and day-before reminders,
- * pg_volunteer_job_run()).
+ * includes/fn/stock_notify.php), 'volunteer_calls' (shift calls and
+ * day-before reminders, pg_volunteer_job_run()) and 'order_proof_reminder'
+ * (proofs their buyer has not answered, pg_order_proof_reminders_run()).
  *
  * The abandoned-cart e-mails are e-mail campaigns, sent by
  * email_campaign_job. Housekeeping, backups, syncs, order import, İYS,
@@ -2030,6 +2074,7 @@ function pg_cron_maintenance_waiting()
         'access_ending_notice',
         'stock_notify',
         'volunteer_calls',
+        'order_proof_reminder',
     );
 }
 
@@ -2050,7 +2095,8 @@ function pg_cron_waits_in_maintenance($name, $maintenance)
 /**
  * Whether a pass waits because the shop is switched off: the back-in-stock
  * notices, the expiring store credit mails and those before bought access
- * ends call a customer to a product or a checkout that is not there. Passed
+ * ends call a customer to a product or a checkout that is not there, and a
+ * reminder of a proof to a page the shop's switch closes. Passed
  * over as in maintenance, so the first run with the shop on again sends what
  * is still true. Pure.
  *
@@ -2060,7 +2106,7 @@ function pg_cron_waits_in_maintenance($name, $maintenance)
  */
 function pg_cron_waits_for_shop($name, $shop_on)
 {
-    return !$shop_on && in_array((string) $name, array('stock_notify', 'store_credit_notice', 'access_ending_notice'), true);
+    return !$shop_on && in_array((string) $name, array('stock_notify', 'store_credit_notice', 'access_ending_notice', 'order_proof_reminder'), true);
 }
 
 /**

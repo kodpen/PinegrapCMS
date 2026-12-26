@@ -182,14 +182,16 @@ function test_tax_rate_boxes_keep_the_comma_typed()
 		pg_assert_same(0, preg_match('/^(?:' . $match[1] . ')$/', $typed), $typed . ' is stopped at the box');
 	}
 
-	foreach (array('includes/forms/tax_zone_form.php' => 'tax_rate', 'includes/templates/edit_products.php' => 'edit_tax_rate_value', 'view_orders.php' => 'tax_rate_for_parasut', 'product_builder.php' => 'tax_rate') as $file => $name) {
+	foreach (array('includes/forms/tax_zone_form.php' => 'tax_rates\[\]', 'includes/templates/edit_products.php' => 'edit_tax_rate_value', 'view_orders.php' => 'tax_rate_for_parasut', 'product_builder.php' => 'tax_rate') as $file => $name) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_same(1, preg_match('/<input <?\??[^<>]*pg_tax_rate_box_attributes\(\)[^<]*name="' . $name . '"/', $source), $file . ' draws the shared box');
 	}
 
 	foreach (array('add_tax_zone.php', 'edit_tax_zone.php') as $file) {
-		pg_assert_contains("(pg_tax_rate_problem(\$values['tax_rate']) !== '')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' refuses a rate over 100 rather than saving 100');
+		pg_assert_contains("pg_zone_taxes_typed(\$values['taxes'])", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file . ' reads the rates through the shared reader');
 	}
+
+	pg_assert_true(pg_zone_taxes_typed(array(array('name' => '', 'rate' => '150')))['errors'] !== array(), 'which refuses a rate over 100 rather than saving 100');
 }
 
 // A container of 12,5 cm was saved as 125 in a browser of another language.
@@ -236,15 +238,17 @@ function test_order_refund_amount_keeps_the_comma_typed()
 	typed_number_boxes_assert_text('view_order.php', 'refund_amount', 1);
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
-	pg_assert_contains("\$refund_remaining_value = pg_format_input_amount(\$refund_remaining_cents / 100);", $source, 'the box is filled in the panel\'s format');
+	pg_assert_contains("\$refund_remaining_value = pg_money_box(\$refund_remaining_cents, pg_order_amount_currency(\$head_order, BASE_CURRENCY_CODE));", $source, 'the box is filled in the panel\'s format');
 	pg_assert_contains("pg_normalize_amount(\$liveform->get_field_value('refund_amount'))", $source, 'and read back by the shared reader');
 	pg_assert_same(5.0, (float) pg_normalize_amount('5,00'));
 	pg_assert_same(1234.56, (float) pg_normalize_amount('1.234,56'));
 	pg_assert_false(is_numeric(pg_normalize_amount('5 lira')), 'words are no amount');
 
-	$refusal = strpos($source, '} elseif (!is_numeric($typed_refund_amount)) {');
-	pg_assert_true($refusal !== false, 'an unreadable amount is refused');
-	pg_assert_true($refusal < strpos($source, "pg_payment_call(\$refund_driver, 'refund'", $refusal), 'before the payment service is asked');
+	pg_assert_contains("'cents'           => (!\$refund_by_lines && is_numeric(\$typed_refund_amount)) ? (int) round((float) \$typed_refund_amount * 100) : null", $source, 'an unreadable amount is handed on as none');
+	$plan = pg_test_function_source('pg_order_refund_plan');
+	$refusal = strpos($plan, "elseif (!isset(\$ask['cents'])) {");
+	pg_assert_true($refusal !== false, 'and refused');
+	pg_assert_same(false, strpos($plan, 'pg_payment_call('), 'before the payment service is asked');
 }
 
 // The rows of the variant table on Create Product: "12,50" was saved as
@@ -261,13 +265,13 @@ function test_variant_prices_keep_the_comma_typed()
 
 	$functions = '';
 
-	foreach (array('priceToNumber', 'typedPrice', 'matrixPrice') as $name) {
+	foreach (array('priceToNumber', 'tooFine', 'typedPrice', 'matrixPrice') as $name) {
 		pg_assert_same(1, preg_match('/^    function ' . $name . '\(.*?^    \}$/ms', $source, $match), $name . '() is found');
 		$functions .= $match[0] . "\n";
 	}
 
 	$run = 'var cfg = {moneySeparators: {decimal: ",", thousands: "."}};' . $functions
-		. 'var tr = [typedPrice(12.5), matrixPrice("1.234,56"), matrixPrice("1.250"), matrixPrice(""), priceToNumber(typedPrice(1234.5))];'
+		. 'var tr = [typedPrice(12.5), matrixPrice("1.234,56"), matrixPrice("1.250"), matrixPrice(""), priceToNumber(typedPrice(1234.5)), matrixPrice("0.085"), matrixPrice("1,085")];'
 		. 'cfg = {}; console.log(JSON.stringify(tr.concat([typedPrice(12.5), matrixPrice("1,234.56")])));';
 	$answer = typed_number_boxes_js($run);
 
@@ -275,5 +279,5 @@ function test_variant_prices_keep_the_comma_typed()
 		return;
 	}
 
-	pg_assert_same(array('12,50', '1234,56', '1250,00', '0', 1234.5, '12.50', '1234.56'), $answer);
+	pg_assert_same(array('12,50', '1234,56', '1250,00', '0', 1234.5, '0,085', '1,085', '12.50', '1234.56'), $answer);
 }

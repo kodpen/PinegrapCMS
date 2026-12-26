@@ -682,13 +682,13 @@ function pg_theme_vars_json_encode($value, $as_editor = true)
     $precision = function_exists('ini_get') ? ini_get('serialize_precision') : false;
 
     if ($precision !== false && $precision !== '-1' && function_exists('ini_set')) {
-        ini_set('serialize_precision', '-1');
+        pg_ini_set('serialize_precision', '-1');
     }
 
     $json = json_encode($value, $flags);
 
     if ($precision !== false && $precision !== '-1' && function_exists('ini_set')) {
-        ini_set('serialize_precision', $precision);
+        pg_ini_set('serialize_precision', $precision);
     }
 
     return is_string($json) ? $json : null;

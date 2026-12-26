@@ -17,7 +17,7 @@ module: booking_deposits
 
 ## What read clean?
 - The enquiry, its account, its two e-mails and its own page; the day held for the second couple while the first one pays, and closed to them once it is asked for; a lapsed hold booked again.
-- Payment Received confirms the booking; the customer's move keeps the deposit and gives a new link; a cancel frees the day.
+- Payment Received confirms the booking; the customer's move keeps the deposit; a cancel frees the day.
 - The quote changed twice shows its last figures on the same link, is signed there and becomes one invoice; instalments lower what is open; the account's balance counts the deposit.
 
 ## What was left?

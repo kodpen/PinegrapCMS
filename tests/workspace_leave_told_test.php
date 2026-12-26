@@ -21,11 +21,17 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_parse.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(__DIR__ . '/helpers/php_run.php');
+require_once(__DIR__ . '/helpers/clock_turn.php');
 
-// A day some days from now, as the site writes it.
-function workspace_leave_told_day($days)
+// A day some days from $now, as the site writes it; without it from the first
+// moment asked for, so that the days of one test stay one count.
+function workspace_leave_told_day($days, $now = null)
 {
-	return gmdate('Y-m-d', time() + $days * 86400);
+	static $first = null;
+
+	$first = ($first === null) ? time() : $first;
+
+	return gmdate('Y-m-d', (($now === null) ? $first : $now) + $days * 86400);
 }
 
 // Runs $code over the two real modules with one plan (id 9, of person 1) and
@@ -49,6 +55,7 @@ class db { public static $con = null; }
 function e($text) { return addslashes((string) $text); }
 function lang($text) { return is_array($text) ? $text["string"] : $text; }
 function pg_schema_has($table, $column = "") { return ($column !== "repeat_frequency") && ($table !== "ws_personal_plan_skips"); }
+function ws_row_ahead($kind, $id) { return false; }
 function db_item($sql) { global $plan; return $plan; }
 function db_items($sql) { return array(); }
 function db_values($sql) { return array(); }
@@ -143,18 +150,26 @@ $result = ws_personal_plan_save($me, array("title" => "Away", "start" => "' . wo
 
 function test_workspace_leave_told_clear_keeps_the_days_been_away()
 {
-	$run = workspace_leave_told_run(workspace_leave_told_day(-5), workspace_leave_told_day(9), 'ws_mail_away_save($me, array("away_start" => ""));');
+	list($now, $run, $began_today) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		$now = time();
+		$clear = 'ws_mail_away_save($me, array("away_start" => ""));';
+
+		return array(
+			$now,
+			workspace_leave_told_run(workspace_leave_told_day(-5, $now), workspace_leave_told_day(9, $now), $clear),
+			workspace_leave_told_run(workspace_leave_told_day(0, $now), workspace_leave_told_day(9, $now), $clear),
+		);
+	});
 
 	if ($run === null) {
 		return;
 	}
 
 	pg_assert_same(null, $run['range'], 'the answer stops today');
-	pg_assert_same(array(workspace_leave_told_day(-5), workspace_leave_told_day(-1), 'mine'), $run['plan'], 'the plan ends yesterday, its note kept');
+	pg_assert_same(array(workspace_leave_told_day(-5, $now), workspace_leave_told_day(-1, $now), 'mine'), $run['plan'], 'the plan ends yesterday, its note kept');
 	pg_assert_same(array(array(2, 'stand_in_released', 1)), $run['told']);
 
-	$run = workspace_leave_told_run(workspace_leave_told_day(0), workspace_leave_told_day(9), 'ws_mail_away_save($me, array("away_start" => ""));');
-	pg_assert_same(null, $run['plan'], 'a range that began today leaves no day behind');
+	pg_assert_same(null, $began_today['plan'], 'a range that began today leaves no day behind');
 }
 
 function test_workspace_leave_told_save_tells_only_what_changed()

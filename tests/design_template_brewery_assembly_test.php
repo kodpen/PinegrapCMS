@@ -382,4 +382,5 @@ function test_brewery_assembly_pages_on_brewery_blocks()
 	$figures = json_encode(_test_bw_asm_with_class($trees['beer'], 'pg-brewery-figure'));
 	foreach (array('style', 'strength') as $field) pg_assert_contains('"text":"' . $field . '"', $figures, 'the beer page\'s figure ' . $field);
 	pg_assert_contains('"effect":"parallax"', json_encode($trees['beer']), 'the beer\'s picture moves slower than the page');
+	pg_assert_same(1, substr_count(json_encode($trees['beer']), 'py-5 mb-4 overflow-hidden'), 'the moving picture is cut at the end of its section, never drawn over the comments');
 }

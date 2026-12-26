@@ -42,7 +42,10 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE;
 $account_id = max(0, is_scalar($_GET['account_id'] ?? null) ? (int) $_GET['account_id'] : 0);
 
 if (isset($_GET['zone_rate'])) {
-    echo json_encode(array('rate' => ($account_id > 0) ? erp_account_zone_rate($account_id) : erp_default_tax_rate()), $flags);
+    echo json_encode(array(
+        'rate' => ($account_id > 0) ? erp_account_zone_rate($account_id) : erp_default_tax_rate(),
+        'currency' => erp_fx_account_currency($account_id),
+    ), $flags);
     exit();
 }
 
@@ -59,6 +62,11 @@ if (isset($_GET['barcode']) && is_string($_GET['barcode'])) {
     // A product in the Recycle Bin is not put on a document, as in the search.
     if (is_array($row) && pg_catalog_product_binned($row['id'])) {
         $row = null;
+    }
+
+    if (is_array($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        list($row) = pg_product_rows_pictures_shown(array($row));
     }
 
     echo json_encode(array('product' => is_array($row) ? erp_storefront_line_product(erp_product_for_line($row, $account_id)) : null), $flags);

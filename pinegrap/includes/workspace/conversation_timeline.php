@@ -416,7 +416,7 @@ function ws_conversation_timeline_tools($viewer, $rows, $bodies = array(), $refs
                 }
             }
 
-            $out[$id][] = ws_conversation_timeline_tool('table', implode(' · ', $cells), lang(array('string' => '{var:1} rows', 'vars' => (int) $table['rows'])));
+            $out[$id][] = ws_conversation_timeline_tool('table', implode(' · ', $cells), lang(array('string' => '{var:1} row{suffix:1}', 'vars' => (int) $table['rows'], 'suffix' => ((int) $table['rows'] === 1) ? '' : 's')));
         }
     }
 
@@ -444,7 +444,7 @@ function ws_conversation_timeline_tools($viewer, $rows, $bodies = array(), $refs
             }
 
             foreach ($bound as $line_id => $table) {
-                $out[$line_id][] = ws_conversation_timeline_tool('table', (string) $table['name'], lang(array('string' => '{var:1} rows', 'vars' => $counts[(int) $table['id']] ?? 0)), '',
+                $out[$line_id][] = ws_conversation_timeline_tool('table', (string) $table['name'], lang(array('string' => '{var:1} row{suffix:1}', 'vars' => $counts[(int) $table['id']] ?? 0, 'suffix' => ((int) ($counts[(int) $table['id']] ?? 0) === 1) ? '' : 's')), '',
                     array('go' => 'table', 'url' => $base . 'workspace_wtables.php?id=' . (int) $table['id']));
             }
         }
@@ -600,11 +600,13 @@ function ws_conversation_timeline_file($row, $file, $canvas = null, $page = fals
         return ws_conversation_timeline_tool('voice', $recording ? lang('Voice message') : $name, ($duration_ms > 0) ? ws_conversation_timeline_duration($duration_ms) : '');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     return ws_conversation_timeline_tool('file', $name, function_exists('ws_note_media_size_label') ? ws_note_media_size_label((int) $file['size']) : '', '', array(
         'go'     => 'file',
         'url'    => $url,
         'fk'     => $kind,
-        'office' => function_exists('pg_office_preview_kind') && (pg_office_preview_kind($name) !== ''),
+        'office' => (pg_office_preview_kind($name) !== ''),
     ));
 }
 
@@ -849,7 +851,7 @@ function ws_conversation_timeline_poll_result($options, $closed, $withdrawn = fa
     }
 
     $count = ws_conversation_timeline_votes($options);
-    $votes = $count['votes'] ? lang(array('string' => '{var:1} votes', 'vars' => $count['votes'])) : '';
+    $votes = $count['votes'] ? lang(array('string' => '{var:1} vote{suffix:1}', 'vars' => $count['votes'], 'suffix' => ((int) $count['votes'] === 1) ? '' : 's')) : '';
     $label = $count['top'] ? ws_conversation_timeline_cut((string) $count['top']['label'], 40) : '';
 
     if ($closed) {
@@ -999,8 +1001,9 @@ function ws_conversation_timeline_js_strings()
         'ctl_tool_status'   => lang('Status update'),
         'ctl_tool_checkin'  => lang('Check-in'),
         'ctl_tool_agent'    => lang('Agent request'),
-        'ctl_unread'        => ws_js_template('{var:1} new messages', 1),
+        'ctl_unread'        => ws_js_template('{var:1} new message{suffix:1}', 1),
         'ctl_new_replies'   => ws_js_template('{var:1} new replies', 1),
+        'ctl_new_replies_one' => lang('1 new reply'),
         'ctl_discussion'    => lang('Discussion'),
         'ctl_replies'       => ws_js_template('{var:1} replies', 1),
         'ctl_reply'         => lang('1 reply'),

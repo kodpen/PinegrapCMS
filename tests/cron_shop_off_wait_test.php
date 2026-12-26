@@ -19,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function test_cron_shop_off_customer_notices_wait()
 {
-	foreach (array('stock_notify', 'store_credit_notice') as $name) {
+	foreach (array('stock_notify', 'store_credit_notice', 'order_proof_reminder') as $name) {
 		pg_assert_true(pg_cron_waits_for_shop($name, false), $name . ' waits while the shop is off');
 		pg_assert_false(pg_cron_waits_for_shop($name, true), $name . ' goes while it is on');
 	}

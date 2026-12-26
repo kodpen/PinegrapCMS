@@ -101,7 +101,7 @@ function pg_vendor_feedback_length($text)
 function pg_vendor_feedback_body($text, $screen, $version, $language, $reply_email)
 {
     $text = is_string($text) ? trim(str_replace("\r\n", "\n", $text)) : '';
-    $reply_email = is_string($reply_email) ? trim($reply_email) : '';
+    $reply_email = is_string($reply_email) ? pg_email_address_pasted(trim($reply_email)) : '';
 
     if (($text === '') || (preg_match('//u', $text) !== 1)) {
         return array('error' => 'text', 'body' => '');

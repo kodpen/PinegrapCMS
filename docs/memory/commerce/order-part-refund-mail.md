@@ -9,7 +9,7 @@ module: order_refund_mail
 - Architect (2026-12-24): a box ticked at first with room for one sentence from the shop, because the staff know why the money goes back and the buyer does not; not a mail after every refund with no choice.
 
 ## What does the mail say?
-- `pg_order_refund_mail_send()` (`includes/fn/order_refund_mail.php`, loaded by `view_order.php` alone): the amount, the lines when the refund was chosen by line (ERP on), the shop's sentence, and the payment method the money goes back to. Never a card's brand or number, never a number of days.
+- `pg_order_refund_mail_send()` (`includes/fn/order_refund_mail.php`, loaded by `includes/fn/order_refund.php`): the amount, the lines when the refund was chosen by line (ERP on), the shop's sentence, and the payment method the money goes back to. Never a card's brand or number, never a number of days.
 - The method is `pg_payment_method_label()`, or the method the service names (iDEAL, `pg_order_paid_with_method()`).
 - In the order's language (`pg_order_mail_lang()`) and currency (`pg_order_money()`). Shipping and surcharge lines are named by their key, so they are worded in the mail's language, not the panel's.
 
@@ -26,7 +26,7 @@ module: order_refund_mail
 - A refusal of another kind (another refund made meanwhile, the payment service's answer) leaves the dialog closed and the amount fresh, so an unclear answer is not sent again by a reflex.
 
 ## Can an application do the same?
-- The Site API has no route that refunds a part of an order: it cancels an order, or refunds a return, and both write their own mail. A route added for it takes the same two fields.
+- Yes, with `notify` and `message` of `POST /orders/{id}/refund`, method service (`api/api-refund-through-service.md`).
 
 ## Tests
 - `tests/order_refund_mail_test.php`.

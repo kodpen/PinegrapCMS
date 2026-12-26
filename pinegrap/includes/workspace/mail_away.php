@@ -269,7 +269,9 @@ function ws_mail_away($user_id)
         return null;
     }
 
-    return ws_mail_away_decode(db_value("SELECT mail_away FROM ws_profiles WHERE user_id = '" . (int) $user_id . "'"));
+    $row = ws_row_ahead('mail_away', $user_id);
+
+    return ws_mail_away_decode(($row !== false) ? ($row['mail_away'] ?? '') : db_value("SELECT mail_away FROM ws_profiles WHERE user_id = '" . (int) $user_id . "'"));
 }
 
 /**
@@ -447,7 +449,7 @@ function ws_mail_away_reply($box, $item_id, $conversation)
     // Once per sender: this text sent to them since the first day began.
     $answered = (int) db_value("SELECT COUNT(*) FROM ws_mail_items
         WHERE box_id = '" . (int) $box['id'] . "' AND direction = 'out' AND user_id = 0
-            AND to_list = '" . e($sender) . "' AND body_text = '" . e($away['text']) . "'
+            AND " . pg_email_address_sql('to_list', $sender) . " AND body_text = '" . e($away['text']) . "'
             AND created_at >= '" . ws_mail_away_day_start($away['start'], $zone) . "'");
 
     if (!ws_mail_away_reply_due($away, $today, (string) $item['auth'], $answered)) {

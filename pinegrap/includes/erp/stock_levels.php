@@ -9,6 +9,11 @@
  * at or below its minimum is "low"; the stock screen and the ERP dashboard
  * list them, and the daily ERP notice can announce them.
  *
+ * A set (a bundle product) keeps no stock of its own, so it is never bought
+ * itself: the minimum typed on it is what its parts have to have on the shelf
+ * (pg_product_stock_need()), and a part that is also sold alone is held to
+ * the larger of the two, as both read the same units.
+ *
  * The count is the catalogue's own (products.inventory_quantity), the one the
  * store sells from; the ERP reads it and never writes it here.
  *
@@ -43,6 +48,34 @@ function erp_stock_minimums_ready()
 }
 
 /**
+ * The columns a stock level is read with beside the product's own: its own
+ * minimum, whether it is a set, and what the sets that hold it need. For a
+ * query over products as p with erp_stock_minimums LEFT JOINed as m.
+ *
+ * @return string
+ */
+function erp_stock_minimum_columns_sql()
+{
+    return "COALESCE(m.min_quantity, 0) AS min_quantity, " . (pg_bundles_ready() ? 'p.bundle' : "'0' AS bundle") . ", "
+        . pg_product_stock_set_minimum_sql('p') . " AS set_minimum";
+}
+
+/**
+ * pg_product_stock_need() as an expression over the same query.
+ *
+ * @param bool|null $sets null asks pg_product_stock_set_minimums_used()
+ * @return string
+ */
+function erp_stock_need_sql($sets = null)
+{
+    if (!(($sets === null) ? pg_product_stock_set_minimums_used() : $sets)) {
+        return 'm.min_quantity';
+    }
+
+    return "IF(p.bundle = '1', 0, GREATEST(IF(p.enabled = '1', COALESCE(m.min_quantity, 0), 0), " . pg_product_stock_set_minimum_sql('p', true) . "))";
+}
+
+/**
  * The products that track stock, with their minimum.
  *
  * @param array $filters  search (string), show ('all' | 'set' | 'low': on sale only), limit
@@ -66,7 +99,7 @@ function erp_stock_minimum_rows($filters = array())
     $show = (string) ($filters['show'] ?? 'all');
 
     if ($show === 'set') {
-        $where[] = "m.min_quantity > 0";
+        $where[] = pg_product_stock_set_minimums_used() ? "(m.min_quantity > 0 OR " . erp_stock_need_sql() . " > 0)" : "m.min_quantity > 0";
     } elseif ($show === 'low') {
         // The same products erp_stock_low_count() counts.
         $where[] = erp_stock_low_sql();
@@ -75,7 +108,7 @@ function erp_stock_minimum_rows($filters = array())
     $limit = max(1, min(2000, (int) ($filters['limit'] ?? 500)));
 
     return (array) db_items("SELECT p.id AS product_id, p.name AS product_sku, p.short_description AS product_name,
-            p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity
+            p.inventory_quantity, p.enabled, " . erp_stock_minimum_columns_sql() . "
         FROM products p
         LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
         WHERE " . implode(' AND ', $where) . "
@@ -147,6 +180,10 @@ function erp_stock_minimums_save($values, $user_id = 0)
         $changed++;
     }
 
+    if ($changed > 0) {
+        pg_product_stock_set_minimums_used(true);
+    }
+
     return array('success' => true, 'error' => '', 'changed' => $changed);
 }
 
@@ -155,7 +192,8 @@ function erp_stock_minimums_save($values, $user_id = 0)
  * another one: what each needs to get back to its minimum, less what is
  * still to come, and at least one, as an order line holds no less. Pure.
  *
- * @param array $rows  products rows: id, min_quantity, inventory, inventory_quantity
+ * @param array $rows  products rows: id, min_quantity, inventory, inventory_quantity;
+ *                     set_minimum, bundle and enabled for what the sets need
  * @param array $open  product id => units still to come (erp_stock_plan_open_quantities())
  * @return array<int,int>  only the products with units to come
  */
@@ -168,11 +206,97 @@ function erp_stock_minimum_order_quantities(array $rows, array $open)
 
         if ($coming > 0) {
             $current = ((int) $row['inventory'] === 1) ? (int) $row['inventory_quantity'] : 0;
-            $quantities[(int) $row['id']] = erp_purchase_order_suggested_quantity((int) $row['min_quantity'], $current + $coming);
+            $quantities[(int) $row['id']] = erp_purchase_order_suggested_quantity(erp_stock_order_need($row), $current + $coming);
         }
     }
 
     return $quantities;
+}
+
+/**
+ * What an order brings a picked product back to: the larger of its own
+ * minimum, on sale or not as somebody picked it, and what the sets need. Pure.
+ *
+ * @param array $row min_quantity, set_minimum, bundle
+ * @return int
+ */
+function erp_stock_order_need($row)
+{
+    return pg_product_stock_need(array('enabled' => '1') + $row);
+}
+
+/**
+ * The products an order is started with, each set replaced by the parts that
+ * have to be bought for it: those at or under their need, or all of them when
+ * none is short. A part picked itself, or held by two picked sets, is there
+ * once; a part that tracks no stock is not bought by a minimum. Pure.
+ *
+ * @param int[] $ids   the picked products, in order
+ * @param array $parts set id => rows of its parts: id, inventory,
+ *                     inventory_quantity and erp_stock_order_need()'s keys
+ * @return int[]
+ */
+function erp_stock_minimum_order_parts(array $ids, array $parts)
+{
+    $out = array();
+
+    foreach ($ids as $id) {
+        if (!isset($parts[(int) $id])) {
+            $out[(int) $id] = (int) $id;
+            continue;
+        }
+
+        $tracked = array();
+        $short = array();
+
+        foreach ($parts[(int) $id] as $row) {
+            if ((int) $row['inventory'] !== 1) {
+                continue;
+            }
+
+            $tracked[(int) $row['id']] = (int) $row['id'];
+
+            if ((int) $row['inventory_quantity'] <= erp_stock_order_need($row)) {
+                $short[(int) $row['id']] = (int) $row['id'];
+            }
+        }
+
+        $out += $short ? $short : $tracked;
+    }
+
+    return array_values($out);
+}
+
+/**
+ * erp_stock_minimum_order_parts() of the store's own sets.
+ *
+ * @param int[] $ids erp_purchase_order_product_ids()
+ * @return int[]
+ */
+function erp_stock_minimum_order_ids(array $ids)
+{
+    if (empty($ids) || !erp_stock_minimums_ready() || !pg_bundles_ready()) {
+        return $ids;
+    }
+
+    $sets = array_map('intval', array_keys(pg_bundle_ids_among($ids)));
+
+    if (empty($sets)) {
+        return $ids;
+    }
+
+    $parts = array_fill_keys($sets, array());
+
+    foreach ((array) db_items("SELECT i.bundle_id, p.id, p.inventory, p.inventory_quantity, p.enabled, " . erp_stock_minimum_columns_sql() . "
+        FROM product_bundle_items i
+        INNER JOIN products p ON p.id = i.product_id
+        LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
+        WHERE i.bundle_id IN (" . implode(',', $sets) . ")" . pg_catalog_bin_live_sql('p') . "
+        ORDER BY i.bundle_id ASC, i.sort_order ASC, i.id ASC") as $row) {
+        $parts[(int) $row['bundle_id']][] = $row;
+    }
+
+    return erp_stock_minimum_order_parts($ids, $parts);
 }
 
 /**
@@ -203,7 +327,7 @@ function erp_stock_minimum_on_order(array $product_ids)
     }
 
     return erp_stock_minimum_order_quantities((array) db_items("SELECT p.id, p.inventory, p.inventory_quantity,
-            COALESCE(m.min_quantity, 0) AS min_quantity
+            " . erp_stock_minimum_columns_sql() . "
         FROM products p
         LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
         WHERE p.id IN (" . implode(',', array_keys($open)) . ")"), $open);
@@ -225,30 +349,36 @@ function erp_stock_minimum_edit_columns()
 /**
  * Whether a product is low: on sale, with a minimum set and its count at or
  * under it. A product off sale is not bought again, so it is never low. The
- * one rule of the Minimum stock screen and the ERP API; erp_stock_low_sql()
- * is its SQL twin and changes with it.
+ * one rule of the Minimum stock screen and the ERP API, answered by the
+ * panel's own function (pg_product_stock_low()) without the shop's threshold;
+ * erp_stock_low_sql() is its SQL twin and changes with it.
  *
- * @param array $row inventory_quantity, min_quantity and enabled of a product
- *                   (a row without enabled counts as on sale)
+ * A set is never low, and one of its parts may be while off sale itself
+ * (pg_product_stock_need()).
+ *
+ * @param array $row inventory_quantity, min_quantity, enabled, bundle and
+ *                   set_minimum of a product (without enabled it counts as on
+ *                   sale)
  * @return bool
  */
 function erp_stock_level_low($row)
 {
-    $quantity = (int) $row['inventory_quantity'];
-    $minimum = (int) $row['min_quantity'];
-    $on_sale = !isset($row['enabled']) || ((string) $row['enabled'] === '1');
-
-    return $on_sale && ($minimum > 0) && ($quantity <= $minimum);
+    return pg_product_stock_low($row, 0);
 }
 
 /**
  * erp_stock_level_low() as a WHERE condition, for a query that reads products
  * as p and LEFT JOINs erp_stock_minimums as m.
  *
+ * @param bool|null $sets null asks pg_product_stock_set_minimums_used()
  * @return string
  */
-function erp_stock_low_sql()
+function erp_stock_low_sql($sets = null)
 {
+    if (($sets === null) ? pg_product_stock_set_minimums_used() : $sets) {
+        return "GREATEST(p.inventory_quantity, 1) <= " . erp_stock_need_sql(true);
+    }
+
     return "m.min_quantity > 0 AND p.enabled = '1' AND p.inventory_quantity <= m.min_quantity";
 }
 
@@ -256,9 +386,11 @@ function erp_stock_low_sql()
  * The minimum stock list's stock and minimum cells, drawn the one way the
  * list and the answer to a quick edit both use: the stock in red with a Low
  * badge at or below a minimum, the minimum or a dash for none. 'sort' is
- * what the browser sorts the column by (data-sort).
+ * what the browser sorts the column by (data-sort). Under a set's minimum
+ * stands that its parts are bought for it, under a part's what its sets need.
  *
- * @param array $row inventory_quantity, min_quantity and enabled of a product
+ * @param array $row inventory_quantity, min_quantity, enabled, bundle and
+ *                   set_minimum of a product
  * @return array 'stock' and 'min_quantity' => array('html', 'class', 'sort')
  */
 function erp_stock_minimum_cells($row)
@@ -266,6 +398,14 @@ function erp_stock_minimum_cells($row)
     $quantity = (int) $row['inventory_quantity'];
     $minimum = (int) $row['min_quantity'];
     $low = erp_stock_level_low($row);
+    $for_sets = (int) ($row['set_minimum'] ?? 0);
+    $note = '';
+
+    if (((string) ($row['bundle'] ?? '0') === '1') && ($minimum > 0)) {
+        $note = lang('Its parts are bought');
+    } elseif ($for_sets > 0) {
+        $note = lang(array('string' => 'For bundles: {var:1}', 'vars' => erp_quantity_text($for_sets)));
+    }
 
     return array(
         'stock' => array(
@@ -274,7 +414,8 @@ function erp_stock_minimum_cells($row)
             'sort'  => $quantity,
         ),
         'min_quantity' => array(
-            'html'  => ($minimum > 0) ? h(erp_quantity_text($minimum)) : '<span class="fg-secondary">—</span>',
+            'html'  => (($minimum > 0) ? h(erp_quantity_text($minimum)) : '<span class="fg-secondary">—</span>')
+                . (($note !== '') ? '<div class="pg-text-meta">' . h($note) . '</div>' : ''),
             'class' => 'align-middle text-end',
             'sort'  => $minimum,
         ),
@@ -296,7 +437,7 @@ function erp_stock_minimum_quick_save($product_id, $value, $user_id)
     $product_id = (int) $product_id;
 
     $read = function () use ($product_id) {
-        return db_item("SELECT p.id, p.name, p.short_description, p.inventory, p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity
+        return db_item("SELECT p.id, p.name, p.short_description, p.inventory, p.inventory_quantity, p.enabled, " . erp_stock_minimum_columns_sql() . "
             FROM products p
             LEFT JOIN erp_stock_minimums m ON m.product_id = p.id
             WHERE p.id = '" . $product_id . "'" . pg_catalog_bin_live_sql('p'));
@@ -339,6 +480,20 @@ function erp_stock_minimum_quick_save($product_id, $value, $user_id)
 }
 
 /**
+ * The tables the low products are read from: the few rows of the minimums, or
+ * the products when a set asks for parts that have no minimum of their own.
+ *
+ * @param bool|null $sets null asks pg_product_stock_set_minimums_used()
+ * @return string
+ */
+function erp_stock_low_from_sql($sets = null)
+{
+    return (($sets === null) ? pg_product_stock_set_minimums_used() : $sets)
+        ? 'FROM products p LEFT JOIN erp_stock_minimums m ON m.product_id = p.id'
+        : 'FROM erp_stock_minimums m INNER JOIN products p ON p.id = m.product_id';
+}
+
+/**
  * The products at or below their minimum, the furthest below first. Only
  * products on sale; a switched-off product is not bought again, and one in
  * the catalogue's Recycle Bin is left out as the Low filter leaves it out.
@@ -353,11 +508,10 @@ function erp_stock_low_products($limit = 50)
     }
 
     return (array) db_items("SELECT p.id AS product_id, p.name AS product_sku, p.short_description AS product_name,
-            p.inventory_quantity, m.min_quantity, (m.min_quantity - p.inventory_quantity) AS short_by
-        FROM erp_stock_minimums m
-        INNER JOIN products p ON p.id = m.product_id
+            p.inventory_quantity, " . erp_stock_need_sql() . " AS min_quantity, (" . erp_stock_need_sql() . " - p.inventory_quantity) AS short_by
+        " . erp_stock_low_from_sql() . "
         WHERE p.inventory = '1'" . pg_catalog_bin_live_sql('p') . " AND " . erp_stock_low_sql() . "
-        ORDER BY (m.min_quantity - p.inventory_quantity) DESC, p.id ASC
+        ORDER BY short_by DESC, p.id ASC
         LIMIT " . max(1, (int) $limit));
 }
 
@@ -374,8 +528,7 @@ function erp_stock_low_count()
     }
 
     return (int) db_value("SELECT COUNT(*)
-        FROM erp_stock_minimums m
-        INNER JOIN products p ON p.id = m.product_id
+        " . erp_stock_low_from_sql() . "
         WHERE p.inventory = '1'" . pg_catalog_bin_live_sql('p') . " AND " . erp_stock_low_sql() . "");
 }
 

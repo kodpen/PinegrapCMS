@@ -39,6 +39,8 @@ set_error_handler(function ($no, $text, $file, $line) { throw new ErrorException
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function e($text) { return addslashes($text); }
 function db_value($sql) { return (strpos($sql, "'logo.png'") !== false) ? 1 : 0; }
+function db_values($sql) { return db_value($sql) ? array('logo.png') : array(); }
+function db_item($sql) { return null; }
 function db_items($sql) {
 	return array(
 		array('page_id' => 1, 'page_name' => 'home', 'page_home' => 'yes'),
@@ -46,6 +48,7 @@ function db_items($sql) {
 		array('page_id' => 3, 'page_name' => 'shop', 'page_home' => 'no'));
 }
 function pg_tr_prefix_map() { return array('de' => 'de', 'ar' => 'ar'); }
+function pg_tr_source_language() { return 'en'; }
 function pg_lang_short_link_path() { return ''; }
 function prepare_form_data_for_output($data, $type, $html) { return $html ? h($data) : $data; }
 

@@ -47,7 +47,7 @@ function test_ws_office_file_api_route()
 	pg_assert_same('workspace:read', $found['scope'], 'with the read scope');
 	pg_assert_same('WorkspaceOfficeFile', $found['returns'], 'answering with its object');
 	pg_assert_false(isset($found['mcp']) && ($found['mcp'] === false), 'offered to MCP clients as a tool');
-	pg_assert_same(array('id', 'sheet', 'range', 'offset', 'limit'), array_column($found['params'], 'name'), 'its parameters');
+	pg_assert_same(array('id', 'sheet', 'range', 'offset', 'limit', 'encoding'), array_column($found['params'], 'name'), 'its parameters');
 	pg_assert_same('spreadsheet', ws_api_office_kind('csv'), 'a .csv is read as a sheet');
 	pg_assert_same('document', ws_api_office_kind('docx'), 'a document');
 	pg_assert_same('presentation', ws_api_office_kind('pptx'), 'a presentation');

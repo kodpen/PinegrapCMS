@@ -18,7 +18,7 @@
 // chose. Here the operator's choice is stored verbatim and the implication is
 // applied once, on the way in, by api_scopes_expand().
 
-if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
+if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL') && !defined('PG_INIT_LOADED')) {
 	exit;
 }
 
@@ -47,6 +47,12 @@ function api_scope_groups() {
 		'store'     => array('label' => 'Store settings', 'read' => '',           'write' => 'store:write'),
 
 		'customers' => array('label' => 'Customers',  'read' => 'customers:read', 'write' => 'customers:write'),
+
+		// The addresses a customer saved in their address book: every route
+		// that lists them asks for this. It reads, but stands as a write so
+		// that no list of reads (an assistant's key, the plugin, a bulk
+		// choice) brings it along: no key holds it until its owner ticks it.
+		'customers_addresses' => array('label' => 'Customer address books', 'read' => '', 'write' => 'customers:addresses'),
 
 		'pages'     => array('label' => 'Pages',      'read' => 'pages:read',     'write' => 'pages:write'),
 
@@ -363,6 +369,30 @@ function api_owner_scopes($owner) {
 		$scopes[] = 'storefront:checkout';
 		$scopes[] = 'storefront:customer';
 
+		// The panel shows a customer's address book where the shop chooses a
+		// subscription's delivery address, a screen of the store; the
+		// customer is a contact, so both rights are asked.
+		if ($manages_contacts === true) {
+
+			$scopes[] = 'customers:addresses';
+
+		}
+
+	}
+
+	// A shop that is switched off keeps the permissions of what it still owes.
+	if (!$store_is_on && $manages_commerce) {
+
+		foreach (array('orders:read', 'orders:write', 'customers:addresses') as $owed_scope) {
+
+			if (($manages_contacts || ($owed_scope !== 'customers:addresses')) && api_scope_shop_open($owed_scope)) {
+
+				$scopes[] = $owed_scope;
+
+			}
+
+		}
+
 	}
 
 	if ($manages_contacts) {
@@ -583,6 +613,42 @@ function api_owner_scopes($owner) {
 
 }
 
+// Whether the shop's switch leaves a permission in force: always while the shop
+// is on. While it is off, the orders stay readable and workable as long as it
+// holds some, and the address book behind a subscription as long as it holds
+// subscriptions (pg_shop_part_open()). Which writes orders:write still opens
+// then is api_route_shop_shut()'s answer.
+function api_scope_shop_open($scope) {
+
+	if (defined('ECOMMERCE') && (ECOMMERCE === true)) {
+
+		return true;
+
+	}
+
+	$parts = array('orders:read' => 'orders', 'orders:write' => 'orders', 'customers:addresses' => 'subscriptions');
+
+	return isset($parts[(string)$scope]) && pg_shop_part_open($parts[(string)$scope], false);
+
+}
+
+// Whether a route is closed because the shop is off although its permission is
+// held: the ones under orders:write that sell (POST /orders, the cart quotes).
+// $shop_on null reads the site's switch.
+function api_route_shop_shut($route, $shop_on = null) {
+
+	if (((string)($route['scope'] ?? '') !== 'orders:write') || !pg_shop_off($shop_on)) {
+
+		return false;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_owed.php');
+
+	return !pg_shop_owed_writes($route['id'] ?? '');
+
+}
+
 // Why nobody holds a permission right now although a key was granted it: the
 // module it belongs to is switched off in Site Settings, so api_owner_scopes()
 // leaves it out for every owner. '' when the module is on or the permission
@@ -590,6 +656,12 @@ function api_owner_scopes($owner) {
 function api_scope_module_off($scope, $shop_on, $calendars_on) {
 
 	$group = explode(':', (string)$scope, 2)[0];
+
+	if (!$shop_on && ((string)$scope === 'customers:addresses')) {
+
+		return 'ecommerce';
+
+	}
 
 	if (!$shop_on && in_array($group, array('products', 'inventory', 'orders', 'store', 'offers', 'gift_cards', 'key_codes', 'commissions', 'storefront'), true)) {
 

@@ -11,7 +11,7 @@ module: stock_holds
 
 ## What do the functions answer?
 - `pg_stock_hold_units_free($stock, $holds, $order_id, $now)`, pure: stock less other orders' rows whose `expires_at` is after now, never below 0; the order's own rows are not counted. Order 0 counts every hold.
-- `pg_stock_hold_order_needs($lines, $stock)`, pure: product id => units in id order. A plain line holds its product; a bundle line (`components`) holds each component for quantity per bundle times the line's quantity, added to the same product bought alone (one pool, as `pg_bundle_cart_allowance()`). Untracked, back-order or unknown products are never held.
+- `pg_stock_hold_order_needs($lines, $stock)`, pure: product id => units in id order. A plain line holds its product; a bundle line (`components`) holds each component for quantity per bundle times the line's quantity, added to the same product bought alone (one pool, as `pg_bundle_cart_allowance()`). Untracked, back-order or unknown products are never held for stock; a limited pre-order's pieces are claimed in a row of location 0 (`preorder-limit.md`).
 - `pg_stock_hold_free_now($product_id, $location_id, $total, $order_id)`: the stock at the location (`pg_stock_quantity_at()`), else the total, less live holds; the read placing does under its lock.
 - `pg_stock_hold_order_lines($order_id)`: the order's active lines (`pg_order_item_active_sql()`) with bundle components and the stock flags.
 

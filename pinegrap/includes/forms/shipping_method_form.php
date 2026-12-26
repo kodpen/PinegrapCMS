@@ -20,9 +20,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_rename.php');
+
 // The largest amount in minor units the rate and subtotal columns hold
 // (INT UNSIGNED); the list's quick edit refuses above it too.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
 
 if (!defined('PG_SHIPPING_METHOD_AMOUNT_MAX')) {
     define('PG_SHIPPING_METHOD_AMOUNT_MAX', 4294967295);
@@ -155,13 +158,13 @@ function pg_shipping_method_form_row_values($row, $excluded_transit_dates)
         'label_service' => (string) ($row['label_service'] ?? ''),
         'stock_location_id' => (int) ($row['stock_location_id'] ?? 0),
         'realtime_rate' => (bool) $row['realtime_rate'],
-        'base_rate' => pg_format_input_amount($row['base_rate'] / 100),
+        'base_rate' => pg_money_box($row['base_rate'], pg_shop_currency_code()),
         'variable_base_rate' => ($row['variable_base_rate'] == 1),
-        'primary_weight_rate' => pg_format_input_amount($row['primary_weight_rate'] / 100),
+        'primary_weight_rate' => pg_money_box($row['primary_weight_rate'], pg_shop_currency_code()),
         'primary_weight_rate_first_item_excluded' => ($row['primary_weight_rate_first_item_excluded'] == 1),
-        'secondary_weight_rate' => pg_format_input_amount($row['secondary_weight_rate'] / 100),
+        'secondary_weight_rate' => pg_money_box($row['secondary_weight_rate'], pg_shop_currency_code()),
         'secondary_weight_rate_first_item_excluded' => ($row['secondary_weight_rate_first_item_excluded'] == 1),
-        'item_rate' => pg_format_input_amount($row['item_rate'] / 100),
+        'item_rate' => pg_money_box($row['item_rate'], pg_shop_currency_code()),
         'item_rate_first_item_excluded' => ($row['item_rate_first_item_excluded'] == 1),
         'street_address' => ($row['street_address'] == 1),
         'po_box' => ($row['po_box'] == 1),
@@ -185,8 +188,8 @@ function pg_shipping_method_form_row_values($row, $excluded_transit_dates)
         $values['base_rate_' . $number . '_subtotal'] = '';
 
         if ($row['base_rate_' . $number . '_subtotal'] > 0) {
-            $values['base_rate_' . $number] = pg_format_input_amount($row['base_rate_' . $number] / 100);
-            $values['base_rate_' . $number . '_subtotal'] = pg_format_input_amount($row['base_rate_' . $number . '_subtotal'] / 100);
+            $values['base_rate_' . $number] = pg_money_box($row['base_rate_' . $number], pg_shop_currency_code());
+            $values['base_rate_' . $number . '_subtotal'] = pg_money_box($row['base_rate_' . $number . '_subtotal'], pg_shop_currency_code());
         }
     }
 
@@ -298,6 +301,48 @@ function pg_shipping_method_zone_warning($zone_options)
         . '<span>' . h(pg_shipping_method_no_zone_text()) . '</span>'
         . ($site_has_zones ? '' : '<a href="add_zone.php">' . h(lang('Create a zone')) . '</a>')
         . '</div>';
+}
+
+/**
+ * The line under Display Name of a method orders already use. The live
+ * region is always drawn and its words are shown while the name differs
+ * from the stored one. Without scripts the form says so to the save, which
+ * leaves the same words on the list (pg_shipping_method_rename_unsaid()).
+ *
+ * @return string
+ */
+function pg_shipping_method_rename_note()
+{
+    return '<div id="name_note" class="form-text" role="status" aria-live="polite"><div id="name_note_text" hidden>'
+        . h(pg_shipping_method_rename_text())
+        . ' <a href="add_shipping_method.php">' . h(lang('Create Shipping Method')) . '</a></div></div>
+                                            <noscript><input type="hidden" name="rename_unsaid" value="1"></noscript>
+                                            <script>
+                                                // The line follows the field: shown while the name is not the stored one.
+                                                (function () {
+                                                    var name = document.getElementById(\'name\');
+                                                    var follow = function () {
+                                                        document.getElementById(\'name_note_text\').hidden = (name.value === name.defaultValue);
+                                                    };
+                                                    name.addEventListener(\'input\', follow);
+                                                    // A browser may put a typed name back when the page is opened again.
+                                                    window.addEventListener(\'pageshow\', follow);
+                                                })();
+                                            </script>';
+}
+
+/**
+ * Whether a save gave a method another name on a screen that could not say
+ * what that does (a browser without scripts).
+ *
+ * @param array  $post
+ * @param string $stored the name before the save
+ * @param string $saved  the name saved
+ * @return bool
+ */
+function pg_shipping_method_rename_unsaid($post, $stored, $saved)
+{
+    return (($post['rename_unsaid'] ?? '') === '1') && ((string) $stored !== (string) $saved);
 }
 
 /**
@@ -556,10 +601,18 @@ function pg_shipping_method_service_field($ready, $stored)
         $options .= '</optgroup>';
     }
 
+    // Where the rates of the carriers the picker names are for.
+    $carriers = array();
+
+    foreach (array_merge(array($choices['extra']), ...array_values($choices['groups'])) as $service) {
+        $carriers[(string) strstr($service, '_', true)] = true;
+    }
+
     return '<div class="col-12 md:col-6 my-3">
                                             <label for="service" class="form-label">' . lang('Service') . '</label>
                                             <select id="service" name="service" class="form-control">' . $options . '</select>
                                             <div class="form-text">' . lang('Service for Real-Time Rate & Delivery') . '</div>
+                                            ' . pg_carrier_rate_place_html(array_map('strval', array_keys($carriers)), 'mt-2 mb-0') . '
                                         </div>';
 }
 
@@ -720,14 +773,16 @@ function pg_shipping_method_form_amount_valid($value)
 /**
  * The message for an amount box that holds no amount of 0 or more, or one
  * above what its INT UNSIGNED column holds (MySQL clamped it without a
- * word): field => message, empty when the box is fine. A blank box is 0.
+ * word), or a new fraction in a currency without decimals: field =>
+ * message, empty when the box is fine. A blank box is 0.
  *
  * @param string $field The box's name
  * @param string $label The box's label (translated)
  * @param mixed  $value The posted value
+ * @param int|string|null $stored The amount kept now, in minor units
  * @return array
  */
-function pg_shipping_method_form_amount_error($field, $label, $value)
+function pg_shipping_method_form_amount_error($field, $label, $value, $stored = null)
 {
     if (!pg_shipping_method_form_amount_valid($value)) {
         return array($field => lang(array('string' => '{var:1} takes an amount, such as {var:2}.', 'vars' => array($label, pg_format_number(12.5, 2)))));
@@ -735,6 +790,12 @@ function pg_shipping_method_form_amount_error($field, $label, $value)
 
     if (pg_shipping_method_amount_cents($value) > PG_SHIPPING_METHOD_AMOUNT_MAX) {
         return array($field => lang(array('string' => '{var:1} is too large.', 'vars' => array($label))));
+    }
+
+    $refusal = pg_money_fraction_refusal($label, pg_shipping_method_amount_cents($value), pg_shop_currency_code(), $stored, $value);
+
+    if ($refusal !== '') {
+        return array($field => h($refusal));
     }
 
     return array();
@@ -771,10 +832,11 @@ function pg_shipping_method_form_days_valid($value, $max)
  * cut-off times are blank or a real time (a typed 25:99 was stored as
  * 00:00, no limit at all).
  *
- * @param array $post  The posted form
+ * @param array $post    The posted form
+ * @param array $stored  The method's row as it is, empty for a new one
  * @return array
  */
-function pg_shipping_method_form_errors($post)
+function pg_shipping_method_form_errors($post, $stored = array())
 {
     $errors = array();
 
@@ -802,7 +864,7 @@ function pg_shipping_method_form_errors($post)
         'secondary_weight_rate' => lang('Secondary Weight Rate'),
         'item_rate' => lang('Item Rate'),
     ) as $field => $label) {
-        $errors += pg_shipping_method_form_amount_error($field, $label, $post[$field] ?? '');
+        $errors += pg_shipping_method_form_amount_error($field, $label, $post[$field] ?? '', $stored[$field] ?? null);
     }
 
     // The bands are saved only while the switch is on (an unticked box is
@@ -811,8 +873,8 @@ function pg_shipping_method_form_errors($post)
         for ($number = 2; $number <= 4; $number++) {
             $band = lang(array('string' => 'Base Rate {var:1}', 'vars' => $number));
 
-            $errors += pg_shipping_method_form_amount_error('base_rate_' . $number, $band, $post['base_rate_' . $number] ?? '');
-            $errors += pg_shipping_method_form_amount_error('base_rate_' . $number . '_subtotal', lang(array('string' => '{var:1} subtotal', 'vars' => $band)), $post['base_rate_' . $number . '_subtotal'] ?? '');
+            $errors += pg_shipping_method_form_amount_error('base_rate_' . $number, $band, $post['base_rate_' . $number] ?? '', $stored['base_rate_' . $number] ?? null);
+            $errors += pg_shipping_method_form_amount_error('base_rate_' . $number . '_subtotal', lang(array('string' => '{var:1} subtotal', 'vars' => $band)), $post['base_rate_' . $number . '_subtotal'] ?? '', $stored['base_rate_' . $number . '_subtotal'] ?? null);
         }
     }
 
@@ -865,12 +927,13 @@ function pg_shipping_method_form_errors($post)
  * timestamp aside). A post that cannot be saved ends on the error screen
  * here, before the screen's query.
  *
- * @param array $post  The posted form
+ * @param array $post    The posted form
+ * @param array $stored  The method's row as it is, empty for a new one
  * @return array  Column name => string value
  */
-function pg_shipping_method_form_columns($post)
+function pg_shipping_method_form_columns($post, $stored = array())
 {
-    $errors = pg_shipping_method_form_errors($post);
+    $errors = pg_shipping_method_form_errors($post, $stored);
 
     if ($errors) {
         // Some messages end with their own period: one period per message.
@@ -975,9 +1038,11 @@ function pg_shipping_method_form_time_help($time_format)
  *                              values raw, switches as booleans, 'service'
  *                              null when the picker keeps its default
  * @param string $zone_options  pg_shipping_method_zone_options()
+ * @param string $calendar_line pg_settings_calendar_line(), under the
+ *                              excluded dates
  * @return string  HTML
  */
-function pg_shipping_method_form_cards($values, $zone_options)
+function pg_shipping_method_form_cards($values, $zone_options, $calendar_line = '')
 {
     $checked = function ($name) use ($values) {
         return !empty($values[$name]) ? ' checked="checked"' : '';
@@ -1032,12 +1097,12 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                             <label class="form-label" for="base_rate_' . $number . '">' . lang('or') . '</label>
                                                             <div class="d-flex flex-wrap gap-1">
                                                                 <div class="input-group w-auto flex-grow-1">
-                                                                    <input value="' . $value('base_rate_' . $number) . '" style="min-width: 90px;" type="text" name="base_rate_' . $number . '" id="base_rate_' . $number . '" class="form-control text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" />
+                                                                    <input value="' . $value('base_rate_' . $number) . '" style="min-width: 90px;" type="text" name="base_rate_' . $number . '" id="base_rate_' . $number . '" class="form-control text-end" maxlength="12" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" />
                                                                     <label class="input-group-text" for="base_rate_' . $number . '">' . BASE_CURRENCY_SYMBOL . '</label>
                                                                 </div>
                                                                 <div class="input-group w-auto flex-grow-1">
                                                                     <label class="input-group-text text-wrap" for="base_rate_' . $number . '_subtotal">' . lang('if recipient subtotal is at least') . '</label>
-                                                                    <input value="' . $value('base_rate_' . $number . '_subtotal') . '" style="min-width: 90px;" type="text" name="base_rate_' . $number . '_subtotal" id="base_rate_' . $number . '_subtotal" class="form-control text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" />
+                                                                    <input value="' . $value('base_rate_' . $number . '_subtotal') . '" style="min-width: 90px;" type="text" name="base_rate_' . $number . '_subtotal" id="base_rate_' . $number . '_subtotal" class="form-control text-end" maxlength="12" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" />
                                                                     <label class="input-group-text" for="base_rate_' . $number . '_subtotal">' . BASE_CURRENCY_SYMBOL . '</label>
                                                                 </div>
                                                             </div>
@@ -1059,7 +1124,7 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                 <label class="form-label" id="' . $rate . '_label" for="' . $rate . '">' . $label . '</label>
                                                 <label class="form-control form-adorn form-adorn-end">
                                                     <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                    <input value="' . $value($rate) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" aria-describedby="' . $rate . '_help" />
+                                                    <input value="' . $value($rate) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" aria-describedby="' . $rate . '_help" />
                                                 </label>
                                                 <div class="form-text" id="' . $rate . '_help">' . h($fee_help[$rate]) . '</div>
                                                 <div class="form-field mt-3">
@@ -1141,7 +1206,8 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                     <div class="row">
                                         <div class="col-12 my-3">
                                             <label for="name" class="form-label">' . lang('Display Name') . '</label>
-                                            <input value="' . $value('name') . '" type="text" name="name" placeholder="' . lang('Shipping Method Name') . '" id="name" maxlength="50" class="form-control" required />
+                                            <input value="' . $value('name') . '" type="text" name="name" placeholder="' . lang('Shipping Method Name') . '" id="name" maxlength="50" class="form-control" required' . (!empty($values['has_orders']) ? ' aria-describedby="name_note"' : '') . ' />
+                                            ' . (!empty($values['has_orders']) ? pg_shipping_method_rename_note() : '') . '
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="description" class="form-label">' . lang('Display Message') . '</label>
@@ -1154,7 +1220,7 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                     <label class="form-label" for="base_rate">' . lang('Base Rate') . '</label>
                                                     <label class="form-control form-adorn form-adorn-end">
                                                         <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                        <input value="' . $value('base_rate') . '" type="text" name="base_rate" id="base_rate" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" aria-describedby="base_rate_help" />
+                                                        <input value="' . $value('base_rate') . '" type="text" name="base_rate" id="base_rate" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_box_mask_html(pg_shop_currency_code()) . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_SHIPPING_METHOD_AMOUNT_MAX / 100) . '" aria-describedby="base_rate_help" />
                                                     </label>
                                                     <div class="form-text" id="base_rate_help">' . h($fee_help['base_rate']) . '</div>
                                                     <div class="form-field mt-3">
@@ -1321,7 +1387,7 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                             <label for="excluded_transit_dates" class="form-label">' . lang('Excluded Dates') . '</label>
                                             <input value="' . $value('excluded_transit_dates') . '" type="text" name="excluded_transit_dates" id="excluded_transit_dates" class="form-control tagin min-height-tagin" data-pg-chips maxlength="255"/>
                                             <input type="text" id="excluded_transit_date_pick" class="form-control mt-2" data-pg-date data-pg-add-to-chips="excluded_transit_dates" autocomplete="off" placeholder="' . h(lang('Add Date')) . '" aria-label="' . h(lang('Add Date')) . '"/>
-                                            <div class="form-text">' . lang('Excluded Dates for Shipping & Handling (e.g. Holidays). Split dates with enter key or \',\' key') . ' (' . get_date_format_help() . ')</div>
+                                            <div class="form-text">' . lang('Excluded Dates for Shipping & Handling (e.g. Holidays). Split dates with enter key or \',\' key') . ' (' . get_date_format_help() . ')</div>' . $calendar_line . '
                                         </div>
                                         <div class="col-12 md:col-4 my-3">
                                             <label for="end_of_day" class="form-label">' . lang('End of Day Time') . '</label>

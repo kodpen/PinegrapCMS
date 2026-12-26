@@ -43,6 +43,12 @@ function pg_panel_ws($request, $action)
         respond(ws_channel_agents_action($action, $request));
     }
 
+    // A model assistant's ability test, from Site Settings.
+    if (in_array($action, array('ws_model_test_start', 'ws_model_test_step', 'ws_model_test_stop'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_run.php');
+        respond(ws_model_test_action($action, $request));
+    }
+
     // A person's card on their name or picture (person_card.php).
     if (in_array($action, ws_person_card_actions(), true)) {
         respond(ws_person_card_action($action, $request));

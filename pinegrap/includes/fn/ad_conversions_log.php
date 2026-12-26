@@ -65,7 +65,7 @@ function pg_ad_conversion_log_event_label($event)
 {
     switch ((string) $event) {
         case 'purchase':
-            return lang('Purchase');
+            return (lang(array('string' => 'Purchase (by a customer)', 'if_known' => true)) ?? lang('Purchase'));
         case 'refund':
             return lang('Refund');
         case 'lead':
@@ -577,7 +577,7 @@ function pg_ad_conversion_log_card($service)
 
     return '
 		<section class="pg-card p-5 mb-6" id="connections-events" aria-labelledby="connections-page-events">
-			<h2 class="pg-title-section mb-1" id="connections-page-events">' . h(lang('Events')) . '</h2>
+			<h2 class="pg-title-section mb-1" id="connections-page-events">' . h((lang(array('string' => 'Events (technical)', 'if_known' => true)) ?? lang('Events'))) . '</h2>
 			<p class="pg-card-sub mb-4">' . h(lang('What was sent in the last week, and the last 50 events. No personal data is shown.')) . '</p>' . $body . '
 		</section>';
 }

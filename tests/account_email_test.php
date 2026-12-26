@@ -90,7 +90,7 @@ function test_account_email_values()
 	$links  = array('__login_url' => 'https://example.com/sign-in', '__my_account_url' => 'https://example.com/account');
 
 	$w = pg_account_email_values('welcome', $member, $links, 'https://example.com/set?k=abc', 'ACME');
-	pg_assert_same(array('is_welcome' => true, 'is_password_reset' => false), $w['flags'], 'welcome flags');
+	pg_assert_same(array('is_welcome' => true, 'is_password_reset' => false, 'can_confirm_address' => true), $w['flags'], 'welcome flags');
 	pg_assert_same('Jane Cooper', $w['tokens']['__user_name']);
 	pg_assert_same('Jane', $w['tokens']['__user_first_name']);
 	pg_assert_same('jane@example.com', $w['tokens']['__user_email']);
@@ -98,13 +98,16 @@ function test_account_email_values()
 	pg_assert_same('ACME', $w['tokens']['__site_name']);
 	pg_assert_same('https://example.com/account', $w['tokens']['__my_account_url']);
 	pg_assert_same('', $w['tokens']['__set_password_url'], 'no reset link in a welcome');
+	pg_assert_same('https://example.com/set?k=abc', $w['tokens']['__confirm_address_url'], 'a welcome confirms the address');
 
 	$r = pg_account_email_values('password_reset', $member, $links, 'https://example.com/set?k=abc', 'ACME');
-	pg_assert_same(array('is_welcome' => false, 'is_password_reset' => true), $r['flags'], 'reset flags');
+	pg_assert_same(array('is_welcome' => false, 'is_password_reset' => true, 'can_confirm_address' => false), $r['flags'], 'reset flags');
 	pg_assert_same('https://example.com/set?k=abc', $r['tokens']['__set_password_url']);
+	pg_assert_same('', $r['tokens']['__confirm_address_url'], 'only a welcome');
+	pg_assert_false(pg_account_email_values('welcome', $member, $links, '', 'ACME')['flags']['can_confirm_address'], 'a welcome without a link');
 
 	$p = pg_account_email_values('preview', $member, $links, '#', 'ACME');
-	pg_assert_same(array('is_welcome' => true, 'is_password_reset' => true), $p['flags'], 'preview shows both parts');
+	pg_assert_same(array('is_welcome' => true, 'is_password_reset' => true, 'can_confirm_address' => true), $p['flags'], 'preview shows both parts');
 
 	$only_user = pg_account_email_values('welcome', array('user_username' => 'jcooper'), array(), '', '');
 	pg_assert_same('jcooper', $only_user['tokens']['__user_name'], 'name falls back to the user name');
@@ -115,7 +118,7 @@ function test_account_email_values()
 
 	foreach (array('', 'email', null) as $kind) {
 		$x = pg_account_email_values($kind, $member, $links, 'https://example.com/set?k=abc', 'ACME');
-		pg_assert_same(array('is_welcome' => false, 'is_password_reset' => false), $x['flags'], 'no context: no flags');
+		pg_assert_same(array('is_welcome' => false, 'is_password_reset' => false, 'can_confirm_address' => false), $x['flags'], 'no context: no flags');
 		pg_assert_same(array(''), array_values(array_unique($x['tokens'])), 'no context: every token empty');
 	}
 }

@@ -507,7 +507,7 @@ function ws_assist_notes_ask_later($job)
         }
 
         if (function_exists('ignore_user_abort')) {
-            @ignore_user_abort(true);
+            pg_ignore_user_abort(true);
         }
 
         ws_assist_notes_ask($job_id);
@@ -599,11 +599,13 @@ function ws_assist_notes_rule_messages($rows, $language)
 function ws_assist_notes_record_sentence($kind, $values, $context)
 {
     if ($kind === 'note') {
-        return array('text' => lang('Working note written'), 'detail' => array('"' . (string) ($values['note'] ?? '') . '"'));
+        return array('text' => lang('Working note written'), 'detail' => ((string) ($values['note'] ?? '') !== '') ? array('"' . (string) $values['note'] . '"') : array());
     }
 
     if ($kind === 'rule_offered') {
-        return array('text' => lang('Rule offered'), 'detail' => array('"' . (string) ($values['rule'] ?? '') . '"', lang('waits for "Add to memory"')));
+        $rule = ((string) ($values['rule'] ?? '') !== '') ? array('"' . (string) $values['rule'] . '"') : array();
+
+        return array('text' => lang('Rule offered'), 'detail' => array_merge($rule, array(lang('waits for "Add to memory"'))));
     }
 
     $by = (int) ($values['by'] ?? 0);

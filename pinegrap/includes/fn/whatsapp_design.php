@@ -1161,12 +1161,16 @@ function pg_whatsapp_design_header_files($format)
 
     $rows = array();
 
-    foreach ((array) db_items(
+    $found = (array) db_items(
         "SELECT id, name, size FROM files
         WHERE " . pg_whatsapp_design_library_sql() . " AND (" . implode(' OR ', $endings) . ") AND (size <= '" . (int) $formats[$format]['max'] . "')
         ORDER BY timestamp DESC
-        LIMIT 200") as $row) {
-        if (!pg_file_withheld($row['name'])) {
+        LIMIT 200");
+    // Only what the person may open is sent to Meta (pg_file_open()).
+    $refused = pg_files_refused_ids(array_column($found, 'id'));
+
+    foreach ($found as $row) {
+        if (!in_array((int) $row['id'], $refused, true)) {
             $rows[] = array('id' => (int) $row['id'], 'name' => (string) $row['name'], 'size' => (int) $row['size']);
         }
     }

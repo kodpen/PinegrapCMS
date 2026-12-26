@@ -111,6 +111,21 @@ function test_order_cancel_parts_mail_rows()
 	pg_assert_true(strpos($markup, '<b>') === false, 'the money text is escaped');
 }
 
+// The page before the cancel and the e-mail after it take the sentence from
+// one place.
+function test_order_cancel_cards_text()
+{
+	$none = array('payment' => 9000, 'refunded' => 0, 'gift_card' => 0, 'store_credit' => 0, 'cards' => 0, 'closed' => 0, 'provider' => 0);
+	pg_assert_same('', pg_order_cancel_cards_text($none), 'payment money alone');
+
+	foreach (array('gift_card', 'store_credit') as $kind) {
+		$parts = array($kind => 3000, 'cards' => 3000) + $none;
+		$text = pg_order_cancel_cards_text($parts);
+		pg_assert_same(lang('What was paid by gift card or store credit is returned separately, by hand. Please contact us about it.'), $text, $kind);
+		pg_assert_contains(h($text), pg_order_cancel_parts_mail_html($parts, 'order_cancel_parts_money'), 'the e-mail says the same of ' . $kind);
+	}
+}
+
 // The box, the notices and the e-mail read the one function.
 function test_order_cancel_parts_readers()
 {
@@ -118,5 +133,5 @@ function test_order_cancel_parts_readers()
 	pg_assert_same(3, substr_count($screen, 'pg_order_cancel_parts_lines('), 'the box, the banner and the notice');
 	pg_assert_contains('pg_order_cancel_parts_lines(', pg_test_read_source(PG_FUNCTIONS_DIR . '/cancel_order.php'), 'the list\'s row Cancel');
 	pg_assert_contains('pg_order_cancel_parts_mail_html(', pg_test_function_source('_send_order_cancellation_email'), 'the e-mail');
-	pg_assert_same(1, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), ' _send_order_cancellation_email($order, $mail_reason, $refund_status_outcome)'), 'one call, in the cancellation every door goes through');
+	pg_assert_same(1, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), ' _send_order_cancellation_email($order, $mail_reason, $refund_status_outcome, $payment_by_hand)'), 'one call, in the cancellation every door goes through');
 }

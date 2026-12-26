@@ -52,6 +52,7 @@ function pg_settings_field_catalogue()
         'organization_state'     => $organization('organization_state', lang('Organization State'), 100),
         'organization_zip_code'  => $organization('organization_zip_code', lang('Organization Zip Code'), 10),
         'organization_country'   => $organization('organization_country', lang('Organization Country'), 100),
+        'organization_phone'     => array('store' => 'config_text') + $organization('organization_phone', lang('Organization Phone'), 100),
         'date_format' => array('pane' => 'general', 'card' => 'pgset-datetime', 'store' => 'config', 'key' => 'date_format', 'kind' => 'enum',
             'limit' => array('month_day', 'day_month'), 'label' => lang('Date Format')),
         'time_format' => array('pane' => 'general', 'card' => 'pgset-datetime', 'store' => 'config', 'key' => 'time_format', 'kind' => 'enum',
@@ -138,6 +139,11 @@ function pg_settings_field_value($name, $value)
         case 'title':
         case 'meta_description':
             return is_scalar($value) ? (string) $value : '';
+
+        case 'organization_phone':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+            return pg_organization_phone_clean($value);
 
         // An ENUM column; a value it does not list is stored as '' by the
         // non-strict session, so '' is what such a value is.
@@ -241,7 +247,7 @@ function pg_settings_fields_refusal(array $names, array $fields)
 
 /**
  * Writes fields of one card as its save does: the config columns in one
- * UPDATE that stamps who changed the row and when, a config_text switch with
+ * UPDATE that stamps who changed the row and when, a config_text row with
  * pg_config_text_save(); then the System Status tiles forgotten, as the
  * screen does after a save. The Site Log's line, the audit trail's line on
  * the config row and the stored pages made old are the caller's
@@ -263,7 +269,6 @@ function pg_settings_fields_write(array $values, $user_id)
 
     $sets = array();
     $texts = array();
-    $said = array('notices' => array(), 'warnings' => array());
 
     foreach ($values as $name => $value) {
         $value = pg_settings_field_value($name, ($fields[$name]['kind'] === 'bool') ? (empty($value) ? '' : '1') : $value);
@@ -275,28 +280,31 @@ function pg_settings_fields_write(array $values, $user_id)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+    $company_before = pg_company_identity();
+    $mail_senders_before = pg_mail_queue_senders();
+    $saved = true;
+
     if ($sets) {
         $sets[] = "last_modified_user_id = '" . (int) $user_id . "'";
         $sets[] = 'last_modified_timestamp = UNIX_TIMESTAMP()';
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
-        $company_before = pg_company_identity();
-        $mail_senders_before = pg_mail_queue_senders();
-
         if (db("UPDATE config SET " . implode(', ', $sets)) === false) {
             return array('ok' => false, 'error' => lang('The setting could not be saved.'), 'said' => array());
         }
-
-        // What the software stored with the old name and address follows, as
-        // after the General screen's save.
-        $said = pg_company_renamed($company_before);
-        pg_mail_queue_senders_follow($mail_senders_before);
     }
 
     foreach ($texts as $key => $value) {
-        if (!pg_config_text_save($key, $value)) {
-            return array('ok' => false, 'error' => lang('The setting could not be saved.'), 'said' => array());
-        }
+        $saved = pg_config_text_save($key, $value) && $saved;
+    }
+
+    // What the software stored with the old name and address follows, as
+    // after the General screen's save.
+    $said = pg_company_renamed($company_before);
+    pg_mail_queue_senders_follow($mail_senders_before);
+
+    if (!$saved) {
+        return array('ok' => false, 'error' => lang('The setting could not be saved.'), 'said' => array());
     }
 
     if (function_exists('pg_system_status_forget')) {

@@ -1,10 +1,10 @@
 <?php
 /**
- * PineGrap - Enterprise Website Platform
+ * Pinegrap - Enterprise Website Platform
  *
  * Originally developed as LiveSite by Camelback Web Architects.
- * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name PineGrap.
- * The final LiveSite update (2019) has been integrated into PineGrap.
+ * Since 2017, maintained and evolved by Erdal Güral (Kodpen) under the name Pinegrap.
+ * The final LiveSite update (2019) has been integrated into Pinegrap.
  * LiveSite remains available as a separate downloadable legacy version.
  *
  * @author      Camelback Web Architects
@@ -70,8 +70,9 @@ $shipping_methods = _pg_offer_shipping_methods();
 $offers = array();
 $counts = array('all' => 0, 'active' => 0, 'scheduled' => 0, 'expired' => 0, 'disabled' => 0, 'code' => 0, 'auto' => 0, 'incomplete' => 0);
 if ($rows) {
+    $states = _pg_offer_load_many($rows);
     foreach ($rows as $row) {
-        $offer = pg_offer_list_entry($row, $products, $shipping_methods);
+        $offer = pg_offer_list_entry($row, $products, $shipping_methods, $states[(int) $row['id']]);
         $status = $offer['status'];
         $offers[] = $offer;
         $counts['all']++;

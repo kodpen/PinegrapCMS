@@ -5,8 +5,8 @@ description: What a File Manager restore says about items that came back changed
 
 ## Where does a restored folder, page or file go?
 - `pg_explorer_restore_target()` (`includes/explorer/handle_recycle.php`): the folder it came from, else the root with reason `gone` (folder deleted or none recorded) or `binned` (the folder is the bin or anywhere below it). Pure over `pg_explorer_folder_map()`; the restore and the bin listing both use it, so the badge and the restore never disagree.
-- The root fallback and the `[1]` renaming are intended; only the silence was the bug.
-- An item whose folder exists but is hidden from the restorer (a direct message's folder it is not in, `pg_explorer_direct_folders_hidden()`) gets reason `hidden`: it stays in the bin with "{name} stays in the Recycle Bin: it came from a folder you cannot open." Before (#17400) it went to the root, open to every visitor.
+- The root fallback and the `[1]` renaming are intended.
+- An item whose folder exists but is hidden from the restorer (a direct message's folder it is not in, `pg_explorer_direct_folders_hidden()`) gets reason `hidden`: a file goes back there (`platform/binned-file-keeps-its-rule.md`), a folder or page stays in the bin with "{name} stays in the Recycle Bin: it came from a folder you cannot open."
 - A row inside a binned folder has no record of its own: Restore answers "{name} is inside a folder in the Recycle Bin. Restore that folder, or drag it out to a folder." (before: "0 item(s) were restored" as a success).
 - A manager's restore of a design file: "{name} is a design file: only a designer or an administrator can restore it." (it said such files "can only be deleted").
 
@@ -20,7 +20,7 @@ description: What a File Manager restore says about items that came back changed
 
 ## What does the bin badge name as the origin?
 - `pg_explorer_bin_entry($row, $days, $map, $now, $bin_id, $root_id, $hidden_ids)` (`handle_list.php`): the origin folder's name; when the restore will go to the root, "Root (its folder is gone)" or "Root (its folder Docs is in the recycle bin)", the binned folder unparked with `pg_recycle_parked_original()`. Rows other than folders, pages and files (styles, short links) name none.
-- An item from a hidden folder (reason `hidden`): "Stays in the Recycle Bin: it came from a folder you cannot open.", never the folder's name. Before (#17410) the badge said "Root (its folder is gone)" while Restore refused.
+- An item from a hidden folder (reason `hidden`): a file "A folder you cannot open", others "Stays in the Recycle Bin: it came from a folder you cannot open.", never the folder's name. Before (#17410) the badge said "Root (its folder is gone)" while Restore refused.
 - Before, it showed the raw `folder_name`: the parked `pgbin_<id>_Name` for a folder binned later and nothing for a gone folder.
 
 Tests: `tests/explorer_handle_recycle_test.php`, `tests/explorer_handle_list_test.php`.

@@ -325,10 +325,11 @@ function erp_api_orders_profit($params)
 
     // The figures are answered in the base currency, as `currency` says.
     if (is_array($profit)) {
-        $profit = erp_order_profit_in_base($profit + $order);
+        $unit = erp_home_unit();
+        $profit = erp_order_profit_whole(erp_order_profit_in_base($profit + $order), $unit);
 
         foreach ($costs as $index => $cost) {
-            $costs[$index]['amount'] = pg_order_base_amount((int) $cost['amount'], $order);
+            $costs[$index]['amount'] = pg_round_to_step(pg_order_base_amount((int) $cost['amount'], $order), $unit);
         }
     }
 

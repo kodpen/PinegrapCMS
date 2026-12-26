@@ -34,7 +34,7 @@ function ws_flow_mail_sender_normalize($config)
     $line = function ($key, $max) use ($config) {
         $value = $config[$key] ?? '';
 
-        return is_scalar($value) ? mb_substr(trim((string) preg_replace('/[\r\n\t]+/', ' ', (string) $value)), 0, $max) : '';
+        return is_scalar($value) ? mb_substr(pg_email_one_spelling(trim((string) preg_replace('/[\r\n\t]+/', ' ', (string) $value))), 0, $max) : '';
     };
 
     return array(
@@ -109,18 +109,39 @@ function ws_flow_mail_fields($start, $contact)
 }
 
 /**
+ * A campaign's names for start values that go by another key, so a text
+ * written for a campaign fills in a flow too: a shipment's event keeps
+ * tracking_numbers for its list and gives the numbers as one text beside
+ * it. Pure.
+ *
+ * @return array ^^field^^ => start value key
+ */
+function ws_flow_mail_field_aliases()
+{
+    return array('tracking_numbers' => 'tracking_numbers_text');
+}
+
+/**
  * The ^^fields^^ the run's start values fill: each scalar value under a name
- * of letters, digits and underscores; a list or a missing value is left
- * out. Pure.
+ * of letters, digits and underscores, then the campaign's names for them
+ * (ws_flow_mail_field_aliases()); a list or a missing value is left out.
+ * Pure.
  *
  * @param array $start the run's start values (WS_STEP_TRIGGER)
  * @return array replace_variables() fields
  */
 function ws_flow_mail_start_fields($start)
 {
+    $start = (array) $start;
     $fields = array();
 
-    foreach ((array) $start as $name => $value) {
+    foreach (ws_flow_mail_field_aliases() as $name => $key) {
+        if (isset($start[$key]) && !is_scalar($start[$name] ?? null)) {
+            $start[$name] = $start[$key];
+        }
+    }
+
+    foreach ($start as $name => $value) {
         if (is_string($name) && preg_match('/^[a-z0-9_]{1,64}$/i', $name) && (is_scalar($value))) {
             $fields[] = array('name' => $name, 'data' => is_bool($value) ? ($value ? '1' : '0') : (string) $value, 'type' => '');
         }
@@ -289,6 +310,7 @@ function ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, $
     $action['sender'] = ws_flow_mail_sender_normalize($config);
     $action['fields'] = ws_flow_mail_fields(is_array($values[WS_STEP_TRIGGER] ?? null) ? $values[WS_STEP_TRIGGER] : array(), $contact);
     $action['data'] = ((int) ($action['page_id'] ?? 0) > 0) ? ws_flow_mail_record($owner, $run) : array();
+    $action += array_intersect_key((array) $person, array('language' => true));
 
     return $action;
 }
@@ -794,7 +816,7 @@ function ws_flow_mail_group_do($owner, $action, $config, $values, $context = arr
 
     return array(
         'ok'   => true,
-        'text' => lang(array('string' => 'A campaign to {var:1} people was made: “{var:2}”.', 'vars' => array(count($picked['recipients']), (string) $campaign['subject']))),
+        'text' => ((count($picked['recipients']) === 1) ? lang(array('string' => 'A campaign to 1 person was made: “{var:1}”.', 'vars' => (string) $campaign['subject'])) : lang(array('string' => 'A campaign to {var:1} people was made: “{var:2}”.', 'vars' => array(count($picked['recipients']), (string) $campaign['subject'])))),
         'data' => array('sent' => count($picked['recipients'])),
     );
 }
@@ -901,7 +923,7 @@ function ws_flow_mail_group_try_said($picked)
     $count = count((array) ($picked['recipients'] ?? array()));
 
     return ($count > 0)
-        ? lang(array('string' => 'The run would make a campaign to {var:1} people.', 'vars' => $count))
+        ? (($count === 1) ? lang('The run would make a campaign to 1 person.') : lang(array('string' => 'The run would make a campaign to {var:1} people.', 'vars' => $count)))
         : lang('Nobody in the contact group may get this e-mail: the run would send none.');
 }
 

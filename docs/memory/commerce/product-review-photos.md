@@ -22,6 +22,7 @@ module: reviews
 - Classic list, review threads only (`$comments_read['review']`): a thumbnail above the file link.
 - Comment Moderation: a 50 px thumbnail beside the message in the list (`view_comments.php`), a larger one above the link on the edit screen (`edit_comment.php`), for any image attachment.
 - Comments widget (2c3b): row flag `comment_has_image` (`pg_comment_file_is_image()` on the file name, any thread; off in a recent list and in an e-mail without the site's address). The default layout (PHP tree, JS starter, so the server fallback too) draws a "Photo" node above the Attachment line: an `img-thumbnail` image, `src` bound to `__comment_file_url`, max 160 px by the Sizing props. Canvas: the card shows it, the rated sample (photo.jpg) has the flag on.
+- Design templates lay their own threads out: Store and Boutique draw the photo since 1.6.6 (#20587), the others show the file's name (#20603).
 
 ## How was the step checked?
 - Sandbox MariaDB (`tools/setup_sandbox.sh`), CLI upgrade `php install/index.php automated_upgrade` from `2026.4.10` twice (column dropped first, then kept with value 1): added, then left as it was.

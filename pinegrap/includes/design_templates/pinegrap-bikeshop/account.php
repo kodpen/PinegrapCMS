@@ -725,6 +725,11 @@ $account_widgets = array(
                 $mail_para(lang('Bike needs a repair or a service? Send a service request, so the workshop knows the job and the day you can drop it off.'), 'mb-0', 'margin:0'),
             ), lang('Next Step')),
             $mail_button(lang('Open My Account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
         )),
     ),
 

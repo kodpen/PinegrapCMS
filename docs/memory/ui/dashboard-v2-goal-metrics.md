@@ -5,7 +5,7 @@ description: What a My goals goal may count (twelve metrics, each behind a figur
 
 ## Which metrics may a goal count?
 - `pg_dashboard_v2_goal_metrics()` (`includes/dashboard/v2/personal.php`), the goal form's order: Visits, Form entries, Comments, New subscribers, New members, Files uploaded, Tasks done, Orders, New customers, Revenue, Average order value, Returns. Each behind a figure gate (`pg_dashboard_v2_figure_gate()`): visitors, forms, staff, staff, staff, files, workspace, shop, shop_summary, shop_summary, shop_summary, shop.
-- visits, forms, comments, subscribers, files, tasks_done and orders count as the sign-in chips (`pg_dashboard_v2_chip_count()`). `files` counts only the files the person's Files card shows (`pg_dashboard_v2_files_count_sql()`).
+- visits, forms, comments, subscribers, files, tasks_done and orders count as the sign-in chips (`pg_dashboard_v2_chip_count()`); forms are what visitors sent (`greeting-forms-from-visitors.md`). `files` counts only the files the person's Files card shows (`pg_dashboard_v2_files_count_sql()`).
 - The rest, and every narrowed goal, are counted by `pg_dashboard_v2_goal_sql()` (`cards/goals.php`, pure, the base-currency expression passed in), read by `pg_dashboard_v2_goal_value()`.
 
 ## How are New customers, Average order value, Returns and New members counted?

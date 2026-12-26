@@ -15,6 +15,14 @@ description: GET /workspace/assist-jobs/{id}, an assistant box's job read (state
 - `ws_assist_api_job_access()`: a reader of its run (`ws_flow_run_for()` + `ws_api_flow_run_reachable()`; edit access sees errors), else a reader of its card's channel (Claude's application only where Claude may be asked), else 404 "Job".
 - The job itself with its token (X-Pinegrap-Job): `ws_assist_api_scope()` lets `workspace.assist_jobs.get` through for its own id; any other job is a read of no kind, 403 `outside_permission`.
 
+## How are its records named?
+- By `ws_assist_api_items_as_read()` (`assist_names.php`, loaded by its callers), before the log and the questions are written: the title kept on the item only where the reader may open the record at that moment (`ws_refs_resolve()`; a comment with its page), else "A record"; a record that is gone reads the same.
+- Architect (2026-12-25): the job's token reads as the person the job runs for (`actor_id`), with their access at the moment of the answer; a person reads by their own. Any other application needs the record's scope and its owner's access; where one is missing, kind and number stand alone (`workspace-app-record-names.md`).
+- Architect (2026-12-25): the panel reads the title the same way at the moment it is drawn: the run view (`ws_assist_records_of_run()`), the work card (`ws_assist_cards_map()`), a trial (`ws_assist_trial_read()`) and "See the difference" (`ws_assist_lines_as_read()`). A new place that says a job's title asks it.
+- Architect (2026-12-26): a record's words on a work card are read with the reader's access, as its title is: the question, its choices, the answer and the note, for the person the job runs for and the managers too. The job's summary is given to a reader who opens every record. One function, `ws_assist_card_closed()`, for the card, the run view, a trial and the API.
+- Values the job leaves in its step's result: `workspace-flows-run-values.md`.
+- The records are read in sets, for all cards of a page and all passes of a run together: a job of 43 records asks as many queries as one of three (`tests/workspace_answers_record_names_test.php`).
+
 ## What else names the job?
 - A run read's step of kind `assist` carries `assist` (`WorkspaceFlowRunAssistJob`: job_id, status, outcome), null for other boxes or a box that started no job. Named `WorkspaceFlow…` so the flows-alone object list picks it.
 - `WorkspaceChange.job_id` (`ws_ai_changes.assist_job_id`, null for 0) and `GET /workspace/changes?job_id=` (an empty list without the jobs' tables); the reach rule of the list still holds.

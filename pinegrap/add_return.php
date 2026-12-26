@@ -25,6 +25,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
 
 if (pg_post_body_discarded()) {
     output_error(lang('The request was too large for this server and arrived empty.'), 413);
@@ -33,9 +34,7 @@ if (pg_post_body_discarded()) {
 $user = validate_user();
 validate_ecommerce_access($user);
 
-if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('orders');
 
 // Each of these is one value: one sent as an array counts as not given.
 pg_request_single_values(array('order_id', 'order_number', 'ship_to_id', 'reason', 'note', 'notify'));
@@ -66,17 +65,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $ship_to_id = is_scalar($_POST['ship_to_id'] ?? null) ? (int) $_POST['ship_to_id'] : 0;
     $back_url = $self_url . '?order_id=' . $order_id . '&ship_to_id=' . $ship_to_id;
 
-    // The boxes of the delivery's own lines, or a counter sale's (no
-    // delivery); before the tables exist there are none, and the model refuses.
-    $lines = pg_returns_ready() ? pg_return_order_lines($order_id, $ship_to_id) : array();
+    // The boxes of the delivery's own lines, or of those without one
+    // (ship_to_id 0); before the tables exist there are none, and the model refuses.
+    $lines = pg_returns_ready() ? pg_return_staff_lines($order_id, $ship_to_id) : array();
+
+    $quantities = pg_return_staff_quantities($lines, $_POST);
+    $quantity_errors = pg_return_staff_quantity_errors($lines, $quantities);
+
+    if ($quantity_errors) {
+        // The box is marked, the sentence stands at the top alone: under a box
+        // this narrow it would run to ten lines.
+        foreach ($quantity_errors as $field => $message) {
+            $liveform->mark_error($field, '');
+            $liveform->mark_error('_error_' . $field, h($message));
+        }
+
+        go($back_url);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
 
     $recorded = pg_return_staff_record(
         $order_id,
         $ship_to_id,
-        pg_return_staff_quantities($lines, $_POST),
+        $quantities,
         isset($_POST['reason']) ? (string) $_POST['reason'] : '',
         isset($_POST['note']) ? (string) $_POST['note'] : '',
-        array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id']));
+        array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id'], 'pieces' => pg_return_pieces_posted($lines, $_POST), 'exchange' => pg_return_exchange_posted($lines, $_POST), 'stock' => ($ship_to_id === 0) ? $_POST : array()));
 
     if (!$recorded['ok']) {
         $refusal = pg_return_staff_refusal($recorded['code'], $recorded['error']);
@@ -185,7 +200,7 @@ if ($order_id <= 0) {
 
     $order = db_item(
         "SELECT id, order_number, status, type, payment_method, order_date,
-            billing_first_name, billing_last_name, billing_company, billing_email_address, billing_phone_number
+            billing_first_name, billing_last_name, billing_company, billing_country, billing_email_address, billing_phone_number
         FROM orders
         WHERE id = '" . $order_id . "'");
 
@@ -203,7 +218,7 @@ if ($order_id <= 0) {
     }
 
     $today = date('Y-m-d');
-    $order_lines = pg_return_order_lines($order_id);
+    $order_lines = pg_return_staff_lines($order_id);
     $states = array();
 
     foreach ($order_lines as $line) {
@@ -214,22 +229,22 @@ if ($order_id <= 0) {
 
     $deliveries = pg_return_staff_deliveries($order_lines, $states, $today);
 
-    if (empty($deliveries)) {
-        // A closed return holds its goods until somebody says they went back
-        // to the customer (pg_return_can_give_back()): name the ones that may
-        // be what is in the way.
-        $kept = array();
+    // Lines without a delivery left out until the payment is recorded.
+    $unpaid = pg_return_undelivered_waiting($order_id)
+        && array_filter(pg_return_order_lines($order_id, 0, true), function ($line) { return ($line['ship_to_id'] === 0) && ($line['returnable'] > 0); });
 
-        foreach (pg_returns_of_order($order_id) as $row) {
-            if (((string) $row['status'] === 'closed') && pg_return_can_give_back($row)) {
-                $kept[] = '#' . (int) $row['id'];
-            }
+    if (empty($deliveries)) {
+        if ($unpaid) {
+            $leave('view_order', $order_url, pg_return_unpaid_text());
         }
+
+        // The closed returns that may be what is in the way.
+        $kept = pg_return_kept_hint(pg_returns_of_order($order_id));
 
         $leave('view_order', $order_url, (((string) $order['type'] === 'local')
                 ? lang('Nothing on this counter sale can be returned: every item is already in a return or is not goods handed over at the counter.')
-                : lang('Nothing on this order can be returned: every item is already in a return or was not sent to an address.'))
-            . ($kept ? ' ' . lang(array('string' => 'If the goods of a closed return went back to the customer, open that return and record it: {var:1}.', 'vars' => array(implode(', ', $kept)))) : ''));
+                : lang('Nothing on this order can be returned: every item is already in a return or is not something that can be given back.'))
+            . (($kept !== '') ? ' ' . $kept : ''));
     }
 
     // The delivery asked for when it is one of them, else the first.
@@ -239,9 +254,11 @@ if ($order_id <= 0) {
     $state = $delivery['state'];
     $timing = $delivery['timing'];
 
-    // A counter sale: the goods are here, so the return is recorded as
-    // received and no request is confirmed to the customer.
+    // A counter sale's goods are here, and a line without a delivery has
+    // nothing to send: the return is recorded as received and no request is
+    // confirmed to the customer.
     $counter = !empty($state['counter']);
+    $at_once = pg_return_received_at_once($state);
 
     $order_number = ((string) $order['order_number'] !== '') ? (string) $order['order_number'] : (string) $order_id;
     $customer = pg_return_customer_name($order);
@@ -251,24 +268,63 @@ if ($order_id <= 0) {
     }
 
     // The lines of the delivery, each with a box up to what is left on it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_exchange.php');
     $output_lines = '';
+    $exchange_rule = true;
 
-    foreach ($delivery['lines'] as $line) {
+    foreach (pg_return_exchange_lines($delivery['lines'], $order_id) as $line) {
         $id = (int) $line['id'];
         $left = (int) $line['returnable'];
 
         $output_box = ($left > 0)
             ? '<label for="qty_' . $id . '" class="visually-hidden">' . h(lang(array('string' => 'How many to return: {var:1}', 'vars' => array((string) $line['name'])))) . '</label>'
-                . $liveform->output_field(array('type' => 'number', 'name' => 'qty_' . $id, 'id' => 'qty_' . $id, 'value' => '0', 'min' => '0', 'max' => (string) $left, 'step' => '1', 'inputmode' => 'numeric', 'class' => 'form-control form-control-sm text-end', 'autocomplete' => 'off'))
+                . $liveform->output_field(array('type' => 'text', 'name' => 'qty_' . $id, 'id' => 'qty_' . $id, 'value' => '0', 'maxlength' => '20', 'inputmode' => 'numeric', 'class' => 'form-control form-control-sm text-end', 'autocomplete' => 'off'))
             : '<span class="fg-secondary">&mdash;</span>';
 
+        // On its own row, as wide as the table: the quantity cell is narrow.
+        $output_exchange = pg_return_exchange_form_html($line, pg_return_exchange_kept($line, $liveform), true, $exchange_rule);
+        $exchange_rule = $exchange_rule && ($output_exchange === '');
+
         $output_lines .= '
-                                <tr>
-                                    <td class="text-break" style="min-width:6.5rem">' . h((string) $line['name']) . ((($line['code'] !== '') && ($line['code'] !== $line['name'])) ? '<div class="small fg-secondary">' . h((string) $line['code']) . '</div>' : '') . '</td>
+                                <tr' . (($output_exchange !== '') ? ' style="border-color:transparent"' : '') . '>
+                                    <td class="text-break" style="min-width:6.5rem">' . h((string) $line['name']) . ((($line['code'] !== '') && ($line['code'] !== $line['name'])) ? '<div class="small fg-secondary">' . h((string) $line['code']) . '</div>' : '')
+                                        . pg_return_sent_html($line, 'small fg-secondary') . pg_return_pieces_form_html($line, pg_return_pieces_kept($line, $liveform), true) . '</td>
                                     <td class="text-end">' . (int) $line['quantity'] . '</td>
                                     <td class="text-end">' . (((int) $line['held'] > 0) ? (int) $line['held'] : '<span class="fg-secondary">0</span>') . '</td>
                                     <td style="width:8rem">' . $output_box . '</td>
-                                </tr>';
+                                </tr>' . (($output_exchange !== '') ? '
+                                <tr>
+                                    <td colspan="4">' . $output_exchange . '</td>
+                                </tr>' : '');
+    }
+
+    // Why less is left of a line than was ordered, where a closed return
+    // may be what holds it.
+    $kept = array_filter($delivery['lines'], function ($line) { return (int) $line['held'] > 0; })
+        ? pg_return_kept_hint(array_filter(pg_returns_of_order($order_id), function ($row) use ($ship_to_id) { return (int) $row['ship_to_id'] === $ship_to_id; }))
+        : '';
+
+    // Where goods received at once go: they are here already.
+    $output_stock = '';
+
+    if ($at_once) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock_form.php');
+
+        $stock_items = array();
+
+        foreach ($delivery['lines'] as $line) {
+            if ((int) $line['returnable'] > 0) {
+                $stock_items[] = array('order_item_id' => (int) $line['id'], 'quantity' => (int) $line['returnable'], 'name' => (string) $line['name']);
+            }
+        }
+
+        $output_stock = pg_return_stock_short_html(
+            pg_return_stock_lines(array('id' => 0, 'items' => $stock_items)),
+            pg_stock_has_locations() ? pg_stock_locations() : array(),
+            function ($field, $default) use ($liveform) {
+                return $liveform->field_in_session($field) ? (string) $liveform->get_field_value($field) : (string) $default;
+            });
     }
 
     // The customer's timing rule this delivery breaks: a customer could not
@@ -285,6 +341,9 @@ if ($order_id <= 0) {
     <div class="alert ' . ($unknown ? 'theme-info' : 'theme-warning') . '" role="status"><i class="bi ' . ($unknown ? 'bi-info-circle' : 'bi-exclamation-triangle') . ' me-3" aria-hidden="true"></i>'
         . h($breaches[$delivery['breach']]) . ' ' . h(lang('You can still record the request: staff are not held to the customer\'s timing rules.')) . '</div>' : '';
 
+    $output_unpaid = $unpaid ? '
+    <div class="alert theme-info" role="status"><i class="bi bi-info-circle me-3" aria-hidden="true"></i>' . h(pg_return_unpaid_text()) . '</div>' : '';
+
     $output_confirm = ($delivery['breach'] !== '')
         ? ' data-confirm-content="' . h(lang('The customer could not ask for this return from their account. Record it anyway?')) . '"'
         : '';
@@ -295,7 +354,7 @@ if ($order_id <= 0) {
     $mail_to = pg_order_mail_address($order_id);
     $can_mail = ($mail_to !== '') && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
 
-    $output_notify = $counter ? '' : ($can_mail ? '
+    $output_notify = $at_once ? '' : ($can_mail ? '
                         <div class="form-field">
                             ' . $liveform->output_field(array('type' => 'checkbox', 'name' => 'notify', 'id' => 'notify', 'value' => '1', 'class' => 'check')) . '
                             <label class="" for="notify">' . h(lang(array('string' => 'Send the customer the request-received e-mail ({var:1})', 'vars' => array($mail_to)))) . '</label>
@@ -326,19 +385,27 @@ if ($order_id <= 0) {
     }
 
     // When the return period ends, and whether a request recorded today
-    // comes within it. A counter sale has none: only its day is shown.
+    // comes within it. A counter sale has none (only its day is shown), nor has
+    // a line without a delivery.
     if ($counter) {
         $output_window = '
                         <div class="row">
                             <span class="col fg-secondary">' . h(lang('Handed over')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($state['ship_to']['delivery_date'])) . '</span>
                         </div>';
+    } elseif ($at_once) {
+        $output_window = '
+                        <p class="small fg-secondary mb-0">' . h(lang('There is nothing to send back. The return is recorded as received; the money is given back next.')) . '</p>';
     } elseif ($timing) {
         $output_window = '
                         <div class="row">
                             <span class="col fg-secondary">' . h($timing['estimated'] ? lang('Delivered (estimated)') : lang('Delivered')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($timing['delivered'])) . '</span>
-                        </div>
+                        </div>' . (($timing['legal_deadline'] !== '') ? '
+                        <div class="row">
+                            <span class="col fg-secondary">' . h(lang('Legal period ends')) . ':</span>
+                            <span class="col text-end">' . h(pg_return_day_text($timing['legal_deadline'])) . '</span>
+                        </div>' : '') . '
                         <div class="row">
                             <span class="col fg-secondary">' . h(lang('Return period ends')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($timing['deadline'])) . '</span>
@@ -362,7 +429,9 @@ if ($order_id <= 0) {
             'heading'             => lang('Record a Return Request'),
             'heading_description' => $counter
                 ? lang('For goods sold at the counter that the customer brought back. They are recorded as received; the money is given back next.')
-                : lang('For a return the customer asked for by phone, by e-mail or in the shop. It then follows the same steps as one asked for from their account.'),
+                : ($at_once
+                    ? lang('For what the order gave without sending it, such as event tickets. It is recorded as received; the money is given back next.')
+                    : lang('For a return the customer asked for by phone, by e-mail or in the shop. It then follows the same steps as one asked for from their account.')),
             'cancel'              => array('enable' => 'true', 'url' => 'view_order.php?id=' . $order_id),
             'breadcrumb'          => array(
                 array('label' => lang('All Orders'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php'),
@@ -374,7 +443,7 @@ if ($order_id <= 0) {
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
     ' . pg_screen_toolbar(array('search' => $output_switch)) . '
-    ' . $output_breach . '
+    ' . $output_breach . $output_unpaid . '
     <form method="post" action="add_return.php" autocomplete="off" submitshortcut="submit_create">
         ' . get_token_field() . '
         <input type="hidden" name="order_id" value="' . $order_id . '">
@@ -399,9 +468,11 @@ if ($order_id <= 0) {
                                 <tbody>' . $output_lines . '
                                 </tbody>
                             </table>
-                        </div>
+                        </div>' . (($kept !== '') ? '
+                        <div class="form-text">' . h($kept) . '</div>' : '') . '
                     </div>
                 </div>
+                ' . $output_stock . '
                 <div class="card mb-7">
                     <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
                         <span>' . h(lang('Reason for the return')) . '</span>

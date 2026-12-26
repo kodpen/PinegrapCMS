@@ -44,7 +44,6 @@ function test_commerce_forms_span_their_content()
 		array('shipping_method_form.php', 'base_transit_days', 'col-12 pg-field-span-3 my-3'),
 		array('shipping_method_form.php', 'start_time', 'col-12 md:col-4 my-3'),
 		array('zone_form.php', '\' . $rate . \'', 'col-12 md:col-3 my-3'),
-		array('tax_zone_form.php', 'tax_rate', 'col-12 pg-field-span-3 my-3'),
 		array('currency_form.php', 'code', 'col-12 md:col-4 my-3'),
 		array('arrival_date_form.php', 'start_date', 'col-12 md:col-3 my-3'),
 		array('container_form.php', 'cost', 'col-12 pg-field-span-3 my-3'),

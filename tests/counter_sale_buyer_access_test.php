@@ -73,8 +73,8 @@ foreach ($sales as $id => $sale) {
 function db_items($sql) { global $pdo; return $pdo->query(str_replace('<=>', 'IS', $sql))->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
-// This shop sells nothing on pre-order: its order lines have no such columns.
-function pg_schema_has($table, $column = '') { return !in_array($column, array('preorder', 'preorder_date', 'access_from'), true); }
+// This shop sells nothing on pre-order: its order lines have no such columns and no title.
+function pg_schema_has($table, $column = '') { return !in_array($column, array('preorder', 'preorder_date', 'access_from', 'product_title'), true); }
 function pg_page_type_live_row($type) { return array('page_id' => 1); }
 function get_page_type_url($type) { return '/my-order'; }
 function prepare_form_data_for_output($data) { return $data; }

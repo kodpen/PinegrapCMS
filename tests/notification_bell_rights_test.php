@@ -45,8 +45,8 @@ function test_notification_bell_workspace_row_asks_its_line()
 
 	$open = notification_bell_rights_function('includes/notifications.php', 'pg_notification_ws_line_open');
 
-	pg_assert_contains('ws_inbox_row_visible($viewer, $row)', $open, 'the inbox\'s own rule');
-	pg_assert_contains("AND user_id = '\" . \$user_id . \"'", $open, 'only the person\'s own line');
+	pg_assert_contains('ws_inbox_row_visible(ws_bell_viewer($user_id), $row)', $open, 'the inbox\'s own rule');
+	pg_assert_contains('ws_inbox_row($inbox_id, $user_id)', $open, 'only the person\'s own line');
 	pg_assert_contains('$open[$key] = true;', $open, 'a line that is gone keeps the row');
 
 	// No line to ask about: nothing is read and the row is not refused here.

@@ -188,6 +188,16 @@ function mp_sync_push($deadline, &$summary, $only = '') {
 
 	}
 
+	// While the shop is switched off nothing is offered: no listing, stock or
+	// price goes out. The rows wait and go out once it is on again.
+	if (pg_shop_off()) {
+
+		return;
+
+	}
+
+	mp_sync_close_spent($summary, $only);
+
 	while (microtime(true) < $deadline) {
 
 		// Which account has the most urgent work. Priority first, then age, so
@@ -294,13 +304,7 @@ function mp_sync_send_batch($account, &$summary, $falling = false) {
 	// rows stay 'waiting' (if this process dies the lease simply expires) and
 	// carry this pass's token, which tells mp_enqueue() that a change from now
 	// on is not in this batch and needs a row of its own.
-	$token = mp_sync_lease_token();
-
-	db("UPDATE marketplace_sync_queue
-		SET run_after = UNIX_TIMESTAMP() + 300, remote_task_id = '" . e($token) . "',
-			updated_timestamp = UNIX_TIMESTAMP()
-		WHERE id IN (" . implode(',', $due) . ")
-		  AND (status = 'waiting') AND (run_after <= UNIX_TIMESTAMP())");
+	$token = mp_sync_lease($due);
 
 	$rows = (array) db_items("SELECT marketplace_sync_queue.id, marketplace_sync_queue.product_id,
 			marketplace_sync_queue.attempts,
@@ -340,6 +344,7 @@ function mp_sync_send_batch($account, &$summary, $falling = false) {
 		if ($product === null) {
 
 			// The product was deleted between the change and this pass.
+			mp_sync_lease_back(array((int)$row['id']));
 			mp_sync_finish_row((int)$row['id'], 'failed', lang('The product no longer exists.'));
 
 			$summary['failed']++;
@@ -368,6 +373,9 @@ function mp_sync_send_batch($account, &$summary, $falling = false) {
 	}
 
 	if (!$payload) {
+
+		// Nothing goes out: a second row of a closed product waits on.
+		mp_sync_lease_back($ids);
 
 		return true;
 
@@ -407,6 +415,7 @@ function mp_sync_send_batch($account, &$summary, $falling = false) {
 
 		}
 
+		mp_sync_lease_back(array((int)$row['id']));
 		mp_sync_finish_row((int)$row['id'], 'failed', (string)$refused[$product_id]);
 
 		if (!$falling) {
@@ -439,6 +448,7 @@ function mp_sync_send_batch($account, &$summary, $falling = false) {
 
 		db("UPDATE marketplace_sync_queue
 			SET run_after = UNIX_TIMESTAMP() + " . (int)$delay . ", remote_task_id = '',
+				attempts = " . mp_sync_attempt_back_sql() . ",
 				updated_timestamp = UNIX_TIMESTAMP()
 			WHERE id IN (" . implode(',', $ids) . ") AND status = 'waiting'
 			  AND product_id IN (" . implode(',', $deferred) . ")");
@@ -562,6 +572,102 @@ function mp_sync_lease_token() {
 
 }
 
+// Leases due rows for this pass before anything is sent, and counts the
+// attempt with it: a process that ends during the call leaves the rows
+// counted, so the batch is sent mp_max_attempts() times and no more
+// (mp_sync_close_spent()). A row another pass leased since it was read is
+// left to it. Answers the pass's token, by which it knows its rows.
+function mp_sync_lease($ids) {
+
+	$token = mp_sync_lease_token();
+
+	db("UPDATE marketplace_sync_queue
+		SET run_after = UNIX_TIMESTAMP() + 300, remote_task_id = '" . e($token) . "',
+			attempts = attempts + 1, updated_timestamp = UNIX_TIMESTAMP()
+		WHERE id IN (" . implode(',', array_map('intval', $ids)) . ")
+		  AND (status = 'waiting') AND (run_after <= UNIX_TIMESTAMP())");
+
+	return $token;
+
+}
+
+// mp_sync_lease() for rows that go together or not at all: false when
+// another pass holds some of them, and those this one took are given back.
+function mp_sync_lease_all($ids) {
+
+	$token = mp_sync_lease($ids);
+
+	$leased = array_map('intval', (array) db_values("SELECT id FROM marketplace_sync_queue
+		WHERE (status = 'waiting') AND (remote_task_id = '" . e($token) . "')"));
+
+	if (count($leased) === count(array_unique(array_map('intval', $ids)))) {
+
+		return true;
+
+	}
+
+	mp_sync_lease_back($leased);
+
+	return false;
+
+}
+
+// Gives back the attempt a lease counted, for rows nothing was sent of or
+// that were refused: only rows that ran out of attempts are tried again by
+// mp_sync_revive(), and a refusal on the last one must not look like that.
+function mp_sync_lease_back($ids) {
+
+	if (!$ids) {
+
+		return;
+
+	}
+
+	db("UPDATE marketplace_sync_queue SET attempts = " . mp_sync_attempt_back_sql() . "
+		WHERE id IN (" . implode(',', array_map('intval', $ids)) . ") AND (status = 'waiting')");
+
+}
+
+function mp_sync_attempt_back_sql() {
+
+	return '(CASE WHEN attempts > 0 THEN attempts - 1 ELSE 0 END)';
+
+}
+
+// Closes, without sending them, the rows whose leases alone have used up the
+// attempts: the process ended during their last call. They are shown with the
+// other failed ones, where they can be tried again.
+function mp_sync_close_spent(&$summary, $only = '') {
+
+	$spent = "(status = 'waiting') AND (run_after <= UNIX_TIMESTAMP()) AND (attempts >= '" . (int)mp_max_attempts() . "')" . $only;
+
+	$groups = (array) db_items("SELECT account_id, operation, COUNT(*) AS spent_rows
+		FROM marketplace_sync_queue WHERE " . $spent . " GROUP BY account_id, operation");
+
+	if (!$groups) {
+
+		return;
+
+	}
+
+	$error = lang('The job ended before the answer of the marketplace was recorded.');
+
+	db("UPDATE marketplace_sync_queue
+		SET status = 'failed', remote_task_id = '',
+			last_error = (CASE WHEN last_error = '' THEN '" . e($error) . "' ELSE last_error END),
+			updated_timestamp = UNIX_TIMESTAMP()
+		WHERE " . $spent);
+
+	foreach ($groups as $group) {
+
+		$summary['failed'] += (int) $group['spent_rows'];
+
+		mp_log((int)$group['account_id'], (string)$group['operation'], false, $error, (int)$group['spent_rows']);
+
+	}
+
+}
+
 function mp_sync_is_lease($value) {
 
 	return strpos((string)$value, 'lease:') === 0;
@@ -595,7 +701,8 @@ function mp_sync_first_per_product($rows) {
 // Retryable means their side had a moment - a timeout, a 500, a rate limit -
 // and the rows go back to waiting with a longer delay. Anything else is a
 // refusal that will be refused again, so the rows are closed and the operator
-// is told once rather than every few minutes for a day.
+// is told once rather than every few minutes for a day. The lease has counted
+// the attempt; a refusal gives it back (mp_sync_lease_back()).
 function mp_sync_batch_failed($ids, $result, &$summary) {
 
 	if (!$ids) {
@@ -623,8 +730,7 @@ function mp_sync_batch_failed($ids, $result, &$summary) {
 		// The lease is let go with the rows: they wait to be read again, so
 		// a change from now on can be folded into them (mp_enqueue_absorbs()).
 		db("UPDATE marketplace_sync_queue
-			SET attempts = attempts + 1,
-				remote_task_id = '',
+			SET remote_task_id = '',
 				last_error = '" . $error . "',
 				run_after = UNIX_TIMESTAMP() + " . $delay . ",
 				updated_timestamp = UNIX_TIMESTAMP()
@@ -642,6 +748,8 @@ function mp_sync_batch_failed($ids, $result, &$summary) {
 		return;
 
 	}
+
+	mp_sync_lease_back($ids);
 
 	db("UPDATE marketplace_sync_queue
 		SET status = 'failed', last_error = '" . $error . "', updated_timestamp = UNIX_TIMESTAMP()
@@ -726,10 +834,13 @@ function mp_sync_send_listings($account, &$summary) {
 
 		}
 
-		// Leased before the call, the same as the stock batch.
-		db("UPDATE marketplace_sync_queue
-			SET run_after = UNIX_TIMESTAMP() + 300, updated_timestamp = UNIX_TIMESTAMP()
-			WHERE id IN (" . implode(',', $queue_ids) . ")");
+		// Leased before the call, the same as the stock batch. An article goes
+		// whole: one another pass is sending is left to it.
+		if (!mp_sync_lease_all($queue_ids)) {
+
+			continue;
+
+		}
 
 		$assembled = mp_listing_items($account, $group_id);
 
@@ -949,9 +1060,11 @@ function mp_sync_send_listing_updates($account, &$summary) {
 	}
 
 	// Leased before the call, the same as the stock batch.
-	db("UPDATE marketplace_sync_queue
-		SET run_after = UNIX_TIMESTAMP() + 300, updated_timestamp = UNIX_TIMESTAMP()
-		WHERE id IN (" . implode(',', $ids) . ")");
+	if (!mp_sync_lease_all($ids)) {
+
+		return;
+
+	}
 
 	$result = mp_call($account['provider'], 'update_listings', array($account, $items));
 
@@ -980,6 +1093,7 @@ function mp_sync_send_listing_updates($account, &$summary) {
 
 			foreach ($queue_ids as $queue_id) {
 
+				mp_sync_lease_back(array($queue_id));
 				mp_sync_finish_row($queue_id, 'failed', (string)$refused[(string)$content_id]);
 
 				$summary['failed']++;
@@ -2546,7 +2660,7 @@ function mp_sync_buybox_due_sql($account_id, $now, $limit) {
 		  AND (products.enabled = 1)
 		  AND (products.out_of_stock = 0)
 		  AND (products.inventory = 1)
-		  AND (products.inventory_quantity > 0)
+		  AND (" . pg_stock_web_sql('products', 'channel') . " > 0)
 		  AND (COALESCE(state.buybox_at, 0) <= '" . e((int)$now - mp_sync_buybox_interval()) . "')
 		ORDER BY COALESCE(state.buybox_at, 0) ASC, map.id ASC
 		LIMIT " . (int)$limit;

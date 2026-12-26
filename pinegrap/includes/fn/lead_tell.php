@@ -66,8 +66,9 @@ function pg_lead_event_payload(array $row, $threshold)
     $reasons = array();
 
     foreach ((array) ($row['reasons'] ?? array()) as $reason) {
-        if (isset($reason['kind']) && ((string) $reason['kind'] !== '')) {
-            $reasons[] = (string) $reason['kind'];
+        // Only a kind from the list of reasons goes out, whatever a row holds.
+        if (isset($reason['kind']) && is_string($reason['kind']) && (pg_lead_score_reason_text($reason['kind']) !== '')) {
+            $reasons[] = $reason['kind'];
         }
     }
 

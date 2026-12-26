@@ -1,22 +1,28 @@
 ---
 name: membership-by-member-number
-description: A membership is activated through the address on file (link, confirm_membership.php, membership_activations, staff's answer); a verified account links one by member number
+description: A membership is activated through the address on file (link, confirm_membership.php, membership_activations, staff's answer); a verified account links one by member number, and which end date it gets
 module: membership_link, membership_activation
 ---
 
 ## How does an account link a membership?
 - An account with a verified e-mail address links a membership to itself by member number when the membership's contact has the same address.
+- The refusal of a members' page (403, no membership on the account) links there. A page of the Membership Entrance type stays open to a signed-in account without a membership (`pg_membership_entrance_forwards()`); members and staff are sent on.
+
+## Which end date does the account's contact get?
+- Its own contact has no member ID: the linked membership's own end. An old Expiration Date still on it is no membership (`pg_order_membership_counted_end()`, `membership-one-year-hunt.md`). Before, the later of the two dates won, so the person stayed a member until the old one.
+- It has the same member ID: the later end. A linked membership without an end is lifetime, and so is an own one.
+- `pg_membership_link_end()` holds this for the entrance page, the Membership widget and staff's "Confirm the account". Dates already stored stay as they are.
 
 ## How is a membership activated?
 - A membership is activated, and a contact's address changed by it, only through the address on file.
 - `pg_member_activate()` checks the form and hands over to `pg_membership_activation_request()` (`includes/fn/membership_activation.php`); `pg_member_activate_write()` holds the writes.
-- A link of the e-mail opens `confirm_membership.php`: a visit shows a button, only its POST acts. The password is chosen there, so the entrance screens and the membership widget draw no password boxes; those of a site's own layout are taken out (`pg_membership_activation_form_html()`).
+- A link of the e-mail opens `confirm_membership.php`: a visit shows a button, only its POST acts. The password is chosen there, so the entrance screens and the membership widget draw no password boxes; those of a site's own layout are taken out (`pg_link_request_form_html()`).
 - The e-mail carries a second link, "This was not me", which ends the request and writes the bell line `membership_refused`.
 - An address a sign-in provider vouched for counts as confirmed when it is the one on file.
 
 ## What does the entrance screen answer?
 - One sentence for every request: "If the details match, we have sent an e-mail." The work is done after the answer went out (`pg_membership_activation_send()`).
-- Errors that do not depend on the membership (an empty field, an address or username in use) are shown before it.
+- Errors that do not depend on the membership (an empty field, an address or username in use) are shown before it; while accounts are not disclosed an address in use ends with the sentence (`core/sign-up-by-link.md`).
 - Requests count per member number and per visitor address, by the sign-in throttle's limits in buckets of their own (`mact…` in `waf_rate`); at most five e-mails a day go to one contact (`mactmail`).
 
 ## Where is a request kept?

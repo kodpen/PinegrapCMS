@@ -20,7 +20,7 @@ module: designer_ai_attach
 - Each pick is checked at once by `ai_attach_check` and becomes a chip: a picture with its small picture, a folder with "· {n} files".
 
 ## What decides what may be attached?
-- `pg_design_ai_attach_resolve()`, at the chip and again at Send: a file as the picker's resolve answers it now (state `ok`: not binned, in a folder the person may use, no form or comment upload); a folder by `pg_picker_folder_allowed()`, its files by the picker's list. Never `dkim.key` (`pg_file_withheld()`) nor a team chat attachment get_file.php keeps from them (`pg_chat_attachment_refused_ids()`).
+- `pg_design_ai_attach_resolve()`, at the chip and again at Send: a file as the picker's resolve answers it now (state `ok`: not binned, in a folder the person may use, no form or comment upload); a folder by `pg_picker_folder_allowed()`, its files by the picker's list. Never `dkim.key` (`pg_file_withheld()`) nor a file they may not open (`pg_files_refused_ids()`).
 - A refused one fails the request; the sentence fits its place: `studio-assistant-attachment-refused.md`.
 
 ## What does a request keep and tell?

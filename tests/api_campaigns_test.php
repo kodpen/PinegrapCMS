@@ -223,6 +223,8 @@ function test_api_campaigns_create_shares_the_screen_path()
 	pg_assert_contains("'status'              => 'paused'", $check, 'kept as a draft');
 	pg_assert_true(strpos($create, 'pg_email_campaign_text_check(') < strpos($create, 'api_dry_run_stop('), 'a rehearsal makes every check');
 	pg_assert_true(strpos($create, 'api_dry_run_stop(') < strpos($create, 'pg_email_campaign_text_create('), 'rehearsal stops before the pick');
+	pg_assert_true((strpos($create, 'pg_email_campaign_recipient_count(') !== false) && (strpos($create, 'pg_email_campaign_recipient_count(') < strpos($create, 'api_dry_run_stop(')), 'and says how many it would go to');
+	pg_assert_same(3, substr_count($create, 'api_fail_validation('), 'a rehearsal refuses a campaign that has nobody to go to, as the call does');
 	pg_assert_true(strpos($make, 'pg_email_campaign_pick_recipients(') < strpos($make, 'pg_email_campaign_insert('), 'picks, then writes');
 
 	$schedule = $source('api_campaigns_schedule');

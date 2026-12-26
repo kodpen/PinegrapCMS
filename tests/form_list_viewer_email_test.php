@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 // A blank or missing viewer address gives a condition that is always false.
 function test_form_list_viewer_email_blank_address()
 {
@@ -30,7 +32,7 @@ function test_form_list_viewer_email_stored_address()
 {
 	pg_assert_same(
 		"((watchers.email_address = 'a@example.com') AND (watchers.email_address != ''))",
-		pg_viewer_email_match_sql('watchers.email_address', 'a@example.com'),
+		pg_test_email_sql_plain(pg_viewer_email_match_sql('watchers.email_address', 'a@example.com')),
 		'stored address'
 	);
 	pg_assert_same(true, strpos(pg_viewer_email_match_sql('x', "o'neil@example.com"), "o\\'neil@example.com") !== false, 'quote escaped');

@@ -22,7 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * A choice as the storefront picker reads it: only the set's attributes, in
- * attribute id order. A set naming no attributes keeps the whole choice.
+ * attribute id order. A set naming no attributes keeps the whole choice. An
+ * attribute a product can have several options of is no choice and left out.
  *
  * @param array $options         attribute id => option id
  * @param array $set_attributes  The set's attribute ids (int)
@@ -32,7 +33,7 @@ function pg_variant_set_combination($options, $set_attributes)
 {
     $map = array();
 
-    foreach ((array) $options as $attribute_id => $option_id) {
+    foreach (pg_product_attribute_without_several($options) as $attribute_id => $option_id) {
         if (!$set_attributes || in_array((int) $attribute_id, $set_attributes, true)) {
             $map[(int) $attribute_id] = (int) $option_id;
         }
@@ -41,6 +42,18 @@ function pg_variant_set_combination($options, $set_attributes)
     ksort($map);
 
     return $map;
+}
+
+/**
+ * A set's attributes a shopper chooses by, in the order given: none that a
+ * product can have several options of.
+ *
+ * @param array $set_attributes attribute ids
+ * @return int[]
+ */
+function pg_variant_set_axes($set_attributes)
+{
+    return array_values(array_diff(array_map('intval', (array) $set_attributes), pg_product_attribute_several_ids()));
 }
 
 /**
@@ -67,11 +80,13 @@ function pg_variant_set_member_fit($attributes, $set_attributes, $siblings)
         $posted[(int) $attribute['attribute_id']] = (int) $attribute['option_id'];
     }
 
+    $posted = pg_product_attribute_without_several($posted);
+
     if (!$posted) {
         return array();
     }
 
-    $set_attributes = array_values(array_map('intval', (array) $set_attributes));
+    $set_attributes = pg_variant_set_axes($set_attributes);
 
     foreach ($set_attributes as $attribute_id) {
         if (!isset($posted[$attribute_id])) {
@@ -104,8 +119,9 @@ function pg_variant_set_member_fit($attributes, $set_attributes, $siblings)
 function pg_variant_set_member_check($product_id, $options, $shape)
 {
     $product_id = (int) $product_id;
-    $set_attributes = isset($shape['attributes']) ? array_map('intval', $shape['attributes']) : array();
+    $set_attributes = pg_variant_set_axes(isset($shape['attributes']) ? $shape['attributes'] : array());
     $siblings = isset($shape['members']) ? $shape['members'] : array();
+    $options = pg_product_attribute_without_several($options);
 
     unset($siblings[$product_id]);
 
@@ -115,7 +131,7 @@ function pg_variant_set_member_check($product_id, $options, $shape)
         }
 
         foreach ($siblings as $other) {
-            if ($other) {
+            if (pg_product_attribute_without_several($other)) {
                 return array('missing' => 0);
             }
         }
@@ -258,11 +274,11 @@ function pg_variant_set_sets_to_hold($sets_after, $groups_before, $options_befor
     $before = array();
     $after = array();
 
-    foreach ((array) $options_before as $attribute_id => $option_id) {
+    foreach (pg_product_attribute_without_several($options_before) as $attribute_id => $option_id) {
         $before[(int) $attribute_id] = (int) $option_id;
     }
 
-    foreach ((array) $options_after as $attribute_id => $option_id) {
+    foreach (pg_product_attribute_without_several($options_after) as $attribute_id => $option_id) {
         $after[(int) $attribute_id] = (int) $option_id;
     }
 
@@ -306,7 +322,8 @@ function pg_variant_set_group_ids($group_ids, $read = 'db_items')
 }
 
 /**
- * The stored options of products.
+ * The stored options of products, without those of an attribute a product
+ * can have several of.
  *
  * @param array    $product_ids
  * @param callable $read
@@ -321,7 +338,7 @@ function pg_variant_set_product_options($product_ids, $read = 'db_items')
         return $out;
     }
 
-    foreach (call_user_func($read, "SELECT product_id, attribute_id, option_id FROM products_attributes_xref WHERE product_id IN (" . implode(',', $ids) . ")") as $row) {
+    foreach (call_user_func($read, "SELECT product_id, attribute_id, option_id FROM products_attributes_xref WHERE product_id IN (" . implode(',', $ids) . ")" . pg_product_attribute_several_sql('attribute_id')) as $row) {
         $out[(int) $row['product_id']][(int) $row['attribute_id']] = (int) $row['option_id'];
     }
 
@@ -342,7 +359,7 @@ function pg_variant_set_shape($group_id, $read = 'db_items')
     $attributes = array();
     $members = array();
 
-    foreach (call_user_func($read, "SELECT DISTINCT attribute_id FROM product_groups_attributes_xref WHERE product_group_id = '" . $group_id . "' ORDER BY attribute_id") as $row) {
+    foreach (call_user_func($read, "SELECT DISTINCT attribute_id FROM product_groups_attributes_xref WHERE product_group_id = '" . $group_id . "'" . pg_product_attribute_several_sql('attribute_id') . " ORDER BY attribute_id") as $row) {
         $attributes[] = (int) $row['attribute_id'];
     }
 
@@ -350,7 +367,7 @@ function pg_variant_set_shape($group_id, $read = 'db_items')
         "SELECT products_attributes_xref.product_id, products_attributes_xref.attribute_id, products_attributes_xref.option_id
         FROM products_groups_xref
         INNER JOIN products_attributes_xref ON products_attributes_xref.product_id = products_groups_xref.product
-        WHERE products_groups_xref.product_group = '" . $group_id . "'");
+        WHERE products_groups_xref.product_group = '" . $group_id . "'" . pg_product_attribute_several_sql('products_attributes_xref.attribute_id'));
 
     foreach ($rows as $row) {
         $members[(int) $row['product_id']][(int) $row['attribute_id']] = (int) $row['option_id'];
@@ -461,7 +478,8 @@ function pg_variant_set_switch_checked($type_before, $type_after, $ids_before, $
  */
 function pg_variant_set_switch_problems($set_attributes, $members)
 {
-    $set_attributes = array_values(array_map('intval', (array) $set_attributes));
+    $set_attributes = pg_variant_set_axes($set_attributes);
+    $members = array_map('pg_product_attribute_without_several', $members);
     $varies = (bool) $set_attributes;
 
     foreach ($members as $options) {

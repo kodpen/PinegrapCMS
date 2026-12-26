@@ -613,7 +613,7 @@ function ws_polls_freeze($channel_id, $last_id, $by)
     $now = time();
     $questions = ws_agent_question_ready() && ws_poll_again_ready();
 
-    $rows = (array) db_items("SELECT id, message_id, " . ($questions ? 'agent_question' : '0 AS agent_question') . " FROM ws_polls
+    $rows = (array) db_items("SELECT id, message_id, anonymous, " . ($questions ? 'agent_question' : '0 AS agent_question') . " FROM ws_polls
         WHERE channel_id = '" . (int) $channel_id . "' AND closed_at = 0 AND message_id <= '" . (int) $last_id . "'"
         . (ws_poll_again_ready() ? ' AND withdrawn_at = 0' : ''));
 
@@ -634,6 +634,14 @@ function ws_polls_freeze($channel_id, $last_id, $by)
         }
 
         db("UPDATE ws_messages SET touched_at = '" . $now . "' WHERE id IN (" . implode(',', array_map('intval', array_column($part, 'message_id'))) . ")");
+
+        // An anonymous poll lets its voters go with the closing; the general
+        // job takes what a long list leaves (poll_anonymous.php).
+        foreach (array_slice(array_filter($part, function ($row) {
+            return ((int) $row['anonymous'] === 1) && ((int) $row['agent_question'] !== 1);
+        }), 0, 20) as $row) {
+            ws_poll_anonymise((int) $row['id']);
+        }
     }
 
     // Only the team is rung by a question; its ids keep the read on idx_user.
@@ -786,10 +794,10 @@ function ws_eras_js_strings()
         'era_list'           => lang('Versions of the conversation'),
         'era_current'        => lang('The current conversation'),
         'era_current_since'  => ws_js_template('Since {var:1}', 1),
-        'era_current_count'  => ws_js_template('{var:1} messages', 1),
+        'era_current_count'  => ws_js_template('{var:1} message{suffix:1}', 1),
         'era_open'           => lang('Read'),
         'era_rename'         => lang('Rename'),
-        'era_meta'           => ws_js_template('{var:1} – {var:2} · {var:3} messages · cleared by {var:4}', 4),
+        'era_meta'           => ws_js_template('{var:1} – {var:2} · {var:3} message{suffix:3} · cleared by {var:4}', 4),
         'era_bar'            => ws_js_template('You are reading {var:1} of this conversation ({var:2} – {var:3}). It is kept as it was: nothing in it can be changed.', 3),
         'era_back'           => lang('Back to the current conversation'),
         'era_readonly'       => lang('An earlier version of the conversation is read only.'),

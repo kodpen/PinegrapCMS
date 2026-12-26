@@ -232,11 +232,11 @@ function test_bikeshop_account_emails()
 	$w = _test_bikeshopa_load()['widgets'];
 	$welcome = $w['account_welcome_email']['tree'];
 	$reset = $w['password_reset_email']['tree'];
-	pg_assert_same(array('__my_account_url'), _test_bikeshopa_bindings($welcome, 'href'), 'the welcome links the account');
+	pg_assert_same(array('__my_account_url', '__confirm_address_url'), _test_bikeshopa_bindings($welcome, 'href'), 'the welcome links the account and confirms the address');
 	pg_assert_same(array('__set_password_url'), _test_bikeshopa_bindings($reset, 'href'), 'the reset links the new password');
 	foreach (array('welcome' => $welcome, 'reset' => $reset) as $name => $tree) {
 		pg_assert_true(in_array('__user_first_name', _test_bikeshopa_bindings($tree, 'text'), true), "$name greets the member");
-		pg_assert_same(array(), _test_bikeshopa_bindings($tree, 'eo_visible_if'), "$name: no flags");
+		pg_assert_same($name === 'welcome' ? array('can_confirm_address') : array(), _test_bikeshopa_bindings($tree, 'eo_visible_if'), "$name: only the confirm link has a flag");
 		preg_match_all('/"name":"style","value":"([^"]*)"/', json_encode($tree, JSON_UNESCAPED_SLASHES), $m);
 		pg_assert_true(count($m[1]) > 0, "$name: inline styles");
 		foreach ($m[1] as $style) pg_assert_same(0, preg_match('/var\(\s*--[\w-]+\s*\)/', $style), "$name: var() keeps a fallback in $style");

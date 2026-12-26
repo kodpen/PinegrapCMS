@@ -35,6 +35,7 @@ function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function e($text) { return addslashes($text); }
 function escape_like($text) { return addcslashes($text, '\\%_'); }
 function pg_coll_ready() { return true; }
+function pg_schema_has($table, $column = null) { return true; }
 function pg_site_datetime_sql($column) { return $column; }
 function pg_coll_field_kind($kind, $type) { return $kind; }
 function db_items($sql) {
@@ -45,6 +46,7 @@ function db_items($sql) {
 	return $rows;
 }
 require $pg_dir . '/includes/fn/forms.php';
+require $pg_dir . '/includes/fn/duration_field.php';
 require $pg_dir . '/includes/fn/widgets.php';
 $out = array();
 foreach (array('sign', 'cover', 'title') as $field) {

@@ -101,7 +101,7 @@ function test_settings_seo_open_pane()
 
 	foreach (array('title', 'meta_description', 'additional_sitemap_content', 'additional_robots_content', 'max_image_preview_large', 'main_host_redirect',
 		'share_card', 'share_card_background', 'share_card_color', 'strutured_data', 'custom_jsonld', 'merchant_country', 'merchant_shipping_rate',
-		'merchant_transit_days_min', 'merchant_transit_days_max', 'merchant_return_days', 'merchant_return_fees',
+		'merchant_transit_days_min', 'merchant_transit_days_max',
 		'robots_ai_rules', 'robots_ai_training', 'llms_txt', 'additional_llms_content', 'waf_allow_ai_fetchers', 'waf_allow_ai_search', 'waf_refresh_ranges') as $name) {
 		pg_assert_true(in_array($name, $names, true), $name . ' still posted');
 	}

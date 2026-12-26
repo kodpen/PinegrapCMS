@@ -155,16 +155,6 @@ function ws_canvas_chart_tone($channel, $palette)
 }
 
 /**
- * The chart operation as the edit route and edit_canvas describe it. Pure.
- *
- * @return string
- */
-function ws_canvas_chart_op_text()
-{
-    return 'chart (kind bar, stacked_bar, line, area, donut, sparkline or figure_tile; theme dark or light, light when left out; board card (the default), slide, square, portrait or story; title, subtitle and note; labels and values for one series, or series of up to five {name, values}, a value of 0 or more per label; highlight, the label (its text, or its place from 0) whose value is written, on a line or area beside or above its dot, the highest bar or the end of a line or area when left out; format en or tr for the numbers; a sparkline or a figure tile takes label, value and values, a tile also delta such as +12% and vs): the whole canvas drawn anew by the drawing guide (on a canvas of two scenes or more the open scene alone, fitted to the board it keeps and centred), every text a text layer and every mark its own layer. A chart of one series takes the channel\'s colour at a tone that reads on its board; send it again with changed data to redraw it.';
-}
-
-/**
  * The colour of a channel row for a one-series chart: its palette colour
  * (stored as its place, or given as #rrggbb), or '' when it has none.
  *

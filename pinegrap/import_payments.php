@@ -29,6 +29,8 @@ $title = lang('Import Payments');
 $limits = pg_order_payments_file_limits();
 $error = '';
 $table = null;
+// What the file was read as; the steps after the upload carry it on.
+$set = null;
 
 if (!pg_schema_has('orders', 'paid_at')) {
     output_error(lang('Payments cannot be recorded until the software update is finished.') . ' <a href="view_orders.php">' . lang('View Orders') . '</a>');
@@ -41,6 +43,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['table'])) {
         $table = pg_order_payments_file_unpack($_POST['table']);
         $error = ($table === null) ? lang('The file could not be read. Choose it again.') : '';
+        $read_as = is_string($_POST['read_as'] ?? null) ? (string) pg_csv_picked_set($_POST['read_as']) : '';
+        $set = ($read_as !== '') ? pg_csv_read_state($read_as, 'guess') : null;
     } else {
         $sheet = pg_sheet_import_workbook_answer('file', $error);
         $upload = $_FILES['file'] ?? null;
@@ -63,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($error === '') {
-            $read = pg_order_payments_file_read($upload['tmp_name'], (string) $upload['name'], $sheet);
+            $read = pg_order_payments_file_read($upload['tmp_name'], (string) $upload['name'], $sheet, pg_csv_set_posted(), $set);
             $error = $read['error'];
             $table = ($error === '') ? $read['table'] : null;
         }
@@ -123,6 +127,8 @@ if ($review !== null) {
     $body = '<form action="import_payments.php" method="post" class="disable_shortcut" id="order_payments_form">
         ' . get_token_field() . '
         <input type="hidden" name="table" value="' . h(pg_order_payments_file_pack($table)) . '">
+        ' . ((pg_csv_read_text($set) !== '') ? '<input type="hidden" name="read_as" value="' . h($set['encoding']) . '">
+        <p class="small mt-7 mb-0"><i class="bi bi-fonts me-1" aria-hidden="true"></i>' . h(pg_csv_read_text($set)) . '</p>' : '') . '
         <div class="row"><div class="col-12 order-1">' . $body . '</div>
         ' . pg_save_bar('<a class="pg-button pg-button-quiet" href="import_payments.php">' . h(lang('Choose another file')) . '</a>' . $button, array('group' => 'd-flex flex-wrap gap-3 justify-content-end')) . '
         </div>
@@ -136,6 +142,7 @@ if ($review !== null) {
             <label class="pg-field-label" for="file">' . h(lang('File')) . '</label>
             <input type="file" id="file" name="file" class="form-control" accept=".csv,.txt,.tsv,text/csv,text/plain,' . PG_SHEET_IMPORT_ACCEPT . '" required>
             ' . pg_sheet_import_hint() . pg_upload_limit_hint($limits['bytes']) . '
+            ' . pg_csv_set_field($_POST['encoding'] ?? '') . '
             <button type="submit" class="pg-button pg-button-fill mt-5"><i class="bi bi-upload" aria-hidden="true"></i>' . h(lang('Read the file')) . '</button>
         </section>
     </form>';

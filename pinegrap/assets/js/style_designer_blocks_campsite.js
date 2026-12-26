@@ -133,7 +133,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var list = function (title, icon, items, name) {
         return kit.div('mb-3', name, [
             kit.h('h4', title, 'small text-uppercase fw-semibold text-body-secondary mb-2'),
-            kit.tag('ul', 'list-unstyled small mb-0', _sdT('Items'), items.map(function (t, i) {
+            kit.tag('ul', 'list-unstyled small mb-0', _sdT('List'), items.map(function (t, i) {
                 return kit.tag('li', 'd-flex gap-2 mb-1', _sdT('Item {var}', i + 1), [
                     kit.icon(icon, 'text-primary flex-shrink-0'),
                     kit.h('span', t)
@@ -165,7 +165,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 kit.h('span', _sdT('Closest to nature')),
                 kit.h('span', _sdT('Most comfort'))
             ], [{ name: 'aria-hidden', value: 'true' }]),
-            kit.div('pg-campsite-scale d-none d-lg-block mb-5', _sdT('Scale'), [], [{ name: 'aria-hidden', value: 'true' }]),
+            kit.div('pg-campsite-scale d-none d-lg-block mb-5', _sdT('Scale (to compare on)', null, 'Scale'), [], [{ name: 'aria-hidden', value: 'true' }]),
             fx(kit.tag('ol', 'list-unstyled row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4 mb-0', _sdT('Kinds'), kinds().map(stop)),
                 { effect: 'slide-up', trigger: 'view', stagger: 120 })
         ]);
@@ -215,7 +215,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     eyebrow(_sdT('Your pitch')),
                     kit.h('h2', _sdT('What a pitch holds'), 'display-6 fw-bold mb-3'),
                     kit.p(_sdT('Our tent pitches are wide and flat, marked by hedges and young trees so every family has its own corner.'), 'text-body-secondary mb-4'),
-                    fx(kit.tag('ol', 'list-unstyled mb-4', _sdT('Legend'), [
+                    fx(kit.tag('ol', 'list-unstyled mb-4', _sdT('Legend (of signs)', null, 'Legend'), [
                         legend(1, _sdT('Car beside the tent'), _sdT('One car parks on the pitch; a second car parks at the gate.')),
                         legend(2, _sdT('Electric hook-up'), _sdT('A post at the pitch\'s edge; bring a long cable with a campsite plug.')),
                         legend(3, _sdT('The park road'), _sdT('Walking pace on the park roads.')),

@@ -162,7 +162,7 @@ function test_erp_waybill_places_use_the_note_place_line()
 		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
 	};
 
-	pg_assert_contains('$ship_to_line = erp_waybill_place_line(', $read('edit_erp_waybill.php'), 'the page');
+	pg_assert_contains('erp_waybill_ship_to_lines($waybill)', $read('edit_erp_waybill.php'), 'the page');
 	pg_assert_contains("\$ship_to['locality'] = erp_waybill_place_line(", $read('includes/erp/waybills.php'), 'the PDF, the recipient');
 	pg_assert_contains("\$account['locality'] = erp_waybill_place_line(", $read('includes/erp/waybills.php'), 'the PDF, the account');
 	pg_assert_contains("erp_waybill_country_label((string) \$waybill['ship_to_country'])", $read('includes/erp/drawer.php'), 'the drawer');

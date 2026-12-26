@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
+
 // A product row as pg_product_feed_products() reads it (values are strings,
 // as they come from the database).
 function product_feeds_test_row($overrides = array())
@@ -362,8 +364,10 @@ function test_product_feeds_sale_dates()
 
 	$reason = null;
 	$end = date('Y-m-d', strtotime('+5 days'));
-	$row = pg_product_feed_google_row(product_feeds_test_item(array(), array('sale_price' => 119900, 'sale_end' => $end)), $reason);
-	pg_assert_same(date('Y-m-d\TH:iO', strtotime('today')) . '/' . date('Y-m-d\TH:iO', strtotime($end . ' 23:59')), $row['sale_price_effective_date']);
+	list($today, $row) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($end, &$reason) {
+		return array(strtotime('today'), pg_product_feed_google_row(product_feeds_test_item(array(), array('sale_price' => 119900, 'sale_end' => $end)), $reason));
+	});
+	pg_assert_same(date('Y-m-d\TH:iO', $today) . '/' . date('Y-m-d\TH:iO', strtotime($end . ' 23:59')), $row['sale_price_effective_date']);
 	pg_assert_true(in_array('sale_price_effective_date', pg_product_feed_columns('google_xml'), true), 'a column of its own');
 	pg_assert_same(false, isset(pg_product_feed_google_row(product_feeds_test_item(array(), array('sale_price' => null, 'sale_end' => $end)), $reason)['sale_price_effective_date']), 'no sale price, no dates');
 }
@@ -631,6 +635,33 @@ function test_product_feeds_settings_options()
 	pg_assert_same('Atölye', $options['default_brand']);
 	pg_assert_same(array(3), $options['excluded_group_ids']);
 	pg_assert_false(isset($options['formats']));
+}
+
+// A seller box left empty is the organization's name and the site's address,
+// in the build as on the screen; what was typed wins.
+function test_product_feeds_seller_left_empty()
+{
+	$fallback = array('seller_name' => 'Örnek Ltd', 'seller_url' => 'https://site.example/');
+	$empty = pg_product_feed_settings_options(pg_product_feed_settings_parse(''), $fallback);
+
+	pg_assert_same('Örnek Ltd', $empty['seller_name'], 'the organization\'s name');
+	pg_assert_same('https://site.example/', $empty['seller_url'], 'the site\'s address');
+
+	$items = array(product_feeds_test_item());
+	$built = pg_product_feed_render('openai_jsonl', $items, $empty);
+	$row = json_decode(trim($built['body']), true);
+
+	pg_assert_true($built['ok'], 'the OpenAI feed is built');
+	pg_assert_same('Örnek Ltd', $row['seller_name'], 'and names the organization');
+	pg_assert_same('https://site.example/', $row['seller_url'], 'and the site');
+	pg_assert_contains('<title>Örnek Ltd</title>', pg_product_feed_render('google_xml', $items, $empty)['body'], 'the XML title too');
+
+	$typed = pg_product_feed_settings_options(pg_product_feed_settings_parse(json_encode(array('seller_name' => 'Kodpen', 'seller_url' => 'https://shop.example/'))), $fallback);
+	pg_assert_same('Kodpen', $typed['seller_name'], 'a typed name wins');
+	pg_assert_same('https://shop.example/', $typed['seller_url'], 'a typed website wins');
+
+	$none = pg_product_feed_settings_options(pg_product_feed_settings_parse(''), array('seller_name' => '', 'seller_url' => ''));
+	pg_assert_same('no_seller_name', pg_product_feed_render('openai_jsonl', $items, $none)['error'], 'neither has a name: refused');
 }
 
 // A token opens the format whose hash it matches, and nothing else.

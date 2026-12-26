@@ -403,12 +403,13 @@ $mail_tour = function () use ($mail_box, $mail_line, $span, $bind, $tour_when, $
         $mail_line(lang('Reply by'), array($span($contact_choices[0][1], '', lang('Reply by'), $bind('reply_by')))),
     ), lang('Tour Request'));
 };
-$mail_enquiry = function () use ($mail_box, $mail_line, $span, $bind, $sample_office, $sample_team, $sample_start, $sample_company, $contact_choices) {
+$mail_enquiry = function () use ($mail_box, $mail_line, $span, $bind, $sample_office, $sample_team, $sample_start, $sample_company, $contact_choices, $sample_work) {
     return $mail_box(array(
         $mail_line(lang('Office'), array($span($sample_office, '', lang('Office'), $bind('space')))),
         $mail_line(lang('Team Size'), array($span($sample_team, '', lang('Team Size'), $bind('team_size')))),
         $mail_line(lang('Move-in'), array($span($sample_start, '', lang('Move-in'), $bind('start')))),
         $mail_line(lang('Company'), array($span($sample_company, '', lang('Company'), $bind('company')))),
+        $mail_line(lang('Work'), array($span($sample_work, '', lang('Work'), $bind('work')))),
         $mail_line(lang('Reply by'), array($span($contact_choices[0][1], '', lang('Reply by'), $bind('reply_by')))),
     ), lang('Office Enquiry'));
 };
@@ -651,6 +652,8 @@ $request_widgets = array(
                 $detail(lang('Work'), '', lang('Work'), $bound($sample_work, 'work')),
                 $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
                 $detail(lang('Name'), '', lang('Name'), $member_name(), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_tour_notes,
@@ -710,6 +713,8 @@ $request_widgets = array(
                 $detail(lang('Work'), '', lang('Work'), $bound($sample_work, 'work')),
                 $detail(lang('Reply by'), '', lang('Reply by'), $bound($contact_choices[0][1], 'reply_by')),
                 $detail(lang('Name'), '', lang('Name'), $member_name(), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             $sample_enquiry_notes,

@@ -388,7 +388,7 @@ $public_pages[] = array(
                     $col(array(
                         $faq_group('ch-faq-giving', lang('Giving'), array(
                             array(lang('How do I give?'), lang('From the donate page: choose a campaign or where it is needed most, type the amount in the cart and pay at the checkout. You can also give by bank transfer.'), lang('donate, give, pay, card')),
-                            array(lang('Can I give every month?'), lang('Yes: choose the monthly gift on the donate page. The same card is charged once a month until you stop it in My Account.'), lang('monthly, regular, recurring, standing order, cancel')),
+                            array(lang('Can I give every month?'), lang('Yes: choose the monthly gift on the donate page. The same amount is given once a month until you stop it in My Account.'), lang('monthly, regular, recurring, standing order, cancel')),
                             array(lang('Will I get a receipt?'), lang('Yes: the receipt for your gift is sent by e-mail as soon as it arrives, and stays in your account.'), lang('receipt, tax, invoice')),
                             array(lang('Can I give to one campaign?'), lang('Yes. A gift to a campaign goes to that campaign; what is left when it is done goes where it is needed most.'), lang('campaign, restricted, earmark')),
                             array(lang('Can I give without an account?'), lang('Yes. An account only keeps your receipts and your volunteering in one place.'), lang('account, guest, sign in')),

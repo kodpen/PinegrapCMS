@@ -30,11 +30,22 @@ define('PG_INIT_LOADED', true);
 
 require_once(dirname(dirname(__DIR__)) . '/pinegrap/functions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
 $out = array();
 
 foreach ((array) json_decode((string) $argv[1], true) as $case) {
 	list($kind, $action, $record, $values) = $case;
+
+	// The rate and named taxes of a tax zone as the route reads them over what
+	// the zone has: record is [rate, taxes].
+	if ($kind === 'tax_zone_taxes') {
+		$out[] = ws_ai_setting_call(function () use ($record, $values) {
+			return api_store_tax_zone_taxes($values, $record[0], $record[1]);
+		});
+
+		continue;
+	}
 
 	$out[] = ($action === 'create')
 		? ws_ai_setting_prepare($kind, null, $values, 7)

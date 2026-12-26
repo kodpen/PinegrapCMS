@@ -107,11 +107,11 @@ function ws_ai_cm_kinds($ready = null)
             'fields'     => array(
                 'language' => array('text', 16, lang('Language'), 'language'),
                 'page_id'  => array('ids', 'page', lang('Page'), ''),
-                'group'    => array('enum', array('catalog', 'services', 'events', 'shipping', 'lists', 'forms', 'pictures', 'ui'), lang('Group'), ''),
+                'group'    => array('enum', array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms', 'pictures', 'ui'), lang('Group'), ''),
             ),
             'tier3'      => array('language', 'page_id', 'group'),
             'ask_always' => true,
-            'guide'      => 'Starts "Translate pending": reads the texts of a target language again and sends the ones without a translation to its engine. page_id for one page only, or group (catalog, services: bookable services, events: calendar events, shipping: shipping methods, lists: mailing lists, forms, pictures, ui: the cookie window), not both; neither for the whole site',
+            'guide'      => 'Starts "Translate pending": reads the texts of a target language again and sends the ones without a translation to its engine. page_id for one page only, or group (catalog, services: bookable services, events: calendar events, shipping: shipping methods, lists: mailing lists, mails: automatic e-mails about an order, forms, pictures, ui: the cookie window), not both; neither for the whole site',
         ),
     ) + $kinds;
 }

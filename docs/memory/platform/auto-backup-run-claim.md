@@ -4,8 +4,8 @@ description: auto_backup.php takes the auto_backup lock in cron_runs before it s
 ---
 
 ## How does the automatic backup keep to one run at a time?
-- A start the dispatcher did not claim for (crontab line, a manager's request to `auto_backup.php`) takes the job's lock with `pg_cron_claim('auto_backup')` (catalogue lock 14400 s) and frees it with `pg_cron_release()` from a shutdown function. A held lock ends the request quietly. A dispatched run (`PG_CRON_DISPATCH`) already holds the same lock.
-- Under the lock it reads `config.last_software_auto_backup` again with `db_value()`, not the `LAST_SOFTWARE_AUTO_BACKUP` constant `init.php` loaded, and starts only when that time is more than a day old (0: never ran).
+- A start the dispatcher did not claim for (crontab line, a manager's request to `auto_backup.php`) takes the job's lock with `pg_cron_claim('auto_backup')` (catalogue lock 1200 s, extended while it works: `auto-backup-resume.md`) and frees it with `pg_cron_release()` from a shutdown function. A held lock ends the request quietly. A dispatched run (`PG_CRON_DISPATCH`) already holds the same lock.
+- Under the lock it reads `config.last_software_auto_backup` again with `db_value()`, not the `LAST_SOFTWARE_AUTO_BACKUP` constant `init.php` loaded, and starts only when that time is more than a day old (0: never ran) or an unfinished one waits.
 - Before the 2026.4.8 upgrade (no `locked_until`) there is nothing to claim; the claim answers true.
 
 ## Why?

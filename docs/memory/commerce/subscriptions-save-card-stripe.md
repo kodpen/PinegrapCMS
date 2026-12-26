@@ -20,6 +20,7 @@ module: subscriptions
 ## When does the message complete the order?
 - `setup_intent.succeeded` → `saved`. A SetupIntent without `order_id` (the card update page's) or without a kept card is ignored.
 - `pg_payment_notify_saved_matches()` (`callback.php`): the same reference code, the `seti_…` id the order keeps, the order's currency, and `pg_payment_notify_order_free()`: kept total 0, its discount's offer still in the cart, no shipping added since. The completion refuses again if the total is above 0 or the items changed.
+- The card's digits are read from Stripe for the order and the row (`card-kept-by-order.md`).
 - Then `pg_order_complete_from_payment()` and the subscription rows, as for a payment. Only one of the return and the message completes it (`pg_order_complete()`); the other changes nothing.
 - The completed order has no transaction number and `paid_at` 0, as every order that totals 0 (`saved` in `$paid`).
 - Not for this order as it is now: log line and alert "Nothing was charged and the order was not completed". Another try's id or another shop's order: nothing.
@@ -28,6 +29,6 @@ module: subscriptions
 - Tick `setup_intent.succeeded` on its Stripe webhook (the settings' webhook help lists it). Without it only the visitor's return completes the order.
 
 ## Tested?
-- `tests/payment_stripe_save_card_test.php` with a stand-in for Stripe. No Stripe test-mode run and no database: the requests follow Stripe's documentation.
+- `tests/payment_stripe_save_card_test.php` with a stand-in for Stripe; the checkout and the message on a sandbox with one too. No Stripe test-mode run: the requests follow Stripe's documentation.
 
 Related: docs/memory/commerce/subscriptions-save-card.md, docs/memory/commerce/subscriptions-stripe.md, docs/memory/commerce/payment-callback.md

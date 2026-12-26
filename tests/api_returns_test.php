@@ -285,6 +285,50 @@ function test_api_returns_ship_keeps_the_approvals_carrier_when_none_is_sent()
 	pg_assert_false(array_key_exists('carrier', $checked['options']));
 }
 
+// Whether the buyer got the money of a refund by hand: passed on as said, left
+// to the write function when it is not, and nothing a driver refund reads.
+function test_api_returns_money_to_buyer()
+{
+	$context = array('plan' => array('driver' => 'iyzico', 'remaining' => 5000));
+	$options = function ($sent) use ($context) {
+		$checked = api_return_action_check(api_returns_test_row('received'), array('action' => 'refund', 'amount' => 100) + $sent, $context);
+		pg_assert_true($checked['ok'], $checked['message']);
+
+		return $checked['options'];
+	};
+
+	pg_assert_same(false, $options(array('method' => 'manual', 'money_to_buyer' => false))['money_to_buyer']);
+	pg_assert_same(true, $options(array('method' => 'manual', 'money_to_buyer' => true))['money_to_buyer']);
+	pg_assert_false(array_key_exists('money_to_buyer', $options(array('method' => 'manual'))));
+	pg_assert_false(array_key_exists('money_to_buyer', $options(array('method' => 'driver', 'money_to_buyer' => false))));
+
+	$checked = api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'money_to_buyer' => false), array());
+	pg_assert_same(array(false, 'money_to_buyer'), array($checked['ok'], $checked['field']));
+}
+
+// notify is optional on the actions that mail, and read by no other.
+function test_api_returns_notify_is_the_callers_choice()
+{
+	$context = array('suggested' => array('carrier' => 'yurtici', 'carrier_code' => 'Y-100'), 'codes' => array(),
+		'plan' => array('driver' => 'iyzico', 'remaining' => 5000));
+
+	foreach (array('approve' => 'requested', 'reject' => 'requested', 'without_goods' => 'requested', 'refund' => 'received') as $action => $status) {
+		$call = array('action' => $action) + (($action === 'refund') ? array('amount' => 100, 'method' => 'manual') : array('note' => 'x'));
+
+		$checked = api_return_action_check(api_returns_test_row($status), $call, $context);
+		pg_assert_true($checked['ok'], $action . ' ' . $checked['message']);
+		pg_assert_false(array_key_exists('notify', $checked['options']), $action . ': left out, it mails');
+
+		foreach (array(true, false) as $notify) {
+			$checked = api_return_action_check(api_returns_test_row($status), $call + array('notify' => $notify), $context);
+			pg_assert_same($notify, $checked['options']['notify'], $action);
+		}
+	}
+
+	$checked = api_return_action_check(api_returns_test_row('approved'), array('action' => 'ship', 'notify' => false), array());
+	pg_assert_same(array(false, 'notify'), array($checked['ok'], $checked['field']));
+}
+
 function test_api_returns_refund_checks()
 {
 	$plan = array('driver' => 'iyzico', 'remaining' => 5000);
@@ -380,8 +424,45 @@ function test_api_returns_write_functions_answer_a_code()
 		pg_assert_contains($code, $refund);
 	}
 
-	pg_assert_same(6, substr_count($move, ', $log_user);'), 'each log line of a move');
-	pg_assert_same(7, substr_count($refund, ', $log_user);'), 'each log line of a refund');
+	pg_assert_same(7, substr_count($move, ', $log_user);'), 'each log line of a move, its stock\'s among them');
+	pg_assert_same(4, substr_count($refund, ', $log_user);'), 'each log line of asking for a refund');
+	pg_assert_same(4, substr_count(api_returns_test_body('includes/fn/returns.php', 'pg_return_refund_book'), ', $log_user);'), 'and of booking it');
+}
+
+// The goods' stock: receive may carry it, stock needs it and a return whose
+// goods are here.
+function test_api_returns_goods_into_stock()
+{
+	$row = array('received_at' => '1792908000') + api_returns_test_row('received');
+	$read = api_return_goods_read(array(array('order_item_id' => 50, 'fit_quantity' => 2, 'fit_location_id' => 1, 'unfit_location_id' => 3, 'unfit_reason' => 'cracked')));
+
+	pg_assert_same(array(50 => array('fit_quantity' => 2, 'parts' => array(), 'location' => 1, 'unfit_location' => 3, 'reason' => 'cracked')), $read['said']);
+	$set = function ($part) {
+		return api_return_goods_read(array(array('order_item_id' => 51, 'parts' => array(array('product_id' => 72) + $part))));
+	};
+	pg_assert_same(array(72 => 1), $set(array('fit_quantity' => 2, 'kept_quantity' => 1))['said'][51]['kept']);
+	pg_assert_same(array(array(), array(72 => 0)), array_values(array_intersect_key($set(array('kept_quantity' => '0'))['said'][51], array('parts' => 1, 'kept' => 1))), 'a part without stock');
+	pg_assert_true(!isset($set(array('fit_quantity' => 2))['said'][51]['kept']), 'left out is not said');
+
+	foreach (array(array(), array('kept_quantity' => '1.000'), array('kept_quantity' => -1), array('kept_quantity' => array(1)), array('fit_quantity' => 1, 'kept_quantity' => 0.5)) as $part) {
+		pg_assert_same(false, $set($part)['ok']);
+	}
+
+	pg_assert_same(array(72 => 3), api_return_goods_read(array(array('order_item_id' => 51, 'parts' => array(array('product_id' => 72, 'fit_quantity' => 3)))))['said'][51]['parts']);
+
+	foreach (array(array(array('fit_quantity' => 1)), array(array('order_item_id' => 50), array('order_item_id' => 50)), array(array('order_item_id' => 50, 'fit_quantity' => 1.5)), array('x'), array(array('order_item_id' => 51, 'parts' => array(array('product_id' => 72))))) as $items) {
+		pg_assert_false(api_return_goods_read($items)['ok']);
+	}
+
+	$checked = api_return_action_check($row, array('action' => 'stock', 'items' => array(1)), array('goods' => $read));
+	pg_assert_same(array(true, 'stock', $read['said']), array($checked['ok'], $checked['to'], $checked['options']['stock']));
+	pg_assert_same('items', api_return_action_check($row, array('action' => 'stock'))['field'], 'nothing said');
+	pg_assert_same('return_not_movable', api_return_action_check(api_returns_test_row('approved'), array('action' => 'stock', 'items' => array(1)), array('goods' => $read))['code']);
+	pg_assert_same($read['said'], api_return_action_check(api_returns_test_row('approved'), array('action' => 'receive', 'items' => array(1)), array('goods' => $read))['options']['stock']);
+	pg_assert_false(isset(api_return_action_check(api_returns_test_row('approved'), array('action' => 'receive'))['options']['stock']), 'left out: as before');
+	pg_assert_same(422, api_return_action_check(api_returns_test_row('requested'), array('action' => 'approve', 'items' => array(1)))['http'], 'another action does not read it');
+	pg_assert_same(array(array('order_item_id' => 50, 'product_id' => 70, 'location_id' => null, 'quantity' => -1, 'fit' => true)),
+		api_return_stock_moves_present(array(array('item_id' => 50, 'product_id' => 70, 'location_id' => 0, 'delta' => -1, 'fit' => true), array('item_id' => 50, 'product_id' => 70, 'location_id' => 0, 'delta' => 0, 'fit' => true))));
 }
 
 function test_api_returns_write_refusals_map_to_codes()

@@ -225,6 +225,7 @@ if ($course !== null) {
     $course_folders = pg_course_folder_choices($course_folders, (int) $course['folder_id'], ($course_stored_folder === null) ? null : pg_row_own_name((string) $course_stored_folder, $course['folder_id']));
 }
 $course_pages = pg_course_folder_pages(array_keys($course_folders), array_merge(array_column($course_lessons, 'page_id'), array($course_values['classroom_page_id'])));
+$course_classroom_pages = pg_course_classroom_pages($course_pages, pg_course_mail_page_ids(), (int) $course_values['classroom_page_id']);
 // A quiz a lesson already asks stays on offer even when its form is no
 // longer a quiz or its page was deleted (the summary names it).
 $course_quiz_ids = array_column($course_lessons, 'quiz_page_id');
@@ -237,10 +238,10 @@ foreach ($course_folders as $folder_id => $folder_name) {
     $course_folder_options .= '<option value="' . $folder_id . '"' . (($folder_id === $course_folder_id) ? ' selected' : '') . '>' . h($folder_name) . '</option>';
 }
 
-$course_page_options = function ($chosen, $none) use ($course_pages, $course_folder_id) {
+$course_page_options = function ($chosen, $none, $pages = null) use ($course_pages, $course_folder_id) {
     $out = '<option value="0">' . h($none) . '</option>';
 
-    foreach ($course_pages as $page) {
+    foreach ((($pages === null) ? $course_pages : $pages) as $page) {
         $other = ($page['folder_id'] !== $course_folder_id) && ($page['page_id'] !== (int) $chosen);
         $out .= '<option value="' . $page['page_id'] . '" data-folder="' . $page['folder_id'] . '"'
             . (($page['page_id'] === (int) $chosen) ? ' selected' : '') . ($other ? ' hidden disabled' : '') . '>' . h($page['name']) . '</option>';
@@ -296,6 +297,12 @@ if ($course !== null) {
     } else {
         $course_status .= '<p class="mt-5 mb-0"><span class="pg-pill pg-tone-teal">' . h(lang('Working')) . '</span></p>';
     }
+
+    $course_hint = pg_course_no_product_hint((bool) pg_course_folders_with_product(array($course['folder_id'])), $course_problems);
+
+    if ($course_hint !== '') {
+        $course_status .= '<p class="mt-3 mb-0 pg-text-meta fg-secondary">' . h($course_hint) . '</p>';
+    }
 }
 
 echo $course_shell . '
@@ -324,7 +331,7 @@ echo $course_shell . '
                                     </div>
                                     <div class="col-12 md:col-6">
                                         <label class="pg-field-label" for="course_classroom">' . h(lang('Classroom page')) . '</label>
-                                        <select class="pg-input" id="course_classroom" name="classroom_page_id" aria-describedby="course_classroom_help" data-pg-course-page>' . $course_page_options($course_values['classroom_page_id'], lang('None')) . '</select>
+                                        <select class="pg-input" id="course_classroom" name="classroom_page_id" aria-describedby="course_classroom_help" data-pg-course-page>' . $course_page_options($course_values['classroom_page_id'], lang('None'), $course_classroom_pages) . '</select>
                                         <p class="pg-field-help pg-text-meta fg-secondary" id="course_classroom_help">' . h(lang('Where a member is sent, with a notice, when a lesson is not open yet.')) . '</p>
                                     </div>
                                     <div class="col-12 d-flex align-items-start gap-3">
@@ -343,7 +350,7 @@ echo $course_shell . '
                         <div class="card mb-7">
                             <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Lessons')) . '</h2>
                             <div class="card-body pt-0">
-                                <p class="pg-text-2 fg-secondary mt-0">' . h(lang('Pages of the folder in the order they are taken. A lesson opens the given number of days after enrolment (0: at once); with a quiz it is done only when the member scored at least the score needed.')) . '</p>
+                                <p class="pg-text-2 fg-secondary mt-0">' . h(lang('Pages of the folder in the order they are taken. A lesson opens the given number of days after enrolment (0: at once); with a quiz it is done only when the member scored at least the score needed.')) . ' ' . h(lang('A lesson page without the "Mark as done" block shows a standard button at its end; place the block to put the button elsewhere.')) . '</p>
                                 <div class="table-responsive">
                                     <table class="table align-middle mb-3 pg-course-lessons">
                                         <colgroup><col class="pg-course-col-number" /><col /><col class="pg-course-col-days" /><col class="pg-course-col-quiz" /><col class="pg-course-col-score" /><col class="pg-course-col-actions" /></colgroup>

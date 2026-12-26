@@ -64,7 +64,7 @@ if ($_POST) {
         // max_execution_time; a run cut off mid-send would leave a message
         // whose outcome is unknown.
         if (function_exists('set_time_limit')) {
-            @set_time_limit(90);
+            pg_time_limit(90);
         }
 
         $sends_totals = pg_messages_sends_run_totals(array(

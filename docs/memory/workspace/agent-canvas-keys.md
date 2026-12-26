@@ -4,7 +4,7 @@ description: An agent sets Animate keys on a canvas layer or group (GO10): key, 
 ---
 
 ## What do the operations do?
-- `key` (`layer` or `group`, `t` in ms; any of `x`, `y`, `scale`, `rot`, `opacity`, `ease`): the key at `t` set, or added from where the layer stands then (`ws_canvas_key_set()`, twin of `M.keySet()`). The first key away from 0 brings a key at rest at 0.
+- `key` (`layer` or `group`, `t` in ms; any of `x`, `y`, `scale`, `rot`, `opacity`, `ease`): the key at `t` set, or added from where the layer stands then (`ws_canvas_key_set()`, twin of `M.keySet()`). The first key away from 0 brings a key at rest at 0. A new key without `ease` is linear (`ui/image-editor-key-ease.md`).
 - `key_move` (`t`, `new_t`): the key moved, one already at `new_t` gives way (`M.keyMove()`). `key_remove` (`t`): that key goes (`M.keyDrop()`); without `t` every key goes, as the Path tab's "Remove all keyframes".
 - A time lands on 10 ms and a key within 5 ms of `t` is the one meant, as in the editor. The values, their limits and the eases: `ws_canvas_key_limits()`, `ws_canvas_key_eases()` in `includes/workspace/canvas_keys.php`.
 - Refused (422 on `operations`): `key` for a value out of range, a `t` outside 0 to `motion.duration`, both or neither of `layer` and `group`; `key_none` for no key at `t`; `key_group` for a group not on the open scene; `locked` for a locked layer or a group holding one; `still` for a redaction.

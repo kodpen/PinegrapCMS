@@ -18,6 +18,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/price_box.php');
+
 // The unit list and the line editor's conventions are the invoice form's.
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
 // The country select's options are the account card's.
@@ -395,7 +397,7 @@ function erp_waybill_form_cards($liveform, $options = array())
                         (erp_account_country('') === 'TR') ? array('inputmode' => 'numeric') : array())) . '
                 </div>
                 <div class="col-12 md:col-4 my-3">
-                    <label for="plate" class="form-label">' . lang('Plate') . '</label>
+                    <label for="plate" class="form-label">' . (lang(array('string' => 'Plate (of a vehicle)', 'if_known' => true)) ?? lang('Plate')) . '</label>
                     ' . $liveform->output_field(array(
                         'type' => 'text', 'id' => 'plate', 'name' => 'plate',
                         'class' => 'form-control', 'maxlength' => '20', 'autocomplete' => 'off')) . '
@@ -449,6 +451,7 @@ function erp_waybill_form_cards($liveform, $options = array())
 
     ' . ($with_aside ? erp_waybill_form_notes_card($liveform) : '') . '
     ' . ($wrap ? '</div>' : '') . '
+    ' . trim(erp_price_box_scripts()) . '
     <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/erp_invoice_editor.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/erp_invoice_editor.js') . '"></script>';
 }
 
@@ -457,7 +460,8 @@ function erp_waybill_form_cards($liveform, $options = array())
  *
  * @param array  $options  order, invoice: as erp_waybill_form_cards() takes them;
  *                         address, address_url: which of the order's several
- *                         addresses the note is for, and where to pick another
+ *                         addresses the note is for, and where to pick another;
+ *                         units: erp_waybill_units_state() of the address, or null
  * @param string $kind     alert: a row of the Delivery Note card; card: a
  *                         card of its own for a status column
  * @return string  HTML, empty for a note written by hand
@@ -476,6 +480,16 @@ function erp_waybill_form_source($options, $kind = 'alert')
         if ((string) ($options['address'] ?? '') !== '') {
             $text .= ' ' . h(lang(array('string' => 'This note is for the address of {var:1} only.', 'vars' => (string) $options['address'])))
                 . (((string) ($options['address_url'] ?? '') !== '') ? ' <a href="' . h($options['address_url']) . '">' . lang('Choose another address') . '</a>' : '');
+        }
+
+        // Goods that go in parts: why the lines hold fewer than was ordered.
+        $units = $options['units'] ?? null;
+
+        if (is_array($units) && $units['numbers']) {
+            $text .= ' ' . h(lang(array('string' => 'On delivery note {var:1}: {var:2} of {var:3}. This one takes from the rest.',
+                'vars' => array(implode(', ', $units['numbers']), erp_quantity_text($units['noted']), erp_quantity_text($units['total'])))));
+        } elseif (is_array($units) && ($units['offered'] < $units['left'])) {
+            $text .= ' ' . h(lang(array('string' => 'Recorded as sent: {var:1} of {var:2}. The note lists those.', 'vars' => array(erp_quantity_text($units['offered']), erp_quantity_text($units['left'])))));
         }
     } elseif ($invoice !== null) {
         $icon = 'bi-receipt';

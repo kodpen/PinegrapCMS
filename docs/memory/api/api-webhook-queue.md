@@ -11,7 +11,8 @@ description: Outgoing webhook queue (includes/api/outbound/webhooks.php): which 
 - `api_webhook_body()` writes the envelope (`event`, `created_at`, `data`) with `pg_json_encode_answer()`: bytes that are not UTF-8 become U+FFFD; a payload with INF or NAN gives null and nothing is queued. Symptom: plain `json_encode()` answered false on a broken byte and the row went out signed with an empty body. Test: `webhook_queue_test.php`.
 
 ## How does a row leave the queue?
-- Dispatcher (`api_webhook_dispatch()`, general job and `api_webhook_job.php`): picks a due row, claims it with `UPDATE … next_attempt_at = now + 120 WHERE id = … AND next_attempt_at = <the value it read>` and skips the row unless exactly one row changed, so two overlapping runs do not deliver one row twice.
+- Dispatcher (`api_webhook_dispatch()`, general job and `api_webhook_job.php`): picks a due row, claims it with `UPDATE … next_attempt_at = now + 120, attempts = attempts + 1` while both are as read (`platform/queue-attempt-counted-in-claim.md`) and skips the row unless exactly one row changed, so a row goes once.
+- The text is read after the claim (`core/privacy-waiting-events.md`).
 - Delivered: deleted, the subscription goes `active`, never out of `disabled` (`api-webhook-dispatch-run.md`).
 - Failed: the ladder of `api-webhook-events.md`; out of attempts or a non-retryable answer gives `next_attempt_at = 0` with `attempts > 0` (given up). `failing` from the sixth failure or giving up.
 - The activity log line for a given-up delivery (`api_webhook_given_up_note()`) names the address as scheme and host only (`pg_ops_alert_mask_url()`): the log is read by managers and by API apps with `site_log:read`, and Slack, Discord and Zapier carry the secret in the path. It used to log the full URL. Test: `webhook_queue_test.php`.
@@ -24,7 +25,7 @@ description: Outgoing webhook queue (includes/api/outbound/webhooks.php): which 
 
 ## How are they counted?
 - Held rows count as waiting: API `pending` (`next_attempt_at > 0 OR attempts = 0`) and the panel's waiting count; given up is `next_attempt_at = 0 AND attempts > 0`. Ops alert `webhook_stuck` counts both.
-- The Events tab error line comes from the newest row with `attempts > 0`, as the API's `last_error` does. A held row carries no error, so reading the newest row of all hid the 401/404 reason as soon as one event was held.
+- The Events tab error line comes from the newest row with `attempts > 0` and a `last_error`, as the API's does: a held row carries none, nor does a row on its first attempt right now.
 
 ## What are the `webhook_id = 0` rows?
 - Slack, Teams and Telegram messages (`platform/notification-channels.md`, #5076): no subscription, the target in a sealed entry, the body sent as built. `api_webhook_deliver()` passes them to `pg_notify_deliver()` before the subscription lookup. Subscription paths filter by `webhook_id` and never touch them; System Status' given-up count reads `webhook_id > 0`.

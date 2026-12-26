@@ -178,3 +178,9 @@ function test_erp_document_language_api_and_export()
 	pg_assert_contains('erp_account_language_known(', pg_test_function_source('erp_export_rows_csv_accounts'));
 	pg_assert_contains("\$data['language'] = (string) lang(array('info' => ''))", pg_test_function_source('erp_reconciliation_letter_data'));
 }
+
+// The line naming the quote is printed on the invoice.
+function test_erp_document_language_quote_reference()
+{
+	pg_assert_contains('erp_outsider_lang(erp_account_language($quote[\'account_id\']), ', pg_test_function_source('erp_quote_invoice_data'));
+}

@@ -20,8 +20,8 @@
  *   without expanding on the next tick. Never resolves entities or the
  *   network (LIBXML_NONET, no LIBXML_NOENT).
  * - CSV: pg_csv_open() and pg_csv_read_separator(); the cursor keeps the
- *   byte offset, the separator and the headings. A value that is not UTF-8
- *   is read as Windows-1254.
+ *   byte offset, the separator and the headings. A file that is not UTF-8
+ *   is made UTF-8 first (pg_supplier_feed_text_ready()).
  * - JSON: decoded whole on each call (PG_SUPPLIER_FEED_JSON_MAX_BYTES at
  *   most); record path of keys joined with "/", '' for a top-level list; the
  *   cursor is the index of the next record.
@@ -30,7 +30,8 @@
  * The price rule (pg_supplier_feed_price()) is pure: buy price net of VAT
  * × (1 + margin %) + fixed amount (in the feed's currency), times the rate to
  * the home currency, rounded (none, whole, ending in ,90 or ,99), never
- * under the floor: buy price × (1 + floor margin %) at the same rate.
+ * under the floor: buy price × (1 + floor margin %) at the same rate. In a
+ * shop whose currency has no smaller unit every price is a whole amount.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -307,6 +308,98 @@ function pg_supplier_feed_is_list($array)
 }
 
 /**
+ * The character set the Content-Type of a feed's answer names, for
+ * pg_supplier_feed_text_ready(). ISO-8859-1 and ASCII say nothing: they are
+ * what a server adds to every text file when nobody set one up. Pure.
+ *
+ * @param string $content_type text/csv; charset=windows-1254
+ * @return string a set of pg_office_csv_sets(), '' for none
+ */
+function pg_supplier_feed_answer_set($content_type)
+{
+    if (!preg_match('/;\s*charset\s*=\s*["\']?\s*([\w.:-]+)/i', (string) $content_type, $said)
+        || in_array(strtolower($said[1]), array('iso-8859-1', 'latin1'), true)) {
+        return '';
+    }
+
+    $set = strtolower(pg_text_set_by_name($said[1]));
+
+    return ($set === 'utf-8') ? '' : $set;
+}
+
+/**
+ * Turns a downloaded feed into UTF-8 where it is, once, before its first
+ * record is read, so each part of a pull reads the same letters. A CSV feed
+ * is read by a byte order mark, $pick, valid UTF-8, $charset, the guess from
+ * the site's language, in this order; $charset is left aside when the file
+ * cannot be in it. An XML or JSON feed that is not UTF-8 and names no set of
+ * its own is read in $charset, else left as it is.
+ *
+ * @param string     $file
+ * @param string     $format  'xml', 'csv' or 'json'
+ * @param string     $pick    the feed's own "Character set", '' for none
+ * @param string     $charset pg_supplier_feed_answer_set()
+ * @param array|null $read    what it was read as (pg_csv_read_state())
+ * @return string '' or the error of pg_csv_open(); the file is untouched then
+ */
+function pg_supplier_feed_text_ready($file, $format, $pick, $charset, &$read = null)
+{
+    $file = (string) $file;
+    $read = pg_csv_read_state();
+    $csv = ($format === 'csv');
+
+    if (!$csv && (($charset === '') || preg_match('/^\s*<\?xml\s[^>]*\bencoding\s*=/i', (string) @file_get_contents($file, false, null, 0, 1024)))) {
+        return '';
+    }
+
+    $handle = pg_csv_open($file, $error, $csv ? $pick : '', $read);
+
+    if (!$handle) {
+        return $csv ? $error : '';
+    }
+
+    if (($read['source'] === 'guess') && ($charset !== '')) {
+        if ($charset === $read['encoding']) {
+            $read['source'] = 'answer';
+        } elseif (($said = pg_csv_open($file, $refused, $charset, $answer)) && ($answer['source'] === 'pick')) {
+            fclose($handle);
+            $handle = $said;
+            $read = pg_csv_read_state($charset, 'answer');
+        }
+    }
+
+    if (($read['encoding'] === 'utf-8') || (!$csv && ($read['source'] !== 'answer'))) {
+        fclose($handle);
+
+        return '';
+    }
+
+    // Beside the file first: a full disk leaves the download whole.
+    $copy = $file . '.utf8';
+    $to = @fopen($copy, 'wb');
+    $written = ($to !== false);
+    $bytes = 0;
+
+    while ($written && !feof($handle)) {
+        $chunk = (string) fread($handle, 65536);
+        $bytes += strlen($chunk);
+        $written = pg_stream_write_all($to, $chunk);
+    }
+
+    fclose($handle);
+    $written = ($to !== false) && fclose($to) && $written;
+    clearstatcache(true, $copy);
+
+    if (!$written || (@filesize($copy) !== $bytes) || !@rename($copy, $file)) {
+        @unlink($copy);
+
+        return $read['error'] = 'write';
+    }
+
+    return '';
+}
+
+/**
  * Reads up to $limit records of a feed file from a cursor.
  *
  * @param string $file
@@ -484,32 +577,6 @@ function pg_supplier_feed_flat_put(&$out, $key, $value)
 }
 
 /**
- * A CSV value as UTF-8: one that is not valid UTF-8 is read as Windows-1254,
- * the Turkish Excel default.
- *
- * @param string $value
- * @return string
- */
-function pg_supplier_feed_utf8($value)
-{
-    $value = (string) $value;
-
-    if (($value === '') || preg_match('//u', $value)) {
-        return $value;
-    }
-
-    if (function_exists('mb_convert_encoding')) {
-        $converted = @mb_convert_encoding($value, 'UTF-8', 'Windows-1254');
-
-        if (is_string($converted)) {
-            return $converted;
-        }
-    }
-
-    return (string) preg_replace('/[\x80-\xFF]/', '?', $value);
-}
-
-/**
  * The CSV reader of pg_supplier_feed_read().
  *
  * @param string $file
@@ -519,7 +586,7 @@ function pg_supplier_feed_utf8($value)
  */
 function pg_supplier_feed_read_csv($file, $cursor, $limit)
 {
-    $handle = pg_csv_open((string) $file, $error);
+    $handle = pg_csv_open((string) $file, $error, '', $read);
 
     if (!$handle) {
         return array('records' => array(), 'cursor' => null, 'error' => $error);
@@ -535,7 +602,7 @@ function pg_supplier_feed_read_csv($file, $cursor, $limit)
         $headings = array();
 
         foreach ((is_array($row) ? $row : array()) as $i => $heading) {
-            $heading = trim(pg_supplier_feed_utf8((string) $heading));
+            $heading = trim((string) $heading);
             $heading = ($heading === '') ? 'Column ' . ($i + 1) : $heading;
             $base = $heading;
             $n = 2;
@@ -584,7 +651,7 @@ function pg_supplier_feed_read_csv($file, $cursor, $limit)
         $record = array();
 
         foreach ($headings as $i => $heading) {
-            $record[$heading] = isset($row[$i]) ? trim(pg_supplier_feed_utf8((string) $row[$i])) : '';
+            $record[$heading] = isset($row[$i]) ? trim((string) $row[$i]) : '';
         }
 
         $records[] = $record;
@@ -853,29 +920,155 @@ function pg_supplier_feed_propose_fields($records)
 }
 
 /**
- * An amount as written in a feed, in minor units: Turkish ("1.234,50") and
- * English ("1,234.56") separators, a currency sign or code around it. With
- * both "." and "," the last one is the decimal mark; with one kind used
- * more than once it is a thousands mark; used once and followed by exactly
- * three digits it is a thousands mark too, else the decimal mark. Rounded
- * with round(). Null for no number or a negative one.
+ * An amount as written in a feed, in minor units (pg_supplier_feed_figure()).
+ * Rounded with round(). Null for no number or a negative one.
  *
  * @param string $text
  * @param int    $decimals minor-unit places of the currency
+ * @param string $mark     pg_supplier_feed_price_mark() of the feed
  * @return int|null
  */
-function pg_supplier_feed_parse_amount($text, $decimals = 2)
+function pg_supplier_feed_parse_amount($text, $decimals = 2, $mark = '')
 {
-    $text = trim((string) $text);
+    $figure = pg_supplier_feed_figure($text, $mark);
 
-    if (!preg_match('/-?\d[\d.,\s\x{00A0}\']*/u', $text, $match)) {
-        return null;
+    return ($figure === null) ? null : (int) round((float) $figure * pow(10, max(0, (int) $decimals)));
+}
+
+/**
+ * The digits and marks of an amount written in a feed, without the currency
+ * sign or code and the blanks around them; '' for no number or a negative
+ * one. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function pg_supplier_feed_number_text($text)
+{
+    if (!preg_match('/-?\d[\d.,\s\x{00A0}\']*/u', trim((string) $text), $match)) {
+        return '';
     }
 
-    $number = (string) preg_replace('/[\s\x{00A0}\']/u', '', $match[0]);
-    $number = rtrim($number, '.,');
+    $number = rtrim((string) preg_replace('/[\s\x{00A0}\']/u', '', $match[0]), '.,');
 
-    if ($number === '' || $number[0] === '-') {
+    return (($number === '') || ($number[0] === '-')) ? '' : $number;
+}
+
+/**
+ * The mark that is the decimal one in the prices of a feed whose currency is
+ * counted in thousandths, where "1.250" is one and a quarter or a thousand
+ * and more. The way all its prices are written says it: a price such as 12.5
+ * shows the mark; with none, a mark every price has before three digits is it.
+ * '' keeps the reading of any other currency (1250): prices that contradict
+ * each other, a whole price beside "1.250", a repeated mark, and Iraqi
+ * dinars, whose prices are written in thousands.
+ *
+ * $seen gathers what the prices show, a step of a pull at a time
+ * (pg_supplier_feed_price_seen()).
+ *
+ * @param array  $seen
+ * @param string $currency
+ * @return string  '', '.' or ','
+ */
+function pg_supplier_feed_price_mark($seen, $currency)
+{
+    if (!pg_currency_thousandths($currency) || (pg_order_currency_code($currency) === 'IQD')) {
+        return '';
+    }
+
+    $has = function ($what) use ($seen) {
+        return !empty($seen[$what]);
+    };
+
+    foreach (array('.' => ',', ',' => '.') as $mark => $other) {
+        if ($has('groups' . $mark) || $has('decimal' . $other)) {
+            continue;
+        }
+
+        if ($has('decimal' . $mark) || ($has('three' . $mark) && !$has('three' . $other) && !$has('whole'))) {
+            return $mark;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * What one price of a feed shows of its marks, added to $seen: decimal<mark>
+ * (12.5, 0.250, 1,234.5), groups<mark> (1.250.000, 1,234.5), three<mark> (a
+ * lone mark before three digits, which says nothing by itself) and whole
+ * (950). A price of 0 is a placeholder and shows nothing. Pure.
+ *
+ * @param array  $seen
+ * @param string $text
+ * @return array
+ */
+function pg_supplier_feed_price_seen($seen, $text)
+{
+    $number = pg_supplier_feed_number_text($text);
+
+    if (trim($number, '0') === '') {
+        return $seen;
+    }
+
+    $at = max((int) strrpos($number, '.'), (int) strrpos($number, ','));
+
+    if ($at === 0) {
+        $seen['whole'] = 1;
+
+        return $seen;
+    }
+
+    $mark = $number[$at];
+    $other = ($mark === '.') ? ',' : '.';
+
+    if (strpos($number, $other) !== false) {
+        $seen['decimal' . $mark] = 1;
+        $seen['groups' . $other] = 1;
+    } elseif (substr_count($number, $mark) > 1) {
+        $seen['groups' . $mark] = 1;
+    } elseif (preg_match('/^[1-9]\d{0,2}.\d{3}$/D', $number)) {
+        $seen['three' . $mark] = 1;
+    } else {
+        $seen['decimal' . $mark] = 1;
+    }
+
+    return $seen;
+}
+
+/**
+ * Why a buy price of a feed cannot be kept: a third decimal in a currency
+ * counted in thousandths. '' for any other. Plain text.
+ *
+ * @param string $text
+ * @param string $currency the feed's
+ * @param string $mark     pg_supplier_feed_price_mark()
+ * @return string
+ */
+function pg_supplier_feed_price_refusal($text, $currency, $mark)
+{
+    $figure = pg_currency_thousandths($currency) ? pg_supplier_feed_figure($text, $mark) : null;
+
+    return ($figure === null) ? '' : pg_money_cell_refusal(lang('Buy price'), $figure, $currency);
+}
+
+/**
+ * An amount as written in a feed, as a dot-decimal text: Turkish ("1.234,50")
+ * and English ("1,234.56") separators, a currency sign or code around it. With
+ * both "." and "," the last one is the decimal mark; with one kind used
+ * more than once it is a thousands mark; used once and followed by exactly
+ * three digits it is a thousands mark too, unless it is $mark, else the
+ * decimal mark. Null for no number or a negative one. Pure.
+ *
+ * @param string $text
+ * @param string $mark the mark known to be the decimal one, '' for none
+ * @return string|null
+ */
+function pg_supplier_feed_figure($text, $mark = '')
+{
+    $number = pg_supplier_feed_number_text($text);
+
+    if ($number === '') {
         return null;
     }
 
@@ -885,14 +1078,14 @@ function pg_supplier_feed_parse_amount($text, $decimals = 2)
     if (($dot !== false) && ($comma !== false)) {
         $decimal = ($dot > $comma) ? '.' : ',';
     } elseif (($dot !== false) || ($comma !== false)) {
-        $mark = ($dot !== false) ? '.' : ',';
-        $after = strlen($number) - strrpos($number, $mark) - 1;
-        $leading = substr($number, 0, (int) strpos($number, $mark));
+        $lone = ($dot !== false) ? '.' : ',';
+        $after = strlen($number) - strrpos($number, $lone) - 1;
+        $leading = substr($number, 0, (int) strpos($number, $lone));
 
-        if ((substr_count($number, $mark) > 1) || (($after === 3) && ($leading !== '0'))) {
+        if ((substr_count($number, $lone) > 1) || (($after === 3) && ($leading !== '0') && ($lone !== $mark))) {
             $decimal = '';
         } else {
-            $decimal = $mark;
+            $decimal = $lone;
         }
     } else {
         $decimal = '';
@@ -905,11 +1098,7 @@ function pg_supplier_feed_parse_amount($text, $decimals = 2)
         $number = str_replace(',', '.', $number);
     }
 
-    if (!is_numeric($number)) {
-        return null;
-    }
-
-    return (int) round((float) $number * pow(10, max(0, (int) $decimals)));
+    return is_numeric($number) ? $number : null;
 }
 
 /**
@@ -1027,13 +1216,12 @@ function pg_supplier_feed_lower($text)
  *                             (minor units of the feed's currency), rounding
  *                             ('none', 'whole', '90', '99'), floor_margin (%)
  * @param float $rate          home currency per unit of the feed's currency, 1 for the same
- * @param int   $home_decimals minor-unit places of the home currency
- * @param int   $feed_decimals minor-unit places of the feed's currency
+ * @param int   $step          the home currency's smallest unit in hundredths (pg_shop_money_step())
  * @return int minor units of the home currency; 0 when there is no buy price
  */
-function pg_supplier_feed_price($buy, $rule, $rate, $home_decimals = 2, $feed_decimals = 2)
+function pg_supplier_feed_price($buy, $rule, $rate, $step = 1)
 {
-    $parts = pg_supplier_feed_price_parts($buy, $rule, $rate, $home_decimals, $feed_decimals);
+    $parts = pg_supplier_feed_price_parts($buy, $rule, $rate, $step);
 
     return $parts['price'];
 }
@@ -1042,14 +1230,17 @@ function pg_supplier_feed_price($buy, $rule, $rate, $home_decimals = 2, $feed_de
  * pg_supplier_feed_price() with whether the floor lifted the price: the
  * rounded price was under buy price plus the minimum margin.
  *
+ * With a $step above 1 (yen, won) the exact figure is rounded once to the
+ * nearest whole amount, up when the floor lifts it, and never to 0; the
+ * endings ,90 and ,99 are whole there too.
+ *
  * @param int   $buy
  * @param array $rule
  * @param float $rate
- * @param int   $home_decimals
- * @param int   $feed_decimals
+ * @param int   $step
  * @return array 'price' (minor units of the home currency), 'floor' (bool)
  */
-function pg_supplier_feed_price_parts($buy, $rule, $rate, $home_decimals = 2, $feed_decimals = 2)
+function pg_supplier_feed_price_parts($buy, $rule, $rate, $step = 1)
 {
     $buy = (int) $buy;
     $rate = (float) $rate;
@@ -1062,16 +1253,26 @@ function pg_supplier_feed_price_parts($buy, $rule, $rate, $home_decimals = 2, $f
     $fixed = isset($rule['fixed']) ? (float) $rule['fixed'] : 0.0;
     $floor_margin = isset($rule['floor_margin']) ? (float) $rule['floor_margin'] : 0.0;
     $rounding = isset($rule['rounding']) ? (string) $rule['rounding'] : 'none';
-    $scale = $rate * pow(10, (int) $home_decimals - (int) $feed_decimals);
+    $step = (int) $step;
 
-    $price = (int) round(($buy * (1 + $margin / 100) + $fixed) * $scale);
-    $floor = ($floor_margin > 0) ? (int) round($buy * (1 + $floor_margin / 100) * $scale) : 0;
+    $price = ($buy * (1 + $margin / 100) + $fixed) * $rate;
+    $floor = ($floor_margin > 0) ? $buy * (1 + $floor_margin / 100) * $rate : 0.0;
 
-    $price = pg_supplier_feed_round_price($price, $rounding, (int) $home_decimals, false);
+    if ($step > 1) {
+        // Four places drop a float's last digits, so 2,200 kept as
+        // 2,200.0000000001 is not lifted to 2,201.
+        $price = max($step, (int) (floor(round($price, 4) / $step + 0.5) * $step));
+        $floor = (int) (ceil(round($floor, 4) / $step) * $step);
+
+        return array('price' => max($price, $floor), 'floor' => ($price < $floor));
+    }
+
+    $floor = (int) round($floor);
+    $price = pg_supplier_feed_round_price((int) round($price), $rounding, false);
     $lifted = ($price < $floor);
 
     if ($lifted) {
-        $price = pg_supplier_feed_round_price($floor, $rounding, (int) $home_decimals, true);
+        $price = pg_supplier_feed_round_price($floor, $rounding, true);
     }
 
     return array('price' => max(0, $price), 'floor' => $lifted);
@@ -1095,26 +1296,20 @@ function pg_supplier_feed_price_held($last, $buy)
 }
 
 /**
- * Rounds a price in minor units: 'whole' to the nearest whole unit, '90' or
+ * Rounds a price in hundredths: 'whole' to the nearest whole unit, '90' or
  * '99' to the nearest price ending in ,90 or ,99 (a tie goes up, never 0 or
- * below). $up takes the first such price at or above instead. A currency
- * without two decimals rounds ,90 and ,99 as whole.
+ * below). $up takes the first such price at or above instead.
  *
  * @param int    $price
  * @param string $rounding
- * @param int    $decimals
  * @param bool   $up
  * @return int
  */
-function pg_supplier_feed_round_price($price, $rounding, $decimals, $up)
+function pg_supplier_feed_round_price($price, $rounding, $up)
 {
-    $unit = (int) pow(10, max(0, $decimals));
+    $unit = 100;
 
-    if (in_array($rounding, array('90', '99'), true) && ($decimals < 2)) {
-        $rounding = 'whole';
-    }
-
-    if (($rounding === 'whole') && ($unit > 1)) {
+    if ($rounding === 'whole') {
         $low = (int) (floor($price / $unit) * $unit);
 
         if ($low === $price) {
@@ -1125,7 +1320,7 @@ function pg_supplier_feed_round_price($price, $rounding, $decimals, $up)
     }
 
     if (in_array($rounding, array('90', '99'), true)) {
-        $ending = (int) $rounding * (int) pow(10, $decimals - 2);
+        $ending = (int) $rounding;
         $below = (int) (floor(($price - $ending) / $unit) * $unit) + $ending;
         $above = ($below === $price) ? $below : $below + $unit;
 
@@ -1141,17 +1336,21 @@ function pg_supplier_feed_round_price($price, $rounding, $decimals, $up)
 
 /**
  * A run's detail with failed lines and a brake's reason added, as JSON:
- * 'reason' (the brake's or the failure's, '' for none) and 'failed' (lines of
- * 'line' and 'reason', never more than $max: the first ones are kept). A
- * detail that is not JSON is read as a reason.
+ * 'reason' (the brake's or the failure's, '' for none), 'failed' (lines of
+ * 'line' and 'reason', never more than $max: the first ones are kept) and,
+ * only when there is something to say, 'still_sold' (where the products the
+ * run took off sale go on being sold). A detail that is not JSON is read as a
+ * reason.
  *
  * @param string      $detail the stored detail, '' for none
  * @param array       $lines  failed lines to add
  * @param int         $max
  * @param string|null $reason a reason to set, null to keep the stored one
+ * @param array       $still_sold pg_product_off_sale_facts_kept(), empty to
+ *                                keep the stored ones
  * @return string
  */
-function pg_supplier_feed_detail_add($detail, $lines, $max, $reason = null)
+function pg_supplier_feed_detail_add($detail, $lines, $max, $reason = null, $still_sold = array())
 {
     $data = json_decode((string) $detail, true);
 
@@ -1173,7 +1372,33 @@ function pg_supplier_feed_detail_add($detail, $lines, $max, $reason = null)
         $data['reason'] = (string) $reason;
     }
 
-    return (string) json_encode(array('reason' => (string) $data['reason'], 'failed' => array_values($data['failed'])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($still_sold === array()) {
+        $still_sold = (isset($data['still_sold']) && is_array($data['still_sold'])) ? $data['still_sold'] : array();
+    }
+
+    return (string) json_encode(array('reason' => (string) $data['reason'], 'failed' => array_values($data['failed'])) + ($still_sold ? array('still_sold' => $still_sold) : array()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+/**
+ * Where the products a run took off sale go on being sold, '' for nowhere:
+ * the one sentence of product_off_sale.php, in the reader's language. Pure
+ * but for the language.
+ *
+ * @param string|null $detail
+ * @param bool        $html  with the links
+ * @return string
+ */
+function pg_supplier_feed_detail_still_sold($detail, $html = true)
+{
+    $data = json_decode((string) $detail, true);
+
+    if (!is_array($data) || empty($data['still_sold']) || !is_array($data['still_sold'])) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    return pg_product_off_sale_sentence($data['still_sold'], $html);
 }
 
 /**

@@ -45,7 +45,7 @@ function test_dashboard_best_sellers_reads_the_order_alias()
 {
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_3.php');
 
-	pg_assert_contains("pg_order_base_sql(pg_order_line_charged_sql('(oi.price * oi.quantity)', $" . "since, 'oi', 'o'), 'o')", $src);
+	pg_assert_contains("pg_order_base_sql(pg_order_line_charged_sql(pg_line_amount_without_tax_sql('(oi.price * oi.quantity)', 'oi.tax_total', 'o'), $" . "since, 'oi', 'o'), 'o')", $src);
 }
 
 // A recurring line that starts after the order's day took no money with the

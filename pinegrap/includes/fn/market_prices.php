@@ -172,9 +172,8 @@ function pg_market_prices_changes(array $stored, array $asked)
 function pg_market_price_text($minor, $code)
 {
     $minor = (int) $minor;
-    $decimals = ((pg_currency_minor_step($code) === 100) && (($minor % 100) === 0)) ? 0 : 2;
 
-    return trim(sprintf('%.' . $decimals . 'F', $minor / 100) . ' ' . $code);
+    return trim(sprintf('%.' . pg_money_decimals($minor / 100, $code) . 'F', $minor / 100) . ' ' . $code);
 }
 
 /**
@@ -400,9 +399,12 @@ function pg_market_prices_count_products(array $product_ids)
  * anything else is refused (false). Pure but for the import's reader.
  *
  * @param string $value
+ * @param string $currency  the market's currency; '1,250' is 1.25 in one
+ *                          counted in thousandths where the site writes a
+ *                          decimal comma
  * @return int|null|false
  */
-function pg_market_price_cell($value)
+function pg_market_price_cell($value, $currency = '')
 {
     $value = trim((string) $value);
 
@@ -416,6 +418,10 @@ function pg_market_price_cell($value)
 
     $read = pg_products_import_price_read($value);
 
+    if (($read['cents'] !== null) && pg_currency_thousandths($currency) && !preg_match('/^\d+\.\d+$/', $value)) {
+        $read = pg_products_import_price_read(pg_amount_typed_figure($value));
+    }
+
     return ($read['cents'] === null) ? false : (int) $read['cents'];
 }
 
@@ -424,16 +430,19 @@ function pg_market_price_cell($value)
  * drew (market_price_drawn_<id>): market id => minor units or null, and
  * the names of the markets whose price is not an amount. A price that is
  * still the one the form opened with (market_price_was_<id>) is not in the
- * list. Pure but for the reader.
+ * list. A new price with a fraction in a market whose currency has no
+ * decimals, or with a third decimal other than 0 in any, is left out too, with
+ * its sentence in 'fractions'. Pure but for the reader.
  *
  * @param array $post
- * @param array $markets id => row with name (pg_market_list())
- * @return array  'prices', 'refused'
+ * @param array $markets id => row with name, currency_code (pg_market_list())
+ * @return array  'prices', 'refused', 'fractions'
  */
 function pg_market_prices_posted(array $post, array $markets)
 {
     $prices = array();
     $refused = array();
+    $fractions = array();
 
     foreach ($markets as $market_id => $market) {
         $market_id = (int) $market_id;
@@ -443,24 +452,42 @@ function pg_market_prices_posted(array $post, array $markets)
         }
 
         $cell = isset($post['market_price_' . $market_id]) && is_scalar($post['market_price_' . $market_id]) ? (string) $post['market_price_' . $market_id] : '';
-        $price = pg_market_price_cell($cell);
+        $currency = (string) ($market['currency_code'] ?? '');
+        // Typed, not a file's cell: the site's mark tells what 1.085 is.
+        $price = pg_market_price_cell(preg_match('/^\s*\d+\.\d+\s*$/D', $cell) ? pg_amount_typed_figure($cell) : $cell, $currency);
 
-        if ($price === false) {
+        if (($price === false) || pg_amount_typed_unreadable($cell)) {
             $refused[] = (string) $market['name'];
+            continue;
+        }
+
+        // Asked before the comparison below: 1.251 is not the 1.250 it opened
+        // with.
+        $fraction = pg_money_decimals_refusal((string) $market['name'], $cell, $currency);
+
+        if ($fraction !== '') {
+            $fractions[] = $fraction;
             continue;
         }
 
         // A price nobody changed on the form keeps what is stored now.
         $was = 'market_price_was_' . $market_id;
 
-        if (isset($post[$was]) && is_scalar($post[$was]) && (pg_market_price_cell($post[$was]) === $price)) {
+        if (isset($post[$was]) && is_scalar($post[$was]) && (pg_market_price_cell($post[$was], $currency) === $price)) {
+            continue;
+        }
+
+        $fraction = pg_money_fraction_refusal((string) $market['name'], (int) $price, $currency);
+
+        if ($fraction !== '') {
+            $fractions[] = $fraction;
             continue;
         }
 
         $prices[$market_id] = $price;
     }
 
-    return array('prices' => $prices, 'refused' => $refused);
+    return array('prices' => $prices, 'refused' => $refused, 'fractions' => $fractions);
 }
 
 /**
@@ -534,7 +561,7 @@ function pg_market_prices_card_html(array $markets, array $prices, array $symbol
         $market_id = (int) $market_id;
         $code = strtoupper(trim((string) $market['currency_code']));
         $symbol = isset($symbols[$code]) ? trim($symbols[$code]) : '';
-        $value = isset($prices[$market_id]) ? sprintf('%01.2f', $prices[$market_id] / 100) : '';
+        $value = isset($prices[$market_id]) ? sprintf('%01.' . pg_money_decimals($prices[$market_id] / 100, $code) . 'f', $prices[$market_id] / 100) : '';
         $field = 'market_price_' . $market_id;
 
         $rows .= '
@@ -685,14 +712,17 @@ function pg_market_price_import_columns(array $headings, array $markets)
  *
  * @param array $row
  * @param array $positions position => market id
+ * @param array $markets   id => row with currency_code
+ * @param bool  $comma     the file writes its decimals with a comma
  * @return array|false
  */
-function pg_market_price_import_row(array $row, array $positions)
+function pg_market_price_import_row(array $row, array $positions, array $markets = array(), $comma = false)
 {
     $prices = array();
 
     foreach ($positions as $position => $market_id) {
-        $price = pg_market_price_cell(isset($row[$position]) ? (string) $row[$position] : '');
+        $currency = (string) ($markets[$market_id]['currency_code'] ?? '');
+        $price = pg_market_price_cell(pg_market_price_import_cell($row, $position, $comma), $currency);
 
         if ($price === false) {
             return false;
@@ -704,6 +734,71 @@ function pg_market_price_import_row(array $row, array $positions)
     }
 
     return $prices;
+}
+
+/**
+ * One market price cell of an import row, a decimal comma of the file made a
+ * point (pg_products_import_comma_cell()). Pure.
+ *
+ * @param array $row
+ * @param int   $position
+ * @param bool  $comma
+ * @return string
+ */
+function pg_market_price_import_cell(array $row, $position, $comma)
+{
+    $cell = trim(isset($row[$position]) ? (string) $row[$position] : '');
+
+    return $comma ? pg_products_import_comma_cell($cell) : $cell;
+}
+
+/**
+ * Why an import row's fixed prices are refused: a third decimal other than 0,
+ * one sentence a cell under its column's heading. Plain text.
+ *
+ * @param array $row
+ * @param array $positions position => market id
+ * @param array $markets   id => row with name, currency_code
+ * @param bool  $comma     the file writes its decimals with a comma
+ * @return array
+ */
+function pg_market_price_import_refusals(array $row, array $positions, array $markets, $comma = false)
+{
+    $refusals = array();
+
+    foreach ($positions as $position => $market_id) {
+        $currency = (string) ($markets[$market_id]['currency_code'] ?? '');
+        $refusal = pg_money_cell_refusal(
+            PG_MARKET_PRICE_COLUMN_PREFIX . (string) ($markets[$market_id]['name'] ?? ''),
+            pg_market_price_import_cell($row, $position, $comma),
+            $currency);
+
+        if ($refusal !== '') {
+            $refusals[] = $refusal;
+        }
+    }
+
+    return $refusals;
+}
+
+/**
+ * An import row's fixed prices with each one whole in a market whose
+ * currency has no decimals, and whether any was rounded. Pure.
+ *
+ * @param array $prices  market id => minor units (pg_market_price_import_row())
+ * @param array $markets id => row with currency_code
+ * @return array  'prices', 'rounded'
+ */
+function pg_market_prices_whole(array $prices, array $markets)
+{
+    $rounded = false;
+
+    foreach ($prices as $market_id => $price) {
+        $prices[$market_id] = pg_round_to_step($price, pg_currency_minor_step((string) ($markets[$market_id]['currency_code'] ?? '')));
+        $rounded = $rounded || ($prices[$market_id] !== $price);
+    }
+
+    return array('prices' => $prices, 'rounded' => $rounded);
 }
 
 // ── The price a page shows ──────────────────────────────────────────────
@@ -807,17 +902,14 @@ function pg_market_visitor_list_price($product_id, $base_minor)
 
 /**
  * Reads the fixed prices of a list's products together, before the list
- * asks for them one by one. Nothing for a visitor in no market.
+ * asks for them one by one, and which of them hold a tax the list says
+ * (pg_tax_note_read()). No fixed prices for a visitor in no market.
  *
  * @param array $products ids, or rows with an id (a product group's row is left out)
  * @return void
  */
 function pg_market_prices_read($products)
 {
-    if (!pg_market_pricing()) {
-        return;
-    }
-
     $ids = array();
 
     foreach ((array) $products as $product) {
@@ -828,7 +920,11 @@ function pg_market_prices_read($products)
         }
     }
 
-    pg_market_fixed_prices(VISITOR_MARKET_ID, $ids);
+    pg_tax_note_read($ids);
+
+    if (pg_market_pricing()) {
+        pg_market_fixed_prices(VISITOR_MARKET_ID, $ids);
+    }
 }
 
 /**
@@ -892,7 +988,8 @@ function pg_product_price_shown($product_id, $base_minor, $offer_minor = null, $
 /**
  * prepare_price_for_output() for a product: in a market it prints the
  * product's price there, worked out from its base price; otherwise what it
- * is given.
+ * is given. In HTML "Tax included" follows a price that holds its tax
+ * (pg_tax_note_html()).
  *
  * @param int              $product_id
  * @param int|float|string $original_price   products.price
@@ -907,14 +1004,15 @@ function pg_product_price_output($product_id, $original_price, $discounted, $dis
 {
     pg_market_cache_note();
     $price = pg_market_visitor_price($product_id, $original_price);
+    $tax_note = ($format === 'html') ? pg_tax_note_html($product_id) : '';
 
     if ($price === null) {
-        return prepare_price_for_output(pg_market_own_minor($original_price), $discounted, pg_market_own_minor($discounted_price), $format, $show_code, $show_html_entity_symbol);
+        return prepare_price_for_output(pg_market_own_minor($original_price), $discounted, pg_market_own_minor($discounted_price), $format, $show_code, $show_html_entity_symbol) . $tax_note;
     }
 
     $pair = pg_market_price_pair($price);
 
-    return pg_shown_price_output($pair['list'], $pair['price'] < $pair['list'], $pair['price'], $format, $show_code, $show_html_entity_symbol);
+    return pg_shown_price_output($pair['list'], $pair['price'] < $pair['list'], $pair['price'], $format, $show_code, $show_html_entity_symbol) . $tax_note;
 }
 
 /**

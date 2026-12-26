@@ -34,7 +34,7 @@ function _canvas_other_samples_run($script)
 	pg_assert_true($b !== false, '_sdLoopPosition is found');
 	$b = strpos($js, "\n    }\n", $b) + 6;
 	$stubs = "function _sdT(s, v) { v = v || []; return String(s).replace(/\\{var(?::(\\d+))?\\}/g, function (m, n) { return v[(n || 1) - 1]; }); }\n"
-		. "function _sdMoney(n) { return String(n); }\nfunction _sdDateSample() { return 'DAY'; }\nfunction _sdSiteWord() { return ''; }\n";
+		. "var _SD_SHORT_LABEL_TOKENS = {};\nfunction _sdMoney(n) { return String(n); }\nfunction _sdDateSample() { return 'DAY'; }\nfunction _sdSiteWord() { return ''; }\n";
 	$file = @tempnam(sys_get_temp_dir(), 'pgother');
 	if ($file === false) return null;
 	file_put_contents($file, $stubs . substr($js, $a, $b - $a) . $script);
@@ -60,7 +60,7 @@ function test_canvas_loop_position()
 
 // Every kind's sample answers, written as the page writes it: the stars
 // match the rating, the counts the rows, the current language is active
-// on the card alone, and only the all-day flag is empty.
+// on the card alone, and only the event's flags that do not hold are empty.
 function test_canvas_region_samples()
 {
 	$got = _canvas_other_samples_run("var c = _sdRegionSample('comments'), e = _sdRegionSample('calendar_view'), l = _sdRegionSample('language_switcher');\n"
@@ -71,5 +71,6 @@ function test_canvas_region_samples()
 		. "  +l.__language_count === rows.length + 1, l.__language_active_class === 'active' && rows.every(function (r) { return r.__language_active_class === ''; }),\n"
 		. "  _sdRegionSample('nothing'), empty]));\n");
 	if ($got === null) return;
-	pg_assert_same(array(true, true, true, true, true, true, null, array('__event_is_all_day', '__event_is_all_day')), $got);
+	$event = array('__event_is_all_day', '__event_is_full', '__event_began_earlier');
+	pg_assert_same(array(true, true, true, true, true, true, null, array_merge($event, $event)), $got);
 }

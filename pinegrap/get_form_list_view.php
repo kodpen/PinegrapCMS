@@ -119,7 +119,7 @@ function get_form_list_view($properties) {
     // else use the current request without its own send_to, so item links
     // name one level back and repeated hops do not build ever longer addresses
     } else {
-        $send_to = pg_form_list_back_url(REQUEST_URL);
+        $send_to = pg_form_list_back_url(pg_market_link_strip(REQUEST_URL));
     }
     
     // add send to value to link to form item view, if one exists, so that we can output a back button on the form item view page
@@ -146,11 +146,16 @@ function get_form_list_view($properties) {
 
     // The fields this reader searches, browses and picks from: a field for
     // office use only is read for whoever may edit the form's records.
-    $reader_fields = pg_form_list_view_search_fields($custom_fields, pg_sw_can_edit_submitted_forms($custom_form_page_id));
+    $reader_edits = pg_sw_can_edit_submitted_forms($custom_form_page_id);
+    $reader_fields = pg_form_list_view_search_fields($custom_fields, $reader_edits);
 
     // What the layout's names stand for: a form's own order_number or paid
     // field before the payment column of that name.
     $layout_standard_fields = pg_form_view_standard_fields($standard_fields, $custom_fields, true);
+
+    // The record's own columns this reader searches and picks from: those the
+    // layout shows, or all of them for whoever may edit the form's records.
+    $reader_standard_fields = pg_form_list_view_search_standard($standard_fields, $layout_standard_fields, $layout, $pretty_urls, $reader_edits);
 
     // Incomplete records stay out unless the list shows the viewer's own.
     $sql_viewer_filter = pg_form_list_view_complete_sql($viewer_filter == 1);
@@ -296,6 +301,9 @@ function get_form_list_view($properties) {
         }
     }
 
+    // Nor does it name who gave the ticket back.
+    $sql_viewer_filter .= pg_form_list_view_attendees_sql($custom_form_page_id);
+
     $attributes = '';
     $browse_or_search_required = false;
     // Set before the browse/search block, which a page with both off skips.
@@ -337,7 +345,7 @@ function get_form_list_view($properties) {
         $liveform->add_fields_to_session();
 
         // get current URL parts in order to deal with query string parameters
-        $url_parts = parse_url(REQUEST_URL);
+        $url_parts = parse_url(pg_market_link_strip(REQUEST_URL));
         $query_string_parameters = array();
         // put query string parameters into an array
         if(isset($url_parts['query'])){
@@ -527,6 +535,14 @@ function get_form_list_view($properties) {
                         // if this standard field value matches the field name, then the field name is valid,
                         // so remember that, store field info, and break out of the loop
                         if ($standard_field['value'] == $field['name']) {
+                            // The tag of a column this reader's search does
+                            // not read is taken out of the layout.
+                            if (!in_array($standard_field, $reader_standard_fields, true)) {
+                                $search_advanced_content = str_replace($placeholder, '', $search_advanced_content);
+                                $variable_valid = TRUE;
+                                break;
+                            }
+
                             $field_count[$field['name']] = ($field_count[$field['name']] ?? 0) + 1;
 
                             $advanced_search_field = array(
@@ -1919,7 +1935,7 @@ function get_form_list_view($properties) {
             '<script>
                 software.init_form_list_view({
                     page_id: ' . $page_id . ',
-                    dynamic_fields: ' . encode_json($dynamic_fields) . '})
+                    dynamic_fields: ' . encode_json(pg_form_list_view_script_fields($dynamic_fields)) . '})
             </script>';
     }
 
@@ -2321,8 +2337,8 @@ function get_form_list_view($properties) {
             $newest_comment_join_required_for_count = TRUE;
             $newest_comment_join_required_for_select = TRUE;
 
-            // loop through all standard fields in order to prepare sql for search
-            foreach ($standard_fields as $standard_field) {
+            // loop through the standard fields this reader searches, in order to prepare sql for search
+            foreach ($reader_standard_fields as $standard_field) {
                 // If this is not the comment attachments field, then search it.
                 // We don't search the comment attachments for performance reasons.
                 if ($standard_field['value'] != 'comment_attachments') {
@@ -2369,8 +2385,10 @@ function get_form_list_view($properties) {
                 $sql_search .= "(" . $field . " LIKE '%" . escape(escape_like(prepare_form_data_for_input($search_query, $custom_field['type']))) . "%') ";
             }
             
-            // wrap sql search in an and clause
-            $sql_search = "AND (" . $sql_search . ") ";
+            // wrap sql search in an and clause, unless there is nothing to search by
+            if ($sql_search != '') {
+                $sql_search = "AND (" . $sql_search . ") ";
+            }
         }
 
         // If advanced search is enabled and there is at least one advanced filter
@@ -3236,7 +3254,7 @@ function get_form_list_view($properties) {
                     // get values differently based on the field group
                     switch ($field_group) {
                         case 'standard':
-                            $data = $form[$field_name] ?? '';
+                            $data = pg_form_standard_shown($field_name, $form[$field_name] ?? '');
                             // The newest comment is cut before it is escaped, so the cut
                             // never splits an entity or a line break's <br />.
                             if ($field_name == 'newest_comment') {
@@ -3373,7 +3391,7 @@ function get_form_list_view($properties) {
                 // if the current URL was not already parsed above for the search feature, then parse the current URL in order to prepare pagination links
                 if (isset($url_parts) == FALSE) {
                     // get current URL parts in order to deal with query string parameters
-                    $url_parts = parse_url(REQUEST_URL);
+                    $url_parts = parse_url(pg_market_link_strip(REQUEST_URL));
                     
                     // put query string parameters into an array (an address without a query has none)
                     $query_string_parameters = array();
@@ -3481,13 +3499,13 @@ function get_form_list_view($properties) {
 
                 if ($page_number > 1) {
                     $previous_page_url = build_url(array(
-                        'url' => REQUEST_URL,
+                        'url' => pg_market_link_strip(REQUEST_URL),
                         'parameters' => array($pk_page_number => $page_number - 1)));
                 }
 
                 if ($page_number < $number_of_pages) {
                     $next_page_url = build_url(array(
-                        'url' => REQUEST_URL,
+                        'url' => pg_market_link_strip(REQUEST_URL),
                         'parameters' => array($pk_page_number => $page_number + 1)));
                 }
 

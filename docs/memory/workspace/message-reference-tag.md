@@ -25,7 +25,7 @@ description: The message tag <#message:N> (#9816, message_refs.php): a reference
 - A discussion's title and the webhook and flow texts read message tags as numbers, other `#` tags neutral (`tags-neutral-in-shared-texts.md`); a task made of a reply uses `ws_message_refs_as_numbers()`.
 - Webhooks too (#14405): the `text` of `workspace.message.created` (`ws_message_send()`) and of `workspace.task.note_added` (`ws_task_note_add()`) reads a message tag as `Message #N` alone (PR #14449).
 - So do a poll's result line (`ws_poll_close()`, which keeps every other `#` tag as a tag: `poll-result-names-hunt.md`) and `workspace.flow.mentioned`'s text (`message-refs-hunt.md`).
-- Left as is: `workspace.app.mentioned` resolves with the app owner's right and goes only where the app reads the channel; mention notices carry ids and are drawn per reader.
+- Left as is: `workspace.app.mentioned` resolves with the app owner's right and the app's scopes, and goes only where the app reads the channel; mention notices carry ids and are drawn per reader.
 
 ## Where does the popup's data come from?
 - Panel action `ws_message_ref` (message_id) → `ws_message_ref_popup()`: the tag's right first, then the message's own `ws_message_payloads()` row; null message for a reader without the right or a deleted one.

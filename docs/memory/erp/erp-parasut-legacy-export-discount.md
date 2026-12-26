@@ -7,7 +7,7 @@ module: order_list
 ## What does İNDİRİM TUTARI (column Q) hold?
 - `edit_orders.php`, case `export_orders_for_parasut`, reads `orders.discount` (an order offer or a code) and spreads it over the order's product lines with `pg_order_parasut_line_discounts()` (`includes/fn/order_list.php`): by line value (unit price × quantity), the remainder by largest remainder (`pg_tax_spread()`), so the shares add up to the discount.
 - A line of no value or below zero takes none, and no line takes more than its value (Paraşüt refuses a line below zero); a discount larger than the lines is capped at them.
-- With "Product taxes included in the product price" ticked, each share is divided by (1 + rate) like the unit price, since it came off the same VAT-inclusive prices.
+- With "Product taxes included in the product price" ticked, or on an order whose own prices hold their tax (`orders.prices_include_tax`), each share is divided by (1 + rate) like the unit price, since it came off the same VAT-inclusive prices.
 - The shipping, surcharge and instalment rows keep Q = 0. The gift card is a means of payment, not a discount, and never goes into Q.
 
 ## What was the symptom?

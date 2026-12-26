@@ -88,11 +88,27 @@ function &_pg_page_record_slot()
 
 // The record of the page, published by the widget that opens it. The first
 // one counts: a second detail widget on the page does not change it.
-function pg_page_record_publish($entity, $values)
+// $data_rows: a form record's rows (name, label, type and rules of each
+// field), for the conditions on a renamed option.
+function pg_page_record_publish($entity, $values, $data_rows = array())
 {
     $slot = &_pg_page_record_slot();
     if ($slot !== null || !in_array($entity, pg_page_record_entities(), true)) return;
-    $slot = array('entity' => $entity, 'values' => is_array($values) ? $values : null);
+    $slot = array('entity' => $entity, 'values' => is_array($values) ? $values : null,
+        'rows' => array_filter((array)$data_rows, function ($row) { return strpos((string)($row['field_rules'] ?? ''), '"earlier"') !== false; }));
+}
+
+// The renamed options of the published form record's fields by its field
+// tokens: token => (earlier value => today's value).
+function pg_page_record_options()
+{
+    $slot = _pg_page_record_slot();
+    $out = array();
+    foreach (is_array($slot) ? $slot['rows'] : array() as $row) {
+        $out['__record__field_' . preg_replace('/[^a-z0-9_]/', '', mb_strtolower((string)($row['field_name'] ?? ''), 'UTF-8'))]
+            = pg_cf_option_earlier(array('type' => $row['field_type'], 'rules' => $row['field_rules']));
+    }
+    return $out;
 }
 
 // A page draw starts with no record and gives back the slot it found when
@@ -294,7 +310,9 @@ function pg_page_fact_wrap($html, $cond)
 // Whether the span's SPEC holds for $values (token => value): false when it
 // cannot be read, names another value or an operator that does not exist.
 // A form record field the record does not have reads as ''.
-function pg_page_fact_holds($spec, $values)
+// $options: pg_page_record_options(); a text compared that a renamed option
+// had reads as the option's value of today, as the value does.
+function pg_page_fact_holds($spec, $values, $options = array())
 {
     $b64 = strtr((string)$spec, '-_', '+/');
     $pad = strlen($b64) % 4;
@@ -311,7 +329,7 @@ function pg_page_fact_holds($spec, $values)
         if (!array_key_exists($token, $values) && pg_page_record_field_token($token)) $values[$token] = '';
         if (!array_key_exists($token, $values) || !isset($ops[$op])) return false;
         if ($ops[$op]['operand'] && trim($operand) === '') return false;
-        $tests[] = array($op, (string)$values[$token], $operand);
+        $tests[] = array($op, (string)$values[$token], (string)($options[$token][trim($operand)] ?? $operand));
     }
     return pg_sw_cond_eval_all((isset($data['j']) && $data['j'] === 'any') ? 'any' : 'all', $tests);
 }
@@ -324,6 +342,7 @@ function pg_page_fact_holds($spec, $values)
 function pg_page_facts_resolve($html, $values)
 {
     $open = '<!--pg-pf:';
+    $options = pg_page_record_options();
     $pos = 0;
     while (($pos = strpos($html, $open, $pos)) !== false) {
         $head_end = strpos($html, '-->', $pos);
@@ -337,7 +356,7 @@ function pg_page_facts_resolve($html, $values)
             continue;
         }
         $inner = substr($html, $head_end + 3, $close_at - $head_end - 3);
-        $keep = pg_page_fact_holds($parts[1], $values) ? $inner : '';
+        $keep = pg_page_fact_holds($parts[1], $values, $options) ? $inner : '';
         $html = substr($html, 0, $pos) . $keep . substr($html, $close_at + strlen($close));
     }
     return $html;

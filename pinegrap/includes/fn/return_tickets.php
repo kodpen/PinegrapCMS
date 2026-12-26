@@ -1,0 +1,277 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The lines of an order staff take back without a delivery (event tickets,
+ * goods handed over another way), and the tickets of a returned line named
+ * one by one.
+ *
+ * A line that went to no address has nothing to send back: its return keeps
+ * ship_to_id 0, as a counter sale's, and is received as it is recorded. The
+ * customer's own form never offers one.
+ *
+ * A ticket is a piece of its line (order_return_items.pieces): the piece's
+ * number is the ticket's unit. pg_return_tickets_lines() adds tickets (unit
+ * => state) to lines that have been through pg_return_pieces_lines().
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Whether staff can take back a line that was sent to no address: one that
+ * gives or gave tickets, or what the counter sale's rule calls goods. Pure.
+ *
+ * @param array $row         pg_return_counter_goods()'s columns, and
+ *                           calendar_event_id, reservations, gives_tickets,
+ *                           tickets_issued
+ * @param bool  $shipping_on ECOMMERCE_SHIPPING
+ * @return bool
+ */
+function pg_return_undelivered_line(array $row, $shipping_on)
+{
+    return !empty($row['tickets_issued']) || pg_event_tickets_line_gives($row) || pg_return_counter_goods($row, $shipping_on);
+}
+
+/**
+ * Where the lines without a delivery stand for a return, in the shape of
+ * pg_return_delivery_state(): nobody to have sent them to, no parcel and no
+ * return period. Pure.
+ *
+ * @return array as pg_return_counter_state(), with undelivered in place of
+ *               counter
+ */
+function pg_return_undelivered_state()
+{
+    $state = pg_return_counter_state('');
+    unset($state['counter']);
+
+    return $state + array('undelivered' => true);
+}
+
+/**
+ * Whether a return is received as it is recorded: a counter sale's goods are
+ * here already, and a line without a delivery has nothing to send. Pure.
+ *
+ * @param array|null $state pg_return_delivery_state()
+ * @return bool
+ */
+function pg_return_received_at_once($state)
+{
+    return is_array($state) && (!empty($state['counter']) || !empty($state['undelivered']));
+}
+
+/**
+ * Whether a return holds nothing but tickets that were sent to no address:
+ * the customer never let go of them, so closing it without a refund leaves
+ * them with the customer and nobody is asked where its goods are. Pure.
+ *
+ * @param array|null $state pg_return_delivery_state()
+ * @param array      $lines the return's lines, through pg_return_tickets_lines()
+ * @return bool
+ */
+function pg_return_tickets_alone($state, array $lines)
+{
+    if (!$lines || !pg_return_received_at_once($state)) {
+        return false;
+    }
+
+    foreach ($lines as $line) {
+        if (empty($line['tickets'])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Whether an order still waits for its payment: its lines without a delivery
+ * are not taken back then, there is no money to give back for them.
+ *
+ * @param int $order_id
+ * @return bool
+ */
+function pg_return_undelivered_waiting($order_id)
+{
+    $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    return $order && ((string) $order['type'] !== 'local') && pg_return_refund_payment_waiting($order);
+}
+
+/**
+ * Why the lines without a delivery of an unpaid order are not taken back.
+ *
+ * @return string plain text
+ */
+function pg_return_unpaid_text()
+{
+    return lang('What was not sent to an address can be returned once the payment is recorded. Record the payment on the order first, or cancel the order.');
+}
+
+/**
+ * The lines of an order staff can record a return of, with their tickets:
+ * pg_return_order_lines() and the lines without a delivery. Those of an
+ * order that waits for its payment are left out.
+ *
+ * @param int      $order_id
+ * @param int|null $ship_to_id one delivery, 0 for the lines without one,
+ *                             null for every line
+ * @return array order item id => line
+ */
+function pg_return_staff_lines($order_id, $ship_to_id = null)
+{
+    $lines = pg_return_order_lines($order_id, (int) $ship_to_id, true);
+    $bare = array();
+
+    foreach ($lines as $id => $line) {
+        if ($line['ship_to_id'] === 0) {
+            $bare[$id] = $line;
+        }
+    }
+
+    if (($ship_to_id !== null) && ((int) $ship_to_id === 0)) {
+        $lines = $bare;
+    }
+
+    if ($bare && pg_return_undelivered_waiting($order_id)) {
+        $lines = array_diff_key($lines, $bare);
+    }
+
+    return pg_return_tickets_lines($lines);
+}
+
+/**
+ * Whether every line a request names went to no address and can be taken
+ * back by staff, so the request needs no delivery named.
+ *
+ * @param int   $order_id
+ * @param int[] $ids order item ids
+ * @return bool
+ */
+function pg_return_all_undelivered($order_id, array $ids)
+{
+    $lines = pg_return_order_lines($order_id, 0, true);
+
+    foreach ($ids as $id) {
+        if (!isset($lines[$id]) || ($lines[$id]['ship_to_id'] !== 0)) {
+            return false;
+        }
+    }
+
+    return (bool) $ids;
+}
+
+/**
+ * A line with its tickets as pieces: each ticket can be named, but a void
+ * one and one another return holds. The one form the tickets share is kept
+ * apart (shared). A line without tickets stays as it is. Pure.
+ *
+ * @param array $line    a line of pg_return_pieces_lines()
+ * @param array $tickets unit => valid, used or void
+ * @param int[] $held    the units other returns name
+ * @return array the line; with tickets: tickets, shared, forms (how many
+ *               pieces can be told apart), texts, pieces_held
+ */
+function pg_return_tickets_line(array $line, array $tickets, array $held)
+{
+    if (!$tickets) {
+        return $line;
+    }
+
+    $forms = (int) ($line['forms'] ?? 0);
+
+    $line['tickets'] = $tickets;
+    $line['shared'] = '';
+    $line['pieces_held'] = pg_return_pieces_list(array_merge($line['pieces_held'] ?? array(), $held));
+
+    if (($forms === 1) && (count($tickets) > 1)) {
+        $line['shared'] = (string) ($line['texts'][1] ?? '');
+        $line['texts'] = array();
+    }
+
+    $line['forms'] = max($forms, max(array_keys($tickets)));
+
+    return $line;
+}
+
+/**
+ * Lines with the tickets they gave (pg_return_tickets_line()). A series
+ * ticket entered on one of its dates counts as checked in.
+ *
+ * @param array $lines  pg_return_pieces_lines(): any keys => order_item_id, or id
+ * @param int   $except the return whose own pieces are not held
+ * @param bool  $states false: without what became of each ticket, for what
+ *                      the customer reads
+ * @return array the same lines
+ */
+function pg_return_tickets_lines(array $lines, $except = 0, $states = true)
+{
+    $ids = array();
+
+    foreach ($lines as $line) {
+        $ids[] = (int) ($line['order_item_id'] ?? $line['id']);
+    }
+
+    $in = implode(',', array_unique(array_filter($ids)));
+
+    if (($in === '') || !pg_event_tickets_ready()) {
+        return $lines;
+    }
+
+    $rows = array();
+
+    foreach ((array) db_items("SELECT id, order_item_id, unit, state FROM event_tickets WHERE order_item_id IN (" . $in . ") ORDER BY unit") as $row) {
+        $rows[(int) $row['id']] = $row;
+    }
+
+    if (!$rows) {
+        return $lines;
+    }
+
+    foreach (pg_event_ticket_checkins(array_keys($rows)) as $entry) {
+        if ($rows[(int) $entry['ticket_id']]['state'] === 'valid') {
+            $rows[(int) $entry['ticket_id']]['state'] = 'used';
+        }
+    }
+
+    $tickets = array();
+
+    foreach ($rows as $row) {
+        $tickets[(int) $row['order_item_id']][(int) $row['unit']] = $states ? (string) $row['state'] : 'valid';
+    }
+
+    $held = pg_return_pieces_held(array_keys($tickets), $except);
+
+    foreach ($lines as $key => $line) {
+        $id = (int) ($line['order_item_id'] ?? $line['id']);
+        $lines[$key] = pg_return_tickets_line($line, $tickets[$id] ?? array(), $held[$id] ?? array());
+    }
+
+    return $lines;
+}
+
+/**
+ * A ticket in words: its number, what its form says, and whether it was
+ * checked in or is void. Pure.
+ *
+ * @param array $line texts, tickets
+ * @param int   $unit
+ * @return string plain text
+ */
+function pg_return_ticket_label(array $line, $unit)
+{
+    $text = (string) ($line['texts'][$unit] ?? '');
+    $states = array('used' => lang('Checked in'), 'void' => lang('Voided'));
+    $state = (string) $line['tickets'][$unit];
+
+    return lang(array('string' => 'Ticket {var:1}', 'vars' => array((int) $unit)))
+        . (($text !== '') ? ' – ' . $text : '')
+        . (isset($states[$state]) ? ' · ' . $states[$state] : '');
+}

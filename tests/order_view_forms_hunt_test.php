@@ -105,7 +105,7 @@ function test_order_view_forms_hunt_qty_box_back_in_its_cell()
 		_pof_node('semantic', array('tag' => 'div', '_bindings' => array('text' => '__return_form'))),
 	))), 'order_view'), true);
 	$form = &$tree['children'][0]['children'][0]['children'][0];
-	$cell = &$form['children'][2]['children'][0]['children'][1]['children'][0]['children'][0]['children'][2];
+	$cell = &$form['children'][3]['children'][0]['children'][1]['children'][0]['children'][0]['children'][2];
 	pg_assert_same('To return', $cell['props']['customName']);
 	array_shift($cell['children']);
 	unset($cell, $form);

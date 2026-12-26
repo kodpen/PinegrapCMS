@@ -11,7 +11,7 @@ module: stock_locations_closed, stock_locations, stock_moves
 
 ## What does the total count, and who takes units there?
 - `products.inventory_quantity` is the sum at the locations open to sale: `pg_stock_sum_sql()`, the one place the sum is worded. Every reader of the total needs no change.
-- `pg_stock_change()` refuses a decrease there with `closed`, except for the reasons of `pg_stock_reason_lowers_closed()` (panel, bulk edit, import, count, transfer). A sale passes `sells`, so a restored order takes none either: its units stay there and the log says so. Units may be added there for any reason. The Workspace's Stock by location lowers none there and says why.
+- `pg_stock_change()` refuses a decrease there with `closed`, except for the reasons of `pg_stock_reason_lowers_closed()` (panel, bulk edit, import, count, transfer, a return put right). A sale passes `sells`, so a restored order takes none either: its units stay there and the log says so. Units may be added there for any reason. The Workspace's Stock by location lowers none there and says why.
 - `pg_stock_quantity_at()` answers 0 there: cart, holds, bundles, counter sale. An order stored at a location closed since is counted at the default.
 
 ## How is one closed or opened?

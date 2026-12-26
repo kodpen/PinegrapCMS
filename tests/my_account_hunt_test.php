@@ -62,13 +62,13 @@ function test_my_account_ways_back_go_through_my_account_url()
 		'get_email_preferences.php' => 1,
 		'order_history_delete_order.php' => 1,
 		'order_history_reorder.php' => 1,
-		'order_history_retrieve_order.php' => 1,
+		'order_history_retrieve_order.php' => 2,
 		'convert_reward_points.php' => 1,
 		'subscription_action.php' => 1,
 		'volunteer.php' => 1,
 		'get_view_order_screen_content.php' => 2,
 		'my_account_link.php' => 1,
-		'account_security.php' => 5,
+		'account_security.php' => 6,
 		'includes/fn/content.php' => 1) as $file => $uses) {
 		$source = _test_mah_source($file);
 

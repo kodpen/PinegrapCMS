@@ -187,3 +187,19 @@ function test_feedback_followup_wiring()
 	pg_assert_contains('pg_feedback_outcome_set(', $actions, 'closing a task keeps its outcome');
 	pg_assert_contains('pg_feedback_followup_part(', $tasks, 'the task drawer shows the answer');
 }
+
+function test_feedback_followup_part_gives_the_extra_answers()
+{
+	$row = array('score' => '2', 'comment' => null, 'answers' => '[{"question":"Who helped you?","answer":"<b>Ada</b>"}]', 'outcome' => '0', 'name' => 'Visit', 'kind' => (string) PG_FEEDBACK_NPS);
+	$part = pg_feedback_followup_part_present($row);
+
+	pg_assert_same('', $part['comment']);
+	pg_assert_same(array(array('question' => 'Who helped you?', 'answer' => '<b>Ada</b>')), $part['answers'], 'as text; the drawer writes it as text');
+	pg_assert_same(array(), pg_feedback_followup_part_present(array('answers' => null) + $row)['answers']);
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_followup.php');
+	pg_assert_contains('SELECT r.score, r.comment, r.answers', $source, 'read with the comment');
+
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	pg_assert_contains('part.answers.forEach', $script, 'the drawer draws them');
+}

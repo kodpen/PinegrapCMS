@@ -38,8 +38,10 @@ function pg_page_put_away($folder_id, $folder_archived)
  * check_view_access(): the readers the page itself is held to).
  *
  * @param mixed  $page_id    as it came with the request
- * @param string $page_type  the type the script serves; a designed page with
- *                           that form's settings counts as one
+ * @param string $page_type  the type the script serves, '' for any page; a
+ *                           designed page with that form's or checkout step's
+ *                           settings, or the Shipping Method widget, counts
+ *                           as one
  * @param bool   $signing_up true where the visitor is only sent to the page:
  *                           a folder anybody gets into by signing up, or as a
  *                           guest, asks them to there
@@ -47,15 +49,32 @@ function pg_page_put_away($folder_id, $folder_archived)
  */
 function pg_page_for_visitor($page_id, $page_type, $signing_up = false)
 {
-    $settings = array('affiliate sign up form' => 'affiliate_sign_up_form_pages', 'custom form' => 'custom_form_pages');
+    // The designer's widgets give their page a row of these when it is drawn.
+    $settings = array(
+        'affiliate sign up form'       => 'affiliate_sign_up_form_pages',
+        'custom form'                  => 'custom_form_pages',
+        'order form'                   => 'order_form_pages',
+        'shipping address and arrival' => 'shipping_address_and_arrival_pages',
+        'billing information'          => 'billing_information_pages',
+        'order preview'                => 'order_preview_pages',
+        'express order'                => 'express_order_pages',
+    );
+
+    // MySQL would read "12abc" as 12: only a whole number names a page.
+    $page_id = (is_scalar($page_id) && ctype_digit((string) $page_id)) ? (int) $page_id : 0;
+
+    if ($page_id <= 0) {
+        return null;
+    }
+
     $of_type = "(page.page_type = '" . e($page_type) . "')";
 
     if (isset($settings[$page_type])) {
         $of_type = "(" . $of_type . " OR EXISTS (SELECT 1 FROM " . $settings[$page_type] . " AS settings WHERE settings.page_id = page.page_id))";
+    // The Shipping Method widget keeps no such row: it is looked for on the page.
+    } elseif (($page_type === '') || (($page_type === 'shipping method') && (pg_checkout_page_widget($page_id, 'shipping_method') !== null))) {
+        $of_type = '(1 = 1)';
     }
-
-    // MySQL would read "12abc" as 12: only a whole number names a page.
-    $page_id = (is_scalar($page_id) && ctype_digit((string) $page_id)) ? (int) $page_id : 0;
 
     $page = db_item("SELECT page.page_id, page.page_name, page.page_folder, folder.folder_archived
         FROM page

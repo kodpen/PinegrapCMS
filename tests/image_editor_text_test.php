@@ -736,6 +736,54 @@ function test_image_editor_text_marks_rects()
 	pg_assert_same(array(array('from' => 0, 'to' => 9, 'kind' => 'marker', 'color' => '#ffe066')), $result['norm'], 'reversed and broken ranges go; a range ends at the text\'s end');
 }
 
+// A mark lies under its own words where a text runs from right to left: the
+// first word of an Arabic line stands at its right.
+function test_image_editor_text_marks_right_to_left()
+{
+	$result = image_editor_text_node(image_editor_text_measure() . '
+		var at = function (text, from, to, more) {
+			var l = Object.assign({ text: text, size: 20, marks: [{ from: from, to: to, kind: "underline" }] }, more || {});
+			return M.marksRects(M.textLayout(l, measure), l.marks).map(function (r) { return [r.x, r.w]; });
+		};
+		var ar = "\u0645\u0631\u062d\u0628\u0627 \u0628\u0643\u0645";
+		console.log(JSON.stringify({
+			first: at(ar, 0, 5),
+			last: at(ar, 6, 9),
+			all: at(ar, 0, 9),
+			hebrew: at("\u05e9\u05dc \u05d0\u05d1", 0, 2),
+			latin: at("ab " + ar, 0, 2),
+			after: at("ab " + ar, 3, 8),
+			between: at(ar + " Pop " + ar, 10, 13),
+			across: at("ab " + ar, 1, 8),
+			number: at("\u0628\u0643 123 \u0645", 3, 5),
+			numbers: at("\u0628\u0643 1,234", 0, 8),
+			second: at("ab\n" + ar, 3, 8),
+			emoji: at("a \ud83d\ude00 b", 2, 3),
+			plain: at("ab 12 cd", 3, 5),
+			spaced: at(ar, 0, 5, { spacing: 0.1 }).length
+		}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the marks run: ' . (isset($result['error']) ? $result['error'] : ''));
+	pg_assert_same(array(array(40, 50)), $result['first'], 'the first Arabic word stands at the line\'s right');
+	pg_assert_same(array(array(0, 30)), $result['last'], 'the last one at its left');
+	pg_assert_same(array(array(0, 90)), $result['all'], 'the whole line is one band');
+	pg_assert_same(array(array(30, 20)), $result['hebrew'], 'Hebrew alike');
+	pg_assert_same(array(array(0, 20)), $result['latin'], 'a Latin word before stays where it was');
+	pg_assert_same(array(array(70, 50)), $result['after'], 'the Arabic after it turns in its own stretch');
+	pg_assert_same(array(array(100, 30)), $result['between'], 'a Latin word between two Arabic stretches');
+	pg_assert_same(array(array(10, 20), array(70, 50)), $result['across'], 'a range over both directions is drawn in its two pieces');
+	pg_assert_same(array(array(20, 20)), $result['number'], 'a number\'s first digits stand at its left');
+	pg_assert_same(array(array(0, 80)), $result['numbers'], 'letters and their number are one band');
+	pg_assert_same(array(array(40, 50)), $result['second'], 'on a second line too');
+	pg_assert_same(array(array(20, 10)), $result['emoji'], 'an emoji is one character');
+	pg_assert_same(array(array(30, 20)), $result['plain'], 'digits in a Latin text stay');
+	pg_assert_same(1, $result['spaced'], 'a spaced line keeps every character\'s own place');
+}
+
 // The marks follow an edit by the common start and end of the text before
 // and after it; a range left empty goes.
 function test_image_editor_text_marks_after_edit()
@@ -790,6 +838,74 @@ function test_image_editor_text_marks_toggle_and_word()
 	pg_assert_same(array(array('from' => 6, 'to' => 8, 'kind' => 'marker', 'color' => '#ffe066')), $result['clear'], 'a range on marks clears every mark it meets');
 	pg_assert_same(0, $result['empty'], 'an empty range marks nothing');
 	pg_assert_same(array(2, 3), $result['chars'], 'a text box\'s caret counted in characters');
+}
+
+// What the Highlight button reads: the characters its next press works on
+// and whether they meet a mark, so that the press takes the mark away.
+function test_image_editor_text_mark_button_state()
+{
+	$result = image_editor_text_node('
+		var text = "make it pop now", marks = [{ from: 8, to: 11 }], wide = [{ from: 8, to: 12 }], stop = [{ from: 0, to: 4 }];
+		var at = function (t, m, a, b) { return M.textMarkAt(t, m, a, b === undefined ? a : b); };
+		console.log(JSON.stringify({
+			meets: at(text, marks, 5, 9),
+			misses: at(text, marks, 0, 7),
+			touches: at(text, marks, 11, 15),
+			whole: at(text, marks, 0, 15),
+			end: at(text, marks, 11),
+			start: at(text, marks, 8),
+			word: at(text, marks, 13),
+			space: at(text, wide, 12),
+			sign: at("pop!", stop, 4),
+			after: at(text, wide, 13),
+			none: at("a  b", [], 2),
+			empty: at("", undefined, 0)
+		}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the state runs: ' . (isset($result['error']) ? $result['error'] : ''));
+	pg_assert_same(array('from' => 5, 'to' => 9, 'marked' => true), $result['meets'], 'a selection that meets a mark in part takes it away');
+	pg_assert_same(array('from' => 0, 'to' => 7, 'marked' => false), $result['misses'], 'a selection that meets none marks');
+	pg_assert_same(array('from' => 11, 'to' => 15, 'marked' => false), $result['touches'], 'a selection that starts where a mark ends does not meet it');
+	pg_assert_same(true, $result['whole']['marked'], 'a selection round a mark meets it');
+	pg_assert_same(array('from' => 8, 'to' => 11, 'marked' => true), $result['end'], 'the caret at a mark\'s end stands at the marked word');
+	pg_assert_same(true, $result['start']['marked'], 'the caret before the marked word stands at it');
+	pg_assert_same(array('from' => 12, 'to' => 15, 'marked' => false), $result['word'], 'the caret in a bare word marks that word');
+	pg_assert_same(array('from' => 8, 'to' => 12, 'marked' => true), $result['space'], 'a mark made with the space after the word is the one at its end, not the next word');
+	pg_assert_same(array('from' => 0, 'to' => 4, 'marked' => true), $result['sign'], 'a mark that ends with a sign is met at its end');
+	pg_assert_same(array('from' => 12, 'to' => 15, 'marked' => false), $result['after'], 'past the mark\'s end the next word counts');
+	pg_assert_same(null, $result['none'], 'between words there is nothing to mark');
+	pg_assert_same(null, $result['empty'], 'an empty text has nothing to mark');
+}
+
+// The caret goes to the end of the marked characters: a place counted in
+// characters given back in a text box's UTF-16 units, whole characters only.
+function test_image_editor_text_mark_end_in_units()
+{
+	$result = image_editor_text_node('
+		var emoji = "hi \ud83d\ude00 yo", arabic = "\u0645\u0631\u062d\u0628\u0627 \u0628\u0643", joined = "cafe\u0301 ok";
+		var word = M.textMarkAt(joined, [], 2, 2);
+		console.log(JSON.stringify({
+			emoji: [M.textUnitAt(emoji, 4), M.textCharAt(emoji, M.textUnitAt(emoji, 4))],
+			arabic: M.textUnitAt(arabic, M.textMarkAt(arabic, [], 0, 0).to),
+			joined: [word.to, M.textUnitAt(joined, word.to)],
+			edges: [M.textUnitAt("abc", 0), M.textUnitAt("abc", 9), M.textUnitAt("", 3), M.textUnitAt("abc", -1)],
+			outside: M.marksAfterEdit(emoji, "hi \ud83d\ude00! yo", [{ from: 3, to: 4 }]).map(function (m) { return [m.from, m.to]; })
+		}));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($result['error']), 'the places run: ' . (isset($result['error']) ? $result['error'] : ''));
+	pg_assert_same(array(5, 4), $result['emoji'], 'the end of an emoji is past both its units');
+	pg_assert_same(5, $result['arabic'], 'the end of an Arabic word is its last letter in reading order');
+	pg_assert_same(array(5, 5), $result['joined'], 'a combined letter\'s accent stays with its word');
+	pg_assert_same(array(0, 3, 0, 0), $result['edges'], 'a place stays inside the text');
+	pg_assert_same(array(array(3, 4)), $result['outside'], 'a letter typed there stays outside the mark');
 }
 
 // A brush stroke comes from a seeded generator: the same seed, the same

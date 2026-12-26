@@ -509,7 +509,7 @@ function test_encryption_key_first_links_are_made_with_the_new_key()
 	$new = str_repeat('n', 32);
 	$opens = array(
 		'booking'   => function ($token, $hash) {
-			return pg_booking_manage_token_valid($token, $hash, 2000, 1500);
+			return pg_booking_manage_token_valid($token, array('id' => 7, 'manage_token' => $hash, 'end_at' => 2000), str_repeat('n', 32), 1500);
 		},
 		'waiting'   => 'pg_waiting_ticket_token_valid',
 		'volunteer' => 'pg_volunteer_link_token_valid',
@@ -526,9 +526,11 @@ function test_encryption_key_first_links_are_made_with_the_new_key()
 		pg_assert_false($opens[$name]($kind[4]($row, $old), $hash), $name . ': one from before does not');
 	}
 
-	// Before the file is written, so a save that ends there leaves none open.
+	// The save writes the file only through the order pg_encryption_key_reset_write()
+	// keeps, for whatever key was there before.
 	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/security.save.php');
 
-	pg_assert_true(strpos($save, 'pg_encryption_key_links_remake(') < strpos($save, 'pg_write_config_file($config_content)'));
-	pg_assert_contains('pg_encryption_key_links_remake(', $save);
+	pg_assert_contains('pg_encryption_key_reset_write(pg_encryption_key_is_own(', $save);
+	pg_assert_same(1, substr_count($save, 'pg_encryption_key_links_remake('));
+	pg_assert_same(1, substr_count($save, 'pg_write_config_file($config_content)'));
 }

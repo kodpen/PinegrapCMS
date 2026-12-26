@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## What does a person see?
-- On a canvas (no opened photo) the Photo item's modes are Photos, Crop, Adjust and Frame; Photos opens first (`image-editor-rail.md`).
+- On a canvas (no opened photo) the Photo item's modes are Photos, 3D, Crop, Adjust and Frame; Photos opens first (`image-editor-rail.md`).
 - Crop with one picture layer selected: the whole photo shows faint round the crop box, the box's eight handles cut and its inside moves it, the photo stays still; the box turns with a turned picture. The panel: the mode bar, the Ratio tiles (the chosen ratio in the part head), the foot bar Reset, Cancel, Apply.
 - Apply (or Enter, or another tool, Save, Send) is one undo step and leaves Select with the layer selected; Cancel or Escape leaves the layer as it was. Nothing in the document changes before Apply.
 - A press on another layer applies this crop and takes that one.

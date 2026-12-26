@@ -4,7 +4,7 @@ description: A form's RSS media upload opens with the record; og:image comes fro
 ---
 
 ## When does a record's RSS media upload open to a visitor?
-- The form field with `rss_field = 'media'` counts as printed by every public view that shows the record: in `get_file.php`'s classic checks (`$attachment_field_media`, read with the attachment field, in the list and item view layout checks) and in the designed rule (`pg_record_file_view_grants()` reads the `media` fact; `pg_record_file_designed_access()` skips the tree walk for it).
+- The form field with `rss_field = 'media'`, unless it is for office use only (`pg_record_file_media_open()`), counts as printed by every public view that shows the record: in `get_file.php`'s classic checks (in the list and item view layout checks) and in the designed rule (`pg_record_file_view_grants()` reads the `media` fact; `pg_record_file_designed_access()` skips the tree walk for it).
 - The software already publishes that field's address as the record's picture (og:image, the feed's enclosure), so a cover marked as media opens to readers like a printed field (decision #2483 for #2191). A record no view shows stays refused in a public folder too (`workflow/decisions-made-files.md`).
 
 ## How do og:image and the feeds avoid the sign-in screen?

@@ -64,13 +64,18 @@ function test_mail_link_gone_event_note()
 // A deleted event gives false: its dates are empty, never read off false.
 function test_mail_link_gone_event_dates_are_empty()
 {
+	require_once PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php';
+
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_email_campaign.php');
 
 	pg_assert_contains('$body = pg_mail_web_version_event_note($body);', $source, 'the note is added');
 
 	foreach (array('date_and_time_range', 'start_date_and_time', 'end_date_and_time') as $key) {
-		pg_assert_contains("\$calendar_event['" . $key . "'] ?? ''", $source, $key);
+		pg_assert_contains("'" . $key . "'", pg_test_function_source('pg_campaign_merge_fields'), $key);
 	}
+
+	pg_assert_contains("is_array(\$event) ? (string) (\$event[\$part] ?? '') : ''", pg_test_function_source('pg_campaign_merge_fields'), 'empty without an event');
+	pg_assert_contains("(\$dates['calendar_event_start_date_and_time'] ?? null) === ''", $source, 'an empty date is an event that is gone');
 }
 
 // A review request and a stock notice open the product's page: once the

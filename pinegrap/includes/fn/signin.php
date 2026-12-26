@@ -1782,7 +1782,8 @@ function pg_signin_finish($params)
         return $fail(lang(array('string' => 'Sorry, {var:1} did not return the information we needed to sign you in. Please try again.', 'vars' => $provider['label'])));
     }
 
-    $email = isset($claims['email']) ? trim((string) $claims['email']) : '';
+    // A provider may report a domain like 例え.jp in letters or in its xn-- form.
+    $email = isset($claims['email']) ? pg_email_one_spelling(trim((string) $claims['email'])) : '';
 
     $user_field = '';
 
@@ -1820,10 +1821,7 @@ function pg_signin_address_user($identity)
     // The address only finds the row; the identity is what signs in from
     // now on. An account already tied to another person at this provider is
     // never taken over, Google's still in the old column included. The
-    // column's collation folds accents, so the rows are candidates only:
-    // the stored address must be the reported one (pg_email_address_matches()),
-    // or a provider account "jane@sirket.com" would be tied to the account
-    // of "jane@şirket.com".
+    // stored address must be the reported one (pg_email_address_matches()).
     $legacy_google = (($identity['provider'] === 'google') && pg_signin_google_legacy_column())
         ? " AND (user.user_google_id IS NULL OR user.user_google_id = '')"
         : '';
@@ -1834,7 +1832,7 @@ function pg_signin_address_user($identity)
         LEFT JOIN user_identities
             ON user_identities.user_id = user.user_id
             AND user_identities.provider = '" . e($identity['provider']) . "'
-        WHERE user.user_email = '" . e($identity['email']) . "' AND user_identities.id IS NULL" . $legacy_google . pg_user_enabled_sql('user') . "
+        WHERE " . pg_email_address_sql('user.user_email', $identity['email']) . " AND user_identities.id IS NULL" . $legacy_google . pg_user_enabled_sql('user') . "
         ORDER BY user.user_id
         LIMIT 20"), $identity['email']);
 }
@@ -2478,9 +2476,10 @@ function pg_signin_reaches_disabled($identity)
 }
 
 /**
- * The accounts (user_id, user_email) a lookup on an e-mail address finds,
- * accent-folded look-alikes included. Asked only after
- * pg_signin_match_user() found nobody for a verified address.
+ * The accounts (user_id, user_email) with an e-mail address. Where
+ * pg_signin_match_user() found nobody for a verified address, one of them is
+ * tied to another person at the provider: it is neither taken over nor
+ * opened a second time.
  *
  * @param string $email
  * @return array
@@ -2491,28 +2490,7 @@ function pg_signin_address_accounts($email)
         return array();
     }
 
-    return db_items("SELECT user_id, user_email FROM user WHERE user_email = '" . e($email) . "' ORDER BY user_id LIMIT 20");
-}
-
-/**
- * Why a verified address nobody matched may not sign in or open an account:
- * 'connected' when an account here has that very address (it is then tied
- * to another person at the provider: neither taken over nor opened a second
- * time), 'in_use' when only a look-alike the column folds to it has one (one
- * account per address, as the sign-up forms count it; not tied either),
- * '' when no account uses it.
- *
- * @param string $email
- * @param array  $rows  what pg_signin_address_accounts() returned
- * @return string
- */
-function pg_signin_address_refusal($email, $rows)
-{
-    if (empty($rows)) {
-        return '';
-    }
-
-    return pg_signin_same_address_user($rows, $email) ? 'connected' : 'in_use';
+    return db_items("SELECT user_id, user_email FROM user WHERE " . pg_email_address_sql('user_email', $email) . " ORDER BY user_id LIMIT 20");
 }
 
 /* ---------------------------------------------------------------------------

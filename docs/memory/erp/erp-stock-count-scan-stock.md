@@ -15,7 +15,7 @@ description: A stock count line keeps the shelf at its last scan (scan_stock = s
 - The API's dry run (`POST /erp/stock-counts/{id}/apply`) counts changes by the same rule in SQL.
 
 ## What does the screen show?
-- On an open count, under the Stock figure of a line whose stock moved: "12 counted, 2 went out after the scan, stock becomes 10" (or "came in"), from `erp_stock_count_line_note()`; held units are named as pieces "for orders waiting to be sent" and "for orders waiting for their payment".
+- On an open count, under the name of a product whose stock moved: "12 counted, 2 went out after the scan, stock becomes 10" (or "came in"), from `erp_stock_count_line_note()`; held units are named as pieces "for orders waiting to be sent" and "for orders waiting for their payment".
 - The Scan card says to count such pieces too, and an applied line whose stock is not its count says why (`erp_stock_count_applied_note()`). A line with none kept says applying sets the counted figure; the Apply the count confirmation gives how many such lines there are.
 - The Difference column is what the apply changes (open) or changed (applied): target - stock.
 

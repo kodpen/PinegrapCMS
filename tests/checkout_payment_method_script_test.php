@@ -40,10 +40,13 @@ function checkout_payment_method_script_test_harness()
 var vm = require('vm');
 
 // page: card (the card fields), cvc, hidden (the only method), methods (the
-// radios), paypal_label, surcharge. picks: the methods clicked in turn.
+// radios), paypal_label, iyzico_label, surcharge. picks: the methods clicked in turn.
 function report(script, page, picks) {
     var chosen = page.chosen || '', handler = null, shown = {}, required = {}, enhanced = [], errors = [], states = [];
-    var button = { value: 'Purchase', attrs: page.paypal_label ? { 'data-paypal-label': 'Continue to PayPal' } : {} };
+    var button = { value: 'Purchase', attrs: {} };
+
+    if (page.paypal_label) { button.attrs['data-paypal-label'] = 'Continue to PayPal'; }
+    if (page.iyzico_label) { button.attrs['data-iyzico-label'] = 'Continue to iyzico'; }
 
     function field(name, there) {
         return {
@@ -190,6 +193,28 @@ function test_checkout_without_card_fields_names_paypal_on_the_button()
 
 	foreach (checkout_payment_method_script_test_run($page + array('hidden' => 'PayPal Express Checkout')) as $file => $answer) {
 		pg_assert_same('Continue to PayPal', $answer['states'][0]['label'], $file . ', the only method');
+	}
+}
+
+function test_checkout_names_iyzico_on_the_button()
+{
+	$page = array('card' => false, 'paypal_label' => true, 'iyzico_label' => true);
+	$picks = array('Pay With Iyzico', 'PayPal Express Checkout', 'Pay With Iyzico', 'Offline Payment');
+
+	foreach (checkout_payment_method_script_test_run($page, $picks) as $file => $answer) {
+		pg_assert_same(array('Purchase', 'Continue to iyzico', 'Continue to PayPal', 'Continue to iyzico', 'Purchase'), array_column($answer['states'], 'label'), $file);
+	}
+
+	foreach (checkout_payment_method_script_test_run($page + array('hidden' => 'Pay With Iyzico')) as $file => $answer) {
+		pg_assert_same('Continue to iyzico', $answer['states'][0]['label'], $file . ', the only method');
+	}
+}
+
+// A layout of the site's own may print the button without the labels.
+function test_checkout_button_without_a_label_keeps_its_text()
+{
+	foreach (checkout_payment_method_script_test_run(array('card' => false), array('PayPal Express Checkout', 'Pay With Iyzico')) as $file => $answer) {
+		pg_assert_same(array('Purchase', 'Purchase', 'Purchase'), array_column($answer['states'], 'label'), $file);
 	}
 }
 

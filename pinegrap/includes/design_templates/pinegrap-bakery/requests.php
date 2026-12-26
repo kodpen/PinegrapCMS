@@ -410,7 +410,15 @@ $cake_order_row = function ($staff = false) use ($bk_record_row, $sample_cake, $
         array('bi-people', lang('Size'), $sample_size, 'size'),
     ));
 };
-$mail_cake_order = function () use ($mail_box, $mail_line, $span, $bind, $sample_cake, $sample_occasion, $sample_size, $sample_pickup_day, $sample_cake_words, $sample_address, $sample_allergies, $flavour_choices, $filling_choices, $fulfilment_choices) {
+// A line of an e-mail for an answer a mailbox must not hold: $word says that
+// the question was answered. The line leaves with an empty field.
+$mail_answered = function ($label, $field, $word) use ($mail_line, $span) {
+    return $mail_line($label, array($span($word, '', lang('Value'), array(
+        '_bindings'   => array('show_if' => $field),
+        '_bindParams' => array('show_if' => array('op' => 'not_empty')),
+    ))));
+};
+$mail_cake_order = function ($word) use ($mail_box, $mail_line, $span, $bind, $sample_cake, $sample_occasion, $sample_size, $sample_pickup_day, $sample_cake_words, $sample_address, $flavour_choices, $filling_choices, $fulfilment_choices, $mail_answered) {
     $line = function ($label, $sample, $field) use ($mail_line, $span, $bind) {
         return $mail_line($label, array($span($sample, '', $label, $bind($field))));
     };
@@ -424,7 +432,8 @@ $mail_cake_order = function () use ($mail_box, $mail_line, $span, $bind, $sample
         $line(lang('Day you need it'), $sample_pickup_day, 'pickup_date'),
         $line(lang('Collect or deliver'), $fulfilment_choices[0][1], 'fulfilment'),
         $line(lang('Delivery address'), $sample_address, 'address'),
-        $line(lang('Allergies and diets'), $sample_allergies, 'allergies'),
+        $mail_answered(lang('Allergies and diets'), 'allergies', $word),
+        $line(lang('A picture or a sketch'), 'cake-idea.jpg', 'inspiration__file_name'),
     ), lang('Cake Order'));
 };
 
@@ -695,9 +704,12 @@ $request_widgets = array(
                 $bk_detail(lang('A picture or a sketch'), array(
                     $span('cake-idea.jpg', 'pg-field-value d-none', lang('Value'), $bind('inspiration')),
                     $link('cake-idea.jpg', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-                        '_bindings' => array('href' => 'inspiration', 'text' => 'inspiration'))),
+                        '_bindings' => array('href' => 'inspiration', 'text' => 'inspiration__file_name'))),
                 ), true, 'text-break'),
                 $bk_detail(lang('Name'), $bk_sender_name(), true),
+                $bk_detail(lang('Contact by'), $bk_bound($contact_choices[0][1], 'contact_method')),
+                $bk_detail(lang('Email'), $bk_bound('jane.cooper@example.com', 'email'), false, 'text-break'),
+                $bk_detail(lang('Phone'), $bk_bound('+90 555 000 00 00', 'phone')),
                 $bk_detail(lang('Reference Code'), $bk_bound('ABC123', 'reference_code'), false, 'mb-0 font-monospace')
             ),
             'words_label'   => lang('Your ideas'),
@@ -762,6 +774,9 @@ $request_widgets = array(
                 $bk_detail(lang('Wished day'), $bk_bound($sample_class_day, 'class_date')),
                 $bk_detail(lang('Places'), $bk_bound('1', 'places')),
                 $bk_detail(lang('Name'), $bk_sender_name(), true),
+                $bk_detail(lang('Contact by'), $bk_bound($contact_choices[0][1], 'contact_method')),
+                $bk_detail(lang('Email'), $bk_bound('jane.cooper@example.com', 'email'), false, 'text-break'),
+                $bk_detail(lang('Phone'), $bk_bound('+90 555 000 00 00', 'phone')),
                 $bk_detail(lang('Reference Code'), $bk_bound('ABC123', 'reference_code'), false, 'mb-0 font-monospace')
             ),
             'words_label'   => lang('Notes'),
@@ -786,7 +801,7 @@ $request_widgets = array(
         'tree' => $widget_root(array(
             $mail_heading(lang('A new cake order')),
             $mail_para(lang('It came from the cake order form. Send the design and the price under the order on its page and set the status; what you write there reaches the customer by e-mail.')),
-            $mail_cake_order(),
+            $mail_cake_order(lang('Answered, see the record')),
             $bk_mail_sender(lang('Your ideas'), $sample_cake_notes, 'notes'),
             $mail_button(lang('Open the order'), '{{page:cake_order_view}}?r=^^reference_code^^'),
             $mail_reference(),
@@ -797,7 +812,7 @@ $request_widgets = array(
             $mail_heading(lang('We received your cake order')),
             $mail_greeting(),
             $mail_para(lang('Thank you. We send a design and a price within a day, on the order\'s page and by e-mail. Nothing is paid until you agree.')),
-            $mail_cake_order(),
+            $mail_cake_order(lang('Your answer has reached us')),
             $mail_para(lang('Another picture or a change? Write to us on the order\'s page; everything about your cake stays there.')),
             $mail_button(lang('Open my order'), '{{page:cake_order_view}}?r=^^reference_code^^'),
             $mail_new_account(),

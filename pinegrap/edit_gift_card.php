@@ -86,7 +86,7 @@ if (!$_POST) {
         // The money mask takes the panel language's separators
         // (pg_money_mask_attributes()), so the balance is filled with
         // pg_format_input_amount() and read back with pg_normalize_amount().
-        $liveform->assign_field_value('balance', pg_format_input_amount($gift_card['balance'] / 100));
+        $liveform->assign_field_value('balance', pg_money_box($gift_card['balance'], pg_shop_currency_code()));
 
         // The balance the screen opened with, so a save that leaves the
         // balance as it was does not write it back over an amount an order
@@ -276,6 +276,7 @@ if (!$_POST) {
 
     // If there is at least one redemption, then output them.
     if ($redemptions) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
         // A ledger: newest first, each row with the balance it left, so the
         // order is its meaning and it stays a plain table (no sorting).
         $output_redemption_history_rows = '';
@@ -285,7 +286,7 @@ if (!$_POST) {
                 '<tr>
                     <td class="align-middle"><a href="view_order.php?id=' . (int) $redemption['order_id'] . '&amp;send_to=' . h(urlencode($request_uri)) . '">' . h($redemption['order_number']) . '</a></td>
                     <td class="align-middle text-end">' . pg_format_money(pg_order_card_amount_in_base($redemption['amount'], $redemption) / 100, BASE_CURRENCY_SYMBOL) . '</td>
-                    <td class="align-middle text-end">' . pg_format_money($redemption['new_balance'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
+                    <td class="align-middle text-end">' . pg_format_money(pg_base_move_past_card_base($redemption['new_balance'], $redemption['order_date'], pg_base_move_past()) / 100, BASE_CURRENCY_SYMBOL) . '</td>
                     <td class="align-middle">' . get_relative_time(array('timestamp' => $redemption['order_date'])) . '</td>
                 </tr>';
         }
@@ -416,7 +417,7 @@ if (!$_POST) {
         $notes = $liveform->get_field_value('notes');
 
         // A balance is required and 0 or above; a typed date must be valid.
-        $balance = pg_gift_card_form_check($liveform, 'edit');
+        $balance = pg_gift_card_form_check($liveform, 'edit', $liveform->get_field_value('balance_was'));
 
         // If there is an error, forward user back to previous screen.
         if ($liveform->check_form_errors() == true) {

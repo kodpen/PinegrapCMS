@@ -32,6 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_font_fetch.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_server_frames.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_layer.php');
 
 /**
  * A number rounded as the editor's Math.round(n * k) / k rounds it (half
@@ -794,6 +795,13 @@ function pg_picture_tr_language_room($doc, $id, $board)
         return null;
     }
 
+    // Words on a thing of a 3D drawing keep to their place on it.
+    $laid = empty($layers[$at]['on']) ? null : pg_drawing_3d_room($layers, $layers[$at]);
+
+    if ($laid) {
+        return $laid;
+    }
+
     $a = $s['rot'] * M_PI / 180;
     $cos = cos($a);
     $sin = sin($a);
@@ -1356,6 +1364,12 @@ function pg_picture_tr_language_fit_layers(&$layers, $source, $corrected, $layou
         }
 
         $fit = pg_picture_tr_language_fit($before['w'], $before['h'], $wide['w'], $wide['h'], isset($src['size']) ? $src['size'] : 0, $side, $roomW, $roomH);
+
+        // On a thing: under its floor rather than past its place.
+        if ($fit['mark'] && !empty($room['tight'])) {
+            $fit['scale'] = floor(min($roomW / $wide['w'], $roomH / $wide['h']) * 10000) / 10000;
+        }
+
         $scale = (isset($src['size']) && is_numeric($src['size']) && ((float) $src['size'] != 0)) ? (float) $src['size'] : 1.0;
         $layer['size'] = pg_picture_tr_js_round($scale * $fit['scale'], 2);
         $after = call_user_func($layout, $layer);

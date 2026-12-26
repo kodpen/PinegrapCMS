@@ -39,6 +39,8 @@ function api_storefront_require_ready() {
 // POST /storefront/customer/sign-in
 function api_storefront_customer_sign_in($params) {
 
+	require_once(dirname(__FILE__) . '/account.php');
+
 	api_storefront_require_ready();
 
 	$username = trim((string)$params['email']);
@@ -112,11 +114,25 @@ function api_storefront_second_step_refused($refusal) {
 // the request, and it is emptied before the answer.
 function api_storefront_customer_sign_up($params) {
 
+	require_once(dirname(__FILE__) . '/account.php');
+
 	api_storefront_require_ready();
 
 	api_storefront_sign_up_guard();
 
 	require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
+
+	// While the site does not say whether an address has an account, every
+	// try counts and the answer is one for every address.
+	$after_link = pg_email_confirmation_on();
+
+	if ($after_link) {
+
+		api_storefront_sign_up_counted();
+		api_storefront_sign_up_address_guard((string)$params['email']);
+
+	}
 
 	$password = trim(api_account_raw_input('password'));
 	$form = new liveform('register');
@@ -150,16 +166,25 @@ function api_storefront_customer_sign_up($params) {
 	$registered = pg_member_register($form, array(
 		'without_browser' => true,
 		'opt_in_asked'    => isset($params['email_opt_in']),
+		'app'             => api_storefront_app_name(api_current_app()),
 		'kvkk_consent'    => pg_legal_kvkk_consent_given(empty($params['kvkk_consent']) ? null : '1', $kvkk['consent'])
 	));
 
-	$errors = $registered['ok'] ? array() : api_storefront_form_errors($form);
+	$errors = ($registered['ok'] || !empty($registered['sent'])) ? array() : api_storefront_form_errors($form);
 
 	$form->remove();
 
+	// The account opens from the link of the e-mail, and so do the welcome
+	// e-mail, the staff notice and the session, on the website.
+	if (!empty($registered['sent'])) {
+
+		api_ok(array('accepted' => true), 202);
+
+	}
+
 	// Counted when an account was opened and when the answer tells that an
 	// address has one, not for a password under the rule.
-	if ($registered['ok'] || ($registered['taken'] !== '')) {
+	if (!$after_link && ($registered['ok'] || ($registered['taken'] !== ''))) {
 
 		api_storefront_sign_up_counted();
 
@@ -256,6 +281,8 @@ function api_storefront_customer_refresh($params) {
 // The exchange, or its refusal. The token is read as sent, so what is
 // compared is exactly what was presented.
 function api_storefront_refresh_run() {
+
+	require_once(dirname(__FILE__) . '/account.php');
 
 	api_storefront_require_ready();
 

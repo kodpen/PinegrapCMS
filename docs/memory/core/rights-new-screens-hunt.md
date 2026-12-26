@@ -12,7 +12,7 @@ description: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, qu
 - A User-role person whose only access is a queue place's staff list was refused by every role-3 ladder: signed in to the site, `welcome.php` said "Access denied.", no toolbar, and the password mails named no panel login, though the Staff card says they find My desk in the menu. The five ladder files now ask `pg_waiting_user_is_staff()`.
 
 ## What was read clean?
-- Menus against screens: Calendars › Queue (roles 0-2, `'manager'` screens), My desk (role 3 by `pg_waiting_desk_scope()`), Contacts › Volunteers (roles 0-2 or a coordinator), Orders › Pick waves and Pack (`pg_pick_user_can()`), the packing-only row 29, the Hot Contacts view (role 3 kept to its contact groups).
+- Menus against screens: Calendars › Queue (roles 0-2, `'manager'` screens), My desk (role 3 by `pg_waiting_desk_scope()`), Contacts › Volunteers (roles 0-2 or a coordinator), Orders › Pick waves and Pack (`pg_pick_user_can()`; the packing slip opens by `pg_pack_slip_ids()`, `commerce/pick-pack-slip.md`), the packing-only row 29, the Hot Contacts view (role 3 kept to its contact groups).
 - The Start here card's screens (`pg_dashboard_v2_starthere_may()`) match each screen's own gate; Designer gets styles and menus, Manager does not.
 - The launch journey's actions (`launch_journey_save`, `launch_summary`, Site Settings' purpose fields) check role 0 themselves; the set-up and First week cards are role 0 only.
 - Volunteers: coordinators get no Set-up tab and no Open/Pause or Set-up save (`$vp_staff` on each POST); `pg_volunteer_user_sees()` on every tab; get_file.php's document door.

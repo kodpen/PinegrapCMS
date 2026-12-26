@@ -15,6 +15,9 @@ module: assistant_panel, ecommerce
 - The value is written whole or not at all. Other fields may move its rows afterwards (price, code), so `holds()` asks only what was given.
 - Edit Product (`single`): one option an attribute, no rows; its price and stock are its own fields, so ids and links of a sold or synced variant are not touched.
 
+## What about an attribute a product can have several of?
+- No part of `variants`: its ticks are one `multi` field of their own (`commerce/product-attribute-several-goes-out.md`).
+
 ## Is a missing attribute or option made?
 - No. Making one writes to the shop at once (`product_attribute_action.php`) and a fill saves nothing. The model is told which one is missing; the person adds it on the screen, or a card proposes the set.
 

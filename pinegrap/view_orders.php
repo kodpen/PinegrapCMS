@@ -19,6 +19,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_export.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_figures.php');
 
 // A status changed in place on the list (pg_list_edit_request() in
 // includes/fn/output.php). Answered in JSON before anything below runs: the
@@ -41,9 +42,19 @@ $liveform = new liveform('view_orders');
 $user = validate_user();
 validate_ecommerce_access($user);
 
+// The counts of the quick filters asked for after a page of many orders:
+// answered before anything below runs, so none of the request is kept.
+if (($_GET['counts'] ?? '') === '1') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_late_counts.php');
+    pg_order_list_late_reply($user, $_GET['list_tab'] ?? '');
+}
+
 // The column an operator can change on the list without opening the order:
 // the status, between complete and exported.
 $quick_edit = pg_order_quick_edit_columns();
+
+// What Cancel Selected asks, before the bookings that rest on the orders.
+$cancel_selected_question = lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.') . ' ' . lang('Units that have not left the shop go back to the stock.');
 
 // A bulk action of the list: the selected orders are read from the list's
 // selection, which can be its whole range, then handed to the action as
@@ -64,12 +75,30 @@ if (isset($_POST['selection'])) {
         output_error(lang('Too many orders are selected. Select fewer orders and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
+    // The question of Remove Card Data for Selected: how many orders of the
+    // whole selection it is about.
+    if (isset($_POST['card_data_question'])) {
+        $card_data_split = pg_order_card_data_split($_POST['orders'], $user);
+        header('Content-Type: application/json; charset=utf-8');
+        echo encode_json(pg_order_card_data_question($card_data_split));
+        exit;
+    }
+
     // The question of Delete Selected, before it is asked: what the selected
     // orders still hold of the stock.
     if (isset($_POST['delete_question'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
         header('Content-Type: application/json; charset=utf-8');
         echo encode_json(pg_order_delete_bulk_question(pg_order_delete_stock_sum(pg_order_delete_stock_offers($_POST['orders']))));
+        exit;
+    }
+
+    // The question of Cancel Selected: how many bookings rest on the deposits
+    // the selected orders are.
+    if (isset($_POST['cancel_question'])) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo encode_json(pg_booking_deposit_list_question($cancel_selected_question,
+            pg_booking_deposit_cancel_counts($_POST['orders'], $user, time())));
         exit;
     }
 
@@ -80,6 +109,19 @@ if (isset($_POST['selection'])) {
     require(PG_FUNCTIONS_DIR . '/' . $bulk_file);
     exit;
 }
+
+// The question of a row's Cancel Order: the booking that rests on the order.
+if (isset($_POST['cancel_question_order'])) {
+    validate_token_field();
+    header('Content-Type: application/json; charset=utf-8');
+    echo encode_json(pg_booking_deposit_list_question(is_string($_POST['question'] ?? null) ? $_POST['question'] : '',
+        pg_booking_deposit_cancel_counts(array((int) $_POST['cancel_question_order']), $user, time())));
+    exit;
+}
+
+// The moment the list is read, by the clock orders.last_modified_timestamp is
+// written with: Mark Shipped Selected tells by it what the list did not show.
+$list_read_at = (int) db_value('SELECT UNIX_TIMESTAMP()');
 
 // The last opening ended in an error: its filters are not opened again.
 $_SESSION['software'] = pg_order_page_list_drop_failed($_SESSION['software'] ?? array());
@@ -264,17 +306,11 @@ $orders_filter = pg_order_page_list_filter($_SESSION['software']['ecommerce']['v
 
 list(
     'where' => $where,
-    'where_period' => $where_period,
-    'where_previous_period' => $where_previous_period,
     'status' => $sql_status,
     'type' => $sql_type,
-    'type_only' => $sql_type_only,
     'type_rest' => $sql_type_rest,
-    'type_without_quick' => $sql_type_without_quick,
     'product_id' => $order_product_id,
     'product_bundles' => $order_product_bundles,
-    'today' => $quick_today,
-    'status_ready' => $quick_status_ready,
     'profit_on' => $order_profit_on,
     'refund_known' => $refund_columns_exist,
     'paid_known' => $paid_at_column_exists,
@@ -302,6 +338,9 @@ if ($order_product_id > 0) {
         $order_product_bundled ? $order_product_bundles : null);
 }
 
+// The card data filter named above the list, with the link that takes it off.
+$output_card_data_filter = $orders_filter['card_data'] ? pg_order_card_data_note_html($list_tab) : '';
+
 // The question of "Mark Shipped Selected" promises the shipping e-mail only
 // where an enabled "Order Shipped" e-mail sends it; with none it warns and
 // offers "Set it up"; where a flow took the profile over it says neither.
@@ -322,6 +361,11 @@ if ($mark_shipped_mail === 'ready') {
 //output export for parasut.
 $output_generate_xlsl_button = '';
 
+// Drawn for somebody who may view card data; the action asks the same.
+$output_card_data_button = pg_order_card_data_open_to($user)
+    ? '<button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-ask="card_data_question" data-confirm-content="' . h(lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . ' ' . pg_order_card_data_subscription_text()) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>'
+    : '';
+
 // Carrier labels of the selected orders (shipment_label.php), shown for a
 // carrier label service or a marketplace account whose labels it makes:
 // open the missing ones, print them all as one PDF in a new tab, or download the
@@ -336,7 +380,7 @@ if (pg_shipment_labels_ready() && (pg_shipment_label_drivers() || pg_shipment_la
     $output_shipment_label_buttons =
         '<button type="submit" formaction="view_orders.php" name="label_request" value="bulk_create" title="' . h(lang('Create Labels')) . '" class="btn btn-sm btn-solid theme-secondary" data-confirm-content="' . h($shipment_label_confirm) . '"><i class="bi bi-upc-scan me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Create Labels') . '</span></button>
         <button type="submit" formaction="view_orders.php" formtarget="_blank" name="label_request" value="bulk_print" title="' . h(lang('Print Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-printer me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Print Labels') . '</span></button>
-        <button type="submit" formaction="view_orders.php" name="label_request" value="bulk_zpl" title="' . h(lang('Download ZPL Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Download ZPL Labels') . '</span></button>';
+        <button type="submit" formaction="view_orders.php" name="label_request" value="bulk_zpl" data-pg-file title="' . h(lang('Download ZPL Labels')) . '" class="btn btn-sm btn-solid theme-secondary"><i class="bi bi-download me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Download ZPL Labels') . '</span></button>';
 }
 
 // A carrier pickup for the active labels of the selected orders: a dialog
@@ -404,19 +448,13 @@ $orders_filtered_select = "SELECT DISTINCT orders.id, " . pg_order_base_sql('ord
 $orders_filtered_sql = $orders_filtered_select . "
     $sql_type";
 
-// The same orders without the quick filter: what the quick filters count.
-$orders_quick_base_sql = $orders_filtered_select . "
-    $sql_type_without_quick";
-
-// The same orders over the period before (the change figures).
-// $where starts with $where_period; only that first part is swapped.
-$orders_previous_sql = substr_replace($orders_filtered_sql, $where_previous_period, (int) strpos($orders_filtered_sql, $where_period), strlen($where_period));
-
 // Summary under the figure strip, read only when it is opened: the best
 // sellers by quantity, named as the catalog names them (order_items.product_name
 // is the SKU), and the orders by payment method. A counter sale keeps its
 // payment in the ERP's receipts, not on the order: it counts as a counter
-// sale, not as "None". Answered as markup for the strip's script.
+// sale, not as "None". Rows with the same figure go by the product and by the
+// method: the server answers ties in any order. Answered as markup for the
+// strip's script.
 if (($_GET['summary'] ?? '') === '1') {
     $top_products = array();
 
@@ -429,7 +467,7 @@ if (($_GET['summary'] ?? '') === '1') {
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id IN (SELECT f.id FROM ($orders_filtered_sql) AS f)
         GROUP BY order_items.product_id
-        ORDER BY quantity DESC
+        ORDER BY quantity DESC, order_items.product_id
         LIMIT 5") as $top_row) {
 
         $top_products[] = array('label' => pg_product_title_text($top_row['name']), 'value' => (float) $top_row['quantity']);
@@ -441,10 +479,10 @@ if (($_GET['summary'] ?? '') === '1') {
         "SELECT IF(f.payment_method = '' AND f.type = 'local', '#local', f.payment_method) AS payment_method, COUNT(*) AS n
         FROM ($orders_filtered_sql) AS f
         GROUP BY 1
-        ORDER BY n DESC") as $payment_row) {
+        ORDER BY n DESC, 1") as $payment_row) {
 
         $payment_split[] = array(
-            'label' => ((string) $payment_row['payment_method'] === '#local') ? lang('Counter sale') : (((string) $payment_row['payment_method'] === '') ? lang('None') : lang((string) $payment_row['payment_method'])),
+            'label' => ((string) $payment_row['payment_method'] === '#local') ? lang('Counter sale') : (((string) $payment_row['payment_method'] === '') ? lang('None') : pg_payment_method_label($payment_row['payment_method'])),
             'value' => (int) $payment_row['n'],
         );
     }
@@ -548,43 +586,75 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     $sort_default = pg_order_page_list_sort_default();
     $sort_levels = pg_list_state('view_orders', $sort_columns, $sort_default)['sorts'];
 
-    // The figures of the whole range, whatever part of it has been read:
-    // its orders and their total in base units.
-    $filter_figures = db_item("SELECT COUNT(*) AS n, COALESCE(SUM(f.total), 0) AS t FROM ($orders_filtered_sql) AS f");
+    $vo = $_SESSION['software']['ecommerce']['view_orders'];
+    $period_start = mktime(0, 0, 0, (int) ($vo['start_month'] ?? 1), (int) ($vo['start_day'] ?? 1), (int) ($vo['start_year'] ?? date('Y')));
+    $period_stop = mktime(0, 0, 0, (int) ($vo['stop_month'] ?? 1), (int) ($vo['stop_day'] ?? 1), (int) ($vo['stop_year'] ?? date('Y')));
+    $period_days = (int) round(($period_stop - $period_start) / 86400) + 1;
 
-    if (!$filter_figures) {
-        output_error(lang('Query failed.'));
+    // Daily buckets over the range on screen; a range longer than a year is
+    // drawn by month. Each order's day is read with the zone's offset of that
+    // day (pg_site_time_sql()), as date() reads it: the connection has the
+    // offset of today, an hour off for the orders before a clock change.
+    $spark_monthly = ($period_days > 366);
+    $spark_keys = array();
+
+    if ($spark_monthly) {
+        for ($i = 0; ($i < 240) && (($spark_time = mktime(0, 0, 0, (int) date('n', $period_start) + $i, 1, (int) date('Y', $period_start))) <= $period_stop); $i++) {
+            $spark_keys[date('Y-m', $spark_time)] = date('m.Y', $spark_time);
+        }
+    } else {
+        for ($i = 0; $i < max(1, $period_days); $i++) {
+            $spark_time = mktime(0, 0, 0, (int) date('n', $period_start), (int) date('j', $period_start) + $i, (int) date('Y', $period_start));
+            $spark_keys[date('Y-m-d', $spark_time)] = pg_short_time_text($spark_time, 'day');
+        }
     }
 
-    $number_of_results = (int) $filter_figures['n'];
-    $filter_totals_minor = (int) $filter_figures['t'];
+    $spark_counts = array_fill_keys(array_keys($spark_keys), 0);
+    $spark_totals = array_fill_keys(array_keys($spark_keys), 0);
 
-    // What the Type and Status filters hide: one count over the same joins,
-    // dates and search, the other filters kept (pg_order_list_hidden_note()).
-    $hidden_counts = (array) db_item(pg_order_list_hidden_counts_sql("FROM orders
-             LEFT JOIN user ON orders.user_id = user.user_id
-             LEFT JOIN contacts on orders.contact_id = contacts.id
-             $join_order_items
-             $join_ship_tos
-             $join_billing_states
-             $join_billing_countries
-             $join_shipping_states
-             $join_shipping_countries
-             $where", $sql_status, $sql_type_only, $sql_type_rest));
-    $hidden_note = pg_order_list_hidden_note((int) $number_of_results, (int) ($hidden_counts['without_type'] ?? 0), (int) ($hidden_counts['without_status'] ?? 0), (int) ($hidden_counts['without_both'] ?? 0));
+    // The figures of the whole range, whatever part of it has been read: its
+    // orders, their total and refunds in base units, the days, what the
+    // filters hide and the counts of the quick filters, all of one reading
+    // (pg_order_list_figures_sql()). A period of many orders leaves the counts
+    // to a request of the page (includes/fn/order_list_late_counts.php).
+    $list_counted = time();
+    $spark_bucket = pg_site_time_sql('orders.order_date', $spark_monthly ? '%Y-%m' : '%Y-%m-%d', $period_start, mktime(23, 59, 59, (int) date('n', $period_stop), (int) date('j', $period_stop), (int) date('Y', $period_stop)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_late_counts.php');
+    $counts_late = pg_order_list_counts_late($orders_filter, $quick_filter);
+    $list_figures = pg_order_list_figures_read($orders_filter, $quick_filter, $spark_bucket, false, !$counts_late);
+
+    $number_of_results = $list_figures['n'];
+    $filter_totals_minor = $list_figures['total'];
+
+    // What the Type and Status filters hide, the other filters kept.
+    $hidden_note = pg_order_list_hidden_note($number_of_results, $list_figures['without_type'], $list_figures['without_status'], $list_figures['without_both']);
+
+    // None is left on the filtered list: the line of System Status and of the
+    // bell go now rather than with the next count.
+    if ($orders_filter['card_data'] && ($number_of_results === 0)) {
+        pg_order_card_data_recount();
+    }
 
     // Narrowed past Type and Status: a quick filter, the profit filter, the
     // product or an advanced filter, so "no order in these dates" would not
     // be true.
-    $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '') || ($order_product_id > 0)
+    $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '') || ($order_product_id > 0) || $orders_filter['card_data']
         || (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? false)
             && pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), pg_order_advanced_filters_empty(AFFILIATE_PROGRAM == true, ECOMMERCE_MULTICURRENCY === true, ECOMMERCE_SHIPPING == true)) > 0);
-    $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE, $hidden_narrowed, $list_tab);
+    $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE && pg_shop_part_open('counter'), $hidden_narrowed, $list_tab);
 
     // The first rows of the list; the browser asks for the rest as the
     // person scrolls (includes/panel/lists.php).
     $list_source = pg_order_page_list_source($user, $_SESSION['software']['ecommerce']['view_orders']);
-    $list_page = pg_list_table_page($list_source, array());
+
+    // The figures have counted the list and seen whether an order of it is
+    // in another currency (pg_order_page_list_rows()).
+    $list_source['rows'] = function ($records) use ($orders_filter, $quick_edit, $list_figures) {
+        return pg_order_page_list_rows($records, $orders_filter, $quick_edit, function () use ($list_figures) {
+            return $list_figures['other_currency'] === 0;
+        });
+    };
+    $list_page = pg_order_list_first_page($list_source, $number_of_results, $list_counted, pg_order_list_line_conditions($orders_filter, $quick_filter, $_SESSION['software']['ecommerce']['view_orders']));
 
     if (!$list_page) {
         output_error(lang('Query failed.'));
@@ -612,9 +682,6 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         // The picklists' selected marks: only the matching one is set below.
         $payment_method_any_selected = '';
         $payment_method_none_selected = '';
-        $payment_method_credit_debit_card_selected = '';
-        $payment_method_paypal_express_checkout_selected = '';
-        $payment_method_offline_selected = '';
         $opt_in_status_any_selected = '';
         $opt_in_status_opt_in_selected = '';
         $opt_in_status_opt_out_selected = '';
@@ -638,19 +705,13 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             $payment_method_any_selected = ' selected="selected"';
         } elseif ((isset($_SESSION['software']['ecommerce']['view_orders']['payment_method']) == true) && (($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') == '')) {
             $payment_method_none_selected = ' selected="selected"';
-        } elseif (($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') == 'Credit/Debit Card') {
-            $payment_method_credit_debit_card_selected = ' selected="selected"';
-        } elseif (($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') == 'PayPal Express Checkout') {
-            $payment_method_paypal_express_checkout_selected = ' selected="selected"';
-        } elseif (($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') == 'Offline Payment') {
-            $payment_method_offline_selected = ' selected="selected"';
         }
 
-        // Each redirect driver's method after the built-in ones.
-        $output_payment_method_driver_options = '';
+        // Every method a checkout stores (pg_payment_method_values()).
+        $output_payment_method_options = '';
 
-        foreach (array_keys(pg_payment_driver_methods()) as $payment_method_driver) {
-            $output_payment_method_driver_options .= '<option value="' . h($payment_method_driver) . '"' . ((($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') === $payment_method_driver) ? ' selected="selected"' : '') . '>' . h(pg_payment_method_label($payment_method_driver)) . '</option>';
+        foreach (pg_payment_method_values() as $payment_method_value) {
+            $output_payment_method_options .= '<option value="' . h($payment_method_value) . '"' . ((($_SESSION['software']['ecommerce']['view_orders']['payment_method'] ?? '') === $payment_method_value) ? ' selected="selected"' : '') . '>' . h(pg_payment_method_label($payment_method_value)) . '</option>';
         }
 
         if (AFFILIATE_PROGRAM == true) {
@@ -796,7 +857,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                         <div class="col-12"><h3 class="pg-group-label mt-7 mb-3">' . lang('Payment') . '</h3></div>
                         <div class="col-12 sm:col-6 md:col-12 my-1">
                             <label for="filter_payment_method" class="pg-field-label">' . lang('Payment Method') . '</label>
-                            <select class="pg-input" id="filter_payment_method" name="payment_method"><option value="any"' . $payment_method_any_selected . '>' . lang('Any') . '</option><option value=""' . $payment_method_none_selected . '>' . lang('None') . '</option><option value="Credit/Debit Card"' . $payment_method_credit_debit_card_selected . '>' . lang('Credit/Debit Card') . '</option><option value="PayPal Express Checkout"' . $payment_method_paypal_express_checkout_selected . '>' . lang('PayPal Express Checkout') . '</option><option value="Offline Payment"' . $payment_method_offline_selected . '>' . lang('Offline Payment') . '</option>' . $output_payment_method_driver_options . '</select>
+                            <select class="pg-input" id="filter_payment_method" name="payment_method"><option value="any"' . $payment_method_any_selected . '>' . lang('Any') . '</option><option value=""' . $payment_method_none_selected . '>' . lang('None') . '</option>' . $output_payment_method_options . '</select>
                         </div>
                         <div class="col-12 sm:col-6 md:col-12 my-1">
                             <label for="filter_card_type" class="pg-field-label">' . lang('Card Type') . '</label>
@@ -987,7 +1048,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
 		}
         
 		// The payment provider's own merchant panel, in a tab of its own.
-		$output_gateway_buttons = '<a class="btn btn-sm btn-text theme-secondary" href="https://' . $output_payment_mode . '.iyzipay.com/dashboard" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . h(lang(array('string' => '{var:1} panel', 'vars' => ECOMMERCE_PAYMENT_GATEWAY))) . '</a>';
+		$output_gateway_buttons = '<a class="btn btn-sm btn-text theme-secondary" href="https://' . $output_payment_mode . '.iyzipay.com/dashboard" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . h(lang(array('string' => '{var:1} panel', 'vars' => pg_payment_driver_label('iyzico')))) . '</a>';
 	}
 
 
@@ -1003,10 +1064,16 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // Now it means what the label says: money actually taken, from orders that
     // came from outside. A marketplace order is one of those - the sale is real
     // and the money is real, it was simply made on somebody else's site.
-    $online_orders_total = (float) db_value(
-        "SELECT SUM(" . pg_order_base_sql('orders.total') . ") FROM orders
-        WHERE (status IN ('complete', 'exported'))
-          AND (type IN ('online', 'marketplace'))") / 100;
+    //
+    // Read together with the refunds still owed, explained below: both are
+    // totals over every order of the shop.
+    $all_time_totals = db_item(
+        "SELECT SUM(CASE WHEN (status IN ('complete', 'exported')) AND (type IN ('online', 'marketplace')) THEN " . pg_order_base_sql('orders.total') . " END) AS online,
+            " . ($refund_columns_exist
+            ? "SUM(CASE WHEN refund_status IN ('manual_required', 'failed', 'pending') THEN " . pg_order_base_sql(pg_order_cancel_refund_owed_sql(pg_schema_has('orders', 'paid_at'), pg_schema_has('orders', 'refunded_amount'))) . " END)"
+            : '0') . " AS refund_pending
+        FROM orders");
+    $online_orders_total = ((float) ($all_time_totals['online'] ?? 0)) / 100;
 
     $online_orders_total_all = prepare_amount($online_orders_total);
 
@@ -1027,23 +1094,11 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // The column arrives with 2026.1.27. Without it the card shows zero
     // rather than disappearing — an install that cannot answer the question
     // is not an install that owes refunds.
-    $refund_pending_total = 0;
-
-    if ($refund_columns_exist) {
-        $refund_pending_total = ((float) db_value(
-            "SELECT COALESCE(SUM(" . pg_order_base_sql(pg_order_cancel_refund_owed_sql(pg_schema_has('orders', 'paid_at'), pg_schema_has('orders', 'refunded_amount'))) . "), 0)
-             FROM orders
-             WHERE refund_status IN ('manual_required', 'failed', 'pending')")) / 100;
-    }
+    $refund_pending_total = ((float) ($all_time_totals['refund_pending'] ?? 0)) / 100;
 
     $refund_pending_total_all = prepare_amount($refund_pending_total);
 
     // ── Period navigator ── (pg_period_nav(): the unit is read off the range)
-    $vo = $_SESSION['software']['ecommerce']['view_orders'];
-    $period_start = mktime(0, 0, 0, (int) ($vo['start_month'] ?? 1), (int) ($vo['start_day'] ?? 1), (int) ($vo['start_year'] ?? date('Y')));
-    $period_stop = mktime(0, 0, 0, (int) ($vo['stop_month'] ?? 1), (int) ($vo['stop_day'] ?? 1), (int) ($vo['stop_year'] ?? date('Y')));
-    $period_days = (int) round(($period_stop - $period_start) / 86400) + 1;
-
     $output_period_navigator = pg_period_nav('view_orders.php', $vo, array(
         'day'   => array($decrease_day, $current_day, $increase_day),
         'week'  => array($decrease_week, $current_week, $increase_week),
@@ -1052,35 +1107,11 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     ), $output_date_range_time, ' pg-orders-period', $list_tab_query);
 
     // ── Statistics strip ──
-    // Daily buckets over the range on screen; a range longer than a year is
-    // drawn by month. Each order's day is read with the zone's offset of that
-    // day (pg_site_time_sql()), as date() reads it: the connection has the
-    // offset of today, an hour off for the orders before a clock change.
-    $spark_monthly = ($period_days > 366);
-    $spark_keys = array();
-
-    if ($spark_monthly) {
-        for ($i = 0; ($i < 240) && (($spark_time = mktime(0, 0, 0, (int) date('n', $period_start) + $i, 1, (int) date('Y', $period_start))) <= $period_stop); $i++) {
-            $spark_keys[date('Y-m', $spark_time)] = date('m.Y', $spark_time);
-        }
-    } else {
-        for ($i = 0; $i < max(1, $period_days); $i++) {
-            $spark_time = mktime(0, 0, 0, (int) date('n', $period_start), (int) date('j', $period_start) + $i, (int) date('Y', $period_start));
-            $spark_keys[date('Y-m-d', $spark_time)] = pg_short_time_text($spark_time, 'day');
-        }
-    }
-
-    $spark_counts = array_fill_keys(array_keys($spark_keys), 0);
-    $spark_totals = array_fill_keys(array_keys($spark_keys), 0);
-
-    foreach ((array) db_items(
-        "SELECT " . pg_site_time_sql('f.order_date', $spark_monthly ? '%Y-%m' : '%Y-%m-%d', $period_start, mktime(23, 59, 59, (int) date('n', $period_stop), (int) date('j', $period_stop), (int) date('Y', $period_stop))) . " AS bucket, COUNT(*) AS n, SUM(f.total) AS t
-        FROM ($orders_filtered_sql) AS f
-        GROUP BY bucket") as $spark_row) {
-
-        if (isset($spark_counts[$spark_row['bucket']])) {
-            $spark_counts[$spark_row['bucket']] = (int) $spark_row['n'];
-            $spark_totals[$spark_row['bucket']] = round(((int) $spark_row['t']) / 100, 2);
+    // The figures' days in their order, an empty one as 0.
+    foreach ($list_figures['buckets'] as $bucket => $bucket_figures) {
+        if (isset($spark_counts[$bucket])) {
+            $spark_counts[$bucket] = $bucket_figures['n'];
+            $spark_totals[$bucket] = round($bucket_figures['total'] / 100, 2);
         }
     }
 
@@ -1090,7 +1121,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         'totals'   => array_values($spark_totals),
         // The tooltip draws on the canvas, which shows an entity as it is.
         'currency' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-        'decimals' => pg_currency_decimals(BASE_CURRENCY_CODE),
+        'sign'     => pg_money_sign_pattern(),
+        'decimals' => pg_currency_written_decimals(BASE_CURRENCY_CODE),
     );
 
     // One figure of the strip: its label, the value and, at its right, the
@@ -1107,19 +1139,15 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     </div>';
     };
 
-    // The filtered total keeps what was refunded on its orders.
-    $filter_refunded_minor = (int) db_value(
-        "SELECT COALESCE(SUM(" . pg_order_base_sql(pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'))) . "), 0)
-        FROM orders
-        WHERE orders.id IN (SELECT f.id FROM ($orders_filtered_sql) AS f)");
-
     // The two filtered figures over the period before, of the same length.
-    $previous_figures = db_item("SELECT COUNT(*) AS n, COALESCE(SUM(f.total), 0) AS t FROM ($orders_previous_sql) AS f");
-    $change_total = pg_order_list_change_html($filter_totals_minor, (int) ($previous_figures['t'] ?? 0));
+    $previous_figures = pg_order_list_figures_read($orders_filter, $quick_filter, "''", true);
+    $change_total = pg_order_list_change_html($filter_totals_minor, (int) ($previous_figures['total'] ?? 0));
     $change_count = pg_order_list_change_html((int) $number_of_results, (int) ($previous_figures['n'] ?? 0));
 
     // The quick filters and their counts over the list without them.
-    $output_quick_filters = pg_order_list_quick_html($quick_filter, (array) db_item(pg_order_list_quick_counts_sql($orders_quick_base_sql, $quick_today, $paid_at_column_exists, $quick_status_ready)), $list_tab);
+    $output_quick_filters = $counts_late
+        ? pg_order_list_quick_late_html($quick_filter, $list_figures['quick'], $list_tab, pg_order_list_proofs_used()) . pg_order_list_late_script()
+        : pg_order_list_quick_html($quick_filter, $list_figures['quick'], $list_tab);
 
     // Today's four figures as cells of one card; Summary at its end opens the
     // best sellers and the payment methods under it, read when it opens
@@ -1139,7 +1167,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     </div>
                     <div class="pg-figure-strip-more" id="pg_orders_summary" data-src="view_orders.php?summary=1&amp;list_tab=' . h($list_tab) . '" data-failed="' . h(lang('The summary could not be loaded.')) . '" hidden></div>
                 </section>
-                ' . pg_order_list_refunded_note_html($filter_totals_minor, $filter_refunded_minor);
+                ' . pg_order_list_refunded_note_html($filter_totals_minor, $list_figures['refunded']);
 
     // The list named to the assistant: the heading, the period and the
     // toolbar's filters by their labels; the advanced filters' free text
@@ -1172,9 +1200,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                 <nav id="button_bar" class="pg-toolbar pg-toolbar-rows navigation" aria-label="' . h(lang('Button Bar')) . '">
-                    <div class="pg-toolbar-head"><div class="pg-toolbar-part">
+                    ' . (pg_shop_part_open('counter') ? '<div class="pg-toolbar-head"><div class="pg-toolbar-part">
                     <a class="pg-button pg-button-fill" href="add_order.php"><i class="bi bi-cart-plus" aria-hidden="true"></i>' . lang(array('string' => 'Add {var:1}', 'vars' => array(lang('Order')))) . '</a>
-                    </div></div>
+                    </div></div>' : '') . '
                     <div class="pg-toolbar-tools"><div class="pg-toolbar-part">
                     <form id="search" action="view_orders.php" class="disable_shortcut" method="get">
                         ' . get_token_field() . '
@@ -1204,6 +1232,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 </nav>
                 ' . $output_quick_filters . '
                 ' . $output_product_filter . '
+                ' . $output_card_data_filter . '
                 ' . $output_advanced_filters . '
                 ' . $output_order_stats . '
                 <form name="form" action="view_orders.php" method="post" class="view_orders disable_shortcut">
@@ -1211,13 +1240,14 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     ' . pg_list_tab_field($list_tab) . '
                     <input type="hidden" name="action">
                     <input type="hidden" name="selection">
+                    <input type="hidden" name="list_read_at" value="' . $list_read_at . '" autocomplete="off">
                     ' . (((int) $number_of_results === 0) ? $output_hidden : $output_hidden . pg_list_table_html($list_source, $list_page, lang('View Orders'), '
                                         ' . $output_generate_xlsl_button . '
-                                        <button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-content="' . lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>
+                                        ' . $output_card_data_button . '
                                         <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" ' . $output_mark_shipped_confirm . '><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
                                         ' . ($paid_at_column_exists ? '<button type="button" class="no-submit btn btn-sm btn-solid theme-success" id="order_payments_open" title="' . h(lang('Payment Received')) . '" data-bs-toggle="dialog" data-bs-target="#order_payments_dialog"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Payment Received') . '</span></button>' : '') . '
                                         ' . $output_shipment_label_buttons . '
-                                        <button type="button" value="Cancel Selected" class="btn btn-sm btn-solid theme-warning" title="' . h(lang('Cancel Selected')) . '" data-confirm-content="' . h(lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.') . ' ' . lang('The stock of orders with no tracking number is put back.')) . '"><i class="bi bi-x-octagon me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel Selected') . '</span></button>
+                                        <button type="button" value="Cancel Selected" class="btn btn-sm btn-solid theme-warning" title="' . h(lang('Cancel Selected')) . '" data-confirm-ask="cancel_question" data-confirm-check-name="cancel_booking" data-confirm-content="' . h($cancel_selected_question) . '"><i class="bi bi-x-octagon me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel Selected') . '</span></button>
                                         <button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" title="' . h(lang('Delete Selected')) . '" data-confirm-ask="delete_question" data-confirm-check-name="put_stock_back" data-confirm-content="' . lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('orders')))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete Selected') ) . '</span></button>
                     ')) . '
                     ' . $output_xlsl_setup_modal . '
@@ -1234,6 +1264,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                             <input type="hidden" name="order_id" value="">
                             <input type="hidden" name="cancellation_reason" value="">
                             <input type="hidden" name="admin_context" value="view_orders">
+                            <input type="hidden" name="cancel_booking_shown" value="1" disabled>
+                            <input type="hidden" name="cancel_booking" value="1" disabled>
                             <input type="hidden" name="send_to" value="' . h(PATH . SOFTWARE_DIRECTORY . '/view_orders.php?list_tab=' . $list_tab) . '">
                         </form>
             </div>
@@ -1325,10 +1357,13 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 if (!form || !orderId) return;
 
                 var label = btn.getAttribute("data-order-number") || orderId;
-                var question = ' . json_encode(lang('Are you sure you want to cancel this order?')) . ' + " (#" + label + ") " + ' . json_encode(lang('The customer may be sent a cancellation e-mail and the payment cancelled or refunded, which cannot be undone. The order can be restored from its order screen.') . ' ' . lang('The stock of orders with no tracking number is put back.')) . ';
+                var question = ' . json_encode(lang('Are you sure you want to cancel this order?')) . ' + " (#" + label + ") " + ' . json_encode(lang('The customer may be sent a cancellation e-mail and the payment cancelled or refunded, which cannot be undone. The order can be restored from its order screen.') . ' ' . lang('Units that have not left the shop go back to the stock.')) . ';
 
-                function submitCancel() {
+                function submitCancel(check) {
                     form.elements["order_id"].value = orderId;
+                    // The switch as it was drawn and left; none, nothing sent.
+                    form.elements["cancel_booking_shown"].disabled = !check;
+                    form.elements["cancel_booking"].disabled = !(check && check.checked);
                     form.submit();
                 }
 
@@ -1336,14 +1371,34 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     if (window.confirm(question)) submitCancel();
                     return;
                 }
-                window.pgConfirm({
-                    title: ' . json_encode(lang('Cancel Order')) . ',
-                    message: question,
-                    confirmText: ' . json_encode(lang('Cancel Order')) . ',
-                    cancelText: ' . json_encode(lang('Do Not Cancel')) . ',
-                    variant: "danger"
-                }).then(function (ok) {
-                    if (ok) submitCancel();
+                if (btn.hasAttribute("data-pg-asking")) return;
+                btn.setAttribute("data-pg-asking", "");
+
+                // The server says whether a booking rests on the order; with
+                // no answer the question is asked without it.
+                var asked = new FormData();
+                asked.set("token", form.elements["token"].value);
+                asked.set("cancel_question_order", orderId);
+                asked.set("question", question);
+
+                fetch("view_orders.php", { method: "POST", body: asked, credentials: "same-origin" }).then(function (response) {
+                    return response.ok ? response.json() : null;
+                }).catch(function () {
+                    return null;
+                }).then(function (answer) {
+                    var check = (answer && answer.check) || null;
+
+                    btn.removeAttribute("data-pg-asking");
+                    window.pgConfirm({
+                        title: ' . json_encode(lang('Cancel Order')) . ',
+                        message: (answer && answer.message) || question,
+                        check: check,
+                        confirmText: ' . json_encode(lang('Cancel Order')) . ',
+                        cancelText: ' . json_encode(lang('Do Not Cancel')) . ',
+                        variant: "danger"
+                    }).then(function (ok) {
+                        if (ok) submitCancel(check);
+                    });
                 });
             });
         })();
@@ -1430,7 +1485,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 return getComputedStyle(probe).color || fallback;
             };
             var locale = document.documentElement.lang || undefined;
-            var money = function (value) { var decimals = (data.decimals === 0 && Number(value) % 1 === 0) ? 0 : 2; return data.currency + Number(value).toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }); };
+            var money = function (value) { var decimals = (data.decimals === 0 && Number(value) % 1 !== 0) ? 2 : data.decimals; return pgMoneyPlaced(data.sign, Math.abs(value).toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals }), data.currency, "", value < 0); };
             var count = function (value) { return Number(value).toLocaleString(locale); };
             var primary = color("--pg-primary", "#0d6efd");
             var spark = function (id, type, values, format) {

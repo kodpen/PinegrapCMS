@@ -337,6 +337,12 @@ class liveform {
             $output_aria_label = ' aria-label="' . h((string) $attributes['aria-label']) . '"';
         }
 
+        // Required while it is shown: the server refuses an empty one, and the
+        // browser would hold back a form whose hidden box is required.
+        if (($attributes['aria-required'] ?? '') === 'true') {
+            $output_aria_label .= ' aria-required="true"';
+        }
+
         // A hint printed under the field is tied to it by its id.
         $described_by = (isset($attributes['aria-describedby']) && is_scalar($attributes['aria-describedby'])) ? trim((string) $attributes['aria-describedby']) : '';
         if ($output_feedback_id !== '') {
@@ -779,7 +785,7 @@ class liveform {
                 // The picker offers only the types the screen takes.
                 $output_accept = isset($attributes['accept']) ? ' accept="' . h($attributes['accept']) . '"' : '';
                 
-                return '<input type="file" name="' . h($field) . '"' . $output_id_attribute . ' size="' . $size . '" class="' . $class . '" style="' . $style . '"' . $output_accept . $output_onclick . $output_onfocus . $output_required . $output_aria_label . $output_aria_invalid . $autofocus . '>' . $output_inline_feedback;
+                return '<input type="file" name="' . h($field) . '"' . $output_id_attribute . ' size="' . $size . '" class="' . $class . '" style="' . $style . '"' . $output_accept . $output_onclick . $output_onfocus . $output_required . $output_aria_label . $output_aria_invalid . $autofocus . $output_data_pg . '>' . $output_inline_feedback;
                 break;
 
             case 'submit':

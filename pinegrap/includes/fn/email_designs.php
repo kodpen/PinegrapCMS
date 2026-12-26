@@ -331,16 +331,25 @@ function pg_email_designs_folder_id($create = false)
 
 /**
  * The sender's organization as one line of text: name, address lines,
- * then city, state, postal code and country, the empty parts left out.
+ * then city, state, postal code and country, the empty parts left out; in
+ * the order of a country that has its own.
  *
- * @param array $org name, address_1, address_2, city, state, zip_code, country
+ * @param array $org     name, address_1, address_2, city, state, zip_code, country
+ * @param bool  $ordered false: the software's own order in every country, as
+ *                       footers stored before carry it
  * @return string
  */
-function pg_mail_footer_address($org)
+function pg_mail_footer_address($org, $ordered = true)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
 
     $org = (is_array($org) ? $org : array()) + array('name' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip_code' => '', 'country' => '');
+    $lines = $ordered ? pg_organization_address_footer_lines($org) : null;
+
+    if ($lines !== null) {
+        return implode(', ', array_filter(array_merge(array(trim((string) $org['name'])), $lines), 'strlen'));
+    }
+
     // The country alone is no address.
     $country = pg_organization_address_given($org) ? $org['country'] : '';
     $place = trim(preg_replace('/\s+/', ' ', $org['city'] . ' ' . $org['state'] . ' ' . $org['zip_code'] . ' ' . $country));

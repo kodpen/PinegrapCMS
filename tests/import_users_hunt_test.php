@@ -92,6 +92,6 @@ function test_import_users_file_without_rows_refused()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
 
-	pg_assert_contains("if (!\$users_to_be_imported) {", $source, 'a file with no row under its headings is refused');
+	pg_assert_contains("if (!\$users_to_be_imported && (", $source, 'a file with no row under its headings is refused');
 	pg_assert_contains("The file has no rows under its headings, so no user was imported.", $source, 'with its reason, not a green 0');
 }

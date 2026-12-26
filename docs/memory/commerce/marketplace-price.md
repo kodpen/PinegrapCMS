@@ -4,7 +4,7 @@ description: Price and VAT rate sent to Trendyol and n11 - the checkout's tax-in
 ---
 
 ## Which price is sent to a marketplace?
-- The price the checkout charges for one unit, tax included. `products.price` is stored without tax and `update_order_item_taxes()` adds the rate's tax (`pg_tax_apply_rate()`) on the sum of each rate's lines (`pg_tax_by_rate()`); Trendyol's `salePrice`/`listPrice` (always equal) and n11's prices are what the buyer pays, VAT inside.
+- The price the checkout charges for one unit, tax included. `products.price` is stored without tax and `update_order_item_taxes()` adds the rate's tax (`pg_tax_apply_rate()`) on the sum of each rate's lines (`pg_tax_by_rate()`); Trendyol's `salePrice`/`listPrice` (always equal) and n11's prices are what the buyer pays, VAT inside. A shop whose prices hold their tax sends the stored price (`prices-with-tax-doors.md`).
 - Symptom fixed (#979, PR #1138): the stored price went out as the sale price, so a 79.95 product at 18% sold for 79.95 instead of the 94.34 the site collects.
 
 ## Where is it built?
@@ -29,7 +29,7 @@ description: Price and VAT rate sent to Trendyol and n11 - the checkout's tax-in
 - A changed zone rate or Tax switch queues price accounts again (`tax-rate-changed-hunt.md`).
 
 ## What was not verified?
-- No live Trendyol or n11 account: bodies are checked by the connector tests against the documented shapes; Trendyol's TSF being tax-inclusive comes from their docs.
+- No live Trendyol or n11 account: the connector tests check bodies against the documented shapes.
 - The n11 order import (reads prices as tax-inclusive) was not changed.
 
 Related: docs/memory/commerce/product-tax-rate.md, docs/memory/commerce/trendyol-stock-price.md, docs/memory/commerce/trendyol-listings.md, docs/memory/commerce/marketplace-listings.md

@@ -32,9 +32,9 @@ module: application_programs
 - "Let it in" needs a note: `eligible` 3, the note beside the reasons as `override {note, by, at}`, an `audit_log` line on `application_entry`, written only when the row changed (a second press writes none).
 
 ## How does a programme open and close?
-- "Open for entries" refuses while `pg_application_program_missing()` lists `period` (no closing time) or `criteria` (no round, or weights not 100), or another programme of the same form is open. A passed closing time is refused, and an open programme's save without both (`application-programs-hunt.md`).
+- "Open for applications" refuses while `pg_application_program_missing()` lists `period` (no closing time) or `criteria` (no round, or weights not 100), or another programme of the same form is open. A passed closing time is refused, and an open programme's save without both (`application-programs-hunt.md`).
 - "Add programme" opens a drawer on the list (name and form; a refused add reopens it with `?add=1`); the programme starts as a draft.
-- A press of "Open for entries" or "Close" on a page drawn before the status changed ends with an error.
+- A press of "Open for applications" or "Close" on a page drawn before the status changed ends with an error.
 - "Close" sets status 2. Delete is in the list row's "more" menu, last and danger with a confirm, only for a draft with no entries. Each create, save, status change and delete is an `audit_log` line on `application_program`.
 
 Related: docs/memory/core/application-review-rules.md, docs/memory/core/application-review-store.md, docs/memory/core/application-review.md

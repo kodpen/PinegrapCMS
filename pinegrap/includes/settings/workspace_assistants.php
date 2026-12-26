@@ -9,7 +9,7 @@
  * when, where and on what), the Workspace agents (each edited in a drawer with
  * its waiting and failed requests), the MCP servers, the voice message
  * transcripts and spoken answers (the services' addresses, models and keys),
- * the canvas templates, the assistants' bulk changes, the assistant jobs
+ * the canvas templates, the assistant jobs
  * of flows (includes/workspace/assist_site_card.php) and each person's use
  * of the assistants (includes/workspace/assistant_use.php).
  *
@@ -186,13 +186,6 @@ if ($ws_card !== '') {
     }
 }
 
-// ── Bulk changes by the assistants ──
-$ws_card = ws_bulk_settings_card('', $ws_viewer, $ws_form);
-
-if ($ws_card !== '') {
-    $ws_parts['ws-bulk'] = array('html' => $ws_card) + ws_assistants_fold_bulk(ws_bulk_delete_allowed());
-}
-
 // ── Assistant jobs in flows ──
 // The site's settings for the flow box "Complete with an assistant", its
 // "Do not touch" drawer and "Stop all".
@@ -246,6 +239,8 @@ foreach (ws_assistants_fold_order() as $ws_key) {
 
 $ws_card = pg_settings_fold($ws_rows);
 
+// Whether the assistants may propose bulk deletes is set beside the panel's
+// own deletion switch; the line under the rows leads there.
 if ($ws_card !== '') {
-    $pg_settings_cards[] = $ws_card;
+    $pg_settings_cards[] = $ws_card . (ws_bulk_ready() ? ws_assistants_fold_bulk_line(pg_settings_may_open('security', $user)) : '');
 }

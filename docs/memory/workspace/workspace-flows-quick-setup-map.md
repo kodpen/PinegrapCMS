@@ -19,9 +19,9 @@ description: Flows quick setup drawing against today's boxes and events: drawn s
 - System: Pinegrap AI'ya sor `ai`, Webhook çağır `webhook`, Başka bir akış başlat `start_flow`; also `agent`, `web_check`, `mcp`.
 
 ## Which drawn recipes are there?
-- "Teşekkür et, sonra görüş iste": `thank_then_review` with e-mail boxes (the review mail as marketing, consent-gated).
+- "Teşekkür et, sonra görüş iste": two recipes, `thank_order` on the order and `ask_review` on its delivery ([[workspace-flows-quick-setup-review-recipe]]).
 - "Depoya görev aç, ekibe bildir": `task_and_tell`.
-- "Büyük siparişte onay iste": `approve_order` on `order.created`: approval, a change box on the run's order with its status left '' for the step's own setting (as an approval's channel 0), an e-mail to the customer (QS1b; `approve_first`, approval then a task, is gone).
+- "Büyük siparişte onay iste": `approve_order` on `order.created`: approval, a change box on the run's order with its status left '' for the step's own setting (as an approval's channel 0), an e-mail to the customer; the order's total is asked first (QS1b, #21206; `approve_first`, approval then a task, is gone).
 - Added beside them: `form_reply`, `booking_tell`, `welcome_contact`, `restock`, `win_back`.
 
 ## Which general boxes are proposed for what has none?

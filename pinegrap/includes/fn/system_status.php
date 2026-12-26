@@ -1802,7 +1802,7 @@ function pg_write_permission_repair()
     $failed = array();
 
     foreach ($todo as $item) {
-        @chmod($item['path'], $item['mode']);
+        function_exists('chmod') && @chmod($item['path'], $item['mode']);
 
         clearstatcache(true, $item['path']);
 
@@ -2385,6 +2385,7 @@ function get_system_status_checks()
     //   cart      → card orders without a payment
     //   credit-card → payment mode       arrow-left-right → post-quantum key exchange
     //   mailbox   → automatic e-mails      gift     → gift cards that carry tax
+    //   ui-radios → forms with nothing to choose
     //
     // Where the family offers a natural negative form (unlock, shield-slash,
     // database-x) use it for the failing state: it reinforces the colour instead
@@ -2447,6 +2448,7 @@ function get_system_status_checks()
         'e-Fatura Threshold'       => 'e-Fatura',
         'WebP At Own Address'      => 'WebP',
         'Object Storage'           => 'Storage',
+        'Detail Date Filters'      => 'Date filters',
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
@@ -2454,8 +2456,11 @@ function get_system_status_checks()
         'Marketplace Prices'       => 'Marketplace prices',
         'Unpaid Transfers'         => 'Transfers',
         'Card Orders'              => 'Card orders',
+        'Card Data'                => 'Card Data',
         'Automatic E-mails'        => 'Auto E-mails',
         'Taxed Gift Cards'         => 'Gift cards',
+        'Form Choices'             => 'Form choices',
+        'Return Period'            => 'Return period',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2498,14 +2503,18 @@ function get_system_status_checks()
         'Incoming E-mail',
         'e-Fatura Threshold',
         'Object Storage',
+        'Detail Date Filters',
         'Unlisted Proxy',
         'Payment Mode',
         'Tax Zone',
         'Marketplace Prices',
         'Unpaid Transfers',
         'Card Orders',
+        'Card Data',
         'Automatic E-mails',
         'Taxed Gift Cards',
+        'Form Choices',
+        'Return Period',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -4147,6 +4156,17 @@ function get_system_status_checks()
     $backup_message = $backup_reading['remote_note']
         ? rtrim(lang($backup_reading['message'])) . ' ' . lang('The last remote backup copy failed.')
         : $backup_reading['message'];
+
+    // The date of the last whole backup, and the one that is being written.
+    // Neither changes the colour or the figure.
+    if (!$auto_backup_off) {
+        $backup_message = implode(' ', array_filter(array(
+            lang($backup_message),
+            ($backup_age_state === 'warn') ? pg_ops_backup_stale_text($backup_newest) : '',
+            pg_backup_unfinished_text(pg_backup_unfinished()),
+        )));
+    }
+
     $score -= $weights['backup'] * $backup_reading['share'];
 
     $output .= $makeIcon(
@@ -4467,7 +4487,9 @@ function get_system_status_checks()
                 // expiry date or has no available owner, and something nothing
                 // is sent to must not be counted as active.
                 $webhook_list = @mysqli_query(db::$con,
-                    "SELECT api_webhooks.url, api_webhooks.status, " . api_app_state_columns('app_') . "
+                    "SELECT api_webhooks.url, api_webhooks.status, api_webhooks.app_id, api_webhooks.events,
+                        api_apps.scopes AS app_scopes, api_apps.owner_user_id AS app_owner_user_id,
+                        " . api_app_state_columns('app_') . "
                         FROM api_webhooks
                         LEFT JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
                         ORDER BY api_webhooks.id ASC
@@ -4497,6 +4519,15 @@ function get_system_status_checks()
                 $webhook_now
             );
 
+            // Delivered to by its application, yet sent nothing for want of a
+            // permission (api_webhook_hook_state()).
+            if (($webhook_row_state === 'active') && api_webhook_hook_state(
+                api_webhook_hook_app($webhook_row),
+                (array) json_decode((string) $webhook_row['events'], true)
+            )['stopped']) {
+                $webhook_row_state = 'not_permitted';
+            }
+
             if ($webhook_row_state === 'failing') {
 
                 $webhook_failing++;
@@ -4517,6 +4548,11 @@ function get_system_status_checks()
 
                 $webhook_state = 'fail';
                 $webhook_when = lang('Owner unavailable');
+
+            } elseif ($webhook_row_state === 'not_permitted') {
+
+                $webhook_state = 'fail';
+                $webhook_when = lang('Not delivered');
 
             } elseif ($webhook_row_state === 'no_application') {
 
@@ -5315,6 +5351,26 @@ function get_system_status_checks()
         }
     }
 
+    // Card data (includes/fn/order_card_data.php)
+    //
+    // A tile only while a gateway is chosen and an order needs no more than
+    // its card's last four digits. Reported, not scored; the list opens with
+    // these orders for staff to remove their card data.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+
+    $order_card_data = pg_order_card_data_status();
+
+    if ($order_card_data !== null) {
+        $output .= $makeIcon(
+            'bi-credit-card-2-front',
+            'fg-warning',
+            'Card Data',
+            pg_order_card_data_text($order_card_data['count']),
+            pg_format_number($order_card_data['count'], 0),
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_order_card_data_orders_url($order_card_data['oldest'], time())
+        );
+    }
+
     // Automatic e-mails nobody sends (includes/fn/automatic_mail_wait.php)
     //
     // A tile only while a profile of automatic e-mails is on and the campaign
@@ -5332,6 +5388,67 @@ function get_system_status_checks()
             pg_automatic_mail_status_text($automatic_mail['state'], $automatic_mail['kinds']),
             lang('Not sent'),
             pg_settings_link('mail_sending', 'pgset-mail-campaign')
+        );
+    }
+
+    // Forms with nothing to choose (includes/fn/reference_choice_status.php)
+    //
+    // A tile only while a required reference field of a form offers a visitor
+    // who is not signed in no record: such a form takes no entry from them.
+    // Its rows lead to the forms. Reported, not scored: a shop may take
+    // entries from its members alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_choice_status.php');
+
+    $form_choices = pg_reference_choice_status();
+
+    if ($form_choices !== null) {
+        $output .= $makeIcon(
+            'bi-ui-radios',
+            'fg-warning',
+            'Form Choices',
+            'A required field of these forms offers nothing to a visitor who is not signed in, so they cannot send the form, or add a row to it. The field offers the records that a record view shows: open one of the views to everyone, or make the field optional.',
+            pg_format_number($form_choices['count'], 0),
+            '',
+            $form_choices['rows']
+        );
+    }
+
+    // The return period (includes/fn/return_period.php)
+    //
+    // A tile only while the number search engines are told has not been saved
+    // in E-Commerce, so returns do not go by it. Reported, not scored.
+    if (defined('ECOMMERCE') && (ECOMMERCE === true)) {
+
+        if (pg_return_period_unsaved()) {
+            $output .= $makeIcon(
+                'bi-arrow-return-left',
+                'fg-warning',
+                'Return Period',
+                'The return period search engines are told, and who pays for sending goods back, have not been saved in their new place. So buyers still have 14 days and are told nothing of the cost. Check both in E-Commerce and save the screen: they count from then on.',
+                lang('Not saved'),
+                pg_settings_link('commerce', 'pgset-store')
+            );
+        }
+    }
+
+    // Notices that wait a day (includes/fn/campaign_profile_start.php)
+    //
+    // A grey tile, never a fault: the form offered every action the same
+    // delay and purpose, and the site may have meant them. Its rows lead to
+    // the profiles; nothing here changes them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
+
+    $late_notices = pg_campaign_profile_late_status();
+
+    if ($late_notices !== null) {
+        $output .= $makeIcon(
+            'bi-envelope-exclamation',
+            'fg-secondary',
+            'Late Notices',
+            'These campaign profiles tell customers of their own booking, order, subscription or credit, but they wait a day and reach only opted-in contacts. To tell every customer at once, open the profile, set Send e-mail to 0 and Purpose to Transactional.',
+            pg_format_number($late_notices['count'], 0),
+            '',
+            $late_notices['rows']
         );
     }
 
@@ -5354,6 +5471,30 @@ function get_system_status_checks()
             lang(array('string' => '{var:1} taxed', 'vars' => pg_format_number($gift_card_taxed['count'], 0))),
             '',
             $gift_card_taxed['rows']
+        );
+    }
+
+    // Detail widgets without the date filter of their list
+    // (includes/fn/detail_date_filter.php)
+    //
+    // A grey tile, not scored: a detail widget keeps back what its list keeps
+    // back, and only the site knows whether it was meant otherwise. Its rows
+    // lead to the pages; nothing here changes a widget.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/detail_date_filter.php');
+
+    $detail_dates = pg_detail_date_filter_status();
+
+    if ($detail_dates !== null) {
+        $output .= $makeIcon(
+            'bi-calendar-check',
+            'fg-secondary',
+            'Detail Date Filters',
+            ($detail_dates['count'] === 1)
+                ? 'A detail widget keeps back what its list keeps back. This detail widget has no date filter, but a list of the same form has one: open its page and give it the filter of the list.'
+                : 'A detail widget keeps back what its list keeps back. These detail widgets have no date filter, but a list of the same form has one: open their pages and give each the filter of its list.',
+            ($detail_dates['count'] === 1) ? lang('1 widget') : lang(array('string' => '{var:1} widgets', 'vars' => pg_format_number($detail_dates['count'], 0))),
+            '',
+            $detail_dates['rows']
         );
     }
 

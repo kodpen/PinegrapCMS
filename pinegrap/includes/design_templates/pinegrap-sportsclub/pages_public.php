@@ -492,7 +492,7 @@ $public_pages[] = array(
                         $heading('h2', lang('On match days'), 'psp-display h3 mb-3'),
                         $check_list(array(
                             lang('Gates open an hour before kick-off'),
-                            lang('Pay at the gate, by card or cash; members and juniors come in free'),
+                            lang('Pay at the gate; members and juniors come in free'),
                             lang('Hot food and drinks in the clubhouse'),
                             lang('Dogs on a lead are welcome on the terrace'),
                         )),

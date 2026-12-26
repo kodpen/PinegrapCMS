@@ -95,7 +95,7 @@ function test_workspace_flow_change_events_catalogue()
 	pg_assert_same('workspace:read', ws_webhook_event_scopes()[$event]);
 	pg_assert_true(strlen($event) <= 50, 'fits api_webhook_queue.event');
 	pg_assert_false(in_array($event, pg_event_workspace_events(), true), 'not recorded for the workspace');
-	pg_assert_same(array('made', 'published', 'paused', 'resumed', 'deleted'), ws_flow_change_kinds());
+	pg_assert_same(array('made', 'published', 'paused', 'resumed', 'taken_over', 'deleted'), ws_flow_change_kinds());
 	pg_assert_contains('in_array((string) $change, ws_flow_change_kinds(), true)', ws_flow_change_events_test_source('ws_flow_announce_changed'));
 }
 

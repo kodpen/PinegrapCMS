@@ -8,6 +8,7 @@ description: An assistant job's question answered on its card, and a decider's r
 
 ## How is a question answered?
 - `ask_question` keeps `{text, choices}` (up to 4) on the item. While the job waits, a decider sees the choices as buttons, "Leave it" and a field "Write an answer" with Send (`ws_assist_card_answer_html()`); others read "Choices: …".
+- Architect (2026-12-26): on a question whose record the reader may not open only "Leave it" stays, no answer field. `ws_assist_answer_check()` refuses a typed answer or a choice there too, on the card and over the API (403).
 - Action `ws_assist_answer` (job_id, item_id, answer, leave) → `ws_assist_answer()`: the answer goes into `ws_assist_items.answer` (500 characters). "Leave it" stores its words, the item becomes `nothing`, no request.
 - Any other answer: item `answered`, a further request of the job (`ws_assist_followup_add()`, its `message_id` the card) with the record's fields, the question and the answer as data (`ws_assist_answer_brief()`); the item's `request_id` points at it and the turn may only touch that record.
 - The row then reads "Answer: <choice> · <assistant's sentence>" (or the proposal's line, its tile violet).
@@ -16,7 +17,7 @@ description: An assistant job's question answered on its card, and a decider's r
 - `ws_message_ask_assistants()` calls `ws_assist_reply_after_send()` for a person's message whose `parent_id` is a job's card. While the job waits and the writer is a decider, it becomes a further request (`message_id` the reply) with the pending proposals and the reply (`ws_assist_reply_brief()`); log line `reply`.
 - A reply to a card is never also an ordinary Pinegrap AI request unless it names the assistant.
 - The assistant's answer is written under the card as a reply to that message, by the card's writer (`ws_assist_card_writer()`); its failure too ("The assistant could not answer: …").
-- A new proposal for a record replaces the pending one (`ws_assist_replace_older()`): dismissed with the note "Replaced", log `decided` status `replaced`.
+- A new proposal for a record replaces the pending one (`ws_assist_replace_older()`): dismissed with the note "Replaced", log `decided` status `replaced`. A chain is replaced whole or not at all: `assistant-chain-rows.md`.
 
 ## Who is read, and how often?
 - Answers and replies only from the box's deciders as they approve (`ws_assist_reply_reader()` = `ws_assist_decider_is(…, 'apply')`); staff who may only set aside do not instruct. Others' replies are not read.

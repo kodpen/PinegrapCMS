@@ -94,6 +94,9 @@
                     <span style="font-weight:bold"><?=h($product['short_description'])?></span>
 
                     <?=$product['full_description']?>
+                    <?php if ($product['preorder_label']): ?>
+                    <div class="preorder_label" style="font-weight: bold"><?=h($product['preorder_label'])?></div>
+                    <?php endif ?>
 
                     <?php
                         // If there was an image shown for this product, then close
@@ -131,7 +134,7 @@
                                     Number of Payments<?php if ($number_of_payments_required): ?>*<?php endif ?>
                                 </label>
 
-                                <input type="number" name="recurring_number_of_payments_<?=$product['id']?>" id="recurring_number_of_payments_<?=$product['id']?>" class="form-control">
+                                <input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$product['id']?>" id="recurring_number_of_payments_<?=$product['id']?>" class="form-control">
 
                                 <p class="help-block">
                                     <?=$number_of_payments_message?>

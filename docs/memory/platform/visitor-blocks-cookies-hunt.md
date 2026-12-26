@@ -24,5 +24,5 @@ module: request_scheme, data_site
 - Other sites may not frame a page unless the site allows it (`X-Frame-Options: SAMEORIGIN`).
 
 ## What was left?
-- Faults in files another PR held are `bug` issues: `validate_token_field()` and `require_cookies()` ask only for the session cookie, site chat, and unguarded `localStorage` in the panel's page head and the instalment choice.
+- Faults in files another PR held are `bug` issues: `validate_token_field()` and `require_cookies()` ask only for the session cookie and unguarded `localStorage` in the panel's page head and the instalment choice.
 - Accepted: the cookie notice comes back on every page when its answer cannot be kept.

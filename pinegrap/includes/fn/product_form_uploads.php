@@ -266,8 +266,9 @@ function pg_pfu_rule_from_post($post, $file_max)
 
 /**
  * Why a shopper's file is refused, read before it is placed: an upload error,
- * a name the blocklist refuses, a type the field does not take, a file over
- * the field's (or the server's) largest size.
+ * a name the blocklist refuses, a HEIC photo in a field for pictures, a type
+ * the field does not take, a file over the field's (or the server's) largest
+ * size.
  *
  * @param mixed $upload   one $_FILES entry
  * @param array $rule     pg_pfu_rule_clean()
@@ -300,6 +301,14 @@ function pg_pfu_file_refusal($upload, $rule, $file_max)
     $dot = mb_strrpos($name, '.');
     $extension = ($dot === false) ? '' : mb_strtolower(mb_substr($name, $dot + 1));
 
+    // A phone's HEIC photo, under its own name or as "image.jpg", where the
+    // field takes pictures but no HEIC: most browsers cannot show it.
+    if (!empty($rule['images']) && !array_intersect(array('heic', 'heif'), $allowed)
+        && (in_array($extension, array('heic', 'heif'), true)
+            || (in_array($extension, pg_pfu_image_extensions(), true) && pg_image_file_heic($upload['tmp_name'] ?? '')))) {
+        return pg_image_heic_refusal($name);
+    }
+
     if ($allowed && !in_array($extension, $allowed, true)) {
         return lang(array(
             'string' => '{var:1} cannot be uploaded here. Accepted types: {var:2}.',
@@ -316,6 +325,31 @@ function pg_pfu_file_refusal($upload, $rule, $file_max)
     }
 
     return '';
+}
+
+/**
+ * The name the shopper's file had, kept in the file's description when the
+ * stored name no longer says it (files.name holds Latin letters only): ''
+ * when the two differ in capitals, spaces or underscores alone. Pure.
+ *
+ * @param string $sent   the name it was sent with
+ * @param string $stored files.name
+ * @return string at most 255 characters
+ */
+function pg_pfu_name_given($sent, $stored)
+{
+    $given = preg_replace('/[\x00-\x1f\x7f\x{202a}-\x{202e}\x{2066}-\x{2069}]+/u', '', (string) $sent);
+
+    if (!is_string($given)) {
+        return '';
+    }
+
+    $given = trim(mb_substr($given, 0, 255));
+    $fold = function ($name) {
+        return preg_replace('/[\s_]+/u', '_', mb_strtolower($name));
+    };
+
+    return ($fold($given) === $fold((string) $stored)) ? '' : $given;
 }
 
 /**
@@ -349,9 +383,9 @@ function pg_pfu_place($upload, $folder_id, $user_id = 0)
     $size = (int) @filesize(FILE_DIRECTORY_PATH . '/' . $name);
 
     $result = db_q(
-        "INSERT INTO files (name, folder, type, size, user, design, attachment, timestamp)
-        VALUES (?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())",
-        array($name, (string) pg_cf_upload_folder($folder_id), mb_substr($extension, 0, 4), (string) $size, (string) (int) $user_id));
+        "INSERT INTO files (name, folder, type, size, user, description, design, attachment, timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())",
+        array($name, (string) pg_cf_upload_folder($folder_id), mb_substr($extension, 0, 4), (string) $size, (string) (int) $user_id, pg_pfu_name_given($sent, $name)));
 
     if ($result === false) {
         @unlink(FILE_DIRECTORY_PATH . '/' . $name);
@@ -579,7 +613,21 @@ function pg_pfu_file_lines($file_id)
 {
     $file_id = (int) $file_id;
 
-    if ($file_id <= 0) {
+    return pg_pfu_files_lines(array($file_id))[$file_id] ?? array();
+}
+
+/**
+ * pg_pfu_file_lines() of many files, read with one query.
+ *
+ * @param int[] $file_ids
+ * @return array file id => its lines; a file no product form answer holds is
+ *               left out
+ */
+function pg_pfu_files_lines($file_ids)
+{
+    $file_ids = array_filter(array_map('intval', (array) $file_ids), function ($file_id) { return $file_id > 0; });
+
+    if (!$file_ids) {
         return array();
     }
 
@@ -587,8 +635,9 @@ function pg_pfu_file_lines($file_id)
 
     $type = ((string) db_value("SHOW COLUMNS FROM orders LIKE 'type'") !== '') ? 'orders.type' : "''";
 
-    $lines = (array) db_items(
+    $rows = (array) db_items(
         "SELECT
+            form_data.file_id,
             form_data.order_id,
             orders.user_id,
             orders.contact_id,
@@ -597,12 +646,22 @@ function pg_pfu_file_lines($file_id)
         FROM form_data
         LEFT JOIN orders ON orders.id = form_data.order_id
         WHERE
-            (form_data.file_id = '" . $file_id . "')
+            (form_data.file_id IN (" . implode(',', $file_ids) . "))
             AND (form_data.form_id = '0')
             AND (form_data.order_item_id > 0)");
 
-    foreach ($lines as $key => $line) {
-        $lines[$key]['order_user_id'] = pg_order_rights_user_id($line);
+    $lines = array();
+    $accounts = array();
+
+    foreach ($rows as $row) {
+        $order_id = (int) $row['order_id'];
+
+        // The files of one order ask its account once.
+        if (!isset($accounts[$order_id])) {
+            $accounts[$order_id] = pg_order_rights_user_id($row);
+        }
+
+        $lines[(int) $row['file_id']][] = $row + array('order_user_id' => $accounts[$order_id]);
     }
 
     return $lines;
@@ -1271,9 +1330,11 @@ function pg_pfu_order_file_html($file_name, $base_path, $mode = 'link')
  *
  * @param string|null $file_name files.name of form_data.file_id (pg_pfu_order_file_name_sql())
  * @param string      $interface backend (panel order view), print or frontend
+ * @param string|null $given     the name the customer's file had (pg_pfu_order_file_given_sql()),
+ *                               shown in the panel order view alone
  * @return string HTML, '' when the answer holds no file
  */
-function pg_pfu_order_answer_html($file_name, $interface = 'frontend')
+function pg_pfu_order_answer_html($file_name, $interface = 'frontend', $given = '')
 {
     if (($file_name === null) || ((string) $file_name === '')) {
         return '';
@@ -1281,7 +1342,21 @@ function pg_pfu_order_answer_html($file_name, $interface = 'frontend')
 
     $audience = function_exists('pg_order_receipt_audience') ? pg_order_receipt_audience() : 'screen';
 
-    return pg_pfu_order_file_html($file_name, PATH, pg_pfu_order_file_mode($audience, $interface));
+    $mode = pg_pfu_order_file_mode($audience, $interface);
+
+    return pg_pfu_order_file_html($file_name, PATH, $mode) . (($mode === 'thumbnail') ? pg_pfu_name_given_html($given) : '');
+}
+
+/**
+ * An order reader's SQL sort of a piece's answers: as the product's form asks
+ * them, a field deleted since last, then as stored. By id alone an answer the
+ * shopper gave again moves to the end.
+ *
+ * @return string
+ */
+function pg_pfu_answer_order_sql()
+{
+    return "IFNULL((SELECT form_fields.sort_order FROM form_fields WHERE form_fields.id = form_data.form_field_id LIMIT 1), 65536), form_data.id";
 }
 
 /**
@@ -1294,6 +1369,29 @@ function pg_pfu_order_answer_html($file_name, $interface = 'frontend')
 function pg_pfu_order_file_name_sql()
 {
     return "(SELECT files.name FROM files WHERE (files.id = form_data.file_id) AND (form_data.file_id > 0) LIMIT 1)";
+}
+
+/**
+ * An order reader's SQL column for the name the customer's file had
+ * (pg_pfu_name_given()): '' for a file whose stored name says it, NULL for
+ * no file.
+ *
+ * @return string
+ */
+function pg_pfu_order_file_given_sql()
+{
+    return "(SELECT files.description FROM files WHERE (files.id = form_data.file_id) AND (form_data.file_id > 0) AND (files.attachment = '1') LIMIT 1)";
+}
+
+/**
+ * That name in grey under the file's link. Pure.
+ *
+ * @param string|null $given
+ * @return string HTML, '' for none
+ */
+function pg_pfu_name_given_html($given)
+{
+    return (trim((string) $given) === '') ? '' : '<div class="pg-text-meta">' . h(lang(array('string' => 'The customer\'s file: {var:1}', 'vars' => array($given)))) . '</div>';
 }
 
 /**
@@ -1348,7 +1446,7 @@ function pg_pfu_submit_form_file_id($value, $answers)
  */
 function pg_pfu_copy_file($file_id, $folder_id, $user_id = 0)
 {
-    $source = db_item("SELECT name, type FROM files WHERE id = '" . (int) $file_id . "'");
+    $source = db_item("SELECT name, type, description, attachment FROM files WHERE id = '" . (int) $file_id . "'");
 
     if (empty($source['name']) || ((int) $folder_id <= 0)) {
         return false;
@@ -1371,10 +1469,13 @@ function pg_pfu_copy_file($file_id, $folder_id, $user_id = 0)
 
     $size = (int) @filesize($destination);
 
+    // The name the customer's file had goes along (pg_pfu_name_given()).
+    $given = (((int) $source['attachment'] === 1) && ((string) $source['description'] !== '')) ? (string) $source['description'] : (string) $source['name'];
+
     $result = db_q(
-        "INSERT INTO files (name, folder, type, size, user, design, attachment, timestamp)
-        VALUES (?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())",
-        array($name, (string) pg_cf_upload_folder($folder_id), (string) $source['type'], (string) $size, (string) (int) $user_id));
+        "INSERT INTO files (name, folder, type, size, user, description, design, attachment, timestamp)
+        VALUES (?, ?, ?, ?, ?, ?, '0', '1', UNIX_TIMESTAMP())",
+        array($name, (string) pg_cf_upload_folder($folder_id), (string) $source['type'], (string) $size, (string) (int) $user_id, pg_pfu_name_given($given, $name)));
 
     if ($result === false) {
         @unlink($destination);
@@ -1511,17 +1612,23 @@ function pg_pfu_holds_file($action, $has_stored)
  * it writes a line's form again: every answer of the line but its File
  * Upload answers, which stay until a new file, the Remove box or a lower
  * quantity takes them, and every answer of a unit above the line's number of
- * forms.
+ * forms. A line that holds more pieces than it has forms for keeps the
+ * answers above them until its quantity is lowered.
  *
  * @param int   $order_item_id
  * @param array $file_field_ids the product form's File Upload field ids
  * @param int   $number_of_forms the forms the line now has
+ * @param bool  $keep_above the line has more pieces than forms
  * @return string values cast, ready for SQL
  */
-function pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms)
+function pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms, $keep_above = false)
 {
     $line = "(form_data.order_item_id = '" . (int) $order_item_id . "') AND (form_data.order_item_id != '0')";
     $ids = array();
+
+    if ($keep_above) {
+        $line .= " AND (form_data.quantity_number <= '" . max(0, (int) $number_of_forms) . "')";
+    }
 
     foreach ((array) $file_field_ids as $id) {
         if (is_numeric($id) && ((int) $id > 0) && !in_array((int) $id, $ids, true)) {
@@ -1627,10 +1734,11 @@ function pg_pfu_stored_file($order_item_id, $quantity_number, $form_field_id)
  * @param int   $order_item_id
  * @param array $file_field_ids
  * @param int   $number_of_forms
+ * @param bool  $keep_above
  */
-function pg_pfu_cart_reset($order_item_id, $file_field_ids, $number_of_forms)
+function pg_pfu_cart_reset($order_item_id, $file_field_ids, $number_of_forms, $keep_above = false)
 {
-    $where = pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms);
+    $where = pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms, $keep_above);
 
     pg_pfu_remove_files_where($where);
     db("DELETE FROM form_data WHERE " . $where);

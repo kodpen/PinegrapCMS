@@ -6,7 +6,8 @@ description: Single source for ERP due dates and aging (includes/erp/aging.php):
 ## Where does aging and overdue logic live?
 `includes/erp/aging.php` is the single source; a new due view is fed from here and writes no query of its own.
 - `erp_aging_invoices($direction, $date, $filters)` returns invoices open on that date: point in time, so settlements/returns after the date are not deducted and later-issued documents are absent.
-- `open_base` comes from the recorded-rate `*_base` columns: `grand_total_base − Σ amount_base − Σ return.grand_total_base`, below 0 → 0; no new rounding.
+- `open_base` is the open part's share of the booked total, so at the invoice's own rate (`erp_aging_open_base()`), in whole units of a home currency without decimals. Before PR #20438 it was the booked total less the payments' home figures: with 0.07 USD left of 1,072.50 it read 746.02 TRY, or 0 after payments at higher rates.
+- `open_ledger` is that old difference, unclamped: only for a figure set against the ledger's balance (`erp_storefront_paid_orders_off()`).
 - Buckets by `erp_aging_bucket()`: ≤0 / 1-30 / 31-60 / 61-90 / 90+.
 - `due_date = 0000-00-00` counts as the invoice date (`erp_aging_due_sql()`).
 - Readers of these functions: report `erp_aging.php` (`?csv=1` same table, no log; `erp_aging_csv()` passes the account title through `pg_csv_formula_guard()`, never the amounts), list badges, filters `?filter=overdue|due_week|open` plus `direction` / `account_id` / `bucket` / `as_of`, and dashboard cards.

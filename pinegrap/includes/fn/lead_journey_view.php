@@ -270,26 +270,113 @@ function pg_lead_journey_sentence(array $row)
  */
 function pg_lead_journey_contact_is_staff($contact_id)
 {
-    foreach ((array) db_values("SELECT user_id FROM user WHERE user_contact = '" . (int) $contact_id . "'") as $user_id) {
-        if (function_exists('waf_user_id_is_staff') && waf_user_id_is_staff((int) $user_id)) {
-            return true;
+    return pg_lead_journey_contact_accounts($contact_id)['staff'];
+}
+
+/**
+ * The accounts of a contact, and whether one of them has panel work
+ * (waf_panel_access_from_row(), as waf_user_id_is_staff() asks it) in the
+ * same query. A screen with several cards about a contact reads it once and
+ * hands it to them.
+ *
+ * @param int $contact_id
+ * @return array user_ids (int[]), staff (bool)
+ */
+function pg_lead_journey_contact_accounts($contact_id)
+{
+    $accounts = array('user_ids' => array(), 'staff' => false);
+
+    foreach ((array) db_items("SELECT user.*, EXISTS (SELECT 1 FROM aclfolder WHERE aclfolder.aclfolder_user = user.user_id AND aclfolder.aclfolder_rights = '2') AS edits_folder
+        FROM user WHERE user.user_contact = '" . (int) $contact_id . "'") as $row) {
+        $accounts['user_ids'][] = (int) $row['user_id'];
+        $accounts['staff'] = $accounts['staff'] || (function_exists('waf_panel_access_from_row') && waf_panel_access_from_row($row, (int) $row['edits_folder'] === 1));
+    }
+
+    return $accounts;
+}
+
+/**
+ * The bookings a person may see in a journey, as pg_lead_journey_read()
+ * takes them: the bookings agenda's own scope for this person
+ * (pg_booking_agenda_user_scope()). Every door that shows a journey to
+ * somebody builds the right here.
+ *
+ * @param array $person  id and role: the signed-in user, the Workspace viewer
+ *                       or an API application's owner
+ * @param bool  $granted false when the door itself withholds bookings (an API
+ *                       key without bookings:read)
+ * @return int|null|false null for every booking, a staff id for that staff
+ *                        member's own, false for none
+ */
+function pg_lead_journey_booking_right(array $person, $granted = true)
+{
+    if (!$granted || !isset($person['id'], $person['role'])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+    return pg_booking_agenda_user_scope($person);
+}
+
+/**
+ * Every folder an account below manager may edit, for a list of forms: the
+ * rule of pg_folder_edit_access(), which reads the folder and each folder
+ * above it per question. Rights of 2 on a folder open it and what is below.
+ *
+ * @param int $user_id
+ * @return bool[] folder id => true
+ */
+function pg_lead_journey_editable_folders($user_id)
+{
+    $open = array();
+
+    // The first row of a folder counts, as in pg_folder_edit_access().
+    foreach ((array) db_items("SELECT aclfolder_folder, aclfolder_rights FROM aclfolder WHERE aclfolder_user = '" . (int) $user_id . "'") as $row) {
+        $open += array((int) $row['aclfolder_folder'] => ((int) $row['aclfolder_rights'] === 2));
+    }
+
+    $open = array_filter($open);
+
+    if (!$open) {
+        return array();
+    }
+
+    $below = array();
+
+    foreach ((array) db_items("SELECT folder_id, folder_parent FROM folder") as $row) {
+        $below[(int) $row['folder_parent']][] = (int) $row['folder_id'];
+    }
+
+    // Nothing stands below 0: it is the parent the root folder names.
+    unset($below[0]);
+    $next = array_keys($open);
+
+    while ($next) {
+        foreach ($below[array_pop($next)] ?? array() as $folder_id) {
+            if (!isset($open[$folder_id])) {
+                $open[$folder_id] = true;
+                $next[] = $folder_id;
+            }
         }
     }
 
-    return false;
+    return $open;
 }
 
 /**
  * One contact's journey: its visits (nothing when it has none), where it
- * first came from and every row merged, newest first. Forms and orders only
- * for a reader with their right; a form only in a folder the reader may
- * open.
+ * first came from and every row merged, newest first. Forms, orders and
+ * bookings only for a reader with their right; a form only in a folder the
+ * reader may open.
  *
  * @param int   $contact_id
- * @param array $rights orders (bool), forms (bool), folder (callable: page folder => bool)
+ * @param array $rights orders (bool), forms (bool), folder (callable: page folder => bool),
+ *                      bookings (pg_lead_journey_booking_right(); none when left out)
+ * @param int[]|null $user_ids the contact's accounts, when the caller read them
  * @return array|null first, rows; null when no visit is tied to the contact
  */
-function pg_lead_journey_read($contact_id, array $rights)
+function pg_lead_journey_read($contact_id, array $rights, $user_ids = null)
 {
     $contact_id = (int) $contact_id;
     $limit = PG_LEAD_JOURNEY_READ;
@@ -346,18 +433,29 @@ function pg_lead_journey_read($contact_id, array $rights)
     }
 
     if (!empty($rights['orders'])) {
-        foreach ((array) db_items("SELECT id, order_number, order_date, total FROM orders
+        foreach ((array) db_items("SELECT id, order_number, order_date, status, total" . pg_order_card_rate_select_sql() . " FROM orders
             WHERE contact_id = '" . $contact_id . "' AND status IN ('complete', 'exported') ORDER BY order_date DESC LIMIT " . $limit) as $order) {
-            $rows[] = array('kind' => 'order', 'id' => (int) $order['id'], 'at' => (int) $order['order_date'], 'name' => (string) $order['order_number'], 'url' => 'view_order.php?id=' . (int) $order['id'], 'amount' => (int) $order['total']);
+            $rows[] = array('kind' => 'order', 'id' => (int) $order['id'], 'at' => (int) $order['order_date'], 'name' => (string) $order['order_number'], 'url' => 'view_order.php?id=' . (int) $order['id'], 'amount' => (int) $order['total'], 'amount_text' => pg_order_money($order, (int) $order['total']));
         }
     }
 
     // Bookings and course steps belong to the contact's account.
-    $user_ids = array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_contact = '" . $contact_id . "'"));
+    if ($user_ids === null) {
+        $user_ids = (array) db_values("SELECT user_id FROM user WHERE user_contact = '" . $contact_id . "'");
+    }
 
-    if ($user_ids && function_exists('pg_booking_ready') && pg_booking_ready()) {
-        foreach ((array) db_items("SELECT b.id, b.created_at, s.name FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id
-            WHERE b.user_id IN (" . implode(',', $user_ids) . ") AND b.status <> 'held' ORDER BY b.created_at DESC LIMIT " . $limit) as $booking) {
+    $user_ids = array_map('intval', $user_ids);
+
+    // null opens every booking, so a right left out is told apart from it.
+    $scope = array_key_exists('bookings', $rights) ? $rights['bookings'] : false;
+
+    if ($user_ids && (($scope === null) || (is_int($scope) && ($scope > 0))) && function_exists('pg_booking_ready') && pg_booking_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+        foreach ((array) db_items("SELECT bookings.id, bookings.created_at, booking_services.name FROM bookings
+            LEFT JOIN booking_services ON booking_services.id = bookings.service_id
+            WHERE bookings.user_id IN (" . implode(',', $user_ids) . ") AND bookings.status <> 'held'" . pg_booking_agenda_scope_sql($scope) . "
+            ORDER BY bookings.created_at DESC LIMIT " . $limit) as $booking) {
             $rows[] = array('kind' => 'booking', 'id' => (int) $booking['id'], 'at' => (int) $booking['created_at'], 'name' => (string) $booking['name']);
         }
     }
@@ -421,7 +519,7 @@ function pg_lead_journey_view(array $journey, $base)
                 'day'         => $day['day'],
                 'day_text'    => $day_text,
                 'url'         => isset($row['url']) ? $base . $row['url'] : '',
-                'amount_text' => isset($row['amount']) ? pg_money_text($row['amount'] / 100, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '') : '',
+                'amount_text' => (string) ($row['amount_text'] ?? ''),
                 'pages'       => $pages,
             );
         }
@@ -495,7 +593,7 @@ function pg_lead_journey_row_html(array $row, $hidden = false)
 
     return '<div class="pg-list-row is-read" data-lead-row data-lead-filter="' . h($row['filter']) . '" data-lead-day="' . h($row['day']) . '"' . ($hidden ? ' hidden' : '') . '>'
         . '<span class="pg-icon-tile pg-tone-' . h($row['tone']) . '" aria-hidden="true"><span class="bi ' . h($row['icon']) . '"></span></span>'
-        . '<div class="pg-list-row-main"><div class="pg-list-row-head"><span class="pg-list-row-title">' . $title . '</span><span class="pg-list-row-time">' . h($row['time_text']) . '</span></div>'
+        . '<div class="pg-list-row-main"><div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . $title . '</span><span class="pg-list-row-time">' . h($row['time_text']) . '</span></div>'
         . (($row['amount_text'] !== '') ? '<div class="pg-list-row-text"><b>' . h($row['amount_text']) . '</b></div>' : '')
         . $pages . '</div></div>';
 }
@@ -507,21 +605,37 @@ function pg_lead_journey_row_html(array $row, $hidden = false)
  *
  * @param int   $contact_id
  * @param array $user validate_user()
+ * @param array|null $accounts pg_lead_journey_contact_accounts() of this
+ *                             contact, when the caller read it
  * @return string HTML
  */
-function pg_lead_journey_contact_card($contact_id, array $user)
+function pg_lead_journey_contact_card($contact_id, array $user, $accounts = null)
 {
-    if (!function_exists('pg_lead_ready') || !pg_lead_ready() || pg_lead_journey_contact_is_staff($contact_id)) {
+    if (!function_exists('pg_lead_ready') || !pg_lead_ready()) {
         return '';
     }
 
+    $accounts = ($accounts === null) ? pg_lead_journey_contact_accounts($contact_id) : $accounts;
+
+    if ($accounts['staff']) {
+        return '';
+    }
+
+    $editable = null;
     $journey = pg_lead_journey_read($contact_id, array(
         'orders' => (ECOMMERCE === true) && (($user['role'] < 3) || !empty($user['manage_ecommerce'])),
         'forms'  => ($user['role'] < 3) || !empty($user['manage_forms']),
-        'folder' => function ($folder) use ($user) {
-            return ($user['role'] < 3) || check_edit_access($folder);
+        'folder' => function ($folder) use ($user, &$editable) {
+            if ($user['role'] < 3) {
+                return true;
+            }
+
+            $editable = $editable ?? pg_lead_journey_editable_folders((USER_LOGGED_IN === true) ? USER_ID : 0);
+
+            return isset($editable[(int) $folder]);
         },
-    ));
+        'bookings' => pg_lead_journey_booking_right($user),
+    ), $accounts['user_ids']);
 
     if ($journey === null) {
         return '<p class="pg-text-meta mb-7">' . h(lang('No visits are tied to this contact: marketing cookies were not accepted, or there was no visit since.')) . '</p>';
@@ -577,6 +691,7 @@ function pg_lead_journey_card($viewer, $contact_id, $base)
         'folder' => function ($folder) use ($viewer) {
             return ws_viewer_folder_open($viewer, $folder);
         },
+        'bookings' => pg_lead_journey_booking_right($viewer),
     ));
 
     if ($journey === null) {

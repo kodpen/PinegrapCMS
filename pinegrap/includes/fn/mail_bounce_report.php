@@ -41,10 +41,26 @@ function pg_mail_bounce_kind_label($kind)
 }
 
 /**
- * A condition true when the address in this column is suppressed. The
- * column's collation compares without case, as mail_bounces keeps the
- * address lower-cased. A record keyed in one spelling of an IDN domain is
- * matched to a contact written in the other through $aliases. Pure.
+ * The address in this column as mail_bounces.address holds one: lower case,
+ * compared exactly. In the column's own character set and collation, so the
+ * index on it is used. Pure.
+ *
+ * @param string $column an SQL column, written by the caller
+ * @return string
+ */
+function pg_mail_bounce_column_sql($column)
+{
+    return "CONVERT(LOWER(COALESCE(" . $column . ", '')) USING utf8mb4) COLLATE utf8mb4_bin";
+}
+
+/**
+ * A condition true when the address in this column is suppressed: letter case
+ * does not count, an accent does. A record keyed in one spelling of an IDN
+ * domain is matched to a contact written in the other through $aliases. Pure.
+ *
+ * The records are read by a subquery that does not name the column: MariaDB
+ * remembers the answer of one that does under the column's own collation, and
+ * gave jose@ the answer of josé@.
  *
  * @param string $column  an SQL column, written by the caller
  * @param array  $aliases other spelling => kind (pg_mail_bounce_idn_aliases())
@@ -52,18 +68,19 @@ function pg_mail_bounce_kind_label($kind)
  */
 function pg_mail_bounce_suppressed_sql($column, array $aliases = array())
 {
-    $exists = 'EXISTS (SELECT 1 FROM mail_bounces WHERE (mail_bounces.address = ' . $column . ') AND (mail_bounces.suppressed = 1))';
+    $address = pg_mail_bounce_column_sql($column);
+    $listed = $address . ' IN (SELECT mail_bounces.address FROM mail_bounces WHERE mail_bounces.suppressed = 1)';
 
     if (!$aliases) {
-        return '(' . $exists . ')';
+        return '(' . $listed . ')';
     }
 
-    return '(' . $exists . ' OR (' . $column . ' IN (' . pg_mail_bounce_in_list(array_map('strval', array_keys($aliases))) . ')))';
+    return '(' . $listed . ' OR (' . $address . ' IN (' . pg_mail_bounce_in_list(array_map('strval', array_keys($aliases))) . ')))';
 }
 
 /**
  * A select expression holding the kind that suppresses the address in this
- * column, NULL when it is not suppressed; $aliases as in
+ * column, NULL when it is not suppressed; compared as, and $aliases as in,
  * pg_mail_bounce_suppressed_sql(). Pure.
  *
  * @param string $column  an SQL column, written by the caller
@@ -72,25 +89,25 @@ function pg_mail_bounce_suppressed_sql($column, array $aliases = array())
  */
 function pg_mail_bounce_status_sql($column, array $aliases = array())
 {
-    $select = '(SELECT mail_bounces.kind FROM mail_bounces WHERE (mail_bounces.address = ' . $column . ') AND (mail_bounces.suppressed = 1) LIMIT 1)';
-
-    if (!$aliases) {
-        return $select;
-    }
-
+    $address = pg_mail_bounce_column_sql($column);
     $when = array();
 
-    foreach ($aliases as $spelling => $kind) {
-        $when[] = "WHEN '" . e((string) $spelling) . "' THEN '" . e((string) $kind) . "'";
+    foreach (pg_mail_bounce_kinds() as $kind) {
+        $when[] = 'WHEN ' . $address . " IN (SELECT mail_bounces.address FROM mail_bounces WHERE (mail_bounces.suppressed = 1) AND (mail_bounces.kind = '" . e($kind) . "')) THEN '" . e($kind) . "'";
     }
 
-    return 'COALESCE(' . $select . ', CASE ' . $column . ' ' . implode(' ', $when) . ' END)';
+    foreach ($aliases as $spelling => $kind) {
+        $when[] = 'WHEN ' . $address . " = '" . e((string) $spelling) . "' THEN '" . e((string) $kind) . "'";
+    }
+
+    return '(CASE ' . implode(' ', $when) . ' END)';
 }
 
 /**
  * The other spellings of suppressed records whose domain is an IDN, other
  * spelling => kind: a record keyed in punycode gives its Unicode spelling, an
- * old one stored in Unicode its punycode key. Pure.
+ * old one stored in Unicode its punycode key, and one that holds a capital
+ * letter its lower case. Pure.
  *
  * @param array[] $rows address, kind
  * @return array
@@ -101,10 +118,9 @@ function pg_mail_bounce_alias_rows(array $rows)
 
     foreach ($rows as $row) {
         $address = (string) ($row['address'] ?? '');
-        $stored = pg_mail_bounce_fold($address);
 
         foreach (pg_mail_bounce_spellings($address) as $spelling) {
-            if (($spelling !== $stored) && !isset($aliases[$spelling])) {
+            if (($spelling !== $address) && !isset($aliases[$spelling])) {
                 $aliases[$spelling] = (string) ($row['kind'] ?? '');
             }
         }

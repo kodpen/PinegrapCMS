@@ -110,7 +110,7 @@ function test_product_jsonld_builders_share_the_parts()
 	pg_assert_same(2, substr_count($page, 'pg_product_breadcrumb_jsonld('), 'both product pages write the breadcrumb');
 	pg_assert_contains('_pg_catalog_item_address_product($_pg_sw_item_widget[', $page, 'a product beside a list widget');
 	pg_assert_contains('$pg_og_sw_product = true;', $page, 'og:type without a picture');
-	pg_assert_contains('get_discounted_product_prices(false, $offer_ends)', $catalog, 'the widget reads the offer end');
+	pg_assert_contains('pg_page_offer_prices(false, $offer_ends)', $catalog, 'the widget reads the offer end');
 }
 
 // The Product description: the meta description, else the full description

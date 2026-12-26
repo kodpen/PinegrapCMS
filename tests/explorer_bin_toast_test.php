@@ -30,24 +30,26 @@ function test_bin_toast_counts_what_the_server_moved()
 	$source = pg_test_bin_toast_source();
 	$start = strpos($source, 'function binToast(response, selectedCount, entry, catalog) {');
 	pg_assert_true($start !== false, 'helper found');
-	$body = substr($source, $start, 900);
+	// To the function's own closing brace.
+	$body = substr($source, $start, strpos($source, "\n    }\n", $start) - $start);
 
 	pg_assert_contains('var moved = Number(catalog ? response.count : response.binned);', $body);
 	pg_assert_contains("(response.status === 'partial') || (Number(response.skipped) > 0)", $body);
 	pg_assert_contains('undoToast(response.message, entry);', $body, 'the catalog message is the Undo text');
 	pg_assert_contains('undoToast(fmt(L.moved_to_bin_count, [moved]), entry);', $body);
+	pg_assert_contains('if (catalog && response.message_html) {', $body, 'the subscriptions that go on, with their link and Undo');
 	pg_assert_contains('if (stayed) { refusalToast(response); }', $body, 'the reasons as a toast of their own');
 	pg_assert_contains('toast(response.message || L.request_failed, false, liveThemeAction(response)', $source, 'which is a danger toast');
 }
 
-// No Delete path counts the selection any more: the two File Manager
-// requests and the Catalog Manager request all go through the helper.
+// No Delete path counts the selection any more: the File Manager
+// request and the Catalog Manager request both go through the helper.
 function test_bin_toast_replaces_the_selection_count()
 {
 	$source = pg_test_bin_toast_source();
 
 	pg_assert_false(strpos($source, 'fmt(L.moved_to_bin_count, [payload.length])') !== false, 'no payload.length count');
 	pg_assert_false(strpos($source, 'fmt(L.moved_to_bin_count, [items.length])') !== false, 'no items.length count');
-	pg_assert_same(3, substr_count($source, 'binToast(response, ') - substr_count($source, 'function binToast(response, '), 'three Delete paths');
+	pg_assert_same(2, substr_count($source, 'binToast(response, ') - substr_count($source, 'function binToast(response, '), 'two Delete paths');
 	pg_assert_same(1, substr_count($source, "redo: { type: 'catalog_recycle', items: payload }\n                }), true);"), 'the catalog path');
 }

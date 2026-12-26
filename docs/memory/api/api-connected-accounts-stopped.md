@@ -26,7 +26,7 @@ module: connect_stopped
 - Workspace mailboxes: only a red System Status tile, no message; the connection's alert is the one.
 
 ## What is left?
-- TikTok Shop answers a refused renewal with a number of its own, never `invalid_grant`, so its account never turns to `reauth` and is not told.
+- TikTok Shop answers a refused renewal with a number of its own, never `invalid_grant`, so its account never turns to `reauth` and is not told; Connections shows it as "Renewal refused" (`api-connected-accounts-renewal-refused.md`).
 
 Tests: `tests/connect_stopped_test.php`.
 Related: docs/memory/api/api-connected-accounts-renewal.md, docs/memory/platform/ops-alerts.md, docs/memory/ui/bell-row-deleted-record.md

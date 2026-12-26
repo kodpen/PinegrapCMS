@@ -57,7 +57,7 @@ function api_order_returns_test_row($changes = array())
 		'refund_due_notified_at' => '0', 'refund_overdue_notified_at' => '0',
 		'refund_amount' => '25000', 'refund_method' => 'driver', 'refund_reference' => 'R-77', 'refund_unclear' => '0',
 		'items' => array(
-			array('order_item_id' => 9009, 'quantity' => 2, 'product_id' => 71, 'name' => 'Yeşil Ofis Sandalyesi'),
+			array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'product_id' => 71, 'name' => 'Yeşil Ofis Sandalyesi'),
 			array('order_item_id' => 9010, 'quantity' => 1, 'product_id' => 70, 'name' => 'Mocha Ofis Sandalyesi'),
 		),
 	), $changes);
@@ -145,6 +145,12 @@ function test_api_order_returns_present_a_refunded_return()
 {
 	$return = api_order_return_present(api_order_returns_test_row());
 
+	pg_assert_same(array(array(), array()), array_column($return['items'], 'parts'), 'no parts while nobody has said');
+
+	foreach (array_keys($return['items']) as $index) {
+		unset($return['items'][$index]['parts']);
+	}
+
 	pg_assert_same(12, $return['id']);
 	pg_assert_same(9007, $return['order_id']);
 	pg_assert_same(9008, $return['ship_to_id']);
@@ -158,10 +164,23 @@ function test_api_order_returns_present_a_refunded_return()
 	pg_assert_same('yurtici', $return['carrier']);
 	pg_assert_same('123456', $return['carrier_code']);
 	pg_assert_same('YK9876', $return['tracking_number']);
-	pg_assert_same(array(array('order_item_id' => 9009, 'quantity' => 2), array('order_item_id' => 9010, 'quantity' => 1)), $return['items'], 'ids and quantities only');
+	pg_assert_same(array(
+		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'pieces' => null, 'exchange_product_id' => null),
+		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null, 'pieces' => null, 'exchange_product_id' => null),
+	), $return['items'], 'ids and quantities, and where nobody said what is fit for sale, null');
+
+	$cup = array('product_id' => 72, 'quantity' => 4, 'kept_quantity' => 1, 'fit_quantity' => 2);
+	$card = array('product_id' => 74, 'quantity' => 2, 'kept_quantity' => 0, 'fit_quantity' => null);
+	$set = api_order_return_present(api_order_returns_test_row(array('part_rows' => array(9010 => array(72 => $cup, 74 => $card)))));
+	pg_assert_same(array(), $set['items'][0]['parts'], 'a line that is no set');
+	pg_assert_same(array($cup, $card), $set['items'][1]['parts'], 'a set by its parts');
+	pg_assert_same(array(), $return['stock_moves'], 'a read moves nothing');
 	pg_assert_same('2026-10-23T05:00:00Z', $return['requested_at']);
 	pg_assert_same('2026-10-25T07:00:00Z', $return['refunded_at']);
 	pg_assert_same(null, $return['closed_at'], 'a status not reached');
+
+	pg_assert_same(null, $return['return_shipping_paid_by'], 'nothing is told before the settings are saved');
+	pg_assert_same('string?', api_order_return_schema()['return_shipping_paid_by']);
 
 	pg_assert_same(array_keys(api_order_return_schema()), array_keys($return), 'every field declared, in order');
 }
@@ -358,6 +377,7 @@ function test_api_order_returns_list_route()
 	pg_assert_contains('while it is being asked', $documented, 'names the unconfirmed state of a refund in flight');
 	pg_assert_false(strpos($documented, 'come only with') !== false, 'the refund is no longer only in the event');
 	pg_assert_contains('requested_in_time', $documented, 'names the withdrawal timing');
+	pg_assert_contains('return_shipping_paid_by', $documented, 'names who pays for sending the goods back');
 }
 
 function test_api_order_returns_create_route()
@@ -382,7 +402,7 @@ function test_api_order_returns_create_route()
 	$items = api_order_returns_test_param($route, 'items');
 
 	pg_assert_same('list', $items['type']);
-	pg_assert_same(array('order_item_id' => 'integer', 'quantity' => 'integer'), $items['of']);
+	pg_assert_same(array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?', 'exchange_product_id' => 'integer?'), $items['of']);
 	pg_assert_same(PG_RETURN_MAX_LINES, $items['max_items'], 'as many lines as one return may list');
 	pg_assert_true(!empty($items['required']));
 
@@ -407,7 +427,7 @@ function test_api_order_returns_create_route()
 		pg_assert_contains($named, $documented, 'the description names ' . $named);
 	}
 
-	foreach (array('withdrawal period', 'goods have left', 'delivery date is known', 'customer_rules') as $named) {
+	foreach (array('return period', 'goods have left', 'delivery date is known', 'customer_rules') as $named) {
 		pg_assert_contains($named, $documented, 'the description names the customer\'s timing rules and the switch: ' . $named);
 	}
 
@@ -474,4 +494,15 @@ function test_api_order_returns_object_is_registered()
 	$catalogue = api_error_catalogue();
 
 	pg_assert_same(503, $catalogue['service_unavailable'][0], 'the answer before the update is a catalogued code');
+}
+
+// Which pieces of a line come back: taken as given, left out as not said.
+function test_api_order_returns_pieces()
+{
+	$lines = api_order_returns_lines(array(array('order_item_id' => 9009, 'quantity' => 2, 'pieces' => array(3, 1)), array('order_item_id' => 9010, 'quantity' => 1)));
+	pg_assert_same(array(9009 => array(1, 3)), $lines['pieces'], 'only the line that names them');
+
+	foreach (array('1', array(0), array(1, 1), array('x'), array(1.5)) as $wrong) {
+		pg_assert_same(false, api_order_returns_lines(array(array('order_item_id' => 9009, 'quantity' => 1, 'pieces' => $wrong)))['ok'], json_encode($wrong));
+	}
 }

@@ -170,7 +170,7 @@ function test_pack_units_bulk_mark()
 	pg_assert_same('', pg_order_bulk_ship_refunded('', $part, array(4 => 0)));
 	pg_assert_same('cancelled', pg_order_bulk_ship_refunded('cancelled', $whole, array(4 => 2)), 'the first reason stays');
 
-	foreach (array('refunded', 'refunded_in_box') as $reason) {
+	foreach (array('refunded', 'refunded_in_box', 'changed') as $reason) {
 		$texts = pg_order_bulk_left_texts('mark_shipped', array($reason => array('1042')));
 		pg_assert_true((strpos($texts[0]['text'], '#1042') !== false) && (strpos($texts[0]['text'], 'could not') === false), $reason . ' is named');
 	}

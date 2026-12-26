@@ -348,9 +348,11 @@ function test_not_found_log_screen_and_the_short_link_screen_it_opens()
 
 	pg_assert_contains("validate_area_access(\$user, 'manager');", $screen, 'managers and up, as the short link screens');
 	pg_assert_contains('validate_token_field();', $screen, 'delete and clear check the token');
-	pg_assert_contains('pg_not_found_log_since()', $screen, 'the list shows the retention period only');
-	pg_assert_contains('pg_not_found_log_redirect_url($path, $log_url)', $screen, 'each row opens the short link screen, coming back to the filtered log');
-	pg_assert_contains("'&send_to=' . urlencode(\$log_url)", $screen, 'Edit comes back to the filtered log');
+	$list = not_found_log_test_source('includes/fn/not_found_log_list.php');
+
+	pg_assert_contains('pg_not_found_log_since()', $list, 'the list shows the retention period only');
+	pg_assert_contains('pg_not_found_log_redirect_url($path, $log_url)', $list, 'each row opens the short link screen, coming back to the filtered log');
+	pg_assert_contains("'&send_to=' . urlencode(\$log_url)", $list, 'Edit comes back to the filtered log');
 	pg_assert_contains('<form id="pg-404-delete-form" method="post" action="\' . h($log_url) . \'"', $screen, 'removing an address posts the filter along');
 	pg_assert_contains('go($log_url);', $screen, 'and lands on the filtered log');
 	pg_assert_contains("pg_log_clear_item('view_not_found_log.php', ", $screen, 'Clear Log keeps the bare address');
@@ -442,7 +444,7 @@ function test_not_found_log_pattern_to_a_deleted_destination_does_not_answer()
 	pg_assert_contains(pg_test_lf('LEFT JOIN files ON short_links.file_id = files.id
             WHERE short_links.is_pattern'), $source, 'the patterns are read with their page and file');
 
-	pg_assert_contains("!empty(\$answer['pattern'])", not_found_log_test_source('view_not_found_log.php'), 'the screen names the broken wildcard');
+	pg_assert_contains("!empty(\$answer['pattern'])", not_found_log_test_source('includes/fn/not_found_log_list.php'), 'the screen names the broken wildcard');
 }
 
 function test_not_found_log_search_keeps_a_long_pasted_address_whole()
@@ -464,13 +466,13 @@ function test_not_found_log_search_keeps_a_long_pasted_address_whole()
 
 	$screen = not_found_log_test_source('view_not_found_log.php');
 
-	pg_assert_contains("\$search = pg_not_found_log_search_input(\$_GET['q'] ?? null);", $screen, 'the screen reads the search whole');
+	pg_assert_contains("pg_not_found_log_search_input(\$input['q'] ?? null)", not_found_log_test_source('includes/fn/not_found_log_list.php'), 'the screen reads the search whole');
 	pg_assert_contains('maxlength="\' . (int) PG_NOT_FOUND_LOG_SEARCH_INPUT_MAX . \'"', $screen, 'and the box takes a pasted address whole');
 }
 
 function test_not_found_log_export_writes_the_address_and_referrer_as_they_are()
 {
-	$screen = not_found_log_test_source('view_not_found_log.php');
+	$screen = not_found_log_test_source('includes/fn/not_found_log_list.php');
 
 	// The cell shows the state beside the address and cuts a long referrer;
 	// the Excel file writes the address alone and the whole referrer.

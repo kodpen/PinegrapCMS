@@ -344,7 +344,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(1, lang('Is a booking request a confirmed shoot?'), lang('Not yet. The studio checks the date and confirms the package, the place and the price by e-mail; the request in your account shows each answer, and only a confirmed request holds the date.'), lang('booking, request, confirm, date, availability'), 'ph-help-faq'),
                             $faq(2, lang('When do I get my photos?'), lang('Your proofs come in a private online gallery within two weeks of the shoot. Send us a proof selection of the frames you love; the edited photos follow within two weeks, ready to download.'), lang('delivery, gallery, download, proofs, edited, how long'), 'ph-help-faq'),
-                            $faq(3, lang('How do I change or cancel my shoot?'), lang('Write a message on your booking request in My Bookings. The studio answers there, and the request shows its new state.'), lang('change, cancel, date, booking, refund'), 'ph-help-faq'),
+                            $faq(3, lang('How do I change or cancel my shoot?'), lang('Write a message on your booking request in My Bookings. The studio answers there, and the request shows its new state.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, cancel, date, booking, refund'), 'ph-help-faq'),
                             $faq(4, lang('Where do I find my private gallery?'), lang('Sign in and open the client area: the gallery the studio made for you is there, with its downloads. If you cannot see it, write to us from the contact page.'), lang('private gallery, client area, sign in, download, proofs'), 'ph-help-faq'),
                             $faq(5, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'ph-help-faq'),
                         ), array('id' => 'ph-help-faq')),
@@ -754,6 +754,10 @@ $standard_widgets = array(
                                     $icon('bi-person-circle', 'fs-5 text-primary'),
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
+                                )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
                                 )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, we would like family photos with our two children and our dog. Can the dog come along, and which park would you suggest for the afternoon light?')), $bind('message'))),

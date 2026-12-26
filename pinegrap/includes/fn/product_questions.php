@@ -215,13 +215,15 @@ function pg_product_question_kind_sql($shows, $ready)
 
 /**
  * The SQL condition of a question that has no answer yet, for a query on
- * comments. Pure.
+ * comments. The answered questions are read once: MySQL 5.7 runs a NOT EXISTS
+ * on answer_of for each question, over the whole table while no question has
+ * an answer. Pure.
  *
  * @return string
  */
 function pg_product_question_unanswered_sql()
 {
-    return "(comments.kind = 'question') AND NOT EXISTS (SELECT 1 FROM comments AS answers WHERE (answers.answer_of = comments.id) AND (answers.kind = 'answer'))";
+    return "(comments.kind = 'question') AND (comments.id NOT IN (SELECT answers.answer_of FROM comments AS answers WHERE (answers.answer_of > 0) AND (answers.kind = 'answer')))";
 }
 
 /**
@@ -1104,6 +1106,9 @@ function pg_product_question_jsonld_items($rows, $limit = 10, $site_name = '')
  * published answer, as schema.org Question items (subjectOf of its Product
  * markup).
  *
+ * answer_of > 0 lets MySQL start from the answers: while no question has
+ * one, it reads the whole table for each question otherwise.
+ *
  * @param mixed $page_id
  * @param mixed $product_id
  * @return array
@@ -1124,7 +1129,7 @@ function pg_product_question_jsonld($page_id, $product_id)
             answers.name AS answer_name,
             answers.created_timestamp AS answer_at
         FROM comments AS questions
-        INNER JOIN comments AS answers ON (answers.answer_of = questions.id) AND (answers.kind = 'answer') AND (answers.published = '1')
+        INNER JOIN comments AS answers ON (answers.answer_of = questions.id) AND (answers.answer_of > 0) AND (answers.kind = 'answer') AND (answers.published = '1')
         WHERE
             (questions.page_id = '" . (int) $page_id . "')
             AND (questions.item_type = 'product')

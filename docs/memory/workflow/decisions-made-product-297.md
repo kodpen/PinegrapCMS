@@ -9,8 +9,9 @@ description: Decisions made, product part 297 (2026-12-23, architect): a gone ow
 ## Who sees a paused flow whose owner's account was deleted? (architect, 2026-12-23)
 - Follows `decisions-made-product-291.md`: the flows list was to say the owner's account was deleted, but a paused flow shows only to its owner and to whom it is shared (`workspace/workspace-flows-shares.md`), so nobody read the sentence.
 - Manager and above (Designer and Administrator too), enabled accounts that open the Workspace, see such a flow in the flows list as a row only: its name, its state and the sentence. They are "the Workspace's managers" who get the notification; its link opens that list.
-- The row does not open: no drawing, no box contents, no run, publish or share. `ws_flow_access()` is not changed; a pure measure of its own gives the row. The same people may send the row to the Recycle Bin and nothing else.
-- No take-over: handing the flow to a living person or opening its drawing would be asked of the owner. The API's list is unchanged.
+- The row does not open: no drawing, no box contents, no run, publish or share. `ws_flow_access()` is not changed; a pure measure of its own gives the row. The same people may delete it from the row, or take it over (below).
+- Owner (2026-12-26, agent channel poll 550): a flow whose owner left the team, is disabled or deleted can be taken over by Manager and above from this row. Whoever presses "Take over" owns it; it arrives paused and runs once they publish it with their own rights; the shares stay (`workspace/flow-owner-takeover.md`).
+- The row stays as it is until then, and an ordinary User or a person it is shared with has no button.
 
 ## Does a product copy keep the barcode? (architect, 2026-12-23)
 - No. A copy's `gtin` is empty on Duplicate, Duplicate Products and Duplicate Product Group, and the notice says so. A GTIN names one trade item and the copy is another; `product_barcodes` rows were not copied either (`commerce/duplicate-products-hunt.md`).

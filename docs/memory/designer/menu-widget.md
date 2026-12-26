@@ -30,7 +30,7 @@ module: widgets_lists_menu, widgets_menu
 - On the front end, for a manager or a user granted the menu (`pg_mw_can_edit_menu()`), a chip opens `view_menu_items.php` for that menu.
 
 ## What is left out?
-- The menu's effect (pop-up, accordion), its `class` and `active_item_class` and the item `class` column: the design gives the look. A parent with sub-items is a dropdown toggle, not a link. A `<menu>` region node becomes this widget with "Make designable" ([[region-node-to-widget]]).
+- By the starter: the menu's effect, its classes and the item `class` column. The bulk move's layout has them (`legacy-moved-look.md`). A parent with sub-items is a dropdown toggle, not a link. A `<menu>` region node becomes this widget with "Make designable" ([[region-node-to-widget]]).
 
 ## How is a page item's address built?
 - `OUTPUT_PATH` plus the page name through `encode_url_path()`, as the classic menu links it: a page name may hold `#`, and one saved before #8984 `?`, `%` or `+` (`ui/page-name-address-characters.md`). The menu sequences encode their links the same way.

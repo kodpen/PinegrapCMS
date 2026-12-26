@@ -20,11 +20,11 @@ module: address_autocomplete
 - It hooks every `<prefix>address_1` text box in a form and finds the other boxes by the same prefix (`address_2`, `city`, `zip_code`, `country`, `state`, else `state_id`). It sends the form's own `token` field: the page holds no session data and stays cacheable.
 - A pick sets the country first (change event only if it changed, so the labels and the state list follow), then street, city, postcode, state.
 - State: by name first (accents, case, dotless ı ignored), then by value = `state_code`, never by code on the panel's `state_id` ids; no match empties the list. An empty answer field leaves the box as typed; `address_2` only while empty.
-- ARIA combobox: arrows, Enter, Escape.
+- ARIA combobox: arrows, Enter, Escape, the mouse moves the same mark; as wide as its box (#20993).
 
 ## Where is the account kept?
 - `connect_apps` row `addr_<key>` (no schema change, like SMS): key sealed as `client_secret`, never drawn back (empty box keeps it); Photon's host in `options.host` (https only, `PG_ADDR_PHOTON_HOST` when empty). One provider on at a time: saving one on switches the others off; `pg_addr_provider()` is the first on with a complete account.
 - Key or host on the provider's page of Connections (CX11g4 #11007, `ui/connections-address-merchant-page.md`); the card `pgset-address-autocomplete` keeps switch and provider (`pg_addr_settings_decide()`, `_check()` before `commerce.save.php` writes, `_save()` after the label drivers).
 
 ## How was it verified?
-- `tests/address_autocomplete_test.php`: each provider's answer from `tests/fixtures/address_autocomplete/`, the Turkish boxes, input clean-up, errors, the card's decisions. No provider called; the form script ran once in Chromium with `fetch` mocked.
+- `tests/address_autocomplete_test.php`: each provider's answer from `tests/fixtures/address_autocomplete/`, the Turkish boxes, input clean-up, errors, the card's decisions. No provider called.

@@ -26,6 +26,6 @@ module: subscriptions
 - iyzico's documentation does not say so. A card that cannot be charged fails at the first renewal and takes the ladder (`subscriptions.md`).
 
 ## Tested?
-- `tests/payment_iyzico_save_card_test.php` (stand-in HTTP client). No iyzico sandbox run.
+- `tests/payment_iyzico_save_card_test.php` (stand-in HTTP client); the checkout on a sandbox with a stand-in. No run against iyzico itself.
 
 Related: docs/memory/commerce/subscriptions-save-card.md, docs/memory/commerce/subscriptions-iyzico.md

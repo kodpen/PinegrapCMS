@@ -105,12 +105,10 @@ function test_order_invoice_print_city_line_helper()
 {
 	$source = _order_invoice_print_documents_source();
 
-	pg_assert_contains('pg_legal_document_city_line(', $source, 'the billing address builds its city line with the shared helper');
-	pg_assert_contains('pg_legal_document_city_line(', pg_test_function_source('pg_order_print_addresses'), 'and so do the shipping addresses');
-	pg_assert_false(strpos($source, "(string)\$order['billing_city'] . ' ' . (string)\$order['billing_state']") !== false,
-		'no city and state glued together');
-	pg_assert_same('06100 Ankara', implode(' ', pg_legal_document_city_line('06100', '', 'Ankara', 'Ankara')));
-	pg_assert_same('34710 Moda Kadıköy İstanbul', implode(' ', pg_legal_document_city_line('34710', 'Moda', 'Kadıköy', 'İstanbul')));
+	pg_assert_contains('pg_address_lines(', $source, 'the billing address asks the one function');
+	pg_assert_contains('pg_address_lines(', pg_test_function_source('pg_order_print_addresses'), 'and so do the shipping addresses');
+	pg_assert_same(array('06100 Ankara'), pg_address_lines(array('zip_code' => '06100', 'city' => 'Ankara', 'state' => 'Ankara')));
+	pg_assert_same(array('34710 Moda Kadıköy İstanbul'), pg_address_lines(array('zip_code' => '34710', 'district' => 'Moda', 'city' => 'Kadıköy', 'state' => 'İstanbul')));
 }
 
 // A long word (an address or a name without spaces) wraps inside its cell;
@@ -128,4 +126,34 @@ function test_erp_document_templates_break_long_words()
 
 	pg_assert_true((bool) preg_match('/td\{[^}]*overflow-wrap:anywhere/', _order_invoice_print_documents_source()),
 		'the customer\'s printed invoice breaks a long word as well');
+}
+
+// Whether a line of a placed order is recurring is what it was sold as: a bag
+// sold at the till, or before its product became a subscription, has no
+// period, and was paid with the order.
+function test_order_line_is_recurring_as_it_was_sold()
+{
+	$pdo = new PDO('sqlite::memory:');
+	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, recurring_payment_period TEXT NOT NULL DEFAULT \'\')');
+	$pdo->exec("INSERT INTO order_items VALUES (1, ''), (2, 'Monthly')");
+	$recurring = $pdo->query('SELECT ' . pg_order_line_recurring_sql('oi') . ' AS recurring FROM order_items AS oi ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+
+	pg_assert_same(array(0, 1), array_map('intval', $recurring));
+
+	// The product was given 30 start days since.
+	$split = pg_order_print_lines(array(
+		_order_print_lines_item(1, 6000, 1, $recurring[0], '0000-00-00', 30),
+		_order_print_lines_item(2, 4500, 1, $recurring[1], '2026-12-20', 30),
+	), strtotime('2026-11-20'));
+
+	pg_assert_same(array(1), array_column($split['charged'], 'item_id'));
+	pg_assert_same(6000, $split['subtotal']);
+
+	foreach (array('order_invoice_print.php' => 1, 'get_order_receipt.php' => 2, 'get_order_receipt_in_plain_text.php' => 1, 'get_view_order_screen_content.php' => 2) as $file => $readers) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same($readers, substr_count($source, 'pg_order_line_recurring_sql('), $file);
+		pg_assert_same(0, preg_match('/\b(products|p)\.recurring\s*,/', $source), $file . ' does not ask the product of today');
+	}
 }

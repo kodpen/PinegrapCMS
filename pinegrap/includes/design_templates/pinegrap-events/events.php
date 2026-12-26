@@ -693,6 +693,9 @@ $event_widgets = array(
                                         ), true),
                                         $detail(lang('Company'), '', lang('Company'), array_merge(array('text' => lang('Northwind Labs')), $bind('company'))),
                                         $detail(lang('Dietary needs'), '', lang('Dietary needs'), array_merge(array('text' => lang('No requirements')), $bind('diet'))),
+                                        $detail(lang('Job Title'), '', lang('Job Title'), array_merge(array('text' => lang('Product Manager')), $bind('job_title'))),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), array_merge(array('text' => 'jane.cooper@example.com'), $bind('email'))),
+                                        $detail(lang('Phone'), '', lang('Phone'), array_merge(array('text' => '+90 555 000 00 00'), $bind('phone'))),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), array_merge(array('text' => 'ABC123'), $bind('reference_code')))
                                     )),
                                 )),

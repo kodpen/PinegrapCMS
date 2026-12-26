@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 
@@ -39,16 +40,18 @@ function commission_list_test_commission($values = array())
 function test_commission_list_range_defaults_and_bad_parts()
 {
 	// A range the user picked: its good parts stay, a bad part falls back.
-	$_SESSION['software']['ecommerce']['view_commissions'] = array(
-		'range_picked' => true,
-		'start_month' => '2', 'start_day' => '3', 'start_year' => '2025',
-		'stop_month' => 'x', 'stop_day' => '', 'stop_year' => '2026',
-	);
+	list($month, $day, $range) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		$_SESSION['software']['ecommerce']['view_commissions'] = array(
+			'range_picked' => true,
+			'start_month' => '2', 'start_day' => '3', 'start_year' => '2025',
+			'stop_month' => 'x', 'stop_day' => '', 'stop_year' => '2026',
+		);
 
-	$range = pg_commission_list_range();
+		return array(date('m'), date('d'), pg_commission_list_range());
+	});
 	pg_assert_same(mktime(0, 0, 0, 2, 3, 2025), $range['start']);
-	pg_assert_same(date('m'), $_SESSION['software']['ecommerce']['view_commissions']['stop_month'], 'a bad part falls back to today');
-	pg_assert_same(mktime(23, 59, 59, (int) date('m'), (int) date('d'), 2026), $range['stop']);
+	pg_assert_same($month, $_SESSION['software']['ecommerce']['view_commissions']['stop_month'], 'a bad part falls back to today');
+	pg_assert_same(mktime(23, 59, 59, (int) $month, (int) $day, 2026), $range['stop']);
 }
 
 function test_commission_list_sort_ends_with_the_id()

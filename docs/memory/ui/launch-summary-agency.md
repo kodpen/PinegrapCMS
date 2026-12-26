@@ -1,6 +1,6 @@
 ---
 name: launch-summary-agency
-description: The agency summary (SJ5): the "Agency summary" drawer (set-up card, Site Settings › General, bell), the customer's signed page launch_summary.php, text answers, the launch_answer bell line, withdraw
+description: The agency summary (SJ5): the "Agency summary" drawer (set-up card, Appearance, bell), the customer's signed page launch_summary.php, text answers, the launch_answer bell line, withdraw
 module: launch_summary
 ---
 
@@ -8,7 +8,7 @@ module: launch_summary
 - Code `includes/fn/launch_summary.php`; drawer `assets/js/pg_launch_summary.js` in `backend.min.js` (every panel screen), `window.pgLaunchSummary(labels)`, texts `pg_launch_summary_labels()`; panel action `launch_summary` in `includes/panel/dashboard.php` (general gate, token, role 0 in the handler; op `get` also answers `labels`); page `launch_summary.php` (root, in `waf_sensitive_scripts()`). Tests `tests/launch_summary_test.php`.
 
 ## Where does the drawer open?
-- The set-up card's menu "Agency summary"; the button "Agency summary" in Site Settings › General › Organization (role 0, under the card's switch), drawn whether the card is open, hidden or closed; `#launch-summary` on any panel screen, on arrival or hash change. Tests `tests/launch_summary_site_settings_test.php`.
+- The set-up card's menu "Agency summary"; the button "Agency summary" in Site Settings › Appearance › Dashboard (role 0, under the card's switch), drawn whether the card is open, hidden or closed; `#launch-summary` on any panel screen, on arrival or hash change. Tests `tests/launch_summary_site_settings_test.php`.
 - Owner (2026-12-19): the summary also opens from Site Settings. Reason: once "Set up your site" was hidden or closed itself, the answers could not be read and the link not withdrawn while it stayed open (#16645, PR #16691).
 - The drawer's ✕ on a line answered or holding files asks first (`remove_ask`); an unanswered line goes at once.
 - Lines are rows of `launch_summary_lines` (`launch-summary-lines.md`), at most 50, a line at most 500 characters, an answer 5,000.

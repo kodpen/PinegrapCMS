@@ -74,7 +74,7 @@ function pg_launch_journey_week_card($week, $facts)
             ? lang(array('string' => 'Orders: {var:1}, form entries: {var:2}', 'vars' => array($orders, $entries)))
             : lang(array('string' => 'Form entries: {var:1}', 'vars' => array($entries))));
     } else {
-        $rows['first'] = array('waiting', $shop ? lang('No order or form entry yet') : lang('No form entry yet'));
+        $rows['first'] = array('waiting', $shop ? lang('No order and no form entry from a visitor yet') : lang('No form entry from a visitor yet'));
     }
 
     $visits = $count('visits');

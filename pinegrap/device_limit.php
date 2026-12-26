@@ -113,7 +113,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Complete the sign-in the same way the login flow would: a persistent
     // cookie for a remembered login, a session cookie otherwise.
     unset($_SESSION['software']['device_limit_pending']);
-    pg_session_sign_in($user_id, $username);
+    pg_session_sign_in($user_id, $username, 'device_limit');
     pg_signin_opened_notice($user_id);
 
     pg_login_set_device_cookie($user_id, $remember);
@@ -123,8 +123,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     require_once(dirname(__FILE__) . '/connect_user_to_order.php');
     connect_user_to_order();
-
-    log_activity(pg_log_lang(array('string' => 'user signed in after clearing older devices')), $username);
 
     // send_user_to_login_home() reads the session we just set and $_REQUEST for
     // send_to; the confirm form carries send_to as a hidden field.

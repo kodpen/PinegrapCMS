@@ -71,7 +71,7 @@ if ($action === 'logout_all') {
     pg_auth_token_revoke_user($user_id, true);
     // Only end THIS browser's session when its own token actually went; a
     // pinned browser stays signed in, which is what pinning means.
-    $current_selector = pg_sign_in_cookie_selector();
+    $current_selector = pg_account_current_selector(pg_sign_in_cookie_selector());
 
     log_activity(pg_log_lang(array('string' => 'user signed out of all devices')), $_SESSION['sessionusername'] ?? '');
 
@@ -130,7 +130,7 @@ if ($action === 'revoke_device') {
             pg_auth_token_revoke($selector);
             log_activity(pg_log_lang(array('string' => 'user signed out one device')), $_SESSION['sessionusername'] ?? '');
 
-            $current_selector = pg_sign_in_cookie_selector();
+            $current_selector = pg_account_current_selector(pg_sign_in_cookie_selector());
             if (($current_selector !== '') && hash_equals($selector, $current_selector)) {
                 pg_sign_in_cookie_clear();
                 session_unset();
@@ -142,6 +142,17 @@ if ($action === 'revoke_device') {
         }
     }
     go($back_or(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)));
+}
+
+// The link that proves the account's address (includes/fn/confirm_address.php),
+// mailed to the stored address. The page comes back at the button, which
+// says the same whether or not a mail went.
+if ($action === 'confirm_address') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+
+    $confirm_place = (isset($_POST['place']) && in_array($_POST['place'], array('address', 'requests', 'privacy', 'preferences'), true)) ? $_POST['place'] : 'address';
+    pg_confirm_address_request($user_id, $confirm_place);
+    go(strtok($back_or(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)), '#') . '#pg-confirm-address-' . $confirm_place);
 }
 
 // Two-step verification (includes/fn/mfa.php). Each action returns to the

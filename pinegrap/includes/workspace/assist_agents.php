@@ -520,6 +520,11 @@ function ws_assist_mcp_handover_text($parts)
 function ws_assist_mcp_run($row)
 {
     $job = ws_assist_claude_job($row);
+
+    if ($job) {
+        ws_person_ask_again((int) $job['actor_id']);
+    }
+
     $actor = $job ? ws_ai_viewer((int) $job['actor_id']) : null;
     $channel = $job ? ws_channel((int) $job['channel_id']) : null;
     $server = ws_mcp_server(ws_assist_agents_id((string) $row['agent']));
@@ -564,7 +569,7 @@ function ws_assist_mcp_run($row)
     );
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_ASSIST_MCP_TIMEOUT * 2 + 30);
+        pg_time_limit(WS_ASSIST_MCP_TIMEOUT * 2 + 30);
     }
 
     $conn = ws_mcp_agent_connection($server, WS_ASSIST_MCP_TIMEOUT, (int) $actor['id']);
@@ -588,6 +593,11 @@ function ws_assist_mcp_run($row)
         VALUES ('" . (int) $server['id'] . "', '" . e($tool['name']) . "', '" . e((string) json_encode(array($tool['argument'] => $text), JSON_UNESCAPED_UNICODE)) . "', 'agent',
             '" . (int) $actor['id'] . "', '" . (int) $channel['id'] . "', '0', '" . (int) $row['id'] . "', '" . (($error === '') ? 'done' : 'failed') . "',
             '" . e(mb_substr($error, 0, 250)) . "', '" . (int) round((microtime(true) - $started) * 1000) . "', '" . time() . "', '" . time() . "')");
+
+    // The person the job runs for, asked anew before its answer is kept.
+    ws_person_ask_again((int) $job['actor_id']);
+    $actor = ws_ai_viewer((int) $job['actor_id']);
+    $error = $actor ? $error : lang('The person who asked is no longer a member of the workspace.');
 
     if ($error !== '') {
         ws_ai_finish_fail($row, $error);

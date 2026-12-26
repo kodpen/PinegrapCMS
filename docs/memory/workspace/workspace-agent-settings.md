@@ -24,7 +24,7 @@ description: Workspace agents card in Site Settings (Assistants and agents): row
 
 ## Which names does the dialog post?
 - Fields `ws_agent[<id>][<field>]` (0 for a new agent; `lists` entry `ws_agent` 2), joined to the settings form by `form=` ([[settings-drawer-card-form]]); no `required`.
-- Named submit buttons: `ws_agent_save`, `ws_agent_test`, `ws_agent_delete` (value the agent's id); a request row's `ws_agent_request_cancel`, `_retry`, `_knock` (value the request's id).
+- Named submit buttons: `ws_agent_save`, `ws_agent_delete` (value the agent's id); a request row's `ws_agent_request_cancel`, `_retry`, `_knock` (value the request's id).
 - A redraw keeps these names and values (the save and keep-place logic read them).
 
 ## What happens after a save?

@@ -17,7 +17,7 @@ module: form_answers, page_copy_parts, custom_form
 - The API's `copy_from` and the assistant's new page refuse a page that has a form.
 
 ## What happens when a save would delete a field that has answers?
-- `includes/fn/form_answers.php` works out the loss before anything is written; the refusal has `code` `form_answers`, the sentence (page, question, number of answers), the field ids and page ids. The editor asks and sends the ids back as `form_answers`; a yes to one field is no yes to another.
+- `includes/fn/form_answers.php` works out the loss before anything is written; the refusal has `code` `form_answers`, the sentence (page, question, number of answers), the field ids and page ids. The editor asks and sends the ids back as `form_answers` (delete) or `form_answers_keep` (`designed-form-question-retired.md`); a word for one field is none for another.
 - Asked at two writes: the widget (`shared_component` `update`, every page it stands on outside the Recycle Bin, only what this change takes away) and the page save (`pg_designer_screen_post()`, all the page would lose). One save asks about a field once.
 - An answer is a submission whose value or file is not empty. A field without answers goes as before.
 - The writer is the last guard: without the word `pg_cf_sync_page_form()` keeps the row and its answers, sets it not required, clears its visitor rules but not its kind, its "Other" texts and the values its options had, and returns its id in `kept`. So a caller that never asks (API, MCP, assistant, a content editor's save) deletes nothing.
@@ -25,8 +25,8 @@ module: form_answers, page_copy_parts, custom_form
 
 ## Which changes are no deletion?
 - A new name or type (the row id decides, `custom-form-sync.md`); undo before the save; adopting an orphaned form.
-- Undo after a confirmed save brings the question back as a new field, without its old answers.
+- Undo after a save that deleted the answers brings the question back as a new field, without them.
 
 Tests: `tests/form_answers_test.php` (a new caller of the writer fails it: decide there what it does about answers).
 
-Related: docs/memory/designer/custom-form-sync.md, docs/memory/designer/custom-form-page-copy.md, docs/memory/designer/widget-copy-for-this-page.md
+Related: docs/memory/designer/designed-form-question-retired.md, docs/memory/designer/custom-form-sync.md, docs/memory/designer/custom-form-page-copy.md, docs/memory/designer/widget-copy-for-this-page.md

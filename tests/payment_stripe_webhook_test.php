@@ -249,9 +249,54 @@ function test_payment_stripe_webhook_refund_and_dispute_alert_without_changing_t
 	$outcome = pg_payment_notify_outcome('stripe', $dispute, array('id' => '438', 'status' => 'shipped', 'transaction_id' => 'pi_3Abc'));
 	pg_assert_same(200, $outcome['http']);
 	pg_assert_contains('dispute', $outcome['log'][0]);
+	pg_assert_contains('do not refund this payment meanwhile', $outcome['alert'], 'what to do, and what not to');
 	pg_assert_contains('fraudulent', $outcome['log'][0]);
 	pg_assert_contains('order #438', $outcome['log'][0]);
 	pg_assert_same($outcome['log'][0], $outcome['alert']);
+}
+
+// Every screen names an order by its number; the row id beside it can be
+// another order's number.
+function test_payment_stripe_webhook_alert_names_the_order_number()
+{
+	$dispute = payment_stripe_webhook_test_dispute('dp_1');
+	$order = array('id' => '561', 'order_number' => '1535', 'status' => 'complete', 'transaction_id' => 'pi_3Abc');
+	$outcome = pg_payment_notify_outcome('stripe', $dispute, $order);
+
+	pg_assert_contains('order #1535', $outcome['alert']);
+	pg_assert_true(strpos($outcome['alert'], '#561') === false, 'not the row id');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
+	pg_assert_contains('$columns = "id, order_number, ', $source, 'the number is read with the order');
+}
+
+function payment_stripe_webhook_test_dispute($id)
+{
+	return payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('charge.dispute.created', array(
+		'id'             => $id,
+		'object'         => 'dispute',
+		'payment_intent' => 'pi_3Abc',
+		'amount'         => 4714,
+		'currency'       => 'try',
+		'reason'         => 'fraudulent',
+	)));
+}
+
+// A dispute has a last day to answer it: an alert the order had earlier that
+// day does not hold it back, and the same dispute sent twice is told once.
+function test_payment_stripe_webhook_dispute_is_told_beside_another_alert()
+{
+	$order = array('id' => '561', 'order_number' => '1535', 'status' => 'complete', 'transaction_id' => 'pi_3Abc', 'refunded_amount' => '0');
+	$subject = function ($answer) use ($order) {
+		return pg_payment_notify_alert_subject(pg_payment_notify_outcome('stripe', $answer, $order), $answer, $order);
+	};
+	$refund = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('charge.refunded', array(
+		'id' => 'ch_1', 'object' => 'charge', 'payment_intent' => 'pi_3Abc', 'amount' => 4714, 'amount_refunded' => 500, 'currency' => 'try')));
+
+	pg_assert_same(pg_payment_alert_subject(561), $subject($refund), 'a refund: once per order a day, as before');
+	pg_assert_same($subject(payment_stripe_webhook_test_dispute('dp_1')), $subject(payment_stripe_webhook_test_dispute('dp_1')), 'sent twice, told once');
+	pg_assert_true($subject(payment_stripe_webhook_test_dispute('dp_1')) !== $subject($refund), 'beside the refund\'s alert');
+	pg_assert_true($subject(payment_stripe_webhook_test_dispute('dp_1')) !== $subject(payment_stripe_webhook_test_dispute('dp_2')), 'each dispute');
 }
 
 // An order the classic Stripe code took keeps its charge (ch_...), which has
@@ -295,6 +340,27 @@ function test_payment_stripe_webhook_refund_and_dispute_of_a_classic_charge()
 	// Neither a PaymentIntent nor a charge: not this store's payment.
 	$none = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('charge.dispute.created', array('id' => 'dp_2', 'object' => 'dispute', 'amount' => 4714, 'currency' => 'try')));
 	pg_assert_true(!empty($none['raw']['ignored']));
+}
+
+function test_payment_stripe_webhook_refund_that_failed_later()
+{
+	$refund = array('id' => 're_9', 'object' => 'refund', 'amount' => 1250, 'currency' => 'try', 'status' => 'failed', 'payment_intent' => 'pi_3Abc',
+		'failure_reason' => 'expired_or_canceled_card', 'metadata' => array('order_id' => '438', 'refund_key' => str_repeat('a', 40)));
+
+	$answer = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('refund.failed', $refund));
+	pg_assert_true($answer['success']);
+	pg_assert_same(array('failed', 'pi_3Abc', 1250), array($answer['status'], $answer['transaction_id'], $answer['amount']));
+	pg_assert_same(array('key' => str_repeat('a', 40), 'reference' => 're_9', 'message' => 'expired_or_canceled_card'), $answer['raw']['refund']);
+
+	// A refund made on Stripe's own screen carries no name of the store.
+	unset($refund['metadata']);
+	pg_assert_same('', payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('refund.failed', $refund))['raw']['refund']['key']);
+
+	$unnamed = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('refund.failed', array_diff_key($refund, array('payment_intent' => 1))));
+	pg_assert_same(true, $unnamed['raw']['ignored'], 'a refund of no payment is not used');
+
+	$body = payment_stripe_webhook_test_event('refund.failed', $refund);
+	pg_assert_false(payment_stripe_webhook_test_notify($body, 1760950000, payment_stripe_webhook_test_header($body, 1760950000, 'whsec_other'))['success'], 'only a signed message counts');
 }
 
 function test_payment_stripe_webhook_other_events_are_acknowledged()
@@ -516,7 +582,7 @@ function test_payment_stripe_webhook_receiver_completes_once()
 	$receive = substr($receive, strpos($receive, 'function pg_payment_callback_receive('));
 
 	pg_assert_contains("pg_payment_notify_outcome(\$key, \$answer, \$order, pg_order_amount_currency(is_array(\$order) ? \$order : array(), defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''))", $receive, 'the order\'s currency');
-	pg_assert_contains("pg_order_complete_from_payment((int) \$order['id'], (string) \$answer['status'], array('amount' => \$answer['amount'], 'installments' => \$answer['installments'], 'card_brand' => \$answer['card_brand'], 'transaction_id' => \$answer['transaction_id'], 'saved' => (\$answer['status'] === 'saved')), \$key)", $receive, 'completes through the order completion');
+	pg_assert_contains("pg_order_complete_from_payment((int) \$order['id'], (string) \$answer['status'], array('amount' => \$answer['amount'], 'installments' => \$answer['installments'], 'card_brand' => \$answer['card_brand'], 'card_last4' => \$answer['card_last4'], 'card_exp_month' => \$answer['card_exp_month'], 'card_exp_year' => \$answer['card_exp_year'], 'transaction_id' => \$answer['transaction_id'], 'saved' => (\$answer['status'] === 'saved')), \$key)", $receive, 'completes through the order completion');
 	pg_assert_true(strpos($receive, 'pg_order_complete_from_payment(') < strpos($receive, "log_activity(\$line, 'SYSTEM')"), 'before the log line names its result');
 
 	// Another request completed it first (the lock in pg_order_complete()):

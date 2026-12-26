@@ -290,3 +290,73 @@ function test_import_woocommerce_sale_window()
 	pg_assert_same(1500, pg_import_woocommerce_money(array('regular price' => '20.00', 'sale price' => '15.00'), '2026-12-04')['price'], 'no dates');
 	pg_assert_same(1500, pg_import_woocommerce_money(array('regular price' => '20', 'sale price' => '15', 'date sale price starts' => '2026-12-01 00:00:00'), '2026-12-04')['price'], 'with a time');
 }
+
+// A row of the export with the given cells, as the reader gives it.
+function pg_test_woocommerce_one($cells, $children = array())
+{
+	$row = function ($cells) {
+		return pg_import_woocommerce_row(array_keys($cells), array_values($cells));
+	};
+
+	return pg_import_woocommerce_item($row($cells + array('id' => '5', 'type' => 'simple', 'sku' => 'X', 'name' => 'X', 'regular price' => '10')), array_map($row, $children), 2)['data'];
+}
+
+// Tax status and the Type cell's flags are the shop's own word.
+function test_import_woocommerce_tax_and_shipping()
+{
+	foreach (array('taxable' => '1', '' => '1', 'none' => '0', 'shipping' => '0') as $status => $taxable) {
+		pg_assert_same($taxable, pg_import_product_row(pg_test_woocommerce_one(array('tax status' => (string) $status)), 1)['taxable'], 'Tax status "' . $status . '"');
+	}
+
+	pg_assert_same('1', pg_import_product_row(pg_test_woocommerce_one(array()), 1)['taxable'], 'no such column');
+	pg_assert_same('0', pg_import_product_row(pg_test_woocommerce_one(array('type' => 'simple, downloadable, virtual')), 1)['shippable'], 'virtual');
+	pg_assert_same('1', pg_import_product_row(pg_test_woocommerce_one(array('type' => 'simple, downloadable')), 1)['shippable'], 'WooCommerce ships a download that is not virtual');
+
+	$card = pg_import_product_row(pg_test_woocommerce_one(array('type' => 'simple, virtual', 'tax status' => 'none', 'meta: _gift_card' => 'yes')), 1);
+	pg_assert_same(array('1', '0', '0'), array($card['gift_card'], $card['taxable'], $card['shippable']), 'a gift card');
+}
+
+// A tax class is kept where this site has a place for it, else named.
+function test_import_woocommerce_tax_class()
+{
+	$data = pg_test_woocommerce_one(array('type' => 'variable', 'tax class' => 'reduced-rate'), array(
+		array('id' => '6', 'type' => 'variation', 'sku' => 'X-S', 'regular price' => '10', 'tax class' => 'parent', 'attribute 1 name' => 'Size', 'attribute 1 value(s)' => 'S'),
+		array('id' => '7', 'type' => 'variation', 'sku' => 'X-M', 'regular price' => '10', 'tax class' => 'books', 'attribute 1 name' => 'Size', 'attribute 1 value(s)' => 'M'),
+	));
+	pg_assert_same(array('reduced-rate', 'books'), array_column($data['variants'], 'tax_class'), 'parent is the product\'s');
+
+	pg_assert_same('reduced', pg_import_product_tax_class($data['variants'][0], array('reduced', 'zero')));
+	pg_assert_same('', pg_import_product_tax_class($data['variants'][0], array()), 'a site without the Rate Class field');
+
+	$notes = pg_import_product_kind_notes($data, $data['variants'], array('reduced', 'zero'), true);
+	pg_assert_same(1, count($notes));
+	pg_assert_contains('(books)', $notes[0]);
+	pg_assert_contains('(reduced-rate, books)', pg_import_product_kind_notes($data, $data['variants'], array(), true)[0]);
+	pg_assert_same(array(), pg_import_product_kind_notes(pg_test_woocommerce_one(array('tax class' => '')), array(), array(), true), 'the standard class');
+	pg_assert_same(1, count(pg_import_product_kind_notes(array('gift_card' => true), array(), array(), false)), 'gift cards are off');
+}
+
+// The exporter writes a line break as "\n" and an apostrophe before a sign.
+function test_import_woocommerce_escaped_text()
+{
+	$data = pg_test_woocommerce_one(array('name' => "'+5 litre can", 'description' => '<p>One</p>\\n<p>Two</p>'));
+
+	pg_assert_same('+5 litre can', $data['name']);
+	pg_assert_same("<p>One</p>\n<p>Two</p>", $data['description']);
+	pg_assert_same('C:\\new', pg_import_woocommerce_text('C:\\\\new'), 'those two characters in the text');
+	pg_assert_same("'tis", pg_import_woocommerce_cell("'tis"), 'an apostrophe of its own');
+}
+
+// What has no place here is named, the rest is kept.
+function test_import_woocommerce_brand_search_texts_and_notes()
+{
+	$data = pg_test_woocommerce_one(array('brands' => 'North Mill, Other', 'gtin, upc, ean, or isbn' => '036000291452', 'backorders allowed?' => 'notify',
+		'meta: _yoast_wpseo_title' => '%%title%% %%sep%%', 'meta: _yoast_wpseo_metadesc' => 'By hand', 'visibility in catalog' => 'hidden', 'download 1 url' => 'https://old.example.test/a.pdf'));
+
+	pg_assert_same(array('North Mill', '036000291452', true, '', 'By hand'), array($data['brand'], $data['barcode'], $data['backorder'], $data['title'], $data['meta_description']));
+	pg_assert_same(2, count($data['notes']), 'the files and the hidden product');
+	pg_assert_same(array(), pg_test_woocommerce_one(array('visibility in catalog' => 'visible'))['notes']);
+
+	$shared = pg_test_woocommerce_one(array('type' => 'variable', 'stock' => '40'), array(array('id' => '6', 'type' => 'variation', 'sku' => 'X-S', 'regular price' => '10', 'stock' => 'parent', 'attribute 1 name' => 'Size', 'attribute 1 value(s)' => 'S')));
+	pg_assert_contains('(40)', $shared['notes'][0], 'a shared stock');
+}

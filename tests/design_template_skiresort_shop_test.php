@@ -211,6 +211,10 @@ function test_skiresort_shop_widgets_point_at_each_other()
 		pg_assert_contains('"' . $t . '"', $receipt, "receipt shows $t");
 	}
 	pg_assert_false(strpos($receipt, '__shipping_address_html') !== false, 'nothing shipped, no shipping address');
+	// One receipt serves every order: without a gift card, with one for a
+	// later day, and one still waiting for its bank transfer.
+	pg_assert_false(strpos($receipt, 'already gone') !== false, 'no order is told that its gift card has gone');
+	pg_assert_contains('once the payment is in', $receipt);
 }
 
 function test_skiresort_shop_links_ids_and_classes()

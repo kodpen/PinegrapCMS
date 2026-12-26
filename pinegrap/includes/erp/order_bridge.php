@@ -46,9 +46,14 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/books_start.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/charges_untaxed.php');
 
 /**
  * The order statuses that are a finished sale and can be invoiced.
@@ -161,6 +166,15 @@ function erp_order_charged_items($order, $items, $clearcommerce = null)
  * customer's account. A refund of the order's lines leaves it off and gives
  * back what was paid.
  *
+ * Where the order's prices hold their tax (orders.prices_include_tax) each
+ * line is worked out as it was charged and then written without its tax: the
+ * line total, the discount and the tax still come to what the customer paid.
+ * The unit price is the line's divided by its quantity, to the hundredth, so
+ * the two multiplied can be a little off the line total; the line total holds
+ * (erp_line_at_its_price() for a reader that multiplies them). Such a line
+ * carries tax_inside, for what a returned part of it gives back
+ * (erp_return_build()).
+ *
  * @param array     $order           Order row
  * @param array     $items           order_items rows (saved_for_later already excluded), with
  *                                   product_selection_type (products.selection_type)
@@ -173,6 +187,7 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
 {
     $lines = array();
     $sharing = array();
+    $include = !empty($order['prices_include_tax']);
 
     foreach ($items as $index => $item) {
         $quantity = max(1, (int) $item['quantity']);
@@ -188,7 +203,7 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         $stored_rate = $item['tax_rate'] ?? null;
         $rate = (($stored_rate !== null) && ($stored_rate !== ''))
             ? (float) $stored_rate
-            : erp_line_tax_rate($line_total, $tax_total, $item['product_tax_rate'] ?? null);
+            : erp_line_tax_rate(pg_line_amount_without_tax($include, $line_total, $tax_total), $tax_total, $item['product_tax_rate'] ?? null);
 
         $lines[] = array(
             'product_id' => (int) $item['product_id'],
@@ -215,11 +230,24 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
     // takes none, but in an order placed before the site began to spare it.
     $discount = (int) ($order['discount'] ?? 0);
     $money_step = pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
-    $weights = ($discount > 0)
-        ? pg_order_discount_amounts(pg_order_discount_order_lines($sharing, (int) ($order['id'] ?? 0)))
-        : array();
+    $sharing = ($discount > 0) ? pg_order_discount_order_lines($sharing, (int) ($order['id'] ?? 0)) : $sharing;
+    $weights = ($discount > 0) ? pg_order_discount_amounts($sharing) : array();
 
-    if (($discount > 0) && !empty($weights)) {
+    if ($include && ($discount > 0) && !empty($weights)) {
+        // The tax inside what the discount leaves, as the checkout took it.
+        $charged = array();
+
+        foreach ($lines as $index => $line) {
+            $charged[$index] = array('rate' => $line['tax_rate'], 'tax' => $line['tax_total']) + $sharing[$index];
+        }
+
+        $taxes = pg_order_line_charged_taxes($charged, $discount, (int) ($order['tax'] ?? 0), $money_step, $include);
+
+        foreach (pg_order_discount_shares($discount, $charged, $money_step) as $index => $share) {
+            $lines[$index]['discount_amount'] = (int) $share;
+            $lines[$index]['tax_total'] = (int) $taxes[$index];
+        }
+    } elseif (($discount > 0) && !empty($weights)) {
         $shares = erp_allocate($discount, $weights);
 
         foreach ($shares as $index => $share) {
@@ -309,6 +337,13 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         }
     }
 
+    // The amounts are what was paid until here; the document's are without tax.
+    if ($include) {
+        foreach ($lines as $index => $line) {
+            $lines[$index] = erp_order_line_without_tax($line, (int) $items[$index]['tax_total']);
+        }
+    }
+
     // Shipping and the surcharge are sold, so they are lines, after the goods
     // and after the tie-back above: the order's tax is the goods' tax alone,
     // and the tax these lines carry lies inside the amount charged for them.
@@ -321,6 +356,21 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         'surcharge' => array(lang('Surcharge'), (int) ($order['surcharge'] ?? 0)),
         'installment' => array(lang('Installment Charge'), (int) ($order['installment_charges'] ?? 0)),
     );
+
+    // The shipping of a recipient who pays no tax beside goods that are taxed
+    // was charged without it and stands on a line of its own at 0.
+    $by_item = array();
+    foreach ($lines as $index => $line) {
+        $by_item[$line['order_item_id'] ?: -$index - 1] = array('index' => $index, 'rate' => $line['tax_rate']);
+    }
+    if (($charged['shipping'][1] > 0) && (array_sum(array_map('intval', array_column($items, 'ship_to_id'))) > 0) && (($charges_taxed === null) ? erp_shipping_taxed() : $charges_taxed)) {
+        foreach (pg_order_shipping_apart((int) ($order['id'] ?? 0), $by_item) as $line) {
+            if (isset($line['apart'])) {
+                $lines[$line['index']]['apart'] = $line['apart'];
+            }
+        }
+    }
+
     $charges = erp_order_charge_lines($lines, $charged, $charges_taxed, $settle_charges ? array_keys($charged) : array(), $money_step);
 
     // What of the charges the invoice leaves to the payment.
@@ -331,6 +381,10 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         foreach ($charges[$name] as $line) {
             $charges_left -= (int) $line['line_total'] + (int) $line['tax_total'];
         }
+    }
+
+    foreach ($lines as $index => $line) {
+        unset($lines[$index]['apart']);
     }
 
     $shipping_lines = $charges['shipping'];
@@ -392,6 +446,69 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
 }
 
 /**
+ * A line of an order whose prices hold their tax as its invoice carries it:
+ * the amount paid is the line total less the discount plus the tax, before
+ * and after. The discount given comes off a price that held tax, so what it
+ * took of the tax is no part of the document's discount. Pure.
+ *
+ * @param array $line  a line of erp_order_lines(), its amounts with their tax,
+ *                     tax_total the tax after the discount
+ * @param int   $tax   the line's tax before the discount
+ * @return array
+ */
+function erp_order_line_without_tax($line, $tax)
+{
+    $given = (int) $line['discount_amount'];
+    $net = pg_line_amount_without_tax(true, (int) $line['line_total'] - $given, (int) $line['tax_total']);
+
+    // A rate's tax shared over its lines again can move a cent to a line the
+    // discount passes by: that line still has no discount.
+    $discount = pg_line_amount_without_tax(true, $given, (int) $tax - (int) $line['tax_total']);
+    $discount = ($given >= 0) ? max(0, min($given, $discount)) : min(0, max($given, $discount));
+
+    $line['discount_amount'] = $discount;
+    $line['line_total'] = $net + $discount;
+    $line['unit_price'] = (int) erp_multiply_units($line['line_total'], 1, max(1, (int) $line['quantity']));
+    $line['tax_inside'] = 1;
+
+    return $line;
+}
+
+/**
+ * A line whose quantity times its unit price is not its line total, for a
+ * reader that multiplies the two and is told no line total: the unit price a
+ * hundredth or so up and the difference as a discount, so that the reader
+ * comes to the line's own amount and keeps its quantity. A line of 0 whose
+ * rounded price would come to a hundredth goes at a price of 0. Any other
+ * line, one below zero included, is given back as it is. Pure.
+ *
+ * @param array $line  quantity, unit_price, line_total, discount_amount
+ * @return array
+ */
+function erp_line_at_its_price($line)
+{
+    $total = (int) ($line['line_total'] ?? 0);
+    $units = (int) erp_decimal_units($line['quantity'] ?? 0, 4);
+
+    if (!isset($line['line_total']) || ($total < 0) || ($units <= 0)
+        || ((int) erp_line_total((int) $line['unit_price'], $line['quantity']) === $total)) {
+        return $line;
+    }
+
+    $price = intdiv($total * 10000 + $units - 1, $units);
+    $line['unit_price'] = $price;
+    $line['line_total'] = (int) erp_line_total($price, $line['quantity']);
+    $line['discount_amount'] = (int) ($line['discount_amount'] ?? 0) + $line['line_total'] - $total;
+
+    // The discount is no longer the typed rate's alone.
+    if (isset($line['discount_rate']) && ($line['line_total'] !== $total)) {
+        $line['discount_rate'] = 0;
+    }
+
+    return $line;
+}
+
+/**
  * The invoice lines for the charges the order keeps on its header: the
  * shipping, the surcharge, the installment charge.
  *
@@ -425,6 +542,10 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
  * shared by reachable, as the checkout lowers the shipping: its lines then
  * come to that much less than was charged.
  *
+ * The shipping of a recipient who paid no tax beside goods that were taxed
+ * ('apart' on its goods lines, pg_order_shipping_apart()) holds none: it is a
+ * line at 0, and the rest of the shipping is shared without those goods.
+ *
  * @param array     $item_lines  The order's goods lines, discount applied, their tax final
  * @param array     $charges     name => [label, int kurus charged], in the order they are placed
  * @param bool|null $taxed       The charges hold tax; null asks the store (erp_shipping_taxed())
@@ -437,7 +558,7 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
 function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = array(), $step = 1)
 {
     if ((int) $step > 1) {
-        $goods = erp_money_in_units((array) $item_lines, array('line_total', 'discount_amount', 'tax_total'), (int) $step);
+        $goods = erp_money_in_units((array) $item_lines, array('line_total', 'discount_amount', 'tax_total', 'apart'), (int) $step);
         $whole = erp_money_in_units($charges, array(1), (int) $step);
 
         if (($goods !== null) && ($whole !== null)) {
@@ -489,6 +610,15 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
         $shared[$key]['total'] = $goods_total[$key];
     }
 
+    $apart = array_filter((array) $item_lines, function ($line) {
+        return isset($line['apart']);
+    });
+    $apart_net = 0;
+
+    foreach ($apart as $line) {
+        $apart_net += max(0, (int) $line['line_total'] - (int) $line['discount_amount']);
+    }
+
     // The lines of each charge, and which of them stand at each rate.
     $members = array();
 
@@ -498,6 +628,15 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
 
         if ($gross <= 0) {
             continue;
+        }
+
+        $every = $shared;
+        $aside = 0;
+
+        if (($name === 'shipping') && $taxed && $apart) {
+            $aside = min($gross, (int) array_sum(array_column($apart, 'apart')));
+            $gross -= $aside;
+            $shared = pg_order_charge_groups_without($shared, $apart_net);
         }
 
         $shares = ($taxed && !empty($shared)) ? pg_order_charge_shares($gross, $shared) : array('0.000' => $gross);
@@ -522,6 +661,8 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
             }
         }
 
+        $shared = $every;
+        $shares['0.000'] = ($shares['0.000'] ?? 0) + $aside;
         $several = (count(array_filter($shares)) > 1);
 
         foreach ($shares as $key => $share) {
@@ -765,7 +906,7 @@ function erp_order_shipment_recipients($order_id, $ship_to_id = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
     $parcels = (array) db_items("SELECT ship_to_id, number"
-        . (pg_shipment_rows_ready() ? ', source, status, shipped_at, delivered_at' : '') . "
+        . (pg_shipment_rows_ready() ? ', source, status, status_at, shipped_at, delivered_at' : '') . "
         FROM shipping_tracking_numbers
         WHERE order_id = '" . $order_id . "' AND TRIM(number) <> ''
         ORDER BY id ASC");
@@ -813,6 +954,8 @@ function erp_order_shipment_recipients($order_id, $ship_to_id = 0)
  */
 function erp_order_shipment_day($ship_date, $order_type, $shipping, array $parcels, $today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $day = '';
 
     foreach ($parcels as $parcel) {
@@ -1257,7 +1400,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             : erp_notice_key('order_incomplete'));
     }
 
-    $items = (array) db_items("SELECT order_items.*, products.short_description,
+    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
             products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
@@ -1294,6 +1437,12 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     }
 
     $built = erp_order_lines($order, $items, null, true);
+
+    // A product paid on the customer's behalf makes its line one, unless the
+    // order charged tax on it: the amounts stay what the order charged.
+    if (erp_on_behalf_ready()) {
+        $built['lines'] = erp_on_behalf_order_lines($built['lines'], erp_on_behalf_products(array_column($items, 'product_id')));
+    }
 
     // What the customer was actually charged. A gift card is a means of
     // payment, so it is added back: the invoice states the whole sale, and the
@@ -1351,6 +1500,8 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         return $fail(($key !== '') ? $key : $numbered['error']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+
     $totals = $built['totals'];
     $sale = erp_order_sale_fields($order);
     $issued = erp_invoice_issue_state((int) $totals['grand_total'], $issue_date, $sale['payment_date']);
@@ -1378,7 +1529,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             gift_card_total = '" . (int) $totals['gift_card_total'] . "',
             tax_total = '" . (int) $totals['tax_total'] . "',
             grand_total = '" . (int) $totals['grand_total'] . "',
-            grand_total_base = '" . erp_to_base((int) $totals['grand_total'], $money['rate']) . "',
+            grand_total_base = '" . erp_home_value((int) $totals['grand_total'], $money['rate']) . "',
             status = '" . escape($issued['status']) . "',
             is_internet_sale = '" . (int) $sale['is_internet_sale'] . "',
             payment_method = '" . escape($sale['payment_method']) . "',
@@ -1408,9 +1559,14 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         return $fail($error);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+
+    // The names the order was charged its tax under, kept on the document.
+    $taxes = erp_order_invoice_taxes(pg_order_tax_parts($order_id), $built['lines'], pg_currency_minor_step($money['currency']));
+    $line_taxes = array();
     $line_no = 0;
 
-    foreach ($built['lines'] as $line) {
+    foreach ($built['lines'] as $index => $line) {
         $line_no++;
         $ok = erp_query("INSERT INTO erp_invoice_items SET
                 invoice_id = '" . $invoice_id . "',
@@ -1423,13 +1579,15 @@ function erp_invoice_from_order_locked($order_id, $options = array())
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_rate = '" . escape((string) $line['tax_rate']) . "',
                 tax_total = '" . (int) $line['tax_total'] . "',
-                vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
+                " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "'," . erp_on_behalf_sql($line) . "
                 line_total = '" . (int) $line['line_total'] . "'");
+        $line_id = (int) mysqli_insert_id(db::$con);
+        $line_taxes[$line_id] = $taxes[$index] ?? array();
 
         // A bundle line keeps the components the order sold it with; the
         // stock moves below follow them.
         if (($ok !== false) && ((int) ($line['order_item_id'] ?? 0) > 0)
-            && (erp_stock_snapshot_components($invoice_id, (int) mysqli_insert_id(db::$con), (int) $line['product_id'], (int) $line['order_item_id']) === false)) {
+            && (erp_stock_snapshot_components($invoice_id, $line_id, (int) $line['product_id'], (int) $line['order_item_id']) === false)) {
             $ok = false;
         }
 
@@ -1438,6 +1596,12 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             erp_tx_rollback();
             return $fail($error);
         }
+    }
+
+    if (!erp_document_tax_parts_save($invoice_id, $line_taxes)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
     }
 
     $posted = erp_account_post(array(
@@ -1655,7 +1819,7 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
  * @param string $buyer_tax_number  The number the invoice would carry
  *                                  (erp_auto_invoice_buyer_tax_number()); read only when
  *                                  tax_number_only is on
- * @param bool   $tax_number_differs  The contact card names a tax number the account does not
+ * @param bool   $tax_number_differs  The order goes by a tax number the account does not hold
  *                                    (erp_order_tax_number_difference())
  * @return string  '' to invoice it now; otherwise the reason it is left alone:
  *                 off | trigger | status | counter_sale | marketplace |
@@ -1774,11 +1938,10 @@ function erp_auto_invoice_filters()
 /**
  * The tax number an order's invoice would carry.
  *
- * The order keeps none of its own: the checkout writes the number to the
- * contact, and the invoice goes to the account the order names, or to the
- * contact's account (erp_invoice_from_order()), which a first invoice opens
- * from the contact with its number. So the account answers when there is
- * one, the contact when there is not yet.
+ * The invoice goes to the account the order names, or to the contact's
+ * account (erp_invoice_from_order()), which a first invoice opens
+ * from the contact with the order's number. So the account answers when there
+ * is one, the sale (erp_sale_tax_number()) when there is not yet.
  *
  * @param array $order  orders row: erp_account_id, contact_id
  * @return string  '' when neither has one
@@ -1792,11 +1955,7 @@ function erp_auto_invoice_buyer_tax_number($order)
         return trim((string) db_value("SELECT tax_number FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1"));
     }
 
-    if ($contact_id > 0) {
-        return trim((string) db_value("SELECT tax_number FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1"));
-    }
-
-    return '';
+    return erp_sale_tax_number($contact_id, $order);
 }
 
 /**
@@ -1821,13 +1980,13 @@ function erp_order_invoice_account_id($order)
 }
 
 /**
- * Whether a contact card's tax number is not the one on an account, as tax
+ * Whether the tax number of an order is not the one on an account, as tax
  * numbers are matched (erp_edoc_account_norm(): letters and digits only,
- * upper case, the final consumer's 11111111111 as none). Only a card that
- * names a number can differ: an empty card says nothing, while an account
- * without a number under a card with one differs.
+ * upper case, the final consumer's 11111111111 as none). Only an order that
+ * names a number can differ: one without says nothing, while an account
+ * without a number under an order with one differs.
  *
- * @param string $contact_number  contacts.tax_number
+ * @param string $contact_number  erp_sale_tax_number()
  * @param string $account_number  erp_accounts.tax_number
  * @return bool
  */
@@ -1839,16 +1998,16 @@ function erp_tax_numbers_differ($contact_number, $account_number)
 }
 
 /**
- * An order whose contact card names a tax number other than the account its
- * invoice would be written to (erp_order_invoice_account_id()). The checkout
- * writes a number typed later to the card ("Update my contact info"), and an
- * existing account is used as it is (erp_account_for_contact()), so the
+ * An order that goes by a tax number other than the account its invoice
+ * would be written to (erp_order_invoice_account_id()). The buyer may type
+ * another number at a later checkout, and an existing account is used as it is (erp_account_for_contact()), so the
  * invoice and its e-document would carry the account's. Nothing differs
- * before the account exists: the first invoice opens it from the card.
+ * before the account exists: the first invoice opens it with the order's.
  *
  * @param array $order  orders row: erp_account_id, contact_id
- * @return array  empty when they agree; otherwise contact_id, contact_tax_number,
- *                account_id, account_tax_number, account_title, and own (the
+ * @return array  empty when they agree; otherwise contact_id, contact_tax_number
+ *                (the number the order goes by), on_order (it is the order's
+ *                own, not the contact card's), account_id, account_tax_number, account_title, and own (the
  *                account is the contact's own, not one the order was billed to)
  */
 function erp_order_tax_number_difference($order)
@@ -1860,7 +2019,7 @@ function erp_order_tax_number_difference($order)
         return array();
     }
 
-    $contact_number = trim((string) db_value("SELECT tax_number FROM contacts WHERE id = '" . $contact_id . "' LIMIT 1"));
+    $contact_number = erp_sale_tax_number($contact_id, $order);
     $account = db_item("SELECT id, title, tax_number, contact_id FROM erp_accounts WHERE id = '" . $account_id . "' LIMIT 1");
 
     if (!is_array($account) || !erp_tax_numbers_differ($contact_number, (string) $account['tax_number'])) {
@@ -1870,6 +2029,7 @@ function erp_order_tax_number_difference($order)
     return array(
         'contact_id' => $contact_id,
         'contact_tax_number' => $contact_number,
+        'on_order' => (pg_order_tax_own($order)['tax_number'] !== ''),
         'account_id' => $account_id,
         'account_tax_number' => trim((string) $account['tax_number']),
         'account_title' => trim((string) $account['title']),
@@ -1889,7 +2049,7 @@ function erp_order_tax_number_difference($order)
  * orders on its own, the text adds that it does not issue it on its own while
  * they differ; a later trigger runs the decision again.
  *
- * @param array $difference  contact_tax_number, account_tax_number, account_title, own
+ * @param array $difference  contact_tax_number, on_order, account_tax_number, account_title, own
  * @param bool  $automatic   The store issues invoices on its own (ERP_AUTO_INVOICE_ON)
  * @return string
  */
@@ -1898,17 +2058,18 @@ function erp_order_tax_number_difference_text($difference, $automatic = false)
     $contact_number = trim((string) ($difference['contact_tax_number'] ?? ''));
     $account_number = trim((string) ($difference['account_tax_number'] ?? ''));
     $title = trim((string) ($difference['account_title'] ?? ''));
+    $on_order = !empty($difference['on_order']);
 
     if (erp_edoc_account_norm('tax_number', $account_number) === '') {
-        $text = lang(array(
-            'string' => 'The contact card gives the tax number {var:1}, but the account the invoice is written to, {var:2}, holds none. Issued now, the invoice goes out without one.',
-            'vars' => array($contact_number, $title),
-        ));
+        $vars = array($contact_number, $title);
+        $text = $on_order
+            ? lang(array('string' => 'The order was placed with the tax number {var:1}, but the account the invoice is written to, {var:2}, holds none. Issued now, the invoice goes out without one.', 'vars' => $vars))
+            : lang(array('string' => 'The contact card gives the tax number {var:1}, but the account the invoice is written to, {var:2}, holds none. Issued now, the invoice goes out without one.', 'vars' => $vars));
     } else {
-        $text = lang(array(
-            'string' => 'The contact card gives the tax number {var:1}, but the account the invoice is written to, {var:2}, holds {var:3}. Issued now, the invoice carries {var:3}.',
-            'vars' => array($contact_number, $title, $account_number),
-        ));
+        $vars = array($contact_number, $title, $account_number);
+        $text = $on_order
+            ? lang(array('string' => 'The order was placed with the tax number {var:1}, but the account the invoice is written to, {var:2}, holds {var:3}. Issued now, the invoice carries {var:3}.', 'vars' => $vars))
+            : lang(array('string' => 'The contact card gives the tax number {var:1}, but the account the invoice is written to, {var:2}, holds {var:3}. Issued now, the invoice carries {var:3}.', 'vars' => $vars));
     }
 
     if (array_key_exists('own', (array) $difference) && empty($difference['own'])) {
@@ -1943,8 +2104,8 @@ function erp_auto_invoice_tax_number_reason()
  * its gates: an order the screen would not offer it for - a buyer whose
  * account card lacks what the e-document provider needs, nobody to bill -
  * waits there with its reason, and the panel bell says which order and why
- * (erp_alert_auto_invoice_refused()). An order whose contact card names a
- * tax number the account does not is held the same way, its answer skipped
+ * (erp_alert_auto_invoice_refused()). An order that goes by a tax number
+ * the account does not hold is held the same way, its answer skipped
  * 'tax_number_differs' with the reason set (erp_order_tax_number_difference()).
  * The e-document is not sent from here: making it official stays the order
  * screen's next step.
@@ -2140,7 +2301,7 @@ function erp_order_invoice_notes($order, $turkish = null)
 
     return (string) pg_order_mail_lang($order, function () use ($order, $exempt, $outside) {
         if ($exempt) {
-            return lang('Tax-Exempt');
+            return pg_order_exempt_in_part((int) ($order['id'] ?? 0)) ? pg_order_exempt_in_part_note() : lang('Tax-Exempt');
         }
 
         $note = pg_vat_order_note($order);

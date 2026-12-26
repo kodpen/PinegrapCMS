@@ -11,7 +11,7 @@ description: Bug hunt of the Workspace exports (2026-12-17): a channel's Markdow
 
 ## What read clean?
 - Access: `ws_screen_gate()` (no guest, no site member), `ws_can_read_channel()` on the channel and each discussion, direct messages and assistant talks refused, `ws_note_for(…, 'view')` and the notes lock on every single-note format, locked notes left out of the vault.
-- Date range in the site's time zone, a clock-change day, the last day to 23:59:59; the 5,000 limit counting discussions; hidden and deleted messages out; tasks the reader may not see as their number only; anonymous polls carry no voter words.
+- Date range in the site's time zone, a clock-change day, the last day to 23:59:59; the 5,000 limit counting discussions; hidden and deleted messages out; tasks the reader may not see as their number only; anonymous polls carry their words without a voter.
 - Content-Disposition: control characters and quotes gone from both names, non-ASCII sent as `filename*`; print pages escape every name and draw bodies through `ws_render_body()`; YAML front matter escaped.
 - Vault: one name per file (case-insensitive), attachments under `attachments/<note id>/`, shared notes only by a share to the person.
 

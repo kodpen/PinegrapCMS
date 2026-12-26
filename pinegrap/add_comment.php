@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 validate_token_field();
 
@@ -87,11 +88,16 @@ $query =
 $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 
-// A page deleted while its form was open takes no comment; without this every
-// read below would run against null.
-if (!$row) {
+// A page deleted while its form was open takes no comment, and one the visitor
+// may not open is answered the same. One that opens to whoever signs in, or
+// goes on as a guest, is asked for below.
+if (!$row || (pg_page_for_visitor($page_id, '', true) === null)) {
+    if ($row) {
+        log_activity(pg_log_lang(array('string'=>'access denied to submit a comment to page ({var:1}) because visitor does not have view access to page','vars'=>$row['page_name'])), $_SESSION['sessionusername'] ?? '');
+    }
+
     $liveform->remove_form();
-    output_error(lang('Sorry, the item could not be found.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.', 400);
+    pg_page_not_found();
 }
 
 $page_name = $row['page_name'];
@@ -158,6 +164,14 @@ $comment_label = get_comment_label(array('label' => $question_post
 $output_comment_label = h($comment_label);
 $comment_label_lowercase = mb_strtolower($comment_label);
 $output_comment_label_lowercase = h($comment_label_lowercase);
+
+// Asked before anything the page itself says (its fields' errors, the text it
+// shows when it takes no comments).
+// if user does not have access to view page, log and output error
+if (check_view_access($folder_id) == false) {
+    log_activity(pg_log_lang(array('string'=>'access denied to submit a comment to page ({var:1}) because visitor does not have view access to page','vars'=>$page_name)), $_SESSION['sessionusername'] ?? '');
+    output_error(lang(array('string'=>'You do not have access to submit a {var:1} to that page.','vars'=>$output_comment_label_lowercase)) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+}
 
 // validate fields that need to be validated
 $liveform->validate_required_field('message', lang(array('string'=>'A {var:1} is required.','vars'=>$output_comment_label_lowercase)));
@@ -286,19 +300,13 @@ $query =
         user.user_id,
         user.user_role
     FROM user
-    WHERE user.user_username = ?";
-$result = db_q($query, array((string) ($_SESSION['sessionusername'] ?? ''))) or output_error('Query failed.');
+    WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername'] ?? '');
+$result = db_q($query, array()) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 
 // A visitor who is not signed in has no row: no user, no role.
 $user_id = $row['user_id'] ?? null;
 $user_role = $row['user_role'] ?? null;
-
-// if user does not have access to view page, log and output error
-if (check_view_access($folder_id) == false) {
-    log_activity(pg_log_lang(array('string'=>'access denied to submit a comment to page ({var:1}) because visitor does not have view access to page','vars'=>$page_name)), $_SESSION['sessionusername'] ?? '');
-    output_error(lang(array('string'=>'You do not have access to submit a {var:1} to that page.','vars'=>$output_comment_label_lowercase)) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
-}
 
 $user['id'] = $user_id;
 $user['role'] = $user_role;
@@ -471,7 +479,7 @@ if ($item_type == 'submitted_form') {
                         WHERE
                             (
                                 (user_id = '" . USER_ID . "')
-                                OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
+                                OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                             )
                             AND (page_id = '" . escape($page_id) . "')
                             AND (item_id = '" . $submitted_form['id'] . "')
@@ -495,7 +503,8 @@ if ($item_type == 'submitted_form') {
 // A reply names the comment it answers in parent_id. Asked only now, after
 // the page's own gates, the thread refusals and the record's view check, so
 // a visitor who may not comment here learns nothing about the comments of
-// the thread. The named comment must sit in this same thread and be one the
+// the thread. The named comment must sit in this same thread, or in that of a page the record left and the writer may
+// open (the reply is stored on this page), and be one the
 // writer can see: published, their own still waiting in this browser
 // session, or any for staff and the record's form editor
 // (includes/fn/comments.php). Anything else goes back to the form with what
@@ -511,7 +520,7 @@ $comment_parent_check = pg_comment_parent_ok(
     $page_id,
     $item_type,
     $item_id,
-    array(
+    pg_comments_viewer_left(array(
         'staff' => check_edit_access($folder_id),
         'form_editor' => (
             ($item_type == 'submitted_form')
@@ -521,7 +530,7 @@ $comment_parent_check = pg_comment_parent_ok(
             && ((int) USER_ID === (int) $submitted_form['form_editor_user_id'])
         ),
         'own_ids' => (isset($_SESSION['software']['added_comments']) && is_array($_SESSION['software']['added_comments'])) ? $_SESSION['software']['added_comments'] : array(),
-    )
+    ), $page_id, $comment_record)
 );
 
 if (!$comment_parent_check['accept']) {
@@ -638,7 +647,7 @@ $name_by_site = ($item_type == 'submitted_form') && pg_comment_signed_by_site(
         ($comments_allow_user_to_select_name == 1)
     ),
     $user_id,
-    $submitted_form['submitter_user_id']
+    pg_comment_conversation_sender($item_id, $submitted_form['submitter_user_id'], $user_id)
 );
 $name = pg_comment_answer_name($name, $name_by_site, pg_comment_site_name(ORGANIZATION_NAME, HOSTNAME_SETTING));
 
@@ -882,43 +891,10 @@ if ($comment_id != '') {
     $_SESSION['software']['added_comments'][] = $comment_id;
 }
 
-// if comment is published, and if this is a form item view, then update the submitted_form_info table so that form list views can show comment info
+// A published comment on a form record: the record's comment count and newest
+// comment follow, for the form list views.
 if (($published == '1') && ($page_type == 'form item view')) {
-    // Get the number of views so we do not lose that data when we delete record below.
-    $number_of_views = db_value("SELECT number_of_views FROM submitted_form_info WHERE (submitted_form_id = '" . escape($item_id) . "') AND (page_id = '" . escape($page_id) . "')");
-
-    // get the number of published comments for this submitted form and page
-    $query =
-        "SELECT COUNT(*)
-        FROM comments
-        WHERE
-            (page_id = ?)
-            AND (item_id = ?)
-            AND (item_type = ?)
-            AND (published = '1')";
-    $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $item_type)) or output_error('Query failed.');
-    $row = mysqli_fetch_row($result);
-    $number_of_comments = $row[0];
-    
-    // delete the current record if one exists
-    $query = "DELETE FROM submitted_form_info WHERE (submitted_form_id = ?) AND (page_id = ?)";
-    $result = db_q($query, array((string) $item_id, (string) $page_id)) or output_error('Query failed.');
-    
-    // insert a new record
-    $query = 
-        "INSERT INTO submitted_form_info (
-            submitted_form_id,
-            page_id,
-            number_of_views,
-            number_of_comments,
-            newest_comment_id)
-         VALUES (
-            ?,
-            ?,
-            ?,
-            ?,
-            ?)";
-    $result = db_q($query, array((string) $item_id, (string) $page_id, (string) $number_of_views, (string) $number_of_comments, (string) $comment_id)) or output_error('Query failed.');
+    pg_comment_refresh_record_info($page_id, $item_type, $item_id);
 }
 
 // The conditional administrators and the form editor of a record's thread,
@@ -977,8 +953,8 @@ if (count($administrator_email_addresses) > 0) {
                     contacts.last_name
                 FROM user
                 LEFT JOIN contacts ON user.user_contact = contacts.id
-                WHERE user.user_username = ?";
-            $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
+                WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername']);
+            $result = db_q($query, array()) or output_error('Query failed');
             $row = mysqli_fetch_assoc($result);
             $first_name = $row['first_name'];
             $last_name = $row['last_name'];
@@ -1062,7 +1038,7 @@ if (count($administrator_email_addresses) > 0) {
                 "\n" .
                 lang('Display Name') . ': ' . $name . $output_submitter_name . "\n" .
                 "\n" .
-                pg_comment_parent_mail_line($comment_parent) .
+                pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id)) .
                 pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $message . "\n" .
                 $attachment_line;
             
@@ -1130,7 +1106,7 @@ if (count($administrator_email_addresses) > 0) {
                 "\n" .
                 lang('Display Name') . ': ' . $name . $output_submitter_name . "\n" .
                 "\n" .
-                pg_comment_parent_mail_line($comment_parent) .
+                pg_comment_parent_mail_line(pg_comment_parent_told($comment_parent, $page_id)) .
                 pg_comment_label_line_start($comment_label, lang(array('info' => ''))) . ': ' . $message . "\n" .
                 $attachment_line .
                 "\n" .

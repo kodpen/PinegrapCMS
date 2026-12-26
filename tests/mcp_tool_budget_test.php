@@ -51,18 +51,18 @@ function mcp_tool_budget_test_tools()
 
 		$registry = pg_agent_guide_registry();
 
-		$modules = array('store', 'workspace', 'erp');
+		$modules = array('store', 'workspace', 'erp', 'drawing_3d');
 
 		$tools = array();
 
-		foreach (pg_mcp_routes_for($all, array_keys($scopes), true) as $route) {
+		foreach (pg_mcp_routes_for($all, array_keys($scopes), true, true, $modules) as $route) {
 			$tool = pg_mcp_tool_from_route($route);
 
 			// The guide line depends on the modules a site runs, read once a
 			// request: measure every tool as a site with every module on sends it.
 			$topic = pg_agent_guide_topic_of_route($registry, pg_agent_guide_listed($registry, array($route['id']), $modules), $route['id']);
 
-			$tool['description'] = trim((string)preg_replace('/ ?Guide: [a-z_]+\.$/', '', $tool['description'])
+			$tool['description'] = trim((string)preg_replace('/ ?Guide: [0-9a-z_]+\.$/', '', $tool['description'])
 				. (($topic !== '') ? ' Guide: ' . $topic . '.' : ''));
 
 			$tools[] = $tool;

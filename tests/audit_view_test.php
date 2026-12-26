@@ -397,7 +397,7 @@ function test_audit_view_labels_are_distinct()
 // name, never as the stored word ("waitlist_call", "order_pack").
 function test_audit_view_labels_cover_the_stored_words()
 {
-	$actions = array('assign', 'conflict', 'consensus', 'decision', 'fix', 'fix_link', 'juror_link', 'mail', 'next_round', 'pack', 'reviewer_add', 'reviewer_remove', 'score', 'shortlist', 'waitlist_call');
+	$actions = array('assign', 'conflict', 'consensus', 'decision', 'fix', 'fix_link', 'booking_link', 'juror_link', 'mail', 'next_round', 'pack', 'reviewer_add', 'reviewer_remove', 'score', 'shortlist', 'waitlist_call');
 	$types = array('order_pack', 'ws_channel');
 
 	foreach ($actions as $word) {

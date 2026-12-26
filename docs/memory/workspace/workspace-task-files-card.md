@@ -10,7 +10,7 @@ module: ws_task_files
 
 ## Which files are listed, and by what name?
 - A file in the Recycle Bin (its folder is the bin or inside it, `pg_recycle_bin_folder_ids()`) is left out of "Files", the paper clip and the cover choice, and is back on restore (`ws_task_files_alive()`, pure). Before #13208 a binned file stayed listed under its "pgbin_" name and stayed the cover.
-- A card names a file as it was first sent into a channel (`ws_messages.file_name`, `ws_task_file_sent_names()`), as the channel's message and Files tab do; never sent, or one the reader may not open: its stored label. Before #13208 the card showed the stored name with its "[1]" suffix.
+- A card names a file as it was first sent into a channel (`ws_messages.file_name`, `ws_task_file_sent_names()`), as the channel's message and Files tab do; never sent: its stored label; one the reader may not open: "File" (`ws_task_files_resolve()`: the tag's rule, else the file's own gate). Before #13208 the card showed the stored name with its "[1]" suffix.
 
 ## What does a card's "⋯" hold?
 - "Use as cover" (pictures only, for who may change the task; a second press takes it off), "Open", "Download"; no separator.

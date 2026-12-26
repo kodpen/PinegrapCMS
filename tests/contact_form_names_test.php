@@ -72,7 +72,7 @@ function test_contact_form_names_screens()
 	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_contact.php');
 	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contact.php');
 
-	pg_assert_same(array('email_address', 'opt_in', 'send_to', 'submit_create'), contact_form_names_test_names($add), 'Create Contact\'s own names');
+	pg_assert_same(array('email_address', 'opt_in', 'send_to', 'submit_create'), contact_form_names_test_names($add . pg_contact_form_new_opt_in_field('')), 'Create Contact\'s own names');
 	pg_assert_same(array('email_address', 'id', 'opt_in', 'parasut_contact_id', 'send_to', 'submit_delete', 'submit_save'), contact_form_names_test_names($edit), 'Edit Contact\'s own names');
 }
 

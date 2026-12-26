@@ -49,7 +49,7 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? '')) === 'POST') {
     pg_request_single_values(array('order_number', 'email_address', 'token'));
 
     $number_typed = mb_substr(trim((string) ($_POST['order_number'] ?? '')), 0, 40, 'UTF-8');
-    $email_typed = mb_substr(trim((string) ($_POST['email_address'] ?? '')), 0, 100, 'UTF-8');
+    $email_typed = mb_substr(pg_email_address_pasted(trim((string) ($_POST['email_address'] ?? ''))), 0, 100, 'UTF-8');
 
     $session_token = (string) ($_SESSION['software']['token'] ?? '');
     $post_token = (string) ($_POST['token'] ?? '');

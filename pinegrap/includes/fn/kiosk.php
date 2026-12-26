@@ -4,7 +4,7 @@
  *
  * What a kiosk session leaves in the shared browser: kiosk.php calls these
  * between two customers, when it signs the last one out and starts again.
- * Loaded by kiosk.php only.
+ * Loaded by kiosk.php and by a kiosk's pages (get_page_content.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -122,6 +122,23 @@ function pg_kiosk_defaults()
 }
 
 /**
+ * A kiosk's word as a page writes it: the start address's own, else the
+ * default in the language of the page, so a visitor who changed the language
+ * reads the warning in it. Pure.
+ *
+ * @param array $settings $_SESSION['software']['kiosk']
+ * @param string $name
+ * @param array $defaults pg_kiosk_defaults()
+ * @return string
+ */
+function pg_kiosk_text($settings, $name, $defaults)
+{
+    $text = isset($settings[$name]) ? (string) $settings[$name] : '';
+
+    return ($text !== '') ? $text : (string) $defaults[$name];
+}
+
+/**
  * The address that starts the same kiosk again: only the settings that differ
  * from the defaults are in it. Pure.
  *
@@ -137,7 +154,7 @@ function pg_kiosk_start_url($kiosk_url, $settings, $defaults)
     foreach ($defaults as $name => $default) {
         $value = isset($settings[$name]) ? $settings[$name] : '';
 
-        if ($value != $default) {
+        if (($value !== '') && ($value != $default)) {
             $parameters[$name] = $value;
         }
     }

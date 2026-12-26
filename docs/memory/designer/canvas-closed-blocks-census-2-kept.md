@@ -5,7 +5,7 @@ description: Second census (2026-12-21), the other half: section parts that alre
 
 ## Which section parts are elements today?
 - Converter on the panel: `comment_pagination`, `pagination`, `month_grid`; `forgot_password_link`, `register_link`, `login_link`, an empty `password_rules`; Order Preview's `applied_offers`, `applied_gift_cards`, `recurring_payments`, `order_recipients`; My Account's `order_history`, `bookings`, `subscriptions`, `store_credit`, `tickets`, `requests`, `referral` (its link box with Copy stays the section `referral_link`). Custom Form's `form_step` has "Design the step buttons".
-- Converter on the panel, Shopping Cart: `applied_offers`, `payment_periods` ([[cart-offers-periods-open-blocks]]).
+- Converter on the panel, Shopping Cart: `applied_offers`, `payment_periods` ([[cart-offers-periods-open-blocks]]). Catalog Detail: `product_lines`, `keywords` ([[catalog-detail-lines-keywords-open]]).
 - Children kept as designed (`_SD_SECTION_KEEPS_CHILDREN`, `_SD_BOOKING_KEEPS_CHILDREN`): `recipient_picker`, `comment_watchers`, `form_step_nav`, `password_rules`, `guest`, the five `booking_step_*` and `booking_form`.
 - A saved page keeps the one piece until converted.
 

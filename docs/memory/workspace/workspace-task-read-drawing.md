@@ -35,5 +35,6 @@ description: The drawing of a task opened to read in My Tasks (TM3): one sheet o
 - The ⋯ menu open: today's task menu (copy the number or the link, put off).
 - The "Repeat", "Remind", "Estimate" and "Department" pickers: a menu or a small field under the value, as board C's.
 - "Tagged records", "Assistant", "Customer approval" open: what today's drawer holds. A follow-up task's survey answer: one more fold row.
+- "Assistant" has the section's heading alone (#20084): `underHeading()` leaves the part's own head out and puts Stop in the heading's row.
 - A task the reader may not change: rows with no pencil, picker or "Edit".
 - Loading, a failed load: as today.

@@ -45,6 +45,9 @@ $profile_filter = function ($field, $operator, $value, $param = '') {
 // records. Without it the filter is left out, so the member page shows its
 // content only while has_filter_value holds.
 $profile_member_param = $profile_filter('submitter_name', 'is equal to', '', 'member');
+// The account of that member (?member_id=), which every link sends beside
+// the name: two members may share a name.
+$profile_member_id_param = $profile_filter('submitter_user_id', 'is equal to', '', 'member_id');
 
 // The topic titles, the answers of the interests list.
 $profile_topic_titles = array();
@@ -96,7 +99,7 @@ $profile_list_card = function ($sample_key) use ($el, $para, $link, $col, $bind,
                 $el('div', 'mb-3', lang('Picture'), array($profile_avatar('psc-avatar-lg', $sample_key))),
                 $el('h3', 'h6 fw-bold mb-1 position-static', lang('Title'), array(
                     $link($m['name'], '#', 'stretched-link link-body-emphasis text-decoration-none', array(),
-                        array_merge($page_link('member', array('member' => 'submitter_name')), array('_bindings' => array('text' => 'display_name', 'href' => '__page_link')))),
+                        array_merge($page_link('member', array('member' => 'submitter_name', 'member_id' => 'submitter_user_id')), array('_bindings' => array('text' => 'display_name', 'href' => '__page_link')))),
                 )),
                 $profile_facts($m, 'd-flex flex-wrap justify-content-center align-items-center gap-2 small text-body-secondary mb-2'),
                 $para($m['bio'], 'small mb-0', $bind('bio')),
@@ -354,7 +357,7 @@ $profile_widgets = array(
                 $profile_header('ayla', 'h2'),
                 $el('div', 'mt-4', lang('Link'), array(
                     $link(lang('Open my public page'), '#', 'btn btn-sm btn-outline-primary', array(),
-                        $page_link('member', array('member' => 'submitter_name'))),
+                        $page_link('member', array('member' => 'submitter_name', 'member_id' => 'submitter_user_id'))),
                 )),
             )))),
         )),
@@ -386,7 +389,7 @@ $profile_widgets = array(
         'config' => $profile_list_config(array(
             'items_per_page' => 1,
             'max_results'    => 1,
-            'filters'        => array($profile_member_param),
+            'filters'        => array($profile_member_param, $profile_member_id_param),
             'empty_message'  => lang('This member has not set up a profile yet.'),
         )),
         'tree'   => $widget_root(array(
@@ -412,7 +415,7 @@ $profile_widgets = array(
             'order_by_field'      => 'submitted_date_and_time',
             'order_by_direction'  => 'DESC',
             'items_per_page'      => 24,
-            'filters'             => array($profile_member_param, $profile_filter('status', 'is not equal to', lang('Hidden'))),
+            'filters'             => array($profile_member_param, $profile_member_id_param, $profile_filter('status', 'is not equal to', lang('Hidden'))),
             'empty_message'       => lang('No photos shared under this name yet.'),
         ),
         'tree'   => $widget_root(array(
@@ -449,7 +452,7 @@ $profile_widgets = array(
                         )),
                     )),
                     $link(lang('Open public page'), '#', 'btn btn-sm btn-outline-primary', array(),
-                        $page_link('member', array('member' => 'submitter_name'))),
+                        $page_link('member', array('member' => 'submitter_name', 'member_id' => 'submitter_user_id'))),
                 )),
             )))),
         )),

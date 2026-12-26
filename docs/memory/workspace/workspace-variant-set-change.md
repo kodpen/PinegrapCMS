@@ -1,15 +1,15 @@
 ---
 name: workspace-variant-set-change
-description: A variant set added from a change card (variant_set, PR #1943): fields, variants and price_rules values, checks, writer, events, matrix card, proposers
+description: A variant set added from a change card (variant_set, PR #1943): fields, variants and price_rules, checks, writer, events, matrix card
 ---
 
 ## What is it?
-- `variant_set` in `ws_change_types()` (includes/workspace/changes.php): one 'select' product group and a product per row, action `create` only, right `ecommerce`, tag `product_group`, table `product_groups`. Once made it is a group and its products, changed as those.
+- `variant_set` in `ws_change_types()` (includes/workspace/changes.php): one 'select' product group and a product per row, actions `create` and `update`, right `ecommerce`, tag `product_group`, table `product_groups`. `update` adds or takes out variants and adds options (`change_variant_set.php`, commerce/variant-set-later-changes.md).
 - Proposed like every kind: an application through `workspace.changes.propose` or its task twin (no route of its own), Claude in its answer's `changes`, Pinegrap AI with `propose_change` (variants and price_rules as JSON lists). The person applies it on the card.
 
 ## Which fields?
 - `name`, `short_description` (the group's name when given), `full_description`, `enabled` (off sale unless true); create-only `parent_id` or `parent_name`, `price` (the base, minor units), `price_rules`, `axes`, `variants`, and the shared fields the route takes (tax rate, weight, sizes, MPN, pictures …): words, category and limits in commerce/variant-set-whole.md.
-- `variants` (`ws_change_variant_rows()`, pure, limit [100 rows, 100 characters]): objects of name (SKU), short_description, gtin, barcode, images, compare_at_price, attributes ({attribute, option} by word or {attribute_id, option_id}, one per attribute), price (whole minor units, `pg_catalog_variant_set_minor_units()`; left out: priced by the rules), quantity (0..1000000, tracks the stock). Never rounded; a SKU twice refused. Refusals name `variants[i].field`.
+- `variants` (`ws_change_variant_rows()`, pure, limit [100 rows, 100 characters]): objects of name (SKU), short_description, gtin, barcode, images, compare_at_price, attributes ({attribute, option} by word or {attribute_id, option_id}, one per attribute), price (whole minor units, `pg_catalog_variant_set_minor_units()`; left out: priced by the rules), quantity (0..1000000, tracks the stock). A SKU twice refused. Refusals name `variants[i].field`.
 - `price_rules` (`ws_change_price_rules()`, pure): the list POST /product-groups/variant-sets takes; amounts whole ints, kept as its `attributes`.
 
 ## What is checked?

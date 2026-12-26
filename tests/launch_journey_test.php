@@ -546,3 +546,15 @@ function test_launch_journey_card_do_it_column()
 	pg_assert_contains('(data.rows || []).some(function (other) { return !other.done && other.hide; })', $js, 'kept only while some step has a menu');
 	pg_assert_true((bool) preg_match('/\.pg-dash-launch-menu-slot \{\s*flex: 0 0 28px;/', $css), 'as wide as the menu button');
 }
+
+// The shipping e-mail leaves as a campaign does: on PHP mail() while system
+// e-mail has a server, the shop's orders are mailed and its parcels are not.
+function test_launch_journey_mail_step_names_automatic_mail_left_on_php_mail()
+{
+	$rule = pg_launch_journey_rule('mail', launch_journey_test_facts(array('mail_automatic_php' => true)), 'shop');
+	pg_assert_same(array('todo', 'warning', 'automatic_php'), array($rule['state'], $rule['level'], $rule['reason']));
+	pg_assert_same('not_sending', pg_launch_journey_rule('mail', launch_journey_test_facts(array('mail_ready' => false, 'mail_automatic_php' => true)), 'shop')['reason'], 'no way at all is said first');
+	pg_assert_same('done', pg_launch_journey_rule('mail', launch_journey_test_facts(array('mail_automatic_php' => false)), 'shop')['state']);
+	pg_assert_contains('PHP mail()', pg_launch_journey_step_line(array('key' => 'mail', 'state' => 'todo', 'reason' => 'automatic_php'), array()));
+	pg_assert_contains("pg_mail_way_read('campaign')['way'] === 'mail'", pg_test_function_source('pg_launch_journey_facts'));
+}

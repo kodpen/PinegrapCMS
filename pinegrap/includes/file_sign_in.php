@@ -46,6 +46,22 @@ if (!function_exists('encode_url_path')) {
     }
 }
 
+// The reads core.php works out once a drawn page (pg_page_read()). No page is
+// drawn here, so each asks the database.
+if (!function_exists('db_page_value')) {
+    function db_page_value($query)
+    {
+        return db_value($query);
+    }
+}
+
+if (!function_exists('db_page_items')) {
+    function db_page_items($query)
+    {
+        return db_items($query);
+    }
+}
+
 // Asks the database each time, without core.php's schema cache: one redirect
 // asks a handful of times. It does not go through pg_auth_column_exists(),
 // which itself calls this function once it exists.

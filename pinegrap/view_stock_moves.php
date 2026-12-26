@@ -57,8 +57,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($stock_done['ok']) {
             $liveform->remove_form('view_stock_moves');
             $liveform = new liveform('view_stock_moves');
-            $liveform->add_notice(lang(array('string' => '{var:1} units of {var:2} were moved.', 'vars' => array((int) $_POST['transfer_quantity'], h($stock_product['name']))))
-                . pg_stock_transfer_total_html($stock_done)
+            $liveform->add_notice(pg_stock_transfer_notice_html((int) $_POST['transfer_quantity'], $stock_product['name'], $stock_done)
                 . h(' ' . implode(' ', pg_stock_waiting_texts())));
         } else {
             $liveform->mark_error(pg_stock_transfer_error_field($stock_done['error']), pg_stock_transfer_error_text($stock_done['error']));
@@ -238,6 +237,7 @@ echo
                     ' . ($stock_has_filter ? '<a class="btn btn-sm btn-text theme-secondary" href="view_stock_moves.php">' . lang('Clear filters') . '</a>' : '') . '
                 </div>
             </form>
+            ' . ($stock_product_filter ? pg_stock_web_unsold_note(pg_stock_rows((int) $stock_product_filter['id'])) : '') . '
             ' . pg_list_table_html($list_source, $list_page, lang('Stock history')) . '
         </div>
     </div>

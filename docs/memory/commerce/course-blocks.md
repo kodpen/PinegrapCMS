@@ -5,7 +5,7 @@ module: course_blocks
 ---
 
 ## How does a page get the script?
-- `get_page_content.php`: a page whose HTML holds `data-pg-course` (`pg_course_blocks_pattern()`) loads `includes/fn/course_blocks.php` and `pg_course_blocks_inject()` adds `window.pgCourseConfig = {door, page, labels}` and `assets/js/pg_course.js` before the last `</body>`, once. Nothing while the "Courses" switch is off or the tables are missing. Not in an e-mail.
+- `get_page_content.php`: a page whose HTML holds `data-pg-course` (`pg_course_blocks_pattern()`) loads `includes/fn/course_blocks.php` and `pg_course_blocks_inject()` adds `window.pgCourseConfig = {door, page, labels}` and `assets/js/pg_course.js` before the last `</body>`, once. Nothing while the "Courses" switch is off or the tables are missing. Not in an e-mail. A lesson or classroom page without a block gets a standard one: `designer/course-plain-pages.md`.
 - The stored page is the same for everyone: the script fills the blocks from `course_action.php`, so the page stays in the anonymous cache.
 - A list's first item is the row the script copies: the first fill takes it out of the list and keeps it on the list element (`pgCourseItem`) for the next fill, so the copies are the only children and the first and last rows keep Bootstrap's borders and corners (#13402).
 
@@ -13,6 +13,7 @@ module: course_blocks
 - GET `page=<id>`: the page's course (the one it is a lesson of, else the one whose classroom page it is, `pg_course_for_page()`) as `pg_course_member_view()`; for a signed-in member also `mine` (`pg_course_member_courses()`: the courses whose folder they have, and a completed one with "Certificate" whose access ended, leading to the certificate) and the form `token` the press sends back.
 - The view is the pure `pg_course_blocks_view()`: with the folder (`check_private_access()`, not expired) every lesson's state `done`, `open`, `opens` (with `opens_on`) or `locked` from `pg_course_lesson_state()`, or `away` (its page is a draft: "Not available at the moment", no link), `total`, `done`, `complete`, `next` (the first open lesson not done) and `lesson` (the page's lesson: id, done, needed score). Anyone else: names only (Z12).
 - POST `lesson`, `token`: "Mark as done". A let-through press writes through `pg_course_mark_done()` (INSERT IGNORE), so two presses write one row and give the same answer: `done`, `completed`, and the view again.
+- "Opens on" writes the day in the site's date order (`dayFirst` of `pgCourseConfig`, `day()`): "4 January 2027" on an English page of a day-first site (#20416).
 
 ## In which order is a press refused?
 - `pg_course_press_refusal()`, pure: not POST 405; another site (`pg_consent_answer_same_origin()`) 403 `origin`; switch off 404 `off`; over the rate 429 `rate`; a visitor 401 `sign_in`; a wrong token 403 `token` (`hash_equals`); no lesson, or its page left the course's folder, 404 `lesson`; without the folder 403 `access`; not open 403 `closed`; the quiz 403 `quiz` with `need`.

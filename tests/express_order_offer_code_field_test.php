@@ -67,7 +67,9 @@ function test_express_order_saved_offer_code_field_gets_its_class()
 
 function test_order_layouts_read_field_rules_only_where_the_column_is()
 {
-	foreach (array('includes/fn/cart_form_reads.php', 'get_express_order.php') as $file) {
+	// The classic pages read the fields in cart_form_reads.php, the designed
+	// ones in widgets_catalog.php.
+	foreach (array('includes/fn/cart_form_reads.php', 'includes/fn/widgets_catalog.php') as $file) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_true(strpos($source, "(pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules')") !== false, $file . ' asks for the column');
 		pg_assert_same(0, preg_match('/information,\s+rules\s+FROM form_fields/', $source), $file . ' does not name the column unasked');

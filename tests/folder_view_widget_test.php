@@ -172,8 +172,7 @@ function test_folder_view_widget_leaves_out_workspace_folder()
 	pg_assert_same(4, count($rows[1]), 'nor its folder');
 }
 
-// A panel team chat attachment (chat_messages.attachment_file_id of a
-// 'backend' conversation) sits in the chat upload folder, the public top
+// A chat attachment (chat_messages.attachment_file_id) sits in the chat upload folder, the public top
 // folder by default, with attachment = 0; get_file.php refuses it to
 // everybody but the conversation's sides, so it is not listed. Before the
 // chat tables the query asks nothing of them.
@@ -181,7 +180,7 @@ function test_folder_view_widget_files_sql_leaves_out_chat_attachments()
 {
 	$sql = pg_fv_files_sql(7, true);
 	pg_assert_contains('(id NOT IN (SELECT m.attachment_file_id FROM chat_messages m', $sql, 'no chat attachment');
-	pg_assert_contains("c.channel = 'backend'", $sql, 'only a panel conversation\'s');
+	pg_assert_true(strpos($sql, 'channel') === false, 'a visitor\'s chat as a team\'s');
 	pg_assert_true(strpos(pg_fv_files_sql(7), 'chat_messages') === false, 'no chat tables yet');
 	pg_assert_true(strpos(pg_fv_files_sql(7, false), 'chat_messages') === false, 'no chat tables yet');
 }

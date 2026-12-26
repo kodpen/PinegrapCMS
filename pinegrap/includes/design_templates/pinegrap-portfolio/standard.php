@@ -658,6 +658,10 @@ $standard_widgets = array(
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
                                 )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Company'), array($span(lang('Company') . ': ', 'text-body-secondary', lang('Label')), $span('Harbour Roasters', 'pg-field-value', lang('Company'), $bind('company')))),
+                                )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, do you also redesign an existing shop, or only build new ones?')), $bind('message'))),
                             )),

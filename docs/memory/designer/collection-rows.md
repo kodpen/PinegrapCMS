@@ -12,7 +12,7 @@ module: collection_rows
 - Architect (2026-11-16): the codes stand on the parent, since the order and the membership are one value the record's History already keeps and no schema is needed; the child needs no link or order field, which could clash with a field the site uses. The limit of 100 rows a field holds.
 - Owner (2026-11-16): a record's rows are deleted with it, and the delete confirmations name how many go (`collection-rows-delete-history.md`).
 - Architect (2026-11-16): "Rows of the shown record" takes the rows field as a typed name, as a URL parameter's is; a name that names no rows field leaves the list empty (`collection-rows-list.md`).
-- A row stands in one record's list only: every writer refuses a code another list holds.
+- A row stands in one record's list only: every writer refuses a code another list holds (`collection-rows-one-record.md`).
 
 ## Which file holds what?
 - The kind, the spec, the writer and its order of writes, the canvas sample: `collection-rows-writer.md`.
@@ -20,7 +20,7 @@ module: collection_rows
 - The same editor on a designed site form: `collection-rows-site-form.md`.
 - Delete with the record, History and Load: `collection-rows-delete-history.md`.
 - The API, a Workspace change, Import Submitted Forms: `collection-rows-outside.md`.
-- The list on the record page: `collection-rows-list.md`.
+- The list on the record page: `collection-rows-list.md`; the rows in the record's site search entry: `site-search-record-rows.md`.
 - Code: `includes/fn/collection_rows.php`, `assets/js/pg_collection_rows.js`; tests `tests/collections_rows*_test.php`.
 
 ## Which features were built, and by which PR?
@@ -32,12 +32,11 @@ module: collection_rows
 - R17, R18 ("Rows of the shown record", "Rows of this record"): #9897.
 
 ## What is still open?
-- R14 for the content import (WordPress importer, `includes/import/write_record.php`): its mapping offers any text box, a rows field too, for Title, Body, Summary, Date, Categories and Tags, and writes the text unchecked. A tag named like a child record's code would put that row on a second list. Not built; it needs the rows field left out of the mapping or `pg_coll_rows_outside_refusal()` on the write.
 - No flow writes record values today; one that does goes through `pg_coll_rows_outside_refusal()`.
 - No screen copies a record; one that does must make the rows anew.
 
 ## What is left out?
-- Rows inside rows; a row's file upload on the parent's form (it opens the row's own screen); a row moved to another record; the rows' text in the parent's site search entry. Each is a later yes from the owner.
+- Rows inside rows; a row's file upload on the parent's form (it opens the row's own screen); a row moved to another record. Each is a later yes from the owner.
 
 ## Whose look?
 - The rows editor on the record screens is the owner's; the Kind choice and the canvas sample are the architect's.

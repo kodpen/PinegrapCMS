@@ -135,12 +135,14 @@ function pg_audit_as_site($on = null)
  * @param string $table
  * @param int    $id
  * @param array  $before  empty for a create
+ * @param string|null $label pg_audit_record()'s
  * @return bool  whether a line was written
  */
-function pg_audit_site_record($action, $table, $id, array $before = array())
+function pg_audit_site_record($action, $table, $id, array $before = array(), $label = null)
 {
     $was = pg_audit_as_site(true);
-    $written = pg_audit_record($action, $table, $id, $before);
+    $written = pg_audit_record($action, $table, $id, $before, $label);
+    _pg_audit_site_contact_left($action, $table, array((int) $id => $before));
     pg_audit_as_site($was);
 
     return $written;
@@ -158,9 +160,27 @@ function pg_audit_site_record_many($action, $table, array $before_rows)
 {
     $was = pg_audit_as_site(true);
     $written = pg_audit_record_many($action, $table, $before_rows);
+    _pg_audit_site_contact_left($action, $table, $before_rows);
     pg_audit_as_site($was);
 
     return $written;
+}
+
+/**
+ * A contact changed from the site may stop carrying an address or a number
+ * others still have (pg_contact_left_behind()). Asked here, where every
+ * write of a visitor passes, so that the mark's line is the site's too.
+ *
+ * @param string $action
+ * @param string $table
+ * @param array  $before_rows  id => row
+ * @return void
+ */
+function _pg_audit_site_contact_left($action, $table, array $before_rows)
+{
+    if (($table === 'contacts') && ($action !== 'create')) {
+        pg_contact_left_behind($before_rows);
+    }
 }
 
 /**
@@ -934,6 +954,10 @@ function pg_audit_fetch_by($table, $column, $value)
     }
 
     $key = pg_audit_tables()[$table]['id'];
+
+    if ($column === 'email_address') {
+        return _pg_audit_fetch_sql($table, $key, "SELECT * FROM `" . $table . "` WHERE " . pg_email_address_sql($column, $value));
+    }
 
     return _pg_audit_fetch_sql($table, $key, "SELECT * FROM `" . $table . "` WHERE `" . $column . "` = ?", array((string) $value));
 }

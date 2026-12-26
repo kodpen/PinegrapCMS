@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Application Access: the "Advanced" section under the permission picker
- * (the application's drawer and New application's step 2) with the row
+ * (the application's window and New application's step 2) with the row
  * "Send e-mail without approval", and the confirm dialog that turns it on:
  * the mailboxes, the daily limit and the tick. The rule the send gate asks
  * is in includes/fn/app_mail_send.php.
@@ -102,7 +102,7 @@ function api_app_mail_send_box_names($stored, $boxes) {
 
 }
 
-// The save of the drawer or of New application: what the posted section
+// The save of the window or of New application: what the posted section
 // asks to write, array('boxes' => …, 'daily' => …), null when the section
 // was not posted (no mailbox, or not a key), or a refusal's words. A key
 // without "Send e-mail" (workspace:mail_send) is not allowed either.
@@ -164,7 +164,7 @@ function api_app_mail_send_write($app_id, $name, $before, $after, $username) {
 }
 
 // The section under the permission picker; '' while the Workspace has no
-// e-mail mailbox. $id_prefix tells the drawer's copy (d) from the sheet's
+// e-mail mailbox. $id_prefix tells the window's copy (d) from the sheet's
 // (n). The switch is not posted: the three hidden fields are, and only
 // while the section is shown (the script disables them otherwise).
 function api_app_mail_send_section_html($id_prefix) {
@@ -377,7 +377,7 @@ function api_app_mail_send_script($person) {
 		pgUI.dialog.hide(dialog);
 	});
 
-	// The result reaches the drawer only once the dialog has closed; Cancel
+	// The result reaches the form only once the dialog has closed; Cancel
 	// leaves the row as it was.
 	pgUI.dialog.on(dialog, "hidden", function () {
 		var section = asking;
@@ -408,21 +408,21 @@ function api_app_mail_send_script($person) {
 		paint(section);
 	});
 
-	// The drawer: the opened application\'s state.
-	var drawerCopy = document.getElementById("d_mail");
-	if (drawerCopy) {
+	// The window: the opened application\'s state.
+	var windowCopy = document.getElementById("d_mail");
+	if (windowCopy) {
 		document.addEventListener("pg:api-app-open", function (e) {
 			var app = e.detail || {};
-			drawerCopy.dataset.app = app.name || "";
-			drawerCopy.dataset.person = app.owner || PERSON;
-			drawerCopy.dataset.sent = String(app.mail_sent || 0);
-			drawerCopy.dataset.locked = app.locked ? "1" : "0";
-			show(drawerCopy, app.kind === "server");
-			drawerCopy.open = !!(app.mail_boxes && app.mail_boxes.length);
-			set(drawerCopy, (app.mail_boxes || []).join(","), app.mail_daily || 0);
+			windowCopy.dataset.app = app.name || "";
+			windowCopy.dataset.person = app.owner || PERSON;
+			windowCopy.dataset.sent = String(app.mail_sent || 0);
+			windowCopy.dataset.locked = app.locked ? "1" : "0";
+			show(windowCopy, app.kind === "server");
+			windowCopy.open = !!(app.mail_boxes && app.mail_boxes.length);
+			set(windowCopy, (app.mail_boxes || []).join(","), app.mail_daily || 0);
 		});
-		// The permission rows are set after that event, before the drawer shows.
-		pgUI.drawer.on(document.getElementById("api_drawer"), "show", function () { paint(drawerCopy); });
+		// The permission rows are set after that event, before the window shows.
+		pgUI.dialog.on(document.getElementById("api_window"), "show", function () { paint(windowCopy); });
 	}
 
 	// New application: a key only, named as typed.

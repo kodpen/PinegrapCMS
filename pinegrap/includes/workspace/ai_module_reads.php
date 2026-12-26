@@ -113,12 +113,12 @@ function ws_ai_module_reads_catalogue()
         // ── Forms ──
         'forms'                 => $kind('forms', 'forms.list', 'forms.get', 'forms:read', array(), 'the site\'s forms; one by id with its fields'),
         'form_fields'           => $kind('forms', 'forms.fields', '', 'forms:read', array('of' => '{id}'), 'a form\'s fields (of_id: the form)'),
-        'form_submissions'      => $kind('forms', 'forms.submissions', 'forms.submission_get', 'forms:read', array('of' => '{id}', 'search' => 'reference_code'), 'what came in on a form (of_id: the form; search: a reference code; id: one submission with its answers)'),
+        'form_submissions'      => $kind('forms', 'forms.submissions', 'forms.submission_get', 'forms:read', array('of' => '{id}', 'search' => 'reference_code', 'status' => 'ticket_state'), 'what came in on a form (of_id: the form; search: a reference code; status: standing for the attendees alone, without cancelled orders and given back tickets, or order_cancelled, given_back, partly_given_back; ticket_state in a row says it; id: one submission with its answers)'),
         'submission_replies'    => $kind('forms', 'forms.submission_replies', '', 'forms:read', array('of' => '{id}'), 'the replies sent to a submission (of_id: the form; id: the submission)'),
         'submission_revisions'  => $kind('forms', 'forms.submission_revisions', '', 'forms:read', array('of' => '{id}'), 'a submission\'s earlier versions (of_id: the form; id: the submission)'),
         'form_record_view'      => $kind('forms', 'forms.record_view', '', 'forms:read', array('of' => '{id}'), 'how a form\'s records are shown on the site (of_id: the form)'),
         'application_programmes' => $kind('forms', 'forms.application_programs', '', 'forms:read', array('of' => 'form_id', 'status' => 'status'), 'application programmes run on forms (of_id: a form)'),
-        'application_entries'   => $kind('forms', 'forms.application_entries', '', 'forms:read', array('of' => '{id}'), 'a programme\'s entries, rounds and decisions (of_id: the programme)'),
+        'application_entries'   => $kind('forms', 'forms.application_entries', '', 'forms:read', array('of' => '{id}'), 'a programme\'s applications, rounds and decisions (of_id: the programme)'),
 
         // ── Campaigns ──
         'campaigns'             => $kind('campaigns', 'campaigns.list', 'campaigns.get', 'campaigns:read', array('status' => 'status', 'search' => 'q'), 'e-mail campaigns (search: words of the subject)'),
@@ -199,7 +199,7 @@ function ws_ai_module_reads_offered_for($row, $asker, $studio)
  */
 function ws_ai_module_reads_offered($row, $asker)
 {
-    $studio = ((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row);
+    $studio = ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row);
 
     return ws_ai_module_reads_offered_for($row, $asker, $studio);
 }
@@ -354,7 +354,8 @@ function ws_ai_module_reads_path($path, $one, $id, $of)
  */
 function ws_ai_module_reads_scope_refusal($scope)
 {
-    $hint = function_exists('pg_agent_guide_hint') ? pg_agent_guide_hint('insufficient_scope') : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide_hints.php');
+    $hint = pg_agent_guide_hint('insufficient_scope');
 
     return 'Pinegrap AI\'s application lacks the permission ' . $scope . ', so this is not read. '
         . (is_array($hint) ? $hint['hint'] . ' ' : '')
@@ -548,7 +549,7 @@ function ws_ai_module_reads_memory($row, $asker, $args)
  *
  * @param array $row   ws_ai_requests row
  * @param array $asker ws_ai_viewer()
- * @param array $args  kind, id, of_id, search, status, from, to, language, limit, cursor
+ * @param array $args  kind, id, of_id, search, status, from, to, language, limit, cursor, drafts
  * @return array
  */
 function ws_ai_module_reads_read($row, $asker, $args)
@@ -639,9 +640,12 @@ function ws_ai_module_reads_read($row, $asker, $args)
 
     $route['path'] = $path['path'];
     $route['path_values'] = $path['values'];
-    $done = ws_ai_reads_run_fit(function ($query) use ($route, $effective) {
+    $run = function ($query) use ($route, $effective) {
         return ws_report_ai_route_run($route, $query, $effective);
-    }, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params));
+    };
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+    $drafts = ws_ai_draft_reads_asked($row, $args);
+    $done = ws_ai_reads_run_fit($drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run, $one ? array() : ws_ai_module_reads_query($kind, (array) $args, $params));
 
     // A read of no record (the asker's meeting link) says the route's own
     // reason, such as not being booking staff.
@@ -659,7 +663,8 @@ function ws_ai_module_reads_read($row, $asker, $args)
 
     $body = ($key === 'booking_times') ? ws_booking_move_times_told((array) $done['body']) : (array) $done['body'];
 
-    return array('kind' => $key, 'read' => ws_ai_module_reads_answer($body));
+    return array('kind' => $key, 'read' => ws_ai_module_reads_answer($body))
+        + (($drafts || empty($args['drafts'])) ? array() : array('drafts_note' => WS_AI_DRAFT_READS_ELSEWHERE));
 }
 
 /**

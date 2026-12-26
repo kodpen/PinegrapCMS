@@ -178,14 +178,20 @@ function erp_list_export_inbox(array $cells, array $row, $money_typed)
  * @param array $cells The row's cells.
  * @param array $row   The costed product row (erp_stock_costed_products()).
  * @param int   $value The stock value the row shows.
+ * @param array $worth erp_stock_worth(), when the list shows apart what lies
+ *                     closed to sale.
  *
  * @return array
  */
-function erp_list_export_stock(array $cells, array $row, $value)
+function erp_list_export_stock(array $cells, array $row, $value, array $worth = array())
 {
     $tracked = ((int) ($row['inventory'] ?? 0) === 1);
 
-    return pg_list_cells_export($cells, array(
+    return pg_list_cells_export($cells, (!$worth ? array() : array(
+        'closed' => array('number', $tracked ? $worth['closed_units'] : false),
+        'value_sale' => array('money', $tracked ? $worth['sale'] : false),
+        'value_closed' => array('money', $tracked ? $worth['closed'] : false),
+    )) + array(
         'stock' => array('number', $tracked ? (int) ($row['inventory_quantity'] ?? 0) : false),
         'avg_cost' => array('money', (int) ($row['avg_cost'] ?? 0)),
         'last_cost' => array('money', (int) ($row['last_cost'] ?? 0)),
@@ -249,19 +255,23 @@ function erp_list_export_stock_plan(array $cells, array $row)
  * shows a dash, which keeps its text.
  *
  * @param array $cells The row's cells.
- * @param array $row   The row of erp_account_price_rows(), with its 'net' (kurus).
+ * @param array $row   The row of erp_account_price_rows(), with its 'net' (an
+ *                     exact price). A price finer than a hundredth is written
+ *                     as a plain number, which keeps every decimal.
  *
  * @return array
  */
 function erp_list_export_account_price(array $cells, array $row)
 {
-    $price = (int) ($row['price'] ?? 0);
     $rate = round((float) ($row['discount_rate'] ?? 0), 3);
+    $written = function ($price) {
+        return erp_price_is_fine($price) ? array('number', $price) : array('money', (int) erp_price_pair($price)['price']);
+    };
 
     return pg_list_cells_export($cells, array(
         'list_price' => array('money', (int) ($row['list_price'] ?? 0)),
-        'price' => array('money', ($price > 0) ? $price : false),
-        'net' => array('money', isset($row['net']) ? (int) $row['net'] : false),
+        'price' => erp_account_terms_own_price($row) ? $written(erp_price_exact($row, 'price')) : array('money', false),
+        'net' => isset($row['net']) ? $written((string) $row['net']) : array('money', false),
         'discount' => array('number', ($rate > 0) ? $rate : false),
     ));
 }

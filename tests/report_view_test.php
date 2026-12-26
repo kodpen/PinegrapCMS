@@ -159,7 +159,7 @@ function test_report_view_time_groups_take_the_finest_date_level()
 
 	list($groups, $names, $level) = pg_report_view_time_groups($results, array('year', 'month', 'day'), $name);
 
-	pg_assert_same(array('2026 M10 30', '2026 M10 31', '2026 M11 01'), $names);
+	pg_assert_same(array_map('pg_test_report_view_day', array('2026-10-30', '2026-10-31', '2026-11-01')), $names);
 	pg_assert_same(array(200, 300, 100), array_column($groups, 'total'));
 	pg_assert_same('day', $level);
 
@@ -172,6 +172,44 @@ function test_report_view_time_groups_take_the_finest_date_level()
 
 	pg_assert_same(array(), $groups);
 	pg_assert_same('', $level);
+}
+
+// A day as the period above the chart writes it.
+function pg_test_report_view_day($date)
+{
+	if (!defined('TIME_FORMAT')) {
+		define('TIME_FORMAT', 'twenty_four_hours');
+	}
+	if (!defined('DATE_FORMAT')) {
+		define('DATE_FORMAT', 'day_month');
+	}
+
+	return get_absolute_time(array('timestamp' => strtotime($date . ' 00:00'), 'type' => 'date', 'format' => 'plain_text'));
+}
+
+// The points are named in the site's order, not in the order of the levels.
+function test_report_view_points_are_named_as_dates()
+{
+	$name = function ($raw, $level) {
+		return ($level === 'month') ? get_month_name_from_number($raw) : $raw;
+	};
+	$date = function (array $parts) use ($name) {
+		return pg_report_view_date_name($parts, $name);
+	};
+	$day = pg_test_report_view_day('2026-11-24');
+	$november = lang('November');
+	$short = strtr('Nov', pg_short_month_names());
+
+	pg_assert_same($day, $date(array('year' => '2026', 'month' => '11', 'day' => '24')));
+	pg_assert_same($day, $date(array('day' => '24', 'month' => '11', 'year' => '2026')), 'whatever the levels\' order');
+	pg_assert_false(strpos($day, '2026 ') === 0, 'the year is not first');
+	pg_assert_same($november . ' 2026', $date(array('year' => '2026', 'month' => '11')));
+	pg_assert_same((DATE_FORMAT === 'month_day') ? $short . ' 24' : '24 ' . $short, $date(array('month' => '11', 'day' => '24')), 'no year asked, none written');
+	pg_assert_same('2026', $date(array('year' => '2026')));
+	pg_assert_same($november, $date(array('month' => '11')));
+	pg_assert_same('2026 24', $date(array('year' => '2026', 'day' => '24')), 'no month, no date');
+	pg_assert_same('2026 ' . $november . ' 31', $date(array('year' => '2026', 'month' => '11', 'day' => '31')), 'no such day');
+	pg_assert_same('', $date(array('year' => '', 'month' => '', 'day' => '')));
 }
 
 function pg_test_report_view_visitor_group($name, $count)

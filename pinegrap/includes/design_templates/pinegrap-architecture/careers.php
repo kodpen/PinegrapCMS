@@ -256,6 +256,8 @@ $mail_application = function ($staff) use ($mail_box, $mail_line, $span, $bind, 
         $lines[] = $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone'))));
         $lines[] = $mail_line(lang('Experience'), array($span($experience_choices[2], '', lang('Experience'), $bind('experience'))));
         $lines[] = $mail_line(lang('Portfolio Link'), array($span($sample_portfolio, '', lang('Portfolio Link'), $bind('portfolio_link'))));
+        $lines[] = $mail_line(lang('Portfolio'), array($span('portfolio.pdf', '', lang('Value'), $bind('portfolio__file_name'))));
+        $lines[] = $mail_line(lang('CV'), array($span('cv.pdf', '', lang('Value'), $bind('cv__file_name'))));
         $lines[] = $mail_line(lang('A few words about your work'), array($span($sample_letter, '', lang('Text'), $bind('cover_letter'))));
     }
     return $mail_box($lines, lang('Job Application'));
@@ -433,6 +435,8 @@ $career_widgets = array(
                 $detail(lang('Portfolio Link'), 'text-break', lang('Portfolio Link'), $file_link($sample_portfolio, 'portfolio_link', 'portfolio_link'), true),
                 $detail(lang('Portfolio'), 'text-break', lang('Portfolio'), $file_link('portfolio.pdf', 'portfolio', 'portfolio__file_name'), true),
                 $detail(lang('CV'), 'text-break', lang('CV'), $file_link('cv.pdf', 'cv', 'cv__file_name'), true),
+                $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                 $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('A few words about your work'),

@@ -841,6 +841,13 @@ function pg_share_card_public($kind, $id, $page_id)
         return $page_public($id);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+    // What only pages closed to the visitor list has no card for them.
+    if (($kind === 'product') && pg_catalog_product_closed($id)) {
+        return false;
+    }
+
     $sql = pg_share_card_item_sql($kind, $id);
 
     return ($sql !== '') && $page_public($page_id) && (bool) db_value($sql);

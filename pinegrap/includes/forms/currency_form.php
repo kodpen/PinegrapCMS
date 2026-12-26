@@ -127,6 +127,7 @@ function pg_currency_form_cards($liveform, $locked_base = false, $keep_rate = tr
                                             <label for="code" class="form-label">' . lang('Code') . '</label>
                                             ' . $liveform->output_field(array('type'=>'text', 'name'=>'code', 'id'=>'code', 'class'=>'form-control text-uppercase', 'maxlength'=>'3', 'required'=>'required', 'pattern'=>'[A-Za-z]{3}', 'aria-describedby'=>'code_help')) . '
                                             <div id="code_help" class="form-text">' . lang('Three-letter ISO 4217 code, e.g. USD or EUR.') . '</div>
+                                            <div id="code_decimals" class="form-text" aria-live="polite" data-codes="' . h(implode(' ', pg_currency_thousandths_codes())) . '"' . (pg_currency_thousandths((string) $liveform->get_field_value('code')) ? '' : ' hidden') . '>' . h(pg_currency_thousandths_note()) . '</div>
                                         </div>
                                         <div class="col-12 md:col-4 my-3">
                                             <label for="symbol" class="form-label">' . lang('Symbol') . '</label>
@@ -216,6 +217,8 @@ function pg_currency_form_cards($liveform, $locked_base = false, $keep_rate = tr
                             summaryRate.textContent = base.checked
                                 ? "1 " + baseCode + " = 1 " + baseCode
                                 : ((rate.value.trim() !== "" && typed !== "") ? "1 " + baseCode + " = " + rate.value.trim() + " " + typed : "");
+                            var decimals = document.getElementById("code_decimals");
+                            decimals.hidden = typed === "" || decimals.getAttribute("data-codes").split(" ").indexOf(typed) < 0;
                         }
 
                         code.addEventListener("input", summary);
@@ -333,13 +336,39 @@ function pg_currency_form_question($liveform, $currency_id, $action)
 
     $fields = ((int) $currency_id > 0) ? array('id' => (int) $currency_id) : array();
 
-    foreach (array('name', 'code', 'symbol', 'exchange_rate', 'base') as $name) {
+    foreach (array('name', 'code', 'symbol', 'exchange_rate', 'base', 'opened_values') as $name) {
         $fields[$name] = (string) $liveform->get_field_value($name);
     }
 
     $change = pg_base_move_change($currency_id, $fields);
 
     return ($change === null) ? '' : pg_base_move_question(pg_base_move_ask($change, $currency_id), $action, $fields);
+}
+
+/**
+ * The columns of Edit Currency that move without it: a rate refresh, or
+ * another currency made the base.
+ *
+ * @return array column => kind (includes/fn/form_opened_values.php)
+ */
+function pg_currency_form_opened_kinds()
+{
+    return array('exchange_rate' => 'number', 'base' => 'number', 'keep_rate' => 'number');
+}
+
+/**
+ * The columns a save of Edit Currency does not write: those nobody changed
+ * on the form. A currency made the base takes its rate of 1 with it. Pure.
+ *
+ * @param mixed $opened the posted opened_values
+ * @param array $values pg_store_currency_save()
+ * @return array column names
+ */
+function pg_currency_form_kept($opened, array $values)
+{
+    $kept = pg_form_opened_untouched($opened, $values, pg_currency_form_opened_kinds());
+
+    return (((int) $values['base'] === 1) && !in_array('base', $kept, true)) ? array_values(array_diff($kept, array('exchange_rate'))) : $kept;
 }
 
 /**

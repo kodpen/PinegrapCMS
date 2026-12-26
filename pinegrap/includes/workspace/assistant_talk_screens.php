@@ -137,8 +137,10 @@ function ws_talk_screens_of($viewer)
         return array('sections' => array(), 'panel' => array());
     }
 
-    if (isset($cache[$id])) {
-        return $cache[$id];
+    $key = ws_person_key($id);
+
+    if (isset($cache[$key])) {
+        return $cache[$key];
     }
 
     $folder = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
@@ -146,9 +148,9 @@ function ws_talk_screens_of($viewer)
     $user = pg_agent_guide_panel_account($id);
     $gate = ($user === null) ? array() : pg_panel_search_viewer_gates($user);
 
-    $cache[$id] = array('sections' => $sections, 'panel' => ws_talk_screens_from_panel(pg_panel_search_screens(), $gate));
+    $cache[$key] = array('sections' => $sections, 'panel' => ws_talk_screens_from_panel(pg_panel_search_screens(), $gate));
 
-    return $cache[$id];
+    return $cache[$key];
 }
 
 /**

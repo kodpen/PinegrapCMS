@@ -129,7 +129,7 @@ function test_tree_search_screens_read_trees()
 	pg_assert_true(strpos($far, 'pg_tree_search_like_safe($find, $is_regex)') !== false, 'a term JSON escapes reads every tree');
 	pg_assert_true(strpos($far, "pg_collab_may_edit_page('', \$tree_id)") !== false, 'a page open in the designer is not written');
 	pg_assert_true(strpos($far, 'pg_tree_search_save_page(') !== false && strpos($far, 'pg_tree_search_save_component(') !== false, 'trees are written whole');
-	pg_assert_true(strpos($search, 'pg_tree_search_plain_text(json_decode($page_tree, true), pg_tree_search_components())') !== false, 'simple site search counts in the page tree and its components');
+	pg_assert_true(strpos($search, 'pg_tree_search_plain_text(json_decode($row[\'tree\'], true), pg_tree_search_components())') !== false, 'simple site search counts in the page tree and its components');
 }
 
 function tree_search_test_components()

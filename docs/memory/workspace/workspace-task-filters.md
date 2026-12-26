@@ -1,6 +1,6 @@
 ---
 name: workspace-task-filters
-description: My Tasks, planning board and Work Calendar filters (workspace.js): named department selects, My Tasks' views that follow a department pick, pressed week buttons, the announced task count
+description: My Tasks (by person too), planning board and Work Calendar filters: named department selects, My Tasks' views that follow a department pick, pressed week buttons, the announced task count
 ---
 
 ## How do the task filters say what they show?
@@ -12,6 +12,10 @@ description: My Tasks, planning board and Work Calendar filters (workspace.js): 
 ## Why does a department pick move the scope?
 - Picking a department sets the scope to `department`, so `setScope('department')` presses My departments; before, Mine stayed filled while the list showed the department's tasks.
 - `ws_tasks_list()` reads `department_id` only in the department scope (`includes/workspace/tasks.php`), so choosing any other view resets the select and `state.department_id` to 0; before, the select kept a department the list ignored.
+
+## How does My Tasks filter by person?
+- "Team member" in Filter: the team, then who left (switched off or out of the team) while an open task the reader may see names them, "(Not in the team)" (`ws_my_tasks_people_left()`, `my_tasks_people.php`, loaded by `workspace_tasks.php`). A pick opens "Everyone" for who has that view; for anybody else it narrows the view shown.
+- `ws_tasks` takes `person` as the `people` of `ws_tasks_list()`, so the list, the views' counts and the Board read one condition. `?person=5` in the address sets it; a person not offered is left. Not kept between visits, as the other filters.
 
 ## What is left alone?
 - `taskRows()` and its "All clear" empty state are shared with a channel's task tab and the drawers. My Tasks draws its own rows (`workspace-my-tasks-screen.md`) and its own empty screen (`emptyScreen()`, "Nothing found" with Clear when filtered); the status line says when a search finds nothing.

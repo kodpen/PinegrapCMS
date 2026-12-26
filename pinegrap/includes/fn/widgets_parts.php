@@ -281,6 +281,56 @@ function pg_sw_default_parts_apply($tree_json, $kind, $cfg = array(), $email = f
     return ($out === false) ? $tree_json : $out;
 }
 
+// The place of the stored label "breadcrumb" among $node's attributes, when
+// $node is a nav around a catalog path; -1 for any other element and for a
+// nav whose label the designer wrote. The path is the crumbs list, or an old
+// placement not turned into it yet (a section binding, the inner token).
+function pg_sw_breadcrumb_label_at($node)
+{
+    $props = (is_array($node) && isset($node['props']) && is_array($node['props'])) ? $node['props'] : array();
+    if (!isset($props['tag']) || $props['tag'] !== 'nav' || !isset($props['_attrs']) || !is_array($props['_attrs'])) return -1;
+    foreach ($props['_attrs'] as $i => $a) {
+        if (!is_array($a) || !isset($a['name'], $a['value']) || $a['value'] !== 'breadcrumb' || strtolower((string)$a['name']) !== 'aria-label') continue;
+        if (isset($props['_bindings']['section']) && $props['_bindings']['section'] === 'breadcrumb') return $i;
+        return pg_sw_placed($node, array('catalog.crumbs', '__breadcrumb_inner_html')) ? $i : -1;
+    }
+    return -1;
+}
+
+// $tree_json with the label of each catalog path said in the page's
+// language. The attribute is named in the node's _softwareAttrs: words of
+// the software, which the translation neither looks up nor counts
+// (pg_tr_node_fields()). JSON without such a label comes back as it is.
+function pg_sw_say_labels($tree_json)
+{
+    $tree_json = (string)$tree_json;
+    if (strpos($tree_json, '"breadcrumb"') === false) return $tree_json;
+    $tree = json_decode($tree_json, true);
+    if (!is_array($tree) || !pg_sw_say_labels_tree($tree)) return $tree_json;
+    $out = json_encode($tree, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    return ($out === false) ? $tree_json : $out;
+}
+
+// pg_sw_say_labels() for $node and all under it. Returns whether anything
+// changed.
+function pg_sw_say_labels_tree(&$node)
+{
+    if (!is_array($node)) return false;
+    $changed = false;
+    $at = pg_sw_breadcrumb_label_at($node);
+    if ($at !== -1) {
+        $node['props']['_attrs'][$at]['value'] = lang('Breadcrumb');
+        $node['props']['_softwareAttrs'] = array('aria-label');
+        $changed = true;
+    }
+    if (isset($node['children']) && is_array($node['children'])) {
+        foreach (array_keys($node['children']) as $i) {
+            $changed = pg_sw_say_labels_tree($node['children'][$i]) || $changed;
+        }
+    }
+    return $changed;
+}
+
 // Whether $tree is the placeholder a design template leaves for the editor
 // to fill with the kind's starter layout (_swIsTemplatePlaceholder()): a
 // root holding one empty loop area. It draws nothing, and gets no part.
@@ -734,7 +784,7 @@ function pg_sw_cart_schedule_control_specs()
 {
     return array(
         'schedule_period'   => array('recurring_payment_period_', '__schedule_period', 'select'),
-        'schedule_payments' => array('recurring_number_of_payments_', '__schedule_payments', 'number'),
+        'schedule_payments' => array('recurring_number_of_payments_', '__schedule_payments', 'whole'),
         'schedule_start'    => array('recurring_start_date_', '__schedule_start', 'date'),
     );
 }
@@ -775,6 +825,7 @@ function pg_sw_cart_schedule_control(&$node, $form_id, $rules)
     $name    = $spec[0] . '^^__schedule_item^^';
     $managed = array('type' => 1, 'name' => 1, 'value' => 1, 'form' => 1, 'required' => 1, 'min' => 1, 'max' => 1,
                      'step' => 1, 'id' => 1, 'disabled' => 1);
+    if ($spec[2] === 'whole') $managed += array('inputmode' => 1, 'autocomplete' => 1);
     $kept    = array();
     foreach ((isset($node['props']['_attrs']) && is_array($node['props']['_attrs'])) ? $node['props']['_attrs'] : array() as $a) {
         if (is_array($a) && isset($a['name']) && !isset($managed[strtolower((string)$a['name'])])) $kept[] = $a;
@@ -783,15 +834,18 @@ function pg_sw_cart_schedule_control(&$node, $form_id, $rules)
         $node['props']['text'] = '^^__schedule_period_options_html^^';
         $node['children'] = array();
     } else {
-        $kept[] = array('name' => 'type', 'value' => $spec[2]);
+        // A number box loses a typed comma ("1,5" is sent as 15): the whole
+        // number is a text box with the digit keyboard, read on the server.
+        $kept[] = array('name' => 'type', 'value' => ($spec[2] === 'whole') ? 'text' : $spec[2]);
         $kept[] = array('name' => 'value', 'value' => '^^' . $spec[1] . '^^');
     }
     $kept[] = array('name' => 'name', 'value' => $name);
     if ($form_id !== '') $kept[] = array('name' => 'form', 'value' => $form_id);
-    if ($spec[2] === 'number') {
+    if ($spec[2] === 'whole') {
+        $kept[] = array('name' => 'inputmode', 'value' => 'numeric');
+        $kept[] = array('name' => 'autocomplete', 'value' => 'off');
         $kept[] = array('name' => 'min', 'value' => (string)(int)$rules['payments_min']);
         if ((int)$rules['payments_max'] > 0) $kept[] = array('name' => 'max', 'value' => (string)(int)$rules['payments_max']);
-        $kept[] = array('name' => 'step', 'value' => '1');
     } elseif ($spec[2] === 'date') {
         $kept[] = array('name' => 'min', 'value' => date('Y-m-d'));
         if (empty($rules['show_start'])) $kept[] = array('name' => 'disabled', 'value' => '');
@@ -827,7 +881,7 @@ function pg_sw_cart_schedule_restore(&$loop, $rules)
 // gateway asks for one.
 function pg_sw_part_cart_schedule_field($value)
 {
-    $labels = array('schedule_period' => lang('Frequency'), 'schedule_payments' => lang('Number of Payments'),
+    $labels = array('schedule_period' => (lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency')), 'schedule_payments' => lang('Number of Payments'),
                     'schedule_start' => lang('Start Date'));
     $label  = isset($labels[$value]) ? $labels[$value] : '';
     $star   = ($value === 'schedule_payments') ? pg_sw_part_when('__schedule_payments_required', 'not_empty') : array();
@@ -956,6 +1010,74 @@ function pg_sw_part_order_returns_list($cfg = array())
     )));
 }
 
+// The classes of a proof's status badge, by status in the order the part
+// lists them.
+function pg_sw_proof_badge_classes()
+{
+    return array(
+        'to_send'  => 'badge text-bg-secondary',
+        'sent'     => 'badge text-bg-warning',
+        'changes'  => 'badge text-bg-info',
+        'approved' => 'badge text-bg-success',
+        'replaced' => 'badge text-bg-light border',
+    );
+}
+
+// The proofs card: a box per version of a line's proof (order.proofs), the
+// newest first, with the product, the version and the day it was sent, a
+// status badge per status, the file, the shop's note, the buyer's answer and,
+// on the newest, the button to the page that answers it. Shown when the order
+// has proofs (has_proofs). No layout is given it by itself: a new order view
+// opens with it, a classic one turned into design elements keeps it, and a
+// designer takes it from the palette's lists.
+function pg_sw_part_order_proofs()
+{
+    $badges = array();
+    foreach (pg_sw_proof_badge_classes() as $status => $class) {
+        $badges[] = pg_sw_part_el('span', $class, 'Status: ' . $status, array(
+            'text' => 'Waiting for proof approval',
+            '_bindings' => array('text' => '__proof_status_label', 'show_if' => '__proof_status'),
+            '_bindParams' => array('show_if' => array('op' => 'eq', 'value' => $status)),
+        ));
+    }
+    $file = pg_sw_part_value('__proof_file_name', 'proof.pdf', 'not_empty');
+    $file['_bindings']['href'] = '__proof_file_url';
+    $button = pg_sw_part_when('__proof_page_url', 'not_empty');
+    $button['_bindings'] += array('href' => '__proof_page_url', 'text' => '__proof_page_label');
+    $version = pg_sw_part_when('__proof_version', 'not_empty');
+    $version['text'] = '^^__proof_version_label^^ · ^^__proof_sent^^';
+    return array(pg_sw_part_el('div', 'card mb-3 pg-ov-proofs', 'Proofs', array('_bindings' => array('eo_visible_if' => 'has_proofs')), array(
+        pg_sw_part_el('div', 'card-header', 'Card header', array(), array(
+            pg_sw_part_el('h6', 'mb-0 fw-semibold', 'Heading', array('text' => lang('Proofs'))),
+        )),
+        pg_sw_part_el('div', 'card-body', 'Card body', array(), array(
+            array('type' => 'loop_area', 'props' => array('source' => 'order.proofs'), 'children' => array(
+                pg_sw_part_el('div', 'pg-ov-proof border rounded p-3 mb-3', 'Proof', array(), array(
+                    pg_sw_part_el('div', 'd-flex flex-wrap justify-content-between align-items-start gap-2 mb-2', 'Heading', array(), array_merge(array(
+                        pg_sw_part_el('div', '', 'Heading', array(), array(
+                            pg_sw_part_el('div', 'fw-semibold', 'Product', pg_sw_part_value('__proof_product', 'Example product')),
+                            pg_sw_part_el('div', 'small text-muted', 'Version', $version),
+                        )),
+                    ), $badges)),
+                    pg_sw_part_el('div', 'small mb-1', 'File', array(), array(
+                        pg_sw_part_el('a', '', 'File', array('href' => '#', 'target' => '_blank', 'rel' => 'noopener') + $file),
+                        pg_sw_part_el('span', 'text-muted', 'File gone', pg_sw_part_value('__proof_file_gone', '', 'not_empty')),
+                    )),
+                    pg_sw_part_el('div', 'small mb-1', 'Note from the shop', pg_sw_part_when('__proof_note', 'not_empty'), array(
+                        pg_sw_part_el('span', 'text-muted', 'Label', array('text' => lang('Note from the shop') . ':')),
+                        pg_sw_part_el('span', '', 'Note from the shop', pg_sw_part_value('__proof_note_html', '')),
+                    )),
+                    pg_sw_part_el('div', 'small mb-1', 'Answer', pg_sw_part_when('__proof_answer', 'not_empty'), array(
+                        pg_sw_part_el('div', 'fw-semibold', 'Who answered and when', pg_sw_part_value('__proof_answer', '')),
+                        pg_sw_part_el('div', '', 'The buyer\'s words', pg_sw_part_value('__proof_answer_note_html', '')),
+                    )),
+                    pg_sw_part_el('a', 'btn btn-sm btn-primary mt-2', 'Proof page', array('text' => 'Look at the proof and answer', 'href' => '#') + $button),
+                )),
+            )),
+        )),
+    )));
+}
+
 // One line of the legal documents card: the link to the copy of $type kept
 // with the order, in a new window, shown while that copy is kept ($flag).
 function pg_sw_part_order_legal_link($type, $token, $flag)
@@ -987,7 +1109,7 @@ function pg_sw_part_order_legal_documents($cfg = array(), $tree = array())
             return pg_sw_part_sentence('p', 'small text-muted mt-2 mb-0', $name, $text, '__withdrawal_deadline', array('_bindings' => array('eo_visible_if' => $flag)));
         };
         $body[] = $line('Right of Withdrawal', lang('Last day of the right of withdrawal: {var:1}'), 'withdrawal_deadline_firm');
-        $body[] = $line('Estimated Right of Withdrawal', lang('Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).'), 'withdrawal_deadline_estimated');
+        $body[] = $line('Estimated Right of Withdrawal', lang('Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).'), 'withdrawal_deadline_estimated');
         $body[] = $line('Ended Right of Withdrawal', lang('The right of withdrawal ended on {var:1}.'), 'withdrawal_ended');
     }
     return array(pg_sw_part_order_card('pg-ov-legal-documents', 'Legal Documents', 'has_legal_documents', lang('Legal Documents'), $body));
@@ -1081,8 +1203,10 @@ function pg_sw_part_catalog_crumbs($cfg = array(), $when = true)
     )));
 }
 
-// The breadcrumb a catalog widget drew: a nav of $class said as
-// "breadcrumb" around the crumbs, drawn only when the widget draws a path.
+// The breadcrumb a catalog widget drew: a nav of $class around the crumbs,
+// drawn only when the widget draws a path. Its label is stored as the word
+// "breadcrumb", here and in the editor's part, and said in the page's
+// language where the tree is read for a render (pg_sw_say_labels()).
 function pg_sw_part_catalog_breadcrumb($class)
 {
     return array(pg_sw_part_el('nav', $class, 'Breadcrumb', array_merge(

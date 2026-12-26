@@ -63,6 +63,7 @@ function test_campaign_event_message_before_the_event()
 	pg_assert_true(pg_campaign_event_begun($event - 86400, $event, $event, 'calendar_event_start_time'), 'set before and begun: closed');
 	pg_assert_false(pg_campaign_event_begun($event - 86400, $event, $event - 1, 'calendar_event_start_time'), 'set before and not begun: sent');
 	pg_assert_false(pg_campaign_event_begun($event + 3600, $event, $event + 30 * 86400, 'calendar_event_start_time'), 'set for after: sent however late');
+	pg_assert_false(pg_campaign_event_begun($event - 60, $event, $event + 60, 'calendar_event_end_time'), 'counted from the end: sent however late');
 	pg_assert_false(pg_campaign_event_begun($event, $event, $event + 60, 'calendar_event_start_time'), 'set for the start itself: sent');
 	pg_assert_true(pg_campaign_event_begun($event - 86400, $event, $event + 60), 'without its profile the times decide');
 	pg_assert_false(pg_campaign_event_begun($event - 3600, $event, $event + 60, 'action'), 'one counted from the reservation: sent');

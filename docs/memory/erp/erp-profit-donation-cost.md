@@ -4,7 +4,7 @@ description: ERP Profit and loss: a donation line's cost is 0 and known, so it h
 ---
 
 ## Does a donation count as a line without a known cost?
-- No. A gift of money has no goods behind it: its cost is 0 and known. `erp_profit_donations_costed()` (`includes/erp/profit.php`) clears the `uncosted` count of every product whose `products.selection_type` is `donation`; `uncosted_lines` is the sum of what the products have left.
+- No. A gift of money has no goods behind it: its cost is 0 and known. `erp_profit_costless_kind()` (`includes/erp/profit_costless.php`) names a product whose `products.selection_type` is `donation`, and the report costs it at 0. Services follow the same rule: `erp-profit-service-without-cost.md`.
 - Before (#19221) each gift was marked "no cost known" and the note called its profit overstated: a charity's treasurer was sent to Stock and cost for something nobody can put right there.
 
 ## Which readers follow?

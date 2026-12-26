@@ -22,7 +22,7 @@ module: layout_convert
 - New tokens: the address's parts `__recipient_salutation`, `__recipient_first_name`, `__recipient_last_name`, `__recipient_company`, `__recipient_address_1/2`, `__recipient_city`, `__recipient_state`, `__recipient_zip`, `__recipient_country` (the address book's names). New flags in `pg_sm_flags()`: `has_several_shipping_methods`, `recipient_has_company`, `recipient_has_address_2`.
 
 ## Which converter rules came with it?
-- A lone `if` whose flagged branch only opens wrappers keeps them, drawn always; a later lone branch that first closes them flags only what it adds (`_pg_lc_flag_wrap()`). An `if`/`else` pair is wrapped whole, as before.
+- A lone `if` whose flagged branch only opens wrappers keeps them, drawn always; a later lone branch that first closes them flags only what it adds (`_pg_lc_flag_wrap()`). An `if`/`else` pair: [[layout-type-converter-shared-tags]].
 - A table holding a list section beside heading rows is replaced by the section (`_pg_lc_listed()`). A token percent-encoded in a text's link is read back. Section option `inner`: markup inside its flags.
 
 ## Known differences

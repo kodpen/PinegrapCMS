@@ -7,7 +7,7 @@ module: order_list
 ## What do the quick filters list?
 - A segmented control (`pg-seg pg-seg-wrap`) under the bar, above the figure strip, each with its count (`pg_order_list_quick_html()`). Below 768 px it is one line that scrolls sideways, no scrollbar (`.pg-seg.pg-seg-wrap.pg-orders-quick`, #13286); it had wrapped to two or three rows.
 - Awaiting payment: `pg_order_awaiting_payment()` (bank transfer, a card to be charged (`card-to-be-charged.md`) or a pending method, `paid_at = 0`, complete or exported) with a total above zero, as the Payment pill. Off (`1 = 0`) before `orders.paid_at`.
-- To ship: complete or exported, not awaiting payment (an unpaid cash-on-delivery order is under both, `cash-on-delivery-pick-pack.md`), with an address not shipped that has a unit left to send, whatever the other addresses say (`order-shipped-from-facts.md`).
+- To ship: complete or exported, not awaiting payment (an unpaid cash-on-delivery order is under both, `cash-on-delivery-pick-pack.md`), with an address not shipped that has a unit left to send, whatever the other addresses say (`order-shipped-from-facts.md`). An address with only advance orders is not to ship before their day (`preorder-said-everywhere.md`).
 - Shipped, Delivered: the order's Shipping pill reads Shipped (every address shipped, not all delivered), Delivered (every address delivered); an address refunded whole unsent is not asked.
 
 ## How is the SQL written?
@@ -17,11 +17,11 @@ module: order_list
 
 ## How does it work with the other filters?
 - Kept as `quick` in the screen's session (`?quick=to_ship`; `?quick=` is All), as the status select is. Its condition is added to `$sql_type`, so the list, the strip, Summary and the exports follow it.
-- The counts are of the period and the other filters without the quick one (`$orders_quick_base_sql`, one query, `pg_order_list_quick_counts_sql()`).
+- The counts are of the period and the other filters without the quick one; they come out of the figures query (`orders-over-years-speed.md`), over more than 50,000 orders after the page (`orders-over-years-late-counts.md`).
 
 ## Where else is "To ship" counted?
 - The main menu's Orders row (MB3): a red count of the orders "To ship" keeps over every period and filter, hover "{var:1} order(s) to ship", and a "To ship" entry under All Orders while the count is above zero.
-- `pg_order_to_ship_menu_count()` runs `pg_order_to_ship_menu_sql()` (the same `pg_order_list_quick_sql('to_ship', …)`, never a copy) once a page and keeps it in the session for 60 seconds: it reads every complete order.
+- `pg_order_to_ship_menu_count()` runs `pg_order_to_ship_menu_sql()` (the same rule asked of each line, `pg_order_list_quick_sql('to_ship_line', …)`, never a copy) once a minute for the whole site (`ui/main-menu-counts-kept.md`): it reads every line (`to-ship-count-speed.md`).
 - The entry opens `pg_order_to_ship_menu_url()`: `view_orders.php?reset=true&quick=to_ship`, plus a start date on the oldest order to ship when that is older than the default month, so the list shows what the menu counted.
 
 ## How are the labels written in Turkish?

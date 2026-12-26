@@ -18,8 +18,13 @@ module: mailchimp_sync
 ## Which orders are marked synced without a post?
 - An order with no line to send (only recurring items starting after the order date): marked, since MailChimp refuses an order without lines. Left unmarked it came back every run and, with Limit Sync, took the batch's places.
 - An order whose post MailChimp refuses with 400 while it already has it (a run stopped between post and mark): a quiet `GET …/orders/<id>` finds it and it is marked synced; before, every later run stopped at it.
-- An order without an e-mail address, such as a counter sale (`pg_mailchimp_customer_sendable()`): MailChimp cannot hold a customer without one, and the refused post stopped the sync at that order on every run.
+- An order without an e-mail address (`pg_mailchimp_customer_sendable()`), such as a walk-in sale: MailChimp cannot hold a customer without one, and the refused post stopped the sync at that order on every run.
 - A 400 "Invalid Resource" (an address MailChimp rejects) still sets `orders.mailchimp_sync_error`.
+
+## Whose purchase is a counter sale?
+- Its buyer's, the order's contact (`pg_mailchimp_counter_sale_buyer()`): the contact's e-mail address and place (business, else home); the order's `user_id` is the cashier (#19236).
+- It never subscribes: nobody is asked at the till, and `orders.opt_in` starts at 1.
+- `orders_count` and `total_spent` read `pg_order_rights_orders_sql()` of the account; without an account, the orders under the address and the counter sales of the contacts with it. A cashier's own site order no longer counts what they rang up.
 
 ## Which opt-in does an order send to MailChimp?
 - `customer.opt_in_status` is `pg_mailchimp_opt_in_status()`: true only when the order's own box was ticked (`orders.opt_in`) and the address's newest `contacts` row is not opted out.

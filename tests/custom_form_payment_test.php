@@ -64,8 +64,11 @@ function test_form_fee_from_field()
 	pg_assert_same(2500, $fee['amount'], '25 is 2500 minor units');
 	pg_assert_same(1, $fee['offline'], 'offline payment allowed');
 
+	$fee = pg_form_fee($settings, array('donation' => '1.234,560'));
+	pg_assert_same(123456, $fee['amount'], 'grouping read');
+
 	$fee = pg_form_fee($settings, array('donation' => '1.234,567'));
-	pg_assert_same(123457, $fee['amount'], 'grouping read, the third decimal rounded, never truncated');
+	pg_assert_same(array(false, 'fraction', '1.234,567'), array($fee['ok'], $fee['error'], $fee['typed']), 'a third decimal is refused, with the text for the sentence');
 
 	$fee = pg_form_fee($settings, array('donation' => array('30')));
 	pg_assert_same(3000, $fee['amount'], 'a one-value list is read as its value');
@@ -180,6 +183,7 @@ function test_form_payment_order_columns()
 	pg_assert_same(4, $columns['order']['contact_id'], 'the contact');
 	pg_assert_same(1, $columns['order']['offline_payment_allowed'], 'offline allowed by the form and the store');
 	pg_assert_true(!isset($columns['order']['notes']), 'notes untouched');
+	pg_assert_same(0, $columns['order']['opt_in'] ?? null, 'nobody was asked about mailings, so the order claims no yes (the column starts at 1)');
 
 	pg_assert_same(7, $columns['item']['product_id'], 'one line of the fee product');
 	pg_assert_same(1, $columns['item']['quantity'], 'quantity 1');
@@ -219,14 +223,14 @@ function test_form_payment_state()
 	pg_assert_same('refunded', pg_form_payment_state(array('order_id' => 4, 'paid_at' => 1700000000, 'fee_ended' => 'refunded')), 'the money went back');
 	pg_assert_same('cancelled', pg_form_payment_state(array('order_id' => 4, 'paid_at' => 0, 'fee_ended' => 'cancelled')), 'a cancelled order waits for no payment');
 	pg_assert_same('paid', pg_form_payment_state(array('order_id' => 4, 'paid_at' => 1700000000, 'fee_ended' => '')), 'an order that goes on');
+	pg_assert_same('unpaid', pg_form_payment_state(array('order_id' => 4, 'paid_at' => 1700000000, 'fee_ended' => 'taken_back')), 'its payment was taken back');
 	pg_assert_same('none', pg_form_payment_state(array('order_id' => 0, 'fee_ended' => 'cancelled')), 'no order');
 }
 
 function test_form_payment_unpaid_condition()
 {
 	$where = pg_form_payment_unpaid_where('forms');
-	pg_assert_contains('forms.order_id > 0 AND forms.paid_at = 0', $where, 'records with a fee order not yet paid');
-	pg_assert_contains(pg_form_payment_ended_sql('forms') . " = ''", $where, 'and neither cancelled nor refunded');
+	pg_assert_contains('forms.order_id > 0 AND ' . pg_form_payment_ended_sql('forms') . " = CASE WHEN forms.paid_at = 0 THEN '' ELSE 'taken_back' END", $where, 'a fee order not yet paid, or whose payment was taken back; neither cancelled nor refunded');
 	pg_assert_contains('orders.id = f.order_id', pg_form_payment_ended_sql('f'), 'the alias of the query');
 }
 

@@ -378,19 +378,21 @@ function test_workspace_flow_run_events_body()
 // state, so a reopened run read in another state announces nothing.
 function test_workspace_flow_run_events_end_is_announced_once()
 {
-	$refresh = ws_flow_run_events_test_source('ws_flow_run_refresh');
-	$end = strpos($refresh, "SET status = '\" . e(\$state) . \"', finished_at");
-	$counted = strpos($refresh, 'mysqli_affected_rows(db::$con) === 1', (int) $end);
-	$told = strpos($refresh, 'ws_flow_run_tell_owner($run, $state);');
-	$announced = strpos($refresh, "ws_flow_run_announce_end((int) \$run['id'], \$state);");
+	$ended = ws_flow_run_events_test_source('ws_flow_run_end');
+	$end = strpos($ended, "SET status = '\" . e(\$state) . \"', finished_at");
+	$counted = strpos($ended, 'mysqli_affected_rows(db::$con) === 1', (int) $end);
+	$told = strpos($ended, 'ws_flow_run_tell_owner($run, $state);');
+	$announced = strpos($ended, "ws_flow_run_announce_end((int) \$run['id'], \$state);");
 
 	pg_assert_true(($end !== false) && ($counted > $end) && ($told > $counted) && ($announced > $told), 'after the end UPDATE took the row');
-	pg_assert_same(1, substr_count($refresh, 'ws_flow_run_announce_end('), 'one place');
-	pg_assert_contains("AND status IN ('running', 'waiting')\");\n\n    if ((int) mysqli_affected_rows(db::\$con) === 1) {\n        ws_flow_run_tell_owner(\$run, \$state);\n        ws_flow_run_announce_end(", $refresh, 'only inside the counted branch');
+	pg_assert_same(1, substr_count($ended, 'ws_flow_run_announce_end('), 'one place');
+	pg_assert_contains("AND status IN ('running', 'waiting')\");\n\n    if ((int) mysqli_affected_rows(db::\$con) === 1) {\n        ws_flow_run_tell_owner(\$run, \$state);\n        ws_flow_run_announce_end(", $ended, 'only inside the counted branch');
 
+	$refresh = ws_flow_run_events_test_source('ws_flow_run_refresh');
 	// The open branch returns before the end.
 	$open = strpos($refresh, 'if (ws_flow_run_open($state)) {');
-	pg_assert_true(($open !== false) && ($open < $end), 'a run still open returns first');
+	$end = strpos($refresh, 'ws_flow_run_end($run, $state, $now);');
+	pg_assert_true(($open !== false) && ($end !== false) && ($open < $end), 'a run still open returns first');
 
 	$heal = ws_flow_run_events_test_source('ws_flow_runs_heal');
 	pg_assert_contains("AND status = 'running'\");\n\n                if ((int) mysqli_affected_rows(db::\$con) === 1) {\n                    ws_flow_run_announce_end((int) \$run['id'], 'failed');", $heal, 'a run without its start box fails once');

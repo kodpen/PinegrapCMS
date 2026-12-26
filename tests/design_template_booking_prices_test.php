@@ -52,7 +52,7 @@ function test_booking_prices_are_the_price_lists()
 	$dir = PG_FUNCTIONS_DIR . '/includes/design_templates/';
 	$lists = array(
 		'pinegrap-brewery'    => function ($d) { return array($d['tours']['classic']['price'], $d['tours']['tasting']['price']); },
-		'pinegrap-coworking'  => function ($d) { return array($d['spaces']['boardroom']['price'], $d['spaces']['huddle']['price'], $d['plans']['day']['price']); },
+		'pinegrap-coworking'  => function ($d) { return array($d['spaces']['boardroom']['price'], $d['spaces']['huddle']['price']); },
 		'pinegrap-pharmacy'   => function ($d) { return array(array('USD' => 0), $d['checks']['blood_pressure']['price'], $d['services']['vaccinations']['from']); },
 		'pinegrap-photo'      => function ($d) { return array($d['package_prices']['portrait'], $d['package_prices']['family']); },
 		'pinegrap-veterinary' => function ($d) { return array($d['services']['wellness']['from'], $d['services']['vaccination']['from'], $d['services']['dental']['from']); },

@@ -306,6 +306,8 @@ function pg_proto_map_region_links($regions)
  */
 function pg_proto_map($request, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $asked = pg_proto_map_request($request);
     $env = pg_link_resolve_env();
     $full = pg_designer_is_full($user);

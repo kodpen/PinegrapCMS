@@ -4,19 +4,20 @@ description: TH9-TH11 of plans/canvas-3d-drawings.md: a drawing changed by hand,
 ---
 
 ## What does TH9 build?
-- The part "3D drawing" (TH3) of a chosen drawing's panel, from top to bottom, parts of the editor's kit (`ui/image-editor-panel-use.md`):
+- Code in files of its own: `ui/image-editor-drawing-3d-hand.md`.
+- Under the part "3D drawing" (TH3) of a chosen drawing's panel, from top to bottom, parts of the editor's kit (`ui/image-editor-panel-use.md`):
   - "Thing": a select, when the drawing holds more than one; a press on a thing in the drawing (its `box`) chooses it too.
-  - "Colours": a row of dots, the thing's places with their present colour, the largest first, six at most; the chosen one is edited with the colour control (`X.swatches()`).
+  - "Colors": a row of dots, the thing's places with their present colour, the largest first, six at most; the chosen one is edited with the colour control (`X.swatches()`).
   - Slider rows "Turn" (z, -180 to 180), "Tilt" (x, -90 to 90), "Lean" (y, -45 to 45).
   - "Room for words", a switch on a thing with `bars` (`blank`): the bars go, and TH4's "Write on it" comes once the answer names the place.
-  - The fold "Scene": Ground (see-through or a colour), Light (five tiles: Day, Warm, Cool, Evening, Night), "From above" 0 to 78.
+  - The fold "Scene": Ground (see-through or a colour), "Lighting" (five tiles: Daylight, Warm, Cool, Evening, Night), "From above" 0 to 78.
   - The foot bar with Reset: the recipe as it was when the panel opened.
 - Each touch is one undo step and a small `change`; the draft is ordered 600 ms after the last touch, a draft of an older touch still waiting is stopped.
 - What a control cannot show (a ground of two colours, a light with numbers) reads "Set by the assistant"; the first touch replaces it.
 - Screen check: a cut-out and a scene of four things, each control, a refusal; 1440 and 390 px.
 
 ## What does TH10 try?
-- The whole way as a site has it: Pinegrap AI with TH5's tools through the live address. The model itself passed before (`-assistant.md`), so no ways are compared.
+- The whole way as a site has it: Pinegrap AI with TH5a's tools through the live address. The model itself passed before (`-assistant.md`), so no ways are compared.
 - `tools/drawing_3d_trial.php`, run on a site whose licence and network reach the address: the twelve requests below, one run each, at most 36 drafts and 12 full sizes; the day's numbers have to hold them.
 - Written out: a page with the pictures side by side and a table: drawn, refused and why, model calls, drafts, tokens, seconds. It has passed when ten of twelve are drawn within the eight calls and the others end with a sentence that says why.
 - What a tool of the site did wrong is mended in this step; a missing thing or a weak sentence of the guide goes to the architect; the table goes into `-assistant.md`, the pictures to the owner.

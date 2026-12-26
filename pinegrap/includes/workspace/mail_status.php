@@ -203,6 +203,9 @@ function ws_mail_conversation_set($viewer, $conversation_id, $changes)
         return array('ok' => false, 'error' => 'holder_moved');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    pg_support_request_address_follow((int) $conversation['id']);
+
     $card = ws_message((int) $conversation['message_id']);
 
     // The card is drawn again for everybody reading the channel.
@@ -510,6 +513,25 @@ function ws_mail_status_js_strings()
 }
 
 /**
+ * The conversation each of these messages is a mail of. A mail's message
+ * names its item (ws_mail_message_write()), so both are found by their own
+ * numbers; ws_mail_items has no index on message_id.
+ *
+ * @param int[] $message_ids
+ * @return array message id => id, subject, customer_name, customer_email, customer_phone
+ */
+function ws_mail_message_conversations($message_ids)
+{
+    $message_ids = ws_rows_ahead_ids($message_ids);
+
+    return $message_ids ? array_column((array) db_items("SELECT m.id AS message_id, c.id, c.subject, c.customer_name, c.customer_email" . (ws_mail_phone_ready() ? ', c.customer_phone' : '') . "
+        FROM ws_messages m
+        INNER JOIN ws_mail_items i ON i.id = m.sender_id AND i.message_id = m.id
+        INNER JOIN ws_mail_conversations c ON c.id = i.conversation_id
+        WHERE m.id IN (" . implode(',', $message_ids) . ") AND m.sender_kind = 'mail'"), null, 'message_id') : array();
+}
+
+/**
  * An inbox line about a conversation: given to the person (mail_assigned),
  * its customer wrote again on one they hold (mail_customer), or wrote in one
  * nobody holds (mail_unheld). The line's message is the card or the new mail;
@@ -527,11 +549,9 @@ function ws_mail_status_js_strings()
  */
 function ws_mail_inbox_describe($row, $actor, $channel_name, $base, $channel = null)
 {
-    $conversation = ((int) $row['message_id'] > 0) ? db_item("SELECT c.id, c.subject, c.customer_name, c.customer_email" . (ws_mail_phone_ready() ? ', c.customer_phone' : '') . "
-        FROM ws_mail_items i
-        INNER JOIN ws_mail_conversations c ON c.id = i.conversation_id
-        WHERE i.message_id = '" . (int) $row['message_id'] . "'
-        LIMIT 1") : null;
+    $message_id = (int) $row['message_id'];
+    $conversation = ($message_id > 0) ? ws_row_ahead('mail_conversation', $message_id) : null;
+    $conversation = ($conversation === false) ? (ws_mail_message_conversations(array($message_id))[$message_id] ?? null) : $conversation;
     $customer = is_array($conversation) ? ((trim((string) $conversation['customer_name']) !== '') ? (string) $conversation['customer_name'] : (string) $conversation['customer_email']) : '';
     $phone = is_array($conversation) ? (string) ($conversation['customer_phone'] ?? '') : '';
     $customer = ($customer !== '') ? $customer : (($phone !== '') ? '+' . $phone : lang('The customer'));
@@ -900,7 +920,7 @@ function ws_mail_auto_reply($box, $item_id)
     // folder has no writer either.
     $recent = (int) db_value("SELECT COUNT(*) FROM ws_mail_items
         WHERE box_id = '" . (int) $box['id'] . "' AND " . ws_mail_auto_reply_sql() . "
-            AND to_list = '" . e((string) $conversation['customer_email']) . "' AND created_at > '" . (time() - WS_MAIL_AUTO_REPLY_EVERY) . "'");
+            AND " . pg_email_address_sql('to_list', (string) $conversation['customer_email']) . " AND created_at > '" . (time() - WS_MAIL_AUTO_REPLY_EVERY) . "'");
 
     if (!ws_mail_auto_reply_due($box, (string) $item['auth'], $recent)) {
         return false;

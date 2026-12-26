@@ -1,7 +1,7 @@
 ---
 name: order-campaign-mails-language
-description: The language of the automatic campaign e-mails about one order (shipped, delivered, completed, review request, abandoned cart), caller by caller
-module: mail
+description: The language of the automatic campaign e-mails about one order (shipped, delivered, review request, abandoned cart) or a subscription, caller by caller; how they write dates and amounts
+module: mail, subscription_renewal
 ---
 
 ## Which language does an automatic campaign e-mail about an order speak?
@@ -13,14 +13,22 @@ module: mail
 
 ## How does a caller word its fields?
 - Pass `fields` (and `data`) as a closure that returns the array: it runs inside the order's language. An array still works, but its words are in the language of the caller.
-- A caller that wraps the whole call in `pg_order_mail_lang()` as well does no harm: the inner hold ends in the outer one.
-- The language is let go when a builder throws. The function only queues the mail; no `email()` runs inside it.
+- The language is let go when a builder throws; no `email()` runs inside it.
 
 ## Which callers name an order?
-- `update_order.php` (shipped), `pg_shipment_delivered()`, `pg_review_request_start()`: were in the request's language; now closures. The review request's product names and links follow too.
+- `update_order.php` (shipped), `pg_shipment_delivered()`, `pg_review_request_start()`: closures. The review request's product names and links follow too.
 - `job.php` (order abandoned): was in the job's; its one field is the order number.
 - `order_completion.php` (completed, product ordered, calendar event reserved, custom form submitted): right on the customer's own page, wrong when a payment service's message completed the order; now right.
-- `subscription_renewal.php`: the page and footer follow an order it names; its fields are still an array (#19726).
+- `subscription_renewal.php` (`pg_subscription_mail_send()`): fields and data are closures; the order is named by the rule below.
+
+## Which language does a subscription e-mail speak?
+- `pg_subscription_mail_order_id()`: the renewal order of a `renewed` event; for an event with no order (failed, card address, cancelled, price notice) the subscription's last renewal order, else its first. One that keeps no served language gives way to the first.
+- Who caused it does not count: the job, a renewal by hand, the customer's own cancel, a cancel by staff or the API. A pause sends no mail, only the webhook.
+- The product's name, the reason of a price change and the card update link (`pg_lang`) follow; the currency stays the subscription's.
+
+## How are a date and an amount written in these e-mails?
+- `prepare_form_data_for_output()` writes a `date` / `date and time` field in the form of the language held (`pg_tr_locale('date')`), and names the months and days of a `%%format%%` in it; with no language held (a form, a panel screen) nothing changes.
+- An amount: `pg_money_figure()`, the held language's marks and the currency's own decimals (JPY none), the new price of a price notice included.
 
 ## Which callers name no order and keep the request's language?
 - `custom_form.php` and the contact group's form mail in `mail.php`: the visitor's own page.
@@ -35,6 +43,6 @@ module: mail
 - `pg_tr_email()` turns `href="^^tracking_url^^"` into a path (#19949); `pg_auto_campaign_page_translated()` masks them.
 
 ## Tests
-- `tests/order_campaign_mails_language_test.php`.
+- `tests/order_campaign_mails_language_test.php`, `tests/subscription_mails_language_test.php`.
 
 Related: docs/memory/commerce/order-mails-language.md, docs/memory/core/reader-language.md, docs/memory/core/campaign-waiting-present-text.md

@@ -32,6 +32,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 /**
  * The words for the stored invoice statuses, shared by every screen that
  * shows one.
@@ -324,8 +326,7 @@ function erp_invoice_refresh_paid($invoice_id)
         return false;
     }
 
-    $paid = (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM erp_settlements
-        WHERE invoice_id = '" . $invoice_id . "'");
+    $paid = (int) db_value("SELECT " . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "'"));
 
     $status = (string) $invoice['status'];
 
@@ -337,8 +338,8 @@ function erp_invoice_refresh_paid($invoice_id)
 
     $closing_date = '';
     if (($status === 'paid') && erp_invoice_date_empty($invoice['payment_date'] ?? '')) {
-        $closing_date = (string) db_value("SELECT COALESCE(MAX(doc_date), '') FROM erp_settlements
-            WHERE invoice_id = '" . $invoice_id . "'");
+        $closing_date = (string) db_value("SELECT COALESCE(MAX(s.last_date), '') FROM "
+            . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s");
 
         // No receipt closes an invoice of 0: its own date is the day.
         if ((int) $invoice['grand_total'] === 0) {
@@ -383,9 +384,11 @@ function erp_invoice_refresh_paid($invoice_id)
             pg_order_mark_paid($order_id, 0);
         }
 
-        // A counter sale has no payment method and its paid_at stays 0: the
-        // receipt that closes its own invoice is the payment it waited for.
+        // A counter sale has no payment method; one left owed keeps paid_at 0,
+        // and the receipt that closes its own invoice is the payment it
+        // waited for.
         if (((string) $invoice['status'] !== 'paid') && is_array($order_row) && pg_order_is_counter_sale($order_row)) {
+            pg_order_paid_access_open($order_id);
             pg_order_paid_mail($order_id);
         }
     }
@@ -412,20 +415,20 @@ function erp_invoice_refresh_paid($invoice_id)
  * applies, so a confirmation can name them before anything is written.
  *
  * @param int $account_txn_id
- * @return array settlement id => array('id' => order id, 'order_number' => string)
+ * @return array settlement id => array('id' => order id, 'order_number' => string,
+ *               and 'counter_sale' => true for one)
  */
 function erp_txn_orders_to_wait($account_txn_id)
 {
     $orders = array();
 
     foreach ((array) db_items("SELECT s.id, s.amount, i.id AS invoice_id, i.status, i.grand_total, i.paid_total,
-            o.id AS order_id, o.order_number
-        FROM erp_settlements s
+            o.id AS order_id, o.order_number, o.type AS order_type
+        FROM " . pg_erp_settlements_sql("e.account_txn_id = '" . (int) $account_txn_id . "'") . " s
         INNER JOIN erp_invoices i ON s.invoice_id = i.id
         INNER JOIN orders o ON i.order_id = o.id
-        WHERE s.account_txn_id = '" . (int) $account_txn_id . "'
-          AND i.status = 'paid'
-          AND ((o.payment_method = 'Offline Payment') OR (" . pg_order_card_by_hand_sql('o') . " AND (o.paid_at > o.order_date)))
+        WHERE i.status = 'paid'
+          AND ((o.payment_method = 'Offline Payment') OR (" . pg_order_card_by_hand_sql('o') . " AND (o.paid_at > o.order_date)) OR (o.type = 'local'))
           AND o.paid_at > 0
           AND o.status IN ('complete', 'exported')
         ORDER BY s.id ASC") as $row) {
@@ -433,7 +436,8 @@ function erp_txn_orders_to_wait($account_txn_id)
         $status = erp_invoice_paid_status((int) $row['paid_total'] - (int) $row['amount'], $due);
 
         if (erp_invoice_stops_being_paid((string) $row['status'], $status, $due)) {
-            $orders[(int) $row['id']] = array('id' => (int) $row['order_id'], 'order_number' => (string) $row['order_number']);
+            $orders[(int) $row['id']] = array('id' => (int) $row['order_id'], 'order_number' => (string) $row['order_number'])
+                + (((string) $row['order_type'] === 'local') ? array('counter_sale' => true) : array());
         }
     }
 
@@ -491,9 +495,63 @@ function erp_orders_waiting_text(array $orders, $done, $can_open = null)
             : lang(array('string' => 'Orders {var:1} wait for their payment again.', 'vars' => $vars));
     }
 
-    return (count($numbers) === 1)
+    // No reminder went out for a sale paid at the till.
+    $reminded = array_filter(array_column($orders, 'counter_sale')) ? ' ' . lang('Its buyer can be sent overdue reminders again.') : '';
+
+    return ((count($numbers) === 1)
         ? lang(array('string' => 'Order {var:1} is marked paid and will wait for its payment again.', 'vars' => $vars))
-        : lang(array('string' => 'Orders {var:1} are marked paid and will wait for their payment again.', 'vars' => $vars));
+        : lang(array('string' => 'Orders {var:1} are marked paid and will wait for their payment again.', 'vars' => $vars))) . $reminded;
+}
+
+/**
+ * "The money was not taken": a counter sale whose cashier pressed "Paid now"
+ * by mistake is owed again. It has no receipt to cancel, so orders.paid_at
+ * goes back to 0 here, only while the invoice is open and no money stands on
+ * it. The invoice is locked first, so a receipt being recorded at the same
+ * moment either stands already or finds the sale owed.
+ *
+ * @param int $invoice_id
+ * @return bool whether this call put it back; a second one changes nothing
+ */
+function erp_counter_payment_not_taken($invoice_id)
+{
+    $invoice_id = (int) $invoice_id;
+    $sale = db_item("SELECT o.id, o.order_number FROM erp_invoices i INNER JOIN orders o ON o.erp_invoice_id = i.id
+        WHERE i.id = '" . $invoice_id . "' AND o.type = 'local' LIMIT 1");
+
+    if (!is_array($sale) || !erp_tx_begin()) {
+        return false;
+    }
+
+    $order_id = (int) $sale['id'];
+    $before = pg_audit_fetch('orders', $order_id);
+    $done = erp_lock_rows('erp_invoices', array($invoice_id))
+        && (erp_query("UPDATE orders SET paid_at = 0, " . pg_order_touch_sql() . "
+            WHERE id = '" . $order_id . "' AND type = 'local' AND paid_at > 0
+                AND EXISTS (SELECT 1 FROM erp_invoices i WHERE i.id = '" . $invoice_id . "' AND i.status = 'issued')
+                AND " . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "'") . " = 0") !== false)
+        && (mysqli_affected_rows(db::$con) === 1)
+        // The payment date the sale gave its invoice goes with it.
+        && erp_invoice_refresh_paid($invoice_id);
+
+    if ($done) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+        pg_order_payment_taken_back_keep($order_id);
+    }
+
+    if (!$done || !erp_tx_commit()) {
+        erp_tx_rollback();
+
+        return false;
+    }
+
+    log_activity(pg_log_lang(array(
+        'string' => 'Order (#{var:1}) waits for its payment: the money was not taken at the counter.',
+        'vars' => array((string) $sale['order_number']),
+    )), $_SESSION['sessionusername'] ?? '');
+    pg_audit_record('update', 'orders', $order_id, $before);
+
+    return true;
 }
 
 /**
@@ -504,8 +562,8 @@ function erp_orders_waiting_text(array $orders, $done, $can_open = null)
  * than no allocation at all.
  *
  * Re-allocating the same movement to the same invoice replaces the earlier
- * figure rather than adding to it (unique key on the pair), so a corrected entry
- * does not quietly pay the invoice twice.
+ * figure rather than adding to it, so a corrected entry does not quietly pay
+ * the invoice twice. How it is written: erp_settlement_write().
  *
  * @param array $data  invoice_id, account_txn_id, account_id, amount (kurus),
  *                     amount_base, doc_date, created_by
@@ -521,27 +579,75 @@ function erp_settle($data)
         return false;
     }
 
-    $amount_base = (int) ($data['amount_base'] ?? $amount);
+    return erp_settlement_write($data, $amount, (int) ($data['amount_base'] ?? $amount));
+}
 
-    $ok = erp_query("INSERT INTO erp_settlements SET
-            invoice_id = '" . $invoice_id . "',
-            account_txn_id = '" . $txn_id . "',
-            account_id = '" . (int) ($data['account_id'] ?? 0) . "',
-            doc_date = '" . escape($data['doc_date'] ?? date('Y-m-d')) . "',
-            amount = '" . $amount . "',
-            amount_base = '" . $amount_base . "',
-            created_by = '" . (int) ($data['created_by'] ?? 0) . "',
-            created_at = '" . time() . "'
-        ON DUPLICATE KEY UPDATE
-            amount = '" . $amount . "',
-            amount_base = '" . $amount_base . "',
-            doc_date = '" . escape($data['doc_date'] ?? date('Y-m-d')) . "'");
+/**
+ * Bring what one movement has on one invoice to a figure: the only writer of
+ * erp_settlements, and the one place that asks the period lock for it. Both
+ * figures are what is to stand afterwards, 0 and 0 for nothing.
+ *
+ * A row whose day is closed is never rewritten. The difference to what stands
+ * goes on a row of the first open day (changed_on, its doc_date the same day),
+ * so every figure up to the lock date stays what was filed. There is one such
+ * row a day; while its day is open it takes further changes, and it goes when
+ * they come to nothing. An allocation whose own day is open is corrected in
+ * place, and goes when nothing is left of it.
+ *
+ * A new one is dated the receipt's day, or the first open day when that one is
+ * closed: the receipt was filed as money no invoice had taken.
+ *
+ * Runs inside the caller's transaction, under the invoice's lock, and works
+ * the invoice out again (erp_invoice_refresh_paid()).
+ *
+ * @param array $data        invoice_id, account_txn_id, account_id, doc_date, created_by
+ * @param int   $amount      the invoice's currency
+ * @param int   $amount_base
+ * @return bool
+ */
+function erp_settlement_write($data, $amount, $amount_base)
+{
+    $invoice_id = (int) $data['invoice_id'];
+    $txn_id = (int) $data['account_txn_id'];
 
-    if ($ok === false) {
-        return false;
+    $rows = (array) db_items("SELECT * FROM erp_settlements
+        WHERE invoice_id = '" . $invoice_id . "' AND account_txn_id = '" . $txn_id . "'
+        ORDER BY doc_date ASC, id ASC");
+    $last = end($rows);
+    $change = (int) $amount - (int) array_sum(array_column($rows, 'amount'));
+    $change_base = (int) $amount_base - (int) array_sum(array_column($rows, 'amount_base'));
+    $closed = is_array($last) && erp_locked((string) $last['doc_date']);
+
+    if (($change === 0) && ($change_base === 0)) {
+        return erp_invoice_refresh_paid($invoice_id);
     }
 
-    return erp_invoice_refresh_paid($invoice_id);
+    if (is_array($last) && !$closed) {
+        $left = (int) $last['amount'] + $change;
+        $left_base = (int) $last['amount_base'] + $change_base;
+        $written = erp_query((($left === 0) && ($left_base === 0))
+            ? "DELETE FROM erp_settlements WHERE id = '" . (int) $last['id'] . "'"
+            : "UPDATE erp_settlements SET amount = '" . $left . "', amount_base = '" . $left_base . "' WHERE id = '" . (int) $last['id'] . "'");
+    } elseif ($closed && !pg_schema_has('erp_settlements', 'changed_on')) {
+        // Before the software update has run there is nowhere to keep it.
+        erp_lock_refused(erp_lock_refusal((string) $last['doc_date']));
+
+        return false;
+    } else {
+        $day = erp_fx_open_day((string) ($closed ? $last['doc_date'] : ($data['doc_date'] ?? date('Y-m-d'))));
+        $written = erp_query("INSERT INTO erp_settlements SET
+            invoice_id = '" . $invoice_id . "',
+            account_txn_id = '" . $txn_id . "',
+            account_id = '" . (int) ($closed ? $last['account_id'] : ($data['account_id'] ?? 0)) . "',
+            doc_date = '" . escape($day) . "',
+            " . ($closed ? "changed_on = '" . escape($day) . "'," : '') . "
+            amount = '" . $change . "',
+            amount_base = '" . $change_base . "',
+            created_by = '" . (int) ($data['created_by'] ?? 0) . "',
+            created_at = '" . time() . "'");
+    }
+
+    return ($written !== false) && erp_invoice_refresh_paid($invoice_id);
 }
 
 /**
@@ -588,7 +694,7 @@ function erp_settle_gift_card($data)
         return false;
     }
 
-    $amount_base = $foreign ? erp_to_base($amount, $exchange_rate) : $amount;
+    $amount_base = $foreign ? erp_home_allocation_read($invoice_id, $amount, $exchange_rate)['base'] : $amount;
 
     $txn_id = erp_account_post(array(
         'account_id' => $account_id,
@@ -645,7 +751,7 @@ function erp_credit_take($wanted, $left, $left_base, $rate)
         return array('amount' => $amount, 'base' => max(0, (int) $left_base));
     }
 
-    return array('amount' => $amount, 'base' => max(0, min((int) $left_base, (int) erp_to_base($amount, (float) $rate))));
+    return array('amount' => $amount, 'base' => max(0, min((int) $left_base, erp_home_value($amount, (float) $rate, array((int) $left_base)))));
 }
 
 /**
@@ -787,7 +893,8 @@ function erp_store_credit_refunded($order_id)
  * @param array $invoice   id, currency, exchange_rate
  * @param int   $order_id
  * @return array receipts, refunds: rows with doc_date, amount, amount_base,
- *               currency (erp_order_flow_money_currency()), exchange_rate
+ *               currency (erp_order_flow_money_currency()), exchange_rate; a
+ *               receipt's payment_method too, '' or null for no till row
  */
 function erp_order_money_rows($invoice, $order_id)
 {
@@ -797,33 +904,28 @@ function erp_order_money_rows($invoice, $order_id)
 
     $receipts = (array) db_items("SELECT s.doc_date, s.amount, s.amount_base,
             COALESCE(t.currency, '" . escape((string) $invoice['currency']) . "') AS currency,
-            COALESCE(t.exchange_rate, '" . escape((string) $invoice['exchange_rate']) . "') AS exchange_rate
-        FROM erp_settlements s
+            COALESCE(t.exchange_rate, '" . escape((string) $invoice['exchange_rate']) . "') AS exchange_rate,
+            (SELECT m.payment_method FROM erp_cash_transactions m WHERE m.id = t.doc_id AND t.doc_type = 'collection') AS payment_method
+        FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s
         LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-        WHERE s.invoice_id = '" . $invoice_id . "' AND (t.id IS NULL OR t.doc_type <> 'gift_card')");
+        WHERE (t.id IS NULL OR t.doc_type <> 'gift_card')");
 
     $refunds = array();
 
     if (erp_overdue_column_exists('erp_cash_transactions', 'order_id')) {
         // Less what of them has gone to other invoices: money a return left
         // here and somebody put on a later invoice is not owed back again.
-        $receipts = array_merge($receipts, (array) db_items("SELECT c.doc_date, c.currency, c.exchange_rate,
-                c.amount - COALESCE(a.amount, 0) AS amount, c.amount_base - COALESCE(a.amount_base, 0) AS amount_base
+        $receipts = array_merge($receipts, erp_cash_rounding_exact_rows((array) db_items("SELECT c.id, c.doc_date, c.currency, c.exchange_rate, c.payment_method,
+                c.amount - " . pg_erp_settled_sql(pg_erp_settled_receipt_sql('c.id')) . " AS amount,
+                c.amount_base - " . pg_erp_settled_sql(pg_erp_settled_receipt_sql('c.id'), '', 'amount_base') . " AS amount_base
             FROM erp_cash_transactions c
-            LEFT JOIN (SELECT t.doc_id, SUM(s.amount) AS amount, SUM(s.amount_base) AS amount_base
-                FROM erp_cash_transactions o
-                INNER JOIN erp_account_transactions t ON t.doc_type = 'collection' AND t.doc_id = o.id
-                INNER JOIN erp_settlements s ON s.account_txn_id = t.id
-                WHERE o.order_id = '" . $order_id . "'
-                GROUP BY t.doc_id) a ON a.doc_id = c.id
             WHERE c.order_id = '" . $order_id . "' AND c.direction = 'in' AND c.doc_type = 'collection' AND " . $not_reversed . "
-              AND NOT EXISTS (SELECT 1 FROM erp_settlements s
-                  INNER JOIN erp_account_transactions t ON s.account_txn_id = t.id
-                  WHERE s.invoice_id = '" . $invoice_id . "' AND t.doc_type = 'collection' AND t.doc_id = c.id)"));
+              AND " . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "' AND " . pg_erp_settled_receipt_sql('c.id')) . " = 0")));
 
         $refunds = (array) db_items("SELECT c.id, c.doc_date, c.amount, c.amount_base, c.currency, c.exchange_rate FROM erp_cash_transactions c
             WHERE c.order_id = '" . $order_id . "' AND c.direction = 'out' AND c.doc_type = 'payment' AND " . $not_reversed . "
             ORDER BY c.doc_date ASC, c.id ASC");
+        $refunds = erp_cash_rounding_exact_rows($refunds);
     }
 
     foreach ($receipts as $key => $receipt) {
@@ -851,7 +953,7 @@ function erp_store_credit_order_money($invoice)
 
     return erp_store_credit_money_count($rows['receipts'], $rows['refunds'], $currency, $rate, (int) ($invoice['grand_total'] ?? 0), function ($code, $date) use ($currency, $rate) {
         return erp_fx_day_rate($code, $date, $currency, $rate);
-    });
+    }, erp_home_step(array((int) ($invoice['grand_total_base'] ?? db_value("SELECT grand_total_base FROM erp_invoices WHERE id = '" . (int) $invoice['id'] . "' LIMIT 1")))));
 }
 
 /**
@@ -872,13 +974,17 @@ function erp_store_credit_order_money($invoice)
  * @param float    $rate      the invoice's
  * @param int      $total     the invoice's
  * @param callable $rate_of   (code, date) => home units per unit
+ * @param int      $step      erp_home_step() of the invoice's home total
  * @return array in, out (the payments back), limit (of in, the invoice's
  *               share), base (the home value of limit less out at the
  *               invoice's rate), gap (home currency, above 0: more came in)
  */
-function erp_store_credit_money_count(array $receipts, array $refunds, $currency, $rate, $total, $rate_of)
+function erp_store_credit_money_count(array $receipts, array $refunds, $currency, $rate, $total, $rate_of, $step = 1)
 {
     $rate = ((float) $rate > 0) ? (float) $rate : 1.0;
+    $home = function ($units) use ($rate, $step) {
+        return ($step > 1) ? erp_to_step($units, $rate, $step) : (int) round($units * $rate);
+    };
     $elsewhere = function ($row) use ($currency) {
         return (string) $row['currency'] !== $currency;
     };
@@ -894,14 +1000,14 @@ function erp_store_credit_money_count(array $receipts, array $refunds, $currency
 
     $limit = ($total > 0) ? min($came, (int) $total) : $came;
     $other_base = array_sum(array_map('intval', array_column($others, 'amount_base')));
-    $base = (($total > 0) && ($came >= $total)) ? (int) erp_to_base((int) $total, $rate) : (int) round($in['exact'] * $rate);
-    $out_base = (int) round($out['exact'] * $rate);
+    $base = (($total > 0) && ($came >= $total)) ? erp_to_step((int) $total, $rate, $step) : $home($in['exact']);
+    $out_base = $home($out['exact']);
     $gap = 0;
 
     if (!empty($others) || !empty(array_filter($refunds, $elsewhere))) {
-        $own_base = (int) erp_to_base($in['amount'] - $other['amount'], $rate);
+        $own_base = erp_to_step($in['amount'] - $other['amount'], $rate, $step);
         $over = min($other['amount'], $came - $limit);
-        $share = ($over > 0) ? (int) round($other_base * ($other['amount'] - $over) / $other['amount']) : $other_base;
+        $share = ($over > 0) ? (int) pg_round_to_step(round($other_base * ($other['amount'] - $over) / $other['amount']), $step) : $other_base;
         $gap = (empty($others) ? 0 : $share - ($base - $own_base))
             - (array_sum(array_map('intval', array_column($refunds, 'amount_base'))) - $out_base);
     }
@@ -928,7 +1034,7 @@ function erp_store_credit_entry($given, $posted, $money, $rate)
     $amount = erp_store_credit_payment_due($given, $posted['amount'], $money['in'], $money['out']);
     $left = (int) $money['limit'] - (int) $money['out'] - (int) $posted['amount'];
     $take = ($amount > $left)
-        ? array('amount' => $amount, 'base' => (int) erp_to_base($amount, (float) $rate))
+        ? array('amount' => $amount, 'base' => erp_home_value($amount, (float) $rate, array((int) $money['base'])))
         : erp_credit_take($amount, $left, (int) $money['base'] - ((int) $posted['base'] - (int) $posted['difference']), (float) $rate);
 
     return $take + array('difference' => ((($amount > 0) || !empty($posted['withdrawn'])) && ($amount >= $left)) ? (int) $money['gap'] - (int) $posted['difference'] : 0);
@@ -1079,13 +1185,19 @@ function erp_store_credit_order_due($wanted, $money, $rate)
 {
     $left = (int) $money['in'] - (int) $money['out'] - (int) $money['posted'];
     $amount = max(0, min((int) $wanted, $left));
-    $base = (int) erp_to_base($amount, (float) $rate);
+    $left_base = (int) $money['in_base'] - (int) $money['out_base'] - (int) $money['posted_base'];
+    $base = erp_home_value($amount, (float) $rate, array($left_base));
     $closed = ($left === $amount) && (($amount > 0) || ((int) $money['posted'] > 0));
+
+    // Yen given back in pieces can be one off the whole: rounding, no rate.
+    if ($closed && ($amount > 0) && (erp_home_unit() > 1) && (abs($left_base - $base) <= erp_home_unit())) {
+        $base = $left_base;
+    }
 
     return array(
         'amount' => $amount,
         'base' => $base,
-        'difference' => $closed ? (int) $money['in_base'] - (int) $money['out_base'] - (int) $money['posted_base'] - $base : 0,
+        'difference' => $closed ? $left_base - $base : 0,
     );
 }
 
@@ -1109,14 +1221,9 @@ function erp_store_credit_receipts($order_id, $currency, $rate)
     }
 
     foreach ((array) db_items("SELECT c.account_id, c.direction, c.currency, c.doc_date,
-            c.amount - COALESCE(s.amount, 0) AS amount, c.amount_base - COALESCE(s.amount_base, 0) AS amount_base
+            c.amount - IF(c.doc_type = 'collection', " . pg_erp_settled_sql(pg_erp_settled_receipt_sql('c.id')) . ", 0) AS amount,
+            c.amount_base - IF(c.doc_type = 'collection', " . pg_erp_settled_sql(pg_erp_settled_receipt_sql('c.id'), '', 'amount_base') . ", 0) AS amount_base
         FROM erp_cash_transactions c
-        LEFT JOIN (SELECT t.doc_id, SUM(a.amount) AS amount, SUM(a.amount_base) AS amount_base
-            FROM erp_cash_transactions o
-            INNER JOIN erp_account_transactions t ON t.doc_type = 'collection' AND t.doc_id = o.id
-            INNER JOIN erp_settlements a ON a.account_txn_id = t.id
-            WHERE o.order_id = '" . (int) $order_id . "'
-            GROUP BY t.doc_id) s ON s.doc_id = c.id AND c.doc_type = 'collection'
         WHERE c.order_id = '" . (int) $order_id . "' AND c.account_id > 0
           AND ((c.direction = 'in' AND c.doc_type = 'collection') OR (c.direction = 'out' AND c.doc_type = 'payment'))
           AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)
@@ -1367,8 +1474,7 @@ function erp_unsettle_gift_card($invoice_id, $created_by = 0)
             return false;
         }
 
-        if (erp_query("DELETE FROM erp_settlements
-            WHERE invoice_id = '" . $invoice_id . "' AND account_txn_id = '" . (int) $credit['id'] . "'") === false) {
+        if (!erp_settlement_write(array('invoice_id' => $invoice_id, 'account_txn_id' => (int) $credit['id'], 'created_by' => (int) $created_by), 0, 0)) {
             return false;
         }
     }
@@ -1388,33 +1494,23 @@ function erp_unsettle_gift_card($invoice_id, $created_by = 0)
 function erp_invoice_receipt_count($invoice_id)
 {
     return (int) db_value("SELECT COUNT(*)
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_sql("e.invoice_id = '" . (int) $invoice_id . "'") . " s
         LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-        WHERE s.invoice_id = '" . (int) $invoice_id . "'
-          AND (t.id IS NULL OR t.doc_type <> 'gift_card')");
+        WHERE (t.id IS NULL OR t.doc_type <> 'gift_card')");
 }
 
 /**
  * Undo one allocation. The money stays where it is; only the pairing goes.
  *
  * @param int $settlement_id
+ * @param int $created_by
  * @return bool
  */
-function erp_unsettle($settlement_id)
+function erp_unsettle($settlement_id, $created_by = 0)
 {
-    $settlement_id = (int) $settlement_id;
+    $settlement = db_item("SELECT invoice_id, account_txn_id FROM erp_settlements WHERE id = '" . (int) $settlement_id . "' LIMIT 1");
 
-    $invoice_id = (int) db_value("SELECT invoice_id FROM erp_settlements WHERE id = '" . $settlement_id . "'");
-
-    if ($invoice_id <= 0) {
-        return false;
-    }
-
-    if (erp_query("DELETE FROM erp_settlements WHERE id = '" . $settlement_id . "'") === false) {
-        return false;
-    }
-
-    return erp_invoice_refresh_paid($invoice_id);
+    return is_array($settlement) && erp_settlement_write($settlement + array('created_by' => (int) $created_by), 0, 0);
 }
 
 /**
@@ -1465,7 +1561,8 @@ function erp_open_invoices($account_id, $limit = 200, $direction = 'sales')
 }
 
 /**
- * The allocations made against an invoice, with the movement behind each one.
+ * The allocations made against an invoice, with the movement behind each one,
+ * those taken back since they were filed too, whose amount is 0.
  *
  * @param int $invoice_id
  * @return array
@@ -1476,32 +1573,93 @@ function erp_invoice_settlements($invoice_id)
     // (a gift card credit, say) has a doc_id of its own that is not a till row.
     return (array) db_items("SELECT s.*, t.description, t.kind, t.doc_type AS source_type,
             t.doc_id AS cash_id, c.name AS cash_account_name
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_sql("e.invoice_id = '" . (int) $invoice_id . "'", true) . " s
         LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
         LEFT JOIN erp_cash_transactions ct ON t.doc_id = ct.id AND t.doc_type = ct.doc_type
         LEFT JOIN erp_cash_accounts c ON ct.cash_account_id = c.id
-        WHERE s.invoice_id = '" . (int) $invoice_id . "'
         ORDER BY s.doc_date ASC, s.id ASC");
 }
 
 /**
  * The allocations made from one movement, with the invoice behind each one.
  *
- * @param int $account_txn_id
+ * @param int  $account_txn_id
+ * @param bool $undone also those taken back since they were filed, whose amount is 0
  * @return array
  */
-function erp_txn_settlements($account_txn_id)
+function erp_txn_settlements($account_txn_id, $undone = false)
 {
     return (array) db_items("SELECT s.*, i.full_number, i.status AS invoice_status, i.currency AS invoice_currency,
             i.grand_total, i.paid_total, i.doc_type AS invoice_doc_type
-        FROM erp_settlements s
+        FROM " . pg_erp_settlements_sql("e.account_txn_id = '" . (int) $account_txn_id . "'", $undone) . " s
         LEFT JOIN erp_invoices i ON s.invoice_id = i.id
-        WHERE s.account_txn_id = '" . (int) $account_txn_id . "'
         ORDER BY s.doc_date ASC, s.id ASC");
 }
 
 /**
+ * What was taken back or added since each allocation was filed, the oldest
+ * day first: the rows that follow the allocation itself.
+ *
+ * @param string $where over e, as pg_erp_settlements_sql() takes it
+ * @return array id of the allocation => rows with doc_date and amount (above 0: added)
+ */
+function erp_settlement_changes($where)
+{
+    $changes = array();
+    $filed = array();
+
+    foreach ((array) db_items("SELECT s.* FROM " . pg_erp_settlement_days_sql($where) . " s ORDER BY s.id ASC") as $row) {
+        $pair = $row['invoice_id'] . '-' . $row['account_txn_id'];
+
+        if (isset($filed[$pair])) {
+            $changes[$filed[$pair]][] = $row;
+        } else {
+            $filed[$pair] = (int) $row['id'];
+        }
+    }
+
+    return $changes;
+}
+
+/**
+ * The changes of one allocation, a line each under it, as HTML.
+ *
+ * @param array    $changes rows of erp_settlement_changes()
+ * @param callable $money   minor units to the printed amount, as HTML
+ * @return string '' without one
+ */
+function erp_settlement_changes_html(array $changes, callable $money)
+{
+    $output = '';
+
+    foreach ($changes as $change) {
+        $output .= '<div class="small fg-secondary">' . lang(array(
+            'string' => ((int) $change['amount'] < 0) ? '{var:1}: {var:2} taken back' : '{var:1}: {var:2} added',
+            'vars' => array(h(prepare_form_data_for_output((string) $change['doc_date'], 'date', false)), $money(abs((int) $change['amount']))),
+        )) . '</div>';
+    }
+
+    return $output;
+}
+
+/**
+ * What the question before a removal says of an allocation of the closed
+ * period. Plain text.
+ *
+ * @param string $doc_date the allocation's day
+ * @return string '' when its day is open
+ */
+function erp_settlement_closed_note($doc_date)
+{
+    return !erp_locked($doc_date) ? '' : lang(array(
+        'string' => 'The books of its day are closed, so it stays there as it was filed and is taken back on {var:1}.',
+        'vars' => prepare_form_data_for_output(erp_fx_open_day($doc_date), 'date', false),
+    ));
+}
+
+/**
  * How much of a movement has not been tied to an invoice, in its own currency.
+ * Of a deposit it is what is still held (held_deposit.php).
  *
  * @param int $account_txn_id
  * @return int  Kurus, never negative
@@ -1510,29 +1668,17 @@ function erp_txn_unallocated($account_txn_id)
 {
     $account_txn_id = (int) $account_txn_id;
 
-    $amount = (int) db_value("SELECT amount FROM erp_account_transactions WHERE id = '" . $account_txn_id . "' LIMIT 1");
+    $txn = db_item("SELECT * FROM erp_account_transactions WHERE id = '" . $account_txn_id . "' LIMIT 1");
+    $amount = is_array($txn) ? (int) $txn['amount'] - erp_held_deposit_gone($txn) : 0;
     $allocated = (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM erp_settlements WHERE account_txn_id = '" . $account_txn_id . "'");
 
-    return max(0, $amount - $allocated);
-}
+    // What cash was rounded up by is in the till and on no account.
+    if ($amount > $allocated) {
+        $cash_id = (int) db_value("SELECT doc_id FROM erp_account_transactions WHERE id = '" . $account_txn_id . "' AND doc_type IN ('collection', 'payment') LIMIT 1");
+        $amount += ($cash_id > 0) ? min(0, pg_cash_rounding_of(array($cash_id))[$cash_id]['amount'] ?? 0) : 0;
+    }
 
-/**
- * Why the period lock keeps the money on an invoice where it is, or '' when
- * every allocation can be taken off. An allocation carries its receipt's
- * date, so the oldest one answers for all. The gift card's goes with the
- * invoice and is judged by the invoice's date.
- *
- * Asked before a step that takes several off, so none is taken when one of
- * them would be refused.
- *
- * @param int $invoice_id
- * @return string
- */
-function erp_invoice_settlements_lock_refusal($invoice_id)
-{
-    return erp_lock_refusal((string) db_value("SELECT MIN(s.doc_date) FROM erp_settlements s
-        LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-        WHERE s.invoice_id = '" . (int) $invoice_id . "' AND (t.id IS NULL OR t.doc_type <> 'gift_card')"));
+    return max(0, $amount - $allocated);
 }
 
 /**
@@ -1544,8 +1690,8 @@ function erp_invoice_settlements_lock_refusal($invoice_id)
  * invoice was foreign and no longer counts as paid, the exchange difference
  * that its closing posted is reversed too.
  *
- * One dated inside the locked books stays, as its receipt cannot be cancelled
- * there: the invoice would read open again on the days already filed.
+ * One dated inside the locked books stays as it was filed; it is taken back
+ * on the first open day (erp_settlement_write()).
  *
  * A screen names the record the allocation must hang on ($owner: the
  * invoice it shows, or the receipt's ledger row); an allocation of another
@@ -1566,11 +1712,11 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
         return array('success' => false, 'invoice_id' => 0, 'error' => $message);
     };
 
-    $settlement = db_item("SELECT s.*, t.doc_type AS source_type, i.currency, i.status
-        FROM erp_settlements s
+    $settlement = db_item("SELECT s.*, t.doc_type AS source_type, t.doc_id AS source_id, i.currency, i.status
+        FROM " . pg_erp_settlements_by_id_sql(array($settlement_id)) . " s
         LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
         LEFT JOIN erp_invoices i ON s.invoice_id = i.id
-        WHERE s.id = '" . $settlement_id . "' LIMIT 1");
+        LIMIT 1");
 
     if (!is_array($settlement)) {
         return $fail(lang('The allocation could not be found.'));
@@ -1595,18 +1741,21 @@ function erp_settlement_remove($settlement_id, $created_by = 0, $owner = array()
         return $fail(lang('That invoice has been cancelled.'));
     }
 
-    if (($refusal = erp_lock_refusal((string) $settlement['doc_date'])) !== '') {
-        return $fail($refusal);
-    }
-
     $invoice_id = (int) $settlement['invoice_id'];
 
     if (!erp_tx_begin()) {
         return $fail(erp_tx_error());
     }
 
-    // The invoice before its allocation, as every other step takes them.
-    if (!erp_lock_rows('erp_invoices', array($invoice_id)) || !erp_unsettle($settlement_id)) {
+    // The invoice before its allocation, as every other step takes them. The
+    // cash rounding that closed this invoice goes with its receipt, or alone:
+    // its entry is no money that could wait on the account.
+    $is_rounding = ((string) $settlement['source_type'] === 'cash_rounding');
+    $with_rounding = $is_rounding || in_array((string) $settlement['source_type'], array('collection', 'payment'), true);
+
+    if (!erp_lock_rows('erp_invoices', array($invoice_id))
+        || ($with_rounding && !erp_cash_rounding_take_back((int) $settlement['source_id'], $created_by, $invoice_id))
+        || (!$is_rounding && !erp_unsettle($settlement_id, $created_by))) {
         $error = erp_db_error();
         erp_tx_rollback();
         return $fail(($error !== '') ? $error : lang('The allocation could not be removed.'));
@@ -1682,8 +1831,7 @@ function erp_settlement_amount_refusal($invoice, $txn_id, $amount, $is_payment)
         return lang('That invoice is already closed.');
     }
 
-    $held = (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM erp_settlements
-        WHERE account_txn_id = '" . $txn_id . "' AND invoice_id = '" . $invoice_id . "'");
+    $held = (int) db_value("SELECT " . pg_erp_settled_sql("e.account_txn_id = '" . $txn_id . "' AND e.invoice_id = '" . $invoice_id . "'"));
 
     $open = erp_invoice_open_amount($invoice) + $held;
 
@@ -1711,7 +1859,11 @@ function erp_settlement_amount_refusal($invoice, $txn_id, $amount, $is_payment)
  * receipt has left unallocated. The base figure is taken at the receipt's own
  * rate, as it would have been on the day.
  *
- * @param array $data  invoice_id, account_txn_id, amount (kurus), created_by
+ * A deposit to be given back goes on an invoice only when from_deposit says a
+ * person asked for it (erp_held_deposit_set_against()), and from that day.
+ *
+ * @param array $data  invoice_id, account_txn_id, amount (kurus), created_by,
+ *                     from_deposit
  * @return array ['success' => bool, 'allocated' => int, 'error' => string]
  */
 function erp_settlement_allocate($data)
@@ -1747,6 +1899,8 @@ function erp_settlement_allocate($data)
     // (erp_cheque_allocation_refusal()).
     $cheque = function_exists('erp_cheque_for_cash') ? erp_cheque_for_cash((int) $txn['doc_id']) : null;
     $refusal = function_exists('erp_cheque_allocation_refusal') ? erp_cheque_allocation_refusal($cheque) : '';
+
+    $refusal = ($refusal !== '') ? $refusal : erp_held_deposit_allocation_refusal($txn, !empty($data['from_deposit']));
 
     if ($refusal !== '') {
         return $fail($refusal);
@@ -1827,7 +1981,7 @@ function erp_settlement_allocate($data)
         return $fail($is_payment ? lang('That payment has been cancelled.') : lang('That receipt has been cancelled.'));
     }
 
-    $locked_txn = db_item("SELECT id FROM erp_account_transactions WHERE id = '" . $txn_id . "' LIMIT 1 FOR UPDATE");
+    $locked_txn = db_item("SELECT * FROM erp_account_transactions WHERE id = '" . $txn_id . "' LIMIT 1 FOR UPDATE");
     $invoice = db_item("SELECT id, account_id, direction, doc_type, currency, exchange_rate, full_number, grand_total, grand_total_base, paid_total, status
         FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1 FOR UPDATE");
 
@@ -1836,7 +1990,16 @@ function erp_settlement_allocate($data)
         return $fail(is_array($invoice) ? lang('The receipt could not be found.') : lang('The invoice could not be found.'));
     }
 
-    if (($refusal = erp_settlement_amount_refusal($invoice, $txn_id, $amount, $is_payment)) !== '') {
+    // The mark may have been put on or taken off since it was first asked.
+    if ((($refusal = erp_held_deposit_allocation_refusal($locked_txn, !empty($data['from_deposit']))) !== '')
+        || (($refusal = erp_settlement_amount_refusal($invoice, $txn_id, $amount, $is_payment)) !== '')) {
+        erp_tx_rollback();
+        return $fail($refusal);
+    }
+
+    $day = empty($data['from_deposit']) ? (string) $txn['doc_date'] : erp_held_deposit_allocation_day($txn_id, $invoice_id);
+
+    if (!empty($data['from_deposit']) && (($refusal = erp_lock_refusal($day)) !== '')) {
         erp_tx_rollback();
         return $fail($refusal);
     }
@@ -1846,8 +2009,8 @@ function erp_settlement_allocate($data)
         'account_txn_id' => $txn_id,
         'account_id' => (int) $txn['account_id'],
         'amount' => $amount,
-        'amount_base' => ($currency === $base) ? $amount : erp_to_base($amount, (float) $txn['exchange_rate']),
-        'doc_date' => (string) $txn['doc_date'],
+        'amount_base' => ($currency === $base) ? $amount : erp_home_allocation_read($invoice_id, $amount, (float) $txn['exchange_rate'], $txn_id)['base'],
+        'doc_date' => $day,
         'created_by' => $created_by,
     ));
 

@@ -10,7 +10,7 @@ module: booking_staff_bell
 - Before, no member of staff was told: a booking was found only on the agenda.
 
 ## What is told to nobody?
-- What a colleague, the panel, the API or a flow does. `pg_booking_changed()` therefore never writes the row; the customer's paths call it: `pg_booking_created()` for a source `site` or `link` (`pg_booking_confirm()` passes its own source, so a visitor's hold confirmed by a colleague is not told), `pg_booking_manage_cancel()` and `pg_booking_manage_move()`.
+- What a colleague, the panel, the API or a flow does to the booking (a deposit order cancelled or refunded with nobody asked is told: [[booking-deposit-given-back]]). `pg_booking_changed()` therefore never writes the row; the customer's paths call it: `pg_booking_created()` for a source `site` or `link` (`pg_booking_confirm()` passes its own source, so a visitor's hold confirmed by a colleague is not told), `pg_booking_manage_cancel()` and `pg_booking_manage_move()`.
 - What a person did themselves: the signed-in account and the booking's own customer account. A staff member who books their own time gets no row and nobody else does; a manager's shared row is marked read for them.
 - A hold, and a hold that lapses unpaid: it never was a booking. One with a deposit is told once it is paid (`pg_booking_deposit_mark_paid()`), as a request when its time was lost.
 

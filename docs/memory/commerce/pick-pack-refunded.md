@@ -19,7 +19,7 @@ module: pack_units
 - Create Label and "Mark as shipped" ask once before they go on. A run nobody watches (the automatic label, Create Labels, "Mark Shipped Selected") passes the address over and names the reason.
 
 ## What does a shipment write?
-- A mark, the tracking number file, `POST /orders/{id}/shipment` and ShipWorks write the ordered quantity less what was refunded before sending as `shipped_quantity`.
+- A mark, the tracking number file, `POST /orders/{id}/shipment` and ShipWorks write the ordered quantity less what was refunded before sending as `shipped_quantity`, and leave out what a pack closed short left out (`left-the-shop-counted-once.md`).
 
 Tests: `tests/pack_units_test.php`.
 

@@ -16,7 +16,7 @@ module: custom_form
 ## What read clean?
 - Double opt-in: signed link, GET shows a button, POST confirms, one pending row and one mail a day, second press, expired and invalid links, the state after all e-mail off (`core/form-double-opt-in.md`). Run on the sandbox end to end.
 - Preferences: signed link per address, closed lists only for members, writes only the controls a widget drew, consent rows once. One-click unsubscribe: signature, all contacts of the address, one refusal row.
-- Campaign pick: commercial reads `contacts.opt_in` and the list's row; Opt-In off on Create Contact is the owner's (`decisions-made-product-136.md`).
+- Campaign pick: commercial reads `contacts.opt_in` and the list's row; no opt-in unasked on Create Contact is the owner's (`decisions-made-product-136.md`).
 
 ## Screens on a sandbox
 - Sign-up form, confirmation page, designed and legacy preferences pages, All Contact Groups, Edit Contact Group, Create Contact Group, Edit Contact at 1440 and 390 px, light and dark: no overflow, no script error, no breakage. The site theme draws no dark look of its own.

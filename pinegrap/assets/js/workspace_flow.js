@@ -52,6 +52,11 @@
  * element (one flow alone with options.single, for a layer over a channel)
  * and gives { destroy(), flush() }; start() is mount() on the address.
  *
+ * window.PGWsFlow.drafts lets the Assistant column show a flow it drafted on
+ * the Flows screen's canvas: here() (this is that screen), free() (nothing
+ * on it waits to be saved or read), leave() (saves, asking when it cannot)
+ * and show(id, notes).
+ *
  * assets/js/workspace.js starts it (window.PGWsFlow.start()) with the team
  * it has loaded and lends it its helpers through window.PGWsKit. Every text
  * comes from the #ws-config block (ws_flow_js_strings()); names and texts
@@ -80,7 +85,7 @@
     var CARD_GAP = 24;
     // The label of each kind of template setting (ws_flow_template_setting_types()).
     var SETTINGS = { channel: 'fl_tpl_set_channel', person: 'fl_tpl_set_person', time: 'fl_tpl_set_time', url: 'fl_tpl_set_url', address: 'fl_tpl_set_address', table: 'fl_tpl_set_table', text: 'fl_tpl_set_text',
-        page: 'fl_records_page', group: 'fl_tpl_set_group', subject: 'fl_email_subject', day: 'fl_tpl_set_day', form: 'fl_tpl_set_form', cells: 'fl_tpl_set_cells' };
+        page: 'fl_records_page', group: 'fl_tpl_set_group', subject: 'fl_email_subject', day: 'fl_tpl_set_day', form: 'fl_tpl_set_form', cells: 'fl_tpl_set_cells', roles: 'fl_tpl_set_roles', place: 'fl_tpl_set_place' };
     var SAVE_DELAY = 1500;
     // Browsers refuse a keepalive request body over 64 KiB; the action and
     // the token ride on top of the draft.
@@ -164,6 +169,7 @@
         row_get: { name: 'fl_kind_row_get', group: 'system', into: true, out: ['done', 'failed'] },
         rows_get: { name: 'fl_kind_rows_get', group: 'system', into: true, out: ['done', 'failed'] },
         record_get: { name: 'fl_kind_record_get', group: 'system', into: true, out: ['done', 'failed'] },
+        records_find: { name: 'fl_kind_records_find', group: 'system', into: true, out: ['done', 'failed'] },
         list_records: { name: 'fl_kind_list_records', group: 'system', into: true, out: ['done', 'failed'] },
         contact_group: { name: 'fl_kind_contact_group', group: 'system', into: true, out: ['done', 'failed'] },
         // A classifying Pinegrap AI box leaves on its named outcomes instead
@@ -261,6 +267,7 @@
         ['row_get', 'fl_kind_row_get'],
         ['rows_get', 'fl_kind_rows_get'],
         ['record_get', 'fl_kind_record_get'],
+        ['records_find', 'fl_kind_records_find'],
         ['list_records', 'fl_kind_list_records'],
         ['contact_group', 'fl_kind_contact_group'],
         ['ai', 'fl_kind_ai'],
@@ -312,7 +319,7 @@
 
     // The boxes listed under Records and tables in the palette; on the
     // canvas they keep the system group's colour (KINDS).
-    var PALETTE_RECORDS = ['change', 'contact_group', 'record_get', 'list_records', 'row_add', 'row_get', 'row_set', 'rows_get'];
+    var PALETTE_RECORDS = ['change', 'contact_group', 'record_get', 'records_find', 'list_records', 'row_add', 'row_get', 'row_set', 'rows_get'];
 
     // The palette's groups folded at first: the steps used less often and
     // the values.
@@ -446,7 +453,7 @@
         // { change, boxes: { id: 'added' | 'changed' }, order: [id] }, null
         // when none or the viewer hid its marks.
         marks: null,
-        // A flow Pinegrap AI just drafted from a sentence (sketchCard()):
+        // A flow an assistant just drafted in its talk (draftShow()):
         // { flow, notes }, null once hidden or another flow is shown.
         sketch: null,
         // An editor mounted on this page (mount(), start()); while it runs no
@@ -540,11 +547,17 @@
     }
 
     // The title as the canvas, the outline, the Connect to lists and a run
-    // name the box: each value as the value picker names it (the box giving
-    // it › the value), else, for a value no box of the flow gives, the
-    // box's kind name in place of the whole title.
+    // name the box: in a run the title of the task it opened; else each
+    // value as the value picker names it (the box giving it › the value),
+    // or, for a value no box of the flow gives, the box's kind name in place
+    // of the whole title.
     function titleOf(node) {
         var title = rawTitle(node);
+        var step = (title.indexOf('{{') === -1) ? null : stepOf(node.id);
+
+        if (step && step.title) {
+            return step.title;
+        }
 
         return (title.indexOf('{{') === -1) ? title : (namedTitle(title) || t(kindOf(node).name));
     }
@@ -624,6 +637,12 @@
 
     function personName(id) {
         return person(id) ? person(id).name : '#' + id;
+    }
+
+    // Who started a run: a person, or nobody (0) for one an event, a time,
+    // a web address or another flow began.
+    function startedBy(run) {
+        return run.started_by ? t('fl_run_by', personName(run.started_by)) : t('fl_run_alone');
     }
 
     // The graph as the editor keeps it: every part there, a box's settings
@@ -915,6 +934,21 @@
         return (people.length > 2) ? t('fl_people_more', people.slice(0, 2).join(', '), people.length - 2) : people.join(', ');
     }
 
+    // Whether a start on a shipment hears one without a tracking number too,
+    // in words; '' for every other box.
+    function trackingNote(node) {
+        var events = (node.kind === 'event') ? stepLists().events : null;
+        var info = events ? events.list[node.config.event] : null;
+
+        return (info && info.untracked) ? (node.config.untracked ? info.untracked.on : info.untracked.off) : '';
+    }
+
+    // "2027-01-05" in the site's date order: 05.01.2027 or 01/05/2027. Read at
+    // noon UTC and written in UTC, so no time zone moves the day.
+    function siteDay(day) {
+        return window.PGWsDates.text(Date.parse(day + 'T12:00:00Z') / 1000, 'date', 'UTC');
+    }
+
     function metaOf(node) {
         var config = node.config || {};
 
@@ -1012,7 +1046,8 @@
         }
 
         if (node.kind === 'delay') {
-            return delayText(config);
+            // Its date by the value's name, as its chip reads.
+            return delayText(Object.assign({}, config, { at: valueLabel(node, String(config.at || '').trim()) }));
         }
 
         if ((node.kind === 'for_each') && (config.mode === 'count')) {
@@ -1042,7 +1077,7 @@
         }
 
         if (node.kind === 'schedule') {
-            return config.date ? config.date.split('-').reverse().join('.') + ' ' + (config.time || '') + ' · ' + (stepLists().repeats[config.repeat] || '') : t('fl_when_none');
+            return config.date ? siteDay(config.date) + ' ' + window.PGWsDates.clock(config.time) + ' · ' + (stepLists().repeats[config.repeat] || '') : t('fl_when_none');
         }
 
         if (node.kind === 'event') {
@@ -1051,7 +1086,8 @@
             var column = (events && events.list[config.event] && events.list[config.event].per_channel && config.status)
                 ? channelStages(config.channel_id).filter(function (stage) { return String(stage[0]) === String(config.status); })[0] : null;
 
-            return happening ? happening + (column ? ' · ' + column[1] : '') : t('fl_when_none');
+
+            return happening ? [happening, column ? column[1] : '', trackingNote(node)].filter(Boolean).join(' · ') : t('fl_when_none');
         }
 
         if (node.kind === 'lead') {
@@ -1076,6 +1112,10 @@
 
         if (node.kind === 'record_get') {
             return recordGetMeta(node);
+        }
+
+        if (node.kind === 'records_find') {
+            return recordsFindMeta(node);
         }
 
         if (node.kind === 'list_records') {
@@ -1125,8 +1165,15 @@
         if (node.kind === 'change') {
             var kind = stepLists().changes[config.record];
             var what = kind ? kind.label : (config.record || t('fl_change_none'));
+            var step = state.run ? stepOf(node.id) : null;
+            // In a run, the number the box changed once it has.
+            var id = ((step && step.outputs) || {}).record_id || config.id;
 
-            return what + (config.id ? ' #' + config.id : '') + ((config.action === 'delete') ? ' · ' + t('fl_change_delete') : '');
+            if (id) {
+                what = /^\d+$/.test(String(id)) ? what + ' #' + id : t('fl_record_meta', what, valueLabel(node, String(id)));
+            }
+
+            return what + ((config.action === 'delete') ? ' · ' + t('fl_change_delete') : '');
         }
 
         if (node.kind === 'mcp') {
@@ -1499,11 +1546,11 @@
         ui.marksBox = el('div', 'wsf-ai-marks d-none');
         ui.marksBox.setAttribute('role', 'region');
         ui.marksBox.setAttribute('aria-label', t('fl_ai_title'));
-        // A flow Pinegrap AI drafted from a sentence: check it before
-        // publishing, and the model's notes.
+        // A flow an assistant drafted: check it before publishing, and what
+        // the assistant said of it.
         ui.sketchBox = el('div', 'wsf-ai-marks wsf-ai-sketch d-none');
         ui.sketchBox.setAttribute('role', 'region');
-        ui.sketchBox.setAttribute('aria-label', t('fl_ai_sketch_region'));
+        ui.sketchBox.setAttribute('aria-label', t('fl_ai_drafted_region'));
         ui.conflictBox = el('div', 'alert theme-warning d-flex flex-wrap align-items-center gap-3 py-3 d-none');
         // While a run is shown: which, and the way back to the flow.
         ui.runBox = el('div', 'wsf-run-bar d-none');
@@ -1526,7 +1573,7 @@
         ui.addPop.addEventListener('keydown', addKey);
         // On a phone, in both views: the one button that opens the left panel
         // as a sheet of the full height (foldPalette()).
-        ui.addBox = K.button('pg-button pg-button-quiet pg-button-sm wsf-add-box md:d-none', t('fl_palette'), 'bi-plus-lg');
+        ui.addBox = K.button('pg-button pg-button-quiet pg-button-sm wsf-add-box md:d-none d-none', t('fl_palette'), 'bi-plus-lg');
         ui.addBox.setAttribute('aria-controls', 'wsf-palette-panel');
         ui.addBox.addEventListener('click', function () { foldPalette(true, true); });
         ui.main.appendChild(ui.addBox);
@@ -1683,6 +1730,7 @@
         ui.map.addEventListener('pointermove', mapMove);
         ui.stage.appendChild(ui.map);
         drawStrip();
+        stripWatch();
 
         // The strip takes its narrow shape by the canvas's own width, not
         // the window's: drawn again when the stage crosses STRIP_NARROW.
@@ -1690,8 +1738,6 @@
             new window.ResizeObserver(function () {
                 if (stripNarrow() !== !!ui.stripNarrow) {
                     drawStrip();
-                } else {
-                    stripLift();
                 }
             }).observe(ui.stage);
         }
@@ -1707,16 +1753,25 @@
 
     // The map stands above the strip when the strip reaches under it (the
     // narrow shape always; the whole strip on a canvas of a tablet or
-    // beside the side card): the map's 16 px inset, its width and 8 px.
-    function stripLift() {
-        if (!ui.strip || !ui.stage || !ui.strip.getBoundingClientRect) {
+    // beside the side card): the map's 16 px inset, its width and 8 px. The
+    // strip's own place is watched, not what may move it (the canvas's
+    // width, a card opened or closed, other tools in the strip): the
+    // browser reports each time the strip enters or leaves the map's
+    // column. Above, below and at the right the edge is far away, so only
+    // the left one counts; a strip not laid out (0 px) lifts nothing.
+    function stripWatch() {
+        if (!window.IntersectionObserver) {
             return;
         }
 
-        var stage = ui.stage.getBoundingClientRect();
-        var strip = ui.strip.getBoundingClientRect();
+        // Kept here: it reports once more after an embedded drawing is gone.
+        var strip = ui.strip;
 
-        ui.strip.classList.toggle('wsf-strip-lift', (strip.width > 0) && (strip.left - stage.left < 16 + MAP.w + 8));
+        new window.IntersectionObserver(function (entries) {
+            var last = entries[entries.length - 1];
+
+            strip.classList.toggle('wsf-strip-lift', (last.boundingClientRect.width > 0) && (last.intersectionRatio < 1));
+        }, { root: ui.stage, rootMargin: '9999px 9999px 9999px -' + (16 + MAP.w + 8) + 'px', threshold: [0, 1] }).observe(strip);
     }
 
     // The strip centred over the canvas's bottom: Undo and Redo while the
@@ -1822,7 +1877,6 @@
             ui.strip.appendChild(stripMore(more));
         }
 
-        stripLift();
         drawMap();
     }
 
@@ -2183,9 +2237,10 @@
 
     // One flow of the table: its name (the row's header, a button that
     // opens it), how it starts, its state, its last run and its home
-    // channel. A click anywhere on the row opens it too. The stopped flow of
-    // a deleted account that the person does not reach (no access) is a row
-    // only: its name and state, and Delete.
+    // channel. A click anywhere on the row opens it too. The flow of an owner
+    // who is gone that the person does not reach (no access) is a row only:
+    // its name and state, Take over, and Delete once the owner's account was
+    // deleted.
     function flowRow(flow) {
         var opens = !!flow.access;
         var row = el('tr', opens ? 'wsf-flow-row' : '');
@@ -2228,9 +2283,21 @@
             name.appendChild(el('span', 'wsf-list-level', t(LEVELS[flow.access])));
         }
 
-        // Nobody else runs a flow whose owner is gone.
+        // Nobody runs a flow whose owner is gone: who may take it over does so
+        // here, anybody else reads who may.
         if (flow.owner_gone) {
-            name.appendChild(el('span', 'wsf-list-level', t('fl_owner_gone')));
+            name.appendChild(el('span', 'wsf-list-level', t((flow.owner_state === 'deleted') ? 'fl_owner_gone' : 'fl_owner_left')));
+
+            if (flow.take) {
+                var take = K.lookButton('pg-button pg-button-quiet pg-button-sm wsf-flow-take', t('fl_take'), 'bi-person-check');
+
+                take.setAttribute('aria-label', t('fl_take') + ': ' + flow.name);
+                take.setAttribute('data-refocus', 'take-' + flow.id);
+                take.addEventListener('click', function () { takeOver(flow, take); });
+                name.appendChild(take);
+            } else if (flow.status !== 'draft') {
+                name.appendChild(el('span', 'wsf-list-level', t('fl_take_who')));
+            }
         }
 
         if (START_BOXES[flow.start]) {
@@ -2293,6 +2360,37 @@
         });
 
         return row;
+    }
+
+    // The flow of an owner who is gone, taken over from its row: the person's
+    // own and paused, it opens on the canvas to be looked through and
+    // published.
+    function takeOver(flow, button) {
+        K.ask(t('fl_take_ask', flow.name), t('fl_take')).then(function (yes) {
+            if (!yes) {
+                return null;
+            }
+
+            button.disabled = true;
+
+            return K.api('ws_flow_take', { flow_id: flow.id }).then(function (data) {
+                keepEntry(data.flow);
+
+                return openFromList(data.flow);
+            }).then(function (opened) {
+                if (opened) {
+                    K.toast(t('fl_taken'), 'success');
+                    // The closing question gives the focus back last.
+                    whenDialogsClosed(function () {
+                        state.refocus = 'name';
+                        refocus();
+                    });
+                }
+            });
+        }).catch(function (error) {
+            button.disabled = false;
+            K.fail(error);
+        });
     }
 
     // The stopped flow of a deleted account, deleted from its row.
@@ -2389,7 +2487,7 @@
     // gives the list's start words and home channel name too); what an answer
     // does not carry stays as the list had it.
     function keepEntry(flow) {
-        var brief = { id: flow.id, name: flow.name, status: flow.status, access: flow.access, mine: flow.mine, channel_id: flow.channel_id, draft_rev: flow.draft_rev, version: flow.version, start: flow.start, start_text: flow.start_text, channel_name: flow.channel_name, no_run: flow.no_run, start_gone: flow.start_gone, last_run: null };
+        var brief = { id: flow.id, name: flow.name, status: flow.status, access: flow.access, mine: flow.mine, channel_id: flow.channel_id, draft_rev: flow.draft_rev, version: flow.version, start: flow.start, start_text: flow.start_text, channel_name: flow.channel_name, no_run: flow.no_run, start_gone: flow.start_gone, owner_gone: flow.owner_gone, owner_state: flow.owner_state, take: flow.take, gone_bin: flow.gone_bin, last_run: null };
         var found = false;
 
         state.flows = state.flows.map(function (item) {
@@ -2397,7 +2495,7 @@
                 found = true;
                 // The flow's own answer carries no runs: its last one stays.
                 brief.last_run = item.last_run || null;
-                ['start_text', 'channel_name', 'owner_gone', 'no_run', 'start_gone'].forEach(function (key) {
+                ['start_text', 'channel_name', 'owner_gone', 'owner_state', 'take', 'gone_bin', 'no_run', 'start_gone'].forEach(function (key) {
                     if (brief[key] === undefined) {
                         brief[key] = item[key];
                     }
@@ -2454,6 +2552,7 @@
         ui.sketchBox.classList.add('d-none');
         ui.app.classList.add('wsf-nothing');
         ui.app.classList.add('wsf-no-palette');
+        ui.addBox.classList.add('d-none');
         K.clear(ui.side);
         K.clear(ui.boxes);
         drawEdges();
@@ -2471,9 +2570,18 @@
     // screen) are left behind only when the person says so.
     // next: the flow opened instead (the same one is not left behind).
     function leaveFlow(next) {
+        return leaveAsked().then(function (go) {
+            if (go) {
+                dropUntouched(next);
+            }
+
+            return go;
+        });
+    }
+
+    function leaveAsked() {
         return flush().then(function () {
             if (!state.flow || !drafting() || !(state.dirty || state.saveError || state.conflict)) {
-                dropUntouched(next);
                 return true;
             }
 
@@ -2548,8 +2656,8 @@
                 empty.addEventListener('click', createFlow);
                 starts.appendChild(empty);
 
-                if (FL.ai_sketch) {
-                    starts.appendChild(sketchCard());
+                if (FL.ai_start) {
+                    starts.appendChild(aiStartCard());
                 }
 
                 ui.gallery.appendChild(starts);
@@ -2577,132 +2685,147 @@
         }).catch(K.fail);
     }
 
-    // "Describe it to AI": one sentence, and Pinegrap AI drafts a new flow
-    // of the person (ws_flow_ai_sketch) that opens on the canvas with what
-    // is left to fix and the model's notes. Never published here: that
-    // stays the person's, on the canvas.
-    function sketchCard() {
-        var card = el('form', 'wsf-start-card wsf-start-ai');
-        var id = 'wsf-f' + (++uid);
-        var label = el('label', 'wsf-start-title', t('fl_ai_sketch'));
-        var help = el('span', 'wsf-start-help', t('fl_ai_sketch_help'));
-        var input = el('input', 'pg-input pg-input-sm');
-        var go = K.lookButton('pg-button pg-button-fill pg-button-sm align-self-start', t('fl_ai_sketch_go'), 'bi-stars');
-        var status = el('div', 'wsf-start-help');
+    // The card that opens the assistant: its talk gets the guide of a new
+    // flow and three examples that fill its field (pgAssistantPanel.guide()),
+    // in a layer over a channel too: the column stands in the layer. Whoever
+    // may not ask an assistant, and a site with none, see the card dimmed with the reason in place of the button.
+    // The card holds no field: a flow is asked for in one place.
+    function aiStartCard() {
+        var start = FL.ai_start;
+        // Dimmed, it wears a template card's classes, whose dimmed look is
+        // the gallery's.
+        var card = el('div', 'wsf-start-card wsf-start-ai' + (start.ready ? '' : ' wsf-tpl-card is-off'));
+        var mark = el('span', 'wsf-tpl-icons');
 
-        card.noValidate = true;
-        card.appendChild(K.icon('bi-stars'));
-        label.htmlFor = id;
-        input.id = id;
-        input.type = 'text';
-        input.maxLength = FL.ai_sketch_max || 600;
-        input.placeholder = t('fl_ai_sketch_example');
-        input.autocomplete = 'off';
-        input.setAttribute('data-refocus', 'tpl-ai');
-        help.id = id + '-help';
-        status.id = id + '-status';
-        status.setAttribute('role', 'status');
-        input.setAttribute('aria-describedby', help.id + ' ' + status.id);
-        go.type = 'submit';
+        mark.appendChild(K.icon('bi-stars'));
+        card.setAttribute('role', 'group');
+        card.setAttribute('aria-label', t('fl_ai_start'));
+        card.appendChild(start.ready ? K.icon('bi-stars') : mark);
+        card.appendChild(el('span', 'wsf-start-title wsf-tpl-name', t('fl_ai_start')));
+        card.appendChild(el('span', 'wsf-start-help wsf-tpl-help', t('fl_ai_start_help')));
 
-        var say = function (text, wrong) {
-            status.className = 'wsf-start-help' + (wrong ? ' fg-danger' : '');
-            status.textContent = text;
+        if (!start.ready) {
+            card.setAttribute('aria-disabled', 'true');
+            card.appendChild(el('p', 'wsf-tpl-off mb-0', start.why));
 
-            if (wrong) {
-                input.setAttribute('aria-invalid', 'true');
-            } else {
-                input.removeAttribute('aria-invalid');
+            return card;
+        }
+
+        var go = K.lookButton('pg-button pg-button-fill pg-button-sm align-self-start', t('fl_ai_start_go'), 'bi-stars');
+
+        go.setAttribute('data-refocus', 'tpl-ai');
+        go.addEventListener('click', function () {
+            if (window.pgAssistantPanel) {
+                window.pgAssistantPanel.guide({ text: t('fl_ai_start_guide'), examples: start.examples || [] }, go);
             }
-        };
-
-        card.addEventListener('submit', function (event) {
-            event.preventDefault();
-
-            var sentence = input.value.trim();
-
-            if (go.disabled) {
-                return;
-            }
-
-            if (!sentence) {
-                say(t('fl_ai_sketch_empty'), true);
-                input.focus();
-                return;
-            }
-
-            go.disabled = true;
-            input.readOnly = true;
-            card.setAttribute('aria-busy', 'true');
-            say(t('fl_ai_sketch_working'), false);
-
-            K.api('ws_flow_ai_sketch', Object.assign({ sentence: sentence }, newHome())).then(function (data) {
-                state.sketch = { flow: data.flow.id, notes: data.notes || [] };
-                state.refocus = 'ai-sketch';
-                show(data.flow);
-
-                // What is left to fix is in sight at once: nothing is
-                // chosen, so the right panel lists it.
-                refocus();
-            }).catch(function (error) {
-                go.disabled = false;
-                input.readOnly = false;
-                card.removeAttribute('aria-busy');
-                say((error && error.message) || t('error_generic'), true);
-                input.focus();
-            });
         });
-
-        card.appendChild(label);
-        card.appendChild(help);
-        card.appendChild(input);
         card.appendChild(go);
-        card.appendChild(status);
 
         return card;
     }
 
-    function templateCard(template, into) {
+    // ── A flow the assistant drafted, shown on this canvas ─────────────
+
+    // The Flows screen itself, by a person who builds flows: a layer over
+    // another screen keeps its one flow.
+    function draftHere() {
+        return !!(state.mounted && !state.mounted.single && FL.build && ui.root && ui.root.isConnected);
+    }
+
+    // Nothing on the canvas would be written over or taken from sight: no
+    // unsaved change, no run read or tried, no dialog open.
+    function draftFree() {
+        return draftHere() && !(state.dirty || state.saving || state.saveError || state.conflict || state.run || state.trial || state.starting)
+            && !document.querySelector('dialog[open]');
+    }
+
+    // Before a drafted flow is made at the person's word: what is unsaved is
+    // saved, and what cannot be is left only when they say so. Resolves
+    // false when they stay.
+    function draftLeave() {
+        return leaveAsked();
+    }
+
+    // The flow made of a draft on the canvas, with the strip that asks for
+    // every box to be checked and what the assistant said of it (notes). A
+    // column that lies over the canvas gives way; the focus goes to the
+    // strip unless the person is writing to the assistant.
+    function draftShow(id, notes) {
+        return K.api('ws_flow_get', { flow_id: id }).then(function (data) {
+            dropUntouched(id);
+            state.sketch = { flow: data.flow.id, notes: notes || [] };
+            show(data.flow);
+
+            if (window.pgAssistantPanel && window.pgAssistantPanel.aside) {
+                window.pgAssistantPanel.aside();
+            }
+
+            var focused = document.activeElement;
+
+            if (!(focused && focused.closest && focused.closest('#assistant_panel') && focused.matches('textarea, input'))) {
+                state.refocus = 'ai-drafted';
+                refocus();
+            }
+
+            return true;
+        });
+    }
+
+    // A ready-made flow as a card: the signs of its boxes (marks), its title
+    // and line, how it starts, and Use, which it gives back; the quick
+    // setup's ready setups are drawn by it too (PGWsFlow.offerCard()). One
+    // this site cannot run (offer.usable false, ws_flow_template_usable())
+    // is drawn dimmed, with the sentence on what to turn on in place of Use.
+    // badge is a node over the title, or none.
+    function offerCard(offer, marks, start, counts, badge) {
         var card = el('div', 'wsf-tpl-card');
         var icons = el('div', 'wsf-tpl-icons');
-        var start = KINDS[template.start];
         var meta = el('div', 'wsf-tpl-meta');
-        var use = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_tpl_use'), 'bi-plus-lg');
+        var use = null;
 
         icons.setAttribute('aria-hidden', 'true');
-        template.graph.nodes.forEach(function (node) {
-            icons.appendChild(K.flowIcon(node.kind));
+        marks.forEach(function (mark) {
+            icons.appendChild(mark);
         });
-
         card.appendChild(icons);
 
-        if (template.saved) {
-            card.appendChild(savedMark(template));
+        if (badge) {
+            card.appendChild(badge);
         }
 
-        card.appendChild(el('h4', 'wsf-tpl-name', template.title));
-        card.appendChild(el('p', 'wsf-tpl-help', template.help));
-        meta.appendChild(el('span', 'wsf-tpl-start', start ? t(start.name) : ''));
-        meta.appendChild(el('span', '', t('fl_tpl_boxes', template.boxes)));
+        card.appendChild(el('h4', 'wsf-tpl-name', offer.title));
 
-        if (template.threads) {
-            meta.appendChild(el('span', '', t('fl_tpl_threads', template.threads)));
-        }
+        [offer.help, offer.note].filter(Boolean).forEach(function (line) {
+            card.appendChild(el('p', 'wsf-tpl-help', line));
+        });
 
+        [start].concat(counts || []).filter(Boolean).forEach(function (text, index) {
+            meta.appendChild(el('span', (index === 0) ? 'wsf-tpl-start' : '', text));
+        });
         card.appendChild(meta);
 
-        // One this site cannot run (ws_flow_template_usable()): drawn dimmed,
-        // with the sentence on what to turn on in place of Use.
-        if (template.usable === false) {
+        if (offer.usable === false) {
             var off = el('p', 'wsf-tpl-off');
 
             card.classList.add('is-off');
             card.setAttribute('aria-disabled', 'true');
             off.appendChild(K.icon('bi-lock'));
-            off.appendChild(document.createTextNode(' ' + template.unusable_reason));
+            off.appendChild(document.createTextNode(' ' + offer.unusable_reason));
             card.appendChild(off);
-            use = null;
+        } else {
+            use = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_tpl_use'), 'bi-plus-lg');
+            use.setAttribute('aria-label', t('fl_tpl_use') + ': ' + offer.title);
         }
+
+        return { card: card, use: use };
+    }
+
+    function templateCard(template, into) {
+        var start = KINDS[template.start];
+        var drawn = offerCard(template, template.graph.nodes.map(function (node) { return K.flowIcon(node.kind); }), start ? t(start.name) : '',
+            [(template.boxes === 1) ? t('fl_tpl_boxes_one') : t('fl_tpl_boxes', template.boxes)].concat(template.threads ? [t('fl_tpl_threads', template.threads)] : []), template.saved ? savedMark(template) : null);
+        var card = drawn.card;
+        var use = drawn.use;
 
         if (!use) {
             if (template.saved && template.saved.edit) {
@@ -2713,7 +2836,6 @@
         }
 
         use.setAttribute('data-refocus', 'tpl-' + template.key);
-        use.setAttribute('aria-label', t('fl_tpl_use') + ': ' + template.title);
         use.addEventListener('click', function () {
             use.disabled = true;
             useTemplate(template, into).then(function () {
@@ -3146,7 +3268,9 @@
     // reaches (ws_flow_row_tables()): only those whose rows they may change
     // once one of its boxes adds or changes rows, as the server refuses any
     // other (ws_flow_template_table_refusal()). A template that asks which
-    // answer goes into which column needs a record link column besides.
+    // answer goes into which column needs a record link column besides, one
+    // that asks which column is which a column for each
+    // (ws_flow_template_roles_tables(), the template's tables).
     function setupTables(template, setting) {
         var kinds = {};
 
@@ -3157,7 +3281,7 @@
         var answered = asksAnswers(template);
 
         return stepLists().tables.filter(function (table) {
-            return (!writes || !!table.edit) && (!answered || (!!answerLinkColumn(table.columns, {}) && !!answerColumns(table).length));
+            return (!writes || !!table.edit) && (!template.tables || (template.tables.indexOf(table.id) !== -1)) && (!answered || (!!answerLinkColumn(table.columns, {}) && !!answerColumns(table).length));
         });
     }
 
@@ -3248,16 +3372,126 @@
         return box;
     }
 
-    // panel holds the drawn control of the answers' columns, which follow
-    // the form and the table.
+    // The column or choice each role of a template stands at in a table: the
+    // one it stood at before, while the table has it or one of the same name;
+    // else, for a role never answered, the one named as the role is, or the
+    // only one of a type no other role takes. A role left out is asked.
+    // before: role => { value, name }, role => value given back.
+    function rolesAt(roles, before, columns) {
+        var at = {};
+        var used = {};
+
+        roles.forEach(function (role) {
+            var column = role.of && columns.filter(function (item) { return item.id === at[role.of]; })[0];
+            var offered = roleOffers(role, columns, column).filter(function (item) { return !used[(role.of || '') + ':' + item.value]; });
+            var was = before[role.key];
+            var named = function (name) { return offered.filter(function (item) { return K.foldText(item.name) === K.foldText(name); })[0]; };
+            var found;
+
+            if (was) {
+                found = offered.filter(function (item) { return (item.value === was.value) && (item.name === was.name); })[0] || named(was.name);
+            } else {
+                var rivals = roles.filter(function (item) { return !role.of && !item.of && item.types.some(function (type) { return role.types.indexOf(type) !== -1; }); });
+
+                found = named(role.label) || (((offered.length === 1) && (rivals.length === 1)) ? offered[0] : null);
+            }
+
+            if (found) {
+                at[role.key] = found.value;
+                used[(role.of || '') + ':' + found.value] = true;
+            }
+        });
+
+        return at;
+    }
+
+    // What a role may be answered with: the columns of its types, or the
+    // choices of the status column given for the role it hangs on.
+    function roleOffers(role, columns, column) {
+        if (role.of) {
+            return ((column && column.options && column.options.choices) || []).map(function (choice) { return { value: choice.key, name: choice.label }; });
+        }
+
+        return columns.filter(function (item) { return role.types.indexOf(item.type) !== -1; }).map(function (item) { return { value: item.id, name: item.name }; });
+    }
+
+    // Which column is which: a list of the table's columns for each role,
+    // and of the status column's choices for the roles that are one of them,
+    // drawn again as another table or status column is chosen.
+    function setupRoles(setting, answers) {
+        var box = el('div', 'wsf-setup-cells');
+        var chosen = {};
+        var draw = function (focus) {
+            var table = stepLists().tables.filter(function (item) { return item.id === answers.table; })[0];
+            var columns = (table && table.columns) || [];
+
+            K.clear(box);
+            answers.roles = {};
+
+            if (!table) {
+                box.appendChild(el('div', 'pg-field-help', t('fl_tpl_roles_first')));
+                return;
+            }
+
+            answers.roles = rolesAt(setting.roles, chosen, columns);
+            setting.roles.forEach(function (role) {
+                var column = role.of && columns.filter(function (item) { return item.id === answers.roles[role.of]; })[0];
+                var offered = roleOffers(role, columns, column);
+                var keep = function (value) {
+                    var item = offered.filter(function (one) { return String(one.value) === String(value); })[0];
+
+                    chosen[role.key] = item || { value: '', name: '' };
+                };
+                var pick = K.select([['', t(role.of ? 'fl_tpl_roles_choice' : 'fl_tpl_roles_column')]].concat(offered.map(function (item) {
+                    return [String(item.value), item.name];
+                })), String(answers.roles[role.key] || ''));
+
+                if (answers.roles[role.key]) {
+                    keep(answers.roles[role.key]);
+                }
+
+                pick.setAttribute('data-role', role.key);
+                pick.addEventListener('change', function () {
+                    keep(pick.value);
+
+                    // Its choices follow a status column.
+                    if (setting.roles.some(function (item) { return item.of === role.key; })) {
+                        draw(role.key);
+                    } else if (chosen[role.key].name === '') {
+                        delete answers.roles[role.key];
+                    } else {
+                        answers.roles[role.key] = chosen[role.key].value;
+                    }
+                });
+                box.appendChild(field(role.label, pick));
+
+                if (focus === role.key) {
+                    pick.focus();
+                }
+            });
+        };
+
+        box.setAttribute('role', 'group');
+        box.setAttribute('aria-label', t(SETTINGS.roles));
+        box.tabIndex = -1;
+        box.redraw = function () { draw(''); };
+        box.redraw();
+
+        return box;
+    }
+
+    // panel holds the drawn controls that name the table's columns, which
+    // follow the form and the table.
     function setupControl(setting, answers, template, panel) {
         var type = setting.type;
         var value = settingValue(setting);
         var control;
         var followed = function () {
-            if (panel.cells) {
-                panel.cells.redraw();
-            }
+            [panel.cells, panel.roles].forEach(function (drawn) {
+                if (drawn) {
+                    drawn.redraw();
+                }
+            });
         };
 
         answers[type] = value;
@@ -3306,6 +3540,8 @@
             });
         } else if (type === 'cells') {
             control = panel.cells = setupCells(answers);
+        } else if (type === 'roles') {
+            control = panel.roles = setupRoles(setting, answers);
         } else if (type === 'person') {
             control = el('div', 'wsf-people-list');
             control.setAttribute('role', 'group');
@@ -3331,15 +3567,25 @@
             control = dateInput('time', value, function (typed) { answers.time = typed; });
         } else if ((type === 'page') || (type === 'group')) {
             // The list pages a records box may read, the contact groups an
-            // e-mail box may send to; the server checks both on publish.
+            // e-mail box may send to, those a contact group box may change;
+            // the server checks each on publish.
+            var changes = setting.targets.some(function (target) {
+                return (template.graph.nodes || []).some(function (node) { return (node.id === target[0]) && (node.kind === 'contact_group'); });
+            });
             var choices = (type === 'page')
                 ? recordsPages().map(function (item) { return [item.id, item.title ? item.title + ' (' + item.name + ')' : item.name]; })
-                : mailGroups().map(function (item) { return [item.id, item.name]; });
+                : (changes ? stepLists().groups : mailGroups()).map(function (item) { return [item.id, item.name]; });
             var listed = choices.some(function (item) { return item[0] === value; });
 
             answers[type] = listed ? value : 0;
             control = K.select([[0, t((type === 'page') ? 'fl_records_page_pick' : 'fl_email_group_pick')]].concat(choices), answers[type]);
             control.addEventListener('change', function () { answers[type] = parseInt(control.value, 10) || 0; });
+        } else if (type === 'place') {
+            // Where the person may write a post, asked while there are
+            // several (ws_flow_template_places()).
+            answers.place = setting.places.some(function (item) { return item.id === value; }) ? value : 0;
+            control = K.select([[0, t('fl_post_box_home_pick')]].concat(setting.places.map(function (item) { return [item.id, item.name]; })), answers.place);
+            control.addEventListener('change', function () { answers.place = parseInt(control.value, 10) || 0; });
         } else if (type === 'day') {
             // A weekly start keeps its days as a list; the setup asks one.
             var day = (Array.isArray(value) && value.length) ? value[0] : 1;
@@ -3362,7 +3608,7 @@
         control.setAttribute('data-setting', type);
 
         // A list page's help says which records a run leaves out.
-        var help = { address: 'fl_email_to_help', page: 'fl_records_only_new_help', table: asksAnswers(template) ? 'fl_tpl_table_link_help' : '' }[type];
+        var help = { address: 'fl_email_to_help', place: 'fl_post_box_home_help', page: 'fl_records_only_new_help', table: template.tables ? 'fl_tpl_table_roles_help' : (asksAnswers(template) ? 'fl_tpl_table_link_help' : '') }[type];
 
         return field(t(SETTINGS[type] || type), control, help ? t(help) : '');
     }
@@ -3372,7 +3618,7 @@
     // checks the answers again (ws_flow_template_setup()).
     function setupPanel(template) {
         var answers = {};
-        var panel = { cells: null };
+        var panel = { cells: null, roles: null };
         var flow = state.flow;
         var error = el('div', 'wsf-setup-error d-none');
         var actions = el('div', 'wsf-setup-actions');
@@ -3823,10 +4069,10 @@
         return wrap;
     }
 
-    // New flow: with templates or Pinegrap AI to offer, the ways to start
+    // New flow: with templates or the assistant to offer, the ways to start
     // come first.
     function newFlow() {
-        if ((FL.templates || []).length || FL.ai_sketch) {
+        if ((FL.templates || []).length || FL.ai_start) {
             showGallery(null);
         } else {
             createFlow();
@@ -4363,12 +4609,13 @@
 
             pause.addEventListener('click', function () { act('ws_flow_pause', pause, t('fl_paused')); });
             menu.appendChild(el('li')).appendChild(pause);
-        } else if (state.edit && (flow.status === 'paused') && flow.manage) {
+        } else if (state.edit && (flow.status === 'paused') && flow.manage && (flow.resumes !== false)) {
             // Live again on the version it was paused at; Publish would make
-            // the same draft a new version.
+            // the same draft a new version. Not on one an earlier owner
+            // published: that flow is published anew.
             var resume = K.button('menu-item pg-link-body-emphasis', t('fl_resume'), 'bi-play-circle');
 
-            resume.addEventListener('click', function () { act('ws_flow_resume', resume, t('fl_resumed')); });
+            resume.addEventListener('click', function () { resumeFlow(resume); });
             menu.appendChild(el('li')).appendChild(resume);
         }
 
@@ -4601,13 +4848,25 @@
         var meta = metaOf(node);
         var missing = titleMissing(node);
         var titleNode = box.querySelector('.wsf-node-title');
+        var note = trackingNote(node);
+        var under = (title || missing) ? meta : '';
+        var heading = headingOf(node);
 
-        titleNode.textContent = headingOf(node);
+        // At the end of one line the card's width would cut the note off: it
+        // stands under the event, or first under a title of the box's own.
+        if (note) {
+            var happening = meta.slice(0, -(' · ' + note).length);
+
+            heading = title || happening;
+            under = title ? note + ' · ' + happening : note;
+        }
+
+        titleNode.textContent = heading;
         titleNode.classList.toggle('wsf-placeholder', missing);
-        box.querySelector('.wsf-node-meta').textContent = (title || missing) ? meta : '';
+        box.querySelector('.wsf-node-meta').textContent = under;
         // Each line is cut to the card's width: the tooltip holds them whole,
         // then the box's problems and warnings (markProblems()).
-        box.setAttribute('data-face', [t(kindOf(node).name), titleNode.textContent, (title || missing) ? meta : ''].filter(Boolean).join('\n'));
+        box.setAttribute('data-face', [t(kindOf(node).name), heading, under].filter(Boolean).join('\n'));
         boxTip(box);
         box.setAttribute('aria-label', boxLabel(t(kindOf(node).name), title || (missing ? t('fl_untitled_box') : ''), meta));
         paintMark(box, box.querySelector('.wsf-node-head'), node);
@@ -5052,8 +5311,8 @@
             ? [{ key: 'cells', label: t('fl_rows_cells'), text: config.cells }] : [];
 
         // So do a read's conditions, kept as JSON as the cells are.
-        if (((node.kind === 'row_get') || (node.kind === 'rows_get')) && (typeof config.where === 'string') && config.where) {
-            cells.push({ key: 'where', label: t('fl_rows_where'), text: config.where });
+        if (((node.kind === 'row_get') || (node.kind === 'rows_get') || (node.kind === 'records_find')) && (typeof config.where === 'string') && config.where) {
+            cells.push({ key: 'where', label: t((node.kind === 'records_find') ? 'fl_find_where' : 'fl_rows_where'), text: config.where });
         }
 
         return (VALUE_FIELDS[node.kind] || []).filter(function (item) {
@@ -5960,7 +6219,7 @@
         return PALETTE.filter(function (item) {
             return memberKind(item[0]) && ((item[0] !== 'mcp') || mcp) && (((item[0] !== 'row') && (item[0] !== 'row_get') && (item[0] !== 'rows_get')) || tables)
                 && ((item[0] !== 'no_order') || stepLists().no_order)
-                && ((item[0] !== 'record_get') || (stepLists().reads.length > 0))
+                && (((item[0] !== 'record_get') && (item[0] !== 'records_find')) || (stepLists().reads.length > 0))
                 && ((item[0] !== 'list_records') || (((FL.steps || {}).list_pages || []).length > 0))
                 && ((item[0] !== 'contact_group') || (stepLists().groups.length > 0))
                 && ((item[0] !== 'ai') || stepLists().ai)
@@ -6681,12 +6940,12 @@
         }
 
         var text = el('p', 'wsf-ai-marks-text mb-0');
-        var hide = K.lookButton('pg-button pg-button-ghost pg-button-sm ms-auto', t('fl_ai_sketch_hide'), '');
+        var hide = K.lookButton('pg-button pg-button-ghost pg-button-sm ms-auto', t('fl_ai_drafted_hide'), '');
 
         text.tabIndex = -1;
-        text.setAttribute('data-refocus', 'ai-sketch');
+        text.setAttribute('data-refocus', 'ai-drafted');
         text.appendChild(K.icon('bi-stars', 'me-1'));
-        text.appendChild(document.createTextNode(t('fl_ai_sketch_drafted')));
+        text.appendChild(document.createTextNode(t('fl_ai_drafted')));
         ui.sketchBox.appendChild(text);
         hide.addEventListener('click', function () {
             state.sketch = null;
@@ -7113,7 +7372,7 @@
         var add = function (token, item) {
             if (!keys[item.key]) {
                 keys[item.key] = true;
-                list.push({ token: '{{' + token + item.key + '}}', key: item.key, label: item.label, type: item.type || 'text', list: !!item.list, column: item.column || null });
+                list.push({ token: '{{' + token + item.key + '}}', key: item.key, label: item.label, type: item.type || 'text', list: !!item.list, column: item.column || null, values: item.values || null });
             }
         };
 
@@ -7174,7 +7433,7 @@
         // A For each box gives the fields of an item it names
         // (ws_flow_loop_outputs()).
         if (node.kind === 'for_each') {
-            var named = (/\.rows\}\}\s*$/.test(String(node.config.list || '')) && rowsItemLabels(node)) || {};
+            var named = (/\.(rows|list|sums)\}\}\s*$/.test(String(node.config.list || '')) && rowsItemLabels(node)) || {};
 
             (node.config.fields || []).forEach(function (key) {
                 if (/^[a-z_][a-z0-9_]{0,31}$/.test(key)) {
@@ -7431,11 +7690,23 @@
         return names;
     }
 
-    // What a box's chip of a value reads, else the value as written.
+    // A setting with each value in it named as its chip reads; a value no box
+    // gives (any more) is left as "…", never shown as its code.
     function valueLabel(node, text) {
-        var name = valueNames(node)[text];
+        var written = String(text || '');
 
-        return name ? name.label : text;
+        if (written.indexOf('{{') === -1) {
+            return written;
+        }
+
+        var names = valueNames(node);
+        var named = function (token) {
+            var name = names[tokenBare(token)];
+
+            return name ? name.label : '…';
+        };
+
+        return written.replace(VALUE_TOKEN, named).replace(VAR_TOKEN, named);
     }
 
     // The loops of the graph, as ws_flow_loops() finds them: for each For
@@ -7519,12 +7790,14 @@
 
     // Whether a value holds a list a For each box may go through: a
     // webhook's answer, the list an End for each box gathered, the rows a
-    // box read (ws_step_rows_get_list()), or a list column's cell
+    // box read (ws_step_rows_get_list()), the records a box found and their
+    // sums (ws_step_records_find_outputs()), or a list column's cell
     // (ws_flow_row_cell_text()).
     function listValue(source) {
         return ((source.node.kind === 'webhook') && (source.value.key === 'body'))
             || ((source.node.kind === 'for_each_end') && (source.value.key === 'list'))
             || ((source.node.kind === 'rows_get') && (source.value.key === 'rows'))
+            || ((source.node.kind === 'records_find') && ((source.value.key === 'list') || (source.value.key === 'sums')))
             || !!source.value.list;
     }
 
@@ -8373,7 +8646,7 @@
         };
 
         fact(t('fl_side_start'), start ? t(kindOf(start).name) : t('fl_side_start_none'));
-        fact(t('fl_side_size'), t('fl_side_counts', state.graph.nodes.length, state.graph.edges.length));
+        fact(t('fl_side_size'), t((state.graph.nodes.length === 1) ? 'fl_side_counts_one' : 'fl_side_counts', state.graph.nodes.length, state.graph.edges.length));
 
         if (last) {
             var flag = el('dd', '');
@@ -8780,7 +9053,7 @@
             on.appendChild(el('span', 'fg-secondary', t('fl_side_after')));
 
             if (links.after.length > 1) {
-                on.appendChild(el('span', '', t('fl_side_boxes', links.after.length)));
+                on.appendChild(el('span', '', (links.after.length === 1) ? t('fl_side_boxes_one') : t('fl_side_boxes', links.after.length)));
             } else {
                 on.appendChild(nameText(next));
             }
@@ -9160,7 +9433,7 @@
         });
         head.appendChild(fold);
         head.appendChild(name);
-        head.appendChild(el('span', 'pg-text-meta wsf-frame-count', t('fl_boxes_count', count)));
+        head.appendChild(el('span', 'pg-text-meta wsf-frame-count', (count === 1) ? t('fl_boxes_count_one') : t('fl_boxes_count', count)));
 
         if (addable()) {
             var remove = K.button('pg-icon-button pg-icon-button-sm wsf-frame-remove', '', 'bi-x-lg', t('fl_frame_remove'));
@@ -9558,7 +9831,7 @@
             ui.several.appendChild(button);
         };
 
-        ui.several.appendChild(el('span', 'pg-text-meta wsf-several-count', t('fl_boxes_count', nodes.length)));
+        ui.several.appendChild(el('span', 'pg-text-meta wsf-several-count', (nodes.length === 1) ? t('fl_boxes_count_one') : t('fl_boxes_count', nodes.length)));
 
         if (addable()) {
             tool('fl_duplicate', 'bi-copy', duplicateBoxes);
@@ -9616,7 +9889,7 @@
             ui.viewport.focus({ preventScroll: true });
         }
 
-        announce(t(done, made.nodes.length));
+        announce((made.nodes.length === 1) ? t(done[0]) : t(done[1], made.nodes.length));
     }
 
     // Duplicate (Ctrl+D): the boxes chosen with the arrows and threads
@@ -9636,7 +9909,7 @@
         var clip = clipOf(state.graph.nodes, state.graph.edges, ids);
         var xs = clip.nodes.map(function (node) { return node.x; });
 
-        addClip(clip, Math.max.apply(null, xs) + BOX_W + GRID * 2 - Math.min.apply(null, xs), true, 'fl_duplicated_boxes');
+        addClip(clip, Math.max.apply(null, xs) + BOX_W + GRID * 2 - Math.min.apply(null, xs), true, ['fl_duplicated_boxes_one', 'fl_duplicated_boxes']);
     }
 
     // Copy (Ctrl+C): the boxes chosen kept in the browser, with the flow
@@ -9659,8 +9932,10 @@
             return true;
         }
 
-        K.toast(t('fl_copied', ids.length), 'secondary');
-        announce(t('fl_copied', ids.length));
+        var copied = (ids.length === 1) ? t('fl_copied_one') : t('fl_copied', ids.length);
+
+        K.toast(copied, 'secondary');
+        announce(copied);
 
         return true;
     }
@@ -9680,7 +9955,7 @@
             return false;
         }
 
-        addClip(clip, 0, clip.flow === state.flow.id, 'fl_pasted');
+        addClip(clip, 0, clip.flow === state.flow.id, ['fl_pasted_one', 'fl_pasted']);
 
         return true;
     }
@@ -9701,7 +9976,7 @@
         state.selected = null;
         canvas.choose([]);
         changed(true);
-        announce(t('fl_removed_boxes', ids.length));
+        announce((ids.length === 1) ? t('fl_removed_boxes_one') : t('fl_removed_boxes', ids.length));
         ui.viewport.focus({ preventScroll: true });
     }
 
@@ -9914,7 +10189,11 @@
         });
 
         title.setAttribute('data-refocus', 'title-' + node.id);
-        box.appendChild(field(t('fl_title'), title));
+
+        // The quick setup makes a start box with no title of its own.
+        if (!settingsOnly || !KINDS[node.kind] || (KINDS[node.kind].group !== 'start')) {
+            box.appendChild(field(t('fl_title'), title));
+        }
 
         if (node.kind === 'manual') {
             var subject = K.select([['', t('fl_subject_none')]].concat((FL.subjects || []).map(function (item) { return [item.key, item.label]; })), config.subject || '');
@@ -10000,6 +10279,10 @@
 
         if (node.kind === 'record_get') {
             recordGetFields(box, node);
+        }
+
+        if (node.kind === 'records_find') {
+            recordsFindFields(box, node);
         }
 
         if (node.kind === 'list_records') {
@@ -10170,7 +10453,7 @@
             flush().then(function () {
                 return K.api('ws_flow_box_try', { flow_id: flow.id, node_id: node.id, run_id: Number(runs.value) || 0 });
             }).then(function (data) {
-                drawTry(out, data.try || {});
+                drawTry(out, data.try || {}, node);
             }).catch(function (error) {
                 out.appendChild(el('div', 'fg-danger', (error && error.message) || t('error_generic')));
             }).then(function () {
@@ -10187,7 +10470,7 @@
     // The answer of ws_flow_box_try in words: what the box would do, why it
     // would fail, its texts filled in, the values left empty, its next times
     // and the arrow it would leave on.
-    function drawTry(out, tried) {
+    function drawTry(out, tried, node) {
         if (tried.said) {
             out.appendChild(el('div', 'fw-semibold text-break', tried.said));
         }
@@ -10197,7 +10480,7 @@
         }
 
         (tried.texts || []).forEach(function (text) {
-            var shown = el('div', 'border rounded-4 p-3 mt-1 text-break', text.text);
+            var shown = el('div', 'border rounded-4 p-3 mt-1 text-break', whereSaid(node, text.text));
 
             shown.style.whiteSpace = 'pre-wrap';
             out.appendChild(shown);
@@ -10991,9 +11274,25 @@
         }, true));
     }
 
+    // Does the box call an outside address the owner before knew? From a
+    // take-over until the new owner publishes, while the address is the one
+    // of the published version.
+    function outsideKnown(node) {
+        var published = (state.flow && state.flow.graph && state.flow.graph.nodes) || [];
+
+        return !!(state.edit && state.flow && state.flow.outside_known) && (['webhook', 'web_check'].indexOf(node.kind) !== -1) && !!node.config.url
+            && published.some(function (item) { return (item.id === node.id) && (item.config.url === node.config.url); });
+    }
+
     // A webhook or a web check: the https address, then what each needs.
     function urlFields(box, node) {
         var config = node.config;
+        var known = el('p', 'pg-field-help mb-0');
+        // Follows the address and the text as they are typed.
+        var tellKnown = function () {
+            known.hidden = !outsideKnown(node);
+            known.textContent = ((node.kind === 'webhook') && config.text) ? t('fl_outside_known_sent') : t('fl_outside_known');
+        };
 
         if (node.kind === 'webhook') {
             // A number of a box before may go into the path or query; only
@@ -11001,6 +11300,7 @@
             // refuses one there).
             var address = valueField(node, t('fl_url'), config.url, 2000, function (value) {
                 config.url = value.trim();
+                tellKnown();
                 refreshNode(node);
             }, false, t('fl_hook_url_help'), function (item) {
                 return item.value.type === 'number';
@@ -11010,9 +11310,13 @@
         } else {
             box.appendChild(field(t('fl_url'), textInput(config.url, 2000, function (value) {
                 config.url = value.trim();
+                tellKnown();
                 refreshNode(node);
             }), t('fl_url_help')));
         }
+
+        box.lastChild.appendChild(known);
+        tellKnown();
 
         if (node.kind === 'webhook') {
             var format = K.select([['generic', t('fl_hook_generic')], ['text', t('fl_hook_text')], ['discord', t('fl_hook_discord')]], config.format || 'generic');
@@ -11024,6 +11328,7 @@
             box.appendChild(field(t('fl_hook_format'), format, t('fl_hook_help')));
             box.appendChild(valueField(node, t('fl_post_body'), config.text, 4000, function (value) {
                 config.text = value;
+                tellKnown();
                 refreshNode(node);
             }, true));
 
@@ -11203,7 +11508,12 @@
             config.title = value;
             refreshNode(node);
         }, false));
-        box.appendChild(field(t('fl_report_counts'), list));
+        // What a count takes in, for one its name does not tell.
+        box.appendChild(field(t('fl_report_counts'), list, stepLists().metrics.filter(function (metric) {
+            return metric.help;
+        }).map(function (metric) {
+            return metric.label + ': ' + metric.help;
+        }).join(' ')));
         channelField(box, node, t('fl_post_channel'), t('fl_task_no_channel'), true);
         reportToField(box, node);
     }
@@ -11542,11 +11852,11 @@
     }
 
     // How long a delay box waits, in words: "2 hours", or that none is set;
-    // in until mode "until <date>", with the time before it; a time of day
+    // in until mode "until <date>", with the time before or after it; a time of day
     // follows as ", at 09:00", alone as "until the next 09:00".
     function delayText(config) {
         var amount = parseInt(config.amount, 10);
-        var clock = String(config.time || '');
+        var clock = window.PGWsDates.clock(config.time);
 
         if (clock) {
             var plain = Object.assign({}, config, { time: '' });
@@ -11562,7 +11872,7 @@
             var at = String(config.at || '').trim();
             var until = at ? t('fl_delay_until', at) : t('fl_delay_none');
 
-            return (at && (amount > 0)) ? t('fl_delay_until_before', delayText({ amount: amount, unit: config.unit }), at) : until;
+            return (at && (amount > 0)) ? t((config.side === 'after') ? 'fl_delay_until_after' : 'fl_delay_until_before', delayText({ amount: amount, unit: config.unit }), at) : until;
         }
 
         var words = {
@@ -11579,7 +11889,7 @@
     }
 
     // A delay box: for a time, how long it waits and the unit counted in;
-    // until a date, the date (a value) and how long before it. At most 90
+    // until a date, the date (a value) and how long before or after it. At most 90
     // days (WS_FLOW_DELAY_MAX minutes).
     function delayFields(box, node) {
         var config = node.config;
@@ -11604,13 +11914,24 @@
                 config.at = value;
                 refreshNode(node);
             }, false, t('fl_delay_at_help')));
+
+            // Which side of the date its time lies on; before, as in boxes
+            // drawn before the choice.
+            var side = K.select([['before', t('fl_delay_side_before')], ['after', t('fl_delay_side_after')]], (config.side === 'after') ? 'after' : 'before');
+
+            side.addEventListener('change', function () {
+                config.side = side.value;
+                refreshNode(node);
+                redrawAmount();
+            });
+            box.appendChild(field(t('fl_delay_side'), side));
         }
 
         // The amount's field: with a time of day it may be 0, as its help says.
         var amountField = function () {
             amount.min = (until || config.time) ? '0' : '1';
 
-            return field(t(until ? 'fl_delay_before' : 'fl_delay_amount'), amount, until ? '' : t(config.time ? 'fl_delay_help_time' : 'fl_delay_help'));
+            return field(t(!until ? 'fl_delay_amount' : ((config.side === 'after') ? 'fl_delay_after' : 'fl_delay_before')), amount, until ? '' : t(config.time ? 'fl_delay_help_time' : 'fl_delay_help'));
         };
 
         amount.type = 'number';
@@ -11626,6 +11947,12 @@
         });
 
         var amountShown = box.appendChild(amountField());
+        var redrawAmount = function () {
+            var before = amountShown;
+
+            amountShown = before.parentNode.insertBefore(amountField(), before);
+            before.remove();
+        };
 
         box.appendChild(field(t('fl_delay_unit'), unit));
 
@@ -11641,10 +11968,7 @@
             refreshNode(node);
 
             if (was !== !!config.time) {
-                var before = amountShown;
-
-                amountShown = before.parentNode.insertBefore(amountField(), before);
-                before.remove();
+                redrawAmount();
             }
         });
 
@@ -12130,6 +12454,14 @@
             config.page_id = 0;
             config.status = '';
             config.channel_id = 0;
+            delete config.untracked;
+
+            // On for a box that starts hearing shipments now; a box kept
+            // without the setting stays as it was.
+            if (events.list[config.event] && events.list[config.event].untracked) {
+                config.untracked = true;
+            }
+
             refreshNode(node);
             drawSettings();
         });
@@ -12165,6 +12497,23 @@
                 refreshNode(node);
             });
             box.appendChild(field(info.filter_label || t('fl_event_status'), status));
+        }
+
+        if (info.untracked) {
+            var untracked = el('input', 'pg-checkbox');
+
+            untracked.type = 'checkbox';
+            untracked.checked = !!config.untracked;
+            untracked.addEventListener('change', function () {
+                if (untracked.checked) {
+                    config.untracked = true;
+                } else {
+                    delete config.untracked;
+                }
+
+                refreshNode(node);
+            });
+            box.appendChild(field(info.untracked.label, untracked, info.untracked.help));
         }
 
         if (info.channel) {
@@ -12377,16 +12726,20 @@
         var tools = el('div', 'd-flex flex-wrap gap-2 mt-2');
         var copy = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_copy'), 'bi-clipboard');
         var renew = K.lookButton('pg-button pg-button-quiet pg-button-sm', t('fl_web_address_make'), 'bi-arrow-repeat');
+        var known = el('p', 'small fg-warning mt-2 mb-0');
         var show = function (address) {
             url.value = address || '';
             url.placeholder = t('fl_web_address_none');
             copy.hidden = !address;
+            // The line stays until the address is renewed after a take-over.
+            known.hidden = !address || !flow.web_known;
             renew.lastChild.textContent = address ? t('fl_web_address_renew') : t('fl_web_address_make');
         };
         var make = function () {
             renew.disabled = true;
             K.api('ws_flow_web_address', { flow_id: flow.id, renew: 1 }).then(function (data) {
                 renew.disabled = false;
+                flow.web_known = '';
                 show(data.url);
             }).catch(function (error) {
                 renew.disabled = false;
@@ -12421,6 +12774,9 @@
         });
         var holder = field(t('fl_web_address'), url, t('fl_web_address_help'));
 
+        known.appendChild(K.icon('bi-exclamation-triangle'));
+        known.appendChild(document.createTextNode(' ' + t('fl_web_known_line')));
+        holder.appendChild(known);
         tools.appendChild(copy);
         tools.appendChild(renew);
         holder.appendChild(tools);
@@ -12499,7 +12855,7 @@
     function rowWriteMeta(node) {
         var config = node.config;
         var table = rowTable(config);
-        var row = (config.row || '').trim();
+        var row = valueLabel(node, (config.row || '').trim());
 
         if (!config.table_id) {
             return t('fl_row_none');
@@ -12528,10 +12884,7 @@
             return name;
         }
 
-        var named = /^\d+$/.test(row) ? null : valueNames(node)[row];
-        var shown = named ? named.label : row;
-
-        return (by === 'id') ? t('fl_rows_meta_id', name, shown) : t('fl_rows_meta', name, shown);
+        return (by === 'id') ? t('fl_rows_meta_id', name, row) : t('fl_rows_meta', name, row);
     }
 
     // Money's decimals, as the table keeps its column (2 unless it says).
@@ -12780,8 +13133,9 @@
     }
 
     // The conditions a box keeps, a JSON list of column, op and value
-    // (ws_wtable_where_list()); a text it cannot read is none.
-    function whereList(text) {
+    // (ws_wtable_where_list()); a text it cannot read is none. named: the
+    // column is a record field's key, not a table column's number.
+    function whereList(text, named) {
         var list;
 
         try {
@@ -12793,7 +13147,7 @@
         return (Array.isArray(list) ? list : []).filter(function (item) {
             return item && (typeof item === 'object') && !Array.isArray(item);
         }).map(function (item) {
-            return { column: parseInt(item.column, 10) || 0, op: (typeof item.op === 'string') ? item.op : '', value: ((item.value === undefined) || (item.value === null)) ? '' : String(item.value) };
+            return { column: named ? ((typeof item.column === 'string') ? item.column : '') : (parseInt(item.column, 10) || 0), op: (typeof item.op === 'string') ? item.op : '', value: ((item.value === undefined) || (item.value === null)) ? '' : String(item.value) };
         });
     }
 
@@ -12834,7 +13188,8 @@
         var current = String(item.value || '');
 
         if ((column.type === 'status') || (column.type === 'checkbox')) {
-            var choices = (column.type === 'checkbox') ? [['1', t('fl_rows_where_ticked')], ['0', t('fl_rows_where_unticked')]]
+            var choices = (column.type === 'checkbox')
+                ? ((node.kind === 'records_find') ? [['1', t('fl_find_yes')], ['0', t('fl_find_no')]] : [['1', t('fl_rows_where_ticked')], ['0', t('fl_rows_where_unticked')]])
                 : [['', t('fl_rows_where_value')]].concat(((column.options || {}).choices || []).map(function (choice) { return [String(choice.key), choice.label]; }));
 
             if (current && !choices.some(function (choice) { return choice[0] === current; })) {
@@ -12853,27 +13208,61 @@
 
         var help = { money: t('fl_rows_money_help'), date: t(((column.options || {}).time) ? 'fl_rows_time_help' : 'fl_rows_date_help') }[column.type] || '';
 
+        help = ((node.kind === 'records_find') && (column.type === 'number')) ? t('fl_find_number_help') : help;
+
         return valueField(node, t('fl_rows_where_value'), whereShown(column, current), 500, function (text) {
             item.value = whereKept(column, text);
             keep();
         }, false, help);
     }
 
+    // A tried box's conditions in words, a line each: the column's name, the
+    // comparison and the value. Any other text of a box comes back as it is.
+    function whereSaid(node, text) {
+        var finds = !!node && (node.kind === 'records_find');
+
+        if ((!finds && (!node || (node.kind !== 'rows_get'))) || (String(text).charAt(0) !== '[')) {
+            return text;
+        }
+
+        var columns = finds ? ((recordRead(node.config) || {}).where || []) : rowQueryColumns(rowTable(node.config));
+        var operators = stepLists().where.operators;
+
+        return whereList(text, finds).map(function (item) {
+            var column = columns.filter(function (one) { return one.id === item.column; })[0] || { name: '#' + item.column, type: '' };
+            var value = String(item.value || '');
+
+            if ((item.op === 'empty') || (item.op === 'not_empty')) {
+                value = '';
+            } else if (column.type === 'checkbox') {
+                value = finds ? t((value === '0') ? 'fl_find_no' : 'fl_find_yes') : t((value === '0') ? 'fl_rows_where_unticked' : 'fl_rows_where_ticked');
+            } else if (column.type === 'status') {
+                value = (((column.options || {}).choices || []).filter(function (choice) { return String(choice.key) === value; })[0] || { label: value }).label;
+            } else {
+                value = whereShown(column, value);
+            }
+
+            return (column.name + ' ' + (operators[item.op] || item.op) + ' ' + value).trim();
+        }).join('\n') || text;
+    }
+
     // A box's conditions (ws_flow_js_where()): how they join, then each its
     // column, a comparison that column's type takes and, unless it asks for
-    // an empty cell, the value it compares with; at most ten.
+    // an empty cell, the value it compares with; at most ten. A box that
+    // finds records compares its kind's fields, each named by its key.
     function whereFields(box, node) {
         var config = node.config;
-        var table = rowTable(config);
-        var columns = rowQueryColumns(table);
+        var finds = (node.kind === 'records_find');
+        var table = finds ? recordRead(config) : rowTable(config);
+        var columns = finds ? ((table || {}).where || []) : rowQueryColumns(table);
         var info = stepLists().where;
-        var list = whereList(config.where);
+        var list = whereList(config.where, finds);
         var keep = function () {
             config.where = list.length ? JSON.stringify(list) : '';
             refreshNode(node);
         };
 
-        box.appendChild(el('div', 'pg-field-label', t('fl_rows_where')));
+        box.appendChild(el('div', 'pg-field-label', t(finds ? 'fl_find_where' : 'fl_rows_where')));
 
         if (list.length > 1) {
             var join = K.select([['all', t('fl_rows_where_all')], ['any', t('fl_rows_where_any')]], (config.match === 'any') ? 'any' : 'all');
@@ -12883,26 +13272,26 @@
                 config.match = join.value;
                 refreshNode(node);
             });
-            box.appendChild(field(t('fl_rows_where_match'), join));
+            box.appendChild(field(t(finds ? 'fl_find_match' : 'fl_rows_where_match'), join));
         }
 
         list.forEach(function (item, index) {
             var column = columns.filter(function (one) { return one.id === item.column; })[0] || null;
             var ops = column ? (info.types[column.type] || []) : [];
             var wrap = el('fieldset', 'mb-5');
-            var line = el('div', 'wsf-constant');
-            var pick = K.select([[0, t('fl_rows_where_column')]].concat(columns.map(function (one) { return [one.id, one.name]; }))
+            var line = el('div', 'wsf-constant wsf-where');
+            var pick = K.select([[0, t(finds ? 'fl_find_field' : 'fl_rows_where_column')]].concat(columns.map(function (one) { return [one.id, one.name]; }))
                 .concat((item.column && !column) ? [[item.column, '#' + item.column]] : []), item.column || 0);
             var op = K.select(ops.concat(((item.op !== '') && (ops.indexOf(item.op) === -1)) ? [item.op] : []).map(function (key) {
                 return [key, info.operators[key] || key];
             }), item.op);
             var remove = K.button('pg-icon-button pg-icon-button-sm', '', 'bi-x-lg', t('fl_rows_where_remove'));
 
-            pick.setAttribute('aria-label', t('fl_rows_where_column'));
+            pick.setAttribute('aria-label', t(finds ? 'fl_find_field' : 'fl_rows_where_column'));
             pick.setAttribute('data-refocus', 'rows-where-' + node.id + '-' + index);
             pick.disabled = !state.edit;
             pick.addEventListener('change', function () {
-                var next = columns.filter(function (one) { return one.id === (parseInt(pick.value, 10) || 0); })[0] || null;
+                var next = columns.filter(function (one) { return String(one.id) === pick.value; })[0] || null;
                 var takes = next ? (info.types[next.type] || []) : [];
 
                 item.column = next ? next.id : 0;
@@ -12928,8 +13317,8 @@
             });
 
             line.appendChild(pick);
-            line.appendChild(op);
             line.appendChild(remove);
+            line.appendChild(op);
             wrap.appendChild(line);
 
             if (column && (item.op !== 'empty') && (item.op !== 'not_empty')) {
@@ -12953,8 +13342,8 @@
         });
         box.appendChild(add);
 
-        if (!list.length && (node.kind === 'rows_get')) {
-            box.appendChild(el('p', 'small fg-secondary', t('fl_rows_where_none')));
+        if (!list.length && ((node.kind === 'rows_get') || (finds && table))) {
+            box.appendChild(el('p', 'small fg-secondary', t(finds ? 'fl_find_none' : 'fl_rows_where_none')));
         }
     }
 
@@ -13025,11 +13414,17 @@
 
     // The fields of an item of the list a For each box walks, named as its
     // table names them when the list is the rows a box read: the row's id
-    // and number and one per column (ws_step_rows_get_items()); else null.
+    // and number and one per column (ws_step_rows_get_items()), or as the
+    // record's kind names them when it is the records a box found; else null.
     function rowsItemLabels(loop) {
-        var match = /^\{\{node\.([a-z][a-z0-9_]{0,31})\.rows\}\}$/.exec(String((loop.config || {}).list || '').trim());
+        var match = /^\{\{node\.([a-z][a-z0-9_]{0,31})\.(rows|list|sums)\}\}$/.exec(String((loop.config || {}).list || '').trim());
         var source = match ? nodeById(match[1]) : null;
-        var table = (source && (source.kind === 'rows_get')) ? rowTable(source.config) : null;
+
+        if (source && (source.kind === 'records_find')) {
+            return recordsItemLabels(source.config, match[2]);
+        }
+
+        var table = (source && (source.kind === 'rows_get') && (match[2] === 'rows')) ? rowTable(source.config) : null;
 
         if (!table) {
             return null;
@@ -13106,8 +13501,7 @@
     function recordGetMeta(node) {
         var config = node.config;
         var read = recordRead(config);
-        var id = (config.id || '').trim();
-        var named = /^\d+$/.test(id) ? null : valueNames(node)[id];
+        var id = valueLabel(node, (config.id || '').trim());
 
         if (!config.record) {
             return t('fl_record_none');
@@ -13116,7 +13510,7 @@
         var form = recordForm(config);
         var name = form ? form.name : (read ? read.label : config.record);
 
-        return id ? t('fl_record_meta', name, named ? named.label : id) : name;
+        return id ? t('fl_record_meta', name, id) : name;
     }
 
     // A box that reads a record: a kind the person reads, as
@@ -13166,6 +13560,105 @@
             drawSettings();
         });
         box.appendChild(field(words.form || '#', pick, words.help || ''));
+    }
+
+    // Its kind, and how many conditions it has.
+    function recordsFindMeta(node) {
+        var config = node.config;
+        var read = recordRead(config);
+
+        if (!config.record) {
+            return t('fl_record_none');
+        }
+
+        var form = recordForm(config);
+        var name = form ? form.name : (read ? read.label : config.record);
+        var count = whereList(config.where, true).length;
+
+        return count ? t('fl_find_meta', name, count) : name;
+    }
+
+    // The fields of an item of the list a box that finds records gives
+    // (ws_step_records_find_items()), or of its sums, by their names.
+    function recordsItemLabels(config, list) {
+        var read = recordRead(config);
+        var labels = { record_id: t('fl_record_id') };
+
+        if (list === 'sums') {
+            return { currency: t('fl_find_currency'), amount: t('fl_find_amount') };
+        }
+
+        if (!read || (list !== 'list')) {
+            return null;
+        }
+
+        read.outputs.concat((recordForm(config) || {}).outputs || []).forEach(function (item) {
+            if (item.key !== 'found') {
+                labels[item.key] = item.label;
+            }
+        });
+
+        return labels;
+    }
+
+    // A box that finds records: a kind the person reads, its conditions,
+    // which end of the records comes first, how many its list holds and the
+    // amount it sums (ws_step_records_find_normalize()). Its count, list
+    // and sums are offered to the boxes after it (boxValues()).
+    function recordsFindFields(box, node) {
+        var config = node.config;
+        var read = recordRead(config);
+        var most = stepLists().where.limit || 50;
+
+        box.appendChild(listChoice('reads', t('fl_record_kind'), t('fl_find_help'), t('fl_record_kind_pick'), stepLists().reads.map(function (item) {
+            return [item.kind, item.label];
+        }), config.record, 'find-kind-' + node.id, function (value) {
+            config.record = (value === '0') ? '' : value;
+            // Conditions and a sum name the fields of the kind they were made on.
+            config.page_id = 0;
+            config.where = '';
+            config.sum = '';
+            refreshNode(node);
+            drawSettings();
+        }));
+
+        if (config.record === 'form') {
+            recordFormField(box, node);
+        }
+
+        whereFields(box, node);
+
+        var dir = K.select([['desc', t('fl_find_dir_desc')], ['asc', t('fl_find_dir_asc')]], (config.dir === 'asc') ? 'asc' : 'desc');
+        var limit = el('input', 'pg-input pg-input-sm wsf-number');
+        var sums = ((read || {}).sums || []).map(function (item) { return [item.key, item.label]; });
+
+        dir.addEventListener('change', function () {
+            config.dir = dir.value;
+            refreshNode(node);
+        });
+        limit.type = 'number';
+        limit.min = '1';
+        limit.max = String(most);
+        limit.value = String(config.limit || most);
+        limit.addEventListener('input', function () {
+            var typed = parseInt(limit.value, 10);
+
+            config.limit = isNaN(typed) ? most : Math.max(1, Math.min(most, typed));
+            refreshNode(node);
+        });
+        box.appendChild(field(t('fl_find_dir'), dir));
+        box.appendChild(field(t('fl_find_limit'), limit, t('fl_find_limit_help')));
+
+        if (sums.length || config.sum) {
+            var known = sums.some(function (item) { return item[0] === config.sum; });
+            var sum = K.select([['', t('fl_find_sum_none')]].concat(sums, (config.sum && !known) ? [[config.sum, config.sum]] : []), config.sum || '');
+
+            sum.addEventListener('change', function () {
+                config.sum = sum.value;
+                refreshNode(node);
+            });
+            box.appendChild(field(t('fl_find_sum'), sum, t('fl_find_sum_help')));
+        }
     }
 
     // The list pages a records box may read (ws_flow_records_pages()).
@@ -14172,8 +14665,9 @@
 
         window.PGWsFlowAssistLimits.draw(panel, node, {
             K: K,
-            bounds: assist.limits || { changes_max: 200, time_min: 1, time_max: 120, steps_max: 12, tokens_max: 10000000, closes_max: 720 },
+            bounds: assist.limits || { changes_max: 200, made_max: 20, made: 5, time_min: 1, time_max: 120, steps_max: 12, tokens_max: 10000000, closes_max: 720 },
             records_max: assist.records_max || 50,
+            made_folders: assist.made_folders || [],
             edit: state.edit,
             // "Second pair of eyes" in Decisions
             // (assets/js/workspace_flow_assist_second.js).
@@ -14317,6 +14811,28 @@
         assistMemoryField(box, node);
         assistOutside(box, node);
         assistChecksNote(box);
+    }
+
+    // The job of a ready setup in the quick setup (flow_quick_assist.php):
+    // the preset sets the rest, so only the instruction and the channel the
+    // work card goes to are asked.
+    function assistBrief(node) {
+        var config = node.config;
+        var box = el('div', 'wsf-form');
+        var report = channelPick(config, t('fl_post_pick'));
+
+        report.setAttribute('data-refocus', 'assist-report-' + node.id);
+        report.addEventListener('change', function () {
+            config.channel_id = parseInt(report.value, 10) || 0;
+            refreshNode(node);
+        });
+        box.appendChild(valueField(node, t('fl_quick_assist_do'), config.instruction || '', 4000, function (value) {
+            config.instruction = value;
+            refreshNode(node);
+        }, true, t('fl_quick_assist_help')));
+        box.appendChild(channelChoice(t('fl_assist_report'), report, config));
+
+        return box;
     }
 
     // The note under the instruction: its lines starting with "[ ]" are a
@@ -14970,7 +15486,7 @@
         }
 
         if (rule.type === 'hours') {
-            return (rule.from || '?') + ' – ' + (rule.to || '?');
+            return (window.PGWsDates.clock(rule.from) || '?') + ' – ' + (window.PGWsDates.clock(rule.to) || '?');
         }
 
         if (rule.type === 'metric') {
@@ -15189,12 +15705,17 @@
 
     // The comparisons a value takes: a task field those of a workflow table
     // column of its type (ws_wtable_where_type_operators()) a value rule
-    // keeps, any other value its type's.
+    // keeps, one of a few values a text's without "contains", any other
+    // value its type's.
     function valueOps(value) {
         if (value && value.column) {
             var all = VALUE_OPS.number.concat(['contains']);
 
             return (stepLists().where.types[value.column.type] || ['eq']).filter(function (op) { return all.indexOf(op) !== -1; });
+        }
+
+        if (value && value.values) {
+            return VALUE_OPS.text.filter(function (op) { return op !== 'contains'; });
         }
 
         return VALUE_OPS[(value && (value.type === 'number')) ? 'number' : 'text'];
@@ -15301,6 +15822,11 @@
                 rule.value = (values[rule.ref].column.type === 'checkbox') ? '1' : '';
             }
 
+            // One of a few values: what was typed for another value goes.
+            if (values[rule.ref] && values[rule.ref].values && !values[rule.ref].values[rule.value]) {
+                rule.value = '';
+            }
+
             refreshNode(node);
             drawSettings();
         });
@@ -15317,6 +15843,13 @@
             if ((rule.op !== 'empty') && (rule.op !== 'not_empty')) {
                 conditionFieldValue(box, node, rule, picked.column);
             }
+
+            return;
+        }
+
+        // One of a few values is picked by its label, as a record's status is.
+        if (picked && picked.values) {
+            conditionCompare(box, node, rule, choices, { kind: 'enum', values: Object.keys(picked.values), labels: picked.values });
 
             return;
         }
@@ -15348,7 +15881,7 @@
             refreshNode(node);
             drawSettings();
         });
-        box.appendChild(field(t('fl_cond_metric'), metric));
+        box.appendChild(field(t('fl_cond_metric'), metric, (info && info.help) || ''));
 
         if (info && (info.scope === 'channel')) {
             var place = channelPick({ channel_id: rule.param || 0 }, t('fl_cond_any_channel'));
@@ -15711,9 +16244,18 @@
         var input;
 
         if (meta.kind === 'enum') {
-            input = K.select((meta.values || []).map(function (item) {
+            var offered = (meta.values || []).map(function (item) {
                 return [item, (meta.labels && meta.labels[item]) ? meta.labels[item] : item];
-            }), value);
+            });
+            var kept = (value === null || value === undefined) ? '' : String(value);
+
+            // A value that is none of the choices is said as it is, nothing
+            // chosen among them: the browser would show the first choice.
+            if ((meta.values || []).map(String).indexOf(kept) === -1) {
+                offered.unshift([kept, (kept === '') ? t('fl_cond_value_pick') : kept]);
+            }
+
+            input = K.select(offered, kept);
             input.addEventListener('change', function () { onChange(input.value); });
         } else if (meta.kind === 'bool') {
             input = K.select([['1', t('fl_change_yes')], ['0', t('fl_change_no')]], (value === true || value === 1 || value === '1') ? '1' : '0');
@@ -15723,6 +16265,8 @@
             input.type = 'text';
             input.value = t('fl_change_answers');
             input.disabled = true;
+        } else if ((meta.kind === 'money') && meta.thousandths) {
+            input = dinarInput(value, onChange, meta.thousandths);
         } else if (meta.kind === 'money') {
             input = el('input', 'pg-input pg-input-sm');
             input.type = 'number';
@@ -15735,6 +16279,50 @@
         } else {
             input = textInput((value === null || value === undefined) ? '' : String(value), (meta.kind === 'long') ? 20000 : 4000, onChange, meta.kind === 'long');
         }
+
+        return input;
+    }
+
+    // An amount in a currency counted in thousandths: a text box, as a number
+    // box drops the site's decimal comma. "1.250" is kept as 125; a third
+    // decimal other than 0 is kept as it was typed, marked in the box with the
+    // sentence that tells the limit, and refused by name when the flow is
+    // published (ws_flow_condition_money_problems(), ws_change_value()).
+    function dinarInput(value, onChange, thousandths) {
+        var kept = (value === null || value === undefined) ? '' : String(value);
+        var input = el('input', 'pg-input pg-input-sm');
+        var note = el('div', 'pg-field-help pg-field-error', thousandths.note);
+
+        note.setAttribute('role', 'alert');
+
+        function mark() {
+            var number = siteNumber(input.value);
+            var refused = (input.value.trim() !== '') && ((number === null) || /\.\d{3,}$/.test(number));
+
+            input.classList.toggle('is-invalid', refused);
+            input.setAttribute('aria-invalid', refused ? 'true' : 'false');
+
+            if (!refused && note.parentNode) {
+                note.parentNode.removeChild(note);
+            } else if (refused && input.parentNode && !note.parentNode) {
+                input.parentNode.insertBefore(note, input.nextSibling);
+            }
+
+            return refused;
+        }
+
+        input.type = 'text';
+        input.inputMode = 'decimal';
+        input.autocomplete = 'off';
+        input.value = /^\d+$/.test(kept) ? siteShown((parseInt(kept, 10) / 100).toFixed(3)) : kept;
+        input.addEventListener('input', function () {
+            var number = siteNumber(input.value);
+
+            // Letters keep nothing, as in the box of any other currency.
+            onChange((number === null) ? '' : (mark() ? input.value.trim() : Math.round(Number(number) * 100)));
+            mark();
+        });
+        mark();
 
         return input;
     }
@@ -16559,6 +17147,8 @@
             config = { table_id: (listed.length === 1) ? listed[0].id : 0, match: 'all', where: '', sort: 0, dir: 'asc', limit: stepLists().where.limit || 50 };
         } else if (kind === 'record_get') {
             config = { record: '', id: '', page_id: 0 };
+        } else if (kind === 'records_find') {
+            config = { record: '', page_id: 0, match: 'all', where: '', dir: 'desc', limit: stepLists().where.limit || 50, sum: '' };
         } else if (kind === 'list_records') {
             var pages = recordsPages();
 
@@ -17468,12 +18058,60 @@
             }
 
             var n = (state.flow.version || 0) + 1;
+            var known = webAddressAsked(startNode(), state.graph.nodes);
 
-            K.ask(t('fl_publish_ask', n), t('fl_publish_do', n)).then(function (yes) {
+            K.ask(t('fl_publish_ask', n), t('fl_publish_do', n), false, known && known.words, known).then(function (yes) {
                 if (yes) {
-                    act('ws_flow_publish', ui.publish, t('fl_published', n));
+                    act('ws_flow_publish', ui.publish, t('fl_published', n), known ? yes : '');
                 }
             });
+        });
+    }
+
+    // What becomes of the web address after the flow was taken over, asked
+    // once, before the flow goes live: the owner before knew it. null where
+    // nothing is asked (start: the start box of what goes live, nodes: its
+    // boxes, of which those that call an outside address the owner before
+    // knew are counted).
+    function webAddressAsked(start, nodes) {
+        var outside = nodes.filter(outsideKnown).length;
+        var words = el('div');
+
+        if ((state.flow.web_known !== 'owed') || !start || (start.kind !== 'web')) {
+            return null;
+        }
+
+        words.appendChild(el('p', 'mb-0', t('fl_web_known_ask')));
+
+        if (outside) {
+            words.appendChild(el('p', 'pg-field-help mb-0', t('fl_outside_known_ask', outside)));
+        }
+
+        return {
+            words: words,
+            answers: [
+                { value: 'renew', label: t('fl_web_address_renew'), help: t('fl_web_known_renew'), fill: true },
+                { value: 'keep', label: t('fl_web_known_keep'), help: t('fl_web_known_keep_help') }
+            ]
+        };
+    }
+
+    // Resume asks nothing of its own; the web address of an owner before is
+    // asked about as Publish asks.
+    function resumeFlow(control) {
+        var nodes = (state.flow.graph && state.flow.graph.nodes) || [];
+        var known = webAddressAsked(nodes.filter(function (node) { return node.kind === 'web'; })[0], nodes);
+
+        if (!known) {
+            act('ws_flow_resume', control, t('fl_resumed'));
+
+            return;
+        }
+
+        K.ask(t('fl_resume_ask'), t('fl_resume'), false, known.words, known).then(function (yes) {
+            if (yes) {
+                act('ws_flow_resume', control, t('fl_resumed'), yes);
+            }
         });
     }
 
@@ -17482,7 +18120,9 @@
     // saved stop it. A change made while the request runs stays on the
     // screen and is saved as usual: the answer then brings only the flow's
     // new status and version, not its draft.
-    function act(action, control, done) {
+    // answer: what becomes of a web address the owner before knew
+    // (webAddressAsked()), '' where nothing was asked.
+    function act(action, control, done, answer) {
         var flow = state.flow;
 
         control.disabled = true;
@@ -17501,7 +18141,7 @@
 
             var mark = state.changes;
 
-            return K.api(action, { flow_id: flow.id, draft_rev: flow.draft_rev }).then(function (data) {
+            return K.api(action, { flow_id: flow.id, draft_rev: flow.draft_rev, web_address: answer || '' }).then(function (data) {
                 if (state.flow !== flow) {
                     listEntry(data.flow);
                 } else if ((state.changes !== mark) || state.dirty || state.saving) {
@@ -17511,6 +18151,8 @@
                     // How the live version starts decides Run or Run now.
                     flow.start = data.flow.start;
                     flow.run_now = data.flow.run_now;
+                    flow.web_known = data.flow.web_known;
+                    flow.outside_known = data.flow.outside_known;
                     // Its row's start words follow the live version.
                     flow.start_text = data.flow.start_text;
                     flow.changed = true;
@@ -17530,13 +18172,17 @@
                     });
                 }
 
-                K.toast(done, 'success');
+                K.toast(done + ((answer === 'renew') ? ' ' + t('fl_web_known_renewed') : ''), 'success');
             });
         }).catch(function (error) {
             control.disabled = false;
 
             if (error.field === 'changed_meanwhile') {
                 conflict(error.message);
+            } else if (error.field === 'web_address') {
+                // Taken over since the flow was opened here: the next press asks.
+                flow.web_known = 'owed';
+                K.fail(error);
             } else {
                 K.fail(error);
             }
@@ -18668,7 +19314,7 @@
                     item.appendChild(el('span', 'wsf-run-item-about text-truncate', run.about));
                 }
 
-                item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_by', personName(run.started_by))));
+                item.appendChild(el('span', 'wsf-run-item-line', startedBy(run)));
                 item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_at', when(run.started_at))));
                 item.appendChild(el('span', 'wsf-run-item-line', run.finished_at ? t('fl_run_ended', when(run.finished_at)) : t('fl_run_open')));
             }
@@ -18953,7 +19599,7 @@
         ui.side.appendChild(head);
         ui.side.appendChild(runBadge(RUN_STATES, run.status));
 
-        [t('fl_run_version', run.version), t('fl_run_by', personName(run.started_by)), t('fl_run_at', when(run.started_at)),
+        [t('fl_run_version', run.version), startedBy(run), t('fl_run_at', when(run.started_at)),
             run.finished_at ? t('fl_run_ended', when(run.finished_at)) : (lost ? t('fl_run_lost') : t('fl_run_open'))].forEach(function (text) {
             facts.appendChild(el('li', '', text));
         });
@@ -21717,6 +22363,8 @@
 
             Array.prototype.slice.call(arguments, 1).forEach(function (value, index) {
                 text = text.split('{' + (index + 1) + '}').join(String(value));
+                // {s1}: the English plural's ending beside the count {1}.
+                text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
             });
 
             return text;
@@ -21891,6 +22539,8 @@
     //   graph     the graph the box is in ({ nodes, edges }), whose earlier
     //             boxes give the values it may write in; changed in place
     //   node      the box's id
+    //   brief     an assistant's job as a ready setup brings it: only what
+    //             it should do and where it reports (assistBrief())
     //   flows     the flows a box may start (state.flows' shape), else the
     //             editor's list
     //   boot      people, channels, departments, config, else the editor's
@@ -21941,7 +22591,7 @@
 
             formScope(scope, function () {
                 K.clear(host);
-                host.appendChild(nodeForm(node, true));
+                host.appendChild(options.brief ? assistBrief(node) : nodeForm(node, true));
 
                 if (state.refocus) {
                     refocus();
@@ -22010,8 +22660,9 @@
     }
 
     // What a box does in a few words, as the canvas writes it under its
-    // name (metaOf()); boot as boxForm()'s.
-    function boxMeta(node, boot) {
+    // name (metaOf()); graph the one the box is in, whose boxes name the
+    // values it reads, boot as boxForm()'s.
+    function boxMeta(node, graph, boot) {
         if (!node || !KINDS[node.kind] || !window.PGWsKit) {
             return '';
         }
@@ -22019,12 +22670,12 @@
         var scope = formBoot(boot);
 
         scope.ui = {};
-        scope.state = { graph: { nodes: [node], edges: [] }, edit: false, flow: null, flows: state.flows || [], form: null };
+        scope.state = { graph: graph || { nodes: [node], edges: [] }, edit: false, flow: null, flows: state.flows || [], form: null };
 
         return formScope(scope, function () {
             return String(metaOf({ id: node.id, kind: node.kind, label: node.label || '', config: node.config || {} }) || '');
         });
     }
 
-    window.PGWsFlow = { start: start, mount: mount, showAction: showAction, runFlag: runFlag, embed: embed, boxForm: boxForm, boxKind: boxKind, boxConfig: boxConfig, boxOffered: boxOffered, boxMeta: boxMeta };
+    window.PGWsFlow = { start: start, mount: mount, showAction: showAction, runFlag: runFlag, embed: embed, boxForm: boxForm, boxKind: boxKind, boxConfig: boxConfig, boxOffered: boxOffered, boxMeta: boxMeta, offerCard: offerCard, drafts: { here: draftHere, free: draftFree, leave: draftLeave, show: draftShow } };
 })();

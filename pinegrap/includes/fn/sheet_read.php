@@ -390,6 +390,8 @@ function pg_sheet_zero_pad($cell, $digits)
  */
 function pg_sheet_xlsx_rows($path, $sheet, &$error)
 {
+    pg_office_load();
+
     if (!class_exists('ZipArchive') || !class_exists('XMLReader') || !class_exists('DOMDocument')) {
         $error = 'read';
         return;
@@ -550,6 +552,8 @@ function pg_sheet_xlsx_rows($path, $sheet, &$error)
  */
 function pg_sheet_xlsx_zero_styles($zip, $part = 'xl/styles.xml')
 {
+    pg_office_load();
+
     if ((string) $part === '') {
         return array();
     }
@@ -605,6 +609,8 @@ function pg_sheet_xlsx_zero_styles($zip, $part = 'xl/styles.xml')
  */
 function pg_sheet_xlsx_workbook($zip)
 {
+    pg_office_load();
+
     $part = 'xl/workbook.xml';
 
     foreach (pg_office_rels($zip, '_rels/.rels') as $relationship) {
@@ -645,6 +651,8 @@ function pg_sheet_xlsx_workbook($zip)
  */
 function pg_sheet_xlsx_part($zip, $type, $default)
 {
+    pg_office_load();
+
     $workbook = pg_sheet_xlsx_workbook($zip);
 
     foreach (pg_office_rels($zip, $workbook['rels']) as $relationship) {
@@ -1409,7 +1417,7 @@ function pg_sheet_head_is_html($head)
  * DOM ceiling (PG_OFFICE_MAX_DOM) and its cells to the .ods ceilings
  * (PG_SHEET_ODS_MAX_CELLS, PG_SHEET_ODS_MAX_RANGE); past them $error is
  * large. Its charset is the byte order mark's, then UTF-8 when 8-bit bytes
- * are valid UTF-8, then the meta tag's, else Windows-1254
+ * are valid UTF-8, then the meta tag's, else the site language's page
  * (pg_sheet_html_charset()).
  *
  * @param string $path
@@ -1419,6 +1427,8 @@ function pg_sheet_head_is_html($head)
  */
 function pg_sheet_html_rows($path, $sheet, &$error)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     $error = '';
 
     if ((int) $sheet !== 0) {
@@ -1433,7 +1443,7 @@ function pg_sheet_html_rows($path, $sheet, &$error)
         return;
     }
 
-    if ($size > (defined('PG_OFFICE_MAX_DOM') ? PG_OFFICE_MAX_DOM : 8 * 1024 * 1024)) {
+    if ($size > PG_OFFICE_MAX_DOM) {
         $error = 'large';
         return;
     }
@@ -1542,7 +1552,7 @@ function pg_sheet_html_document($bytes)
  * the file holds an 8-bit byte and is wholly valid UTF-8; then a meta tag's
  * in the first 8 KB (charset= in either form; UTF-16/UTF-32 without a mark
  * read as UTF-8); else '' (pg_mail_charset_to_utf8() then keeps valid UTF-8
- * and reads anything else as Windows-1254). Only a 7-bit file follows its
+ * and reads anything else in the site language's page). Only a 7-bit file follows its
  * meta whatever it says: Windows-1254 Turkish is in practice never valid
  * UTF-8, while a file converted to UTF-8 often keeps its template's old meta.
  *

@@ -42,6 +42,8 @@ function test_workspace_record_tags_contact_text()
 	pg_assert_same(array('label' => 'Kodpen', 'meta' => 'ayse@example.com'), ws_contact_ref_text(array('first_name' => null, 'last_name' => null) + $row), 'no name: the company');
 	pg_assert_same(array('label' => 'ayse@example.com', 'meta' => ''), ws_contact_ref_text(array('first_name' => null, 'last_name' => null, 'company' => null) + $row), 'the address alone (NULL company), not twice');
 	pg_assert_same(array('label' => 'ayse@example.com', 'meta' => ''), ws_contact_ref_text(array('first_name' => '', 'last_name' => '', 'company' => ' ') + $row), 'a blank company');
+	pg_assert_same(array('label' => '+1 555 123 4567', 'meta' => ''), ws_contact_ref_text(array('first_name' => null, 'mobile_phone' => '', 'business_phone' => '+1 555 123 4567')), 'a phone number alone');
+	pg_assert_same('Ayşe Yılmaz', ws_contact_ref_text($row + array('mobile_phone' => '+1 555 123 4567'))['label'], 'a name stands before the number');
 	pg_assert_same(array('label' => '', 'meta' => ''), ws_contact_ref_text(array('first_name' => null, 'last_name' => null, 'company' => null, 'email_address' => null)), 'nothing known');
 }
 

@@ -14,6 +14,7 @@ module: customer_rhythm
 - Events, the brake, comparison share, settings row, payload, flow filter: `customer-rhythm-events.md`.
 - Reorder link `reorder.php`: `customer-rhythm-reorder-link.md`.
 - Customers Report's Rhythm part, contact card's Order rhythm card, Rhythm settings: `customer-rhythm-report.md`.
+- Days the shop is closed (seasonal shop): `shop-closed-periods.md`.
 - Contact group rule "Rhythm stage": `customer-rhythm-group-rule.md`. `GET /reports/customer-rhythm`: `api/api-customer-rhythm-report.md`.
 
 ## What binds it?

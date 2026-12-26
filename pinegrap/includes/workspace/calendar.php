@@ -174,6 +174,8 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
     }
 
     $assignees = ws_task_assignees_map($ids);
+    $repeating = function_exists('ws_recurrence_projections') ? ws_recurrence_projections($from, $to) : array();
+    $before = ws_tasks_ahead($viewer, array_merge($rows, array_column($repeating, 'task')), null, false);
     $dots = function_exists('ws_task_label_dots_map') ? ws_task_label_dots_map($ids) : array();
     $department_people = ((int) $department_id > 0) ? ws_department_member_ids($department_id) : array();
     $month_tasks = array();
@@ -257,7 +259,7 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
 
     $upcoming = 0;
 
-    foreach ((function_exists('ws_recurrence_projections') ? ws_recurrence_projections($from, $to) : array()) as $item) {
+    foreach ($repeating as $item) {
         $row = $item['task'];
         $people = $item['people'];
 
@@ -308,6 +310,8 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
         }
     }
 
+    ws_tasks_ahead_end($before);
+
     // ── Plan items ──
 
     $person_departments = ($person_id > 0) ? ws_user_department_ids($person_id) : array();
@@ -348,11 +352,11 @@ function ws_calendar($viewer, $month, $person_id = 0, $department_id = 0, $agent
 
     $readable = array();
 
-    foreach (ws_channels_for($viewer) as $channel) {
+    foreach (ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP) as $channel) {
         $readable[$channel['id']] = $channel;
     }
 
-    foreach (ws_channels_for($viewer, true) as $channel) {
+    foreach (ws_channels_for($viewer, true, WS_SIDE_UNREAD_CAP) as $channel) {
         $readable[$channel['id']] = $channel;
     }
 
@@ -709,12 +713,16 @@ function ws_booking_calendar_place($days, $events)
                 continue;
             }
 
+            $zones = ws_booking_calendar_zones($event, $day_start, $day_end);
+
             $days[$date]['events'][] = array(
                 'id'          => (int) $event['id'],
                 'kind'        => 'booking',
                 'title'       => (string) $event['title'],
                 'time'        => date('H:i', max((int) $event['starts_at'], $day_start)),
                 'until'       => ws_calendar_until($event, $day_end),
+                'time_zone'   => $zones[0],
+                'until_zone'  => $zones[1],
                 'scope'       => 'people',
                 'people'      => array(),
                 'meeting_url' => '',
@@ -726,4 +734,27 @@ function ws_booking_calendar_place($days, $events)
     }
 
     return $days;
+}
+
+/**
+ * The zone's name for a booking's two times on a day, each '' unless it lies
+ * in the hour the clocks repeat (pg_booking_repeated_zone()); a time that is
+ * only the day's edge names none. The times beside them stay "H:i", which
+ * the week's grid and the sorting read.
+ *
+ * @param array $event     starts_at, ends_at
+ * @param int   $day_start the day's midnight
+ * @param int   $day_end   the next day's midnight
+ * @return string[] time_zone, until_zone
+ */
+function ws_booking_calendar_zones($event, $day_start, $day_end)
+{
+    $starts = (int) $event['starts_at'];
+    $ends = max((int) $event['ends_at'], $starts);
+    $zone = date_default_timezone_get();
+
+    return array(
+        ($starts >= (int) $day_start) ? pg_booking_repeated_zone($starts, $zone) : '',
+        ($ends < (int) $day_end) ? pg_booking_repeated_zone($ends, $zone) : '',
+    );
 }

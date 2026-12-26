@@ -104,7 +104,7 @@ function mp_pricing_settings_parse($input, $category_ids)
     $errors = array();
     $categories = array_flip(array_map('intval', (array) $category_ids));
 
-    $figure = function ($key, $default, $min, $max, $message) use ($input, &$errors) {
+    $figure = function ($key, $default, $min, $max, $message, $money = false) use ($input, &$errors) {
         $value = mp_pricing_settings_hundredths($input[$key] ?? null);
 
         if ($value === null) {
@@ -113,6 +113,8 @@ function mp_pricing_settings_parse($input, $category_ids)
 
         if (!mp_pricing_settings_is_figure($input[$key]) || ($value < $min) || ($value > $max)) {
             $errors[$key] = $message;
+        } elseif ($money && (($refusal = pg_money_decimals_refusal(lang('Amount'), $input[$key], pg_shop_currency_code())) !== '')) {
+            $errors[$key] = $refusal;
         }
 
         return $value;
@@ -127,7 +129,7 @@ function mp_pricing_settings_parse($input, $category_ids)
         'scope_id' => 0,
         'scope_key' => '',
         'percent' => $figure('pr_percent', 0, -9000, 100000, $percent_message),
-        'fixed' => $figure('pr_fixed', 0, -100000000, 100000000, $amount_message),
+        'fixed' => $figure('pr_fixed', 0, -100000000, 100000000, $amount_message, true),
         'rounding' => mp_pricing_rounding($input['pr_rounding'] ?? 'none'),
         // The switch posts nothing when it is off; a form that never drew
         // it (no pr_step either) keeps try first on.
@@ -188,6 +190,8 @@ function mp_pricing_settings_parse($input, $category_ids)
             $errors[$field] = $percent_message;
         } elseif (!mp_pricing_settings_is_figure($typed_fixed) || (abs($row['fixed']) > 100000000)) {
             $errors[$field] = $amount_message;
+        } elseif (($refusal = pg_money_decimals_refusal(lang('Amount'), $typed_fixed, pg_shop_currency_code())) !== '') {
+            $errors[$field] = $refusal;
         }
 
         $rules[] = $row;
@@ -324,7 +328,9 @@ function mp_pricing_requeue_step($state, $account_id, $at, $last_id, $through)
  * The shop's tax as the prices sent hold it, for comparing: '' while the
  * shop charges none, 'none' while it has no rate of its own, else that rate;
  * where the rate comes from the EU list, the standard and the reduced rate
- * ("19.000/7.000"), so either one moving sends the listings again. Pure.
+ * ("19.000/7.000"), so either one moving sends the listings again. A shop
+ * whose prices hold their tax has " in" behind the rate: the setting moves
+ * the price sent as a rate does. Pure.
  *
  * @param array $state  mp_shop_tax_state()
  * @return string
@@ -341,8 +347,22 @@ function mp_pricing_tax_key($state)
 
     $key = number_format((float) $state['zone_rate'], 3, '.', '');
 
-    return ((string) ($state['list_country'] ?? '') === '')
-        ? $key : $key . '/' . number_format((float) pg_shop_own_product_rate($state, null, 'reduced'), 3, '.', '');
+    if ((string) ($state['list_country'] ?? '') !== '') {
+        $key .= '/' . number_format((float) pg_shop_own_product_rate($state, null, 'reduced'), 3, '.', '');
+    }
+
+    return empty($state['include']) ? $key : $key . ' in';
+}
+
+/**
+ * Whether a key is a shop's whose prices hold their tax. Pure.
+ *
+ * @param string $key mp_pricing_tax_key()
+ * @return bool
+ */
+function mp_pricing_tax_key_inside($key)
+{
+    return substr((string) $key, -3) === ' in';
 }
 
 /**
@@ -498,6 +518,12 @@ function mp_pricing_listing_parse($own_price, $strategy, $provider)
 
     if (($price <= 0) || ($price > 100000000)) {
         $answer['error'] = lang('Own price: an amount over zero and up to 1,000,000, or empty to price by the rules.');
+        return $answer;
+    }
+
+    $answer['error'] = pg_money_decimals_refusal(lang('Own price'), $own_price, pg_shop_currency_code());
+
+    if ($answer['error'] !== '') {
         return $answer;
     }
 
@@ -803,7 +829,8 @@ function mp_pricing_tax_note_file()
 }
 
 /**
- * Whether prices sent without tax hold the EU list's rate now. Pure.
+ * Whether prices sent without tax hold the EU list's rate now. Never where
+ * the shop's prices hold their tax: the price sent stays the stored one. Pure.
  *
  * @param string $known mp_pricing_tax_key() the account was last sent
  * @param string $key   mp_pricing_tax_key() now
@@ -811,7 +838,7 @@ function mp_pricing_tax_note_file()
  */
 function mp_pricing_tax_from_list($known, $key)
 {
-    return ((string) $known === 'none') && (strpos((string) $key, '/') !== false);
+    return ((string) $known === 'none') && (strpos((string) $key, '/') !== false) && !mp_pricing_tax_key_inside($key);
 }
 
 /**
@@ -964,7 +991,7 @@ function mp_pricing_tax_notes()
     $tax = mp_shop_tax_state();
     $key = mp_pricing_tax_key($tax);
 
-    if (strpos($key, '/') === false) {
+    if ((strpos($key, '/') === false) || mp_pricing_tax_key_inside($key)) {
         return array();
     }
 

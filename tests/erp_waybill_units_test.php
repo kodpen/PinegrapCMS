@@ -1,0 +1,293 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the delivery notes of an address whose goods go in parts
+ * (includes/erp/waybill_units.php): each note takes its own units, and the
+ * notes together never list more than was ordered.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/accounts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybills.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_units.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+// Order lines: line id => product id, name, ordered.
+function _erp_waybill_units_items(array $lines)
+{
+	$items = array();
+
+	foreach ($lines as $id => $line) {
+		$items[] = array('id' => (string) $id, 'product_id' => (string) $line[0], 'product_name' => $line[1], 'short_description' => '', 'quantity' => (string) $line[2], 'ship_to_id' => '11');
+	}
+
+	return $items;
+}
+
+// The state of the lines, each with its typed shipped quantity (null for
+// none), refunded units and returned units, through the one reader.
+function _erp_waybill_units_of(array $lines, array $waybills, $age_days = 1)
+{
+	$read = array();
+
+	foreach ($lines as $id => $line) {
+		$read[] = array('id' => $id, 'quantity' => $line[2], 'shipped_quantity' => $line[3] ?? 0, 'show_shipped_quantity' => isset($line[3]) ? 1 : 0,
+			'refunded' => $line[4] ?? 0, 'returned' => $line[5] ?? 0);
+	}
+
+	return erp_waybill_units_state(_erp_waybill_units_items($lines), pg_units_to_send(array('type' => '', 'order_date' => 100000000 - $age_days * 86400), $read, 100000000, 90), $waybills);
+}
+
+function _erp_waybill_units_note($number, array $lines)
+{
+	$rows = array();
+
+	foreach ($lines as $line) {
+		$rows[] = array('product_id' => (string) $line[0], 'description' => $line[1], 'quantity' => number_format($line[2], 4, '.', ''), 'unit_code' => $line[3] ?? 'C62');
+	}
+
+	return array('id' => (string) $number, 'full_number' => 'DN' . $number, 'ship_to_id' => '11', 'lines' => $rows);
+}
+
+function _erp_waybill_units_next($state)
+{
+	return array_map(function ($line) {
+		return $line['description'] . ' ' . $line['quantity'];
+	}, $state['lines']);
+}
+
+// Ten boxes, eight sent today: the first note says eight, the second two, and
+// there is no third.
+function test_erp_waybill_units_of_an_address_in_two_parts()
+{
+	$boxes = array(1 => array(5, 'Box', 10, 8));
+
+	$state = _erp_waybill_units_of($boxes, array());
+	pg_assert_same(array('Box 8'), _erp_waybill_units_next($state));
+	pg_assert_same(10.0, $state['left']);
+
+	$first = _erp_waybill_units_note(1, array(array(5, 'Box', 8)));
+	$state = _erp_waybill_units_of($boxes, array($first));
+	pg_assert_same(array('Box 2'), _erp_waybill_units_next($state), 'what left is noted: the rest is offered');
+	pg_assert_same('8 of 10 on a note', erp_waybill_units_text($state));
+
+	$state = _erp_waybill_units_of(array(1 => array(5, 'Box', 10, 10)), array($first, _erp_waybill_units_note(2, array(array(5, 'Box', 2)))));
+	pg_assert_same(0.0, $state['left']);
+	pg_assert_same(array(), $state['lines']);
+	pg_assert_same(array('DN1', 'DN2'), $state['numbers']);
+
+	$refusal = erp_waybill_units_refusal($state, array(array('product_id' => 5, 'description' => 'Box', 'quantity' => 1.0, 'unit_code' => 'C62')));
+	pg_assert_same('nothing_left', $refusal['code']);
+	pg_assert_contains('DN1, DN2', $refusal['error']);
+}
+
+// Nothing recorded as sent: all that is still to go, less what was refunded
+// before it left.
+function test_erp_waybill_units_nothing_sent()
+{
+	pg_assert_same(array('Box 10', 'Jar 3'), _erp_waybill_units_next(_erp_waybill_units_of(array(1 => array(5, 'Box', 10), 2 => array(6, 'Jar', 3)), array())));
+	pg_assert_same(array('Box 7'), _erp_waybill_units_next(_erp_waybill_units_of(array(1 => array(5, 'Box', 10, null, 3), 2 => array(6, 'Jar', 3, null, 3)), array())));
+
+	$state = _erp_waybill_units_of(array(1 => array(5, 'Box', 2, null, 2)), array());
+	pg_assert_same(0.0, $state['left']);
+	pg_assert_contains('refunded before it was sent', erp_waybill_units_none_text($state));
+}
+
+// What left is asked of the whole address: the line none of which left waits.
+function test_erp_waybill_units_a_line_that_did_not_leave_waits()
+{
+	$lines = array(1 => array(5, 'Wardrobe', 1, 1), 2 => array(6, 'Table', 1, 0));
+
+	pg_assert_same(array('Wardrobe 1'), _erp_waybill_units_next(_erp_waybill_units_of($lines, array())));
+	pg_assert_same(array('Table 1'), _erp_waybill_units_next(_erp_waybill_units_of($lines, array(_erp_waybill_units_note(1, array(array(5, 'Wardrobe', 1)))))));
+}
+
+// A unit refunded after its note stays on it and is not missing; one that
+// came back had been delivered, so its note keeps holding it.
+function test_erp_waybill_units_refunded_after_the_note()
+{
+	$all = _erp_waybill_units_note(1, array(array(5, 'Box', 10)));
+
+	$state = _erp_waybill_units_of(array(1 => array(5, 'Box', 10, null, 2)), array($all));
+	pg_assert_same(0.0, $state['left']);
+	pg_assert_same('10 of 10 on a note', erp_waybill_units_text($state));
+
+	$state = _erp_waybill_units_of(array(1 => array(5, 'Box', 10, 10, 2, 2)), array($all));
+	pg_assert_same(0.0, $state['left'], 'the return of a noted unit frees none');
+
+	$state = _erp_waybill_units_of(array(1 => array(5, 'Box', 10, null, 1)), array(_erp_waybill_units_note(1, array(array(5, 'Box', 6)))));
+	pg_assert_same(array('Box 3'), _erp_waybill_units_next($state));
+	pg_assert_same('6 of 9 on a note', erp_waybill_units_text($state));
+}
+
+// The sum is judged over the note's lines together and refused with figures.
+function test_erp_waybill_units_refusal_names_the_figures()
+{
+	$state = _erp_waybill_units_of(array(1 => array(5, 'Box', 10, null, 1)), array(_erp_waybill_units_note(1, array(array(5, 'Box', 6)))));
+	$line = function ($quantity, $product_id = 5, $description = 'Box', $unit = 'C62') {
+		return array('product_id' => $product_id, 'description' => $description, 'quantity' => (float) $quantity, 'unit_code' => $unit);
+	};
+
+	pg_assert_same('', erp_waybill_units_refusal($state, array($line(3)))['code']);
+	pg_assert_same('', erp_waybill_units_refusal($state, array($line(1), $line(2)))['code']);
+
+	$refusal = erp_waybill_units_refusal($state, array($line(1), $line(3)), array(0, 2));
+	pg_assert_same('too_many', $refusal['code']);
+	pg_assert_same('lines[2][quantity]', $refusal['field'], 'the box it was typed in');
+	pg_assert_contains('Line 3: at most 3 of Box, not 4. Ordered 10, refunded unsent 1, on delivery notes 6.', $refusal['error']);
+
+	pg_assert_same('too_many', erp_waybill_units_refusal($state, array($line(4, 0, ' box ')))['code'], 'a line without its product is known by its words');
+	pg_assert_same('not_ordered', erp_waybill_units_refusal($state, array($line(1, 9, 'Lid')))['code']);
+	pg_assert_same('', erp_waybill_units_refusal($state, array($line(3), $line(1, 0, 'Pallet')))['code'], 'a pallet is no goods of the order');
+}
+
+// Weighed goods cannot be counted against pieces: such a line takes all that
+// is left, as does a note in words of its own.
+function test_erp_waybill_units_that_cannot_be_counted()
+{
+	$cheese = array(1 => array(5, 'Cheese', 3));
+	$weighed = array('product_id' => 5, 'description' => 'Cheese', 'quantity' => 7.2, 'unit_code' => 'KGM');
+
+	pg_assert_same('', erp_waybill_units_refusal(_erp_waybill_units_of($cheese, array()), array($weighed))['code']);
+	pg_assert_same(0.0, _erp_waybill_units_of($cheese, array(_erp_waybill_units_note(1, array(array(5, 'Cheese', 7.2, 'KGM')))))['left']);
+	pg_assert_same(1.0, _erp_waybill_units_of($cheese, array(_erp_waybill_units_note(1, array(array(5, 'Cheese', 2, 'BX')))))['left'], 'a box is counted');
+	pg_assert_same(0.0, _erp_waybill_units_of($cheese, array(_erp_waybill_units_note(1, array(array(0, 'Goods as ordered', 1)))))['left']);
+
+	$half = _erp_waybill_units_of($cheese, array(_erp_waybill_units_note(1, array(array(5, 'Cheese', 0.5)))));
+	pg_assert_same(array('Cheese 2.5'), _erp_waybill_units_next($half));
+}
+
+// An order older than the reader answers for has no figures: one note, as
+// before. The same product on two lines is one stock of units.
+function test_erp_waybill_units_not_known_and_one_product_twice()
+{
+	pg_assert_same(null, _erp_waybill_units_of(array(1 => array(5, 'Box', 10)), array(), 200));
+
+	$twice = array(1 => array(5, 'Shirt', 2), 2 => array(5, 'Shirt', 3));
+	pg_assert_same(array('Shirt 2', 'Shirt 3'), _erp_waybill_units_next(_erp_waybill_units_of($twice, array())));
+	pg_assert_same(array('Shirt 2'), _erp_waybill_units_next(_erp_waybill_units_of($twice, array(_erp_waybill_units_note(1, array(array(5, 'Shirt', 3)))))));
+
+	$colours = array(1 => array(5, 'Shirt', 1), 2 => array(6, 'Shirt', 1));
+	$state = _erp_waybill_units_of($colours, array(_erp_waybill_units_note(1, array(array(0, 'Shirt', 1), array(0, 'Shirt', 1)))));
+	pg_assert_same(0.0, $state['left'], 'two products with one description');
+}
+
+// The screens' reading of an order: its lines (line id => product id, name,
+// ordered, address), its notes, and what the reader says of each line.
+function _erp_waybill_units_addresses(array $lines, array $waybills, array $sent = array())
+{
+	$recipients = array();
+	$items = array();
+	$read = array();
+
+	foreach (array(11 => 'Anna', 12 => 'Bram') as $id => $name) {
+		$recipients[] = array('id' => (string) $id, 'ship_to_name' => $name, 'first_name' => $name, 'last_name' => 'Visser', 'company' => '',
+			'address_1' => 'Kade ' . $id, 'address_2' => '', 'district' => '', 'city' => 'Rotterdam', 'state' => '', 'zip_code' => '3011 AA', 'country' => 'NL');
+	}
+
+	foreach ($lines as $id => $line) {
+		$items[] = array('ship_to_id' => (string) $line[3]) + _erp_waybill_units_items(array($id => $line))[0];
+		$read[] = array('id' => $id, 'quantity' => $line[2], 'shipped_quantity' => $sent[$id] ?? 0, 'show_shipped_quantity' => isset($sent[$id]) ? 1 : 0);
+	}
+
+	return erp_waybill_addresses($items, $recipients, $waybills, pg_units_to_send(array('type' => '', 'order_date' => 100000000), $read, 100000000, 90));
+}
+
+function _erp_waybill_units_step()
+{
+	return array('label' => 'Delivery Note', 'state' => 'ready', 'title' => '', 'facts' => array(), 'action' => 'waybill', 'reason' => 'One note.',
+		'links' => array(array('label' => 'Write it on the form', 'url' => 'add_erp_waybill.php?order_id=5')));
+}
+
+// One address in two parts: the card shows its note and offers the rest, and
+// a second click on the first note's button finds another action.
+function test_erp_waybill_units_card_of_one_address()
+{
+	$boxes = array(1 => array(5, 'Box', 10, 11));
+	$first = _erp_waybill_units_note(31, array(array(5, 'Box', 8)));
+
+	pg_assert_same(false, _erp_waybill_units_addresses($boxes, array(), array(1 => 8))['several'], 'no note yet: the step as it was');
+
+	$read = _erp_waybill_units_addresses($boxes, array($first), array(1 => 8));
+	$step = erp_waybill_addresses_step(_erp_waybill_units_step(), $read, true);
+	pg_assert_same('ready', $step['state']);
+	pg_assert_same('waybill:11-31', $step['action']);
+	pg_assert_same(11, (int) substr($step['action'], strlen('waybill:')), 'the endpoint reads the address');
+	pg_assert_same('8 of 10 on a note', $step['rows'][0]['missing']);
+	pg_assert_same('DN31', $step['rows'][0]['links'][0]['label']);
+	pg_assert_contains('Units on no note yet: 2.', $step['reason']);
+	pg_assert_same('', $step['title'], 'one address is not counted');
+
+	pg_assert_same(array('fill', 11), array_values(array_slice(erp_waybill_address_pick($read, 0), 0, 2)), 'New Delivery Note fills the rest');
+	pg_assert_same('#7 · 8 of 10 on a note', str_replace(erp_order_picker_label(array('order_number' => '7')), '#7',
+		erp_waybill_open_order_label(erp_waybill_open_orders_take(array(array('id' => '5', 'order_number' => '7', 'noted' => '1')), array(5 => $read))[0])));
+
+	$both = _erp_waybill_units_addresses($boxes, array($first, _erp_waybill_units_note(32, array(array(5, 'Box', 2)))), array(1 => 10));
+	$step = erp_waybill_addresses_step(_erp_waybill_units_step(), $both, true);
+	pg_assert_same('done', $step['state']);
+	pg_assert_same(array('DN31', 'PDF', 'DN32', 'PDF'), array_column($step['rows'][0]['links'], 'label'));
+	pg_assert_same('', $step['rows'][0]['missing']);
+	pg_assert_same('note', erp_waybill_address_pick($both, 0)['do']);
+
+	$whole = _erp_waybill_units_addresses($boxes, array(_erp_waybill_units_note(33, array(array(5, 'Box', 10)))));
+	pg_assert_same(false, $whole['several'], 'all on one note: as before');
+	pg_assert_same('DN33', $whole['waybill']['full_number']);
+}
+
+// Two addresses, one of them in part: it counts as not done.
+function test_erp_waybill_units_card_of_two_addresses()
+{
+	$lines = array(1 => array(5, 'Box', 10, 11), 2 => array(5, 'Box', 4, 12));
+	$notes = array(_erp_waybill_units_note(31, array(array(5, 'Box', 8))), array('ship_to_id' => '12') + _erp_waybill_units_note(32, array(array(5, 'Box', 4))));
+
+	$read = _erp_waybill_units_addresses($lines, $notes);
+	$step = erp_waybill_addresses_step(_erp_waybill_units_step(), $read, true);
+	pg_assert_same('1 / 2', $step['title']);
+	pg_assert_same('waybill:11-31', $step['action']);
+	pg_assert_same(array('8 of 10 on a note', ''), array_column($step['rows'], 'missing'));
+	pg_assert_contains('8 of 10 on a note', erp_waybill_address_choices($read, 'add_erp_waybill.php?order_id=5'));
+
+	$later = array('label' => 'e-Delivery Note', 'state' => 'later', 'title' => '', 'facts' => array(), 'action' => '', 'reason' => '', 'links' => array());
+	$notes[] = _erp_waybill_units_note(33, array(array(5, 'Box', 2)));
+	$notes[0]['edoc_external_id'] = 'E-1';
+	$send = erp_waybill_addresses_send_step($later, _erp_waybill_units_addresses($lines, $notes), true, 'Acme');
+	pg_assert_same('1 / 3', $send['title'], 'each note is sent by itself, two of them for one address');
+	pg_assert_same('ewaybill:33', $send['action']);
+}
+
+// The print says which part it is only once there is another.
+function test_erp_waybill_units_part_of_the_order()
+{
+	$notes = array(array('id' => '31', 'ship_to_id' => '11'), array('id' => '32', 'ship_to_id' => '12'), array('id' => '33', 'ship_to_id' => '11'));
+
+	pg_assert_same(array(31 => 1, 33 => 2), erp_waybill_parts($notes, 11));
+	pg_assert_same(array(32 => 0), erp_waybill_parts($notes, 12), 'the only one of its address');
+	pg_assert_same(array(), erp_waybill_parts($notes, 0), 'a note of the whole order has no parts');
+	pg_assert_contains('{{waybill.part}}', erp_waybill_default_template());
+}
+
+// The writer and the API ask the same rule, before a number is taken and
+// before a rehearsal ends.
+function test_erp_waybill_units_writer_and_api_ask()
+{
+	$body = pg_test_function_source('erp_waybill_create_locked');
+	$ask = strpos($body, 'erp_waybill_units_refusal(');
+	pg_assert_true(($ask !== false) && ($ask < strpos($body, 'erp_next_number(')));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_stock.php');
+	$ask = strpos($source, 'erp_waybill_units_refusal(');
+	pg_assert_true(($ask !== false) && ($ask < strpos($source, "api_dry_run_stop('created', 'erp_waybill'")));
+	pg_assert_contains("=== 'nothing_left'", $source);
+}

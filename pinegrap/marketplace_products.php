@@ -40,6 +40,7 @@ validate_ecommerce_access($user);
 
 require_once(dirname(__FILE__) . '/includes/api/outbound/listing_articles.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_repricing.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
 $account_id = (isset($_REQUEST['account']) && is_scalar($_REQUEST['account'])) ? (int) $_REQUEST['account'] : 0;
 
@@ -105,13 +106,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 		if (function_exists('ignore_user_abort')) {
 
-			@ignore_user_abort(true);
+			pg_ignore_user_abort(true);
 
 		}
 
 		if (function_exists('set_time_limit')) {
 
-			@set_time_limit(120);
+			pg_time_limit(120);
 
 		}
 
@@ -761,9 +762,15 @@ function mp_products_shop_step($account, $action, $id, $user) {
 
 		if ($row) {
 
-			$rows[$product_id] = mp_products_shop_row_html($account, $row);
+			$rows[$product_id] = $row;
 
 		}
+
+	}
+
+	foreach (pg_product_rows_pictures_shown($rows) as $product_id => $row) {
+
+		$rows[$product_id] = mp_products_shop_row_html($account, $row);
 
 	}
 
@@ -855,7 +862,7 @@ function mp_products_pricing_html($account, $row) {
 
 	}
 
-	$own_value = ($figures['own_price'] > 0) ? pg_format_number($figures['own_price'] / 100, 2) : '';
+	$own_value = ($figures['own_price'] > 0) ? pg_format_number($figures['own_price'] / 100, max(2, pg_money_decimals($figures['own_price'] / 100, pg_shop_currency_code()))) : '';
 
 	// The last buybox read where the marketplace answers one, and the
 	// robot's last change of this listing.
@@ -1821,6 +1828,8 @@ if ($account && ($mode === 'shop')) {
 		$list = mp_matches_page($account_id, $view, $search, $page, $per_page);
 
 	}
+
+	$list['rows'] = pg_product_rows_pictures_shown($list['rows']);
 
 }
 

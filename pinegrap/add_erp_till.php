@@ -34,6 +34,12 @@ if (!$_POST) {
         $liveform->assign_field_value('is_active', '1');
         $liveform->assign_field_value('opening_balance', '0');
         $liveform->assign_field_value('currency', erp_base_currency());
+        $liveform->assign_field_value('number_kind', erp_till_number_choice('', erp_default_country_code()));
+    }
+
+    // The way from a form that found no till in its currency names it.
+    if (is_string($_GET['currency'] ?? null) && erp_fx_enabled() && erp_fx_currency_allowed($_GET['currency'])) {
+        $liveform->assign_field_value('currency', strtoupper(trim($_GET['currency'])));
     }
 
     echo
@@ -88,7 +94,7 @@ if (!$_POST) {
 
     // Every field of the form is one value. One posted as an array counts as
     // not given: (string) wrote "Array" into the name, bank or IBAN.
-    pg_request_single_values(array('name', 'kind', 'currency', 'is_active', 'bank_name', 'iban', 'opening_balance'));
+    pg_request_single_values(array('name', 'kind', 'currency', 'is_active', 'bank_name', 'number_kind', 'iban', 'routing_code', 'swift_code', 'opening_balance'));
 
     $liveform->add_fields_to_session();
 
@@ -99,9 +105,7 @@ if (!$_POST) {
     if (($refusal = erp_till_opening_refusal($liveform->get_field_value('opening_balance'))) !== '') {
         $liveform->mark_error('opening_balance', $refusal);
     }
-    if (($refusal = erp_till_iban_refusal($liveform->get_field_value('iban'))) !== '') {
-        $liveform->mark_error('iban', $refusal);
-    }
+    erp_till_bank_check($liveform);
 
     // A passive till is in no total, so it opens empty or active.
     if (($refusal = erp_till_passive_refusal(1, (string) $liveform->get_field_value('is_active'), erp_kurus($liveform->get_field_value('opening_balance')))) !== '') {
@@ -128,13 +132,17 @@ if (!$_POST) {
         }
     }
 
+    if (($refusal = pg_money_fraction_refusal(lang('Opening Balance'), erp_kurus($liveform->get_field_value('opening_balance'), $currency), $currency, null, $liveform->get_field_value('opening_balance'))) !== '') {
+        $liveform->mark_error('opening_balance', h($refusal));
+        go(PATH . SOFTWARE_DIRECTORY . '/add_erp_till.php');
+    }
+
     erp_query("INSERT INTO erp_cash_accounts SET
         name = '" . escape(trim((string) $liveform->get_field_value('name'))) . "',
         kind = '" . escape($kind) . "',
         currency = '" . escape($currency) . "',
-        iban = '" . escape(erp_till_iban_normalise($liveform->get_field_value('iban'))) . "',
-        bank_name = '" . escape(trim((string) $liveform->get_field_value('bank_name'))) . "',
-        opening_balance = '" . erp_kurus($liveform->get_field_value('opening_balance')) . "',
+        " . erp_till_bank_sql($liveform) . ",
+        opening_balance = '" . erp_kurus($liveform->get_field_value('opening_balance'), $currency) . "',
         is_active = '" . (($liveform->get_field_value('is_active') === '0') ? 0 : 1) . "',
         created_at = '" . time() . "',
         updated_at = '" . time() . "'");

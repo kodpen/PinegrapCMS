@@ -9,7 +9,7 @@ module: order_completion
 - Cancelling or refunding a purchase took folder days another order had paid for, and returning a never-ending line left it never-ending beside a limited one. The rule now: `order-cancel-folder-access.md`.
 - A product with only a start page wrote an access row for folder 0; the buyer stood among My Private Users.
 - After a recurring profile ended (rights 0, old end date kept) a new purchase counted its days from the old end. `pg_order_folder_access_running_end()`: only a row with rights 1 has an end to add to.
-- "9999999" days ended past the year 9999, was stored as `0000-00-00`, and no refund could take it back. `pg_order_extended_until()` stops at `9999-12-31`.
+- "9999999" days ended past the year 9999, was stored as `0000-00-00`, and no refund could take it back. `pg_order_extended_until()` stops at `9999-12-30` (`platform/left-folder-at-the-deletion.md`).
 - A renewal cut other contacts of the same member id that were lifetime or ended later (`pg_order_membership_others_sql()`).
 - An ended PayPal recurring profile took the folder although another order still gave it (`pg_order_folder_access_profile_ended()`).
 - Import Products stored "abc" or "-30" days as 0, for an access never ending, and "1.200" as 1 (`product-import-row-refusals.md`).

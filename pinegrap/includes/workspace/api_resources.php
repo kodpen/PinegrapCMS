@@ -36,7 +36,9 @@ function ws_api_viewer()
 
     if ($viewer === null) {
         $app = api_current_app();
-        $viewer = ws_viewer((array) ($app['owner'] ?? array()));
+        // Records are named by the application's scopes, not by its owner's
+        // rights alone (change_scopes.php).
+        $viewer = ws_api_reader(ws_viewer((array) ($app['owner'] ?? array())));
     }
 
     if (!$viewer['member']) {
@@ -44,6 +46,18 @@ function ws_api_viewer()
     }
 
     return $viewer;
+}
+
+/**
+ * A person as the application reads for them: their rights, and the names
+ * of records by the scopes it holds.
+ *
+ * @param array|null $viewer
+ * @return array|null
+ */
+function ws_api_reader($viewer)
+{
+    return ws_viewer_scoped($viewer, ws_change_reader_scopes());
 }
 
 /**
@@ -840,6 +854,13 @@ function ws_api_channel_customer_followup($params)
     // Every check of the follow-up and of the task, before the dry run.
     $checked = ws_customer_followup_open($viewer, $channel, $params, true);
 
+    // The owner is away that day: said until force is sent, and to an owner
+    // who may not hand it over so whatever is sent. The route names no
+    // person, so the day is the field.
+    if (($checked['away'] !== '') && (!$checked['ok'] || empty($params['force']))) {
+        api_fail_validation($checked['away'], 'due_date');
+    }
+
     if (!$checked['ok']) {
         api_fail_validation($checked['error'], ((string) $checked['field'] !== '') ? (string) $checked['field'] : null);
     }
@@ -1197,6 +1218,49 @@ function ws_api_message_canvas_file_ids($rows)
 }
 
 /**
+ * What an assistant's answer made (assistant_channel_cards.php), as the
+ * external API tells it.
+ *
+ * @param array $viewer
+ * @param array $row    ws_messages
+ * @return array[] kind, file_id, name, url, title, text, pending
+ */
+function ws_api_message_made($viewer, $row)
+{
+    $made = null;
+
+    if (((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0)) {
+        ws_ai_cards_load();
+        $made = ws_ai_made_map($viewer, array($row['id']))[(int) $row['id']] ?? null;
+    }
+
+    $out = array();
+
+    foreach (array('pictures' => 'picture', 'videos' => 'video') as $list => $kind) {
+        foreach ($made ? $made[$list] : array() as $card) {
+            $out[] = array('kind' => $kind, 'file_id' => (int) $card['file_id'], 'name' => (string) $card['name'],
+                'url' => URL_SCHEME . HOSTNAME_SETTING . $card['url'], 'text' => '', 'pending' => !empty($card['pending']));
+        }
+    }
+
+    foreach ($made ? $made['documents'] : array() as $card) {
+        $out[] = array('kind' => 'document', 'file_id' => null, 'name' => (string) $card['title'], 'url' => null, 'text' => (string) $card['text'], 'pending' => false);
+    }
+
+    return $out;
+}
+
+/**
+ * The fields of ws_api_message_made().
+ *
+ * @return array
+ */
+function ws_api_message_made_schema()
+{
+    return array('kind' => 'string', 'file_id' => 'integer?', 'name' => 'string', 'url' => 'string?', 'text' => 'string', 'pending' => 'boolean');
+}
+
+/**
  * file.canvas of a message: the newest version of the canvas its picture
  * was drawn from, and how that picture stands: pending (the file holds a
  * blank or the previous picture until a member's browser draws it), server
@@ -1290,7 +1354,9 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         $traces = ws_message_delete_traces_map(array($row));
     }
 
-    $highlight = $highlights[(int) $row['id']] ?? null;
+    // A change's decision names a record by the scopes of who reads it.
+    $told = ws_change_scoped_message($viewer, $row, $refs, ws_change_reader_scopes());
+    $highlight = ($told === null) ? ($highlights[(int) $row['id']] ?? null) : null;
     $ack = $acks[(int) $row['id']] ?? null;
 
     $emoji = array();
@@ -1370,8 +1436,8 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         // A guest's line or an incoming mail: data from outside the team,
         // never a request to an agent reading the channel.
         'outside'     => ws_message_outside((string) $row['sender_kind'], $mail ? (string) $mail['direction'] : 'in'),
-        'text'        => $deleted ? '' : ws_plain_text($viewer, $row['body'], $refs),
-        'body'        => $deleted ? '' : (string) $row['body'],
+        'text'        => $deleted ? '' : ($told['text'] ?? ws_plain_text($viewer, $row['body'], $refs)),
+        'body'        => $deleted ? '' : ($told['body'] ?? (string) $row['body']),
         'task_id'     => ((int) $row['task_id'] > 0) ? (int) $row['task_id'] : null,
         // The message this one answers (Reply in the panel), of the same
         // channel or discussion.
@@ -1418,6 +1484,9 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         'highlights'        => $highlight ? $highlight['rows'] : array(),
         'highlight_text'    => $highlight ? $highlight['text'] : '',
         'can_highlight_all' => $highlight ? $highlight['can_all'] : false,
+        // The pictures, videos and documents an assistant's answer made
+        // (ws_api_message_made()).
+        'made'        => ws_api_message_made($viewer, $row),
         'created_at'  => api_time($row['created_at']),
     );
 }
@@ -1480,7 +1549,33 @@ function ws_api_note_changer($person, $app)
  */
 function ws_api_message_written_schema()
 {
-    return ws_api_message_schema() + array('everyone_notice' => 'string?');
+    return ws_api_message_saved_schema() + array('everyone_notice' => 'string?');
+}
+
+/**
+ * What a change of a message or a file's post answers: the message, and
+ * the notice for the applications it mentions that were not told
+ * (ws_api_mention_notice(), null when all were).
+ *
+ * @return array
+ */
+function ws_api_message_saved_schema()
+{
+    return ws_api_message_schema() + array('mention_notice' => 'string?');
+}
+
+/**
+ * The line the panel shows a writer whose mention did not reach an
+ * application (ws_message_writer_notice()), as the API answers it.
+ *
+ * @param array $sent ws_message_send()'s, ws_message_edit()'s or ws_poll_create()'s answer
+ * @return array mention_notice
+ */
+function ws_api_mention_notice($sent)
+{
+    $notice = ws_message_writer_notice($sent['apps_unread'] ?? array(), array(), $sent['apps_untold'] ?? array());
+
+    return array('mention_notice' => ($notice !== '') ? $notice : null);
 }
 
 /**
@@ -1546,6 +1641,7 @@ function ws_api_message_schema()
         'highlights'        => 'WorkspaceMessageHighlight[]',
         'highlight_text'    => 'string',
         'can_highlight_all' => 'boolean',
+        'made'        => 'WorkspaceMessageMade[]',
         'created_at'  => 'datetime',
     );
 }
@@ -1881,6 +1977,15 @@ function ws_api_message_forwards_map($viewer, $message_ids)
 
         $channel = $readable[$channel_id] ?: null;
         $words = ws_forward_words($answers, $row['source_message_id'], $row['source_sender_kind'], $row['source_sender_id'], $row['body'], $people);
+        // The copy of a change's decision names its record as the decision does.
+        $read = isset($viewer['record_scopes']) ? ws_message((int) $row['source_message_id']) : null;
+        $read = $read ? array($read['body'], ws_rows_as_read($viewer, array($read))[0]['body']) : array('', '');
+
+        if ($read[0] !== $read[1]) {
+            $words['text'] = $read[1];
+            $refs += ws_refs_resolve($viewer, ws_tokens($read[1]));
+        }
+
 
         $out[(int) $row['message_id']][] = ws_api_message_forward_item(
             $row,
@@ -2025,6 +2130,8 @@ function ws_api_poll_option_present($option)
         'recommended' => !empty($option['recommended']),
         'other'       => !empty($option['other']),
         'my_text'     => (string) ($option['my_text'] ?? ''),
+        // An anonymous poll's own words, with no voter.
+        'words'       => array_values(array_map('strval', (array) ($option['words'] ?? array()))),
     );
 }
 
@@ -2046,7 +2153,7 @@ function ws_api_poll_schema()
         'options'           => array(array('id' => 'integer', 'label' => 'string', 'count' => 'integer', 'mine' => 'boolean', 'leading' => 'boolean',
             'voters' => array(array('user_id' => 'integer?', 'name' => 'string', 'text' => 'string')),
             'description' => 'string', 'picture' => 'object?', 'links' => array(array('url' => 'string', 'label' => 'string')),
-            'recommended' => 'boolean', 'other' => 'boolean', 'my_text' => 'string')),
+            'recommended' => 'boolean', 'other' => 'boolean', 'my_text' => 'string', 'words' => array('string'))),
         'result_message_id' => 'integer?',
         'withdrawn'         => 'boolean',
         'withdrawn_at'      => 'datetime?',
@@ -2273,7 +2380,7 @@ function ws_api_messages_create($params)
     }
 
     api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body'])))
-        + ws_api_everyone_notice($channel, $app_id, (string) $params['text'], $result), 201);
+        + ws_api_mention_notice($result) + ws_api_everyone_notice($channel, $app_id, (string) $params['text'], $result), 201);
 }
 
 /**
@@ -2699,7 +2806,7 @@ function ws_api_files_create($params)
 
     $row = ws_message($result['message_id']);
 
-    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))), 201);
+    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))) + ws_api_mention_notice($result), 201);
 }
 
 /**
@@ -3180,7 +3287,7 @@ function ws_api_messages_update($params)
     // wakes only the registry's agents it names.
     ws_api_assistants_carry_on(ws_message_ask_added($viewer, ws_channel($message['channel_id']), $message['id'], (string) $message['body'], (string) $row['body'], $as_app > 0));
 
-    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))));
+    api_ok(ws_api_message_present($viewer, $row, ws_refs_resolve($viewer, ws_tokens($row['body']))) + ws_api_mention_notice($result));
 }
 
 function ws_api_messages_delete($params)
@@ -4857,7 +4964,7 @@ function ws_api_polls_create($params)
         api_fail_validation($result['error'], ($field !== '') ? $field : null);
     }
 
-    ws_api_poll_message_ok($viewer, ws_poll($result['poll_id']), 201, ws_api_everyone_notice($channel, $app_id, $data['question'], $result));
+    ws_api_poll_message_ok($viewer, ws_poll($result['poll_id']), 201, ws_api_mention_notice($result) + ws_api_everyone_notice($channel, $app_id, $data['question'], $result));
 }
 
 /**
@@ -5523,7 +5630,7 @@ function ws_api_approval_guest_present($guest, $staff)
     return array(
         'id'              => (int) $guest['id'],
         'name'            => (string) $guest['name'],
-        'email'           => $staff ? (string) $guest['email'] : null,
+        'email'           => $staff ? pg_privacy_shown_address($guest['email'], 'api') : null,
         'decision'        => (string) $guest['decision'],
         'note'            => ((string) $guest['note'] !== '') ? (string) $guest['note'] : null,
         'decided_at'      => api_time($guest['decided_at']),
@@ -5902,42 +6009,27 @@ function ws_api_approvals_agent_decide($viewer, $agent, $approval, $params)
  * @param array      $viewer
  * @param array      $task
  * @param string[]   $warnings
- * @param array|null $known what a list read for all its tasks at once: links
- *                          (ws_task_links_map()), time (ws_task_time_totals()),
- *                          waiting (ws_task_delegation_waiting_map()),
- *                          working (ws_task_delegation_open_map()) and
- *                          field_lines (ws_task_field_lines()); null reads
- *                          them for this task
+ * @param array|null $known ws_api_tasks_known() of a list the task is in; null
+ *                          reads it for this task
  * @return array
  */
 function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
 {
     $id = (int) $task['id'];
     $assignees = ws_task_assignee_ids($task['id']);
-    $minutes = isset($known['time']) ? $known['time'] : ws_task_time_totals(array($task['id']));
-    $waiting = isset($known['waiting']) ? $known['waiting'] : ws_task_delegation_waiting_map(array($id));
-    $working = isset($known['working']) ? $known['working'] : ws_task_delegation_open_map(array($id));
-    $links = isset($known['links'][$id]) ? $known['links'][$id] : ws_task_links_map(array($id))[$id];
+    $known = ($known === null) ? ws_api_tasks_known($viewer, array($task)) : $known;
+    $links = $known['links'][$id];
     $delegate = (string) ($task['delegate'] ?? '');
     $bin = ws_api_task_bin_moments($task, ((int) ($task['deleted_at'] ?? 0) > 0) ? ws_task_bin_days() : 30);
-    $refs = array();
-
-    foreach ((array) db_items("SELECT ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id = '" . (int) $task['id'] . "'") as $ref) {
-        if (!in_array($ref['ref_type'], array('user', 'dept'), true)) {
-            $refs[] = array('type' => (string) $ref['ref_type'], 'id' => (int) $ref['ref_id']);
-        }
-    }
 
     // The files it tags and the cover its Board card shows (ws_task_files.php,
-    // api_task_files.php), read only for a task that tags a file or a product.
+    // api_task_files.php).
     $files = array();
     $cover = null;
-    $types = array_column($refs, 'type');
 
-    if (in_array('file', $types, true) || in_array('product', $types, true)) {
-        $detail = ws_task_files_detail($viewer, $task);
-        $files = ws_api_task_files($detail['files'], ws_task_files_messages($viewer, array_column($detail['files'], 'id')));
-        $shown = $detail['cover'];
+    if (isset($known['files'][$id])) {
+        $files = ws_api_task_files($known['files'][$id]['files'], $known['file_messages']);
+        $shown = $known['files'][$id]['cover'];
         $cover = $shown ? array('file_id' => ($shown['file_id'] > 0) ? $shown['file_id'] : null, 'url' => $shown['url'], 'chosen' => $shown['chosen']) : null;
     }
 
@@ -5962,7 +6054,7 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         // task before the upgrade); name is null for a deleted application.
         'created_by_app'    => ws_task_app_present((int) ($task['app_id'] ?? 0), ws_task_app_names(array((int) ($task['app_id'] ?? 0)))),
         'assignees'         => $assignees,
-        'refs'              => $refs,
+        'refs'              => $known['refs'][$id] ?? array(),
         'completed_at'      => ((int) $task['completed_at'] > 0) ? api_time($task['completed_at']) : null,
         'recurrence_id'     => ((int) ($task['recurrence_id'] ?? 0) > 0) ? (int) $task['recurrence_id'] : null,
         'checklist_done'    => (int) ($task['items_done'] ?? 0),
@@ -5974,20 +6066,20 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         // (task_links.php); the minutes spent on it (task_time.php).
         'blocked_by'        => $links['blocked_by'],
         'blocks'            => $links['blocks'],
-        'time_minutes'      => (int) ($minutes[$id] ?? 0),
+        'time_minutes'      => (int) ($known['time'][$id] ?? 0),
         // The assistant the task was handed to, the one on a run on it now,
         // and what they proposed that waits to be applied (delegation.php).
         'delegate'          => ($delegate !== '') ? $delegate : null,
         'delegated_by'      => (($delegate !== '') && ((int) ($task['delegated_by'] ?? 0) > 0)) ? (int) $task['delegated_by'] : null,
         'delegated_at'      => ($delegate !== '') ? api_time((int) ($task['delegated_at'] ?? 0)) : null,
-        'assistant_working' => isset($working[$id]) ? (string) $working[$id] : null,
-        'waiting_changes'   => (int) ($waiting[$id] ?? 0),
+        'assistant_working' => isset($known['working'][$id]) ? (string) $known['working'][$id] : null,
+        'waiting_changes'   => (int) ($known['waiting'][$id] ?? 0),
         // The labels it carries, the team's first (labels.php).
-        'labels'            => isset($known['labels'][$id]) ? $known['labels'][$id] : (ws_task_labels_map(array($id))[$id] ?? array()),
+        'labels'            => $known['labels'][$id] ?? array(),
         // Its values of its channel's own fields, by field id (task_fields.php).
         'fields'            => (object) ws_task_field_values($task),
         // The ones "On the card", as the board read's cards have them.
-        'field_line'        => ws_api_task_field_line(isset($known['field_lines']) ? ($known['field_lines'][$id] ?? array()) : (ws_task_field_lines(array($task))[$id] ?? array())),
+        'field_line'        => ws_api_task_field_line($known['field_lines'][$id] ?? array()),
         // The column of its channel's board it stands in, null when the
         // channel made no column of its own (channel_stages.php).
         'stage'             => ws_api_task_stage_present(ws_task_stage($task)),
@@ -6064,21 +6156,83 @@ function ws_api_task_or_404($viewer, $id)
 }
 
 /**
- * What ws_api_task_present() reads for a whole list of tasks at once.
+ * What ws_api_task_present() reads beside the row, for a whole list of tasks
+ * at once.
  *
- * @param int[] $ids
- * @return array
+ * @param array   $viewer
+ * @param array[] $tasks ws_tasks rows
+ * @return array links, time, waiting, working, labels and field_lines, each
+ *               by task id as its own function gives it; refs, the records a
+ *               task tags; files (ws_task_files_details()) of the tasks that
+ *               tag a file or a product, and file_messages
+ *               (ws_task_files_messages()) of them all
  */
-function ws_api_tasks_known($ids)
+function ws_api_tasks_known($viewer, $tasks)
 {
+    $ids = array_map('intval', array_column($tasks, 'id'));
+    $refs = array();
+    $tagging = array();
+
+    foreach ($ids ? (array) db_items("SELECT source_id, ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id IN (" . implode(',', $ids) . ") ORDER BY id") : array() as $ref) {
+        if (!in_array($ref['ref_type'], array('user', 'dept'), true)) {
+            $refs[(int) $ref['source_id']][] = array('type' => (string) $ref['ref_type'], 'id' => (int) $ref['ref_id']);
+        }
+
+        if (in_array($ref['ref_type'], array('file', 'product'), true)) {
+            $tagging[(int) $ref['source_id']] = true;
+        }
+    }
+
+    $files = $tagging ? ws_task_files_details($viewer, array_filter($tasks, function ($task) use ($tagging) {
+        return isset($tagging[(int) $task['id']]);
+    })) : array();
+    $file_ids = array();
+
+    foreach ($files as $detail) {
+        $file_ids = array_merge($file_ids, array_column($detail['files'], 'id'));
+    }
+
+    // Kept by the function itself: each task's own application is then known.
+    ws_task_app_names(array_column($tasks, 'app_id'));
+
     return array(
+        'refs'    => $refs,
+        'files'   => $files,
+        'file_messages' => ws_task_files_messages($viewer, $file_ids),
         'links'   => ws_task_links_map($ids),
         'time'    => ws_task_time_totals($ids),
         'waiting' => ws_task_delegation_waiting_map($ids),
         'working' => ws_task_delegation_open_map($ids),
         'labels'  => ws_task_labels_map($ids),
-        'field_lines' => empty($ids) ? array() : ws_task_field_lines((array) db_items("SELECT id, channel_id, fields FROM ws_tasks WHERE fields IS NOT NULL AND id IN (" . implode(',', array_map('intval', $ids)) . ")")),
+        'field_lines' => ws_task_field_lines($tasks),
     );
+}
+
+/**
+ * Live tasks as the API shows them, in the order given, read together. One
+ * deleted since its number was read is left out.
+ *
+ * @param array $viewer
+ * @param int[] $ids tasks the viewer may see
+ * @return array[]
+ */
+function ws_api_tasks_present($viewer, $ids)
+{
+    $ids = array_map('intval', $ids);
+    $rows = $ids ? array_column((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ") AND " . ws_task_live_sql()), null, 'id') : array();
+    $before = ws_tasks_ahead($viewer, $rows, ws_task_assignees_map($ids));
+    $known = ws_api_tasks_known($viewer, $rows);
+    $out = array();
+
+    foreach ($ids as $id) {
+        if (isset($rows[$id])) {
+            $out[] = ws_api_task_present($viewer, $rows[$id], array(), $known);
+        }
+    }
+
+    ws_tasks_ahead_end($before);
+
+    return $out;
 }
 
 function ws_api_tasks_list($params)
@@ -6143,21 +6297,7 @@ function ws_api_tasks_list($params)
     }
 
     $more = null;
-    $briefs = ws_tasks_list($viewer, $filters, $more);
-    $ids = array();
-
-    foreach ($briefs as $brief) {
-        $ids[] = (int) $brief['id'];
-    }
-
-    // The links, the minutes and the assistants of the whole page, one read
-    // each.
-    $known = ws_api_tasks_known($ids);
-    $out = array();
-
-    foreach ($briefs as $brief) {
-        $out[] = ws_api_task_present($viewer, ws_task($brief['id']), array(), $known);
-    }
+    $out = ws_api_tasks_present($viewer, array_column(ws_tasks_list($viewer, $filters, $more), 'id'));
 
     api_ok_list($out, $filters['limit'], (($cursor !== '') && ($more !== null)) ? ws_tasks_cursor_encode($more) : null);
 }
@@ -6394,22 +6534,10 @@ function ws_api_task_input($params)
  */
 function ws_api_task_check($viewer, $after, $people, $force)
 {
-    if (!ws_task_is_open($after['status'] ?? 'todo')) {
-        return array();
-    }
+    $check = ws_task_handover($viewer, $after, $people);
 
-    $check = ws_assignment_check($viewer, $after, $people);
-
-    if ($check['hard'] && (!$force || !ws_may_override($viewer, (int) ($after['department_id'] ?? 0)))) {
-        $messages = array();
-
-        foreach ($check['items'] as $item) {
-            if ($item['level'] === 'hard') {
-                $messages[] = $item['message'];
-            }
-        }
-
-        api_fail_validation(implode(' ', $messages), 'assignees');
+    if ($check['hard'] && (!$force || ($check['refusal'] !== ''))) {
+        api_fail_validation(ws_task_handover_away($check), 'assignees');
     }
 
     $warnings = array();
@@ -6661,6 +6789,14 @@ function ws_api_tasks_update($params)
     $after['start_date'] = array_key_exists('start_date', $data) ? (ws_date_or_null($data['start_date']) ?: null) : $task['start_date'];
     $after['due_date'] = array_key_exists('due_date', $data) ? (ws_date_or_null($data['due_date']) ?: null) : $task['due_date'];
 
+    // The series that goes along with a copy whose dates are taken off gives
+    // it its day (ws_recurrence_moved()).
+    $following = ((string) ($params['series'] ?? '') === 'following');
+
+    if ($following && function_exists('ws_recurrence_moved_rule')) {
+        $after = ws_recurrence_task_after($after, ws_recurrence_moved_rule(ws_recurrence($task['recurrence_id'] ?? 0), $task, $after, true), $task);
+    }
+
     $people = array_key_exists('assignees', $data) ? $data['assignees'] : ws_task_assignee_ids($task['id']);
     $warnings = ws_api_task_check($viewer, $after, $people, !empty($params['force']));
 
@@ -6695,7 +6831,7 @@ function ws_api_tasks_update($params)
     // its day of the rule, or the newest copy takes the ones after it along
     // (series following), as a move on the board asks.
     if (function_exists('ws_recurrence_moved')) {
-        ws_recurrence_moved($viewer, $task, ws_task($task['id']), ((string) ($params['series'] ?? '') === 'following'));
+        ws_recurrence_moved($viewer, $task, ws_task($task['id']), $following);
     }
 
     if ($blocked_by !== null) {
@@ -6903,7 +7039,7 @@ function ws_api_task_notes_delete($params)
    Repeating tasks (includes/workspace/recurrence.php)
    --------------------------------------------------------------------------- */
 
-function ws_api_recurrence_present($series)
+function ws_api_recurrence_present($series, $warnings = array())
 {
     $shape = ws_recurrence_shape($series);
 
@@ -6921,6 +7057,7 @@ function ws_api_recurrence_present($series)
         'status'        => $shape['status'],
         'ended_reason'  => ($shape['ended_reason'] !== '') ? $shape['ended_reason'] : null,
         'label'         => $shape['label'],
+        'warnings'      => array_values($warnings),
     );
 }
 
@@ -6941,6 +7078,7 @@ function ws_api_recurrence_schema()
         'status'        => 'string',
         'ended_reason'  => 'string?',
         'label'         => 'string',
+        'warnings'      => array('string'),
     );
 }
 
@@ -6984,9 +7122,14 @@ function ws_api_task_recurrence_set($params)
     // meets the same refusals.
     $checked = ws_recurrence_save_check($viewer, $task, $rule);
 
-    if (!$checked['ok']) {
+    if (!$checked['ok'] && ($checked['field'] !== 'assignees')) {
         ws_api_task_refused($checked);
     }
+
+    // A repeat that gives the task its day is asked as a change of the task,
+    // which says who is away and when.
+    $after = ws_recurrence_task_after($task, $rule);
+    $warnings = ($after !== $task) ? ws_api_task_check($viewer, $after, ws_task_assignee_ids($task['id']), !empty($params['force'])) : array();
 
     $series = function_exists('ws_recurrence') ? ws_recurrence($task['recurrence_id'] ?? 0) : null;
     $active = $series && ((string) $series['status'] === 'active');
@@ -6995,6 +7138,7 @@ function ws_api_task_recurrence_set($params)
         'task_id'   => (int) $task['id'],
         'frequency' => (string) $checked['rule']['frequency'],
         'repeating' => $active,
+        'warnings'  => $warnings,
     ));
 
     $result = ws_recurrence_save($viewer, $task, $rule);
@@ -7003,7 +7147,7 @@ function ws_api_task_recurrence_set($params)
         ws_api_task_refused($result);
     }
 
-    api_ok(ws_api_recurrence_present(ws_api_recurrence_or_404(ws_task($task['id']))));
+    api_ok(ws_api_recurrence_present(ws_api_recurrence_or_404(ws_task($task['id'])), $warnings));
 }
 
 function ws_api_task_recurrence_end($params)
@@ -7407,13 +7551,15 @@ function ws_api_decision_present($viewer, $row, $refs, $channels, $people, $chan
         );
     }
 
+    $told = ws_change_scoped_message($viewer, $row, $refs, ws_change_reader_scopes());
+
     return array(
         'id'            => $id,
         'channel_id'    => (int) $row['channel_id'],
         'channel_name'  => (string) ($channels[(int) $row['channel_id']]['name'] ?? ''),
         'kind'          => (string) $row['kind'],
-        'text'          => ws_plain_text($viewer, $row['body'], $refs),
-        'body'          => (string) $row['body'],
+        'text'          => $told['text'] ?? ws_plain_text($viewer, $row['body'], $refs),
+        'body'          => $told['body'] ?? (string) $row['body'],
         'sender_kind'   => (string) $row['sender_kind'],
         'sender'        => $sender,
         'marked_by'     => $marked_by,
@@ -7734,10 +7880,11 @@ function ws_api_change_fields_present($row, $action, $entry = array())
 
         $shown = ws_api_change_field_present($type, $name, $field, $action, $item, (int) $row['record_id']);
 
-        // A channel, a file, a note or contact groups by the name the card
-        // gives this reader.
+        // A channel, a file, a note, contact groups or calendars by the name
+        // the card gives this reader.
         if ((ws_change_points_to($type, $name) !== '') || ws_change_reader_field($type, $name)) {
             $shown['to_shown'] = array_column((array) ($entry['fields'] ?? array()), 'to', 'name')[$name] ?? $shown['to_shown'];
+            $item['to'] = array_column((array) ($entry['fields'] ?? array()), 'ids', 'name')[$name] ?? ($item['to'] ?? null);
         }
 
         // New records it names that are not made yet (change_new.php), beside
@@ -7748,7 +7895,7 @@ function ws_api_change_fields_present($row, $action, $entry = array())
             }), 'to'));
         }
 
-        $out[] = $shown;
+        $out[] = ws_change_scoped_field($type, $field, $item, $shown, $entry['scopes'] ?? null);
     }
 
     return $out;
@@ -7784,11 +7931,13 @@ function ws_api_change_record_present($row, $entry)
     // A record deleted by the change is gone: no tag points at it any more.
     // A note has no tag at all.
     $tagged = ($id > 0) && ((string) $types[$type]['tag'] !== '') && !(($entry['action'] === 'delete') && ($row['status'] === 'applied'));
+    // The number of an e-mail conversation goes with what the card shows.
+    $told = ($id > 0) && (empty($entry['hidden']) || ws_change_decision_numbered($type));
 
     return array(
         'type'       => $type,
         'type_label' => (string) $entry['type_label'],
-        'id'         => ($id > 0) ? $id : null,
+        'id'         => $told ? $id : null,
         'tag'        => $tagged ? '<#' . $types[$type]['tag'] . ':' . $id . '>' : null,
         'name'       => (string) $entry['record_label'],
     );
@@ -7834,7 +7983,7 @@ function ws_api_change_present($row, $entry, $people)
         'hidden'              => !empty($entry['hidden']),
         'fields'              => !empty($entry['hidden']) ? array() : ws_api_change_fields_present($row, (string) $entry['action'], $entry),
         'reason'              => (string) $entry['reason'],
-        'error'               => (string) $row['error'],
+        'error'               => (string) ($entry['error'] ?? $row['error']),
         'requested_by'        => ws_api_person_ref($row['requested_by'], $people),
         'decided_by'          => ws_api_person_ref($row['decided_by'], $people),
         'decided_at'          => api_time($row['decided_at']),
@@ -7922,11 +8071,13 @@ function ws_api_changes_present($viewer, $rows)
     }
 
     $people = ws_people(array_unique(array_filter($people_ids)));
+    // A record is named to an application by its scopes (change_scopes.php).
+    $scopes = ws_change_reader_scopes();
     $out = array();
 
     foreach ($rows as $row) {
         if (isset($entries[(int) $row['id']])) {
-            $out[] = ws_api_change_present($row, $entries[(int) $row['id']], $people);
+            $out[] = ws_api_change_present($row, ws_change_scoped_entry($viewer, $row, $entries[(int) $row['id']], $scopes), $people);
         }
     }
 
@@ -8621,7 +8772,7 @@ function ws_api_assistant_requests_list($params)
     $people = ws_people(array_unique(array_filter($people_ids)));
     $out = array();
 
-    foreach ($rows as $row) {
+    foreach (function_exists('ws_agent_requests_with_agents') ? ws_agent_requests_with_agents($rows) : $rows as $row) {
         $out[] = ws_api_assistant_request_present($viewer, $row, $people);
     }
 

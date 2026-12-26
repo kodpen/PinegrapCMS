@@ -146,7 +146,7 @@ function test_zone_form_rate_errors()
 	pg_assert_contains('data-inputmask-max=', $form, 'the rate mask has an upper bound');
 
 	foreach (array('add_zone.php', 'edit_zone.php') as $file) {
-		pg_assert_contains('pg_zone_form_rate_errors($values)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ': a wrong rate is refused before the save');
+		pg_assert_contains('pg_zone_form_rate_errors($values', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ': a wrong rate is refused before the save');
 	}
 
 	pg_assert_contains('data-inputmask-allowMinus="false"', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php'), 'the rate boxes take no minus sign');

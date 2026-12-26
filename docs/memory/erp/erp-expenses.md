@@ -6,11 +6,11 @@ description: ERP expenses (4.95): why an expense is nobody's debt, how payment a
 ## What is an expense in the books? (`includes/erp/expenses.php`, 2026.4.4 step 4.95)
 - A receipt that is not a purchase invoice (rent, fuel, a subscription): one `erp_expenses` row, in its own currency and in the base currency. Status `unpaid` (to pay), `paid`, `cancelled`. Screens `erp_expenses.php`, `add_erp_expense.php`, `edit_erp_expense.php`, `erp_expense_categories.php`.
 - It is nobody's debt: nothing is written to an account's ledger. Paying is `erp_cash_post()` with `doc_type = 'expense'`, `doc_id` = the expense, `account_id = 0`, in the same transaction as the paid status. Cancelling a paid one turns that movement round, dated today: `doc_type = 'cancel'`, `doc_id` = the movement, struck through in the till book.
-- A screen that names a till movement by its type needs an `expense` branch.
+- A screen naming till movements by type needs an `expense` branch.
 
 ## How are the amounts worked out?
-- `erp_expense_figures($amount, $includes_tax, $rate, $typed_tax)`: the amount is the receipt total (VAT included) or the net. A VAT amount typed from the receipt wins over the rate's, but only within the slack the receipt's line rounding allows.
-- Base currency: the total and the VAT are converted separately and the net is the difference, so the base figures add up the way the document's do.
+- `erp_expense_figures($amount, $includes_tax, $rate, $typed_tax)`: the amount is the receipt total (VAT included) or the net. A VAT amount typed from the receipt wins over the rate's, but only within the slack the receipt's line rounding allows. All tax, paid at customs: erp-expense-tax-only.md.
+- Base currency: the total and the VAT are converted separately and the net is the difference; so they add up as the document's do.
 - A paid expense keeps its figures and date (they are what left the till); category, supplier, receipt number, words and `tax_deductible` can still be corrected. A cancelled one is not changed.
 
 ## Which date and till rules apply?

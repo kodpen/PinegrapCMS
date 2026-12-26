@@ -157,6 +157,14 @@ function ws_ai_images_lines($picked)
             return 'the person\'s screen as it is now';
         }
 
+        if (!empty($image['drawing3d'])) {
+            return 'your 3D draft ' . $image['name'];
+        }
+
+        if (!empty($image['drawn'])) {
+            return 'the canvas you drew, version ' . (int) $image['drawn'] . ' (message ' . (int) $image['message_id'] . ')';
+        }
+
         return str_replace(array("\r", "\n"), ' ', (string) $image['name']) . ' (message ' . (int) $image['message_id'] . ')';
     };
     $lines = array();
@@ -352,16 +360,20 @@ function ws_ai_image_data_url($path)
 /**
  * Whether the model behind Pinegrap AI reads pictures: what the gateway's
  * licence answer said last (its ai.vision), yes while it has said nothing.
- * A model assistant running the same loop (model_agents.php) is sent none:
- * its own API may drop the parts, and it would answer as if it had seen
- * them.
+ * A model assistant running the same loop (model_agents.php) is sent
+ * pictures only while its test says it reads them (model_test.php): a model
+ * without eyes refuses the request or answers as if it had seen them.
  *
  * @return bool
  */
 function ws_ai_vision()
 {
-    if (function_exists('ws_model_running') && ws_model_running()) {
-        return false;
+    $running = function_exists('ws_model_running') ? ws_model_running() : null;
+
+    if ($running) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test.php');
+
+        return ws_model_test_passed('model:' . (int) $running['id'], 'pictures');
     }
 
     return pg_config_text('ws_ai_vision') !== '0';
@@ -437,15 +449,17 @@ function ws_ai_image_read($candidate)
 {
     static $read = array();
 
+    // A canvas's picture is drawn over its file at every version.
     $id = (int) $candidate['file_id'];
+    $key = $id . ':' . (int) ($candidate['drawn'] ?? 0);
 
-    if (!isset($read[$id])) {
+    if (!isset($read[$key])) {
         $stored = basename((string) db_value("SELECT name FROM files WHERE id = '" . $id . "'"));
         $path = ($stored === '') ? '' : pg_file_reader_path($stored);
-        $read[$id] = ($path === '') ? '' : ws_ai_image_data_url($path);
+        $read[$key] = ($path === '') ? '' : ws_ai_image_data_url($path);
     }
 
-    return $read[$id];
+    return $read[$key];
 }
 
 /**
@@ -560,7 +574,7 @@ function ws_ai_images_start($asker, &$state, $message, $text)
 
 /**
  * The candidates as the state keeps them: no data: URL; a look's frame
- * keeps its key. Pure.
+ * keeps its key, a 3D draft its id, a canvas it drew the version. Pure.
  *
  * @param array[] $shown
  * @return array[]
@@ -574,25 +588,36 @@ function ws_ai_images_kept($shown)
             $kept['look'] = (string) $image['look'];
         }
 
+        if (!empty($image['drawing3d'])) {
+            $kept['drawing3d'] = (string) $image['drawing3d'];
+        }
+
+        if (!empty($image['drawn'])) {
+            $kept['drawn'] = (int) $image['drawn'];
+        }
+
         return $kept;
     }, (array) $shown);
 }
 
 /**
- * How many pictures a conversation carries already. Pure.
+ * How many pictures a conversation carries already, its own 3D drafts and
+ * the canvases it drew aside: those have a limit of their own. Pure.
  *
  * @param array $state
  * @return int
  */
 function ws_ai_images_count($state)
 {
-    $count = count((array) ($state['images_asked'] ?? array()));
+    $files = (array) ($state['images_asked'] ?? array());
 
     foreach ((array) ($state['images'] ?? array()) as $turn) {
-        $count += count((array) ($turn['files'] ?? array()));
+        $files = array_merge($files, (array) ($turn['files'] ?? array()));
     }
 
-    return $count;
+    return count(array_filter($files, function ($file) {
+        return empty($file['drawing3d']) && empty($file['drawn']);
+    }));
 }
 
 /**
@@ -649,10 +674,12 @@ function ws_ai_view_image_run($asker, &$state, $args)
  * The conversation as it is sent: a turn of view_image's pictures is added
  * after the tool results, and every turn that carries pictures gets them as
  * image_url parts, read again under the asker's rights. A model that reads
- * no pictures is sent the words alone.
+ * no pictures is sent the words alone. Of its own 3D drafts it is sent the
+ * last two, of a canvas it drew the version it has now: an older one has
+ * been mended since.
  *
  * @param array $row
- * @param array $state by reference: images, images_asked
+ * @param array $state by reference: images, images_asked; drawn_now
  * @return array[] the messages
  */
 function ws_ai_images_messages($row, &$state)
@@ -671,6 +698,14 @@ function ws_ai_images_messages($row, &$state)
     }
 
     $asker = ws_ai_viewer((int) ($row['requested_by'] ?? 0));
+    $drafts = array();
+
+    foreach ((array) $state['images'] as $turn) {
+        $drafts = array_merge($drafts, array_filter(array_column((array) ($turn['files'] ?? array()), 'drawing3d')));
+    }
+
+    // Counted down to 2 while they are met in their order.
+    $drafts = count($drafts);
 
     foreach ((array) $state['images'] as $turn) {
         $at = (int) ($turn['at'] ?? -1);
@@ -688,6 +723,13 @@ function ws_ai_images_messages($row, &$state)
                 $urls[] = function_exists('ws_talk_screen_picture_line_url') ? ws_talk_screen_picture_line_url($asker, (int) $file['message_id']) : '';
             } elseif (!empty($file['look'])) {
                 $urls[] = function_exists('ws_talk_screen_picture_look_url') ? ws_talk_screen_picture_look_url($row, (string) $file['look']) : '';
+            } elseif (!empty($file['drawing3d'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+                $url = ($drafts-- <= 2) ? ws_canvas_ai_drawing_look_url($file['drawing3d']) : '';
+                $messages[$at]['content'] .= ($url === '') ? ' (' . $file['name'] . ' is no longer shown.)' : '';
+                $urls[] = $url;
+            } elseif (!empty($file['drawn']) && ((int) $file['drawn'] < (int) ($state['drawn_now'][(int) $file['file_id']] ?? 0))) {
+                $messages[$at]['content'] .= ' (Version ' . (int) $file['drawn'] . ' is no longer shown.)';
             } elseif (ws_ai_image_can_open($asker, $file)) {
                 $urls[] = ws_ai_image_read($file);
             }

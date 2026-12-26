@@ -72,7 +72,7 @@ function test_order_folder_access_called_on_cancel_restore_and_return_refund()
 	pg_assert_same(1, substr_count($ecommerce, 'pg_order_folder_access_cancelled($order);'), 'cancellation takes it back');
 	pg_assert_same(1, substr_count($ecommerce, 'pg_order_folder_access_restored($cancelled_order);'), 'restore grants it again');
 	pg_assert_true(strpos($ecommerce, '"SELECT id, user_id, order_number"') !== false, 'restore reads the customer');
-	pg_assert_same(1, substr_count($returns, 'pg_order_folder_access_lines_refunded($return[\'order_id\'], $returned_quantities);'), 'a refunded return takes it back');
+	pg_assert_same(1, substr_count($returns, 'pg_order_refund_rights_back($return[\'order_id\'], $returned_quantities, '), 'a refunded return takes it back');
 }
 
 function test_order_folder_access_bundle_refuses_a_private_access_component()

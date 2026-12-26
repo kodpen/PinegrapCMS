@@ -7,7 +7,7 @@ description: ERP receipt cancel, settlement removal/late allocation, FX reversal
 - It is the only automatic settlement. The gift-card part of an order was paid at order time against that order.
 - When the invoice is issued, `erp_settle_gift_card()` posts a credit row on the account (`kind = collection`, `doc_type = gift_card`, `doc_id = invoice_id`) and settles it to the invoice, in the same transaction. No cash movement (money already taken).
 - An order fully paid by gift card is born `paid`; partly paid is `partially_paid`.
-- This settlement does not block cancel: `erp_invoice_receipt_count()` does not count it. On cancel, `erp_unsettle_gift_card()` reverses with a counter entry what a return given as store credit has not already taken back of it (erp-return-store-credit.md) and deletes the settlement row.
+- This settlement does not block cancel: `erp_invoice_receipt_count()` does not count it. On cancel, `erp_unsettle_gift_card()` reverses with a counter entry what a return given as store credit has not already taken back of it (erp-return-store-credit.md) and takes the settlement off.
 - `erp_invoice_settlements()` also joins cash on `doc_type`; a gift-card row shows an empty cash name.
 
 ## How are receipts corrected? (`erp_receipt.php`, gate `manage_erp_cash`)

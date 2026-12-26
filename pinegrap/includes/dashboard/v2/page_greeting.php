@@ -347,7 +347,8 @@ function pg_dashboard_v2_brief_next_markup($brief, $inside = false)
  * A chip's list opened on the time since the sign-in
  * (pg_dashboard_v2_counted_list_url()). The visits chip's report takes the
  * same days in place of its preset, which ends at 90 days; the firewall log
- * opens on its shortest period that holds them, 30 days at most. The others
+ * opens on its shortest period that holds them, 30 days at most; the forms
+ * list on what visitors sent. The others
  * open as they are.
  *
  * @param string $url

@@ -69,19 +69,22 @@ function api_calendar_ids_visible($owner = null) {
 
 	$id = (int)$owner['id'];
 
-	if (!isset($ids[$id])) {
+	// Read anew once the person is asked again (ws_person_ask_again()).
+	$key = $id . '.' . (int)($GLOBALS['ws_person_rounds'][$id] ?? 0);
 
-		$ids[$id] = array();
+	if (!isset($ids[$key])) {
+
+		$ids[$key] = array();
 
 		foreach (api_rows("SELECT calendar_id FROM users_calendars_xref WHERE user_id = '" . $id . "'") as $row) {
 
-			$ids[$id][] = (int)$row['calendar_id'];
+			$ids[$key][] = (int)$row['calendar_id'];
 
 		}
 
 	}
 
-	return $ids[$id];
+	return $ids[$key];
 
 }
 
@@ -165,6 +168,7 @@ function api_calendar_event_select() {
 			calendar_events.reservations, calendar_events.separate_reservations, calendar_events.limit_reservations,
 			calendar_events.number_of_initial_spots, calendar_events.product_id,
 			calendar_events.unpublish_days,
+			" . (pg_schema_has('calendar_events', 'reservations_close_minutes') ? 'calendar_events.reservations_close_minutes' : '0') . " AS reservations_close_minutes,
 			calendar_events.created_timestamp, calendar_events.last_modified_timestamp
 		FROM calendar_events";
 
@@ -174,7 +178,7 @@ function api_calendar_event_select() {
 // cancelled, in one read each.
 function api_calendar_event_extras($ids) {
 
-	$extras = array('calendars' => array(), 'skipped' => array());
+	$extras = array('calendars' => array(), 'skipped' => array(), 'kinds' => array());
 
 	$ids = array_values(array_unique(array_map('intval', $ids)));
 
@@ -202,6 +206,9 @@ function api_calendar_event_extras($ids) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+	$extras['kinds'] = pg_event_ticket_kind_rows($ids);
+
 	return $extras;
 
 }
@@ -209,6 +216,8 @@ function api_calendar_event_extras($ids) {
 // The shape of an event on the wire. $full adds the long description, which a
 // page of fifty events does not need.
 function api_calendar_event_present($row, $extras = array(), $full = false) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
 
 	$id = (int)$row['id'];
 
@@ -235,8 +244,17 @@ function api_calendar_event_present($row, $extras = array(), $full = false) {
 			'per_occurrence'  => ((int)$row['separate_reservations'] === 1),
 			'limited'         => ((int)$row['limit_reservations'] === 1),
 			'initial_spots'   => (int)$row['number_of_initial_spots'],
-			// The product a reservation is sold through, when it is sold.
-			'product_id'      => ((int)$row['product_id'] > 0) ? (int)$row['product_id'] : null
+			// The product a reservation is sold through, when it is sold: the
+			// first of the event's ticket kinds.
+			'product_id'      => ((int)$row['product_id'] > 0) ? (int)$row['product_id'] : null,
+			'ticket_kinds'    => array_map(function ($kind) {
+
+				return array('product_id' => $kind['product_id'], 'places' => $kind['places'], 'max_per_date' => $kind['max_per_date']);
+
+			}, pg_event_ticket_kinds_of(isset($extras['kinds'][$id]) ? $extras['kinds'][$id] : array(), $row['product_id'])),
+			// Minutes before a date's start its sale closes; 0 sells until
+			// the date ends.
+			'close_minutes'   => (int)$row['reservations_close_minutes']
 		),
 		// How many days after it ends the event leaves the published calendar.
 		'unpublish_days'    => (int)$row['unpublish_days'],
@@ -248,6 +266,13 @@ function api_calendar_event_present($row, $extras = array(), $full = false) {
 	if ($full) {
 
 		$out['description'] = (string)$row['full_description'];
+
+	}
+
+	// Only on the answer to a change that asked for them to be told.
+	if (isset($extras['reserved_told'])) {
+
+		$out['reserved_told'] = api_calendar_reserved_told_present($extras['reserved_told']);
 
 	}
 
@@ -517,7 +542,8 @@ function api_calendar_events_get_for($owner, $params) {
 }
 
 // What api_calendar_event_present() returns, declared for the OpenAPI document.
-// description is added by the single-event endpoint only.
+// description is added by the single-event endpoint only, reserved_told by a
+// change sent with notify_reserved.
 function api_calendar_event_schema() {
 
 	return array(
@@ -539,13 +565,48 @@ function api_calendar_event_schema() {
 			'per_occurrence' => 'boolean',
 			'limited'        => 'boolean',
 			'initial_spots'  => 'integer',
-			'product_id'     => 'integer?'
+			'product_id'     => 'integer?',
+			'ticket_kinds'   => array(array(
+				'product_id'   => 'integer',
+				'places'       => 'integer',
+				'max_per_date' => 'integer'
+			)),
+			'close_minutes'  => 'integer'
 		),
 		'unpublish_days'    => 'integer',
 		'created_at'        => 'datetime?',
 		'updated_at'        => 'datetime?',
 		'updated_at_unix'   => 'integer',
-		'description'       => 'string'
+		'description'       => 'string',
+		'reserved_told'     => 'CalendarReservedTold'
+	);
+
+}
+
+// How many of the people who reserved were told of a change, of
+// pg_calendar_event_notice_send(). Nobody is named and no number is answered:
+// whoever has to be called stands on the orders.
+function api_calendar_reserved_told_present($sent) {
+
+	return array(
+		'people'   => (int)$sent['people'],
+		'email'    => (int)$sent['told'],
+		'text'     => (int)$sent['texted'],
+		// E-mails kept in the queue of a site no scheduled job sends from.
+		'waiting'  => (int)$sent['waiting'],
+		'not_told' => (int)$sent['failed']
+	);
+
+}
+
+function api_calendar_reserved_told_schema() {
+
+	return array(
+		'people'   => 'integer',
+		'email'    => 'integer',
+		'text'     => 'integer',
+		'waiting'  => 'integer',
+		'not_told' => 'integer'
 	);
 
 }
@@ -593,6 +654,24 @@ function api_calendar_owner_publishes() {
 	$value = api_value("SELECT user_publish_calendar_events FROM user WHERE user_id = '" . (int)$app['owner']['id'] . "' LIMIT 1");
 
 	return in_array(strtolower(trim((string)$value)), array('yes', '1', 'true'), true);
+
+}
+
+// Tells those who may publish, in the bell, that an event saved or deleted by
+// the application waits for them, or no longer; its owner is who saved it.
+// The file is loaded before the call: PHP looks the function up before it
+// reads the call's arguments.
+function api_calendar_event_waits($id) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
+
+	$app = api_current_app();
+
+	pg_calendar_event_waits_saved($id, array(
+		'role'                    => (int)$app['owner']['role'],
+		'publish_calendar_events' => api_calendar_owner_publishes(),
+		'username'                => (string)$app['owner']['username']
+	));
 
 }
 
@@ -898,7 +977,7 @@ function api_calendar_event_fields_in($params, $row = null) {
 
 }
 
-function api_calendar_event_answer($id, $status = 200) {
+function api_calendar_event_answer($id, $status = 200, $told = null) {
 
 	$id = (int)$id;
 
@@ -910,7 +989,15 @@ function api_calendar_event_answer($id, $status = 200) {
 
 	}
 
-	api_ok(api_calendar_event_present($row, api_calendar_event_extras(array($id)), true), $status);
+	$extras = api_calendar_event_extras(array($id));
+
+	if ($told !== null) {
+
+		$extras['reserved_told'] = $told;
+
+	}
+
+	api_ok(api_calendar_event_present($row, $extras, true), $status);
 
 }
 
@@ -1015,6 +1102,9 @@ function api_calendar_events_create($params) {
 			VALUES ('" . $id . "', '" . (int)$calendar_id . "')");
 
 	}
+
+	// Those who may publish read in the bell that it waits, or no longer.
+	api_calendar_event_waits($id);
 
 	// Translate on save: the event's texts go to the engine.
 	pg_tr_owner_auto_saved('calendar_event', $id, $owner_id);
@@ -1149,8 +1239,6 @@ function api_calendar_events_update($params) {
 				last_modified_user_id = '" . (int)$app['owner']['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "'");
 
-		pg_calendar_event_messages_follow($id, $waiting_messages);
-
 	} else {
 
 		api_exec("UPDATE calendar_events SET last_modified_user_id = '" . (int)$app['owner']['id'] . "',
@@ -1162,6 +1250,17 @@ function api_calendar_events_update($params) {
 	if ($skipped > 0) {
 
 		api_exec("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = '" . $id . "'");
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
+
+		pg_calendar_event_back_forget($id);
+
+	}
+
+	// Once the skipped dates are cleared: a series starts with the first left.
+	if (!empty($set)) {
+
+		pg_calendar_event_messages_follow($id, $waiting_messages);
 
 	}
 
@@ -1189,6 +1288,9 @@ function api_calendar_events_update($params) {
 
 	}
 
+	// Those who may publish read in the bell that it waits, or no longer.
+	api_calendar_event_waits($id);
+
 	pg_tr_owner_auto_saved('calendar_event', $id, (int)$app['owner']['id']);
 
 	log_activity(lang(array(
@@ -1196,13 +1298,16 @@ function api_calendar_events_update($params) {
 		'vars'   => array(isset($set['name']) ? $set['name'] : (string)$row['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
+	$told = null;
+
 	if (!empty($set)) {
 
-		pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+		$sent = pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+		$told = !empty($params['notify_reserved']) ? $sent : null;
 
 	}
 
-	api_calendar_event_answer($id);
+	api_calendar_event_answer($id, 200, $told);
 
 }
 
@@ -1222,7 +1327,11 @@ function api_calendar_events_delete($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_orders.php');
+
 	$reserved_before = pg_calendar_event_notice_before($id, !empty($params['notify_reserved']));
+
+	$reserved_orders = pg_calendar_event_orders_reserved($id);
 
 	api_exec("DELETE FROM calendar_events WHERE id = '" . $id . "'");
 
@@ -1234,16 +1343,33 @@ function api_calendar_events_delete($params) {
 
 	api_exec("DELETE FROM remaining_reservation_spots WHERE calendar_event_id = '" . $id . "'");
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+	pg_event_ticket_kinds_forget_event($id);
+
 	pg_stock_notify_forget_event($id);
+
+	// So do the people kept of its cancelled dates and its line in the bell.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
+	pg_calendar_event_back_forget($id);
+	api_calendar_event_waits($id);
 
 	log_activity(lang(array(
 		'string' => 'Calendar event ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array((string)$row['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
-	pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+	pg_calendar_event_orders_kept((string)$row['name'], $reserved_orders, $app['owner']['username']);
 
-	api_ok(array('id' => $id, 'deleted' => true));
+	$sent = pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
+	$answer = array('id' => $id, 'deleted' => true);
+
+	if (!empty($params['notify_reserved'])) {
+
+		$answer['reserved_told'] = api_calendar_reserved_told_present($sent);
+
+	}
+
+	api_ok($answer);
 
 }
 
@@ -1708,7 +1834,7 @@ function api_calendar_reservation_present($row, $with_customer) {
 		$customer = array(
 			'contact_id' => ((int)$row['contact_id'] > 0) ? (int)$row['contact_id'] : null,
 			'name'       => trim((string)$row['billing_first_name'] . ' ' . (string)$row['billing_last_name']),
-			'email'      => (string)$row['billing_email_address']
+			'email'      => pg_privacy_shown_address($row['billing_email_address'], 'api')
 		);
 
 	}
@@ -1746,7 +1872,7 @@ function api_calendar_reservation_customer_schema() {
 	return array(
 		'contact_id' => 'integer?',
 		'name'       => 'string',
-		'email'      => 'string'
+		'email'      => 'string?'
 	);
 
 }

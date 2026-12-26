@@ -342,7 +342,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('Where do I see my admission application?'), lang('In My Applications, once you are signed in with the address you sent it from. Its page shows where the application stands, the day of your visit and the messages from the school office.'), lang('application, admission, status, place, my applications'), 'sh-help-faq'),
                             $faq(22, lang('How do I send a document after my application?'), lang('Open the application\'s page and attach the file to a message there. Only you and the school office can open it.'), lang('document, birth certificate, report, file, upload'), 'sh-help-faq'),
-                            $faq(23, lang('How do I change the day of our school visit?'), lang('Write to us from the contact page with the day that suits you better; the office answers in your inbox.'), lang('visit, tour, day, change, open morning'), 'sh-help-faq'),
+                            $faq(23, lang('How do I change the day of our school visit?'), lang('Write to us from the contact page with the day that suits you better; the office answers in your inbox.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('visit, tour, day, change, open morning'), 'sh-help-faq'),
                             $faq(24, lang('Where do I find the school\'s events?'), lang('On the Events page: open mornings, performances, trips and the summer fair, each with its day and place. The newsletter tells you about them once a month.'), lang('events, open morning, fair, trip, performance'), 'sh-help-faq'),
                             $faq(25, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'sh-help-faq'),
                         ), array('id' => 'sh-help-faq')),
@@ -800,6 +800,10 @@ $standard_widgets = array(
                                     $icon('bi-person-circle', 'fs-5 text-primary'),
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
+                                )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
                                 )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, do the after-school clubs run during the half-term holiday, and is there a fee for them?')), $bind('message'))),

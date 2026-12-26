@@ -157,7 +157,10 @@ function pg_lead_touch_earlier($kind, $contact_id, $act, $ref_id)
     };
 
     if ($kind === PG_LEAD_JOURNEY_LEAD) {
-        if ((int) db_value("SELECT COUNT(*) FROM forms WHERE contact_id = '" . $contact_id . "' AND complete = 1" . $not('form')) > 0) {
+        // A form staff typed in for the person is not the person's act.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
+
+        if ((int) db_value("SELECT COUNT(*) FROM forms WHERE contact_id = '" . $contact_id . "' AND complete = 1 AND NOT " . pg_submission_typed_sql() . $not('form')) > 0) {
             return true;
         }
 
@@ -403,6 +406,8 @@ function pg_lead_repair_slice($act, $from, $to)
  */
 function pg_lead_repair_rows(array $contact_ids)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $contact_ids = array_values(array_filter(array_map('intval', $contact_ids)));
     $out = array();
 
@@ -441,8 +446,8 @@ function pg_lead_repair_rows(array $contact_ids)
         $settled = array();
 
         if ($invoices && pg_schema_has('erp_settlements', 'created_at')) {
-            foreach ((array) db_items("SELECT invoice_id, MAX(created_at) AS settled_at FROM erp_settlements
-                WHERE invoice_id IN (" . implode(',', array_map('intval', array_column($invoices, 'id'))) . ") GROUP BY invoice_id") as $row) {
+            foreach ((array) db_items("SELECT s.invoice_id, MAX(s.created_at) AS settled_at FROM "
+                . pg_erp_settlements_sql("e.invoice_id IN (" . implode(',', array_map('intval', array_column($invoices, 'id'))) . ")") . " s GROUP BY s.invoice_id") as $row) {
                 $settled[(int) $row['invoice_id']] = (int) $row['settled_at'];
             }
         }

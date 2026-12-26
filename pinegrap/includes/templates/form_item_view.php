@@ -30,7 +30,7 @@ if (!defined('PG_INIT_LOADED')) {
 <?php if ($auto_registration_set_password_url): ?>
 <p><a href="<?=h($auto_registration_set_password_url)?>" class="btn btn-primary"><?=lang('Set your password')?></a></p>
 <?php else: ?>
-<p><?=h(lang('You can set a password with "Forgot password" on the sign-in page.'))?></p>
+<p><?=h($auto_registration_password)?></p>
 <?php endif ?>
 <?php else: ?>
 <p><?=lang(array('string' => 'A new account was created with this submission: {var:1}', 'vars' => array(h($auto_registration_email_address))))?></p>

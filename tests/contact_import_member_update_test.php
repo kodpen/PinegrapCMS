@@ -171,8 +171,8 @@ function test_contact_import_member_update_screen()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_contacts.php');
 
 	pg_assert_same(1, preg_match('/<input value="update_member_contacts"[^>]*>/', $source, $match), 'the mode is offered');
-	pg_assert_true(strpos($match[0] ?? 'checked', 'checked') === false, 'and is off at first');
-	pg_assert_contains('id="import_all_contacts" name="import_mode" checked', $source, 'the first mode stays the chosen one');
+	pg_assert_contains("\$mode_checked('update_member_contacts')", $match[0] ?? '', 'and is on only when a refused file brings it back');
+	pg_assert_contains("'update_member_contacts'), true) ? \$import_mode : 'import_all_contacts';", $source, 'the first mode stays the chosen one');
 	pg_assert_contains('return validate_contact_access($user, $contact_id) == true;', $source, 'a limited user changes only their contacts');
 }
 

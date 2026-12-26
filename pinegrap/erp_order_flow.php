@@ -44,7 +44,7 @@ if (!db_value("SELECT id FROM orders WHERE id = '" . $order_id . "' LIMIT 1")) {
 }
 
 // A step talks to the provider at most a couple of times.
-@set_time_limit(120);
+pg_time_limit(120);
 
 $result = erp_order_flow_run($order_id, (string) ($_POST['erp_step'] ?? ''), (int) $user['id']);
 

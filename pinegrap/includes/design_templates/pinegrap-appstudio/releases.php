@@ -428,6 +428,7 @@ $release_widgets = array(
                                         $beta_detail_row(lang('System version'), '', lang('System version'), $beta_bound($beta_sample['os'], 'os_version')),
                                         $beta_detail_row(lang('Tester'), '', lang('Tester'), $beta_name(), true),
                                         $beta_detail_row(lang('Email'), 'text-break', lang('Email'), $beta_bound('jane.cooper@example.com', 'email')),
+                                        $beta_detail_row(lang('Email'), 'text-break', lang('Email'), $beta_bound('jane.cooper@example.com', 'email')),
                                         $beta_detail_row(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $beta_bound('ABC123', 'reference_code'))
                                     )),
                                 )),

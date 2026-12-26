@@ -358,6 +358,8 @@ $project_view_tree = function () use ($el, $heading, $para, $link, $span, $icon,
                                         $link('app-brief.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                             '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                     ), true),
+                                    $project_detail_line(lang('Email'), 'text-break', lang('Email'), $project_bound('jane.cooper@example.com', 'email')),
+                                    $project_detail_line(lang('Phone'), '', lang('Phone'), $project_bound('+90 555 000 00 00', 'phone')),
                                     $project_detail_line(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $project_bound('ABC123', 'reference_code'))
                                 )),
                             )),
@@ -391,12 +393,14 @@ $project_mail_lines = function () use ($mail_box, $mail_line, $span, $bind, $pro
     ), lang('Project'));
 };
 // The client's lines of the developer's e-mail, with what they wrote.
-$project_mail_client = function () use ($mail_box, $mail_line, $span, $bind, $project_person, $project_sample_about) {
+$project_mail_client = function () use ($mail_box, $mail_line, $span, $bind, $project_person, $project_sample_about, $design_choices) {
     return $mail_box(array(
         $mail_line(lang('Client'), $project_person()),
         $mail_line(lang('Company'), array($span(lang('Sample Company'), '', lang('Company'), $bind('company')))),
         $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
         $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
+        $mail_line(lang('Designs'), array($span($design_choices[1][0], '', lang('Designs'), $bind('design')))),
+        $mail_line(lang('Specs or sketches'), array($span('app-brief.pdf', '', lang('Value'), $bind('documents__file_name')))),
         $mail_line(lang('About the app'), array($span($project_sample_about, '', lang('Text'), $bind('about')))),
     ), lang('Client'));
 };

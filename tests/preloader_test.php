@@ -44,6 +44,7 @@ function test_preloader_leaving_has_no_curtain_and_no_timer_exit()
 	pg_assert_contains("nav.addEventListener('navigate'", $html, 'script navigations raise the bar');
 	pg_assert_contains('}, 150);', $html, 'the bar waits 150 ms');
 	pg_assert_contains('e.defaultPrevented', $html, 'a cancelled navigation shows nothing');
+	pg_assert_contains("window.dispatchEvent(new Event('pg:file-came'))", $html, 'a download that began is told to the page');
 }
 
 function test_preloader_is_left_out_of_the_edit_toolbar()
@@ -122,11 +123,14 @@ function test_a_screen_s_own_cache_control_is_kept()
 function test_every_session_end_clears_the_browser_cache()
 {
 	$root = dirname(__DIR__) . '/pinegrap/';
-	foreach (array('includes/fn/forms.php', 'includes/fn/auth.php', 'account_security.php', 'kiosk.php', 'login_as_user.php') as $file) {
+	foreach (array('includes/fn/forms.php', 'includes/fn/auth.php', 'account_security.php', 'kiosk.php') as $file) {
 		$source = (string) pg_test_read_source($root . $file);
 		$ends = preg_match_all('/session_destroy\(\);/', $source);
 		$cleared = preg_match_all('/session_destroy\(\);(?:\s*\/\/[^\n]*)*\s*pg_session_end_clear_cache\(\);/', $source);
 		pg_assert_true($ends > 0, $file . ' ends a session');
 		pg_assert_same($ends, $cleared, $file . ': every session_destroy() clears the cache');
 	}
+
+	// "Log in as User" leaves the session whole, and the account changes.
+	pg_assert_contains("pg_session_install_open_fresh();\npg_session_end_clear_cache();", str_replace("\r", '', (string) pg_test_read_source($root . 'login_as_user.php')));
 }

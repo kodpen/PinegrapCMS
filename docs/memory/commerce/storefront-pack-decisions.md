@@ -8,7 +8,7 @@ description: Lasting decisions of the storefront pack (reviews, wishlist, back i
 
 ## What was decided?
 - Reviews stay on the `comments` table (no second review model): `verified_order_id`, `seller_reply`, `seller_reply_at`. Only a signed-in customer whose order holding the product is complete (or delivered) may review; one review per purchase; an unpaid bank transfer is no purchase; only verified reviews count (28/B(6)). Average and count cached on `products.rating_avg` / `rating_count`; `aggregateRating` only from real rows, where starred reviews show. Reviews are never deleted automatically before a year. Legacy `get_catalog.php` unchanged but the JSON-LD helper.
-- Review request e-mail: profile `order_review_request` (a day delay after delivery or shipping), one per order.
+- Review request e-mail: profile `order_review_request` (a day delay after delivery or shipping), at most one per order; what the buyer already reviewed is left out, and a subscription is asked once (`product-review-request-left-out.md`).
 - Wishlist: `wishlist_items` (user or cookie token); guests open their list before signing in, the cookie list merges at sign-in; a `wishlist` widget page linked from My Account; hearts in starter catalog cards and store, boutique, bookshop product cards; no site switch or price-drop e-mail.
 - Back in stock: `stock_notify`; "Notify me" on out-of-stock items; on `inventory.changed` from site writers (not imports or ERP counts) a listener mails or texts once per row.
 - Photo reviews by a site setting, off by default, images only; reviews newest first, verified only (#2426).

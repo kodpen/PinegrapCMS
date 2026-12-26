@@ -89,6 +89,7 @@ function get_shipping_method_content($properties) {
                 ship_tos.country,
                 ship_tos.arrival_date,
                 ship_tos.arrival_date_id,
+                ship_tos.shipping_method_id,
                 ship_tos.address_verified,
                 orders.status AS order_status
             FROM ship_tos
@@ -121,13 +122,8 @@ function get_shipping_method_content($properties) {
     if ($layout_type == 'system') {
 
         $ship_to_name = h($recipient['ship_to_name']);
-        $salutation = h($recipient['salutation']);
-        $first_name = h($recipient['first_name']);
-        $last_name = h($recipient['last_name']);
-        $company = h($recipient['company']);
+        $salutation = $recipient['salutation'];
         $address_1 = h($recipient['address_1']);
-        $address_2 = h($recipient['address_2']);
-        $city = h($recipient['city']);
         $state = h($recipient['state']);
         $state_code = $recipient['state'];
         $zip_code = $recipient['zip_code'];
@@ -138,7 +134,7 @@ function get_shipping_method_content($properties) {
         
         // Named in the visitor's language from the stored code, also when
         // the country was deleted meanwhile.
-        $country = h(pg_geo_country_label_site($country_code));
+        $country = pg_geo_country_label_site($country_code);
         
         // If this address is verified, then convert values that might not be upper-case to upper-case,
         // in order to match the other values.
@@ -154,38 +150,10 @@ function get_shipping_method_content($properties) {
             $for_ship_to_name = '';
         }
 
-        // if there is a salutation, prepare full name with salutation
-        if ($salutation) {
-           $full_name = $salutation . ' ' . $first_name . ' ' . $last_name;
-
-        // else there is not a salutation, so prepare full name
-        } else {
-           $full_name = $first_name . ' ' . $last_name;
-        }
-
-        $address = '';
-
-        // If there is a company, then output it.
-        if ($company != '') {
-            $address .= $company . '<br />';
-        }
-
-        $address .= $address_1 . '<br />';
-
-        if ($address_2) {
-            $address .= $address_2 . '<br />';
-        }
-
-        // "zip district city state", the district and the state left out when
-        // they repeat the city, as the Shipping Method widget and the order
-        // documents print it.
-        $city_line = _pg_sw_list_order_city_line($zip_code, $recipient['city'], $recipient['state'], $recipient['district'] ?? '');
-
-        if ($city_line !== '') {
-            $address .= h($city_line) . '<br />';
-        }
-
-        $address .= $country;
+        $full_name = h(pg_person_name($recipient['first_name'], $recipient['last_name'], $country_code, $salutation));
+        $address = pg_address_html(array(
+            'name' => '', 'country' => $country_code, 'country_label' => $country,
+        ) + $recipient);
 
         // get arrival date information
         $query = "SELECT name, custom FROM arrival_dates WHERE id = ?";
@@ -236,7 +204,7 @@ function get_shipping_method_content($properties) {
                     products.short_description,
                     products.full_description,
                     products.inventory,
-                    products.inventory_quantity,
+                    " . pg_stock_web_sql('products') . " AS inventory_quantity,
                     products.out_of_stock_message,
                     products.price as original_product_price,
                     products.weight,
@@ -270,6 +238,12 @@ function get_shipping_method_content($properties) {
         $inventory_quantities = array();
         $row_count = 1;
         $output_products = '';
+
+        // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+        $order_items = pg_preorder_label_rows($order_items, 'product_id');
+
+        // Which products may go to the address, asked once for all lines.
+        $may_go = pg_products_for_destination(array_column($order_items, 'product_id'), $country_code, $state_code);
 
         foreach ($order_items as $key => $value) {
             $order_item_id = $order_items[$key]['id'];
@@ -319,9 +293,11 @@ function get_shipping_method_content($properties) {
                 }
             }
             
+            $output_description .= pg_preorder_note_html($order_items[$key]['preorder_label']);
+
             // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
             if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
-                $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
+                $calendar_event = pg_calendar_event_reserved($calendar_event_id, $recurrence_number);
                 
                 $output_description .=
                     '<p>
@@ -333,7 +309,7 @@ function get_shipping_method_content($properties) {
             $total_price = $product_price * $quantity;
 
             // if product is valid for destination address, do not prepare product warning
-            if (validate_product_for_destination($product_id, $country_code, $state_code) == true) {
+            if ($may_go[(int) $product_id]) {
                 $output_product_name = $name;
                 $output_product_description = $output_description;
 
@@ -368,7 +344,7 @@ function get_shipping_method_content($properties) {
                 $discounted = TRUE;
             }
             
-            $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted), $discounted, $product_price * 100, 'html');
+            $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html');
             
             // prepare output for this product
             $output_products .=
@@ -583,16 +559,6 @@ function get_shipping_method_content($properties) {
 
         /* end: find all valid shipping methods for this recipient's shipping address and requested arrival date */
 
-        // if form has not been filled out yet, get recipient data in order to populate fields
-        if ($form->field_in_session('shipping_method') == false) {
-            $query = "SELECT shipping_method_id FROM ship_tos WHERE id = ?";
-            $result = db_q($query, array((string) $_GET['ship_to_id'])) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-
-            // set field values
-            $form->assign_field_value('shipping_method', $row['shipping_method_id']);
-        }
-
         $output_submit_button = '';
 
         // if there is at least one valid shipping method
@@ -602,6 +568,10 @@ function get_shipping_method_content($properties) {
             
             // determine if an active shipping discount offer exists (we will use this later below)
             $active_shipping_discount_offer_exists = check_if_active_shipping_discount_offer_exists();
+
+            // A recipient who pays no tax is offered the costs without the tax they hold.
+            $untaxed = pg_order_untaxed_recipients((int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                array((int) $_GET['ship_to_id'] => array('country' => $country_code, 'state' => $state_code)))[(int) $_GET['ship_to_id']] ?? null;
             
             // loop through all valid shipping methods in order to prepare output list of shipping methods
             foreach ($shipping_methods as $shipping_method_id) {
@@ -798,8 +768,8 @@ function get_shipping_method_content($properties) {
                 }
                 
                 // convert shipping cost from cents to dollars
-                $shipping_cost = $shipping_cost / 100;
-                $original_shipping_cost = $original_shipping_cost / 100;
+                $shipping_cost = pg_recipient_shipping_cost($shipping_cost, $untaxed) / 100;
+                $original_shipping_cost = pg_recipient_shipping_cost($original_shipping_cost, $untaxed) / 100;
                 
                 /* end: get shipping cost for this shipping method */
 
@@ -817,10 +787,15 @@ function get_shipping_method_content($properties) {
             // sort shipping methods by cost
             sort($shipping_methods_for_output);
 
-            // If there is only one shipping method, then select it.
-            if (count($shipping_methods_for_output) == 1) {
-                $form->assign_field_value('shipping_method', $shipping_methods_for_output[0]['shipping_method_id']);
-            }
+            // Tick the method the visitor chose, or say that it is not offered any more.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_choice.php');
+            pg_shipping_method_step_choice($form, array_column($shipping_methods_for_output, 'shipping_method_id'), (string) $recipient['shipping_method_id'], array(
+                'ship_to_id' => (int) $_GET['ship_to_id'],
+                'address_1' => (string) $recipient['address_1'],
+                'state' => (string) $recipient['state'],
+                'zip_code' => (string) $recipient['zip_code'],
+                'country' => (string) $recipient['country'],
+                'arrival_date' => (string) $recipient['arrival_date']));
 
             $row_count = 1;
             $output_shipping_method_rows = '';
@@ -894,6 +869,7 @@ function get_shipping_method_content($properties) {
 
         $output =
             $form->output_errors() .
+            $form->output_notices() .
             '<form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/shipping_method.php" method="post">
                 ' . get_token_field() . '
                 <input type="hidden" name="page_id" value="' . $page_id . '" />
@@ -1013,7 +989,7 @@ function get_shipping_method_content($properties) {
                 products.full_description,
                 products.selection_type,
                 products.inventory,
-                products.inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 products.out_of_stock_message,
                 products.price / 100 AS product_price,
                 products.weight,
@@ -1032,6 +1008,12 @@ function get_shipping_method_content($properties) {
                 AND (order_items.ship_to_id = '" . e($_GET['ship_to_id']) . "')
             ORDER BY order_items.id");
 
+        // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+        $items = pg_preorder_label_rows($items, 'product_id');
+
+        // No picture whose file was deleted, asked once for the page.
+        $items = pg_shop_rows_pictures($items, 'product_id');
+
         // we will assume that all products are valid until we find one that is invalid
         $products_are_valid = true;
 
@@ -1039,6 +1021,9 @@ function get_shipping_method_content($properties) {
         // so we can keep track of remaining inventory quantity as we loop through order items,
         // so that we can determine if out of stock message should be show for an order item
         $inventory_quantities = array();
+
+        // Which products may go to the address, asked once for all lines.
+        $may_go = pg_products_for_destination(array_column($items, 'product_id'), $country_code, $state_code);
 
         foreach ($items as $key => $item) {
 
@@ -1080,12 +1065,12 @@ function get_shipping_method_content($properties) {
             $item['calendar_event'] = false;
 
             if (CALENDARS and $item['calendar_event_id']) {
-                $item['calendar_event'] = get_calendar_event($item['calendar_event_id'], $item['recurrence_number']);
+                $item['calendar_event'] = pg_calendar_event_reserved($item['calendar_event_id'], $item['recurrence_number']);
             }
 
             $item['product_restriction'] = false;
 
-            if (!validate_product_for_destination($item['product_id'], $country_code, $state_code)) {
+            if (!$may_go[(int) $item['product_id']]) {
                 $item['product_restriction'] = true;
 
                 // remember that an invalid product exists (for later, because we don't need to find any valid shipping methods if there is an invalid product)
@@ -1098,7 +1083,7 @@ function get_shipping_method_content($properties) {
                 $item['discounted'] = true;
             }
 
-            $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted']), $item['discounted'], $item['price'] * 100, 'html');
+            $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html');
 
             $item['amount_info'] = prepare_price_for_output($item['amount'] * 100, false, $discounted_price = '', 'html');
 
@@ -1307,17 +1292,6 @@ function get_shipping_method_content($properties) {
 
         /* end: find all valid shipping methods for this recipient's shipping address and requested arrival date */
 
-        // if form has not been filled out yet, get selected shipping method.
-        if (!$form->field_in_session('shipping_method')) {
-
-            $shipping_method_id = db_value("SELECT shipping_method_id FROM ship_tos WHERE id = '" . e($_GET['ship_to_id']) . "'");
-
-            if ($shipping_method_id) {
-                $form->set('shipping_method', $shipping_method_id);
-            }
-            
-        }
-
         // if there is at least one valid shipping method
         if (count($shipping_methods) > 0) {
             // create another array for shipping methods so that we can eventually sort shipping methods by shipping cost
@@ -1325,6 +1299,10 @@ function get_shipping_method_content($properties) {
             
             // determine if an active shipping discount offer exists (we will use this later below)
             $active_shipping_discount_offer_exists = check_if_active_shipping_discount_offer_exists();
+
+            // A recipient who pays no tax is offered the costs without the tax they hold.
+            $untaxed = pg_order_untaxed_recipients((int) ($_SESSION['ecommerce']['order_id'] ?? 0),
+                array((int) $_GET['ship_to_id'] => array('country' => $country_code, 'state' => $state_code)))[(int) $_GET['ship_to_id']] ?? null;
             
             // loop through all valid shipping methods in order to prepare output list of shipping methods
             foreach ($shipping_methods as $shipping_method_id) {
@@ -1526,8 +1504,8 @@ function get_shipping_method_content($properties) {
                 }
                 
                 // convert shipping cost from cents to dollars
-                $shipping_cost = $shipping_cost / 100;
-                $original_shipping_cost = $original_shipping_cost / 100;
+                $shipping_cost = pg_recipient_shipping_cost($shipping_cost, $untaxed) / 100;
+                $original_shipping_cost = pg_recipient_shipping_cost($original_shipping_cost, $untaxed) / 100;
 
                 if ($discounted) {
                     $cost_info = prepare_price_for_output($original_shipping_cost * 100, $discounted, $shipping_cost * 100, 'html');
@@ -1558,10 +1536,15 @@ function get_shipping_method_content($properties) {
 
             $shipping_methods = $shipping_methods_for_output;
 
-            // If there is only one shipping method, then select it.
-            if (count($shipping_methods) == 1) {
-                $form->set('shipping_method', $shipping_methods[0]['id']);
-            }
+            // Tick the method the visitor chose, or say that it is not offered any more.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_choice.php');
+            pg_shipping_method_step_choice($form, array_column($shipping_methods_for_output, 'id'), (string) $recipient['shipping_method_id'], array(
+                'ship_to_id' => (int) $_GET['ship_to_id'],
+                'address_1' => (string) $recipient['address_1'],
+                'state' => (string) $recipient['state'],
+                'zip_code' => (string) $recipient['zip_code'],
+                'country' => (string) $recipient['country'],
+                'arrival_date' => (string) $recipient['arrival_date']));
 
         }
 

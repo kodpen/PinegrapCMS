@@ -15,6 +15,9 @@ module: widgets_order_form
 - `pg_market_cart_sync()` runs before `pg_market_cart_price()`, as on the product page: a cart still in the market the visitor left priced the line in that market's currency, and `add_order_item()` keeps a donation's amount as given.
 - A donation whose price is 0 (its amount is typed on the list layout or the product page) is refused with "Sorry, … is not currently available." on `product_id`; it was written as a cart line of amount 0.
 
+## Which product does a refusal mean?
+- The list layout shows its refusals above the whole form, so each starts with the product's name (`pg_of_refusal_named()`): stock, pre-order limit, forms, quantity, donation amount. Symptom: "Not enough stock. Available: 1" over five products (#20991). The drop-down layout has one product and says the sentence alone.
+
 ## What read clean?
 - Products: only the page's own enabled group, enabled products, stock (`pg_cart_add_stock_refusal()`) on the check box, quantity box and drop-down; a deleted product left in the group has no selection type and is skipped.
 - Quantities: 0, negative, decimal, "2,5", 10+ digits, arrays (`pg_liveform_single_values()`); donation amounts with site separators, negative ignored.

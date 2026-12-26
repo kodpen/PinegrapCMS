@@ -63,8 +63,20 @@ function test_consent_changed_event_quiet_rows()
 	pg_assert_same(null, pg_consent_changed_event(5, customer_consents_test_row(array('channel' => 'cookie')), 12));
 	pg_assert_same(null, pg_consent_changed_event(5, customer_consents_test_row(array('status' => 'pending')), 12));
 	pg_assert_same(null, pg_consent_changed_event(5, customer_consents_test_row(array('source' => 'import')), 12));
+	pg_assert_same(null, pg_consent_changed_event(5, customer_consents_test_row(array('source' => 'erasure')), 12));
 	pg_assert_same(null, pg_consent_changed_event(5, customer_consents_test_row(), 0));
 	pg_assert_true(is_array(pg_consent_changed_event(5, customer_consents_test_row(array('source' => 'iys')), 12)));
+}
+
+// Staff's answer and an application's are told apart from the customer's own.
+function test_consent_changed_event_names_who_set_it()
+{
+	foreach (array('panel', 'api') as $source) {
+		$event = pg_consent_changed_event(5, customer_consents_test_row(array('source' => $source)), 12);
+		pg_assert_same($source, $event['consent']['source']);
+		pg_assert_same($source, pg_event_workspace_payload('customer.consent_changed', $event)['consent_source'], 'a flow reads it too');
+		pg_assert_contains($source, json_encode(api_webhook_event_payloads()['customer.consent_changed']['fields'] ?? api_webhook_event_payloads()['customer.consent_changed']));
+	}
 }
 
 // The event is in the catalogue, so the queue does not drop it.
@@ -100,10 +112,10 @@ function test_customer_consents_sql()
 	pg_assert_contains("contact_id = '12'", $first);
 	pg_assert_contains("user_contact = '12'", $first);
 	pg_assert_contains("channel <> 'cookie'", $first);
-	pg_assert_contains('ORDER BY id DESC', $first);
+	pg_assert_contains('ORDER BY created_at DESC, id DESC', $first, 'as the answer in force is read');
 	pg_assert_contains('LIMIT 51', $first);
 	pg_assert_false(strpos($first, "AND (id < '") !== false);
-	pg_assert_contains("AND (id < '40')", api_customer_consents_sql(12, 40, 51));
+	pg_assert_contains("AND ((created_at < '900') OR ((created_at = '900') AND (id < '40')))", api_customer_consents_sql(12, 40, 51, 900));
 	pg_assert_contains('SELECT id, created_at, channel, purpose, status, source', $first);
 }
 

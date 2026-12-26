@@ -37,7 +37,7 @@
 
     // The actions the server keeps an answer for (pg_panel_sent_once_actions()).
     var ACTIONS = ['explorer_upload', 'ws_attach', 'ws_event_save',
-        'ws_file_office_copy', 'ws_file_office_new', 'ws_file_office_save', 'ws_file_text_save', 'ws_library_attach', 'ws_memory_save', 'ws_note_file',
+        'ws_file_office_copy', 'ws_file_office_new', 'ws_file_office_save', 'ws_file_text_save', 'ws_guest_send', 'ws_library_attach', 'ws_memory_save', 'ws_note_file',
         'ws_note_save', 'ws_personal_plan_save', 'ws_poll_create', 'ws_saved_reply_save', 'ws_scheduled_message_save', 'ws_send', 'ws_task_save'];
 
     function newKey() {

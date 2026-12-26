@@ -310,7 +310,7 @@ $standard_pages[] = array(
                     $col(array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(1, lang('Who sends my order?'), lang('We do. The makers make the things; we sell them, pack every order from one cart into one parcel and send it with tracking.'), lang('order, shipping, parcel, delivery, tracking'), 'mk-search-faq'),
-                            $faq(2, lang('Can I return something handmade?'), lang('Yes, within 30 days, unused and in its packaging. Food from the pantry and things made to order are the exceptions.'), lang('return, refund, exchange, money back'), 'mk-search-faq'),
+                            $faq(2, lang('Can I return something handmade?'), lang('Yes, unused and in its packaging. Food from the pantry and things made to order are the exceptions.'), lang('return, refund, exchange, money back'), 'mk-search-faq'),
                             $faq(3, lang('Something arrived broken. What do I do?'), lang('Ask for help with the order: give the order number and a photo of the damage. You follow the request from your account until it is solved.'), lang('broken, damaged, wrong, missing, help'), 'mk-search-faq'),
                             $faq(4, lang('How do I open a shop here?'), lang('Apply on the sell with us page: tell us what you make and send a few photos. We answer every application, and you follow it from your account.'), lang('sell, maker, shop, apply, application'), 'mk-search-faq'),
                             $faq(5, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'mk-search-faq'),
@@ -674,6 +674,10 @@ $standard_widgets = array(
                                     $icon('bi-person-circle', 'fs-5 text-primary'),
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
+                                )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
                                 )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                     array('text' => lang('Hello, does Tide and Clay make larger serving bowls to order? I would like a set of four.')), $bind('message'))),

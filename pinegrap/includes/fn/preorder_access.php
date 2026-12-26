@@ -26,6 +26,29 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
+require_once __DIR__ . '/order_access_paid.php';
+
+/**
+ * order_items.access_from of a line that waits for its order's payment. No
+ * reader may take it for a day: pg_order_paid_access_waits_sql() asks for it.
+ */
+define('PG_ACCESS_WAITS_PAYMENT', '9999-12-31');
+
+/**
+ * The same for a line whose gift cards the store sent before the payment:
+ * its access alone still waits, and the payment makes no card, also when one
+ * was deleted since.
+ */
+define('PG_ACCESS_WAITS_PAYMENT_CARDS_SENT', '9999-12-30');
+
+/**
+ * The same for a line whose order an app connected by sign-in had paid: its
+ * gift cards are not made by that call, and wait for a person of the store
+ * (pg_order_paid_access_open()).
+ */
+define('PG_ACCESS_WAITS_PERSON', '9999-12-29');
+
 /** Orders one batch opens at most. */
 define('PG_PREORDER_OPEN_ORDERS', 200);
 
@@ -55,16 +78,47 @@ function pg_preorder_line_access_waits($stored)
 }
 
 /**
- * The condition that leaves out the lines whose access waits, for the WHERE
- * of a query on order_items; empty before the upgrade.
+ * The condition that a line waits for its order's payment, for a query on
+ * order_items once the column is there. The one place that knows every day
+ * of the mark.
+ *
+ * @param bool|null $cards_sent true or false for only the lines whose gift
+ *                              cards the store sent, or did not, before the
+ *                              payment; null for every line that waits
+ * @return string
+ */
+function pg_order_paid_access_waits_sql($cards_sent = null)
+{
+    $days = array_merge(
+        ($cards_sent === true) ? array() : array(PG_ACCESS_WAITS_PAYMENT, PG_ACCESS_WAITS_PERSON),
+        ($cards_sent === false) ? array() : array(PG_ACCESS_WAITS_PAYMENT_CARDS_SENT));
+
+    return "(IFNULL(order_items.access_from, '') IN ('" . implode("', '", $days) . "'))";
+}
+
+/**
+ * The condition that leaves out the lines waiting for a payment, for the
+ * WHERE of a query on order_items; empty before the upgrade.
+ *
+ * @return string
+ */
+function pg_order_paid_access_open_sql()
+{
+    return pg_order_paid_access_ready() ? " AND NOT " . pg_order_paid_access_waits_sql() : '';
+}
+
+/**
+ * The condition that leaves out the lines whose access waits, for a pre-order
+ * day or for the payment, for the WHERE of a query on order_items; empty
+ * before the upgrade.
  *
  * @return string
  */
 function pg_preorder_access_open_sql()
 {
     return pg_preorder_access_ready()
-        ? " AND ((order_items.preorder_date IS NULL) OR (order_items.access_from IS NOT NULL))"
-        : '';
+        ? " AND ((order_items.preorder_date IS NULL) OR (order_items.access_from IS NOT NULL))" . pg_order_paid_access_open_sql()
+        : pg_order_paid_access_open_sql();
 }
 
 /**
@@ -82,14 +136,19 @@ function pg_preorder_access_day(array $line)
 
 /**
  * The moment an order line's access began, as an SQL expression over
- * order_items and orders: the order's own, or the day a pre-order opened.
+ * order_items and orders: the order's own, or the day a pre-order or a
+ * payment opened it. NULL while it waits for the payment: that mark is past
+ * what UNIX_TIMESTAMP() knows, where some servers answer 0, the order's day.
  *
  * @return string
  */
 function pg_preorder_access_at_sql()
 {
     return pg_preorder_access_ready()
-        ? "IF(order_items.access_from IS NULL, orders.order_date, GREATEST(orders.order_date, UNIX_TIMESTAMP(order_items.access_from)))"
+        ? "CASE
+            WHEN order_items.access_from IS NULL THEN orders.order_date
+            WHEN " . pg_order_paid_access_waits_sql() . " THEN NULL
+            ELSE GREATEST(orders.order_date, UNIX_TIMESTAMP(order_items.access_from)) END"
         : 'orders.order_date';
 }
 
@@ -103,14 +162,14 @@ function pg_preorder_access_select_sql()
 {
     return ", (IFNULL(products.grant_private_access, 0) = 1) AND (IFNULL(products.private_folder, 0) > 0) AS gives_access"
         . (pg_preorder_access_ready()
-            ? ", order_items.access_from, (order_items.preorder_date IS NOT NULL) AND (order_items.access_from IS NULL) AS access_waits"
+            ? ", order_items.access_from, ((order_items.preorder_date IS NOT NULL) AND (order_items.access_from IS NULL)) OR " . pg_order_paid_access_waits_sql() . " AS access_waits"
             : ", NULL AS access_from, 0 AS access_waits");
 }
 
 /**
  * The first day of the access an order line gives, or null: the line gives
- * none, waits for its pre-order day, or its order is not completed. Pure but
- * for the site's time zone.
+ * none, waits for its pre-order day or its payment, or its order is not
+ * completed. Pure but for the site's time zone.
  *
  * @param  array $line  pg_preorder_access_select_sql()'s fields
  * @param  array $order status, order_date
@@ -148,7 +207,7 @@ function pg_preorder_open_orders_sql($today, $product_id, $after, $active)
             AND ((products.private_folder > 0) OR (products.send_to_page > 0))
             AND NOT ((products.preorder = 1)
                 AND (IFNULL(products.preorder_date, '1970-01-01') > '" . e($today) . "')
-                AND NOT ((products.inventory = 1) AND (products.inventory_quantity > 0)))
+                AND NOT ((products.inventory = 1) AND (" . pg_stock_web_sql('products', 'public') . " > 0)))
             AND (order_items.preorder_date IS NOT NULL)
             AND (order_items.access_from IS NULL)
             AND (order_items.order_id > '" . (int) $after . "')
@@ -249,7 +308,7 @@ function pg_preorder_order_open($order_id, $today)
         "SELECT
             order_items.id AS order_item_id,
             order_items.quantity,
-            products.short_description AS name,
+            " . pg_order_line_title_sql() . " AS name,
             products.grant_private_access,
             products.private_folder,
             products.private_days,
@@ -529,11 +588,11 @@ function pg_preorder_receipt_messages($order_id)
             order_items.product_id,
             order_items.preorder_date AS sold_date,
             order_items.access_from,
-            products.short_description AS name,
+            " . pg_order_line_title_sql() . " AS name,
             products.preorder,
             products.preorder_date,
             products.inventory,
-            products.inventory_quantity
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -583,11 +642,11 @@ function pg_preorder_bought_rows($user_id, $today)
             order_items.id AS order_item_id,
             order_items.quantity,
             products.id,
-            products.short_description AS name,
+            " . pg_order_line_title_sql() . " AS name,
             products.preorder,
             products.preorder_date,
             products.inventory,
-            products.inventory_quantity
+            " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
@@ -598,7 +657,7 @@ function pg_preorder_bought_rows($user_id, $today)
             AND (products.private_folder > 0)
             AND (order_items.preorder_date IS NOT NULL)
             AND (order_items.access_from IS NULL)" . pg_order_item_active_sql() . "
-        ORDER BY products.short_description ASC, products.id ASC");
+        ORDER BY name ASC, products.id ASC");
 
     $list = array();
     $returned = array();

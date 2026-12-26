@@ -97,7 +97,7 @@ $accounting_parts['erp'] = array('html' => '
                         <input type="number" class="form-control" id="erp_default_due_days" name="erp_default_due_days" value="' . (int) $erp_default_due_days . '" min="0" max="3650" step="1" inputmode="numeric" autocomplete="off" aria-describedby="erp_default_due_days_help" />
                         <div class="form-text" id="erp_default_due_days_help">' . lang('A new invoice falls due this many days after its date, unless the account carries its own term. 0 means due on the invoice date.') . '</div>
                     </div>
-' . erp_next_number_other_fields($erp_default_series, $erp_number_style) . '
+' . erp_next_number_other_fields($erp_default_series, $erp_number_style) . erp_settings_phone_html($organization_phone, 'pane') . '
                 </div>
             </div>
         </div>
@@ -122,6 +122,9 @@ if (($accounting_walkin_name === '') && ($erp_walkin_account_id > 0)) {
     $accounting_walkin_name = (string) $accounting_walkin_title;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_home_lines.php');
+
 $accounting_parts['erp-sales'] = array('html' => '
     <div id="pgset-erp-sales" class="pg-set-card">
         <div class="card">
@@ -137,8 +140,11 @@ $accounting_parts['erp-sales'] = array('html' => '
                     </div>' . pg_accounting_settings_choice('local_sale_prices', lang('Prices on the till'), array(
                         array('value' => 'gross', 'label' => lang('With tax included (VAT countries)'), 'line' => lang('The local sale screen shows each price with its tax.'), 'on' => $local_sale_prices === 'gross'),
                         array('value' => 'net', 'label' => lang('Without tax, added at the total (sales-tax countries)'), 'line' => lang('The local sale screen shows prices without tax and adds the tax at the total.'), 'on' => $local_sale_prices === 'net'),
-                    ), lang('Product prices are kept without tax and the amount charged is the same.'))
-                    . pg_accounting_settings_switch('erp_stock_documents', $erp_stock_documents_checked !== '', lang('Invoices change stock'), pg_accounting_help($accounting_guide, 'erp-sales', lang('Invoices change stock'), lang('Purchase invoices add to stock and ERP sales invoices take from it; off keeps only the costs.'), lang('On, a purchase invoice adds its products to stock and a sales invoice typed in the ERP takes them out; an order\'s invoice leaves stock alone, as the order already took them. Off, only the costs are kept.'))) . '
+                    ), pg_prices_include_tax()
+                        ? lang('Product prices are kept with their tax and the amount charged is the same.')
+                        : lang('Product prices are kept without tax and the amount charged is the same.'))
+                    . pg_accounting_settings_switch('erp_stock_documents', $erp_stock_documents_checked !== '', lang('Invoices change stock'), pg_accounting_help($accounting_guide, 'erp-sales', lang('Invoices change stock'), lang('Purchase invoices add to stock and ERP sales invoices take from it; off keeps only the costs.'), lang('On, a purchase invoice adds its products to stock and a sales invoice typed in the ERP takes them out; an order\'s invoice leaves stock alone, as the order already took them. Off, only the costs are kept.')))
+                    . pg_cash_rounding_setting() . '
                 </div>
             </div>
         </div>
@@ -147,6 +153,7 @@ $accounting_parts['erp-sales'] = array('html' => '
 // ── Web orders ──
 // The invoice of a web order with its filters and the marketplaces, the
 // invoice e-mail, and how an order's shipping is written on its invoice.
+$accounting_cost_line = pg_settings_home_line('cost_rates', lang(array('string' => 'What an order costs the shop, for its profit, is set under {var:1}, on the Profitability screen.', 'vars' => array('{link}'))), lang('Cost rates and target margin'), $user);
 $accounting_parts['erp-orders'] = array('html' => '
     <div id="pgset-erp-orders" class="pg-set-card">
         <div class="card">
@@ -186,7 +193,9 @@ $accounting_parts['erp-orders'] = array('html' => '
                         array('value' => '', 'label' => lang('By the store\'s country'), 'line' => lang('Untaxed in the United States, included everywhere else.'), 'on' => $erp_shipping_tax === ''),
                         array('value' => 'included', 'label' => lang('Included in the amount charged, at the rate of the goods'), 'line' => pg_accounting_help($accounting_guide, 'erp-orders', lang('Included in the amount charged, at the rate of the goods'), lang('The tax is taken out of the amount charged; the invoice total stays the same.'), lang('The tax is inside the amount (50.00 at 20% is 41.67 + 8.33) and the invoice total stays the same; goods at several rates share the charge.')), 'on' => $erp_shipping_tax === 'included'),
                         array('value' => 'none', 'label' => lang('Not taxed'), 'line' => lang('The charge is written on the invoice without tax.'), 'on' => $erp_shipping_tax === 'none'),
-                    ), lang('How an order\'s shipping, surcharge and installment charge are written on its invoice; the customer paid them with no tax added.')) . '
+                    ), lang('How an order\'s shipping, surcharge and installment charge are written on its invoice; the customer paid them with no tax added.')
+                        . ' ' . lang('Where they hold tax, a buyer who pays none (tax-exempt, reverse charge, or delivered outside your tax area) pays them without it. Before version 2026.11.0 such a buyer paid the full amount.'))
+                    . (($accounting_cost_line !== '') ? '<div class="col-12">' . $accounting_cost_line . '</div>' : '') . '
                 </div>
             </div>
         </div>
@@ -197,6 +206,12 @@ $accounting_parts['erp-orders'] = array('html' => '
 ) : array(), ($erp_books_start_ready && ($erp_books_start_date !== '')) ? prepare_form_data_for_output($erp_books_start_date, 'date', false) : '');
 
 // ── Customer accounts ──
+// What a counter sale past the limit does, a config_text row; the save writes
+// it only where it was drawn.
+$credit_counter_mode = ($erp_credit_ready && pg_schema_has('config_text'))
+    ? ((pg_config_text('erp_credit_counter_mode') === 'block') ? 'block' : 'warn')
+    : '';
+
 // The credit limit, account prices and paying on account; drawn once the
 // upgrade added one of them.
 if ($erp_credit_ready || $erp_storefront_prices_ready || $erp_open_account_ready) {
@@ -211,6 +226,10 @@ if ($erp_credit_ready || $erp_storefront_prices_ready || $erp_open_account_ready
                         array('value' => 'warn', 'label' => lang('Is issued, with a warning'), 'line' => '', 'on' => $erp_credit_limit_mode === 'warn'),
                         array('value' => 'block', 'label' => lang('Is refused until a payment comes in'), 'line' => '', 'on' => $erp_credit_limit_mode === 'block'),
                     ), lang('The limit is set on each account card. Weighed on invoices typed in the ERP; an order\'s invoice is never held back.')) : '')
+                    . (($credit_counter_mode !== '') ? pg_accounting_settings_choice('erp_credit_counter_mode', lang('A counter sale or an API order past the limit'), array(
+                        array('value' => 'warn', 'label' => lang('Is completed, with a warning'), 'line' => '', 'on' => $credit_counter_mode === 'warn'),
+                        array('value' => 'block', 'label' => lang('Is not completed until a payment comes in'), 'line' => '', 'on' => $credit_counter_mode === 'block'),
+                    ), lang('Weighed before the sale is completed, on what stays owed: Collect later, or the rest of a split payment.')) : '')
                     . ($erp_storefront_prices_ready ? pg_accounting_settings_switch('erp_storefront_account_prices', $erp_storefront_account_prices_checked !== '', lang('Account prices in the store'), pg_accounting_help($accounting_guide, 'erp-accounts', lang('Account prices in the store'), lang('Signed-in customers linked to an account see and pay its prices; off, everyone sees the list price.'), lang('A customer whose contact is linked to an account sees and pays that account\'s prices in the store while signed in: its own price for a product, or its discount on the list price. A campaign that goes lower still wins; the two never add up. Off, everyone sees the list price.'))) : '')
                     . ($erp_open_account_ready ? pg_accounting_settings_switch('erp_open_account_payment', $erp_open_account_payment_checked !== '', lang('Put it on my account at checkout'), pg_accounting_help($accounting_guide, 'erp-accounts', lang('Put it on my account at checkout'), lang('A signed-in customer with a credit limit can put the order on their account instead of paying.'), lang('A signed-in customer whose account has a credit limit can put an order on the account instead of paying: it is billed to the account with the account\'s payment terms. Refused when the order would take the account past its limit, counting the orders on account not invoiced yet. The order counts as paid for an invoice issued on its own and is never cancelled for an unpaid transfer.'))) : '') . '
                 </div>
@@ -219,7 +238,8 @@ if ($erp_credit_ready || $erp_storefront_prices_ready || $erp_open_account_ready
     </div>') + pg_accounting_fold_accounts(
         $erp_credit_ready ? $erp_credit_limit_mode : null,
         $erp_storefront_prices_ready ? ($erp_storefront_account_prices_checked !== '') : null,
-        $erp_open_account_ready ? ($erp_open_account_payment_checked !== '') : null
+        $erp_open_account_ready ? ($erp_open_account_payment_checked !== '') : null,
+        $credit_counter_mode
     );
 }
 
@@ -425,7 +445,8 @@ if (erp_fiscal_year_ready()) {
                 ' . lang('Fiscal year') . '
             </div>
             <div class="card-body">
-                        ' . erp_settings_fiscal_year_fields() . '
+                        ' . erp_settings_fiscal_year_fields()
+                        . pg_settings_home_line('period_lock', lang(array('string' => 'A closed period is locked against changes under {var:1}, on the Accountant screen.', 'vars' => array('{link}'))), lang('Period lock'), $user) . '
             </div>
         </div>
     </div>') + pg_accounting_fold_fiscal_year(erp_fiscal_year_start_text(erp_fiscal_year_start()));

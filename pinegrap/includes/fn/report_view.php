@@ -66,18 +66,22 @@ function pg_report_view_chart_kind($level)
 /**
  * The groups a line is drawn over: the finest of the date levels the report
  * starts with (year, then month, then day), in the query's order, each
- * named by its levels joined ("2026 October 11"). A report by year alone
+ * named as a date (pg_report_view_date_name()). A report by year alone
  * draws its years; one by year, month and day draws its days, so a single
- * year is not a line of one point. Pure.
+ * year is not a line of one point. A year, month or day between two others
+ * with nothing in it is a point at zero, and so is one of the report's
+ * period before the first or after the last. Pure.
  *
  * @param array    $results the report's first level, each group holding
  *                          its next level in 'results'
  * @param array    $levels  the summarize-by values in order
  * @param callable $name    (raw name, level) => the name the table prints
+ * @param array    $period  unix times the period begins and ends, the end no
+ *                          later than now; 0 leaves that side as it is
  * @return array array(groups, names, the date level drawn), keys 0..n-1;
  *               the level is '' when the report starts with no date level
  */
-function pg_report_view_time_groups($results, $levels, $name)
+function pg_report_view_time_groups($results, $levels, $name, $period = array(0, 0))
 {
     $depth = 0;
 
@@ -93,24 +97,145 @@ function pg_report_view_time_groups($results, $levels, $name)
 
     $groups = array();
     $names = array();
-    $walk = function ($level_groups, $index, $prefix) use (&$walk, &$groups, &$names, $levels, $depth, $name) {
+    $dates = array();
+    $walk = function ($level_groups, $index, $date) use (&$walk, &$groups, &$names, &$dates, $levels, $depth, $name) {
         foreach ((array) $level_groups as $group) {
-            $text = trim($prefix . ' ' . call_user_func($name, $group['name'] ?? '', $levels[$index]));
+            $own = $date + array((string) $levels[$index] => (string) ($group['name'] ?? ''));
 
             if (($index + 1 < $depth) && !empty($group['results'])) {
-                $walk($group['results'], $index + 1, $text);
+                $walk($group['results'], $index + 1, $own);
             } else {
                 $groups[] = $group;
-                $names[] = $text;
+                $names[] = pg_report_view_date_name($own, $name);
+                $dates[] = implode('-', $own);
             }
         }
     };
 
     if ($depth > 0) {
-        $walk($results, 0, '');
+        $walk($results, 0, array());
+
+        if (array_slice($levels, 0, $depth) === array_slice(array('year', 'month', 'day'), 0, $depth)) {
+            list($groups, $names) = pg_report_view_time_filled($groups, $names, $dates, $depth, $name, $period);
+        }
     }
 
     return array($groups, $names, ($depth > 0) ? (string) $levels[$depth - 1] : '');
+}
+
+/**
+ * A line's point named by the date levels it stands under: a year, month and
+ * day as the site writes a date, as the period above the chart is written
+ * ("Tue 24 Nov 2026"); a month with its year after it ("November 2026"); a
+ * month and day without a year in the site's order ("24 Nov"). Any other
+ * levels, and values that are no date, are the names the table prints, in
+ * the levels' order. Pure.
+ *
+ * @param array    $parts level => raw value, in the levels' order
+ * @param callable $name  (raw value, level) => the name the table prints
+ * @return string plain text
+ */
+function pg_report_view_date_name($parts, $name)
+{
+    $parts = array_map('strval', (array) $parts);
+    // A leap year stands in for a year that is not asked for: 29 February.
+    $year = isset($parts['year']) ? $parts['year'] : '2000';
+
+    if (isset($parts['month']) && ctype_digit($year) && ctype_digit($parts['month'])
+        && checkdate((int) $parts['month'], isset($parts['day']) ? (int) $parts['day'] : 1, (int) $year)) {
+        $time = mktime(12, 0, 0, (int) $parts['month'], isset($parts['day']) ? (int) $parts['day'] : 1, (int) $year);
+
+        if (isset($parts['day'], $parts['year'])) {
+            return get_absolute_time(array('timestamp' => $time, 'type' => 'date', 'format' => 'plain_text'));
+        }
+
+        if (isset($parts['day'])) {
+            return strtr(date(pg_date_pattern('plain', null, false), $time), pg_short_month_names());
+        }
+
+        if (isset($parts['year'])) {
+            return call_user_func($name, $parts['month'], 'month') . ' ' . $parts['year'];
+        }
+    }
+
+    $texts = array();
+
+    foreach ($parts as $level => $value) {
+        $texts[] = call_user_func($name, $value, $level);
+    }
+
+    return trim(implode(' ', $texts));
+}
+
+/**
+ * The points a line gets at most once its empty ones are drawn; a longer one
+ * is left with the groups that hold something.
+ */
+define('PG_REPORT_VIEW_LINE_POINTS', 1100);
+
+/**
+ * A line's groups with the empty years, months or days between them put in,
+ * and those of the report's period around them: a shop closed from October to
+ * April falls to zero there, not on a straight line from September to May.
+ * Groups out of time order (a report sorted by its totals) or with a name
+ * that is no date stay as they are. Pure.
+ *
+ * @param array    $groups in the query's order, keys 0..n-1
+ * @param array    $names  the same keys
+ * @param string[] $dates  the same keys: "2026", "2026-10" or "2026-10-31"
+ * @param int      $depth  1 years, 2 months, 3 days
+ * @param callable $name   (raw name, level) => the name the table prints
+ * @param array    $period unix times it begins and ends, 0 for no bound
+ * @return array array(groups, names)
+ */
+function pg_report_view_time_filled($groups, $names, $dates, $depth, $name, $period = array(0, 0))
+{
+    $units = array(1 => 'year', 2 => 'month', 3 => 'day');
+    $format = substr('Y-m-d', 0, (2 * $depth) - 1);
+    $sorted = $dates;
+    sort($sorted, SORT_STRING);
+
+    if (!$dates || (count(array_unique($dates)) !== count($dates)) || ($sorted !== $dates)
+        || preg_grep('/^\d{4}(-\d{2}){' . ($depth - 1) . '}$/', $dates, PREG_GREP_INVERT)) {
+        return array($groups, $names);
+    }
+
+    $first = $dates[0];
+    $last = $dates[count($dates) - 1];
+    $spans = array(array($first, $last));
+
+    // The whole period first; when its points are too many, the gaps alone.
+    array_unshift($spans, array(
+        ((int) $period[0] > 0) ? min($first, date($format, (int) $period[0])) : $first,
+        ((int) $period[1] > 0) ? max($last, date($format, (int) $period[1])) : $last,
+    ));
+
+    $keys = array_flip($dates);
+
+    foreach ($spans as $span) {
+        $filled = array(array(), array());
+
+        for ($date = $span[0]; ($date <= $span[1]) && (count($filled[0]) <= PG_REPORT_VIEW_LINE_POINTS);) {
+            $parts = explode('-', $date);
+
+            if (isset($keys[$date])) {
+                $filled[0][] = $groups[$keys[$date]];
+                $filled[1][] = $names[$keys[$date]];
+            } else {
+                $filled[0][] = array('name' => $parts[$depth - 1], 'count' => 0, 'total' => 0);
+                $filled[1][] = pg_report_view_date_name(array_combine(array_slice($units, 0, $depth), $parts), $name);
+            }
+
+            // Noon in UTC: no clock change moves the day.
+            $date = gmdate($format, strtotime(implode('-', $parts + array(1 => '01', 2 => '01')) . ' 12:00 UTC +1 ' . $units[$depth]));
+        }
+
+        if (count($filled[0]) <= PG_REPORT_VIEW_LINE_POINTS) {
+            return $filled;
+        }
+    }
+
+    return array($groups, $names);
 }
 
 /**
@@ -148,7 +273,7 @@ function pg_report_view_figure($label, $text, $icon, $tint, $note = '', $tone = 
  * percent sign) at the start or the end is drawn smaller than the number,
  * as assets/js/pg_report_view.js figureValue() does. Pure.
  *
- * @param string $text "₺12.632,91", "-1.250,00 TL", "45.23%", "7"
+ * @param string $text "₺12.632,91", "-1.250,00 TL", "€ -5,00", "45.23%", "7"
  * @return string HTML, escaped
  */
 function pg_report_figure_value_html($text)
@@ -156,7 +281,7 @@ function pg_report_figure_value_html($text)
     $text = (string) $text;
     $space = '[\s\x{00A0}\x{202F}]';
 
-    if (preg_match('/^(-?)([^\d\s\x{00A0}\x{202F}.,-]+)' . $space . '?(\d[\d.,\s\x{00A0}\x{202F}]*)$/u', $text, $match)) {
+    if (preg_match('/^(-?)([^\d\s\x{00A0}\x{202F}.,-]+)' . $space . '?(-?\d[\d.,\s\x{00A0}\x{202F}]*)$/u', $text, $match)) {
         return h($match[1]) . '<small>' . h($match[2]) . '</small>' . h($match[3]);
     }
 
@@ -755,15 +880,15 @@ function pg_report_view_country_names()
 
 /**
  * The ERP profit report's chart over more than one month: a line of the net
- * sales by month with the costs and expenses (cost of goods, costs from
- * purchase invoices, expenses) dashed beside it, the net profit of the month
- * in its tip (all from the By month table). The line draws from zero up, so
+ * sales by month with the costs and expenses (cost of goods, goods lost,
+ * costs from purchase invoices, expenses) dashed beside it, the net profit of
+ * the month in its tip (all from the By month table). The line draws from zero up, so
  * a month below zero is drawn at zero; its tip says the real figure. Null
  * for one month or when every month is empty. Pure.
  *
  * @param array    $months erp_profit_report()['months']: month => figures
- *                         'revenue', 'cogs', 'purchase_costs', 'expenses',
- *                         'net'
+ *                         'revenue', 'cogs', 'goods_lost', 'purchase_costs',
+ *                         'expenses', 'net'
  * @param array    $names  month => its name
  * @param callable $money  minor units => text
  * @return array|null
@@ -784,7 +909,7 @@ function pg_report_view_profit_chart($months, $names, $money)
 
     foreach ($months as $month => $figures) {
         $revenue = (int) ($figures['revenue'] ?? 0);
-        $costs = (int) ($figures['cogs'] ?? 0) + (int) ($figures['purchase_costs'] ?? 0) + (int) ($figures['expenses'] ?? 0) + (int) ($figures['given_up'] ?? 0);
+        $costs = (int) ($figures['cogs'] ?? 0) + (int) ($figures['goods_lost'] ?? 0) + (int) ($figures['purchase_costs'] ?? 0) + (int) ($figures['expenses'] ?? 0) + (int) ($figures['given_up'] ?? 0);
         $net = (int) ($figures['net'] ?? 0);
         $name = (string) ($names[$month] ?? $month);
         $any = $any || ($revenue !== 0) || ($costs !== 0);

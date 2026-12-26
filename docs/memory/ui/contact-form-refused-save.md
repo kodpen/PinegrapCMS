@@ -1,12 +1,12 @@
 ---
 name: contact-form-refused-save
-description: Create Contact / Edit Contact: an empty contact is refused, every refusal comes back on the form with what was typed, Create opens with "Opt-In Status" off, Edit's title without a hanging colon
+description: Create Contact / Edit Contact: an empty contact is refused, every refusal comes back on the form with what was typed, Create opens with "Not asked yet", Edit's title without a hanging colon
 ---
 
 ## What does a contact need?
-- At least one of: first name, last name, nickname, company, e-mail address, business, home or mobile phone (`pg_contact_form_identity_fields()`); spaces only count as empty. Else "Enter a name, a company, an e-mail address or a phone number.", marked on First Name (`pg_contact_form_refusal_at()`, pure).
+- At least one of: first name, last name, nickname, company, e-mail address, business, home or mobile phone (`pg_contact_identity_fields()`, `includes/fn/contact_identity.php`); spaces only count as empty. Else "Enter a name, a company, an e-mail address or a phone number.", marked on First Name (`pg_contact_form_refusal_at()`, pure).
 - Symptom fixed (CT1): Create Contact saved an empty form and announced it to connected apps as a new contact (`pg_announce_contact_created()`).
-- An old empty contact opens as before; its save is refused until one of them is typed. Import, the API and the checkout are not checked by it.
+- An old empty contact opens as before; its save is refused until one of them is typed. A contact made in the Workspace is held to it too; what the other doors ask: `core/contact-identity-doors.md`.
 - The list's quick edit refuses a cell change that empties the last of these fields, with the same text (`pg_contact_quick_leaves_empty()`, `list-table-quick-edit-contacts.md`).
 
 ## Where does a refusal go?
@@ -18,7 +18,7 @@ description: Create Contact / Edit Contact: an empty contact is refused, every r
 - Still on the error page: a missing contact, access denied, a refused delete. A taken affiliate code drew the error page (typed form lost) until the Contacts list and Edit Contact bug hunt PR; `pg_contact_form_affiliate_code()` keeps that page only as a backstop.
 
 ## How does "Opt-In Status" start on Create Contact?
-- Off (owner decision `workflow/decisions-made-product-136.md`), with the line "Turn on only for a person who agreed to receive commercial messages." under it. `pg_contact_form_new_opt_in($sent)` (pure): off on a first visit, the posted position after a refused save.
+- On "Not asked yet", the first of three choices (`core/create-contact-opt-in.md`), so nobody is a campaign recipient unasked (owner decision `workflow/decisions-made-product-136.md`). A refused save comes back with the choice posted (`pg_contact_form_new_opt_in($sent)`, pure).
 - Not changed: Edit Contact shows the stored value; the list's opt-in actions, the per-group switches, import, the API, the checkout and the forms keep theirs.
 
 ## What is Edit Contact's browser title?

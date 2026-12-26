@@ -9,8 +9,8 @@ description: A person who mentions an application that may not read the channel 
 
 ## Which applications are listed?
 - One that hears mentions (`ws_app_hears_mentions()`) but whose owner does not read the channel (`ws_app_reads_channel()`).
-- Not one that hears no mentions at all (switched off, expired, no workspace permission), nor a registry agent the channel allows (reached through the registry, agent_queue.php), nor Claude's or Pinegrap AI's application.
-- The @ picker already offers only applications a mention reaches; the line is for tags typed by hand or whose reach was lost later.
+- Not one that hears no mentions at all (switched off, expired, no workspace permission): it has the other line of [[app-mention-one-rule]]. Nor a registry agent the channel allows (reached through the registry, agent_queue.php), nor Claude's or Pinegrap AI's application.
+- The @ picker already offers only applications a mention reaches; the line is for tags and handles typed by hand or whose reach was lost later.
 
 ## What stays inside?
 - The application is not told anything: no event, no name of the channel. The line names the applications only as the message draws them (`ws_app_tag()`), to the person who wrote the tag.

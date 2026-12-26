@@ -24,7 +24,7 @@ module: order_ship_mark, order_opened_earlier, shipping
 | `POST /orders/{id}/shipment` | yes | busy is 409 `shipment_in_progress` |
 | Import Tracking Numbers | yes | the row is refused |
 | `pg_panel_update_order()` (panel action) | write only | the request is the whole list, nothing is compared |
-| `workspace/changes.php`, an order's Tracking Numbers | write only | sends no mail; compared with the proposal before the write |
+| `workspace/changes.php`, an order's Tracking Numbers | write only | sends no mail; compared with the proposal before the write, whose numbers go as `tracking_numbers_shown` |
 
 Not through `update_order()`, no lock: ShipWorks, marketplace orders, label cancel, carrier tracking. Each writes or removes its own number, never a list.
 

@@ -348,7 +348,7 @@ $standard_pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(1, lang('Is an enrolment request a place on the course?'), lang('Not yet. The office calls you to agree the start and the lesson times; the request in your account shows each answer, and the place is yours once it reads Enrolled.'), lang('enrolment, place, course, confirm, request, waiting list'), 'drv-help-faq'),
                             $faq(2, lang('When and how do I pay for a course?'), lang('At the office, once your enrolment is confirmed. Nothing is paid on the site; the price on the course page is what you pay.'), lang('pay, payment, price, cost, instalments, office'), 'drv-help-faq'),
-                            $faq(3, lang('How do I change or cancel a lesson?'), lang('Write a message on your request in My Lesson Requests. The office answers there, and the request shows its new state.'), lang('change, cancel, lesson, time, instructor'), 'drv-help-faq'),
+                            $faq(3, lang('How do I change or cancel a lesson?'), lang('Write a message on your request in My Lesson Requests. The office answers there, and the request shows its new state.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('change, cancel, lesson, time, instructor'), 'drv-help-faq'),
                             $faq(4, lang('When is the office open?'), sprintf(lang('%s. Lessons can start earlier or end later when you agree it with your instructor.'), $school['hours']), lang('opening hours, open, closed, weekend, early, late'), 'drv-help-faq'),
                             $faq(5, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'drv-help-faq'),
                         ), array('id' => 'drv-help-faq')),
@@ -761,6 +761,10 @@ $standard_widgets = array(
                                     $icon('bi-person-circle', 'fs-5 text-primary'),
                                     $span(lang('Jane'), '', lang('First Name'), $bind('first_name')),
                                     $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
+                                )),
+                                $el('div', 'small mb-3', lang('Contact Details'), array(
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                    $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
                                 )),
                                 $el('div', 'lh-lg', lang('Message'), array(), array_merge(array('text' => $sample_message), $bind('message'))),
                             )),

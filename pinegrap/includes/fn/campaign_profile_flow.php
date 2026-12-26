@@ -52,6 +52,20 @@ function pg_profile_flow_event($action)
 }
 
 /**
+ * The event a head profile becomes: its action's, but the payment for a form
+ * that always takes a fee, where its campaigns start. Pure.
+ *
+ * @param array $profile action; form_fee (pg_form_payment_campaign_start())
+ * @return string
+ */
+function pg_profile_flow_profile_event($profile)
+{
+    $event = pg_profile_flow_event($profile['action'] ?? '');
+
+    return (($event === 'form.submitted') && (($profile['form_fee'] ?? '') === 'always')) ? 'form.paid' : $event;
+}
+
+/**
  * The start box a head profile becomes and, for a calendar event, the
  * Condition that narrows it to that event. Pure.
  *
@@ -61,20 +75,26 @@ function pg_profile_flow_event($action)
  */
 function pg_profile_flow_start($profile)
 {
-    $event = pg_profile_flow_event($profile['action'] ?? '');
+    $event = pg_profile_flow_profile_event($profile);
     $item = (int) ($profile['action_item_id'] ?? 0);
 
     if ($event === '') {
         return array('start' => null, 'condition' => null);
     }
 
-    $start = array('event' => $event, 'page_id' => 0, 'status' => '', 'channel_id' => 0);
+    // A profile never told anybody of each e-mail it sent, so the flow tells
+    // its owner of failed runs alone; the start box's "Tell me" changes it.
+    $start = array('event' => $event, 'page_id' => 0, 'status' => '', 'channel_id' => 0, 'tell' => 'failures');
     $condition = null;
 
-    if ($event === 'form.submitted') {
+    if (in_array($event, array('form.submitted', 'form.paid'), true)) {
         $start['page_id'] = $item;
     } elseif ($event === 'contact_group.joined') {
         $start['status'] = (string) $item;
+    } elseif ($event === 'order.shipped') {
+        // The profile's e-mail goes for every address marked shipped, with
+        // a tracking number or without one.
+        $start['untracked'] = true;
     } elseif ($event === 'calendar_event.reserved') {
         $condition = array('rule' => array('type' => 'value', 'ref' => '{{trigger.record_id}}', 'op' => 'eq', 'value' => (string) $item));
     }
@@ -102,8 +122,8 @@ function pg_profile_flow_item_fires($profile)
 /**
  * The Wait box a profile's delay and send time become: none for "at once,
  * any time", a wait of its length moved on to its send time, or for a
- * calendar event a wait until the event's start less the length; else why no
- * Wait box can carry it. Pure.
+ * calendar event a wait until the event's start less the length, or its start
+ * or end and the length after it; else why no Wait box can carry it. Pure.
  *
  * @param array $profile   schedule_length, schedule_unit, schedule_time,
  *                         schedule_period, schedule_base
@@ -124,9 +144,12 @@ function pg_profile_flow_wait($profile, $max)
         return array('ok' => false, 'config' => null, 'minutes' => 0, 'reason' => $reason);
     };
 
-    if (($profile['schedule_base'] ?? '') === 'calendar_event_start_time') {
-        if (!$before && ($length > 0)) {
-            return $refuse(array('string' => 'It waits a time after the calendar event\'s start, which no Wait box counts from.'));
+    $moments = array('calendar_event_start_time' => 'start_at', 'calendar_event_end_time' => 'end_at');
+    $moment = $moments[(string) ($profile['schedule_base'] ?? '')] ?? '';
+
+    if ($moment !== '') {
+        if ($before && ($moment === 'end_at')) {
+            return $refuse(array('string' => 'It counts back from the calendar event\'s end, which a campaign profile may not.'));
         }
 
         // The Wait box moves a moment on to its time of day, never back: a
@@ -137,12 +160,14 @@ function pg_profile_flow_wait($profile, $max)
             return $refuse(array('string' => 'It sends at a time of day before the calendar event\'s start, which a Wait box would move to later.'));
         }
 
-        // The Wait box keeps the time before its date within the same limit.
+        // The Wait box keeps the time before or after its date within the
+        // same limit.
         if ($minutes > (int) $max) {
             return $refuse(array('string' => 'It waits longer than a flow\'s Wait box may.'));
         }
 
-        return array('ok' => true, 'minutes' => 0, 'reason' => '', 'config' => array('mode' => 'until', 'at' => '{{trigger.start_at}}',
+        return array('ok' => true, 'minutes' => 0, 'reason' => '', 'config' => array('mode' => 'until',
+            'side' => (!$before && ($length > 0)) ? 'after' : 'before', 'at' => '{{trigger.' . $moment . '}}',
             'amount' => $length, 'unit' => $unit, 'time' => $time, 'passed' => 'end'));
     }
 
@@ -166,7 +191,7 @@ function pg_profile_flow_wait($profile, $max)
     }
 
     return array('ok' => true, 'minutes' => $minutes + (($time !== '') ? 1440 : 0), 'reason' => '',
-        'config' => array('mode' => 'for', 'at' => '', 'amount' => $length, 'unit' => $unit, 'time' => $time, 'passed' => 'go'));
+        'config' => array('mode' => 'for', 'side' => 'before', 'at' => '', 'amount' => $length, 'unit' => $unit, 'time' => $time, 'passed' => 'go'));
 }
 
 /**
@@ -242,7 +267,8 @@ function pg_profile_flow_fields_used($texts)
 
 /**
  * The ^^fields^^ a flow would leave unfilled: those its start's values and
- * the recipient's contact do not give (workspace-flows-email-campaign). Pure.
+ * the recipient's contact do not give (ws_flow_mail_fields()), a campaign's
+ * own name for a start value counted as given. Pure.
  *
  * @param string[] $used   pg_profile_flow_fields_used()
  * @param string[] $starts the start box's output keys
@@ -251,6 +277,12 @@ function pg_profile_flow_fields_used($texts)
 function pg_profile_flow_fields_missing($used, $starts)
 {
     $filled = array_merge((array) $starts, array('name', 'first_name', 'last_name', 'record_id', 'event'));
+
+    foreach (ws_flow_mail_field_aliases() as $name => $key) {
+        if (in_array($key, $filled, true)) {
+            $filled[] = $name;
+        }
+    }
 
     return array_values(array_diff((array) $used, $filled));
 }
@@ -490,6 +522,8 @@ function pg_profile_flow_convert($profiles, $facts)
         } elseif (!pg_profile_flow_item_fires($profiles[$head]) && !isset($reasons[$head])) {
             // Its start box would hear every order or every form sent.
             $reasons[$head] = array('string' => 'Its action never fires for the item it names, so it sends nothing today.');
+        } elseif ((($profiles[$head]['form_fee'] ?? '') === 'maybe') && !isset($reasons[$head])) {
+            $reasons[$head] = array('string' => 'Its form does not always ask for a fee: the profile starts at the send or at the payment, a flow at one of them only.');
         }
 
         // A follower that is off makes no campaign today, nor do the ones
@@ -512,7 +546,7 @@ function pg_profile_flow_convert($profiles, $facts)
             $id = $place[0];
             $wait = pg_profile_flow_wait($profiles[$id], $limits['delay_max']);
             $until = $wait['ok'] && is_array($wait['config']) && ($wait['config']['mode'] === 'until');
-            // A wait until the event's start holds a run as long as its
+            // A wait counted from the event holds a run as long as its
             // reservations were ahead of the send time, read from its last
             // 30 days' campaigns.
             $held[$id] = (($place[1] > 0) ? $held[$place[1]] : 0) + ($until ? (int) ($facts['stats'][$id]['ahead'] ?? 0) : $wait['minutes']);
@@ -599,6 +633,10 @@ function pg_profile_flow_box_line($node, $events = array())
             $filter = ((int) $config['page_id'] > 0) ? ' · ' . lang(array('string' => 'form #{var:1}', 'vars' => (int) $config['page_id']))
                 : (($config['status'] !== '') ? ' · ' . lang(array('string' => 'contact group #{var:1}', 'vars' => $config['status'])) : '');
 
+            if ($config['event'] === 'order.shipped') {
+                $filter .= ' · ' . (!empty($config['untracked']) ? lang('tracked or not') : lang('only when tracked'));
+            }
+
             return lang(array('string' => 'When something happens: {var:1}', 'vars' => (string) ($events[$config['event']] ?? $config['event']))) . $filter;
 
         case 'condition':
@@ -606,9 +644,16 @@ function pg_profile_flow_box_line($node, $events = array())
 
         case 'delay':
             $length = pg_profile_flow_length_text($config['amount'], $config['unit']);
-            $line = ($config['mode'] === 'until')
-                ? lang(array('string' => 'Wait until {var:1} less {var:2}; if it has passed, end the run', 'vars' => array($config['at'], $length)))
-                : lang(array('string' => 'Wait {var:1}', 'vars' => $length));
+
+            if ($config['mode'] !== 'until') {
+                $line = lang(array('string' => 'Wait {var:1}', 'vars' => $length));
+            } elseif ((int) $config['amount'] === 0) {
+                $line = lang(array('string' => 'Wait until {var:1}; if it has passed, end the run', 'vars' => $config['at']));
+            } elseif (($config['side'] ?? '') === 'after') {
+                $line = lang(array('string' => 'Wait until {var:1} plus {var:2}; if it has passed, end the run', 'vars' => array($config['at'], $length)));
+            } else {
+                $line = lang(array('string' => 'Wait until {var:1} less {var:2}; if it has passed, end the run', 'vars' => array($config['at'], $length)));
+            }
 
             return $line . (($config['time'] !== '') ? ' · ' . lang(array('string' => 'then at {var:1}', 'vars' => $config['time'])) : '');
 
@@ -727,6 +772,21 @@ function pg_profile_flow_report_lines($plan, $profiles, $stats, $events = array(
 }
 
 /**
+ * The seconds from an automatic campaign's making to its send time, in SQL
+ * over email_campaigns; 0 for one that starts before it was made (a campaign
+ * due at once can, by the second that turned between the two readings).
+ * created_timestamp is unsigned, and an unsigned difference below zero fails
+ * the query (error 1690) even inside GREATEST(0, ...), so the larger of the
+ * two is taken first. Pure.
+ *
+ * @return string SQL
+ */
+function pg_profile_flow_ahead_sql()
+{
+    return '(GREATEST(UNIX_TIMESTAMP(start_time), created_timestamp) - created_timestamp)';
+}
+
+/**
  * What the conversion needs to know besides the profiles, read from the
  * rows, nothing written: each profile's texts (a page's regions), its last
  * 30 days, the start values of each event, each head's owner. Needs the
@@ -763,15 +823,15 @@ function pg_profile_flow_facts($profiles, $now)
             'waiting'    => (int) db_value("SELECT COUNT(*) FROM email_campaigns WHERE email_campaign_profile_id = '" . (int) $id . "' AND status IN ('ready', 'paused')"),
             // Minutes from a campaign's making to its send time: how long a
             // wait until the calendar event's start would hold the run.
-            'ahead'      => (int) db_value("SELECT ROUND(AVG(GREATEST(0, UNIX_TIMESTAMP(start_time) - created_timestamp)) / 60) " . $made),
-            'farthest'   => (int) db_value("SELECT ROUND(MAX(GREATEST(0, UNIX_TIMESTAMP(start_time) - created_timestamp)) / 60) " . $made),
-            'no_contact' => (int) db_value("SELECT COUNT(DISTINCT r.email_address) FROM email_recipients r
+            'ahead'      => (int) db_value("SELECT ROUND(AVG(" . pg_profile_flow_ahead_sql() . ") / 60) " . $made),
+            'farthest'   => (int) db_value("SELECT ROUND(MAX(" . pg_profile_flow_ahead_sql() . ") / 60) " . $made),
+            'no_contact' => (int) db_value("SELECT COUNT(DISTINCT " . pg_email_address_exact_sql('r.email_address') . ") FROM email_recipients r
                 JOIN email_campaigns c ON c.id = r.email_campaign_id
-                LEFT JOIN contacts k ON k.email_address = r.email_address
+                LEFT JOIN contacts k ON " . pg_email_address_columns_sql('k.email_address', 'r.email_address') . "
                 WHERE c.email_campaign_profile_id = '" . (int) $id . "' AND c.created_timestamp >= '" . $since . "' AND k.id IS NULL"),
         );
 
-        $event = pg_profile_flow_event($profile['action']);
+        $event = pg_profile_flow_profile_event($profile);
 
         if ($event === '') {
             continue;
@@ -819,6 +879,11 @@ function pg_profile_flow_dry_run($now, $switched = array(), $ceiling = 0)
         // says so to the converter.
         if (($row['format'] === 'html') && !db_value("SELECT page_id FROM page WHERE page_id = '" . (int) $row['page_id'] . "'")) {
             $row['page_id'] = 0;
+        }
+
+        // Where the campaigns of a form with a fee start.
+        if ($row['action'] === 'custom_form_submitted') {
+            $row['form_fee'] = pg_form_payment_campaign_start((int) $row['action_item_id']);
         }
 
         $profiles[(int) $row['id']] = $row;

@@ -55,7 +55,7 @@ function test_erp_invoice_mail_recipient_keeps_a_width()
 {
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php');
 
-	pg_assert_contains('<td class="text-break" style="min-width:14rem">\' . h((string) $mail[\'to_address\'])', $page);
+	pg_assert_contains('<td class="text-break" style="min-width:14rem">\' . h(pg_privacy_shown_address($mail[\'to_address\'], \'words\'))', $page);
 }
 
 // A return invoice does not thank the customer for a purchase they sent

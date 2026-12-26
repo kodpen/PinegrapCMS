@@ -301,6 +301,8 @@ function pg_coll_ref_load($page_id, $codes)
                     form_fields.label   AS field_label,
                     form_fields.type    AS field_type,
                     form_fields.wysiwyg AS field_wysiwyg,"
+                    . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
+                    . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
                     . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
                     files.name          AS file_name
                  FROM form_data
@@ -309,7 +311,8 @@ function pg_coll_ref_load($page_id, $codes)
                  WHERE form_data.form_id IN (" . implode(',', $ids) . ")
                    AND form_fields.office_use_only = 0"
             );
-            $have['records'] = pg_sw_index_form_data($data_rows) + $have['records'];
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+            $have['records'] = pg_sw_index_form_data(pg_cf_option_rows_today($data_rows)) + $have['records'];
         }
     }
 
@@ -337,7 +340,7 @@ function pg_coll_ref_product_fields($row, $detail_prefix, $base_path)
     return array(
         'name'  => ($title !== '') ? $title : (string)(isset($row['name']) ? $row['name'] : ''),
         'url'   => ($detail_prefix !== '' && $address !== '') ? $detail_prefix . encode_url_path($address) : '',
-        'price' => ($market !== null) ? pg_shown_money_text($market) : pg_money_text(pg_money_converted(pg_visitor_price($price / 100)), null,
+        'price' => ($market !== null) ? pg_shown_money_text($market) : pg_money_text(pg_money_converted(pg_visitor_price(pg_market_own_minor($price) / 100)), null,
             defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : ''),
         'image' => pg_product_picture_url($image, $base_path),
     );
@@ -374,11 +377,16 @@ function pg_coll_ref_load_products($ids)
     $detail = pg_sw_catalog_detail_page_name(0);
     $prefix = ($detail !== '') ? $base . encode_url_path($detail) . '/' : '';
     $binned = pg_schema_has('products', 'recycled') ? "AND recycled = '0'" : '';
+    // Without what only pages closed to the visitor list.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    $ids = array_values(array_diff($ids, array_keys(pg_catalog_closed_products($ids))));
+    if (!$ids) return $out;
     pg_market_prices_read($ids);
-    foreach ((array)db_items(
+    // No picture whose file was deleted, asked once for all of them.
+    foreach (pg_shop_rows_pictures(db_items(
         "SELECT id, name, short_description, address_name, price, image_name
          FROM products
-         WHERE id IN (" . implode(',', $ids) . ") AND enabled = '1' $binned") as $row) {
+         WHERE id IN (" . implode(',', $ids) . ") AND enabled = '1' $binned")) as $row) {
         $id = (int)$row['id'];
         $out['codes'][(string)$id] = $id;
         $out['rows'][$id] = pg_coll_ref_product_fields($row, $prefix, $base);
@@ -435,7 +443,7 @@ function pg_coll_ref_fill($refs, &$by_form, $by_form_source)
         } elseif ($target === 'page') {
             $loaded[$target] = pg_coll_ref_load_pages($codes);
         } else {
-            $loaded[$target] = pg_coll_ref_load($target, $codes);
+            $loaded[$target] = pg_reference_told_loaded($target, pg_coll_ref_load($target, $codes));
         }
     }
 
@@ -475,8 +483,10 @@ function pg_coll_ready()
  * page of the site (its id), the record's address name (a slug, read by
  * update_submitted_form_address_name() before the Title field) or the
  * record's own rows, kept as records of a child collection whose codes the
- * field holds in order (includes/fn/collection_rows.php). The editor's twin
- * is _CF_KINDS in style_designer.js.
+ * field holds in order (includes/fn/collection_rows.php), or a length of
+ * time, whose kind also says its unit ('duration:minutes',
+ * includes/fn/duration_field.php). The editor's twin is _CF_KINDS in
+ * style_designer.js.
  *
  * @return array kind => field types
  */
@@ -490,13 +500,16 @@ function pg_coll_kinds()
         'page'      => array('pick list'),
         'slug'      => array('text box'),
         'rows'      => array('text box'),
+        'duration'  => array('text box'),
     );
 }
 
 /**
  * The kind a field is written with: $kind when it is one of pg_coll_kinds()
  * given to the field's $type, else ''. A field that changes type loses a
- * kind its new type cannot have.
+ * kind its new type cannot have. A duration comes back with its unit
+ * ('duration:seconds'), so it is asked by pg_duration_unit(), never compared
+ * with 'duration'.
  *
  * @param mixed  $kind
  * @param string $type
@@ -506,15 +519,18 @@ function pg_coll_field_kind($kind, $type)
 {
     $kinds = pg_coll_kinds();
     $kind  = is_string($kind) ? strtolower(trim($kind)) : '';
+    $unit  = pg_duration_unit($kind);
+    if ($unit !== '') return in_array((string)$type, $kinds['duration'], true) ? 'duration:' . $unit : '';
     if (!isset($kinds[$kind]) || !in_array((string)$type, $kinds[$kind], true)) return '';
     return $kind;
 }
 
 /**
  * The text a record's address name is made from: the first non-blank value
- * of a slug field, else the first non-blank value of the Title field (RSS
- * title). $rows are the record's values in field order, each with 'data',
- * 'kind' (form_fields.collection_kind) and 'rss' (form_fields.rss_field).
+ * of a slug field, else the first non-blank value of a Title field (RSS
+ * title) that is not for office use only. $rows are the record's values in
+ * field order, each with 'data', 'kind' (form_fields.collection_kind), 'rss'
+ * (form_fields.rss_field) and 'office_use_only'.
  *
  * @param array $rows
  * @return string
@@ -528,13 +544,17 @@ function pg_coll_address_source($rows)
 /**
  * The field a record's address name is made from, by the rule of
  * pg_coll_address_source(): array('id', 'data') of the first non-blank slug
- * field, else of the first non-blank Title field, else null. Each row may
+ * field, else of the first non-blank Title field visitors may read, else
+ * null: the record then opens by its reference code. A slug field is picked
+ * for the address itself, so it counts for office use only too. Each row may
  * carry 'id' (form_fields.id); 'data' comes back trimmed.
  *
  * @param array $rows
+ * @param bool  $office whether a Title field for office use only counts, for
+ *                      pg_coll_address_stays() alone
  * @return array|null
  */
-function pg_coll_address_field($rows)
+function pg_coll_address_field($rows, $office = false)
 {
     $title = null;
     foreach ((array)$rows as $row) {
@@ -542,9 +562,23 @@ function pg_coll_address_field($rows)
         if ($data === '') continue;
         $id = isset($row['id']) ? $row['id'] : null;
         if (isset($row['kind']) && $row['kind'] === 'slug') return array('id' => $id, 'data' => $data);
-        if ($title === null && isset($row['rss']) && $row['rss'] === 'title') $title = array('id' => $id, 'data' => $data);
+        if ($title === null && isset($row['rss']) && $row['rss'] === 'title' && ($office || empty($row['office_use_only']))) $title = array('id' => $id, 'data' => $data);
     }
     return $title;
+}
+
+/**
+ * Whether a record keeps the address name it has: its first Title value is
+ * of a field for office use only, which gives no new address, and no slug
+ * field has a value. Pure.
+ *
+ * @param string $stored forms.address_name
+ * @param array  $rows   as pg_coll_address_field() reads them
+ * @return bool
+ */
+function pg_coll_address_stays($stored, $rows)
+{
+    return ((string)$stored !== '') && (pg_coll_address_field($rows, true) !== pg_coll_address_field($rows));
 }
 
 /**
@@ -711,13 +745,106 @@ function pg_coll_reference_ok($value, $codes)
 }
 
 /**
+ * What a posted value names that is not among the choices. A part that is no
+ * code at all counts as ''. Pure.
+ *
+ * @param mixed $value   as pg_coll_reference_ok() reads it
+ * @param array $choices code => label
+ * @return array the codes refused, none for a value that passes
+ */
+function pg_coll_choices_unknown($value, $choices)
+{
+    $unknown = array();
+    foreach (is_array($value) ? $value : explode(',', (string)$value) as $part) {
+        $code = is_scalar($part) ? trim((string)$part) : '';
+        if (is_scalar($part) && $code === '') continue;
+        if (!isset($choices[$code])) $unknown[] = $code;
+    }
+    return $unknown;
+}
+
+/**
+ * The records, products or pages among $codes a field of $kind may name,
+ * code => label, by the rule of its choices without their 500 most recent.
+ * All codes are read together; one that is gone, incomplete or in the
+ * recycle bin is left out.
+ *
+ * @param array $kind  pg_coll_field_kinds() entry
+ * @param array $codes
+ * @return array
+ */
+function pg_coll_choices_named($kind, $codes)
+{
+    if ($kind['kind'] !== 'reference') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_labels.php');
+        return array_filter(pg_reference_labels($kind['kind'], $codes), 'is_string');
+    }
+
+    // Ten characters are the column's width: a longer text is no code.
+    $codes = array_unique(array_filter(array_map('strval', $codes), function ($code) {
+        return $code !== '' && strlen($code) <= 10;
+    }));
+    $named = array();
+    foreach (array_chunk($codes, 500) as $some) {
+        $named += pg_coll_reference_options((int)$kind['reference_page_id'], "forms.reference_code IN ('" . implode("','", array_map('e', $some)) . "')");
+    }
+    return $named;
+}
+
+/**
+ * The choices a field of $kind offers (pg_coll_kind_options()) with those
+ * $asked names beside them: the list is cut at the 500 most recent, and an
+ * older one is asked for by itself. Choices handed in with the kind are all
+ * there are. The staff's side; a visitor's is pg_reference_visitor_options().
+ *
+ * @param array $kind  as pg_coll_kind_options() takes it
+ * @param mixed $asked a posted or stored value, or a list of them
+ * @return array|null null where pg_coll_kind_options() gives none
+ */
+function pg_coll_choices_asked($kind, $asked)
+{
+    $choices = pg_coll_kind_options($kind);
+    if ($choices === null || isset($kind['options'])) return $choices;
+    return pg_reference_with_asked($choices, $asked, function ($codes) use ($kind) {
+        return pg_coll_choices_named($kind, $codes);
+    });
+}
+
+/**
+ * Why a reference, product or page field does not take an answer that comes
+ * from outside the form's screens, by the rule of the screens
+ * (pg_coll_check_field()): each pick of it names one of the field's choices.
+ * '' when it does, when it is empty and for a field of another kind.
+ *
+ * @param array  $kinds    pg_coll_field_kinds()
+ * @param int    $field_id
+ * @param mixed  $answer
+ * @param string $label    the field's label
+ * @return string plain text
+ */
+function pg_coll_choice_answer_refusal($kinds, $field_id, $answer, $label)
+{
+    $kind = $kinds[(int)$field_id] ?? null;
+    if ($kind === null || !in_array($kind['kind'], array('reference', 'product', 'page'), true)) return '';
+
+    $choices = pg_coll_choices_asked($kind, $answer);
+    $unknown = ($choices === null) ? array() : pg_coll_choices_unknown($answer, $choices);
+
+    return !$unknown ? '' : lang(array(
+        'string' => 'The {var:1} field cannot hold "{var:2}": it names nothing the field offers.',
+        'vars'   => array((string)$label, mb_strimwidth(implode(', ', $unknown), 0, 60, '…', 'UTF-8')),
+    ));
+}
+
+/**
  * The attributes a control of a field's kind is drawn with: a number field
  * is a text box with the decimal keyboard (a number box drops the decimal
  * mark the browser's language does not use), whose data-pg-number is the
  * page's decimal mark (pg_form_rules.js holds the box to a drawn min and max
  * with it), an image field offers
  * pg_coll_image_types() and shows the chosen picture
- * (pg_cf_validation_script()). A reference is drawn by its choices instead
+ * (pg_cf_validation_script()). A duration box keeps the ordinary keyboard: a
+ * phone's number pads have no colon. A reference is drawn by its choices instead
  * (pg_coll_reference_options()).
  *
  * @param string $kind
@@ -733,6 +860,9 @@ function pg_coll_input_attrs($kind, $type)
             'data-pg-number' => pg_number_separators()['decimal'],
         );
     }
+    if (pg_duration_unit($kind) !== '') {
+        return array('type' => 'text', 'inputmode' => 'text', 'autocomplete' => 'off', 'autocapitalize' => 'off', 'spellcheck' => 'false');
+    }
     if ($kind === 'image') {
         return array('accept' => implode(',', array_values(array_unique(pg_coll_image_types()))), 'data-pg-image-preview' => '');
     }
@@ -744,16 +874,20 @@ function pg_coll_input_attrs($kind, $type)
  * form on $page_id, reference code => label (pg_coll_reference_labels()).
  * The label is the record's Title field, else its reference code. At most 500 are read,
  * the most recent; a form with more is better pointed at by a text box.
+ * A visitor's form asks pg_reference_visitor_options() instead.
  *
- * @param int $page_id
+ * @param int         $page_id
+ * @param string|null $shown   a condition on `forms` the records keep to
+ *                             (pg_reference_shown_sql()), null for none
  * @return array
  */
-function pg_coll_reference_options($page_id)
+function pg_coll_reference_options($page_id, $shown = null)
 {
     static $cache = array();
     $page_id = (int)$page_id;
     if ($page_id <= 0) return array();
-    if (isset($cache[$page_id])) return $cache[$page_id];
+    $key = $page_id . '|' . $shown;
+    if (isset($cache[$key])) return $cache[$key];
 
     $options = array();
     foreach ((array)db_items(
@@ -769,7 +903,7 @@ function pg_coll_reference_options($page_id)
          FROM forms
          WHERE forms.page_id = '$page_id'
            AND forms.complete = 1
-           AND forms.reference_code != ''
+           AND forms.reference_code != ''" . (($shown !== null) ? " AND $shown" : '') . "
          ORDER BY forms.id DESC
          LIMIT 500") as $row) {
         $code  = (string)$row['reference_code'];
@@ -777,7 +911,7 @@ function pg_coll_reference_options($page_id)
         $options[$code] = ($title !== '') ? $title : $code;
     }
 
-    return $cache[$page_id] = pg_coll_reference_labels($options);
+    return $cache[$key] = pg_coll_reference_labels($options);
 }
 
 /**
@@ -921,7 +1055,8 @@ function pg_coll_field_kinds($page_id)
  * given another file, a reference to a record the form it points into does
  * not have, a product or a page the visitor may not pick
  * (pg_coll_kind_options()), a rows field naming what is not a record of its
- * child collection (pg_coll_rows_value_ok()). Run after the field's own checks; a field
+ * child collection, or a row another record lists
+ * (pg_coll_rows_outside_refusal()). Run after the field's own checks; a field
  * already marked is left alone. A newly typed number that can be read two
  * ways (pg_submitted_form_number_ways()) is refused: the value the screen
  * opened with ("<field id>_was") and the form's own default pass.
@@ -933,8 +1068,9 @@ function pg_coll_field_kinds($page_id)
  * @param array     $kinds  pg_coll_field_kinds()
  * @param bool|null $comma  whether the page's decimal mark is a comma, null
  *                          to read it
+ * @param int|string $form_id  the record written, '' or 0 for a new one
  */
-function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
+function pg_coll_check_field($liveform, $field, $kinds, $comma = null, $form_id = 0)
 {
     $id = (int)$field['id'];
     if (!isset($kinds[$id]) || $liveform->check_field_error($field['id'])) return;
@@ -950,12 +1086,11 @@ function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
     $value = $liveform->get_field_value($field['id']);
 
     // A rows field holds codes of its child collection's records, in order,
-    // at most pg_coll_rows_max(); its rows editor writes them through
-    // pg_coll_rows_write().
+    // each in one record's list only, by the API's rule and in its words;
+    // its rows editor writes them through pg_coll_rows_write().
     if ($kind === 'rows') {
-        if (!pg_coll_rows_value_ok($value, (int)$kinds[$id]['reference_page_id'])) {
-            $liveform->mark_error($field['id'], lang(array('string' => 'Please keep only rows of this record in {var:1}', 'vars' => $label)));
-        }
+        $refusal = pg_coll_rows_outside_refusal($value, (int)$kinds[$id]['reference_page_id'], (int)$form_id, $id, function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']);
+        if ($refusal !== '') $liveform->mark_error($field['id'], h($refusal));
         return;
     }
 
@@ -978,10 +1113,16 @@ function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
         return;
     }
 
+    $unit = pg_duration_unit($kind);
+    if ($unit !== '') {
+        pg_duration_check_field($liveform, $field, $unit, $label);
+        return;
+    }
+
     // A reference, a product or a page names one of the listed choices; a
     // reference whose form is gone points nowhere and is not checked.
-    $choices = pg_coll_kind_options($kinds[$id]);
-    if ($choices !== null && !pg_coll_reference_ok($value, $choices)) {
+    $choices = pg_coll_choices_asked($kinds[$id], $value);
+    if ($choices !== null && pg_coll_choices_unknown($value, $choices)) {
         $liveform->mark_error($field['id'], lang(array('string' => 'Please choose one of the listed items for {var:1}', 'vars' => $label)));
     }
 }
@@ -1177,5 +1318,11 @@ function pg_coll_switch_set($user, $page_id, $on)
     return (bool)db("UPDATE custom_form_pages SET collection = '$flag' WHERE page_id = '$page_id'");
 }
 
+// The duration kind: how a length is read, stored, shown, sorted and filtered.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/duration_field.php');
+
 // A rows field's spec, its records in order and the writer of a posted list.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/collection_rows.php');
+
+// The records a reference field offers a visitor and may name to them.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_choices.php');

@@ -150,13 +150,13 @@ function test_returns_stale_move_screen_sends_the_shown_status()
 
 // The refund takes no shown status: it re-reads the return under the same
 // lock and goes on only from received, the one status a refund starts from.
-function test_returns_stale_move_refund_requires_received_under_the_lock()
+function test_returns_stale_move_refund_requires_the_goods_or_none_under_the_lock()
 {
 	$refund = returns_stale_move_test_body(returns_stale_move_test_source('includes/fn/returns.php'), 'pg_return_refund');
 
-	pg_assert_true(returns_stale_move_test_in_order($refund, array('GET_LOCK(', 'pg_return_load(', "!== 'received'", 'pg_return_move(')),
-		'locked, read again, received required, then moved');
-	pg_assert_same(array('received'), array_keys(array_filter(pg_return_moves('staff'), function ($targets) {
+	pg_assert_true(returns_stale_move_test_in_order($refund, array('GET_LOCK(', 'pg_return_load(', '!pg_return_can_refund(', 'pg_return_move(')),
+		'locked, read again, the goods here or not wanted, then moved');
+	pg_assert_same(array('approved', 'received'), array_keys(array_filter(pg_return_moves('staff'), function ($targets) {
 		return in_array('refunded', $targets, true);
-	})), 'refunded starts from received only');
+	})), 'refunded starts from received, or from approved without the goods');
 }

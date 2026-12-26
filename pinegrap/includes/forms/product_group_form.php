@@ -82,6 +82,11 @@ function pg_product_group_form_unselected_rows($products, $show_image)
     $more_images = $show_image ? pg_product_more_images(array_column($products, 'id')) : array();
     $output_rows = '';
 
+    if ($show_image) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        $products = pg_product_rows_pictures_shown($products, 'image_name', $more_images);
+    }
+
     foreach ($products as $urow) {
         $urow['price'] = $urow['price'] / 100;
         $urow['type'] = 'product';
@@ -1136,7 +1141,9 @@ function pg_product_group_form_variant_set_refusal($type_before, $type_after, $i
     $problems = pg_variant_set_switch_problems($set_attributes, $members);
 
     if (!$problems) {
-        return '';
+        $refusal = ((string) $type_before !== 'select') ? pg_product_attribute_several_switch_refusal($members, $read) : '';
+
+        return ($refusal !== '') ? lang('This product group cannot be a variant set while its products do not fit together.') . ' ' . $refusal : '';
     }
 
     // A set that stays a set says its attributes changed; the members named

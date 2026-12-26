@@ -48,6 +48,7 @@ $GLOBALS['contacts'] = array(5 => 50, 6 => 60, 7 => 0);
 $GLOBALS['xref'] = array(50 => array(3, 9), 60 => array(4));
 
 function e($value) { return addslashes((string) $value); }
+function escape($value) { return e($value); }
 
 function lang($text)
 {
@@ -101,6 +102,8 @@ function db($sql)
 	return true;
 }
 
+require PG_FUNCTIONS_DIR . '/includes/authentication.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php';
 require PG_FUNCTIONS_DIR . '/edit_offer_f.php';
 

@@ -90,6 +90,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // rows, written after the config update.
     $legal_kvkk_text = null;
     $legal_kvkk_on = null;
+    // The note about a new template field is over once it is closed. A shop it
+    // says nothing to has met the field: its texts are the built-in ones, or
+    // have it, and a text it writes from here on is no reason to say it.
+    $legal_field_seen = (post_value('legal_field_seen') === '1') || !pg_legal_document_field_news_now();
 
     if (pg_schema_has('config', 'ecommerce_legal_documents')) {
         $legal_values = array();
@@ -200,6 +204,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    if ($legal_field_seen) {
+        pg_config_text_save(pg_legal_document_field_seen_name(), 'preorder_delivery');
+    }
+
     if ($legal_kvkk_text !== null) {
         pg_config_text_save('ecommerce_kvkk_consent_text', $legal_kvkk_text);
         pg_config_text_save(pg_legal_kvkk_switch_name(), $legal_kvkk_on);
@@ -217,3 +225,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         $a11y_statement_post = pg_a11y_statement_clean($a11y_statement_post);
         pg_config_text_save('a11y_statement', (implode('', $a11y_statement_post) === '') ? '' : json_encode($a11y_statement_post, JSON_UNESCAPED_UNICODE));
     }
+
+    // The location database, when its button asks for it. Last, so a slow
+    // download comes after everything this screen saves.
+    pg_geo_db_refresh_for_screen($liveform, (bool) post_value('geo_db_refresh'), false);

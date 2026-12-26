@@ -495,6 +495,8 @@ $fin_widgets = array(
                                         $fin_detail(lang('Monthly income'), '', lang('Monthly income'), $fin_bound($income_sample, 'income')),
                                         $fin_detail(lang('Best way to reach you'), '', lang('Contact by'), $fin_bound(lang('Phone'), 'contact_method')),
                                         $fin_detail(lang('Customer'), '', lang('Customer'), $fin_person_name(), true),
+                                        $fin_detail(lang('Email'), 'text-break', lang('Email'), $fin_bound('jane.cooper@example.com', 'email')),
+                                        $fin_detail(lang('Phone'), '', lang('Phone'), $fin_bound('+90 555 000 00 00', 'phone')),
                                         $fin_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $fin_bound('ABC123', 'reference_code'))
                                     )),
                                 )),

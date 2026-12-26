@@ -18,7 +18,6 @@ description: Bug hunt of the iyzico payment drivers (2026-12-05): Pay With Iyzic
 ## What was left, and why?
 - The locale sent is the shop's language upper-cased (DE, FR…); iyzico documents only TR and EN. Unverified without a sandbox, so no change.
 - A cancel (`pg_payment_iyzico_cancel_with()`) that timed out is a plain failure, not unclear: only `pg_return_refund()` honours unclear (`commerce/payment-unclear-answers.md`), and iyzico refuses a second cancel or a refund of a cancelled payment, so no money moves twice.
-- A cart whose charged subtotal is 0 with a total above 0 sends price 0.00, which iyzico refuses. The cart refuses free items shipped alone, so no path to it was found.
 - A ship-to row with an empty name or address is sent as spaces instead of the billing address. Recipients need an address at checkout, so not reached.
 
 ## What was not run?

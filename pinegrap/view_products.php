@@ -35,9 +35,14 @@ if (pg_list_edit_requested()) {
         return ($user['role'] < 3) || !empty($user['manage_ecommerce']);
     });
 
-    // Switching a product off says where it goes on being sold.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
-    $on_sale_before = ($edit['field'] === 'enabled') ? pg_products_on_sale_among(array($edit['id'])) : array();
+    // Switching a product off says where it goes on being sold, a changed
+    // price how many subscriptions follow it. A value applied to the selected
+    // rows is one change of many products: each answer is about all of them
+    // so far, and the list shows the last.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+    $told_ids = pg_product_notice_ids($_POST);
+    $on_sale_before = ($edit['field'] === 'enabled') ? array_merge((array) $told_ids, pg_products_on_sale_among(array($edit['id']))) : array();
+    $price_renewed = ($edit['field'] === 'price') ? pg_product_price_renewed(array_merge(array($edit['id']), (array) $told_ids)) : array();
 
     $saved = pg_pb_quick_update($edit['id'], $edit['field'], $edit['value'], $edit['user'], $edit['was'], $_GET['filter'] ?? null);
 
@@ -45,10 +50,19 @@ if (pg_list_edit_requested()) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
     $saved = pg_product_list_edit_answer($saved, $edit['field'], $edit['id'], $edit['user'], $_GET['filter'] ?? ($_SESSION['software']['view_products']['filter'] ?? ''));
 
-    $off_sale_warning = $saved['ok'] ? pg_product_switched_off_sentence($on_sale_before) : '';
+    $notice = '';
 
-    if ($off_sale_warning !== '') {
-        $saved['notice_html'] = $off_sale_warning;
+    if ($saved['ok'] && $on_sale_before) {
+        $notice = pg_product_off_sale_sentence(($told_ids === null) ? pg_product_switched_off_facts($on_sale_before) : pg_products_switched_off_facts_named($on_sale_before));
+        $saved['notice_ids'] = $on_sale_before;
+    } elseif ($saved['ok'] && $price_renewed) {
+        $price_told = pg_product_price_told($price_renewed, $edit['user'], ($told_ids === null) ? $edit['id'] : 0, (array) $told_ids);
+        $notice = $price_told['html'];
+        $saved['notice_ids'] = $price_told['ids'];
+    }
+
+    if ($notice !== '') {
+        $saved['notice_html'] = $notice;
     }
 
     pg_list_edit_reply($saved, $saved['ok'] ? 200 : 422);
@@ -162,18 +176,14 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
 
     // The filter menu, each view with its count.
     $output_filter_options = '';
-    $all_products = null;
+    $option_views = pg_product_list_filters();
+    $option_counts = db_item(pg_product_list_counts_sql($option_views, $live_products_sql));
 
-    foreach (pg_product_list_filters() as $option => $option_view) {
-        // The Actions After an Order view lists every product, as All Products does.
-        if (($option_view['where'] === '') && ($all_products !== null)) {
-            $count = $all_products;
-        } else {
-            $count = (int) db_value('SELECT COUNT(id) FROM products WHERE ' . (($option_view['where'] !== '') ? $option_view['where'] : '1 = 1') . $live_products_sql);
+    foreach ($option_views as $option => $option_view) {
+        $count = (int) ($option_counts[$option] ?? 0);
 
-            if ($option_view['where'] === '') {
-                $all_products = $count;
-            }
+        if (!pg_product_list_filter_offered($option_view, $count, $option == $filter)) {
+            continue;
         }
 
         $output_filter_options .= '<option value="' . h($option) . '"' . (($option == $filter) ? ' selected="selected"' : '') . '>' . h($option_view['label']) . ' (' . pg_format_number($count, 0) . ')</option>';
@@ -197,12 +207,34 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
         output_error(lang('Query failed.'));
     }
 
+    // The views of what runs out leave out what lies closed to sale.
+    $output_closed_note = '';
+
+    if (in_array($filter, array('low_stock_products', 'out_of_stock_products'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+        $output_closed_note = pg_stock_closed_note(pg_stock_closed_sum()['pieces']);
+        $output_closed_note = ($output_closed_note !== '') ? '<p class="form-text">' . h($output_closed_note) . '</p>' : '';
+    }
+
     // The bulk actions sit in the list's selection bar, which shows while
     // rows are selected, and post the selection to edit_products.php, which
     // reads it with the list's own query and rights. Modify Selected first
     // asks for the changes in its dialog, whose Save submits the form.
     $output_bulk_buttons = '<button type="button" value="Modify Selected" class="no-submit btn btn-sm btn-solid theme-primary" data-pg-modify-open><i class="bi bi-pencil me-1" aria-hidden="true"></i>' . lang('Modify Selected') . '</button>'
         . '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-content="' . h($catalog_bin ? lang(array('string' => 'Selected {var:1} will be moved to the Recycle Bin. They can be restored from the Recycle Bin in the Catalog Manager.', 'vars' => array(lang('products')))) : lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('products'))))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>';
+
+    // Pictures on another site are copied by a press of their own, which
+    // asks nothing: the products show what they show until a file is here.
+    $copy_refusal = '';
+
+    if ($filter === 'outside_picture_products') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_copy.php');
+        $copy_refusal = pg_product_pictures_copy_refusal();
+
+        if ($copy_refusal === '') {
+            $output_bulk_buttons = '<button type="submit" formaction="copy_product_pictures.php" class="pg-button pg-button-sm"><i class="bi bi-cloud-download" aria-hidden="true"></i>' . lang('Copy into Files') . '</button>' . $output_bulk_buttons;
+        }
+    }
 
     $output = '
     <div class="row">
@@ -225,6 +257,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
                         </form>',
                     ),
                 )) . '
+                ' . $output_closed_note . '
                 <form name="form" id="view_products_form" action="edit_products.php" method="post" class="disable_shortcut">
                     ' . get_token_field() . '
                     <input type="hidden" name="action">
@@ -275,6 +308,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . pg_product_pictures_fetch_notice() . '
+                ' . (($copy_refusal !== '') ? liveform::alert_box('software_warning', 'warning', '<p class="mb-0">' . h($copy_refusal) . '</p>', true) : '') . '
                 ' . $liveform->output_notices() . '
                 ' . pg_product_list_store_no_zone_notice() . '
             </div>

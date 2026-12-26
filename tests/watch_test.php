@@ -33,7 +33,7 @@ function test_watch_recorded_events_leave_out_workspace_and_erp()
 	}
 
 	// Of the ERP's only the ones a flow may start on.
-	$erp = array('erp.invoice.created', 'erp.invoice.paid', 'erp.invoice.overdue', 'erp.invoice.edoc_changed', 'erp.receipt.created', 'erp.edoc.received', 'erp.quote.accepted', 'erp.quote.rejected');
+	$erp = array('erp.invoice.created', 'erp.invoice.paid', 'erp.invoice.overdue', 'erp.invoice.edoc_changed', 'erp.receipt.created', 'erp.edoc.received', 'erp.quote.accepted', 'erp.quote.rejected', 'erp.quote.change_requested');
 
 	foreach ($events as $event) {
 		pg_assert_false(strpos($event, 'workspace.') === 0, $event . ' is not the workspace\'s own');

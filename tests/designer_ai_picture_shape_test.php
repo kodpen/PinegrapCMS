@@ -49,6 +49,7 @@ function designer_ai_picture_shape_run($nodes, $bootstrap = true)
 	$script = 'var nodes = ' . json_encode($nodes) . ', tree = {};'
 		. 'function _pgActivePage() { return null; } function sdToast() {} function esc(s) { return s; }'
 		. 'function _sdUsesBootstrap() { return ' . ($bootstrap ? 'true' : 'false') . '; }'
+		. 'function _sdTurnBox() { return null; }'
 		. 'function _sdAiBlockOf(id) { return nodes[id] || null; }'
 		. 'function _pgApiPost() { return Promise.resolve({ status: "success", url: "/photo.jpg", alt: "A bay", width: 1600, height: 900 }); }';
 

@@ -1056,7 +1056,9 @@ if (($tab === 'settings') && $can_settings) {
             'tone' => 'pg-tone-amber',
             'line' => ($lock_date !== '') ? lang(array('string' => 'Locked up to {var:1}', 'vars' => prepare_form_data_for_output($lock_date, 'date', false))) : lang('No period is locked'),
             'pill' => ($lock_date !== '') ? array(lang('Locked'), 'pg-tone-amber') : array(lang('Open'), 'pg-tone-gray'),
-            'attention' => $lock_error,
+            // A link that names the row (pg_settings_home_url()) finds it open;
+            // a refused save in a row above still comes first.
+            'attention' => $lock_error || (($_GET['row'] ?? '') === 'lock'),
             'html' => $lock_html,
         ),
     ));

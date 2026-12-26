@@ -69,7 +69,7 @@ function pg_gift_card_quick_value($gift_card, $field)
 
     switch ($field) {
         case 'balance':
-            return pg_format_input_amount(((int) $stored) / 100);
+            return pg_money_box((int) $stored, pg_shop_currency_code());
 
         case 'expiration_date':
             return (((string) $stored === '') || ((string) $stored === '0000-00-00')) ? '' : (string) prepare_form_data_for_output((string) $stored, 'date', false);

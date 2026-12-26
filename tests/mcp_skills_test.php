@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for the MCP server's skills (includes/mcp/skills.php): the nine
+ * Tests for the MCP server's skills (includes/mcp/skills.php): the ten
  * SKILL.md files and the rules every text keeps, the routes each skill
  * needs, which skills a caller is offered, skills/list and skills/get as a
  * request answers them, a skill:// read, and the compact address.
@@ -65,7 +65,7 @@ function mcp_skills_test_all_routes()
 
 function test_mcp_skills_files_match_their_names()
 {
-	pg_assert_same(9, count(pg_mcp_skill_kinds()), 'the bundle\'s eight skills and my-day');
+	pg_assert_same(10, count(pg_mcp_skill_kinds()), 'the bundle\'s eight skills, my-day and workspace-tasks');
 
 	foreach (array_keys(pg_mcp_skill_kinds()) as $name) {
 		$text = pg_mcp_skill_text($name);
@@ -143,7 +143,7 @@ function test_mcp_skills_texts_name_real_tools()
 		$tools[pg_mcp_tool_name($route['id'])] = true;
 	}
 
-	$areas = '(guide|pages|folders|design|products|inventory|orders|forms|files|workspace)';
+	$areas = '(guide|pages|folders|design|products|product_groups|product_attributes|inventory|orders|forms|files|workspace)';
 
 	foreach (array_keys(pg_mcp_skill_kinds()) as $name) {
 		preg_match_all('#`(' . $areas . '_[a-z_]+)`#', pg_mcp_skill_text($name), $found);
@@ -178,7 +178,7 @@ function test_mcp_skills_follow_the_callers_tools()
 {
 	$routes = mcp_skills_test_all_routes();
 
-	pg_assert_same(9, count(pg_mcp_skills_list($routes)));
+	pg_assert_same(10, count(pg_mcp_skills_list($routes)));
 	pg_assert_same(array(), pg_mcp_skills_list(array()), 'nothing for a caller with no tools');
 
 	$without = $routes;
@@ -237,9 +237,9 @@ function test_mcp_skills_list_and_get_answer()
 	pg_assert_same('complete', $list['result']['resultType']);
 	pg_assert_same(300000, $list['result']['ttlMs']);
 	pg_assert_same('private', $list['result']['cacheScope'], 'the list follows the caller');
-	pg_assert_same(9, count($list['result']['skills']));
+	pg_assert_same(10, count($list['result']['skills']));
 	pg_assert_same(-32602, pg_mcp_skills_answer('skills/list', array('cursor' => 'x'), $routes)['error']['code'], 'a cursor never handed out');
-	pg_assert_same(9, count(pg_mcp_skills_answer('skills/list', array('cursor' => null), $routes)['result']['skills']), 'a null cursor is no cursor');
+	pg_assert_same(10, count(pg_mcp_skills_answer('skills/list', array('cursor' => null), $routes)['result']['skills']), 'a null cursor is no cursor');
 
 	$get = pg_mcp_skills_answer('skills/get', array('uri' => 'skill://pages/SKILL.md'), $routes);
 

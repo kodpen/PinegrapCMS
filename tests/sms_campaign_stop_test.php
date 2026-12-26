@@ -103,8 +103,9 @@ function test_sms_campaign_stop_is_wired()
 	pg_assert_contains('pg_sms_campaign_stop($id', $screen);
 
 	// Stopped while the job was still queueing it: the rest goes as well.
-	$run_due = pg_test_function_source('pg_sms_campaigns_run_due');
-	pg_assert_true(strpos($run_due, 'pg_sms_campaign_unqueue(') > strpos($run_due, 'pg_sms_campaign_queue('), 'the job takes back what it queued after the stop');
+	$queue_all = pg_test_function_source('pg_sms_campaign_queue_all');
+	pg_assert_true(strpos($queue_all, 'pg_sms_campaign_take_back(') > strpos($queue_all, 'pg_sms_campaign_queue('), 'the job takes back what it queued after the stop');
+	pg_assert_contains('pg_sms_campaign_unqueue(', pg_test_function_source('pg_sms_campaign_take_back'));
 
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/messages_campaigns.php');
 	pg_assert_contains('pg_sms_campaign_has_result($campaign)', $list, 'the list keeps the result of a stopped campaign');

@@ -579,7 +579,7 @@ function pg_image_ensure_memory($width, $height)
         return false;
     }
 
-    @ini_set('memory_limit', ((int) ceil($needed / (1024 * 1024))) . 'M');
+    @pg_ini_set('memory_limit', ((int) ceil($needed / (1024 * 1024))) . 'M');
 
     $bytes = pg_ini_bytes(@ini_get('memory_limit'));
 
@@ -4959,10 +4959,10 @@ function pg_image_derivative($file_id, $source_path, $request, $directory, $sett
 
     // A visitor who leaves the page must not leave the work half done, and a
     // large picture can take longer than an ordinary request is given.
-    @ignore_user_abort(true);
+    pg_ignore_user_abort(true);
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     $report = pg_process_image_file($source_path, array(

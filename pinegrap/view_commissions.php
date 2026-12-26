@@ -92,7 +92,7 @@ if ($list_page === false) {
 // Affiliates' rows only: a referral's reward is store credit, not money paid
 // out, so it would misstate Paid; the Referrals report sums those.
 $query =
-    "SELECT status, SUM(amount) AS total
+    "SELECT status, SUM(" . pg_base_move_past_commission_sql(pg_base_move_past()) . ") AS total
     FROM commissions
     WHERE (created_timestamp >= ?) AND (created_timestamp <= ?) AND " . pg_referral_row_sql('affiliate_code', false) . "
     GROUP BY status";

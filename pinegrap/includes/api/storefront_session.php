@@ -356,6 +356,8 @@ function api_storefront_session_restore($stored) {
 
 	}
 
+	require_once(dirname(__FILE__) . '/resources/storefront_customer.php');
+
 	return array_merge($stored, api_storefront_session_token_fields(
 		api_storefront_session_tokens($selector, $first, $row['user_id'], $app_id, $row['expires_at'])));
 

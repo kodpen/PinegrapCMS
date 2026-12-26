@@ -191,11 +191,12 @@ function ws_flow_counts($viewer, $flow, $days, $keep = null)
 
     $run_ids = null;
 
-    // Who may not edit the flow counts only the runs they read: looked at
-    // one by one, the newest first, as the runs list looks at them.
-    if ((ws_flow_access($viewer, $flow) !== 'edit') || ($keep !== null)) {
+    // Who may not edit the flow counts only the runs they read, and so does
+    // everybody while it has runs of an earlier owner: looked at one by one,
+    // the newest first, as the runs list looks at them.
+    if ((ws_flow_access($viewer, $flow) !== 'edit') || ($keep !== null) || ws_flow_runs_before_owner($flow)) {
         $run_ids = array();
-        $runs = (array) db_items("SELECT id, flow_id, status, started_by, context FROM ws_flow_runs USE INDEX (idx_flow)
+        $runs = (array) db_items("SELECT id, flow_id, status, started_by, actor_id, context FROM ws_flow_runs USE INDEX (idx_flow)
             WHERE flow_id = '" . (int) $flow['id'] . "' AND (status IN ('running', 'waiting') OR finished_at >= '" . $since . "')
             ORDER BY id DESC LIMIT " . (WS_FLOW_COUNTS_SCAN + 1));
 

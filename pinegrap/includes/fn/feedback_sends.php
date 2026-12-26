@@ -191,8 +191,9 @@ function pg_feedback_queue_row(array $survey, array $record, array $facts, $now,
  * What a due row's record says now: 'send', 'wait' (a form whose field has
  * not taken the chosen value yet, for at most 90 days) or 'cancel' (the
  * record is gone, the booking is no longer done, the ticket void, the order
- * cancelled or its review request went in the last 30 days, the
- * conversation opened again, the queue number's personal fields cleared).
+ * cancelled, refunded in whole or its review request went in the last 30
+ * days, the conversation opened again, the queue number's personal fields
+ * cleared).
  * Pure.
  *
  * @param string $type    feedback_responses.record_type
@@ -216,13 +217,19 @@ function pg_feedback_record_verdict($type, array $facts, array $filter, $created
         case 'ticket':
             return ($state === 'void') ? 'cancel' : 'send';
         case 'order':
-            return (($state === 'cancelled') || !empty($facts['review_requested'])) ? 'cancel' : 'send';
+            return (($state === 'cancelled') || !empty($facts['refunded']) || !empty($facts['review_requested'])) ? 'cancel' : 'send';
         case 'conversation':
             return ($state === 'closed') ? 'send' : 'cancel';
         case 'queue':
             // A number whose personal fields the keep period cleared asks nobody.
             return (($state === 'served') && empty($facts['cleared_at'])) ? 'send' : 'cancel';
         case 'form':
+            // The order behind the record was cancelled or its ticket given
+            // back: nobody was there to ask.
+            if (in_array($state, array('order_cancelled', 'given_back'), true)) {
+                return 'cancel';
+            }
+
             if ((int) ($filter['field'] ?? 0) <= 0) {
                 return 'send';
             }
@@ -513,8 +520,8 @@ function pg_feedback_course_member(array $data)
  * contact_id, subject_id (service, event, course, form page or mail box),
  * staff_user_id (a booking's staff user), state (booking status, ticket
  * state, order status, conversation status), and for a form the value of
- * $field_id, for an order whether its review request went in the last 30
- * days. array() when the record is gone.
+ * $field_id, for an order whether every unit of it was refunded and whether
+ * its review request went in the last 30 days. array() when the record is gone.
  *
  * @param string $type
  * @param int    $id
@@ -574,6 +581,8 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
                 WHERE forms.id = '" . $id . "'");
 
             if (is_array($row)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+                $row['state'] = (string) (pg_order_made_states(array($id))[(int) $id]['state'] ?? '');
                 $row['email'] = ((string) $row['email'] !== '') ? $row['email'] : $row['user_email'];
                 $row['value'] = ($field_id > 0) ? (string) db_value("SELECT data FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . (int) $field_id . "' LIMIT 1") : '';
             }
@@ -585,6 +594,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             if (is_array($row)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
                 $row['email'] = pg_order_mail_address($id);
+                $row['refunded'] = pg_return_order_fully_refunded($id);
                 $row['review_requested'] = (bool) db_value(
                     "SELECT id FROM email_campaigns
                     WHERE (action = 'order_review_request') AND (order_id = '" . $id . "') AND (status <> 'cancelled')
@@ -726,6 +736,11 @@ function pg_feedback_job_run($now)
             continue;
         }
 
+        // The person's account was disabled since the send.
+        if (pg_feedback_person_disabled($row)) {
+            continue;
+        }
+
         // The record as the send looked at it: a booking no longer done, an
         // order cancelled, a conversation opened again, a void ticket.
         $facts = pg_feedback_record_facts($row['record_type'], $row['record_id'], array('contact_id' => $row['contact_id'], 'email' => $row['recipient']), (int) ($survey['filter']['field'] ?? 0));
@@ -825,6 +840,10 @@ function pg_feedback_send_due(array $row, $now, $sender)
         return $cancel();
     }
 
+    if (pg_feedback_person_disabled($row)) {
+        return $cancel();
+    }
+
     // Claimed first, so two overlapping passes never both send.
     db("UPDATE feedback_responses SET status = " . PG_FEEDBACK_SENT . ", sent_at = '" . (int) $now . "' WHERE (id = '" . (int) $row['id'] . "') AND (status = " . PG_FEEDBACK_QUEUED . ")");
 
@@ -848,6 +867,34 @@ function pg_feedback_send_due(array $row, $now, $sender)
 }
 
 /**
+ * Whether the person a survey goes to has disabled accounts only, so is not
+ * asked: by the address it goes to, or for a number by the address of its
+ * contact. A person without an account is asked
+ * (pg_comment_address_disabled()).
+ *
+ * @param array         $row      a feedback_responses row
+ * @param callable|null $contact  function (int $contact_id): string, its address
+ * @param callable      $accounts as pg_comment_mail_accounts()
+ * @return bool
+ */
+function pg_feedback_person_disabled(array $row, $contact = null, $accounts = 'pg_comment_mail_accounts')
+{
+    $address = (string) $row['recipient'];
+
+    if (strpos($address, '@') === false) {
+        if ((int) $row['contact_id'] < 1) {
+            return false;
+        }
+
+        $address = ($contact !== null)
+            ? (string) call_user_func($contact, (int) $row['contact_id'])
+            : (string) db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $row['contact_id'] . "'");
+    }
+
+    return ($address !== '') && pg_comment_address_disabled($address, call_user_func($accounts, array(), array($address)));
+}
+
+/**
  * Whether an address belongs to a staff account: a panel role, or a member
  * given a right to manage something (pg_privacy_rule_is_staff()).
  *
@@ -860,7 +907,7 @@ function pg_feedback_staff_address($recipient)
         return false;
     }
 
-    $user = db_item("SELECT * FROM user WHERE user_email = '" . e((string) $recipient) . "' LIMIT 1");
+    $user = db_item("SELECT * FROM user WHERE " . pg_email_address_sql('user_email', (string) $recipient) . " LIMIT 1");
 
     return is_array($user) && pg_privacy_rule_is_staff($user);
 }
@@ -890,7 +937,7 @@ function pg_feedback_consent_facts($purpose, $channel, $recipient)
     if ($channel === 'email') {
         require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 
-        $facts['opted_in'] = (bool) db_value("SELECT id FROM contacts WHERE email_address = '" . e((string) $recipient) . "' AND opt_in = '1' LIMIT 1");
+        $facts['opted_in'] = (bool) db_value("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', (string) $recipient) . " AND opt_in = '1' LIMIT 1");
         $facts['iys_refused'] = pg_iys_email_refused($recipient);
     } else {
         $facts['number_refusal'] = pg_sms_marketing_permission((string) $recipient);
@@ -990,7 +1037,7 @@ function pg_feedback_periodic_page($channel, $since, $after)
     );
 
     if (function_exists('pg_booking_ready') && pg_booking_ready()) {
-        $active[] = "EXISTS (SELECT 1 FROM bookings WHERE bookings.email = contacts.email_address AND contacts.email_address <> '' AND bookings.status = 'done' AND bookings.start_at >= '" . $since . "')";
+        $active[] = "EXISTS (SELECT 1 FROM bookings WHERE " . pg_email_address_outer_sql('bookings.email', 'contacts.email_address', 'contacts.id') . " AND contacts.email_address <> '' AND bookings.status = 'done' AND bookings.start_at >= '" . $since . "')";
     }
 
     if (function_exists('pg_course_ready') && pg_course_ready()) {

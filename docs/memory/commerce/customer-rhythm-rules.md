@@ -22,6 +22,8 @@ module: customer_rhythm
 - Store curve: per band of 0.5 intervals, customers whose longest silence (finished gaps and the open one) reached it, and of those the ones with a finished gap that reached it. A band reached by under 20 customers ends the curve; the curve never rises. Past its end: the fixed curve, capped by the last band.
 - Fixed curve (under 200 customers with two orders), by band: 90, 90, 80, 70, 55, 45, 35, 28, 22, 17, 13, 11 %, then 8 % from six intervals on.
 
+- Days of the shop's closed periods are in no gap and no silence (`shop-closed-periods.md`); the expected 12 months then have the open days only.
+
 ## How do stages move?
 - Lost and Slipping away only from three intervals on: a low chance earlier stays Late, so a store with few repeat buyers does not mark fresh customers Lost.
 - With no order since the stored one, the stored interval is kept and the stage only moves forward (Regular = Won back < Due < Late < Slipping away < Lost). A new order takes the new interval; Won back when the silence before it reached Late at the bounds it ran under.

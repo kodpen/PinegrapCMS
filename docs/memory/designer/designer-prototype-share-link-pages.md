@@ -26,4 +26,7 @@ module: prototype_links
 - `pg_proto_link_pages_opened()`: page id to time, a pair that is not two whole numbers and a page's second pair dropped.
 - `pg_proto_links_panel_rows()` gives each row `pages_opened`: per page of the design the id, the label and `opened_at` (0: not yet); a page deleted since is in neither figure; empty for a phone or bundle link and for a row read before the column. `pg_proto_link_summary()` and the API's rows do not carry it.
 
+## What does the dialog show for a design without a draft?
+- "This design has no draft pages." and what to do stand in place of the New link form (`[data-ps-none]`, `showForm()`): the server refuses such a link, and said so only after the form was filled in.
+
 Related: docs/memory/designer/designer-prototype-share-links.md, docs/memory/release/migration-step-helpers.md

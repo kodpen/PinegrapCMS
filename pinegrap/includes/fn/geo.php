@@ -250,7 +250,7 @@ function pg_geo_db_refresh($force = false)
     pg_geo_db_sweep($dir, pg_geo_db_meta());
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $meta = pg_geo_db_meta();
@@ -348,7 +348,8 @@ function pg_geo_db_refresh_message(array $refresh)
         return array('kind' => 'notice', 'text' => lang('The location database is being downloaded by another request. Look again in a minute.'));
     }
 
-    $reason = (string) ($refresh['reason'] ?? '');
+    // The sentence around the reason has its own full stop.
+    $reason = rtrim((string) ($refresh['reason'] ?? ''), '. ');
 
     return array('kind' => 'warning', 'text' => lang(array(
         'string' => 'The location database could not be downloaded: {var:1}. The country Cloudflare sends is still used.',
@@ -756,11 +757,13 @@ function pg_geo_status()
 }
 
 /**
- * The lines the settings screens show under a setting that reads the
- * visitor's location: where this request comes from, the database and its
+ * What Site Settings > Visitors and privacy > Location database holds: what
+ * the database is for, where this request comes from, the database and its
  * age, the attribution DB-IP's licence asks for, and the button that fetches
- * the database now (the screen's save handler answers it with
- * pg_geo_db_refresh_for_screen()).
+ * the database now (privacy.save.php answers it with
+ * pg_geo_db_refresh_for_screen()). Outside the dialog the button's address
+ * carries the row's anchor, which the redirect after the save keeps, so the
+ * reader comes back to the row.
  *
  * @return string HTML
  */
@@ -781,6 +784,7 @@ function pg_geo_settings_note()
         : lang('There is no location database yet. It is downloaded when a setting needs the visitor\'s location: on saving, and then once a month by the general job.');
 
     return '
+                        <div class="form-text mt-0">' . h(lang('Tells the country of a visitor from the IP address. The country restriction, the automatic language redirect, markets, designs shown by country and visitor statistics read it.')) . '</div>
                         <div class="form-text">
                             <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>' . h($location) . '<br/>
                             <i class="bi bi-database me-1" aria-hidden="true"></i>' . h($database) . '<br/>
@@ -788,7 +792,27 @@ function pg_geo_settings_note()
                                 'string' => 'IP geolocation by {var:1}.',
                                 'vars'   => array('<a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a>'))) . '
                         </div>
-                        <button type="submit" name="geo_db_refresh" value="1" class="pg-button pg-button-quiet pg-button-sm mt-3"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i>' . lang('Download the location database now') . '</button>';
+                        <button type="submit" name="geo_db_refresh" value="1" formaction="' . h(pg_settings_link('privacy', 'pgset-location-database')) . '" class="pg-button pg-button-quiet pg-button-sm mt-3"><i class="bi bi-cloud-arrow-down" aria-hidden="true"></i>' . lang('Download the location database now') . '</button>';
+}
+
+/**
+ * The line a card keeps under a setting that reads the visitor's location:
+ * how it finds the location, that there is no database yet when there is
+ * none, and the way to the Location database row.
+ *
+ * @param string    $text         how the setting finds the location, plain text
+ * @param bool|null $has_database the site holds the database; read when null
+ * @return string HTML
+ */
+function pg_geo_settings_lead($text, $has_database = null)
+{
+    if ($has_database === null) {
+        $has_database = is_array(pg_geo_db_meta());
+    }
+
+    return '<div class="form-text mt-0"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>' . h($text)
+        . ($has_database ? '' : ' ' . h(lang('There is no location database yet.')))
+        . ' <a class="pg-link-secondary" href="' . h(pg_settings_link('privacy', 'pgset-location-database')) . '">' . h(lang('Open Location database')) . '</a></div>';
 }
 
 /**
@@ -807,8 +831,8 @@ function pg_geo_source_label($source)
 }
 
 /**
- * A country's name in the panel language: from the intl extension when the
- * server has it, otherwise the English name the sales map keeps.
+ * A country's name in the language being written (pg_page_language()): the
+ * page's, else the panel's. From the intl extension when the server has it, otherwise the English name the sales map keeps.
  *
  * @param string $code two letters, or T1
  * @return string
@@ -822,7 +846,7 @@ function pg_geo_country_name($code)
     }
 
     if (class_exists('Locale')) {
-        $locale = function_exists('lang') ? (string) lang(array('info' => '')) : 'en';
+        $locale = function_exists('pg_page_language') ? pg_page_language() : 'en';
         $name = Locale::getDisplayRegion('und_' . $code, ($locale !== '') ? $locale : 'en');
 
         if (is_string($name) && ($name !== '') && ($name !== $code)) {
@@ -862,7 +886,8 @@ function pg_geo_country_label($name, $code = '')
     }
 
     if ($name !== '') {
-        $translated = (string) lang($name);
+        // A page can be in another language than lang() speaks.
+        $translated = (string) (function_exists('pg_page_language') ? lang(array('string' => $name, 'language' => pg_page_language())) : lang($name));
 
         if ($translated !== $name) {
             return $translated;
@@ -1048,7 +1073,7 @@ function pg_geo_country_label_site($stored)
 
 /**
  * Two labels compared the way the current language orders them: the intl
- * Collator of the panel language when PHP has it ("Çin" after "Brezilya",
+ * Collator of that language (pg_page_language()) when PHP has it ("Çin" after "Brezilya",
  * not after "Zimbabve"), else a case-insensitive byte order. Answers below,
  * at or above 0, like strcmp().
  *
@@ -1062,7 +1087,7 @@ function pg_geo_label_compare($x, $y, $numeric = false)
 {
     static $collators = array();
 
-    $locale = function_exists('lang') ? (string) lang(array('info' => '')) : 'en';
+    $locale = function_exists('pg_page_language') ? pg_page_language() : 'en';
 
     $key = $locale . ($numeric ? ' numeric' : '');
 
@@ -1081,6 +1106,33 @@ function pg_geo_label_compare($x, $y, $numeric = false)
     }
 
     return $numeric ? strnatcasecmp((string) $x, (string) $y) : strcasecmp((string) $x, (string) $y);
+}
+
+/**
+ * The collation that puts names in a language's alphabet when the database
+ * sorts them: utf8mb4_unicode_ci sorts č, ş and ñ among c, s and n and the
+ * Czech ch under c. '' for a language whose order is that one's, and
+ * without a charset. Each is in MySQL and in MariaDB. Pure.
+ *
+ * @param string $language 'cs', 'pt-BR'
+ * @param string $charset  'utf8mb4' or 'utf8'; '' without a connection
+ * @return string
+ */
+function pg_language_collation($language, $charset)
+{
+    $names = array(
+        'cs' => 'czech', 'da' => 'danish', 'es' => 'spanish', 'et' => 'estonian', 'fi' => 'swedish',
+        'hr' => 'croatian', 'bs' => 'croatian', 'hu' => 'hungarian', 'is' => 'icelandic', 'lt' => 'lithuanian', 'lv' => 'latvian',
+        'no' => 'danish', 'pl' => 'polish', 'ro' => 'romanian', 'sk' => 'slovak', 'sl' => 'slovenian',
+        'sv' => 'swedish', 'tr' => 'turkish',
+    );
+    $language = strtolower((string) preg_replace('/[-_].*$/', '', (string) $language));
+
+    if (!isset($names[$language]) || !in_array((string) $charset, array('utf8mb4', 'utf8'), true)) {
+        return '';
+    }
+
+    return $charset . '_' . $names[$language] . '_ci';
 }
 
 /**

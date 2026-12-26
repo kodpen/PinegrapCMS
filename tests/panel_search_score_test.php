@@ -45,7 +45,7 @@ function test_panel_search_orders_score_without_the_hash()
 	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/search.php');
 	pg_assert_contains("orders.order_number LIKE '%1045%'", pg_panel_search_record_sql('order', '#1045', ''), 'order found without the #');
 	pg_assert_contains("\$words = (ws_ref_search_number(\$words) !== '') ? ws_ref_search_number(\$words) : \$words;", $php, 'the # taken off a number');
-	pg_assert_contains("pg_panel_search_score(\$r['order_number'], \$words, \$r['customer'])", $php, 'order scored without the #');
+	pg_assert_contains("pg_panel_search_score(\$r['order_number'], \$words, \$customer)", $php, 'order scored without the #');
 }
 
 // The database finds "Çerez" for "cerez" (utf8mb4_unicode_ci ignores the

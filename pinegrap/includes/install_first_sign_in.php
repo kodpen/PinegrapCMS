@@ -61,9 +61,7 @@ pg_mfa_gate($fsi_user_id, $fsi_username, '', false, 'index.php');
 pg_device_limit_gate($fsi_user_id, $fsi_username, '', false);
 pg_login_set_device_cookie($fsi_user_id, false);
 
-pg_session_sign_in($fsi_user_id, $fsi_username);
-
-log_activity(lang('user signed in from the last screen of the installation'), $fsi_username);
+pg_session_sign_in($fsi_user_id, $fsi_username, 'installation');
 
 header('Location: ' . $fsi_welcome);
 exit();

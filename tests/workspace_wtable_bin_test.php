@@ -85,9 +85,9 @@ function test_ws_wtable_bin_step()
 	pg_assert_contains("install_add_column('ws_wtables', \$column, \$definition);", $step);
 	pg_assert_contains("install_create_table('ws_wtable_row_bin', \"CREATE TABLE ws_wtable_row_bin (", $step);
 
-	foreach (array('row_id      INT UNSIGNED', 'cells       MEDIUMTEXT NULL,', 'links       MEDIUMTEXT NULL,', 'deleted_by  INT UNSIGNED', 'deleted_at  INT UNSIGNED',
+	foreach (array('row_id INT UNSIGNED', 'cells MEDIUMTEXT NULL,', 'links MEDIUMTEXT NULL,', 'deleted_by INT UNSIGNED', 'deleted_at INT UNSIGNED',
 		'KEY idx_table (table_id, deleted_at),', 'KEY idx_deleted (deleted_at)', ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4') as $line) {
-		pg_assert_contains($line, $step);
+		pg_assert_contains($line, preg_replace('/ +/', ' ', $step));
 	}
 
 	pg_assert_true(strpos($step, 'db(') === false, 'no raw statement');
@@ -187,10 +187,11 @@ function test_ws_wtable_bin_screen_wiring()
 	$screen = ws_wtable_bin_test_source('workspace_wtables.php');
 
 	foreach (array("case 'table_restore':", "case 'row_restore':", "case 'bin_row_delete':", 'ws_wtable_restore($viewer', 'ws_wtable_row_restore($viewer', 'ws_wtable_bin_row_delete($viewer',
-		'ws_wtables_binned($viewer)', 'ws_wtable_bin_rows($viewer, $table)', 'id="ws-wt-deleted"', "ws_wtable_screen_drawer('ws-wt-deleted-rows'", '<input type="hidden" name="wt_bin" value="">', "'wt_bin'") as $needle) {
+		'ws_wtables_binned($viewer)', 'ws_wtable_bin_rows($viewer, $table)', 'id="ws-wt-deleted"', "ws_wtable_screen_drawer('ws-wt-deleted-rows'", "'wt_bin'") as $needle) {
 		pg_assert_contains($needle, $screen);
 	}
 
+	pg_assert_contains('<input type="hidden" name="wt_bin" value="">', ws_wtable_bin_test_source('includes/workspace/wtable_screen.php'), 'the action form sends the binned row');
 	pg_assert_true(strpos($screen, 'It cannot be brought back.\', \'vars\'') === false, 'the table delete asks through ws_wtable_screen_delete_confirm()');
 }
 

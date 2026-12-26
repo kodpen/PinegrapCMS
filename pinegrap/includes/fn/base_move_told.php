@@ -150,12 +150,16 @@ function pg_base_move_leaves()
 /**
  * The counts of what is to be looked at by hand.
  *
- * @return array  flows (with a condition), marketplaces (accounts in use)
+ * @return array  flows (with a condition), offers (with a figure in a text
+ *                customers read), marketplaces (accounts in use)
  */
 function pg_base_move_by_hand_counts()
 {
     return array(
         'flows' => pg_schema_has('ws_flows') ? (int) db_value("SELECT COUNT(*) FROM ws_flows WHERE status <> 'binned' AND draft LIKE '%\"condition\"%'") : 0,
+        // The up-sell message and the description a customer reads: an offer
+        // with a figure in either may name its limit in the old currency.
+        'offers' => (int) db_value("SELECT COUNT(*) FROM offers WHERE status = 'enabled' AND (upsell_message REGEXP '[0-9]([^0-9.,%]|$)' OR description REGEXP '[0-9]([^0-9.,%]|$)')"),
         'marketplaces' => pg_schema_has('marketplace_accounts') ? (int) db_value("SELECT COUNT(*) FROM marketplace_accounts WHERE status = 'active'") : 0,
     );
 }
@@ -188,6 +192,12 @@ function pg_base_move_by_hand(array $counts)
             'text' => lang('Amounts written in the texts of pages and e-mails stay as they are.'),
             'count' => null,
             'url' => 'view_pages.php',
+        ),
+        array(
+            'name' => lang('Texts of offers'),
+            'text' => lang('A figure in an offer\'s description or up-sell message stays as it is, though the offer\'s own limits and discounts are converted.'),
+            'count' => (int) ($counts['offers'] ?? 0),
+            'url' => 'view_offers.php',
         ),
         array(
             'name' => lang('Marketplace prices'),

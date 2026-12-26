@@ -217,12 +217,15 @@ function erp_reconciliation_fc_sentence($balance_fc, $balance_base, $currency_co
  * account cannot tell an open invoice it has paid from one it has not. An
  * account that is both a customer and a supplier can be told of both sides.
  *
+ * A deposit to be given back is in the balance too and covers nothing: it has a
+ * sentence of its own, also when nothing is open.
+ *
  * It is part of letter.sentence, so a letter template saved by the shop says
  * it too.
  *
  * @param int    $account_id
  * @param string $as_of  Y-m-d
- * @return string  '' when the account holds none, or has nothing open
+ * @return string  '' when there is neither
  */
 function erp_reconciliation_held_sentence($account_id, $as_of)
 {
@@ -230,7 +233,8 @@ function erp_reconciliation_held_sentence($account_id, $as_of)
     $texts = array();
 
     foreach (array('sales', 'purchase') as $direction) {
-        $texts = array_merge($texts, erp_held_money_texts(erp_held_money($account_id, $as_of, $direction, $open_rows), $direction));
+        $texts = array_merge($texts, erp_held_money_texts(erp_held_money($account_id, $as_of, $direction, $open_rows), $direction),
+            erp_held_deposit_texts(erp_held_deposit_amounts($account_id, $direction, $as_of), $direction));
     }
 
     return implode(' ', $texts);
@@ -346,6 +350,7 @@ function erp_reconciliation_data($account_id, $options)
         'logo_data_uri' => $logo['data_uri'],
     );
     $seller['locality'] = erp_seller_locality($seller);
+    $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 
     $account = array(
         'title' => (string) $account_row['title'],
@@ -357,9 +362,10 @@ function erp_reconciliation_data($account_id, $options)
         'state' => (string) ($account_row['state'] ?? ''),
         'country' => (string) $account_row['country_code'],
         'postcode' => (string) $account_row['postcode'],
-        'email' => (string) $account_row['email'],
+        'email' => pg_privacy_shown_address($account_row['email']),
     );
     $account['locality'] = erp_address_locality($account, $account['country']);
+    $account['address_lines'] = erp_template_text_rows(erp_address_lines($account, $account['country']));
 
     // ----------------------------------------------------------- the balance
     $balance = erp_reconciliation_balance($account_id, $options['as_of']);
@@ -391,6 +397,13 @@ function erp_reconciliation_data($account_id, $options)
         $sentence .= ' ' . $held_sentence;
     }
 
+    // One total of what is owed beside the balance, which has the deposit off it.
+    $owed = erp_credit_owed(array('id' => $account_id, 'balance' => $balance['base'], 'held_position' => erp_held_deposit_position($account_id, '', $options['as_of'])));
+
+    if (($owed['deposit'] > 0) && ($owed['owed'] > 0)) {
+        $sentence .= ' ' . lang(array('string' => 'Without the deposit, {var:1} is owed in all.', 'vars' => erp_money_out($owed['owed'], false)));
+    }
+
     // -------------------------------------------------------- the reply terms
     $reply_by = '';
     $reply_sentence = '';
@@ -401,7 +414,7 @@ function erp_reconciliation_data($account_id, $options)
     }
 
     // ---------------------------------------------------------- the movements
-    $statement = erp_account_statement($account_id, $options['from'], $options['as_of']);
+    $statement = erp_held_deposit_statement(erp_account_statement($account_id, $options['from'], $options['as_of']), $account_id, $options['from'], $options['as_of']);
     $rows = $statement['rows'];
     $opening = (int) $statement['opening'];
     $folded = 0;
@@ -413,11 +426,20 @@ function erp_reconciliation_data($account_id, $options)
         $rows = array_slice($rows, $folded);
     }
 
+    // The letter leaves the store: a reason staff typed stays in the books.
+    $rows = erp_outsider_statement_rows($rows);
+
     $movements = array();
     $base_currency = erp_base_currency();
     $fx_enabled = erp_fx_enabled();
 
     foreach ($rows as $row) {
+        // The total owed, between the payments and the deposits.
+        if (!empty($row['heading'])) {
+            $movements[] = array('date' => '', 'description' => (string) $row['description'], 'debit' => '', 'credit' => '', 'balance' => erp_money_out((int) $row['running_balance']));
+            continue;
+        }
+
         $is_debit = ((string) $row['direction'] === 'debit');
         $amount = erp_money_out((int) $row['amount_base'], false);
 
@@ -470,7 +492,7 @@ function erp_reconciliation_data($account_id, $options)
         'label' => array_merge(erp_reconciliation_labels(), array('account_tax_id' => erp_tax_id_label((string) ($account['country'] ?? '')))),
         'language' => defined('SOFTWARE_LANGUAGE') ? (string) SOFTWARE_LANGUAGE : 'en',
         'paper' => erp_paper_size(),
-        'generated_at' => (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false),
+        'generated_at' => erp_document_date(date('Y-m-d H:i:s'), 'date and time'),
     );
 }
 
@@ -648,7 +670,7 @@ function erp_reconciliation_mail_html($data)
  */
 function erp_reconciliation_send($account_id, $options, $to, $created_by = 0)
 {
-    $to = trim((string) $to);
+    $to = pg_email_address_pasted(trim((string) $to));
 
     if (($to === '') || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
         return array('success' => false, 'error' => lang('Please enter a valid e-mail address to send the letter to.'), 'field' => 'to');

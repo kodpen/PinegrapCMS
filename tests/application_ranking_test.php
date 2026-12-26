@@ -201,7 +201,7 @@ function test_application_ranking_set_up_reads_a_rounds_bound_and_score()
 function test_application_ranking_entries_tab_markup_follows_the_description()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/edit_application_program.php');
-	$start = strpos($source, '// The Entries tab');
+	$start = strpos($source, '// The Applications tab');
 	$tab = substr($source, $start, strpos($source, '// The Decisions tab') - $start);
 
 	// The rank order is the list's meaning and the cut is a row across it:
@@ -216,5 +216,5 @@ function test_application_ranking_entries_tab_markup_follows_the_description()
 	pg_assert_contains('data-pg-ap-note="aprog_let_in"', $tab);
 	pg_assert_same(1, substr_count($tab, 'pg-button-fill'), 'the drawer function holds the one fill');
 	pg_assert_false(strpos($tab, 'btn btn-') !== false, 'look A buttons only');
-	pg_assert_contains("\$ap_tab('entries', lang('Entries'), \$ap_round_entries)", $source, 'the Entries tab');
+	pg_assert_contains("\$ap_tab('entries', (lang(array('string' => 'Applications (to a programme)', 'if_known' => true)) ?? lang('Applications')), \$ap_round_entries)", $source, 'the Applications tab');
 }

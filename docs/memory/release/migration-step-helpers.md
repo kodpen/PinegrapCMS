@@ -16,6 +16,7 @@ install_rename_column($t, $old, $new, $def);            // passes if old is miss
 install_rename_table($old, $new);  install_set_engine($t, 'InnoDB');
 install_table_exists / install_column_exists / install_index_exists / install_column_info($t, $c)
 install_note('...');   // note shown on screen under that version
+install_undone(__FUNCTION__, lang('...'));   // the step lacks something and must run again (`update-steps-left-undone.md`)
 ```
 
 ## What are the probe and data-statement rules?
@@ -23,6 +24,7 @@ install_note('...');   // note shown on screen under that version
 - Data statements (`UPDATE` / `DELETE`) are written re-runnable (`WHERE ... IS NULL`, `WHERE created_at = 0`).
 - A `MODIFY` that narrows an enum always reads the previous shape with `install_column_info()` first and keeps it (examples: 2026.1.14 / 2026.1.26); written blind, it turns the column's rows into `''`.
 - An ENUM turned into plain text (`VARCHAR … NOT NULL`): every older step of the same version that widens it must skip a column that is no ENUM any more. A rerun, a cut run and a new site from the baseline meet that step with the text column: 11.0.164 found no list there and wrote `ENUM('address_name')`, which stopped the upgrade with error 1067.
+- A text column with a character set or comparison of its own (ASCII, `utf8mb4_bin`) also gets its line in `pg_exact_columns()` (`includes/fn/exact_columns.php`), in the same PR (`platform/install-exact-columns.md`).
 - An unguarded `ADD` / `CREATE` is forbidden: every step is "exists -> skip", which is also the function's double-run test.
 
 Related: docs/memory/release/upgrade-runner-behavior.md

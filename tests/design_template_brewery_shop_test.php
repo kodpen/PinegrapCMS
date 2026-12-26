@@ -211,3 +211,47 @@ function test_brewery_shop_turkish_words()
 		if (preg_match('/\b[Tt]aproom\b/', $key)) pg_assert_true(mb_stripos($tr, 'tadım salonu', 0, 'UTF-8') !== false, "'$key' says tadım salonu");
 	}
 }
+
+// The two gift cards are gift card products: Gift Card on, not shipped, not
+// taxed, a plain-text e-mail with the code; nothing else of the shop is one,
+// and no text says that somebody writes the code by hand.
+function test_brewery_shop_gift_cards_carry_a_code()
+{
+	$d = _test_bws_load();
+	$cards = array();
+	foreach ($d['catalog']['groups'] as $group => $g) {
+		foreach ($g['products'] as $p) {
+			$cols = _pg_tpl_gift_card_columns($p);
+			if ($group !== 'gift_cards') {
+				pg_assert_same(array(), $cols, $p['sku'] . ': not a gift card');
+				continue;
+			}
+			$cards[] = $p['sku'];
+			pg_assert_same('1', $cols['gift_card'] ?? '', $p['sku'] . ': Gift Card on');
+			pg_assert_same(array('0', '0'), array($cols['shippable'], $cols['taxable']), $p['sku'] . ': not shipped, not taxed');
+			pg_assert_contains('^^amount^^', $cols['gift_card_email_subject'], $p['sku'] . ': the subject names the amount');
+			pg_assert_contains('^^code^^', $cols['gift_card_email_body'], $p['sku'] . ': the e-mail carries the code');
+			pg_assert_false(strpos($cols['gift_card_email_body'], '&#') !== false, $p['sku'] . ': no entity in the plain-text e-mail');
+		}
+	}
+	pg_assert_same(array('BREWERY-GIFT-25', 'BREWERY-GIFT-50'), $cards, 'the two gift cards');
+	$said = json_encode(array($d['catalog']['details'], $d['widgets']['email_order']));
+	pg_assert_false(strpos($said, 'within one working day') !== false, 'the code comes with the order, not by hand');
+}
+
+// The days of a club term go to the account that bought it, or wait on the
+// order's contact for its member number: signing up later with the same
+// address opens nothing.
+function test_brewery_shop_club_says_how_the_members_area_opens()
+{
+	$d = _test_bws_load();
+	$said = array(
+		'details' => json_encode($d['catalog']['details']),
+		'club'    => json_encode($d['pages']['club']['tree']),
+		'receipt' => json_encode($d['widgets']['email_order']),
+	);
+	foreach ($said as $where => $text) {
+		pg_assert_contains('member number', $text, $where . ': the number opens it without an account');
+		pg_assert_same(0, preg_match('/sign in with (the|this) address/i', $text), $where . ': the address alone opens nothing');
+	}
+}

@@ -45,6 +45,7 @@ function pg_sw_list_menu_sources()
                 array('__menu_item_has_children', lang('Has sub-items (1 or empty)')),
                 array('__menu_item_is_current', lang('Links to the page shown (1 or empty)')),
                 array('__menu_item_holds_current', lang('Holds the item of the page shown (1 or empty)')),
+                array('__menu_item_class', lang('Menu item classes (as the classic menu writes them)')),
             ),
         ),
     );
@@ -135,8 +136,10 @@ function pg_menu_item_url_whole($url, $path)
 // links somewhere. The
 // item of the page shown is pg_menu_shown_current_id()'s; the
 // items above it hold it. $name_of translates a name (null: as stored).
+// __menu_item_class is the classic menu's class text (pg_menu_item_class()),
+// $active_class the menu's class of its current item.
 // Raw values: the renderer and the list pass escape them once.
-function pg_sw_list_menu_rows($items, $page_id, $can_view = null, $name_of = null, $offline = null)
+function pg_sw_list_menu_rows($items, $page_id, $can_view = null, $name_of = null, $offline = null, $active_class = '')
 {
     $base      = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
     $children  = array();
@@ -160,7 +163,7 @@ function pg_sw_list_menu_rows($items, $page_id, $can_view = null, $name_of = nul
 
     $out  = array();
     $seen = array();
-    $walk = function ($parent) use (&$walk, &$out, &$seen, $children, $can_view, $name_of, $offline, $current, $holds, $base) {
+    $walk = function ($parent) use (&$walk, &$out, &$seen, $children, $can_view, $name_of, $offline, $current, $holds, $base, $active_class) {
         if (empty($children[$parent])) return;
         foreach ($children[$parent] as $item) {
             $id = (int)$item['id'];
@@ -185,6 +188,8 @@ function pg_sw_list_menu_rows($items, $page_id, $can_view = null, $name_of = nul
                 '__menu_item_has_children'  => !empty($out[$id]) ? '1' : '',
                 '__menu_item_is_current'    => ($id === $current) ? '1' : '',
                 '__menu_item_holds_current' => isset($holds[$id]) ? '1' : '',
+                '__menu_item_class'         => pg_menu_item_class($item['class'] ?? '', $parent === 0, $id === $current,
+                    $active_class, empty($out[$parent]), !empty($children[$id])),
             );
         }
     };

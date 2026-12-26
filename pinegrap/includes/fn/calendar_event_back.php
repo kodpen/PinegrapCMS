@@ -4,7 +4,7 @@
  *
  * A cancelled date of a repeating event that is put back: who held a place
  * on it when it was cancelled is kept while it is off the calendar, and
- * Unremove can tell them by e-mail that it takes place after all, with what
+ * Unremove can tell them by e-mail or text that it takes place after all, with what
  * their reservation is now. It gives nobody a place back.
  *
  * @author      Erdal Güral (Kodpen)
@@ -111,7 +111,8 @@ function pg_calendar_event_back_forget($event_id, $number = null)
  * @param int|null   $number   null for every date
  * @param int[]|null $lines
  * @return array rows of id, order_id, order_number, status, refund_status,
- *               quantity, returned, recurrence_number, email, language
+ *               quantity, returned, recurrence_number, email, language and
+ *               what pg_calendar_event_text_contacts() adds
  */
 function pg_calendar_event_back_rows($event_id, $number, $lines)
 {
@@ -161,7 +162,7 @@ function pg_calendar_event_back_rows($event_id, $number, $lines)
         $rows[$i]['language'] = pg_order_legal_acceptance_read((string) $row['legal_acceptance'], '', 0, $served)['language'];
     }
 
-    return $rows;
+    return pg_calendar_event_text_contacts($rows);
 }
 
 /**
@@ -183,15 +184,15 @@ function pg_calendar_event_back_state(array $row)
 }
 
 /**
- * The people to tell, one entry an address, with each order's state: places
+ * The people to tell, one entry an address or number, with each order's state: places
  * still held win over a refunded line of the same order. Pure.
  *
  * @param array $rows  pg_calendar_event_back_rows() of the cancelled date
- * @param array $other array(address in lower case => numbers of the event's
+ * @param array $other array(pg_calendar_event_text_key() => numbers of the event's
  *                     other dates still to come on which it holds a place)
- * @return array people (lists of email, language, orders by id with number,
- *               state, places; other) and unreachable, the orders with no
- *               usable address
+ * @return array people (lists of email, phone, language, orders by id with
+ *               number, state, places; other), unreachable, the rows nobody
+ *               can be told by, and rows, every one of them
  */
 function pg_calendar_event_back_people(array $rows, array $other = array())
 {
@@ -202,15 +203,15 @@ function pg_calendar_event_back_people(array $rows, array $other = array())
     foreach ($rows as $row) {
         $order_id = (int) $row['order_id'];
 
-        if ((string) $row['email'] === '') {
-            $unreachable[$order_id] = true;
+        $key = pg_calendar_event_text_key($row);
+
+        if ($key === '') {
+            $unreachable[] = $row;
             continue;
         }
 
-        $key = mb_strtolower((string) $row['email'], 'UTF-8');
-
         if (!isset($people[$key])) {
-            $people[$key] = array('email' => (string) $row['email'], 'language' => '', 'orders' => array(), 'other' => array_values($other[$key] ?? array()));
+            $people[$key] = array('email' => (string) $row['email'], 'phone' => (string) ($row['number'] ?? ''), 'language' => '', 'orders' => array(), 'other' => array_values($other[$key] ?? array()));
             $newest[$key] = 0;
         }
 
@@ -226,7 +227,7 @@ function pg_calendar_event_back_people(array $rows, array $other = array())
         $people[$key]['orders'][$order_id] = $was;
     }
 
-    return array('people' => array_values($people), 'unreachable' => count($unreachable));
+    return array('people' => array_values($people), 'unreachable' => $unreachable, 'rows' => array_values($rows));
 }
 
 /**
@@ -240,7 +241,7 @@ function pg_calendar_event_back_people(array $rows, array $other = array())
  */
 function pg_calendar_event_back_found($event_id, $number)
 {
-    $none = array('people' => array(), 'unreachable' => 0);
+    $none = array('people' => array(), 'unreachable' => array(), 'rows' => array());
     $event = get_calendar_event((int) $event_id, (int) $number);
 
     if ((defined('ECOMMERCE') && (ECOMMERCE != true)) || !is_array($event) || ((int) strtotime((string) $event['end_date_and_time']) < time())) {
@@ -266,13 +267,37 @@ function pg_calendar_event_back_found($event_id, $number)
     foreach ($side['shared'] ? array() : pg_calendar_event_back_rows($event_id, null, null) as $row) {
         $date = (int) $row['recurrence_number'];
 
-        if (($date !== (int) $number) && ($row['email'] !== '') && (pg_calendar_event_back_state($row)['places'] > 0)
+        if (($date !== (int) $number) && (pg_calendar_event_text_key($row) !== '') && (pg_calendar_event_back_state($row)['places'] > 0)
             && (($side['windows'][$date][1] ?? 0) >= time())) {
-            $other[mb_strtolower($row['email'], 'UTF-8')][$date] = $date;
+            $other[pg_calendar_event_text_key($row)][$date] = $date;
         }
     }
 
     return pg_calendar_event_back_people($rows, $other);
+}
+
+/**
+ * What each order holds of the date now, one sentence an order. Pure but for
+ * lang().
+ *
+ * @param array $orders the orders of one of pg_calendar_event_back_people()
+ * @return string[] plain text
+ */
+function pg_calendar_event_back_lines(array $orders)
+{
+    $lines = array();
+
+    foreach ($orders as $order) {
+        if ($order['state'] === 'held') {
+            $lines[] = lang(array('string' => 'Order #{var:1}: your reservation still stands. Places: {var:2}.', 'vars' => array($order['number'], $order['places'])));
+        } elseif ($order['state'] === 'refunded') {
+            $lines[] = lang(array('string' => 'Order #{var:1}: refunded, you no longer have a reservation.', 'vars' => array($order['number'])));
+        } else {
+            $lines[] = lang(array('string' => 'Order #{var:1}: cancelled, you no longer have a reservation.', 'vars' => array($order['number'])));
+        }
+    }
+
+    return $lines;
 }
 
 /**
@@ -295,22 +320,9 @@ function pg_calendar_event_back_mail($name, array $person, array $side, $number,
     $words = function (array $windows) use ($side, $date_format, $time_format) {
         return nl2br(h(implode("\n", pg_calendar_event_notice_dates($windows, $side, false, $date_format, $time_format))));
     };
-    $lines = array();
-    $lost = false;
-    $held = false;
-
-    foreach ($person['orders'] as $order) {
-        if ($order['state'] === 'held') {
-            $lines[] = h(lang(array('string' => 'Order #{var:1}: your reservation still stands. Places: {var:2}.', 'vars' => array($order['number'], $order['places']))));
-        } elseif ($order['state'] === 'refunded') {
-            $lines[] = h(lang(array('string' => 'Order #{var:1}: refunded, you no longer have a reservation.', 'vars' => array($order['number']))));
-        } else {
-            $lines[] = h(lang(array('string' => 'Order #{var:1}: cancelled, you no longer have a reservation.', 'vars' => array($order['number']))));
-        }
-
-        $held = $held || ($order['state'] === 'held');
-        $lost = $lost || ($order['state'] !== 'held');
-    }
+    $lines = array_map('h', pg_calendar_event_back_lines($person['orders']));
+    $states = array_column($person['orders'], 'state');
+    $held = in_array('held', $states, true);
 
     $body = '<p>' . lang(array('string' => 'This date of {var:1} takes place after all:', 'vars' => array('<strong>' . h($name) . '</strong>'))) . '</p>'
         . '<p>' . $words(isset($side['windows'][(int) $number]) ? array($side['windows'][(int) $number]) : array())
@@ -323,7 +335,7 @@ function pg_calendar_event_back_mail($name, array $person, array $side, $number,
         $body .= '<p>' . h(lang('You have a place on:')) . '<br>' . $words($other) . '</p>';
     }
 
-    if ($lost && !$held) {
+    if ($states && !$held) {
         $body .= '<p>' . h(lang('To take part on this date, reserve again while places are left.')) . '</p>';
     }
 
@@ -350,12 +362,13 @@ function pg_calendar_event_back_mail($name, array $person, array $side, $number,
  * @param int    $number
  * @param array  $found    pg_calendar_event_back_found()
  * @param string $log_user
- * @return array people, told, waiting and failed
+ * @return array as pg_calendar_event_notice_send()
  */
 function pg_calendar_event_back_send($event_id, $number, array $found, $log_user)
 {
-    $total = count($found['people']) + $found['unreachable'];
-    $result = array('people' => $total, 'told' => 0, 'waiting' => 0, 'failed' => $found['unreachable']);
+    $total = pg_calendar_event_back_total($found);
+    $left = array_map('intval', array_column($found['unreachable'], 'order_id'));
+    $result = array('people' => $total, 'told' => 0, 'texted' => 0, 'waiting' => 0, 'failed' => $total - count($found['people']), 'left' => array());
 
     if ($total === 0) {
         return $result;
@@ -368,10 +381,12 @@ function pg_calendar_event_back_send($event_id, $number, array $found, $log_user
     try {
         $side = pg_calendar_event_notice_side($event_id);
         $job = pg_mail_job_alive();
+        $mails = 0;
 
-        foreach ($found['people'] as $i => $person) {
+        foreach ($found['people'] as $person) {
             try {
-                $went = pg_calendar_event_notice_post($person['email'], $person['language'], function () use ($person, $side, $number) {
+                $mails += ($person['email'] !== '') ? 1 : 0;
+                $went = ($person['email'] === '') ? pg_calendar_event_back_text($person, $side, $number) : pg_calendar_event_notice_post($person['email'], $person['language'], function () use ($person, $side, $number) {
                     $held = array_keys(array_filter($person['orders'], function ($order) {
                         return $order['state'] === 'held';
                     }));
@@ -381,27 +396,62 @@ function pg_calendar_event_back_send($event_id, $number, array $found, $log_user
                         pg_calendar_event_notice_text($side['name']), $person, $side, $number,
                         pg_calendar_event_notice_tickets($held), URL_SCHEME . HOSTNAME_SETTING . PATH,
                         pg_sw_default_date_format('date'), pg_calendar_event_notice_time_format());
-                }, $job, !$job && ($i >= PG_CALENDAR_EVENT_NOTICE_INLINE));
+                }, $job, !$job && ($mails > PG_CALENDAR_EVENT_NOTICE_INLINE));
             } catch (Throwable $error) {
                 error_log('Pinegrap event notice: ' . $error->getMessage());
                 $went = 'failed';
             }
 
             $result[$went]++;
+
+            if ($went === 'failed') {
+                $left = array_merge($left, array_keys($person['orders']));
+            }
         }
+
+        $result['left'] = pg_calendar_event_text_left_of($found['rows'], $left);
     } catch (Throwable $error) {
         error_log('Pinegrap event notice: ' . $error->getMessage());
-        $result['failed'] = $total - $result['told'] - $result['waiting'];
+        $result['failed'] = $total - $result['told'] - $result['texted'] - $result['waiting'];
     } finally {
         pg_error_throws($throws);
     }
 
-    log_activity(lang(array(
-        'string' => 'Event ({var:1}): people who reserved told by e-mail: {var:2}, not told: {var:3}.',
-        'vars'   => array($side['name'], $result['told'] + $result['waiting'], $result['failed']),
-    )), $log_user);
+    pg_calendar_event_notice_log($side['name'], $result, $log_user);
 
     return $result;
+}
+
+/**
+ * How many people Unremove finds: those it can tell and those staff have to
+ * call. Pure.
+ *
+ * @param array $found pg_calendar_event_back_found()
+ * @return int
+ */
+function pg_calendar_event_back_total(array $found)
+{
+    return count($found['people']) + count(pg_calendar_event_text_left($found['unreachable']));
+}
+
+/**
+ * Texts one person that the date takes place again.
+ *
+ * @param array $person one of pg_calendar_event_back_people()
+ * @param array $side   pg_calendar_event_notice_side() with the date back
+ * @param int   $number the date's number
+ * @return string texted or failed
+ */
+function pg_calendar_event_back_text(array $person, array $side, $number)
+{
+    $windows = isset($side['windows'][(int) $number]) ? array($side['windows'][(int) $number]) : array();
+
+    return pg_calendar_event_text_post($person['phone'], $person['language'], function () use ($person, $side, $windows) {
+        return pg_calendar_event_text_back(
+            ORGANIZATION_NAME, pg_calendar_event_notice_text($side['name']),
+            implode(', ', pg_calendar_event_notice_dates($windows, $side, false, pg_sw_default_date_format('date'), pg_calendar_event_notice_time_format())),
+            pg_calendar_event_back_lines($person['orders']));
+    }, $windows ? $windows[0][1] : 0);
 }
 
 /**
@@ -419,10 +469,14 @@ function pg_calendar_event_back_words($total, $sent)
         return array('notices' => array(), 'warnings' => ($text !== '') ? array($text) : array());
     }
 
-    $words = pg_calendar_event_notice_words(0, true, true, array('told' => 0) + $sent);
+    $words = pg_calendar_event_notice_words(0, true, true, array('told' => 0, 'texted' => 0) + $sent);
 
     if ($sent['told'] > 0) {
         $words['notices'][] = lang(array('string' => 'People told by e-mail that the date takes place again: {var:1}.', 'vars' => array((int) $sent['told'])));
+    }
+
+    if (($sent['texted'] ?? 0) > 0) {
+        $words['notices'][] = lang(array('string' => 'People told by text message that the date takes place again: {var:1}.', 'vars' => array((int) $sent['texted'])));
     }
 
     return $words;
@@ -441,6 +495,6 @@ function pg_calendar_event_back_words($total, $sent)
 function pg_calendar_event_back_question($name, $when, $total, array $request)
 {
     return pg_calendar_event_notice_question($name, $when, 'delete', $request,
-        pg_calendar_event_returned_text($total), pg_calendar_event_returned_text($total, true),
+        pg_calendar_event_returned_text($total), pg_calendar_event_returned_text($total, true, pg_calendar_event_texts_on()),
         lang('Unremove'), 'pg-button-fill');
 }

@@ -115,6 +115,8 @@
 
         values.forEach(function (value, index) {
             text = text.split('{' + (index + 1) + '}').join(String(value));
+            // {s1}: the English plural's ending beside the count {1}.
+            text = text.split('{s' + (index + 1) + '}').join((String(value) === '1') ? '' : 's');
         });
 
         return text;
@@ -124,6 +126,58 @@
     // composer is not focused on its own and Enter starts a new line.
     function touchScreen() {
         return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    }
+
+    // Whether a key sends the words of a question's "Other" field, as in the
+    // message box: Enter, alone or with Ctrl or Cmd. Shift+Enter never does,
+    // nor the Enter that ends a word of an input method (Safari marks it by
+    // its keyCode alone), nor Enter on a touch screen, where the button
+    // sends. Pure.
+    function wordsKeySends(event, touch) {
+        return (event.key === 'Enter') && !event.shiftKey && !event.isComposing && (event.keyCode !== 229) && !touch;
+    }
+
+    // The field of a question's "Other": one line high, growing with its
+    // text to four (.ws-words). send runs on the key that sends, once while
+    // it is held down.
+    function wordsField(value, label, send) {
+        var field = el('textarea', 'pg-input pg-input-sm ws-words');
+        var width = 0;
+
+        // A browser that sizes no field by its content is told the height.
+        function grow() {
+            field.style.height = 'auto';
+            field.style.height = (field.scrollHeight + field.offsetHeight - field.clientHeight) + 'px';
+        }
+
+        field.rows = 1;
+        field.maxLength = 255;
+        field.value = value;
+        field.placeholder = t('poll_other_placeholder');
+        field.setAttribute('aria-label', label);
+        field.setAttribute('enterkeyhint', touchScreen() ? 'enter' : 'send');
+        field.addEventListener('keydown', function (event) {
+            if (wordsKeySends(event, touchScreen())) {
+                event.preventDefault();
+
+                if (!event.repeat) {
+                    send();
+                }
+            }
+        });
+
+        if (window.ResizeObserver && !(window.CSS && CSS.supports && CSS.supports('field-sizing', 'content'))) {
+            field.addEventListener('input', grow);
+            // Drawn, shown or in a column of another width.
+            new ResizeObserver(function () {
+                if (field.offsetWidth !== width) {
+                    width = field.offsetWidth;
+                    grow();
+                }
+            }).observe(field);
+        }
+
+        return field;
     }
 
     // A native date, time or datetime-local input on the panel's one
@@ -303,6 +357,7 @@
         row_get: ['M1.5 2h9v8.5h-9z', 'M1.5 5.5h9M5 5.5v5', 'M10 12.25a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M13.5 13.75l1.25 1.25'],
         rows_get: ['M1.5 2h9v8.5h-9z', 'M1.5 4.75h9M1.5 7.5h9M5 4.75v5.75', 'M9.5 10.5h5.5l-2.25 2.5v2.25l-1-.75V13z'],
         record_get: ['M2.5 1.5h7l2.5 2.5v4.5', 'M2.5 1.5v13h6', 'M4.5 5.5h5M4.5 8h3', 'M10 12.25a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M13.5 13.75l1.25 1.25'],
+        records_find: ['M2.5 1.5h7l2.5 2.5v3', 'M2.5 1.5v13h4', 'M4.5 5h1M7 5h2.5M4.5 8h1M7 8h1M4.5 11h1', 'M8.5 11a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0', 'M12.75 12.75l1.75 1.75'],
         list_records: ['M2.5 3.5h1M2.5 8h1M2.5 12.5h1', 'M5.5 3.5h8M5.5 8h8M5.5 12.5h5', 'M12.5 11v3M11 12.5h3'],
         contact_group: ['M3 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0', 'M1.5 13c0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5', 'M9.5 4.5a1.75 1.75 0 1 0 3.5 0a1.75 1.75 0 1 0 -3.5 0', 'M10.5 8.5c1.75 0 3 1 3.5 2.5', 'M12.5 11.5v3.5M10.75 13.25h3.5'],
         ai: ['M6 2l1.25 3.25L10.5 6.5L7.25 7.75L6 11L4.75 7.75L1.5 6.5l3.25-1.25z', 'M12 9l.75 1.75l1.75.75l-1.75.75L12 14l-.75-1.75L9.5 11.5l1.75-.75z'],
@@ -898,6 +953,9 @@
     // choice in this browser wins; without one it starts folded on a phone
     // (under 576 px) and open wider. Pure: `kept` is what the browser holds.
     var THREAD_SOURCE_KEY = 'ws-thread-source';
+    // The least width of the channel between the Workspace's own panel and the
+    // docked Assistant column, in pixels (bindColumn()).
+    var CENTER_LEAST = 400;
 
     function threadSourceFolded(kept, narrow) {
         if ((kept === 'folded') || (kept === 'open')) {
@@ -1591,6 +1649,78 @@
     }
 
     var toastRoot = null;
+    var toastWatch = null;
+    var toastIdle = false;
+
+    // How far the notices' corner is lifted off the window's bottom edge so
+    // that it covers no foot (the message box, a drawer's or a dialog's
+    // buttons). box: { left, right, height } of the corner; feet: { left,
+    // right, top, bottom } each; whole: how far down the window can be seen,
+    // its height or the top of an on-screen keyboard. A foot beside the
+    // corner or clear of it lifts nothing; the corner never leaves the
+    // window. Pure.
+    function toastLift(box, feet, whole) {
+        var lift = 0;
+
+        feet.slice().sort(function (a, b) { return b.bottom - a.bottom; }).forEach(function (foot) {
+            if ((foot.left < box.right) && (foot.right > box.left)
+                && (foot.top < whole - lift) && (foot.bottom > whole - lift - box.height)) {
+                lift = whole - foot.top;
+            }
+        });
+
+        return Math.max(0, Math.round(Math.min(lift, whole - box.height)));
+    }
+
+    // How much of the window's foot an on-screen keyboard hides where it
+    // shortens the visual viewport alone (iOS, Chrome on Android). view:
+    // window.visualViewport, if the browser has one; whole: the window's
+    // height. Zoomed in, the part on the screen says nothing of a keyboard.
+    // Pure.
+    function toastHidden(view, whole) {
+        if (!view || (view.scale > 1.01)) {
+            return 0;
+        }
+
+        return Math.max(0, Math.round(whole - view.offsetTop - view.height));
+    }
+
+    // Puts the corner over the feet of what it stands in: the open drawer or
+    // dialog, or the page, and over the keyboard. An element observed anew is
+    // told of on the next frame, so while a notice stands this runs on every
+    // frame and follows a box that grows or moves up with the keyboard and a
+    // drawer that slides. With none left the corner alone is observed, once:
+    // it is told of again when the next notice makes it grow.
+    function toastStand() {
+        var host = toastRoot.parentNode;
+
+        if (!host || !toastRoot.querySelector('.toast')) {
+            if (!toastIdle) {
+                toastIdle = true;
+                toastWatch.disconnect();
+                toastWatch.observe(toastRoot);
+                toastRoot.style.bottom = '';
+            }
+
+            return;
+        }
+
+        toastIdle = false;
+        toastWatch.disconnect();
+        toastWatch.observe(toastRoot);
+
+        var feet = Array.prototype.filter.call(host.querySelectorAll('.ws-composer-wrap, .drawer-footer, .dialog-footer'), function (foot) {
+            toastWatch.observe(foot);
+
+            return foot.getClientRects().length > 0;
+        }).map(function (foot) { return foot.getBoundingClientRect(); });
+        var box = toastRoot.getBoundingClientRect();
+        var whole = document.documentElement.clientHeight;
+        var hidden = toastHidden(window.visualViewport, whole);
+        var lift = hidden + toastLift(box, feet, whole - hidden);
+
+        toastRoot.style.bottom = lift ? lift + 'px' : '';
+    }
 
     // The corner the notices stand in. While a drawer or dialog is open it
     // lives inside it: a modal <dialog> and its backdrop are in the top
@@ -1602,6 +1732,15 @@
             toastRoot = el('div', 'toast-container position-fixed bottom-0 start-0 p-5');
             toastRoot.style.zIndex = 1090;
             document.body.appendChild(toastRoot);
+            // Told on the next frame: also when a notice is put in or leaves.
+            toastWatch = new ResizeObserver(toastStand);
+            toastWatch.observe(toastRoot);
+            window.addEventListener('resize', toastStand);
+
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', toastStand);
+                window.visualViewport.addEventListener('scroll', toastStand);
+            }
         }
 
         if (window.pgUI && pgUI.hostLayer) {
@@ -1642,6 +1781,15 @@
         made.element.setAttribute('aria-live', 'polite');
 
         return { hide: made.hide };
+    }
+
+    // Somebody went out of a private channel: the open tasks they stay
+    // assigned to there, with the list that holds them
+    // (ws_channel_left_tasks()). It stays long enough to be read.
+    function staysOn(stays) {
+        if (stays) {
+            toast(stays.text, 'warning', { href: stays.url, label: stays.label, delay: 20000 });
+        }
     }
 
     function fail(error) {
@@ -1813,7 +1961,9 @@
 
     // options.info: a notice with nothing to cancel (a link already made)
     // shows only its OK button; options.cancel names the other answer
-    // where it is a choice of its own, not a cancel.
+    // where it is a choice of its own, not a cancel. options.answers: the
+    // ways a yes may go, [{ value, label, help, fill }], each a button over
+    // its sentence in place of OK; the answer is the value of the one pressed.
     function ask(message, okLabel, danger, details, options) {
         var run = options && options.run;
 
@@ -1854,6 +2004,7 @@
 
             var ok = dialog.querySelector('[data-ws-ask-ok]');
             var cancel = dialog.querySelector('[data-ws-ask-cancel]');
+            var answers = (options && options.answers) || [];
 
             ok.textContent = okLabel || t('ok');
             ok.className = 'pg-button pg-button-sm ' + (danger ? 'pg-button-danger' : 'pg-button-fill');
@@ -1862,6 +2013,7 @@
 
             ok.disabled = false;
             ok.removeAttribute('aria-busy');
+            ok.hidden = answers.length > 0;
 
             var modal = pgUI.dialog.get(dialog);
             var answered = false;
@@ -1875,14 +2027,24 @@
                 detailBox.appendChild(notice);
             }
 
-            function finish() {
+            function finish(answer) {
                 answered = true;
                 // Not modal.hide(): Bootstrap drops a hide asked while the
                 // question is still opening, and a quick press would leave
                 // it over the screen.
                 pgUI.dialog.hide(dialog);
-                resolve(true);
+                resolve(answer || true);
             }
+
+            answers.forEach(function (answer) {
+                var part = detailBox.appendChild(el('div', 'mt-5'));
+                var press = part.appendChild(button('pg-button pg-button-sm ' + (answer.fill ? 'pg-button-fill' : 'pg-button-quiet'), answer.label));
+                var help = part.appendChild(el('p', 'pg-field-help mb-0', answer.help));
+
+                help.id = 'ws-ask-help-' + answer.value;
+                press.setAttribute('aria-describedby', help.id);
+                press.addEventListener('click', function () { finish(answer.value); });
+            });
 
             ok.onclick = function () {
                 var sent = run ? run() : null;
@@ -2321,8 +2483,11 @@
     // table there): the Data tables' import (workspace_wtables.php,
     // import_read with message and sheet) reads the sheet shown into a new
     // table of the channel or rows of a table the person may write, and its
-    // screen confirms the columns first. The file stays as it is.
-    function previewTableButton(file, offer, box) {
+    // screen confirms the columns first. The file stays as it is. opened: the
+    // character set a .csv was first read in ('' for another file); the one
+    // its sheet is shown in goes with the read when it is another, so the
+    // import reads what the person sees.
+    function previewTableButton(file, offer, box, opened) {
         var open = lookButton('pg-button pg-button-quiet pg-button-sm', t('file_table_save'), 'bi-table');
 
         open.addEventListener('click', function () {
@@ -2362,10 +2527,16 @@
                 }
 
                 var post = el('form', 'd-none');
+                var shown = box.getAttribute('data-csv-read') || '';
+                var fields = [['token', CFG.token], ['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]];
+
+                if (opened && shown && (shown !== opened)) {
+                    fields.push(['encoding', shown]);
+                }
 
                 post.method = 'post';
                 post.action = offer.url;
-                [['token', CFG.token], ['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]].forEach(function (pair) {
+                fields.forEach(function (pair) {
                     var input = el('input');
 
                     input.type = 'hidden';
@@ -2708,7 +2879,7 @@
 
                 // "Save as data" stands in the head's slot.
                 if (data.table_import) {
-                    now.slot = previewTableButton(file, data.table_import, box);
+                    now.slot = previewTableButton(file, data.table_import, box, (data.office && data.office.csv) ? data.office.csv.encoding : '');
                     drawPreviewHead();
                 }
 
@@ -4512,6 +4683,45 @@
             .replace(/â/g, 'a').replace(/î/g, 'i').replace(/û/g, 'u');
     }
 
+    // How a name's marked letters are written with two (ö as oe): the pairs
+    // of pg_name_search_rules(), all languages at once.
+    var NAME_PAIRS = { ae: 'äæ', oe: 'öø', ue: 'ü', ss: 'ß', aa: 'å', th: 'þ' };
+
+    // The marked letters of the given pairs written with two.
+    function namePairs(text, pairs) {
+        pairs.forEach(function (pair) {
+            text = text.replace(new RegExp('[' + NAME_PAIRS[pair] + ']', 'g'), pair);
+        });
+
+        return text;
+    }
+
+    function nameLower(text) {
+        return String(text || '').normalize('NFC').replace(/[İIı]/g, 'i').toLowerCase();
+    }
+
+    function namePlain(text) {
+        return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .replace(/ø/g, 'o').replace(/ł/g, 'l').replace(/[đð]/g, 'd').replace(/ħ/g, 'h');
+    }
+
+    // Whether a name holds the word typed, with its marks, without them or
+    // in the two-letter form: "Ozturk" and "Oeztuerk" find "Öztürk". For
+    // names alone; the twin of pg_name_search_matches().
+    function nameHolds(name, word) {
+        var every = Object.keys(NAME_PAIRS);
+        var typed = namePairs(nameLower(word).trim(), ['ss']);
+        var lower = nameLower(name);
+
+        return [typed, namePairs(typed, every)].some(function (form) {
+            var held = every.filter(function (pair) {
+                return form.indexOf(pair) !== -1;
+            });
+
+            return namePlain(namePairs(lower, held)).indexOf(namePlain(form)) !== -1;
+        });
+    }
+
     var emojiIndex = null;
 
     // The emoji with a word starting with every word typed, in the order of
@@ -5491,7 +5701,7 @@
         list.appendChild(el('div', 'pg-text-meta py-3', t('loading')));
 
         function matches(person, needle) {
-            return !needle || (foldText(person.name).indexOf(needle) !== -1) || (foldText(person.username || '').indexOf(needle) !== -1);
+            return !needle || nameHolds(person.name, needle) || nameHolds(person.username, needle);
         }
 
         function pickRow(person, go) {
@@ -5510,7 +5720,7 @@
         }
 
         function drawList() {
-            var needle = foldText(find.value.trim());
+            var needle = find.value.trim();
             var shown = (people || []).filter(function (person) {
                 return matches(person, needle);
             });
@@ -5705,30 +5915,30 @@
         return items;
     }
 
-    // "Ask the assistant" of a record's menu: the Workspace talk opens with
-    // the record's tag in its field (workspace_ref_drag.js) where the
-    // Workspace screen is drawn and the reader may ask an assistant; on
-    // another panel screen the Assistant column does (pgAssistantPanel.ask(),
+    // Does the Assistant column lie over the page rather than beside it? Only
+    // while a panel of the Workspace's own (a discussion, Channel info)
+    // stands open and the docked column would leave the centre under its
+    // least width. left: the screen's left edge, after the main menu; all in
+    // pixels. Pure.
+    function columnOver(width, left, column, panel, least) {
+        return (panel > 0) && ((width - left - column - panel) < least);
+    }
+
+    // "Ask the assistant" of a record's menu: the Assistant column opens
+    // with the record's tag in its field (pgAssistantPanel.ask(),
     // pg_assistant_panel.js), once the drawer the menu stood in has closed;
-    // null where neither is. fields: the entry's place in its menu (group,
-    // rank).
+    // null where no column is drawn. fields: the entry's place in its menu
+    // (group, rank).
     function refAskItem(kind, id, label, iconName, fields) {
         var tag = window.PGWsRefDrag ? window.PGWsRefDrag.pure.token(kind, id) : '';
-        var talkHere = !!(app.center && BOOT.assistants && (BOOT.assistants.rows || []).length);
-        var column = !app.center && window.pgAssistantPanel && window.pgAssistantPanel.ask;
         var item = null;
 
-        if (!tag || (!talkHere && !column)) {
+        if (!tag || !window.pgAssistantPanel) {
             return null;
         }
 
         item = { icon: 'bi-stars', label: t('as_ask'), action: function () {
             var ref = { token: tag, label: String(label || ''), icon: iconName || '' };
-
-            if (talkHere) {
-                app.showAssistant(app.assistantKey || '', ref);
-                return;
-            }
 
             // A Bootstrap 6 drawer keeps the page inert till it has closed.
             Promise.all(Array.prototype.map.call(document.querySelectorAll('dialog.drawer[open]'), function (node) {
@@ -6974,7 +7184,14 @@
         node.setAttribute('role', 'dialog');
         node.setAttribute('aria-label', label);
         node.addEventListener('mouseenter', function () { clearTimeout(agentCardOpen.timer); });
-        node.addEventListener('mouseleave', function () { agentCardOpen.timer = setTimeout(agentCardClose, 250); });
+        node.addEventListener('mouseleave', function () {
+            // A box being typed in keeps the card open.
+            if (node.contains(document.activeElement) && (document.activeElement.tagName === 'INPUT')) {
+                return;
+            }
+
+            agentCardOpen.timer = setTimeout(agentCardClose, 250);
+        });
         node.addEventListener('keydown', function (event) {
             if (event.key === 'Escape') {
                 event.stopPropagation();
@@ -7296,7 +7513,7 @@
 
         top.appendChild(icon('bi-bar-chart-line'));
         top.appendChild(el('span', 'fw-semibold', t('poll_title')));
-        top.appendChild(el('span', 'pg-text-meta', t('poll_voters', voters)));
+        top.appendChild(el('span', 'pg-text-meta', (voters === 1) ? t('poll_voters_one') : t('poll_voters', voters)));
         box.appendChild(top);
 
         (poll.options || []).forEach(function (option) {
@@ -7973,11 +8190,15 @@
         }
 
         if (card.clock && card.clock.time) {
-            agentCardRow(facts, t('pc_local_time'), card.clock.time + (card.clock.other ? ' · ' + card.clock.zone : ''));
+            agentCardRow(facts, t('pc_local_time'), window.PGWsDates.clock(card.clock.time) + (card.clock.other ? ' · ' + card.clock.zone : ''));
         }
 
         if (card.seen) {
             agentCardRow(facts, t('ac_seen'), card.seen);
+        }
+
+        if (card.hourly_rate && window.PGWsTaskTime) {
+            agentCardRow(facts, t('pc_rate'), window.PGWsTaskTime.cardRate(person, card, partHelpers()));
         }
 
         if (facts.childNodes.length) {
@@ -8498,7 +8719,20 @@
         return (items || []).filter(function (item) { return !drawn || (item.kind !== 'question') || !item.mine; });
     }
 
-    // From this width the agent questions stand as a stack of cards.
+    // How high the sheet of the agent questions may stand on a phone, and how
+    // far its foot is lifted off the page's bottom edge. seen, top: the height
+    // and the top of what can be seen of the page; whole: the page's own
+    // height. The on-screen keyboard takes from seen alone: the sheet stands
+    // on it and takes what is left. Pure.
+    function questionSheetRoom(seen, whole, top) {
+        var under = Math.max(0, Math.round(whole - top - seen));
+        var keyboard = (whole - seen) > 120;
+
+        return { max: Math.max(140, Math.round(keyboard ? seen - 16 : seen * .85)), under: keyboard ? under : 0 };
+    }
+
+    // From this width the agent questions stand as a stack of cards; under it
+    // they are one line, and the card opens as a sheet.
     var QUESTION_STACK_WIDE = '(min-width: 576px)';
 
     // What was ticked and written in a question not sent yet ({ ticks, words }
@@ -8592,7 +8826,7 @@
         // The width goes through the panel's variable: Bootstrap caps it at
         // the screen less the drawer's two gaps.
         node.style.setProperty('--pg-drawer-width', '34rem');
-        node.innerHTML = '<div class="drawer-header"><h5 class="drawer-title"></h5>'
+        node.innerHTML = '<div class="drawer-header"><h5 class="drawer-title text-break"></h5>'
             + '<button type="button" class="btn-close" data-bs-dismiss="drawer"></button></div>'
             + '<div class="drawer-body"></div><div class="drawer-footer d-none d-flex gap-3 justify-content-end"></div>';
         node.querySelector('.drawer-title').textContent = title || '';
@@ -10045,7 +10279,7 @@
             }
         };
 
-        ['pickerCheck', 'recordQuery', 'openPicker', 'drawPicker', 'fitPicker', 'pickerKey', 'pick', 'closePicker', 'blurPicker', 'pickerPressStart', 'tokens', 'insertTrigger', 'beforeCaret'].forEach(function (name) {
+        ['pickerCheck', 'recordQuery', 'openPicker', 'withSetup', 'showSetup', 'drawPicker', 'fitPicker', 'pickerKey', 'pick', 'closePicker', 'blurPicker', 'pickerPressStart', 'tokens', 'insertTrigger', 'beforeCaret'].forEach(function (name) {
             field[name] = app[name];
         });
 
@@ -10211,7 +10445,7 @@
             }
         };
 
-        ['pickerCheck', 'recordQuery', 'openPicker', 'drawPicker', 'placePicker', 'fitPicker', 'pickerKey', 'pick', 'closePicker', 'blurPicker', 'pickerPressStart', 'tokens', 'insertTrigger', 'beforeCaret', 'insertPulled'].forEach(function (name) {
+        ['pickerCheck', 'recordQuery', 'openPicker', 'withSetup', 'showSetup', 'drawPicker', 'placePicker', 'fitPicker', 'pickerKey', 'pick', 'closePicker', 'blurPicker', 'pickerPressStart', 'tokens', 'insertTrigger', 'beforeCaret', 'insertPulled'].forEach(function (name) {
             field[name] = app[name];
         });
 
@@ -10267,6 +10501,18 @@
         return first.concat(rest);
     }
 
+    // The team and, before it, whom the record names though they are no longer
+    // on the team: left out of the list, nobody could see or take them off.
+    function peopleWithLeft(people, selected, left) {
+        var team = people || [];
+
+        return (left || []).filter(function (member) {
+            return ((selected || []).indexOf(member.id) !== -1) && !team.some(function (other) { return other.id === member.id; });
+        }).map(function (member) {
+            return Object.assign({}, member, { left: true });
+        }).concat(team);
+    }
+
     // The name of the first department that holds a person; '' for none.
     function peopleDepartment(id, departments) {
         var list = departments || [];
@@ -10287,12 +10533,13 @@
     // stands on top with the count and a chip for each chosen person. A row
     // never moves when it is chosen; the list shows six rows and scrolls
     // inside. value() gives the chosen ids, set(ids) chooses again without
-    // a change event, a toggle sends one.
-    function peoplePicker(selected, allowed) {
+    // a change event, a toggle sends one. left: the people the record names,
+    // so that one no longer on the team is drawn too.
+    function peoplePicker(selected, allowed, left) {
         var box = el('div', 'ws-people-select ws-pp');
         var listBox = el('div', 'ws-pp-list');
         var none = el('div', 'ws-pp-none');
-        var list = peopleOrder((BOOT && BOOT.people) || [], selected, allowed);
+        var list = peopleOrder(peopleWithLeft((BOOT && BOOT.people) || [], selected, left), selected, allowed);
         var searchable = list.length > 8;
         var prefix = 'ws-pp-' + (++peoplePickerCount) + '-';
         var chosen = {};
@@ -10503,7 +10750,7 @@
         list.forEach(function (member, index) {
             var node = el('button', 'ws-pp-row');
             var name = el('span', 'ws-pp-name');
-            var department = peopleDepartment(member.id, BOOT && BOOT.departments);
+            var department = member.left ? t('person_left') : peopleDepartment(member.id, BOOT && BOOT.departments);
             var row = { member: member, node: node, name: name };
 
             node.type = 'button';
@@ -10821,11 +11068,46 @@
     function partHelpers() {
         return {
             api: api, ask: ask, toast: toast, fail: fail, t: t, el: el, icon: icon, button: button,
+            // The team with whom the task names though they left it.
+            peopleWithLeft: peopleWithLeft,
             clear: clear, select: select, avatar: avatar, avatarStack: avatarStack, nextId: nextId, debounce: debounce,
             pressKeys: pressKeys, pictureLine: pictureLine,
             mcpConnect: mcpConnect, dateField: pgDateField,
             boot: function () { return BOOT; },
+            changeCards: changeCards,
+            pageCard: function (message) {
+                return window.PGWsPageCard.card(message, featureHelpers(), { replace: function () {} });
+            },
+            // The open task read and drawn again in place, the words being
+            // written on it carried over; a file that joined it shows.
+            freshTask: function (taskId) {
+                if (window.PGWsTaskRead && taskDrawer.page) {
+                    window.PGWsTaskRead.again(taskDrawer, taskId, '');
+                }
+            },
             openTask: function (taskId, onSaved) { taskDrawer.open(taskId, null, onSaved || taskDrawer.onSaved); }
+        };
+    }
+
+    // The cards of proposed changes outside a channel: the channel's own
+    // (app.changesNode()), with what a decision sets off done by the holder.
+    // holder: task_id, sync() after a decision or a bulk change's slice,
+    // told(answer, change) in place of the channel's words on Apply. Answers
+    // node(changes, ai), the cards of one answer.
+    function changeCards(holder) {
+        var view = Object.create(app);
+
+        view.channel = null;
+        view.bulkRunning = {};
+        view.bulkUnfolded = {};
+        view.flowGraphs = {};
+        view.flowOpen = null;
+        view.taskId = holder.task_id;
+        view.sync = holder.sync;
+        view.applied = holder.told;
+
+        return function (changes, ai) {
+            return view.changesNode({ changes: changes, sender: { ai: ai } });
         };
     }
 
@@ -11183,7 +11465,7 @@
                 });
             }
 
-            f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed);
+            f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed, task && task.assignees);
             body.appendChild(formRow(t('people'), f.people, t('people_help')));
 
             var refsWrap = el('div', 'mb-5');
@@ -11894,6 +12176,23 @@
                 wrap.appendChild(el('blockquote', 'small fg-secondary mt-1 mb-0 text-break', part.comment));
             }
 
+            // The extra questions answered with it.
+            if (part.answers && part.answers.length) {
+                var given = el('div', 'pg-gather mt-2 mb-3');
+
+                part.answers.forEach(function (answer) {
+                    var line = el('div', 'pg-gather-line flex-wrap row-gap-0');
+
+                    if (answer.question) {
+                        line.appendChild(el('b', '', answer.question));
+                    }
+
+                    line.appendChild(el('span', '', answer.answer));
+                    given.appendChild(line);
+                });
+                wrap.appendChild(given);
+            }
+
             wrap.appendChild(el('div', 'small fg-secondary mt-3 mb-1', part.label));
 
             var seg = this.outcomeSeg(part, part.outcome, function (value) {
@@ -12564,7 +12863,10 @@
                         mayOwn ? { icon: 'bi-person-check', label: t('make_owner'), action: function () { makeOwner(member); } } : null,
                         '-',
                         mayRemove ? { icon: 'bi-person-dash', label: t('member_remove_menu'), danger: true, action: function () {
-                            api('ws_channel_member_remove', { channel_id: channel.id, user_id: member.id }).then(refresh).catch(fail);
+                            api('ws_channel_member_remove', { channel_id: channel.id, user_id: member.id }).then(function (result) {
+                                staysOn(result.stays_on);
+                                refresh();
+                            }).catch(fail);
                         } } : null
                     ]);
                 });
@@ -13121,6 +13423,9 @@
 
             var request;
 
+            // One press, one request; a refusal gives the button back.
+            save.disabled = true;
+
             if (channel) {
                 data.channel_id = channel.id;
                 request = api('ws_channel_update', data);
@@ -13145,7 +13450,7 @@
                 hideOffcanvas(node);
 
                 if (result.warning) {
-                    toast(result.warning, 'warning');
+                    toast(result.warning, 'warning', result.clashes_url ? { href: result.clashes_url, label: t('tpl_clashes'), delay: 20000 } : null);
                 } else if (!defaults.note_id) {
                     toast(result.notice || (channel ? t('channel_saved') : t('channel_created')), 'success');
                 }
@@ -13154,6 +13459,7 @@
                     onDone(channel ? channel.id : result.channel_id);
                 }
             }).catch(function (error) {
+                save.disabled = false;
                 fail(error);
 
                 if (error.field === 'name') {
@@ -13870,6 +14176,7 @@
             root.appendChild(self.center);
             self.bindDrop();
             self.bindFit();
+            self.bindColumn();
 
             // From here the list answers in place: a channel, a discussion,
             // the overview open on this screen.
@@ -13893,10 +14200,19 @@
                 }
             }
 
+            // A talk with an assistant asked for, by its tag (?assistant=ai)
+            // or by its channel's id (an old link): the screen is drawn as it
+            // is without it, the talk opens in the Assistant column.
+            var talk = CFG.assistant_talk || self.talkWith(target);
+
+            if (self.talkWith(target)) {
+                target = 0;
+            }
+
             // Straight into the first pinned channel; without one, or when it
             // is asked for, the overview. A talk of the chat's asked for
             // (?chat=N) takes the channel view's place instead.
-            if (!target && !CFG.chat_talk && !CFG.assistant_talk && query.view !== 'home' && query.view !== 'scheduled') {
+            if (!target && !CFG.chat_talk && query.view !== 'home' && query.view !== 'scheduled') {
                 var pinned = BOOT.channels.filter(function (channel) { return channel.joined && channel.pinned; });
                 target = pinned.length ? pinned[0].id : 0;
             }
@@ -13918,19 +14234,23 @@
                 self.pendingThread = { id: parseInt(query.thread, 10), message: 0, join: query.join === '1' };
             }
 
-            // The top bar's button: the talk with an assistant, opened here.
-            self.bindAssistantButton();
-
             if (CFG.chat_talk && !target) {
                 self.showChat(CFG.chat_talk);
-            } else if (CFG.assistant_talk && !target) {
-                self.showAssistant(CFG.assistant_talk);
             } else if (target) {
                 self.open(target, parseInt(query.message || 0, 10), parseInt(query.era || 0, 10));
             } else if ((query.view === 'scheduled') && (CFG.scheduled || CFG.scheduled_messages)) {
                 self.showScheduled(false, (query.part === 'messages') ? 'messages' : '');
             } else {
                 self.showHome(false);
+            }
+
+            if (talk) {
+                // Taken out of the address: a reload does not open it again.
+                if (window.history && window.history.replaceState) {
+                    window.history.replaceState(null, '', CFG.urls.workspace + (target ? '?channel=' + target : (CFG.talks ? '' : '?view=home')));
+                }
+
+                self.openAssistant(talk);
             }
 
             // What the list in the main menu leaves for from a page without
@@ -14081,7 +14401,7 @@
                     BOOT.notices = count;
                 },
                 current: function () {
-                    return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId(), assistant: self.assistantKey || '' };
+                    return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId() };
                 },
                 manage: manage,
                 nav: {
@@ -14094,8 +14414,6 @@
                 // The list asked for again after Mark all as read.
                 reload: function () { self.reloadChannels(0); },
                 openChannel: function (id) { self.open(id, 0); },
-                // A row of "Assistants": the person's talk with it.
-                openAssistant: function (key) { self.showAssistant(key); },
                 // A row the list adds for a notice of a discussion the
                 // reader is not in (mine false) joins it first.
                 openThread: function (thread) { self.threadGo({ id: thread.id, channel_id: thread.channel_id, mine: thread.mine !== false, can_join: !!thread.can_join }); },
@@ -16445,184 +16763,51 @@
             });
         },
 
-        // The person's talk with an assistant in the conversation's place
-        // (includes/workspace/assistant_talk_side.php): a head with the
-        // assistant's picture and name over the lock and "Only you see
-        // this", and a menu with New conversation; no members, Channel
-        // info, call, pin or discussion. The body is the talk the panel's
-        // Assistant draws (pgAssistantTalk.mount(), pg_assistant_talk.js),
-        // read through the same api.php actions; its lines carry the place
-        // "Workspace". Not the screen's composer, commands or mention list.
-        // ref ({token, label, icon}): a record's tag put in the field once
-        // the talk is drawn ("Ask the assistant" of a row's menu).
-        showAssistant: function (key, ref) {
-            var self = this;
-            var rows = (BOOT.assistants && BOOT.assistants.rows) || [];
-            var row = null;
+        // The person's talk with an assistant opens in the panel's Assistant
+        // column (pg_assistant_panel.js); what the centre shows stays. Asked
+        // while the page loads, once the column's script has set it up.
+        openAssistant: function (key) {
+            window.setTimeout(function () {
+                var column = window.pgAssistantPanel;
 
-            rows.forEach(function (one) {
-                if (one.key === key) {
-                    row = one;
+                if (column) {
+                    column.open(null, false, key);
                 }
-            });
-
-            if (!row && rows.length) {
-                row = rows[0];
-            }
-
-            self.stop();
-            self.closeThread();
-            self.closeInfo();
-            self.channel = null;
-            self.view = 'assistant';
-            self.assistantKey = row ? row.key : '';
-
-            if (self.assistantTalk) {
-                self.assistantTalk.pause();
-                self.assistantTalk = null;
-            }
-
-            // Opened, an answer waiting is read: the row's dot goes.
-            if (row) {
-                row.unread = false;
-            }
-
-            self.drawSide();
-            screenHeading('channel');
-
-            if (row && window.history && window.history.replaceState) {
-                window.history.replaceState(null, '', CFG.urls.workspace + '?assistant=' + encodeURIComponent(row.key));
-            }
-
-            var center = clear(self.center);
-
-            if (!row || !window.pgAssistantTalk) {
-                center.appendChild(emptyState('inbox', CFG.talk_empty || '', 'ws-talk-none'));
-                return;
-            }
-
-            var card = el('div', 'ws-channel-card ws-assistant-card');
-            var head = el('div', 'ws-head ws-head-channel ws-head-assistant');
-            var title = el('div', 'ws-head-title ws-head-row');
-            var heading = el('h2', 'ws-assistant-heading');
-            var face = el('img', 'ws-assistant-head-face');
-            var names = el('span', 'ws-direct-names');
-            var sub = el('span', 'ws-direct-seen ws-assistant-private');
-            var actions = el('div', 'ws-head-actions');
-            var holder = el('div', 'ws-assistant-talk');
-            var channelId = 0;
-
-            head.appendChild(channelsToggle());
-            face.src = row.avatar || '';
-            face.alt = '';
-            heading.appendChild(face);
-            names.appendChild(el('span', 'ws-head-name', row.name));
-            sub.appendChild(icon('bi-lock'));
-            sub.appendChild(document.createTextNode(t('as_private')));
-            names.appendChild(sub);
-            heading.appendChild(names);
-            title.appendChild(heading);
-            head.appendChild(title);
-
-            // "…": New conversation, once the talk has a line.
-            var wrap = el('div', 'pg-menu-wrap');
-            var toggle = button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots-vertical', t('more'));
-            var menu = el('ul', 'menu pg-menu-end ws-head-menu');
-            var fresh = button('menu-item pg-link-body-emphasis', t('as_new'), 'bi-plus-circle');
-            var freshItem = el('li');
-
-            toggle.setAttribute('data-bs-toggle', 'menu');
-            toggle.setAttribute('data-bs-placement', 'bottom-end');
-            toggle.disabled = true;
-            fresh.addEventListener('click', function () {
-                if (!channelId) {
-                    return;
-                }
-
-                api('ws_talk_new', { channel_id: channelId }).then(function () {
-                    self.showAssistant(row.key);
-                }).catch(fail);
-            });
-            freshItem.appendChild(fresh);
-            menu.appendChild(freshItem);
-            wrap.appendChild(toggle);
-            wrap.appendChild(menu);
-            actions.appendChild(wrap);
-            head.appendChild(actions);
-            card.appendChild(head);
-            center.appendChild(card);
-
-            // The parts pgAssistantTalk.mount() draws into.
-            var about = el('div', 'pg-assistant-about');
-            var talk = el('div', 'pg-assistant-talk');
-            var foot = el('div', 'pg-assistant-foot');
-
-            about.hidden = true;
-            foot.hidden = true;
-            talk.appendChild(el('p', 'pg-text-meta pg-assistant-loading', t('loading')));
-            holder.appendChild(about);
-            holder.appendChild(talk);
-            holder.appendChild(foot);
-            center.appendChild(holder);
-
-            window.pgAssistantTalk.send({ action: 'assistant_talk_open', assistant: row.key }).done(function (answer) {
-                // Gone meanwhile: another view or talk took the place.
-                if ((self.view !== 'assistant') || (self.assistantKey !== row.key) || !holder.parentNode) {
-                    return;
-                }
-
-                var data = (answer && (answer.status === 'success')) ? answer.data : null;
-
-                if (!data) {
-                    clear(talk).appendChild(el('p', 'pg-text-2', (answer && answer.message) || t('error_generic')));
-                    return;
-                }
-
-                channelId = parseInt(data.channel_id || 0, 10) || 0;
-                toggle.disabled = !channelId;
-                // No screen is behind the question here: no about line.
-                delete data.about;
-                // The writing box's picker opens the other assistant's talk
-                // in place, as its row in the sidebar does.
-                self.assistantTalk = window.pgAssistantTalk.mount(holder, data, {
-                    id: 'ws_assistant',
-                    place: 'workspace',
-                    onPick: function (key) {
-                        self.showAssistant(key);
-                    }
-                });
-
-                if (self.assistantTalk) {
-                    self.assistantTalk.focus();
-                }
-
-                // "Ask the assistant" of a record's menu: its tag in the field.
-                if (ref && window.PGWsRefDrag) {
-                    window.PGWsRefDrag.intoTalk(document.getElementById('ws_assistant_field'), ref);
-                }
-            }).fail(function () {
-                clear(talk).appendChild(el('p', 'pg-text-2', t('error_generic')));
-            });
+            }, 0);
         },
 
-        // The top bar's "Ask the assistant" on this screen is a link to the
-        // talk (pg_assistant_panel_workspace_button()): answered in place.
-        bindAssistantButton: function () {
+        // Keeps body.pg-assistant-over, which lays the docked Assistant
+        // column over the page (backend.src.css), as columnOver() says. The
+        // answer does not depend on where the column stands now, so laying
+        // it over and docking it never take turns.
+        bindColumn: function () {
             var self = this;
-            var link = document.querySelector('a[data-pg-assistant-workspace]');
+            var column = document.getElementById('assistant_panel');
 
-            if (!link || !BOOT.assistants || !(BOOT.assistants.rows || []).length) {
+            if (!column || !window.ResizeObserver) {
                 return;
             }
 
-            link.addEventListener('click', function (event) {
-                if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
-                    return;
-                }
+            function fitColumn() {
+                var open = self.root.classList.contains('ws-thread-open') || self.root.classList.contains('ws-info-open');
+                var panel = open ? self.root.querySelector(self.root.classList.contains('ws-info-open') ? '.ws-info-panel' : '.ws-thread-panel') : null;
 
-                event.preventDefault();
-                self.showAssistant(self.assistantKey || BOOT.assistants.rows[0].key);
-            });
+                document.body.classList.toggle('pg-assistant-over', columnOver(document.documentElement.clientWidth, self.root.getBoundingClientRect().left,
+                    column.offsetWidth, panel ? panel.offsetWidth : 0, CENTER_LEAST));
+            }
+
+            // The centre changes its width with the window, the menu, a panel
+            // and the column alike.
+            (new window.ResizeObserver(fitColumn)).observe(self.center);
+        },
+
+        // The assistant whose talk has this channel id, '' for a channel.
+        talkWith: function (channelId) {
+            var row = ((BOOT.assistants && BOOT.assistants.rows) || []).filter(function (one) {
+                return !!channelId && (one.channel === channelId);
+            })[0];
+
+            return row ? row.key : '';
         },
 
         showHome: function (asked) {
@@ -16836,7 +17021,7 @@
                 main.appendChild(open);
                 row.appendChild(main);
 
-                row.appendChild(el('span', 'pg-dash-event-when', item.day_label + ' ' + item.time));
+                row.appendChild(el('span', 'pg-dash-event-when', item.day_label + ' ' + window.PGWsDates.clock(item.time)));
                 row.addEventListener('click', function (event) {
                     if (event.target.closest('a, button')) {
                         return;
@@ -17148,7 +17333,7 @@
 
                 // The time box is the start alone; under a timed title the
                 // span says it in full, so only "all day" is read from the box.
-                var when = el('span', 'ws-today-event-time' + (item.all_day ? ' is-all-day' : ''), item.all_day ? t('home_all_day') : item.time);
+                var when = el('span', 'ws-today-event-time' + (item.all_day ? ' is-all-day' : ''), item.all_day ? t('home_all_day') : window.PGWsDates.clock(item.time, item.time_zone));
 
                 if (!item.all_day) {
                     when.setAttribute('aria-hidden', 'true');
@@ -17167,7 +17352,7 @@
                 title.title = item.title;
                 main.appendChild(title);
 
-                var note = [item.all_day ? '' : item.time + '–' + item.until, item.layer].filter(Boolean).join(' · ');
+                var note = [item.all_day ? '' : window.PGWsDates.clock(item.time, item.time_zone) + '–' + window.PGWsDates.clock(item.until, item.until_zone), item.layer].filter(Boolean).join(' · ');
 
                 if (note) {
                     main.appendChild(el('span', 'pg-dash-item-note', note));
@@ -17456,7 +17641,7 @@
             var center = clear(this.center);
             var empty = el('div', 'ws-empty m-auto');
             empty.appendChild(icon('bi-chat-square-text'));
-            empty.appendChild(document.createTextNode(t('pick_channel')));
+            empty.appendChild(el('div', '', t('pick_channel')));
 
             // Where the menu's list is out of sight, the way to it.
             var toggle = channelsToggle();
@@ -17470,6 +17655,13 @@
 
         open: function (channelId, messageId, eraId) {
             var self = this;
+
+            // A talk with an assistant is no channel to draw: the channel on
+            // the screen stays as it is.
+            if (self.talkWith(channelId)) {
+                self.openAssistant(self.talkWith(channelId));
+                return;
+            }
 
             self.stop();
 
@@ -17511,6 +17703,19 @@
                 if (data.thread_of) {
                     self.pendingThread = { id: data.thread_of.thread_id, message: data.thread_of.message_id };
                     self.open(data.thread_of.channel_id, 0);
+                    return;
+                }
+
+                // A talk the list does not hold yet (begun since the page
+                // was loaded): the column too, the screen as it was.
+                if (data.channel.assistant_talk) {
+                    self.openAssistant(data.channel.assistant_talk);
+
+                    if (self.channel) {
+                        self.schedule();
+                    } else if (!self.view) {
+                        self.showHome(false);
+                    }
                     return;
                 }
 
@@ -18088,11 +18293,11 @@
 
         // "Mark as unread" is offered on any message but a system line, to
         // a person in the channel (a reader who has not joined keeps no
-        // mark), never in an earlier version or a talk with an assistant.
+        // mark), never in an earlier version.
         unreadOffered: function (message) {
             var self = this;
 
-            return !!(self.channel && self.channel.joined && !self.channel.assistant_talk && !self.era
+            return !!(self.channel && self.channel.joined && !self.era
                 && !message.past && !message.deleted && (message.kind !== 'system') && (message.sender_kind !== 'system'));
         },
 
@@ -18132,13 +18337,6 @@
             var self = this;
             var channel = self.channel;
 
-            // A talk with an assistant is drawn as the Workspace shows it,
-            // whatever address led to it.
-            if (channel.assistant_talk) {
-                self.showAssistant(channel.assistant_talk);
-                return;
-            }
-
             // A direct message has a head of its own and messages only.
             if (channel.direct) {
                 self.drawDirect();
@@ -18147,6 +18345,7 @@
 
             // The bar goes with the screen it stands on.
             self.closeBarPanel(null, false);
+            self.closeQuestionSheet();
             self.bar = null;
             self.news = null;
             self.stack = null;
@@ -18644,7 +18843,9 @@
         channelMenu: function () {
             var self = this;
             var channel = self.channel;
-            var wrap = el('div', 'pg-menu-wrap');
+            // Found again by .ws-head-more: the share mark before it is a
+            // .pg-menu-wrap too (sharingButton()).
+            var wrap = el('div', 'pg-menu-wrap ws-head-more');
             var toggle = button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots-vertical', t('more'));
             toggle.setAttribute('data-bs-toggle', 'menu');
             toggle.setAttribute('data-bs-placement', 'bottom-end');
@@ -18737,7 +18938,7 @@
 
                         // The menu marks the new choice next time it opens.
                         var actions = self.center ? self.center.querySelector('.ws-head-channel .ws-head-actions') : null;
-                        var wrapNow = actions ? actions.querySelector(':scope > .pg-menu-wrap') : null;
+                        var wrapNow = actions ? actions.querySelector(':scope > .ws-head-more') : null;
 
                         if (wrapNow) {
                             actions.replaceChild(self.channelMenu(), wrapNow);
@@ -18833,7 +19034,7 @@
 
             if (channel.kind === 'public' && channel.can_change_kind) {
                 item(t('make_private'), 'bi-lock', function () {
-                    ask(t('make_private_confirm', (channel.members || []).length), t('make_private'), true).then(function (yes) {
+                    ask(((channel.members || []).length === 1) ? t('make_private_confirm_one') : t('make_private_confirm', (channel.members || []).length), t('make_private'), true).then(function (yes) {
                         if (yes) {
                             api('ws_channel_make_private', { channel_id: channel.id }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
                         }
@@ -18914,7 +19115,12 @@
                 item(t('leave_channel'), 'bi-box-arrow-right', function () {
                     ask(channel.kind === 'private' ? t('leave_private_confirm') : t('leave_confirm'), t('leave_channel'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_leave', { channel_id: channel.id }).then(function () { self.reloadChannels(0); self.drawEmptyCenter(); }).catch(fail);
+                            api('ws_channel_leave', { channel_id: channel.id }).then(function (result) {
+                                self.channel = null;
+                                self.reloadChannels(0);
+                                self.drawEmptyCenter();
+                                staysOn(result.stays_on);
+                            }).catch(fail);
                         }
                     });
                 });
@@ -19776,7 +19982,7 @@
                 actions.insertBefore(sharingNew, faces || actions.firstChild);
             }
 
-            var menu = actions.querySelector(':scope > .pg-menu-wrap');
+            var menu = actions.querySelector(':scope > .ws-head-more');
 
             if (menu) {
                 actions.replaceChild(self.channelMenu(), menu);
@@ -19809,13 +20015,6 @@
                 pane.appendChild(older);
             }
 
-            if (!self.messages.length) {
-                var empty = el('div', 'ws-empty');
-                empty.appendChild(icon('bi-chat-dots'));
-                empty.appendChild(document.createTextNode((self.channel && self.channel.direct) ? t('dm_start', self.channel.direct.person.name) : t('no_messages')));
-                pane.appendChild(empty);
-            }
-
             var previous = null;
             var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
 
@@ -19829,18 +20028,16 @@
                     return;
                 }
 
-                // The "New" line goes over the first new message, under its
-                // day; that message starts a run of its own.
-                if (fresh && (message.id === fresh.id)) {
-                    self.appendMessage(message, null, pane);
-                    pane.insertBefore(el('div', 'ws-new-line', (fresh.count === 1) ? t('new_line_one') : t('new_line', fresh.count)), pane.lastChild);
-                } else {
-                    self.appendMessage(message, previous, pane);
-                }
+                // The "New" line goes over the first new message.
+                var line = (fresh && (message.id === fresh.id))
+                    ? el('div', 'ws-new-line', (fresh.count === 1) ? t('new_line_one') : t('new_line', fresh.count))
+                    : null;
 
+                self.appendMessage(message, previous, pane, line);
                 previous = message;
             });
 
+            self.drawEmptyLine();
             self.foldAppLines();
             self.drawAppAnswers();
 
@@ -19852,6 +20049,53 @@
             }
 
             self.drawJump();
+        },
+
+        // Whether nobody has written in the conversation yet: no message is
+        // on the screen and none waits beyond it. In a discussion the
+        // system's own lines (who joined) are not writing.
+        nothingWritten: function () {
+            var self = this;
+
+            return !self.hasMore && !self.hasNewer && !self.messages.some(function (message) {
+                return (!message.deleted || message.trace) && !self.drawnInHead(message)
+                    && (!self.isThread || (message.kind !== 'system'));
+            });
+        },
+
+        // The line of a conversation nobody has written in, under whatever
+        // system lines it has. The one place that draws it and takes it
+        // away: called after a message is added to the pane or taken off it.
+        drawEmptyLine: function () {
+            var self = this;
+
+            // Another tab's list is in the pane: a message can be deleted
+            // from it, and the conversation is drawn anew when it is opened.
+            if (self.tab !== 'messages') {
+                return;
+            }
+
+            var line = self.pane.querySelector('[data-ws-nothing-written]');
+
+            if (line) {
+                line.remove();
+            }
+
+            if (!self.nothingWritten()) {
+                return;
+            }
+
+            line = el('div', self.isThread ? 'ws-empty small' : 'ws-empty');
+            line.setAttribute('data-ws-nothing-written', '');
+
+            if (self.isThread) {
+                line.textContent = t('th_empty');
+            } else {
+                line.appendChild(icon('bi-chat-dots'));
+                line.appendChild(document.createTextNode((self.channel && self.channel.direct) ? t('dm_start', self.channel.direct.person.name) : t('no_messages')));
+            }
+
+            self.pane.insertBefore(line, self.pane.querySelector('.ws-ephemeral'));
         },
 
         // ── Application lines (a run of an application's one-line messages) ──
@@ -20039,6 +20283,8 @@
                 before.remove();
             }
 
+            this.drawEmptyLine();
+
             for (i = 0; i < this.messages.length; i++) {
                 if (this.messages[i].id === messageId) {
                     index = i;
@@ -20080,31 +20326,42 @@
             this.foldAppLines();
         },
 
+        // The day a message is of, cut at midnight in the site's zone like
+        // the time under it (clockText()).
         dayKey: function (message) {
-            var date = new Date(message.timestamp * 1000);
-            return date.getFullYear() + '-' + date.getMonth() + '-' + date.getDate();
+            return window.PGWsDates.text(message.timestamp, 'iso', CFG.timezone);
         },
 
         // The day line over a day's messages: "Thursday 31 December", the
-        // year too when it is not this year's.
+        // year too when it is not this year's, both in the zone of dayKey().
         dayLineText: function (timestamp) {
-            var date = new Date(timestamp * 1000);
             var shape = { weekday: 'long', day: 'numeric', month: 'long' };
+            var year = function (seconds) {
+                return window.PGWsDates.text(seconds, 'iso', CFG.timezone).slice(0, 4);
+            };
 
-            if (date.getFullYear() !== new Date().getFullYear()) {
+            if (year(timestamp) !== year(Date.now() / 1000)) {
                 shape.year = 'numeric';
             }
 
-            return date.toLocaleDateString(CFG.locale || undefined, shape);
+            return window.PGWsDates.words(timestamp, shape, CFG.timezone, CFG.locale);
         },
 
-        appendMessage: function (message, previous, pane) {
+        // Adds a message under the last one, after its day where a new day
+        // begins. line (or nothing) is a row that stands right over the
+        // message, under the day; the message then starts a run of its own.
+        appendMessage: function (message, previous, pane, line) {
             var self = this;
 
             pane = pane || self.pane;
 
             if (!previous || self.dayKey(previous) !== self.dayKey(message)) {
                 pane.appendChild(el('div', 'ws-day', self.dayLineText(message.timestamp)));
+                previous = null;
+            }
+
+            if (line) {
+                pane.appendChild(line);
                 previous = null;
             }
 
@@ -20119,8 +20376,8 @@
         messageNode: function (message, previous) {
             var self = this;
 
-            // What an agent question was answered; on a phone the plain line.
-            if (message.answer_line && self.questionsWide()) {
+            // What an agent question was answered.
+            if (message.answer_line) {
                 return self.answerLineNode(message);
             }
 
@@ -20490,6 +20747,12 @@
 
             if (message.design && message.design.length) {
                 main.appendChild(self.designNode(message));
+            }
+
+            // The pictures, videos and documents an answer made: the cards
+            // of the panel's Assistant (pg_assistant_cards.js).
+            if (message.made && window.pgAssistantCards) {
+                main.appendChild(window.pgAssistantCards.made(message.made));
             }
 
             // A permission the agent's application lacks: the same card as
@@ -22454,9 +22717,16 @@
                             return;
                         }
 
+                        store('');
+                    });
+
+                    // encoding: '' for the one the file was read in, or
+                    // 'utf-8' once the person took it for letters the other
+                    // has no place for.
+                    var store = function (encoding) {
                         save.disabled = true;
 
-                        api('ws_file_text_save', { message_id: message.id, file_id: data.file_id, text: area.value, as: data.can_replace ? 'replace' : 'send' }).then(function (result) {
+                        api('ws_file_text_save', { message_id: message.id, file_id: data.file_id, text: area.value, as: data.can_replace ? 'replace' : 'send', encoding: encoding }).then(function (result) {
                             instance.hide();
                             toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
 
@@ -22467,9 +22737,21 @@
                             }
                         }).catch(function (error) {
                             save.disabled = false;
-                            fail(error);
+
+                            if (error.code !== 'encoding') {
+                                fail(error);
+                                return;
+                            }
+
+                            ask(error.message, t('file_text_utf8')).then(function (yes) {
+                                if (yes) {
+                                    store('utf-8');
+                                } else {
+                                    area.focus();
+                                }
+                            });
                         });
-                    });
+                    };
 
                     footer.appendChild(save);
 
@@ -22898,7 +23180,7 @@
             // takes their place.
             if (state.since) {
                 var since = el('span', 'ws-claude-since');
-                var at = /\d{1,2}:\d{2}\s*$/.exec(state.since);
+                var at = /\d{1,2}:\d{2}( [AP]M)?\s*$/.exec(state.since);
                 var time = at ? at[0].trim() : state.since;
                 var word = at ? state.since.slice(0, at.index) : '';
 
@@ -23058,8 +23340,9 @@
         // folded until they are opened, each with a button that takes its
         // product out for the person who may apply the card. A card of work
         // (bulk_work.php) says beside each row what it came to, and applies
-        // one alone. Answers the button that opens the folded ones, null
-        // where all of them show.
+        // one alone; a card of variant sets (bulk_variant_sets.php) opens
+        // each set's variants. Answers the button that opens the folded ones,
+        // null where all of them show.
         bulkPictureRows: function (list, change) {
             var self = this;
             var folded = [];
@@ -23071,7 +23354,7 @@
                 var name = el('dt', '', field.label);
                 var value = el('dd', change.bulk.take_out ? 'ws-bulk-take' : '');
 
-                var says = value.appendChild(el('span', 'ws-change-to'));
+                var says = value.appendChild(el('span', field.matrix ? 'ws-change-to me-2' : 'ws-change-to'));
 
                 if (field.state !== 'refused') {
                     if (field.from) {
@@ -23084,6 +23367,10 @@
 
                 if (field.mark) {
                     says.appendChild(el('span', 'ws-bulk-mark is-' + field.state, field.mark + (field.why ? ': ' + field.why : '')));
+                }
+
+                if (field.matrix) {
+                    self.variantMatrix(value, field.matrix, change.id + ':' + index, field.label);
                 }
 
                 var act = function (icon, label, what) {
@@ -23140,6 +23427,75 @@
             });
             tell();
             return fold;
+        },
+
+        // The variants of a new variant set: its attributes, a row per variant,
+        // the price each will be written with and its stock, under a button;
+        // open stays open, by its key, when the card is drawn again. With
+        // several sets on a card the button is named by its set as well.
+        variantMatrix: function (value, matrix, key, set) {
+            var self = this;
+            var wrap = el('div', 'table-responsive');
+            var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
+            var headRow = el('tr');
+
+            matrix.head.forEach(function (name, index) {
+                var th = el('th', ((index === matrix.price) || (index === matrix.price + 1)) ? 'text-end text-nowrap' : 'text-nowrap', name);
+                th.setAttribute('scope', 'col');
+                headRow.appendChild(th);
+            });
+
+            table.appendChild(el('thead')).appendChild(headRow);
+
+            var body = table.appendChild(el('tbody'));
+
+            matrix.rows.forEach(function (row) {
+                var tr = el('tr');
+
+                row.options.forEach(function (option) {
+                    tr.appendChild(el('td', 'text-nowrap', option));
+                });
+
+                tr.appendChild(el('td', 'font-monospace text-nowrap', row.sku));
+
+                var price = el('td', 'text-end text-nowrap', row.price);
+
+                if (row.manual) {
+                    var mark = icon('bi-pencil', 'ms-1 fg-secondary');
+                    mark.setAttribute('title', matrix.manual);
+                    price.appendChild(mark);
+                    price.appendChild(el('span', 'visually-hidden', ' (' + matrix.manual + ')'));
+                }
+
+                tr.appendChild(price);
+                tr.appendChild(el('td', 'text-end text-nowrap', row.stock));
+                row.more.forEach(function (text) {
+                    tr.appendChild(el('td', 'text-nowrap', text));
+                });
+                body.appendChild(tr);
+            });
+
+            wrap.appendChild(table);
+            self.bulkUnfolded = self.bulkUnfolded || {};
+
+            var compare = button('pg-button pg-button-ghost pg-button-sm', matrix.compare);
+            var tellCompare = function () {
+                wrap.hidden = !self.bulkUnfolded[key];
+                compare.setAttribute('aria-expanded', wrap.hidden ? 'false' : 'true');
+            };
+
+            compare.addEventListener('click', function () {
+                self.bulkUnfolded[key] = !self.bulkUnfolded[key];
+                tellCompare();
+            });
+            tellCompare();
+
+            if (set) {
+                compare.setAttribute('aria-label', matrix.compare + ': ' + set);
+            }
+
+            value.appendChild(compare);
+            value.appendChild(wrap);
         },
 
         // A task's steps on its card: a box each, ticked where the change
@@ -23646,7 +24002,7 @@
                     var reach = el('div', 'ws-bulk-reach');
                     reach.appendChild(el('b', '', t('bulk_records', change.bulk.total)));
 
-                    if (change.fields.length && !change.bulk.pictures) {
+                    if (change.fields.length && !change.bulk.pictures && !change.bulk.sets) {
                         reach.appendChild(document.createTextNode(' · ' + t('bulk_sample')));
                     }
 
@@ -23654,11 +24010,16 @@
                 }
 
                 if (change.hidden) {
-                    card.appendChild(el('div', 'ws-draft-meta', t('change_hidden', change.count)));
+                    // A change of many counts its records, said above already
+                    // but for one decided row by row. A deletion has no
+                    // fields to count.
+                    if (change.bulk ? change.bulk.work : change.count) {
+                        card.appendChild(el('div', 'ws-draft-meta', change.bulk ? t('bulk_records', change.bulk.total) : t('change_hidden', change.count)));
+                    }
                 } else {
                     var list = el('dl', 'ws-change-fields');
 
-                    var many = !!(change.bulk && (change.bulk.pictures || change.bulk.work));
+                    var many = !!(change.bulk && (change.bulk.pictures || change.bulk.work || change.bulk.sets));
                     var fold = many ? self.bulkPictureRows(list, change) : null;
 
                     (many ? [] : change.fields).filter(function (field) {
@@ -23669,67 +24030,8 @@
                         var value = el('dd');
 
                         if (field.matrix) {
-                            // A variant set: its attributes, a row per variant,
-                            // the price each will be written with and its
-                            // stock, under a button; open stays open when the
-                            // card is drawn again.
-                            var wrap = el('div', 'table-responsive');
-                            var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
-                            var headRow = el('tr');
-
-                            field.matrix.head.forEach(function (name, index) {
-                                var th = el('th', ((index === field.matrix.price) || (index === field.matrix.price + 1)) ? 'text-end text-nowrap' : 'text-nowrap', name);
-                                th.setAttribute('scope', 'col');
-                                headRow.appendChild(th);
-                            });
-
-                            table.appendChild(el('thead')).appendChild(headRow);
-
-                            var body = table.appendChild(el('tbody'));
-
-                            field.matrix.rows.forEach(function (row) {
-                                var tr = el('tr');
-
-                                row.options.forEach(function (option) {
-                                    tr.appendChild(el('td', 'text-nowrap', option));
-                                });
-
-                                tr.appendChild(el('td', 'font-monospace text-nowrap', row.sku));
-
-                                var price = el('td', 'text-end text-nowrap', row.price);
-
-                                if (row.manual) {
-                                    var mark = icon('bi-pencil', 'ms-1 fg-secondary');
-                                    mark.setAttribute('title', field.matrix.manual);
-                                    price.appendChild(mark);
-                                    price.appendChild(el('span', 'visually-hidden', ' (' + field.matrix.manual + ')'));
-                                }
-
-                                tr.appendChild(price);
-                                tr.appendChild(el('td', 'text-end text-nowrap', row.stock));
-                                row.more.forEach(function (text) {
-                                    tr.appendChild(el('td', 'text-nowrap', text));
-                                });
-                                body.appendChild(tr);
-                            });
-
-                            wrap.appendChild(table);
-                            self.bulkUnfolded = self.bulkUnfolded || {};
-
-                            var compare = button('pg-button pg-button-ghost pg-button-sm', field.matrix.compare);
-                            var tellCompare = function () {
-                                wrap.hidden = !self.bulkUnfolded[change.id];
-                                compare.setAttribute('aria-expanded', wrap.hidden ? 'false' : 'true');
-                            };
-
-                            compare.addEventListener('click', function () {
-                                self.bulkUnfolded[change.id] = !self.bulkUnfolded[change.id];
-                                tellCompare();
-                            });
-                            tellCompare();
                             value.appendChild(el('span', 'ws-change-to me-2', field.matrix.count));
-                            value.appendChild(compare);
-                            value.appendChild(wrap);
+                            self.variantMatrix(value, field.matrix, change.id);
                         } else if (field.steps) {
                             value.appendChild(self.changeSteps(change, field));
                         } else if (field.html) {
@@ -23802,12 +24104,25 @@
                     card.appendChild(warning);
                 }
 
+                // What the person sets as they press Apply (change_choices.php).
+                var choices = null;
+
+                if (change.choices_html) {
+                    choices = el('div', 'ws-change-choices');
+                    setHtml(choices, change.choices_html);
+                    card.appendChild(choices);
+                }
+
                 if (change.picture) {
                     card.appendChild(pictureLine(change.picture));
                 }
 
                 if (change.off_sale) {
                     card.appendChild(pictureLine(change.off_sale));
+                }
+
+                if (change.ways_in) {
+                    card.appendChild(pictureLine(change.ways_in));
                 }
 
                 var actions = el('div', 'ws-draft-actions');
@@ -23817,6 +24132,24 @@
 
                     apply.addEventListener('click', function () {
                         var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
+                        var missing = choices ? choices.querySelector('[data-ws-choice][required]:not(:checked)') : null;
+
+                        // The step does not run without this tick.
+                        if (missing) {
+                            missing.reportValidity();
+                            return;
+                        }
+
+                        // The question before a deletion says what was chosen too.
+                        if (question && choices) {
+                            question = [question].concat(Array.prototype.map.call(choices.querySelectorAll('.ws-change-warning'), function (said) {
+                                return said.textContent;
+                            })).join(' ');
+                        }
+
+                        var set = Array.prototype.map.call(choices ? choices.querySelectorAll('[data-ws-choice]:checked') : [], function (box) {
+                            return box.getAttribute('data-ws-choice');
+                        });
                         var go = question ? ask(question, t('change_apply'), true) : Promise.resolve(true);
 
                         go.then(function (yes) {
@@ -23830,8 +24163,16 @@
                                 dismiss.disabled = true;
                             }
 
-                            api('ws_ai_change_apply', { change_id: change.id }).then(function () {
-                                toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
+                            api('ws_ai_change_apply', { change_id: change.id, choices: set }).then(function (answer) {
+                                // A leave over bookings already made says so.
+                                if (answer && answer.bookings) {
+                                    planItemSaved(answer);
+                                } else if (self.applied) {
+                                    self.applied(answer, change);
+                                } else {
+                                    toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
+                                }
+
                                 self.sync();
                             }).catch(function (error) {
                                 fail(error);
@@ -23888,7 +24229,7 @@
                         connect.disabled = true;
                         mcpConnect(change.connect.server_id, self.channel ? self.channel.id : 0, function () {
                             connect.disabled = false;
-                        });
+                        }, self.taskId);
                     });
 
                     actions.appendChild(connect);
@@ -23943,6 +24284,10 @@
                     }
 
                     card.appendChild(done);
+
+                    (change.chosen || []).forEach(function (line) {
+                        card.appendChild(el('div', 'ws-draft-done', line));
+                    });
 
                     // Applied at once within the agent's tier: a member who
                     // may change the record puts it back for 7 days.
@@ -24832,6 +25177,17 @@
                 text.appendChild(list);
             }
 
+            // An anonymous poll's words stand alone, nobody's name with them.
+            if (option.other && option.words && option.words.length) {
+                var alone = el('span', 'ws-poll-words');
+
+                option.words.forEach(function (line) {
+                    alone.appendChild(el('span', 'ws-poll-word ws-poll-word-alone', line));
+                });
+
+                text.appendChild(alone);
+            }
+
             return text;
         },
 
@@ -25054,23 +25410,22 @@
                 // The voter's own words, asked under the "Other" row.
                 if (option.other && poll.can_vote) {
                     otherBox = el('div', 'ws-poll-other' + (option.mine ? '' : ' d-none'));
-                    otherInput = el('input', 'pg-input pg-input-sm');
-                    otherInput.maxLength = 255;
-                    otherInput.value = option.my_text || '';
-                    otherInput.placeholder = t('poll_other_placeholder');
-                    otherInput.setAttribute('aria-label', t('poll_other_placeholder'));
-                    otherInput.addEventListener('keydown', function (event) {
-                        if ((event.key === 'Enter') && !event.isComposing) {
-                            event.preventDefault();
-                            send();
-                        }
-                    });
+                    otherInput = wordsField(option.my_text || '', t('poll_other_placeholder'), send);
 
                     var post = button('pg-button pg-button-fill pg-button-sm', t('send'));
 
                     post.addEventListener('click', send);
                     otherBox.appendChild(otherInput);
                     otherBox.appendChild(post);
+
+                    if (poll.anonymous) {
+                        var shown = el('div', 'form-text ws-poll-other-shown', t('poll_other_shown'));
+
+                        shown.id = nextId('ws-poll-shown-');
+                        otherInput.setAttribute('aria-describedby', shown.id);
+                        otherBox.appendChild(shown);
+                    }
+
                     list.appendChild(otherBox);
                 }
             });
@@ -25088,7 +25443,7 @@
                 return node;
             }
 
-            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : t('poll_voters', poll.voters)));
+            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : ((poll.voters === 1) ? t('poll_voters_one') : t('poll_voters', poll.voters))));
 
             if (poll.voted && poll.can_vote) {
                 var undo = footButton(t('poll_withdraw'), 'bi-arrow-counterclockwise');
@@ -25285,7 +25640,7 @@
             }
 
             function busy(on) {
-                Array.prototype.forEach.call(card.querySelectorAll('input, button.ws-poll-send-button'), function (field) {
+                Array.prototype.forEach.call(card.querySelectorAll('input, textarea, button.ws-poll-send-button'), function (field) {
                     field.disabled = on;
                 });
             }
@@ -25349,22 +25704,13 @@
                 var send = button('pg-button pg-button-fill pg-button-sm ws-poll-send-button', t('send'));
 
                 if (otherOption) {
-                    otherInput = el('input', 'pg-input pg-input-sm');
-                    otherInput.maxLength = 255;
-                    otherInput.placeholder = t('poll_other_placeholder');
-                    otherInput.setAttribute('aria-label', otherOption.label);
+                    otherInput = wordsField('', otherOption.label, function () { send.click(); });
                     otherInput.addEventListener('input', function () {
                         error.classList.add('d-none');
 
                         // One answer: the words take the place of a ticked option.
                         if (!poll.multiple && otherInput.value.trim()) {
                             Array.prototype.forEach.call(list.querySelectorAll('input:checked'), function (field) { field.checked = false; });
-                        }
-                    });
-                    otherInput.addEventListener('keydown', function (event) {
-                        if ((event.key === 'Enter') && !event.isComposing) {
-                            event.preventDefault();
-                            send.click();
                         }
                     });
                     sendRow.appendChild(otherInput);
@@ -25422,7 +25768,7 @@
             var stack = this.questions;
 
             return !this.isThread && !this.era && !!stack && !!this.channel && (stack.channelId === this.channel.id) && !this.channel.direct
-                && (this.tab === 'messages') && this.questionsWide();
+                && (this.tab === 'messages');
         },
 
         // The stamp a look sends: the stack is asked for only where it is
@@ -25459,7 +25805,7 @@
         // so Tab meets it before the box.
         questionHolder: function () {
             var self = this;
-            var stack = { host: el('div', 'ws-qs-host'), pane: self.pane, root: null, signature: '', drawn: null, wide: self.questionsWide(), low: false, held: false, room: 0, scrolledAt: 0, quietUntil: 0 };
+            var stack = { host: el('div', 'ws-qs-host'), pane: self.pane, root: null, sheet: null, line: null, signature: '', drawn: null, wide: self.questionsWide(), low: false, held: false, room: 0, scrolledAt: 0, quietUntil: 0 };
 
             self.stack = stack;
 
@@ -25498,9 +25844,14 @@
 
         // Folded: what the reader chose for the channel in this tab, else as
         // the room allows, and folded for the first question that comes to
-        // somebody reading further up (questionsLook()).
+        // somebody reading further up (questionsLook()). On a phone always,
+        // but for the sheet the reader opened: a question never opens itself.
         questionsFolded: function () {
             var choice = null;
+
+            if (!this.stack.wide) {
+                return !this.stack.sheet;
+            }
 
             try {
                 choice = window.sessionStorage.getItem('ws-questions-folded:' + this.channel.id);
@@ -25513,6 +25864,22 @@
 
         foldQuestions: function (folded) {
             var self = this;
+            var note = (self.questionNotes || {})[self.channel.id];
+
+            // A word about the question that is put away goes with it.
+            if (folded && note && !note.words) {
+                self.noteQuestions(null);
+            }
+
+            if (!self.stack.wide) {
+                if (folded) {
+                    self.closeQuestionSheet();
+                } else {
+                    self.openQuestionSheet();
+                }
+
+                return;
+            }
 
             self.questionFolds = self.questionFolds || {};
             self.questionFolds[self.channel.id] = folded ? '1' : '0';
@@ -25527,6 +25894,200 @@
             self.drawQuestions(folded ? '' : 'moved');
         },
 
+        // The part of the page the stack is used in: the sheet while it is
+        // open, else its place over the message box.
+        questionsHeld: function () {
+            return (this.stack.sheet || this.stack.host).contains(document.activeElement);
+        },
+
+        // The phone's card: the stack drawn in a sheet from the bottom over the
+        // dimmed page, while its line stays over the message box. to: the part
+        // that takes the focus, its data-ws-qs and the caret, else the sheet.
+        openQuestionSheet: function (to) {
+            var self = this;
+            var stack = self.stack;
+
+            if (stack.sheet || !stack.root) {
+                return;
+            }
+
+            var sheet = el('dialog', 'drawer drawer-bottom ws-qs-sheet pg-round');
+            var fit = function () { self.fitQuestionSheet(sheet); };
+            var view = window.visualViewport;
+
+            sheet.tabIndex = -1;
+            sheet.setAttribute('aria-label', t('qs_title'));
+            // The page's own live line is out of reach under an open dialog.
+            sheet.appendChild(el('div', 'visually-hidden ws-qs-say'));
+            sheet.firstChild.setAttribute('aria-live', 'polite');
+            sheet.addEventListener('keydown', function (event) {
+                if (stack.sheet === sheet) {
+                    self.questionKeys(event);
+                }
+            });
+            sheet.addEventListener('focusin', function () {
+                if ((stack.sheet === sheet) && (self.questionsWide() !== stack.wide)) {
+                    self.fitQuestions();
+                }
+            });
+            document.body.appendChild(sheet);
+            stack.sheet = sheet;
+            stack.line = stack.root;
+            stack.root = null;
+            stack.signature = '';
+            fit();
+            self.drawQuestions();
+            // The second press of a double click on the line is no answer: the
+            // sheet slides in under the finger for the first 300 ms of this.
+            stack.quietUntil = Date.now() + 500;
+
+            if (view) {
+                view.addEventListener('resize', fit);
+                view.addEventListener('scroll', fit);
+            }
+
+            pgUI.drawer.on(sheet, 'shown', function () {
+                if (stack.sheet === sheet) {
+                    self.focusQuestions(to);
+                }
+            });
+            // Closed by a press beside it, Escape, Back or its own button.
+            pgUI.drawer.on(sheet, 'hidden', function () {
+                if (view) {
+                    view.removeEventListener('resize', fit);
+                    view.removeEventListener('scroll', fit);
+                }
+
+                sheet.remove();
+                self.leaveQuestionSheet(stack, sheet);
+
+                if ((self.stack === stack) && focusIsLost()) {
+                    var line = stack.host.querySelector('.ws-qs-fold');
+
+                    if (line) {
+                        line.focus({ preventScroll: true });
+                    } else {
+                        self.leaveQuestions();
+                    }
+                }
+            });
+            showOffcanvas(sheet);
+        },
+
+        // The sheet no longer holds the stack: its line does again.
+        leaveQuestionSheet: function (stack, sheet) {
+            if (stack.sheet !== sheet) {
+                return;
+            }
+
+            if (stack.root) {
+                // On its way down nothing in it answers any more.
+                stack.root.inert = true;
+            }
+
+            stack.sheet = null;
+            stack.root = stack.line;
+            stack.line = null;
+            stack.signature = '';
+            stack.composing = false;
+            stack.waits = false;
+
+            if (this.stack === stack) {
+                this.drawQuestions();
+            }
+        },
+
+        // Closes the sheet and runs what comes after it: the page under it is
+        // inert until it has gone.
+        closeQuestionSheet: function (then) {
+            var stack = this.stack;
+            var sheet = stack ? stack.sheet : null;
+
+            if (!sheet) {
+                if (then) {
+                    then();
+                }
+
+                return;
+            }
+
+            this.leaveQuestionSheet(stack, sheet);
+            hideOffcanvas(sheet, function () {
+                if (then) {
+                    then();
+                }
+            });
+        },
+
+        fitQuestionSheet: function (sheet) {
+            var view = window.visualViewport;
+            var whole = document.documentElement.clientHeight || window.innerHeight;
+            var room = questionSheetRoom(view ? view.height : whole, whole, view ? view.offsetTop : 0);
+            var active = document.activeElement;
+
+            sheet.style.setProperty('--ws-qs-max', (room.max - 9) + 'px');
+            sheet.style.setProperty('--ws-qs-under', room.under + 'px');
+
+            if ((this.stack || {}).sheet === sheet) {
+                this.fadeQuestions();
+
+                // The words being written stay in sight.
+                if (/^(INPUT|TEXTAREA)$/.test(active.tagName) && sheet.contains(active)) {
+                    active.scrollIntoView({ block: 'nearest' });
+                }
+            }
+        },
+
+        // The focus to a part of the card by its data-ws-qs ({ key, caret }),
+        // else to the stack itself.
+        focusQuestions: function (to) {
+            var stack = this.stack;
+            var part = (to && to.key) ? stack.root.querySelector('[data-ws-qs="' + to.key + '"]:not(:disabled)') : null;
+
+            (part || stack.sheet || stack.root).focus({ preventScroll: true });
+
+            if (part && to.caret) {
+                part.setSelectionRange(to.caret[0], to.caret[1]);
+            }
+
+            // A phone on its side is lower than the page.
+            if (part) {
+                part.scrollIntoView({ block: 'nearest' });
+            }
+        },
+
+        // The part of the card that has the focus, as focusQuestions() takes it.
+        questionsFocus: function () {
+            var active = this.questionsHeld() ? document.activeElement : null;
+            var key = active ? (active.getAttribute('data-ws-qs') || '') : '';
+
+            return active ? { key: key, caret: (key === 'words') ? [active.selectionStart, active.selectionEnd] : null } : null;
+        },
+
+        // Said to a screen reader, in the sheet while it is open.
+        sayQuestions: function (text) {
+            var stack = this.stack;
+            var line = (stack && stack.sheet) ? stack.sheet.querySelector('.ws-qs-say') : null;
+
+            if (line) {
+                line.textContent = '';
+                clearTimeout(stack.saying);
+                stack.saying = window.setTimeout(function () { line.textContent = text; }, 150);
+            } else if (window.pgAnnounce) {
+                window.pgAnnounce(text);
+            }
+        },
+
+        // The question in front, with its place among those that wait.
+        sayQuestion: function () {
+            var questions = this.questions;
+            var at = questions.items.map(function (item) { return item.poll_id; }).indexOf(questions.front);
+
+            if (at >= 0) {
+                this.sayQuestions(t('qs_place', at + 1, (questions.total > 99) ? '99+' : questions.total) + '. ' + this.questionWords(questions.items[at]));
+            }
+        },
+
         fitQuestions: function () {
             var self = this;
             var stack = self.stack;
@@ -25537,20 +26098,29 @@
 
             var wide = self.questionsWide();
 
-            // Crossing the phone's width: the stack and its chip take the
-            // other form, and so do the lines of the answers.
-            if (wide !== stack.wide) {
-                stack.wide = wide;
-                (self.messages || []).forEach(function (message) {
-                    if (message.answer_line) {
-                        self.redrawMessage(message.id);
-                    }
-                });
-                self.drawBar();
-                self.drawQuestions();
+            // Crossing the phone's width (the phone turned on its side): a card
+            // that is being used stays open in the other form, with the words
+            // and the caret. A picture being looked at over the sheet is not
+            // taken away: the change waits until it is closed.
+            if ((wide !== stack.wide) && !(stack.sheet && stack.sheet.querySelector('.pgl-open'))) {
+                var focus = self.questionsFocus();
 
-                if (wide) {
-                    self.sync();
+                stack.wide = wide;
+
+                if (wide && stack.sheet) {
+                    self.closeQuestionSheet(function () {
+                        if ((self.stack === stack) && stack.root) {
+                            self.focusQuestions(focus);
+                        }
+                    });
+                    self.foldQuestions(false);
+                } else {
+                    stack.signature = '';
+                    self.drawQuestions();
+
+                    if (!wide && focus && focus.key && (focus.key !== 'unfold')) {
+                        self.openQuestionSheet(focus);
+                    }
                 }
             }
 
@@ -25624,8 +26194,8 @@
             // with this look; a discussion's question is said by nobody else.
             var said = !!last && ((messages || []).length <= 3) && (messages || []).some(function (message) { return message.id === last.message_id; });
 
-            if (last && !said && window.pgAnnounce) {
-                window.pgAnnounce(t('qs_new', last.message.sender ? last.message.sender.name : '', self.questionWords(last)));
+            if (last && !said) {
+                self.sayQuestions(t('qs_new', last.message.sender ? last.message.sender.name : '', self.questionWords(last)));
             }
 
             // Nothing stood there and the reader is further up: the first
@@ -25679,8 +26249,8 @@
             this.questionNotes = this.questionNotes || {};
             this.questionNotes[this.channel.id] = note;
 
-            if (note && window.pgAnnounce) {
-                window.pgAnnounce(note.text);
+            if (note) {
+                this.sayQuestions(note.text);
             }
         },
 
@@ -25745,7 +26315,14 @@
             var shown = self.questionsShown();
             var items = shown ? self.questions.items : [];
             var note = shown ? ((self.questionNotes || {})[self.channel.id] || null) : null;
-            var held = stack.host.contains(document.activeElement);
+            var held = self.questionsHeld();
+
+            // With the last question the sheet goes too; what is still said
+            // about it stands over the message box.
+            if (!items.length && stack.sheet) {
+                self.closeQuestionSheet();
+                return;
+            }
 
             if (!items.length && !note) {
                 if (stack.root) {
@@ -25780,11 +26357,22 @@
 
             if (!stack.root) {
                 stack.root = el('div', 'ws-qs pg-tone-amber');
-                stack.root.setAttribute('role', 'group');
-                stack.root.setAttribute('aria-label', t('qs_title'));
-                stack.root.tabIndex = -1;
-                stack.root.addEventListener('keydown', function (event) { self.questionKeys(event); });
-                stack.host.appendChild(stack.root);
+
+                // The sheet has the name, the focus and the keys itself.
+                if (!stack.sheet) {
+                    stack.root.setAttribute('role', 'group');
+                    stack.root.setAttribute('aria-label', t('qs_title'));
+                    stack.root.tabIndex = -1;
+                    stack.root.addEventListener('keydown', function (event) { self.questionKeys(event); });
+                }
+
+                (stack.sheet || stack.host).appendChild(stack.root);
+            }
+
+            // The line under the open sheet keeps the count.
+            if (stack.line && (stack.lineTotal !== total)) {
+                stack.lineTotal = total;
+                stack.line.replaceChildren(self.questionFoldNode(total));
             }
 
             var layers = folded ? 1 : Math.min(Math.max(total, 1), 4);
@@ -25818,7 +26406,16 @@
                 stack.drawn = item ? item.poll_id : 0;
 
                 Array.prototype.forEach.call(stack.root.querySelectorAll('.ws-qs-card, .ws-qs-fold'), function (node) { node.remove(); });
-                stack.root.appendChild(folded ? self.questionFoldNode(total) : self.questionCardNode(item, note));
+
+                // What is said about a question that left, words taken along,
+                // stands over the line as well: nobody opens it to look.
+                if (!folded || note) {
+                    stack.root.appendChild(self.questionCardNode(folded ? null : item, note));
+                }
+
+                if (folded) {
+                    stack.root.appendChild(self.questionFoldNode(total));
+                }
 
                 if (rows && stack.root.querySelector('.ws-qs-rows')) {
                     stack.root.querySelector('.ws-qs-rows').scrollTop = top;
@@ -25827,7 +26424,7 @@
                 if (held) {
                     var to = (same || /^(prev|next)$/.test(key || '')) ? stack.root.querySelector('[data-ws-qs="' + key + '"]:not(:disabled)') : null;
 
-                    (to || stack.root).focus({ preventScroll: true });
+                    (to || stack.sheet || stack.root).focus({ preventScroll: true });
 
                     if (to && caret) {
                         to.setSelectionRange(caret[0], caret[1]);
@@ -25871,7 +26468,7 @@
 
             // A button that is switched off would drop the focus.
             if (lost) {
-                root.focus({ preventScroll: true });
+                (this.stack.sheet || root).focus({ preventScroll: true });
             }
 
             prev.disabled = at === 0;
@@ -25890,6 +26487,11 @@
             node.appendChild(icon('bi-chevron-up'));
             node.title = t('qs_unfold');
             node.setAttribute('aria-expanded', 'false');
+
+            if (!self.stack.wide) {
+                node.setAttribute('aria-haspopup', 'dialog');
+            }
+
             node.setAttribute('data-ws-qs', 'unfold');
             node.addEventListener('click', function () { self.foldQuestions(false); });
 
@@ -25917,8 +26519,10 @@
                 take.setAttribute('data-ws-qs', 'take');
                 take.addEventListener('click', function () {
                     self.noteQuestions(null);
-                    self.insertText(note.words);
-                    self.drawQuestions();
+                    self.closeQuestionSheet(function () {
+                        self.insertText(note.words);
+                        self.drawQuestions();
+                    });
                 });
                 node.appendChild(take);
             }
@@ -25966,7 +26570,12 @@
             var pager = el('div', 'ws-qs-pager');
             var fold = button('pg-icon-button pg-icon-button-sm', '', 'bi-chevron-down', t('qs_fold'));
 
-            head.querySelector('.ws-card-title').appendChild(el('span', 'pg-pill pg-tone-amber', t('open_yours')));
+            // In the sheet the tile and the pill say what it is; the kind's
+            // words are left to a screen reader.
+            head.querySelector('.ws-card-title').replaceChildren(
+                el('span', self.stack.sheet ? 'visually-hidden' : '', t('aq_title')),
+                el('span', 'pg-pill pg-tone-amber', t('open_yours'))
+            );
 
             [['prev', 'bi-chevron-left', -1], ['next', 'bi-chevron-right', 1]].forEach(function (one, index) {
                 var step = button('pg-icon-button pg-icon-button-sm', '', one[1], t('qs_' + one[0]));
@@ -26145,12 +26754,8 @@
                 var send = button('pg-button pg-button-fill pg-button-sm', t('send'));
 
                 if (other) {
-                    field = el('input', 'pg-input pg-input-sm');
-                    field.maxLength = 255;
-                    field.value = draft.words;
-                    field.placeholder = t('poll_other_placeholder');
+                    field = wordsField(draft.words, t('poll_other_placeholder'), function () { send.click(); });
                     field.disabled = busy;
-                    field.setAttribute('aria-label', t('poll_other_placeholder'));
                     field.setAttribute('data-ws-qs', 'words');
                     field.addEventListener('input', function () {
                         draft.words = field.value;
@@ -26162,6 +26767,8 @@
                         }
 
                         keep();
+                        // A field that grew takes its lines from the rows.
+                        self.fadeQuestions();
                     });
                     field.addEventListener('compositionstart', function () { self.stack.composing = true; });
                     field.addEventListener('compositionend', function () {
@@ -26170,12 +26777,6 @@
                         if (self.stack.waits) {
                             self.stack.waits = false;
                             window.setTimeout(function () { self.drawQuestions(); }, 0);
-                        }
-                    });
-                    field.addEventListener('keydown', function (event) {
-                        if ((event.key === 'Enter') && !event.isComposing && !event.repeat) {
-                            event.preventDefault();
-                            send.click();
                         }
                     });
                     line.appendChild(field);
@@ -26216,11 +26817,13 @@
             foot.appendChild(el('span', 'ws-card-count', layout.direct ? t('aq_click_answers') : (names ? t('aq_only', names) : '')));
             go.setAttribute('data-ws-qs', 'open');
             go.addEventListener('click', function () {
-                if (item.thread) {
-                    self.openThread(item.thread.id, item.message_id);
-                } else {
-                    self.jumpTo(item.message_id, true);
-                }
+                self.closeQuestionSheet(function () {
+                    if (item.thread) {
+                        self.openThread(item.thread.id, item.message_id);
+                    } else {
+                        self.jumpTo(item.message_id, true);
+                    }
+                });
             });
             foot.appendChild(go);
             card.appendChild(foot);
@@ -26248,10 +26851,7 @@
 
             self.questions.front = items[at].poll_id;
             self.drawQuestions('moved');
-
-            if (window.pgAnnounce) {
-                window.pgAnnounce(t('qs_place', at + 1, (self.questions.total > 99) ? '99+' : self.questions.total) + '. ' + self.questionWords(items[at]));
-            }
+            self.sayQuestion();
         },
 
         questionKeys: function (event) {
@@ -26282,11 +26882,16 @@
             }
 
             if (act === 'fold') {
+                var sheet = self.stack.sheet;
+
                 if (!self.questionsFolded()) {
                     self.foldQuestions(true);
                 }
 
-                self.leaveQuestions();
+                // A sheet gives the focus back to its line.
+                if (!sheet) {
+                    self.leaveQuestions();
+                }
             } else if (typeof act === 'number') {
                 rows[act - 1].click();
             } else if (!self.questionsFolded()) {
@@ -26294,11 +26899,15 @@
             }
         },
 
-        // The focus goes from the stack to the message box; not under a
-        // finger, where it would bring the keyboard up.
+        // The focus goes from the stack to the message box; under a finger,
+        // where the field would bring the keyboard up, to the button beside it.
         leaveQuestions: function () {
+            var plus = this.composerWrap ? this.composerWrap.querySelector('.ws-composer-plus') : null;
+
             if (this.input && this.input.isConnected && !touchScreen()) {
                 this.input.focus({ preventScroll: true });
+            } else if (plus) {
+                plus.focus({ preventScroll: true });
             }
         },
 
@@ -26328,6 +26937,11 @@
                     }
                 });
                 self.questionLeaves(item.poll_id, 'answered');
+
+                // Somebody answering one after the other hears the next.
+                if (self.stack && self.questionsShown() && self.questionsHeld()) {
+                    self.sayQuestion();
+                }
 
                 if (item.channel_id !== channelId) {
                     self.sync();
@@ -26372,7 +26986,7 @@
             go.appendChild(mark);
             go.appendChild(el('span', 'ws-answered-who', t('qs_answered', line.by.name)));
             go.appendChild(el('span', 'ws-answered-question', line.question.replace(/\s+/g, ' ')));
-            go.appendChild(el('span', 'ws-answered-answer', words.join(', ')));
+            go.appendChild(el('span', 'ws-answered-answer', words.join(', ').replace(/\s+/g, ' ')));
             go.title = t('qs_go') + ' · ' + message.time;
             go.addEventListener('click', function () { self.jumpTo(line.message_id, true); });
             row.appendChild(go);
@@ -26448,7 +27062,8 @@
                 return parseInt(input.value, 10);
             });
 
-            api('ws_poll_vote', { poll_id: message.poll.id, option_ids: ids, other_text: words || '' }).then(function (data) {
+            // other_shown: the field stood over the sentence that says so.
+            api('ws_poll_vote', { poll_id: message.poll.id, option_ids: ids, other_text: words || '', other_shown: message.poll.anonymous ? 1 : 0 }).then(function (data) {
                 self.replaceMessage(data.message);
             }).catch(function (error) {
                 fail(error);
@@ -27400,7 +28015,9 @@
                 items.push({ icon: 'bi-box-arrow-right', label: t('leave_channel'), danger: true, action: function () {
                     ask(channel.kind === 'private' ? t('leave_private_confirm') : t('leave_confirm'), t('leave_channel'), true).then(function (yes) {
                         if (yes) {
-                            api('ws_channel_leave', { channel_id: channel.id }).then(function () {
+                            api('ws_channel_leave', { channel_id: channel.id }).then(function (result) {
+                                staysOn(result.stays_on);
+
                                 if (self.channel && self.channel.id === channel.id) {
                                     self.channel = null;
                                     self.drawEmptyCenter();
@@ -29687,8 +30304,10 @@
                 // without the channel and an empty centre.
                 if (result.command && result.command.type === 'left') {
                     self.clearInput();
+                    self.channel = null;
                     self.reloadChannels(0);
                     self.drawEmptyCenter();
+                    staysOn(result.command.stays_on);
                     return;
                 }
 
@@ -29726,6 +30345,12 @@
 
                 if (result.command && result.command.type === 'done' && result.command.saved) {
                     toast(t(result.command.created ? 'qc_created' : 'qe_saved'), 'success');
+
+                    // What the writer kept or changed beside it: no drawer
+                    // opens to say it, so it stays long enough to be read.
+                    (result.command.warnings || []).forEach(function (line) {
+                        toast(line, 'warning', { delay: 20000 });
+                    });
 
                     // The card is gone and no drawer opens: the line and its
                     // way to the picture stay a little longer.
@@ -31740,15 +32365,25 @@
                 var noteAssistants = function () {
                     if (BOOT.claude && (!needle || foldText('claude').indexOf(needle) === 0)) {
                         items.push(BOOT.claude.token
-                            ? { label: 'Claude', meta: t('claude_meta'), icon: 'bi-stars', token: BOOT.claude.token, shown: '@Claude' }
-                            : { label: 'Claude', meta: t('claude_not_ready'), icon: 'bi-stars', insert: '@Claude ' });
+                            ? { house: 'claude', label: 'Claude', meta: t('claude_meta'), icon: 'bi-stars', token: BOOT.claude.token, shown: '@Claude' }
+                            : { house: 'claude', label: 'Claude', meta: t('claude_not_ready'), icon: 'bi-stars', insert: '@Claude ' });
                     }
 
                     if (BOOT.ai && (!needle || foldText('ai').indexOf(needle) === 0 || foldText('pinegrap').indexOf(needle) === 0)) {
                         items.push(BOOT.ai.token
-                            ? { label: BOOT.ai.name, meta: BOOT.ai.handle, icon: 'bi-cpu', token: BOOT.ai.token, shown: BOOT.ai.handle }
-                            : { label: BOOT.ai.name, meta: t('ai_not_ready'), icon: 'bi-cpu', insert: BOOT.ai.handle + ' ' });
+                            ? { house: 'ai', label: BOOT.ai.name, meta: BOOT.ai.handle, icon: 'bi-cpu', token: BOOT.ai.token, shown: BOOT.ai.handle }
+                            : { house: 'ai', label: BOOT.ai.name, meta: t('ai_not_ready'), icon: 'bi-cpu', insert: BOOT.ai.handle + ' ' });
                     }
+                };
+
+                // The model assistants a person can talk with, asked in a
+                // note by the tag of their application.
+                var noteModels = function () {
+                    (BOOT.models || []).forEach(function (model) {
+                        if (!needle || foldText(model.handle.slice(1)).indexOf(needle) === 0 || foldText(model.name).indexOf(needle) !== -1) {
+                            items.push({ label: model.name, meta: model.handle, avatar: model.avatar, icon: 'bi-cpu', token: model.token, shown: model.handle });
+                        }
+                    });
                 };
 
                 // Other services' MCP servers, by their alias: written as
@@ -31763,10 +32398,11 @@
                     });
                 };
 
-                // In a note @ asks Claude; people are tagged with #.
+                // In a note @ asks an assistant; people are tagged with #.
                 if (self.notesMode) {
                     noteAssistants();
-                    self.drawPicker(items);
+                    noteModels();
+                    self.drawPicker(self.withSetup(items, query));
                     return;
                 }
 
@@ -31783,18 +32419,18 @@
                 // set it up or open the channel to it.
                 if (BOOT.claude && self.channel && (!needle || foldText('claude').indexOf(needle) === 0)) {
                     if (BOOT.claude.token && self.channel.claude && self.channel.claude.available) {
-                        items.push({ label: 'Claude', meta: t('claude_meta'), icon: 'bi-stars', token: BOOT.claude.token, shown: '@Claude' });
+                        items.push({ house: 'claude', label: 'Claude', meta: t('claude_meta'), icon: 'bi-stars', token: BOOT.claude.token, shown: '@Claude' });
                     } else {
-                        items.push({ label: 'Claude', meta: BOOT.claude.ready ? t('claude_closed_here') : t('claude_not_ready'), icon: 'bi-stars', insert: '@Claude ' });
+                        items.push({ house: 'claude', label: 'Claude', meta: BOOT.claude.ready ? t('claude_closed_here') : t('claude_not_ready'), icon: 'bi-stars', insert: '@Claude ' });
                     }
                 }
 
                 // Pinegrap AI the same way, with @ai.
                 if (BOOT.ai && self.channel && (!needle || foldText('ai').indexOf(needle) === 0 || foldText('pinegrap').indexOf(needle) === 0)) {
                     if (BOOT.ai.token && self.channel.ai && self.channel.ai.available) {
-                        items.push({ label: BOOT.ai.name, meta: BOOT.ai.handle, icon: 'bi-cpu', token: BOOT.ai.token, shown: BOOT.ai.handle });
+                        items.push({ house: 'ai', label: BOOT.ai.name, meta: BOOT.ai.handle, icon: 'bi-cpu', token: BOOT.ai.token, shown: BOOT.ai.handle });
                     } else {
-                        items.push({ label: BOOT.ai.name, meta: BOOT.ai.ready ? t('ai_closed_here') : t('ai_not_ready'), icon: 'bi-cpu', insert: BOOT.ai.handle + ' ' });
+                        items.push({ house: 'ai', label: BOOT.ai.name, meta: BOOT.ai.ready ? t('ai_closed_here') : t('ai_not_ready'), icon: 'bi-cpu', insert: BOOT.ai.handle + ' ' });
                     }
                 }
 
@@ -31821,7 +32457,7 @@
                 }
 
                 BOOT.people.forEach(function (member) {
-                    if (!needle || foldText(member.name).indexOf(needle) !== -1 || foldText(member.username).indexOf(needle) !== -1) {
+                    if (!needle || nameHolds(member.name, query) || nameHolds(member.username, query)) {
                         items.push({ label: member.name, meta: member.title, avatar: member.avatar, face: member, person: member, token: '<@user:' + member.id + '>', shown: shownLabel('@', member.name) });
                     }
                 });
@@ -31832,7 +32468,7 @@
                     }
                 });
 
-                self.drawPicker(items.slice(0, 10));
+                self.drawPicker(self.withSetup(items, query, 10));
                 return;
             }
 
@@ -31861,10 +32497,10 @@
             var people = [];
 
             if (self.notesMode && (type === 'all')) {
-                var wanted = foldText(search.trim());
+                var wanted = search.trim();
 
                 BOOT.people.forEach(function (member) {
-                    if ((people.length < 5) && (!wanted || foldText(member.name).indexOf(wanted) !== -1 || foldText(member.username).indexOf(wanted) !== -1)) {
+                    if ((people.length < 5) && (!wanted || nameHolds(member.name, wanted) || nameHolds(member.username, wanted))) {
                         people.push({ label: member.name, meta: t('notes_person'), avatar: member.avatar, face: member, token: '<@user:' + member.id + '>', shown: shownLabel('@', member.name) });
                     }
                 });
@@ -31936,6 +32572,70 @@
                     self.drawPicker(people.concat(rows), t('hash_nothing', search.trim()));
                 }).catch(function () {});
             }, 220);
+        },
+
+        // The rows of an @ list with the assistants that are not set up in
+        // it, at the end and never cut (pg_assistant_setup.js), where the box
+        // can ask an assistant. The first list of a place is drawn without
+        // them and again once the server has said which they are; until then
+        // a Claude or a Pinegrap AI that is not ready is held back, and a
+        // list with nothing else says it is searching.
+        withSetup: function (items, query, most) {
+            var self = this;
+            var setup = window.pgAssistantSetup;
+            var place = self.channel ? self.channel.id : 0;
+
+            if (!setup || !(self.channel || self.notesMode || self.asksAssistants)) {
+                return most ? items.slice(0, most) : items;
+            }
+
+            var data = setup.cached(place);
+
+            if (!data) {
+                setup.load(place).then(function () {
+                    var at = self.pickerIndex;
+
+                    if (self.picker && (self.pickerMode === 'people') && setup.cached(place)) {
+                        self.openPicker('people', self.pickerQuery, self.pickerStart);
+
+                        // The row reached with the arrows meanwhile.
+                        while ((at > 0) && (at < self.pickerItems.length) && (self.pickerIndex < at)) {
+                            self.pickerKey({ key: 'ArrowDown', preventDefault: function () {} });
+                        }
+                    }
+                });
+                items = items.filter(function (item) {
+                    return !item.house || BOOT[item.house].ready;
+                }).slice(0, most || items.length);
+
+                return items.length ? items : null;
+            }
+
+            var found = setup.match(data, query, items.map(function (item) { return item.house || item.token || ''; }));
+            var rows = found.map(function (row) {
+                return { label: row.label, icon: row.item.icon, setup: row, usage: { words: data.words.mark, title: setup.title(row, data.words) } };
+            });
+
+            items = items.filter(function (item) {
+                return !found.some(function (row) {
+                    return (row.item.key === item.house) || (row.item.token && (row.item.token === item.token));
+                });
+            });
+
+            return (most ? items.slice(0, Math.max(0, most - rows.length)) : items).concat(rows);
+        },
+
+        // The card of an assistant that is not set up, above the box it was
+        // named in; the focus comes back to the box when it closes.
+        showSetup: function (row) {
+            var self = this;
+            var before = self.input;
+
+            while (before.parentNode && (before.parentNode !== self.composerWrap)) {
+                before = before.parentNode;
+            }
+
+            window.pgAssistantSetup.show(before, self.channel ? self.channel.id : 0, row, function () { self.input.focus(); });
         },
 
         drawPicker: function (items, emptyText) {
@@ -32519,8 +33219,9 @@
                 return;
             }
 
-            // A titled block: what was typed goes, the block comes in its place.
-            if (item.block) {
+            // What was typed goes: a titled block comes in its place, the card
+            // of an assistant that is not set up comes above the box.
+            if (item.block || item.setup) {
                 var self = this;
 
                 if (this.rich) {
@@ -32534,6 +33235,12 @@
                 }
 
                 this.closePicker();
+
+                if (item.setup) {
+                    this.autosize();
+                    this.showSetup(item.setup);
+                    return;
+                }
 
                 api('ws_block_pull', { id: item.block }).then(function (data) { self.insertPulled(data); }).catch(fail);
                 return;
@@ -33536,13 +34243,16 @@
                     row.appendChild(head);
                     row.appendChild(el('small', '', self.plain(message.html)));
                     row.addEventListener('click', function () {
-                        hideOffcanvas(node);
-
+                        // The drawer keeps the page inert till it has closed.
                         if (message.assistant) {
-                            self.showAssistant(message.assistant);
-                        } else {
-                            self.open(message.channel_id, message.id);
+                            hideOffcanvas(node, function () {
+                                self.openAssistant(message.assistant);
+                            });
+                            return;
                         }
+
+                        hideOffcanvas(node);
+                        self.open(message.channel_id, message.id);
                     });
                     body.appendChild(row);
                 }
@@ -33747,12 +34457,6 @@
                 var arrived = 0;
 
                 if (self.tab === 'messages' && data.messages.length) {
-                    var empty = self.pane.querySelector('.ws-empty');
-
-                    if (empty) {
-                        empty.remove();
-                    }
-
                     var heads = {};
                     var heard = [];
 
@@ -33807,6 +34511,8 @@
                     Object.keys(heads).forEach(function (id) {
                         self.redrawMessage(parseInt(id, 10));
                     });
+
+                    self.drawEmptyLine();
 
                     // A line that arrives joins its run on the screen.
                     if (grew) {
@@ -34597,10 +35303,6 @@
 
             self.drawMessages();
 
-            if (!self.messages.filter(function (message) { return message.kind !== 'system'; }).length) {
-                pane.appendChild(el('div', 'ws-empty small', t('th_empty')));
-            }
-
             if (channel.can_post) {
                 center.appendChild(self.composer());
                 self.composerWrap.appendChild(self.jumpButton());
@@ -35092,9 +35794,11 @@
     // A typed figure as a plain number ("1250.5"), '' for an empty box, null
     // when it cannot be read. The decimal mark is a comma or a point, the
     // other one groups thousands; a lone mark with three digits after it
-    // groups them in an amount or a whole number, as /price and /stock read
-    // it, and is the decimal mark of a measure (0,125). Pure.
-    function typedNumber(text, kind) {
+    // groups them in a whole number, as /stock reads it, and is the decimal
+    // mark of a measure (0,125). In an amount the site's decimal mark tells
+    // "1.250" from a thousand and more, as /price reads it, and a decimal
+    // after the second must be 0 (pg_amount_typed_figure()). Pure.
+    function typedNumber(text, kind, decimal) {
         text = String(text === null || text === undefined ? '' : text).trim();
 
         if (text === '') {
@@ -35103,6 +35807,17 @@
 
         if (!/^\d[\d.,]*$/.test(text)) {
             return null;
+        }
+
+        var fine = (kind === 'money') ? /^(.*)([.,])(\d{2})(\d+)$/.exec(text) : null;
+
+        if (fine && fine[1].indexOf(fine[2]) === -1
+            && (fine[4].length > 1 || fine[2] === decimal || !/^[1-9]\d{0,2}$/.test(fine[1]))) {
+            if (/[1-9]/.test(fine[4])) {
+                return null;
+            }
+
+            text = fine[1] + fine[2] + fine[3];
         }
 
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
@@ -35149,7 +35864,11 @@
 
         inputs[name].focus();
 
-        return t('qe_unread', metas[name].label);
+        if (metas[name].kind === 'money' && !metas[name].thousandths && /[.,]\d{3,}$/.test(inputs[name].value.trim())) {
+            return t('qe_decimals', metas[name].label, inputs[name].value.trim());
+        }
+
+        return t('qe_unread', metas[name].label) + (metas[name].thousandths ? ' ' + metas[name].thousandths.note : '');
     }
 
     // A value of a field, by the kind of value the field holds.
@@ -35231,7 +35950,7 @@
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                var units = typedNumber(input.value, 'money');
+                var units = typedNumber(input.value, 'money', meta.decimal);
                 return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
@@ -35255,7 +35974,7 @@
         // no number, a date typed half? Its value would read as empty.
         input.unread = function () {
             if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
-                return typedNumber(input.value, meta.kind) === null;
+                return typedNumber(input.value, meta.kind, meta.decimal) === null;
             }
 
             return !!(input.validity && input.validity.badInput);
@@ -36201,6 +36920,34 @@
             load();
         });
 
+        // Whose tasks: anybody's, one of the team's, or those of somebody
+        // who left while an open task still names them. A person is looked
+        // for in every task the reader sees, so a pick opens "Everyone".
+        // ?person= (a count on Edit User) sets it; one not offered is
+        // nobody the reader knows, and is left.
+        var people = BOOT.people.map(function (member) { return [member.id, member.name]; }).concat((CFG.people_left || []).map(function (member) {
+            return [member.id, member.name + ' (' + t('person_left') + ')'];
+        }));
+        var whose = formParts.select([[0, t('everyone')]].concat(people), 0, true);
+
+        state.person = 0;
+
+        function setPerson(id) {
+            state.person = people.some(function (option) { return option[0] === id; }) ? id : 0;
+            whose.value = String(state.person);
+
+            if (state.person && BOOT.me.rights.board) {
+                state.department_id = 0;
+                dept.value = '0';
+                setScope('all');
+            }
+        }
+
+        whose.addEventListener('change', function () {
+            setPerson(parseInt(whose.value, 10) || 0);
+            load();
+        });
+
         // At a glance: the urgent and high ones due within a week, overdue
         // included.
         var soon = formParts.switchRow(t('urgent_soon'), false);
@@ -36286,6 +37033,7 @@
         var filter = barFilter({
             fields: [
                 { label: t('task_status_filter'), control: status, tag: function () { return (state.status !== 'open') ? chosen(status) : ''; }, clear: function () { state.status = 'open'; status.value = 'open'; } },
+                { label: t('person'), control: whose, tag: function () { return state.person ? chosen(whose) : ''; }, clear: function () { setPerson(0); } },
                 { label: t('department'), control: dept, tag: function () { return state.department_id ? t('department') + ': ' + chosen(dept) : ''; }, clear: function () { state.department_id = 0; dept.value = '0'; } },
                 { label: t('priority'), control: priority, tag: function () { return (state.priority && !(state.soon && state.priority === 'hot')) ? t('priority') + ': ' + chosen(priority) : ''; }, clear: function () { state.priority = ''; priority.value = ''; } },
                 madeByField,
@@ -36786,6 +37534,8 @@
 
         var query = params();
 
+        setPerson(parseInt(query.person || 0, 10) || 0);
+
         // Linked from the overview: the pressing ones straight away.
         if (query.urgent) {
             setSoon(true);
@@ -37137,7 +37887,7 @@
                     var box = asCell(el('div', 'ws-board-cell' + (day.weekend ? ' ws-weekend' : '') + (away ? ' ws-cell-away' : '')), 'cell');
 
                     cell.events.forEach(function (event) {
-                        var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? event.time + ' ' : '') + event.title);
+                        var item = button('ws-board-item ' + ((event.kind === 'leave' || event.kind === 'holiday') ? 'ws-item-leave' : 'ws-item-event'), (event.time ? window.PGWsDates.clock(event.time, event.time_zone) + ' ' : '') + event.title);
                         item.title = event.title;
 
                         if (event.meeting_url) {
@@ -37419,6 +38169,12 @@
         }
 
         load();
+
+        // ?clashes=1: a result that counted tasks on days their person is
+        // away leads to the list itself.
+        if (params().clashes === '1') {
+            showConflicts();
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -37700,7 +38456,7 @@
         // An event's hour on a day; none on the later days of one that began
         // before, where event.time is only the day's midnight.
         function eventTime(event) {
-            return event.continues ? '' : (event.time || '');
+            return event.continues ? '' : window.PGWsDates.clock(event.time, event.time_zone);
         }
 
         // The days an event covers, '' for one day.
@@ -38205,11 +38961,11 @@
             }
 
             if (totals.unassigned) {
-                monthBody.appendChild(el('div', 'small fg-emphasis-warning mt-1', t('unassigned_count', totals.unassigned)));
+                monthBody.appendChild(el('div', 'small fg-emphasis-warning mt-1', (totals.unassigned === 1) ? t('unassigned_count_one') : t('unassigned_count', totals.unassigned)));
             }
 
             if (totals.upcoming) {
-                monthBody.appendChild(el('div', 'small fg-secondary mt-1', t('upcoming_count', totals.upcoming)));
+                monthBody.appendChild(el('div', 'small fg-secondary mt-1', (totals.upcoming === 1) ? t('upcoming_count_one') : t('upcoming_count', totals.upcoming)));
             }
 
             month.appendChild(monthBody);
@@ -38466,7 +39222,7 @@
         // people closed, with the reason; only the people it names are listed.
         var kept = (event && event.kept_reason) || '';
         var closed = !!event && !event.can_edit;
-        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined);
+        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined, event && event.left);
         var peopleRow = el('div', 'ws-plan-field');
         people.setAttribute('aria-label', t('scope_people'));
         peopleRow.appendChild(people);
@@ -38812,10 +39568,10 @@
         // The record's fields, edited right here (includes/workspace/quick_edit.php);
         // drawn first, loaded beside the rest, opened out when asked to edit.
         var fieldsBox = el('div');
-        // said: a line of the save just made, shown until the drawer is drawn
-        // again.
+        // said: the lines of the save just made, shown until the drawer is
+        // drawn again. Other callers hand their own answer over.
         var reopen = function (said) {
-            openRecord(type, id, label, Object.assign({}, options, { said: (said && said.pieces) ? said : null }));
+            openRecord(type, id, label, Object.assign({}, options, { said: Array.isArray(said) ? said : null }));
         };
 
         node.classList.add('ws-record-drawer');
@@ -38995,7 +39751,7 @@
             clear(box);
 
             if (said) {
-                data.notices = [said].concat(data.notices || []);
+                data.notices = said.concat(data.notices || []);
             }
 
             box.appendChild(quickEditSection(type, id, data, open, reopen));
@@ -39011,6 +39767,15 @@
                 box.appendChild(section);
             }
         });
+    }
+
+    // What a save has to say beside the change, as lines of the drawer: what
+    // the writer kept or changed with it, then where a product switched off
+    // goes on being sold.
+    function quickEditSaid(saved) {
+        var lines = ((saved && saved.warnings) || []).map(function (text) { return { text: text }; });
+
+        return (saved && saved.off_sale) ? lines.concat([saved.off_sale]) : lines;
     }
 
     // Does what the input holds differ from what the record held?
@@ -39308,7 +40073,7 @@
                 channel_id: channelId, decision: !!(decision && decision.checked)
             }).then(function (saved) {
                 toast(t('qe_saved'), 'success');
-                reopen(saved && saved.off_sale);
+                reopen(quickEditSaid(saved));
             }).catch(function (error) {
                 save.disabled = false;
 
@@ -39927,7 +40692,7 @@
             var node = el('article', 'ws-tl-item ws-tl-' + item.kind + (item.claude ? ' ws-tl-by-claude' : ''));
             node.setAttribute('data-ws-message', item.id);
 
-            node.appendChild(el('div', 'ws-tl-time', item.time));
+            node.appendChild(el('div', 'ws-tl-time', window.PGWsDates.clock(item.time)));
 
             var line = el('div', 'ws-tl-line');
             var dot = el('span', 'ws-tl-dot');
@@ -41339,13 +42104,14 @@
 
         // ── Claude in the note ──
 
-        // The tags that ask an assistant in a note: Claude's and Pinegrap
-        // AI's, whichever are connected.
+        // The tags that ask an assistant in a note: Claude's, Pinegrap AI's
+        // and the model assistants', whichever are connected.
         function assistantTokens() {
-            return [BOOT.claude && BOOT.claude.token, BOOT.ai && BOOT.ai.token].filter(function (token) { return !!token; });
+            return [BOOT.claude && BOOT.claude.token, BOOT.ai && BOOT.ai.token].concat((BOOT.models || []).map(function (model) { return model.token; })).filter(function (token) { return !!token; });
         }
 
-        // Pinegrap AI answers only while a screen carries its work on.
+        // Pinegrap AI and a model assistant answer only while a screen
+        // carries their work on.
         function kickAiFromNote() {
             if (aiKicking || (Date.now() - aiKickAt) < 4000) {
                 return;
@@ -41400,7 +42166,7 @@
 
             claudeWaiting = waiting.length > 0;
 
-            var aiWaiting = waiting.filter(function (request) { return request.agent === 'ai'; });
+            var aiWaiting = waiting.filter(function (request) { return (request.agent === 'ai') || (String(request.agent).indexOf('model:') === 0); });
 
             if (aiWaiting.length) {
                 kickAiFromNote();
@@ -41409,11 +42175,14 @@
             if (line) {
                 line.classList.toggle('d-none', !claudeWaiting);
 
-                // Only Pinegrap AI on it: its own words on the line.
+                // Pinegrap AI or a model assistant alone on it: named on the
+                // line.
                 var words = line.querySelector('.ws-nb-claude-words');
 
                 if (words) {
-                    words.textContent = (aiWaiting.length && aiWaiting.length === waiting.length) ? t('notes_ai_waiting') : t('notes_claude_waiting');
+                    words.textContent = (aiWaiting.length && aiWaiting.length === waiting.length)
+                        ? (aiWaiting[0].name ? t('notes_model_waiting', aiWaiting[0].name) : t('notes_ai_waiting'))
+                        : t('notes_claude_waiting');
                 }
             }
 
@@ -41837,6 +42606,8 @@
             // Each { file, folder }, kept between the steps: a cancelled or
             // refused upload goes back to the same list.
             var picked = [];
+            // The character set picked for them, '' for none; kept as they are.
+            var charset = '';
             // The step on screen: pick, send, read, preview or run.
             var phase = 'pick';
             var uploadXhr = null;
@@ -42256,6 +43027,19 @@
                 });
 
                 body.appendChild(drop);
+
+                if (limits.set_field) {
+                    var setBox = el('div');
+
+                    // Markup of the server's own, the select of every import form.
+                    setBox.innerHTML = limits.set_field;
+
+                    var setSelect = setBox.querySelector('select');
+
+                    setSelect.value = charset;
+                    setSelect.addEventListener('change', function () { charset = setSelect.value; });
+                    body.appendChild(setBox);
+                }
 
                 if (picked.length) {
                     var head = el('div', 'd-flex align-items-baseline gap-3 mt-5 mb-1');
@@ -42879,6 +43663,7 @@
 
                 form.append('step', 'upload');
                 form.append('token', CFG.token);
+                form.append('encoding', charset);
                 result.files.forEach(function (file) { form.append('files[]', file, file.name); });
 
                 var view = drawSending();
@@ -43001,6 +43786,15 @@
                 if (data.more) {
                     body.appendChild(el('div', 'alert theme-warning small py-3', t('notes_import_more', data.more, rows.length)));
                 }
+
+                // The set files that are not UTF-8 were read in.
+                (data.read_as || []).forEach(function (sentence) {
+                    var said = el('p', 'small fg-secondary mb-3');
+
+                    said.appendChild(icon('bi-fonts', 'me-1'));
+                    said.appendChild(document.createTextNode(sentence));
+                    body.appendChild(said);
+                });
 
                 // Notion or OneNote pages that could not be fetched.
                 (data.warnings || []).forEach(function (warning) {
@@ -44634,12 +45428,13 @@
         open.layer.appendChild(open.body);
 
         // Escape is the editor's first: a box selected lets go, a field or
-        // a dialog keeps it; then it closes the layer.
+        // a dialog keeps it, and the Assistant column has its own; then it
+        // closes the layer.
         open.layer.addEventListener('keydown', function (event) {
             var target = event.target;
 
             if ((event.key !== 'Escape') || event.defaultPrevented || askUp || document.querySelector('dialog[open]')
-                || (target && target.closest && target.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"]'))) {
+                || (target && target.closest && target.closest('input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], #assistant_panel'))) {
                 return;
             }
 
@@ -44659,6 +45454,13 @@
         document.body.appendChild(open.layer);
         document.documentElement.classList.add('ws-flow-layer-on');
         flowLayerOpen = open;
+
+        // The Assistant column stands in the layer while it is open, as in
+        // a modal window: the page beneath is inert.
+        if (window.pgAssistantPanel) {
+            window.pgAssistantPanel.place();
+        }
+
         close.focus({ preventScroll: true });
 
         Promise.all([flowScripts(), flowEditorConfig()]).then(function (done) {
@@ -44754,6 +45556,12 @@
             node.inert = false;
         });
         document.documentElement.classList.remove('ws-flow-layer-on');
+
+        // Out of the layer before it is taken away.
+        open.layer.classList.add('hiding');
+        if (window.pgAssistantPanel) {
+            window.pgAssistantPanel.place();
+        }
 
         if (open.layer.parentNode) {
             open.layer.parentNode.removeChild(open.layer);
@@ -44948,7 +45756,19 @@
 
         // The channels, groups, discussions and inbox count came with the
         // page when the menu's list printed them: not read twice.
-        api('ws_bootstrap', inline ? { lean: 1 } : {}).then(function (data) {
+        // On a record's screen a start-up without an answer is told in the
+        // drawer, and asked again from its "Try again" (workspace_record.js).
+        function boot() {
+            return api('ws_bootstrap', inline ? { lean: 1 } : {}).catch(function (error) {
+                if ((CFG.mode !== 'record') || !window.PGWsRecordFailed) {
+                    throw error;
+                }
+
+                return window.PGWsRecordFailed(error.lost ? '' : error.message).then(boot);
+            });
+        }
+
+        boot().then(function (data) {
             BOOT = data;
 
             if (inline) {
@@ -45027,7 +45847,7 @@
             });
 
             // On a record's screen this script is fetched by the click on its
-            // Workspace button (ws_record_loader(), screen.php): from here on
+            // Workspace button (workspace_record.js): from here on
             // the listener above answers, and the click that brought the
             // script in is answered now.
             window.PGWsRecordReady = true;

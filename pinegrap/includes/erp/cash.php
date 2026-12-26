@@ -23,6 +23,9 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_copy.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/receipt_numbers.php');
+
 /**
  * The members of erp_cash_transactions.payment_method, in the order the
  * receipt form offers them.
@@ -37,6 +40,20 @@ if (!defined('PG_ERP_ENTRY')) {
 function erp_cash_payment_methods()
 {
     return array('cash', 'transfer', 'card', 'cheque', 'other');
+}
+
+/**
+ * The payment method money usually takes into a till of this kind, the other
+ * way round of the counter sale's choice (tillKinds in add_order.js). Pure.
+ *
+ * @param mixed $kind erp_cash_accounts.kind
+ * @return string one of erp_cash_payment_methods()
+ */
+function erp_till_usual_method($kind)
+{
+    $methods = array('pos' => 'card', 'credit_card' => 'card', 'bank' => 'transfer');
+
+    return $methods[(string) $kind] ?? 'cash';
 }
 
 /**
@@ -73,9 +90,76 @@ function erp_no_till_hint($usable_count, $kind = 'till')
 }
 
 /**
+ * The tills a receipt or payment may go into when its form fixes the currency
+ * (the invoice it closes, an order's refund): the ones erp_post_receipt_check()
+ * lets through, in the order given. With foreign currencies off home money is
+ * compared with no till, as there. Pure.
+ *
+ * @param array  $tills     erp_cash_accounts rows: currency
+ * @param string $currency  the money's currency
+ * @param string $base      erp_base_currency()
+ * @param bool   $fx_on     erp_fx_enabled()
+ * @param bool   $allowed   erp_fx_currency_allowed($currency): with the switch
+ *                          on, money in another currency goes into no till
+ * @return array
+ */
+function erp_receipt_tills_offered($tills, $currency, $base, $fx_on, $allowed = true)
+{
+    $currency = strtoupper(trim((string) $currency));
+    $currency = ($currency !== '') ? $currency : (string) $base;
+
+    if (!$fx_on && ($currency === $base)) {
+        return $tills;
+    }
+
+    if ($fx_on && !$allowed) {
+        return array();
+    }
+
+    return array_values(array_filter($tills, function ($till) use ($currency, $base, $fx_on) {
+        return erp_receipt_till_currency_refusal($till['currency'] ?? '', $currency, $base, $fx_on) === '';
+    }));
+}
+
+/**
+ * What stands in place of the till list when no till takes the money's
+ * currency: one sentence and the way on. A till in it can be opened only
+ * while the ERP uses that currency, so otherwise the way is the settings.
+ *
+ * @param string $currency      the money's currency
+ * @param bool   $fx_on         erp_fx_enabled()
+ * @param bool   $allowed       erp_fx_currency_allowed($currency)
+ * @param string $settings_url  '' for a person the settings are closed to
+ * @return string  HTML
+ */
+function erp_receipt_no_till_hint($currency, $fx_on, $allowed, $settings_url = '')
+{
+    $link = '';
+
+    if ($allowed) {
+        $text = lang(array('string' => 'No till or bank account is kept in {var:1} yet.', 'vars' => (string) $currency));
+        $link = ' <a href="' . h('add_erp_till.php?currency=' . rawurlencode((string) $currency)) . '" class="pg-link-body-emphasis">' . h(lang('Open a Till')) . '</a>';
+    } else {
+        $text = $fx_on
+            ? lang(array('string' => '{var:1} is not among the ERP\'s foreign currencies. Choose it in the ERP settings to record money in it.', 'vars' => (string) $currency))
+            : lang(array('string' => 'No till or bank account is kept in {var:1}. Switch foreign currencies on in the ERP settings to open one.', 'vars' => (string) $currency));
+
+        if ($settings_url !== '') {
+            $link = ' <a href="' . h($settings_url) . '" class="pg-link-body-emphasis">' . h(lang('Settings')) . '</a>';
+        }
+    }
+
+    return '<div class="form-text" id="erp_receipt_no_till"><i class="bi bi-exclamation-circle fg-warning me-1" aria-hidden="true"></i>' . h($text) . $link . '</div>';
+}
+
+/**
  * Append one movement to a till or bank account.
  *
  * Runs inside the caller's transaction, like its counterpart in the ledger.
+ *
+ * The row keeps a copy of its account's name and tax number
+ * (erp_account_copy()). A movement that takes another one back passes that
+ * one's copy as 'account_copy'.
  *
  * @param array $movement
  * @return int|false
@@ -102,17 +186,20 @@ function erp_cash_post($movement)
     $exchange_rate = ($currency === $base) ? 1.0 : (float) ($movement['exchange_rate'] ?? 1);
     $amount_base = isset($movement['amount_base'])
         ? (int) $movement['amount_base']
-        : (($currency === $base) ? $amount : erp_to_base($amount, $exchange_rate));
+        : (($currency === $base) ? $amount : erp_home_value($amount, $exchange_rate));
 
     // The till before its movement, as erp_account_post() locks the account.
     if (!erp_lock_rows('erp_cash_accounts', array($cash_account_id))) {
         return false;
     }
 
+    // Read under the locks, so it is the name the movement is saved with.
+    $copy = isset($movement['account_copy']) ? (array) $movement['account_copy'] : erp_account_copy('erp_cash_transactions', (int) ($movement['account_id'] ?? 0));
+
     $ok = erp_query("INSERT INTO erp_cash_transactions
             (cash_account_id, doc_date, direction, amount, currency, exchange_rate,
              exchange_rate_date, exchange_rate_source, amount_base, account_id, doc_type, doc_id,
-             payment_method, transfer_pair_id, description, created_by, created_at)
+             payment_method, transfer_pair_id, description, created_by, created_at" . ($copy ? ', account_title, account_tax_number' : '') . ")
         VALUES (
             '" . $cash_account_id . "',
             '" . escape($movement['doc_date'] ?? date('Y-m-d')) . "',
@@ -130,7 +217,7 @@ function erp_cash_post($movement)
             '" . (int) ($movement['transfer_pair_id'] ?? 0) . "',
             '" . escape($movement['description'] ?? '') . "',
             '" . (int) ($movement['created_by'] ?? 0) . "',
-            '" . time() . "')");
+            '" . time() . "'" . ($copy ? ", '" . escape($copy['account_title']) . "', '" . escape($copy['account_tax_number']) . "'" : '') . ")");
 
     if ($ok === false) {
         return false;
@@ -552,11 +639,18 @@ function erp_receipt_account_row_refusal($account)
  *                     exchange_rate, exchange_rate_date, exchange_rate_source,
  *                     payment_method, description, created_by, and optionally
  *                     invoice_id to close that invoice with this money (never
- *                     more than it is short of); allow_below_zero lets a
+ *                     more than it is short of); rounded_from is the amount
+ *                     rounded cash stands for (erp_cash_rounding_exact(), found
+ *                     by itself for the invoice named); undoes_receipt marks
+ *                     the row that sends a bounced cheque back, which pays
+ *                     nobody and takes no number; allow_below_zero lets a
  *                     payment take a cash till below zero, and
  *                     allow_inactive_till lets it use a till taken off, and
  *                     allow_future_date lets it carry a date after today, for
- *                     the cheque module's own postings only
+ *                     the cheque module's own postings only; held_deposit
+ *                     marks the money as a deposit to be given back, and
+ *                     closes_deposit as the movement that gives one back or
+ *                     the bounce of its cheque (held_deposit.php)
  * @return array ['success' => bool, 'cash_id' => int, 'account_id' => int,
  *                'settled' => int, 'error' => string]
  */
@@ -583,6 +677,9 @@ function erp_post_receipt_check($data)
     }
     if ($cash_account_id <= 0) {
         return lang('Choose a till or bank account.');
+    }
+    if (($refusal = erp_held_deposit_post_refusal($data)) !== '') {
+        return $refusal;
     }
     // The screen and a bank statement line send the posted id as it came:
     // a missing account got a ledger row nobody owned while the till moved.
@@ -871,18 +968,24 @@ function erp_post_receipt($data)
     $money = erp_receipt_money($data, erp_receipt_money_invoice($data, ($invoice_id > 0) ? erp_receipt_invoice_row($invoice_id) : null));
     $currency = $money['currency'];
     $exchange_rate = $money['exchange_rate'];
+    $doc_kind = $is_collection ? 'collection' : 'payment';
+    $doc_date = (string) ($data['doc_date'] ?? date('Y-m-d'));
+
+    erp_receipt_number_prepare($doc_date);
 
     if (!erp_tx_begin()) {
         return $fail(erp_tx_error());
     }
 
-    // The till, then the invoice, before the account (erp_lock_rows()): a
-    // return or a cancel holds the invoice while it waits for the account.
-    // The account comes before the first plain read, which fixes what the
-    // later ones see: a refund given as store credit at the same moment
-    // counts this order's money under the account's lock.
+    // The till, then the invoice, then the number's series, before the
+    // account (erp_lock_rows()): a return or a cancel holds the invoice while
+    // it waits for the account. The account comes before the first plain
+    // read, which fixes what the later ones see: a refund given as store
+    // credit at the same moment counts this order's money under the
+    // account's lock.
     if (!erp_lock_rows('erp_cash_accounts', array($cash_account_id))
         || !erp_lock_rows('erp_invoices', array($invoice_id))
+        || (($numbered = empty($data['undoes_receipt']) ? erp_receipt_number_take($doc_kind, $doc_date) : array()) === false)
         || !erp_lock_rows('erp_accounts', array($account_id))) {
         $error = erp_db_error();
         erp_tx_rollback();
@@ -904,6 +1007,7 @@ function erp_post_receipt($data)
         'exchange_rate' => $exchange_rate,
         'exchange_rate_date' => $money['exchange_rate_date'],
         'exchange_rate_source' => $money['exchange_rate_source'],
+        'amount_base' => erp_home_receipt_base($invoice_id, $account_id, $currency, $amount, (float) $exchange_rate, $is_collection ? 'credit' : 'debit'),
         'description' => $data['description'] ?? '',
         'created_by' => $data['created_by'] ?? 0,
     );
@@ -914,6 +1018,8 @@ function erp_post_receipt($data)
         'account_id' => $account_id,
         'payment_method' => $payment_method,
         'doc_type' => $is_collection ? 'collection' : 'payment',
+        // A bounced cheque goes back under the name it came in with.
+        'account_copy' => $data['account_copy'] ?? null,
     ));
 
     if ($cash_id === false) {
@@ -930,6 +1036,10 @@ function erp_post_receipt($data)
     $order_sql = (($order_id > 0) && erp_overdue_column_exists('erp_cash_transactions', 'order_id'))
         ? ", order_id = '" . $order_id . "'" : '';
 
+    foreach ($numbered as $column => $value) {
+        $order_sql .= ", " . $column . " = '" . escape($value) . "'";
+    }
+
     if (erp_query("UPDATE erp_cash_transactions SET doc_id = '" . $cash_id . "'" . $order_sql . " WHERE id = '" . $cash_id . "'") === false) {
         $error = erp_db_error();
         erp_tx_rollback();
@@ -942,6 +1052,7 @@ function erp_post_receipt($data)
         'direction' => $is_collection ? 'credit' : 'debit',
         'doc_type' => $is_collection ? 'collection' : 'payment',
         'doc_id' => $cash_id,
+        'held_deposit' => !empty($data['closes_deposit']) ? 2 : (empty($data['held_deposit']) ? 0 : 1),
     ));
 
     if ($ledger_id === false) {
@@ -975,17 +1086,25 @@ function erp_post_receipt($data)
         // Never allocate more than the invoice is short of, nor more than was
         // actually collected. Anything over stays on the open account, where it
         // is visible, rather than vanishing into a document it did not pay for.
-        $allocated = ($amount < $open) ? $amount : $open;
+        // Cash rounded up pays no more than the amount it stands for.
+        $exact = erp_cash_rounding_exact($data, $open, $currency);
+        $allocated = min($amount, $open, ($exact === null) ? $amount : $exact);
 
         if (!erp_settle(array(
             'invoice_id' => $invoice_id,
             'account_txn_id' => $ledger_id,
             'account_id' => $account_id,
             'amount' => $allocated,
-            'amount_base' => ($currency === $base) ? $allocated : erp_to_base($allocated, $exchange_rate),
+            'amount_base' => ($currency === $base) ? $allocated : erp_home_allocation_read($invoice_id, $allocated, (float) $exchange_rate, $ledger_id)['base'],
             'doc_date' => $shared['doc_date'],
             'created_by' => $shared['created_by'],
         ))) {
+            $error = erp_db_error();
+            erp_tx_rollback();
+            return $fail(lang('The receipt was not saved.') . ' ' . $error);
+        }
+
+        if (($exact !== null) && !erp_cash_rounding_post(array('account_id' => $account_id, 'direction' => 'collection') + $shared, $cash_id, $exact, $invoice, $open - $allocated)) {
             $error = erp_db_error();
             erp_tx_rollback();
             return $fail(lang('The receipt was not saved.') . ' ' . $error);
@@ -1003,6 +1122,15 @@ function erp_post_receipt($data)
                 return $fail(lang('The receipt was not saved.') . ' ' . $error);
             }
         }
+    }
+
+    // Cash that closes no invoice was rounded only when its caller says so: a refund.
+    $exact = ($invoice_id > 0) ? null : erp_cash_rounding_exact($data, 0, $currency);
+
+    if (($exact !== null) && !erp_cash_rounding_post(array('account_id' => $account_id, 'direction' => $is_collection ? 'collection' : 'payment') + $shared, $cash_id, $exact)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail(lang('The receipt was not saved.') . ' ' . $error);
     }
 
     // The order's return may have given this money back as store credit
@@ -1027,7 +1155,7 @@ function erp_post_receipt($data)
 
     erp_event_receipt($cash_id, 'erp.receipt.created', $invoice_id);
 
-    return array('success' => true, 'cash_id' => $cash_id, 'account_id' => $ledger_id,
+    return array('success' => true, 'cash_id' => $cash_id, 'account_id' => $ledger_id, 'amount_base' => $shared['amount_base'],
         'settled' => $allocated, 'error' => '');
 }
 
@@ -1118,7 +1246,7 @@ function erp_transfer_sides($from_currency, $to_currency, $amount, $received, $b
         }
 
         $rows[$field] = array('amount' => $minor, 'currency' => $currency, 'exchange_rate' => $rate,
-            'exchange_rate_date' => $rate_date, 'exchange_rate_source' => $source, 'amount_base' => erp_to_base($minor, $rate));
+            'exchange_rate_date' => $rate_date, 'exchange_rate_source' => $source, 'amount_base' => erp_home_value($minor, $rate));
     }
 
     if (empty($rows)) {
@@ -1352,7 +1480,7 @@ function erp_post_transfer($data)
 function erp_receipt($cash_id)
 {
     $row = db_item("SELECT c.*, t.name AS cash_account_name, t.currency AS till_currency,
-            a.title AS account_title,
+            " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ",
             (SELECT l.id FROM erp_account_transactions l WHERE l.doc_type = c.doc_type AND l.doc_id = c.id LIMIT 1) AS ledger_id,
             (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id
         FROM erp_cash_transactions c
@@ -1434,6 +1562,10 @@ function erp_receipt_cancel_check($cash_id, $reason)
     // A receipt inside a closed period stays: cancelling it would change
     // what was filed.
     if (($refusal = erp_lock_refusal((string) $receipt['doc_date'])) !== '') {
+        return $refuse($refusal);
+    }
+
+    if (($refusal = erp_held_deposit_cancel_refusal((int) $receipt['id'])) !== '') {
         return $refuse($refusal);
     }
 
@@ -1519,11 +1651,7 @@ function erp_txn_unsettle_all($ledger_id, $created_by = 0, $left = '')
     foreach ($settlements as $settlement) {
         $invoice_id = (int) $settlement['invoice_id'];
 
-        if (erp_query("DELETE FROM erp_settlements WHERE id = '" . (int) $settlement['id'] . "'") === false) {
-            return false;
-        }
-
-        if (!erp_invoice_refresh_paid($invoice_id)
+        if (!erp_unsettle((int) $settlement['id'], (int) $created_by)
             || !erp_settlement_after_reopen($invoice_id, (string) $settlement['invoice_currency'], (int) $created_by, $left)) {
             return false;
         }
@@ -1571,10 +1699,10 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
     $created_by = (int) $created_by;
 
     // Stored with the row, so a payment has to say payment from the start.
-    $vars = array($cash_id, prepare_form_data_for_output((string) $receipt['doc_date'], 'date'), $reason);
+    $vars = array(erp_receipt_name($receipt), prepare_form_data_for_output((string) $receipt['doc_date'], 'date'), $reason);
     $description = mb_substr(((string) $receipt['direction'] === 'out')
-        ? lang(array('string' => 'Cancellation of payment #{var:1} dated {var:2}: {var:3}', 'vars' => $vars))
-        : lang(array('string' => 'Cancellation of receipt #{var:1} dated {var:2}: {var:3}', 'vars' => $vars)), 0, 255);
+        ? lang(array('string' => 'Cancellation of payment {var:1} dated {var:2}: {var:3}', 'vars' => $vars))
+        : lang(array('string' => 'Cancellation of receipt {var:1} dated {var:2}: {var:3}', 'vars' => $vars)), 0, 255);
 
     // Read before the transaction, so that what it reads under the locks
     // below is what the requests it waited for have committed.
@@ -1609,6 +1737,12 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
             : lang('That receipt has already been cancelled.'));
     }
 
+    // And so is what was given back of a deposit meanwhile.
+    if (($refusal = erp_held_deposit_cancel_refusal($cash_id)) !== '') {
+        erp_tx_rollback();
+        return $fail($refusal);
+    }
+
     if (!erp_lock_rows('erp_invoices', $invoice_ids)) {
         $error = erp_db_error();
         erp_tx_rollback();
@@ -1616,8 +1750,9 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
     }
 
     // The allocations first: the invoices they closed have to ask for their
-    // money again before the movement that paid them is turned around.
-    $reopened = erp_txn_unsettle_all($ledger_id, $created_by, date('Y-m-d'));
+    // money again before the movement that paid them is turned around. The
+    // cash rounding goes with the receipt.
+    $reopened = !erp_cash_rounding_take_back($cash_id, $created_by) ? false : erp_txn_unsettle_all($ledger_id, $created_by, date('Y-m-d'));
 
     if ($reopened === false) {
         $error = erp_db_error();
@@ -1644,6 +1779,7 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
         'amount_base' => (int) $receipt['amount_base'],
         'account_id' => $account_id,
         'payment_method' => (string) $receipt['payment_method'],
+        'account_copy' => erp_account_copy_held('erp_cash_transactions', $cash_id),
     ));
 
     if ($reversal_id === false) {
@@ -1660,6 +1796,7 @@ function erp_receipt_cancel($cash_id, $reason, $created_by = 0)
         'direction' => ((string) $ledger['direction'] === 'debit') ? 'credit' : 'debit',
         'amount_base' => (int) $ledger['amount_base'],
         'reverses' => $ledger_id,
+        'held_deposit' => ((int) ($ledger['held_deposit'] ?? 0) > 0) ? 2 : 0,
     ));
 
     if ($posted === false) {

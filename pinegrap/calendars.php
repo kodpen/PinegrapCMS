@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_day_close_html.php');
 
 $user = validate_user();
 validate_calendars_access($user);
@@ -130,12 +131,14 @@ pg_page_shell(
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
+            ' . pg_calendar_day_close_notes_html($user) . '
             <div class="card my-7">
                 ' . (!$calendars ? $output_no_calendar : get_calendar(($_SESSION['software']['calendars']['calendar_id'] ?? ''), $calendars, ($_SESSION['software']['calendars']['view'] ?? ''), ($_SESSION['software']['calendars']['status'] ?? ''), $user, ($_SESSION['software']['calendars']['date'] ?? ''), PATH . SOFTWARE_DIRECTORY . '/edit_calendar_event.php')) . '
             </div>
         </div>
     </div>
 </main>
+' . ($calendars ? pg_calendar_day_close_dialog_html(($calendar_name !== lang('All Calendars')) ? (int) $_SESSION['software']['calendars']['calendar_id'] : 0) : '') . '
 ' . output_footer();
 
 $liveform->remove_form();

@@ -16,26 +16,47 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
  
-// set memory limit to unlimited
-ini_set('memory_limit', '-1');
 include('init.php');
+
+// set memory limit to unlimited
+pg_ini_set('memory_limit', '-1');
 require_once(dirname(__FILE__) . '/includes/forms/email_campaign_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $user = validate_user();
 validate_email_access($user);
 
 // The page is one value; one sent as an array (?page_id[]=x) counts as not
 // given: it ended in an error page.
-pg_request_single_values(array('page_id'));
+pg_request_single_values(array('page_id', 'got_campaign_id', 'got_count'));
+
+// The lines under "People who got a campaign", asked when one is chosen.
+if (!$_POST && isset($_GET['got_count'])) {
+    $got_count_id = pg_email_campaign_got_id($user, $_GET['got_count']);
+
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: private, no-store');
+
+    if ($got_count_id === 0) {
+        http_response_code(404);
+    }
+
+    echo json_encode(array('html' => ($got_count_id > 0) ? pg_email_campaign_got_lines_html($user, $got_count_id, 'commercial') : ''));
+    exit;
+}
 
 // Refusals of the posted form, keyed by field. With any, the form is drawn
 // again below with what was posted, the refusals listed above it.
 $errors = array();
 $groups = array();
 $entered_email_address = '';
+// The campaign whose people get this one: from the address (Edit Campaign's
+// "Send a correction"), or as posted.
+$got_campaign_id = $_POST ? 0 : pg_email_campaign_got_id($user, $_GET['got_campaign_id'] ?? 0);
 $body_kind = null;
 $start_time = array('value' => '', 'error' => '');
 
@@ -58,6 +79,12 @@ if ($_POST) {
     // From header, so it is trimmed like the subject and the addresses.
     $_POST['from_name'] = trim(pg_email_campaign_posted_text($_POST, 'from_name'));
     $_POST['body'] = pg_email_campaign_posted_text($_POST, 'body');
+
+    foreach (array('from_email_address', 'reply_email_address', 'entered_email_address') as $address_field) {
+        if (is_string($_POST[$address_field] ?? null)) {
+            $_POST[$address_field] = pg_email_address_pasted(trim($_POST[$address_field]));
+        }
+    }
 
     $errors = pg_email_campaign_field_errors(array(
         'subject' => $_POST['subject'] ?? '',
@@ -142,9 +169,16 @@ if ($_POST) {
         $errors['entered_email_address'] = lang('The address you entered under Also send message to the following e-mail address is not valid.');
     }
 
+    $got_posted = pg_email_campaign_posted_text($_POST, 'got_campaign_id');
+    $got_campaign_id = pg_email_campaign_got_id($user, $got_posted);
+
+    if (($got_posted !== '') && ($got_campaign_id === 0)) {
+        $errors['got_campaign_id'] = lang('The campaign chosen under People who got a campaign cannot be used: it is being sent, reached nobody or is no longer there. Choose another.');
+    }
+
     // The recipients are picked once the rest of the form is right.
     if (!$errors) {
-        $picked = pg_email_campaign_pick_recipients($user, $_POST['purpose'], $groups, $entered_email_address);
+        $picked = pg_email_campaign_pick_recipients($user, $_POST['purpose'], $groups, $entered_email_address, $got_campaign_id);
 
         if ($picked === false) {
             output_error(lang('Query failed.'));
@@ -190,6 +224,7 @@ if ($_POST) {
             // Stored paused: it is looked at, tested and given its send time on
             // Edit Campaign, and is sent from there.
             'status'              => 'paused',
+            'got_campaign_id'     => $got_campaign_id,
         ), $picked, $user['id']);
 
         if (!$email_campaign_id) {
@@ -271,8 +306,7 @@ $output_page_field = pg_picker_field('page_view', 'page_id', $output_page_id, ar
 $query =
     "SELECT
        id,
-       name,
-       email_subscription
+       name
     FROM contact_groups
     ORDER BY name";
 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -283,44 +317,47 @@ $site_group_count = 0;
 $reachable_group_count = 0;
 $listed_group_count = 0;
 
-// loop through all contact groups
+// The groups the user has access to, by id.
+$reachable_groups = array();
+
 while ($row = mysqli_fetch_assoc($result)) {
-    $id = $row['id'];
-    $name = $row['name'];
     $site_group_count++;
 
-    // if user has access to contact group, then include this contact group
-    if (validate_contact_group_access($user, $id) == true) {
+    if (validate_contact_group_access($user, $row['id']) == true) {
         $reachable_group_count++;
+        $reachable_groups[$row['id']] = $row['name'];
+    }
+}
 
-        // count the contacts with an address and those opted in: both are
-        // shown, so a change of purpose needs no reload
-        $result_count = db_q(pg_email_campaign_group_count_query($row['email_subscription'] == 1), array((string) $id)) or output_error('Query failed.');
-        $counts = mysqli_fetch_assoc($result_count);
+// The contacts with an address and those opted in: both are shown, so a
+// change of purpose needs no reload.
+$group_counts = pg_email_campaign_group_counts(array_keys($reachable_groups));
 
-        // if contact group has at least one contact with an address
-        if ((int) $counts['total'] > 0) {
-            $listed_group_count++;
+foreach ($reachable_groups as $id => $name) {
+    $counts = $group_counts[$id];
 
-            // The choice posted for the group, ignored when none.
-            $choice = $groups[(int) $id] ?? 'ignored';
+    // if contact group has at least one contact with an address
+    if ($counts['total'] > 0) {
+        $listed_group_count++;
 
-            if (!in_array($choice, array('included', 'excluded'), true)) {
-                $choice = 'ignored';
-            }
+        // The choice posted for the group, ignored when none.
+        $choice = $groups[(int) $id] ?? 'ignored';
 
-            $checked = function ($value) use ($choice) {
-                return ($choice === $value) ? ' checked="checked"' : '';
-            };
-
-            $output_contact_group_rows .=
-                '<tr>
-                    <td id="contact_group_name_' . $id . '">' . pg_email_campaign_group_label($name, $counts['total'], $counts['opted_in']) . '</td>
-                    <td class="text-center" data-label="' . h(lang('Ignore')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="ignored" aria-labelledby="contact_group_name_' . $id . ' contact_group_ignore"' . $checked('ignored') . ' /></div></td>
-                    <td class="text-center" data-label="' . h(lang('Include')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="included" aria-labelledby="contact_group_name_' . $id . ' contact_group_include"' . $checked('included') . ' /></div></td>
-                    <td class="text-center" data-label="' . h(lang('Exclude')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="excluded" aria-labelledby="contact_group_name_' . $id . ' contact_group_exclude"' . $checked('excluded') . ' /></div></td>
-                </tr>';
+        if (!in_array($choice, array('included', 'excluded'), true)) {
+            $choice = 'ignored';
         }
+
+        $checked = function ($value) use ($choice) {
+            return ($choice === $value) ? ' checked="checked"' : '';
+        };
+
+        $output_contact_group_rows .=
+            '<tr>
+                <td><div><span id="contact_group_name_' . $id . '">' . pg_email_campaign_group_label($name, $counts['total'], $counts['opted_in']) . '</span>' . pg_email_campaign_pick_group_note($id) . '</div></td>
+                <td class="text-center" data-label="' . h(lang('Ignore')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="ignored" aria-labelledby="contact_group_name_' . $id . ' contact_group_ignore"' . $checked('ignored') . ' /></div></td>
+                <td class="text-center" data-label="' . h(lang('Include')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="included" aria-labelledby="contact_group_name_' . $id . ' contact_group_include"' . $checked('included') . ' /></div></td>
+                <td class="text-center" data-label="' . h(lang('Exclude')) . '"><div class="form-field d-inline-grid"><input class="radio" type="radio" name="contact_group_' . $id . '" value="excluded" aria-labelledby="contact_group_name_' . $id . ' contact_group_exclude"' . $checked('excluded') . ' /></div></td>
+            </tr>';
     }
 }
 
@@ -387,11 +424,13 @@ pg_page_shell(
                         'preview'      => $output_preview,
                         // Making a design is a designer's job (add_system_style.php).
                         'new_design'   => ((int) $user['role'] <= 1),
+                        'fields_help'  => pg_campaign_fields_help('email'),
                     )) . pg_email_campaign_card(
                         lang('Recipients'),
                         '<div class="col-12 my-3">
                             ' . $output_contact_groups . '
                         </div>
+                        ' . pg_email_campaign_got_field($user, $got_campaign_id, ($posted && ($_POST['purpose'] !== null)) ? $_POST['purpose'] : 'commercial', isset($errors['got_campaign_id'])) . '
                         <div class="col-12 md:col-6 my-3">
                             <label class="form-label pg-field-label" for="entered_email_address">' . lang('Also send message to the following e-mail address') . '</label>
                             <input type="text" class="pg-input" id="entered_email_address" name="entered_email_address" maxlength="100" inputmode="email" data-inputmask-alias="email" value="' . h($entered_email_address) . '" aria-describedby="entered_email_address_help">
@@ -419,6 +458,6 @@ pg_page_shell(
                     '<button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1  btn-solid theme-success "><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang(array('string'=>'Create') ) . '</span></button>'
                 ) . '
             </form>
-            ' . pg_campaign_content_script() . '
+            ' . pg_campaign_content_script() . pg_email_campaign_got_script() . '
 </main>' .
 output_footer();

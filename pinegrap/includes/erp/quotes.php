@@ -28,6 +28,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_search.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
 
 if (!defined('ERP_QUOTE_VALID_DAYS')) {
     define('ERP_QUOTE_VALID_DAYS', 30);
@@ -140,8 +141,10 @@ function erp_quote($quote_id)
 
     $invoice_email = waf_table_has_column('erp_accounts', 'invoice_email') ? 'a.invoice_email' : "''";
 
-    $quote = db_item("SELECT q.*, a.title AS account_title, a.email AS account_email, " . $invoice_email . " AS invoice_email,
-            i.status AS invoice_status, i.full_number AS invoice_number
+    $quote = db_item("SELECT q.*, a.title AS account_title, a.is_person AS account_is_person, a.email AS account_email, " . $invoice_email . " AS invoice_email,
+            i.status AS invoice_status, i.full_number AS invoice_number,
+            i.currency AS invoice_currency, i.grand_total AS invoice_grand_total,
+            i.withholding_total AS invoice_withholding_total
         FROM erp_quotes q
         LEFT JOIN erp_accounts a ON a.id = q.account_id
         LEFT JOIN erp_invoices i ON i.id = q.invoice_id
@@ -204,6 +207,42 @@ function erp_quote_state($quote)
     }
 
     return $status;
+}
+
+/**
+ * The name the signature card opens with: the customer's when the account is
+ * a person. A firm does not sign, one of its people does, and the name is
+ * sealed with the signature, so a firm's is left to be typed. Pure.
+ *
+ * @param array $quote  From erp_quote()
+ * @return string  '' when nobody is known
+ */
+function erp_quote_signer_default($quote)
+{
+    return ((int) ($quote['account_is_person'] ?? 0) === 1) ? trim((string) ($quote['account_title'] ?? '')) : '';
+}
+
+/**
+ * How much more the quote comes to than the invoice made from it: lines taken
+ * off the draft, because only a part of the work is finished, are on no
+ * document and the quote makes no second one. Nothing for a quote without a
+ * live invoice, or for one in another currency. Both are read before the VAT
+ * withheld comes off: the buyer pays that part to the tax office, and it is
+ * billed all the same. Pure.
+ *
+ * @param array $quote  From erp_quote()
+ * @return int  Minor units of the quote's currency, 0 for none
+ */
+function erp_quote_left_unbilled($quote)
+{
+    if ((erp_quote_state($quote) !== 'invoiced') || ((string) ($quote['invoice_currency'] ?? '') !== (string) $quote['currency'])) {
+        return 0;
+    }
+
+    $quoted = (int) $quote['grand_total'] + (int) ($quote['withholding_total'] ?? 0);
+    $billed = (int) ($quote['invoice_grand_total'] ?? 0) + (int) ($quote['invoice_withholding_total'] ?? 0);
+
+    return max(0, $quoted - $billed);
 }
 
 /**
@@ -333,7 +372,11 @@ function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
     }
 
     $header = $built_header['header'];
-    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
+
+    // A caller that does not know the on-behalf mark leaves the stored one.
+    $stored_quote = ((int) $quote_id > 0) ? erp_quote((int) $quote_id) : null;
+    $data['lines'] = erp_on_behalf_fill_lines($data['lines'] ?? array(), is_array($stored_quote) ? erp_quote_lines($stored_quote) : array());
+    $built = erp_manual_lines_build($data['lines'], pg_currency_minor_step($header['currency']));
 
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
@@ -361,7 +404,7 @@ function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
 
     $grand_total_base = ($header['currency'] === $base)
         ? $totals['grand_total']
-        : (($header['exchange_rate'] > 0) ? erp_to_base($totals['grand_total'], $header['exchange_rate']) : 0);
+        : (($header['exchange_rate'] > 0) ? erp_home_value($totals['grand_total'], $header['exchange_rate']) : 0);
 
     $lines = array();
     foreach (array_values($built['lines']) as $index => $line) {
@@ -516,9 +559,12 @@ function erp_quote_status_refusal($quote, $to)
  * @param int    $quote_id
  * @param string $to       open | accepted | rejected | cancelled
  * @param int    $user_id
+ * @param string|null $customer_note  What the customer wrote declining the
+ *                         quote through its link ('' for nothing); null for
+ *                         a move of staff
  * @return array ['success' => bool, 'error' => string]
  */
-function erp_quote_set_status($quote_id, $to, $user_id)
+function erp_quote_set_status($quote_id, $to, $user_id, $customer_note = null)
 {
     $quote = erp_quote($quote_id);
 
@@ -566,10 +612,18 @@ function erp_quote_set_status($quote_id, $to, $user_id)
         return array('success' => false, 'error' => ($refusal !== '') ? $refusal : lang('The quote cannot be moved to that status.'));
     }
 
+    if ($to === 'rejected') {
+        erp_event_quote((int) $quote['id'], 'erp.quote.rejected', array(
+            'answered_by' => ($customer_note !== null) ? 'customer' : 'staff',
+            'note' => (string) $customer_note,
+        ));
+
+        return array('success' => true, 'error' => '');
+    }
+
     $events = array(
         'open' => 'erp.quote.reopened',
         'accepted' => 'erp.quote.accepted',
-        'rejected' => 'erp.quote.rejected',
         'cancelled' => 'erp.quote.cancelled',
     );
     erp_event_quote((int) $quote['id'], $events[$to]);
@@ -624,7 +678,7 @@ function erp_quote_invoice_data($quote, $user_id)
     $data['due_date'] = '';
     $data['series'] = defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF';
     $data['created_by'] = (int) $user_id;
-    $data['lines'] = erp_quote_lines_known(erp_quote_lines($quote))['lines'];
+    $data['lines'] = erp_on_behalf_as_stored(erp_quote_lines_known(erp_quote_lines($quote))['lines']);
     $data['quote_id'] = (int) $quote['id'];
 
     if (strtoupper((string) $quote['currency']) !== $base) {
@@ -634,7 +688,10 @@ function erp_quote_invoice_data($quote, $user_id)
         $data['exchange_rate_source'] = is_array($recorded) ? $recorded['source'] : '';
     }
 
-    $reference = lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']));
+    // Printed on the invoice, so in the language the invoice is written in.
+    $reference = erp_outsider_lang(erp_account_language($quote['account_id']), function () use ($quote) {
+        return lang(array('string' => 'Quote {var:1}', 'vars' => (string) $quote['full_number']));
+    });
     $data['notes'] = trim(trim((string) ($data['notes'] ?? '')) . "\n" . $reference);
 
     return $data;
@@ -844,11 +901,11 @@ function erp_quote_mail_text($quote, $today)
  */
 function erp_quote_mail_defaults($quote)
 {
-    $to = trim((string) ($quote['invoice_email'] ?? ''));
+    $to = erp_mail_paper_recipient($quote['account_email'] ?? '', $quote['invoice_email'] ?? '');
 
     return erp_outsider_lang(erp_account_language($quote['account_id'] ?? 0), function () use ($quote, $to) {
         return array(
-            'to' => ($to !== '') ? $to : trim((string) ($quote['account_email'] ?? '')),
+            'to' => $to,
             'subject' => ORGANIZATION_NAME . ' - ' . lang('Sales quote') . ' ' . (string) $quote['full_number'],
             'message' => erp_quote_mail_text($quote, date('Y-m-d')),
         );
@@ -919,7 +976,7 @@ function erp_quote_mail_send($quote_id, $to, $subject, $message, $user_id, $link
 
     // The page the link opens speaks the mail's language too.
     if ($link_url !== '') {
-        $link_url = pg_tr_script_url($link_url, pg_tr_request_language($language));
+        $link_url = erp_quote_link_for_account($link_url, (int) $quote['account_id']);
     }
 
     $body = erp_outsider_lang($language, function () use ($quote, $message, $sender, $link_url) {

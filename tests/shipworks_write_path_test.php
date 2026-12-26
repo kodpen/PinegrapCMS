@@ -67,3 +67,21 @@ function test_shipworks_announces_only_a_new_parcel()
 		pg_assert_true(strpos($update, $call) === false, 'no ' . $call);
 	}
 }
+
+// The quantities come from the import's module, which nothing else on this
+// path loads: without it every shipment update ended in a server error. They
+// are read before the number is recorded, under the order's ship mark lock.
+function test_shipworks_counts_a_parcel_as_the_file_and_the_api_do()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipworks.php');
+	$last = -1;
+
+	foreach (array("/includes/fn/order_ship_mark.php'", 'pg_order_ship_mark_lock(', 'pg_shipping_sent_items_read(', 'pg_shipment_record(', 'pg_order_ship_mark_unlock(') as $step) {
+		$at = strpos($source, $step);
+		pg_assert_true(($at !== false) && ($at > $last), $step . ' in its order');
+		$last = $at;
+	}
+
+	pg_assert_contains("/includes/fn/shipping_import.php'", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php'));
+	pg_assert_contains('$sent_pack, false)', $source, 'a report without a number never counts the rest');
+}

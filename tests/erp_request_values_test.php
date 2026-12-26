@@ -26,6 +26,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/aging.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/cashflow.php');
@@ -296,22 +297,23 @@ function test_erp_request_values_cashflow_till_ignores_arrays()
 // address: an array is no date and falls back to the default.
 function test_erp_request_values_dates_ignore_arrays()
 {
-	$today = date('Y-m-d');
+	list($today, $as_of, $cashflow, $reconciliation) = pg_test_in_one(PG_TEST_ONE_DAY, function () {
+		return array(date('Y-m-d'), erp_aging_as_of(array('2026-01-01')), erp_cashflow_options(array('from' => array('x'), 'to' => array('x'), 'group' => array('day'))),
+			erp_reconciliation_options(array('as_of' => array('x'), 'from' => array('x'))));
+	});
 
-	pg_assert_same($today, erp_aging_as_of(array('2026-01-01')), 'aging as of');
+	pg_assert_same($today, $as_of, 'aging as of');
 	pg_assert_same('2026-01-01', erp_aging_as_of('2026-01-01'), 'aging as of, one value');
 
-	$options = erp_cashflow_options(array('from' => array('x'), 'to' => array('x'), 'group' => array('day')));
-	pg_assert_same($today, $options['to'], 'cash flow to');
-	pg_assert_same(substr($today, 0, 7) . '-01', $options['from'], 'cash flow from');
-	pg_assert_false($options['group_chosen'], 'cash flow group');
+	pg_assert_same($today, $cashflow['to'], 'cash flow to');
+	pg_assert_same(substr($today, 0, 7) . '-01', $cashflow['from'], 'cash flow from');
+	pg_assert_false($cashflow['group_chosen'], 'cash flow group');
 
 	$options = erp_cashflow_options(array('from' => '2026-01-01', 'to' => '2026-01-31', 'group' => 'week'));
 	pg_assert_same(array('2026-01-01', '2026-01-31', 'week'), array($options['from'], $options['to'], $options['group']), 'cash flow, one value each');
 
-	$options = erp_reconciliation_options(array('as_of' => array('x'), 'from' => array('x')));
-	pg_assert_same($today, $options['as_of'], 'reconciliation as of');
-	pg_assert_same(substr($today, 0, 4) . '-01-01', $options['from'], 'reconciliation from');
+	pg_assert_same($today, $reconciliation['as_of'], 'reconciliation as of');
+	pg_assert_same(substr($today, 0, 4) . '-01-01', $reconciliation['from'], 'reconciliation from');
 }
 
 // One row of a posted list keeps the fields that came as one value; a field

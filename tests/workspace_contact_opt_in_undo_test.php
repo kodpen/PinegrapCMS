@@ -74,6 +74,8 @@ function test_contact_opt_in_answers()
 	pg_assert_same(array('since' => '', 'refused' => false), ws_contact_opt_in_answers(array($row(4, 'granted', 200), $row(3, 'refused', 100)), 5));
 	pg_assert_same('refused', ws_contact_opt_in_answers(array($row(4, 'granted', 200), $row(6, 'refused', 50)), 5)['since'], 'an older time from İYS, written since');
 	pg_assert_same('', ws_contact_opt_in_answers(array($row(6, 'refused', 300, 'group:2')), 5)['since'], 'a list is not the opt-in');
+	pg_assert_same(array('since' => '', 'refused' => false), ws_contact_opt_in_answers(array($row(6, 'refused', 300), $row(4, 'granted', 200)), 5, array(6)), 'the row the change itself wrote is no answer');
+	pg_assert_same('refused', ws_contact_opt_in_answers(array($row(7, 'refused', 400), $row(6, 'refused', 300)), 5, array(6))['since'], 'one written after it is');
 }
 
 function test_contact_opt_in_untouched()
@@ -122,7 +124,7 @@ function test_new_contact_keeps_the_opt_out_of_its_address()
 	pg_assert_true($kept < strpos($write, 'pg_announce_contact_created('), 'before the announcement');
 
 	$api = _contact_opt_in_source('includes/api/resources/customers.php', 'api_customers_create');
-	$kept = strpos($api, 'pg_email_keep_opt_out($id, (string)$params[\'email\'], false, false);');
+	$kept = strpos($api, 'pg_email_keep_opt_out($id, (string)$params[\'email\'], false, false, false);');
 
 	pg_assert_true($kept !== false, 'the API');
 	pg_assert_contains('$asked = (api_customer_opt_in_sent($params) !== null);', $api);

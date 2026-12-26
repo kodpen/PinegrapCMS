@@ -64,9 +64,9 @@ function pg_mail_sender_addresses()
     }
 
     // The campaigns still to be sent; an automatic one may be many rows of
-    // the same subject.
+    // the same subject. The address by its bytes: two may differ by an accent.
     $campaigns = db_items(
-        "SELECT DISTINCT subject, from_email_address AS address
+        "SELECT DISTINCT subject, CAST(from_email_address AS BINARY) AS address
         FROM email_campaigns
         WHERE (status IN ('ready', 'paused')) AND (from_email_address != '')
         ORDER BY subject

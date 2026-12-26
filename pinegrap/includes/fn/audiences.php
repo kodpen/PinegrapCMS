@@ -618,14 +618,17 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             list($channel, $purpose) = explode(':', $value, 2);
             $params[] = $channel;
             $params[] = $purpose;
-            // The latest answered row of the channel and purpose decides;
-            // a pending row is no answer.
+            // The latest answered row of the channel and purpose decides, by
+            // time and then id, as pg_consent_log_current() reads it; a
+            // pending row is no answer.
             $sub = "SELECT consent_log.contact_id FROM consent_log"
                 . " WHERE consent_log.contact_id <> 0 AND consent_log.channel = ? AND consent_log.purpose = ?"
                 . " AND consent_log.status = 'granted'"
-                . " AND consent_log.id = (SELECT MAX(later.id) FROM consent_log AS later"
+                . " AND NOT EXISTS (SELECT 1 FROM consent_log AS later"
                 . " WHERE later.contact_id = consent_log.contact_id AND later.channel = consent_log.channel"
-                . " AND later.purpose = consent_log.purpose AND later.status <> 'pending')";
+                . " AND later.purpose = consent_log.purpose AND later.status <> 'pending'"
+                . " AND (later.created_at > consent_log.created_at"
+                . " OR (later.created_at = consent_log.created_at AND later.id > consent_log.id)))";
 
             return pg_audience_sql_in($sub, $op === 'granted');
 
@@ -718,11 +721,15 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             return '(' . implode(($op === 'yes') ? ' OR ' : ' AND ', $bought) . ')';
 
         case 'left_cart':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
             $params[] = $since;
 
+            // A cart left open on the till carries the cashier's own contact.
             return pg_audience_sql_in("SELECT orders.contact_id FROM orders"
                 . " INNER JOIN order_items ON order_items.order_id = orders.id"
-                . " WHERE orders.status = 'incomplete' AND orders.contact_id <> 0 AND orders.last_modified_timestamp >= ?", true);
+                . " WHERE orders.status = 'incomplete' AND orders.contact_id <> 0 AND orders.last_modified_timestamp >= ?"
+                . " AND " . pg_cart_started_sql()
+                . pg_counter_sale_left_out_sql('orders'), true);
 
         case 'returned':
             $params[] = $since;
@@ -764,13 +771,13 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
 
         case 'submitted_form':
             return pg_audience_sql_did("SELECT forms.contact_id FROM forms"
-                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND forms.page_id = ?", $op === 'yes', array($value), $params);
+                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND forms.page_id = ?" . pg_audience_attendees_sql(array($value)), $op === 'yes', array($value), $params);
 
         case 'form_field':
             $params[] = $c['field'];
             $sub = "SELECT forms.contact_id FROM form_data"
                 . " INNER JOIN forms ON forms.id = form_data.form_id"
-                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND form_data.form_field_id = ? AND ";
+                . " WHERE forms.contact_id <> 0 AND forms.complete = 1 AND form_data.form_field_id = ?" . pg_audience_attendees_sql() . " AND ";
 
             if ($op === 'eq') {
                 $params[] = $value;
@@ -893,6 +900,21 @@ function pg_audience_sql_in($sub, $in)
 }
 
 /**
+ * The condition that leaves the records of cancelled orders and of tickets
+ * given back (includes/fn/order_made_state.php) out of the form rules: who
+ * gave the ticket back is no attendee to write to.
+ *
+ * @param array $page_ids the forms' pages, empty for every form
+ * @return string starting with AND, or ''
+ */
+function pg_audience_attendees_sql(array $page_ids = array())
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_state.php');
+
+    return pg_order_made_attendees_sql($page_ids);
+}
+
+/**
  * The contacts who did something, or did not. A visitor who is not signed in
  * gets a new contact with every form and order, so an imported contact has no
  * row of what the same person did on the site. "Did not" therefore leaves out
@@ -915,8 +937,9 @@ function pg_audience_sql_did($sub, $did, array $values, array &$params)
 
     $params = array_merge($params, $values);
 
+    // Not a NOT EXISTS: that would read $sub again for every contact.
     return '(' . pg_audience_sql_in($sub, false)
-        . " AND COALESCE(contacts.email_address, '') NOT IN (SELECT same.email_address FROM contacts AS same"
+        . " AND COALESCE(" . pg_email_address_exact_sql('contacts.email_address') . ", '') NOT IN (SELECT " . pg_email_address_exact_sql('same.email_address') . " FROM contacts AS same"
         . " WHERE same.email_address <> '' AND same.id IN (" . $sub . ')))';
 }
 
@@ -926,7 +949,7 @@ function pg_audience_sql_did($sub, $did, array $values, array &$params)
  * of the account it was made with when no contact has that address, as Edit
  * Booking's customer card is found. One with a phone number alone is nobody's.
  * "Without" leaves out every contact of the address (pg_audience_sql_did()).
- * While the site takes no bookings both select nobody.
+ * Both select nobody on a site with no booking and no service switched on.
  *
  * @param string $where  a test on bookings, with ? placeholders
  * @param bool   $did
@@ -938,34 +961,36 @@ function pg_audience_sql_booked($where, $did, array $values, array &$params)
 {
     $on = pg_audience_bookings_on_sql();
     $params = array_merge($params, $values);
-    $by_address = "contacts.email_address " . ($did ? 'IN' : 'NOT IN')
-        . " (SELECT bookings.email FROM bookings WHERE bookings.email <> '' AND " . $where . ')';
+    $by_address = ($did ? '' : 'NOT ') . "EXISTS (SELECT 1 FROM bookings WHERE bookings.email <> '' AND "
+        . pg_email_address_outer_sql('bookings.email', 'contacts.email_address', 'contacts.id') . ' AND ' . $where . ')';
     $by_account = pg_audience_sql_did("SELECT user.user_contact FROM bookings"
         . " INNER JOIN user ON user.user_id = bookings.user_id"
-        . " LEFT JOIN contacts AS named ON named.email_address = bookings.email AND named.email_address <> ''"
+        . " LEFT JOIN contacts AS named ON " . pg_email_address_columns_sql('named.email_address', 'bookings.email') . " AND named.email_address <> ''"
         . " WHERE bookings.user_id <> 0 AND user.user_contact IS NOT NULL AND named.id IS NULL AND " . $where, $did, $values, $params);
 
     if ($did) {
         return '(' . $on . ' AND (' . $by_address . ' OR ' . $by_account . '))';
     }
 
-    return '(' . $on . ' AND (contacts.email_address IS NULL OR ' . $by_address . ') AND ' . $by_account . ')';
+    return '(' . $on . ' AND ' . $by_address . ' AND ' . $by_account . ')';
 }
 
 /**
- * The SQL test that the site takes bookings: a bookable service is switched
- * on. A service is never deleted, so switching all of them off is how a site
- * stops taking bookings.
+ * The SQL test that a rule about bookings counts: a bookable service is
+ * switched on or there is a booking, of any status. Services switched off for
+ * a holiday must not empty a group: its flows would read that as people
+ * leaving. Both sub-queries stop at their first row.
  *
  * @return string
  */
 function pg_audience_bookings_on_sql()
 {
-    return 'EXISTS (SELECT 1 FROM booking_services WHERE booking_services.enabled = 1)';
+    return '(EXISTS (SELECT 1 FROM booking_services WHERE booking_services.enabled = 1) OR EXISTS (SELECT 1 FROM bookings))';
 }
 
 /**
- * Whether the site takes bookings (pg_audience_bookings_on_sql()).
+ * Whether a rule about bookings counts on this site
+ * (pg_audience_bookings_on_sql()).
  *
  * @param bool|null $on null reads the site, a given answer is kept
  * @return bool
@@ -980,8 +1005,8 @@ function pg_audience_bookings_on($on = null)
 }
 
 /**
- * Whether a rule set has a condition about bookings on a site that takes
- * none: it matches no contact, and the group's card says so.
+ * Whether a rule set has a condition about bookings on a site with no
+ * booking and no service switched on: it matches no contact, and the group's card says so.
  *
  * @param mixed     $rules
  * @param bool|null $bookings_on null reads the site
@@ -1847,8 +1872,9 @@ function pg_audience_job_run($budget = PG_AUDIENCE_TICK_SECONDS)
  * kind, operators and labels, the families, contact fields, consents and
  * subscription states, the rhythm stages, and the condition cap of a level.
  * 'shop' marks a condition or consent that needs the shop while it is
- * switched off, 'bookings' one about bookings while the site takes none: the
- * editor offers it only to a row that already has it.
+ * switched off, 'bookings' one about bookings on a site with no booking and
+ * no service switched on: the editor offers it only to a row that already has
+ * it.
  *
  * @param bool|null $shop_on     null reads the site's switch
  * @param bool|null $bookings_on null reads the site
@@ -2111,9 +2137,9 @@ function pg_audience_rules_lost($rules, $path = '')
 /**
  * Why a contact group may not be saved with these rules: filled by rules with
  * no condition, a condition that needs the shop added while the shop is off,
- * one about bookings added while the site takes none, a rule that reaches the
- * group itself. The group's screen and the Site API
- * ask here before they write. Pure.
+ * one about bookings added on a site with no booking and no service switched
+ * on, a rule that reaches the group itself. The group's screen and the Site
+ * API ask here before they write. Pure.
  *
  * @param int       $id             the group, 0 for a new one
  * @param array     $posted         pg_audience_editor_posted()
@@ -2138,7 +2164,7 @@ function pg_audience_save_refusals($id, array $posted, $stored, array $rules_by_
     }
 
     if (pg_audience_marked_added($posted['rules'], $stored, 'bookings') && !pg_audience_bookings_on($bookings_on)) {
-        $refusals[] = lang('This site takes no bookings: switch a service on in Site Settings › Bookings to use a rule about bookings.');
+        $refusals[] = lang('This site has no booking and no service switched on: switch a service on in Site Settings › Bookings to use a rule about bookings.');
     }
 
     // A rule on the group itself, directly or through another group filled by

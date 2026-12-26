@@ -23,11 +23,11 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 
 function _shipping_rate_recheck_block()
 {
-	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/shopping_cart.php');
-	$start = strpos($src, '/* begin: update completed ship tos');
-	$end = strpos($src, '/* end: update completed ship tos */');
-	pg_assert_true(($start !== false) && ($end !== false) && ($end > $start), 'the re-check block is found');
-	return substr($src, $start, $end - $start);
+	pg_assert_contains('pg_cart_checkout_shipping_check(', pg_test_read_source(PG_FUNCTIONS_DIR . '/shopping_cart.php'), 'the cart asks the shared check');
+	$src = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/cart_restored_shipping.php');
+	$start = strpos($src, 'function pg_cart_shipping_problem(');
+	pg_assert_true($start !== false, 'the re-check is found');
+	return substr($src, $start, strpos($src, "\nfunction ", $start) - $start);
 }
 
 // The Checkout button re-checks the chosen method as the shipping method
@@ -36,7 +36,7 @@ function test_shipping_cart_recheck_uses_check_shipping_method()
 {
 	$block = _shipping_rate_recheck_block();
 	pg_assert_contains('check_shipping_method(array(', $block, 'the shared method check');
-	pg_assert_contains("'address_1' => \$address_1", $block, 'the address type is checked');
+	pg_assert_contains("'address_1' => \$ship_to['address_1']", $block, 'the address type is checked');
 	pg_assert_true(strpos($block, 'FROM shipping_methods') === false, 'no method query of its own');
 }
 
@@ -45,8 +45,8 @@ function test_shipping_cart_recheck_uses_check_shipping_method()
 function test_shipping_cart_recheck_prices_with_stored_zone()
 {
 	$block = _shipping_rate_recheck_block();
-	pg_assert_contains('UPDATE ship_tos SET zone_id = ? WHERE id = ?', $block, 'the zone the method serves now is stored');
-	pg_assert_contains('update_shipping_cost_for_ship_to($ship_to_id);', $block, 'the shared pricing');
+	pg_assert_contains('UPDATE ship_tos SET zone_id = ', $block, 'the zone the method serves now is stored');
+	pg_assert_contains("update_shipping_cost_for_ship_to(\$ship_to['id']);", $block, 'the shared pricing');
 	pg_assert_true(strpos($block, 'get_valid_zones_for_destination(') === false, 'no destination-only zone lookup');
 	pg_assert_true(strpos($block, '$zone_base_rate') === false, 'no zone rate carried between recipients');
 }
@@ -56,8 +56,8 @@ function test_shipping_cart_recheck_prices_with_stored_zone()
 function test_shipping_cart_recheck_resets_destination_answer()
 {
 	$block = _shipping_rate_recheck_block();
-	$reset = strpos($block, '$order_items_are_valid_for_destination = true;');
-	$loop = strpos($block, 'foreach ($order_items as $order_item)');
+	$reset = strpos($block, "\$problem = '';");
+	$loop = strpos($block, 'foreach ($product_ids as $product_id)');
 	pg_assert_true(($reset !== false) && ($loop !== false) && ($reset < $loop), 'set before each recipient\'s lines are read');
 }
 

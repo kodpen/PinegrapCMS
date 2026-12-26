@@ -252,7 +252,7 @@ function test_podcast_sponsors_request_pages()
 		$c = _test_ppds_controls($w[$f[0]]['tree']);
 		foreach (array_slice($f, 2) as $key) {
 			foreach (_test_ppds_tokens($w[$key]['tree']) as $t) {
-				pg_assert_true(isset($c[$t]) || in_array($t, $own, true), "$key reads $t, a field of $form_key");
+				pg_assert_true(isset($c[preg_replace('/__file_name$/', '', $t)]) || in_array($t, $own, true), "$key reads $t, a field of $form_key");
 			}
 			pg_assert_same('{{tab:' . $form_key . '}}', $w[$key]['config']['custom_form_page_id'], "$key reads $form_key");
 		}

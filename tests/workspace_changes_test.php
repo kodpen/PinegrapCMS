@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
 // With no source set, the sentence is the one written for Claude's proposal;
 // a scheduled action names itself instead, and clearing the source brings
@@ -85,7 +86,7 @@ function test_workspace_changes_money_stays_within_the_column()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
 
-	pg_assert_contains("'price'                   => array('money', 2147483647, lang('Price'), 'price'),", $source, 'products.price carries the INT ceiling');
+	pg_assert_contains("'price'                   => array('money', 2147483647, pg_typed_price_label(lang('Price'), lang('Price (with tax)')), 'price'),", $source, 'products.price carries the INT ceiling');
 	pg_assert_contains("'extra_shipping_cost'     => array('money', 2147483647, lang('Extra Shipping Cost'), 'extra_shipping_cost'),", $source, 'and so does the shipping cost');
 	pg_assert_contains("'credit_limit' => array('money', 0, lang('Credit limit'), 'credit_limit'),", $source, 'the BIGINT credit limit has none');
 }
@@ -171,7 +172,8 @@ function test_workspace_changes_order_writer_uses_the_helpers()
 
 	pg_assert_contains('$move = ($status === null) ? \'none\' : pg_order_status_move((string) $record[\'status\'], (string) $status);', $writer, 'the move is the rule\'s');
 	pg_assert_contains("if (\$move === 'refuse') {", $writer, 'a refused move fails');
-	pg_assert_contains('process_order_cancellation((int) $record[\'id\'], $reason, true, (int) $viewer[\'id\'], null, null, null, false);', $writer, 'a cancel through the cancellation');
+	pg_assert_contains('process_order_cancellation((int) $record[\'id\'], $reason, true, (int) $viewer[\'id\'], null, null, null, false,', $writer, 'a cancel through the cancellation');
+	pg_assert_contains("array_key_exists('cancel_booking', \$values) ? (bool) \$values['cancel_booking'] : null)", $writer, 'the booking goes with it only when the change says so');
 	pg_assert_contains('pg_order_restore_cancelled((int) $record[\'id\'], $status, $restore_refusal)', $writer, 'a restore through the restore');
 
 	preg_match_all('/UPDATE\s+orders\s+SET[^"]*\bstatus\s*=[^;]*;/', $writer, $writes);
@@ -190,8 +192,8 @@ function test_workspace_changes_user_email_checked_against_usernames()
 	$check = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
 	$user = substr($check, strpos($check, "case 'user':"), strpos($check, "case 'form':") - strpos($check, "case 'user':"));
 
-	pg_assert_contains("user_email = '\" . e(\$values['email']) . \"'", $user, 'another account\'s address');
-	pg_assert_contains("user_username = '\" . e(\$values['email']) . \"'", $user, 'and another account\'s username');
+	pg_assert_contains("pg_email_address_sql('user_email', \$values['email'])", $user, 'another account\'s address');
+	pg_assert_contains("pg_email_address_sql('user_username', \$values['email'])", $user, 'and another account\'s username');
 	pg_assert_contains("user_id <> '\" . (int) \$record['id'] . \"'", $user, 'the account itself excluded');
 }
 

@@ -114,9 +114,9 @@ function test_designer_messages_settings_form_alerts_mixed_kinds()
 	), array('look' => 'compact', 'dismiss' => false), 'mt-2');
 	pg_assert_same(3, count($boxes));
 	pg_assert_contains('software_error alert alert-danger alert-dismissible show py-2 small mt-2"', $boxes[0]);
-	pg_assert_contains('<p class="error">Enter your e-mail</p>', $boxes[0]);
-	pg_assert_contains('<p class="notice">Saved</p><p class="notice">Sent</p>', $boxes[1]);
-	pg_assert_contains('<p class="warning">Check the <a href="#email">e-mail</a></p>', $boxes[2], 'a field link stays a link');
+	pg_assert_contains('<p class="error mb-0">Enter your e-mail</p>', $boxes[0]);
+	pg_assert_contains('<p class="notice">Saved</p><p class="notice mb-0">Sent</p></div>', $boxes[1], 'no space under the last line');
+	pg_assert_contains('<p class="warning mb-0">Check the <a href="#email">e-mail</a></p>', $boxes[2], 'a field link stays a link');
 	pg_assert_same(array(), pg_messages_form_alerts(null));
 	pg_assert_same(array(), pg_messages_form_alerts(array('notices' => array('', array('x')), 'warnings' => 'x')), 'empty or broken lines draw no box');
 }
@@ -167,4 +167,23 @@ function test_designer_messages_settings_one_builder()
 {
 	pg_assert_contains('pg_messages_form_alerts(', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/designer.php'));
 	pg_assert_contains('pg_messages_form_alerts(', pg_test_read_source(PG_FUNCTIONS_DIR . '/get_page_content.php'));
+}
+
+// A paragraph's bottom margin under the last line is an empty strip in the
+// box: it has none, whatever the kind; the lines above keep their space.
+function test_designer_messages_settings_no_strip_under_the_last_line()
+{
+	$boxes = pg_messages_form_alerts(array(
+		'email'    => array('error' => true, 'error_message' => 'Enter your e-mail'),
+		'phone'    => array('error' => true, 'error_message' => 'Enter your phone'),
+		'notices'  => array('Sign in to see your order', ''),
+		'warnings' => array('Read <p class="warning">this</p>'),
+	));
+
+	pg_assert_contains('<p class="error">Enter your e-mail</p><p class="error mb-0">Enter your phone</p></div>', $boxes[0]);
+	pg_assert_contains('<p class="notice mb-0">Sign in to see your order</p></div>', $boxes[1]);
+	pg_assert_contains('<p class="warning mb-0">Read <p class="warning">this</p></p></div>', $boxes[2], 'the line itself, not markup inside it');
+
+	$js = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("'<p class=\"error mb-0\">' + esc(_sdT('Sample error", $js, 'the canvas draws the same box');
 }

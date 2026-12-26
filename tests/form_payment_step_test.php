@@ -242,14 +242,14 @@ function test_form_payment_wiring()
 	pg_assert_true(strpos($form, 'pg_form_payment_start(') < $failed, 'charged before the confirmation');
 
 	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	pg_assert_contains("pg_cf_insert_payment_step(\$tree_decoded, \$cf_payment['html'], lang('Payment'))", $widgets, 'the renderer draws the step');
+	pg_assert_contains("pg_cf_insert_payment_step(\$tree_decoded, pg_form_payment_ruled(\$cf_payment['html'], \$form_page_id, pg_cf_field_map(\$form_page_id)), lang('Payment'))", $widgets, 'the renderer draws the step');
 	pg_assert_true(strpos($widgets, 'pg_cf_insert_payment_step(') < strpos($widgets, '$cf_steps = pg_cf_apply_steps('), 'before the steps are cut');
 
 	$step = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_step.php');
 	$cookie = strpos($step, 'pg_session_cookie_allow_cross_site();');
 	pg_assert_true(($cookie !== false) && ($cookie < strpos($step, 'pg_payment_call($key, \'authorize\'')), 'the session cookie is re-issued for a gateway that posts back cross-site before the visitor is sent there');
 	$resent = strpos($step, 'if (pg_form_payment_resent(');
-	pg_assert_true(($resent !== false) && ($resent < strpos($step, '$fee = pg_form_fee($settings, $values);')), 'a form sent twice is caught before anything is stored');
+	pg_assert_true(($resent !== false) && ($resent < strpos($step, '$fee = pg_form_fee_unasked($settings, $fields, $answers, $hidden)')), 'a form sent twice is caught before anything is stored');
 	pg_assert_contains("\$_SESSION['software']['form_payment_sent'][(int) \$page_id] = array(", $step, 'the submission charged is kept for the check');
 
 	$completion = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
@@ -278,4 +278,22 @@ function test_form_payment_contact_address()
 
 	$none = pg_form_payment_contact(null, 'b@example.com', 0);
 	pg_assert_same(array('', '', ''), array($none['address_1'], $none['city'], $none['country']), 'no contact: no address');
+}
+
+// The payment service's return address opened again after the payment: the
+// paid form's confirmation, for that service's return alone.
+function test_form_payment_paid_return()
+{
+	$paid = array('mode' => 'paypal_return', 'url' => 'https://shop.test/enrol?12_confirmation=true');
+	pg_assert_same($paid['url'], pg_form_payment_paid_url($paid, 'paypal_return'), 'the confirmation again');
+	pg_assert_same('', pg_form_payment_paid_url($paid, 'stripe_return'), 'not for another service');
+	pg_assert_same('', pg_form_payment_paid_url($paid, ''), 'not without a return mode');
+	pg_assert_same('', pg_form_payment_paid_url(null, 'paypal_return'), 'nothing was paid in this visit');
+	pg_assert_same('', pg_form_payment_paid_url(array('mode' => '', 'url' => 'https://shop.test/'), ''), 'a payment without a return');
+
+	$step = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_step.php');
+	$return = substr($step, (int) strpos($step, 'function pg_form_payment_return('), 1600);
+	$asked = strpos($return, 'pg_form_payment_paid_url(');
+	pg_assert_true(($asked !== false) && ($asked < strpos($return, 'The payment could not be found.')), 'asked before the payment is called unknown');
+	pg_assert_contains("\$_SESSION['software']['form_payment_paid'][(int) \$page_id] = array(", $step, 'kept when the open payment is forgotten');
 }

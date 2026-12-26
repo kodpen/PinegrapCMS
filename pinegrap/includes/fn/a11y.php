@@ -1458,7 +1458,7 @@ function pg_a11y_measured_note($source)
 {
     $time = pg_a11y_measured_time($source);
 
-    return $time ? lang(array('string' => 'Measured in the editor, {var:1}', 'vars' => array(date('Y-m-d H:i', $time)))) : '';
+    return $time ? lang(array('string' => 'Measured in the editor, {var:1}', 'vars' => array(date('Y-m-d ' . pg_time_format_code(), $time)))) : '';
 }
 
 /**
@@ -1485,7 +1485,7 @@ function pg_a11y_report_html($summary, $rows, $pages, $last_run, $site, $checked
 
     // A comment or text before the charset meta makes dompdf read the page
     // as Latin-1 (core/dompdf-embedding.md).
-    $html = '<!DOCTYPE html><html><head><meta charset="utf-8"><title>' . h(lang('Accessibility report')) . '</title><style>'
+    $html = '<!DOCTYPE html><html' . pg_pdf_rtl_mirror_attr(lang(array('info' => ''))) . '><head><meta charset="utf-8"><title>' . h(lang('Accessibility report')) . '</title><style>'
         . 'body{font-family:"DejaVu Sans",sans-serif;font-size:9pt;color:#212529}h1{font-size:15pt;margin:0 0 4pt}h2{font-size:11pt;margin:14pt 0 4pt}'
         // A fixed layout with breaking words keeps a long page name or image
         // address inside its column: an automatic one widened the findings
@@ -1494,7 +1494,7 @@ function pg_a11y_report_html($summary, $rows, $pages, $last_run, $site, $checked
         . '.muted{color:#6c757d}.ok{color:#146c43}.fail{color:#b02a37}</style></head><body>'
         . '<h1>' . h(lang('Accessibility report')) . '</h1>'
         . '<p>' . h($site) . ' · ' . h(pg_a11y_pages_checked_text(($checked === null) ? $pages : $checked, $pages)) . ' · '
-        . h($last_run ? lang(array('string' => 'last full check {var:1}', 'vars' => array(date('Y-m-d H:i', $last_run)))) : lang('no full check has finished yet')) . '</p>'
+        . h($last_run ? lang(array('string' => 'last full check {var:1}', 'vars' => array(date('Y-m-d ' . pg_time_format_code(), $last_run)))) : lang('no full check has finished yet')) . '</p>'
         . '<p class="muted">' . h(lang('The checks read the published markup of each page against WCAG 2.2. They cover only what can be checked automatically; every criterion still needs a person to review the rest.')) . ' '
         . h(lang('Contrast and target size are also measured in the Page Design Studio when a page is saved; those findings say so and when.')) . '</p>'
         . '<h2>' . h(lang('Checklist')) . '</h2><table><tr><th style="width:28%">' . h(lang('Criterion')) . '</th><th style="width:9%">' . h(lang('Level')) . '</th><th style="width:40%">' . h(lang('Automatic check')) . '</th><th style="width:23%">' . h(lang('Result')) . '</th></tr>';

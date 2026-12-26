@@ -37,12 +37,6 @@ define('WS_MAIL_SEND_FILES_BYTES', 20971520);
 /** The queue's handler name of a Workspace mail (pg_mail_outcome_handlers()). */
 define('WS_MAIL_SEND_HANDLER', 'workspace_mail');
 
-/**
- * Days back ws_mail_send_orphans_run() looks for a waiting mail whose queue
- * row is gone; under the seven days the queue keeps a sent row.
- */
-define('WS_MAIL_SEND_ORPHAN_DAYS', 6);
-
 /** The most recipient domains looked up in DNS before one mail leaves. */
 define('WS_MAIL_DOMAIN_LOOKUPS', 5);
 
@@ -67,7 +61,7 @@ function ws_mail_send_addresses($value)
             $words = preg_match_all('/<([^<>]*)>/', $entry, $match) ? $match[1] : preg_split('/\s+/', $entry, -1, PREG_SPLIT_NO_EMPTY);
 
             foreach ($words as $word) {
-                $address = strtolower(trim((string) $word, " \t\r\n<>\"'"));
+                $address = strtolower(pg_email_one_spelling(trim((string) $word, " \t\r\n<>\"'")));
 
                 if (($address !== '') && !in_array($address, $out, true)) {
                     $out[] = $address;
@@ -768,14 +762,7 @@ function ws_mail_send_orphans_run($now)
     }
 
     $rows = db_items("SELECT i.id, i.outbox_id
-        FROM ws_mail_items AS i
-        LEFT JOIN mail_outbox AS o ON o.id = i.outbox_id
-        WHERE
-            i.created_at > '" . ((int) $now - WS_MAIL_SEND_ORPHAN_DAYS * 86400) . "'
-            AND i.direction = 'out'
-            AND i.send_state = 'queued'
-            AND i.outbox_id > 0
-            AND o.id IS NULL
+        " . ws_mail_send_orphans_from($now) . "
         LIMIT 20");
 
     foreach ((array) $rows as $row) {
@@ -1221,6 +1208,8 @@ function ws_mail_send_answer($viewer, $check, $writer, $now)
     db("UPDATE ws_mail_conversations SET last_out_at = '" . (int) $now . "', status = 'waiting', closed_at = 0,
             first_reply_at = IF(first_reply_at = 0, '" . (int) $now . "', first_reply_at), updated_at = '" . (int) $now . "'
         WHERE id = '" . $conversation_id . "'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    pg_support_request_address_follow($conversation_id);
     ws_mail_notice_answered($conversation);
 
     $item = db_item("SELECT * FROM ws_mail_items WHERE id = '" . $item_id . "'");
@@ -1366,6 +1355,22 @@ function ws_mail_send_badge_html($item)
 }
 
 /**
+ * The subjects of the mails sent as these messages, found through the item
+ * each message names (ws_mail_message_write()).
+ *
+ * @param int[] $message_ids
+ * @return string[] message id => subject
+ */
+function ws_mail_unsent_subjects($message_ids)
+{
+    $message_ids = ws_rows_ahead_ids($message_ids);
+
+    return $message_ids ? array_column((array) db_items("SELECT m.id, i.subject FROM ws_messages m
+        INNER JOIN ws_mail_items i ON i.id = m.sender_id AND i.message_id = m.id AND i.direction = 'out'
+        WHERE m.id IN (" . implode(',', $message_ids) . ") AND m.sender_kind = 'mail'"), 'subject', 'id') : array();
+}
+
+/**
  * An inbox line about a mail that could not leave (mail_unsent): its
  * subject is the body, the line opens the mail, in its channel or on the
  * E-mails screen when its mailbox is kept in no channel.
@@ -1378,9 +1383,9 @@ function ws_mail_send_badge_html($item)
  */
 function ws_mail_unsent_describe($row, $channel_name, $base, $channel = null)
 {
-    $subject = ((int) $row['message_id'] > 0)
-        ? (string) db_value("SELECT subject FROM ws_mail_items WHERE message_id = '" . (int) $row['message_id'] . "' AND direction = 'out' ORDER BY id DESC LIMIT 1")
-        : '';
+    $message_id = (int) $row['message_id'];
+    $subject = ($message_id > 0) ? ws_row_ahead('mail_unsent', $message_id) : '';
+    $subject = (string) (($subject === false) ? (ws_mail_unsent_subjects(array($message_id))[$message_id] ?? '') : $subject);
 
     return array(
         'title' => lang(array('string' => 'Your e-mail in {var:1} could not be sent', 'vars' => $channel_name)),

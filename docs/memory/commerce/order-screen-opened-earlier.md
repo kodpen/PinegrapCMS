@@ -26,6 +26,9 @@ module: order_opened_earlier
 - For a return it is the `refunded_was` option of `pg_return_refund()` (code `changed`). An amount of 0 only marks the return and is not compared.
 - A return refund proposed in the Workspace sends the figure of its proposal (`workspace/assistant-return-refund-moved.md`). Not compared: `POST /returns/{id}` (the caller names the amount). A cancelled order's store credit refund and "Mark refund as processed" are held by the order's refund status.
 
+## And "Mark as shipped" from an older screen?
+- Refused when a line's stored shipped quantity is not the one its box was drawn with (`pg_order_opened_shipped_older()`): an address sent in part stays offered, so the second of two presses would mail twice.
+
 ## And a form opened before the update?
 - Without `_was` or `refunded_was` it is written as posted.
 

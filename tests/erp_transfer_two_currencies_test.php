@@ -127,7 +127,7 @@ function test_erp_transfer_two_currencies_form()
 {
 	$form = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_transfer.php');
 
-	pg_assert_contains("'amount_received' => erp_kurus(", $form, 'the form sends what arrived');
+	pg_assert_contains("'amount_received' => \$sent['amount_received']", $form, 'the form sends what arrived');
 	pg_assert_contains("!isset(\$_POST['amount_received'])", $form, 'a figure left from an earlier try is not read');
 	pg_assert_true(strpos($form, "'name' => 'exchange_rate'") === false, 'no rate is asked for');
 }

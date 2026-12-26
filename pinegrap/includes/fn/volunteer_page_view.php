@@ -128,6 +128,113 @@ function _pg_volunteer_page_button(array $form, $class, $label, array $fields, $
 }
 
 /**
+ * What one programme's card says, as plain words, addresses and yes/no
+ * values, with its forms as markup: the card below prints it and My
+ * Account's volunteer lists carry it (pg_sw_list_account_volunteer_rows()).
+ *
+ * @param array $view pg_volunteer_self_view()
+ * @param array $form action, hidden
+ * @param array $c    the look's classes
+ * @return array id, name, note, takes_shifts, is_active, shows_documents;
+ *               shifts: when, role, label, tone (ok, wait, info), note,
+ *               actions_html; offers: when, note, actions_html; documents:
+ *               kind, url, date, expired; hours ('' unless active): number,
+ *               poster_url, certificate_url, form_html; document_form_html,
+ *               calls_form_html, moves_html ('' where the card has none)
+ */
+function pg_volunteer_programme_values(array $view, array $form, array $c)
+{
+    $programme = $view['programme'];
+    $volunteer = $view['volunteer'];
+    $profile = array('p' => (int) $volunteer['id']);
+    $active = ($volunteer['state'] === 'active');
+    $notes = array(
+        'applied' => lang('Your application is being reviewed. You can sign up for shifts once it is approved.'),
+        'paused'  => lang('Your volunteering is paused. Ask the coordinator to make it active again.'),
+    );
+    $note = $notes[$volunteer['state']] ?? (($programme['state'] === 'paused') ? lang('This programme takes no new sign-ups for now.') : '');
+    $shifts = array();
+    $offers = array();
+    $documents = array();
+
+    foreach ($view['mine'] as $signup) {
+        $label = pg_volunteer_signup_label($signup);
+        $fields = $profile + array('shift' => (int) $signup['shift_id']);
+        $buttons = '';
+
+        foreach ($signup['actions'] as $action) {
+            if ($action === 'cancel') {
+                // A waiting row with swap_from asks to take an offered
+                // place: it is no waitlist place.
+                $leave = ((int) $signup['swap_from'] > 0) ? lang('Withdraw my request') : lang('Leave the waitlist');
+                $buttons .= _pg_volunteer_page_button($form, $c['danger'], ($signup['state'] === 'waiting') ? $leave : lang('Cancel'), $fields + array('action' => 'cancel'),
+                    ($signup['state'] === 'signed') ? lang('Cancel this shift? Your place goes to the next volunteer.') : '');
+            } elseif ($action === 'offer') {
+                $buttons .= _pg_volunteer_page_button($form, $c['quiet'], lang('Offer my place'), $fields + array('action' => 'offer'));
+            } elseif ($action === 'keep') {
+                $buttons .= _pg_volunteer_page_button($form, $c['quiet'], lang('Keep my place'), $fields + array('action' => 'keep'));
+            }
+        }
+
+        $shifts[] = array(
+            'when'         => pg_volunteer_shift_when($signup['shift']),
+            'role'         => pg_volunteer_role_name($programme, $signup['role']),
+            'label'        => (string) $label[0],
+            'tone'         => (string) $label[1],
+            'note'         => (string) ($signup['shift']['note'] ?? ''),
+            'actions_html' => $buttons,
+        );
+    }
+
+    $takes = ($programme['state'] === 'open') && $active;
+
+    if ($takes) {
+        $words = array('sign_up' => lang('Sign up'), 'waitlist' => lang('Join the waitlist'), 'take' => lang('Take this place'));
+
+        foreach ($view['open'] as $open) {
+            $buttons = '';
+
+            foreach ($open['choices'] as $choice) {
+                $buttons .= _pg_volunteer_page_button($form, ($choice['action'] === 'sign_up') ? $c['fill'] : $c['quiet'], $words[$choice['action']] . ' · ' . pg_volunteer_role_name($programme, $choice['role']),
+                    $profile + array('shift' => (int) $open['shift']['id'], 'action' => $choice['action'], 'role' => $choice['role'], 'target' => (int) $choice['signup']));
+            }
+
+            $offers[] = array('when' => pg_volunteer_shift_when($open['shift']), 'note' => (string) $open['shift']['note'], 'actions_html' => $buttons);
+        }
+    }
+
+    foreach ($view['documents'] as $document) {
+        $date = pg_volunteer_document_date_text($document['valid_until'], date('Y-m-d'));
+        $documents[] = array(
+            'kind'    => (string) $document['kind'],
+            // The volunteer's own file, opened through get_file.php's
+            // volunteer door.
+            'url'     => ((string) ($document['file_name'] ?? '') !== '') ? OUTPUT_PATH . encode_url_path($document['file_name']) : '',
+            'date'    => (string) $date[0],
+            'expired' => (bool) $date[1],
+        );
+    }
+
+    $kinds = pg_volunteer_programme_kinds($programme);
+
+    return array(
+        'id'                 => (int) $volunteer['id'],
+        'name'               => (string) $programme['name'],
+        'note'               => $note,
+        'shifts'             => $shifts,
+        'takes_shifts'       => $takes,
+        'offers'             => $offers,
+        'is_active'          => $active,
+        'hours'              => $active ? pg_volunteer_page_hours_values($form, $c, $profile, $view['approved_minutes']) : array(),
+        'shows_documents'    => ($documents || $kinds),
+        'documents'          => $documents,
+        'document_form_html' => pg_volunteer_doc_form_html($form, $c, $volunteer, $kinds),
+        'calls_form_html'    => pg_volunteer_calls_form_html($form, $c, $volunteer, $view['call_channels']),
+        'moves_html'         => pg_volunteer_self_move_html($form, $c, $volunteer),
+    );
+}
+
+/**
  * The volunteer's programmes with their shifts and documents.
  *
  * @param array $views   pg_volunteer_self_view() each
@@ -138,116 +245,88 @@ function _pg_volunteer_page_button(array $form, $class, $label, array $fields, $
  */
 function pg_volunteer_page_html(array $views, array $form, array $classes)
 {
-    $c = $classes;
-    $pill = function ($label, $tone) use ($c) {
-        return '<span class="' . $c['pill'] . $c['tones'][$tone] . '">' . h($label) . '</span>';
-    };
     $html = '';
 
     foreach ($views as $view) {
-        $programme = $view['programme'];
-        $volunteer = $view['volunteer'];
-        $profile = array('p' => (int) $volunteer['id']);
-        $state_note = array(
-            'applied' => lang('Your application is being reviewed. You can sign up for shifts once it is approved.'),
-            'paused'  => lang('Your volunteering is paused. Ask the coordinator to make it active again.'),
-        );
-        $html .= '<section class="' . $c['box'] . '"><div class="' . $c['body'] . '">'
-            . '<h2 class="h5 mb-3">' . h($programme['name']) . '</h2>';
-
-        if (isset($state_note[$volunteer['state']])) {
-            $html .= '<p class="' . $c['meta'] . '">' . h($state_note[$volunteer['state']]) . '</p>';
-        } elseif ($programme['state'] === 'paused') {
-            $html .= '<p class="' . $c['meta'] . '">' . h(lang('This programme takes no new sign-ups for now.')) . '</p>';
-        }
-
-        $html .= '<h3 class="h6 mb-2">' . h(lang('My next shifts')) . '</h3>';
-        $rows = '';
-
-        foreach ($view['mine'] as $signup) {
-            $label = pg_volunteer_signup_label($signup);
-            $fields = $profile + array('shift' => (int) $signup['shift_id']);
-            $buttons = '';
-
-            foreach ($signup['actions'] as $action) {
-                if ($action === 'cancel') {
-                    // A waiting row with swap_from asks to take an offered
-                    // place: it is no waitlist place.
-                    $leave = ((int) $signup['swap_from'] > 0) ? lang('Withdraw my request') : lang('Leave the waitlist');
-                    $buttons .= _pg_volunteer_page_button($form, $c['danger'], ($signup['state'] === 'waiting') ? $leave : lang('Cancel'), $fields + array('action' => 'cancel'),
-                        ($signup['state'] === 'signed') ? lang('Cancel this shift? Your place goes to the next volunteer.') : '');
-                } elseif ($action === 'offer') {
-                    $buttons .= _pg_volunteer_page_button($form, $c['quiet'], lang('Offer my place'), $fields + array('action' => 'offer'));
-                } elseif ($action === 'keep') {
-                    $buttons .= _pg_volunteer_page_button($form, $c['quiet'], lang('Keep my place'), $fields + array('action' => 'keep'));
-                }
-            }
-
-            $rows .= '<div class="' . $c['item'] . '"><span><span class="fw-semibold">' . h(pg_volunteer_shift_when($signup['shift'])) . '</span>'
-                . '<span class="d-block ' . $c['meta'] . '">' . h(pg_volunteer_role_name($programme, $signup['role'])) . ' ' . $pill($label[0], $label[1]) . '</span>'
-                . (((string) ($signup['shift']['note'] ?? '') !== '') ? '<span class="d-block ' . $c['meta'] . '">' . h($signup['shift']['note']) . '</span>' : '') . '</span>'
-                . (($buttons !== '') ? '<span class="d-flex flex-wrap gap-2">' . $buttons . '</span>' : '') . '</div>';
-        }
-
-        $html .= ($rows !== '') ? '<div class="' . $c['list'] . '">' . $rows . '</div>' : '<p class="' . $c['meta'] . '">' . h(lang('No shifts yet.')) . '</p>';
-
-        if (($programme['state'] === 'open') && ($volunteer['state'] === 'active')) {
-            $html .= '<h3 class="h6 mb-2">' . h(lang('Shifts for you')) . '</h3>';
-            $rows = '';
-            $words = array('sign_up' => lang('Sign up'), 'waitlist' => lang('Join the waitlist'), 'take' => lang('Take this place'));
-
-            foreach ($view['open'] as $open) {
-                $buttons = '';
-
-                foreach ($open['choices'] as $choice) {
-                    $buttons .= _pg_volunteer_page_button($form, ($choice['action'] === 'sign_up') ? $c['fill'] : $c['quiet'], $words[$choice['action']] . ' · ' . pg_volunteer_role_name($programme, $choice['role']),
-                        $profile + array('shift' => (int) $open['shift']['id'], 'action' => $choice['action'], 'role' => $choice['role'], 'target' => (int) $choice['signup']));
-                }
-
-                $rows .= '<div class="' . $c['item'] . '"><span><span class="fw-semibold">' . h(pg_volunteer_shift_when($open['shift'])) . '</span>'
-                    . (($open['shift']['note'] !== '') ? '<span class="d-block ' . $c['meta'] . '">' . h($open['shift']['note']) . '</span>' : '') . '</span>'
-                    . '<span class="d-flex flex-wrap gap-2">' . $buttons . '</span></div>';
-            }
-
-            $html .= ($rows !== '') ? '<div class="' . $c['list'] . '">' . $rows . '</div>' : '<p class="' . $c['meta'] . '">' . h(lang('No shifts for you right now.')) . '</p>';
-        }
-
-        if ($volunteer['state'] === 'active') {
-            $html .= pg_volunteer_page_hours_html($form, $c, $profile);
-        }
-
-        $kinds = pg_volunteer_programme_kinds($programme);
-
-        if ($view['documents'] || $kinds) {
-            $html .= '<h3 class="h6 mb-2">' . h(lang('My documents')) . '</h3>';
-            $rows = '';
-
-            foreach ($view['documents'] as $document) {
-                // The volunteer's own file, opened through get_file.php's
-                // volunteer door.
-                $open = ((string) ($document['file_name'] ?? '') !== '')
-                    ? ' <a class="' . $c['link'] . '" href="' . h(OUTPUT_PATH . encode_url_path($document['file_name'])) . '" target="_blank" rel="noopener">' . h(lang('Open it')) . '</a>'
-                    : '';
-                $date = pg_volunteer_document_date_text($document['valid_until'], date('Y-m-d'));
-                $rows .= '<div class="' . $c['item'] . '"><span>' . h($document['kind']) . $open . '</span><span class="' . ($date[1] ? $c['expired'] : $c['meta']) . '">'
-                    . h($date[0]) . '</span></div>';
-            }
-
-            $html .= ($rows !== '') ? '<div class="' . $c['list'] . ' mb-0">' . $rows . '</div>' : '<p class="' . $c['meta'] . ' mb-0">' . h(lang('No documents yet.')) . '</p>';
-            $html .= pg_volunteer_doc_form_html($form, $c, $volunteer, $kinds);
-        }
-
-        $html .= pg_volunteer_calls_form_html($form, $c, $volunteer, $programme['call_channels']);
-        $html .= pg_volunteer_self_move_html($form, $c, $volunteer);
-        $html .= '</div></section>';
+        $html .= pg_volunteer_programme_html(pg_volunteer_programme_values($view, $form, $classes), $classes);
     }
 
     return $html;
 }
 
 /**
+ * One programme's card. My Account opens it into elements
+ * (pg_volunteer_account_part()), which print the same.
+ *
+ * @param array $p pg_volunteer_programme_values()
+ * @param array $c the look's classes
+ * @return string HTML
+ */
+function pg_volunteer_programme_html(array $p, array $c)
+{
+    $heading = function ($text) {
+        return '<h3 class="h6 mb-2">' . h($text) . '</h3>';
+    };
+    $list = function ($rows, $none, $end = '') use ($c) {
+        return ($rows !== '') ? '<div class="' . $c['list'] . $end . '">' . $rows . '</div>' : '<p class="' . $c['meta'] . $end . '">' . h($none) . '</p>';
+    };
+    $note = function ($text) use ($c) {
+        return ($text !== '') ? '<span class="d-block ' . $c['meta'] . '">' . h($text) . '</span>' : '';
+    };
+    $html = '<section class="' . $c['box'] . '"><div class="' . $c['body'] . '">'
+        . '<h2 class="h5 mb-3">' . h($p['name']) . '</h2>'
+        . (($p['note'] !== '') ? '<p class="' . $c['meta'] . '">' . h($p['note']) . '</p>' : '');
+    $rows = '';
+
+    foreach ($p['shifts'] as $shift) {
+        $rows .= '<div class="' . $c['item'] . '"><span><span class="fw-semibold">' . h($shift['when']) . '</span>'
+            . '<span class="d-block ' . $c['meta'] . '">' . h($shift['role']) . ' <span class="' . $c['pill'] . $c['tones'][$shift['tone']] . '">' . h($shift['label']) . '</span></span>'
+            . $note($shift['note']) . '</span>'
+            . (($shift['actions_html'] !== '') ? '<span class="d-flex flex-wrap gap-2">' . $shift['actions_html'] . '</span>' : '') . '</div>';
+    }
+
+    $html .= $heading(lang('My next shifts')) . $list($rows, lang('No shifts yet.'));
+
+    if ($p['takes_shifts']) {
+        $rows = '';
+
+        foreach ($p['offers'] as $offer) {
+            $rows .= '<div class="' . $c['item'] . '"><span><span class="fw-semibold">' . h($offer['when']) . '</span>' . $note($offer['note']) . '</span>'
+                . '<span class="d-flex flex-wrap gap-2">' . $offer['actions_html'] . '</span></div>';
+        }
+
+        $html .= $heading(lang('Shifts for you')) . $list($rows, lang('No shifts for you right now.'));
+    }
+
+    if ($p['is_active']) {
+        $html .= pg_volunteer_page_hours_html($p['hours'], $c);
+    }
+
+    if ($p['shows_documents']) {
+        $rows = '';
+
+        foreach ($p['documents'] as $document) {
+            $open = ($document['url'] !== '')
+                ? ' <a class="' . $c['link'] . '" href="' . h($document['url']) . '" target="_blank" rel="noopener">' . h(lang('Open it')) . '</a>'
+                : '';
+            $rows .= '<div class="' . $c['item'] . '"><span>' . h($document['kind']) . $open . '</span><span class="' . ($document['expired'] ? $c['expired'] : $c['meta']) . '">'
+                . h($document['date']) . '</span></div>';
+        }
+
+        $html .= $heading(lang('My documents')) . $list($rows, lang('No documents yet.'), ' mb-0') . $p['document_form_html'];
+    }
+
+    if ($p['calls_form_html'] !== '') {
+        $html .= '<h3 class="h6 mt-5 mb-2">' . h(lang('Shift calls')) . '</h3>' . $p['calls_form_html']
+            . '<p class="' . $c['meta'] . ' mt-2 mb-0">' . h(lang('The reminder the day before your shift comes either way.')) . '</p>';
+    }
+
+    return $html . (($p['moves_html'] !== '') ? '<div class="d-flex flex-wrap gap-2 mt-5">' . $p['moves_html'] . '</div>' : '') . '</div></section>';
+}
+
+/**
  * "Pause my volunteering" (an active volunteer) and "Leave the programme"
- * (active or paused), each asking first what happens.
+ * (active or paused), each asking first what happens: the buttons alone.
  *
  * @param array $form      action, hidden
  * @param array $c         the classes
@@ -270,18 +349,19 @@ function pg_volunteer_self_move_html(array $form, array $c, array $volunteer)
             lang('Leave the programme?') . ' ' . $given . ' ' . lang('You can no longer sign up for its shifts, and this page closes.'), lang('Yes, leave'));
     }
 
-    return ($buttons !== '') ? '<div class="d-flex flex-wrap gap-2 mt-5">' . $buttons . '</div>' : '';
+    return $buttons;
 }
 
 /**
  * The volunteer's "Shift calls" switch with the channel chosen, as one POST
- * form to volunteer.php; '' when the programme makes no calls. The
- * day-before reminder goes whatever it says.
+ * form to volunteer.php; '' when no call can reach them. A single channel is
+ * not posted, so saving the switch keeps the choice stored. Its heading and
+ * the line under it are the card's.
  *
  * @param array $form      action, hidden
  * @param array $c         the classes
  * @param array $volunteer id, calls, call_channel
- * @param array $channels  the programme's call_channels
+ * @param array $channels  the channels a call can reach them by
  * @return string HTML
  */
 function pg_volunteer_calls_form_html(array $form, array $c, array $volunteer, array $channels)
@@ -298,14 +378,12 @@ function pg_volunteer_calls_form_html(array $form, array $c, array $volunteer, a
         $options .= '<option value="' . h($channel) . '"' . (((string) $volunteer['call_channel'] === $channel) ? ' selected' : '') . '>' . h($words[$channel] ?? $channel) . '</option>';
     }
 
-    return '<h3 class="h6 mt-5 mb-2">' . h(lang('Shift calls')) . '</h3>'
-        . '<form method="post" action="' . h($form['action']) . '" class="d-flex flex-wrap align-items-center gap-3">' . $form['hidden']
+    return '<form method="post" action="' . h($form['action']) . '" class="d-flex flex-wrap align-items-center gap-3">' . $form['hidden']
         . '<input type="hidden" name="p" value="' . (int) $volunteer['id'] . '"><input type="hidden" name="action" value="calls">'
         . '<span class="' . $c['check'] . '"><input class="' . $c['switch'] . '" type="checkbox" role="switch" name="calls" value="1" id="' . $id . '"' . (!empty($volunteer['calls']) ? ' checked' : '') . '>'
         . '<label class="' . $c['label'] . '" for="' . $id . '">' . h(lang('Ask me when a shift still needs volunteers')) . '</label></span>'
-        . ((count($channels) > 1) ? '<select name="channel" class="' . $c['select'] . '" aria-label="' . h(lang('Channel')) . '">' . $options . '</select>' : '<input type="hidden" name="channel" value="' . h($channels[0]) . '">')
-        . '<button type="submit" class="' . $c['quiet'] . '">' . h(lang('Save')) . '</button></form>'
-        . '<p class="' . $c['meta'] . ' mt-2 mb-0">' . h(lang('The reminder the day before your shift comes either way.')) . '</p>';
+        . ((count($channels) > 1) ? '<select name="channel" class="' . $c['select'] . '" aria-label="' . h(lang('Channel')) . '">' . $options . '</select>' : '')
+        . '<button type="submit" class="' . $c['quiet'] . '">' . h(lang('Save')) . '</button></form>';
 }
 
 /**

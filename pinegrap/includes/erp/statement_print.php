@@ -51,6 +51,26 @@ function erp_statement_print_period($rows, $period = array())
 }
 
 /**
+ * A movement's description where the sheet's words are not the screen's: the
+ * sheet is handed to the customer or the supplier (movement_words.php), the
+ * screen is the staff's. The rules are beside the sheet's own in
+ * assets/css/backend.src.css.
+ *
+ * @param string $html    The description as the screen shows it, HTML
+ * @param string $stored  The same as plain text
+ * @param string $paper   erp_outsider_movement_text()
+ * @return string  HTML
+ */
+function erp_statement_print_words($html, $stored, $paper)
+{
+    if ((string) $stored === (string) $paper) {
+        return $html;
+    }
+
+    return '<span class="erp-paper-off">' . $html . '</span><span class="erp-paper-words d-none">' . h($paper) . '</span>';
+}
+
+/**
  * The printed head: hidden on the screen, drawn above the table on paper.
  *
  * @param string $document  What the sheet is ("Statement", "Cash Book")

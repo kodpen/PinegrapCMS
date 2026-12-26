@@ -26,6 +26,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_file_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_leave.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
 // Both kinds ask the scopes the Site API's file routes and read_file ask.
 function test_ws_ai_wf_scope_refusal_names_the_permission()

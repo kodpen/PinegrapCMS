@@ -387,6 +387,14 @@
         });
     }
 
+    // A picture that holds the views of a turning object.
+    function pickTurning(current) {
+        var name = nameFromAddress(current, conf().path);
+        return openPicker({ kind: 'turning_object', title: t('Choose a picture'), value: name || undefined }).then(function (item) {
+            return pickAddress(item, conf().path) || null;
+        });
+    }
+
     function pickUnsplash() {
         return root.pgUnsplash.open({ key: conf().unsplash, texts: conf().texts });
     }
@@ -576,6 +584,6 @@
     // promise of an address or null; usable() says whether they can open.
     root.pgEditorPicker = {
         usable: usable, link: pickLink, page: pickPage, file: pickFile,
-        image: pickImage, picture: pickPicture, pictures: pickPictures
+        image: pickImage, picture: pickPicture, pictures: pickPictures, turning: pickTurning
     };
 })(typeof window !== 'undefined' ? window : this);

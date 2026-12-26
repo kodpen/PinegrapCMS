@@ -186,3 +186,26 @@ function test_a11y_statement_page_count_phrase()
 	pg_assert_false(strpos($js, "asPlain('span', '', ' ' + _sdT('pages')"), 'the starter adds no fixed plural label after the count');
 	pg_assert_contains("'__limit_pages_text'", $js, 'the starter and the palette use the phrase token');
 }
+
+// The designer's canvas shows the statement's date as the page writes it: the
+// server hands it over, so the order, the zone and the language are the page's.
+function test_a11y_statement_canvas_date_is_the_pages()
+{
+	$designer = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	pg_assert_same(1, preg_match('/\n    function _sdStatementDate\(\) \{\n.*?\n    \}\n/s', $designer, $match), '_sdStatementDate()');
+	pg_assert_contains("'statement' => pg_a11y_statement_date_text(date('Y-m-d'))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php'), 'the screen hands it over');
+
+	$file = tempnam(sys_get_temp_dir(), 'pga11y');
+	file_put_contents($file, "function _sdT(text) { return text; }\nfunction _sdDateSample() { return 'digits'; }\nvar software_date_samples = { statement: 'November 2, 2026' };\n"
+		. ($match[0] ?? '') . "\nvar out = [_sdStatementDate()]; software_date_samples = null; out.push(_sdStatementDate()); console.log(JSON.stringify(out));");
+	$lines = array();
+	$code = 1;
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	if ($code === 0) {
+		pg_assert_same(array('November 2, 2026', 'digits'), json_decode(implode('', $lines), true));
+	} else {
+		pg_assert_contains('not found', implode('', $lines), 'only a machine without Node skips this');
+	}
+}

@@ -18,7 +18,7 @@ module: mail_bounce_report
 - `mail_bounces` holds one row per address with the campaign of the last event that named one, so a campaign's bounced and complained counts are the addresses whose last campaign event came from it; a later bounce from another campaign moves the address there, an event without a campaign does not (#16911, `mail-bounce-key-spelling.md`). Suppressed is per send (the recipient rows).
 
 ## Personal data?
-- Export section `mail_bounces` after `mail` (`personal-data-export.md`), by the person's addresses. Erasure deletes the rows (`pg_privacy_erase_tables()`, found by `address`): an erased person's address is mailed again if it comes back.
+- Export section `mail_bounces` after `mail` (`personal-data-export.md`), by the person's addresses. Erasure deletes the rows (`pg_privacy_erase_tables()`, found by `address`): an erased person's address is mailed again if it comes back, but an import leaves it opted out (`refusal-outlives-contact.md`).
 
 ## How was it verified?
 - `tests/mail_bounce_report_test.php` (the SQL builders, the cell and badge, the view, the call sites, the export and erase entries). Opened on a sandbox by the hunt (`mail-bounce-screens-hunt.md`).

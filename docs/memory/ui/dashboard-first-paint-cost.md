@@ -14,7 +14,7 @@ description: What welcome.php's first paint costs, part by part, on a seeded san
 ## What is left in the first paint?
 - Brief (`pg_dashboard_brief()`, both dashboards): 110 ms with 100,000 orders. Its pending-to-ship count (`brief.php`, orders × ship_tos × order_items of 30 days) 38 ms with indexes used; the sales-map count by country 15 ms; `pg_settings_link()` 13 ms.
 - Panel frame on every screen: `output_header()` 40-130 ms, of it the language map read (`pg_lang_cache_read()`) up to 100 ms cold and the menu counts.
-- `pg_product_out_of_stock_menu_count()`: `COUNT(*) FROM products WHERE out_of_stock = '1' AND recycled = '0'` reads every product (20,027 rows, 7 ms), once a minute per session (kept in `$_SESSION['software']['menu_counts']`); `products.out_of_stock` has no index.
+- `pg_product_out_of_stock_menu_count()`: `COUNT(*) FROM products WHERE out_of_stock = '1' AND recycled = '0'` reads every product (20,027 rows, 7 ms), once a minute for the whole site (`main-menu-counts-kept.md`); `products.out_of_stock` has no index.
 - Architect (2026-12-21): no index and no index step for it; one read per person per minute is enough (#17254).
 - 64 `information_schema` column probes per paint until the schema cache file is read on web requests (PR #17239, `api/site-api-request-cost.md`).
 - SQL in total: 141 queries, 0.10 s of the 0.17-0.19 s warm paint.

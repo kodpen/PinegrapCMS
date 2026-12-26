@@ -27,6 +27,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
 /**
  * Whether an order's payment has a receipt: money that stands on its invoice
  * or was recorded for the order, and did not all go back. A gift card's part
@@ -48,18 +50,15 @@ function erp_order_payment_has_receipt($order_id)
     $out = 0;
 
     if ($invoice_id > 0) {
-        $in = (int) db_value("SELECT COALESCE(SUM(s.amount_base), 0) FROM erp_settlements s
-            LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-            WHERE s.invoice_id = '" . $invoice_id . "' AND (t.id IS NULL OR t.doc_type NOT IN ('gift_card', 'remainder'))");
+        $in = (int) db_value("SELECT " . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "'
+            AND NOT EXISTS (SELECT 1 FROM erp_account_transactions t WHERE t.id = e.account_txn_id AND t.doc_type IN ('gift_card', 'remainder'))", '', 'amount_base'));
     }
 
     foreach ((array) db_items("SELECT c.direction, c.amount_base FROM erp_cash_transactions c
         WHERE c.order_id = '" . $order_id . "'
           AND ((c.direction = 'in' AND c.doc_type = 'collection') OR (c.direction = 'out' AND c.doc_type = 'payment'))
           AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)
-          AND NOT EXISTS (SELECT 1 FROM erp_settlements s
-              INNER JOIN erp_account_transactions t ON s.account_txn_id = t.id
-              WHERE s.invoice_id = '" . $invoice_id . "' AND t.doc_type = 'collection' AND t.doc_id = c.id)") as $row) {
+          AND " . pg_erp_settled_sql("e.invoice_id = '" . $invoice_id . "' AND " . pg_erp_settled_receipt_sql('c.id')) . " = 0") as $row) {
         if ((string) $row['direction'] === 'in') {
             $in += (int) $row['amount_base'];
         } else {
@@ -456,6 +455,21 @@ function erp_auto_receipt_tie($order_id, $invoice_id, $created_by = 0)
 }
 
 /**
+ * Whether an unpaid order whose receipt stands is still waiting for its
+ * payment. A counter sale whose receipts cover its total is not: they are its
+ * payment, as its Payment card reads them. Pure.
+ *
+ * @param array    $order    orders row: type, total
+ * @param int|null $received pg_counter_sale_received()'s, minor units; null
+ *                           when it is not known
+ * @return bool
+ */
+function erp_auto_receipt_waits_again(array $order, $received)
+{
+    return ((string) ($order['type'] ?? '') !== 'local') || ($received === null) || ((int) $received < (int) $order['total']);
+}
+
+/**
  * What the order's ERP card says about its payment's receipt: that none was
  * written for want of a till, with the way to the setting and to recording it
  * by hand, that one still stands while the order waits for its payment again,
@@ -478,8 +492,9 @@ function erp_auto_receipt_card_note($order_id)
 
     if (((int) $order['paid_at'] <= 0) && in_array((string) $order['status'], erp_order_billable_statuses(), true)) {
         $standing = erp_auto_receipts_of_order($order_id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
 
-        return empty($standing) ? '' : erp_auto_receipt_note_html(
+        return (empty($standing) || !erp_auto_receipt_waits_again($order, pg_counter_sale_received(array($order_id))[(int) $order_id] ?? null)) ? '' : erp_auto_receipt_note_html(
             lang(array('string' => 'Receipt #{var:1}, written when this order was marked paid, still stands, while the order waits for its payment again. Cancel it if the money did not arrive.', 'vars' => array((int) $standing[0]['id']))),
             erp_can_open_receipt() ? array(array('label' => lang('Open the receipt'), 'url' => 'erp_receipt.php?id=' . (int) $standing[0]['id'])) : array()
         );

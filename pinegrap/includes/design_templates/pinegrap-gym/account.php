@@ -427,6 +427,12 @@ $account_widgets = array(
                                 $link(lang('Personal Training'), '{{page:book_online}}', 'btn btn-primary px-4'),
                                 $link(lang('Our Trainers'), '{{page:trainers}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-3 border mb-4'),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'h5 fw-semibold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $heading('h2', lang('My Subscriptions'), 'h5 fw-semibold mb-3', $show_when('has_subscriptions')),
                         $el('div', 'mb-4', lang('Subscriptions'), array(
                             $el('div', '', lang('Subscription List'), array(), array('_bindings' => array('section' => 'subscriptions'))),
@@ -545,6 +551,11 @@ $account_widgets = array(
             $mail_account_greeting(),
             $mail_para(lang('Your account is ready. Your class bookings, your join request and your orders, and our messages about them, are all in one place.')),
             $mail_button(lang('Go to my account'), '#', array('_bindings' => array('href' => '__my_account_url'))),
+            $el('div', '', lang('Confirm my address'), array(
+                $mail_button(lang('Confirm my address'), '#', array('_bindings' => array('href' => '__confirm_address_url'))),
+                $mail_para(lang('Opened in the browser where you signed up, the link confirms your address and nothing else changes.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
+                $mail_para(lang('Opened anywhere else, it asks you for a new password, signs out every device and removes the passkeys, two-step sign-in and connected sign-in providers of the account.'), 'small text-body-secondary mb-3', 'font-size:13px;color:#4b5563;margin:0 0 16px'),
+            ), $show_when('can_confirm_address')),
             $mail_para(lang('If you have any questions, we are here to help.'), 'small text-body-secondary mb-0', 'font-size:13px;color:#4b5563;margin:24px 0 0'),
         )),
     ),

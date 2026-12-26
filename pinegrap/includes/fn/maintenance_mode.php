@@ -276,6 +276,22 @@ function pg_maintenance_message($setting_up)
 }
 
 /**
+ * What a visitor kept off the site's pages sees: the site's name and the
+ * message on a card, nothing else of the site. The caller gives the name, so
+ * nothing is asked of the database here.
+ *
+ * @param string $message HTML
+ * @param string $name    the site's name; '' gives the maintenance heading
+ * @return string HTML for the panel's frame
+ */
+function pg_maintenance_card($message, $name)
+{
+    $name = trim((string) $name);
+
+    return pg_secure_card('bi-cone-striped', ($name !== '') ? $name : lang('Down for Maintenance'), '<div>' . $message . '</div>');
+}
+
+/**
  * What a visitor reads while the files are newer than the database, that is
  * until the update's database steps have run.
  *

@@ -4,7 +4,7 @@ description: Order profit: a donation line without a cost adds no cost row and d
 ---
 
 ## Does a donation without a cost make an order's profit Incomplete?
-- No. A gift of money has no goods behind it: its cost is 0 and known. `erp_order_profit_product_rows()` (`includes/erp/order_profit.php`) passes over a line without a cost whose `products.selection_type` is `donation`: no cost row, and the order's state is not `incomplete` for its sake. A goods line without a cost beside it still makes the order Incomplete.
+- No. A gift of money has no goods behind it: its cost is 0 and known. `erp_order_profit_product_rows()` (`includes/erp/order_profit.php`) passes over a line without a cost whose product the one rule names (`erp_profit_costless_kind()`, `includes/erp/profit_costless.php`): no cost row, and the order's state is not `incomplete` for its sake. A goods line without a cost beside it still makes the order Incomplete.
 - Before (#19278) such an order read "Incomplete", its product cost "no cost known", and the card called the profit overstated for something nobody can put right in Stock and cost.
 
 ## What if a cost is known for a donation?
@@ -18,10 +18,10 @@ description: Order profit: a donation line without a cost adds no cost row and d
 
 ## How do orders already worked out get right?
 - By themselves, in the pass's rolling recheck: `erp_order_profit_basis()` takes "holds a donation" (`has_donation`) as one more figure, so such an order's basis differs from the stored one and it is computed again once. An order without a donation keeps its basis byte for byte and is not touched.
-- `erp_order_profit_with_donations()` asks once per batch of 100 orders, on both reads of the pass: an order saved without the answer would be computed again on every run. A new read of orders in the pass goes through it too.
+- `erp_order_profit_with_costless()` asks once per batch of 100 orders, on both reads of the pass: an order saved without the answer would be computed again on every run. A new read of orders in the pass goes through it too.
 - The recheck comes round to every order in one hourly run while the 60 s budget lasts, else goes on a minute later. On a sandbox 20,000 old orders, 2,000 with a donation, took 3.4 s.
 
 ## What of other products without a cost by nature?
-- A membership, a service, a deposit's product still make their order Incomplete (#19318 changed the donation only). A gift card's line is no profit line at all: docs/memory/erp/erp-profit-gift-card.md.
+- A membership, a service, a deposit's product, labour: the same rule, as long as it neither ships nor tracks stock (`erp-profit-service-without-cost.md`). A gift card's line is no profit line at all: docs/memory/erp/erp-profit-gift-card.md.
 
 Related: docs/memory/erp/erp-order-profit-record.md, docs/memory/erp/erp-order-profit-screens.md

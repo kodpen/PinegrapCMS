@@ -8,7 +8,7 @@ description: pgChips, pgCombobox, pgDatePicker, pgDateTimeField (pg_fields.js): 
 
 ## How does a screen use them?
 - Hook on the field: `data-pg-chips` (input; keep class `tagin`, the CSS hides it; `data-pg-separator=" "` for a class list, comma without it), `data-pg-combobox` (native `<select>`, `data-placeholder`; `data-pg-source="url"` searches the server: GET `q`, answer `{results:[{id,text}]}`, `data-pg-min-length`, `data-pg-free-text`; a stored value is an `<option selected>`), `data-pg-date` (`="plain"`: English names, Sunday first; unused since #5282), `data-pg-datetime`, `data-pg-time`, `data-pg-date-selects` (stores: `pg-date-stores.md`). liveform's `output_field()` prints any lower-case `data-pg-*` key (`'data-pg-date' => ''` gives a bare hook).
-- Print `pg_fields_script()` (`includes/fn/core.php`) on the screen, next to `get_date_picker_format()` (dates read the site order and `firstDay` from `datetimepicker_options`); once per request.
+- Print `pg_fields_script()` (`includes/fn/core.php`) on the screen; once per request. Its tag carries the site's date order and first weekday (`date-field-site-order.md`).
 - Fields in the sent page are drawn on DOMContentLoaded; markup added later needs `pgFields.init(scope)` (`pgInitInjected()` calls it). A settings card injected with `.html()` prints `pg_fields_script()` itself: a second load of the file keeps the first copy and draws the new fields (firewall card).
 
 ## What do get() and set() exchange?

@@ -56,6 +56,7 @@ function api_product_fields_test_site($changes = array())
 		'labels'           => array(1 => 'Fabric', 2 => '', 3 => 'Care', 4 => ''),
 		'tax_class'        => true,
 		'vat_ready'        => true,
+		'access_ready'     => true,
 		'country'          => 'US',
 		'markets'          => array(3 => array('currency_code' => 'JPY'), 4 => array('currency_code' => 'EUR')),
 		'bundle_backorder' => true,
@@ -129,7 +130,7 @@ function test_api_product_fields_round_trip()
 	pg_assert_same(array(3 => 150000), $answer['market_prices']);
 
 	// Even where every setting the fields need is off.
-	$read = api_product_fields_test_read($answer, $stored, array('shipping' => false, 'labels' => array(), 'tax_class' => false, 'vat_ready' => false));
+	$read = api_product_fields_test_read($answer, $stored, array('shipping' => false, 'labels' => array(), 'tax_class' => false, 'vat_ready' => false, 'access_ready' => false));
 
 	pg_assert_false(isset($read['refused']), 'accepted: ' . json_encode($read));
 
@@ -143,6 +144,73 @@ function test_api_product_fields_only_what_was_sent()
 	pg_assert_same(array('columns' => array(), 'market_prices' => array(), 'sent' => false), api_product_fields_test_read(array('title' => 'x')));
 	pg_assert_same(array('reward_points' => '9'), api_product_fields_test_read(array('reward_points' => 9))['columns']);
 	pg_assert_same('{}', json_encode(api_product_market_prices_object(array())), 'no price is an object, never a list');
+}
+
+// Written off for a product made new, on for one there was; a value it
+// already has passes on a database without the column.
+function test_api_product_fields_access_when_paid()
+{
+	pg_assert_same(array(), api_product_fields_test_read(array('access_when_paid' => true))['columns'], 'a new product has it on');
+	pg_assert_same(array('access_when_paid' => '0'), api_product_fields_test_read(array('access_when_paid' => false))['columns']);
+	pg_assert_same(array('access_when_paid' => '1'), api_product_fields_test_read(array('access_when_paid' => true), array('access_when_paid' => '0'))['columns']);
+	pg_assert_same(true, api_product_fields_present(array('access_when_paid' => '1') + api_product_field_defaults())['access_when_paid']);
+
+	$before = array('access_ready' => false);
+
+	pg_assert_same(array(), api_product_fields_test_read(array('access_when_paid' => false), array('access_when_paid' => '0'), $before)['columns']);
+	api_product_fields_test_refused('access_when_paid', array('access_when_paid' => true), array('access_when_paid' => '0'), $before);
+}
+
+// Off for a new product; one that says what the product has passes before the
+// database update, a changed one is refused.
+function test_api_product_fields_on_behalf()
+{
+	$ready = array('on_behalf_ready' => true);
+
+	pg_assert_same(array(), api_product_fields_test_read(array('on_behalf' => false), array(), $ready)['columns'], 'a new product has it off');
+	pg_assert_same(array('on_behalf' => '1'), api_product_fields_test_read(array('on_behalf' => true), array(), $ready)['columns']);
+	pg_assert_same(array('on_behalf' => '0'), api_product_fields_test_read(array('on_behalf' => false), array('on_behalf' => '1'), $ready)['columns']);
+	pg_assert_same(true, api_product_fields_present(array('on_behalf' => '1') + api_product_field_defaults())['on_behalf']);
+	pg_assert_same(false, api_product_fields_present(api_product_field_defaults())['on_behalf']);
+
+	$before = array('on_behalf_ready' => false);
+
+	pg_assert_same(array(), api_product_fields_test_read(array('on_behalf' => false), array('on_behalf' => '0'), $before)['columns']);
+	api_product_fields_test_refused('on_behalf', array('on_behalf' => true), array('on_behalf' => '0'), $before);
+}
+
+// Off for a product made new and for the ones there were.
+function test_api_product_fields_proof_required()
+{
+	$ready = array('proof_ready' => true);
+
+	pg_assert_same(array(), api_product_fields_test_read(array('proof_required' => false), array(), $ready)['columns']);
+	pg_assert_same(array('proof_required' => '1'), api_product_fields_test_read(array('proof_required' => true), array(), $ready)['columns']);
+	pg_assert_same(false, api_product_fields_present(api_product_field_defaults())['proof_required']);
+
+	$before = array('proof_ready' => false);
+
+	pg_assert_same(array(), api_product_fields_test_read(array('proof_required' => false), array(), $before)['columns']);
+	api_product_fields_test_refused('proof_required', array('proof_required' => true), array(), $before);
+}
+
+// Empty for a product that has the right, which is every new one; null is the
+// word GET says it with.
+function test_api_product_fields_withdrawal_exempt()
+{
+	$ready = array('withdrawal_ready' => true);
+
+	pg_assert_same(array(), api_product_fields_test_read(array('withdrawal_exempt' => null), array(), $ready)['columns']);
+	pg_assert_same(array('withdrawal_exempt' => 'dated'), api_product_fields_test_read(array('withdrawal_exempt' => 'dated'), array(), $ready)['columns']);
+	pg_assert_same(array('withdrawal_exempt' => ''), api_product_fields_test_read(array('withdrawal_exempt' => null), array('withdrawal_exempt' => 'dated'), $ready)['columns']);
+	pg_assert_same(null, api_product_fields_present(api_product_field_defaults())['withdrawal_exempt']);
+	pg_assert_same('dated', api_product_fields_present(array('withdrawal_exempt' => 'dated') + api_product_field_defaults())['withdrawal_exempt']);
+	api_product_fields_test_refused('withdrawal_exempt', array('withdrawal_exempt' => 'custom'), array(), $ready);
+
+	$before = array('withdrawal_ready' => false);
+
+	pg_assert_same(array(), api_product_fields_test_read(array('withdrawal_exempt' => ''), array(), $before)['columns']);
+	api_product_fields_test_refused('withdrawal_exempt', array('withdrawal_exempt' => 'dated'), array(), $before);
 }
 
 // A field the screen hides says which setting it needs.

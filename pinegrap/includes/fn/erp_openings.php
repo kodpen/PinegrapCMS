@@ -112,12 +112,15 @@ function erp_openings_read($posted, array $accounts, $date, $base, $rate_for)
             continue;
         }
 
-        if (!erp_amount_text_valid($amount_text) || (erp_kurus($amount_text) < 0)) {
+        $currency = (string) ($accounts[$account_id]['currency'] ?? '');
+        $currency = ($currency !== '') ? $currency : $base;
+
+        if (!erp_amount_text_valid($amount_text) || (erp_kurus($amount_text, $currency) < 0)) {
             $errors[$account_id] = array('field' => 'amount', 'message' => lang('Please enter a valid amount.'));
             continue;
         }
 
-        $amount = erp_kurus($amount_text);
+        $amount = erp_kurus($amount_text, $currency);
 
         if ($amount === 0) {
             continue;
@@ -128,7 +131,13 @@ function erp_openings_read($posted, array $accounts, $date, $base, $rate_for)
             continue;
         }
 
-        $currency = (string) $accounts[$account_id]['currency'];
+        $refusal = pg_money_fraction_refusal(lang('Amount'), $amount, $currency, null, $amount_text);
+
+        if ($refusal !== '') {
+            $errors[$account_id] = array('field' => 'amount', 'message' => $refusal);
+            continue;
+        }
+
         $rate = array('rate' => 1.0, 'rate_date' => $date, 'source' => 'base');
 
         if (($currency !== '') && ($currency !== $base)) {
@@ -506,7 +515,7 @@ function erp_openings_screen($user)
 
         if (((string) $account['currency'] !== '') && ((string) $account['currency'] !== $base)) {
             $known = erp_fx_rate_for((string) $account['currency'], $date);
-            $hint = is_array($known) ? erp_fx_rate_out($known['rate']) : lang('no rate recorded');
+            $hint = is_array($known) ? erp_fx_rate_text($known['rate']) : lang('no rate recorded');
         }
 
         $rows .= erp_openings_row($account, $posted[$id] ?? array(), $errors[$id] ?? array(), $base, $hint);
@@ -544,7 +553,8 @@ function erp_openings_screen($user)
 /**
  * The FROM and WHERE of the products whose stock has no purchase behind it:
  * they track stock, wait in no Recycle Bin and no purchase invoice has set
- * their last cost.
+ * their last cost. A bundle's cost is its parts', so it is not asked for one:
+ * its row stays only while a cost typed before can be taken away.
  *
  * @param string $search  Part of the name or of a code (pg_product_search_sql())
  * @return string
@@ -554,6 +564,7 @@ function erp_openings_costs_sql($search = '')
     return "FROM products p
         LEFT JOIN erp_product_costs c ON c.product_id = p.id
         WHERE p.inventory = '1' AND COALESCE(c.last_move_id, 0) = 0" . pg_catalog_bin_live_sql('p')
+        . (pg_bundles_ready() ? ' AND (p.bundle = 0 OR COALESCE(c.avg_cost, 0) > 0)' : '')
         . (((string) $search !== '') ? ' AND ' . pg_product_search_sql($search, 'p') : '');
 }
 
@@ -588,6 +599,11 @@ function erp_openings_costs_read($posted, array $products)
             }
 
             if (($refusal = erp_account_opening_refusal($cost)) !== '') {
+                $errors[$product_id] = $refusal;
+                continue;
+            }
+
+            if (($refusal = pg_money_thousandth_refusal(lang('Unit cost'), $typed, erp_base_currency())) !== '') {
                 $errors[$product_id] = $refusal;
                 continue;
             }
@@ -639,7 +655,8 @@ function erp_openings_costs_save(array $costs)
 }
 
 /**
- * One product's row: its name and code, the stock on hand and the cost box.
+ * One product's row: its name and code, the stock on hand (what lies closed to
+ * sale too: it cost as much) and the cost box.
  *
  * @param array       $product  product_id, product_name, product_sku, inventory_quantity, avg_cost
  * @param string|null $typed    What was posted, null for the stored cost
@@ -657,7 +674,7 @@ function erp_openings_cost_row($product, $typed, $error)
                             <div class="row g-3 align-items-center">
                                 <div class="col-12 md:col text-break">' . h($title)
         . ((trim((string) $product['product_sku']) !== '') ? '<div class="pg-text-meta font-monospace">' . h($product['product_sku']) . '</div>' : '') . '</div>
-                                <div class="col-5 md:col-3 md:text-end pg-text-2 fg-secondary">' . h(lang(array('string' => '{var:1} on hand', 'vars' => erp_quantity_text($product['inventory_quantity'])))) . '</div>
+                                <div class="col-5 md:col-3 md:text-end pg-text-2 fg-secondary">' . h(lang(array('string' => '{var:1} on hand', 'vars' => erp_quantity_text((int) $product['inventory_quantity'] + (int) ($product['closed_quantity'] ?? 0))))) . '</div>
                                 <div class="col-7 md:col-3">
                                     <label class="form-control form-adorn form-adorn-end' . $wrong['class'] . '">
                                         <span class="form-adorn-text" aria-hidden="true">' . h(erp_base_currency()) . '</span>
@@ -719,8 +736,9 @@ function erp_openings_costs_screen($user)
         ORDER BY COALESCE(c.avg_cost, 0) > 0, COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC
         LIMIT " . erp_openings_limit());
     $rows = '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
 
-    foreach ($products as $product) {
+    foreach (pg_stock_closed_attach($products) as $product) {
         $id = (int) $product['product_id'];
         $rows .= erp_openings_cost_row($product, isset($posted[$id]) ? (string) $posted[$id] : null, $errors[$id] ?? '');
     }

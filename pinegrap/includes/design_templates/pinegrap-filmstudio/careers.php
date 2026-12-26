@@ -214,6 +214,8 @@ $application_request = array(
                 '_bindings' => array('href' => 'cv', 'text' => 'cv__file_name'))),
         ), true),
         $detail(lang('Sent'), '', lang('Sent'), $bound(lang('Date'), 'submitted_date_and_time')),
+        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
     ),
     'words_label'    => lang('A few words about you'),
@@ -248,6 +250,7 @@ $mail_application = function ($staff) use ($mail_box, $mail_line, $span, $link, 
         $lines[] = $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email'))));
         $lines[] = $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone'))));
         $lines[] = $mail_line(lang('Experience'), array($span($experience_choices[1], '', lang('Experience'), $bind('experience'))));
+        $lines[] = $mail_line(lang('CV'), array($span('cv.pdf', '', lang('Value'), $bind('cv__file_name'))));
         $lines[] = $mail_line(lang('Showreel or Portfolio'), array(
             $link($sample_reel, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                 '_bindings' => array('href' => 'showreel', 'text' => 'showreel'))),

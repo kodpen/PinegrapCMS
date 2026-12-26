@@ -105,6 +105,8 @@ function ws_step_post_box_live_problem($home)
         return lang(array('string' => 'No public page shows the posts of “{var:1}”, so a post cannot go live there.', 'vars' => $name));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
     if (!empty($home['has_status']) && (ws_ai_posts_draft_status($home['__fields'], true)['name'] === '')) {
         return lang(array('string' => 'The Status field of “{var:1}” has no option that publishes.', 'vars' => $name));
     }
@@ -152,6 +154,8 @@ function ws_step_post_box_empty($ready, $all)
     }
 
     $homes = (array) ($all['homes'] ?? array());
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
     if (!empty(ws_ai_posts_with_body($homes))) {
         return null;
@@ -212,6 +216,8 @@ function ws_step_post_box_form($viewer)
         )));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
     return array('why' => null, 'posts' => array_values(array_map(function ($home) {
         return array(
             'id'   => (int) $home['home'],
@@ -230,6 +236,8 @@ function ws_step_post_box_form($viewer)
 function ws_step_post_box_why($viewer)
 {
     $ready = function_exists('ws_ai_ready') && ws_ai_ready();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
     return ws_step_post_box_empty($ready, $ready ? ws_ai_posts_writable($viewer) : array());
 }
@@ -273,6 +281,8 @@ function ws_step_post_box_home($all, $config, $may_publish)
     if (($empty !== null) && (empty($homes) || ($config['home'] === 0))) {
         return $none($empty['text']);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
 
     // The form's own list: a place with no field for the text is no choice.
     $offered = ws_ai_posts_with_body($homes);
@@ -344,6 +354,7 @@ function ws_step_post_box_check($viewer, $config)
         return $refuse(lang('Pinegrap AI is not set up on this site.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     $all = ws_ai_posts_all_homes($viewer, true);
     $found = ws_step_post_box_home($all, $config, function ($home) use ($viewer) {
         return ws_step_post_box_may_publish($viewer, $home);
@@ -718,6 +729,7 @@ function ws_step_post_box_parse($fields, $content)
     $filled = function ($name) use ($values) {
         return is_string($values[$name] ?? null) && (trim(strip_tags($values[$name])) !== '');
     };
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     $title = ws_ai_posts_document_fields($fields)['title'];
     $long = array_filter((array) $fields, function ($field) use ($filled) {
         return ((string) $field['type'] === 'text area') && $filled((string) $field['name']);
@@ -851,6 +863,7 @@ function ws_step_post_box_call($step, $run, $node)
 
     $kept = ws_step_ai_stored($step['result'] ?? '');
     $asked = time();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     $reader = ws_ai_posts_caller($ready['owner'], ($ready['home']['kind'] === 'page') ? 'pages:read' : 'forms:read');
     $read = empty($reader['error']) ? ws_ai_posts_read($reader, $ready['home'], WS_STEP_POST_BOX_POSTS) : array('posts' => array());
 
@@ -938,6 +951,8 @@ function ws_step_post_box_write($ready, $values, $publish, $depth)
     ws_event_depth($depth);
 
     try {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
         return ws_ai_posts_save($ready['owner'], $ready['caller'], $ready['home'], $values, $publish);
     } catch (Exception $fault) {
         return array('error' => $fault->getMessage(), 'why' => '', 'unsure' => true);

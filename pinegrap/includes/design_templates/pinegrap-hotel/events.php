@@ -426,6 +426,7 @@ $ev_mail_guest = function () use ($mail_box, $mail_line, $span, $bind, $ev_perso
         $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
         $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
         $mail_line(lang('About the event'), array($span($ev_sample_note, '', lang('Text'), $bind('details')))),
+        $mail_line(lang('Agenda or plans'), array($span('seating-plan.pdf', '', lang('Value'), $bind('documents__file_name')))),
     ), lang('Guest'));
 };
 // The reference code under the staff e-mail.
@@ -571,6 +572,8 @@ $event_widgets = array(
                                             $link('seating-plan.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'documents', 'text' => 'documents__file_name'))),
                                         ), true),
+                                        $ev_detail(lang('Email'), 'text-break', lang('Email'), $ev_bound('jane.cooper@example.com', 'email')),
+                                        $ev_detail(lang('Phone'), '', lang('Phone'), $ev_bound('+90 555 000 00 00', 'phone')),
                                         $ev_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $ev_bound('ABC123', 'reference_code'))
                                     )),
                                 )),

@@ -142,7 +142,13 @@
     // marketing the three advertising types. Through the site's own gtag
     // when it has one, otherwise queued on dataLayer the way gtag queues it
     // (an Arguments object, not an array), for a tag that loads later.
+    // While staff act as a customer (data-staff) every answer goes out as
+    // denied: the one stored in this browser is not the customer's.
     function signal(choices) {
+        if (root.getAttribute('data-staff')) {
+            choices = {};
+        }
+
         var marketing = choices.marketing ? 'granted' : 'denied';
         var states = {
             ad_storage: marketing,

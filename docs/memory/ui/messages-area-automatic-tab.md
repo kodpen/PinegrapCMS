@@ -16,6 +16,7 @@ module: messages_automatic
 ## What leads into the quick setup?
 - "Quick setup" in the toolbar (whoever builds flows: `ws_flow_quick_for()` not null) and the Ready recipes card: the catalogue's recipes holding a send step whose start the person may use (`pg_messages_send_recipes()`), each a chain of tiles (`pg_messages_recipe_chain()`).
 - Each is a link `workspace_flows.php?quick=1|<recipe key>` (`pg_messages_quick_url()`). The Flows screen reads `quick` in `addressOptions()`, draws the list, forgets the address and calls `openQuick(null, key)`; `PGWsFlowQuick.open()` takes `recipe`: its first start the catalogue offers is chosen and its steps added, on the Steps stage (`recipeOpening()`). A recipe for any start about a record is not linked.
+- A card says when its e-mail goes out and names a live flow that already writes then; a row says when its flow counts from the order ([[workspace/workspace-flows-quick-setup-review-recipe]]).
 - Why a link and not the dialog on the tab: the dialog needs the Workspace kit and the flow config the Flows screen loads; the made flow opens on the canvas there.
 
 ## What about the campaign profiles?

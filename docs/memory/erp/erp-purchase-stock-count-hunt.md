@@ -12,7 +12,7 @@ description: The bug hunt of ERP purchase orders and stock counts (2026-12-17): 
 
 ## What was read clean?
 - Purchase orders: the draft from an order under the order's row lock, guarded status moves, progress by line key, refresh of partial/received from issued invoices, save refusals (account, expected date, editable only open/sent), API invoice and status endpoints, the read-only gate (every ERP POST passes `validate_erp_access()`).
-- Average cost in `erp_stock_record()`: purchase side only, basis with pending moves, first purchase sets the cost of stock on hand, cancel resets the last cost.
+- Average cost in `erp_stock_record()`: purchase side only, basis with pending moves, first purchase sets the cost of stock on hand, cancel resets the last cost (the average it left behind: `commerce/consignment-sale-hunt.md`).
 - Stock count apply: count row and lines locked, one apply only, target by `scan_stock`, skipped untracked and bundle lines, location writer.
 
 ## What was left?

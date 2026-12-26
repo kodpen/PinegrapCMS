@@ -69,18 +69,19 @@ function pg_yes_no_words()
     );
 }
 
-// The words of an imported Opt In cell in every shipped language => true for
-// a yes, false for a no; read with pg_opt_in_answer(). Over pg_yes_no_words()
-// it knows what spreadsheets, forms and mailing services write. A word is
-// here only when it answers the question and means the same in every shipped
-// language: a status such as "never subscribed", "pending", "bounced",
-// "cleaned" or "active" is no answer, and a lone "o" is the French oui as
-// well as a zero typed as a letter. A yes sends mail, so a doubtful word is
-// left out.
-function pg_opt_in_words()
+// Yes and no in an imported Opt In cell: pg_yes_no_words(), which holds the
+// panel's languages for every importer, with Italian, Portuguese and Dutch,
+// whose files the contact import reads as well, and what spreadsheets and
+// forms write.
+function pg_opt_in_plain_words()
 {
     return pg_yes_no_words() + array(
-        // Letters, digits and marks: y/n, Turkish e/h, German j, Spanish s.
+        // An accent and the letter without it, as PHP without the intl
+        // extension folds neither ã nor ì.
+        'sì' => true, 'sim' => true,
+        'não' => false, 'nao' => false, 'nee' => false,
+        // Letters, digits and marks: y/n, Turkish e/h, German and Dutch j,
+        // Spanish, Italian and Portuguese s.
         '1' => true, '0' => false,
         'y' => true, 'n' => false,
         'e' => true, 'h' => false,
@@ -92,9 +93,24 @@ function pg_opt_in_words()
         'wahr' => true, 'falsch' => false,
         'verdadero' => true, 'falso' => false,
         'vrai' => true, 'faux' => false,
+        'vero' => true, 'verdadeiro' => true,
+        'waar' => true, 'onwaar' => false,
         // What a form's tick box writes.
         'on' => true, 'off' => false,
         'checked' => true, 'unchecked' => false,
+    );
+}
+
+// The words of an imported Opt In cell => true for a yes, false for a no;
+// read with pg_opt_in_answer(). Over pg_opt_in_plain_words() it knows what
+// mailing services write. A word is here only when it answers the question
+// and means the same in every one of these languages: a status such as "never
+// subscribed", "pending", "bounced", "cleaned" or "active" is no answer, and
+// a lone "o" is the French oui as well as a zero typed as a letter. A yes
+// sends mail, so a doubtful word is left out.
+function pg_opt_in_words()
+{
+    return pg_opt_in_plain_words() + array(
         // What shops, mailing services and consent records write.
         'subscribed' => true, 'unsubscribed' => false,
         'opt in' => true, 'opt out' => false,
@@ -117,33 +133,44 @@ function pg_opt_in_words()
         'désabonné' => false, 'désabonnée' => false,
         'désinscrit' => false, 'désinscrite' => false,
         'accepté' => true, 'refusé' => false,
+        'iscritto' => true, 'iscritta' => true,
+        'disiscritto' => false, 'disiscritta' => false,
+        'accettato' => true, 'rifiutato' => false,
+        'inscrito' => true, 'inscrita' => true,
+        'descadastrado' => false, 'descadastrada' => false,
+        'aceito' => true, 'recusado' => false,
+        'aangemeld' => true, 'afgemeld' => false,
+        'ingeschreven' => true, 'uitgeschreven' => false,
+        'geabonneerd' => true, 'geweigerd' => false,
     );
 }
 
 // What an imported Opt In cell answers: true for a yes, false for a clear
 // no, null when it says nothing (empty, a dash, or a word that is neither).
 // Case, accents and the kind of gap between words do not matter:
-// "OPTED_OUT" and "Opted-out" are "opted out".
-function pg_opt_in_answer($cell)
+// "OPTED_OUT" and "Opted-out" are "opted out". With $plain only a written
+// yes or no counts (pg_opt_in_plain_words()), no status word.
+function pg_opt_in_answer($cell, $plain = false)
 {
-    static $answers = null;
+    static $lists = array();
 
     $key = function ($text) {
         return pg_list_search_bare(pg_list_search_fold($text));
     };
+    $list = $plain ? 'plain' : 'all';
 
-    if ($answers === null) {
-        $answers = array();
+    if (!isset($lists[$list])) {
+        $lists[$list] = array();
 
-        foreach (pg_opt_in_words() as $word => $answer) {
-            $answers[$key($word)] = $answer;
+        foreach (($plain ? pg_opt_in_plain_words() : pg_opt_in_words()) as $word => $answer) {
+            $lists[$list][$key($word)] = $answer;
         }
     }
 
     $text = trim((string) pg_csv_formula_unguard(trim((string) $cell)));
     $text = (string) preg_replace('/(?<=\p{L})[\s_-]+(?=\p{L})/u', ' ', $text);
 
-    return $answers[$key($text)] ?? null;
+    return $lists[$list][$key($text)] ?? null;
 }
 
 // Whether $local (a includes/local folder) holds wording for $code: a

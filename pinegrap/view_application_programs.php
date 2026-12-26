@@ -34,7 +34,7 @@ $programs_sort_columns = array(
     'opens'   => lang('Opens'),
     'closes'  => lang('Closes'),
     'status'  => lang('Status'),
-    'entries' => lang('Entries received'),
+    'entries' => lang('Applications received'),
     'round'   => lang('Round'),
 );
 $programs_sort_default = array('sort' => 'name', 'order' => 'asc');
@@ -83,7 +83,7 @@ $programs_list = pg_list_table_printed(array(
         'opens' => array('heading' => lang('Opens')),
         'closes' => array('heading' => lang('Closes')),
         'status' => array('heading' => lang('Status')),
-        'entries' => array('heading' => lang('Entries received'), 'kind' => 'number'),
+        'entries' => array('heading' => lang('Applications received'), 'kind' => 'number'),
         'round' => array('heading' => lang('Round'), 'kind' => 'number'),
         'actions' => array('heading' => lang('Actions'), 'kind' => 'actions'),
     ),
@@ -116,7 +116,7 @@ $programs_drawer = '
             </div>
             <div class="drawer-body flex-grow-1 overflow-auto">
                 <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_add_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="aprog_add_name" name="name" maxlength="150" required></div>
-                <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_add_form">' . h(lang('Form')) . '</label><select class="pg-input" id="aprog_add_form" name="page_id" required>' . $programs_form_options . '</select><div class="form-text">' . h(($programs_form_empty !== '') ? $programs_form_empty : lang('Entries are the form\'s submissions.')) . '</div></div>
+                <div class="form-field mb-5"><label class="form-label pg-field-label" for="aprog_add_form">' . h(lang('Form')) . '</label><select class="pg-input" id="aprog_add_form" name="page_id" required>' . $programs_form_options . '</select><div class="form-text">' . h(($programs_form_empty !== '') ? $programs_form_empty : lang('Applications are the form\'s submissions.')) . '</div></div>
             </div>
             <div class="drawer-footer d-flex align-items-center gap-3"><span class="flex-grow-1"></span>
                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>

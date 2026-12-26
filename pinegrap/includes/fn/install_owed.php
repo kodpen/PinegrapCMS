@@ -20,6 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Whether the design template's note waits for a request.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_design_cut.php');
+
 // The last steps in the order they run. Pure.
 function pg_install_owed_keys()
 {
@@ -288,11 +291,28 @@ function pg_install_progress_done($contents)
     return is_array($progress) && isset($progress['done']) && ($progress['done'] === true) && empty($progress['error']);
 }
 
+// The result of an installation that went on behind a screen whose answer was
+// cut: what the run wrote when steps of the update could not do their work,
+// else the plain one.
+function pg_install_progress_result($contents)
+{
+    $progress = json_decode((string) $contents, true);
+
+    if (is_array($progress) && isset($progress['undone']) && is_string($progress['undone']) && ($progress['undone'] !== '')) {
+        return $progress['undone'];
+    }
+
+    return pg_install_ui_cut_done();
+}
+
 // Runs one last step on the site's database. Returns array('line' =>
 // array(label, detail, state) or null when there is nothing to report,
 // 'key' => the design template note's key).
 function pg_install_owed_step($key, array $owed)
 {
+    // Most steps write what this module decides; a door that loads this file alone runs them too.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+
     $answer = array('line' => null, 'key' => '');
 
     $language = (string) $owed['language'];
@@ -317,7 +337,6 @@ function pg_install_owed_step($key, array $owed)
         // The texts, products and addresses of a new site are samples: search engines come in
         // with "Go live", which takes the rule away. Visitors are not kept out.
         case 'search_closed':
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
             $answer['line'] = pg_install_search_closed_write();
             break;
 
@@ -334,7 +353,6 @@ function pg_install_owed_step($key, array $owed)
         // The settings a new site is safer with from its first day (pg_install_secure_settings()),
         // over whatever the starter's own row says; the versions added the firewall's columns.
         case 'secure_settings':
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
             $written = true;
             foreach (pg_install_secure_settings() as $column => $value) {
                 if (install_column_exists('config', $column) && !db_q("UPDATE config SET " . $column . " = ?", array((string) $value))) {
@@ -410,6 +428,9 @@ function pg_install_owed_step($key, array $owed)
         // Everyone added to a new site starts on the new dashboard (pg_dashboard_v2_enabled()).
         case 'new_site_mark':
             pg_install_players_wait_write();
+            pg_booking_settings_start();
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_seed.php');
+            pg_install_seed_fields_printed_write();
             if (pg_install_mark_new_site(time()) == true) {
                 $answer['line'] = array(lang('Everyone starts on the new dashboard'), lang('Each person can switch back on their dashboard'), 'ok');
             }
@@ -530,7 +551,7 @@ function pg_install_owed_run(array &$state, $save, $design = true)
     // The template was prepared by a request whose answer never reached a screen (it was
     // cut, or its door had no screen): while its note still waits, a door with a screen
     // writes it again, and only the new key opens it.
-    if ($design && ($answer['design_key'] === '') && pg_install_owed_note_waits($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
+    if ($design && ($answer['design_key'] === '') && pg_install_owed_note_waits($state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {
         $step = pg_install_owed_step('design_template', $state['owed']);
 
         if ($step['key'] !== '') {
@@ -563,8 +584,11 @@ function pg_install_owed_finish($design = true)
 
     // Every step ran: the state goes, unless the design template's note still
     // waits, which a door with a screen writes again below with a new key.
-    if (!pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
-        pg_restore_state_clear();
+    if (!pg_install_owed_outstanding($state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {
+        // While the template's request runs, the state is that request's to end.
+        if (!is_file(pg_install_owed_design_note_path() . '.running')) {
+            pg_restore_state_clear();
+        }
         return null;
     }
 
@@ -574,7 +598,7 @@ function pg_install_owed_finish($design = true)
 
     $answer = pg_install_owed_run($state, $save, $design);
 
-    if (!$answer['busy'] && !$answer['gone'] && !pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
+    if (!$answer['busy'] && !$answer['gone'] && !pg_install_owed_outstanding($state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {
         pg_restore_state_clear();
     }
 

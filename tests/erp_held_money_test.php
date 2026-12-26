@@ -272,8 +272,9 @@ function test_erp_held_money_in_the_api()
 {
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/api_reports.php');
 
-	foreach (array('unallocated', 'unallocated_off') as $field) {
-		pg_assert_same(3, substr_count($api, "'" . $field . "' =>"), $field);
+	// unallocated once more: the dashboard's overdue list declares it too.
+	foreach (array('unallocated' => 4, 'unallocated_off' => 3) as $field => $times) {
+		pg_assert_same($times, substr_count($api, "'" . $field . "' =>"), $field);
 	}
 }
 

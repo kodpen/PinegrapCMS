@@ -8,7 +8,7 @@ description: Flow e-mail box to the person of the run's record (B8): recipient r
 - Code: `includes/workspace/flow_mail_person.php`; hooks in `ws_step_run()` and `ws_flow_box_try()` (steps.php), `ws_scheduled_mail()` (scheduled.php).
 
 ## Which person?
-- `ws_flow_mail_person_source()` (pure): a run's `subject_type` contact when its context has no event (started by hand for a contact, or the no-order start); else the event's record by `ws_events_record_of()`: order, form, booking, contact; `workspace.mail.received` its `conversation_id`. Anything else (a schedule, stock.low, a flow started by another) has none.
+- `ws_flow_mail_person_source()` (pure): a run's `subject_type` contact when its context has no event (started by hand for a contact, or the no-order start); else the event's record by `ws_events_record_of()`: order, form, booking, contact, sales quote ([[workspace-flows-quote-person]]); `workspace.mail.received` its `conversation_id`. Anything else (a schedule, stock.low, a flow started by another) has none.
 - A run an event started keeps the event's contact as its subject (`workspace-flows-leave.md`); its address still comes from the event's record.
 - `ws_flow_mail_person()`: the record read with the owner's rights (`ws_step_record_get_read()`; a mail by `ws_can_read_channel()` on its channel), then the address: `orders.billing_email_address`, `get_submitter_email_address()`, `bookings.email`, `contacts.email_address`, `ws_mail_conversations.customer_email`.
 
@@ -22,6 +22,7 @@ description: Flow e-mail box to the person of the run's record (B8): recipient r
 ## When it cannot write?
 - No record, a record the owner may not read, no valid address, or marketing without consent: the box settles done, outcome done, `sent` 0, the reason as its result; the boxes after it go on (a condition on `sent` can branch). Not failed: a person not to write to is no error.
 - A run a calendar reservation started writes nothing once its date is gone or its place was given back (`ws_flow_reservation_over_line()`, #19092, `commerce/online-talk-hunt.md`).
+- A marketing e-mail in a run a delivery started: not for an order cancelled, returned whole or no longer delivered, and once an order ([[workspace-flows-quick-setup-review-recipe]]).
 - Try: without a run it says it writes to the record's person; with a run it names the reason or fills the address as the run would.
 
 ## Canvas and AI?

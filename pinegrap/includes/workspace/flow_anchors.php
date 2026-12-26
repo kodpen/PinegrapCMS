@@ -260,6 +260,35 @@ function ws_flow_trigger_outputs($kind, $config = array())
 }
 
 /**
+ * A value of what started a run as a text prints it: a moment (ISO-8601,
+ * kept in UTC) in the site's date order, clock and time zone; the last day
+ * something ending at a moment may still be used, one ending at midnight
+ * the day before; minor units with the site's currency. '' for no value.
+ *
+ * @param string $as    moment, last_day or money
+ * @param mixed  $value the raw value
+ * @return string
+ */
+function ws_flow_trigger_worded($as, $value)
+{
+    if (!is_scalar($value) || is_bool($value) || (trim((string) $value) === '')) {
+        return '';
+    }
+
+    if ($as === 'money') {
+        return is_numeric($value) ? ws_money_out((int) $value) : '';
+    }
+
+    $time = strtotime((string) $value);
+
+    if ($time === false) {
+        return '';
+    }
+
+    return ($as === 'last_day') ? pg_short_time_text($time - 1, 'date') : pg_short_time_text($time);
+}
+
+/**
  * The channel whose task fields an event start gives: the one it is
  * narrowed to when it waits for a task's event; else 0. Pure.
  *
@@ -318,7 +347,7 @@ function ws_flow_task_field_lists($viewer)
         return array();
     }
 
-    $ids = array_map('intval', array_column(ws_channels_for($viewer), 'id'));
+    $ids = ws_channel_ids_for($viewer);
     $out = array();
 
     if (empty($ids)) {
@@ -337,18 +366,63 @@ function ws_flow_task_field_lists($viewer)
 }
 
 /**
+ * Where a submitted form's record came from, as form.submitted says it in
+ * source (api_webhook_event_payloads()): each value with the words the flow
+ * editor shows for it. Pure.
+ *
+ * @return array value => label
+ */
+function ws_flow_form_sources()
+{
+    return array(
+        'site'      => lang('Sent on the site'),
+        'draft'     => lang('Saved for later, completed afterwards'),
+        'panel'     => lang('Added in the panel'),
+        'api'       => lang('Added through the API'),
+        'workspace' => lang('Added in the Workspace'),
+        'order'     => lang('Made by an order'),
+    );
+}
+
+/**
+ * What an application's decision can be, as application.decided says it
+ * (pg_application_decision_key(), none for none made): each value with the
+ * words the flow editor shows for it. Pure.
+ *
+ * @return array value => label
+ */
+function ws_flow_application_decisions()
+{
+    return array(
+        'none'       => lang('No decision'),
+        'accepted'   => lang('Accepted'),
+        'rejected'   => lang('Rejected'),
+        'waitlisted' => lang('Waitlisted'),
+        'declined'   => lang('Declined the place'),
+    );
+}
+
+/**
  * What each event's payload gives {{trigger.<field>}} beside its name and
  * record: the single values the code that announces it always sends
  * (pg_announce(), ws_event()); a list (a task's assignees, a delivery's
- * parcels) is never one. Pure.
+ * parcels) is never one. A value that is one of a few carries them in
+ * values (value => label), so a condition offers a list. A value a text can
+ * print beside the raw one (a moment, an amount) names it in from and how
+ * it is written in as (ws_flow_trigger_worded()). Pure.
  *
- * @return array event => list of key, type, label
+ * @return array event => list of key, type, label, values, from, as
  */
 function ws_flow_event_outputs()
 {
     $value = function ($key, $type, $label) {
         return array('key' => $key, 'type' => $type, 'label' => $label);
     };
+    $worded = function ($key, $from, $as, $label) {
+        return array('key' => $key, 'type' => 'text', 'label' => $label, 'from' => $from, 'as' => $as);
+    };
+    $start_text = $worded('start_text', 'start_at', 'moment', lang('Start, as the site writes a time'));
+    $end_text = $worded('end_text', 'end_at', 'moment', lang('End, as the site writes a time'));
     $order = $value('order_number', 'text', lang('Order number'));
     $task = array($value('title', 'text', lang('Title')), $value('status', 'text', lang('Status')));
     $channel = $value('channel_id', 'number', lang('Channel'));
@@ -360,25 +434,31 @@ function ws_flow_event_outputs()
         $value('edoc_status', 'text', lang('E-document status')));
     $quote = array($value('number', 'text', lang('Quote number')), $value('status', 'text', lang('Status')), $value('account_id', 'number', lang('Current account')),
         $value('issue_date', 'text', lang('Issue date')), $value('valid_until', 'text', lang('Valid until')), $value('currency', 'text', lang('Currency')));
-    $credit = array($value('customer_id', 'number', lang('Contact')), $value('account_id', 'number', lang('User')), $value('kind', 'text', lang('Kind')),
+    $credit = array($value('customer_id', 'number', lang('Contact')), $value('account_id', 'number', lang('User')),
+        $value('kind', 'text', lang('Kind')) + array('values' => array_diff_key(pg_credit_kinds(), array('gift' => 1))),
         $value('reason', 'text', lang('Reason')), $value('expires_at', 'text', lang('Expires')),
         $value('amount', 'number', lang('Amount in minor units')), $value('balance', 'number', lang('Balance in minor units')),
-        $value('source', 'text', lang('Where the credit came from')), $value('name', 'text', lang('The customer\'s name')));
+        $value('source', 'text', lang('Where the credit came from')), $value('name', 'text', lang('The customer\'s name')),
+        $worded('amount_text', 'amount', 'money', lang('Amount with its currency')),
+        $worded('last_day_text', 'expires_at', 'last_day', lang('Last day it can be used')));
     $subscription = array($value('customer_id', 'number', lang('Contact')), $value('product_id', 'number', lang('Product')), $value('status', 'text', lang('Status')),
         $value('previous_status', 'text', lang('Previous status')), $value('order_id', 'number', lang('Order')), $value('retry_count', 'number', lang('Retries')),
         $value('product_name', 'text', lang('The name of the product')), $value('order_number', 'text', lang('Order number')),
         $value('amount', 'number', lang('Amount in minor units')), $value('currency', 'text', lang('Currency')), $value('next_charge_at', 'text', lang('Next charge')));
-    // The tracking values a shipment mail fills (pg_shipment_event_values()).
+    // The values a shipment mail fills: the tracking values
+    // (pg_shipment_event_values()) and whose parcel it is, empty for an order
+    // with one address (pg_event_workspace_payload()).
     $tracking = array($value('tracking_numbers_text', 'text', lang('Tracking numbers')), $value('carrier_name', 'text', lang('Carrier')),
-        $value('tracking_url', 'text', lang('Tracking link')));
+        $value('tracking_url', 'text', lang('Tracking link')),
+        $value('recipient_names', 'text', lang('Recipient names (order to several addresses)')));
     // A delivery problem (pg_delivery_tower_event_payload()); usual_days may
     // be a fraction or empty, so it is offered as text.
     $problem = array($order, $value('order_type', 'text', lang('Order type')), $value('number', 'text', lang('Tracking number')),
-        $value('carrier', 'text', lang('Carrier')), $value('kind', 'text', lang('Kind of problem')), $value('province', 'text', lang('Province')),
+        $value('carrier', 'text', lang('Carrier')), $value('kind', 'text', lang('Kind of problem')) + array('values' => ws_events_problem_kinds()), $value('province', 'text', lang('Province')),
         $value('days_in_transit', 'number', lang('Days in transit')), $value('usual_days', 'text', lang('Usual days')));
     // Customer rhythm (pg_customer_rhythm_event_payload()); the amounts in
     // minor units are not offered.
-    $rhythm = array($value('stage', 'text', lang('Rhythm stage')), $value('previous_stage', 'text', lang('Stage before')),
+    $rhythm = array($value('stage', 'text', lang('Rhythm stage')) + array('values' => pg_customer_rhythm_stage_labels()), $value('previous_stage', 'text', lang('Stage before')),
         $value('interval_days', 'number', lang('Days between orders')), $value('days_since_last_order', 'number', lang('Days since the last order')),
         $value('chance', 'number', lang('Chance of ordering again (%)')), $value('last_order_number', 'text', lang('Last order number')));
     // A hot or returning contact (pg_lead_event_payload()): the scores and
@@ -395,16 +475,21 @@ function ws_flow_event_outputs()
         $value('name', 'text', lang('Guest\'s name')));
     // Volunteer shifts (pg_volunteer_event_payload()).
     $volunteer = array($value('programme', 'text', lang('Programme')), $value('contact_id', 'number', lang('Contact')));
-    $place = array_merge($volunteer, array($value('shift_id', 'number', lang('Shift')), $value('role_name', 'text', lang('Role')), $value('place', 'text', lang('Place')),
-        $value('start_at', 'text', lang('Start'))));
+    $place = array_merge($volunteer, array($value('shift_id', 'number', lang('Shift')), $value('role_name', 'text', (lang(array('string' => 'Role (of a volunteer)', 'if_known' => true)) ?? lang('Role'))), $value('place', 'text', lang('Place')),
+        $value('start_at', 'text', lang('Start')), $start_text));
     $booking = array($value('name', 'text', lang('Name')), $value('email', 'text', lang('E-mail')), $value('start_at', 'text', lang('Start')),
         $value('end_at', 'text', lang('End')), $value('status', 'text', lang('Status')), $value('service_name', 'text', lang('Service')),
         $value('staff_name', 'text', lang('Staff member')));
+    // An affiliate's application or approval (pg_affiliate_applied_event()).
+    $affiliate = array($value('affiliate_code', 'text', lang('Affiliate code')), $value('affiliate_name', 'text', lang('Affiliate name')));
     // A walk-in queue number (pg_waiting_event_payload()).
-    $queue = array($value('number', 'text', lang('Number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', lang('Service')),
+    $queue = array($value('number', 'text', lang('Queue number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', lang('Service')),
         $value('desk_name', 'text', lang('Desk')), $value('state', 'text', lang('Status')), $value('name', 'text', lang('Name')),
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));
+
+    // A proof of an order line (pg_order_proof_event_payload()).
+    $proof = array($order, $value('order_item_id', 'number', lang('Order line')), $value('version', 'number', lang('Version')), $value('proof_id', 'number', lang('Proof')));
 
     return array(
         'order.created'          => array($order),
@@ -418,12 +503,17 @@ function ws_flow_event_outputs()
         'order.return.approved'  => $return,
         'order.return.received'  => $return,
         'order.return.refunded'  => array_merge($return, array($value('refund_method', 'text', lang('How it was refunded')))),
+        'order.proof.sent'       => $proof,
+        'order.proof.approved'   => array_merge($proof, array($value('answered_by', 'text', lang('Answered by (buyer or staff)')))),
+        'order.proof.changes_requested' => $proof,
         'marketplace.order.imported' => array($order, $value('provider', 'text', lang('Marketplace')), $value('remote_order_id', 'text', lang('The marketplace\'s order number'))),
         'shipment.problem'       => $problem,
         'shipment.problem_resolved' => array_merge($problem, array($value('reason', 'text', lang('What settled it')))),
         'customer.rhythm_stage_changed' => $rhythm,
         'customer.hot'           => $lead,
         'customer.returned'      => $lead,
+        'affiliate.applied'      => $affiliate,
+        'affiliate.approved'     => $affiliate,
         'customer.reorder_due'   => array_merge($rhythm, array($value('products_text', 'text', lang('Products due')), $value('reorder_url', 'text', lang('Reorder link')))),
         'cart_quote.created'     => array($value('status', 'text', lang('Status')), $value('contact_id', 'number', lang('Contact'))),
         'cart_quote.ordered'     => array($value('status', 'text', lang('Status')), $value('contact_id', 'number', lang('Contact')), $order),
@@ -436,14 +526,15 @@ function ws_flow_event_outputs()
         'stock.low'              => array($value('name', 'text', lang('Product')), $value('quantity', 'number', lang('Quantity')), $value('threshold', 'number', lang('Threshold'))),
         'customer.created'       => array($value('email', 'text', lang('E-mail'))),
         'customer.updated'       => array($value('email', 'text', lang('E-mail'))),
-        'form.submitted'         => array(),
+        // order_id only for a record an order made.
+        'form.submitted'         => array($value('source', 'text', lang('Where the record came from')) + array('values' => ws_flow_form_sources()), $value('order_id', 'number', lang('Order'))),
         'application.scored'     => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
             $value('round', 'number', lang('Round')), $value('total', 'number', lang('Weighted total')), $value('score_raw', 'number', lang('Mean')), $value('reviews_sent', 'number', lang('Reviews sent'))),
         'application.decided'    => array($value('reference_code', 'text', lang('Reference code')), $value('program_name', 'text', lang('Programme')), $value('category', 'text', lang('Category')),
-            $value('round', 'number', lang('Round')), $value('decision', 'text', lang('Decision')), $value('previous_decision', 'text', lang('Previous decision')), $value('score_raw', 'number', lang('Mean'))),
+            $value('round', 'number', lang('Round')), $value('decision', 'text', lang('Decision')) + array('values' => ws_flow_application_decisions()), $value('previous_decision', 'text', lang('Previous decision')) + array('values' => ws_flow_application_decisions()), $value('score_raw', 'number', lang('Mean'))),
         'contact_group.joined'   => array($value('contact_id', 'number', lang('Contact')), $value('group_id', 'number', lang('Contact group')), $value('group_name', 'text', lang('The name of the contact group'))),
         'user.created'           => array($value('username', 'text', lang('Username')), $value('email', 'text', lang('E-mail')), $value('role', 'text', lang('Role'))),
-        'customer.consent_changed' => array($value('consent_channel', 'text', lang('Channel')), $value('consent_purpose', 'text', lang('Purpose')), $value('consent_status', 'text', lang('Status')), $value('consent_source', 'text', lang('Source'))),
+        'customer.consent_changed' => array($value('consent_channel', 'text', lang('Channel')), $value('consent_purpose', 'text', lang('Purpose')), $value('consent_status', 'text', lang('Status')) + array('values' => array('granted' => lang('Granted'), 'refused' => lang('Refused'))), $value('consent_source', 'text', lang('Source'))),
         'mail.bounced'           => array($value('address', 'text', lang('E-mail')), $value('kind', 'text', lang('Kind')), $value('source', 'text', lang('Source')),
             $value('suppressed', 'number', lang('Mail to it is stopped')), $value('contact_id', 'number', lang('Contact')), $value('campaign_id', 'number', lang('Campaign'))),
         'whatsapp.received'      => array($value('from', 'text', lang('Mobile number')), $value('profile_name', 'text', lang('Name on WhatsApp')), $value('type', 'text', lang('Type')),
@@ -457,7 +548,7 @@ function ws_flow_event_outputs()
         'prototype.changes_requested' => array_merge($prototype, array($value('note', 'text', lang('Note')))),
         'prototype.commented'    => array_merge($prototype, array($value('text', 'text', lang('Comment')), $value('parent_id', 'number', lang('Answers comment')))),
         'calendar_event.reserved' => array($value('recurrence_number', 'number', lang('Repeat')), $value('quantity', 'number', lang('Quantity')), $value('order_id', 'number', lang('Order')), $order, $value('contact_id', 'number', lang('Contact')),
-            $value('start_at', 'text', lang('The reserved start'))),
+            $value('start_at', 'text', lang('The reserved start')), $value('end_at', 'text', lang('The reserved end')), $start_text, $end_text),
         'booking.created'        => $booking,
         'booking.confirmed'      => $booking,
         'booking.rescheduled'    => $booking,
@@ -473,21 +564,23 @@ function ws_flow_event_outputs()
         'erp.invoice.paid'       => $invoice,
         'erp.invoice.overdue'    => array_merge($invoice, array($value('days_overdue', 'number', lang('Days overdue')))),
         'erp.invoice.edoc_changed' => $invoice,
-        'erp.receipt.created'    => array($value('direction', 'text', lang('Direction')), $value('date', 'text', lang('Date')), $value('currency', 'text', lang('Currency')),
+        'erp.receipt.created'    => array($value('number', 'text', lang('Document number')), $value('direction', 'text', lang('Direction')), $value('date', 'text', lang('Date')), $value('currency', 'text', lang('Currency')),
             $value('account_id', 'number', lang('Current account')), $value('cash_account_id', 'number', lang('Till or bank account')), $value('payment_method', 'text', lang('Payment method')),
             $value('invoice_id', 'number', lang('Invoice')), $value('description', 'text', lang('Description'))),
         'erp.edoc.received'      => array($value('gib_number', 'text', lang('Document number')), $value('invoice_type', 'text', lang('Type')), $value('issue_date', 'text', lang('Issue date')),
             $value('supplier_title', 'text', lang('Supplier')), $value('supplier_tax_number', 'text', lang('Tax number')), $value('currency', 'text', lang('Currency'))),
         'erp.quote.accepted'     => $quote,
-        'erp.quote.rejected'     => $quote,
+        'erp.quote.rejected'     => array_merge($quote, array($value('answered_by', 'text', lang('Answered by')), $value('note', 'text', lang('Note')))),
+        'erp.quote.change_requested' => array_merge($quote, array($value('note', 'text', lang('Note')))),
         'course.completed'       => array($value('name', 'text', lang('Course')), $value('user_id', 'number', lang('User')), $value('contact_id', 'number', lang('Contact')),
             $value('completed_at', 'text', lang('Completed on'))),
         'feedback.received'      => $feedback,
         'volunteer.applied'      => array_merge($volunteer, array($value('skills', 'text', lang('Skills')))),
         'volunteer.approved'     => array_merge($volunteer, array($value('approved_by', 'number', lang('Approved by')))),
-        'shift.signed_up'        => array_merge($place, array($value('end_at', 'text', lang('End')), $value('how', 'text', lang('How')))),
+        'shift.signed_up'        => array_merge($place, array($value('end_at', 'text', lang('End')), $end_text,
+            $value('how', 'text', lang('How')) + array('values' => array('sign_up' => lang('Signed up'), 'waitlist' => lang('Moved up from the waitlist'), 'swap' => lang('Took an offered place'))))),
         'shift.unfilled'         => array($value('programme', 'text', lang('Programme')), $value('place', 'text', lang('Place')), $value('start_at', 'text', lang('Start')),
-            $value('end_at', 'text', lang('End')), $value('needed', 'number', lang('Places still free')), $value('asked', 'number', lang('Volunteers asked'))),
+            $value('end_at', 'text', lang('End')), $start_text, $end_text, $value('needed', 'number', lang('Places still free')), $value('asked', 'number', lang('Volunteers asked'))),
         'volunteer.checked_in'   => array_merge($place, array($value('checked_in_at', 'text', lang('Checked in at')))),
         'volunteer.hours_approved' => array($value('programme', 'text', lang('Programme')), $value('contact_id', 'number', lang('Contact')), $value('day', 'text', lang('Day')),
             $value('minutes', 'number', lang('Minutes')), $value('approved_by', 'number', lang('Approved by'))),
@@ -513,12 +606,25 @@ function ws_flow_event_outputs()
 }
 
 /**
+ * Does an event start box take the setting "Also when no tracking number is
+ * entered" (untracked)? Pure.
+ *
+ * @param string $event
+ * @return bool
+ */
+function ws_flow_event_takes_untracked($event)
+{
+    return (string) $event === 'order.shipped';
+}
+
+/**
  * The settings of a box that starts a flow, as its rule keeps them; unknown
  * keys are dropped. Pure: ws_flow_anchor_check() asks the rest.
  *
  * schedule: date (YYYY-MM-DD), time (HH:MM), repeat, every, days (1-7),
  *           until ('' or YYYY-MM-DD)
- * event:    event, page_id (a form), status ('' for any), channel_id
+ * event:    event, page_id (a form), status ('' for any), channel_id;
+ *           untracked (true) with order.shipped alone, kept only when on
  * join:     channel_id (0 for any public channel)
  * row:      table_id, what (created, updated, deleted), column_id (a change
  *           counts only when it writes this column; 0 for any, and 0 for
@@ -565,6 +671,12 @@ function ws_flow_anchor_normalize($kind, $config)
                 'status'     => ws_flow_token($config['status'] ?? '', 32),
                 'channel_id' => $number($config['channel_id'] ?? 0),
             );
+
+            // An address marked shipped without a tracking number starts it
+            // too. A box without the key hears a recorded number alone.
+            if (ws_flow_event_takes_untracked($event['event']) && !empty($config['untracked'])) {
+                $event['untracked'] = true;
+            }
 
             // A flow an e-mail campaign profile became keeps the profile and
             // the second it was switched off: events around that second
@@ -1019,7 +1131,7 @@ function ws_flow_anchor_set_status($flow_id, $status)
  *
  * @param array $flow
  * @param array $trigger the box that starts the flow
- * @param array $fill    what ws_scheduled_execute() hands its step
+ * @param array $fill    what ws_scheduled_execute() hands its step, and by_hand, by_user
  * @return array
  */
 function ws_flow_anchor_context($flow, $trigger, $fill)
@@ -1031,6 +1143,11 @@ function ws_flow_anchor_context($flow, $trigger, $fill)
         'flow_name'  => (string) ($flow['name'] ?? ''),
         'sched_run'  => (int) ($fill['run_id'] ?? 0),
     );
+
+    // Who pressed Run now (ws_flow_run_starter()).
+    if (!empty($fill['by_hand']) && ((int) ($fill['by_user'] ?? 0) > 0)) {
+        $context['by_hand'] = (int) $fill['by_user'];
+    }
 
     // A converted action's run: its steps write as the action, and the end
     // of the run is written back to the action's run.
@@ -1549,7 +1666,9 @@ function ws_flow_run_now($viewer, $flow, $data = array())
         $token = 'now.' . bin2hex(random_bytes(16));
     }
 
-    $ran = ws_scheduled_execute($anchor['id'], true, array('start_key' => ws_flow_start_key($token)));
+    $ran = ws_request_carry(function () use ($anchor, $token, $viewer) {
+        return ws_scheduled_execute($anchor['id'], true, array('start_key' => ws_flow_start_key($token), 'by_user' => (int) $viewer['id']));
+    });
     $run = ws_flow_run_for_token($viewer, $flow_id, $token);
 
     // Not run: another request holds the anchor (the same token's run is

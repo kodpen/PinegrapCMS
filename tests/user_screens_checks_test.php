@@ -71,7 +71,7 @@ function test_user_form_expiry_problems()
 	pg_assert_same(array('shop'), $problems['past'], 'the date already gone');
 
 	$edit = pg_user_form_expiry_problems(array('edit_9' => '1', 'view_9' => '1', 'view_9_expiration_date' => 'x'), $folders, '2026-11-02');
-	pg_assert_same(array('invalid' => array(), 'past' => array()), $edit, 'edit rights carry no date');
+	pg_assert_same(array('invalid' => array(), 'past' => array(), 'refused' => array()), $edit, 'edit rights carry no date');
 }
 
 function test_user_screens_check_expiry_dates()
@@ -109,7 +109,7 @@ function test_user_create_and_import_read_the_send()
 	pg_assert_contains('pg_new_user_notice(', $add);
 
 	$import = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
-	pg_assert_contains('$unsent_users[] = $username', $import, 'import counts the users whose e-mail failed');
+	pg_assert_contains('$note(\'>\', \'unsent\', $user_id);', $import, 'import counts the users whose e-mail failed');
 }
 
 // A user created without a contact stores NULL, and the registered filter
@@ -158,15 +158,15 @@ function test_import_users_leaves_repeated_headings_out()
 function test_import_users_checks_the_cells_it_writes()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
-	$check = substr($source, (int) strpos($source, 'while ($row = fgetcsv('), 6000);
+	$check = substr($source, (int) strpos($source, 'foreach ($rows as $line => $row) {'), 6000);
 
-	pg_assert_contains('$row_email_address = trim($import_cell($row, $email_address_key));', $check);
-	pg_assert_contains('$row_username = trim($import_cell($row, $username_key));', $check);
+	pg_assert_contains('$row_email_address = pg_email_address_pasted(trim($import_cell($row, $email_address_key)));', $check);
+	pg_assert_contains('$row_username = pg_email_one_spelling(trim($import_cell($row, $username_key)));', $check);
 	pg_assert_contains('validate_email_address($row_email_address)', $check, 'the trimmed address is validated');
-	pg_assert_contains('array($row_username, $row_username)', $check, 'the user name lookup is trimmed');
-	pg_assert_contains('array($row_email_address, $row_email_address)', $check, 'the e-mail lookup is trimmed');
+	pg_assert_contains("pg_email_address_sql('user_email', \$row_username)", $check, 'the user name lookup is trimmed');
+	pg_assert_contains("pg_email_address_sql('user_username', \$row_email_address)", $check, 'the e-mail lookup is trimmed');
 	pg_assert_false(strpos($check, 'validate_email_address($import_cell(') !== false, 'no untrimmed cell is validated');
-	pg_assert_contains('$email_address = trim($import_cell($user_to_be_imported, $email_address_key));', $source, 'the writing loop reads it the same way');
+	pg_assert_contains('$email_address = pg_email_address_pasted(trim($import_cell($user_to_be_imported, $email_address_key)));', $source, 'the writing loop reads it the same way');
 
 	pg_assert_true(validate_email_address('pg-test@example.com'), 'a trimmed address is valid');
 	pg_assert_false(validate_email_address(' pg-test@example.com'), 'the untrimmed one is not');

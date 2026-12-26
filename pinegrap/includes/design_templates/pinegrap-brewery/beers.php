@@ -283,7 +283,7 @@ $beer_widgets['beer_detail'] = array(
                     ), '', '6', '', '12', 'offset-lg-1'),
                 ), '4', '', 'g-lg-5'),
             ), $show_when('record_found')),
-        ), 'py-5'),
+        ), 'py-5 mb-4 overflow-hidden'),
     )),
 );
 

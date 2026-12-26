@@ -36,6 +36,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+
 /**
  * Whether the 4.93 table is there.
  *
@@ -257,6 +259,7 @@ function erp_invoice_recurring_rate_differs($line, $rates)
 /**
  * The rates of a line's product, as the invoice form fills them in when it
  * is picked (erp_product_line_rate()); a product keeps no second tax rate.
+ * A line paid on the customer's behalf carries no tax and follows no rate.
  *
  * @param array $line
  * @param int   $account_id
@@ -265,6 +268,10 @@ function erp_invoice_recurring_rate_differs($line, $rates)
  */
 function erp_invoice_recurring_product_rates($line, $account_id, $products)
 {
+    if (erp_on_behalf_marked($line)) {
+        return null;
+    }
+
     $product = $products[(int) ($line['product_id'] ?? 0)] ?? null;
 
     return is_array($product) ? array('tax_rate' => erp_product_line_rate($product, (int) $account_id)['rate']) : null;
@@ -297,6 +304,28 @@ function erp_invoice_recurring_unread_text($names)
     return lang(array(
         'string' => '{var:1}: no tax rate could be read from the product, so the stored rate was used.',
         'vars' => erp_invoice_recurring_short(implode(', ', $names)),
+    ));
+}
+
+/**
+ * What a repeat says about an invoice a run issued with lines at 0 nobody
+ * was asked about, '' when it has none.
+ *
+ * @param array  $lines     erp_invoice_items rows: line_total, unit_price, description, product_id
+ * @param string $currency
+ * @return string
+ */
+function erp_invoice_recurring_zero_text($lines, $currency)
+{
+    $zero_lines = erp_zero_price_lines($lines);
+
+    if (empty($zero_lines)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'Issued with lines at {var:1}: {var:2}.',
+        'vars' => array(erp_money_out_currency(0, $currency), erp_invoice_recurring_short(erp_zero_price_names($zero_lines))),
     ));
 }
 
@@ -451,6 +480,109 @@ function erp_invoice_recurrences($active_only = true)
 }
 
 /**
+ * The running recurrences of an account beside the one of an invoice.
+ *
+ * @param int $account_id
+ * @param int $invoice_id
+ * @return array rows with source_number, source_status and total_text, the
+ *               total as it is written
+ */
+function erp_invoice_recurrences_beside($account_id, $invoice_id)
+{
+    if (!erp_invoice_recurring_ready()) {
+        return array();
+    }
+
+    $rows = (array) db_items("SELECT r.*, s.full_number AS source_number, s.status AS source_status
+        FROM erp_invoice_recurrences r
+        LEFT JOIN erp_invoices s ON s.id = r.source_invoice_id
+        WHERE r.status = 'active' AND r.account_id = '" . (int) $account_id . "' AND r.source_invoice_id != '" . (int) $invoice_id . "'
+        ORDER BY r.next_date ASC, r.id ASC
+        LIMIT 20");
+
+    foreach ($rows as $index => $row) {
+        $rows[$index]['total_text'] = erp_money_out_currency((int) $row['grand_total'], (string) $row['currency']);
+    }
+
+    return $rows;
+}
+
+/**
+ * What the "Repeat this invoice" card says of the account's other running
+ * repeats. A price that goes up is a new invoice repeated in place of the old
+ * one, and the old one runs on until it is stopped: both are then billed. An
+ * account may well have two, so it is said and nothing is refused.
+ *
+ * @param array  $rows     erp_invoice_recurrences_beside()
+ * @param string $url_base the invoice screen's address up to the id
+ * @return string  HTML, '' when none runs
+ */
+function erp_invoice_recurring_beside_html($rows, $url_base)
+{
+    $items = '';
+
+    foreach ((array) $rows as $row) {
+        // A repeat whose invoice was cancelled is stopped by its next run.
+        if (erp_invoice_recurring_source_stops((string) ($row['source_status'] ?? ''))) {
+            continue;
+        }
+
+        $items .= '<li><a href="' . h($url_base . (int) $row['source_invoice_id'] . '#erp-recurring') . '">' . h((string) $row['source_number']) . '</a>, '
+            . h((string) $row['total_text']) . '. ' . h(erp_invoice_recurrence_text($row)) . '</li>';
+    }
+
+    return ($items === '') ? '' : '<div class="alert theme-warning small py-3 mb-0">'
+        . h(lang('This account already has a repeating invoice that runs. If this one takes its place, stop that one as well, or both are billed:'))
+        . '<ul class="mb-0 mt-2">' . $items . '</ul></div>';
+}
+
+/**
+ * The running repeat an invoice belongs to: started from it, or the one that
+ * wrote it last. An older invoice of a repeat carries no link back to it.
+ *
+ * @param int $invoice_id
+ * @return array|null  the row with source_number and source_status
+ */
+function erp_invoice_recurrence_reaching($invoice_id)
+{
+    if (!erp_invoice_recurring_ready() || ((int) $invoice_id <= 0)) {
+        return null;
+    }
+
+    $row = db_item("SELECT r.*, s.full_number AS source_number, s.status AS source_status
+        FROM erp_invoice_recurrences r
+        INNER JOIN erp_invoices s ON s.id = r.source_invoice_id
+        WHERE r.status = 'active' AND (r.source_invoice_id = '" . (int) $invoice_id . "' OR r.last_invoice_id = '" . (int) $invoice_id . "')
+        ORDER BY r.id DESC LIMIT 1");
+
+    return is_array($row) ? $row : null;
+}
+
+/**
+ * What a return says of the repeat its invoice belongs to: a return gives
+ * back what was billed and stops nothing, so a customer who has left is
+ * billed the next period.
+ *
+ * @param array|null $row      erp_invoice_recurrence_reaching()
+ * @param string     $url_base the invoice screen's address up to the id
+ * @return string  HTML, '' when none runs
+ */
+function erp_invoice_recurring_returned_html($row, $url_base)
+{
+    if (!is_array($row) || erp_invoice_recurring_source_stops((string) ($row['source_status'] ?? ''))) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'Repeating invoice {var:1} still runs and is written next on {var:2}. If this return ends the agreement, stop the repeat there.',
+        'vars' => array(
+            '<a href="' . h($url_base . (int) $row['source_invoice_id'] . '#erp-recurring') . '">' . h((string) $row['source_number']) . '</a>',
+            h(prepare_form_data_for_output((string) $row['next_date'], 'date', false)),
+        ),
+    ));
+}
+
+/**
  * The first date proposed for a new recurrence: one period after the invoice,
  * but never earlier than tomorrow. A first date in the past would make the
  * next visit to the invoices list write every missed date at once, back-dated
@@ -568,9 +700,11 @@ function erp_invoice_recurring_first_refusal($invoice, $first_date)
  * Start repeating an invoice.
  *
  * @param int   $invoice_id
- * @param array $options  every_months (1, 3, 6, 12), first_date (Y-m-d), end_date (Y-m-d or ''), mode (draft | issue)
+ * @param array $options  every_months (1, 3, 6, 12), first_date (Y-m-d), end_date (Y-m-d or ''), mode (draft | issue),
+ *                        zero_price_ok (bool: the lines at 0 were seen)
  * @param int   $user_id
- * @return array ['success' => bool, 'id' => int, 'error' => string, 'field' => string]
+ * @return array ['success' => bool, 'id' => int, 'error' => string, 'field' => string,
+ *               'zero_price' => bool (on a refusal: the lines at 0 are what it asks about)]
  */
 function erp_invoice_recurrence_create($invoice_id, $options, $user_id)
 {
@@ -644,8 +778,9 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
     $mode = ((string) ($options['mode'] ?? 'draft') === 'issue') ? 'issue' : 'draft';
 
     $lines = array();
-    foreach ((array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC") as $row) {
-        $lines[] = array(
+    $rows = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
+    foreach ($rows as $row) {
+        $lines[] = erp_price_fine_of($row, 'unit_price') + array(
             'product_id' => (int) $row['product_id'],
             'description' => (string) $row['description'],
             'quantity' => (float) $row['quantity'],
@@ -658,11 +793,19 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
             'tax2_rate' => (float) ($row['tax2_rate'] ?? 0),
             'withholding_code' => (string) $row['withholding_code'],
             'withholding_rate' => (float) $row['withholding_rate'],
+            'on_behalf' => erp_on_behalf_marked($row) ? 1 : 0,
         );
     }
 
     if (empty($lines)) {
         return $fail(lang('The invoice has no lines to repeat.'));
+    }
+
+    // Asked here because nobody is there when a run issues the invoice; a
+    // draft is asked about when somebody issues it.
+    if (($mode === 'issue') && empty($options['zero_price_ok'])
+        && (($refusal = erp_zero_price_refusal($rows, (string) $invoice['currency'], 'sales')) !== '')) {
+        return array_merge($fail($refusal), array('zero_price' => true));
     }
 
     $products = erp_product_rate_rows(erp_invoice_recurring_product_ids($lines));
@@ -685,6 +828,11 @@ function erp_invoice_recurrence_create_locked($invoice_id, $options, $user_id, $
 
     if ($due_days !== null) {
         $data['due_days'] = $due_days;
+    }
+
+    // Kept, so a run does not report lines somebody said yes to.
+    if (($mode === 'issue') && !empty($options['zero_price_ok'])) {
+        $data['zero_price_ok'] = true;
     }
 
     $ok = db("INSERT INTO erp_invoice_recurrences SET
@@ -932,8 +1080,10 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
         return $fail($saved['error']);
     }
 
+    $note = mb_substr(trim($saved['note'] . ' ' . erp_invoice_recurring_skipped_text($skipped)), 0, 255);
+
     db("UPDATE erp_invoice_recurrences SET " . $moved . ", occurrences = occurrences + 1, last_invoice_id = '" . (int) $saved['invoice_id'] . "',
-            last_error = '" . escape(mb_substr(trim($saved['note'] . ' ' . erp_invoice_recurring_skipped_text($skipped)), 0, 255)) . "'
+            last_error = '" . escape($note) . "'
         WHERE id = '" . (int) $id . "'");
 
     if (!erp_tx_commit()) {
@@ -942,6 +1092,16 @@ function erp_invoice_recurring_write($id, $date, $skipped = array())
 
     if ((string) $recurrence['mode'] === 'issue') {
         erp_stock_apply_pending();
+
+        // Nobody is at the screen: the lines in a unit of measure are named
+        // on the repeat, after what it already says.
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+        $measure = erp_stock_measure_short(erp_stock_measure_rows(erp_stock_measure_moves((int) $saved['invoice_id'])), 254 - mb_strlen($note));
+
+        if ($measure !== '') {
+            db("UPDATE erp_invoice_recurrences SET last_error = '" . escape(trim($note . ' ' . $measure)) . "'
+                WHERE id = '" . (int) $id . "' AND last_invoice_id = '" . (int) $saved['invoice_id'] . "'");
+        }
     }
 
     if (function_exists('log_activity')) {
@@ -969,7 +1129,9 @@ function erp_invoice_recurring_make($recurrence, $date)
         return array('success' => false, 'invoice_id' => 0, 'error' => lang('The recurrence\'s lines could not be read.'), 'log' => '', 'note' => '');
     }
 
-    $lines = (array) ($data['lines'] ?? array());
+    // The lines of the invoice that repeats: one without the on-behalf mark
+    // stays without it, whatever its product became since.
+    $lines = erp_on_behalf_as_stored((array) ($data['lines'] ?? array()));
     $ids = erp_invoice_recurring_product_ids($lines);
     $products = $ids ? erp_product_rate_rows($ids) : array();
     $unread = array();
@@ -1002,9 +1164,20 @@ function erp_invoice_recurring_make($recurrence, $date)
         $data['exchange_rate_source'] = is_array($recorded) ? (string) $recorded['source'] : '';
     }
 
+    $zero_text = '';
+
     if ((string) $recurrence['mode'] === 'issue') {
+        // The lines at 0 were asked about when the repeat was started. One
+        // started before the question existed goes on too, and says so.
+        $zero_price_seen = !empty($data['zero_price_ok']);
+        $data['zero_price_ok'] = true;
         $saved = erp_invoice_create_manual($data);
         $log = array('string' => 'erp invoice ({var:1}) was created', 'vars' => (string) ($saved['full_number'] ?? ''));
+
+        if (!$zero_price_seen && !empty($saved['success'])) {
+            $zero_text = erp_invoice_recurring_zero_text((array) db_items("SELECT product_id, description, unit_price, line_total FROM erp_invoice_items
+                WHERE invoice_id = '" . (int) $saved['invoice_id'] . "' ORDER BY line_no ASC, id ASC"), $currency);
+        }
     } else {
         $saved = erp_invoice_draft_save($data, 0);
         $log = array('string' => 'erp invoice draft ({var:1}) was saved', 'vars' => (int) ($saved['invoice_id'] ?? 0));
@@ -1015,6 +1188,6 @@ function erp_invoice_recurring_make($recurrence, $date)
         'invoice_id' => (int) ($saved['invoice_id'] ?? 0),
         'error' => (string) ($saved['error'] ?? ''),
         'log' => lang($log),
-        'note' => erp_invoice_recurring_unread_text($unread),
+        'note' => trim($zero_text . ' ' . erp_invoice_recurring_unread_text($unread)),
     );
 }

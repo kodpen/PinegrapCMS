@@ -76,11 +76,9 @@ function pg_order_sent_again_receipt($type_value)
     $liveform = new liveform($type_value);
     $liveform->remove_form();
 
-    $page_id = (isset($_POST['page_id']) && is_string($_POST['page_id'])) ? $_POST['page_id'] : '';
+    $page_id = (isset($_POST['page_id']) && is_scalar($_POST['page_id'])) ? (string) $_POST['page_id'] : '';
     $page = mysqli_fetch_assoc(db_q(pg_order_checkout_page_sql($type_value), array($page_id)));
-    $next_page_url = URL_SCHEME . HOSTNAME . PATH . get_page_name(is_array($page) ? $page['next_page_id'] : '');
-    $next_page_url .= (strpos($next_page_url, '?') === false ? '?' : '&') . 'order_id=' . $order_id;
 
-    header('Location: ' . $next_page_url);
+    header('Location: ' . pg_order_next_page_url($page_id, is_array($page) ? $page['next_page_id'] : 0, $order_id));
     exit();
 }

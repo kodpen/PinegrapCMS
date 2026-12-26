@@ -629,11 +629,11 @@ $mn_contact_fields = function ($prefix) use ($row, $col, $field, $input) {
         $col(array($field($prefix . '-phone', lang('Phone'), $input($prefix . '-phone', 'tel', 'phone', 'tel', true, array('contact_field' => 'mobile_phone')))), '6'),
     ), '3');
 };
-// Two dates, never before today.
+// Two dates, never before today, nor the second before the first.
 $mn_date_fields = function ($prefix, $from = 'arrival_date', $to = 'departure_date', $from_label = '', $to_label = '') use ($row, $col, $field, $input, $mn_not_before_today) {
     return $row(array(
         $col(array($field($prefix . '-from', $from_label !== '' ? $from_label : lang('Arrival'), $input($prefix . '-from', 'date', $from, 'off', true, $mn_not_before_today))), '6'),
-        $col(array($field($prefix . '-to', $to_label !== '' ? $to_label : lang('Departure'), $input($prefix . '-to', 'date', $to, 'off', true, $mn_not_before_today))), '6'),
+        $col(array($field($prefix . '-to', $to_label !== '' ? $to_label : lang('Departure'), $input($prefix . '-to', 'date', $to, 'off', true, array('rules' => array('min_date' => 'today', 'not_before' => array('field' => $from, 'same_day' => true)))))), '6'),
     ), '3');
 };
 // The end of a form: the consent with the privacy link, the CAPTCHA, the
@@ -717,6 +717,8 @@ $request_widgets = array(
                 $mn_detail(lang('Crew'), '', lang('Crew'), $mn_bound('4', 'crew')),
                 $mn_detail(lang('Shore power'), '', lang('Shore power'), $mn_bound($power_choices[0], 'power')),
                 $mn_detail(lang('Skipper'), '', lang('Skipper'), $mn_person(), true),
+                $mn_detail(lang('Email'), 'text-break', lang('Email'), $mn_bound('jane.cooper@example.com', 'email')),
+                $mn_detail(lang('Phone'), '', lang('Phone'), $mn_bound('+90 555 000 00 00', 'phone')),
                 $mn_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $mn_bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('Notes'),
@@ -808,6 +810,8 @@ $request_widgets = array(
                 $mn_detail(lang('Sailing experience'), '', lang('Sailing experience'), $mn_bound($experience_choices[0], 'experience')),
                 $mn_detail(lang('Best way to reach you'), '', lang('Contact by'), $mn_bound(lang('E-mail'), 'contact_method')),
                 $mn_detail(lang('Skipper'), '', lang('Skipper'), $mn_person(), true),
+                $mn_detail(lang('Email'), 'text-break', lang('Email'), $mn_bound('jane.cooper@example.com', 'email')),
+                $mn_detail(lang('Phone'), '', lang('Phone'), $mn_bound('+90 555 000 00 00', 'phone')),
                 $mn_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $mn_bound('ABC123', 'reference_code'))
             ),
             'words_label'     => lang('About your charter'),

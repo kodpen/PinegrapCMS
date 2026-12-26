@@ -23,6 +23,7 @@ description: tests/waf_rules_corpus_test.php: honest sentences stay under the Me
 - A rule may carry `'unless' => regex`: when it matches the value, that rule passes it by (`waf_scan_value()`). Used by `lfi-traverse` for a value that is a single `http(s)://` or `ftp://` address with no spaces.
 
 ## What passes on purpose?
+- In a form field, messages about code, a path, a map or a pasted mail: `waf-honest-code-messages.md`.
 - A bare `<form>`, `cat`/`ping` followed by an ordinary word, and `../` inside a value that is a single `http(s)://`/`ftp://` address (`/etc/passwd` in it is still caught by `lfi-unix`).
 
 Related: docs/memory/waf/waf-score-calibration-and-bot-order.md

@@ -96,9 +96,25 @@ function test_order_lines_stack_by_the_room_the_list_has()
 	$css = (string) pg_test_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains(".pg-line-list,\n.pg-shipment-fields {\n  container: pg-order-box / inline-size;", $css, 'the list and the shipment\'s fields are measured');
-	$stacked = (string) strstr($css, '@container pg-order-box (max-width: 40rem) {');
+	$stacked = (string) strstr($css, '@container pg-order-box (max-width: 42rem) {');
 	$stacked = substr($stacked, 0, (int) strpos($stacked, "\n}"));
 	pg_assert_contains(".pg-line-row {\n    grid-template-columns: 44px minmax(0, 1fr) auto;", $stacked, 'picture, name, total');
 	pg_assert_contains(".pg-line-head {\n    display: none;", $stacked, 'the heading row goes');
 	pg_assert_contains(".pg-shipment-fields-row {\n    grid-template-columns: 1fr 1fr;", $stacked, 'the dates, then the tracking numbers');
+}
+
+// The box between the minus and plus buttons was 32 px wide with 24 px of
+// side padding: a shipped quantity of 36 was drawn as 6, and one of 19 as 9.
+function test_order_view_shipped_quantity_box_shows_its_number()
+{
+	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$rule = function ($selector) use ($css) {
+		return preg_match('/^' . preg_quote($selector, '/') . ' \{([^}]*)\}/m', $css, $found) ? $found[1] : '';
+	};
+	$box = $rule('.pg-line-shipped .number-controls > .form-control');
+
+	pg_assert_contains('min-width: 3rem;', $box);
+	pg_assert_contains('padding-inline: 4px;', $box);
+	pg_assert_contains('white-space: nowrap;', $rule('.pg-line-total'), 'a total of seven digits is not broken inside its number');
+	pg_assert_contains('flex: 0 0 100%;', $rule('.pg-line-shipped > .invalid-feedback'), 'the refusal stands under the box');
 }

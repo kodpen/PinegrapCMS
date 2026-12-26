@@ -62,6 +62,10 @@ if (!$_POST) {
         }
         $ticked_items = pg_list_sort_by_order_and_name($ticked_items);
         $more_images = $show_image ? pg_product_more_images(array_column($ticked_items, 'id')) : array();
+        if ($show_image) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+            $ticked_items = pg_product_rows_pictures_shown($ticked_items, 'image_name', $more_images);
+        }
         foreach ($ticked_items as $ticked) {
             $output_rows .= pg_product_group_form_row($ticked, true, $show_image
                 ? pg_product_image_cell('product-' . (int) $ticked['id'], $ticked['image_name'], $ticked['name'], $ticked['short_description'],

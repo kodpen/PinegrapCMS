@@ -14,6 +14,11 @@ module: order_completion
 - A base order (no charged currency) keeps its figure. A foreign order with no known rate gives 0, so no commission row is written, as `pg_order_base_amount()` answers everywhere.
 - A store-run renewal's commission is the profile's amount (`subscriptions-affiliate-commission.md`), so it is base too.
 
+## What does a line earn on where the prices hold their tax?
+- On its amount without its tax (`pg_order_commission_amount()`, by the order's own mark), so the same sale pays the same commission in a shop with "Prices include tax" and in one without. Before, the tax earned commission too.
+- The commission of the order and the recurring commission profile alike; a renewal's commission is the profile's amount. The order discount, a gift card and the product's Commission Rate Limit count as before.
+- Test: `tests/prices_with_tax_parasut_test.php`.
+
 ## What was the symptom?
 - A 100.00 EUR order on a TRY store at 10% wrote a commission of 1000 minor units, shown and paid as 10.00 TRY instead of about 400.00 TRY.
 - Test: `tests/order_commission_base_currency_test.php`.

@@ -89,6 +89,13 @@ function test_designer_blocks_boutique_blocks_draw_sound_trees()
 	foreach (array('Find your ring size', '15.7 mm', '49.3 mm', '19.8 mm', '62.2 mm', 'No ring to hand?', 'Ask for a free ring sizer') as $text) {
 		pg_assert_true(in_array($text, $sizes['texts'], true), 'the guide says ' . $text);
 	}
+
+	// A phone draws a CSS millimetre at about two thirds of a real one, so
+	// the reader checks the scale against a bank card before trusting a ring.
+	pg_assert_true(in_array('pg-boutique-ring-check', $sizes['classes'], true), 'a line to check the scale with');
+	pg_assert_contains('.pg-boutique-ring-check { display: block; width: 54mm;', pg_test_designer_family_file('boutique'), 'as long as the short side of a bank card');
+	pg_assert_contains('bank card', implode(' ', $sizes['texts']), 'and what to lay on it');
+	pg_assert_false(strpos(implode(' ', $sizes['texts']), 'true size on most screens') !== false, 'no promise a phone breaks');
 }
 
 // The rings are drawn at their inside diameter, and each circumference is
@@ -102,7 +109,7 @@ function test_designer_blocks_boutique_rings_add_up()
 		pg_assert_same((int) round((float) $row[4]), (int) $row[2], 'size ' . $row[1] . ': the EU size is the circumference');
 		pg_assert_true(preg_match('/\\.pg-boutique-ring-' . $row[1] . ' \\{ width: ' . preg_quote(rtrim(rtrim($row[3], '0'), '.'), '/') . 'mm; \\}/', $js) === 1, 'ring ' . $row[1] . ' is drawn ' . $row[3] . ' mm across');
 	}
-	pg_assert_same(1, substr_count($js, "[{ name: 'aria-hidden', value: 'true' }]"), 'the ring drawings are hidden from readers');
+	pg_assert_same(2, substr_count($js, "[{ name: 'aria-hidden', value: 'true' }]"), 'the ring drawings and the check line are hidden from readers');
 	pg_assert_same(0, preg_match('/data-bs-theme/', $js), 'no block forces a colour mode');
 	pg_assert_same(0, preg_match('/(?<![-\\w])style\\s*:/', $js), 'no inline style (list-style in a rule is not one)');
 }

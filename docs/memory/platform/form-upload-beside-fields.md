@@ -7,6 +7,8 @@ description: Forms that carry a file beside typed fields (ERP expense, bank stat
 - `pg_post_body_discarded()` is checked before `if ($_POST)`: the screen marks a message naming the request size and post_max_size (`erp_upload_discarded_message()`, `pg_submitted_form_discarded_message()`) and goes back to itself.
 - Nothing typed survives (PHP dropped it), so the record must: the id rides in the form's `action` query string as well as the hidden field (`add_erp_expense.php?id=`, `edit_erp_expense.php?id=…&send_to=`, `add_submitted_form.php?page_id=`, `edit_submitted_form.php?id=…&send_to=`). Before this a lost body turned "Change the expense" into a blank "New expense" and Edit Expense into "The expense could not be found.".
 
+- A site's record page (form item view) posts its edit form to `edit_submitted_form.php?form_item_view_page_id=`: an empty body there gets the public form's refusal naming the limit (`pg_upload_refuse_discarded_body()`), and the browser's Back fills the form in again (#20181). It said "Record not found.".
+
 ## Which limit do the boxes state and enforce?
 - `erp_upload_max_bytes($app_max)` (`includes/erp/expenses.php`): the lower of the box's own limit (`ERP_EXPENSE_FILE_MAX_BYTES`, `ERP_IMPORT_MAX_BYTES`, 5 MB for statements) and `pg_upload_limits()['file_max']`. Hints print it with `erp_upload_mb_text()`.
 - `erp_upload_refusal($upload, $app_max)` names the file and the limit for an error code or a size over the cap; '' for an empty box, which each screen words itself.

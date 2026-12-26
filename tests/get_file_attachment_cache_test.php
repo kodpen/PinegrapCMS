@@ -36,7 +36,7 @@ function test_get_file_attachment_is_private_to_caches()
 
 function test_get_file_missing_item_view_grants_nothing()
 {
-	$source = get_file_attachment_cache_test_source();
+	$source = pg_test_function_source('pg_file_open_list_shows');
 
-	pg_assert_contains("is_array(\$form_item_view)\n                            && (\$form_item_view['folder_id'] !== null)", $source, 'a gone item view page is no way in');
+	pg_assert_contains("!is_array(\$form_item_view) || !isset(\$form_item_view['folder_id'])", $source, 'a gone item view page is no way in');
 }

@@ -27,6 +27,11 @@ needs. The detail is in memory files, opened when a task needs them.
 - Rely on memory and check in code only what your change depends on;
   what another account needs goes into `docs/memory` unless it must not be
   public.
+- What an agent wrote in memory about how the software runs (a limit, a
+  figure, "this is safe") is a finding, not a rule: before your change rests
+  on it, try or measure it; the same result raises the count at the line's
+  end, `(confirmed 2, <day>)`, another corrects the line. A security line is
+  tried every time (`workflow/memory-finding-confirmed.md`).
 - Plans are files in `docs/memory/plans/`. A finished plan moves its lasting
   decisions to the topic folder and is deleted.
 - READMEs, `INDEX.md` files, `DECISIONS.md` and `core/fn-modules.md` are
@@ -118,7 +123,9 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
    run unless a unit test cannot reach the path (say why in the PR). A step
    that draws or changes a panel or Workspace screen always opens it on a
    sandbox and fills the PR's "Screen check"
-   (`workflow/screen-step-opens-screen.md`). Run the tests of what you
+   (`workflow/screen-step-opens-screen.md`); a step that adds a page, a
+   screen or a widget measures its speed there as its last check
+   (`workflow/new-page-speed-check.md`). Run the tests of what you
    changed; `git push` and CI run the rest.
 5. **Small PRs:** about 1,000 product lines (changed lines under `pinegrap/`,
    not `.min.js` bundles or language files). A bigger feature is a plan cut

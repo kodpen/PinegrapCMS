@@ -32,7 +32,7 @@ function ws_ai_cn_campaign_kind()
             'excluded_contact_group_ids' => array('ids', 'contact_group', lang('Excluded contact groups'), ''),
             'email_address'              => array('email', 100, lang('One more address'), ''),
         ),
-        'guide'  => 'A new one is plain text, goes to the addresses of contact_group_ids less those of excluded_contact_group_ids, plus email_address, and needs subject, body, from_email, purpose (commercial skips contacts who opted out) and a recipient; it is kept paused, so leave status out: making it ready is a change of its own',
+        'guide'  => 'A new one is plain text, goes to the addresses of contact_group_ids less those of excluded_contact_group_ids, plus email_address, and needs subject, body, from_email, purpose (commercial skips contacts who opted out) and a recipient; it is kept paused, so leave status out: making it ready is a change of its own; the people of a group filled by rules are picked when it is sent, so their count now is an estimate',
     );
 }
 
@@ -106,14 +106,18 @@ function ws_ai_cn_groups_hidden()
 }
 
 /**
- * A new campaign's contact groups as one reader sees them on the card.
+ * The contact groups of a card as one reader sees them.
  *
- * @param array $viewer
- * @param array $ids
+ * @param array     $viewer
+ * @param array|int $ids    a list, or the one id
  * @return string
  */
 function ws_ai_cn_groups_show($viewer, $ids)
 {
+    if (!array_filter((array) $ids)) {
+        return lang('(empty)');
+    }
+
     return ws_ai_cn_groups_reached($viewer, $ids) ? ws_ai_cn_group_names($ids) : ws_ai_cn_groups_hidden();
 }
 
@@ -138,12 +142,43 @@ function ws_ai_cn_recipients_row($viewer, $values)
 
     $count = pg_email_campaign_recipient_count($viewer, pg_email_campaign_text_check($viewer, (array) $values));
 
-    return ($count === null) ? array() : array(array('name' => 'recipients', 'label' => lang('Recipients'), 'from' => '', 'to' => pg_format_number($count, 0), 'html' => ''));
+    return ($count === null) ? array() : array(array('name' => 'recipients', 'label' => lang('Recipients'), 'from' => '', 'to' => array_intersect(array_map('intval', $ids), pg_audience_dynamic_group_ids()) ? pg_email_campaign_pick_about($count) . ' · ' . lang('Picked when the campaign is sent') : pg_format_number($count, 0), 'html' => ''));
+}
+
+/**
+ * The card's line that names the fields a campaign would send as they are
+ * written (pg_campaign_unfilled_fields()): those of the texts as the change
+ * leaves them. No line when every field is filled.
+ *
+ * @param array      $values the proposal's fields
+ * @param array|null $record type, action, subject, body, format of the
+ *                           campaign changed; null for a new one
+ * @return array[] one card field, or none
+ */
+function ws_ai_cn_unfilled_row($values, $record)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
+
+    $lines = array();
+
+    foreach (pg_campaign_unfilled_fields('email', array_intersect_key((array) $values, array('subject' => 1, 'body' => 1)) + (array) $record) as $entry) {
+        $line = '^^' . $entry['field'] . '^^ (' . pg_campaign_field_place_name($entry['place']) . ')';
+
+        if (($entry['suggestion'] !== '') && ($entry['suggestion'] !== $entry['field'])) {
+            $line .= ' ' . lang(array('string' => 'Did you mean {var:1}?', 'vars' => array('^^' . $entry['suggestion'] . '^^')));
+        }
+
+        $lines[$line] = $line;
+    }
+
+    return $lines ? array(array('name' => 'unfilled_fields', 'label' => lang('Sent as they are written'), 'from' => '', 'to' => implode(' · ', $lines), 'html' => '')) : array();
 }
 
 /**
  * What a card says beside its fields: the recipients of a new campaign that
- * waits. Nothing for any other change.
+ * waits, and the fields one that waits, or a change to one, leaves
+ * unfilled. Nothing for any other change. The caller has asked whether the
+ * reader sees the record.
  *
  * @param array $viewer
  * @param array $row    ws_ai_changes
@@ -152,9 +187,22 @@ function ws_ai_cn_recipients_row($viewer, $values)
  */
 function ws_ai_cn_card_rows($viewer, $row, $values)
 {
-    $waits = ((string) $row['record_type'] === 'campaign') && ((string) $row['action'] === 'create') && ((string) $row['status'] === 'pending');
+    if (((string) $row['record_type'] !== 'campaign') || ((string) $row['status'] !== 'pending')) {
+        return array();
+    }
 
-    return $waits ? ws_ai_cn_recipients_row($viewer, $values) : array();
+    if ((string) $row['action'] === 'create') {
+        return array_merge(ws_ai_cn_recipients_row($viewer, $values), ws_ai_cn_unfilled_row($values, null));
+    }
+
+    // Its words, or its release: not a change of its sender or its time.
+    if (((string) $row['action'] !== 'update') || ((($values['status'] ?? '') !== 'ready') && !isset($values['subject']) && !isset($values['body']))) {
+        return array();
+    }
+
+    $record = ((int) ($row['record_id'] ?? 0) > 0) ? db_item("SELECT type, action, subject, body, format FROM email_campaigns WHERE id = '" . (int) $row['record_id'] . "'") : null;
+
+    return is_array($record) ? ws_ai_cn_unfilled_row($values, $record) : array();
 }
 
 /**

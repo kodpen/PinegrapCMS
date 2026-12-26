@@ -35,7 +35,7 @@ function test_parasut_export_typed_text_is_text_cell()
 	$block = parasut_export_cells_block();
 	$cells = array(
 		"'A' => (string) \$customer_billing_name,",
-		"'D' => (string) \$billing_email_address,",
+		"'D' => pg_privacy_shown_address(\$billing_email_address),",
 		"'F' => (string) \$billing_combined_address,",
 		"'G' => (string) \$billing_city,",
 		"'H' => (string) \$billing_state,",

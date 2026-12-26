@@ -8,7 +8,7 @@ description: The bug hunt of booking links (2026-12-18): the meeting link page, 
 
 ## What did it fix?
 - A form sent from a window whose hold another window replaced booked the other window's time: the form now carries its time ([[booking-link-page]]).
-- On the night the clock goes back, the repeated hour showed two buttons with the same label on the link, the manage page's move and the booking widget: `pg_booking_time_labels()` adds the zone's name for the hour (EDT, EST) to a label that comes twice ([[bookings-model]]).
+- On the night the clock goes back, the repeated hour showed two buttons with the same label on the link, the manage page's move and the booking widget: `pg_booking_time_label()` names the zone of a time in that hour (EDT, EST: [[booking-repeated-hour]]).
 
 ## What read clean?
 - The code, the one 404 and who can be booked; the services offered (deposit ones out); free days and times only from the engine with the member's bookings and Workspace events (leave and holidays are `ws_events` rows, read by the same scope rule as the Workspace calendar).

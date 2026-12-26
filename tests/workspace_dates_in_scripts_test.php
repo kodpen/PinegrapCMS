@@ -249,3 +249,35 @@ function test_workspace_dates_in_scripts_main_script()
 	pg_assert_contains("t('remind_goes_at', faceText(at))", $source);
 	pg_assert_contains("t('remind_day_time', faceText(due, 'time'))", $source);
 }
+
+// A conversation's days are cut at the site's midnight, where the time under
+// a message is read too, wherever the reader's browser stands.
+function test_workspace_dates_in_scripts_day_line_in_the_site_zone()
+{
+	$source = str_replace("\r\n", "\n", workspace_dates_in_scripts_source('workspace'));
+	pg_assert_same(1, preg_match('/\n        dayKey: (function \(message\) \{\n.*?\n        \}),\n/s', $source, $key), 'dayKey()');
+	pg_assert_same(1, preg_match('/\n        dayLineText: (function \(timestamp\) \{\n.*?\n        \}),\n/s', $source, $line), 'dayLineText()');
+
+	$script = "var window = { pgSiteDates: { zone: 'Asia/Tokyo' } }, document = { documentElement: { lang: 'tr' } }, CFG = { locale: 'en-GB', timezone: 'America/Chicago' };\n"
+		. workspace_dates_in_scripts_source('workspace_dates') . "\nvar key = " . $key[1] . ", line = " . $line[1] . ";\n"
+		// 1 January 2027, 23:00 in Chicago: this year there is 2027.
+		. "Date.now = function () { return Date.UTC(2027, 0, 2, 5, 0); };\n"
+		. "var at = [Date.UTC(2026, 11, 31, 6, 30), Date.UTC(2027, 0, 1, 5, 30), Date.UTC(2027, 0, 1, 6, 10)].map(function (ms) { return ms / 1000; });\n"
+		. "console.log(JSON.stringify([key({ timestamp: at[0] }) === key({ timestamp: at[1] }), key({ timestamp: at[1] }) === key({ timestamp: at[2] })].concat(at.map(line))));";
+	$file = tempnam(sys_get_temp_dir(), 'pgday');
+	file_put_contents($file, $script);
+
+	foreach (array('America/Chicago', 'Asia/Tokyo', 'America/New_York') as $zone) {
+		$lines = array();
+		$code = 1;
+		@exec('TZ=' . $zone . ' node ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+
+		if ($code === 0) {
+			pg_assert_same(array(true, false, 'Thursday, 31 December 2026', 'Thursday, 31 December 2026', 'Friday 1 January'), json_decode(implode('', $lines), true), 'a browser in ' . $zone);
+		} else {
+			pg_assert_contains('not found', implode('', $lines), 'only a machine without Node skips this');
+		}
+	}
+
+	@unlink($file);
+}

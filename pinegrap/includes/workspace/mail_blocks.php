@@ -50,7 +50,8 @@ function ws_mail_blocks_ready()
  */
 function ws_mail_block_value($email, $kind)
 {
-    $email = mb_strtolower(trim((string) $email));
+    // İ is an i here (MÜŞTERİ.com), as a mail rule reads it.
+    $email = str_replace("i\u{0307}", 'i', mb_strtolower(trim((string) $email)));
     $at = strrpos($email, '@');
 
     if (($at === false) || ($at === 0) || (strlen($email) > 255)) {
@@ -60,7 +61,7 @@ function ws_mail_block_value($email, $kind)
     // A dot at either end of the domain names the same host (a@x.com. is
     // a@x.com), so the address is rebuilt from the trimmed domain: a sender
     // does not slip past an address block by that spelling.
-    $domain = trim(substr($email, $at + 1), '.');
+    $domain = mb_strtolower(pg_email_domain_ascii(trim(substr($email, $at + 1), '.')));
 
     if (($domain === '') || (strpos($domain, '.') === false) || (strpos($domain, '..') !== false) || (substr_count($email, '@') !== 1)
         || preg_match('/[\s<>,;"]/', $email)) {
@@ -68,6 +69,31 @@ function ws_mail_block_value($email, $kind)
     }
 
     return ($kind === 'domain') ? $domain : substr($email, 0, $at) . '@' . $domain;
+}
+
+/**
+ * The condition that a block's value is one of these addresses or domains.
+ * The column compares exactly: a value is stored in lower case with its
+ * domain in the xn-- form (ws_mail_block_value()), and an old row may hold the
+ * domain in letters, or a capital letter that is not Latin. Pure.
+ *
+ * @param string   $kind   address | domain
+ * @param string[] $values ws_mail_block_value() or ws_mail_block_domains(), at least one
+ * @return string
+ */
+function ws_mail_block_value_sql($kind, array $values)
+{
+    $spellings = array();
+
+    foreach ($values as $value) {
+        $spellings = array_merge($spellings, ($kind === 'domain') ? pg_email_domain_spellings($value) : pg_email_spellings(array($value)));
+    }
+
+    $spellings = array_values(array_unique(array_map('mb_strtolower', $spellings)));
+    $letters = array_map('pg_email_sql_literal', preg_grep('/[\x80-\xFF]/', $spellings));
+
+    return "(kind = '" . (($kind === 'domain') ? 'domain' : 'address') . "' AND (value IN (" . implode(', ', array_map('pg_email_sql_literal', $spellings)) . ')'
+        . ($letters ? ' OR LOWER(value) IN (' . implode(', ', $letters) . ')' : '') . '))';
 }
 
 /**
@@ -120,7 +146,9 @@ function ws_mail_block_match($email, $box_id, $blocks)
             continue;
         }
 
+        // A block kept before addresses had one spelling may hold letters.
         $value = mb_strtolower((string) $block['value']);
+        $value = ((string) $block['kind'] === 'address') ? pg_email_one_spelling($value) : pg_email_domain_ascii($value);
 
         if ((((string) $block['kind'] === 'address') && ($value === $address))
             || (((string) $block['kind'] === 'domain') && in_array($value, $domains, true))) {
@@ -150,11 +178,9 @@ function ws_mail_block_find($box_id, $email)
         return null;
     }
 
-    $domains = ws_mail_block_domains($address);
-    $marks = implode(', ', array_fill(0, count($domains), '?'));
     $rows = db_q("SELECT id, box_id, kind, value FROM ws_mail_blocks
-        WHERE box_id IN (0, ?) AND ((kind = 'address' AND value = ?) OR (kind = 'domain' AND value IN (" . $marks . ")))
-        ORDER BY id LIMIT 20", array_merge(array((int) $box_id, $address), $domains));
+        WHERE box_id IN (0, ?) AND (" . ws_mail_block_value_sql('address', array($address)) . " OR " . ws_mail_block_value_sql('domain', ws_mail_block_domains($address)) . ")
+        ORDER BY id LIMIT 20", array((int) $box_id));
     $blocks = array();
 
     if ($rows) {
@@ -530,8 +556,7 @@ function ws_mail_block_add_check($viewer, $item_id, $input)
             : $refuse($decided['error'], (int) $decided['status']);
     }
 
-    $exists = (int) db_value("SELECT id FROM ws_mail_blocks WHERE box_id = '" . $decided['box_id'] . "' AND kind = '" . e($decided['kind']) . "'
-        AND value = '" . e($decided['value']) . "'");
+    $exists = (int) db_value("SELECT id FROM ws_mail_blocks WHERE box_id = '" . $decided['box_id'] . "' AND " . ws_mail_block_value_sql($decided['kind'], array($decided['value'])));
 
     return array('ok' => true, 'error' => '', 'status' => 200, 'decided' => $decided, 'box' => $box, 'exists' => $exists);
 }
@@ -568,8 +593,7 @@ function ws_mail_block_add($viewer, $item_id, $input, $username)
         // earlier, read back, or a value whose first 191 characters another
         // block holds, which blocks nothing.
         if ($block_id <= 0) {
-            $block_id = (int) db_value("SELECT id FROM ws_mail_blocks WHERE box_id = '" . $decided['box_id'] . "' AND kind = '" . e($decided['kind']) . "'
-                AND value = '" . e($decided['value']) . "'");
+            $block_id = (int) db_value("SELECT id FROM ws_mail_blocks WHERE box_id = '" . $decided['box_id'] . "' AND " . ws_mail_block_value_sql($decided['kind'], array($decided['value'])));
 
             return ($block_id > 0)
                 ? array('ok' => true, 'error' => '', 'text' => lang('The sender is blocked. Their next e-mails open no conversation and tell nobody.'), 'block_id' => $block_id)
@@ -757,7 +781,7 @@ function ws_mail_blocked_box_ids($viewer)
 {
     static $cache = array();
 
-    $key = (int) ($viewer['id'] ?? 0);
+    $key = ws_person_key($viewer['id'] ?? 0);
 
     if (isset($cache[$key])) {
         return $cache[$key];

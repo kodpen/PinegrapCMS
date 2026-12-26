@@ -6,8 +6,8 @@ module: form_subscription
 
 ## What does a single opt-in form do for someone who left the list?
 - Architect (2026-12-02), after the newsletter bug hunt #12917: a signed-in visitor who left the list on the e-mail preferences screen and signs up again through the list's own form is subscribed again.
-- Conditions (`pg_fs_resubscribe()`, pure): the form's double opt-in switch is off, it names the group, the visitor is signed in and the contact is their own (not filled in for somebody else), and the contact's `opt_in` row for the group is 0.
-- Writes (`pg_fs_resubscribe_write()`, called after the group loop of `custom_form.php`): the row set to 1 and a `consent_log` row `email` / `group:<id>` / `granted` / source `form`, through the helpers `pg_fs_confirm()` uses (`pg_fs_group_opt_in_writes()`, `pg_fs_granted_event()`).
+- Conditions (`pg_fs_resubscribe()`, pure): the form's double opt-in switch is off, it names the group, the visitor is signed in and the contact is their own (not filled in for somebody else), the contact's `opt_in` row for the group is 0, and a form that asked the opt-in question got a yes (`pg_form_contact_part()`).
+- Writes (`pg_fs_resubscribe_write()`, called by `pg_form_contact_part()` before the contact joins its groups, `form-join-after-yes.md`): the row set to 1 and a `consent_log` row `email` / `group:<id>` / `granted` / source `form`, through the helpers `pg_fs_confirm()` uses (`pg_fs_group_opt_in_writes()`, `pg_fs_granted_event()`).
 
 ## What happens to contacts.opt_in?
 - Owner (2026-12-24): a sign-up to a list is consent (`workflow/decisions-made-product-330.md`, #19688). `pg_fs_sign_up_opts_in()` (pure, over `pg_email_preferences_answer()`): the group is a mailing list (e-mail subscription on), the contact is the signed-in visitor's own, and the form did not ask the opt-in question itself (that answer stands). First join and sign-up again alike.
@@ -25,4 +25,4 @@ module: form_subscription
 ## Tests?
 - `tests/form_subscription_test.php`: `test_form_subscription_resubscribe_decision`, `test_form_subscription_group_opt_in_writes`, `test_form_subscription_granted_event`; `tests/email_preferences_list_tick_test.php`.
 
-Related: docs/memory/core/form-double-opt-in.md, docs/memory/core/consent-log-writers.md, docs/memory/core/email-campaign-send-opt-out.md
+Related: docs/memory/core/form-join-after-yes.md, docs/memory/core/form-double-opt-in.md, docs/memory/core/consent-log-writers.md, docs/memory/core/email-campaign-send-opt-out.md

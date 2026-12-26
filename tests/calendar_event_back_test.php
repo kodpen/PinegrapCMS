@@ -63,7 +63,8 @@ function test_calendar_event_back_one_message_an_address()
 	), array('ana@example.com' => array(5 => 5)));
 
 	pg_assert_same(1, count($found['people']));
-	pg_assert_same(1, $found['unreachable']);
+	pg_assert_same(2, count($found['unreachable']));
+	pg_assert_same(2, pg_calendar_event_back_total($found), 'two lines of one order are one person');
 	pg_assert_same('de', $found['people'][0]['language'], "the newest order's language");
 	pg_assert_same(array(5), $found['people'][0]['other']);
 	pg_assert_same(array('number' => '1010', 'state' => 'held', 'places' => 1), $found['people'][0]['orders'][10]);
@@ -111,9 +112,11 @@ function test_calendar_event_back_words_for_staff()
 // are kept before it goes.
 function test_calendar_event_back_screen()
 {
+	$remove = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_remove.php');
+	$keep = strpos($remove, 'pg_calendar_event_back_keep(');
+	pg_assert_true(($keep !== false) && ($keep < strpos($remove, 'INSERT INTO calendar_event_exceptions')));
+
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_calendar_event_exception.php');
-	$keep = strpos($source, 'pg_calendar_event_back_keep(');
-	pg_assert_true(($keep !== false) && ($keep < strpos($source, 'INSERT INTO calendar_event_exceptions')));
 
 	$found = strpos($source, 'pg_calendar_event_back_found(');
 	$back = strpos($source, 'DELETE FROM calendar_event_exceptions');

@@ -44,7 +44,7 @@ function booking_move_test_view($changes = array())
 	return $changes + array(
 		'id' => 7, 'updated_at' => 1799990000, 'service' => 'Cut', 'customer' => 'A<b', 'time' => '10:00 – 11:00', 'staff' => 'Member 3',
 		'present' => 3, 'scoped' => false, 'targets' => $targets, 'target' => 3, 'day' => '2027-01-15',
-		'starts' => array(1800010800, 1800014400), 'minutes' => 60, 'start' => 0, 'tell' => true, 'token' => '<i>token</i>',
+		'starts' => array(1800010800, 1800014400), 'minutes' => 60, 'start' => 0, 'tell' => true, 'told' => 'By e-mail & text.', 'messages' => ' <a href="x">Messages</a>', 'token' => '<i>token</i>',
 	);
 }
 

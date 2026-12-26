@@ -100,11 +100,12 @@ function pg_course_blocks_labels()
  * @param string $door    course_action.php's address
  * @param int    $page_id the page being drawn
  * @param array  $labels  pg_course_blocks_labels()
- * @return array door, page, labels
+ * @param string $date_format the site's DATE_FORMAT
+ * @return array door, page, labels, dayFirst (dates start with the day)
  */
-function pg_course_blocks_settings($door, $page_id, array $labels)
+function pg_course_blocks_settings($door, $page_id, array $labels, $date_format = 'month_day')
 {
-    return array('door' => (string) $door, 'page' => (int) $page_id, 'labels' => $labels);
+    return array('door' => (string) $door, 'page' => (int) $page_id, 'labels' => $labels, 'dayFirst' => ($date_format === 'day_month'));
 }
 
 /**
@@ -130,7 +131,7 @@ function pg_course_blocks_inject($content, $page_id, $settings = null, $src = nu
     if ($settings === null) {
         if (!pg_course_ready() || !pg_course_switch_on()) return $content;
 
-        $settings = pg_course_blocks_settings(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/course_action.php', $page_id, pg_course_blocks_labels());
+        $settings = pg_course_blocks_settings(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/course_action.php', $page_id, pg_course_blocks_labels(), defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day');
     }
 
     if ($src === null) {
@@ -273,6 +274,160 @@ function pg_course_blocks_view(array $course, array $lessons, $member, array $do
     $view['complete'] = ($view['total'] > 0) && ($view['done'] === $view['total']) ? 1 : 0;
 
     return $view;
+}
+
+/**
+ * The page with what only tells the browser or an editor something (comments,
+ * scripts, styles, templates) blanked out, every byte in its place, so a tag
+ * found in it is a tag of the page. Pure.
+ *
+ * @param string $content page HTML
+ * @return string
+ */
+function pg_course_blocks_markup($content)
+{
+    $markup = preg_replace_callback('/<!--.*?-->|<(script|style|template|textarea)\b[^>]*>.*?<\/\1\s*>/is', function ($match) {
+        return str_repeat(' ', strlen($match[0]));
+    }, (string) $content);
+
+    return is_string($markup) ? $markup : (string) $content;
+}
+
+/**
+ * Where a page's content ends: inside its last <main>, else before the
+ * page's footer (a quote's or an article's is not it), else before the last
+ * </body>, else its end. Pure.
+ *
+ * @param string $markup pg_course_blocks_markup()
+ * @return array at (byte offset), container (whether the place is one already)
+ */
+function pg_course_blocks_place($markup)
+{
+    $main = strripos($markup, '</main>');
+
+    if ($main !== false) {
+        $open = strripos(substr($markup, 0, $main), '<main');
+        $tag = ($open !== false) ? substr($markup, $open, (int) strpos($markup, '>', $open) - $open) : '';
+
+        return array(
+            'at'        => $main,
+            'container' => (bool) preg_match('/\sclass\s*=\s*("|\')(?:(?!\1).)*?(?<![\w-])container(?:-(?:fluid|sm|md|lg|xl|xxl))?(?![\w-])/is', $tag),
+        );
+    }
+
+    $body = strripos($markup, '</body>');
+    $end = ($body !== false) ? $body : strlen($markup);
+    $footer = strripos(substr($markup, 0, $end), '<footer');
+
+    if (($footer !== false) && !preg_match('/<\/(?:blockquote|article|figure)\s*>/i', substr($markup, $footer, $end - $footer))) {
+        $end = $footer;
+    }
+
+    return array('at' => $end, 'container' => false);
+}
+
+/**
+ * The standard "Mark as done" block, the markup the designer's palette places
+ * (assets/js/style_designer_blocks_course.js); pg_course.js fills and shows it.
+ *
+ * @return string
+ */
+function pg_course_standard_done()
+{
+    return '<div class="my-4" data-pg-course="done" hidden>'
+        . '<button class="btn btn-success px-4" type="button" data-pg-course-press="" aria-pressed="false">' . h(lang('Mark as done')) . '</button>'
+        . '<p class="small text-body-secondary mt-2 mb-0" data-pg-course-status="" role="status" hidden>' . h(lang('Lesson done.')) . '</p>'
+        . '</div>';
+}
+
+/**
+ * The standard lesson list, the markup the designer's palette places. The
+ * list's one item is the row pg_course.js copies for each lesson.
+ *
+ * @return string
+ */
+function pg_course_standard_lessons()
+{
+    return '<div class="my-4" data-pg-course="lessons" hidden>'
+        . '<h2 class="h4 fw-bold mb-3" data-pg-course-name=""></h2>'
+        . '<ol class="list-group mb-3" data-pg-course-list=""><li class="list-group-item" data-pg-course-item="">'
+        . '<div class="d-flex flex-wrap justify-content-between align-items-center column-gap-3 row-gap-1">'
+        . '<a class="link-body-emphasis" href="#" data-pg-course-link=""></a>'
+        . '<span class="badge text-bg-primary" data-pg-course-state="">' . h(lang('Open')) . '</span></div></li></ol>'
+        . '<a class="btn btn-primary px-4" href="#" data-pg-course-next="" hidden>' . h(lang('Continue')) . '</a>'
+        . '</div>';
+}
+
+/**
+ * The standard progress line under the standard lesson list, the palette's
+ * markup without its second course name: how far the member is and, once the
+ * course is complete, the link to the certificate, which pg_course.js puts in
+ * a progress block only. The bar states its height, which older site themes
+ * set to auto (an empty bar has none then).
+ *
+ * @return string
+ */
+function pg_course_standard_progress()
+{
+    return '<div class="my-4" data-pg-course="progress" hidden>'
+        . '<div class="progress mb-2" style="height:.75rem" role="progressbar" aria-label="' . h(lang('Course progress')) . '" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100" data-pg-course-bar="">'
+        . '<div class="progress-bar" style="width:0" data-pg-course-fill=""></div></div>'
+        . '<p class="small text-body-secondary mb-0" data-pg-course-count=""></p>'
+        . '</div>';
+}
+
+/**
+ * A drawn page with the standard block it lacks at the end of its content: a
+ * lesson page without a "Mark as done" block gets one, a classroom page
+ * without any course block gets the lesson list and the member's progress.
+ * The whole page is judged, a block in a shared region included. Pure but for
+ * lang().
+ *
+ * @param string $content page HTML
+ * @param array  $part    pg_course_page_part_of()
+ * @return string
+ */
+function pg_course_standard_blocks_add($content, array $part)
+{
+    $content = (string) $content;
+    $markup = pg_course_blocks_markup($content);
+    $html = '';
+
+    if ($part['classroom'] && !pg_course_blocks_on_page($markup)) {
+        $html .= pg_course_standard_lessons() . pg_course_standard_progress();
+    }
+
+    if ($part['lesson'] && !preg_match('/\sdata-pg-course\s*=\s*(["\']?)done\1(?=[\s>\/])/i', $markup)) {
+        $html .= pg_course_standard_done();
+    }
+
+    if ($html === '') {
+        return $content;
+    }
+
+    $place = pg_course_blocks_place($markup);
+
+    return substr_replace($content, $place['container'] ? $html : '<div class="container">' . $html . '</div>', $place['at'], 0);
+}
+
+/**
+ * A page of a course as it leaves for the member the gate let in: the
+ * standard block it lacks, and the script, also for a block that came with a
+ * region drawn after get_page_content.php looked for one. The page is then
+ * drawn for this member alone.
+ *
+ * @param string $content the page
+ * @param int    $page_id the page being drawn
+ * @param array  $part    pg_course_page_part()
+ * @return string
+ */
+function pg_course_standard_blocks($content, $page_id, array $part)
+{
+    if (function_exists('pg_page_cache_personal')) {
+        pg_page_cache_personal('course_blocks');
+    }
+
+    return pg_course_blocks_inject(pg_course_standard_blocks_add($content, $part), (int) $page_id);
 }
 
 /**

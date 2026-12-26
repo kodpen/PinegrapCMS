@@ -32,3 +32,4 @@ module: figma_import
 
 ## What bounds the work?
 - `max_nodes` 4000 and `max_depth` 40 by default; the node that meets one is reported `limit` once and the rest of the frame is left out.
+- Loaded by `figma_start.php` alone, not `functions.php`: 0.2 MB of every request.

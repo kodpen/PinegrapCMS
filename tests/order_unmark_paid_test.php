@@ -60,13 +60,13 @@ $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, payment_method TEXT, paid_at INTEGER, status TEXT, last_modified_timestamp INTEGER, transaction_id TEXT DEFAULT '', order_date INTEGER DEFAULT 500, type TEXT DEFAULT 'online')");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER, full_number TEXT, doc_type TEXT, direction TEXT, parent_invoice_id INTEGER DEFAULT 0, order_id INTEGER, grand_total INTEGER, paid_total INTEGER, status TEXT, currency TEXT, exchange_rate REAL DEFAULT 1, payment_date TEXT, is_internet_sale INTEGER DEFAULT 0, updated_at INTEGER)");
-$pdo->exec("CREATE TABLE erp_settlements (id INTEGER, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER, doc_date TEXT)");
+$pdo->exec("CREATE TABLE erp_settlements (id INTEGER, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER, doc_date TEXT, created_at INTEGER DEFAULT 0, account_id INTEGER DEFAULT 3)");
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER, doc_type TEXT, doc_id INTEGER)");
 
 $pdo->exec("INSERT INTO orders (id, order_number, payment_method, paid_at, status, last_modified_timestamp) VALUES (9, '1009', 'Offline Payment', 0, 'complete', 0)");
 $pdo->exec("INSERT INTO erp_invoices (id, full_number, doc_type, direction, order_id, grand_total, paid_total, status, currency, payment_date) VALUES (5, 'A-5', 'invoice', 'sales', 9, 13634, 0, 'issued', 'TRY', '0000-00-00')");
 $pdo->exec("INSERT INTO erp_account_transactions VALUES (70, 'collection', 40), (71, 'collection', 41)");
-$pdo->exec("INSERT INTO erp_settlements VALUES (1, 5, 70, 5000, 5000, '2026-11-01'), (2, 5, 71, 8634, 8634, '2026-11-02')");
+$pdo->exec("INSERT INTO erp_settlements (id, invoice_id, account_txn_id, amount, amount_base, doc_date) VALUES (1, 5, 70, 5000, 5000, '2026-11-01'), (2, 5, 71, 8634, 8634, '2026-11-02')");
 
 function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
 function escape($value) { return str_replace("'", "''", (string) $value); }
@@ -76,6 +76,7 @@ function db_value($sql) { $value = $GLOBALS['pdo']->query($sql)->fetchColumn(); 
 function erp_query($sql) { return $GLOBALS['pdo']->exec($sql); }
 function erp_db_error() { return ''; }
 function erp_lock_refusal($date) { return ''; }
+function erp_locked($date) { return false; }
 function erp_lock_rows($table, array $ids) { return true; }
 function erp_tx_begin() { return true; }
 function erp_tx_commit() { return true; }
@@ -84,6 +85,7 @@ function erp_base_currency() { return 'TRY'; }
 function erp_document_in_base($document) { return ($document['currency'] === 'TRY'); }
 function erp_event_invoice($id, $event) {}
 function pg_schema_has($table) { return false; }
+function erp_cash_rounding_take_back($cash_id, $created_by = 0, $invoice_id = 0) { return true; }
 function erp_overdue_column_exists($table, $column) { return false; }
 PHP;
 
@@ -159,7 +161,7 @@ function test_order_unmark_paid_receipt_cancelled_and_cheque_bounced()
 		erp_txn_unsettle_all(71, 1);
 		$out["after"] = array(invoice_status(), paid_at());
 		$out["put_back"] = count(erp_orders_put_back($out["named"]));
-		$pdo->exec("INSERT INTO erp_settlements VALUES (3, 5, 72, 8634, 8634, \'2026-11-05\')");
+		$pdo->exec("INSERT INTO erp_settlements (id, invoice_id, account_txn_id, amount, amount_base, doc_date) VALUES (3, 5, 72, 8634, 8634, \'2026-11-05\')");
 		erp_invoice_refresh_paid(5);
 		$out["again"] = array(invoice_status(), paid_at());
 	', array(
@@ -204,6 +206,19 @@ function test_order_unmark_paid_leaves_the_others_alone()
 	}
 }
 
+// A counter sale paid at the till by a cheque that bounces is owed again: its
+// buyer is reminded as before orders.paid_at was written for it.
+function test_order_unmark_paid_counter_sale()
+{
+	order_unmark_paid_test_check('
+		function pg_order_paid_mail_counter_undone($order_id, $set = null) { return true; }
+		$pdo->exec("UPDATE orders SET type = \'local\', payment_method = \'\', order_date = 1000");
+		$out["named"] = array_column(erp_txn_orders_to_wait(71), "id");
+		erp_txn_unsettle_all(71, 1);
+		$out["after"] = array(invoice_status(), paid_at());
+	', array('named' => array(9), 'after' => array('partially_paid', 0)), 'a counter sale');
+}
+
 function test_order_unmark_paid_status_rule()
 {
 	pg_assert_same('issued', erp_invoice_paid_status(0, 100));
@@ -226,6 +241,7 @@ function test_order_unmark_paid_waiting_text()
 	pg_assert_same('Order 1009 is marked paid and will wait for its payment again.', erp_orders_waiting_text($one, false, true), 'the question carries no link');
 	pg_assert_same('Order <a href="view_order.php?id=9">1009</a> waits for its payment again.', erp_orders_waiting_text($one, true, true));
 	pg_assert_same('Order 1009 waits for its payment again.', erp_orders_waiting_text($one, true, false), 'no link without the orders right');
+	pg_assert_same('Order 1009 is marked paid and will wait for its payment again. Its buyer can be sent overdue reminders again.', erp_orders_waiting_text(array(array('counter_sale' => true) + $one[0]), false), 'a counter sale');
 	pg_assert_same('Orders 1009, 1012 wait for their payment again.', erp_orders_waiting_text($two, true, false));
 }
 
@@ -305,7 +321,7 @@ function test_order_marked_on_a_part_payment_is_not_marked_twice()
 	order_unmark_paid_test_check('
 		erp_txn_unsettle_all(71, 1);
 		$pdo->exec("UPDATE orders SET paid_at = 500");
-		$pdo->exec("INSERT INTO erp_settlements VALUES (3, 5, 72, 8634, 8634, \'2026-11-05\')");
+		$pdo->exec("INSERT INTO erp_settlements (id, invoice_id, account_txn_id, amount, amount_base, doc_date) VALUES (3, 5, 72, 8634, 8634, \'2026-11-05\')");
 		erp_invoice_refresh_paid(5);
 		$out["after"] = array(invoice_status(), paid_at());
 	', array('after' => array('paid', 500)), 'the rest came after Payment Received');
@@ -315,4 +331,24 @@ function test_order_marked_on_a_part_payment_is_not_marked_twice()
 	$leaves = strpos($source, 'return false;', (int) $guard);
 	$steps = strpos($source, 'pg_order_paid_steps(');
 	pg_assert_true(($guard !== false) && ($leaves !== false) && ($leaves < $steps), 'an order already paid leaves before its steps');
+}
+
+// "The money was not taken": the sale's own way back, as it has no receipt to
+// cancel. Everything is asked again in the write, under the invoice's lock.
+function test_order_unmark_paid_money_not_taken()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	$code = pg_test_function_source('erp_counter_payment_not_taken');
+
+	pg_assert_true(strpos($code, "erp_lock_rows('erp_invoices'") < strpos($code, 'UPDATE orders SET paid_at = 0'), 'locked first');
+	pg_assert_contains("type = 'local' AND paid_at > 0", $code, 'a second press changes nothing');
+	pg_assert_contains("i.status = 'issued'", $code, 'only an open invoice');
+	pg_assert_contains('pg_erp_settled_sql("e.invoice_id = \'" . $invoice_id . "\'") . " = 0"', $code, 'no money stands on it');
+	pg_assert_contains("pg_audit_record('update', 'orders'", $code, 'who and when');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_invoices.php');
+	$from = strpos($screen, "=== 'counter_not_taken')) {");
+	$gate = strpos($screen, 'validate_token_field();', (int) $from);
+	pg_assert_true(($from !== false) && ($gate !== false) && ($gate < strpos($screen, 'erp_counter_payment_not_taken(')), 'behind the token');
+	pg_assert_contains('$can_record_counter = erp_can_record_receipt();', $screen, 'the right that records the payment');
 }

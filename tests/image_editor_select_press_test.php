@@ -46,7 +46,7 @@ function image_editor_select_press_node($script, $editor = false)
 	}
 
 	$js = PG_FUNCTIONS_DIR . '/assets/js/';
-	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {}, removeEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
 		. 'var M = require(' . json_encode($js . 'pg_image_editor_model.js') . '); window.PgImageEditorModel = window.PgImageEditorModel || M;' . "\n";
 
 	if ($editor) {

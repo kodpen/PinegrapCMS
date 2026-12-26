@@ -87,6 +87,7 @@ function pg_classic_style_frame($style_code, $lookup = null)
     $ctx->root_id        = 0;
     $ctx->project        = 'style';
     $ctx->keep_framework = true;
+    $ctx->bare_img       = true;
     if ($lookup !== null) $ctx->region_lookup = $lookup;
 
     $res = pg_designer_import_html((string)$style_code, 'style.html', $ctx);

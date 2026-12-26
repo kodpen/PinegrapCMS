@@ -31,16 +31,16 @@ function test_order_address_state_repeats_city_in_turkish_capitals()
 
 function test_order_address_order_summary_city_line_writes_the_province_once()
 {
-	pg_assert_same('09100 AYDIN', _pg_sw_list_order_city_line('09100', 'AYDIN', 'Aydın'), 'Aydın / AYDIN');
-	pg_assert_same('35210 IZMIR', _pg_sw_list_order_city_line('35210', 'IZMIR', 'İzmir'), 'İzmir / IZMIR');
-	pg_assert_same('34710 Kadıköy İstanbul', _pg_sw_list_order_city_line('34710', 'Kadıköy', 'İstanbul'), 'another province is kept');
+	pg_assert_same(array('09100 AYDIN'), pg_address_lines(array('zip_code' => '09100', 'city' => 'AYDIN', 'state' => 'Aydın')), 'Aydın / AYDIN');
+	pg_assert_same(array('35210 IZMIR'), pg_address_lines(array('zip_code' => '35210', 'city' => 'IZMIR', 'state' => 'İzmir')), 'İzmir / IZMIR');
+	pg_assert_same(array('34710 Kadıköy İstanbul'), pg_address_lines(array('zip_code' => '34710', 'city' => 'Kadıköy', 'state' => 'İstanbul')), 'another province is kept');
 }
 
 function test_order_address_legal_document_city_line_writes_the_province_once()
 {
-	pg_assert_same(array('09100', 'AYDIN'), pg_legal_document_city_line('09100', '', 'AYDIN', 'Aydın'), 'Aydın / AYDIN');
-	pg_assert_same(array('21100', 'DİYARBAKIR'), pg_legal_document_city_line('21100', '', 'DİYARBAKIR', 'Diyarbakır'), 'Diyarbakır / DİYARBAKIR');
-	pg_assert_same(array('06100', 'Ankara'), pg_legal_document_city_line('06100', '', 'Ankara', 'ankara'), 'plain case still');
+	pg_assert_same(array('09100 AYDIN'), pg_address_lines(array('zip_code' => '09100', 'city' => 'AYDIN', 'state' => 'Aydın')), 'Aydın / AYDIN');
+	pg_assert_same(array('21100 DİYARBAKIR'), pg_address_lines(array('zip_code' => '21100', 'city' => 'DİYARBAKIR', 'state' => 'Diyarbakır')), 'Diyarbakır / DİYARBAKIR');
+	pg_assert_same(array('06100 Ankara'), pg_address_lines(array('zip_code' => '06100', 'city' => 'Ankara', 'state' => 'ankara')), 'plain case still');
 }
 
 function test_order_address_billing_city_line_uses_the_shared_comparison()
@@ -48,5 +48,5 @@ function test_order_address_billing_city_line_uses_the_shared_comparison()
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
 
 	pg_assert_true(strpos($source, "mb_strtolower(trim((string)\$order['billing_state']))") === false, 'no plain lower-case comparison of the billing province');
-	pg_assert_true(strpos($source, "pg_order_view_same_place(\$order['billing_state'], \$order['billing_city'])") !== false, 'the billing province is compared the Turkish way');
+	pg_assert_contains("pg_address_of(\$order, 'billing_')", $source, 'the billing address asks the one function');
 }

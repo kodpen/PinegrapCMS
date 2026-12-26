@@ -28,6 +28,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
+
 // The most products the list's address names (renews=1,2,3).
 define('PG_SUBSCRIPTION_RENEWS_MAX', 100);
 
@@ -172,8 +174,11 @@ function pg_subscription_operator_where($filter)
 
     // The subscriptions the renewal charges on their own: a paused one waits
     // until it is resumed.
-    if (!empty($filter['renews'])) {
+    if (!empty($filter['renews']) || !empty($filter['renewing'])) {
         $where[] = "(s.status IN ('active', 'past_due'))";
+    }
+
+    if (!empty($filter['renews'])) {
         $where[] = '(s.product_id IN (' . implode(',', array_map('intval', $filter['renews'])) . '))';
     }
 
@@ -294,17 +299,32 @@ function pg_subscription_operator_action($user, $id, $action, $io = null)
 
 /**
  * The name a subscription's product is shown by, the one the orders list and
- * the receipt show: the product's short description, else the name kept on the
+ * the receipt show: the title the first order's line keeps, else the
+ * product's short description, else the name kept on the
  * first order's line (the product's code, which outlives a deleted product),
  * else the product's own code; '' when nothing is left. Every place that shows
  * a subscription's product reads it here. An SQL expression over the aliases
- * p (products) and oi (order_items), both LEFT JOINed. Pure.
+ * p (products) and oi (order_items), both LEFT JOINed.
  *
  * @return string
  */
 function pg_subscription_product_name_sql()
 {
-    return "COALESCE(NULLIF(p.short_description, ''), NULLIF(oi.product_name, ''), p.name, '')";
+    return "COALESCE(NULLIF(" . pg_order_line_title_sql('oi', 'p') . ", ''), NULLIF(oi.product_name, ''), p.name, '')";
+}
+
+/**
+ * The e-mail address a subscription's customer is written to: the account's
+ * current one, where the receipts of its renewals go
+ * (pg_subscription_account_email()), else the first order's. Every place that
+ * names a subscription's customer reads it here. An SQL expression over the
+ * aliases u (user) and o (orders), both LEFT JOINed. Pure.
+ *
+ * @return string
+ */
+function pg_subscription_customer_email_sql()
+{
+    return "COALESCE(CASE WHEN u.user_email LIKE '%@%' THEN u.user_email END, o.billing_email_address, '')";
 }
 
 /**
@@ -319,10 +339,11 @@ function pg_subscription_operator_select_sql()
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
             " . pg_subscription_product_name_sql() . " AS product_name,
             COALESCE(NULLIF(oi.product_name, ''), p.name, '') AS product_code,
+            o.billing_first_name, o.billing_last_name, o.billing_country,
             COALESCE(o.order_number, '') AS order_number,
             COALESCE(o.id, 0) AS order_row,
             TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
-            COALESCE(o.billing_email_address, '') AS customer_email,
+            " . pg_subscription_customer_email_sql() . " AS customer_email,
             COALESCE(u.user_username, '') AS customer_username,
             (s.user_id > 0 AND u.user_id IS NULL) AS account_deleted
         FROM subscriptions AS s
@@ -536,9 +557,15 @@ function pg_subscription_operator_event_label($kind)
     }
 
     $labels = array(
+        'card_moved'      => lang('Moved to another payment service'),
         'renewal_sent'    => lang('Payment asked for, no result yet'),
         'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
         'renewal_unclear' => lang('No answer from the payment service'),
+        'renewal_shop_off' => lang('Not charged: Commerce was switched off'),
+        'staff_check'         => lang('Payment service asked by the staff'),
+        'staff_check_unclear' => lang('Payment service asked by the staff: no clear answer'),
+        'staff_paid'          => lang('Recorded by the staff: the money arrived'),
+        'staff_unpaid'        => lang('Recorded by the staff: no money was taken'),
     );
 
     if (isset($labels[(string) $kind])) {
@@ -569,8 +596,9 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
         return lang('Customer');
     }
 
-    if (preg_match('/^operator: (.*) \(#\d+\)$/su', $detail, $match) === 1) {
-        return lang(array('string' => 'Staff: {var:1}', 'vars' => array($match[1])));
+    if (preg_match('/^operator: (.*) \(#\d+\)(?:; (\S+))?$/su', $detail, $match) === 1) {
+        return lang(array('string' => 'Staff: {var:1}', 'vars' => array($match[1])))
+            . (isset($match[2]) ? '. ' . lang(array('string' => 'Payment: {var:1}', 'vars' => array($match[2]))) : '');
     }
 
     if ($date === null) {
@@ -579,11 +607,18 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
         };
     }
 
+    $move = pg_subscription_card_move_detail($kind, $detail);
+
+    if ($move !== null) {
+        return $move;
+    }
+
     $notice = ((string) $kind === 'price_notice') ? pg_subscription_notice_parts($detail) : array('date' => '', 'reason' => '');
 
     if ((preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $notice['date'], $match) === 1)
         && checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
-        $reasons = array('vat_ended' => lang('the VAT id is no longer confirmed'), 'vat_confirmed' => lang('the VAT id is confirmed again'));
+        $reasons = array('vat_ended' => lang('the VAT id is no longer confirmed'), 'vat_confirmed' => lang('the VAT id is confirmed again'),
+            'exemption_ended' => lang('no tax exemption certificate is valid on that day'), 'exemption_valid' => lang('the tax exemption is valid'));
 
         return (string) call_user_func($date, mktime(0, 0, 0, (int) $match[2], (int) $match[3], (int) $match[1]))
             . (($notice['reason'] !== '') ? ' (' . $reasons[$notice['reason']] . ')' : '');
@@ -593,8 +628,8 @@ function pg_subscription_operator_event_detail($kind, $detail, $date = null)
 
     if ($vat !== null) {
         return ($vat['status'] === 'ended')
-            ? lang(array('string' => 'VIES no longer confirms the VAT id {var:1} (asked on {var:2}).', 'vars' => array($vat['id'], call_user_func($date, $vat['checked_at']))))
-            : lang(array('string' => 'VIES confirmed the VAT id {var:1} on {var:2}.', 'vars' => array($vat['id'], call_user_func($date, $vat['confirmed_at']))))
+            ? lang(array('string' => 'VIES no longer confirms the VAT id {var:1} (asked on {var:2}).', 'vars' => array(pg_vat_id_shown($vat['id']), call_user_func($date, $vat['checked_at']))))
+            : lang(array('string' => 'VIES confirmed the VAT id {var:1} on {var:2}.', 'vars' => array(pg_vat_id_shown($vat['id']), call_user_func($date, $vat['confirmed_at']))))
                 . (($vat['request_id'] !== '') ? ' ' . lang(array('string' => 'VIES consultation number: {var:1}.', 'vars' => array($vat['request_id']))) : '');
     }
 

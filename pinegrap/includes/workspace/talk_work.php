@@ -179,29 +179,6 @@ function ws_ai_tw_warning($type)
         : '';
 }
 
-/**
- * Whether a decision may give the values of a change of these kinds: only in
- * the channel the message is in or the approval is asked in, as another
- * channel's readers may not read that one.
- *
- * @param string     $type
- * @param array|null $record  the message; for an approval the change's values
- * @param array|null $channel where the decision is posted
- * @return bool
- */
-function ws_ai_tw_named($type, $record, $channel)
-{
-    $at = (int) ($record['channel_id'] ?? 0);
-
-    if ((string) $type === 'approval') {
-        $ids = (array) ($record['task_id'] ?? array());
-        $task = ws_task((int) reset($ids));
-        $at = $task ? (int) $task['channel_id'] : 0;
-    }
-
-    return ($at > 0) && ($at === (int) ($channel['id'] ?? 0));
-}
-
 /* ---------------------------------------------------------------------------
    The checks
    --------------------------------------------------------------------------- */

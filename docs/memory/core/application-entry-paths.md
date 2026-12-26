@@ -19,7 +19,7 @@ module: application_programs
 
 ## Does the entry follow an answer changed later?
 - Yes. `pg_application_entry_recheck()` reads the category and the eligibility again from the answers, as the correction link does. `pg_record_revision_after()` calls it, where every save of a record's answers ends: Edit Submitted Form and the site's record page, the list, the API, the Workspace, the designer, Find and Replace, a restored revision.
-- A decided entry stays as it was decided; one let in with a note stays let in and only its category moves. A change is an `audit_log` line `update` on `application_entry`. "Give out entries" then follows the new category.
+- A decided entry stays as it was decided; one let in with a note stays let in and only its category moves. A change is an `audit_log` line `update` on `application_entry`. "Give out applications" then follows the new category.
 - Before (#19084), an entry stayed "Not eligible", or in the pool of a level its answer no longer named, until somebody let it in by hand.
 
 ## Is a record turned back to "Incomplete" an entry?

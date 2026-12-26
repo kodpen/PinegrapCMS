@@ -26,6 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_board.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_groups.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_motion.php');
 
 /**
  * The key operations of an edit.
@@ -45,6 +46,16 @@ function ws_canvas_key_ops()
 function ws_canvas_key_eases()
 {
     return array('linear', 'out', 'in', 'in-out', 'back', 'bounce');
+}
+
+/**
+ * The ease of a key that names none (M.KEY_EASE). Pure.
+ *
+ * @return string
+ */
+function ws_canvas_key_ease()
+{
+    return pg_picture_motion_lists()['key_ease'];
 }
 
 /**
@@ -278,7 +289,7 @@ function ws_canvas_key_clamp($n, $min, $max)
  */
 function ws_canvas_key_rest($t)
 {
-    return array('t' => $t, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => 'in-out');
+    return array('t' => $t, 'x' => 0, 'y' => 0, 'scale' => 1, 'rot' => 0, 'opacity' => 1, 'ease' => ws_canvas_key_ease());
 }
 
 /**
@@ -304,7 +315,7 @@ function ws_canvas_key_list($list)
             'scale'   => ws_canvas_key_clamp(ws_canvas_key_number(array_key_exists('scale', $k) ? $k['scale'] : 1, 1), 0.05, 10),
             'rot'     => ws_canvas_key_number($k['rot'] ?? null, 0),
             'opacity' => ws_canvas_key_clamp(ws_canvas_key_number(array_key_exists('opacity', $k) ? $k['opacity'] : 1, 1), 0, 1),
-            'ease'    => in_array($k['ease'] ?? null, ws_canvas_key_eases(), true) ? $k['ease'] : 'in-out',
+            'ease'    => in_array($k['ease'] ?? null, ws_canvas_key_eases(), true) ? $k['ease'] : ws_canvas_key_ease(),
         ));
     }
 
@@ -460,7 +471,7 @@ function ws_canvas_key_set($keys, $t, $patch, $end)
         $keys[$i] = array_merge($keys[$i], $patch, array('t' => $keys[$i]['t']));
     } else {
         $at = ws_canvas_key_at(ws_canvas_key_list($keys), $t);
-        $keys[] = array_merge($at ?: ws_canvas_key_rest($t), array('ease' => 'in-out'), $patch, array('t' => $t));
+        $keys[] = array_merge($at ?: ws_canvas_key_rest($t), array('ease' => ws_canvas_key_ease()), $patch, array('t' => $t));
     }
 
     return ws_canvas_key_list($keys);
@@ -744,6 +755,7 @@ function ws_canvas_key_op($doc, $op)
         return $doc;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
     $at = ws_canvas_layer_index($doc, $op['layer']);
 
     if ($at < 0) {
@@ -1182,7 +1194,7 @@ function ws_canvas_attach_keep($before, $doc)
     $any = false;
 
     foreach ($layers as $layer) {
-        $any = $any || (ws_canvas_attach_of($layer) !== '');
+        $any = $any || (ws_canvas_attach_of($layer) !== '') || !empty($layer['on']);
     }
 
     if (!$any) {
@@ -1194,6 +1206,21 @@ function ws_canvas_attach_keep($before, $doc)
     // Another scene's layers are no earlier state of these, even where a
     // copied scene shares their ids: after a scene switch nothing is carried.
     $same = (($before['scene'] ?? null) === ($doc['scene'] ?? null));
+    $tied = array();
+
+    // What is laid on a thing of a 3D drawing goes with its place, never with
+    // the drawing's box (the editor's M.attachKeep()).
+    if ($same && array_filter(array_column($layers, 'on'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+        $layers = ws_canvas_drawing_words_keep((array) ($before['layers'] ?? array()), $layers);
+
+        foreach ($layers as $i => $layer) {
+            if (!empty($layer['on'])) {
+                $tied[$i] = $layer['att'];
+                unset($layers[$i]['att']);
+            }
+        }
+    }
 
     foreach (($same && isset($before['layers']) && is_array($before['layers'])) ? $before['layers'] : array() as $layer) {
         if (is_array($layer) && isset($layer['id'])) {
@@ -1241,6 +1268,10 @@ function ws_canvas_attach_keep($before, $doc)
         }
     }
 
+    foreach ($tied as $i => $att) {
+        $layers[$i]['att'] = $att;
+    }
+
     $doc['layers'] = $layers;
 
     return $doc;
@@ -1259,6 +1290,7 @@ function ws_canvas_attach_keep($before, $doc)
 function ws_canvas_attach_op($doc, $op)
 {
     $layers = (isset($doc['layers']) && is_array($doc['layers'])) ? $doc['layers'] : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
     $at = ws_canvas_layer_index($doc, $op['layer'] ?? null);
 
     if ($at < 0) {
@@ -1501,6 +1533,7 @@ function ws_canvas_follow_keys($layer, $samples)
 function ws_canvas_follow_op($doc, $op)
 {
     $layers = (isset($doc['layers']) && is_array($doc['layers'])) ? $doc['layers'] : array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
     $at = ws_canvas_layer_index($doc, $op['layer'] ?? null);
 
     if ($at < 0) {
@@ -1773,6 +1806,7 @@ function ws_canvas_sound_of_clip($layer, $id, $offset)
  */
 function ws_canvas_sound_detach_op($doc, $op, $origin)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
     $at = ws_canvas_layer_index($doc, $op['layer'] ?? null);
 
     if ($at < 0) {

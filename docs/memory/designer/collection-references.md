@@ -23,7 +23,7 @@ module: collections
 - `pg_coll_ref_product_fields()`: short description else name; link on the catalog detail page (`pg_sw_catalog_detail_page_name(0)`, none: empty); price as plain text in the visitor's currency, the product's own before offers; image address. Only enabled products out of the bin. `pg_coll_ref_page_fields()`: page name and address, only pages the page pick list offers the visitor.
 
 ## What is never read?
-- Incomplete records (`forms.complete = 0`) and `office_use_only` fields of the other form. A record view does not apply the other form's own list filters (a "live" status), so a draft category's title can show; point only at what may be public.
+- Incomplete records (`forms.complete = 0`), `office_use_only` fields of the other form, and a record its form's record views do not show the reader (`reference-choices-for-visitors.md`): the reference is left out, as a product or page is.
 - The editor offers the other form's visible fields; this form's own staff fields may hold the reference.
 
 ## Whose title does a form's e-mail tell?

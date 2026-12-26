@@ -212,6 +212,6 @@ function test_product_group_form_refusal_keeps_the_way_back()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_group.php');
 
 	pg_assert_contains("\$form_url = PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . \$id", $source, 'the form address carries send_to');
-	pg_assert_same(5, substr_count($source, "header('Location: ' . URL_SCHEME . HOSTNAME . \$form_url);"), 'every refusal uses it');
+	pg_assert_same(6, substr_count($source, "header('Location: ' . URL_SCHEME . HOSTNAME . \$form_url);"), 'every refusal uses it');
 	pg_assert_same(0, substr_count($source, "HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_product_group.php?id=' . \$id);"), 'none leaves it out');
 }

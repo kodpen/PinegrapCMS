@@ -22,36 +22,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 
 /**
- * Whether everyone may read a form's Complete records on a classic form item
- * view page: one in a public folder, neither archived, binned nor the
- * drafts, that is not kept for the record's own submitter. Such a page has
- * no filters.
- *
- * @param int $form_page_id
- * @return bool
- */
-function pg_form_reference_classic_page_open($form_page_id)
-{
-    $folders = db_values(
-        "SELECT DISTINCT page.page_folder
-        FROM form_item_view_pages
-        INNER JOIN page ON page.page_id = form_item_view_pages.page_id
-        INNER JOIN folder ON folder.folder_id = page.page_folder
-        WHERE form_item_view_pages.custom_form_page_id = '" . (int) $form_page_id . "'
-            AND form_item_view_pages.submitter_security = '0'
-            AND page.page_type = 'form item view'
-            AND folder.folder_archived = '0'" . pg_designer_not_binned_sql('page.page_folder'));
-
-    foreach ((array) $folders as $folder) {
-        if (pg_form_reference_folder_public($folder)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-/**
  * Whether a page in this folder is open to everyone, signed in or not.
  *
  * @param int $folder_id
@@ -89,11 +59,10 @@ function pg_form_reference_has_record_page($form_page_id)
 }
 
 /**
- * Whether everyone may read a Complete record: its form's public record page
- * shows it under that page's filters, or, without such a designed page, a
- * classic one does. The records of a form with no record page of any kind
- * are choices only: the form that points at them offers every visitor their
- * titles (pg_coll_reference_options()), so there is nothing to hold back.
+ * Whether everyone may read a Complete record: what a form that points at it
+ * offers a visitor who is not signed in (pg_reference_shown_sql()). The
+ * records of a form with no record page of any kind are choices only, so
+ * there is nothing to hold back.
  *
  * @param int $form_page_id
  * @param int $form_id
@@ -101,21 +70,11 @@ function pg_form_reference_has_record_page($form_page_id)
  */
 function pg_form_reference_record_public($form_page_id, $form_id)
 {
-    static $pages = array();
+    $shown = pg_reference_shown_sql($form_page_id, true);
 
-    $form_page_id = (int) $form_page_id;
-
-    if (!array_key_exists($form_page_id, $pages)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
-        $pages[$form_page_id] = pg_ap_record_page($form_page_id)
-            ?? (pg_form_reference_classic_page_open($form_page_id) || !pg_form_reference_has_record_page($form_page_id));
-    }
-
-    $page = $pages[$form_page_id];
-
-    return is_array($page)
-        ? pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($page['cfg']), (int) $form_id, (int) $page['page_id'], pg_sw_record_view_complete_only($page['cfg']))
-        : $page;
+    return ($shown === null) || ((int) db_value(
+        "SELECT COUNT(*) FROM forms
+        WHERE forms.id = '" . (int) $form_id . "' AND forms.page_id = '" . (int) $form_page_id . "' AND forms.complete = 1 AND $shown") > 0);
 }
 
 /**

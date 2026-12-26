@@ -306,7 +306,7 @@ function test_order_form_array_order_warnings()
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_express_order.php');
 	$start = strpos($source, "                \$recipient['name'] = '';");
-	pg_assert_true(($start !== false) && ($start < strpos($source, "\$recipient['name'] = \$recipient['salutation'];")), 'recipient name starts empty');
+	pg_assert_true(($start !== false) && ($start < strpos($source, "\$recipient['name'] = pg_person_name(")), 'recipient name starts empty');
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_order_receipt.php');
 	pg_assert_same(2, substr_count($source, "\$_SESSION['ecommerce']['billing_information_page_id'] ?? ''"), 'billing information page');

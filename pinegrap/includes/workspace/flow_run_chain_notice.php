@@ -248,8 +248,8 @@ function ws_flow_run_chain_root_id($run)
 }
 
 /**
- * Where a failed run stopped: the run, its flow, the first box that failed
- * and that box's sentence.
+ * Where a failed run stopped: the run, its flow, the box it stopped at whole
+ * (WS_FLOW_STOPPED), else the first box that failed, and that box's sentence.
  *
  * @param array      $run
  * @param array|null $flow its flow
@@ -258,7 +258,7 @@ function ws_flow_run_chain_root_id($run)
 function ws_flow_run_failure($run, $flow)
 {
     $failed = db_item("SELECT node_id, result FROM ws_flow_run_steps
-        WHERE run_id = '" . (int) $run['id'] . "' AND status = 'failed' ORDER BY finished_at, id LIMIT 1");
+        WHERE run_id = '" . (int) $run['id'] . "' AND status = 'failed' ORDER BY effect = '" . WS_FLOW_STOPPED . "' DESC, finished_at, id LIMIT 1");
     $graph = ws_flow_run_graph($run);
     $node = is_array($failed) ? ws_flow_graph_node($graph, $failed['node_id']) : null;
 

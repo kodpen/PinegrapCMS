@@ -57,9 +57,13 @@ define('WS_QUICK_EDIT_STOCK_FIELD', 'quantity');
  * @param string $type  the kind of record
  * @param string $name  the field's name
  * @param array  $field the catalogue's [kind, limit, label, column]
- * @return array name, kind, label, limit, values, labels, column
+ * @param string $currency the currency a money field is in, '' for the shop's own
+ * @return array name, kind, label, limit, values, labels, column; a money
+ *               field also has decimal (the site's decimal mark) and, counted
+ *               in thousandths, thousandths (that mark and the sentence that
+ *               tells the limit)
  */
-function ws_quick_edit_field_meta($type, $name, $field)
+function ws_quick_edit_field_meta($type, $name, $field, $currency = '')
 {
     $kind = (string) $field[0];
     $limit = null;
@@ -88,7 +92,7 @@ function ws_quick_edit_field_meta($type, $name, $field)
         $limit = array('max_length' => (int) $field[1]);
     }
 
-    return array(
+    $meta = array(
         'name'   => (string) $name,
         'kind'   => $kind,
         // A weight or size with the unit its box takes.
@@ -100,6 +104,17 @@ function ws_quick_edit_field_meta($type, $name, $field)
         // cancelling); the drawer shows it only when that one asks for it.
         'column' => ((string) $field[3] !== ''),
     );
+
+    // Tells "1.250" from a thousand and more in the box.
+    if ($kind === 'money') {
+        $meta['decimal'] = pg_number_separators()['decimal'];
+    }
+
+    if (($kind === 'money') && pg_currency_thousandths(($currency !== '') ? $currency : pg_shop_currency_code())) {
+        $meta['thousandths'] = array('decimal' => pg_number_separators()['decimal'], 'note' => pg_currency_thousandths_note());
+    }
+
+    return $meta;
 }
 
 /**
@@ -147,7 +162,7 @@ function ws_quick_edit_short_list($type)
     $lists = array(
         'product'        => array('short_description', 'price', 'enabled', WS_QUICK_EDIT_STOCK_FIELD, 'minimum_quantity', 'maximum_quantity', 'brand', 'keywords'),
         'product_group'  => array('name', 'enabled', 'title'),
-        'order'          => array('status', 'cancellation_reason', 'notes', 'tracking_numbers'),
+        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'notes', 'tracking_numbers'),
         'contact'        => array('first_name', 'last_name', 'company', 'email', 'phone'),
         'erp_account'    => array('title', 'email', 'phone', 'payment_days', 'credit_limit', 'status'),
         'offer'          => array('status', 'start_date', 'end_date', 'description'),
@@ -173,6 +188,7 @@ function ws_quick_edit_js_strings()
         'qe_saved'       => lang('Saved.'),
         'qe_nothing'     => lang('Nothing changed.'),
         'qe_unread'      => ws_js_template('{var:1} cannot be read as it is typed.', 1),
+        'qe_decimals'    => ws_js_template('{var:1}: {var:2} has more than two decimals.', 2),
         'qe_stale'       => lang('The record changed meanwhile, so nothing was written.'),
         'qe_reload'      => lang('Load it again'),
         'qe_decision'    => lang('Keep it in this channel as a decision'),
@@ -277,7 +293,7 @@ function ws_quick_edit_fields($viewer, $type, $id)
     $record = $check['record'];
     $fields = array();
 
-    foreach (ws_change_fields_for($types[$type], 'update') as $name => $field) {
+    foreach (ws_change_fields_off_card($types[$type], 'update') as $name => $field) {
         // A product's pictures, options, prices by market and zones are lists
         // the drawer has no input for: the product screen and a change set
         // them, as they set the fields of product_reach_fields.php.
@@ -286,10 +302,24 @@ function ws_quick_edit_fields($viewer, $type, $id)
             continue;
         }
 
-        $meta = ws_quick_edit_field_meta($type, $name, $field);
+        $meta = ws_quick_edit_field_meta($type, $name, $field, ($name === 'credit_limit') ? (string) ($record['currency'] ?? '') : '');
         $meta['value'] = ((string) $field[3] !== '') ? ws_change_current_value($field, $record) : null;
         $meta['shown'] = ((string) $field[3] !== '') ? (string) ws_change_show($type, $name, $meta['value'], 120) : '';
         $meta['value'] = ws_change_measure_box($field, $meta['value']);
+
+        // Drawn, on, only where a booking still to come would go with the
+        // order, which its label names.
+        if (($type === 'order') && ($name === 'cancel_booking')) {
+            $booking = ws_order_booking_offer($viewer, $record);
+
+            if ($booking === null) {
+                continue;
+            }
+
+            $meta['label'] .= ': ' . pg_booking_deposit_name($booking['facts']);
+            $meta['value'] = true;
+        }
+
         $fields[] = $meta;
     }
 
@@ -366,7 +396,7 @@ function ws_quick_edit_decision_body($type, $tag, $lines)
         return lang(array('string' => '{var:1} was changed.', 'vars' => array($tag)));
     }
 
-    return lang(array('string' => '{var:1} was changed. {var:2}', 'vars' => array($tag, implode(' · ', $lines))));
+    return trim(lang(array('string' => '{var:1} was changed. {var:2}', 'vars' => array($tag, implode(' · ', $lines)))));
 }
 
 /**
@@ -381,13 +411,14 @@ function ws_quick_edit_decision_body($type, $tag, $lines)
  *                           checked against the record
  * @param int    $channel_id the channel the drawer was opened from, or 0
  * @param bool   $decision   keep the change in that channel as a decision
- * @return array ok, error, stale, lines (what changed, in words), decision_id,
+ * @return array ok, error, stale, lines (what changed, in words), warnings
+ *               (what the writer has to say beside it), decision_id,
  *               off_sale (where a product switched off goes on, or null)
  */
 function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $channel_id = 0, $decision = false)
 {
     $fail = function ($error, $stale = false) {
-        return array('ok' => false, 'error' => $error, 'stale' => $stale, 'lines' => array(), 'decision_id' => 0, 'off_sale' => null);
+        return array('ok' => false, 'error' => $error, 'stale' => $stale, 'lines' => array(), 'warnings' => array(), 'decision_id' => 0, 'off_sale' => null);
     };
 
     $check = ws_quick_edit_check($viewer, $type, $id);
@@ -453,6 +484,12 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
     }
 
     $lines = array();
+    // What the channel is told of them.
+    $told = array();
+    $all_named = true;
+    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
+    $own = ws_ai_pk_own_talk($channel, (int) $viewer['id']);
+    $warnings = array();
     $off_sale = array();
     $person = ws_person_name($viewer['id']);
     $now = time();
@@ -468,6 +505,8 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         // this one logs its own line below.
         $GLOBALS['ws_change_log_quiet'] = true;
         ws_change_source(array('kind' => 'person', 'name' => $person));
+        ws_change_open_load();
+        $site = ws_change_site_before($row['type'], 'update', (int) $id);
         $done = ws_change_write($viewer, $row['type'], 'update', $check['record'], $values, false);
         ws_change_source(false);
         $GLOBALS['ws_change_log_quiet'] = false;
@@ -477,8 +516,17 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         }
 
         if (ws_off_sale_switches($row['type'], 'update', $values)) {
-            $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values);
+            $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values, $done);
         }
+
+        $warnings = array_merge($warnings, ws_change_notice_lines($done));
+
+        $named = ws_change_decision_named($viewer, $row['type'], $check['record'], $channel, array('action' => 'update', 'id' => (int) $id, 'values' => $values));
+        $all_named = $all_named && $named;
+        // What every visitor reads of it, for who may not open the record.
+        $site = ws_change_site_after($row['type'], 'update', (int) $id, $site);
+        $shown = $named ? array() : $site;
+        $told = array_merge($told, $shown ? ws_change_site_said($types[$row['type']], $row['type'], 'update', $row['fields'], $shown) : array());
 
         foreach ($row['fields'] as $item) {
             $field = ws_change_field($types[$row['type']], (string) $item['name']);
@@ -487,6 +535,12 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
                 $lines[] = ((string) $field[3] === '')
                     ? $field[2] . ': “' . ws_change_show($row['type'], $item['name'], $item['to'], 120) . '”'
                     : $field[2] . ': “' . ws_change_show($row['type'], $item['name'], $item['from'], 120) . '” → “' . ws_change_show($row['type'], $item['name'], $item['to'], 120) . '”';
+
+                $says = ws_change_decision_says($row['type'], (string) $item['name'], 'update', $named, $own);
+
+                if (($says !== '') && !$shown) {
+                    $told[] = ($says === 'label') ? ws_change_decision_label_line($field, $item['to'], $check['record']) : end($lines);
+                }
             }
         }
 
@@ -496,6 +550,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
             VALUES ('0', '" . (int) $channel_id . "', '0', '" . (int) $viewer['id'] . "', '" . e($row['type']) . "', 'update', '" . (int) $id . "',
                 '" . e(json_encode($row['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "', '', 'applied',
                 '" . (int) $viewer['id'] . "', '" . $now . "', '" . $now . "')");
+        ws_change_site_keep($site ? (int) mysqli_insert_id(db::$con) : 0, $site);
     }
 
     $name = ws_change_record_name($type, $check['record']);
@@ -505,11 +560,13 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
     // Kept in the channel the drawer was opened from, as a locked decision.
     $decision_id = 0;
-    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
 
     if ($decision && $channel && ws_can_post_channel($viewer, $channel)) {
-        $body = ws_quick_edit_decision_body($type, $tag, $lines);
-        $goes_on = ws_off_sale_said($off_sale);
+        $body = ws_quick_edit_decision_body($type, $tag, $told);
+        // What goes beside the change is about the record as well; the person
+        // is told it in the drawer.
+        $body .= ($warnings && $all_named) ? "\n" . implode("\n", $warnings) : '';
+        $goes_on = $all_named ? ws_off_sale_said($off_sale) : '';
         $body .= ($goes_on !== '') ? "\n" . $goes_on : '';
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision'));
 
@@ -523,7 +580,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         }
     }
 
-    return array('ok' => true, 'error' => '', 'stale' => false, 'lines' => $lines, 'decision_id' => $decision_id, 'off_sale' => ws_off_sale_line($off_sale));
+    return array('ok' => true, 'error' => '', 'stale' => false, 'lines' => $lines, 'warnings' => $warnings, 'decision_id' => $decision_id, 'off_sale' => ws_off_sale_line($off_sale));
 }
 
 /**
@@ -576,7 +633,8 @@ function ws_quick_create_has_switch($type)
 /**
  * A kind's required list as the catalogue reads it (ws_change_create_check()):
  * at least one of its fields filled - a product or a group its name, a
- * contact one of first name, last name, company and e-mail. Nothing when
+ * contact one of its names, its company, its e-mail address and its phone
+ * numbers (ws_change_contact_required()). Nothing when
  * one is filled; else the whole list, in the catalogue's order. The /create
  * card and the save both ask it. Pure.
  *
@@ -621,7 +679,7 @@ function ws_quick_create_starred($required)
 function ws_quick_create_missing_error($type, $label)
 {
     return ($type === 'contact')
-        ? lang('A customer needs at least a name, a company or an e-mail address.')
+        ? pg_contact_identity_message()
         : lang(array('string' => '{var:1} is required', 'vars' => array($label)));
 }
 
@@ -656,7 +714,7 @@ function ws_quick_create_short_list($type)
     $lists = array(
         'product'       => array('name', 'short_description', 'price', 'enabled', WS_QUICK_EDIT_STOCK_FIELD, 'group_ids'),
         'product_group' => array('name', 'short_description', 'enabled', 'parent_id'),
-        'contact'       => array('first_name', 'last_name', 'company', 'email'),
+        'contact'       => array('first_name', 'last_name', 'company', 'email', 'phone'),
         'erp_account'    => array('title', 'kind', 'is_person', 'tax_number', 'email', 'phone'),
         'calendar_event' => array('name', 'start_time', 'end_time', 'all_day', 'calendar_ids', 'location'),
     );
@@ -680,7 +738,13 @@ function ws_quick_create_short_list($type)
 function ws_quick_create_default($type, $name, $field)
 {
     if ((string) $field[0] === 'bool') {
-        return ($type === 'product') && in_array((string) $name, array('taxable', 'shippable'), true);
+        if ($type !== 'product') {
+            return false;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+
+        return !empty(pg_new_product_defaults()[(string) $name]);
     }
 
     return ((string) $field[0] === 'ids') ? array() : '';
@@ -700,7 +764,7 @@ function ws_quick_create_form($type, $kind)
 {
     $out = array();
 
-    foreach (ws_change_fields_for($kind, 'create') as $name => $field) {
+    foreach (ws_change_fields_off_card($kind, 'create') as $name => $field) {
         if (in_array($name, ws_quick_create_left_out($type), true)) {
             continue;
         }
@@ -985,6 +1049,10 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
     // (drawn as chips), the activity log gives their numbers.
     $lines = array();
     $logged = array();
+    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
+    $own = ws_ai_pk_own_talk($channel, (int) $viewer['id']);
+    $told = array();
+    $named = ws_change_decision_named($viewer, $type, $values, $channel, array('action' => 'create', 'id' => $id, 'values' => $values));
 
     foreach ($input['row']['fields'] as $item) {
         $field = ws_change_field($types[$type], (string) $item['name']);
@@ -997,7 +1065,17 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
         // Records the workspace tags as their tags; calendars by name.
         $lines[] = (((string) $field[0] === 'ids') && isset($types[(string) $field[1]])) ? $field[2] . ': ' . ws_change_ids_tokens($field, $item['to']) : $shown;
         $logged[] = $shown;
+        $says = ws_change_decision_says($type, (string) $item['name'], 'create', $named, $own);
+
+        if ($says !== '') {
+            $told[] = ($says === 'label') ? ws_change_decision_label_line($field, $item['to'], null) : end($lines);
+        }
     }
+
+    // What every visitor reads of it, for who may not open the record.
+    ws_change_open_load();
+    $site = ws_change_site_after($type, 'create', $id, null);
+    $told = ($named || !$site) ? $told : ws_change_site_said($types[$type], $type, 'create', array(), $site);
 
     $now = time();
 
@@ -1007,21 +1085,25 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
         VALUES ('0', '" . (int) $channel_id . "', '0', '" . (int) $viewer['id'] . "', '" . e($type) . "', 'create', '" . $id . "',
             '" . e(json_encode($input['row']['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "', '', 'applied',
             '" . (int) $viewer['id'] . "', '" . $now . "', '" . $now . "')");
+    ws_change_site_keep($site ? (int) mysqli_insert_id(db::$con) : 0, $site);
 
-    $name = ws_change_record_name($type, $values);
+    // A contact may have only an address or a phone number, whose fields are
+    // not named as their columns are.
+    $name = ($type === 'contact')
+        ? ws_contact_ref_text(array('email_address' => $values['email'] ?? '', 'mobile_phone' => $values['phone'] ?? '') + $values)['label']
+        : ws_change_record_name($type, $values);
     $tag = '<#' . $types[$type]['tag'] . ':' . $id . '>';
 
     log_activity(lang(array('string' => '{var:1} ({var:2}) was added in the Workspace: {var:3}', 'vars' => array($types[$type]['label'], $name, implode(', ', $logged)))), ws_quick_edit_log_name($viewer));
 
     $decision_id = 0;
-    $channel = ((int) $channel_id > 0) ? ws_channel((int) $channel_id) : null;
 
     if ($decision && $channel && ws_can_post_channel($viewer, $channel)) {
         // A contact's and a current account's decision names it by its tag
         // alone (ws_quick_edit_private()).
         $body = ws_quick_edit_private($type)
             ? lang(array('string' => '{var:1} was added.', 'vars' => array($tag)))
-            : lang(array('string' => '{var:1} was added. {var:2}', 'vars' => array($tag, implode(' · ', $lines))));
+            : trim(lang(array('string' => '{var:1} was added. {var:2}', 'vars' => array($tag, implode(' · ', $told)))));
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision'));
 
         if ($sent['ok']) {

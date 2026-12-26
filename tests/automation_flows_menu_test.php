@@ -193,7 +193,7 @@ function test_automation_flows_running_count_reads_open_runs_only()
 {
 	$count = automation_flows_menu_test_php('includes/workspace/flow_runs.php', 'ws_flows_running_count');
 
-	pg_assert_contains("SELECT id, flow_id, started_by FROM ws_flow_runs\n        WHERE status IN ('running', 'waiting')", $count, 'open runs, without their context');
+	pg_assert_contains("SELECT id, flow_id, started_by, actor_id FROM ws_flow_runs\n        WHERE status IN ('running', 'waiting')", $count, 'open runs, without their context');
 	pg_assert_contains('LIMIT " . WS_FLOW_LIST_SCAN', $count, 'a bounded read');
 	pg_assert_contains("AND status <> 'binned'", $count, 'no deleted flow');
 	pg_assert_contains('ws_flow_share_rows_prime(', $count, 'the shares read once');
