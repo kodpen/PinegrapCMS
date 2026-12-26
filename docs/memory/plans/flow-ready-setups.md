@@ -1,6 +1,6 @@
 ---
 name: flow-ready-setups
-description: Plan (owner 2026-12-26): dozens of ready choices in Flows quick setup (a post written, a daily job for the assistant, more) and valuable flow templates, seven of them complex; RS1-RS8
+description: Plan (owner 2026-12-26): dozens of ready choices in Flows quick setup (a post written, a daily job for the assistant, more) and valuable flow templates, seven of them complex; RS1-RS9
 priority: 6
 ---
 
@@ -10,7 +10,8 @@ priority: 6
 
 ## Which rules stay?
 - `workspace/workspace-flows-quick-setup-rules.md`: a recipe is data, uses only boxes and starts that exist, and only creates a normal draft. A template by `workspace/workspace-flows-template-format.md`; one the site cannot run is dimmed with one sentence (`workspace/workspace-flows-template-unusable.md`), and a recipe now the same way.
-- Global first: no recipe or template names a country's provider, tax, carrier or currency. Texts through `lang()`, Turkish by `tools/tr_add.php`; a message is short, neutral and carries the record's values.
+- Global first: no recipe or template names a country's provider, tax, carrier or currency.
+- A text a customer reads (a mail, a message to the buyer or the guest) is written in the site's own language, as the order e-mails are (`commerce/order-completion-mails-language.md`); a text staff read, in the language of the person who sets it up (architect, 2026-12-26; plain `lang()` put a customer's mail in the panel language of whoever pressed "Use"). Texts through `lang()`, Turkish by `tools/tr_add.php`; a message is short, neutral and carries the record's values.
 - What an assistant writes on the site starts at the level "Proposes", and a post as a draft: nothing is published or sent to a customer by an assistant unasked. The site's highest level wins over a preset.
 - A message the shop already sends by itself (Communication › Automatic sends) is no recipe; the worker leaves it out and says so.
 - A chain of steps one after the other is a recipe; branches, a wait with a follow-up, an approval with two ways out or a loop make a template. Neither repeats the other.

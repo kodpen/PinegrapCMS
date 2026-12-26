@@ -677,3 +677,17 @@ function test_address_autocomplete_line_takes_the_columns_width()
 	$boxes = pg_test_with_address_lines(255, function () use ($address) { return pg_addr_boxes($address); });
 	pg_assert_same('Feneryolu Mah.', $boxes['address_2'], '256 characters');
 }
+
+// The box stands in a padded column: a list pinned to the column's two edges
+// was wider than the box. The mouse and the arrow keys move one mark, so two
+// rows are never lit at once.
+function test_address_autocomplete_list_is_as_wide_as_its_box()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
+	$script = substr($source, strpos($source, "\nfunction pg_addr_suggest_script("), 9000);
+
+	pg_assert_contains('list.style.left=inp.offsetLeft+"px"', $script);
+	pg_assert_contains('list.style.width=inp.offsetWidth+"px"', $script);
+	pg_assert_same(0, preg_match('/left:0;right:0/', $script), 'not pinned to the column');
+	pg_assert_contains('addEventListener("mousemove"', $script);
+}

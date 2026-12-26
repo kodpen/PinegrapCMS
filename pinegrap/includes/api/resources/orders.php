@@ -24,6 +24,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(__FILE__) . '/order_answers.php');
 
@@ -765,6 +767,8 @@ function api_order_parasut_invoice_total($id) {
 
 	$own = trim((string)(isset($order['parasut_invoice_id']) ? $order['parasut_invoice_id'] : ''));
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+
 	if ((($own === '') || parasut_order_invoice_unsure($own)) && (parasut_order_erp_invoice($id)['state'] !== 'parasut')) {
 
 		return null;
@@ -780,6 +784,8 @@ function api_order_parasut_invoice_total($id) {
 // One order as GET /orders/{id} answers it: the order with its lines and its
 // shipments; null when there is no such order.
 function api_order_full($id) {
+
+	require_once(dirname(__FILE__) . '/order_proofs.php');
 
 	$id = (int)$id;
 
@@ -810,7 +816,7 @@ function api_order_full($id) {
 	$item_rows = api_rows("SELECT order_items.id, order_items.product_id, order_items.quantity,
 			order_items.price, order_items.tax_total, order_items.shipping,
 			order_items.product_name, order_items.ship_to_id,
-			products.name AS catalogue_name" . pg_preorder_access_select_sql() . "
+			" . pg_order_line_name_sql() . " AS line_name, products.name AS catalogue_name" . pg_preorder_access_select_sql() . "
 		FROM order_items
 		LEFT JOIN products ON order_items.product_id = products.id
 		WHERE order_items.order_id = '" . $id . "'" . pg_order_item_active_sql('order_items') . "
@@ -835,6 +841,8 @@ function api_order_full($id) {
 			'id'             => (int)$item['id'],
 			'product_id'     => ($item['product_id'] > 0) ? (int)$item['product_id'] : null,
 			'name'           => $item['product_name'],
+			// What the order's screens and papers call the line.
+			'product_title'  => pg_product_title_text($item['line_name']),
 			'catalogue_name' => ($item['catalogue_name'] === null) ? null : $item['catalogue_name'],
 			'ship_to_id'     => ((int)$item['ship_to_id'] > 0) ? (int)$item['ship_to_id'] : null,
 			'quantity'       => (int)$item['quantity'],
@@ -2851,6 +2859,7 @@ function api_order_schema() {
 			'id'             => 'integer',
 			'product_id'     => 'integer?',
 			'name'           => 'string',
+			'product_title'  => 'string',
 			'catalogue_name' => 'string?',
 			'ship_to_id'     => 'integer?',
 			'quantity'       => 'integer',

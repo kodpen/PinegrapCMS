@@ -422,9 +422,9 @@ StyleDesigner.definePart('previewas', function (K) {
         var h = rowHtml('data-pva-who="signed_out"', c.who === 'signed_out', _sdT('Signed out'), '', '') +
             rowHtml('data-pva-who="signed_in"', c.who === 'signed_in', _sdT('Signed in'), '', _sdT('{var:1}, the sample account', [_sdT('Alex Morgan')]));
         if (S.audience) {
-            h += '<div class="pg-pva-cap">' + esc(_sdT('Visit')) + '</div>' +
-                rowHtml('data-pva-visit="first_visit"', c.visit === 'first_visit', _sdT('First visit'), '', '') +
-                rowHtml('data-pva-visit="returning"', c.visit === 'returning', _sdT('Returning'), '', '');
+            h += '<div class="pg-pva-cap">' + esc(_sdT('Visit (to the site)', null, 'Visit')) + '</div>' +
+                rowHtml('data-pva-visit="first_visit"', c.visit === 'first_visit', _sdT('First visit (to the site)', null, 'First visit'), '', '') +
+                rowHtml('data-pva-visit="returning"', c.visit === 'returning', _sdT('Returning (visitor)', null, 'Returning'), '', '');
         }
         if (c.who !== 'signed_out') {
             h += '<div class="pg-pva-note">' + svg(IC.lock, 12) + esc(_sdT('The address, e-mail and phone of a real customer are masked.')) + '</div>';

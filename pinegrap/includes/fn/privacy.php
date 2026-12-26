@@ -1023,9 +1023,7 @@ function pg_consent_sms_contact_known($contact_id)
 
 /**
  * What erasing a person does to each table that holds their data, in the
- * order it is done: the records that stay first, the person's own account
- * and contact last, so an erasure stopped half-way still finds the person
- * when it is run again.
+ * order it is done; the entries with a mark run after all the others.
  *
  * find:      how the person's rows are found, column => the list of the
  *            erasure's scope it is matched against (pg_privacy_erase_scope());
@@ -1044,6 +1042,14 @@ function pg_consent_sms_contact_known($contact_id)
  * otherwise than its table names it in 'table'; one that replaces only a
  * part of the inventory's categories names that part in 'categories'. An
  * entry with 'files' has no table: that function finds and removes.
+ *
+ * last:      the mark of an entry on a table the person or their records
+ *            are found by (pg_privacy_erase_scope()). It runs only when
+ *            every entry before it has succeeded, so an erasure that stops
+ *            still finds the person when it is finished. 1 the finders of
+ *            single records, 2 those other finders are found by, 3 the
+ *            person's contact and account, 4 their requests, which hold
+ *            the address the answer goes to.
  *
  * @return array  key => find, action, fields, and table when it is not the key
  */
@@ -1071,7 +1077,7 @@ function pg_privacy_erase_tables()
             'ip'         => '',
             'user_agent' => '',
         )),
-        'order_returns' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
+        'order_returns' => array('last' => 1, 'find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
             'customer_note' => '',
             'decision_note' => '',
             'requested_by'  => 0,
@@ -1088,7 +1094,7 @@ function pg_privacy_erase_tables()
         // The ad services' events of the person's orders, sent or not: the
         // buyer's ids and what each order said; and their Lead and sign-up
         // rows, which have no order, found by the hashed e-mail they hold.
-        'ad_conversion_events' => array('find' => array('order_id' => 'order_ids', 'id' => 'ad_conversion_ids'), 'action' => 'delete', 'fields' => array()),
+        'ad_conversion_events' => array('last' => 1, 'find' => array('order_id' => 'order_ids', 'id' => 'ad_conversion_ids'), 'action' => 'delete', 'fields' => array()),
         // A card the person bought loses the sender's name and message, a
         // card sent to them the address (_pg_privacy_erase_apply_gift_cards()).
         'gift_cards' => array('find' => array('order_id' => 'order_ids', 'recipient_email_address' => 'emails'), 'action' => 'anonymise', 'fields' => array(
@@ -1128,7 +1134,7 @@ function pg_privacy_erase_tables()
         )),
         // The audit trail of a product the person sold to the store: their
         // name in what the product said, not the product itself.
-        'product_audit' => array('table' => 'audit_log', 'find' => array('id' => 'product_audit_ids'), 'action' => 'anonymise', 'categories' => array('identity'), 'fields' => array(
+        'product_audit' => array('last' => 1, 'table' => 'audit_log', 'find' => array('id' => 'product_audit_ids'), 'action' => 'anonymise', 'categories' => array('identity'), 'fields' => array(
             'label' => '{name}',
         )),
         // The addresses that open a paper of theirs without a sign-in: no
@@ -1155,12 +1161,13 @@ function pg_privacy_erase_tables()
             'sent_to' => '{token}',
         )),
         // The number of a confirmed EU VAT id goes in every case, with its
-        // copies (includes/fn/privacy_vat_ids.php).
-        'order_vat_ids' => array('table' => 'orders', 'find' => array('id' => 'order_ids'), 'where' => "((vat_id NOT IN ('', '" . PG_VAT_ID_ERASED . "')) OR (vat_request_id <> ''))", 'action' => 'anonymise', 'categories' => array('order_payment'), 'fields' => array(
+        // copies (includes/fn/privacy_vat_ids.php). The notes of invoices are
+        // searched by the numbers of the orders and the checks: these go last.
+        'order_vat_ids' => array('last' => 1, 'table' => 'orders', 'find' => array('id' => 'order_ids'), 'where' => "((vat_id NOT IN ('', '" . PG_VAT_ID_ERASED . "')) OR (vat_request_id <> ''))", 'action' => 'anonymise', 'categories' => array('order_payment'), 'fields' => array(
             'vat_id'         => PG_VAT_ID_ERASED,
             'vat_request_id' => '',
         )),
-        'subscription_vat_checks' => array('table' => 'subscription_events', 'find' => array('id' => 'vat_check_ids'), 'action' => 'anonymise', 'categories' => array('order_payment'), 'fields' => array(
+        'subscription_vat_checks' => array('last' => 1, 'table' => 'subscription_events', 'find' => array('id' => 'vat_check_ids'), 'action' => 'anonymise', 'categories' => array('order_payment'), 'fields' => array(
             'detail' => PG_VAT_ID_ERASED,
         )),
         'invoice_vat_notes' => array('table' => 'erp_invoices', 'find' => array('id' => 'vat_note_ids'), 'action' => 'anonymise', 'categories' => array('order_payment'), 'fields' => array(
@@ -1181,7 +1188,7 @@ function pg_privacy_erase_tables()
         // So do the addresses its letters and documents were e-mailed to.
         // The IP address a line was written from stays, so the summary names
         // less than the inventory holds.
-        'erp_audit_log' => array('find' => array('id' => 'erp_audit_ids'), 'action' => 'anonymise', 'categories' => array('identity', 'contact'), 'fields' => array(
+        'erp_audit_log' => array('last' => 1, 'find' => array('id' => 'erp_audit_ids'), 'action' => 'anonymise', 'categories' => array('identity', 'contact'), 'fields' => array(
             'label' => '{name}',
         )),
         // The words a movement took from the bank's line, which may cut or turn
@@ -1190,10 +1197,10 @@ function pg_privacy_erase_tables()
         'erp_bank_ledger' => array('table' => 'erp_account_transactions', 'find' => array('id' => 'bank_ledger_ids'), 'action' => 'anonymise', 'fields' => array(
             'description' => lang('Bank statement line'),
         )),
-        'erp_bank_cash' => array('table' => 'erp_cash_transactions', 'find' => array('id' => 'bank_cash_ids'), 'action' => 'anonymise', 'fields' => array(
+        'erp_bank_cash' => array('last' => 1, 'table' => 'erp_cash_transactions', 'find' => array('id' => 'bank_cash_ids'), 'action' => 'anonymise', 'fields' => array(
             'description' => lang('Bank statement line'),
         )),
-        'erp_accounts' => array('find' => array('id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
+        'erp_accounts' => array('last' => 2, 'find' => array('id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
             'title'            => '{name}',
             'tax_number'       => '',
             'tax_office'       => '',
@@ -1210,7 +1217,7 @@ function pg_privacy_erase_tables()
             'notes'            => '',
             'contact_id'       => 0,
         )),
-        'erp_invoices' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
+        'erp_invoices' => array('last' => 1, 'find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
             'account_title'      => '{name}',
             'account_tax_number' => '',
             'account_tax_office' => '',
@@ -1253,7 +1260,7 @@ function pg_privacy_erase_tables()
         // covering text that greets the person. A company's document sent to
         // the person too loses only their address
         // (_pg_privacy_erase_apply_erp_document_mails()).
-        'erp_document_mails' => array('find' => array('id' => 'document_mail_ids'), 'action' => 'anonymise', 'fields' => array(
+        'erp_document_mails' => array('last' => 1, 'find' => array('id' => 'document_mail_ids'), 'action' => 'anonymise', 'fields' => array(
             'to_address' => '{token}',
             'message'    => '',
         )),
@@ -1268,7 +1275,7 @@ function pg_privacy_erase_tables()
         'comments' => array('find' => array('created_user_id' => 'user_ids'), 'action' => 'anonymise', 'fields' => array(
             'name'            => '',
             'created_user_id' => 0,
-        )),
+        ), 'last' => 2),
         // A staff member's answer under a guest's prototype comment stays in
         // its thread without their name or account.
         'prototype_comments' => array('find' => $user, 'action' => 'anonymise', 'fields' => array(
@@ -1283,25 +1290,27 @@ function pg_privacy_erase_tables()
             'author_name' => '{name}',
             'note'        => '',
         )),
-        'prototype_link_approvers' => array('table' => 'prototype_links', 'find' => array('approver_email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
+        'prototype_link_approvers' => array('last' => 1, 'table' => 'prototype_links', 'find' => array('approver_email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
             'approver_name'  => '',
             'approver_email' => '',
         )),
         // What a Fediverse account sent goes whole, as a block or a Delete
         // of the account removes it (_pg_privacy_erase_apply_remote_comments()).
-        'remote_comments' => array('table' => 'comments', 'find' => array('remote_actor' => 'actors'), 'action' => 'delete', 'fields' => array()),
+        'remote_comments' => array('last' => 2, 'table' => 'comments', 'find' => array('remote_actor' => 'actors'), 'action' => 'delete', 'fields' => array()),
         // A Fediverse account that only follows the site or liked and
         // boosted its posts has no comment: its follower row and reactions
         // are found by themselves, or the erasure would leave them.
         'ap_followers' => array('find' => array('actor_id' => 'actors'), 'action' => 'delete', 'fields' => array()),
         'ap_reactions' => array('find' => array('actor_id' => 'actors'), 'action' => 'delete', 'fields' => array()),
+        // Not the refusals an erasure itself wrote (pg_consent_log_erasure()):
+        // they hold nothing but the token.
         'consent_log' => array('find' => array('person_token' => 'tokens', 'user_id' => 'user_ids', 'contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
             'user_id'    => 0,
             'contact_id' => 0,
             'ip'         => '',
             'user_agent' => '',
-        )),
-        'ws_approval_guests' => array('find' => array('email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
+        ), 'where' => "(source <> 'erasure')"),
+        'ws_approval_guests' => array('last' => 1, 'find' => array('email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
             'name'          => '',
             'email'         => '{token}',
             'note'          => '',
@@ -1320,7 +1329,7 @@ function pg_privacy_erase_tables()
         'ws_personal_plans' => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
             'contact_id' => 0,
         )),
-        'cart_quotes' => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
+        'cart_quotes' => array('last' => 1, 'find' => array('contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
             'contact_id' => 0,
         )),
         // A request about the person's data stays as the record that it was
@@ -1329,7 +1338,7 @@ function pg_privacy_erase_tables()
         // whose address was never proven is not a request yet: it is not
         // counted here and the erasure deletes it
         // (_pg_privacy_erase_unproven_requests()).
-        'privacy_requests' => array('find' => array('id' => 'request_ids', 'contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'where' => '(received_at > 0)', 'action' => 'anonymise', 'fields' => array(
+        'privacy_requests' => array('last' => 4, 'find' => array('id' => 'request_ids', 'contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'where' => '(received_at > 0)', 'action' => 'anonymise', 'fields' => array(
             'name'       => '{name}',
             'email'      => '{token}',
             'message'    => '',
@@ -1340,7 +1349,7 @@ function pg_privacy_erase_tables()
         // The trail's lines about the person: the field list's columns are
         // replaced inside before_json and after_json
         // (_pg_privacy_erase_apply_audit_log()); who did what and when stays.
-        'audit_log' => array('find' => array('id' => 'audit_ids'), 'action' => 'anonymise', 'fields' => array(
+        'audit_log' => array('last' => 1, 'find' => array('id' => 'audit_ids'), 'action' => 'anonymise', 'fields' => array(
             'label' => '',
         )),
         // What flows hold of the person (includes/fn/privacy_flows.php): the
@@ -1350,16 +1359,16 @@ function pg_privacy_erase_tables()
         'ws_events_in'                 => array('find' => array('id' => 'flow_event_ids'), 'action' => 'delete', 'fields' => array()),
         'ws_scheduled_queue'           => array('find' => array('id' => 'flow_start_ids'), 'action' => 'delete', 'fields' => array()),
         'ws_flow_runs_open'            => array('table' => 'ws_flow_runs', 'find' => array('id' => 'flow_open_ids'), 'action' => 'anonymise', 'fields' => array('status' => 'cancelled')),
-        'ws_flow_runs'                 => array('find' => array('id' => 'flow_run_ids'), 'action' => 'anonymise', 'fields' => array('subject_type' => '', 'subject_id' => 0, 'context' => '')),
+        'ws_flow_runs'                 => array('last' => 1, 'find' => array('id' => 'flow_run_ids'), 'action' => 'anonymise', 'fields' => array('subject_type' => '', 'subject_id' => 0, 'context' => '')),
         // The Data table rows a flow added for the person's submissions
         // carry a copy of the answers: they go with them, out of the table
         // (_pg_privacy_erase_apply_ws_wtable_added()) and out of its bin.
         // Before the forms, whose ids find them.
-        'ws_wtable_added'              => array('table' => 'ws_wtable_rows', 'find' => array('id' => 'wtable_added_ids'), 'action' => 'delete', 'fields' => array()),
-        'ws_wtable_bin_added'          => array('table' => 'ws_wtable_row_bin', 'find' => array('id' => 'wtable_bin_added_ids'), 'action' => 'delete', 'fields' => array()),
+        'ws_wtable_added'              => array('last' => 1, 'table' => 'ws_wtable_rows', 'find' => array('id' => 'wtable_added_ids'), 'action' => 'delete', 'fields' => array()),
+        'ws_wtable_bin_added'          => array('last' => 1, 'table' => 'ws_wtable_row_bin', 'find' => array('id' => 'wtable_bin_added_ids'), 'action' => 'delete', 'fields' => array()),
         // The revisions of every item the erasure deletes or blanks: an old
         // copy would still hold what the record no longer does.
-        'record_revisions'             => array('find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()),
+        'record_revisions'             => array('last' => 2, 'find' => array('form_id' => 'revision_form_ids'), 'action' => 'delete', 'fields' => array()),
         // The files an import of corrected records keeps to undo it hold the
         // records as they were (includes/fn/record_import_erase.php). No
         // table: the entry's function counts the files and takes out of them
@@ -1368,12 +1377,12 @@ function pg_privacy_erase_tables()
         // The rows of imports of a list that were cut off and may still
         // go on (includes/fn/list_import_run_erase.php).
         'list_imports'                 => array('files' => 'pg_list_run_erase', 'find' => array('email' => 'emails'), 'action' => 'delete', 'fields' => array()),
-        'files'                        => array('find' => array('id' => 'file_ids'), 'action' => 'delete', 'fields' => array()),
+        'files'                        => array('last' => 1, 'find' => array('id' => 'file_ids'), 'action' => 'delete', 'fields' => array()),
         // A field of somebody else's record that holds the person's address
         // (a colleague's e-mail, a gift recipient) loses only that value.
-        'form_data_cells'              => array('table' => 'form_data', 'find' => array('id' => 'cell_ids'), 'action' => 'anonymise', 'fields' => array('data' => '')),
-        'form_data'                    => array('find' => array('form_id' => 'gone_form_ids', 'order_id' => 'order_ids'), 'action' => 'delete', 'fields' => array()),
-        'form_signatures'              => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
+        'form_data_cells'              => array('last' => 1, 'table' => 'form_data', 'find' => array('id' => 'cell_ids'), 'action' => 'anonymise', 'fields' => array('data' => '')),
+        'form_data'                    => array('last' => 1, 'find' => array('form_id' => 'gone_form_ids', 'order_id' => 'order_ids'), 'action' => 'delete', 'fields' => array()),
+        'form_signatures'              => array('last' => 1, 'find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The names a record had before (a title can name the person).
         'form_old_address'             => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The names its replaced files had (a file can be named after the person).
@@ -1386,7 +1395,7 @@ function pg_privacy_erase_tables()
         // others' entries, without name, address or a working link
         // (_pg_privacy_erase_apply_application_reviewers()).
         'application_reviews'          => array('find' => array('entry_id' => 'application_entry_ids'), 'action' => 'delete', 'fields' => array()),
-        'application_entries'          => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
+        'application_entries'          => array('last' => 1, 'find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         'application_reviewers'        => array('find' => array('user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
             'name'  => '',
             'email' => '{token}',
@@ -1395,7 +1404,7 @@ function pg_privacy_erase_tables()
         // place with their answers, as the person's own comments do: its
         // texts are replaced, its files go and it names nobody
         // (_pg_privacy_erase_apply_kept_forms()).
-        'kept_forms' => array('table' => 'forms', 'find' => array('id' => 'kept_form_ids'), 'action' => 'anonymise', 'categories' => array('identity', 'contact', 'messages', 'ip_cookie'), 'fields' => array(
+        'kept_forms' => array('last' => 1, 'table' => 'forms', 'find' => array('id' => 'kept_form_ids'), 'action' => 'anonymise', 'categories' => array('identity', 'contact', 'messages', 'ip_cookie'), 'fields' => array(
             'user_id'        => 0,
             'contact_id'     => 0,
             'ip_address'     => 0,
@@ -1407,7 +1416,22 @@ function pg_privacy_erase_tables()
             // The address made from the title; its code still opens it.
             'address_name'   => '',
         )),
-        'forms'                        => array('find' => array('id' => 'gone_form_ids'), 'action' => 'delete', 'fields' => array()),
+        // A row another record keeps stays whole and no longer points to the
+        // person; each column only where it is theirs
+        // (_pg_privacy_erase_apply_shared_rows()). No 'last': it is told apart
+        // by the lists of the person's records, which form_data holds, so it
+        // is done before those go.
+        'shared_rows' => array('table' => 'forms', 'find' => array('id' => 'linked_row_ids'), 'action' => 'anonymise', 'categories' => array('identity', 'ip_cookie'), 'fields' => array(
+            'user_id'               => 0,
+            'contact_id'            => 0,
+            'last_modified_user_id' => 0,
+            'ip_address'            => 0,
+            'tracking_code'         => '',
+            'affiliate_code'        => '',
+            'http_referer'          => '',
+            'gives_waiting'         => null,
+        )),
+        'forms'                        => array('last' => 1, 'find' => array('id' => 'gone_form_ids'), 'action' => 'delete', 'fields' => array()),
         'watchers'                     => array('find' => array('user_id' => 'user_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'wishlist_items'               => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The comments the person liked count one like fewer
@@ -1415,6 +1439,10 @@ function pg_privacy_erase_tables()
         'comment_likes'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The person is no longer named on a Data table's site access.
         'ws_wtable_site_people'        => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // The mail signature, the meeting address, the working hours.
+        'ws_profiles'                  => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // The notes nobody else reads (includes/fn/privacy_own_notes.php).
+        'ws_notes'                     => array('files' => 'pg_privacy_own_notes_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
         'membership_activations'       => array('find' => array('contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'stock_notify'                 => array('find' => array('user_id' => 'user_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         // The person's order rhythm, by the Customers Report's key of their
@@ -1424,7 +1452,7 @@ function pg_privacy_erase_tables()
         // A booking stays on the staff agenda without naming the person; a
         // live one still to come is cancelled first, so its slot opens
         // (_pg_privacy_erase_apply_bookings()).
-        'bookings' => array('find' => array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'), 'action' => 'anonymise', 'fields' => array(
+        'bookings' => array('last' => 2, 'find' => array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'), 'action' => 'anonymise', 'fields' => array(
             'name'         => '{name}',
             'email'        => '{token}',
             'phone'        => '',
@@ -1451,8 +1479,8 @@ function pg_privacy_erase_tables()
         // place they held on a shift to come goes to the waitlist first
         // (_pg_privacy_erase_apply_volunteer_signups()).
         'volunteer_signups'            => array('find' => array('volunteer_id' => 'volunteer_ids'), 'action' => 'delete', 'fields' => array()),
-        'volunteer_documents'          => array('find' => array('volunteer_id' => 'volunteer_ids'), 'action' => 'delete', 'fields' => array()),
-        'volunteers'                   => array('find' => array('id' => 'volunteer_ids', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
+        'volunteer_documents'          => array('last' => 1, 'find' => array('volunteer_id' => 'volunteer_ids'), 'action' => 'delete', 'fields' => array()),
+        'volunteers'                   => array('last' => 2, 'find' => array('id' => 'volunteer_ids', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         // A walk-in queue number keeps its service, state, desk and times
         // for the report; who took it goes, and its link stops opening. A
         // number still waiting or called leaves the queue first
@@ -1478,15 +1506,15 @@ function pg_privacy_erase_tables()
         'email_recipients'             => array('find' => array('contact_id' => 'contact_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'mail_outbox'                  => array('find' => array('recipient' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'mail_bounces'                 => array('find' => array('address' => 'bounce_keys'), 'action' => 'delete', 'fields' => array()),
-        'sms_outbox'                   => array('find' => array('recipient' => 'phones', 'id' => 'booking_sms_ids'), 'action' => 'delete', 'fields' => array()),
+        'sms_outbox'                   => array('last' => 1, 'find' => array('recipient' => 'phones', 'id' => 'booking_sms_ids'), 'action' => 'delete', 'fields' => array()),
         'whatsapp_outbox'              => array('find' => array('recipient' => 'phones', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'whatsapp_inbox'               => array('find' => array('from_number' => 'phones', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
-        'chat_messages'                => array('find' => array('conversation_id' => 'conversation_ids'), 'action' => 'delete', 'fields' => array()),
-        'chat_conversations'           => array('find' => array('id' => 'conversation_ids'), 'action' => 'delete', 'fields' => array()),
+        'chat_messages'                => array('last' => 1, 'find' => array('conversation_id' => 'conversation_ids'), 'action' => 'delete', 'fields' => array()),
+        'chat_conversations'           => array('last' => 2, 'find' => array('id' => 'conversation_ids'), 'action' => 'delete', 'fields' => array()),
         'address_book'                 => array('find' => array('user' => 'user_ids'), 'action' => 'delete', 'fields' => array()),
         'push_subscriptions'           => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         'site_push_subscription'       => array('find' => $user, 'action' => 'delete', 'fields' => array()),
-        'user_passkeys'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        'user_passkeys'                => array('last' => 1, 'find' => $user, 'action' => 'delete', 'fields' => array()),
         'user_identities'              => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         'user_mfa_recovery'            => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         'user_mfa'                     => array('find' => $user, 'action' => 'delete', 'fields' => array()),
@@ -1497,13 +1525,13 @@ function pg_privacy_erase_tables()
         'contacts_contact_groups_xref' => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         // A workflow table row keeps its place in its owner's table; only the
         // cells naming the person are emptied (_pg_privacy_erase_apply_ws_wtable_cells()).
-        'ws_wtable_cells'              => array('table' => 'ws_wtable_rows', 'find' => array('id' => 'wtable_row_ids'), 'action' => 'anonymise', 'fields' => array('cells' => '')),
+        'ws_wtable_cells'              => array('last' => 1, 'table' => 'ws_wtable_rows', 'find' => array('id' => 'wtable_row_ids'), 'action' => 'anonymise', 'fields' => array('cells' => '')),
         // The rows in a table's bin are kept data too: the same cells are
         // emptied there (_pg_privacy_erase_apply_ws_wtable_bin_cells()).
-        'ws_wtable_bin_cells'          => array('table' => 'ws_wtable_row_bin', 'find' => array('id' => 'wtable_bin_ids'), 'action' => 'anonymise', 'fields' => array('cells' => '')),
+        'ws_wtable_bin_cells'          => array('last' => 1, 'table' => 'ws_wtable_row_bin', 'find' => array('id' => 'wtable_bin_ids'), 'action' => 'anonymise', 'fields' => array('cells' => '')),
         // Orders go late: the person's other records are found through them,
         // so a run stopped half-way still reaches those records.
-        'orders' => array('find' => array('id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
+        'orders' => array('last' => 2, 'find' => array('id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
             'billing_salutation'       => '',
             'billing_first_name'       => '{name}',
             'billing_last_name'        => '',
@@ -1536,8 +1564,8 @@ function pg_privacy_erase_tables()
             'user_id'                  => 0,
             'contact_id'               => 0,
         )),
-        'contacts'                     => array('find' => array('id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
-        'user'                         => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        'contacts'                     => array('last' => 3, 'find' => array('id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
+        'user'                         => array('last' => 3, 'find' => $user, 'action' => 'delete', 'fields' => array()),
     );
 }
 
@@ -1730,14 +1758,17 @@ function pg_privacy_erase_labels()
         'form_old_file'                => lang('Earlier file names of records'),
         'seo_record'                   => lang('SEO audit of records'),
         'application_reviews'          => lang('Reviews of applications'),
-        'application_entries'          => lang('Applications'),
+        'application_entries'          => (lang(array('string' => 'Applications (to a programme)', 'if_known' => true)) ?? lang('Applications')),
         'application_reviewers'        => lang('Application reviewers'),
         'kept_forms'                   => lang('Form submissions other people answered'),
+        'shared_rows'                  => lang('Rows another record keeps'),
         'forms'                        => lang('Form submissions'),
         'watchers'                     => lang('Watched items'),
         'wishlist_items'               => lang('Favourites'),
         'comment_likes'                => lang('Comment likes'),
         'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
+        'ws_profiles'                  => lang('Workspace profile'),
+        'ws_notes'                     => lang('Own Workspace notes'),
         'membership_activations'       => lang('Requests to activate a membership'),
         'stock_notify'                 => lang('Back-in-stock requests'),
         'customer_rhythm'              => lang('Order rhythm'),
@@ -1795,6 +1826,8 @@ function pg_privacy_erase_labels()
  */
 function pg_privacy_erase_where(array $find, array $scope, $table = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     $conditions = array();
     $meant = isset($scope['meant']) ? $scope['meant'] : null;
 
@@ -1940,12 +1973,16 @@ function pg_privacy_erase_order_ids(array $scope)
  * contact or address is the company's and stays.
  *
  * @param array $found  see pg_privacy_export_find()
+ * @param bool  $listed for the export: form_ids holds every row the person's
+ *                      records list, those another record keeps too
  * @return array  user_ids, of which member_ids cannot have entered a record in
  *                the panel (pg_privacy_member_accounts()),
  *                contact_ids, emails, tokens, phones, order_ids,
  *                form_ids, of which gone_form_ids are deleted and
  *                kept_form_ids stay with other people's answers (threads,
- *                pg_privacy_kept_threads()), account_ids,
+ *                pg_privacy_kept_threads()), shared_row_ids (rows another
+ *                record keeps, pg_privacy_erase_form_scope()), of which
+ *                linked_row_ids point to the person, account_ids,
  *                conversation_ids, file_ids,
  *                return_ids, audit_ids, cell_ids, revision_form_ids,
  *                wtable_row_ids, wtable_bin_ids, wtable_added_ids,
@@ -1955,7 +1992,7 @@ function pg_privacy_erase_order_ids(array $scope)
  *                customer_keys, bounce_keys, document_mail_ids,
  *                erp_audit_ids (filled by pg_privacy_erase())
  */
-function pg_privacy_erase_scope(array $found)
+function pg_privacy_erase_scope(array $found, $listed = false)
 {
     $person = $found['person'];
 
@@ -2022,6 +2059,12 @@ function pg_privacy_erase_scope(array $found)
     $scope['form_ids'] = _pg_privacy_export_ids(array_merge((array) $own, pg_privacy_address_only_forms($scope['emails'], $scope['user_ids'], $meant)));
 
     $scope = array_merge($scope, pg_privacy_erase_form_scope($scope['form_ids'], $scope['user_ids'], $scope['actors']));
+    $scope['linked_row_ids'] = pg_privacy_linked_row_ids($scope['shared_row_ids'], $scope['user_ids'], $scope['contact_ids']);
+
+    // What the person's records list, for the export: nothing goes there.
+    if ($listed) {
+        $scope['form_ids'] = $scope['listed_form_ids'];
+    }
 
     // The applications of the person's submissions (application review).
     if ($scope['form_ids'] && pg_schema_has('application_entries', 'form_id')) {
@@ -2208,20 +2251,46 @@ function pg_privacy_erase_scope(array $found)
 /**
  * The scope lists of a person's submissions: with them the records their
  * Record rows fields list, which go with a submission as when it is deleted,
- * and which of them stay with other people's answers.
+ * and which of them stay with other people's answers. A row that a record
+ * outside the scope lists too stays with that record, whole, whoever made it:
+ * it is no part of the scope and is named in shared_row_ids.
  *
  * @param int[]    $form_ids
  * @param int[]    $user_ids the person's accounts
  * @param string[] $actors   the person's Fediverse accounts
- * @return array  form_ids, gone_form_ids, kept_form_ids, threads
+ * @return array  form_ids, gone_form_ids, kept_form_ids, shared_row_ids,
+ *                listed_form_ids (form_ids with every row the submissions
+ *                list, the shared ones too), threads
  */
 function pg_privacy_erase_form_scope(array $form_ids, array $user_ids, array $actors = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
 
-    while ($form_ids && ($rows = pg_coll_rows_held_ids($form_ids))) {
-        $form_ids = array_merge($form_ids, $rows);
-    }
+    $own = $form_ids;
+    $shared = array();
+    $listed = null;
+
+    // A row that stays keeps the rows it lists itself, so the list is made
+    // anew without it until no more of them stay.
+    do {
+        $form_ids = array_diff($own, $shared);
+
+        while ($form_ids && ($rows = array_diff(pg_coll_rows_held_ids($form_ids) ?: array(), $shared))) {
+            $form_ids = array_merge($form_ids, $rows);
+        }
+
+        $listed = ($listed === null) ? $form_ids : $listed;
+        $stay = pg_coll_rows_shared_ids($form_ids);
+
+        // Not known which rows stay: only the submissions themselves go.
+        if ($stay === false) {
+            $form_ids = array_diff($own, $shared);
+            break;
+        }
+
+        $stay = array_diff($stay, $shared);
+        $shared = array_merge($shared, $stay);
+    } while ($stay);
 
     $form_ids = _pg_privacy_export_ids($form_ids);
     $threads = pg_privacy_kept_threads($form_ids, $user_ids, $actors);
@@ -2230,8 +2299,31 @@ function pg_privacy_erase_form_scope(array $form_ids, array $user_ids, array $ac
         'form_ids'      => $form_ids,
         'gone_form_ids' => array_values(array_diff($form_ids, array_keys($threads['kept']))),
         'kept_form_ids' => array_values(array_intersect($form_ids, array_keys($threads['kept']))),
+        'shared_row_ids' => _pg_privacy_export_ids($shared),
+        'listed_form_ids' => _pg_privacy_export_ids($listed),
         'threads'       => $threads,
     );
+}
+
+/**
+ * Of the rows an erasure leaves with another record, those whose own record
+ * carries the person's account or contact.
+ *
+ * @param int[] $row_ids
+ * @param int[] $user_ids    the person's accounts
+ * @param int[] $contact_ids the person's contacts
+ * @return int[]
+ */
+function pg_privacy_linked_row_ids(array $row_ids, array $user_ids, array $contact_ids)
+{
+    $rows = _pg_privacy_export_in('id', $row_ids);
+    $theirs = _pg_privacy_export_any(array(
+        _pg_privacy_export_in('user_id', $user_ids),
+        _pg_privacy_export_in('contact_id', $contact_ids),
+        _pg_privacy_export_in('last_modified_user_id', $user_ids),
+    ));
+
+    return (($rows !== '') && ($theirs !== '')) ? _pg_privacy_export_ids(db_values("SELECT id FROM forms WHERE " . $rows . " AND " . $theirs)) : array();
 }
 
 /**
@@ -2988,258 +3080,6 @@ function pg_privacy_erase_audit_row(array $row, $name, $key = null)
 }
 
 /**
- * Count what erasing a person does to each table, and do it when $apply.
- * A table or a find column the site does not have yet is passed over, and
- * only the replaced columns it has are written.
- *
- * @param array      $scope  see pg_privacy_erase_scope()
- * @param bool       $apply  false for the dry run
- * @param array|null $only   the entries to run (a retention rule's), null for all
- * @return array  key => action, rows (the rows found), for the entries
- *                with rows only
- */
-function pg_privacy_erase_run(array $scope, $apply, $only = null)
-{
-    $name = lang('Deleted customer');
-    $result = array();
-
-    foreach (pg_privacy_erase_tables() as $key => $spec) {
-        if (is_array($only) && !in_array($key, $only, true)) {
-            continue;
-        }
-
-        if (isset($spec['files'])) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
-
-            // Called with nothing to find too: an erasure ends the previews
-            // that wait, whose new lines name no record.
-            $rows = (int) $spec['files']((array) ($scope[reset($spec['find'])] ?? array()), $apply);
-
-            if ($rows > 0) {
-                $result[$key] = array('action' => $spec['action'], 'rows' => $rows);
-            }
-
-            continue;
-        }
-
-        $table = isset($spec['table']) ? $spec['table'] : $key;
-
-        if (!pg_schema_has($table)) {
-            continue;
-        }
-
-        $spec['find'] = array_filter($spec['find'], function ($column) use ($table) {
-            return pg_schema_has($table, $column);
-        }, ARRAY_FILTER_USE_KEY);
-
-        $spec['fields'] = array_filter($spec['fields'], function ($column) use ($table) {
-            return pg_schema_has($table, $column);
-        }, ARRAY_FILTER_USE_KEY);
-
-        $where = pg_privacy_erase_where($spec['find'], $scope, $table);
-
-        // An entry may narrow the rows its find columns match.
-        if (($where !== '') && isset($spec['where'])) {
-            $where = '(' . $where . ') AND ' . $spec['where'];
-        }
-
-        if (($where === '') || (($spec['action'] === 'anonymise') && !$spec['fields'])) {
-            continue;
-        }
-
-        $rows = (int) db_value("SELECT COUNT(*) FROM `" . $table . "` WHERE " . $where);
-
-        if ($rows === 0) {
-            continue;
-        }
-
-        $result[$key] = array('action' => $spec['action'], 'rows' => $rows);
-
-        if ($apply) {
-            $hook = '_pg_privacy_erase_apply_' . $key;
-
-            if (function_exists($hook)) {
-                $hook($where, $spec['fields'], $scope, $name);
-            } else {
-                _pg_privacy_erase_write($table, $where, $spec['fields'], $name);
-            }
-        }
-    }
-
-    // The pages kept drawn still show what was just replaced.
-    if ($apply && $result && function_exists('pg_page_cache_mark_dirty')) {
-        pg_page_cache_mark_dirty();
-    }
-
-    return $result;
-}
-
-/**
- * Erase a person, or count what erasing them would do. Who may erase whom is
- * the export's rule (pg_privacy_export_allowed()); nobody erases their own
- * account. An erasure writes one audit line with the person token and the
- * counts, and no line per row: a row's before side would keep what was
- * just erased.
- *
- * A person with an open privacy request is not erased: the request is
- * answered or refused first (status 'request', with the requests found); an
- * erasure request erases through its own answer, the one let through. Nor
- * is a person whose information answer's download link still works and has
- * not been downloaded (status 'link', with those requests): the erasure
- * would delete the file the person was just sent.
- *
- * @param array $input        see pg_privacy_export_find()
- * @param array $operator     role, id
- * @param bool  $apply        false for the dry run
- * @param int   $let_through  the id of the request that asks for this
- *                            erasure, 0 for none
- * @return array  status (empty | refused | self | choose | request |
- *                link | not_found | ok), found, left (records left out as
- *                they name nobody), tables (see pg_privacy_erase_run()),
- *                wtables (the Data table rows linked to the submissions, see
- *                pg_privacy_wtable_form_tables()), threads (see
- *                pg_privacy_kept_threads()), bookings (those still to come,
- *                pg_privacy_erase_coming_bookings()), coming (what else is
- *                still to come for them, pg_privacy_coming()), unsure_forms (the
- *                submissions of an account that is or was staff, left as
- *                they are, pg_privacy_unsure_forms()),
- *                requests (the open ones that hold the erasure), links (see
- *                pg_privacy_erase_live_links()), erp_audit_left (the ERP
- *                audit trail lines that keep a shared address), names_left
- *                (pg_privacy_names_left()), scope (what it was read with),
- *                gifts (pg_privacy_gifts(); with refused in it nothing was
- *                erased)
- */
-function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
-{
-    $found = pg_privacy_export_find($input);
-    $result = array('status' => 'ok', 'found' => $found, 'tables' => array(), 'wtables' => array(), 'threads' => array(), 'bookings' => array(), 'coming' => array(), 'unsure_forms' => array());
-
-    // The checks also cover the accounts that hold one of the person's
-    // addresses without being tied to them (a contact opened by id that has an
-    // administrator's address): their orders, consents and mail would go.
-    // Those accounts are checked, not erased.
-    $users = $found['users'];
-
-    if ($found['person']['emails']) {
-        $users += _pg_privacy_export_users(_pg_privacy_export_in('user_email', $found['person']['emails']));
-    }
-
-    if (pg_privacy_export_is_empty($found['person'])) {
-        $result['status'] = 'empty';
-    } elseif (!pg_privacy_export_allowed($operator['role'] ?? 3, $operator['id'] ?? 0, $users)) {
-        $result['status'] = 'refused';
-    } elseif (isset($users[(int) ($operator['id'] ?? 0)])) {
-        $result['status'] = 'self';
-    }
-
-    // Several people share the address and nobody is ticked.
-    if (($result['status'] === 'ok') && !empty($found['choose'])) {
-        $result['status'] = 'choose';
-    }
-
-    if ($result['status'] !== 'ok') {
-        return $result;
-    }
-
-    $scope = pg_privacy_erase_scope($found);
-
-    // The request that asks for this erasure is the person's, whatever
-    // contact it was tied to.
-    if (is_array($scope['meant']) && ((int) $let_through > 0)) {
-        $scope['request_ids'] = array((int) $let_through);
-    }
-
-    $result['requests'] = pg_privacy_erase_open_requests($scope, $let_through);
-
-    if ($result['requests']) {
-        $result['status'] = 'request';
-
-        return $result;
-    }
-
-    // The copy of their data the person was just sent waits to be taken:
-    // erasing now would withdraw its link.
-    $result['links'] = pg_privacy_erase_live_links($scope);
-
-    if ($result['links']) {
-        $result['status'] = 'link';
-
-        return $result;
-    }
-
-    // Read here and not with the scope, which the export and the retention
-    // rules build too: it looks through the whole trail.
-    $trail = _pg_privacy_erase_erp_audit_changes($scope, lang('Deleted customer'));
-    $scope['erp_audit_ids'] = array_keys($trail['changes']);
-    $scope = pg_privacy_copied_scope($scope, $found, $trail);
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
-    $scope = pg_privacy_import_scope($scope);
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_sent_copies.php');
-    $scope = pg_privacy_sent_copies_scope($scope);
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_texts.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_vat_ids.php');
-    $scope = pg_privacy_vat_scope($scope);
-    $scope['line_watcher_ids'] = pg_privacy_line_watcher_ids(array_merge(pg_email_spellings($scope['plain_emails']), $scope['usernames']));
-
-    // So is what the flows hold of them.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
-    $scope = pg_privacy_flow_scope($scope);
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
-    $scope = pg_privacy_webhook_scope($scope);
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
-    $scope['public_addresses'] = pg_privacy_public_addresses($scope);
-    $result['coming'] = pg_privacy_coming($scope['public_addresses'], $scope, time());
-    $result['erp_audit_left'] = $trail['left'];
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
-    $result['names_left'] = pg_privacy_names_left($scope);
-    // Other people's orders that went to them; a tick that is none of these
-    // stops the erasure before anything is written.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_gift_recipients.php');
-    $result['gifts'] = pg_privacy_gifts($scope, $found, (array) ($input['gift_recipients'] ?? array()));
-    $apply = $apply && !$result['gifts']['refused'];
-    $result['scope'] = $scope;
-    $result['wtables'] = $scope['wtable_form_rows'];
-    $result['threads'] = $scope['threads'];
-    $result['bookings'] = pg_privacy_erase_coming_bookings($scope, time());
-    $result['unsure_forms'] = pg_privacy_unsure_forms($scope);
-    $result['tables'] = pg_privacy_erase_run($scope, false);
-    $result['left'] = pg_privacy_address_left();
-    $marks = is_array($scope['meant']) ? pg_privacy_address_marks($scope['emails'], $scope['meant']['own'], pg_privacy_address_left_by()) : array();
-
-    // The records of a shared number, left out without their tick: the line
-    // counts them, the screens say them beside the tick.
-    $left = $result['left'];
-
-    if (!empty($found['number']['left']) && !$found['number']['ticked']) {
-        $left += $found['number']['left'];
-        $marks = array_merge($marks, array_values(array_filter(array_map('pg_privacy_number_token', $found['number']['only']), 'strlen')));
-    }
-
-    if (!$result['tables']) {
-        $result['status'] = 'not_found';
-    } elseif ($apply) {
-        pg_privacy_gift_write($result['gifts']['chosen'], true, lang('Deleted customer'));
-        $result['tables'] = pg_privacy_erase_run($scope, true);
-        _pg_privacy_erase_apply_webhook_queue('', array(), $scope, '');
-        _pg_privacy_erase_unproven_requests($scope);
-
-        // Asking to be erased is a no to marketing. Written once the engine
-        // is through the consent log, or it would work on these rows too.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
-        pg_consent_log_erasure($scope, $marks);
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
-        pg_lone_box_forget($scope);
-        pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left']) + pg_privacy_gift_entry($result['gifts'])), '');
-    }
-
-    return $result;
-}
-
-/**
  * The statement reading a person's open privacy requests: proven (a request
  * whose address is not proven yet holds nothing back, as anybody can type an
  * address into the site's form), found as the erase entry finds the
@@ -3404,7 +3244,9 @@ function pg_privacy_erase_live_links(array $scope, $now = null)
  * The after side of an erasure's audit line: the person token (under a name
  * the trail does not mask), the ids, and the rows of each table. No address
  * and no name. A person with several addresses has the tokens of the rest
- * under others. With records of a shared address left out also how many
+ * under others. An unfinished erasure says partial and the sections that did
+ * not run to their end; the line that finishes it says finished. With
+ * records of a shared address left out also how many
  * (left) and the marks of those addresses: pg_privacy_address_kept() reads
  * them. Pure.
  *
@@ -3436,6 +3278,18 @@ function pg_privacy_erase_audit_entry(array $scope, array $tables, $left = 0, ar
 
     if ($names_left) {
         $entry['names_left'] = $names_left;
+    }
+
+    if (isset($scope['work']) && !$scope['work']->whole) {
+        $entry['partial'] = true;
+        $entry['left_sections'] = implode(',', $scope['work']->failed);
+    } elseif (isset($scope['work']) && $scope['work']->told) {
+        $entry['finished'] = true;
+    }
+
+    // Finished without the answer to the request that asked for it.
+    if (isset($scope['work']) && $scope['work']->unsent) {
+        $entry['answer'] = $scope['work']->sending ? 'not_known' : 'not_sent';
     }
 
     return $marks ? $entry + array('left' => (int) $left, 'marks' => array_values($marks)) : $entry;
@@ -3495,6 +3349,15 @@ function _pg_privacy_erase_apply_privacy_requests($where, array $fields, array $
 
     foreach (db_values("SELECT id FROM privacy_requests WHERE " . $where) as $id) {
         pg_privacy_link_delete((int) $id);
+    }
+
+    // The answer that has gone stays with its request, as it is kept: with
+    // no name and no address.
+    $answered = (isset($scope['work']) && $scope['work']->mailed) ? (int) $scope['work']->request : 0;
+
+    if ($answered > 0) {
+        _pg_privacy_erase_write('privacy_requests', '(' . $where . ") AND (id = '" . $answered . "')", array_diff_key($fields, array('answer' => '')), $name);
+        $where = '(' . $where . ") AND (id <> '" . $answered . "')";
     }
 
     _pg_privacy_erase_write('privacy_requests', $where, $fields, $name);
@@ -3642,6 +3505,37 @@ function _pg_privacy_erase_apply_kept_forms($where, array $fields, array $scope,
     // An e-mail still waiting quotes the texts replaced below.
     pg_submitted_form_mails_drop($form_ids);
     pg_privacy_kept_replace($form_ids, $fields, isset($scope['user_ids']) ? (array) $scope['user_ids'] : array(), isset($scope['gone_form_ids']) ? (array) $scope['gone_form_ids'] : array());
+}
+
+/**
+ * A row that stays with another record loses what points to the person: their
+ * account and contact, each only where it is theirs, so another sender stays
+ * its sender; and the visit it was sent on, when that was the person's. Its
+ * answers, files and address stay.
+ */
+function _pg_privacy_erase_apply_shared_rows($where, array $fields, array $scope, $name)
+{
+    $user = _pg_privacy_export_in('user_id', isset($scope['user_ids']) ? (array) $scope['user_ids'] : array());
+    $contact = _pg_privacy_export_in('contact_id', isset($scope['contact_ids']) ? (array) $scope['contact_ids'] : array());
+    $links = array(
+        'user_id'               => $user,
+        'contact_id'            => $contact,
+        'last_modified_user_id' => _pg_privacy_export_in('last_modified_user_id', isset($scope['user_ids']) ? (array) $scope['user_ids'] : array()),
+    );
+
+    // The visit first: whose it was is read from the links.
+    $sent = _pg_privacy_export_any(array($user, ($contact !== '') ? "(" . $contact . " AND (user_id = 0))" : ''));
+    $visit = array_diff_key($fields, $links);
+
+    if (($sent !== '') && $visit) {
+        _pg_privacy_erase_write('forms', "(" . $where . ") AND " . $sent, $visit, $name);
+    }
+
+    foreach (array_intersect_key($links, $fields) as $column => $theirs) {
+        if ($theirs !== '') {
+            _pg_privacy_erase_write('forms', "(" . $where . ") AND " . $theirs, array($column => $fields[$column]), $name);
+        }
+    }
 }
 
 /**
@@ -3949,8 +3843,11 @@ function _pg_privacy_erase_apply_subscriptions($where, array $fields, array $sco
         $now = time();
 
         if ((string) $row['status'] !== 'ended') {
+            // Its history says so with it, however the erasure ends.
+            db("START TRANSACTION");
             db("UPDATE subscriptions SET status = 'ended', next_charge_at = 0, updated_at = '" . $now . "', ended_at = IF(ended_at = 0, '" . $now . "', ended_at) WHERE id = '" . $id . "'");
             pg_subscription_event_write($id, 'status_ended', 0, 0, '', lang('Personal data erased'));
+            db("COMMIT");
         }
 
         if ($locked) {
@@ -4342,7 +4239,14 @@ function _pg_privacy_erase_apply_erp_accounts($where, array $fields, array $scop
         return;
     }
 
+    // An erasure finished later finds the account again: its line is written.
+    $since = isset($scope['work']) ? (int) $scope['work']->at : 0;
+
     foreach ($scope['account_ids'] as $account_id) {
+        if (($since > 0) && db_value("SELECT id FROM erp_audit_log WHERE (event = 'erp.account.erased') AND (object_type = 'account') AND (object_id = '" . (int) $account_id . "') AND (created_at >= '" . $since . "') LIMIT 1")) {
+            continue;
+        }
+
         erp_audit_write(array(
             'event'       => 'erp.account.erased',
             'object_type' => 'account',

@@ -125,8 +125,8 @@ function ws_talk_design_line($payload)
 
 /**
  * Does a canvas document move: a layer's entrance, loop, exit or keys in
- * any scene, the board's own move, or two scenes and their passing
- * (Editor.animMoves()). Pure.
+ * any scene, the loop of a 3D drawing, the board's own move, or two scenes
+ * and their passing (Editor.animMoves()). Pure.
  *
  * @param array $doc decoded as arrays
  * @return bool
@@ -159,6 +159,11 @@ function ws_talk_design_moves($doc)
         }
 
         if (!empty($layer['keys'])) {
+            return true;
+        }
+
+        // The loop of a 3D drawing plays in the video.
+        if (!empty($layer['loop3d']) && empty($layer['hidden'])) {
             return true;
         }
     }
@@ -273,6 +278,11 @@ function ws_talk_design_cards($files)
     foreach ($ids as $id) {
         $newest = isset($names[$id]) ? pg_file_versions_newest($id) : null;
         $docs[$id] = $newest ? array(json_decode((string) $newest['doc_json'], true), (int) $newest['version_no']) : array(null, 0);
+
+        // A person's save carries an agent's mark along, its picture drawn.
+        if (is_array($docs[$id][0])) {
+            $docs[$id][0]['picture'] = ws_canvas_doc_mark($docs[$id][0], (string) $newest['source']);
+        }
     }
 
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';

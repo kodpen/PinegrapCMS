@@ -10,13 +10,14 @@
 
 // A module of functions.php: Parasut accounting integration.
 //
-// Loaded by functions.php through require_once, never on its own. The
-// functions were moved here from functions.php as they were; PG_FUNCTIONS_DIR
-// is the software directory (what dirname(__FILE__) was in functions.php),
-// see the note at the top of functions.php.
+// Loaded by the files that name its functions, through require_once before
+// they do, and not by functions.php: most requests never ask for Paraşüt.
+// PG_FUNCTIONS_DIR is the software directory.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 // NOTE (2026.1.29): the legacy cancel_order() helper was removed. It wrote the
 // misspelled enum value 'canceled', which the 2026.1.26 schema change dropped
@@ -4918,7 +4919,7 @@ function _parasut_create_invoice_claimed($order_id, &$notices)
     }
 
     // The lines, read the way the ERP reads them for the order's invoice.
-    $items = (array) db_items("SELECT order_items.*, products.short_description,
+    $items = (array) db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description,
             products.tax_rate AS product_tax_rate, products.start AS product_start, products.selection_type AS product_selection_type
         FROM order_items
         LEFT JOIN products ON order_items.product_id = products.id
@@ -5563,7 +5564,7 @@ function _parasut_create_shipment_claimed($order_id, &$notices)
                             order_items.product_id,
                             order_items.quantity,
                             order_items.product_name,
-                            products.short_description,
+                            " . pg_order_line_title_sql() . " AS short_description,
                             products.parasut_product_id,
                             products.inventory
                         FROM order_items

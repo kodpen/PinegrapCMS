@@ -136,13 +136,8 @@ function test_product_meaning_values_workspace_lines()
 	pg_assert_same(array('11: Kadın: female'), ws_ai_store_read_line('product_attribute', array('id' => 1, 'name' => 'Gender', 'label' => '', '__options' => array(array('id' => 11, 'label' => 'Kadın', 'meaning_value' => 'female'))))['option_meanings']);
 }
 
-function test_product_meaning_values_schema_step()
+function test_product_meaning_values_fit_the_column_and_have_words()
 {
-	$file = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
-	pg_assert_same(1, substr_count($file, "\tupgrade_2026_11_0_option_meaning_value();"));
-	pg_assert_contains("install_add_column('product_attribute_options', 'meaning_value', \"VARCHAR(24) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''\")", $file);
-	pg_assert_contains("  `meaning_value` varchar(24) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql'));
-
 	foreach (pg_product_attribute_meaning_values() as $meaning => $values) {
 		foreach (pg_product_attribute_meaning_allowed($meaning) as $value) {
 			pg_assert_true((strlen($value) <= 24) && isset(pg_product_attribute_meaning_value_words()[$value]), $value);

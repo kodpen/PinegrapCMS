@@ -9,7 +9,7 @@ description: The brake of twenty messages a minute is for what a person types; w
 - Before (#21087): a For each over 50 items wrote 20 messages, lost 30 and the run said "done"; its owner could type nothing for that minute.
 
 ## Where is it kept that nobody typed a message?
-- `ws_messages.asked_place` = `unattended` (`WS_MESSAGE_UNATTENDED`); no schema change. The column holds a talk's place tags; `ws_talk_place_parse()` knows no such place, so no screen shows it. A discussion's copy in its channel carries it too.
+- `ws_messages.asked_place` holds either the place a talk was asked from or the word `unattended` (`WS_MESSAGE_UNATTENDED`), with the flow behind it when a flow's box wrote the message: `unattended:<flow id>` (`ws_message_unattended_tag()`). Ask for it by its beginning, never for the whole value. `ws_talk_place_parse()` knows no such place, so no screen shows it. A discussion's copy in its channel carries it too.
 - The run could not answer: a box keeps `message_id` inside its JSON result, and a scheduled run only its first message.
 
 ## Which writers say it?
@@ -18,11 +18,16 @@ description: The brake of twenty messages a minute is for what a person types; w
 - An MCP agent's answer in its asker's name still counts as typed.
 
 ## What holds a flow then?
+- 1,200 channel messages an hour a flow: the run stops whole (`flow-message-ceiling.md`).
 - Tried on a sandbox: 50 items a For each, 200 boxes a run, 60 starts an hour for one flow, 8 runs in a chain, no flow starts itself. No event starts a flow for a message of the team; a mention starts one only from the writing box. (confirmed 1, 2026-12-25)
 - Read in code: 500 open runs a flow; an agent 30 wakes an hour that no person caused, depth 6; 5 waiting requests a person for Pinegrap AI and Claude, 3 for an MCP agent.
 
 ## What do 50 messages in a run cost their readers?
 - As much as 50 typed ones: a person tagged in each gets 50 lines either way; 1,601 queries against 1,659, as the brake's count is not asked.
-- That count reads the whole of `ws_messages`: it has no key on the sender and the time.
+
+## What does the brake's count cost?
+- The same however old the Workspace is: `ws_messages_floor()` goes back from the newest id until it meets rows older than the minute, and the count reads what stands above it by the primary key. `ws_messages` has no key on the sender or the time.
+- Measured on 500,000 rows (MariaDB 10.11): 0.6 ms, before 282 ms and the whole table; 5.8 ms while 5,000 messages come in one minute. (confirmed 1, 2026-12-26)
+- Rows written with an older time (a chat talk moved into direct messages, `direct_move.php`) may end the look early: for that minute the count may be short.
 
 Related: docs/memory/workspace/workspace-file-groups-limits.md, docs/memory/workspace/agent-wake-waits.md

@@ -25,6 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $user = validate_user();
 validate_email_access($user);
@@ -423,6 +424,7 @@ pg_page_shell(
                         'preview'      => $output_preview,
                         // Making a design is a designer's job (add_system_style.php).
                         'new_design'   => ((int) $user['role'] <= 1),
+                        'fields_help'  => pg_campaign_fields_help('email'),
                     )) . pg_email_campaign_card(
                         lang('Recipients'),
                         '<div class="col-12 my-3">

@@ -36,7 +36,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
  */
 function assistant_answer_census_places()
 {
-	return array('Panel', 'Workspace talk', 'Channel', 'Studio', 'Canvas tab', 'Dashboard');
+	return array('Panel', 'Workspace', 'Channel', 'Studio', 'Canvas tab', 'Dashboard');
 }
 
 /**

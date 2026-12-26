@@ -96,7 +96,7 @@ function test_order_auto_register_checkout_signs_the_visitor_in()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 	$call = strpos($source, '$registration = pg_order_auto_register($billing_email_address, $contact_id);');
-	$sign_in = strpos($source, "pg_session_sign_in(\$registration['user_id'], \$registration['username']);");
+	$sign_in = strpos($source, "pg_session_sign_in(\$registration['user_id'], \$registration['username'], 'order');");
 
 	pg_assert_true($call !== false, 'the checkout calls the shared function');
 	pg_assert_true(($sign_in !== false) && ($sign_in > $call), 'then signs the visitor in');

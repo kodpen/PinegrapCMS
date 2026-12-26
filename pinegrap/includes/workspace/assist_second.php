@@ -240,7 +240,11 @@ function ws_assist_second_line($verdict)
         return lang('Second pair of eyes: looking');
     }
 
-    return !empty($verdict['ok']) ? lang('Second pair of eyes: suitable')
+    if (!empty($verdict['ok'])) {
+        return lang('Second pair of eyes: suitable');
+    }
+
+    return ((string) ($verdict['reason'] ?? '') === '') ? lang('Second pair of eyes: not suitable')
         : lang(array('string' => 'Second pair of eyes: not suitable · "{var:1}"', 'vars' => (string) ($verdict['reason'] ?? '')));
 }
 

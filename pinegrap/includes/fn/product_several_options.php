@@ -457,6 +457,30 @@ function pg_product_several_lines_of($rows)
 }
 
 /**
+ * The lines of products that have a dot or a small picture beside a word,
+ * found by their plain text. Pure.
+ *
+ * @param array $by_product pg_product_several_rows()
+ * @param array $marks      option id => HTML that stands before its word
+ * @return array line of pg_product_several_lines_of() => HTML
+ */
+function pg_product_several_drawn_lines($by_product, $marks)
+{
+    $drawn = array();
+
+    foreach ($marks ? $by_product : array() as $rows) {
+        foreach (pg_product_several_fold_rows($rows, $marks) as $row) {
+            if (isset($row['option_html'])) {
+                $drawn[pg_product_attribute_choice_text($row['label'], $row['name'], $row['option_label'])]
+                    = h(pg_product_attribute_choice_text($row['label'], $row['name'], '')) . $row['option_html'];
+            }
+        }
+    }
+
+    return $drawn;
+}
+
+/**
  * The lines of a classic product page. Of a group's products, what all of
  * them share is printed once; the rest hidden until the attribute system
  * finds the product chosen (software.init_product_attributes()), or, where
@@ -465,10 +489,14 @@ function pg_product_several_lines_of($rows)
  * @param array $lines  product id => its lines
  * @param array $names  product id => the name a shopper reads
  * @param bool  $chosen whether the page has a selector for each attribute
+ * @param array $drawn  pg_product_several_drawn_lines()
  * @return string HTML
  */
-function pg_product_several_lines_html($lines, $names, $chosen)
+function pg_product_several_lines_html($lines, $names, $chosen, $drawn = array())
 {
+    $html_of = function ($line) use ($drawn) {
+        return $drawn[$line] ?? h($line);
+    };
     $shared = $lines ? reset($lines) : array();
 
     foreach ($lines as $own) {
@@ -478,14 +506,14 @@ function pg_product_several_lines_html($lines, $names, $chosen)
     $html = '';
 
     foreach ($shared as $line) {
-        $html .= '<div class="product_quality">' . h($line) . '</div>';
+        $html .= '<div class="product_quality">' . $html_of($line) . '</div>';
     }
 
     foreach ($lines as $product_id => $own) {
         foreach (array_diff($own, $shared) as $line) {
             $html .= $chosen
-                ? '<div class="product_quality" data-pg-quality-of="' . (int) $product_id . '" hidden>' . h($line) . '</div>'
-                : '<div class="product_quality">' . h($names[$product_id] . ' – ' . $line) . '</div>';
+                ? '<div class="product_quality" data-pg-quality-of="' . (int) $product_id . '" hidden>' . $html_of($line) . '</div>'
+                : '<div class="product_quality">' . h($names[$product_id] . ' – ') . $html_of($line) . '</div>';
         }
     }
 
@@ -515,5 +543,5 @@ function pg_product_several_page_html($products, $chosen)
         $names[(int) $product['id']] = pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? '');
     }
 
-    return pg_product_several_lines_html($lines, $names, $chosen);
+    return pg_product_several_lines_html($lines, $names, $chosen, pg_product_several_drawn_lines($rows, pg_sw_list_product_quality_marks($rows)));
 }

@@ -183,8 +183,9 @@ function test_email_campaign_edit_refuses_on_the_form()
 	pg_assert_false(strpos($edit, 'output_error(pg_email_campaign_field_errors_html(') !== false, 'no bare error page for a refused field');
 	pg_assert_false(strpos($edit, 'output_error(h($test_check[\'error\'])') !== false, 'no bare error page for a refused test address');
 	pg_assert_contains('pg_email_campaign_refusals_alert($refusals)', $edit, 'the refusals are shown above the form');
-	pg_assert_contains('if (!$_POST || $refusals) {', $edit, 'a refused save draws the form');
-	pg_assert_true(strpos($edit, '$refusals = $field_errors;') < strpos($edit, 'if (!$_POST || $refusals) {'), 'the checks run before the form is drawn');
+	pg_assert_contains('if (!$_POST || $drawn_again) {', $edit, 'a refused save draws the form');
+	pg_assert_contains('$drawn_again = $refusals || ', $edit, 'a refusal is one reason to draw it');
+	pg_assert_true(strpos($edit, '$refusals = $field_errors;') < strpos($edit, 'if (!$_POST || $drawn_again) {'), 'the checks run before the form is drawn');
 
 	// What was posted is what the form shows again.
 	foreach (array(
@@ -199,7 +200,7 @@ function test_email_campaign_edit_refuses_on_the_form()
 		pg_assert_contains($kept, $edit, 'kept on a refusal: ' . $kept);
 	}
 
-	pg_assert_contains("'addresses' => \$refusals ? pg_email_campaign_posted_text(\$_POST, 'test_addresses') : '',", $edit, 'a refused test address is shown again');
+	pg_assert_contains("'addresses' => \$drawn_again ? pg_email_campaign_posted_text(\$_POST, 'test_addresses') : '',", $edit, 'a refused test address is shown again');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
 	$card = pg_campaign_content_card(array('mode' => 'edit', 'kind' => 'text', 'test' => array('own' => 'me@example.test', 'addresses' => 'a@x, "b')));

@@ -1481,7 +1481,9 @@ function pg_order_kept_in($order_id)
  * Starts drawing an order on the site: until pg_order_display_end(), the
  * site's money functions (prepare_price_for_output(), pg_visitor_amount(),
  * pg_visitor_money()) print that order's amounts in its own currency when it
- * is kept in another than the base. Reads the order's currency by id.
+ * is kept in another than the base. Reads the order's currency by id; one
+ * the move to another base currency has not reached yet prints in the old
+ * base (pg_order_in_move()).
  *
  * @param int $order_id
  * @return array|null  the display before, for pg_order_display_end()
@@ -1495,7 +1497,7 @@ function pg_order_display_begin($order_id)
     }
 
     $market = pg_schema_has('orders', 'market_id');
-    $row = db_item("SELECT charged_currency" . ($market ? ", market_id" : "") . " FROM orders WHERE id = '" . (int) $order_id . "' LIMIT 1");
+    $row = pg_order_in_move(db_item("SELECT id, status, order_date, charged_currency" . ($market ? ", market_id" : "") . " FROM orders WHERE id = '" . (int) $order_id . "' LIMIT 1"));
     $code = pg_order_currency_code(isset($row['charged_currency']) ? $row['charged_currency'] : '');
     $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
 

@@ -108,7 +108,7 @@ function ws_parts()
             'files' => array(
                 'access', 'frame', 'channel_memory', 'calc', 'eras', 'task_fields', 'labels',
                 'changes', 'scheduled', 'flows', 'flow_member', 'flow_runs', 'steps',
-                'flow_rows_get', 'flow_record_get', 'flow_records', 'flow_contact_group',
+                'flow_rows_get', 'flow_record_get', 'flow_records_find', 'flow_records', 'flow_contact_group',
                 'flow_ai_box', 'flow_post_box', 'flow_agent_box', 'flow_assist_box',
                 'assist_areas', 'assist_upkeep', 'assist_record_new', 'assist_list',
                 'assist_outside', 'assist_second', 'flow_mail_campaign', 'flow_sms_box',

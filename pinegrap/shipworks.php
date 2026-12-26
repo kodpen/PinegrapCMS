@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 // ShipWorks sends each of these once: one sent as a list (?action[]=x)
 // counts as not given instead of reaching the casts and the password check.
@@ -395,7 +396,7 @@ switch ($_REQUEST['action'] ?? '') {
                             order_items.product_name,
                             order_items.quantity,
                             order_items.price,
-                            products.short_description,
+                            " . pg_order_line_title_sql() . " AS short_description,
                             products.weight
                         FROM order_items
                         LEFT JOIN products ON order_items.product_id = products.id

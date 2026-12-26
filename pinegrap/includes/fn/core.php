@@ -252,6 +252,10 @@ function pg_db_run($query)
         output_error(lang('No database connection.'));
     }
 
+    if (function_exists('pg_folder_rights_drop')) {
+        pg_folder_rights_drop($query);
+    }
+
     $counters = &pg_db_counters();
 
     $started = microtime(true);
@@ -385,6 +389,10 @@ function db_q($sql, array $params = array())
         return false;
     }
 
+    if (function_exists('pg_folder_rights_drop')) {
+        pg_folder_rights_drop($query);
+    }
+
     $counters = &pg_db_counters();
 
     $started = microtime(true);
@@ -396,7 +404,28 @@ function db_q($sql, array $params = array())
 
     pg_db_kept_drop($query);
 
+    if ($result === false) {
+        pg_db_refused(1);
+    }
+
     return $result;
+}
+
+/**
+ * How many statements of db_q() the database has refused in this request:
+ * for a caller that has to know whether everything it called went through
+ * (pg_privacy_erase_guard()), also where a function goes on after a false.
+ *
+ * @param int $more
+ * @return int
+ */
+function pg_db_refused($more = 0)
+{
+    static $refused = 0;
+
+    $refused += (int) $more;
+
+    return $refused;
 }
 
 // ─── Reads kept while a page is drawn ────────────────────────────────────────
@@ -4615,7 +4644,8 @@ function pg_install_time_formats($config, $language)
 /**
  * pg_short_time_text() for the installer and the upgrade screen, which run
  * without init.php: DATE_FORMAT and TIME_FORMAT are not defined there, and a
- * new server has no config table or no database connection yet.
+ * new server has no config table or no database connection yet. The zone is
+ * the person's own, else the site's, else the server's (pg_install_zone()).
  *
  * @param int    $timestamp
  * @param string $parts     as pg_short_time_text()
@@ -4641,7 +4671,16 @@ function pg_install_short_time_text($timestamp, $parts = 'date_and_time')
 
     list($date_format, $time_format) = pg_install_time_formats($config, defined('SOFTWARE_LANGUAGE') ? SOFTWARE_LANGUAGE : 'en');
 
-    return pg_short_time_text($timestamp, $parts, $date_format, $time_format);
+    $zone = function_exists('pg_install_zone') ? pg_install_zone() : '';
+
+    if ($zone === '') {
+        return pg_short_time_text($timestamp, $parts, $date_format, $time_format);
+    }
+
+    $moment = new DateTime('@' . (int) $timestamp);
+    $moment->setTimezone(pg_timezone_object($zone));
+
+    return $moment->format(pg_short_time_pattern($parts, $date_format, $time_format));
 }
 // The help text that shows how a time is typed on the site's clock:
 // 'HH:mm' with the 24-hour clock, 'h:mm AM/PM' otherwise.

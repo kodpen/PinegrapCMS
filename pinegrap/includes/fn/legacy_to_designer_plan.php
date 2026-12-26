@@ -749,12 +749,8 @@ function pg_ltd_plan_facts($s, $converted)
     $facts['custom_layouts'] = (int)($s['custom_layouts'] ?? 0);
     $facts['types'] = array();
     if ($own_system) {
-        $hosted = pg_hosted();
         // Drawn by this style's layout type override until the move.
-        foreach (pg_classic_type_facts(array_keys($own_system), (string)($s['layout_type'] ?? '')) as $page_id => $t) {
-            if (!empty($t['modified']) && !$hosted) $t['dropped'] = pg_ltd_type_file_dropped($page_id, $t);
-            $facts['types'][] = pg_ltd_type_target($own_system[$page_id], $t, $hosted);
-        }
+        $facts['types'] = array_column(pg_ltd_type_targets($own_system, (string)($s['layout_type'] ?? '')), 'target');
     }
     $facts['designer_php'] = array();
     if ($s['refusal'] === '') {
@@ -1140,12 +1136,27 @@ function pg_ltd_tree_has_own_system($tree)
 }
 
 /**
+ * The widget kinds whose pages were measured to look the same after the
+ * run's types step, on both starting sites, on a wide screen and a phone:
+ * the only ones it converts. None is yet: the starter layouts are drawn in
+ * another look than a classic theme's, and a converted layout file loses the
+ * theme's own arrangement on most pages.
+ *
+ * @return array  widget kinds
+ */
+function pg_ltd_type_kinds_measured()
+{
+    return array();
+}
+
+/**
  * What the run's types step does with a page whose own System region a
- * widget stands in for: 'convert' (the stock layout, every setting held by
- * the widget), 'held' (a type setting the widget cannot hold, named in
- * 'held') or 'file' (its own layout file, which drops pieces the widget has
- * no element for, or was not read). A layout file the converter takes
- * whole ($facts 'dropped' empty, pg_layout_convert()) is 'convert' with
+ * widget stands in for: 'convert' (a kind measured to look the same,
+ * pg_ltd_type_kinds_measured()), 'look' (any other kind: its widget would
+ * change how the page looks), 'held' (a type setting the widget cannot hold,
+ * named in 'held') or 'file' (its own layout file, which drops pieces the
+ * widget has no element for, or was not read). A page whose layout file the
+ * converter takes whole ($facts 'dropped' empty, pg_layout_convert()) has
  * 'file' true. A hosted site draws no layout file, so its pages are never
  * 'file'. Pure.
  *
@@ -1153,21 +1164,66 @@ function pg_ltd_tree_has_own_system($tree)
  * @param array  $facts   a pg_classic_type_facts() entry, with 'dropped'
  *                        (pg_ltd_type_file_dropped()) for a layout file read
  * @param bool   $hosted
+ * @param array|null $measured  the kinds that convert,
+ *                              pg_ltd_type_kinds_measured() when null
  * @return array  'page_name', 'kind', 'state', 'held' (codes), 'file' (true
- *                for a layout file that converts)
+ *                for a layout file that drops nothing)
  */
-function pg_ltd_type_target($page_name, $facts, $hosted)
+function pg_ltd_type_target($page_name, $facts, $hosted, $measured = null)
 {
+    if ($measured === null) $measured = pg_ltd_type_kinds_measured();
     $held = array_values(array_map('strval', (array)($facts['held'] ?? array())));
     $file = !empty($facts['modified']) && !$hosted;
     if ($file && (!isset($facts['dropped']) || !is_array($facts['dropped']) || $facts['dropped'])) {
         $state = 'file';
     } else {
-        $state = $held ? 'held' : 'convert';
+        $state = $held ? 'held' : (in_array((string)($facts['kind'] ?? ''), $measured, true) ? 'convert' : 'look');
     }
     $out = array('page_name' => (string)$page_name, 'kind' => (string)($facts['kind'] ?? ''), 'state' => $state, 'held' => $held);
-    if ($file && $state === 'convert') $out['file'] = true;
+    if ($file && $state !== 'file') $out['file'] = true;
     return $out;
+}
+
+/**
+ * The pages of $names whose page type has a widget, each with what the types
+ * step does with it: the dry runs and the run read them here, so they never
+ * decide differently. What a layout file drops is read first
+ * (pg_ltd_type_file_dropped()).
+ *
+ * @param array  $names        page id => page name
+ * @param string $layout_type  the layout type override of the style or design
+ *                             that draws them
+ * @return array  page id => array('target' => pg_ltd_type_target(),
+ *                'facts' => the page's pg_classic_type_facts() entry)
+ */
+function pg_ltd_type_targets($names, $layout_type)
+{
+    if (!$names) return array();
+    $hosted = pg_hosted();
+    $out = array();
+    foreach (pg_classic_type_facts(array_keys($names), $layout_type) as $page_id => $facts) {
+        if (!empty($facts['modified']) && !$hosted) $facts['dropped'] = pg_ltd_type_file_dropped($page_id, $facts);
+        $out[(int)$page_id] = array('target' => pg_ltd_type_target($names[$page_id], $facts, $hosted), 'facts' => $facts);
+    }
+    return $out;
+}
+
+/**
+ * The names of the pages that convert ('convert') and of those that stay
+ * because their widget would change how they look ('look'), each once: the
+ * count the dry run shows and the one the run reports. Pure.
+ *
+ * @param array $targets  pg_ltd_type_target() rows
+ * @return array  'convert', 'look' (lists of page names)
+ */
+function pg_ltd_type_names($targets)
+{
+    $out = array('convert' => array(), 'look' => array());
+    foreach ((array)$targets as $t) {
+        $state = (string)($t['state'] ?? '');
+        if (isset($out[$state])) $out[$state][] = (string)$t['page_name'];
+    }
+    return array_map(function ($names) { return array_values(array_unique($names)); }, $out);
 }
 
 /**
@@ -1205,7 +1261,8 @@ function pg_ltd_type_file_code($page_id, $facts)
  * common regions, designer regions, menus and widgets, each with the names
  * behind its count), what stays code and is drawn as on the site (each
  * thing with its reason) and what is skipped (held pages, refused styles,
- * a set with nothing to move). A set gathers its styles' groups.
+ * a set with nothing to move). A set gathers its styles' groups. A page
+ * type that stays can be converted by hand: 'by_hand' says one is listed.
  *
  * Pure: no query.
  *
@@ -1214,17 +1271,18 @@ function pg_ltd_type_file_code($page_id, $facts)
  *                'code' (list of array('label', 'count', 'names',
  *                'reason'), a row a kind), 'skipped'
  *                (list of array('label', 'reason')), 'common' (bool: a
- *                common region becomes a component)
+ *                common region becomes a component), 'by_hand' (bool)
  */
 function pg_ltd_plan_groups($p)
 {
-    $out = array('editable' => array(), 'code' => array(), 'skipped' => array(), 'common' => false);
+    $out = array('editable' => array(), 'code' => array(), 'skipped' => array(), 'common' => false, 'by_hand' => false);
     $editable = array('content' => array(), 'common' => array(), 'designer' => array(), 'widgets' => array(), 'new_look' => array(), 'types' => array());
     $code = array();
     $layouts = 0;
     // Page name lists by the type setting that keeps a page a System region.
     $held = array();
-    $add = function ($s) use (&$out, &$editable, &$code, &$layouts, &$held) {
+    $types = array();
+    $add = function ($s) use (&$out, &$editable, &$code, &$layouts, &$held, &$types) {
         if ($s['skip'] === 'refusal') {
             $out['skipped'][] = array('label' => (string)$s['name'], 'reason' => lang('The Page Design Studio does not open this style.'));
             return;
@@ -1252,9 +1310,10 @@ function pg_ltd_plan_groups($p)
         foreach ((array)($s['designer_php'] ?? array()) as $name) $code["designer_php\n" . $name] = array('type' => 'designer_php', 'name' => (string)$name);
         $layouts += (int)($s['custom_layouts'] ?? 0);
         foreach ((array)($s['types'] ?? array()) as $t) {
-            if (($t['state'] ?? '') === 'convert') $editable['types'][] = (string)$t['page_name'];
-            // A layout file that converts is not left as code.
-            if (($t['state'] ?? '') === 'convert' && !empty($t['file'])) --$layouts;
+            $types[] = $t;
+            // A layout file that drops nothing is not one with pieces that
+            // have no element: its page has a row of its own.
+            if (!empty($t['file'])) --$layouts;
             if (($t['state'] ?? '') !== 'held') continue;
             foreach ((array)$t['held'] as $c) $held[(string)$c][] = (string)$t['page_name'];
         }
@@ -1271,6 +1330,8 @@ function pg_ltd_plan_groups($p)
         $add($p);
     }
 
+    $type_names = pg_ltd_type_names($types);
+    $editable['types'] = $type_names['convert'];
     $labels = array('content' => lang('Page content'), 'common' => lang('Common regions'),
                     'designer' => lang('Designer regions'), 'widgets' => lang('Menus and widgets'),
                     'new_look' => lang('New look'), 'types' => lang('Page types'));
@@ -1299,6 +1360,11 @@ function pg_ltd_plan_groups($p)
         if (!isset($by_kind[$type])) continue;
         $out['code'][] = array('label' => $kind[0], 'count' => $by_kind[$type]['count'], 'names' => $by_kind[$type]['names'], 'reason' => $kind[1]);
     }
+    if ($type_names['look']) {
+        $out['code'][] = array('label' => lang('Page types'), 'count' => count($type_names['look']), 'names' => $type_names['look'],
+                               'reason' => lang('Its widget would change how the page looks: these pages stay System regions.'));
+    }
+    $out['by_hand'] = ($type_names['look'] || $held || $layouts > 0);
     if ($layouts > 0) {
         $out['code'][] = array('label' => lang('Pages with a custom layout'), 'count' => $layouts, 'names' => array(),
                                'reason' => lang('Its layout has pieces that have no design element.'));
@@ -1357,6 +1423,10 @@ function pg_ltd_plan_groups_html($groups)
                 '<div class="pg-list-row-text">' . h($r['reason']) . '</div>' . ($r['names'] ? $names($r['names']) : ''));
         }
         $out .= $label(lang('Stays code, drawn as on the site'), $total) . '<div class="ltd-plan-rows">' . $rows . '</div>';
+        if (!empty($groups['by_hand'])) {
+            $out .= '<p class="pg-field-help"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>'
+                . h(lang('To convert a page type by hand, open the page in the Page Design Studio, select its System region and press "Convert to design elements". You see the page before you save it.')) . '</p>';
+        }
     }
     if ($groups['skipped']) {
         $rows = '';

@@ -66,10 +66,11 @@ function test_capital_i_search_screens_use_the_helpers()
 		pg_assert_false((bool) preg_match('/LIKE.*mb_strtolower\(|mb_strtolower\(\(\$_SESSION/', $source), $file . ' has no search term lowercased with mb_strtolower() alone');
 	}
 
-	// The themes and comments lists are printed whole and searched in the
-	// browser (pgListTurkishMatch()): no search term reaches their query.
+	// The themes list is printed whole and searched in the browser
+	// (pgListTurkishMatch()): no search term reaches its query. The comments
+	// list is searched by the list table driver (pg_list_search_where()).
 	pg_assert_false(strpos((string) file_get_contents($dir . 'view_themes.php'), 'LIKE') !== false, 'view_themes.php searches in the browser');
-	pg_assert_false(strpos((string) file_get_contents($dir . 'view_comments.php'), "['comments']['query']") !== false, 'view_comments.php searches in the browser');
+	pg_assert_false(strpos((string) file_get_contents($dir . 'view_comments.php'), "['comments']['query']") !== false, 'view_comments.php keeps no search of its own');
 
 	$find = (string) file_get_contents($dir . 'find_and_replace.php');
 	pg_assert_false(strpos($find, 'str_ireplace(') !== false, 'Find & Replace does not replace with str_ireplace()');
