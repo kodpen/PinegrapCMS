@@ -31,10 +31,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
 
 /**
- * The tools every step of a Studio request is sent: the page's, the
- * Studio's, its answer and the reading of the talk. One that draws for the
- * page (a 3D drawing, where the window has it) is never run as the talk's.
- * Pure.
+ * The Studio's own tools: the page's, the Studio's, its answer and the
+ * reading of the talk. One that draws for the page (a 3D drawing, where the
+ * window has it) is never run as the talk's. Pure.
  *
  * @return string[]
  */
@@ -85,6 +84,7 @@ function ws_ai_studio_groups()
             'about' => 'find and read records, people, tasks and files',
         ),
         'pictures' => array('tools' => array('view_image'), 'about' => 'look at an older picture of the talk'),
+        'drawing3d' => array('tools' => ws_assistant_abilities()['drawing3d'], 'about' => 'draw things, scenes and covers with the look of a 3D render, for a picture of the page'),
         'feedback' => array('tools' => ws_ai_feedback_tool_names(), 'about' => 'draft a message to the maker of this software'),
     ) + ws_ai_tool_groups();
 }
@@ -113,7 +113,8 @@ function ws_ai_studio_loaded($loaded)
  */
 function ws_ai_studio_tools_pick($tools, $loaded)
 {
-    $own = ws_ai_studio_own_names();
+    // The 3D tools are the Studio's own, but few requests need them.
+    $own = array_diff(ws_ai_studio_own_names(), ws_assistant_abilities()['drawing3d']);
     $groups = ws_ai_studio_groups();
     $loaded = ws_ai_studio_loaded($loaded);
     $offered = array();

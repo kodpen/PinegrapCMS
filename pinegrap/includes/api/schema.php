@@ -6414,23 +6414,23 @@ function api_schema() {
 				array('name' => 'svg',         'in' => 'body', 'type' => 'string', 'max_length' => 1048576, 'description' => 'The drawing as SVG, at most 1 MB. Its texts, at any depth, become text layers; its pictures are public files of the site, named by their address. Send this or layers.'),
 				array('name' => 'layers',      'in' => 'body', 'type' => 'list', 'of' => array('type' => 'string', 'text' => 'string', 'preset' => 'string', 'shape' => 'string', 'x' => 'number', 'y' => 'number', 'w' => 'number', 'h' => 'number', 'x1' => 'number', 'y1' => 'number', 'x2' => 'number', 'y2' => 'number', 'size' => 'number', 'weight' => 'number', 'align' => 'string', 'font' => 'string', 'color' => 'string', 'fill' => 'string', 'opacity' => 'number'), 'max_items' => 12, 'description' => 'Texts and shapes from back to front: type text (text; preset heading, subheading or body; font, size, weight, align, color) or shape (shape rectangle or ellipse with w and h, or line with x1, y1, x2, y2; color, fill solid or none), x and y the top left corner in pixels of the board, centred when left out; opacity 0 to 1. Send this or svg.'),
 				array('name' => 'file',        'in' => 'body', 'type' => 'string', 'max_length' => 2000, 'description' => 'A picture of the site under the drawing, by its id or address, filling the board and cut to it. One that GET /files lists.'),
-				array('name' => 'drawing',     'in' => 'body', 'type' => 'string', 'max_length' => 64, 'mcp' => false, 'description' => 'Instead of file: the id of a finished 3D draft of this application (POST /files/drawings/3d-drafts), filling the board; width and height left out are its board\'s.'),
+				array('name' => 'drawing',     'in' => 'body', 'type' => 'string', 'max_length' => 104, 'needs' => 'drawing_3d', 'description' => 'Instead of file: the id of a finished 3D draft of this application (POST /files/drawings/3d-drafts), filling the board; width and height left out are its board\'s.'),
 				array('name' => 'width',       'in' => 'body', 'type' => 'int', 'min' => 16, 'max' => 4000, 'description' => 'Pixels. Left out: the SVG\'s own, else the file\'s, else 1200. An SVG is fitted into the size asked for.'),
 				array('name' => 'height',      'in' => 'body', 'type' => 'int', 'min' => 16, 'max' => 4000, 'description' => 'Pixels. Left out: the SVG\'s own, else the file\'s, else 600.'),
 				array('name' => 'background',  'in' => 'body', 'type' => 'string', 'max_length' => 20, 'description' => '#rrggbb or transparent; white when left out.')
 			)
 		),
 
-		// The 3D drawings (includes/api/resources/file_drawings_3d.php). They are
-		// no tools of the MCP server, which would offer them also on a site that
-		// makes none.
+		// The 3D drawings (includes/api/resources/file_drawings_3d.php). Their
+		// tools are listed only on a site that makes them (needs), and a draft's
+		// picture comes with the tool's answer (mcp_look).
 		array(
 			'id'      => 'files.drawings.3d_guide',
 			'method'  => 'GET',
 			'path'    => '/files/drawings/3d-guide',
 			'scope'   => 'files:read',
 			'handler' => 'api_file_drawing_3d_guide',
-			'mcp'     => false,
+			'needs'   => 'drawing_3d',
 			'returns' => array('text' => 'string', 'note' => 'string'),
 			'summary' => 'Read how a 3D drawing is described',
 			'description' => 'How the recipe of a picture with the look of a 3D render is written: in text the guide, the list of ready things and the recipes of the two finished examples nearest to for; in note how the drawing is made and used. English, about 20,000 characters; read it once, before the first POST /files/drawings/3d-drafts. 403 drawing_off while the site makes no 3D drawings, 503 when the guide cannot be had.',
@@ -6445,16 +6445,18 @@ function api_schema() {
 			'path'    => '/files/drawings/3d-drafts',
 			'scope'   => 'files:write',
 			'handler' => 'api_file_drawing_3d_draft',
-			'mcp'     => false,
+			'needs'   => 'drawing_3d',
+			'mcp_look' => 'api_file_drawing_3d_look',
 			'dry_run' => true,
 			'returns' => array('id' => 'string', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object?', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'left_today' => 'integer?', 'note' => 'string'),
 			'summary' => 'Draw a 3D draft',
-			'description' => 'Draws a picture with the look of a 3D render from a recipe, as a draft, and waits up to 20 seconds for it. Send scene, or from with change. The answer gives its id, its things with their boxes and the places words fit on (items), the free share of each side (free, beside), board, the size in pixels of a picture made of it, room, the empty space beside the things in the pixels of board (null when no side is free enough, or for a cut-out), notes on what to look at, picture, the address of its look, and left_today, how many drafts are left today. No file is made: POST /files/drawings with drawing lays it under your words.',
-			'details' => 'state running: it is still being drawn, ask GET /files/drawings/3d-drafts/{id} again. A draft is kept for two days and is this application\'s alone; the same recipe is the same draft and counts once. A recipe the drawing service refuses is 422 with its reason, to mend that place alone, and does not count. left_today is the smaller rest of the licence\'s number and the site\'s share as the drawing service last told them, less the drafts drawn on this site since; other sites of the licence may have drawn more. null: no number is known for today. 403 drawing_off while the site makes no 3D drawings; 429 quota_exceeded when the day\'s drafts of the licence or the site are used up: the error carries limit, the day\'s number (left out when it is not known), and resets_at, the moment it starts again in UTC, Retry-After the same in seconds; 429 rate_limited past 30 orders a minute of one application; 503 when the drawing service is away. A rehearsal checks the call and the form of the recipe; it draws nothing and asks the drawing service nothing.',
+			'description' => 'Draws a picture with the look of a 3D render from a recipe, as a draft, and waits up to 20 seconds for it. Send scene, or from with change. Answers its id, its look, its things with their boxes and the places words fit on (items), the free sides, board, room for words, notes and left_today, the drafts left today. No file is made: POST /files/drawings with drawing lays it under your words. 403 drawing_off while the site makes no 3D drawings.',
+			'details' => 'free and beside give the free share of each side; board the size in pixels of a picture made of it; room the empty space beside the things in the pixels of board (null when no side is free enough, or for a cut-out); notes what to look at; picture the address of its look. With message_id, from is a 3D drawing of that canvas, by its layer\'s id or name: a draft of the drawing as it is now, for the operation redraw of POST /workspace/messages/{id}/canvas (needs workspace:read). state running: it is still being drawn, ask GET /files/drawings/3d-drafts/{id} again. A draft is kept for two days and is this application\'s alone; the same recipe is the same draft and counts once. A recipe the drawing service refuses is 422 with its reason, to mend that place alone, and does not count. left_today is the smallest rest of the licence\'s number, the site\'s share and the applications\' share, as the drawing service last told the first two, less the drafts drawn on this site since; other sites of the licence may have drawn more. null: no number is known for today. 403 drawing_off while the site makes no 3D drawings; 429 quota_exceeded when the day\'s drafts of the licence or the site are used up, or the share of them that applications may make (System tools > Connections > 3D drawings): the error carries limit, that number (left out when it is not known), and resets_at, the moment it starts again in UTC, Retry-After the same in seconds; 429 rate_limited past 30 orders a minute of one application; 503 when the drawing service is away. A rehearsal checks the call and the form of the recipe; it draws nothing and asks the drawing service nothing.',
 			'params'  => array(
 				array('name' => 'scene',  'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'The whole recipe: a JSON object written as a text, as GET /files/drawings/3d-guide describes it. Send this or from.'),
-				array('name' => 'from',   'in' => 'body', 'type' => 'string', 'max_length' => 64, 'description' => 'The id of a draft of this application to change. Send this or scene.'),
-				array('name' => 'change', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'With from: only what changes, a JSON object written as a text, such as {"light":"warm","items":{"box":{"turn":20},"star":null}}. Left out, the draft itself is asked for again.')
+				array('name' => 'from',   'in' => 'body', 'type' => 'string', 'max_length' => 104, 'description' => 'The id of a draft of this application to change; with message_id a 3D drawing of that canvas, by its layer\'s id or name. Send this or scene.'),
+				array('name' => 'change', 'in' => 'body', 'type' => 'string', 'max_length' => 60000, 'description' => 'With from: only what changes, a JSON object written as a text, such as {"light":"warm","items":{"box":{"turn":20},"star":null}}. Left out, the draft itself is asked for again.'),
+				array('name' => 'message_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'With from: the message of the Workspace canvas the drawing to change is on.')
 			)
 		),
 
@@ -6464,12 +6466,13 @@ function api_schema() {
 			'path'    => '/files/drawings/3d-drafts/{id}',
 			'scope'   => 'files:read',
 			'handler' => 'api_file_drawing_3d_get',
-			'mcp'     => false,
+			'needs'   => 'drawing_3d',
+			'mcp_look' => 'api_file_drawing_3d_look',
 			'returns' => array('id' => 'string', 'state' => 'string', 'size' => 'integer[]', 'items' => 'object', 'free' => 'object', 'beside' => 'object', 'places_are' => 'string', 'room' => 'object?', 'board' => 'integer[]', 'notes' => 'string[]', 'picture' => 'string', 'left_today' => 'integer?', 'note' => 'string', 'reason' => 'string', 'scene' => 'string'),
 			'summary' => 'One 3D draft',
 			'description' => 'How far a draft of POST /files/drawings/3d-drafts is, waited for up to 20 seconds while it runs: state is running, done, refused or failed, with reason for the last two. A finished one has the fields of that answer and scene, its whole recipe as drawn. 404 not_found for a draft this application did not make or that is no longer kept (two days). 403 drawing_off while the site makes no 3D drawings.',
 			'params'  => array(
-				array('name' => 'id', 'in' => 'path', 'type' => 'string', 'max_length' => 64, 'required' => true)
+				array('name' => 'id', 'in' => 'path', 'type' => 'string', 'max_length' => 104, 'required' => true)
 			)
 		),
 
@@ -6479,12 +6482,13 @@ function api_schema() {
 			'path'    => '/files/drawings/3d-drafts/{id}/picture',
 			'scope'   => 'files:read',
 			'handler' => 'api_file_drawing_3d_picture',
-			'mcp'     => false,
+			'needs'   => 'drawing_3d',
+			'mcp_look' => 'api_file_drawing_3d_look',
 			'binary'  => true,
 			'summary' => 'The picture of a 3D draft',
 			'description' => 'A finished draft as a JPEG of at most 1024 px on its long side, its own bytes rather than JSON: look at it before you use the draft. 404 not_found for a draft that is not finished, that this application did not make or that is no longer kept (two days). 403 drawing_off while the site makes no 3D drawings.',
 			'params'  => array(
-				array('name' => 'id', 'in' => 'path', 'type' => 'string', 'max_length' => 64, 'required' => true)
+				array('name' => 'id', 'in' => 'path', 'type' => 'string', 'max_length' => 104, 'required' => true)
 			)
 		),
 

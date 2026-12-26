@@ -3807,6 +3807,7 @@
     "opening, private view, vernissage, event, invitation": "açılış, özel gösterim, vernisaj, etkinlik, davet",
     "opens as a draft": "taslak açılır",
     "operation is one of {var:1}.": "operation şunlardan biridir: {var:1}.",
+    "operations goes with drawing: it says what is made on the new canvas.": "operations alanı drawing ile birlikte gönderilir: yeni tuvalde ne yapılacağını söyler.",
     "opinion": "gorus",
     "opt_in goes with add: it is the choice of the contacts put into the group.": "opt_in, add ile birlikte verilir: gruba eklenen kişilerin tercihidir.",
     "opted-in contacts only": "yalnızca e-posta izni veren kişilere",
