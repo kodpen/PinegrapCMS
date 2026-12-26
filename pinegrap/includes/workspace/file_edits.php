@@ -365,7 +365,8 @@ function ws_file_edit_target($viewer, $message_id, $kind, $part = '')
     if ($kind === 'image') {
         $fits = (ws_file_kind($message['file_name']) === 'image');
     } elseif ($kind === 'office') {
-        $fits = function_exists('pg_office_kind') && (pg_office_kind($message['file_name']) !== '');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+        $fits = (pg_office_kind($message['file_name']) !== '');
     } else {
         $fits = ws_file_is_text($message['file_name']);
     }
@@ -399,6 +400,8 @@ function ws_file_edit_target($viewer, $message_id, $kind, $part = '')
  */
 function ws_file_office_edited($message, $changes, $version)
 {
+    pg_office_load();
+
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'data' => '');
     };
@@ -530,7 +533,9 @@ function ws_file_edit_kind($name)
         return 'image';
     }
 
-    if (function_exists('pg_office_kind') && (pg_office_kind($name) !== '')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
+    if (pg_office_kind($name) !== '') {
         return 'office';
     }
 

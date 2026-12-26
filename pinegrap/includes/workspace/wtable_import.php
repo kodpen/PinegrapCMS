@@ -1318,6 +1318,7 @@ function ws_wtable_import_message_read($viewer, $message_id, $sheet, $max, $enco
     }
 
     if (preg_match('/\.xlsx$/i', $name)) {
+        pg_office_load();
         $zip = pg_office_open($path, $error);
         $types = $zip ? array_column(pg_office_xlsx_sheets($zip, $refused), 'type') : array();
 

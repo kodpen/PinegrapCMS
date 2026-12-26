@@ -1107,6 +1107,9 @@ echo
                 'tour' => $explorer_tour_key,
             )
     );
+
+// The file window's Office preview (its scripts and words, further down).
+pg_office_load();
 ?>
 <main id="content" class="container-fluid p-0">
 <style>@layer custom {

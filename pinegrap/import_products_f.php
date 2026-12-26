@@ -1205,6 +1205,8 @@ function pg_products_import_xlsx_date($serial, $date1904 = false)
 // Turn a .xlsx into the CSV the importer reads, and return its path.
 function pg_products_import_xlsx_to_csv($source_path, &$error, $sheet = 0, $comma = false)
 {
+    pg_office_load();
+
     $error = '';
 
     $zip = new ZipArchive();
