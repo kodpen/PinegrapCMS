@@ -3313,9 +3313,9 @@ function output_header($properties = false)
     // the bar's controls stand in the main menu's drawer: that is the Page
     // Design Studio, which has an Assistant of its own. Read from the
     // rights, the config row and the user row the header already holds, the
-    // person's "May use assistants" once the talk's schema step has run; a
-    // registered agent is asked once a session in a while
-    // (pg_assistant_panel_agents()).
+    // person's "May use assistants" once the talk's schema step has run; the
+    // model assistants the column lists are asked only when neither of the
+    // product's own is on (pg_assistant_panel_models()).
     $output_ask_button = '';
     $output_ask_drawer = '';
     $output_ask_script = '';
@@ -3329,7 +3329,8 @@ function output_header($properties = false)
         // loaded: the button's own question then finds the answer kept
         // and asks no query.
         $output_ask_shown = pg_assistant_panel_shown(true, $user)
-            && (pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, false) || pg_assistant_panel_agents());
+            && (pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, false)
+                || pg_assistant_panel_offered($output_workspace_rights, $output_ask_config, pg_assistant_panel_models()));
     }
     if ($output_ask_shown) {
         $output_assistant_open = pg_assistant_panel_is_open();
@@ -4309,9 +4310,14 @@ function pg_shortcuts_dialog()
  */
 function pg_picture_tr_auto_tag()
 {
-    if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || !function_exists('pg_picture_tr_marked')) {
+    if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) {
         return '';
     }
+
+    // Every panel page asks the marks: the two files that read them, and the
+    // whole family only for a row that waits.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_drawing.php');
 
     // An animation's rows come marked (anim): the script takes one under its
     // bound of frames times pixels. One found too large to copy is left out
@@ -4322,6 +4328,7 @@ function pg_picture_tr_auto_tag()
         // A drawing whose picture is still missing comes first.
         return array_merge(pg_picture_drawing_queue(), pg_picture_tr_marked() ? pg_picture_tr_queue_kinds(200) : array());
     }, function ($rows) {
+        pg_picture_load();
         $file = 'assets/js/picture_auto.js';
 
         return pg_image_editor_includes() . pg_picture_tr_auto_script(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $file . '?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/' . $file), $rows);
@@ -5837,6 +5844,7 @@ function output_menu($properties = false)
         case 'view_order.php':
         case 'edit_order_answers.php':
         case 'edit_order_tax_number.php':
+        case 'edit_order_staff_note.php':
         case 'order_proof.php':
         case 'view_orders_for_contact.php':
         case 'add_order.php':

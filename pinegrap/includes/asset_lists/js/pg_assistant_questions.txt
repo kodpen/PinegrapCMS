@@ -1,0 +1,8 @@
+# assets/js/pg_assistant_questions.min.js
+# The questions an assistant asks its person in their talk, as the channel's
+# stack of cards over the writing box, and the line of an answered one
+# (window.pgAssistantQuestions). pg_assistant_talk.js fetches it with the
+# first of either.
+
+assets/js/pg_question_stack.js
+assets/js/pg_assistant_questions.js

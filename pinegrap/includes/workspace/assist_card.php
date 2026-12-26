@@ -477,11 +477,16 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $card['line'] = trim($unsaved . ' ' . $card['line']);
         $approve = 0;
         $dismiss = 0;
+        $asked = 0;
 
         foreach ((array) $changes as $change) {
             if (in_array((string) $change['status'], array('pending', 'applying'), true)) {
                 $entry = $entries[(int) $change['id']] ?? array();
-                $approve += !empty($entry['can_apply']) ? 1 : 0;
+                // One asked every time is answered on its own row, never by
+                // "Approve all".
+                $asks = !empty($entry['asks']) && !empty($entry['can_apply']);
+                $approve += (!$asks && !empty($entry['can_apply'])) ? 1 : 0;
+                $asked += $asks ? 1 : 0;
                 $dismiss += !empty($entry['can_dismiss']) ? 1 : 0;
             }
         }
@@ -492,10 +497,10 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
         // What the reader may not decide waits for the person the flow runs
         // for, and says so.
-        if (($approve === 0) && ($dismiss === 0)) {
+        if (($approve === 0) && ($dismiss === 0) && ($asked === 0)) {
             $card['foot']['others'] = lang(array('string' => 'Waiting for {var:1} to decide.', 'vars' => ((string) ($reader['actor'] ?? '') !== '') ? (string) $reader['actor'] : lang('the person the flow runs for')));
-        } elseif ($approve < (int) $counts['pending']) {
-            $card['foot']['others'] = lang(array('string' => '{var:1} of them wait for another person.', 'vars' => (int) $counts['pending'] - $approve));
+        } elseif (($approve + $asked) < (int) $counts['pending']) {
+            $card['foot']['others'] = lang(array('string' => '{var:1} of them wait for another person.', 'vars' => (int) $counts['pending'] - $approve - $asked));
         }
 
         return $card;
@@ -611,6 +616,11 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
             $row['buttons'][] = 'apply';
         }
 
+        // Asked every time: the two answers in words, on this row alone.
+        if (!empty($entry['asks'])) {
+            $row['words'] = $entry['words'];
+        }
+
         if (($status === 'pending') && !empty($entry['can_dismiss'])) {
             $row['buttons'][] = 'dismiss';
         }
@@ -647,6 +657,11 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
         }
 
         $row['line'] = implode(' · ', array_merge(($row['line'] !== '') ? array($row['line']) : array(), $sees ? (array) ($entry['chosen'] ?? array()) : array()));
+
+        // A person's own yes that goes back (ws_agent_undo_asked()).
+        if (empty($entry['by_agent']) && !empty($entry['can_undo'])) {
+            $row['buttons'][] = 'undo';
+        }
     } elseif ($status === 'undone') {
         $row['pill'] = array('label' => lang('Undone'), 'tone' => 'gray');
 
@@ -825,6 +840,13 @@ function ws_assist_card_row_html($row, $pill)
         $label = ($button === 'apply')
             ? lang(array('string' => 'Approve the change to {var:1}', 'vars' => $row['title']))
             : lang(array('string' => 'Dismiss the change to {var:1}', 'vars' => $row['title']));
+
+        if (!empty($row['words'][$button])) {
+            $side .= '<button type="button" class="pg-button ' . (($button === 'apply') ? 'pg-button-fill' : 'pg-button-ghost') . ' pg-button-sm" data-ws-assist="' . h($button) . '" data-change="' . (int) $row['change'] . '" title="' . h($label) . '">'
+                . h($row['words'][$button]) . '</button>';
+            continue;
+        }
+
         $side .= '<button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-assist="' . h($button) . '" data-change="' . (int) $row['change'] . '" title="' . h($label) . '" aria-label="' . h($label) . '">'
             . '<i class="bi ' . (($button === 'apply') ? 'bi-check2' : 'bi-x-lg') . '" aria-hidden="true"></i></button>';
     }
@@ -1188,7 +1210,10 @@ function ws_assist_decide_all($viewer, $job_id, $decision)
     }
 
     $apply = ($decision === 'apply');
-    $ids = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id"));
+    $rows = (array) db_items("SELECT id, record_type, action, fields FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id");
+    // Approve all leaves out what is asked every time.
+    $ids = array_map('intval', array_column($apply ? ws_assist_decide_all_takes($rows) : $rows, 'id'));
+    $asked = count($rows) - count($ids);
     $config = json_decode((string) $job['config'], true);
 
     // Approve all leaves a row the second pair of eyes set aside to be
@@ -1206,7 +1231,25 @@ function ws_assist_decide_all($viewer, $job_id, $decision)
         return ($result['ok'] && !empty($result['waiting'])) ? 'waiting' : $result['ok'];
     });
 
-    return array('ok' => true, 'error' => '') + $counts + array('text' => ws_assist_decide_all_text($apply, $counts['done'], $counts['left'], $counts['failed'], $counts['waiting']));
+    return array('ok' => true, 'error' => '') + $counts + array('text' => ws_assist_decide_all_text($apply, $counts['done'], $counts['left'], $counts['failed'], $counts['waiting'], $asked));
+}
+
+/**
+ * The pending changes Approve all takes: not one that is asked every time
+ * (ws_change_row_asks_always()), which has its own answer on its row. Pure
+ * but for the catalogue.
+ *
+ * @param array[]    $rows  ws_ai_changes
+ * @param array|null $types ws_change_types()
+ * @return array[]
+ */
+function ws_assist_decide_all_takes($rows, $types = null)
+{
+    $types = ($types === null) ? ws_change_types() : $types;
+
+    return array_values(array_filter((array) $rows, function ($row) use ($types) {
+        return !ws_change_row_asks_always($row, $types);
+    }));
 }
 
 /**
@@ -1252,9 +1295,10 @@ function ws_assist_decide_each($ids, $may, $decide)
  * @param int  $left    left for others
  * @param int  $failed  could not be applied
  * @param int  $waiting approved, waiting for the other deciders
+ * @param int  $asked   answered on their own rows
  * @return string
  */
-function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0)
+function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0, $asked = 0)
 {
     $parts = array();
 
@@ -1275,6 +1319,10 @@ function ws_assist_decide_all_text($apply, $done, $left, $failed, $waiting = 0)
 
     if ($left > 0) {
         $parts[] = lang(array('string' => '{var:1} left for others to decide.', 'vars' => (int) $left));
+    }
+
+    if ($asked > 0) {
+        $parts[] = lang(array('string' => '{var:1} to be answered on their own row.', 'vars' => (int) $asked));
     }
 
     return implode(' ', $parts);

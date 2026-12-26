@@ -127,6 +127,36 @@ function ws_rows_ahead_last($reads, $columns)
 }
 
 /**
+ * The rows of several numbers when all of them were read ahead.
+ *
+ * @param string $kind
+ * @param int[]  $ids
+ * @return array|null id => row, of those that are there; null when one was
+ *                    not read ahead
+ */
+function ws_rows_ahead_all($kind, $ids)
+{
+    $rows = array();
+
+    foreach ($ids as $id) {
+        $row = ws_row_ahead($kind, $id);
+
+        if ($row === false) {
+            return null;
+        }
+
+        if ($row !== null) {
+            $rows[(int) $id] = $row;
+        }
+    }
+
+    // In the order the database gives them.
+    ksort($rows);
+
+    return $rows;
+}
+
+/**
  * Reads what these inbox lines name, so that asking each line reads nothing
  * more. Only while no such row is written; ws_rows_ahead_forget() ends it.
  *
@@ -187,6 +217,14 @@ function ws_inbox_rows_ahead($viewer, $rows, $describe = false)
 
     ws_channels_hold($channel_ids, $me);
     ws_rows_ahead_keep('channel', array_diff($channel_ids, array_keys(ws_channel_rows_held())), array());
+
+    // The records these lines' own words tag (notice_words.php).
+    $worded = $describe ? array_column($of(array('scheduled_notice', 'flow_finished')), 'id') : array();
+
+    if ($worded) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
+        ws_notice_refs_ahead($viewer, $worded);
+    }
 
     return true;
 }

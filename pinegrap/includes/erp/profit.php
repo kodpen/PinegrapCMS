@@ -57,6 +57,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_lost.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_costless.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_on_behalf.php');
 
 /**
  * The first and last year a report period may reach. A date outside them is
@@ -630,12 +631,14 @@ function erp_profit_line_net($line)
  * and the exceptions are erp_vat_return_rest()'s, and the products together
  * come to its net_base; kept apart, a purchase takes the part of its lines
  * without a product, which alone are a cost. A product still open in the
- * documents' own currency has none: that is not rounding. Pure.
+ * documents' own currency has none: that is not rounding. The lines paid on
+ * the customer's behalf are kept together, a purchase's with their tax, as
+ * erp_profit_line_paid_on() counts them. Pure.
  *
  * @param array $document  The completing return (currency and rate, those of all the documents, and return_rest with their totals)
  * @param array $ids       erp_vat_return_rest()'s documents: the invoice, then its returns
  * @param array $lines     document id => lines: id, product_id, parent_line_id, line_total, discount_amount
- * @return array  product id (0: no product) => base kurus, zeros left out
+ * @return array  product id (0: no product, -1: paid on the customer's behalf) => base kurus, zeros left out
  */
 function erp_profit_return_rest($document, $ids, $lines)
 {
@@ -646,9 +649,19 @@ function erp_profit_return_rest($document, $ids, $lines)
     foreach (array_values($ids) as $index => $id) {
         $sign = ($index === 0) ? 1 : -1;
         $document_lines = array_values($lines[(int) $id] ?? array());
+        $of = ($document['return_rest']['totals'][(int) $id] ?? array()) + $document;
+        $nets = erp_vat_line_bases($of, $document_lines, 'erp_profit_line_net');
+        $paid_on = erp_profit_lines_paid_on($of, $document_lines, $nets);
 
-        foreach (erp_vat_line_bases(($document['return_rest']['totals'][(int) $id] ?? array()) + $document, $document_lines, 'erp_profit_line_net') as $key => $amount) {
+        foreach ($nets as $key => $amount) {
             $line = $document_lines[$key];
+
+            if (erp_on_behalf_marked($line)) {
+                $own[-1] = ($own[-1] ?? 0) + $sign * (isset($paid_on[$key]) ? erp_profit_line_gross($line) : erp_profit_line_net($line));
+                $base[-1] = ($base[-1] ?? 0) + $sign * ($paid_on[$key] ?? $amount);
+                continue;
+            }
+
             $product_id = (int) $line['product_id'];
 
             if ($index === 0) {
@@ -672,6 +685,49 @@ function erp_profit_return_rest($document, $ids, $lines)
 }
 
 /**
+ * A line's own total, its taxes with it. Pure.
+ *
+ * @param array $line  line_total, discount_amount, tax_total
+ * @return int  minor units of the document's currency
+ */
+function erp_profit_line_gross($line)
+{
+    return erp_profit_line_net($line) + (int) ($line['tax_total'] ?? 0);
+}
+
+/**
+ * What the marked lines of a purchase cost, their tax with it: money that went
+ * out for a customer (includes/erp/profit_on_behalf.php). Nothing for a sale.
+ *
+ * @param array $document  erp_vat_line_bases() document, with its direction
+ * @param array $lines     its lines, keyed 0..n-1, all of them
+ * @param array $nets      erp_vat_line_bases() of their nets
+ * @return array  index of a marked line => base kurus
+ */
+function erp_profit_lines_paid_on($document, $lines, $nets)
+{
+    $marked = array_filter($lines, 'erp_on_behalf_marked');
+
+    if (empty($marked) || ((string) ($document['direction'] ?? '') !== 'purchase')) {
+        return array();
+    }
+
+    $taxes = erp_vat_line_bases($document, $lines, function ($line) {
+        return (int) $line['tax_total'] - (int) ($line['tax2_amount'] ?? 0);
+    }, 'vat');
+    $taxes2 = erp_vat_line_bases($document, $lines, function ($line) {
+        return (int) ($line['tax2_amount'] ?? 0);
+    }, 'tax2');
+    $paid = array();
+
+    foreach (array_keys($marked) as $index) {
+        $paid[$index] = $nets[$index] + $taxes[$index] + $taxes2[$index];
+    }
+
+    return $paid;
+}
+
+/**
  * erp_profit_return_rest() for every return of the period that carries a
  * rest. The invoices and the earlier returns may lie outside the period, so
  * their lines are read here.
@@ -692,7 +748,7 @@ function erp_profit_return_rests($documents)
     $lines = array();
 
     foreach (array_chunk(array_values($ids), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, invoice_id, product_id, line_total, discount_amount, parent_line_id" . erp_home_tax_columns() . "
+        foreach ((array) db_items("SELECT id, invoice_id, product_id, line_total, discount_amount, parent_line_id" . erp_home_tax_columns() . erp_profit_on_behalf_column() . "
             FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")
             ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
             $lines[(int) $line['invoice_id']][] = $line;
@@ -844,7 +900,7 @@ function erp_profit_report($from, $to, $options = array())
     $parent_ids = array();
 
     foreach (array_chunk(array_keys($by_id), 500) as $chunk) {
-        foreach ((array) db_items("SELECT id, invoice_id, product_id, description, quantity, line_total, discount_amount, parent_line_id" . erp_home_tax_columns() . "
+        foreach ((array) db_items("SELECT id, invoice_id, product_id, description, quantity, line_total, discount_amount, parent_line_id" . erp_home_tax_columns() . erp_profit_on_behalf_column() . "
             FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")
             ORDER BY invoice_id ASC, line_no ASC, id ASC") as $line) {
             $lines[] = $line;
@@ -860,10 +916,17 @@ function erp_profit_report($from, $to, $options = array())
     // Each line's net in the base currency, the lines of a document adding up
     // to the document's own net.
     $nets = array();
+    $paid_on = array();
 
     foreach ($by_document as $document_id => $document_lines) {
-        foreach (erp_vat_line_bases($by_id[$document_id], $document_lines, 'erp_profit_line_net') as $index => $amount) {
+        $line_nets = erp_vat_line_bases($by_id[$document_id], $document_lines, 'erp_profit_line_net');
+
+        foreach ($line_nets as $index => $amount) {
             $nets[(int) $document_lines[$index]['id']] = $amount;
+        }
+
+        foreach (erp_profit_lines_paid_on($by_id[$document_id], $document_lines, $line_nets) as $index => $amount) {
+            $paid_on[(int) $document_lines[$index]['id']] = $amount;
         }
     }
 
@@ -948,6 +1011,7 @@ function erp_profit_report($from, $to, $options = array())
     }));
 
     $product_ids = array();
+    $on_behalf = erp_profit_on_behalf_blank();
     $cards = erp_profit_gift_card_products(array_merge(array_column($lines, 'product_id'), array_column($parents, 'product_id')));
 
     foreach ($lines as $line) {
@@ -958,6 +1022,13 @@ function erp_profit_report($from, $to, $options = array())
         $return = ((string) $document['doc_type'] === 'return');
         $product_id = (int) $line['product_id'];
         $quantity = (float) $line['quantity'];
+
+        // Money paid for a customer is neither a sale nor a cost.
+        if (erp_on_behalf_marked($line)) {
+            $on_behalf['count']++;
+            $on_behalf[$sales ? 'invoiced' : 'paid'] += ($return ? -1 : 1) * ($sales ? $net : $paid_on[(int) $line['id']]);
+            continue;
+        }
 
         if (!$sales) {
             // A purchase line with a product goes into stock and comes back
@@ -1070,6 +1141,11 @@ function erp_profit_report($from, $to, $options = array())
         $month = substr((string) $document['issue_date'], 0, 7);
         $cards = erp_profit_gift_card_products(array_keys($rest));
 
+        if (isset($rest[-1])) {
+            $on_behalf[((string) $document['direction'] === 'sales') ? 'invoiced' : 'paid'] -= $rest[-1];
+            unset($rest[-1]);
+        }
+
         foreach ($rest as $product_id => $amount) {
             if ((string) $document['direction'] !== 'sales') {
                 if ($product_id === 0) {
@@ -1113,6 +1189,12 @@ function erp_profit_report($from, $to, $options = array())
     if ($orders_info['included'] && ($orders_info['count'] > 0)) {
         foreach (erp_profit_order_lines($from, $to) as $line) {
             if ($line['gift_card']) {
+                continue;
+            }
+
+            if ($line['on_behalf']) {
+                $on_behalf['count']++;
+                $on_behalf['invoiced'] += $line['net'];
                 continue;
             }
 
@@ -1185,16 +1267,23 @@ function erp_profit_report($from, $to, $options = array())
     // Expenses, month by month.
     $expenses = function_exists('erp_expense_totals') ? erp_expense_totals($from, $to) : array('categories' => array(), 'total' => array('cost' => 0));
 
+    $paid_expenses = erp_profit_on_behalf_expenses($from, $to);
+    $expenses = erp_profit_expenses_without_on_behalf($expenses, $paid_expenses['categories']);
+    $on_behalf['count'] += $paid_expenses['count'];
+    $on_behalf['paid'] += $paid_expenses['paid'];
+
     if (function_exists('erp_expenses_ready') && erp_expenses_ready()) {
         foreach ((array) db_items("SELECT DATE_FORMAT(expense_date, '%Y-%m') AS month,
                 SUM(total_base - IF(tax_deductible = 1, tax_base, 0)) AS cost
             FROM erp_expenses
             WHERE status <> 'cancelled' AND expense_date BETWEEN '" . escape($from) . "' AND '" . escape($to) . "'
             GROUP BY DATE_FORMAT(expense_date, '%Y-%m')") as $row) {
+            $cost = (int) $row['cost'] - ($paid_expenses['months'][(string) $row['month']] ?? 0);
+
             if (isset($months[(string) $row['month']])) {
-                $months[(string) $row['month']]['expenses'] += (int) $row['cost'];
+                $months[(string) $row['month']]['expenses'] += $cost;
             }
-            $totals['expenses'] += (int) $row['cost'];
+            $totals['expenses'] += $cost;
         }
     }
 
@@ -1303,6 +1392,7 @@ function erp_profit_report($from, $to, $options = array())
         'exchange_rows' => $exchange_rows,
         'rounding_rows' => $rounding_rows,
         'orders' => $orders_info,
+        'on_behalf' => erp_profit_on_behalf_finish($on_behalf),
     );
 }
 
@@ -1406,18 +1496,20 @@ function erp_profit_uninvoiced_orders($from, $to)
     }
 
     // The gift card lines come off, and an order of nothing else is no sale.
+    // So does money paid on the customer's behalf, but its order still waits
+    // for an invoice and is counted.
     $ids = (array) db_values("SELECT DISTINCT orders.id FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id AND order_items.saved_for_later = 0
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE " . erp_profit_orders_where($from, $to) . "
-            AND (products.gift_card = 1 OR (products.id IS NULL
+            AND (products.gift_card = 1" . (erp_on_behalf_ready('products') ? ' OR products.on_behalf = 1' : '') . " OR (products.id IS NULL
                 AND EXISTS (SELECT 1 FROM gift_cards WHERE gift_cards.order_item_id = order_items.id)))");
     $only_cards = array();
 
     foreach (erp_profit_order_lines($from, $to, $ids) as $line) {
         $only_cards[$line['order_id']] = $line['gift_card'] && ($only_cards[$line['order_id']] ?? true);
 
-        if ($line['gift_card']) {
+        if ($line['gift_card'] || $line['on_behalf']) {
             $net -= $line['net'];
         }
     }
@@ -1450,14 +1542,17 @@ function erp_profit_order_batches(array $ids, $read, $size = 500)
 /**
  * The lines the uninvoiced orders of a period would be invoiced with, one
  * entry per line: order, month, product, quantity, whether it is a gift card
- * (which the report leaves out) and net (without tax, in
- * the base currency: an order kept in another one is converted at its rate,
+ * (which the report leaves out), whether it was paid on the customer's behalf
+ * (erp_on_behalf_order_lines(), left out too) and net (without tax, in the
+ * base currency: an order kept in another one is converted at its rate,
  * pg_order_base_amount(); charged_net is in the order's own). Only the lines the checkout
  * charged count (erp_order_charged_items()): a recurring line that starts
  * later took no money, and a refund comes off the lines by their amounts
  * (charged_refund), except that one which names its lines is told apart between
- * a gift card and the goods (erp_order_profit_given_back()), so the sum without
- * the gift cards meets erp_profit_uninvoiced_orders(). The quantity
+ * a gift card, what was paid on and the goods (erp_order_profit_given_back()),
+ * so the sum without the first two meets erp_profit_uninvoiced_orders(). The net
+ * of a line paid on takes its refund whole: it was charged without a tax, so
+ * no part of the money given back is one. The quantity
  * is what was not given back before it was sent, by the order
  * profit's reader (erp_order_profit_with_unsent()). The lines are given one by
  * one, so a year of a busy shop is never held in memory.
@@ -1487,12 +1582,14 @@ function erp_profit_order_lines($from, $to, $ids = null)
             $found[(int) $order['id']] = array('order' => $order, 'items' => array());
         }
 
-        foreach (erp_profit_mark_gift_cards(db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description, products.tax_rate AS product_tax_rate,
+        foreach (erp_profit_mark_on_behalf(erp_profit_mark_gift_cards(db_items("SELECT order_items.*, " . pg_order_line_title_sql() . " AS short_description, products.tax_rate AS product_tax_rate,
                 products.start AS product_start, products.selection_type AS product_selection_type
             FROM order_items
             LEFT JOIN products ON order_items.product_id = products.id
             WHERE order_items.order_id IN (" . $in . ") AND order_items.saved_for_later = 0
-            ORDER BY order_items.id ASC")) as $item) {
+            ORDER BY order_items.id ASC")), array_map(function ($entry) {
+                return (int) $entry['order']['erp_invoice_id'];
+            }, $found)) as $item) {
             if (isset($found[(int) $item['order_id']])) {
                 $found[(int) $item['order_id']]['items'][] = $item;
             }
@@ -1515,6 +1612,7 @@ function erp_profit_order_lines($from, $to, $ids = null)
 
         $built = erp_order_lines($order, $order_items);
         $cards = array_filter(array_column($order_items, 'gift_card', 'id'));
+        $paid_on = array_filter(array_column($order_items, 'on_behalf', 'id'));
         $month = date('Y-m', (int) $order['order_date']);
         $customer = trim((string) $order['billing_company']);
         $customer = ($customer !== '') ? $customer : pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country'] ?? '');
@@ -1528,19 +1626,59 @@ function erp_profit_order_lines($from, $to, $ids = null)
         $refunds = erp_allocate(erp_profit_order_refunded(array_sum($nets), $order), $nets);
         $refunded = array_sum($refunds);
 
-        if (!empty($cards) && ($refunded > 0)) {
-            $card_nets = array();
+        // What is no sale: gift cards, and what was paid on.
+        $aside = array('cards' => array(), 'on_behalf' => array());
+        $aside_items = array();
+        $passed_back = array();
 
-            foreach ($built['lines'] as $index => $line) {
-                if (isset($cards[(int) ($line['order_item_id'] ?? 0)])) {
-                    $card_nets[$index] = $nets[$index];
+        foreach ($built['lines'] as $index => $line) {
+            $item_id = (int) ($line['order_item_id'] ?? 0);
+
+            if (isset($cards[$item_id])) {
+                $aside['cards'][$index] = $nets[$index];
+                $aside_items['cards'][$item_id] = true;
+            } elseif (isset($paid_on[$item_id])) {
+                $aside['on_behalf'][$index] = $nets[$index];
+                $aside_items['on_behalf'][$item_id] = true;
+            }
+        }
+
+        if (!empty($aside_items) && ($refunded > 0)) {
+            $charge_tax = (int) $order['total'] + (int) ($order['gift_card_discount'] ?? 0) - (int) $order['tax'] - array_sum($nets);
+            $back = array();
+            $taken = 0;
+            $so_far = array();
+            $so_far_nets = array();
+
+            // The cards first, then the cards and what was paid on together:
+            // the difference is the second's own part of the refund.
+            foreach (array_keys($aside_items) as $kind) {
+                $so_far += $aside_items[$kind];
+                $so_far_nets += $aside[$kind];
+                $read_items = $order_items;
+
+                foreach ($read_items as $at => $item) {
+                    $read_items[$at]['gift_card'] = isset($so_far[(int) $item['id']]);
                 }
+
+                $goods = erp_order_profit_given_back($order, erp_order_profit_card_refunds_read($order, $read_items), $charge_tax, array_sum($so_far_nets))['amount'];
+                $part = max(0, min(array_sum($aside[$kind]), $refunded - $goods - $taken));
+
+                $back += erp_allocate($part, $aside[$kind]);
+
+                if ($kind === 'on_behalf') {
+                    // No tax came off this part: it is the money given back
+                    // less what the goods gave back with theirs.
+                    $goods_net = array_sum($nets) - array_sum($so_far_nets);
+                    $goods_gross = (int) $order['total'] + (int) ($order['gift_card_discount'] ?? 0) - array_sum($so_far_nets);
+                    $gave = ($goods_net > 0) ? (int) round($goods * $goods_gross / $goods_net) : 0;
+                    $passed_back = erp_allocate(max(0, min(array_sum($aside[$kind]), (int) $order['refunded_amount'] - $gave - $taken)), $aside[$kind]);
+                }
+
+                $taken += $part;
             }
 
-            $charge_tax = (int) $order['total'] + (int) ($order['gift_card_discount'] ?? 0) - (int) $order['tax'] - array_sum($nets);
-            $goods = erp_order_profit_given_back($order, erp_order_profit_card_refunds_read($order, $order_items), $charge_tax, array_sum($card_nets))['amount'];
-            $of_cards = max(0, min(array_sum($card_nets), $refunded - $goods));
-            $refunds = erp_allocate($of_cards, $card_nets) + erp_allocate($refunded - $of_cards, array_diff_key($nets, $card_nets));
+            $refunds = $back + erp_allocate($refunded - $taken, array_diff_key($nets, $so_far_nets));
         }
 
         foreach ($built['lines'] as $index => $line) {
@@ -1555,10 +1693,11 @@ function erp_profit_order_lines($from, $to, $ids = null)
                 'month' => $month,
                 'product_id' => (int) ($line['product_id'] ?? 0),
                 'quantity' => max(0.0, (float) ($line['quantity'] ?? 0) - $unsent),
-                'net' => pg_order_base_amount($net, $order),
+                'net' => pg_order_base_amount(isset($passed_back[$index]) ? $nets[$index] - $passed_back[$index] : $net, $order),
                 'charged_net' => $net,
                 'charged_refund' => (int) ($refunds[$index] ?? 0),
                 'gift_card' => isset($cards[(int) ($line['order_item_id'] ?? 0)]),
+                'on_behalf' => isset($paid_on[(int) ($line['order_item_id'] ?? 0)]),
             );
         }
     }
@@ -1599,6 +1738,13 @@ function erp_profit_summary_rows($report, $gift_cards_sold)
 
     if ((int) $gift_cards_sold !== 0) {
         $rows[] = array($detail . lang('Gift cards sold, not in net sales'), (int) $gift_cards_sold);
+    }
+
+    if ((int) ($report['on_behalf']['count'] ?? 0) > 0) {
+        $left = erp_profit_on_behalf_left($report['on_behalf']);
+        $rows[] = array($detail . lang('Paid on the customer\'s behalf') . ': ' . lang('Invoiced'), $report['on_behalf']['invoiced']);
+        $rows[] = array($detail . lang('Paid on the customer\'s behalf') . ': ' . lang('Paid on so far'), $report['on_behalf']['paid']);
+        $rows[] = array($detail . lang('Paid on the customer\'s behalf') . ': ' . $left['label'], $left['amount']);
     }
 
     $rows[] = array(lang('Cost of goods sold'), -$totals['cogs']);

@@ -301,13 +301,10 @@ function test_erp_settlements_have_one_reader_and_one_writer()
 
 	// Each asks for rows, for a pair the reader has weighed, or for the whole
 	// of one pair or one receipt.
-	unset($other['includes/erp/held_deposit.php']);
 	ksort($other);
 	pg_assert_same(array(
-		'erp_receipt.php' => 1,
 		'includes/erp/fx.php' => 1,
 		'includes/erp/held_money.php' => 1,
-		'includes/erp/order_credit_tie.php' => 1,
 		'includes/erp/refund_elsewhere.php' => 1,
 		'includes/erp/remainder.php' => 1,
 		'includes/erp/settlement.php' => 4,

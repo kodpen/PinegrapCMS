@@ -16,7 +16,7 @@ module: product_parts, variant_set_members
 
 ## When does a new product go on sale?
 - A job may ask for On sale (`enabled`), but a job never puts a product on sale without a person's Apply. No switch of the box or of the site lifts that wait. The card says the product goes on sale when it is applied.
-- The gate reads `ws_assist_rn_on_sale()`: the box's Apply becomes Propose, a talk's leave and an agent's tier do not cover it, the end of a decision time refuses it. Only `product_new`; the `product` kind keeps the tier of `enabled`.
+- The gate reads `ws_assist_rn_on_sale()`: the box's Apply becomes Propose, a talk's leave and an agent's tier do not cover it, the end of a decision time refuses it. The `product` kind asks every time too: `sale-flags-ask-a-person.md`.
 - The named deciders' approval is a person's (`ws_assist_deciding()` is `person` while it is written), so it also passes with an instruction check not met; before, such a change could never be applied.
 
 ## Can the new product be undone?

@@ -4,8 +4,7 @@ description: Survey of the Site Settings categories, its second part: which cate
 ---
 
 ## Which categories still look old?
-- Old buttons in helpers drawn into settings: `includes/fn/geo.php`.
-- Done: General, Appearance, Features, E-mail, Mailboxes, Visitors and privacy, Bookings, Communication, Ecommerce, Firewall and HTTPS, Accounts and sign-in, Assistants and agents, Accounting, Updates and maintenance, Integrations (#12324), SEO (#12321, #12339), Channels (#12344), Fediverse (#12330, #12352), Team and working hours (#12323, #12350, #12386) (their `ui/settings-*.md`); the hand-over to Connections (`ui/settings-crossings-rule.md`).
+- None. Done: General, Appearance, Features, E-mail, Mailboxes, Visitors and privacy, Bookings, Communication, Ecommerce, Firewall and HTTPS, Accounts and sign-in, Assistants and agents, Accounting, Updates and maintenance, Integrations (#12324), SEO (#12321, #12339), Channels (#12344), Fediverse (#12330, #12352), Team and working hours (#12323, #12350, #12386) (their `ui/settings-*.md`); the hand-over to Connections (`ui/settings-crossings-rule.md`).
 - Done: Languages and Translation (#12322, #12341, #12376, #12423; `ui/settings-languages.md`).
 
 ## What is decided and stays?

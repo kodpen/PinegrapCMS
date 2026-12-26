@@ -6,7 +6,7 @@ module: form_reply, submitted_form_list
 
 ## What was fixed (#18663)?
 - Two colleagues answering one submission both sent, unaware of each other: the second press is held back once (`submitted-form-reply-card.md`).
-- The search box of All Submitted Forms found an enquiry only by its contact's first name, form name or reference code. It now reads every answer (address, surname, phone, message) as one joined text in `pg_submitted_form_list_search()`; `pg_submitted_form_list_kept_source()` raises `group_concat_max_len`, whose default 1024 bytes would hide the end of a long message.
+- The search box of All Submitted Forms found an enquiry only by its contact's first name, form name or reference code. It now reads every answer (address, surname, phone, message) one by one in `pg_submitted_form_list_search()` (`submitted-forms-large-site.md`).
 - The list opens on the last month, so an enquiry of months ago gave only "No records found." When older submissions exist the empty list says so and offers "Show all dates" (`pg_submitted_form_list_older_empty()`); the search text is typed again after it.
 - Edit Submitted Form did not name the contact: the Summary card's "Contact" line opens it for who may (`pg_submitted_form_contact_row()`).
 - A flow's "Read a record" gave only typed answers of a submission: a chosen topic, check boxes and dates were missing in the task and in "Sort incoming forms" (`workspace/workspace-flows-record-get-box.md`).

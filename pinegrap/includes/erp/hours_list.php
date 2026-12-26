@@ -466,28 +466,45 @@ function erp_hours_list_seal($invoice_id)
 }
 
 /**
- * The list that goes out with an issued invoice. One that is there and
- * cannot be read is an error: the invoice does not go without it unseen.
+ * The list that goes with an issued invoice to its customer, by reading
+ * alone. A draft's drawing goes to nobody; one still waiting to be drawn for
+ * good goes when it agrees with the invoice.
  *
  * @param int $invoice_id
- * @return array file (files row plus 'path', null when there is none), error
+ * @return array|null erp_hours_list_kept()
  */
-function erp_hours_list_file($invoice_id)
+function erp_hours_list_goes($invoice_id)
 {
-    if (erp_hours_list_kept($invoice_id) === null) {
-        return array('file' => null, 'error' => '');
-    }
-
-    $error = erp_hours_list_seal($invoice_id);
     $kept = erp_hours_list_kept($invoice_id);
 
-    if ($kept === null) {
-        return array('file' => null, 'error' => '');
+    if (($kept === null) || !$kept['options']['draft']) {
+        return $kept;
     }
 
-    // A draft's drawing goes to nobody.
-    if ($kept['options']['draft'] && ($error === '')) {
-        return array('file' => null, 'error' => '');
+    if (in_array((string) db_value("SELECT status FROM erp_invoices WHERE id = '" . (int) $invoice_id . "' LIMIT 1"), array('', 'draft', 'cancelled'), true)) {
+        return null;
+    }
+
+    return in_array(erp_hours_list_html($invoice_id, $kept['options'])['error'], array('', 'pdf'), true) ? $kept : null;
+}
+
+/**
+ * The file of the list that goes out with an issued invoice. One that is
+ * there and cannot be read is an error: the invoice does not go without it
+ * unseen.
+ *
+ * @param int  $invoice_id
+ * @param bool $rehearse   write nothing: a list still to be drawn for good is
+ *                         answered without its 'path'
+ * @return array file (files row plus 'path', null when there is none), error
+ */
+function erp_hours_list_file($invoice_id, $rehearse = false)
+{
+    $error = $rehearse ? '' : erp_hours_list_seal($invoice_id);
+    $kept = erp_hours_list_goes($invoice_id);
+
+    if (($kept === null) || ($rehearse && $kept['options']['draft'])) {
+        return array('file' => $kept, 'error' => '');
     }
 
     $file = $kept['options']['draft'] ? null : erp_archive_file('hours', $invoice_id);

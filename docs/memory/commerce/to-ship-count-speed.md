@@ -8,7 +8,7 @@ module: order_list
 - The main menu's To ship count read every complete order of the shop, once a minute for each session, and All Orders counts four quick filters over its period. Each filter asked again whether every parcel of every order had gone, and MariaDB turned the `EXISTS` parts into reads of whole tables (#19369, PR #20247).
 
 ## How is it read now?
-- To ship asks a line in this order: quantity above the shipped quantity, whether its parcel has gone, then the refunds, returns and pre-orders (`$unsent` in `pg_order_list_quick_sql()`). The order is held by a `CASE`: joined by `AND`, MySQL asked the refunds of every line first (16 s over a million orders, #21092).
+- To ship asks a line in this order: quantity above the shipped quantity, whether its parcel has gone, of a line sent in part whether the rest is here, then the refunds, returns and pre-orders (`$unsent` in `pg_order_list_quick_sql()`). The order is held by a `CASE`: joined by `AND`, MySQL asked the refunds of every line first (16 s over a million orders, #21092).
 - The menu's count starts at the lines, not at the orders (`to_ship_line`, the same parts, in `pg_order_to_ship_menu_sql()`): only the orders of unsent lines are read. A date limit in its `WHERE` makes MariaDB start at the orders again (7 s), so that query tells the dashboard's older orders apart in a figure, a `COUNT(DISTINCT CASE …)` (`ui/dashboard-older-waiting.md`).
 - Shipped, Delivered and Returned come from one number an order, `pg_order_list_quick_state_sql()`: 1 every parcel has reached that end, 2 all sent, 3 something is not sent. It is a scalar `MAX(CASE …)`, which the server does not turn into a whole-table read.
 - The list's counts come out of its figures query (`orders-over-years-speed.md`); `pg_order_list_quick_counts_sql()` is the tests' measure for them. It works that number out once an order in a derived table and adds up the four counts outside it. Its `GROUP BY orders.id` keeps the server from merging the derived table and asking again for each count. To ship is asked only of the orders with 3.
@@ -26,7 +26,6 @@ module: order_list
 ## What must a change to that SQL keep?
 - The answer is the Shipping and Payment pills' (`order-shipped-from-facts.md`, `units-to-send.md`). A faster form is taken only when a test finds the same order ids by both forms: `tests/order_list_quick_test.php` keeps the former SQL and compares every filter over 600 seeded orders of every kind.
 - A condition added to the To ship filter counts in the menu, the list and the counts at once: all three read `pg_order_list_quick_sql('to_ship')`.
-- No index was added for it: the tables are read by the keys they have.
 - SQLite's parser (the tests) overflows when the counts query nests much deeper.
 
 Related: docs/memory/commerce/orders-list-quick-filters.md, docs/memory/commerce/order-shipped-from-facts.md, docs/memory/commerce/units-to-send.md

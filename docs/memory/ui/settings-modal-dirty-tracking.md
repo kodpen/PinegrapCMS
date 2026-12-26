@@ -1,6 +1,6 @@
 ---
 name: settings-modal-dirty-tracking
-description: How the settings dialog decides "unsaved changes": two-question criterion, snapshot(), baseline in paint(), hand gesture triggering its own review.
+description: How the settings dialog decides "unsaved changes": two-question criterion, snapshot(), baseline in paint(); the question before a link in it leads to another screen
 ---
 
 ## What counts as "unsaved changes" in the settings dialog?
@@ -20,5 +20,14 @@ description: How the settings dialog decides "unsaved changes": two-question cri
 ## How does a code field enable Save?
 - A code field is a CodeMirror editor (`.pg-code-field`, `pg_code_editor_attach()`) over a hidden textarea the guard never holds. A trusted `keydown` or `beforeinput` inside it (`inCodeField()`) sets `touched`; a script that writes the textarea calls `pgSettingsAdopt([textarea])`, which marks any control of the pane's form and reviews.
 - Symptom fixed in #13136: an edit of Additional robots.txt Content, the site-wide JSON-LD or llms.txt alone left Save disabled, and SEO's Block All Search Engines wrote its rule into a pane that could not be saved.
+
+## What happens when a link in the dialog leads to another screen?
+- With unsaved fields the panel's own window asks: "Leave the settings anyway?", "Keep Editing" / "Leave Without Saving" (`askAway()`). The link is pressed again after a yes, so the handlers that wait for its click still run. Before, the browser's own box asked, also for a lead to Connections whose fields are kept.
+- Every link of the dialog counts, the ones under the list (Connections, System tools) too. `drops()` leaves out a settings address (it asks in `choose()`), a fragment of the same page, `mailto:` and the like, and a file; a click that opens another tab is not asked about.
+- A lead to a service's page of Connections asks only when a changed field cannot be kept (`leavesBehind()`: a password, a key, a code field); see `connections-lead-keeps-pane.md`.
+- A click right after typing counts: `look()` compares at once, without the 120 ms wait.
+- Reload, Back and closing the tab still show the browser's own question (`pgSettingsModal.unsaved()`, `form-keeper.md`), silent for 5 s after a yes.
+
+Tests: `tests/settings_lead_kept_test.php`.
 
 Related: docs/memory/ui/settings-modal-autofill-restore.md

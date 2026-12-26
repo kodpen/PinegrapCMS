@@ -11,7 +11,7 @@ module: assistant_panel
 
 ## Where does the mark go?
 - A line sent while it is on carries `think: 1` to `assistant_talk_send` / `_attach`. `ws_talk_think_keep()` (`includes/workspace/assistant_talk_think.php`) writes `think: 1` into the line's queued requests' work file (`data/assistant_talk/request-<id>.json`), beside `screen_view` and `canvas_asked`. No column.
-- Kept only when `ws_talk_think_offered($key)` (`ai` and `claude`, the only talk assistants): a mark sent for another key is dropped.
+- Kept only when `ws_talk_think_offered($key)`: `ai`, `claude`, and a model assistant whose provider's row names a setting; a mark sent for another key is dropped.
 - All the asker's queued requests of that line get it, an app agent's (`agent:<id>`, tagged in the line) too.
 
 ## How does Pinegrap AI get it?
@@ -22,10 +22,12 @@ module: assistant_panel
 - No header to carry it, so their brief says it: `ws_talk_think_told($on)` gives one line, "The person asked for deep thought (…): take the time to think the request through, weigh the ways to do it and check your answer…".
 - Claude: `ws_talk_told_parts()` (`assistant_talk_told.php`) adds it when `$claude`, after the talk-tools line; it reaches Claude through `GET /workspace/claude/requests/{id}/brief`. Pinegrap AI's brief does not get the line: it has the header.
 - An app agent: `ws_agent_brief()` (`agent_queue.php`) adds it after the request block, never for a wake.
-- The toggle is enabled for Claude's talk (`pg_assistant_panel_assistants()` sends `think: true` for both).
+- The toggle is enabled for Claude's talk (`pg_assistant_panel_assistants()` sends `think`, by `ws_talk_think_offered()`).
 
 ## What about model assistants?
-- Model assistants (`model-assistants.md`) are not in a talk, and their call goes to their own API before the header is added; no provider's thinking parameter is named there, so none takes the mark. The disabled toggle's tip "This assistant cannot be asked to think deeply yet." stays for such a key.
+- Their call carries the fields of the mark `think` of their provider's row (`model-provider-marks.md`) and `WS_MODEL_THINK_ROOM` (8000) more `max_tokens`. No model's name is looked at.
+- A provider whose row names none: the toggle is disabled, its tip "This assistant's provider names no setting for deep thought, so it cannot be asked for here."
+- A model that refuses the setting (400) is asked once more without it; that answer loses the mark, so it does not say "Thought deeply" (`ws_talk_think_drop()`).
 
 ## What does the answer show?
 - `ws_talk_view_lines()` calls `ws_talk_think_marks()`: one query by `reply_message_id` for the page's answers, whichever assistant or agent answered; an answer whose request carried the mark gets `thought`, drawn as the foot "Thought deeply" (`.pg-assistant-thought`) under its words.

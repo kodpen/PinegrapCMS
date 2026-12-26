@@ -157,6 +157,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/direct_move.php::ws_direct_move_conversation'  => array('id'),
 		'includes/workspace/digest.php::ws_digest_channels'                => array('kinds'),
 		'includes/workspace/customer.php::ws_customer_channels'            => array('by:the customer a channel is about (contact_id, customer_id), which a room never has'),
+		'includes/workspace/bell_words_ahead.php::ws_bell_words_approvals' => array('id'),
 		'includes/workspace/eras.php::ws_channel_floor'                    => array('id'),
 		'includes/workspace/eras.php::ws_live_messages_join_sql'           => array('id'),
 		'includes/workspace/eras.php::ws_cleared_approvals_close'          => array('id'),
@@ -187,7 +188,6 @@ function workspace_mail_room_hidden_test_readers()
 		// a parent ws_channels_for() lists (ws_notice_thread_rows()).
 		'includes/workspace/notice_places.php::ws_notice_apply'            => array('id'),
 		'includes/workspace/refs.php::ws_ref_search'                       => array('hidden'),
-		'includes/workspace/refs.php::ws_refs_resolve'                     => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_execute'           => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_fill'              => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_lead'              => array('key:contact_id'),

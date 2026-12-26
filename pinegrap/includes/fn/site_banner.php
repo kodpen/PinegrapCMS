@@ -81,6 +81,7 @@ function pg_site_banner_state($user)
     $state = array('ai' => $ai, 'ready' => false, 'reason' => '', 'assistants' => false, 'versions' => false, 'draws' => false);
 
     if ($ai === '') {
+        pg_picture_load();
         $ready = pg_ai_state();
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
@@ -91,7 +92,7 @@ function pg_site_banner_state($user)
             'ready'      => $ready['ready'],
             'reason'     => $ready['reason'],
             'assistants' => function_exists('ws_user_may_use_assistants') && ws_user_may_use_assistants($user),
-            'versions'   => function_exists('pg_file_versions_ready') && pg_file_versions_ready(),
+            'versions'   => pg_file_versions_ready(),
             // The drawing is one SVG layer, which not every server that
             // draws shapes can draw.
             'draws'      => !empty(pg_image_draw_can()['svg']),
@@ -309,6 +310,8 @@ function pg_site_banner_keep($svg, $name, $user)
     if (!$folder['ok']) {
         return array('error' => 'folder');
     }
+
+    pg_picture_load();
 
     $file = pg_image_editor_keep_picture($png, 'png', (int) $folder['folder'], $user, $name);
 

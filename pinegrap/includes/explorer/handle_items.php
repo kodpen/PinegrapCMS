@@ -866,6 +866,8 @@ function pg_explorer_handle_move($type, $request, $user)
     $unread = pg_explorer_bin_unread($items, $user, pg_explorer_folder_map());
     $origins = ($unread['file'] || $unread['folder']) ? pg_explorer_restore_origins($items) : array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_translation.php');
+
     foreach ($items as $item) {
 
         $item_kind = isset($item['kind']) ? $item['kind'] : '';

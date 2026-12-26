@@ -121,6 +121,7 @@ function test_product_builder_field_names_unchanged()
 		'name',
 		'notes',
 		'number_of_payments',
+		'on_behalf',
 		'order_receipt_bcc_email_address',
 		'order_receipt_message',
 		'origin_country',

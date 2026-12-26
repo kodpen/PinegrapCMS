@@ -6,7 +6,7 @@
  * (includes/workspace/assistant_talk_questions.php): nothing goes before the
  * one Send, which only the talk's person makes and only once; one round a
  * job; never outside the own talk; a round stopped, cleared or deleted wakes
- * nobody; and the tool is not offered while no screen draws the questions.
+ * nobody; and the switch, on, still closes the tool when it is off.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -140,18 +140,19 @@ function test_job_questions_leave_nothing_half_done()
 	pg_assert_same(true, $run['later']['ok']);
 }
 
-// The switch is off until a screen draws the questions in a talk.
-function test_job_questions_are_not_offered_yet()
+// Offered where a screen draws the questions, a person's own talk; with the
+// switch off the tool is neither offered nor taken.
+function test_job_questions_are_offered_and_the_switch_still_closes_them()
 {
-	pg_assert_same(false, WS_TALK_QUESTIONS);
-	pg_assert_same(false, ws_talk_questions_on());
+	pg_assert_same(true, WS_TALK_QUESTIONS);
+	pg_assert_same(true, ws_talk_questions_on());
 
 	$run = assistant_job_questions_test_run('where', 'off');
 	pg_assert_same(array(), $run['talk']['offered']);
 	pg_assert_same(0, $run['talk']['polls'], 'a call of it asks nothing');
-	pg_assert_same(false, ws_talk_questions_send(array('id' => 7), array('id' => 1, 'kind' => 'assistant', 'assistant' => 'ai', 'created_by' => 7), 1, array(), true)['ok']);
 
-	pg_assert_same(null, ws_talk_questions_view(array('id' => 7), array('id' => 1)));
+	$run = assistant_job_questions_test_run('not_ready', 'off');
+	pg_assert_same(false, $run['later']['ok'] ?? false, 'nothing is asked and no Send is taken');
 }
 
 function test_job_questions_input()

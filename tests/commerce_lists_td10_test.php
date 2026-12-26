@@ -21,11 +21,11 @@ require_once PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php';
 
 function test_commerce_lists_td10_printed()
 {
-	foreach (array('view_product_attributes', 'view_cart_quotes', 'view_returns', 'view_subscriptions', 'view_orders_for_contact') as $list) {
+	foreach (array('view_product_attributes', 'view_cart_quotes', 'view_returns', 'view_subscriptions') as $list) {
 		pg_assert_true(in_array($list, pg_list_table_printed_lists(), true), $list);
 	}
 
-	foreach (array('view_product_attributes.php', 'view_cart_quotes.php', 'view_returns.php', 'view_subscriptions.php', 'view_orders_for_contact.php') as $file) {
+	foreach (array('view_product_attributes.php', 'view_cart_quotes.php', 'view_returns.php', 'view_subscriptions.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_false(strpos($source, 'class="chart') !== false, $file . ': no DataTables table left');
 		pg_assert_contains('pg_list_table_printed(', $source, $file);

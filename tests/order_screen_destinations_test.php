@@ -60,5 +60,7 @@ function test_orders_for_contact_returns_to_edit_contact()
 	$source = order_screen_destinations_source('view_orders_for_contact.php');
 
 	pg_assert_contains("'cancel'=>array('enable'=>'true','url'=>'edit_contact.php?id=' . (int) \$id)", $source, 'the arrow goes to the opener, Edit Contact');
-	pg_assert_contains("view_order.php?id=' . \$order_id . '&amp;send_to=' . h(urlencode(REQUEST_URL))", $source, 'the row link brings the order back here, escaped');
+	$source = order_screen_destinations_source('includes/fn/contact_order_list.php');
+	pg_assert_contains("view_order.php?id=' . \$order_id . '&amp;send_to=' . h(urlencode(\$back))", $source, 'the row link brings the order back here, escaped');
+	pg_assert_contains("\$back = PATH . SOFTWARE_DIRECTORY . '/view_orders_for_contact.php?id=' . \$contact_id;", $source, 'also from a batch read as the list scrolls');
 }

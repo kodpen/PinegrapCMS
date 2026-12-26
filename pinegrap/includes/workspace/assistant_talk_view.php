@@ -267,7 +267,8 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
         $out = ws_talk_canvas_notes_lines($out, $tags);
     }
 
-    // An answer to a line sent with "Think deeply" says so in its foot
+    // An answer to a line sent with "Think deeply" says so in its foot, and
+    // a model assistant's names its model
     // (assistant_talk_think.php).
     if ($extras && function_exists('ws_talk_think_marks')) {
         $out = ws_talk_think_marks($out);
