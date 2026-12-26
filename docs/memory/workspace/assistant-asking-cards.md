@@ -7,8 +7,8 @@ module: assistant_panel
 ## How is a card built on which an assistant asks for a yes?
 - `window.pgAssistantAsk.card(spec, look)` in `assets/js/pg_assistant_ask.js` draws them all, in one order: icon and title, one sentence on what a yes does (`does`), the facts as rows, the notes, then the buttons: the yes first and filled, the other ways quiet, the no last. `paint()` draws the same node again after a press; `trouble()` is a failure's sentence on it.
 - Why one: each kind laid itself out, so the same yes had another word, place or rank from card to card (#21168).
-- The register is `KINDS`: change, design, setting, flow, task, leave, permission, bulk (the row "Apply all"), feedback (a report to the platform) and fill (values waiting for the open form). The node carries its kind as `data-ask`.
-- The callers keep what a press does: `pg_assistant_cards.js`, `pg_assistant_permission.js`, `pg_assistant_feedback.js`, `pg_assistant_fill.js`. The Studio hands in its own classes as `look` (`placePermissions()` in `designer_ai.js`).
+- The register is `KINDS`: change, design, setting, flow, task, leave, permission, bulk (the row "Apply all"), feedback (a report to the platform), fill (values waiting for the open form) and setup (`assistant-setup-card.md`). The node carries its kind as `data-ask`.
+- The callers keep what a press does: `pg_assistant_cards.js`, `pg_assistant_permission.js`, `pg_assistant_feedback.js`, `pg_assistant_fill.js`, `pg_assistant_setup.js`. The Studio hands in its own classes as `look` (`placePermissions()` in `designer_ai.js`).
 
 ## Which words do the buttons have?
 - Apply, Dismiss, Undo wherever they mean the same; "Open as a flow" and "Open the task" where the yes opens something; "Give the permission"; "For this job", "This time", "No". A page design's "Take back" is "Undo".

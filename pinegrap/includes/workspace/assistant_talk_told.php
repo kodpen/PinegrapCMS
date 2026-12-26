@@ -690,9 +690,9 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
 
     $cards = array();
 
-    foreach ($answers ? (array) db_items("SELECT id, message_id, record_type, action, record_id, fields, status FROM ws_ai_changes
+    foreach ($answers ? (array) db_items("SELECT id, message_id, requested_by, record_type, action, record_id, fields, snapshot, status FROM ws_ai_changes
         WHERE channel_id = '" . (int) $channel['id'] . "' AND message_id IN (" . implode(',', $answers) . ") ORDER BY id") : array() as $change) {
-        $cards[(int) $change['message_id']][] = ws_talk_card($change);
+        $cards[(int) $change['message_id']][] = ws_talk_card(ws_change_values_read($asker, $change) ? $change : array('fields' => '') + $change);
     }
 
     foreach ($answers ? (array) db_items("SELECT * FROM ws_ai_drafts
@@ -708,6 +708,13 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
                 $cards[(int) $request['reply_message_id']][] = $card;
             }
         }
+    }
+
+    // The Studio's proposals under those answers, for who may use it now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_draft_reads.php');
+
+    foreach (ws_ai_draft_reads_proposals_told($asker, $answers, array_filter(array_map('intval', array_column($requests, 'reply_message_id', 'id')))) as $answer => $proposed) {
+        $cards[$answer] = array_merge($cards[$answer] ?? array(), $proposed);
     }
 
     $turns = ws_talk_turns($rows, $person, $requests, $cards);

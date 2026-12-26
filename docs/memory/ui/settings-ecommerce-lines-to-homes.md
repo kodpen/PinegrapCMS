@@ -1,7 +1,7 @@
 ---
 name: settings-ecommerce-lines-to-homes
-description: Site Settings › Ecommerce, the lines that lead to what the shop sets on another screen: Closed periods and Rhythm settings (Customers Report), Delivery problem settings; who sees them, where they land
-module: commerce_settings_fold
+description: Site Settings › Ecommerce, the lines that lead to what the shop sets on another screen (Closed periods, Rhythm and Delivery problem settings) and the barcode label template's drawer
+module: commerce_settings_fold, product_label
 ---
 
 ## Which row leads where?
@@ -17,10 +17,14 @@ module: commerce_settings_fold
 - Pressed while the dialog stands on the very page it leads to, a link would only change the fragment under the dialog. `pg_commerce_settings_reveal_script()` then adds `from=settings` to the address, so the page loads and lands on the card. A reload does not do it: the browser puts the old scroll position back.
 - Fields typed in the pane and not saved are not kept when a link is pressed, as with All Tax Zones and All Shipping Methods.
 
-## Where will the barcode label template stand?
-- Architect (2026-12-26): in Store beside "Default barcode type", as a drawer; the product's "Edit Template" button stays; the same column and save (`save_barcode_template`), no button for who may not save it. Not built yet.
-- What it takes: `editBarcodeTemplate()` (`backend.src.js`) builds its form inside its own dialog, by element ids. The form has to become one function that draws into a given box, as both can be on one page. The editor needs no product (it has sample values), only the JsBarcode file, which the product screen alone loads.
+## Where is the barcode label template?
+- In Store, group Products, "Edit label template" beside "Default barcode type" opens the drawer `pgset-label-template`; the Product screen's "Edit Template" stays and opens its own dialog. One template for the shop: `config.barcode_label_template`, saved by the `save_barcode_template` action. The pane's own Save does not touch it.
+- `pgLabelTemplateForm(root, opts)` (`backend.src.js`) draws the form in both: chips, canvas, Reset to Default, Save Template. It looks inside `root` only (`data-pg-label-form`, `data-pg-label-reset`, `data-pg-label-save`), as the drawer and the dialog can stand on one page.
+- `pg_product_label_template_may_save()` (`includes/fn/product_label.php`) is the one rule, for the button, the drawer and the action; who may not save gets neither button nor drawer.
+- The JsBarcode file is read when the drawer first opens, not with the pane. In the settings the canvas shows sample values, as there is no product.
+- `#settings/commerce/barcode_label_template` opens Store with the drawer open (`land()` in `pgSettingsModal`: an address that names a card's drawer opens it).
+- Architect (2026-12-26): a drawer in Store, never a second dialog, and no copy of the form.
 
-Test: `tests/settings_commerce_leads_test.php`.
+Tests: `tests/settings_commerce_leads_test.php`, `tests/settings_label_template_test.php`.
 
 Related: docs/memory/ui/settings-ecommerce.md, docs/memory/ui/settings-crossings-rule.md

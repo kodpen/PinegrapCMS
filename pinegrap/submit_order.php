@@ -248,7 +248,7 @@ function submit_order($type) {
     // If we could not find a contact, then create one.
     if (!$contact_id) {
         // The contact starts opted out: an answer of the e-mail box is
-        // written below, and only when the buyer lets the contact be updated.
+        // written below.
         $query =
             "INSERT INTO contacts
             SET
@@ -817,7 +817,8 @@ function submit_order($type) {
                 // payment page never brings back, and the contact keeps the
                 // answer then too. A gateway return skips this block.
                 pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, ($opt_in_written['answered'] ? 'true' : ''), $ghost, $opt_in,
-                    pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
+                    pg_checkout_sms_answers($opt_in_written, pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')),
+                        (int) $contact_id, $liveform->get_field_value('billing_email_address'), (int) $user_id));
             } else {
                 if ($liveform->field_in_session('tax_number')) {
                     // The card is not updated from the billing block, but a card with no
@@ -829,6 +830,11 @@ function submit_order($type) {
                 // So does a card without a phone, when the form had no "Update my
                 // contact info" box for the buyer to answer.
                 pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id);
+
+                // The marketing boxes are questions of their own: their answers are
+                // written whether or not the contact takes the billing block.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+                pg_checkout_opt_in_alone($liveform, (int) $contact_id, $contact_made_here, (int) $user_id);
             }
         }
         
@@ -3819,7 +3825,16 @@ function submit_order($type) {
     // pg_order_complete_from_payment() does.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 
+    // On a site that does not say whether an address has an account, a guest's order leaves the
+    // same note and receipt for every address, and signs nobody in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_opening.php');
+
+    $account_one_answer = !USER_LOGGED_IN && !$ghost && empty($return_customer['user_id']) && pg_account_opening_quiet();
+    $account_asked = false;
+
     if (pg_order_access_opens_account($auto_registration, $products) and (!USER_LOGGED_IN or $ghost) and empty($return_customer['user_id'])) {
+
+        $account_asked = true;
 
         // The account with the billing e-mail when its address is proven,
         // or a new one when no account has it (none for a blocked address or
@@ -3829,7 +3844,9 @@ function submit_order($type) {
         $registration = pg_order_auto_register($billing_email_address, $contact_id);
         $user_id = ($registration['user_id'] > 0) ? $registration['user_id'] : '';
 
-        if ($registration['type'] === 'new') {
+        if ($account_one_answer) {
+            $_SESSION['software']['auto_registration'] = pg_account_opening_note();
+        } elseif ($registration['type'] === 'new') {
 
             // Remember the account in the session, so the receipt page can
             // name it and give the customer its set password link. A staff
@@ -3854,6 +3871,10 @@ function submit_order($type) {
                 pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
             }
         }
+    }
+
+    if ($account_one_answer) {
+        $registration['account'] = pg_account_opening_order_entry($registration['account'], $account_asked);
     }
 
     // The affiliate's commission is a value of the order; its rows are
@@ -4036,7 +4057,7 @@ function submit_order($type) {
     );
 
     // An account opened in kiosk mode is handed over by e-mail alone.
-    if (!empty($_SESSION['software']['auto_registration']['kiosk'])) {
+    if (!$account_one_answer && !empty($_SESSION['software']['auto_registration']['kiosk'])) {
         $_SESSION['software']['auto_registration'] = pg_form_account_kiosk_mail($_SESSION['software']['auto_registration']);
     }
 

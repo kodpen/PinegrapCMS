@@ -40,7 +40,13 @@ function pg_credit_points_orders_counted($ids) { return array(); }
 function pg_sms_message_settings() { return array('cod_code' => array('on' => S::$cod)); }
 function pg_log_lang($text) { return vsprintf(preg_replace('/\{var:\d\}/', '%s', $text['string']), $text['vars']); }
 function log_activity($text) {}
-function pg_audit($action, $type, $id, $before, $after, $label) { S::$audit[] = array($before, $after, $label); }
+function pg_audit($action, $type, $id, $before, $after, $label) 
+{
+	S::$audit[] = array($before, $after, $label);
+	S::$pdo->prepare("INSERT INTO audit_log (created_at, entity_type, entity_id, before_json, after_json) VALUES (?, 'order', ?, ?, ?)")
+		->execute(array(time(), $id, json_encode($before), json_encode($after)));
+}
+function pg_audit_ready() { return true; }
 
 function pg_stock_web_sql($table = 'products', $asker = 'visitor') { return $table . '.inventory_quantity'; }
 function e($text) { return $text; }
@@ -61,6 +67,7 @@ function fresh($taken = 36, $order = array())
 		'CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, order_date INT, payment_method TEXT, erp_on_account INT)',
 		'CREATE TABLE ship_tos (id INT, order_id INT)',
 		'CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, quantity INT, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, stock_taken INT, preorder_date TEXT)',
+		'CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, entity_type TEXT, entity_id INT, before_json TEXT, after_json TEXT)',
 		'CREATE TABLE order_item_components (id INT, order_item_id INT, product_id INT, quantity INT, stock_taken INT)',
 		'CREATE TABLE shipping_tracking_numbers (id INT, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, shipped_at INT, delivered_at INT, created_at INT)',
 		'INSERT INTO products (id, inventory) VALUES (4, ' . (int) $order['tracked'] . '), (5, 1), (6, 1), (9, 1)',
@@ -86,12 +93,69 @@ function move() { S::$pdo->exec("UPDATE shipping_tracking_numbers SET status = '
 
 $out = array();
 
+// Two parcels: $second writes the second one, after $taken units are on line 7.
+function second($taken, $second, $typed = false)
+{
+	fresh();
+	S::$pdo->exec("UPDATE shipping_tracking_numbers SET source = 'panel'");
+	pg_units_left_new(1, 2, array(), pg_units_parcels_left(2));
+	S::$pdo->exec('UPDATE audit_log SET created_at = created_at - 100');
+	if ($typed) {
+		S::$pdo->exec('UPDATE order_items SET shipped_quantity = 30 WHERE id = 7');
+		pg_audit('update', 'order', 1, array('shipped_quantity.7 Jar' => '36'), array('shipped_quantity.7 Jar' => '30'), '100');
+	}
+	S::$pdo->exec('UPDATE order_items SET stock_taken = ' . (int) $taken . ' WHERE id = 7');
+	$before = pg_units_parcels_left(2);
+	S::$pdo->exec($second);
+	$added = pg_units_left_new(1, 2, $before, pg_units_parcels_left(2));
+
+	return array($added, lines()[7], pg_units_left_new(1, 2, $before, pg_units_parcels_left(2)), count(S::$audit));
+}
+
+$number = function ($source, $status, $bought) {
+	return "INSERT INTO shipping_tracking_numbers VALUES (2, 1, 2, 'B', '" . $source . "', '" . $status . "', 0, 0, " . $bought . ')';
+};
+$out['second'] = array(
+	'number'         => second(60, $number('panel', 'created', time())),
+	'not in yet'     => second(36, $number('panel', 'created', time())),
+	'a part'         => second(46, $number('panel', 'created', time())),
+	'in its place'   => second(60, "DELETE FROM shipping_tracking_numbers; " . $number('panel', 'created', time())),
+	'typed'          => second(60, $number('panel', 'created', time()), true),
+	'label'          => second(60, $number('carrier', 'in_transit', time())),
+	'label bought before' => second(60, $number('carrier', 'in_transit', time() - 1000)),
+	'label not moved' => second(60, $number('carrier', 'created', time())),
+);
+
+// What the doors that call an order shipped count of the same lines, and what
+// the next of them sends once the rest came in.
+require_once PG_FUNCTIONS_DIR . '/includes/fn/shipping_import.php';
+
+function marked()
+{
+	$items = pg_shipping_mark_lines(S::$pdo->query('SELECT id, quantity, shipped_quantity, show_shipped_quantity FROM order_items ORDER BY id')->fetchAll(PDO::FETCH_ASSOC), 2, null);
+
+	return array(pg_shipping_bulk_mark_left($items), pg_shipping_mark_items($items, null));
+}
+
+fresh();
+$out['doors'] = array(marked());
+$write = function ($sent) { return pg_units_left_write(1, array_column(array_filter($sent[1], function ($line) { return isset($line['waits']); }), 'shipped_quantity', 'id'), true); };
+$out['doors written'] = array($write($out['doors'][0]), $write($out['doors'][0]), count(S::$audit));
+S::$pdo->exec('UPDATE order_items SET shipped_quantity = 3, show_shipped_quantity = 1 WHERE id = 8');
+$out['doors'][] = marked();
+S::$pdo->exec('UPDATE order_items SET stock_taken = 46 WHERE id = 7');
+$out['doors'][] = marked();
+$out['doors raised'] = array($write($out['doors'][2]), S::$audit[1][0]['shipped_quantity.7 Jar'], S::$audit[1][1]['shipped_quantity.7 Jar']);
+S::$pdo->exec('UPDATE order_items SET stock_taken = 60 WHERE id = 7');
+S::$pdo->exec('UPDATE order_item_components SET stock_taken = 10');
+$out['doors'][] = marked();
+
 fresh();
 $out['label'] = pg_units_parcel_short(2);
-$out['not left'] = pg_units_address_left(2);
-$out['arrival of a label'] = pg_units_address_left(2, true);
+$out['not left'] = (bool) pg_units_parcels_left(2);
+$out['arrival of a label'] = (bool) pg_units_parcels_left(2, true);
 move();
-$out['left'] = pg_units_address_left(2);
+$out['left'] = (bool) pg_units_parcels_left(2);
 $out['before the record'] = units();
 $out['written'] = pg_units_left_record(1, 2);
 $out['lines'] = lines();

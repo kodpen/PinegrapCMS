@@ -1506,6 +1506,20 @@ function pg_restore_loaded_version()
 
 
 /**
+ * Whether a backup of this version may hold a question mark where the site
+ * had an emoji: up to 2026.4.10 the dump was written over a three-byte
+ * connection. No database access.
+ *
+ * @param string|null $version the backup's config.version
+ * @return bool
+ */
+function pg_restore_may_lack_emoji($version)
+{
+    return ((string) $version !== '') && version_compare((string) $version, '2026.4.10', '<=');
+}
+
+
+/**
  * A CREATE TABLE without its partitioning, or null when it has none.
  *
  * The visitors table is split into months where the server can partition it

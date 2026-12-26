@@ -229,15 +229,15 @@ function pg_fs_refused_since($contact_id, $group_id, $email, $since)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
-
-    $token = pg_privacy_person_token($email);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $marked = pg_person_marks_sql($email);
     $last = array();
 
     foreach ((array) db_items(
         "SELECT purpose, status, contact_id, user_id, source
         FROM consent_log
         WHERE
-            ((contact_id = '" . (int) $contact_id . "')" . (($token !== '') ? " OR (person_token = '" . e($token) . "')" : '') . ")
+            ((contact_id = '" . (int) $contact_id . "')" . (($marked !== '') ? " OR (" . $marked . ")" : '') . ")
             AND (channel = 'email')
             AND (purpose IN ('marketing', 'group:" . (int) $group_id . "'))
             AND (status IN ('granted', 'refused'))
@@ -628,9 +628,10 @@ function pg_fs_confirm_url($contact_id, $group_id, $email)
  */
 function pg_fs_last_pending($email, $group_id)
 {
-    $token = pg_privacy_person_token($email);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $marked = pg_person_marks_sql($email);
 
-    if (($token === '') || !pg_consent_log_ready()) {
+    if (($marked === '') || !pg_consent_log_ready()) {
         return 0;
     }
 
@@ -638,7 +639,7 @@ function pg_fs_last_pending($email, $group_id)
         "SELECT MAX(created_at)
         FROM consent_log
         WHERE
-            (person_token = '" . e($token) . "')
+            (" . $marked . ")
             AND (channel = 'email')
             AND (purpose = '" . pg_fs_purpose($group_id) . "')
             AND (status = 'pending')

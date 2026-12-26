@@ -52,6 +52,20 @@ function pg_profile_flow_event($action)
 }
 
 /**
+ * The event a head profile becomes: its action's, but the payment for a form
+ * that always takes a fee, where its campaigns start. Pure.
+ *
+ * @param array $profile action; form_fee (pg_form_payment_campaign_start())
+ * @return string
+ */
+function pg_profile_flow_profile_event($profile)
+{
+    $event = pg_profile_flow_event($profile['action'] ?? '');
+
+    return (($event === 'form.submitted') && (($profile['form_fee'] ?? '') === 'always')) ? 'form.paid' : $event;
+}
+
+/**
  * The start box a head profile becomes and, for a calendar event, the
  * Condition that narrows it to that event. Pure.
  *
@@ -61,7 +75,7 @@ function pg_profile_flow_event($action)
  */
 function pg_profile_flow_start($profile)
 {
-    $event = pg_profile_flow_event($profile['action'] ?? '');
+    $event = pg_profile_flow_profile_event($profile);
     $item = (int) ($profile['action_item_id'] ?? 0);
 
     if ($event === '') {
@@ -73,7 +87,7 @@ function pg_profile_flow_start($profile)
     $start = array('event' => $event, 'page_id' => 0, 'status' => '', 'channel_id' => 0, 'tell' => 'failures');
     $condition = null;
 
-    if ($event === 'form.submitted') {
+    if (in_array($event, array('form.submitted', 'form.paid'), true)) {
         $start['page_id'] = $item;
     } elseif ($event === 'contact_group.joined') {
         $start['status'] = (string) $item;
@@ -508,6 +522,8 @@ function pg_profile_flow_convert($profiles, $facts)
         } elseif (!pg_profile_flow_item_fires($profiles[$head]) && !isset($reasons[$head])) {
             // Its start box would hear every order or every form sent.
             $reasons[$head] = array('string' => 'Its action never fires for the item it names, so it sends nothing today.');
+        } elseif ((($profiles[$head]['form_fee'] ?? '') === 'maybe') && !isset($reasons[$head])) {
+            $reasons[$head] = array('string' => 'Its form does not always ask for a fee: the profile starts at the send or at the payment, a flow at one of them only.');
         }
 
         // A follower that is off makes no campaign today, nor do the ones
@@ -815,7 +831,7 @@ function pg_profile_flow_facts($profiles, $now)
                 WHERE c.email_campaign_profile_id = '" . (int) $id . "' AND c.created_timestamp >= '" . $since . "' AND k.id IS NULL"),
         );
 
-        $event = pg_profile_flow_event($profile['action']);
+        $event = pg_profile_flow_profile_event($profile);
 
         if ($event === '') {
             continue;
@@ -863,6 +879,11 @@ function pg_profile_flow_dry_run($now, $switched = array(), $ceiling = 0)
         // says so to the converter.
         if (($row['format'] === 'html') && !db_value("SELECT page_id FROM page WHERE page_id = '" . (int) $row['page_id'] . "'")) {
             $row['page_id'] = 0;
+        }
+
+        // Where the campaigns of a form with a fee start.
+        if ($row['action'] === 'custom_form_submitted') {
+            $row['form_fee'] = pg_form_payment_campaign_start((int) $row['action_item_id']);
         }
 
         $profiles[(int) $row['id']] = $row;

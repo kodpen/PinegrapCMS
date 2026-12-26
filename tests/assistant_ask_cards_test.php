@@ -65,6 +65,8 @@ function assistant_ask_cards_samples()
 		'bulk'       => array('ask' => array('apply' => 2, 'dismiss' => 3), 'done' => null),
 		// Written or dismissed, its card goes away.
 		'fill'       => array('ask' => null, 'done' => null),
+		// Set up, its card goes away.
+		'setup'      => array('ask' => array('label' => 'ChatGPT', 'note' => '', 'item' => array('key' => 'provider-openai', 'icon' => 'bi-stars', 'provider' => 'OpenAI', 'does' => 'With the site\'s key.', 'missing' => 'the key', 'href' => '#x')), 'done' => null),
 	);
 }
 
@@ -94,7 +96,7 @@ function assistant_ask_cards_drawn()
 
 	$scripts = '';
 
-	foreach (array('workspace_dates', 'pg_assistant_ask', 'pg_assistant_feedback', 'pg_assistant_permission', 'pg_assistant_cards') as $name) {
+	foreach (array('workspace_dates', 'pg_assistant_ask', 'pg_assistant_feedback', 'pg_assistant_permission', 'pg_assistant_setup', 'pg_assistant_cards') as $name) {
 		$scripts .= assistant_ask_cards_source('assets/js/' . $name . '.js') . "\n";
 	}
 
@@ -126,7 +128,7 @@ Object.defineProperty(Node.prototype, "textContent", {
 });
 var document = {body: null, activeElement: null, getElementById: function () { return null; }, addEventListener: function () {},
 	createElement: function (tag) { return new Node(tag); }, createDocumentFragment: function () { return new Node(""); }, createTextNode: function (text) { var node = new Node(""); node.text = text; return node; }};
-var window = {location: {pathname: "/pinegrap/index.php"}, setTimeout: setTimeout};
+var window = {location: {pathname: "/pinegrap/index.php"}, setTimeout: setTimeout, addEventListener: function () {}};
 
 JS
 	. $scripts . 'var samples = ' . json_encode(assistant_ask_cards_samples()) . ";\n" . <<<'JS'
@@ -137,6 +139,7 @@ var none = function () { return new Promise(function () {}); };
 var draw = {
 	leave: function (data) { return window.pgAssistantCards.leave(data, words, none); },
 	permission: function (data) { return window.pgAssistantPermission.card(data, none); },
+	setup: function (data) { return window.pgAssistantSetup.card(data, {title: "{name} is not set up", provider: "Provider", missing: "Missing", set_up: "Set it up", close: "Close", admin: "a"}, function () {}); },
 	feedback: function (data) { return window.pgAssistantFeedback.card(data, none); },
 	bulk: function (data) {
 		return window.pgAssistantCards.under({id: 8, cards: [samples.change.ask, samples.setting.ask], bulk: data}, words, none, none).list("pg-assistant-card").filter(function (one) { return one.attrs["data-ask"] === "bulk"; })[0];
@@ -223,6 +226,7 @@ function test_assistant_ask_cards_walk_the_register()
 	pg_assert_same(array('Apply', 'Open in the Studio', 'Dismiss'), $drawn['ask']['design']['words']);
 	pg_assert_same(array('For this job', 'This time', 'No'), $drawn['ask']['leave']['words']);
 	pg_assert_same(array('Give the permission'), $drawn['ask']['permission']['words']);
+	pg_assert_same(array('Set it up', 'Close'), $drawn['ask']['setup']['words']);
 	pg_assert_same(array('Apply all (2)', 'Dismiss all'), $drawn['ask']['bulk']['words']);
 }
 
@@ -235,7 +239,7 @@ function test_assistant_ask_cards_decided_fold()
 		return;
 	}
 
-	foreach (array_diff(assistant_ask_cards_kinds(), array('bulk', 'fill')) as $kind) {
+	foreach (array_diff(assistant_ask_cards_kinds(), array('bulk', 'fill', 'setup')) as $kind) {
 		$card = $drawn['done'][$kind];
 		pg_assert_same($kind, $card['ask']);
 		pg_assert_same(array(), $card['ranks'], $kind . ': no button that decides');

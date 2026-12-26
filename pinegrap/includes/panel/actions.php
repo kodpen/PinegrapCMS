@@ -132,6 +132,8 @@ function pg_panel_actions()
         'assistant_talk_filled' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_filled', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_screen' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_screen', 'exempt' => true, 'token' => true, 'write' => true),
         'assistant_talk_piece' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_talk_piece', 'exempt' => true, 'token' => true, 'write' => true),
+        // The assistants an @ list names that are not set up on the site.
+        'assistant_setup' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_setup', 'exempt' => true, 'token' => true, 'write' => false),
         // An assistant's pieces and "Draw again" in a channel.
         'assistant_channel_sync' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_channel_sync', 'exempt' => true, 'token' => true, 'write' => false),
         'assistant_channel_again' => array('file' => 'assistant.php', 'handler' => 'pg_panel_assistant_channel_again', 'exempt' => true, 'token' => true, 'write' => true),
@@ -218,6 +220,9 @@ function pg_panel_actions()
         'delete_product_barcode' => array('file' => 'commerce.php', 'handler' => 'pg_panel_delete_product_barcode', 'exempt' => true, 'token' => true, 'write' => true),
         'bulk_assign_barcodes' => array('file' => 'commerce.php', 'handler' => 'pg_panel_bulk_assign_barcodes', 'exempt' => true, 'token' => true, 'write' => true),
         'save_barcode_template' => array('file' => 'commerce.php', 'handler' => 'pg_panel_save_barcode_template', 'exempt' => true, 'token' => true, 'write' => true),
+        // The main menu's To ship number, asked for after a page that was
+        // drawn with the last one; the handler checks the shop right.
+        'menu_to_ship_count' => array('file' => 'commerce.php', 'handler' => 'pg_panel_menu_to_ship_count', 'exempt' => false, 'any_role' => true, 'token' => true, 'write' => false),
         'product_name_check' => array('file' => 'commerce.php', 'handler' => 'pg_panel_product_name_check', 'exempt' => true, 'token' => true, 'write' => false),
         // The order screen's Create Label chooser: whoever may open the order
         // screen (roles 0-2, or a basic user with manage_ecommerce); the
@@ -457,6 +462,7 @@ function pg_panel_actions()
         'ws_task_time_start', 'ws_task_time_stop', 'ws_task_time_add',
         'ws_task_time_update', 'ws_task_time_delete', 'ws_task_time_channel',
         'ws_task_time_invoice', 'ws_task_time_unlink', 'ws_task_time_mine',
+        'ws_time_rates', 'ws_time_rates_save',
         'ws_task_link_add', 'ws_task_link_remove', 'ws_task_delegate',
         'ws_task_delegation', 'ws_task_delegation_stop',
         'ws_task_approval_create', 'ws_approval_guest_resend',

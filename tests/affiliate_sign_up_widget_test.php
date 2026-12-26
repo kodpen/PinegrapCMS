@@ -186,9 +186,9 @@ function test_affiliate_sign_up_widget_confirmation_notice()
 // on the designed page; the affiliate widget names itself in its post.
 function test_affiliate_sign_up_widget_confirmation_wiring()
 {
-	foreach (array('registration_entrance.php' => "'registration'", 'affiliate_sign_up_form.php' => "'affiliate_sign_up_form'") as $file => $type) {
+	foreach (array('includes/fn/email_confirmation.php' => "\$widget_id, 'registration'", 'affiliate_sign_up_form.php' => "\$_POST['pg_widget_id'] ?? 0, 'affiliate_sign_up_form'") as $file => $widget) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
-		pg_assert_contains("pg_member_widget_cfg(\$_POST['pg_widget_id'] ?? 0, " . $type . ')', $source, $file);
+		pg_assert_contains('pg_member_widget_cfg(' . $widget . ')', $source, $file);
 		pg_assert_contains('pg_member_confirmation_notice(', $source, $file);
 	}
 	$activation = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');

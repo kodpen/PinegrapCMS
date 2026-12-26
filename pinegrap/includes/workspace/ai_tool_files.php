@@ -17,6 +17,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_answer_shapes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_module_reads.php');

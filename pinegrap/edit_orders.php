@@ -631,7 +631,8 @@ if (!empty($_POST['orders'])) {
 
         // Mark the selected orders shipped without a tracking number: every
         // address gets today's ship date and its lines are shipped in full,
-        // less what a pack closed short left out (pg_shipping_mark_items()),
+        // less what a pack closed short left out and what is not in the shop
+        // yet (pg_shipping_mark_items()),
         // and the customer gets the shipping e-mail, through update_order(),
         // the order screen's own save. No parcel is
         // recorded, so a marked order still counts as unshipped for the
@@ -644,6 +645,7 @@ if (!empty($_POST['orders'])) {
             require_once(PG_FUNCTIONS_DIR . '/update_order.php');
 
             $bulk_marked = 0;
+            $bulk_waiting = 0;
             // The orders left as they are, by reason, each by its number.
             $bulk_left = array('cancelled' => array(), 'incomplete' => array(), 'no_address' => array(), 'shipped' => array(), 'shipped_in_full' => array(), 'proof' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
             $today = date('Y-m-d');
@@ -683,7 +685,7 @@ if (!empty($_POST['orders'])) {
                     $pack = pg_shipping_sent_pack($recipient['id']);
                     $recipients[$index]['pack'] = $pack;
                     $items[$recipient['id']] = pg_shipping_mark_lines((array) db_items(
-                        "SELECT id, quantity, shipped_quantity FROM order_items
+                        "SELECT id, quantity, shipped_quantity, show_shipped_quantity FROM order_items
                         WHERE ship_to_id = '" . (int) $recipient['id'] . "' AND order_id = '" . $order_id . "' ORDER BY id"), $recipient['id'], $pack);
                     $boxes[$recipient['id']] = pg_pack_box_refunded($recipient['id'])['units'];
 
@@ -718,6 +720,10 @@ if (!empty($_POST['orders'])) {
 
                 if (is_array($outcome) && (($outcome['status'] ?? '') === 'success')) {
                     $bulk_marked++;
+
+                    foreach ($request as $marked_address) {
+                        $bulk_waiting += pg_units_waiting($marked_address['items']);
+                    }
                 } else {
                     $bulk_left[(($outcome['code'] ?? '') === 'proof_waits') ? 'proof' : 'failed'][] = pg_order_log_number($bulk_order);
                 }
@@ -739,7 +745,7 @@ if (!empty($_POST['orders'])) {
                     lang(array(
                         'string' => '{var:1} order(s) were marked shipped',
                         'vars'   => array(pg_format_number($bulk_marked, 0)),
-                    ))
+                    )) . (($bulk_waiting > 0) ? '. ' . h(pg_units_waiting_text($bulk_waiting)) : '')
                 );
             }
 

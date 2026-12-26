@@ -1824,13 +1824,19 @@ function pg_order_to_ship_menu_url($oldest, $now)
  * the menu is drawn on every panel page, so one request a minute works it out
  * for the whole site (pg_menu_count_kept()).
  *
- * @return array array('count' => int, 'oldest' => int Unix time or 0, 'older' => int)
+ * No page waits for it: when the minute has run out the page draws the last
+ * number and the browser asks for the new one (includes/fn/menu_to_ship.php).
+ *
+ * @param bool $now whether the count is worked out here when it is due
+ * @return array array('count' => int, 'oldest' => int Unix time or 0,
+ *               'older' => int), and 'late' => true when a newer number is
+ *               to be asked for
  */
-function pg_order_to_ship_menu_count()
+function pg_order_to_ship_menu_count($now = false)
 {
     static $result = null;
 
-    if ($result === null) {
+    if ($now || ($result === null)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_counts.php');
 
         $result = pg_menu_count_kept('to_ship', function () {
@@ -1841,7 +1847,7 @@ function pg_order_to_ship_menu_count()
             $row = pg_menu_count_row(pg_order_to_ship_menu_sql(date('Y-m-d'), pg_schema_has('orders', 'paid_at'), pg_shipment_rows_ready(), null, $since));
 
             return ($row === null) ? null : array('count' => (int) $row['n'], 'oldest' => (int) $row['oldest'], 'older' => (int) $row['older']);
-        });
+        }, null, !$now);
     }
 
     return $result;

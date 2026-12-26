@@ -35,7 +35,7 @@ function upgrade_runner_test_run($body)
 	$script = <<<'PHP'
 define('INSTALL_OR_UPDATE', true);
 
-$GLOBALS['fake'] = array('version' => '9001.1', 'fail' => array(), 'writes' => array(), 'ran' => array());
+$GLOBALS['fake'] = array('version' => '9001.1', 'fail' => array(), 'writes' => array(), 'ran' => array(), 'undone' => '');
 
 function e($value) { return addslashes((string) $value); }
 
@@ -73,6 +73,9 @@ function db($sql)
 	if (preg_match("/^UPDATE config SET version = '([^']+)'$/", $sql, $m)) {
 		$GLOBALS['fake']['version'] = $m[1];
 	}
+	if (preg_match("/^INSERT INTO config_text .*'upgrade_undone', '(.*)'\) ON DUPLICATE/s", $sql, $m)) {
+		$GLOBALS['fake']['undone'] = stripslashes($m[1]);
+	}
 	$GLOBALS['fake']['writes'][] = $sql;
 	return true;
 }
@@ -97,6 +100,12 @@ function db_value($sql)
 	}
 	if (strpos($sql, 'SELECT version FROM config') === 0) {
 		return $GLOBALS['fake']['version'];
+	}
+	if (strpos($sql, "(TABLE_NAME = 'config_text')") !== false) {
+		return '1';
+	}
+	if ($sql === "SELECT value FROM config_text WHERE name = 'upgrade_undone'") {
+		return $GLOBALS['fake']['undone'];
 	}
 	throw new Exception('unexpected db_value: ' . $sql);
 }
@@ -278,4 +287,68 @@ PHP
 	pg_assert_same('9001.4', $result['result']['failed'], 'the step failed');
 	pg_assert_same('failed in includes/fn/core.php', $result['result']['error'], 'the answer names the file inside the software');
 	pg_assert_false(strpos($result['last']['message'], $result['root']) !== false, 'upgrade_last.json holds no server path');
+}
+
+// A step that lacks something says so: its version is written, the result names it, and it
+// is kept for the next run, which runs it again though its version is behind.
+function test_upgrade_runner_keeps_a_step_that_lacked_something()
+{
+	$result = upgrade_runner_test_run(<<<'PHP'
+function upgrade_9001_2_needs()
+{
+	$GLOBALS['fake']['ran'][] = 'needs';
+	if (empty($GLOBALS['fake']['there'])) {
+		install_undone(__FUNCTION__, 'the site\'s key is missing');
+	}
+}
+function upgrade_to_9001_4() { upgrade_9001_2_needs(); }
+$list = array(array('number' => '9001.1'), array('number' => '9001.4'), array('number' => '9001.5'), array('number' => '9001.6'));
+$first = install_run_upgrades($list, 0, array('one' => true));
+$kept = $GLOBALS['fake']['undone'];
+$still = install_run_upgrades($list, 1, array('one' => true));
+$GLOBALS['fake']['there'] = true;
+$last = install_run_upgrades($list, 2);
+return array('first' => $first, 'kept' => json_decode($kept, true), 'still' => $still, 'last' => $last, 'end' => $GLOBALS['fake']['undone'], 'ran' => $GLOBALS['fake']['ran'], 'version' => $GLOBALS['fake']['version']);
+PHP
+	);
+
+	pg_assert_true(isset($result['first']), 'the loop answers: ' . (isset($result['raw']) ? $result['raw'] : ''));
+
+	if (!isset($result['first'])) {
+		return;
+	}
+
+	pg_assert_true($result['first']['ok'], 'the version does not fail');
+	pg_assert_same(array('the site\'s key is missing'), $result['first']['undone'], 'the result says what is missing');
+	pg_assert_same(array('upgrade_9001_2_needs' => array('version' => '9001.4', 'text' => 'the site\'s key is missing')), $result['kept'], 'the step is kept');
+	pg_assert_same(array('the site\'s key is missing'), $result['still']['undone'], 'a later version without a function runs it again and still says it');
+	pg_assert_same(array(), $result['last']['undone'], 'once it is there nothing is left');
+	pg_assert_same('', $result['end'], 'and nothing is kept');
+	pg_assert_same(array('needs', 'needs', 'needs'), $result['ran']);
+	pg_assert_same('9001.6', $result['version']);
+}
+
+// What is kept is called as a function: only the names of steps are taken.
+function test_upgrade_runner_kept_steps_are_steps_only()
+{
+	$result = upgrade_runner_test_run(<<<'PHP'
+$answers = array();
+foreach (array('{"phpinfo":{"version":"9001.1","text":"x"}}', '{"upgrade_9001_1_x":{"version":["a"],"text":"x"}}', '{"upgrade_9001_1_x":"y"}', '"text"', 'broken', '') as $stored) {
+	$GLOBALS['fake']['undone'] = $stored;
+	$answers[] = install_undone_kept();
+}
+$GLOBALS['fake']['undone'] = '{"upgrade_9001_1_gone":{"version":"9001.1","text":"x"}}';
+$run = install_run_upgrades($versions, 0);
+return array('answers' => $answers, 'ok' => $run['ok'], 'undone' => $run['undone'], 'end' => $GLOBALS['fake']['undone']);
+PHP
+	);
+
+	pg_assert_true(isset($result['answers']), 'the loop answers: ' . (isset($result['raw']) ? $result['raw'] : ''));
+
+	if (!isset($result['answers'])) {
+		return;
+	}
+
+	pg_assert_same(array_fill(0, 6, array()), $result['answers']);
+	pg_assert_true($result['ok'] && ($result['undone'] === array()) && ($result['end'] === ''), 'a step the files no longer have is let go');
 }

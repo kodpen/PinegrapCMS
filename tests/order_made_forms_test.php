@@ -219,7 +219,7 @@ function test_order_made_forms_completion_writes_the_line_once_a_record()
 	}
 
 	sort($writers);
-	pg_assert_same(array('order_completion.php', 'order_made_forms.php'), $writers);
+	pg_assert_same(array('order_completion.php', 'order_made_forms.php', 'order_made_state.php'), $writers);
 }
 
 function test_order_made_forms_screens_and_answers_use_it()

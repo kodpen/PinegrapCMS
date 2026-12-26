@@ -40,7 +40,7 @@ function ws_canvas_ai_tool_names()
 
 /**
  * The longest svg layer markup a read gives the model: the tool answer is
- * cut at 12000 characters as a whole.
+ * held to 12,000 characters as a whole (ai_answer_shapes.php).
  *
  * @return int
  */

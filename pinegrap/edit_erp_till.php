@@ -140,8 +140,7 @@ if (!$_POST) {
     }
 
     if (empty($movements)) {
-        $output_movements .= '
-        <tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">' . ($has_movements ? lang('There were no movements in this period.') : lang('There are no movements in this till yet.')) . '</td></tr>';
+        $output_movements .= pg_table_empty_row(5, $has_movements ? lang('There were no movements in this period.') : lang('There are no movements in this till yet.'));
     }
 
     $output_closing = $in_period ? '

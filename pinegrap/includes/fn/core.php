@@ -3424,9 +3424,17 @@ function pg_calendar_days_later($days, $now = null)
  */
 function pg_short_month_names()
 {
+    static $kept = array();
+
+    $language = lang(array('info' => true));
+
+    if (isset($kept[$language])) {
+        return $kept[$language];
+    }
+
     $short_may = lang(array('string' => 'May (short month name)', 'if_known' => true));
 
-    return array(
+    return $kept[$language] = array(
         'Jan' => lang('Jan'),
         'Feb' => lang('Feb'),
         'Mar' => lang('Mar'),
@@ -3753,6 +3761,76 @@ function get_relative_time($properties)
         return '<time datetime="' . $datetime . '" title="' . h($title) . '">' . $relative_time . '</time>';
     }
 }
+// The English month and day names of a date and what the panel's language
+// writes for each, for strtr(). Kept for the request, by language: a list
+// writes the time of every row, and asking for 45 words each time was most of
+// what it took.
+function pg_date_names($long)
+{
+    static $kept = array();
+
+    $key = lang(array('info' => true)) . ($long ? '|long' : '|short');
+
+    if (isset($kept[$key])) {
+        return $kept[$key];
+    }
+
+    $names = array(
+        'January' => lang('January'),
+        'February' => lang('February'),
+        'March' => lang('March'),
+        'April' => lang('April'),
+        'May' => lang('May'),
+        'June' => lang('June'),
+        'July' => lang('July'),
+        'August' => lang('August'),
+        'September' => lang('September'),
+        'October' => lang('October'),
+        'November' => lang('November'),
+        'December' => lang('December'),
+        'Sunday' => lang('Sunday'),
+        'Monday' => lang('Monday'),
+        'Tuesday' => lang('Tuesday'),
+        'Wednesday' => lang('Wednesday'),
+        'Thursday' => lang('Thursday'),
+        'Friday' => lang('Friday'),
+        'Saturday' => lang('Saturday'),
+        'Jan' => lang('Jan'),
+        'Feb' => lang('Feb'),
+        'Mar' => lang('Mar'),
+        'Apr' => lang('Apr'),
+        'Jun' => lang('Jun'),
+        'Jul' => lang('Jul'),
+        'Aug' => lang('Aug'),
+        'Sep' => lang('Sep'),
+        'Oct' => lang('Oct'),
+        'Nov' => lang('Nov'),
+        'Dec' => lang('Dec'),
+        'Sat' => lang('Sat'),
+        'Su' => lang('Su'),
+        'Mo' => lang('Mo'),
+        'Tu' => lang('Tu'),
+        'We' => lang('We'),
+        'Th' => lang('Th'),
+        'Fr' => lang('Fr'),
+        'Sa' => lang('Sa'),
+        'Sun' => lang('Sun'),
+        'Mon' => lang('Mon'),
+        'Tue' => lang('Tue'),
+        'Wed' => lang('Wed'),
+        'Thu' => lang('Thu'),
+        'Fri' => lang('Fri'),
+    );
+
+    // 'May' is in both halves of the table; a short date ('M') takes the
+    // short name, a long one ('F') the long name.
+    if (!$long) {
+        $names = array_merge($names, pg_short_month_names());
+    }
+
+    return $kept[$key] = $names;
+}
+
 // Create function that will allow us to get an absolute time (e.g. Mon Feb 3 2020 12:00 PM CST).
 // Properties:
 // timestamp: The Unix timestamp for the absolute time.
@@ -3875,101 +3953,6 @@ function get_absolute_time($properties)
         }
     }
 
-    $search = array(
-        'January',
-        'February',
-        'March',
-        'April',
-        'May',
-        'June',
-        'July',
-        'August',
-        'September',
-        'October',
-        'November',
-        'December',
-        'Sunday',
-        'Monday',
-        'Tuesday',
-        'Wednesday',
-        'Thursday',
-        'Friday',
-        'Saturday',
-        'Jan',
-        'Feb',
-        'Mar',
-        'Apr',
-        'May',
-        'Jun',
-        'Jul',
-        'Aug',
-        'Sep',
-        'Oct',
-        'Nov',
-        'Dec',
-        'Sat',
-        'Su',
-        'Mo',
-        'Tu',
-        'We',
-        'Th',
-        'Fr',
-        'Sa',
-        'Sun',
-        'Mon',
-        'Tue',
-        'Wed',
-        'Thu',
-        'Fri',
-    );
-    $replace = array(
-        lang('January'),
-        lang('February'),
-        lang('March'),
-        lang('April'),
-        lang('May'),
-        lang('June'),
-        lang('July'),
-        lang('August'),
-        lang('September'),
-        lang('October'),
-        lang('November'),
-        lang('December'),
-        lang('Sunday'),
-        lang('Monday'),
-        lang('Tuesday'),
-        lang('Wednesday'),
-        lang('Thursday'),
-        lang('Friday'),
-        lang('Saturday'),
-        lang('Jan'),
-        lang('Feb'),
-        lang('Mar'),
-        lang('Apr'),
-        lang('May'),
-        lang('Jun'),
-        lang('Jul'),
-        lang('Aug'),
-        lang('Sep'),
-        lang('Oct'),
-        lang('Nov'),
-        lang('Dec'),
-        lang('Sat'),
-        lang('Su'),
-        lang('Mo'),
-        lang('Tu'),
-        lang('We'),
-        lang('Th'),
-        lang('Fr'),
-        lang('Sa'),
-        lang('Sun'),
-        lang('Mon'),
-        lang('Tue'),
-        lang('Wed'),
-        lang('Thu'),
-        lang('Fri'),
-
-    );
     // strtr(), not str_replace().
     //
     // str_replace() with two arrays walks the pairs one after another over the
@@ -3982,12 +3965,7 @@ function get_absolute_time($properties)
     // strtr() with one map takes the longest key that fits at each position and
     // never looks at what it has written, which is exactly the rule a name
     // table needs.
-    $names = array_combine($search, $replace);
-    // 'May' is in both halves of the table; a short date ('M') takes the
-    // short name, a long one ('F') the long name.
-    if ($size != 'long') {
-        $names = array_merge($names, pg_short_month_names());
-    }
+    $names = pg_date_names($size == 'long');
     $absolute_time = strtr($absolute_time, $names);
 
     // The long date and time: the translated date, then the time, joined in

@@ -15,7 +15,7 @@ module: email_preference_lists
 - A place where the site makes a contact for a signed-in member writes that line (`pg_audit_site_record('create', …)`), or the member's own contact counts as somebody else's. The name form of the address book was missing it.
 
 ## What do a registration and a membership write?
-- `pg_member_register()`: the new contact only. `pg_member_activate_write()`: the member's contact, and the others of the address only when the link mailed to it or the provider confirmed it. A yes for an address that refused waits: [[email-answers-unproven]].
+- `pg_member_register()`: the new contact only; from the page behind a sign-up's link, every contact of the address ([[sign-up-link-page]]). `pg_member_activate_write()`: the member's contact, and the others of the address only when the link mailed to it or the provider confirmed it. A yes for an address that refused waits: [[email-answers-unproven]].
 
 ## What about answers written before?
 They cannot be told apart from honest ones: nothing is mended backwards.
