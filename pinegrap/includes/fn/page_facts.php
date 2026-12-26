@@ -401,5 +401,12 @@ function pg_page_facts_apply($html, $email = false)
     if (strpos($html, '<!--pg-pf:') !== false) {
         $html = pg_page_facts_resolve($html, pg_page_fact_values($email) + pg_audience_values_for($html, $background));
     }
-    return pg_page_record_fill($html, pg_page_record_values(), pg_page_record_pass_open() ? pg_page_record_nonce() : null);
+    $nonce = pg_page_record_pass_open() ? pg_page_record_nonce() : null;
+    // An e-mail prints a chosen option's text where a reader reads it.
+    if ($email && strpos($html, '{pg-rv') !== false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_mail_options.php');
+        $slot = _pg_page_record_slot();
+        $html = pg_form_mail_option_record($html, is_array($slot) ? $slot['values'] : array(), $nonce);
+    }
+    return pg_page_record_fill($html, pg_page_record_values(), $nonce);
 }
