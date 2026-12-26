@@ -619,8 +619,10 @@ function ws_ai_new_line($said, $settled, $refused, $over)
 
     if (($cards === 0) && ($lines || (($said !== null) ? ((int) $said > 0) : $refused))) {
         array_unshift($lines, lang('No proposal stands under this answer.'));
-    } elseif (($cards > 0) && ($said !== null) && ((int) $said > $cards)) {
-        array_unshift($lines, lang(array('string' => 'Proposals under this answer: {var:1}', 'vars' => $cards)));
+    } elseif (($cards > 0) && ($said !== null) && !$lines && ((int) $said > $cards + (int) ($settled['twins'] ?? 0))) {
+        // What is not kept has no name here: the words are not to be taken
+        // for the cards, and the cards are counted by whoever sees them.
+        $lines[] = lang('Not everything this answer names stands under it.');
     }
 
     if ((int) $over > 0) {
