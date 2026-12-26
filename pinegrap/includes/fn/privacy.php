@@ -3202,6 +3202,9 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  */
 function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0, $held = null)
 {
+    // Asked before the first reading: an import may end while it is done.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_waiting_imports.php');
+    $waits = $apply && ($held === null) && pg_privacy_imports_wait();
     $found = pg_privacy_export_find($input);
     $result = array('status' => 'ok', 'found' => $found, 'tables' => array(), 'wtables' => array(), 'threads' => array(), 'bookings' => array(), 'coming' => array(), 'unsure_forms' => array());
 
@@ -3306,15 +3309,16 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         $marks = array_merge($marks, array_values(array_filter(array_map('pg_privacy_number_token', $found['number']['only']), 'strlen')));
     }
 
-    if (!$result['tables']) {
-        $result['status'] = 'not_found';
-    } elseif ($apply && ($held === null) && (($held = pg_privacy_imports_hold($scope)) !== null)) {
+    if ($apply && $waits) {
         // Everything is read once more: a running import wrote until now.
+        $held = pg_privacy_imports_hold($scope);
         $result = pg_privacy_erase($input, $operator, true, $let_through, $held);
 
         if (empty($result['ran'])) {
             pg_privacy_imports_let_go($held);
         }
+    } elseif (!$result['tables']) {
+        $result['status'] = 'not_found';
     } elseif ($apply) {
         $result['ran'] = true;
         pg_privacy_gift_write($result['gifts']['chosen'], true, lang('Deleted customer'));

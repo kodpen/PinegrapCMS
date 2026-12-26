@@ -45,8 +45,7 @@ function pg_privacy_open_imports()
  * another way. One that cannot be marked ends and its file goes.
  *
  * @param string[] $emails
- * @return array|null null when no import waits or runs; else mark => the
- *                    digests that are new in it
+ * @return array mark => the digests that are new in it
  */
 function pg_privacy_imports_mark(array $emails)
 {
@@ -54,12 +53,10 @@ function pg_privacy_imports_mark(array $emails)
 
     $digests = array_values(array_unique(array_map('pg_import_mark_digest', $emails)));
     $cannot = in_array('', $digests, true);
-    $imports = pg_privacy_open_imports();
-    $files = pg_import_waiting_files();
     $added = array();
 
     // Only addresses of other people too: nothing in a row tells whose it is.
-    foreach ($emails ? $imports : array() as $import) {
+    foreach ($emails ? pg_privacy_open_imports() : array() as $import) {
         $path = pg_import_mark_path($import['id']);
         $new = $cannot ? null : pg_import_marks_add($path, $digests);
 
@@ -71,7 +68,7 @@ function pg_privacy_imports_mark(array $emails)
         }
     }
 
-    foreach ($emails ? $files : array() as $file) {
+    foreach ($emails ? pg_import_waiting_files() : array() as $file) {
         $new = $cannot ? null : pg_import_marks_add($file . PG_IMPORT_MARK_ENDING, $digests);
 
         if ($new !== null) {
@@ -81,7 +78,7 @@ function pg_privacy_imports_mark(array $emails)
         }
     }
 
-    return ($imports || $files) ? $added : null;
+    return $added;
 }
 
 /**
@@ -115,13 +112,26 @@ function pg_privacy_waiting_imports(array $emails, $apply)
 }
 
 /**
+ * Whether an import waits or runs now, so that an erasure holds it back and
+ * reads the person once more.
+ *
+ * @return bool
+ */
+function pg_privacy_imports_wait()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
+
+    return pg_privacy_open_imports() || pg_import_waiting_files() || pg_list_run_tokens() || pg_record_import_tokens();
+}
+
+/**
  * Before an erasure writes anything: no import that waits or runs brings the
  * person in any more.
  *
  * @param array $scope pg_privacy_erase_scope(): emails, plain_emails
- * @return array|null null when there is none; else marks, for
- *                    pg_privacy_imports_let_go(), and tables, what is done
- *                    already of the erasure's result
+ * @return array marks, for pg_privacy_imports_let_go(), and tables, what is
+ *               done already of the erasure's result
  */
 function pg_privacy_imports_hold(array $scope)
 {
@@ -129,18 +139,16 @@ function pg_privacy_imports_hold(array $scope)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
 
     $marks = pg_privacy_imports_mark($scope['plain_emails']);
-    $lists = (bool) pg_list_run_tokens();
-    $records = (bool) pg_record_import_tokens();
     $rows = pg_list_run_erase($scope['emails'], true);
 
     // The lines still to come leave every plan; the records themselves are
     // taken out by the entry record_imports.
-    if ($records) {
+    if (pg_record_import_tokens()) {
         pg_record_import_erase(array(), true);
     }
 
-    return (($marks === null) && !$lists && !$records) ? null : array(
-        'marks'  => (array) $marks,
+    return array(
+        'marks'  => $marks,
         'tables' => ($rows > 0) ? array('list_imports' => array('action' => 'delete', 'rows' => $rows)) : array(),
     );
 }
