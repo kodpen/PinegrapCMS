@@ -42,6 +42,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_language.php');
 
 // ─── Disabled functions ──────────────────────────────────────────────────────
 //
@@ -1116,7 +1117,7 @@ function install_lock_message() {
 
 	if (is_array($marker) && !empty($marker['started'])) {
 
-		$since = date('H:i:s', (int) $marker['started']);
+		$since = pg_install_short_time_text((int) $marker['started']);
 
 	}
 
@@ -1735,17 +1736,7 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 			if ($has_function) {
 
-				if (function_exists('get_install_schema_note')) {
-
-					$detail = get_install_schema_note($number);
-
-				}
-
-				if ($detail == '') {
-
-					$detail = lang('the database is updated');
-
-				}
+				$detail = pg_install_schema_note($number);
 
 				$counts = $install_runner['executed'] + $install_runner['skipped'];
 
@@ -1963,7 +1954,14 @@ function install_heavy_tables() {
 		// copied once (11.0.392); those that grow with visits, searches,
 		// orders and messages are listed. iyzipay_3ds_state, a row per
 		// payment, is copied where its created_at takes NULL.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state'),
+		// erp_invoice_items.unit_price_fine and on_behalf (11.0.397, 11.0.399)
+		// and erp_expenses.on_behalf copy their tables there too, and so does
+		// the new unique key of erp_settlements (11.0.395) and
+		// order_item_components.unit_price (11.0.413), one row a part of a set.
+		// The indexes of 11.0.416 are built over the page views per hour, the
+		// campaign recipients and the Workspace messages; writes go on where
+		// the server builds an index in place, else the table is copied.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves', 'seo_search_daily', 'page_click_daily', 'lead_browsers', 'erp_order_profit', 'ws_reactions', 'iyzipay_3ds_state', 'visitor_content_hourly', 'email_recipients', 'ws_messages', 'erp_invoice_items', 'erp_expenses', 'erp_settlements', 'order_item_components'),
 	);
 
 }

@@ -68,6 +68,8 @@ function ws_ai_page_place_refusal($row, $asker)
  */
 function ws_ai_page_propose_refusal($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     if (((int) ($row['note_id'] ?? 0) <= 0) && ((int) ($row['task_id'] ?? 0) <= 0)) {
         return '';
     }
@@ -151,6 +153,8 @@ function ws_ai_pages_place($row, $text, $pages, $line_id, $app_id)
  */
 function ws_ai_pages_drop($request_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     db("UPDATE design_proposals SET status = 'dismissed', decided_at = '" . time() . "'
         WHERE request_id = '" . (int) $request_id . "' AND message_id = 0 AND status = 'pending' AND " . PG_DESIGN_AI_ROWS);
 }

@@ -20,6 +20,9 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/files.php');
+require_once(dirname(__FILE__) . '/file_drawings_3d.php');
+
 // What the drawing is built from, loaded only by a call that draws.
 function api_file_drawings_load() {
 
@@ -82,6 +85,8 @@ function api_file_drawing_unknown_field($layers, $fields) {
 //
 // $own is the file's (width, height), or null without one.
 function api_file_drawing_board($width, $height, $own) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
 
 	$min = PG_DESIGN_AI_PICTURE_SIDE_MIN;
 
@@ -180,6 +185,8 @@ function api_file_drawing_base($value) {
 // board. Pure.
 function api_file_drawing_with_base($doc, $base) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
+
 	$doc = json_decode(json_encode($doc));
 
 	$cover = pg_design_ai_picture_cover($base, $doc->artboard->width, $doc->artboard->height);
@@ -193,6 +200,8 @@ function api_file_drawing_with_base($doc, $base) {
 // The words of a refusal of pg_design_ai_picture_doc(), with the layer it
 // is about.
 function api_file_drawing_refusal($made) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_picture.php');
 
 	switch ($made['code']) {
 
@@ -229,8 +238,9 @@ function api_file_drawing_refusal($made) {
 // Reads the call into a canvas document. Every refusal of the drawing ends
 // the request here.
 //
-// Answers doc, words (texts, texts_left, pictures_left) and photo (the
-// photo whose format is kept, or null).
+// Answers doc, words (texts, texts_left, pictures_left), photo (the photo
+// whose format is kept, or null) and ground (the 3D draft that goes under
+// everything, or null).
 function api_file_drawing_read($params) {
 
 	$svg = isset($params['svg']) ? (string)$params['svg'] : '';
@@ -266,6 +276,28 @@ function api_file_drawing_read($params) {
 
 	}
 
+	$ground = null;
+
+	if (isset($params['drawing']) && ($params['drawing'] !== '')) {
+
+		if ($base) {
+
+			api_fail_validation(lang('Send either file or drawing, not both.'), 'drawing');
+
+		}
+
+		api_file_drawing_3d_open();
+
+		$ground = api_file_drawing_3d_ground($params['drawing'], api_current_app());
+
+		if (is_string($ground)) {
+
+			api_fail_validation($ground, 'drawing');
+
+		}
+
+	}
+
 	$width = isset($params['width']) ? (int)$params['width'] : null;
 
 	$height = isset($params['height']) ? (int)$params['height'] : null;
@@ -290,6 +322,12 @@ function api_file_drawing_read($params) {
 
 		$words = $made['words'];
 
+		if ($ground && ws_canvas_design3d_hidden($svg, $doc->artboard)) {
+
+			api_fail_validation(ws_canvas_design3d_hidden_text(), 'svg');
+
+		}
+
 		// The writer says itself whether the picture waits.
 		unset($doc->picture);
 
@@ -306,7 +344,7 @@ function api_file_drawing_read($params) {
 
 		}
 
-		$board = api_file_drawing_board($width, $height, $base ? array($base['width'], $base['height']) : null);
+		$board = api_file_drawing_board($width, $height, $base ? array($base['width'], $base['height']) : ($ground ? $ground['board'] : null));
 
 		if ($board === null) {
 
@@ -352,7 +390,7 @@ function api_file_drawing_read($params) {
 
 	}
 
-	return array('doc' => $doc, 'words' => $words, 'photo' => $photo);
+	return array('doc' => $doc, 'words' => $words, 'photo' => $photo, 'ground' => $ground);
 
 }
 
@@ -399,11 +437,28 @@ function api_file_drawings_create($params) {
 		'height' => (int)$doc->artboard->height
 	) + $read['words']);
 
+	$laid = null;
+
+	if ($read['ground']) {
+
+		$laid = pg_picture_drawing_3d_ground($doc, $read['ground'], $folder, (int)$app['owner']['id']);
+
+		if (!$laid) {
+
+			api_fail(503, 'service_unavailable', lang('This 3D draft\'s picture could not be fetched. Nothing was made. Try again later.'));
+
+		}
+
+		$doc = $laid['doc'];
+
+	}
+
 	$written = pg_picture_drawing_write((int)$app['owner']['id'], $doc, array(
 		'folder'      => $folder,
 		'name'        => $name,
 		'description' => isset($params['description']) ? (string)$params['description'] : '',
 		'photo'       => $read['photo'],
+		'own'         => $laid ? pg_picture_drawing_3d_paths($laid) : array(),
 		'panel'       => true,
 		// Only a file any visitor may fetch is drawn into the picture.
 		'paths'       => function($src) {
@@ -416,6 +471,12 @@ function api_file_drawings_create($params) {
 	));
 
 	if ($written['error'] !== '') {
+
+		if ($laid) {
+
+			pg_picture_drawing_3d_forget($laid);
+
+		}
 
 		api_fail_server($written['error']);
 
@@ -431,6 +492,7 @@ function api_file_drawings_create($params) {
 	pg_announce('file.created', array('id' => $id, 'name' => $written['name']), array('listeners' => false));
 
 	api_ok(array('file' => api_file_present(api_row(api_file_select() . " WHERE files.id = '" . $id . "' LIMIT 1"))) + $read['words'] + array(
+		'drawing'     => $laid ? ($laid['full'] ? 'full' : 'draft') : '',
 		'pending'     => $written['pending'],
 		'layers_kept' => $written['kept'],
 		'layers_why'  => pg_image_editor_canvas_why_text($written['why'])

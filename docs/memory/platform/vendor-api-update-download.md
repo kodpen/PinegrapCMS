@@ -20,7 +20,7 @@ description: Download, backup and replace of a signed update (PR #3632): pg_vend
 - `pg_vendor_update_forget()` deletes the run's own package and clears the pin after replace and after any refusal or failure; the screen's retry starts at the check, which names a new file.
 
 ## Which failures are logged how?
-- Download failure (cURL error, short body, a failed write): today's texts ("Error while get files…" with `pg_curl_tls_hint()`, "cut short", "disk may be full"), no security line.
+- Download failure (cURL error, short body, a failed write): "Error while get files…", "cut short" or "disk may be full", no security line (`update-download-slow-line.md`).
 - Refusal: `pg_vendor_update_refusal_message($reason, $http_status)`, one text per reason. `pg_vendor_update_security_event()` marks the log line "refused as a security event" for a complete answer that is not the pinned release (bad signature, unknown key, manifest, foreign host or status, package, not a zip, in-ZIP version); not for `signature_unverifiable`, `*_unavailable` or `not_newer`. A body past the cap counts as another size.
 
 ## Which keys?

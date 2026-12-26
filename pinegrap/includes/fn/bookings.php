@@ -444,6 +444,71 @@ function pg_booking_end_at($start, $length_minutes, $zone = null)
 }
 
 /**
+ * The zone's name for a moment whose clock time comes twice: on the night the
+ * clocks go back, 2:00 AM is there in summer time and once more in winter
+ * time, and the time alone does not say which. The short name (CEST, EST), or
+ * the offset where the zone has none (+11). Pure.
+ *
+ * @param int    $moment unix
+ * @param string $zone   a time zone name; the PHP zone when not valid
+ * @return string '' for a moment whose clock time comes once
+ */
+function pg_booking_repeated_zone($moment, $zone)
+{
+    try {
+        $tz = new DateTimeZone((string) $zone);
+    } catch (\Exception $exception) {
+        $tz = new DateTimeZone(date_default_timezone_get());
+    }
+
+    $moment = (int) $moment;
+    $here = (new DateTime('@' . $moment))->setTimezone($tz);
+    $offset = $here->getOffset();
+
+    // The same clock time under the offset of the day before or after is
+    // another moment only when that offset really holds there.
+    foreach (array($moment - 86400, $moment + 86400) as $near) {
+        $other = (new DateTime('@' . $near))->setTimezone($tz)->getOffset();
+
+        if (($other !== $offset)
+            && ((new DateTime('@' . ($moment + $offset - $other)))->setTimezone($tz)->getOffset() === $other)) {
+            return $here->format('T');
+        }
+    }
+
+    return '';
+}
+
+/**
+ * What a range's two times name of their zone, each with its leading space:
+ * nothing when neither lies in a repeated hour (pg_booking_repeated_zone()),
+ * one name at the end when both ends have the same, else a name on each
+ * (2:00 AM CEST – 2:00 AM CET). Pure.
+ *
+ * @param int    $start unix
+ * @param int    $end   unix
+ * @param string $zone  a time zone name; the PHP zone when not valid
+ * @return string[] after the start, after the end
+ */
+function pg_booking_range_zones($start, $end, $zone)
+{
+    if ((pg_booking_repeated_zone($start, $zone) === '') && (pg_booking_repeated_zone($end, $zone) === '')) {
+        return array('', '');
+    }
+
+    try {
+        $tz = new DateTimeZone((string) $zone);
+    } catch (\Exception $exception) {
+        $tz = new DateTimeZone(date_default_timezone_get());
+    }
+
+    $from = (new DateTime('@' . (int) $start))->setTimezone($tz)->format('T');
+    $to = (new DateTime('@' . (int) $end))->setTimezone($tz)->format('T');
+
+    return array(($from === $to) ? '' : ' ' . $from, ' ' . $to);
+}
+
+/**
  * Whether a slot, widened by the buffers, meets a busy range. Ranges are
  * half-open: one that ends where the buffer starts is free.
  *

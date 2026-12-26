@@ -300,6 +300,7 @@ function pg_designer_screen_render($ctx)
     $sd_proto_visitors = pg_proto_visitors_config($user, pg_visitor_rollup_ready(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_choice.php');
     $sd_proto_share = pg_page_draft_ready() && pg_proto_links_ready();
     // "Preview on a phone" (the part 'phone') goes to those who make share
     // links: administrators and designers.
@@ -486,6 +487,9 @@ function pg_designer_screen_render($ctx)
             // (_pg_civ_fill_payment_methods()).
             'payment_method_rows' => function_exists('pg_civ_payment_method_rows')
                 ? pg_civ_payment_method_rows(_pg_civ_payment_settings(false)) : array(),
+            // The kinds of the shop's choices and the styles of their
+            // options (pg_product_attribute_canvas_sample()).
+            'attribute_choice' => (object)pg_product_attribute_canvas_sample(),
             // The booking widget's words, closing words and sample times,
             // drawn on the canvas in the parts its script fills
             // (pg_booking_canvas_sample()).
@@ -1063,6 +1067,8 @@ function pg_designer_list_designs()
  */
 function pg_designer_list_pages($style_ids, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $ids = array_values(array_unique(array_filter(array_map('intval', (array)$style_ids))));
     $out = array();
     foreach ($ids as $id) $out[$id] = array();
@@ -3030,6 +3036,8 @@ function pg_designer_template_theme_dots($catalog)
  */
 function pg_designer_settings_modal($ctx)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $liveform = $ctx['liveform'];
     $user     = $ctx['user'];
     $full     = pg_designer_is_full($user);

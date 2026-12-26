@@ -49,6 +49,9 @@ function test_migration_heavy_tables_2026_11_0_lists_the_rebuilt_growing_tables(
 		'user'                      => "install_add_column('user', 'user_disabled_at'",
 		'files'                     => "'storage_key' =>",
 		'address_book'              => "'address_book' => array('address_1', 'address_2')",
+		'visitor_content_hourly'    => "'visitor_content_hourly', 'idx_item_date_views'",
+		'email_recipients'          => "'email_recipients', 'idx_campaign_complete'",
+		'ws_messages'               => "'ws_messages', 'idx_created'",
 	);
 
 	foreach ($rebuilt as $table => $call) {

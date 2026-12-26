@@ -980,11 +980,12 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
     $away_spans = array();
 
     // A saved tree still binding a token a default part now draws gets the
-    // part here, the one door every render passes (widgets_parts.php).
+    // part here, the one door every render passes (widgets_parts.php). The
+    // label of a catalog path is then said in the page's language.
     foreach ($configs as $c_sid => $c_cfg) {
-        $configs[$c_sid]['_tree_json'] = pg_sw_default_parts_apply(
+        $configs[$c_sid]['_tree_json'] = pg_sw_say_labels(pg_sw_default_parts_apply(
             $c_cfg['_tree_json'], isset($c_cfg['regionType']) ? (string)$c_cfg['regionType'] : '', $c_cfg, $email
-        );
+        ));
     }
 
     // A widget's records show their pictures through bound ^^tokens^^, so

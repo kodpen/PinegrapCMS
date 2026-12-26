@@ -3033,6 +3033,106 @@ function waf_form_is_signed($script)
 }
 
 /**
+ * The save of one common region or one ad, when that is what this request is,
+ * with the fields that hold its markup.
+ *
+ * Pure: the script and the form come from the caller.
+ *
+ * @param string $script waf_script_name()
+ * @param array  $post   the posted form
+ * @return array|null array(kind: 'common_region' or 'ad', id of the region or
+ *                    the ad, field names), null for any other request
+ */
+function waf_region_save($script, $post)
+{
+    if (!is_array($post)) {
+        return null;
+    }
+
+    if ($script === 'save_region_content.php') {
+        $kind = (isset($post['region_type']) && ($post['region_type'] === 'cregion')) ? 'common_region' : '';
+        $id = isset($post['region_id']) ? $post['region_id'] : null;
+        $fields = array('region_content');
+    } elseif ($script === 'edit_ad.php') {
+        $kind = 'ad';
+        $id = isset($post['id']) ? $post['id'] : null;
+        $fields = array('content', 'caption');
+    } else {
+        return null;
+    }
+
+    if (($kind === '') || !is_string($id) || !preg_match('/^[1-9]\d{0,9}$/D', $id)) {
+        return null;
+    }
+
+    return array($kind, (int) $id, $fields);
+}
+
+/**
+ * Whether the signed-in account holds the grant for the region a save is
+ * about: the common region itself, or the ad region the ad is in now. The
+ * same rows the two scripts check (get_items_user_can_edit()).
+ *
+ * Fails closed: no session, no connection or a failed query is no grant.
+ *
+ * @param string $kind 'common_region' or 'ad'
+ * @param int    $id
+ * @return bool
+ */
+function waf_region_save_granted($kind, $id)
+{
+    $user_id = isset($_SESSION['sessionuserid']) ? (int) $_SESSION['sessionuserid'] : 0;
+
+    if (($user_id <= 0) || !isset(db::$con) || !db::$con) {
+        return false;
+    }
+
+    if ($kind === 'common_region') {
+        $query = "SELECT user_id FROM users_common_regions_xref WHERE user_id = '" . $user_id . "' AND common_region_id = '" . (int) $id . "' LIMIT 1";
+    } elseif ($kind === 'ad') {
+        $query = "SELECT users_ad_regions_xref.user_id FROM users_ad_regions_xref INNER JOIN ads ON ads.ad_region_id = users_ad_regions_xref.ad_region_id WHERE users_ad_regions_xref.user_id = '" . $user_id . "' AND ads.id = '" . (int) $id . "' LIMIT 1";
+    } else {
+        return false;
+    }
+
+    $result = @mysqli_query(db::$con, $query);
+
+    return ($result && (@mysqli_num_rows($result) > 0));
+}
+
+/**
+ * The posted form as the signature scan reads it.
+ *
+ * Someone given one common region or one ad region to edit, and nothing else,
+ * is not staff (waf_panel_access_from_row()), but the markup of that region
+ * is their work as a page is a designer's: an icon, a map or a video embed.
+ * On the save of that very region its markup is left out. The form's other
+ * fields, the address, the cookies and the headers are scanned as ever.
+ *
+ * @param string        $script  waf_script_name()
+ * @param array         $post    the posted form
+ * @param callable|null $granted ($kind, $id) => bool, waf_region_save_granted()
+ *                               when null; a test passes its own
+ * @return array
+ */
+function waf_form_scanned($script, $post, $granted = null)
+{
+    $save = waf_region_save($script, $post);
+
+    if ($save === null) {
+        return $post;
+    }
+
+    list($kind, $id, $fields) = $save;
+
+    if (($granted === null) ? !waf_region_save_granted($kind, $id) : !call_user_func($granted, $kind, $id)) {
+        return $post;
+    }
+
+    return array_diff_key($post, array_flip($fields));
+}
+
+/**
  * Collect every value worth inspecting, keyed by a human-readable target
  * name so the log entry says WHERE the hit was, not just that there was one.
  */
@@ -3042,7 +3142,7 @@ function waf_collect_targets()
 
     $sources = array(
         'ARGS'   => isset($_GET) ? $_GET : array(),
-        'BODY'   => (isset($_POST) && !waf_form_is_signed(waf_script_name())) ? $_POST : array(),
+        'BODY'   => (isset($_POST) && !waf_form_is_signed(waf_script_name())) ? waf_form_scanned(waf_script_name(), $_POST) : array(),
         'COOKIE' => isset($_COOKIE) ? $_COOKIE : array(),
     );
 
@@ -3314,6 +3414,7 @@ function waf_sensitive_scripts()
         'workspace_approval.php', 'erp_accountant_download.php',
         'subscription_card.php', 'confirm_subscription.php', 'confirm_email_address.php', 'confirm_membership.php',
         'proof.php',
+        'open_paid_form.php',
     );
 }
 
@@ -4250,6 +4351,7 @@ function waf_credential_params($script)
         'subscription_card.php'     => array('k'),
         'confirm_subscription.php'  => array('s'),
         'confirm_email_address.php' => array('s'),
+        'open_paid_form.php'        => array('s'),
         'privacy_request.php'       => array('s'),
         'connect.php'               => array('code', 'state'),
         'get_oauth_token.php'       => array('code', 'state'),
@@ -6044,24 +6146,6 @@ function waf_reference()
    ───────────────────────────────────────────────────────────────────────── */
 
 /**
- * A logged-in software user is exempt from content inspection.
- *
- * This is not laziness, it is a correctness requirement. A designer's region
- * saves (save_region_content.php), dynamic regions, custom styles and hook
- * code are literally HTML, JavaScript and SQL. Scanning an authenticated
- * designer saving a <script> block would make the product unusable while
- * catching nothing: whoever is logged in as a designer can already execute
- * code by design.
- *
- * The login screen itself has no session yet, so it is always inspected -
- * which is where credential attacks actually arrive.
- */
-function waf_user_is_authenticated()
-{
-    return (!empty($_SESSION['sessionusername']) || !empty($_SESSION['sessionuserid']));
-}
-
-/**
  * Whether a user row has work in the control panel: an administrator,
  * designer or manager (role below 3), or a role-3 user given a panel area
  * (contacts, visitors, ecommerce, forms, calendars, campaigns, ecommerce
@@ -6105,10 +6189,14 @@ function waf_panel_access_from_row($user_row, $has_edit_folder)
  * control panel (waf_panel_access_from_row()). The site's own members are
  * not staff, whatever their account holds.
  *
- * Staff are exempt from the sensitive rate limit, the concurrency ceiling,
- * the CAPTCHA and the form submission limits; a member signed in through a
- * form's auto-registration is not, or signing in would be the way around
- * every one of them.
+ * Staff are exempt from the signature scan, the rate limits, the concurrency
+ * ceiling, the CAPTCHA and the form submission limits; a member signed in
+ * through a form's auto-registration is not, or signing in would be the way
+ * around every one of them.
+ *
+ * For the scan this is a correctness requirement: region saves
+ * (save_region_content.php), dynamic regions, custom styles and hook code are
+ * literally HTML, JavaScript and SQL, written by people whose work it is.
  *
  * One user query and, for role 3, one folder query per account and request.
  * Fails closed: no session, no connection or no row is not staff.
@@ -6800,7 +6888,7 @@ function waf_run($stage = 'init')
         // The global limit is generous, so it runs at the router stage and
         // covers get_file.php, which never reaches init.php. The price: a
         // routed page or file is counted before the session starts, and the
-        // latch keeps the init stage from asking again, so the signed-in
+        // latch keeps the init stage from asking again, so the staff
         // exemption in waf_handle_rate_global() reaches only directly
         // requested scripts (api.php, save_region_content.php, the panel). A
         // signed-in designer hard-reloading a media-heavy page can meet the
@@ -6863,14 +6951,15 @@ function waf_run($stage = 'init')
 
         // ── Signature inspection ─────────────────────────────────────────
         // Init stage only: the session is what distinguishes a designer
-        // saving markup from an attacker sending the same bytes.
+        // saving markup from an attacker sending the same bytes. Staff alone
+        // are spared; a signed-in member is read like any visitor.
         if ($stage === 'init'
             && empty($done['scan'])
             && waf_setting('waf_signature_scan', 1)
         ) {
             $done['scan'] = true;
 
-            if (!waf_user_is_authenticated()) {
+            if (!waf_user_is_staff()) {
                 waf_handle_scan($ip, $blocking);
             }
         }
@@ -8308,10 +8397,10 @@ function waf_handle_rate_global($ip, $blocking)
         return;
     }
 
-    // Any session is exempt. The test is only ever true on a directly
+    // Signed-in staff are exempt. The test is only ever true on a directly
     // requested script: a routed page or file is counted at the router
     // stage, before the session starts, and latched (see waf_run()).
-    if (waf_user_is_authenticated()) {
+    if (waf_user_is_staff()) {
         return;
     }
 

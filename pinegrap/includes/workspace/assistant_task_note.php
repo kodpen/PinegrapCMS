@@ -341,7 +341,7 @@ function ws_ai_note_failed($row, $reason, $options)
  */
 function ws_ai_note_line_words($row, $count, $made = 0)
 {
-    $vars = array(str_replace(array('[', ']'), array('(', ')'), ws_person_name((int) $row['requested_by'])), ((string) ($row['agent'] ?? 'claude') === 'ai') ? 'Pinegrap AI' : 'Claude', (int) $count, (int) $made);
+    $vars = array(str_replace(array('[', ']'), array('(', ')'), ws_person_name((int) $row['requested_by'])), ws_talk_assistant_name((string) ($row['agent'] ?? 'claude')), (int) $count, (int) $made);
 
     if ((int) $made > 0) {
         return ((int) $count > 0)

@@ -24,6 +24,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(__FILE__) . '/order_answers.php');
 
@@ -131,9 +133,13 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// Sold without tax: the checkout's tax-exempt box, or with vat_id set
 		// the reverse charge, which is decided line by line.
 		'tax_exempt'     => array_key_exists('tax_exempt', $row) ? !empty($row['tax_exempt']) : null,
-		// An EU VAT id VIES confirmed at checkout ('' for none), the time of
+		// Without tax by the reverse charge of a VAT id, also once an erasure
+		// took its number.
+		'reverse_charge' => (array_key_exists('tax_exempt', $row) && array_key_exists('vat_id', $row)) ? (pg_vat_order_tax_mode($row['tax_exempt'], $row['vat_id']) === 'reverse_charge') : null,
+		// An EU VAT id VIES confirmed at checkout ('' for none, null once an
+		// erasure took the number), the time of
 		// the check and the VIES consultation number (2026.11.0).
-		'vat_id'         => array_key_exists('vat_id', $row) ? (string)$row['vat_id'] : null,
+		'vat_id'         => array_key_exists('vat_id', $row) && !pg_vat_id_erased($row['vat_id']) ? (string)$row['vat_id'] : null,
 		'vat_checked_at' => array_key_exists('vat_checked_at', $row) ? api_time($row['vat_checked_at']) : null,
 		'vat_request_id' => array_key_exists('vat_request_id', $row) ? (string)$row['vat_request_id'] : null,
 		// What the buyer wrote with the order, plain text with its line
@@ -761,6 +767,8 @@ function api_order_parasut_invoice_total($id) {
 
 	$own = trim((string)(isset($order['parasut_invoice_id']) ? $order['parasut_invoice_id'] : ''));
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+
 	if ((($own === '') || parasut_order_invoice_unsure($own)) && (parasut_order_erp_invoice($id)['state'] !== 'parasut')) {
 
 		return null;
@@ -776,6 +784,8 @@ function api_order_parasut_invoice_total($id) {
 // One order as GET /orders/{id} answers it: the order with its lines and its
 // shipments; null when there is no such order.
 function api_order_full($id) {
+
+	require_once(dirname(__FILE__) . '/order_proofs.php');
 
 	$id = (int)$id;
 
@@ -806,7 +816,7 @@ function api_order_full($id) {
 	$item_rows = api_rows("SELECT order_items.id, order_items.product_id, order_items.quantity,
 			order_items.price, order_items.tax_total, order_items.shipping,
 			order_items.product_name, order_items.ship_to_id,
-			products.name AS catalogue_name" . pg_preorder_access_select_sql() . "
+			" . pg_order_line_name_sql() . " AS line_name, products.name AS catalogue_name" . pg_preorder_access_select_sql() . "
 		FROM order_items
 		LEFT JOIN products ON order_items.product_id = products.id
 		WHERE order_items.order_id = '" . $id . "'" . pg_order_item_active_sql('order_items') . "
@@ -831,6 +841,8 @@ function api_order_full($id) {
 			'id'             => (int)$item['id'],
 			'product_id'     => ($item['product_id'] > 0) ? (int)$item['product_id'] : null,
 			'name'           => $item['product_name'],
+			// What the order's screens and papers call the line.
+			'product_title'  => pg_product_title_text($item['line_name']),
 			'catalogue_name' => ($item['catalogue_name'] === null) ? null : $item['catalogue_name'],
 			'ship_to_id'     => ((int)$item['ship_to_id'] > 0) ? (int)$item['ship_to_id'] : null,
 			'quantity'       => (int)$item['quantity'],
@@ -2838,6 +2850,7 @@ function api_order_schema() {
 		'refund_status'       => 'string?',
 		'refunded_amount'     => 'integer?',
 		'tax_exempt'          => 'boolean?',
+		'reverse_charge'      => 'boolean?',
 		'vat_id'              => 'string?',
 		'vat_checked_at'      => 'datetime?',
 		'vat_request_id'      => 'string?',
@@ -2846,6 +2859,7 @@ function api_order_schema() {
 			'id'             => 'integer',
 			'product_id'     => 'integer?',
 			'name'           => 'string',
+			'product_title'  => 'string',
 			'catalogue_name' => 'string?',
 			'ship_to_id'     => 'integer?',
 			'quantity'       => 'integer',
@@ -3044,6 +3058,8 @@ function api_order_label_refusal($result) {
 		'not_completed' => array(409, 'order_not_completed'),
 		'label_exists'  => array(409, 'label_exists'),
 		'busy'          => array(409, 'label_busy'),
+		'asked_before'  => array(409, 'label_unclear'),
+		'not_recorded'  => array(503, 'service_unavailable'),
 		'no_driver'     => array(409, 'no_label_service'),
 		'not_packed'    => array(409, 'pack_not_checked'),
 		'proof_waits'   => array(409, 'proof_not_approved'),
@@ -3054,6 +3070,12 @@ function api_order_label_refusal($result) {
 	if (isset($map[$code])) {
 
 		$confirm = ($code === 'refunded_before_sending') ? ' ' . lang('Send confirm_refunded true to create the label anyway.') : '';
+
+		if ($code === 'asked_before') {
+
+			$confirm = ' ' . lang('Send confirm_unclear true to create the label anyway.');
+
+		}
 
 		return array($map[$code][0], $map[$code][1], (string)$result['error'] . $confirm);
 
@@ -3126,6 +3148,7 @@ function api_orders_label_create($params) {
 	// Units refunded before sending stand in the packed box, or nothing is
 	// left to send.
 	$confirmed_refunded = !$return && !empty($params['confirm_refunded']);
+	$confirmed_unclear = !empty($params['confirm_unclear']);
 
 	$app = api_current_app();
 
@@ -3137,6 +3160,13 @@ function api_orders_label_create($params) {
 	$proof_lines = $return ? array() : pg_order_proof_ship_lines($id, $ship_to_id);
 
 	$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed, $confirmed_refunded);
+
+	// The person looked at the service for the label it did not say it made.
+	if ($confirmed_unclear && ($check['code'] === 'asked_before')) {
+
+		$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed, $confirmed_refunded, true);
+
+	}
 
 	if (!$check['ok']) {
 
@@ -3152,6 +3182,10 @@ function api_orders_label_create($params) {
 		'driver'     => $check['driver'],
 		'is_return'  => $return
 	));
+	// Past the dry run: this one writes.
+	if ($confirmed_unclear) {
+		pg_shipment_label_asked_looked($ship_to_id, $return);
+	}
 
 	$result = pg_shipment_label_create($ship_to_id, (int)$app['owner']['id'], $return, '', $confirmed, $confirmed_refunded);
 

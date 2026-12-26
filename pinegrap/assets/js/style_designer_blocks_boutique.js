@@ -88,7 +88,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var indexLine = function (n, title, maker, price) {
         return kit.tag('li', '', title, [
             kit.tag('a', 'd-flex align-items-baseline gap-3 py-3 text-decoration-none link-body-emphasis', _sdT('Piece Link'), [
-                span(n, 'pg-boutique-no small fw-semibold', _sdT('Number')),
+                span(n, 'pg-boutique-no small fw-semibold', _sdT('Number (in a list)', null, 'Number')),
                 kit.div('flex-grow-1 min-w-0', _sdT('Text'), [
                     kit.h('h3', title, 'h6 fw-semibold mb-0'),
                     kit.p(maker, 'small text-body-secondary mb-0')
@@ -162,9 +162,9 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     var buildWrap = function () {
         var wraps = fx(kit.row(_sdT('Wraps'), [
-            kit.col(_sdT('Wrap'), [wrap('boutique-wrap-paper', _sdT('Paper and twine'), _sdT('Our recycled paper, tied with cotton twine and a sprig of dried lavender.'), _sdT('Free'))], '4', '4'),
-            kit.col(_sdT('Wrap'), [wrap('boutique-wrap-box', _sdT('Gift box and ribbon'), _sdT('A rigid box lined with tissue, closed with a silk ribbon in the season\'s colour.'), _sdT('$5.00'), _sdT('Most chosen'))], '4', '4'),
-            kit.col(_sdT('Wrap'), [wrap('boutique-wrap-pouch', _sdT('Linen pouch'), _sdT('A drawstring pouch that keeps the piece safe long after the gift is opened.'), _sdT('$8.00'))], '4', '4')
+            kit.col(_sdT('Wrap (for a gift)', null, 'Wrap'), [wrap('boutique-wrap-paper', _sdT('Paper and twine'), _sdT('Our recycled paper, tied with cotton twine and a sprig of dried lavender.'), _sdT('Free'))], '4', '4'),
+            kit.col(_sdT('Wrap (for a gift)', null, 'Wrap'), [wrap('boutique-wrap-box', _sdT('Gift box and ribbon'), _sdT('A rigid box lined with tissue, closed with a silk ribbon in the season\'s colour.'), _sdT('$5.00'), _sdT('Most chosen'))], '4', '4'),
+            kit.col(_sdT('Wrap (for a gift)', null, 'Wrap'), [wrap('boutique-wrap-pouch', _sdT('Linen pouch'), _sdT('A drawstring pouch that keeps the piece safe long after the gift is opened.'), _sdT('$8.00'))], '4', '4')
         ], 'g-3 g-lg-4'), { effect: 'slide-up', trigger: 'view', stagger: 120 });
 
         var parcel = kit.tag('aside', 'card border-0 shadow-sm p-4 h-100', _sdT('In Every Parcel'), [
@@ -200,7 +200,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // diameter and circumference.
     var ring = function (us, eu, diameter, circumference) {
         return kit.tag('li', 'col', _sdT('Size {var}', us), [
-            kit.div('h-100 rounded-3 border p-3 text-center', _sdT('Size Card'), [
+            kit.div('h-100 rounded-3 border p-3 text-center', _sdT('Size Card (of a ring)', null, 'Size Card'), [
                 kit.div('pg-boutique-ring-box mb-3', _sdT('Ring Drawing'), [
                     span('', 'pg-boutique-ring pg-boutique-ring-' + us, _sdT('Ring'), [{ name: 'aria-hidden', value: 'true' }])
                 ]),
@@ -245,7 +245,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     span('', 'pg-boutique-ring-check', _sdT('Scale Check Line'), [{ name: 'aria-hidden', value: 'true' }])
                 ], '8')
             ], 'mb-4'),
-            kit.row(_sdT('Sizes Row'), [
+            kit.row(_sdT('Sizes Row (of rings)', null, 'Sizes Row'), [
                 kit.col(_sdT('Ring Sizes'), [rings], '8'),
                 kit.col(_sdT('How to Measure'), [
                     fx(measure, { effect: 'fade', trigger: 'view', duration: 700, delay: 200 })

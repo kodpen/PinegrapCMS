@@ -669,7 +669,7 @@ pg_page_shell([
                         <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('The receipt') . '</h2>
                         <div class="card-body">' . $output_receipt . '</div>
                     </div>
-                    ' . (($output_repeat !== '') ? '<div class="card mb-7">
+                    ' . (($output_repeat !== '') ? '<div class="card mb-7" id="erp-recurring">
                         <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Repeat') . '</h2>
                         <div class="card-body">' . $output_repeat . '</div>
                     </div>' : '') . '

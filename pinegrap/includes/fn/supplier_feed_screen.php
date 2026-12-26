@@ -1274,6 +1274,11 @@ function pg_supplier_feed_error_text($error, $read = null)
         return pg_csv_open_message($error, $read);
     }
 
+    // A feed whose rows a spreadsheet kept in one cell each.
+    if ($error === 'rows') {
+        $error = 'parse';
+    }
+
     $texts = array(
         'open'       => lang('The downloaded feed could not be opened.'),
         'write'      => lang('The server could not write a temporary file.'),
@@ -1474,9 +1479,8 @@ function pg_supplier_feed_delete($id)
         }
     }
 
-    if (function_exists('pg_supplier_feed_spool_clear')) {
-        pg_supplier_feed_spool_clear($id);
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_drafts.php');
+    pg_supplier_feed_spool_clear($id);
 }
 
 /**

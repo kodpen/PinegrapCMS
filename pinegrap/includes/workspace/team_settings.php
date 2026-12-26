@@ -36,8 +36,14 @@ function ws_settings_candidates()
         $brief = ws_person_brief($row);
         $brief['day_minutes'] = (int) ($row['day_minutes'] ?? 0);
         $brief['workdays'] = (int) ($row['workdays'] ?? 0);
-        $brief['excluded'] = ((int) db_value("SELECT excluded FROM ws_profiles WHERE user_id = '" . (int) $row['id'] . "'") === 1);
+        $brief['excluded'] = false;
         $candidates[(int) $row['id']] = $brief;
+    }
+
+    if (!empty($candidates)) {
+        foreach ((array) db_values("SELECT user_id FROM ws_profiles WHERE excluded = 1 AND user_id IN (" . implode(',', array_keys($candidates)) . ")") as $user_id) {
+            $candidates[(int) $user_id]['excluded'] = true;
+        }
     }
 
     return $candidates;

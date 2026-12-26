@@ -194,3 +194,64 @@ function test_assistant_screen_reader_cut_keeps_focus()
 	pg_assert_same('Focused: field Name = Ada', $lines[$rows]);
 	pg_assert_same((400 - $rows) . ' more', $lines[$rows + 1]);
 }
+
+// A field's help lines are the visible .form-text its aria-describedby
+// names, a radio's also by its fieldset; a hidden, secret or other element is
+// not told.
+function test_assistant_screen_reader_help()
+{
+	$got = assistant_screen_reader_test_node(<<<'JS'
+var made = {};
+function help(id, className, attributes, children) {
+	var node = el("div", attributes, children);
+	node.classList = {contains: function (name) { return (" " + className + " ").indexOf(" " + name + " ") !== -1; }};
+	made[id] = node;
+}
+document.getElementById = function (id) { return made[id] || null; };
+help("a", "form-text mt-0", {}, ["Shown in the cart."]);
+help("b", "form-text", {gone: 1}, ["Not drawn."]);
+help("c", "invalid-feedback", {}, ["Not a help line."]);
+help("d", "form-text", {}, ["Asked once."]);
+help("e", "form-text", {"data-pg-secret": ""}, ["MADE-UP-6"]);
+var group = el("fieldset", {"aria-describedby": "d"}, []);
+var radio = el("input", {type: "radio"});
+radio.closest = function (selector) { return (selector === "fieldset[aria-describedby]") ? group : null; };
+console.log(JSON.stringify({
+	named: T.help(el("input", {type: "text", "aria-describedby": "a b c e missing"})),
+	none: T.help(el("input", {type: "text"})),
+	radio: T.help(radio)
+}));
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(array('Help: Shown in the cart.'), $got['named']);
+	pg_assert_same(array(), $got['none']);
+	pg_assert_same(array('Help: Asked once.'), $got['radio']);
+}
+
+// On a screen too long to be told whole, only as many help lines go as it
+// takes: one told before first, then from the top; nothing else goes.
+function test_assistant_screen_reader_help_never_pushes_out()
+{
+	$got = assistant_screen_reader_test_node('function x(n) { return "Field: Text = " + new Array(n).join("x"); }'
+		. 'var tail = ["Field: A = 1", "Help: Shared line of both.", "Field: B = 1", "Help: Shared line of both.", "Field: C = 1", "Help: Last line."];'
+		. 'function run(n) { return T.fitHelp([x(n)].concat(tail)).slice(1); }'
+		. 'console.log(JSON.stringify({short: run(100), repeat: run(11680), top: run(11710), all: run(11900)}));');
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+		return;
+	}
+
+	pg_assert_same(null, $got['error'] ?? null);
+	pg_assert_same(6, count($got['short']));
+	pg_assert_same(array('Field: A = 1', 'Help: Shared line of both.', 'Field: B = 1', 'Field: C = 1', 'Help: Last line.'), $got['repeat']);
+	pg_assert_same(array('Field: A = 1', 'Field: B = 1', 'Field: C = 1', 'Help: Last line.'), $got['top']);
+	pg_assert_same(array('Field: A = 1', 'Field: B = 1', 'Field: C = 1'), $got['all']);
+}

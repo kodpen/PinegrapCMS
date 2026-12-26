@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_fields_printed.php');
@@ -178,7 +179,7 @@ $query =
     "SELECT
         order_items.id,
         order_items.product_name AS name,
-        products.short_description,
+        " . pg_order_line_title_sql() . " AS short_description,
         order_items.quantity,
         products.custom_field_1,
         products.custom_field_2,

@@ -318,7 +318,7 @@ function ws_flow_task_field_lists($viewer)
         return array();
     }
 
-    $ids = array_map('intval', array_column(ws_channels_for($viewer), 'id'));
+    $ids = ws_channel_ids_for($viewer);
     $out = array();
 
     if (empty($ids)) {

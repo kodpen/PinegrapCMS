@@ -1054,7 +1054,7 @@ function account_blocks_test_volunteering()
 		return array('id' => $id, 'state' => $state, 'calls' => '1', 'call_channel' => 'sms');
 	};
 
-	return array(
+	$views = array(
 		array('programme' => $programme('Food <i>bank</i> & more', 'open', array('Licence'), array('email', 'sms')), 'volunteer' => $volunteer(4, 'active'), 'approved_minutes' => 450,
 			'mine' => array(
 				$signup(1, 'signed', 0, 0, false, array('cancel', 'offer'), 'Bring <gloves>'),
@@ -1077,6 +1077,11 @@ function account_blocks_test_volunteering()
 		array('programme' => $programme('Library', 'open', array(), array()), 'volunteer' => $volunteer(7, 'paused'), 'approved_minutes' => 0, 'mine' => array(), 'open' => array(), 'documents' => array()),
 		array('programme' => $programme('Kitchen', 'open', array(), array()), 'volunteer' => $volunteer(8, 'active'), 'approved_minutes' => 60, 'mine' => array(), 'open' => array(), 'documents' => array()),
 	);
+
+	// Every channel of the programme reaches these volunteers.
+	return array_map(function ($view) {
+		return $view + array('call_channels' => $view['programme']['call_channels']);
+	}, $views);
 }
 
 // The section as development printed it.
@@ -1287,4 +1292,27 @@ function test_account_blocks_volunteering_twin()
 	}
 	pg_assert_same(json_decode(json_encode(pg_acct_part('volunteering')), true), $drawn[0], 'the part');
 	pg_assert_same(array(array('div', $sources[1]), array('div', $sources[2]), array('div', $sources[3])), $drawn[1], 'a list starts as the box around it');
+}
+
+// A saved My Account that names the store credit nowhere shows it under the
+// orders; one with a place for it is left as it is.
+function test_my_account_store_credit_reaches_a_saved_layout()
+{
+	$section = function ($name) {
+		return array('type' => 'semantic', 'props' => array('tag' => 'div', '_bindings' => array('section' => $name)), 'children' => array());
+	};
+	$orders = $section('order_history');
+	$tree = $before = array('type' => 'root', 'props' => array(), 'children' => array($orders, $section('tickets')));
+	pg_assert_false(pg_acct_place_store_credit($tree, ''), 'nothing to show');
+	pg_assert_same($before, $tree);
+	pg_assert_true(pg_acct_place_store_credit($tree, '<p>45</p>'));
+	pg_assert_same(3, count($tree['children']));
+	pg_assert_contains('Store credit</h2><p>45</p>', $tree['children'][1]['props']['html'], 'under the orders');
+
+	$tree = $before = array('type' => 'root', 'props' => array(), 'children' => array($orders, $section('store_credit')));
+	pg_assert_false(pg_acct_place_store_credit($tree, '<p>45</p>'));
+	pg_assert_same($before, $tree, 'its own place');
+
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(array('type' => 'semantic', 'props' => array('tag' => 'span', 'text' => 'Hi'), 'children' => array())));
+	pg_assert_false(pg_acct_place_store_credit($tree, '<p>45</p>'), 'a greeting in a page header');
 }

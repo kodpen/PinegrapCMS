@@ -28,7 +28,7 @@ module: core, widgets_catalog, shipping_forced_methods
 - Each changed line worked out the shipping of its whole recipient, which writes every line of it: 20 changed of 40 were 800 writes, and 20 questions to a carrier with live rates. The three saves now collect the recipients and call `pg_shipping_costs_update()` (`shipping.php`) once after the last line.
 
 ## What stays, and why?
-- One `UPDATE` a line: `update_order_item_taxes()`, the shipping of a recipient, an offer's price on a discounted line. They are the rest of the growth.
+- One `UPDATE` a line: the shipping of a recipient, an offer's price on a discounted line, and `update_order_item_taxes()` where the line's tax changed (`checkout-steps-query-count.md`). They are the rest of the growth.
 - `base_currency_move` (3 to 7 reads): the guard against a base currency changed by another request reads fresh on purpose.
 - The designed express order's 228: the site page around it 61, the price, stock and offer checks 44, texts and lists 34, the shipping section 30, tax and totals 26, address 12, payment 12, the page's row 9. The classic pages' surroundings are 101, their menus and folder rights.
 - The classic automatic layout (`get_form_info()`) still asks up to three queries for each product that has a form.

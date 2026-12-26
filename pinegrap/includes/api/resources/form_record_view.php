@@ -22,6 +22,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 }
 
+require_once(dirname(__FILE__) . '/forms.php');
+
 // The widget types a form list is stored under: the list and its older
 // names, as pg_sw_page_form_feed_widget() reads them.
 function api_form_list_widget_types() {

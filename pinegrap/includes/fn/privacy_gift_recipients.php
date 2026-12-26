@@ -431,12 +431,14 @@ function pg_privacy_gift_places(array $ids)
     $tables = pg_privacy_erase_tables();
     $of = _pg_privacy_export_in('ship_to_id', $ids);
     $places = array(
-        'ship_tos'        => array('where' => _pg_privacy_export_in('id', $ids), 'fields' => $tables['ship_tos']['fields']),
         'shipment_labels' => array('where' => $of, 'fields' => $tables['shipment_labels']['fields']),
         'erp_waybills'    => array('where' => '', 'fields' => array_filter($tables['erp_waybills']['fields'], function ($column) {
             return strpos($column, 'ship_to_') === 0;
         }, ARRAY_FILTER_USE_KEY)),
         'form_data'       => array('where' => $of, 'fields' => array()),
+        // Last: by its name the notes are found, by an erasure finished
+        // later too.
+        'ship_tos'        => array('where' => _pg_privacy_export_in('id', $ids), 'fields' => $tables['ship_tos']['fields']),
     );
 
     if (pg_schema_has('erp_waybills', 'ship_to_id')) {
@@ -588,18 +590,98 @@ function pg_privacy_gifts_export(array $found)
 }
 
 /**
- * The recipients in the erasure's line of the audit trail: how many were
- * replaced and how many stay, each with the orders' ids. Never a name. Pure.
+ * The recipients an erasure keeps with its state until it is whole: those
+ * of every run, as the ones whose order was the person's own are no longer
+ * matched once that order is replaced. Pure.
  *
- * @param array $gifts  pg_privacy_gifts()
+ * @param array[] $kept   of the runs before
+ * @param array   $gifts  pg_privacy_gifts() of this run
+ * @return array[]  ship_tos id => order_id, by, is: left, chosen, replaced
+ *                  or told (replaced and in a line of the audit trail)
+ */
+function pg_privacy_gift_kept(array $kept, array $gifts)
+{
+    foreach ($gifts['rows'] as $id => $row) {
+        if (($kept[$id]['is'] ?? 'left') === 'left') {
+            $kept[$id] = array('order_id' => (int) $row['order_id'], 'by' => $row['by'], 'is' => in_array($id, $gifts['chosen'], true) ? 'chosen' : 'left');
+        }
+    }
+
+    return $kept;
+}
+
+/**
+ * The ids of the kept recipients in one of the given states. Pure.
+ *
+ * @param array[]         $kept  pg_privacy_gift_kept()
+ * @param string|string[] $is
+ * @return int[]
+ */
+function pg_privacy_gift_kept_ids(array $kept, $is)
+{
+    return array_keys(array_filter($kept, function ($gift) use ($is) {
+        return in_array($gift['is'], (array) $is, true);
+    }));
+}
+
+/**
+ * The kept recipients with those of one state in the next. Pure.
+ *
+ * @param array[] $kept
+ * @param string  $from
+ * @param string  $to
+ * @return array[]
+ */
+function pg_privacy_gift_kept_mark(array $kept, $from, $to)
+{
+    foreach (pg_privacy_gift_kept_ids($kept, $from) as $id) {
+        $kept[$id]['is'] = $to;
+    }
+
+    return $kept;
+}
+
+/**
+ * What the screen says once an erasure ran: the recipients of its earlier
+ * runs too.
+ *
+ * @param array[] $kept
+ * @param array   $gifts  pg_privacy_gifts() of this run
  * @return array
  */
-function pg_privacy_gift_entry(array $gifts)
+function pg_privacy_gift_result(array $kept, array $gifts)
+{
+    $before = array_diff_key($kept, $gifts['rows']);
+
+    if ($before && pg_schema_has('ship_tos', 'order_id')) {
+        $rows = array();
+
+        foreach (db_items("SELECT * FROM ship_tos WHERE " . _pg_privacy_export_in('id', array_keys($before))) as $row) {
+            $rows[(int) $row['id']] = array('by' => $before[(int) $row['id']]['by']) + $row;
+        }
+
+        $gifts['rows'] += pg_privacy_gift_states($rows);
+        $gifts['papers'] = pg_privacy_gift_papers($gifts['rows']);
+    }
+
+    return array('chosen' => pg_privacy_gift_kept_ids($kept, array('replaced', 'told'))) + $gifts;
+}
+
+/**
+ * The recipients in the erasure's line of the audit trail: how many were
+ * replaced since the line before and how many stay, each with the orders'
+ * ids. Never a name. Pure.
+ *
+ * @param array[] $kept  pg_privacy_gift_kept()
+ * @return array
+ */
+function pg_privacy_gift_entry(array $kept)
 {
     $entry = array();
-    $chosen = array_flip($gifts['chosen']);
 
-    foreach (array('gift_recipients_replaced' => array_intersect_key($gifts['rows'], $chosen), 'gift_recipients' => array_diff_key($gifts['rows'], $chosen)) as $key => $rows) {
+    foreach (array('gift_recipients_replaced' => 'replaced', 'gift_recipients' => array('left', 'chosen')) as $key => $is) {
+        $rows = array_intersect_key($kept, array_flip(pg_privacy_gift_kept_ids($kept, $is)));
+
         if ($rows) {
             $entry[$key] = array('rows' => count($rows), 'ids' => implode(',', _pg_privacy_export_column($rows, 'order_id')));
         }

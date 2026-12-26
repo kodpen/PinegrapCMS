@@ -25,6 +25,6 @@ description: Settings defence against password-manager fills, dialog and page sc
 - One notice per newly put-back field, naming them: `data-pgfilled` + `data-pgfilledlist` ("Put back: {var:1}.") on the dialog and on `#pg_settings_page_form`; the dialog's notice box, a warning toast on the page.
 
 ## What if a manager keeps rewriting?
-- Every rewrite is put back. Right before the dialog's save (`harden()`) and the page's submit, a field put back before and changed again returns to its held value.
+- Every rewrite is put back. Right before the dialog's save (`harden()`) and the page's submit, a field put back before and changed again returns to its held value, but for the box the person is still in.
 
-Related: settings-modal-autofill-lock.md
+When a change is judged: settings-number-typed-fast.md. Related: settings-modal-autofill-lock.md

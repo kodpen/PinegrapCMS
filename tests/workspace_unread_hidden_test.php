@@ -50,7 +50,10 @@ function test_workspace_unread_counts_leave_out_hidden_messages()
 	);
 
 	foreach ($counts as $function => $call) {
-		pg_assert_contains($call, pg_test_function_source($function), $function);
+		// A discussion's counts are read with those of the others in its list.
+		$source = pg_test_function_source(($function === 'ws_thread_present') ? 'ws_threads_counts' : $function);
+
+		pg_assert_contains($call, $source, $function);
 	}
 }
 

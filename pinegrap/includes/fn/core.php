@@ -252,6 +252,10 @@ function pg_db_run($query)
         output_error(lang('No database connection.'));
     }
 
+    if (function_exists('pg_folder_rights_drop')) {
+        pg_folder_rights_drop($query);
+    }
+
     $counters = &pg_db_counters();
 
     $started = microtime(true);
@@ -385,6 +389,10 @@ function db_q($sql, array $params = array())
         return false;
     }
 
+    if (function_exists('pg_folder_rights_drop')) {
+        pg_folder_rights_drop($query);
+    }
+
     $counters = &pg_db_counters();
 
     $started = microtime(true);
@@ -396,7 +404,28 @@ function db_q($sql, array $params = array())
 
     pg_db_kept_drop($query);
 
+    if ($result === false) {
+        pg_db_refused(1);
+    }
+
     return $result;
+}
+
+/**
+ * How many statements of db_q() the database has refused in this request:
+ * for a caller that has to know whether everything it called went through
+ * (pg_privacy_erase_guard()), also where a function goes on after a false.
+ *
+ * @param int $more
+ * @return int
+ */
+function pg_db_refused($more = 0)
+{
+    static $refused = 0;
+
+    $refused += (int) $more;
+
+    return $refused;
 }
 
 // ─── Reads kept while a page is drawn ────────────────────────────────────────
@@ -1863,7 +1892,9 @@ function pg_csv_export_time($timestamp, $date_format = null, $time_format = null
 // $encoding is the character set a person picked, '' for none; a byte order
 // mark wins over it, and it wins over valid UTF-8 and the guess.
 // Returns the handle, or false with $error 'open' when the file cannot be
-// opened, 'write' when its copy does not fit the temporary folder, 'set' when
+// opened, 'write' when its copy does not fit the temporary folder, 'rows' when
+// a spreadsheet kept each row in one cell and one of them cannot be taken out
+// again (includes/fn/csv_rows_in_cells.php), 'set' when
 // the picked name is not one of the list and 'letters' when the file cannot
 // be in the picked set (pg_csv_open_message() has the sentence for each).
 // $read says what was read: pg_csv_read_state().
@@ -1915,7 +1946,7 @@ function pg_csv_open($path, &$error = '', $encoding = '', &$read = null)
     fseek($handle, $start);
 
     if (($cr === false) || (($lf !== false) && ($lf <= $cr + 1))) {
-        return $handle;
+        return pg_csv_rows_apart($handle, $error, $read);
     }
 
     $copy = fopen('php://temp', 'w+');
@@ -1944,9 +1975,28 @@ function pg_csv_open($path, &$error = '', $encoding = '', &$read = null)
 
     if (!$copy) {
         $error = $read['error'] = 'write';
+        return false;
     }
 
-    return $copy;
+    return pg_csv_rows_apart($copy, $error, $read);
+}
+
+// The handle of pg_csv_open() with each row in cells of its own, for a comma
+// separated file a spreadsheet opened with every row in one cell and saved so
+// (pg_csv_rows_in_cells_handle()). Any other file keeps its handle. False with
+// $error 'rows' and the line in $read when a row cannot be taken apart.
+function pg_csv_rows_apart($handle, &$error, &$read)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/csv_rows_in_cells.php');
+
+    $handle = pg_csv_rows_in_cells_handle($handle, $line);
+
+    if (!$handle) {
+        $error = $read['error'] = ($line > 0) ? 'rows' : 'write';
+        $read['line'] = $line;
+    }
+
+    return $handle;
 }
 
 // What a CSV file was read as: encoding ('windows-1252', as
@@ -1954,7 +2004,7 @@ function pg_csv_open($path, &$error = '', $encoding = '', &$read = null)
 // person's, 'utf-8' its bytes, 'answer' the server it was fetched from, 'guess'
 // the site's language), error (as
 // pg_csv_open()'s, '' when it was read) and line, the first line of the file
-// that is not in the picked set.
+// that is not in the picked set, or whose row cannot be taken out of its cell.
 function pg_csv_read_state($encoding = '', $source = '', $error = '', $line = 0)
 {
     return array('encoding' => $encoding, 'source' => $source, 'error' => $error, 'line' => $line);
@@ -1975,8 +2025,10 @@ function pg_csv_read_text($read)
 }
 
 // The sentence for a file pg_csv_open() refused; $read, as it set it, names
-// the set and the line of a pick the file cannot be in. Not escaped.
-function pg_csv_open_message($error, $read = null)
+// the set and the line of a pick the file cannot be in. $advice is what to do
+// about a file whose rows stand in one cell each ('rows'), where the importer
+// knows better than the general sentence. Not escaped.
+function pg_csv_open_message($error, $read = null, $advice = '')
 {
     if ($error === 'set') {
         return lang('That character set is not one a file can be read in here. Choose one from the list.');
@@ -1987,6 +2039,12 @@ function pg_csv_open_message($error, $read = null)
             pg_text_encoding_label(isset($read['encoding']) ? $read['encoding'] : ''),
             isset($read['line']) ? (int) $read['line'] : 0,
         )));
+    }
+
+    if ($error === 'rows') {
+        return lang(array('string' => 'The spreadsheet that saved this file kept each row in one cell, and line {var:1} cannot be taken apart again without a change to its text, so the file cannot be imported.', 'vars' => array(
+            isset($read['line']) ? (int) $read['line'] : 0,
+        ))) . ' ' . (($advice !== '') ? $advice : lang('Export the list again as an Excel workbook (.xlsx) and make your change in that file. If there is no such export, open the CSV file in Excel with Data > From Text/CSV and choose the comma as the delimiter.'));
     }
 
     return ($error === 'open')
@@ -4586,7 +4644,8 @@ function pg_install_time_formats($config, $language)
 /**
  * pg_short_time_text() for the installer and the upgrade screen, which run
  * without init.php: DATE_FORMAT and TIME_FORMAT are not defined there, and a
- * new server has no config table or no database connection yet.
+ * new server has no config table or no database connection yet. The zone is
+ * the person's own, else the site's, else the server's (pg_install_zone()).
  *
  * @param int    $timestamp
  * @param string $parts     as pg_short_time_text()
@@ -4612,7 +4671,16 @@ function pg_install_short_time_text($timestamp, $parts = 'date_and_time')
 
     list($date_format, $time_format) = pg_install_time_formats($config, defined('SOFTWARE_LANGUAGE') ? SOFTWARE_LANGUAGE : 'en');
 
-    return pg_short_time_text($timestamp, $parts, $date_format, $time_format);
+    $zone = function_exists('pg_install_zone') ? pg_install_zone() : '';
+
+    if ($zone === '') {
+        return pg_short_time_text($timestamp, $parts, $date_format, $time_format);
+    }
+
+    $moment = new DateTime('@' . (int) $timestamp);
+    $moment->setTimezone(pg_timezone_object($zone));
+
+    return $moment->format(pg_short_time_pattern($parts, $date_format, $time_format));
 }
 // The help text that shows how a time is typed on the site's clock:
 // 'HH:mm' with the 24-hour clock, 'h:mm AM/PM' otherwise.

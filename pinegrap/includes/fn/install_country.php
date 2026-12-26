@@ -100,7 +100,9 @@ function pg_install_country_names($language)
 // The tax a region starts its own country with: array('rate' => '20.000',
 // 'where' => 'country', 'state' => ''). 'where' is the whole country, 'most'
 // or 'part' of its states (Spanish VAT is not asked in the Canary Islands), or
-// one 'state', which 'state' names; null when no zone covers any of it. Pure.
+// one 'state', which 'state' names, or 'states' when they have rates of their
+// own (Canada), 'rate' being the first one's; null when no zone covers any of
+// it. Pure.
 function pg_install_country_tax($region)
 {
     $country = $region['country'];
@@ -126,6 +128,10 @@ function pg_install_country_tax($region)
         }
 
         if ($partial !== null) {
+            if ((float) $partial['rate'] !== (float) $zone['tax_rate']) {
+                $partial = array('where' => 'states', 'state' => '') + $partial;
+            }
+
             continue;
         }
 
@@ -182,7 +188,9 @@ function pg_install_country_sentence($tax, $shipping, $country = '', $word = '')
         $name = pg_country_tax_name_text($country);
         $name = ($name === '') ? (string) $word : $name;
 
-        if ($tax['where'] === 'state') {
+        if ($tax['where'] === 'states') {
+            $parts[] = lang('the GST or HST of each province');
+        } elseif ($tax['where'] === 'state') {
             $parts[] = lang(array('string' => '{var:1} sales tax in {var:2}', 'vars' => array($rate, $tax['state'])));
         } elseif ($name !== '') {
             $parts[] = ($tax['where'] === 'most')

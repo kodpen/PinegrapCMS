@@ -22,6 +22,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(dirname(__FILE__) . '/calendars.php');
 
 // The tickets table is there, or 503: an integration can tell "no tickets
 // sold" from "this site has not been updated yet".

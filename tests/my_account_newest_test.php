@@ -19,9 +19,9 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/my_account_newest.php');
 
-// For each size: the subscriptions listed, their count and the questions it
-// asked, then the same of the orders that hold tickets; null when PHP cannot
-// be started again or has no SQLite.
+// For each size: the count of the orders that hold tickets and the questions
+// it asked; null when PHP cannot be started again or has no SQLite. The
+// subscriptions are counted in subscriptions_customer_rows_test.php.
 function my_account_newest_test_run($sizes)
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '') || !extension_loaded('pdo_sqlite')) {
@@ -39,17 +39,14 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->exec("CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, user_id INTEGER, status TEXT)");
 $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INTEGER)");
 $pdo->exec("CREATE TABLE event_tickets (id INTEGER PRIMARY KEY, order_id INTEGER)");
 $questions = 0;
 
 function e($value) { return $value; }
 function db_value($sql) { $GLOBALS['questions']++; return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
-function pg_subscriptions_ready() { return true; }
 
 require $pg_dir . '/includes/fn/my_account_newest.php';
-require $pg_dir . '/includes/fn/subscriptions_account.php';
 require $pg_dir . '/includes/fn/widgets_event_tickets.php';
 
 $out = array();
@@ -58,7 +55,6 @@ foreach ($sizes as $index => $size) {
 	$user = $index + 1;
 	for ($i = 0; $i < $size; $i++) {
 		$order++;
-		$pdo->exec("INSERT INTO subscriptions (user_id, status) VALUES (" . $user . ", '" . (($i % 2) ? 'ended' : 'active') . "')");
 		$pdo->exec("INSERT INTO orders (id, user_id) VALUES (" . $order . ", " . $user . ")");
 		$pdo->exec("INSERT INTO event_tickets (order_id) VALUES (" . $order . ")");
 		$pdo->exec("INSERT INTO event_tickets (order_id) VALUES (" . $order . ")");
@@ -68,11 +64,8 @@ foreach ($sizes as $index => $size) {
 	$pdo->exec("INSERT INTO orders (id, user_id) VALUES (" . $order . ", " . $user . ")");
 
 	$questions = 0;
-	$subscriptions = pg_subscription_customer_count($user, min(50, $size));
-	$asked = $questions;
-	$questions = 0;
 	$tickets = pg_event_tickets_account_count("(orders.user_id = '" . $user . "')", min(50, $size));
-	$out[] = array($subscriptions, $asked, $tickets, $questions);
+	$out[] = array($tickets, $questions);
 }
 echo json_encode($out);
 PHP;
@@ -102,12 +95,12 @@ function test_my_account_newest_counts_every_row()
 	}
 
 	pg_assert_same(array(
-		array(0, 0, 0, 0),
-		array(1, 0, 1, 0),
-		array(49, 0, 49, 0),
-		array(50, 1, 50, 1),
-		array(51, 1, 51, 1),
-		array(180, 1, 180, 1),
+		array(0, 0),
+		array(1, 0),
+		array(49, 0),
+		array(50, 1),
+		array(51, 1),
+		array(180, 1),
 	), $run);
 }
 

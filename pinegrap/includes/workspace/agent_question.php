@@ -722,7 +722,8 @@ function ws_agent_questions_for($viewer, $limit = 5)
         // refuses it elsewhere (ws_agent_question_answerable()).
         if (!array_key_exists($channel_id, $channels)) {
             $channel = ws_channel($channel_id);
-            $channels[$channel_id] = ($channel && ws_can_post_channel($viewer, $channel)) ? $channel : null;
+            // A talk's questions stand in the talk, which has no screen here.
+            $channels[$channel_id] = ($channel && !ws_channel_is_assistant_talk($channel) && ws_can_post_channel($viewer, $channel)) ? $channel : null;
         }
 
         return ($channels[$channel_id] !== null) && !ws_poll_in_past($row)

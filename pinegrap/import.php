@@ -418,8 +418,7 @@ $undo_card = function ($label, $products) use ($card) {
 };
 
 // The screen is a form column (what the operator fills or acts on) and a
-// sticky status column written after it (the file, what it holds or what
-// was made); a step with something to send has its buttons in a sticky bar
+// sticky status column written after it (the file and what it holds); a step with something to send has its buttons in a sticky bar
 // below both. A form wraps the whole row so the bar's buttons submit it.
 $main = '';
 $side = '';
@@ -509,6 +508,7 @@ if ($import === null) {
 
         // The dry run tallies what the writer will refuse under failed.
         $side .= $summary . $card(lang('What the file holds'), $counts_table($dry['counts'] ?? array(), array('made' => lang('New'), 'skipped' => lang('Imported already'), 'failed' => lang('Will be skipped')))
+            . (!empty($dry['page_refusal']) ? '<p>' . h(lang(array('string' => 'The pages in the file will be skipped: {var:1}', 'vars' => array((string) $dry['page_refusal'])))) . '</p>' : '')
             . (!empty($dry['tax_exempt']) ? '<p>' . h(lang(array('string' => 'Customers the file marks tax exempt: {var:1}', 'vars' => array(pg_format_number((int) $dry['tax_exempt'], 0))))) . '</p>
             <p class="small fg-secondary">' . h(pg_import_tax_exempt_sentence()) . '</p>' : '')
             . (empty($dry['complete']) ? '<p class="small fg-secondary mb-0">' . h(lang('The file is large; only its first part was counted. The import reads all of it.')) . '</p>' : '')
@@ -593,7 +593,7 @@ if ($import === null) {
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
                 <td>' . h((string) ($line['title'] ?? '')) . '</td>
                 <td class="text-break" style="min-width:14rem;">' . h((string) ($line['detail'] ?? '')) . '</td>
-                <td>' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? '')))) . '</td>
+                <td style="min-width:14rem;">' . (!empty($line['gone']) ? h(lang('Imported already, and deleted on this site since.')) : (!empty($line['seen']) ? h(lang('Imported already')) : h((string) ($line['refusal'] ?? '')))) . '</td>
             </tr>';
         }
 
@@ -623,7 +623,11 @@ if ($import === null) {
 
     } else {
 
-        $report = $card(lang('Report'), $counts_table($import['counts'], array('made' => lang('Made'), 'skipped' => lang('Skipped'), 'failed' => lang('Failed'))));
+        // The groups of the check, with what failed beside them.
+        $groups = pg_import_result_groups($import['counts']);
+        $report = $card(lang('Report'), ($groups !== null)
+            ? $counts_table($groups, array('made' => lang('Made'), 'seen' => lang('Imported already'), 'skipped' => lang('Skipped'), 'failed' => lang('Failed')))
+            : $counts_table($import['counts'], array('made' => lang('Made'), 'skipped' => lang('Skipped'), 'failed' => lang('Failed'))));
 
         $redirects = (int) ($import['counts']['redirect']['made'] ?? 0);
         $binned = (int) ($import['report']['binned'] ?? 0);
@@ -676,7 +680,7 @@ if ($import === null) {
                 <td>' . h($line_results[$line['result'] ?? ''] ?? lang('Skipped')) . '</td>
                 <td>' . h($writer_kinds[$line['kind'] ?? ''] ?? ($line['kind'] ?? '')) . '</td>
                 <td>' . h((string) (($line['title'] ?? '') !== '' ? $line['title'] : ($line['key'] ?? ''))) . '</td>
-                <td>' . h((string) ($line['reason'] ?? '')) . '</td>
+                <td style="min-width:14rem;">' . h((string) ($line['reason'] ?? '')) . '</td>
             </tr>';
         }
 
@@ -703,15 +707,10 @@ if ($import === null) {
             $main .= $undo_card(lang('Undo the import'), $makes_products);
         }
 
-        // The counts sit beside the notes and Undo; with neither (undone,
-        // or past its 30 days with nothing to note) they fill the form
-        // column instead of leaving it empty.
-        if ($main === '') {
-            $main = $report;
-            $side .= $summary;
-        } else {
-            $side .= $summary . $report;
-        }
+        // The counts open the form column: their five columns do not fit the
+        // status column.
+        $main = $report . $main;
+        $side .= $summary;
     }
 }
 

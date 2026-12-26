@@ -204,7 +204,7 @@ $firewall_parts['limits'] = array('html' => '
                             <input type="checkbox" class="pg-switch" value="1"' . $waf_rate_limit_checked . ' id="waf_rate_limit" name="waf_rate_limit" aria-describedby="waf_rate_limit_help"/>
                             <label class="pg-text-2" for="waf_rate_limit">' . lang('Rate limiting') . '</label>
                         </div>
-                        <div class="form-text" id="waf_rate_limit_help">' . lang('Caps how many requests one address may make per minute. Only crawlers whose address proves their name are exempt; with bot verification off, no bot is. All Requests counts pages and files before the session starts, so it spares a signed-in user only on the software\'s own screens and endpoints; the other limits spare staff only.') . '</div>
+                        <div class="form-text" id="waf_rate_limit_help">' . lang('Caps how many requests one address may make per minute. Only crawlers whose address proves their name are exempt; with bot verification off, no bot is. All Requests counts pages and files before the session starts, so it spares signed-in staff only on the software\'s own screens and endpoints; the other limits spare them everywhere.') . '</div>
                     </div>
                     <div class="pg-f-xs">
                         <label for="waf_rate_limit_requests" class="form-label">' . lang('All Requests') . '</label>

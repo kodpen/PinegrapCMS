@@ -1481,9 +1481,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
 
                 // The order's amounts are in the currency it was charged in
-                // (pg_ga_purchase_event()), so that currency is read with them.
+                // (pg_ga_purchase_event()), so that currency is read with them,
+                // and what tells an order a move of the base has not reached.
                 $order = db_item(
                     "SELECT
+                        id,
+                        status,
                         order_number,
                         order_date,
                         total,
@@ -2960,6 +2963,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     'image'             => pg_product_jsonld_images($item['id'], $item['image_name']),
                                     'category'          => pg_product_jsonld_category($item['id'], $jsonld_list_page ? $jsonld_list_page['root'] : 0),
                                     'price_valid_until' => $jsonld_price['valid_until'],
+                                    'meanings'          => pg_product_jsonld_meanings($item['id']),
                                 ));
 
                                 // A meta description the shop wrote stays as it wrote it.

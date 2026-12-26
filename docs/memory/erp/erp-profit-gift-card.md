@@ -19,7 +19,8 @@ description: A sold gift card in Profit and loss, Profitability and an order's P
 - Left open: the fee is not moved to the day the card is spent.
 
 ## What of a refund?
-- `orders.refunded_amount` does not say what it was for, so it comes off every line by its share, the card's too: an order of a card alone given back changes nothing, a mixed one loses the goods' share. An invoiced mixed order follows its return document in the P&L, so the two can differ there.
+- One that names its lines (`order_refunds.notes`) comes off those lines: the card's leaves the goods whole, the goods' takes the goods alone. A typed amount names none, so it comes off every line by its share, the card's too: an order of a card alone given back changes nothing, a mixed one loses the goods' share, and the Profit card says so (`erp-order-profit-returns.md`).
+- An invoiced mixed order follows its return document in the P&L, so the two can differ there.
 
 ## How do profits already stored get right?
 - By the pass's rolling recheck: `erp_order_profit_basis()` takes `has_gift_card` as one more figure, so an order with a card is computed again once; every other order keeps its basis. `erp_order_profit_with_gift_cards()` answers it on both reads of the pass.

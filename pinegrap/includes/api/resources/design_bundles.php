@@ -366,6 +366,8 @@ function api_design_bundle_answer($bundle_id, $notes = null) {
 // unless they may make and publish bundles (roles 0 and 1).
 function api_design_bundle_user($message) {
 
+	require_once(dirname(__FILE__) . '/design.php');
+
 	$app = api_design_designer_or_fail($message);
 
 	$user = api_design_user_of($app['owner']);

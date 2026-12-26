@@ -511,7 +511,34 @@ function pg_panel_software_update($request, $action)
             // (pg_vendor_update_download()). Any failure deletes the package
             // and forgets the pin; the operator starts again from a check.
             $pin = pg_panel_software_update_pin();
+
+            // A slow line takes minutes, and every other page of this person
+            // would wait for the session until the package is here.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+            $held = pg_session_release();
+
             $download = pg_vendor_update_download($pin);
+
+            if (is_array($held)) {
+                pg_session_install_open();
+                $current = isset($_SESSION['software']['update']['package_file']) ? $_SESSION['software']['update']['package_file'] : '';
+
+                // Started again meanwhile (a gateway gave up on this request
+                // and the person pressed the button once more), or signed
+                // out: the pin of now stays, this run's package goes.
+                if ($current !== $pin['package_file']) {
+                    $path = pg_vendor_update_package_path($pin['package_file']);
+
+                    if (is_file($path)) {
+                        @unlink($path);
+                    }
+
+                    respond(array(
+                        'status' => 'error',
+                        'message' => lang('The update was not checked in this session. Start the update again.')
+                    ));
+                }
+            }
 
             if (!$download['ok']) {
                 pg_vendor_update_forget();

@@ -102,7 +102,7 @@ foreach ($all_rows as $row) {
     $state_html = pg_pill($states[$row['state']] ?? $row['state'], $state_tones[$row['state']] ?? 'secondary');
     if ($row['dead']) {
         $state_html .= ' ' . pg_pill(lang('Dead stock'), 'secondary')
-            . '<div class="pg-text-meta">' . (($row['dead_value'] === null) ? h(lang('Cost not known')) : h(erp_money_out((int) $row['dead_value']))) . '</div>';
+            . '<div class="pg-text-meta">' . (($row['dead_value'] === null) ? h(lang('Cost not known')) : h(erp_money_out(pg_round_to_step((int) $row['dead_value'], erp_home_unit())))) . '</div>';
     }
 
     $lead_html = ($lead === null) ? '<span class="fg-secondary">—</span>'
@@ -250,7 +250,7 @@ pg_page_shell([
                             <dt class="col-8 fw-normal fg-secondary">' . h($states['soon']) . '</dt>
                             <dd class="col-4 text-end mb-2">' . pg_format_number($counts['soon'], 0) . '</dd>
                             <dt class="col-8 fw-normal fg-secondary">' . h(lang('Dead stock value')) . '</dt>
-                            <dd class="col-4 text-end mb-2">' . h(erp_money_out($dead_value)) . '</dd>
+                            <dd class="col-4 text-end mb-2">' . h(erp_money_out(pg_round_to_step($dead_value, erp_home_unit()))) . '</dd>
                         </dl>
                         ' . ($dead_unknown ? '<div class="form-text">' . h(lang(array('string' => '{var:1} dead products have no cost yet and are not in the value.', 'vars' => $dead_unknown))) . '</div>' : '') . '
                         <div class="form-text mt-5">' . h(lang(array('string' => 'Safety {var:1} days, cover {var:2} days; dead stock after {var:3} days without a sale.', 'vars' => array($settings['safety'], $settings['cover'], $settings['dead'])))) . '</div>
