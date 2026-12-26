@@ -331,9 +331,61 @@ function test_ws_task_notes_of_an_application()
 	pg_assert_true(ws_task_note_edit_check($owner, $person, 'text')['ok']);
 	pg_assert_true(ws_task_note_delete_check($owner, $others)['ok'], 'staff may, as before');
 
-	// A connection changes none.
-	$done = workspace_api_assistant_tools_test_as(array('client' => 1), 'ws_api_task_note_own_words');
-	pg_assert_same(403, $done['status']);
+}
+
+// A task note a connection wrote: changed by that connection and by the
+// person's own session, not by another connection of the same person, nor by
+// the same application for somebody else; one from before the connection was
+// kept is refused to every connection, in the words of any other.
+function test_ws_api_task_note_of_a_connection()
+{
+	$note = array('id' => 9, 'task_id' => 2, 'sender_kind' => 'user', 'sender_id' => 4, 'via_client_id' => 1, 'deleted_at' => 0);
+	$before = array('sender_kind' => 'app', 'sender_id' => 5, 'via_client_id' => 0) + $note;
+	$person = array('via_client_id' => 0) + $note;
+	$ask = function ($caller, $note, $viewer = 4) {
+		return workspace_api_assistant_tools_test_as($caller, function () use ($note, $viewer) {
+			return ws_api_task_note_own_words(array('id' => $viewer, 'role' => 0), $note);
+		});
+	};
+
+	pg_assert_same(0, $ask(array('client' => 1), $note)['returned'], 'the connection that wrote it');
+	pg_assert_same(0, $ask(array('device' => true), $note)['returned'], 'the person\'s own session');
+	pg_assert_true(ws_task_note_edit_check(array('id' => 4, 'role' => 3), $note, 'text')['ok'], 'whose rule is the writer\'s');
+	pg_assert_true(ws_task_note_delete_check(array('id' => 4, 'role' => 3), $note)['ok']);
+
+	$words = array();
+
+	foreach (array(
+		'another connection of the person'     => $ask(array('client' => 2), $note),
+		'the same application, somebody else'  => $ask(array('client' => 1), $note, 9),
+		'a note from before'                   => $ask(array('client' => 1), $before),
+		'a note without the column'            => $ask(array('client' => 1), array_diff_key($before, array('via_client_id' => 1))),
+		'the person\'s own words'              => $ask(array('client' => 1), $person),
+	) as $who => $done) {
+		pg_assert_same(403, $done['status'], $who);
+		$words[$done['body']['error']['message']] = true;
+	}
+
+	pg_assert_same(1, count($words), 'one refusal for all');
+	pg_assert_same(array('app_id' => 0, 'via_client_id' => 1), ws_api_message_writer_of(array('oauth_client_id' => 1), 5, true), 'written as a message is');
+	pg_assert_same(array('app_id' => 5, 'via_client_id' => 0), ws_api_message_writer_of(array('oauth_client_id' => 1), 5, false), 'as before while the column is not there');
+
+	// The drawer and the API say through what it was written.
+	$drawn = ws_task_note_payload(array('id' => 4, 'role' => 3), array('body' => 'x', 'created_at' => 0, 'edited_at' => 0) + $note, array(), array(4 => array('id' => 4, 'name' => 'Ada')), array(1 => 'Claude'));
+	pg_assert_same('Claude', $drawn['via']);
+	pg_assert_same('WorkspaceMessageVia?', ws_api_task_note_schema()['via']);
+}
+
+// The upgrade step adds the column by the idempotent helper and a new site is
+// born with it, in the same place.
+function test_ws_task_note_connection_column()
+{
+	$step = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	pg_assert_contains("install_add_column('ws_task_notes', 'via_client_id', \"INT UNSIGNED NOT NULL DEFAULT 0\");", $step);
+
+	$born = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
+	$table = substr($born, strpos($born, 'CREATE TABLE `ws_task_notes`'), 700);
+	pg_assert_contains("  `deleted_at` int(10) unsigned NOT NULL DEFAULT 0,\n  `via_client_id` int(10) unsigned NOT NULL DEFAULT 0,\n  PRIMARY KEY", $table);
 }
 
 // What is a tool, and that a deletion can be rehearsed and says it deletes.

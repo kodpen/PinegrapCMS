@@ -41,14 +41,12 @@ function mcp_agent_tools_test_names()
 		'workspace_agent_report_set',
 		'workspace_agent_wake_get',
 		'workspace_agent_wake_set',
-		'workspace_tasks_notes_update',
-		'workspace_tasks_notes_delete',
 	);
 }
 
 function mcp_agent_tools_test_scopes()
 {
-	return array('workspace:read', 'workspace:write', 'tasks:write');
+	return array('workspace:read', 'workspace:write');
 }
 
 // The agent tools in a list of routes by tool name.

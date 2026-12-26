@@ -152,8 +152,8 @@ function test_ws_item_tags_outside_body_wired()
 	pg_assert_contains("return ws_message_ask_item(\$viewer, ws_channel(\$message['channel_id']), (int) \$message['id'], \$old, \$new, \$by_app, \$assistants);", $tasks, 'hung on the task\'s card');
 
 	$notes = $read('task_work.php');
-	pg_assert_contains("ws_task_ask_tags(\$viewer, \$task, '', \$clean['body'], ws_message_by_app(\$app_id), false);", $notes, 'a task note, registry agents alone');
-	pg_assert_contains("ws_task_ask_tags(\$viewer, \$task, (string) \$note['body'], \$clean['body'], (int) \$as_app > 0, false);", $notes, 'a task note\'s edit');
+	pg_assert_contains("ws_task_ask_tags(\$viewer, \$task, '', \$clean['body'], ws_message_by_app(\$app_id, \$via), false);", $notes, 'a task note, registry agents alone');
+	pg_assert_contains("ws_task_ask_tags(\$viewer, \$task, (string) \$note['body'], \$clean['body'], \$by_app || ((int) \$as_app > 0), false);", $notes, 'a task note\'s edit');
 
 	pg_assert_contains("ws_task_ask_tags(\$viewer, \$made, '', ws_task_tag_text(\$made));", $read('actions.php'), 'a task made in the panel');
 	pg_assert_contains("ws_task_ask_tags(\$viewer, \$made, '', ws_task_tag_text(\$made));", $read('commands.php'), '/task');

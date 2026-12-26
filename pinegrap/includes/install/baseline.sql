@@ -8905,6 +8905,7 @@ CREATE TABLE `ws_task_notes` (
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `edited_at` int(10) unsigned NOT NULL DEFAULT 0,
   `deleted_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `via_client_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_task` (`task_id`,`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

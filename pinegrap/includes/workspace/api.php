@@ -2489,10 +2489,9 @@ function ws_api_routes()
             'scope'        => 'tasks:write',
             'handler'      => 'ws_api_task_notes_update',
             'dry_run'      => true,
-            'mcp'          => 'agent',
             'returns'      => 'WorkspaceTaskNote',
             'summary'      => 'Change a note of a task',
-            'description'  => 'Changes a note the caller wrote: the person\'s own from their team devices session (POST /auth/login), an application\'s own with its key. Any other note gets 403, and so does an OAuth connection: a note does not keep which connection wrote it. Only the people the new text newly mentions are told; edited turns true. Not announced as an event. PATCH is accepted beside POST.',
+            'description'  => 'Changes a note the caller wrote: the person\'s own from their team devices session (POST /auth/login), an application\'s own with its key. an OAuth connection\'s those it wrote for the same person. Any other note gets 403, and to a connection so does one written before notes kept their connection (via null). Only the people the new text newly mentions are told; edited turns true. Not announced as an event. PATCH is accepted beside POST.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -2507,10 +2506,9 @@ function ws_api_routes()
             'scope'        => 'tasks:write',
             'handler'      => 'ws_api_task_notes_delete',
             'dry_run'      => true,
-            'mcp'          => 'agent',
             'returns'      => 'WorkspaceTaskNote',
             'summary'      => 'Delete a note of a task',
-            'description'  => 'Deletes a note: from the person\'s team devices session (POST /auth/login) their own, or any note for staff (roles 0-2); with an application\'s key only the notes it wrote; 403 otherwise, and for an OAuth connection. Answers with the note as it was. A client that cannot send DELETE, or talks to an IIS server, uses POST /workspace/tasks/{id}/notes/{note_id}/delete.',
+            'description'  => 'Deletes a note: from the person\'s team devices session (POST /auth/login) their own, or any note for staff (roles 0-2); with an application\'s key only the notes it wrote, through an OAuth connection those it wrote for the same person and that name it in via; 403 otherwise. It cannot be undone. Answers with the note as it was. A client that cannot send DELETE, or talks to an IIS server, uses POST /workspace/tasks/{id}/notes/{note_id}/delete.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),

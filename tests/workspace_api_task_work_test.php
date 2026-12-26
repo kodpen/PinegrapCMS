@@ -68,8 +68,8 @@ function test_ws_api_task_timer_routes()
 	}
 }
 
-// A note is changed and deleted from the person's own session only, with a
-// POST twin of the delete, and neither is a tool.
+// A note is changed and deleted by who wrote it, with a POST twin of the
+// delete that is no second tool.
 function test_ws_api_task_note_routes()
 {
 	$routes = ws_api_task_work_test_routes();
@@ -83,7 +83,7 @@ function test_ws_api_task_note_routes()
 	foreach (array('workspace.tasks.notes.update', 'workspace.tasks.notes.delete', 'workspace.tasks.notes.delete_post') as $id) {
 		pg_assert_same('tasks:write', $routes[$id]['scope']);
 		pg_assert_true(!empty($routes[$id]['dry_run']), $id . ' rehearses');
-		pg_assert_false(pg_mcp_route_is_offered($routes[$id]), $id . ' is no tool');
+		pg_assert_same($id !== 'workspace.tasks.notes.delete_post', pg_mcp_route_is_offered($routes[$id]), $id . ' as a tool');
 		pg_assert_contains('ws_api_task_note_own_words(', ws_api_task_work_test_body($routes[$id]['handler']));
 	}
 

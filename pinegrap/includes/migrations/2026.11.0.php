@@ -425,6 +425,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_standing_leaves();        // 11.0.436
 	upgrade_2026_11_0_ws_memory_kinds();        // 11.0.437
 	upgrade_2026_11_0_form_number_boxes();      // 11.0.438
+	upgrade_2026_11_0_ws_task_note_via();       // 11.0.440
 
 }
 
@@ -15836,5 +15837,24 @@ function upgrade_2026_11_0_form_number_boxes() {
 		install_skipped($nothing);
 
 	}
+
+}
+
+// 11.0.440 - ws_task_notes.via_client_id: the oauth_clients id a note was
+// written through, as ws_messages keeps it (11.0.184); 0: not through a
+// connection. That connection alone changes and deletes the note over the API.
+// The notes already there read 0 and stay as they are: which connection wrote
+// them was never kept.
+function upgrade_2026_11_0_ws_task_note_via() {
+
+	if (!install_table_exists('ws_task_notes')) {
+
+		install_skipped('ws_task_notes does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('ws_task_notes', 'via_client_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
 }

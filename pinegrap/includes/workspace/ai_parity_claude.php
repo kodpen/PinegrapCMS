@@ -297,8 +297,6 @@ function ws_ai_parity_off_mcp()
         'workspace.polls.update'                      => 'workspace/workspace-api-callers',
         'workspace.polls.withdraw'                    => 'workspace/workspace-api-callers',
         'workspace.polls.again'                       => 'workspace/workspace-api-callers',
-        'workspace.tasks.notes.update'                => 'api/workspace-task-timer-notes-approvals-api',
-        'workspace.tasks.notes.delete'                => 'api/workspace-task-timer-notes-approvals-api',
         'workspace.board_imports.*'                   => 'workspace/workspace-board-import-api',
         'workspace.notes.channel_edit'                => 'api/api-mcp-no-tool-routes',
         'workspace.note_groups.delete'                => 'workspace/workspace-note-groups-api',

@@ -11974,6 +11974,14 @@
             row.appendChild(face);
 
             meta.appendChild(el('b', '', note.sender ? note.sender.name : ''));
+            // Written through the person's OAuth connection, as a message says it.
+            if (note.via) {
+                var via = el('span', 'badge rounded-pill ws-via-badge', t('via_badge', note.via));
+
+                via.title = via.textContent;
+                meta.appendChild(via);
+            }
+
             meta.appendChild(el('span', '', note.time));
 
             if (note.edited) {
