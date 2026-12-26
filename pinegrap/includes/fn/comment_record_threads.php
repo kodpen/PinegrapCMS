@@ -112,6 +112,30 @@ function pg_comment_record_refuses($page_id, $form_page_id, $form_id)
 }
 
 /**
+ * Whether a page takes the threads of pages the record left. One with a
+ * filter of its own about the record does: the record moves in and out of it.
+ * One that shows every record (a desk) was there all along and keeps its
+ * thread to itself, unless it is the only live page that shows the record:
+ * a site that gave up its filtered pages for one loses no comment.
+ *
+ * @param int $page_id
+ * @param int $form_page_id
+ * @param int $form_id
+ * @return bool
+ */
+function pg_comment_record_takes($page_id, $form_page_id, $form_id)
+{
+    foreach (pg_sw_page_widgets($page_id) as $widget) {
+        if ((($widget['cfg']['regionType'] ?? '') === 'form_item_view') && (pg_sw_record_view_form_page_id($widget['cfg']) === (int) $form_page_id)
+            && array_filter(array_column(pg_comment_record_filter_parts(pg_sw_record_view_filters($widget['cfg']))['record'], 'field'), 'strlen')) {
+            return true;
+        }
+    }
+
+    return array_keys(pg_comment_record_shown_on($form_page_id, $form_id)) === array((int) $page_id);
+}
+
+/**
  * What decides who may read the threads of these pages. A page that is not on
  * the site (archived, in the Recycle Bin, a draft, past its end) or has its
  * comments switched off is left out. Read once a page and request.
@@ -206,7 +230,7 @@ function pg_comment_record_opens(array $page, array $form, $session)
  * the page cache keeps no copy; one with the thread of a page that leaves the
  * site at a set time is kept no longer than that.
  *
- * @param int   $page_id  the record's page
+ * @param int   $page_id  the record's page; 0 asks for no page in particular
  * @param array $form     the record's row (id, page_id, reference_code,
  *                        user_id, form_editor_user_id)
  * @param array $page_ids
@@ -224,6 +248,14 @@ function pg_comment_record_left_pages($page_id, array $form, array $page_ids, $s
             continue;
         }
 
+        $left[$id] = $page;
+    }
+
+    if (!$left || (((int) $page_id > 0) && !pg_comment_record_takes($page_id, $form['page_id'], $form['id']))) {
+        return array();
+    }
+
+    foreach ($left as $id => $page) {
         $left[$id] = array('staff' => $session && (check_edit_access($page['folder']) == true));
 
         if (!pg_comment_record_open_to_all($page)) {
@@ -380,7 +412,7 @@ function pg_comment_record_read_pages(array $comment)
     $ranks = array();
 
     foreach (pg_comment_record_shown_on($form['page_id'], $form_id) as $id => $page) {
-        if (check_view_access($page['folder']) && !empty(pg_sw_record_comment_context($id, $form_id)['visible'])) {
+        if (check_view_access($page['folder']) && pg_comment_record_takes($id, $form['page_id'], $form_id) && !empty(pg_sw_record_comment_context($id, $form_id)['visible'])) {
             $filters = pg_sw_record_view_filters(pg_sw_page_widget($id, 'form_item_view')['cfg']);
             $ranks[$id] = array(pg_comment_record_open_to_all($page) ? 0 : 1, $filters ? 0 : 1, $id);
         }
@@ -396,8 +428,9 @@ function pg_comment_record_read_pages(array $comment)
 // they may open, once, and stop on all of them at once.
 
 /**
- * The pages whose watchers follow a record's thread on a page: the page and
- * those of $page_ids that no longer show the record.
+ * The pages whose watchers follow a record's thread on a page: the page and,
+ * when it takes their threads, those of $page_ids that no longer show the
+ * record.
  *
  * @param int   $page_id
  * @param array $form     id, page_id
@@ -418,7 +451,7 @@ function pg_comment_record_watch_pages($page_id, array $form, $page_ids = null)
         }
     }
 
-    return $pages;
+    return ((count($pages) > 1) && !pg_comment_record_takes($page_id, $form['page_id'], $form['id'])) ? array((int) $page_id) : $pages;
 }
 
 /**
@@ -561,14 +594,14 @@ function pg_comment_record_watcher_count($page_id, array $form, $session = true)
  * pages: a comment on a page that shows the record goes to the watchers of
  * that page and of the pages that no longer do; one on a page that no longer
  * shows it (written there before the record moved, published since) to the
- * watchers of the pages that show it as well.
+ * watchers of the pages that take its thread as well.
  *
  * @param int    $page_id the page the comment was written on
  * @param int    $form_id
  * @param string $state   pg_comment_record_view_state() of that page
  * @return array state ('pass' when the record is shown to its readers
- *               somewhere), pages (whose watchers), home (the pages that show
- *               the record, pg_comment_record_page_facts(); empty when the
+ *               somewhere), pages (whose watchers), home (the pages that take
+ *               the thread, pg_comment_record_page_facts(); empty when the
  *               comment's own page does)
  */
 function pg_comment_record_mail($page_id, $form_id, $state)
@@ -596,8 +629,8 @@ function pg_comment_record_mail($page_id, $form_id, $state)
             return $answer;
         }
 
-        $answer['home'] = array_filter(pg_comment_record_shown_on($form['page_id'], $form_id), function ($shown) {
-            return !$shown['viewer'] && ($shown['record_access'] !== 'submitter_only');
+        $answer['home'] = array_filter(pg_comment_record_shown_on($form['page_id'], $form_id), function ($shown) use ($form, $form_id) {
+            return pg_comment_record_takes($shown['page_id'], $form['page_id'], $form_id) && !$shown['viewer'] && ($shown['record_access'] !== 'submitter_only');
         });
 
         if (!$answer['home']) {

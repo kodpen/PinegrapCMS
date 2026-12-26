@@ -55,6 +55,8 @@ function comment_threads_test_call($function, ...$arguments)
 			. 'function pg_sw_record_view_filters($cfg) { $f = array(); if ($cfg["section"] !== "") $f[] = array("field" => "section", "value" => $cfg["section"]); if (!empty($cfg["viewer"])) $f[] = array("field" => "submitter", "value" => "", "dynamic_value" => "viewer"); return $f; }'
 			. 'function pg_sw_record_view_complete_only($cfg) { return true; }'
 			. 'function pg_sw_record_filter_state($form, $filters, $id, $page, $complete = false) { foreach ($filters as $f) { if (($f["dynamic_value"] ?? "") === "viewer") { if (S::$person !== "author") return "rows"; continue; } if ($f["value"] === "broken") return "closed"; if ($f["value"] !== S::$section) return "rows"; } return "pass"; }'
+			. 'function pg_ap_record_view_ids($form) { return array(1); }'
+			. 'function pg_record_moved_live_pages($ids) { $out = array(); foreach (array_keys(S::$views) as $id) $out[] = array("page_id" => $id); return $out; }'
 			. 'function pg_page_schedule_ready() { return false; }'
 			. 'function pg_designer_not_binned_sql($c) { return ""; }'
 			. 'function pg_page_is_draft($f) { return false; }'
@@ -141,6 +143,33 @@ function test_comment_threads_a_render_for_nobody_reads_what_everybody_reads()
 	pg_assert_same('free one, free two', comment_threads_test_read(5, 'staff', false), 'the search index run by staff');
 }
 
+// The story moves from A (5) to B (9) while the desk (12) shows every record.
+function test_comment_threads_a_desk_takes_no_left_comment()
+{
+	comment_threads_test_reset();
+	PgTestThreads::$section = 'paid';
+	pg_assert_same('desk', comment_threads_test_read(12, 'staff'), 'the desk is as it was before the move');
+	pg_assert_contains('free one', comment_threads_test_read(9, 'staff'), 'the page it moved to takes them');
+	pg_assert_same(array(12), comment_threads_test_call('pg_comment_record_watch_pages', 12, PgTestThreads::$form, array('5', '9', '12')), 'and its watchers are its own');
+}
+
+// The two filtered pages were given up for one that shows every record.
+function test_comment_threads_the_one_page_left_takes_them()
+{
+	comment_threads_test_reset();
+	PgTestThreads::$section = 'other';
+	pg_assert_same('free one, closed one, free two, desk, free waiting, closed waiting', comment_threads_test_read(12, 'staff'), 'the only page that shows the record');
+
+	PgTestThreads::$views[13] = array('section' => '');
+	pg_assert_same('desk', comment_threads_test_read(12, 'staff'), 'two of them: each its own');
+
+	// A filter of the reader alone is none about the record.
+	unset(PgTestThreads::$views[13]);
+	PgTestThreads::$section = 'paid';
+	PgTestThreads::$views[12] = array('section' => '', 'viewer' => 1);
+	pg_assert_false(comment_threads_test_call('pg_comment_record_takes', 12, 7, 70));
+}
+
 // The page's rule about the record, not who asks.
 function test_comment_threads_what_no_longer_shows_means()
 {
@@ -157,7 +186,7 @@ function test_comment_threads_what_no_longer_shows_means()
 	pg_assert_false($refuses(array('section' => 'paid', 'form' => 8)), 'a page of another form');
 
 	// And who may read a thread written among a reader's own records.
-	PgTestThreads::$views[5] = array('section' => 'paid', 'viewer' => 1);
+	PgTestThreads::$views = array(5 => array('section' => 'paid', 'viewer' => 1), 9 => array('section' => 'free'));
 	foreach (array('guest' => array(), 'author' => array(5)) as $person => $want) {
 		PgTestThreads::$person = $person;
 		pg_assert_same($want, array_keys(comment_threads_test_call('pg_comment_record_left_pages', 9, PgTestThreads::$form, array(5), true)), $person);

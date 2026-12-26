@@ -1576,17 +1576,39 @@ function pg_file_open_comment_record_moved($ask, $viewer, $comment)
         return pg_record_file_view_pages($form_page_id);
     });
 
-    foreach ($pages as $page_id) {
-        $view = ($page_id !== (int) $comment['page_id']) ? $view_of($page_id) : null;
+    $views = array();
 
-        if (($view !== null) && (pg_record_file_page_view_form($view) === $form_page_id) && !pg_record_file_view_compares_reader($view)
-            && ((pg_record_file_page_view_access($view) === 'public') || ((pg_record_file_page_view_access($view) === 'logged_in') && $viewer['signed_in']))
-            && pg_record_file_page_view_passes($view, $page_id, $comment['item_id'], $person)) {
+    foreach (array_diff_key($pages, array((int) $comment['page_id'] => true)) as $page_id => $viewable) {
+        $view = $view_of($page_id);
+
+        if (($view !== null) && (pg_record_file_page_view_form($view) === $form_page_id)) {
+            $access = pg_record_file_page_view_access($view);
+            $views[$page_id] = array($view, $viewable && !pg_record_file_view_compares_reader($view)
+                && (($access === 'public') || (($access === 'logged_in') && $viewer['signed_in'])));
+        }
+    }
+
+    foreach ($views as $page_id => list($view, $opens)) {
+        if ($opens && pg_record_file_view_filters_records($view) && pg_record_file_page_view_passes($view, $page_id, $comment['item_id'], $person)) {
             return true;
         }
     }
 
-    return false;
+    // A page without filters of its own takes the comment only as the one page
+    // that shows the record (pg_comment_record_takes()).
+    $shown = array();
+
+    foreach ($views as $page_id => list($view, $opens)) {
+        if (pg_record_file_page_view_passes($view, $page_id, $comment['item_id'], $person)) {
+            $shown[] = $opens;
+        }
+
+        if (count($shown) > 1) {
+            return false;
+        }
+    }
+
+    return $shown === array(true);
 }
 
 // Whether a record is the person's: sent in this browser session, or by their

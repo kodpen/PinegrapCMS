@@ -1249,11 +1249,27 @@ function pg_record_file_page_view_refuses($cfg, $page_id, $form_id)
 }
 
 /**
- * The pages this visitor may view that carry a record view of a form and
- * have their comments on.
+ * Whether a record view has a filter about the record itself, so its page
+ * takes the comments of pages the record left (pg_comment_record_takes()).
+ *
+ * @param array $cfg
+ * @return bool
+ */
+function pg_record_file_view_filters_records($cfg)
+{
+    foreach (pg_record_file_merge_filters(array(), $cfg) as $filter) {
+        if (is_array($filter) && (string)($filter['field'] ?? '') !== ''
+            && !in_array($filter['dynamic_value'] ?? '', array('viewer', 'viewers email address'), true)) return true;
+    }
+    return false;
+}
+
+/**
+ * The live pages that carry a record view of a form and have their comments
+ * on, and whether this visitor may view each.
  *
  * @param int $form_page_id
- * @return int[]
+ * @return array page id => bool
  */
 function pg_record_file_view_pages($form_page_id)
 {
@@ -1267,12 +1283,17 @@ function pg_record_file_view_pages($form_page_id)
     $ids = array();
     foreach (pg_record_file_widget_pages($sids) as $pages) {
         foreach ($pages as $page) {
-            if ($page['viewable']) $ids[] = $page['page_id'];
+            if (!$page['binned'] && !$page['draft']) $ids[$page['page_id']] = (bool)$page['viewable'];
         }
     }
     if (!$ids) return array();
-    return array_map('intval', array_column(pg_record_file_rows(
-        "SELECT page_id FROM page WHERE page_id IN (" . implode(',', array_unique($ids)) . ") AND comments = 1 ORDER BY page_id"), 'page_id'));
+    $live = array_column(pg_record_file_rows(
+        "SELECT page_id FROM page
+         INNER JOIN folder ON page.page_folder = folder.folder_id
+         WHERE page_id IN (" . implode(',', array_keys($ids)) . ") AND comments = 1"
+            . (pg_auth_column_exists('folder', 'folder_archived') ? " AND folder.folder_archived = '0'" : '')
+            . (pg_auth_column_exists('page', 'unpublish_at') ? " AND ((unpublish_at = 0) OR (unpublish_at > '" . time() . "'))" : '')), 'page_id');
+    return array_intersect_key($ids, array_flip(array_map('intval', $live)));
 }
 
 /**

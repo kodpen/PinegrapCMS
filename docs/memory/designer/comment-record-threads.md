@@ -5,23 +5,25 @@ module: comment_record_threads
 ---
 
 ## Which comments does a record's page show?
-- Its own thread, and those written on record pages of the same form that no longer show the record AND that this visitor may open. A page that still shows the record keeps its thread to itself: a story and its editors' desk stay apart with nothing to set. Architect (2026-12-26): no setting, no schema step.
+- Its own thread, and those written on record pages of the same form that no longer show the record AND that this visitor may open. A page that still shows the record keeps its thread to itself: a story and its editors' desk stay apart with nothing to set.
 - A comment stays on the page it was typed on; a reply too, its parent kept. Moving back or on loses nothing.
-- Before #21369 the comments were gone from the new page and its views started at 0.
+- Before #21369 they were gone from the new page and its views began at 0.
 
 ## What is "no longer shows"?
 - The page's rule about the record, not the reader's luck: every record view of the form on the page keeps it out (state `rows`) by its filters without those that compare the person reading (`pg_comment_record_refuses()`). A filter that cannot be read counts as still showing.
-- A desk without filters shows the record always, so after a move it takes the left page's comments too, for who may open that page.
+
+## Which page takes the comments of a page the record left?
+- One with a filter of its own about the record (`pg_comment_record_takes()`). One without (a desk that shows every record) keeps its own thread alone, unless it is the only live page that shows the record: a site that gave up its filtered pages for one loses nothing.
+- Limit: a desk with a filter of its own (Status) does take them, for who may open the left page.
 
 ## Who may read a left page's thread?
 - `pg_comment_record_opens()`: the folder, the record view's access setting and its filters on the reader. The page is live and its comments are on. Search index, Preview, SEO pass, e-mail: only what everybody may open.
 - Staff rights (waiting comments, Edit) are asked of the page each comment was written on (`pg_comments_viewer_on()`).
-- A page drawn with a closed page's thread is not kept by the page cache.
+- The page cache keeps no page drawn with a closed page's thread.
 - A reply whose parent the reader may not see stands alone, no name or quote; e-mails and the Fediverse name such a parent only while everybody reads its page (`pg_comment_parent_told()`).
 
 ## What does an ordinary record cost?
-- No query more: the other pages come with the record's own row (`pg_comment_elsewhere_sql()`, from the counter rows). Sandbox 2026-12-26: 150 queries and 61 ms before and after for a guest with 3,000 comments on one page; 1,500 on each of two pages: 180 queries, 70 ms for a reader.
-- With several pages one statement reads all rows and the counts are taken from them (`pg_comments_rows()`).
+- No query more: the other pages come with the record's own row (`pg_comment_elsewhere_sql()`, from the counter rows). Sandbox 2026-12-26: 150 queries and 61 ms before and after for a guest with 3,000 comments on one page.
 
 ## Which numbers are shown?
 - `^^number_of_comments^^` on the page and on list cards: what this visitor sees, reckoned only for a record with comments on another page; else the stored counter.
@@ -33,7 +35,7 @@ module: comment_record_threads
 - Stopping removes the person's rows on all of these pages. The number and the managers' list count pages the visitor may open.
 
 ## Who else asks it?
-- `add_comment.php`, the classic comments block, `add_or_remove_watcher.php`, the like and own-edit doors, the panel's Go To Comment link. Approving in the panel or over the API mails by the same function.
+- `add_comment.php`, the classic comments block, `add_or_remove_watcher.php`, the like and own-edit doors, the panel's Go To Comment link. Approving (panel, API) mails by the same function.
 - An attachment: a twin in `includes/record_files.php` (`pg_record_file_page_view_refuses()`), as `get_file.php` runs without `functions.php`.
 
 ## What is left?
