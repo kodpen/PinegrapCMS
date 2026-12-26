@@ -56,6 +56,54 @@ function pg_run_pictures($product_id)
 	return $cover . ' | ' . implode(' ', pg_product_more_images(array($product_id))[$product_id] ?? array());
 }
 
+// "name=alt" of every picture, the cover first.
+function pg_run_alt($product_id)
+{
+	$cover = db_item("SELECT image_name AS file_name, image_alt AS alt FROM products WHERE id = '" . $product_id . "'");
+
+	return implode(' ', array_map(function ($row) {
+		return $row['file_name'] . '=' . $row['alt'];
+	}, array_merge(array($cover), db_items("SELECT file_name, alt FROM products_images_xref WHERE product = '" . $product_id . "' ORDER BY sort_order"))));
+}
+
+// The same shop's pictures get texts of their own.
+function pg_run_alts()
+{
+	$run = array();
+
+	pg_product_images_write(5, array('a.jpg', 'b.jpg', 'c.jpg'), 'db', array(), array('a.jpg' => 'Lamp', 'C.JPG' => "O'Neil"));
+	$run['given'] = pg_run_alt(5);
+
+	pg_product_images_write(5, array('c.jpg', 'a.jpg', 'b.jpg'));
+	$run['reordered'] = pg_run_alt(5);
+
+	pg_product_images_write(5, array('c.jpg', 'a.jpg', 'b.jpg'), 'db', array(), array('a.jpg' => '', 'b.jpg' => "  Two\n lines\t"));
+	$run['changed'] = pg_run_alt(5);
+
+	pg_product_images_copy(5, 6);
+	$run['copy'] = pg_run_alt(6);
+
+	pg_product_images_write(5, array('new.jpg', 'b.jpg'), 'db', array('c.jpg' => 'new.jpg'));
+	$run['moved'] = pg_run_alt(5);
+
+	pg_product_images_write(5, array('b.jpg'));
+	pg_product_images_write(5, array('b.jpg', 'new.jpg'));
+	$run['taken_off'] = pg_run_alt(5);
+
+	// An import names another main picture, then one of the gallery.
+	pg_product_images_write(5, array('a.jpg', 'b.jpg'), 'db', array(), array('a.jpg' => 'Lamp', 'b.jpg' => 'Box'));
+	pg_products_import_picture_first(5, 'x.jpg');
+	$run['imported'] = pg_run_alt(5);
+	pg_products_import_picture_first(5, 'b.jpg');
+	$run['imported_gallery'] = pg_run_alt(5);
+
+	$run['long'] = mb_strlen(pg_product_picture_alt_text(str_repeat('ş', 300)), 'UTF-8');
+	$run['read'] = pg_product_image_alts(array(5, 6, 7));
+	$run['old_order'] = array(array_map('intval', array_column(db_items("SELECT sort_order FROM products_images_xref WHERE product = 6 ORDER BY id"), 'sort_order')), pg_run_pictures(7));
+
+	return $run;
+}
+
 $out = array();
 
 foreach (array('old' => false, 'new' => true) as $shop => $pg_new) {
@@ -82,6 +130,10 @@ foreach (array('old' => false, 'new' => true) as $shop => $pg_new) {
 
 	pg_product_images_write(5, array());
 	$run['emptied'] = pg_run_pictures(5);
+
+	if ($pg_new) {
+		$run['alts'] = pg_run_alts();
+	}
 
 	$out[$shop] = $run;
 }

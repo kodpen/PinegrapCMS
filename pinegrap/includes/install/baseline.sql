@@ -5452,6 +5452,7 @@ CREATE TABLE `products` (
   `maximum_quantity_scope` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `maximum_quantity_days` smallint(5) unsigned NOT NULL DEFAULT 0,
   `withdrawal_exempt` varchar(16) NOT NULL DEFAULT '',
+  `image_alt` varchar(255) NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `timestamp` (`timestamp`),
   KEY `name` (`name`),
@@ -5485,8 +5486,13 @@ CREATE TABLE `products_groups_xref` (
   KEY `product_group` (`product_group`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `products_images_xref` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `product` int(10) unsigned NOT NULL DEFAULT 0,
-  `file_name` varchar(255) DEFAULT ''
+  `file_name` varchar(255) DEFAULT '',
+  `sort_order` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `alt` varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`id`),
+  KEY `idx_product_sort` (`product`,`sort_order`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `products_zones_xref` (
   `product_id` int(10) unsigned NOT NULL DEFAULT 0,

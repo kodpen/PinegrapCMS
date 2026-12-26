@@ -403,6 +403,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
+	upgrade_2026_11_0_product_pictures();       // 11.0.417
 
 }
 
@@ -14424,5 +14425,29 @@ function upgrade_2026_11_0_list_reader_indexes() {
 	}
 
 	install_note(lang('Seven lists and counts are read through indexes of their own, among them the page views of a product and the files of a folder. No record is changed.'));
+
+}
+
+// 11.0.417 - A product's pictures have an order and an alt text:
+// products_images_xref.id, sort_order and alt, products.image_alt. A picture
+// already there keeps the place 0 and is read by its id, so the ids have to
+// follow the order the rows are read in today: ALGORITHM=COPY copies them one
+// after another, while MySQL 8 builds the table from several threads at once
+// and numbers some products' pictures in another order. sort_order comes last
+// of the columns: with it there the readers take the others for granted.
+function upgrade_2026_11_0_product_pictures() {
+
+	install_add_column('products_images_xref', 'id', "INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY FIRST, ALGORITHM=COPY");
+	install_add_column('products_images_xref', 'alt', "VARCHAR(255) NOT NULL DEFAULT ''");
+
+	if (install_pass_spent() && !install_column_exists('products', 'image_alt')) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.image_alt')));
+
+	}
+
+	install_add_column('products', 'image_alt', "VARCHAR(255) NOT NULL DEFAULT ''");
+	install_add_column('products_images_xref', 'sort_order', "SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER file_name");
+	install_add_index('products_images_xref', 'idx_product_sort', 'INDEX idx_product_sort (product, sort_order)');
 
 }

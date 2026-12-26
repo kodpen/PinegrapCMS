@@ -60,6 +60,7 @@ $db->exec("INSERT INTO products_images_xref VALUES (1, \'back.jpg\'), (3, \'gone
 $db->exec("INSERT INTO product_groups_images_xref VALUES (3, \'side.jpg\'), (3, \'gone.jpg\')");
 $db->exec("INSERT INTO order_items VALUES (10, 1), (10, 3), (10, 3), (10, 2), (10, 4), (11, 6)");
 $queries = 0;
+function pg_schema_has() { return false; }
 function e($value) { return str_replace("\'", "\'\'", (string) $value); }
 function db_items($sql) { global $db, $queries; $queries++; return $db->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_values($sql) { global $db, $queries; $queries++; return $db->query($sql)->fetchAll(PDO::FETCH_COLUMN); }

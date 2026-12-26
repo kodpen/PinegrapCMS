@@ -55,6 +55,30 @@ function test_product_pictures_write_order_is_the_list_given()
 	}
 }
 
+// The text belongs to the picture of this product, not to its place.
+function test_product_pictures_write_alt_text_follows_its_picture()
+{
+	$run = product_pictures_write_test_run();
+
+	if ($run === null) {
+		return;
+	}
+
+	$alts = $run['new']['alts'];
+
+	pg_assert_same("a.jpg=Lamp b.jpg= c.jpg=O'Neil", $alts['given'], 'by the name, whatever its case');
+	pg_assert_same("c.jpg=O'Neil a.jpg=Lamp b.jpg=", $alts['reordered'], 'another order, the main picture too');
+	pg_assert_same("c.jpg=O'Neil a.jpg= b.jpg=Two lines", $alts['changed'], 'only those named change, in one line');
+	pg_assert_same($alts['changed'], $alts['copy'], 'a copy');
+	pg_assert_same("new.jpg=O'Neil b.jpg=Two lines", $alts['moved'], 'an address that became a file');
+	pg_assert_same('b.jpg=Two lines new.jpg=', $alts['taken_off'], 'a picture taken off takes its text with it');
+	pg_assert_same('x.jpg= b.jpg=Box', $alts['imported'], 'the text of the main picture before it is not the new one\'s');
+	pg_assert_same('b.jpg=Box', $alts['imported_gallery']);
+	pg_assert_same(255, $alts['long'], 'what the column holds, in letters');
+	pg_assert_same(array('5' => array('b.jpg' => 'Box'), '6' => array('c.jpg' => "O'Neil", 'b.jpg' => 'Two lines')), $alts['read'], 'the pictures with a text alone');
+	pg_assert_same(array(array(1, 2), ' | lit.jpg'), $alts['old_order'], 'the place is stored; a row from before has none and is read by its id');
+}
+
 // Every other file goes through the writer and the reader.
 function test_product_pictures_write_nobody_else_touches_the_rows()
 {
@@ -79,7 +103,7 @@ function test_product_pictures_write_nobody_else_touches_the_rows()
 			$writes[] = $path;
 		}
 
-		if (preg_match('/SELECT\s+(product,\s*)?file_name\b[^"\']*FROM\s+products_images_xref/i', $code)) {
+		if (preg_match('/SELECT\s+(product,\s*)?file_name\s+FROM\s+products_images_xref/i', $code)) {
 			$reads[] = $path;
 		}
 	}

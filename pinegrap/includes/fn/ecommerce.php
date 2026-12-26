@@ -18034,9 +18034,9 @@ function pg_product_image_cell_content($key, $image_name, $name, $short_descript
  * The pictures of the given products beyond the cover, for
  * pg_product_image_cell().
  *
- * One query for a whole list. Unordered, the same as the product screen reads
- * them: products_images_xref has no order column, and rows come back in the
- * order they were written.
+ * One query for a whole list, in the shop's order. A row from before the
+ * order was stored has the place 0 and its id says it. Before the update that
+ * adds the two, rows come back in the order they were written.
  *
  * @param array $product_ids
  * @return array product id => list of file names
@@ -18062,7 +18062,8 @@ function pg_product_more_images($product_ids)
     foreach (db_page_items(
         "SELECT product, file_name
         FROM products_images_xref
-        WHERE product IN (" . implode(',', $ids) . ") AND file_name != ''") as $row) {
+        WHERE product IN (" . implode(',', $ids) . ") AND file_name != ''"
+        . (pg_schema_has('products_images_xref', 'sort_order') ? ' ORDER BY product, sort_order, id' : '')) as $row) {
 
         $images[(int) $row['product']][] = $row['file_name'];
     }

@@ -245,7 +245,7 @@ function test_edit_product_kinds_writers_keep_the_pictures()
 	pg_assert_same('1:11= 7:72=dark.jpg', $answer['images_reordered'], 'the API and the Workspace write the pictures in another order');
 	pg_assert_same('1:11= 7:72=dark-copy.jpg', $answer['images_moved'], 'an address became a file of the site');
 	pg_assert_same('1:11=', $answer['images_replaced']);
-	pg_assert_same(0, $answer['reads_without_views'], 'a shop without a view is asked nothing');
+	pg_assert_same(1, $answer['reads_without_views'], 'a shop without a view is asked for the alt texts alone');
 }
 
 /* ------------------------------------------- the copies and the readers */
