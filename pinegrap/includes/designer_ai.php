@@ -2345,7 +2345,7 @@ function pg_design_ai_op_names()
 function pg_design_ai_apply_ops($tree, $ops)
 {
     $out = array('ok' => false, 'tree' => $tree, 'error' => '', 'code' => '', 'op' => -1, 'lines' => array(), 'dropped' => array(), 'removed' => array(),
-        'hits' => array(), 'placed' => array(), 'place' => array(), 'bound' => array(), 'moved' => array(), 'site' => array());
+        'hits' => array(), 'placed' => array(), 'place' => array(), 'bound' => array(), 'moved' => array(), 'site' => array(), 'css_moved' => array());
 
     if (!is_array($ops) || empty($ops)) {
         $out['error'] = 'ops is empty: give at least one operation.';
@@ -2406,6 +2406,9 @@ function pg_design_ai_apply_ops($tree, $ops)
         // From here on the page's CSS is the proposal's own.
         if ($name === 'css') {
             $css_then = '';
+            $out['css_moved'] = array();
+        } elseif ($name === 'css_add') {
+            $out['css_moved'] = array_values(array_unique(array_merge($out['css_moved'], $step['css_moved'])));
         }
 
         if ($name === 'replace_text_many') {
@@ -2821,7 +2824,10 @@ function _pg_dai_op($tree, $op)
                     return $fail('css: the page\'s CSS holds at most ' . PG_DESIGN_AI_MAX_CSS . ' bytes, and with these rules it would be ' . strlen($added['css']) . '.');
                 }
 
-                return $done(pg_design_ai_css_put($tree, $added['css']), 'css_add: rules added to the page CSS (now ' . strlen($added['css']) . ' bytes)', $clean['dropped']);
+                $line = 'css_add: rules added to the page CSS (now ' . strlen($added['css']) . ' bytes)'
+                    . ($added['moved'] ? '; new values written in another place than their rule, so that they show: ' . implode(' | ', array_slice($added['moved'], 0, 10)) : '');
+
+                return array('css_moved' => $added['moved']) + $done(pg_design_ai_css_put($tree, $added['css']), $line, $clean['dropped']);
             }
 
             $tree = pg_design_ai_css_set($tree, $clean['css']);
@@ -4656,8 +4662,9 @@ function pg_design_ai_proposal_create($args)
     $steps = array('lines' => $result['lines'], 'dropped' => $result['dropped'], 'removed' => $result['removed'],
         'words' => pg_design_ai_word_changes($base, $result['tree']), 'hits' => $result['hits'], 'placed' => $result['placed'],
         'bound' => $result['bound'], 'moved' => $result['moved'], 'site' => $result['site'],
-        // The rules of the page's own CSS that go, change and are added.
-        'css' => pg_design_ai_css_steps($css_nodes[0] ? pg_design_ai_css_of_node($css_nodes[0]) : '', $css_nodes[1] ? pg_design_ai_css_of_node($css_nodes[1]) : ''),
+        // The rules of the page's own CSS that go, change, are added and
+        // are written elsewhere.
+        'css' => pg_design_ai_css_steps($css_nodes[0] ? pg_design_ai_css_of_node($css_nodes[0]) : '', $css_nodes[1] ? pg_design_ai_css_of_node($css_nodes[1]) : '', $result['css_moved']),
         // Links, files, bound data and components the change leaves
         // unfinished: the proposal's line on its card.
         'check' => pg_design_ai_check($base, pg_design_ai_photo_filled_tree($result['tree'], $result['place'])));

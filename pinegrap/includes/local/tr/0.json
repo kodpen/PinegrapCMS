@@ -240,6 +240,7 @@
     "1 rule goes from the page's CSS": "Sayfanın CSS'inden 1 kural gidiyor",
     "1 rule is added to the page's CSS": "Sayfanın CSS'ine 1 kural ekleniyor",
     "1 rule is on": "1 kural açık",
+    "1 rule is written in another place of the page's CSS, where its new values show": "1 kural sayfanın CSS'inde başka bir yere yazılıyor; yeni değerleri orada görünüyor",
     "1 rule of the page's CSS changes": "Sayfanın CSS'inde 1 kural değişiyor",
     "1 run failed at “{var:1}” on these days and is tried again.": "Bu günlerde “{var:1}” kutusunda 1 çalıştırma başarısız oldu; tekrar denenir.",
     "1 running subscription is still charged through {var:1}. Keep its keys until it has ended or moved.": "Süren 1 aboneliğin ödemesi hâlâ {var:1} üzerinden alınıyor. Abonelik bitene ya da taşınana kadar anahtarlarını silmeyiniz.",

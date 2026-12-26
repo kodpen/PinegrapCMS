@@ -13,6 +13,7 @@ module: designer_ai_css
 - In the last rule of that selector and @media that sets it; a new property in the last one that shows it. No second rule grows.
 - When a later rule outweighs it: alone, after that rule, and taken from the older one. In front of the @media, @supports or @container that sets the property for the selector, never behind it.
 - When the rule that outweighs it stands behind such a block, the value stays in its place.
+- A plain rule of the selector behind the block, a list's (`.a, .k`) too, covers the block already: the change goes there.
 
 ## When does a later rule outweigh a changed value?
 - It sets the same property (`_pg_dai_css_meet()`: a shorthand and its longhands; `border` and `border-radius` are apart), with the same `!important`, in the same @media or in none.
@@ -24,12 +25,13 @@ module: designer_ai_css
 ## What is not decided, and stays in its place?
 - A selector with `:is()`, `:where()`, `:has()`, `:not()` or `&`; a later rule that holds rules (nesting); a rule in another @media; `@layer`.
 - A new @media block goes to the end, though a narrower block of the same selector stands before it: which of two conditions is narrower is not read.
+- A plain longhand behind the block (`padding-left` after an @media's `padding`) counts as covering its shorthand; a list sent (`.a, .k`) of which one member's own rule stands behind the block goes in front of the block.
 - A changed rule that holds rules itself is not written into: the change is a rule after it.
 
 ## What do the card and the model hear?
 - The line "1 rule is written in another place of the page's CSS, where its new values show" (`steps.css.moved`), beside what changes and is added; the operation's own line names the selector.
 
 ## Tests?
-- `tests/designer_ai_css_cascade_test.php`.
+- `tests/designer_ai_css_cascade_test.php`. 1,500 random pages read in Chromium at 390 and 1440 px (2026-12-26): 16 with a value lost, all of the two kinds above; before, 867.
 
 Related: docs/memory/designer/studio-assistant-page-css.md
