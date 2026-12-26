@@ -531,7 +531,7 @@ function pg_sw_list_value_rows($records, $arg, $options = array(), $split = fals
 
         // In an e-mail the text of the chosen option, first: a list from A
         // to Z is sorted by what it prints (form_mail_options.php).
-        $shown = isset($row['shown']) ? array('__value_shown' => $row['shown']) : array();
+        $shown = isset($row['shown']) ? array('value_shown' => $row['shown']) : array();
 
         if (!$split) {
             if (_pg_sw_list_trim($text) === '') continue;
@@ -913,7 +913,7 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
                 unset($row['attr_value_drawn']);
                 $template = ($drawn === '') ? $t['html'] : pg_sw_lists_draw_values($t['html'], '^^__attr_value^^', '^^attr_value_drawn^^');
                 if ($drawn !== '') $map['^^attr_value_drawn^^'] = $drawn;
-                if (isset($row['__value_shown'])) $template = pg_form_mail_option_tokens($template, array('__value_text' => '__value_shown'));
+                if (isset($row['value_shown'])) $template = pg_form_mail_option_tokens($template, array('__value_text' => 'value_shown'));
                 // A row whose record has no page open to the visitor names the
                 // address that is not to be a link.
                 if (isset($row['unlinked'])) $template = pg_sw_lists_unlink($template, '^^' . $row['unlinked'] . '^^');

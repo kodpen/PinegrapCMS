@@ -190,8 +190,8 @@ function test_form_mail_options_record_view()
 
 	$list = pg_sw_list_value_rows(pg_sw_list_form_records($rows)[7], 'colours');
 	pg_assert_same(array(
-		array('__value_shown' => 'Red', '__value_text' => 'a', '__value_param' => 'a'),
-		array('__value_shown' => 'Blue', '__value_text' => 'b', '__value_param' => 'b'),
+		array('value_shown' => 'Red', '__value_text' => 'a', '__value_param' => 'a'),
+		array('value_shown' => 'Blue', '__value_text' => 'b', '__value_param' => 'b'),
 	), $list);
 	pg_assert_same(array('__value_text' => '34', '__value_param' => '34'), pg_sw_list_value_rows(pg_sw_list_form_records($rows)[7], 'note')[0]);
 
@@ -206,8 +206,14 @@ function test_form_mail_options_record_view()
 function test_form_mail_options_text_is_translated_as_it_is_printed()
 {
 	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_mail_options.php');
+	pg_assert_same(1, preg_match('/^function pg_form_mail_option_text\([^)]*\)\s*\{(.*?)\n\}/ms', $code, $m), 'the function is found');
+	$run = eval('return function ($texts, $values, $translate) {' . str_replace('pg_tr_text(', '$translate(', $m[1]) . "\n};");
+	$german = function ($text, $format) {
+		return array('text' => array('Red' => 'Rot'), 'inline' => array('<b>Blue</b>' => '<b>Blau</b> &amp; mehr'))[$format][$text] ?? $text;
+	};
 
-	pg_assert_same(1, substr_count($code, 'pg_tr_text($texts[$value], '), 'each text printed');
+	pg_assert_same('Rot, Blau & mehr, Green, Red', $run(array('a' => 'Red', 'b' => '<b>Blue</b>', 'c' => 'Green'), array('a', 'b', 'c', 'Red'), $german),
+		'each text in the language of the e-mail, an answer that is no option as stored');
 	pg_assert_same('Red, b2', pg_form_mail_option_text(array('a' => 'Red'), array('a', 'b2')));
 	pg_assert_same(null, pg_form_mail_option_text(array('a' => 'Red'), array('b2')), 'stored: null');
 }

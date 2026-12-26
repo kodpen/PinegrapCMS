@@ -11,7 +11,7 @@ module: form_mail_options
 - Symptom it answers: "City: 34" in the e-mail of a form whose visitor chose "Istanbul".
 
 ## Which function?
-- `includes/fn/form_mail_options.php`, loaded by a form's e-mails alone. `pg_form_mail_option_text($page_id, $field_id, $values)` gives the text of one or several answers, null when they print as stored. `pg_form_mail_option_places()` tells, for each `^^name^^` of a text, whether it stands where a reader reads it.
+- `includes/fn/form_mail_options.php`, loaded by a form's e-mails alone. `pg_form_mail_option_texts($page_id)` reads a form's options (none for a classic form), `pg_form_mail_option_text()` gives the text of one or several answers, null when they print as stored. `pg_form_mail_option_places()` tells, for each `^^name^^` of a text, whether it stands where a reader reads it.
 - Callers: `get_variable_submitted_form_data_for_content()` (every subject and plain-text body), the record view of an e-mail page (`_render_system_widget_form_item_view()`, its lists of a field's answers, the page's own elements bound to the record) and the classic item view page (`get_form_item_view()`) while an e-mail is drawn.
 
 ## What stays the stored value?
@@ -22,5 +22,10 @@ module: form_mail_options
 
 ## What is left out?
 - A record's field printed inside the row of a list in the same record view prints the stored value; so do the records a list view shows on an e-mail page.
+- A split list prints the text only where the answer is one part.
+- The numbers of a rating or a scale stay numbers.
+
+## Who drew the line at designer forms?
+- Owner (2026-12-26): the text for forms made in the designer only, so that the e-mails a running site's classic forms send, and what reads them, do not change.
 
 Tested by `tests/form_mail_options_test.php`. Related: docs/memory/designer/custom-form-mails.md, docs/memory/designer/form-option-renamed.md
