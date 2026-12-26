@@ -584,9 +584,10 @@ function ws_pr_show($field, $value, $limit = 300)
             break;
 
         case 'options':
-            // An attribute once, with each of its options.
+            // An attribute once, by its title, with each of its options.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attributes.php');
             $ids = array_map('intval', array_column((array) $value, 'option_id'));
-            $rows = $ids ? array_column((array) db_items("SELECT o.id, a.name, o.label FROM product_attribute_options o
+            $rows = $ids ? array_column((array) db_items("SELECT o.id, a.name, a.label AS title, o.label FROM product_attribute_options o
                 JOIN product_attributes a ON a.id = o.product_attribute_id
                 WHERE o.id IN (" . implode(', ', $ids) . ")"), null, 'id') : array();
             $labels = array();
@@ -595,7 +596,7 @@ function ws_pr_show($field, $value, $limit = 300)
             foreach ((array) $value as $pair) {
                 $row = $rows[(int) ($pair['option_id'] ?? 0)] ?? null;
                 $labels[(int) ($pair['attribute_id'] ?? 0)][] = $row ? $row['label'] : '#' . (int) ($pair['option_id'] ?? 0);
-                $names[(int) ($pair['attribute_id'] ?? 0)] = $row ? $row['name'] : ($names[(int) ($pair['attribute_id'] ?? 0)] ?? '');
+                $names[(int) ($pair['attribute_id'] ?? 0)] = $row ? rtrim(pg_product_attribute_title($row['title'], $row['name']), ': ') : ($names[(int) ($pair['attribute_id'] ?? 0)] ?? '');
             }
 
             foreach ($labels as $attribute_id => $options) {

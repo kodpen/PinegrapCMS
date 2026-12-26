@@ -17,7 +17,7 @@ description: A proposed change's card names a submission by its title and its fo
 
 ## Which words stand for a stored one?
 - A product's options and a variant set's options go under the attribute's title (`pg_product_attribute_title()`), not its name.
-- `ws_change_stored_words()`: a payment period, a carrier's service, a short link's destination and a contact group's subscription type in the strings of their screens. File formats stay as they are.
+- `ws_change_stored_words()`: a payment period, a carrier's service, a short link's destination, a contact group's subscription type, a commission's status and the site's date and time format in the strings of their screens. File formats stay as they are.
 - A new enum field needs its words there or in `ws_change_enum_label()`: `tests/workspace_change_record_title_test.php` walks every kind and fails on a stored word a person would read raw.
 
 ## And a step of a chain?

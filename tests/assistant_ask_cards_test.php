@@ -297,6 +297,11 @@ function test_assistant_ask_cards_say_what_a_yes_does()
 	pg_assert_contains('cannot be undone', ws_talk_change_does(array('type' => 'mcp_call', 'action' => 'call')));
 	pg_assert_same('Deletes these 4 records at once.', ws_talk_change_does(array('type' => 'product', 'action' => 'bulk', 'bulk' => array('total' => 4, 'delete' => true))));
 
+	// One record is spoken of as one.
+	foreach (array('Deletes this record.' => array('delete' => true), 'Adds this new record.' => array('create' => true), 'Writes the new values to this record.' => array(), 'Does this to the record.' => array('work' => true, 'open' => 1, 'total' => 3)) as $words => $bulk) {
+		pg_assert_same($words, ws_talk_change_does(array('type' => 'product', 'action' => 'bulk', 'bulk' => $bulk + array('total' => 1))));
+	}
+
 	$source = pg_test_function_source('ws_changes_map');
 	pg_assert_contains("'lasting'      => \$pending && (ws_change_row_tier(\$row, \$types) === WS_TIER_IRREVERSIBLE)", $source);
 }

@@ -613,15 +613,23 @@ function ws_talk_change_does($change)
         return lang('Changes the whole site.');
     }
 
+    $reach = $bulk ? (int) (!empty($bulk['work']) ? ($bulk['open'] ?? ($bulk['total'] ?? 0)) : ($bulk['total'] ?? 0)) : 0;
+
+    // One record is spoken of as one.
+    if ($reach === 1) {
+        return !empty($bulk['work']) ? lang('Does this to the record.')
+            : (!empty($bulk['delete']) ? lang('Deletes this record.') : (!empty($bulk['create']) ? lang('Adds this new record.') : lang('Writes the new values to this record.')));
+    }
+
     // One act on many records (bulk_work.php): its rows say which.
     if ($bulk && !empty($bulk['work'])) {
-        return lang(array('string' => 'Does this to {var:1} records at once.', 'vars' => (int) ($bulk['open'] ?? ($bulk['total'] ?? 0))));
+        return lang(array('string' => 'Does this to {var:1} records at once.', 'vars' => $reach));
     }
 
     if ($bulk) {
         return lang(array(
             'string' => !empty($bulk['delete']) ? 'Deletes these {var:1} records at once.' : (!empty($bulk['create']) ? 'Makes these {var:1} new records at once.' : 'Changes these {var:1} records at once.'),
-            'vars'   => (int) ($bulk['total'] ?? 0),
+            'vars'   => $reach,
         ));
     }
 

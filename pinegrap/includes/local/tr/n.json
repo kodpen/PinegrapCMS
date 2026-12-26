@@ -3758,6 +3758,7 @@
     "Not every text is translated": "Tüm metinler çevrilmedi",
     "Not everything could be read ({var:1}), so no drawing is offered. Try again, and repair the table under Database table scan if it stays.": "Her şey okunamadı ({var:1}), bu yüzden hiçbir çizim önerilmiyor. Yeniden deneyin; sürerse tabloyu Tablo taraması ile onarın.",
     "Not everything on this page could be brought in.": "Bu sayfadaki her şey getirilemedi.",
+    "Not everything this answer names stands under it.": "Bu yanıtta adı geçenlerin hepsi altında yer almıyor.",
     "Not filled": "Doldurulmadı",
     "Not fit for sale": "Satılamaz",
     "Not fixed": "Sabit değil",

@@ -716,7 +716,7 @@ function ws_change_types()
             'actions' => array('update', 'create', 'delete'),
             'names'   => array('reference_code'),
             'fields'  => array(
-                'complete' => array('bool', 0, lang('Complete'), 'complete'),
+                'complete' => array('bool', 0, lang('Status'), 'complete'),
                 'answers'  => array('answers', array(50, 10000), lang('Answers'), '__answers'),
             ),
             'create'  => array(
@@ -727,7 +727,7 @@ function ws_change_types()
             // it stops seeing it (includes/fn/record_sender.php). It has no
             // stored value, so such a change is not one that is undone.
             'update'  => array(
-                'complete'      => array('bool', 0, lang('Complete'), 'complete'),
+                'complete'      => array('bool', 0, lang('Status'), 'complete'),
                 'answers'       => array('answers', array(50, 10000), lang('Answers'), '__answers'),
                 'remove_sender' => array('bool', 0, lang('The account that sent it no longer sees the record'), ''),
             ),
@@ -3760,6 +3760,11 @@ function ws_change_bool_words($type, $name)
         return array(lang('Closed'), lang('Open'));
     }
 
+    // A submission's status as Submitted Forms names it.
+    if (($type === 'form') && ($name === 'complete')) {
+        return array(lang('Complete'), lang('Incomplete'));
+    }
+
     return array(lang('Yes'), lang('No'));
 }
 
@@ -4715,7 +4720,9 @@ function ws_change_enum_label($type, $value)
         return (string) (pg_booking_agenda_status_badges()[(string) $value][0] ?? $value);
     }
 
-    return $labels[(string) $value] ?? (string) $value;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+
+    return $labels[(string) $value] ?? (ws_change_stored_words((string) $type)[(string) $value] ?? (string) $value);
 }
 
 /**
@@ -4820,7 +4827,7 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             }
 
             // The form a new submission is made on, by its name.
-            if (($type === 'form') && ($name === 'form_id') && function_exists('ws_ai_agenda_form_name')) {
+            if (((($type === 'form') && ($name === 'form_id')) || (($type === 'record_new') && ($name === 'form'))) && function_exists('ws_ai_agenda_form_name')) {
                 return ws_ai_agenda_form_name((int) $value);
             }
 
@@ -4926,8 +4933,9 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
             return ($text === '') ? lang('(empty)') : ((mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text);
 
         case 'axes':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
             $text = implode('; ', array_map(function ($axis) {
-                return ($axis['attribute'] ?? '#' . ($axis['attribute_id'] ?? 0)) . ': ' . implode(', ', (array) ($axis['options'] ?? array()));
+                return ws_change_attribute_title($axis) . ': ' . implode(', ', (array) ($axis['options'] ?? array()));
             }, array_filter((array) $value, 'is_array')));
 
             return ($text === '') ? lang('(empty)') : ((mb_strlen($text) > $limit) ? rtrim(mb_substr($text, 0, $limit - 1)) . '…' : $text);
@@ -5263,6 +5271,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $values[(string) ($item['name'] ?? '')] = $item['to'] ?? null;
         }
 
+        // The form a submission is of, whose words its card uses.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+        $form_id = (ws_change_is_submission($type) && $sees) ? ws_change_form_id_of($row, $values) : 0;
+
         foreach ($fields as $item) {
             $name = (string) ($item['name'] ?? '');
             $field = ws_change_field($types[$type], $name);
@@ -5339,6 +5351,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 continue;
             }
 
+            // A submission's answers, a row each under its label.
+            if (ws_change_is_submission($type) && ($field[0] === 'answers')) {
+                $items = array_merge($items, ws_change_answer_rows($action, $item, $form_id));
+                continue;
+            }
+
             $entry = array(
                 'name'  => $name,
                 'label' => $field[2],
@@ -5409,6 +5427,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
             if (($label === '') && is_string($row['snapshot'] ?? null)) {
                 $label = ws_change_record_name($type, (array) json_decode($row['snapshot'], true));
+            }
+
+            // A submission by its title, else its code: the card says its form.
+            if ($form_id > 0) {
+                $answers = array_column($fields, ($action === 'delete') ? 'from' : 'to', 'name')['answers'] ?? array();
+                $title = ws_change_form_title($form_id, $answers);
+                $label = ($title !== '') ? $title : $label;
             }
         }
 
@@ -5549,7 +5574,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $out[(int) $row[$by]][] = array(
             'id'           => (int) $row['id'],
             'type'         => $type,
-            'type_label'   => ($setting !== '') ? $setting : (($upkeep !== '') ? $upkeep : $types[$type]['label']),
+            'type_label'   => ($setting !== '') ? $setting : (($upkeep !== '') ? $upkeep : (($form_id > 0) ? (ws_change_form_known($form_id)['name'] ?: $types[$type]['label']) : $types[$type]['label'])),
             'icon'         => ($setting !== '') ? 'bi-gear' : '',
             'note'         => ($setting !== '') ? lang('Changes the whole site.') : ($sees ? $design['note'] : ''),
             'alone'        => ($setting !== '') || ws_change_person_only($type, $types)
@@ -6317,6 +6342,14 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
         }
 
         $field = ws_change_field($types[$type], (string) $item['name']);
+
+        // A submission's answers by their labels.
+        if (($field[0] === 'answers') && ($says !== 'label')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
+            $asked = $record['__answer_kinds'] ?? ws_change_form_known((int) ($values['form_id'] ?? ($values['form'] ?? 0)))['fields'];
+            $item['from'] = ws_change_answers_by_label($item['from'] ?? array(), $asked);
+            $item['to'] = ws_change_answers_by_label($item['to'] ?? array(), $asked);
+        }
 
         // A note or a file on a task names its task in the sentence.
         if (in_array($type, array('task_note', 'task_file'), true) && ($item['name'] === 'task_id')) {
