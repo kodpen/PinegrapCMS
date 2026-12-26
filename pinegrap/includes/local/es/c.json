@@ -1608,6 +1608,8 @@
     "Check that {var:1} answers": "Comprobar que {var:1} responde",
     "Check the address": "Comprobar la dirección",
     "Check the connection and try again.": "Compruebe la conexión e inténtelo de nuevo.",
+    "Check the connection details in the data/config.php file on the server, and whether the database was deleted or renamed. Then try again.": "Compruebe los datos de conexión en el archivo data/config.php del servidor y si la base de datos se eliminó o cambió de nombre. Después, inténtelo de nuevo.",
+    "Check the connection details in the data/config.php file on the server: the password of the database user may have been changed. Then try again.": "Compruebe los datos de conexión en el archivo data/config.php del servidor: puede que se haya cambiado la contraseña del usuario de la base de datos. Después, inténtelo de nuevo.",
     "Check the date and time of this server; if they are right, ask the mail provider when the certificate starts to be valid.": "Compruebe la fecha y la hora de este servidor; si son correctas, pregunte al proveedor de correo cuándo empieza a ser válido el certificado.",
     "Check the domain": "Comprobar el dominio",
     "Check the fields marked in red.": "Compruebe los campos marcados en rojo.",

@@ -8,6 +8,7 @@ description: Proofs of order lines outside the panel: the Site API's routes and 
 - `GET /order-proofs` (`orders.proofs.waiting`): lines that wait across orders, newest first, filter `state`. `GET /orders/{id}/proofs`: an order's lines with every version, `order_item_id` narrows it. `GET /orders/{id}/proofs/{proof_id}` and `…/file` (the bytes, always a download).
 - `POST /orders/{id}/proofs` (`orders.proofs.send`) and `…/{proof_id}/approve`. `GET /orders/{id}` gives each line `proof`: `state` and `waits`, null when none is asked.
 - No route changes or removes a version.
+- The buyer's own routes: [[order-line-proofs-storefront]].
 
 ## How is a version sent or approved?
 - By the panel's own functions (`pg_order_proof_panel_send()`, `_approve()`) under the order's ship mark lock, as the application's owner; then `pg_order_proof_tell_buyer()`. The answer has `buyer_mailed`, `not_mailed` (`address`, `page`, `closed`, `failed`) and `not_mailed_text`.
@@ -32,9 +33,6 @@ description: Proofs of order lines outside the panel: the Site API's routes and 
 ## What does it cost?
 - Measured (2026-12-25, 40,000 orders, 80,000 lines): 100 waiting lines 0.1 s and 4 queries of its own; an order with 50 lines 5; the number does not grow with the rows.
 
-## What is open?
-- The storefront API gives a buyer their order's returns, not yet its proofs.
-
 Tests: `tests/order_proofs_api_test.php`, `tests/order_proofs_test.php`.
 
-Related: docs/memory/commerce/order-line-proofs-model.md, docs/memory/commerce/order-line-proofs-panel.md, docs/memory/api/api-returns.md
+Related: docs/memory/commerce/order-line-proofs-model.md, docs/memory/commerce/order-line-proofs-panel.md, docs/memory/commerce/order-line-proofs-storefront.md, docs/memory/api/api-returns.md
