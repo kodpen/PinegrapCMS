@@ -23,7 +23,8 @@ function ws_flow_recipes_customers($make)
 {
     return array(
         $make->recipe('welcome_contact', lang('Welcome, then get in touch'), 'bi-person-plus', array('event:customer.created'), array(
-            $make->mail(lang('Welcome'), array(lang('Hello {{customer}},'), lang('Thank you for your interest. We are glad to have you with us.'))),
+            // The bare word is the Dashboard's title in some languages.
+            $make->mail(lang(array('string' => 'Welcome (a greeting)', 'if_known' => true)) ?? lang('Welcome'), array(lang('Hello {{customer}},'), lang('Thank you for your interest. We are glad to have you with us.'))),
             $make->wait(3),
             $make->task(lang('Get in touch with {{record_title}}'), 2),
         )),

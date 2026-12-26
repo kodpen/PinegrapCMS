@@ -151,3 +151,16 @@ function test_flow_site_words_every_template()
 	// The mail to the person's own address stays in their language.
 	pg_assert_contains('The site does not answer', flow_site_words_test_boxes($mixed['uptime'])['mail']['config']['subject']);
 }
+
+// The Turkish of the bare word is the Dashboard's title: a greeting has a
+// key of its own, the bare word where a language has none.
+function test_flow_site_words_greeting_is_no_screen_title()
+{
+	foreach (array('en' => 'Welcome', 'tr' => 'Hoş geldiniz', 'de' => 'Willkommen', 'fr' => 'Bienvenue') as $language => $greeting) {
+		pg_assert_same($greeting, flow_site_words_test_recipes($language)['welcome_contact']['steps'][0]['config']['subject'], $language);
+	}
+
+	$setup = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_programme_setup.php');
+
+	pg_assert_false(strpos($setup, "'welcome' => lang('Welcome')") !== false, 'the volunteer programme\'s welcome message');
+}
