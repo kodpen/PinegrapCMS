@@ -11276,6 +11276,7 @@
     "The transfer to Puerto Natales and the flight home.": "Puerto Natales'e transfer ve dönüş uçuşu.",
     "The transfer was not saved.": "Virman yapılamadı, hiçbir satır yazılmadı.",
     "The translation has to carry the same inline tags as the source text.": "Çeviri, kaynak metindeki satır içi etiketlerin aynısını taşımalı.",
+    "The translation has to keep the bold words, links and line breaks of the source text, as many as there. Write over the words part by part.": "Çeviri, kaynak metindeki kalın sözcükleri, bağlantıları ve satır sonlarını aynı sayıda taşımalı. Sözcüklerin üzerine parça parça yazın.",
     "The translation is the same as the source text.": "Çeviri, kaynak metnin aynısı.",
     "The translation of \"{var:1}\" was refused: {var:2}": "\"{var:1}\" metninin çevirisi reddedildi: {var:2}",
     "The translation of \"{var:1}\" was reviewed and is kept. Change it on the Translations screen.": "\"{var:1}\" metninin çevirisi gözden geçirilmiş ve korunuyor. Çeviriler ekranından değiştirin.",

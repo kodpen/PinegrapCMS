@@ -44064,7 +44064,38 @@ const StyleDesigner = (function () {
         return '<span class="sd-tr-state sd-tr-machine"><i class="bi bi-robot"></i> ' + esc(_sdT('Machine')) + '</span>';
     }
 
+    // One text's box for somebody who edits content only: words, not markup.
+    //   source    the source as the page reads it
+    //   shown     what the box starts with: the translation's words; without
+    //             one, the source's own where it holds formatting, to be
+    //             written over, as the server asks for the same tags
+    //   over      the box starts with the source's words
+    //   set()     the box's words now (_sdWordsOpen())
+    //   text()    what is sent: markup for an inline text; a plain one with
+    //             its signs escaped, which the server reads back as typed
+    function _sdTrWords(seg, text) {
+        var inline = seg.format === 'inline';
+        var source = inline ? _sdWordsOpen(seg.source).shown() : seg.source;
+        var over = inline && !text && !seg.locked && /<[a-z]/i.test(seg.source);
+        var words = inline ? _sdWordsOpen(text || (over ? seg.source : '')) : null;
+        var typed = String(text || '');
+        return {
+            source: source,
+            over: over,
+            shown: words ? words.shown() : typed,
+            set: function (value, caret) {
+                typed = String(value);
+                if (words) words.set(value, caret);
+            },
+            text: function () {
+                if (typed.trim() === '') return '';
+                return words ? words.stored() : typed.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+        };
+    }
+
     function _sdTrDraw(box, data) {
+        var asWords = _sdIsContentLevel();
         var cfg = _sdTrConfig();
         var segs = data.segments || [];
         if (!segs.length) {
@@ -44077,7 +44108,7 @@ const StyleDesigner = (function () {
             var tr = seg.translations || {};
             html += '<div class="sd-tr-seg" data-seg="' + si + '">' +
                 (segs.length > 1 ? '<div class="sd-tr-field">' + esc(_sdTrFieldLabel(seg.field)) + '</div>' : '') +
-                '<div class="sd-tr-src" title="' + esc(_sdT('Source text') + ' (' + cfg.source + ')') + '">' + esc(seg.source) + '</div>' +
+                '<div class="sd-tr-src" title="' + esc(_sdT('Source text') + ' (' + cfg.source + ')') + '">' + esc(asWords ? _sdTrWords(seg, '').source : seg.source) + '</div>' +
                 (seg.string_id ? '' : '<div class="sd-tr-note">' + esc(_sdT('New wording: a translation entered here applies once the page is saved.')) + '</div>') +
                 // One translation serves every place that draws the text, so
                 // a text shared with places this user may not edit is shown
@@ -44087,7 +44118,8 @@ const StyleDesigner = (function () {
                 var t = tr[lang.code] || null;
                 html += '<div class="sd-tr-lang" data-lang="' + esc(lang.code) + '">' +
                     '<div class="sd-tr-head"><span class="sd-tr-code">' + esc(lang.code) + '</span><span class="sd-tr-label">' + esc(lang.label) + '</span>' + _sdTrStateBadge(t) + '</div>' +
-                    '<textarea class="form-control form-control-sm sd-tr-input' + (seg.format === 'inline' ? ' sd-tr-inline' : '') + '" rows="2" spellcheck="true" lang="' + esc(lang.code) + '"' + (seg.locked ? ' readonly' : '') + '>' + esc(t ? t.text : '') + '</textarea>' +
+                    '<textarea class="form-control form-control-sm sd-tr-input' + (seg.format === 'inline' && !asWords ? ' sd-tr-inline' : '') + '" rows="2" spellcheck="true" lang="' + esc(lang.code) + '"' + (seg.locked ? ' readonly' : '') + '>' + esc(t ? t.text : '') + '</textarea>' +
+                    (asWords && _sdTrWords(seg, t ? t.text : '').over ? '<div class="sd-tr-note sd-tr-over">' + esc(_sdT('Write over these words part by part: a bold word, a link or a line break keeps its place.')) + '</div>' : '') +
                     (seg.locked ? '' :
                     '<div class="sd-tr-actions">' +
                         '<button type="button" class="btn btn-sm btn-solid theme-primary sd-tr-save" disabled>' + esc(_sdT('Save')) + '</button>' +
@@ -44105,13 +44137,22 @@ const StyleDesigner = (function () {
             var seg = segs[parseInt(segEl.getAttribute('data-seg'), 10)];
             var code = langEl.getAttribute('data-lang');
             var input = langEl.querySelector('.sd-tr-input');
+            var current = function () { var t = (seg.translations || {})[code]; return t ? t.text : ''; };
+            var words = null;
+            // Puts the kept translation in the box.
+            var fill = function () {
+                words = asWords ? _sdTrWords(seg, current()) : null;
+                input.value = words ? words.shown : current();
+                var note = langEl.querySelector('.sd-tr-over');
+                if (note) note.hidden = !words || !words.over;
+            };
+            if (asWords) fill();
             if (seg.locked) {
                 // Keys typed in the read-only box stay out of the editor's shortcuts.
                 input.addEventListener('keydown', function (e) { e.stopPropagation(); });
                 return;
             }
             var saveBtn = langEl.querySelector('.sd-tr-save');
-            var current = function () { var t = (seg.translations || {})[code]; return t ? t.text : ''; };
             var redrawLang = function () {
                 var t = (seg.translations || {})[code];
                 var head = langEl.querySelector('.sd-tr-state');
@@ -44124,17 +44165,17 @@ const StyleDesigner = (function () {
                 }
                 rest();
             };
-            var same = function () { return input.value === current(); };
+            var same = function () { return input.value === (words ? words.shown : current()); };
             var rest = function () { _sdButtonRest(saveBtn, same); };
             var save = function () {
                 if (saveBtn.disabled || same() || _sdButtonIsBusy(saveBtn)) return;
                 _sdButtonBusy(saveBtn, true);
-                _sdTrCall({ action: 'save', language: code, string_id: seg.string_id || 0, source: seg.source, format: seg.format, text: input.value }).then(function (res) {
+                _sdTrCall({ action: 'save', language: code, string_id: seg.string_id || 0, source: seg.source, format: seg.format, text: words ? words.text() : input.value, words: words ? 1 : 0 }).then(function (res) {
                     seg.string_id = res.string_id || seg.string_id;
                     if (!seg.translations || Array.isArray(seg.translations)) seg.translations = {};
                     if (res.text) seg.translations[code] = { text: res.text, state: res.state, engine: res.engine, suspicious: res.suspicious };
                     else delete seg.translations[code];
-                    input.value = res.text;
+                    fill();
                     _sdButtonBusy(saveBtn, false);
                     redrawLang();
                     sdToast(esc(_sdT('Translation saved ({var}).', code)), 'success');
@@ -44143,7 +44184,10 @@ const StyleDesigner = (function () {
                     sdToast(esc(err.message), 'error');
                 });
             };
-            input.addEventListener('input', rest);
+            input.addEventListener('input', function () {
+                if (words) words.set(input.value, input.selectionEnd);
+                rest();
+            });
             input.addEventListener('keydown', function (e) {
                 e.stopPropagation();
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }

@@ -4,7 +4,7 @@ description: What a content-level editor (manager, user) may do with translation
 ---
 
 ## Where does the Translate section show at content level?
-- On a node whose text the operator may edit (`_sdCanEditNode(node, 'text')`): above the read-only panel when the rest of the node is not theirs. Changing a sentence and leaving its translation behind would put two texts on the site.
+- On a node whose text the operator may edit (`_sdCanEditNode(node, 'text')`): above the read-only panel when the rest of the node is not theirs. Changing a sentence and leaving its translation behind would put two texts on the site. The section shows words there, not markup (`translate-section-without-codes.md`).
 - Not inside a system widget or a shared component that is not opened to them: the text is not theirs there.
 
 ## What may a user (role 3) call in translations_action.php?
