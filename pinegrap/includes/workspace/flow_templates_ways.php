@@ -153,16 +153,20 @@ function ws_flow_ways_quote_words()
  *
  * @param string $id   what the boxes' ids start with; the last is $id
  * @param string $from the End box
+ * @param bool $titles whether a name may hold a quotation mark (24" screen),
+ *                     which the list keeps behind a backslash
  * @return array[] boxes by id
  */
-function ws_flow_ways_named($id, $from)
+function ws_flow_ways_named($id, $from, $titles = false)
 {
     $value = function ($config) {
         return array('kind' => 'value', 'config' => $config);
     };
 
-    return array(
-        $id . '_open'  => $value(array('rule' => 'split', 'a' => '{{node.' . $from . '.list}}', 'b' => '["', 'c' => '2')),
+    $list = $titles ? $id . '_marks.value' : $from . '.list';
+
+    return ($titles ? array($id . '_marks' => $value(array('rule' => 'replace', 'a' => '{{node.' . $from . '.list}}', 'b' => '\\"', 'c' => '”'))) : array()) + array(
+        $id . '_open'  => $value(array('rule' => 'split', 'a' => '{{node.' . $list . '}}', 'b' => '["', 'c' => '2')),
         $id . '_close' => $value(array('rule' => 'split', 'a' => '{{node.' . $id . '_open.value}}', 'b' => '"]', 'c' => '1')),
         // A space at an end of a setting is trimmed: it goes in between the
         // quotes, which the last box takes out.
@@ -524,12 +528,12 @@ function ws_flow_templates_ways($fill, $days)
                 'low'      => $find('product', array($rule('low_stock', 'eq', '1')), 'asc'),
                 'low_each' => $each('low'),
                 'low_read' => $read('product', 'low_each'),
-                'low_end'  => $until('low_each', '{{node.low_read.name}}'),
+                'low_end'  => $until('low_each', '{{node.low_read.short_description}}'),
                 'old'      => $find('form', array($rule('complete', 'eq', '1'), $rule('submitted_age', 'gte', '2'), $rule('submitted_age', 'lt', '9')), 'asc') + array('setting' => array('form', 'page_id')),
                 'old_each' => $each('old', array('reference_code', 'submitted', 'answers')),
                 'old_task' => $task(lang('Answer the form message {{node.old_each.reference_code}}'), lang('Sent on {{node.old_each.submitted}}. If it is answered already, finish this task.') . "\n\n" . '{{node.old_each.answers}}', 1),
                 'old_end'  => $until('old_each'),
-            ) + ws_flow_ways_named('invoices', 'due_end') + ws_flow_ways_named('products', 'low_end') + array(
+            ) + ws_flow_ways_named('invoices', 'due_end') + ws_flow_ways_named('products', 'low_end', true) + array(
                 'post'     => $post(lang('The shop\'s weekly round') . "\n\n" . $report),
                 'mail'     => array('kind' => 'email', 'config' => array('to' => (string) ($fill['email'] ?? ''), 'subject' => lang('The shop\'s weekly round'), 'body' => $report), 'setting' => array('address', 'to')),
             ),

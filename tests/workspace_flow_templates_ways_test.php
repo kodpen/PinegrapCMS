@@ -288,10 +288,17 @@ function test_flow_ways_weekly_round_lacks()
 // The gathered list as a sentence reads it.
 function test_flow_ways_named_list()
 {
-	foreach (array('["A-1","B 2","C"]' => 'A-1, B 2, C', '["Çay, demli"]' => 'Çay, demli', '[]' => '') as $list => $expected) {
+	$lists = array(
+		array('["A-1","B 2","C"]', false, 'A-1, B 2, C'),
+		array('["Çay, demli","24\\" screen","TV 42\\""]', true, 'Çay, demli, 24” screen, TV 42”'),
+		array('[]', false, ''),
+		array('[]', true, ''),
+	);
+
+	foreach ($lists as list($list, $titles, $expected)) {
 		$nodes = array();
 
-		foreach (ws_flow_ways_named('names', 'end') as $id => $box) {
+		foreach (ws_flow_ways_named('names', 'end', $titles) as $id => $box) {
 			$nodes[] = array('id' => $id) + $box;
 		}
 
