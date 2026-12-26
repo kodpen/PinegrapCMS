@@ -930,7 +930,6 @@
     "Empty button/link": "Bouton/lien vide",
     "Empty canvas": "Canevas vide",
     "Empty cart message": "Message de panier vide",
-    "Empty for any kind.": "Vide pour tout type.",
     "Empty for every linked row; else a JSON list of conditions on the other table's columns, as the tables API takes them.": "Vide pour toutes les lignes liées ; sinon une liste JSON de conditions sur les colonnes de l’autre tableau, telles que l’API des tableaux les prend.",
     "Empty for no deadline; at most 720 hours (30 days). A request with no decision by then expires.": "Vide pour aucun délai ; 720 heures (30 jours) au plus. Une demande sans décision d’ici là expire.",
     "Empty for no last day.": "Vide s’il n’y a pas de dernier jour.",
