@@ -253,10 +253,11 @@ function pg_form_gives_paid(array $record)
     if (($contact_id > 0) || ($user_id > 0)) {
         // Marketing e-mail refused since the send stays refused, whichever
         // contact of the address the refusal was given on.
-        $token = ($contact_id > 0) ? pg_privacy_person_token(pg_fs_contact_email($contact_id)) : '';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+        $marked = ($contact_id > 0) ? pg_person_marks_sql(pg_fs_contact_email($contact_id)) : '';
         $refused = ($contact_id > 0) && pg_consent_log_ready() && ((int) db_value(
             "SELECT COUNT(*) FROM consent_log
-            WHERE ((contact_id = '" . $contact_id . "')" . (($token !== '') ? " OR (person_token = '" . e($token) . "')" : '') . ") AND (channel = 'email') AND (status = 'refused') AND (created_at > '" . (int) ($wait['at'] ?? 0) . "')") > 0);
+            WHERE ((contact_id = '" . $contact_id . "')" . (($marked !== '') ? " OR (" . $marked . ")" : '') . ") AND (channel = 'email') AND (status = 'refused') AND (created_at > '" . (int) ($wait['at'] ?? 0) . "')") > 0);
 
         $contact_id = (int) pg_form_contact_part($form, array(
             'user_id'             => $user_id,

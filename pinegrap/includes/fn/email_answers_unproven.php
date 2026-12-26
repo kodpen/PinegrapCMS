@@ -142,13 +142,14 @@ function pg_email_answers_kept(array $rows, $user_id)
  */
 function pg_email_answers_rows($email)
 {
-    $token = pg_privacy_person_token($email);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+    $marked = pg_person_marks_sql($email);
 
-    if (($token === '') || !pg_consent_log_ready()) {
+    if (($marked === '') || !pg_consent_log_ready()) {
         return array();
     }
 
-    $rows = db_items("SELECT id, created_at, user_id, channel, purpose, status, source FROM consent_log WHERE (person_token = '" . e($token) . "') AND (channel = 'email')");
+    $rows = db_items("SELECT id, created_at, user_id, channel, purpose, status, source FROM consent_log WHERE (" . $marked . ") AND (channel = 'email')");
 
     return is_array($rows) ? $rows : array();
 }

@@ -1513,10 +1513,11 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
     // Consents: by token, user or contact; the token itself is a pseudonym
     // of the address and says nothing to the person.
     if (pg_consent_log_ready()) {
-        $tokens = array_values(array_filter(array_map('pg_privacy_person_token', $emails), 'strlen'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+        $tokens = pg_person_marks($emails);
 
         $consent_where = _pg_privacy_export_any(array(
-            pg_privacy_address_where('consent_log', 'person_token', $tokens, is_array($meant) ? array('own' => array_values(array_filter(array_map('pg_privacy_person_token', $meant['own']), 'strlen'))) + $meant : null),
+            pg_privacy_address_where('consent_log', 'person_token', $tokens, is_array($meant) ? array('own' => pg_person_marks($meant['own'])) + $meant : null),
             _pg_privacy_export_in('user_id', $user_ids),
             _pg_privacy_export_in('contact_id', $contact_ids),
         ));

@@ -97,14 +97,13 @@ function pg_marketing_address_refused($address, $except = 0)
  */
 function pg_marketing_refused_before($address, $channel, $file_yes, $number = '', $except = 0)
 {
-    $tokens = array(pg_privacy_person_token((string) $address));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/person_marks.php');
+
+    $tokens = pg_person_marks((string) $address);
 
     if ((string) $number !== '') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_numbers.php');
-        $tokens[] = pg_privacy_number_token($number);
+        $tokens = array_merge($tokens, pg_person_number_marks((string) $number));
     }
-
-    $tokens = array_filter($tokens, 'strlen');
 
     if (!$tokens || !pg_consent_log_ready()) {
         return false;
