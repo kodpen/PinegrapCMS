@@ -30,7 +30,7 @@ module: product_attribute_kinds, product_attribute_kinds_write
 - A view of another kind than `text` or `button` (`pg_product_attribute_role_kinds()`): 422.
 
 ## How is a label read as a number?
-- `pg_product_attribute_label_number()`, by the rule of a data table's number field (`designer/collection-number-as-typed.md`): "1,5" and "1.5" alike, Arabic digits too. "1.500" where the decimal mark is a comma is refused; `amount` in the API says which.
+- `pg_product_attribute_label_number()`, by the rule of a data table's number field (`designer/collection-number-as-typed.md`): "1,5" and "1.5" alike. "1.500" where the decimal mark is a comma is refused.
 - A label that did not change is not read again: a person whose language writes numbers another way would change its amount by saving.
 
 ## Who writes an option's fields?
