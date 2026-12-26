@@ -1943,6 +1943,7 @@
     "It waits on its queue: it reads its requests itself, and it has not read it yet.": "Espera en su cola: lee sus solicitudes por sí mismo, y todavía no la ha leído.",
     "It waits on its queue: it reads its requests itself, last {var:1}.": "Espera en su cola: lee sus solicitudes por sí mismo, la última vez {var:1}.",
     "It was approved.": "Se aprobó.",
+    "It was closed before it was decided.": "Se cerró antes de decidirse.",
     "It was deleted from the mail queue before it was sent.": "Se eliminó de la cola de correo antes de enviarse.",
     "It was deleted from the queue before it was sent.": "Se eliminó de la cola antes de enviarse.",
     "It was made after the update.": "Se creó después de la actualización.",

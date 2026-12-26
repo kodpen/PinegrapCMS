@@ -49,7 +49,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 // The actions the canvas sends.
 function ws_flows_canvas_test_actions()
 {
-	return array('ws_flow_list', 'ws_flow_get', 'ws_flow_create', 'ws_flow_save', 'ws_flow_publish', 'ws_flow_pause', 'ws_flow_resume', 'ws_flow_bin',
+	return array('ws_flow_approvers', 'ws_flow_list', 'ws_flow_get', 'ws_flow_create', 'ws_flow_save', 'ws_flow_publish', 'ws_flow_pause', 'ws_flow_resume', 'ws_flow_bin',
 		'ws_flow_run_start', 'ws_flow_runs_list', 'ws_flow_run_get', 'ws_flow_run_cancel',
 		'ws_flow_shares', 'ws_flow_share_set', 'ws_flow_share_remove');
 }
@@ -1326,6 +1326,12 @@ function ws_flows_canvas_test_node(array $names, $script)
 	// The token helpers every reader of a value token calls, and the flow's
 	// variables, which every value list offers.
 	$names = array_unique(array_merge($names, array('tokenBare', 'tokenFallback', 'tokenWith', 'holdsToken', 'flowVariables', 'leadsBack'), in_array('runValue', $names, true) ? array('runValueOf', 'runStepOf', 'loopValueOf') : array()));
+
+	// A box of a run is read at the round picked for its loop.
+	if (array_intersect(array('stepOf', 'passText'), $names)) {
+		$names = array_unique(array_merge($names, array('stepOf', 'runRows', 'pickedRound', 'roundKey', 'runRounds', 'flowLoops', 'loopOf', 'returnOf', 'flowReturns', 'reachedFrom')));
+	}
+
 	preg_match('/^ *var VAR_TOKEN = [^\n]*;\n/m', $source, $variable);
 	$body .= $variable[0] ?? '';
 
@@ -2443,8 +2449,9 @@ function test_workspace_flows_canvas_run_lists_the_values_received()
 
 	$result = ws_flows_canvas_test_node(
 		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources',
-			'fieldTexts', 'dataThreads', 'toneClass', 'stepOf', 'runValue', 'runFilled', 'runReads'),
+			'fieldTexts', 'dataThreads', 'toneClass', 'stepOf', 'runValue', 'runFilled', 'runReads', 'outcomeText'),
 		$constants . <<<'JS'
+var OUTCOMES = { done: 'fl_on_done' };
 var KINDS = {
     manual: { name: 'Manual', into: false, out: ['next'] },
     web_check: { name: 'Check', into: true, out: ['done', 'failed'] },
@@ -2507,6 +2514,7 @@ JS
 	pg_assert_same($post, $result['post'], 'each thread with its value, the field as filled');
 	pg_assert_same(array(1, str_replace('fl_run_template_show', 'fl_run_template_hide', $post) . ' ' . 'Code {{node.web_check_1.status_code}}: {{node.web_check_1.text}} {{node.constants_1.sign}} {{node.email_1.sent}} {{trigger.who}}'),
 		$result['toggled'], 'the template on request');
+	pg_assert_contains('fl_on_done', $result['email'], 'an outcome in words');
 	pg_assert_same('fl_run_values fl_email_body Check › fl_values_outcome: done fl_run_template_show', $result['email'], 'a skipped box: its values, no filled field');
 	pg_assert_same('fl_run_values fl_title Post › Message: fl_run_value_pending fl_run_template_show', $result['task'], 'a box not reached: no filled field');
 	pg_assert_same(null, $result['nothing'], 'a box that reads nothing lists nothing');
@@ -5605,4 +5613,82 @@ JS
 
 	pg_assert_same(array(array('50', 50), array('7', 7), array('', 0)), $result['back']);
 	pg_assert_same(array(array('33', 33), array('100', 100), array('0', 0)), $result['share']);
+}
+
+// A box a loop ran more than once is shown at its last round, or at the
+// round picked, which every box of the loop shares: its row, the values it
+// received and the marks follow. The box's last round lets go of the pick.
+function test_workspace_flows_canvas_run_rounds()
+{
+	$result = ws_flows_canvas_test_node(
+		array('nodeById', 'stepOf', 'passText', 'runValue', 'pickRound'),
+		<<<'JS'
+function box(id, kind) { return { id: id, kind: kind, label: '', config: {}, x: 0, y: 0 }; }
+function row(id, pass, text) { return { node_id: id, pass: pass, status: 'done', outcome: 'done', result: text, outputs: {} }; }
+function nameOf(node) { return node.id; }
+function drawRunViews() {}
+function stepWord(status) { return status; }
+function refocus() {}
+var told = [];
+function announce(text) { told.push(text); }
+state = { rounds: {}, graph: { nodes: [box('each', 'for_each'), box('a', 'notify'), box('b', 'post'), box('w', 'task'), box('c', 'condition')], edges: [
+    { from: 'each', to: 'a', on: 'each' }, { from: 'a', to: 'b', on: 'yes' },
+    { from: 'w', to: 'c', on: 'done' }, { from: 'c', to: 'w', on: 'no', back: 3 }
+] }, run: { id: 9, steps: [row('each', 0, ''), row('a', 1, 'a1'), row('b', 1, 'b1'), row('a', 2, 'a2'), row('b', 2, 'b2'), row('a', 3, 'a3'),
+    row('w', 0, 'w0'), row('c', 0, 'c0'), row('w', 1, 'w1'), row('c', 1, 'c1')] } };
+function look() {
+    return ['a', 'b', 'w', 'c'].map(function (id) { return (stepOf(id) || {}).result || ''; }).join(' ');
+}
+function read(from, to) { return runValue({ from: from, to: to, token: '{{node.' + from + '.text}}', fallback: '' }).text; }
+var out = { keys: ['each', 'a', 'b', 'w', 'c'].map(roundKey), last: look(), a: runRounds('a'), b: runRounds('b'), each: runRounds('each'), w: runRounds('w'),
+    text: [passText(nodeById('a'), stepOf('a')), passText(nodeById('w'), stepOf('w')), passText(nodeById('each'), stepOf('each'))] };
+pickRound('a', 1, 'x');
+out.first = look();
+out.firstRead = read('a', 'b');
+pickRound('b', 2, 'x');
+out.lastOfB = [look(), Object.keys(state.rounds).length];
+pickRound('w', 0, 'x');
+out.back = [look(), read('w', 'c'), runRounds('c')];
+pickRound('w', 1, 'x');
+out.off = [look(), Object.keys(state.rounds).length];
+state.rounds[roundKey('a')] = 3;
+out.unreached = [stepOf('b'), runRounds('b')];
+out.told = told[0];
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('', 'each', 'each', 'c>w', 'c>w'), $result['keys'], 'the boxes that run round together share a key');
+	pg_assert_same('a3 b2 w1 c1', $result['last'], 'nothing picked: each box at its last round');
+	pg_assert_same(array('shown' => 3, 'total' => 3, 'before' => 2, 'after' => null), $result['a']);
+	pg_assert_same(array('shown' => 2, 'total' => 3, 'before' => 1, 'after' => null), $result['b'], 'a box the last round has not reached');
+	pg_assert_same(null, $result['each'], 'a For each box runs once');
+	pg_assert_same(array('shown' => 2, 'total' => 2, 'before' => 0, 'after' => null), $result['w'], 'the passes of a return arrow count from 0');
+	pg_assert_same(array('fl_run_round 3 3', 'fl_run_pass 2 4', ''), $result['text']);
+	pg_assert_same('a1 b1 w1 c1', $result['first'], 'one pick for the whole loop, the other loop untouched');
+	pg_assert_same('a1', $result['firstRead'], 'the value received in that round');
+	pg_assert_same(array('a3 b2 w1 c1', 0), $result['lastOfB'], 'its last round follows the run again');
+	pg_assert_same('a3 b2 w0 c0', $result['back'][0]);
+	pg_assert_same('w0', $result['back'][1], 'the first round of a return arrow reads its own values');
+	pg_assert_same(1, $result['back'][2]['after']);
+	pg_assert_same(array('a3 b2 w1 c1', 0), $result['off']);
+	pg_assert_same(array(null, array('shown' => 3, 'total' => 3, 'before' => 2, 'after' => null)), $result['unreached'], 'a round that did not reach the box says so, with the way back');
+	pg_assert_contains('fl_run_round 1 3', $result['told']);
+}
+
+// The address of a webhook or web check box on the canvas: its host alone.
+function test_workspace_flows_canvas_address_shows_its_host()
+{
+	$result = ws_flows_canvas_test_node(array('hostOf'), <<<'JS'
+console.log(JSON.stringify(['https://example.com/a/b?c=d', 'HTTPS://example.com:8443', 'https://one:two@example.com/a', 'https://example.com?c=d', 'https://example.com#e', 'example.com/a'].map(hostOf)));
+JS
+	);
+
+	if ($result !== null) {
+		pg_assert_same(array_fill(0, 6, 'example.com'), $result);
+	}
 }

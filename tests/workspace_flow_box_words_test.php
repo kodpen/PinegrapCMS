@@ -115,3 +115,10 @@ function test_workspace_flow_member_id_label_is_the_panels()
 	pg_assert_same(lang('Member ID'), pg_member_id_label(''));
 	pg_assert_same('Club number', pg_member_id_label(' Club number '));
 }
+
+function test_workspace_flow_page_in_words()
+{
+	pg_assert_same('https://example.com/about', ws_scheduled_page('https://example.com/about?a=b#c'));
+	pg_assert_same('https://example.com', ws_scheduled_page('https://example.com'));
+	pg_assert_same('', ws_scheduled_page(''));
+}

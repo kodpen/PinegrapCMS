@@ -248,6 +248,25 @@ function ws_approval_eligible($channel, $user_ids)
 }
 
 /**
+ * The people an approval box asking in a channel may name, for its list: the
+ * channel's members who could be asked (ws_approval_eligible()), read by
+ * somebody who reads the channel; null when they do not.
+ *
+ * @param array      $viewer
+ * @param array|null $channel
+ * @return int[]|null
+ */
+function ws_approval_choices($viewer, $channel)
+{
+    if (!$channel || !ws_can_read_channel($viewer, $channel)) {
+        return null;
+    }
+
+    return ws_approval_eligible($channel, array_map('intval', (array) db_values("SELECT user_id FROM ws_channel_members
+        WHERE channel_id = '" . (int) $channel['id'] . "' ORDER BY joined_at, user_id")));
+}
+
+/**
  * The answers given to one request, per person, in the order they were asked.
  *
  * @param int $approval_id

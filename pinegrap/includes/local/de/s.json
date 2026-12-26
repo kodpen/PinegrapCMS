@@ -6239,6 +6239,7 @@
     "Starts on {var:1} · works for {var:2}": "Beginnt am {var:1} · gilt für {var:2}",
     "Starts the flow “{var:1}” and goes on without waiting for it.": "Startet den Ablauf „{var:1}“ und macht weiter, ohne darauf zu warten.",
     "Starts the routine once; it counts as one of today's runs.": "Startet die Routine einmal; zählt als einer der heutigen Läufe.",
+    "Starts this flow": "Startet diesen Ablauf",
     "Starts when somebody runs it": "Startet, wenn jemand ihn ausführt",
     "Starts with pk_test_ or pk_live_. Test keys take test cards only.": "Beginnt mit pk_test_ oder pk_live_. Testschlüssel akzeptieren nur Testkarten.",
     "Starts with sk_ (or rk_ for a restricted key that can write PaymentIntents and Refunds), from the same mode as the publishable key.": "Beginnt mit sk_ (oder rk_ für einen eingeschränkten Schlüssel, der PaymentIntents und Refunds schreiben darf), aus demselben Modus wie der veröffentlichbare Schlüssel.",

@@ -2980,7 +2980,7 @@ function ws_scheduled_action_text($viewer, $action)
                 return lang(array('string' => 'Check that the certificate of {var:1} has at least {var:2} day{suffix:2} left', 'vars' => array(ws_scheduled_host($action['url']), (int) $action['days']), 'suffix' => array('', ((int) $action['days'] === 1) ? '' : 's')));
             }
 
-            return lang(array('string' => 'Check that {var:1} answers', 'vars' => $action['url']))
+            return lang(array('string' => 'Check that {var:1} answers', 'vars' => ws_scheduled_page($action['url'])))
                 . (((string) ($action['contains'] ?? '') !== '') ? ' · ' . lang(array('string' => 'with “{var:1}” on it', 'vars' => $action['contains'])) : '')
                 . (((int) ($action['max_ms'] ?? 0) > 0) ? ' · ' . lang(array('string' => 'within {var:1} ms', 'vars' => (int) $action['max_ms'])) : '');
 
@@ -3062,6 +3062,19 @@ function ws_scheduled_host($url)
     $host = parse_url((string) $url, PHP_URL_HOST);
 
     return is_string($host) ? $host : '';
+}
+
+/**
+ * The page a web check asks for, for the words: its host and path. Pure.
+ *
+ * @param string $url
+ * @return string
+ */
+function ws_scheduled_page($url)
+{
+    $url = (string) preg_replace('/[?#].*$/s', '', (string) $url);
+
+    return (string) preg_replace('#^([a-z][a-z0-9+.-]*://)[^/]*@#i', '$1', $url);
 }
 
 /**

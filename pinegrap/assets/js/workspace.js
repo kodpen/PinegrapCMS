@@ -30908,6 +30908,14 @@
                     });
                 }
 
+                // The flows a mention by name starts here (flow_mention.php),
+                // as the text the server reads.
+                ((self.channel && self.channel.mention_flows) || []).forEach(function (name) {
+                    if (!needle || nameHolds(name, query)) {
+                        items.push({ label: name, meta: t('mention_flow_meta'), icon: 'bi-diagram-3', insert: '@' + name + ' ' });
+                    }
+                });
+
                 BOOT.people.forEach(function (member) {
                     if (!needle || nameHolds(member.name, query) || nameHolds(member.username, query)) {
                         items.push({ label: member.name, meta: member.title, avatar: member.avatar, face: member, person: member, token: '<@user:' + member.id + '>', shown: shownLabel('@', member.name) });

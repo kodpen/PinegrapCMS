@@ -1943,6 +1943,7 @@
     "It waits on its queue: it reads its requests itself, and it has not read it yet.": "Attend sur sa file : il lit lui-même ses demandes et n’a pas encore lu celle-ci.",
     "It waits on its queue: it reads its requests itself, last {var:1}.": "Attend sur sa file : il lit lui-même ses demandes, la dernière fois {var:1}.",
     "It was approved.": "Elle a été approuvée.",
+    "It was closed before it was decided.": "Elle a été close avant d’être décidée.",
     "It was deleted from the mail queue before it was sent.": "Supprimé de la file des e-mails avant l’envoi.",
     "It was deleted from the queue before it was sent.": "Supprimé de la file avant l’envoi.",
     "It was made after the update.": "Créé après la mise à jour.",

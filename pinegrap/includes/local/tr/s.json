@@ -6411,6 +6411,7 @@
     "Starts the flow “{var:1}” and goes on without waiting for it.": "“{var:1}” akışını başlatır ve onu beklemeden devam eder.",
     "Starts the night after a customer who had stopped ordering orders again. The e-mail goes only to a customer who agreed to marketing e-mail.": "Siparişi kesmiş bir müşteri yeniden sipariş verince o gece başlar. E-posta yalnızca pazarlama e-postasına izin veren müşteriye gider.",
     "Starts the routine once; it counts as one of today's runs.": "Rutini bir kez başlatır; bugünkü çalıştırmalardan biri sayılır.",
+    "Starts this flow": "Bu akışı başlatır",
     "Starts when somebody runs it": "Biri çalıştırınca başlar",
     "Starts when the contact's interest score reaches the limit set for hot contacts.": "Kişinin ilgi puanı, sıcak kişiler için belirlenen sınıra ulaşınca başlar.",
     "Starts when the site first calls volunteers for the shift.": "Site vardiya için gönüllüleri ilk kez çağırınca başlar.",
