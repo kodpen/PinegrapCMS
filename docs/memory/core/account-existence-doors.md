@@ -17,12 +17,12 @@ module: account_existence
 - On, the row's line begins "Accounts not disclosed"; while no system e-mail can leave (`pg_account_existence_mail_stopped()`) a warning links E-mail sending.
 
 ## Which doors does it cover, and what do they answer while it is on?
-- AE2 `sign_up`: `pg_member_register()` (`includes/fn/auth.php`), form and widget. "Check your e-mail to finish."; no session; the account waits for its link.
-- AE2 `membership_sign_up`: `pg_member_activate()` (`includes/fn/auth.php`), form and widget. The same.
+- AE2 `sign_up`: `pg_member_register()` (`includes/fn/auth.php`), form and widget. "Check your e-mail to finish."; no session; the account opens from its link (`sign-up-by-link.md`).
+- AE2 `membership_sign_up`: `pg_member_activate()` (`includes/fn/auth.php`), form and widget. An address with an account ends with the sentence every request ends with, and is told by e-mail.
 - AE2 `username_address`: an e-mail address is refused as a username, for everybody.
-- AE2 `storefront_sign_up`: `api_storefront_customer_sign_up()`. One status and body, no session; its schema and documentation line say so.
+- AE2 `storefront_sign_up`: `api_storefront_customer_sign_up()`. 202 `accepted`, no session; its schema and documentation line say so.
 - AE2 `sign_up_limit`: every try counts, by address and by visitor, with one refusal.
-- AE2 `sign_up_notices`: the welcome e-mail, the staff notice and the ad event wait until the link is opened.
+- AE2 `sign_up_notices`: the welcome e-mail, the staff notice and the ad event wait until the link's page was sent; opening the link changes nothing.
 - AE3 `form_account`: `custom_form.php`. Nobody is signed in, the link goes by e-mail, the message is one sentence for every address.
 - AE3 `checkout_account`: `submit_order.php`, `pg_order_auto_register()`. The same on the checkout and the receipt.
 - AE3 `receipt_membership`: the receipt of an order with membership days reads the same for every address.

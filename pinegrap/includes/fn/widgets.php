@@ -9513,7 +9513,15 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
 
     // Features that are off leave nothing behind.
     _pg_member_sms_box($tree, $mode);
-    if (!(defined('PASSWORD_HINT') && PASSWORD_HINT)) {
+    // While the site does not say whether an address has an account, the
+    // password is chosen after the link of the e-mail (confirm_sign_up.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_confirmation.php');
+    $after_link = pg_email_confirmation_on();
+    if ($after_link) {
+        _pg_member_drop_control($tree, 'password');
+        _pg_member_drop_control($tree, 'password_verify');
+    }
+    if ($after_link || !(defined('PASSWORD_HINT') && PASSWORD_HINT)) {
         _pg_member_drop_control($tree, 'password_hint');
     }
     $remember_ok = defined('REMEMBER_ME') && REMEMBER_ME
@@ -9532,7 +9540,7 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
     $guest_form_id = 'pg-guest-form-' . $widget_id;
     $guest_button = _pg_member_guest_apply($tree, $guest_ok, $guest_form_id);
 
-    $rules_html  = (defined('STRONG_PASSWORD') && STRONG_PASSWORD && function_exists('get_strong_password_requirements'))
+    $rules_html  = (!$after_link && defined('STRONG_PASSWORD') && STRONG_PASSWORD && function_exists('get_strong_password_requirements'))
         ? '<div class="pg-password-rules small text-muted">' . get_strong_password_requirements() . '</div>' : '';
     $captcha     = (defined('CAPTCHA') && CAPTCHA && function_exists('get_captcha_fields')) ? (string)get_captcha_fields($lf) : '';
     $google_url  = function_exists('pg_google_signin_url') ? pg_google_signin_url($send_to, 'create') : '';

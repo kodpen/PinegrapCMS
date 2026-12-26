@@ -4485,6 +4485,7 @@
     "A user could not be deleted because it was the only administrator.": "Un utilisateur n’a pas pu être supprimé car il était le seul administrateur.",
     "A user needs an e-mail address.": "Un utilisateur a besoin d’une adresse e-mail.",
     "A user with this e-mail address exists already.": "Un utilisateur avec cette adresse e-mail existe déjà.",
+    "A username cannot be an e-mail address. Please enter a different username.": "Un nom d’utilisateur ne peut pas être une adresse e-mail. Veuillez en saisir un autre.",
     "A value from the page address, compared with is equal to, finds records": "Une valeur de l’adresse de la page, comparée avec est égal à, trouve des enregistrements",
     "A value is kept for a component field that is closed.": "Une valeur est conservée pour un champ de composant fermé.",
     "A value may go only into the path or query of the address, never into its host or scheme.": "Une valeur ne peut aller que dans le chemin ou la requête de l’adresse, jamais dans son hôte ni son schéma.",
