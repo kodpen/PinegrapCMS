@@ -54,6 +54,21 @@ function test_pick_nothing_here_does_not_hold_the_wave()
 	pg_assert_same(PG_WAVE_CLOSED, pg_pick_wave_status_now(PG_WAVE_CLOSED, $lines, array()));
 }
 
+// The list of waves passes over an Open one without a tick: whatever its
+// lines are, its status would be worked out as Open again.
+function test_pick_nothing_here_unticked_open_wave_cannot_move()
+{
+	foreach (array(array(), pick_nothing_here_lines(), pick_nothing_here_lines(5), array(pick_nothing_here_lines()[2])) as $lines) {
+		pg_assert_same(PG_WAVE_OPEN, pg_pick_wave_status_now(PG_WAVE_OPEN, $lines, array()));
+	}
+
+	pg_assert_false(pg_pick_wave_status_may_move('0', '[]'));
+	pg_assert_false(pg_pick_wave_status_may_move('0', ''));
+	pg_assert_false(pg_pick_wave_status_may_move('0', null));
+	pg_assert_true(pg_pick_wave_status_may_move('0', '["1:0"]'), 'a refund may leave only ticked lines');
+	pg_assert_true(pg_pick_wave_status_may_move((string) PG_WAVE_PICKED, '[]'), 'a picked list may open again');
+}
+
 function test_pick_nothing_here_goods_that_arrive_meanwhile()
 {
 	$came = pick_nothing_here_lines(5);

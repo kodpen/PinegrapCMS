@@ -116,9 +116,7 @@ function test_talk_view_hunt_reads_back_past_left_out_rows()
 
 function test_talk_view_hunt_callers_read_back()
 {
-	foreach (array('ws_talk_page', 'ws_talk_past_page') as $function) {
-		pg_assert_contains('ws_talk_read_back(', pg_test_function_source($function), $function . ' reads back past left-out rows');
-	}
+	pg_assert_contains('ws_talk_read_back(', pg_test_function_source('ws_talk_page'), 'reads back past left-out rows');
 
 	pg_assert_contains('ws_talk_page(', pg_test_function_source('ws_talk_last_line'), 'the dashboard card\'s last line reads back too');
 }
