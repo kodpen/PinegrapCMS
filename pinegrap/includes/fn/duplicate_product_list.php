@@ -543,6 +543,7 @@ function pg_duplicate_product_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'duplicate_products',
+        'records' => 'product',
         'columns' => $columns,
         'from' => 'products',
         'joins' => pg_duplicate_product_list_joins(),

@@ -21,6 +21,8 @@ include('init.php');
 $user = validate_user();
 validate_area_access($user, 'designer');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/common_region_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
@@ -68,8 +70,11 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
     $form_content = $cregion_content;
     $form_type = 'common';
     $name_error = pg_region_form_name_error_text($liveform);
+    $typed = $liveform->field_in_session('name');
+    $opened_values = pg_form_opened_text(array('name' => $cregion_name, 'content' => prepare_rich_text_editor_content_for_output($cregion_content)), pg_common_region_form_opened_kinds());
 
-    if ($liveform->field_in_session('name')) {
+    if ($typed) {
+        $opened_values = $liveform->get_field_value('opened_values');
         list($form_name, $form_content) = pg_common_region_form_values(array('name' => $liveform->get_field_value('name'), 'content' => $liveform->get_field_value('content')));
         $form_type = ($liveform->get_field_value('type') == 'designer') ? 'designer' : 'common';
     }
@@ -128,8 +133,9 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->output_notices() . '
                 ' . $output_component . '
-                <form name="form" action="edit_common_region.php" method="post">
+                <form name="form" action="edit_common_region.php" method="post"' . pg_record_form_attributes('common_region', $id, $typed) . '>
                     ' . get_token_field() . '
+                    ' . pg_form_opened_field($opened_values) . (($component_id || $typed) ? '' : pg_common_region_form_untouched_field()) . '
                     <input type="hidden" name="id" value="' . $id . '">
                     ' . pg_common_region_form_layout(
                         pg_common_region_form_cards($form_name, $form_content, array(
@@ -220,6 +226,13 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
     } else {
         list($name, $content) = pg_common_region_form_values($_POST);
 
+        // What nobody changed on the form is left as it is stored now.
+        $untouched = pg_common_region_form_untouched($_POST);
+
+        if (in_array('name', $untouched, true)) {
+            $name = (string) db_value("SELECT cregion_name FROM cregion WHERE cregion_id = '" . $id . "'");
+        }
+
         // A form opened while the region was common, saved after it became a
         // designer region (its type changed on the list or on its own
         // screen): this screen would write it with the posted type and its
@@ -252,6 +265,8 @@ if (!isset($_POST['name']) && !isset($_POST['submit_convert'])) {
         if ($component_id) {
             $type = 'common';
             $cregion_designer_type = 'no';
+            $new_content = null;
+        } elseif (in_array('content', $untouched, true)) {
             $new_content = null;
         } else {
             $new_content = (string) prepare_rich_text_editor_content_for_input($content);

@@ -5,7 +5,7 @@ module: assistant_panel, list_table
 ---
 
 ## How does a list join?
-- One line in its source: `'records' => 'offer'` in `pg_list_table_source()` or `pg_list_table_printed()`. More kinds: a space between them. The table prints `data-pg-records`; the driver does the rest. A row's id must be the record's id.
+- One line in its source: `'records' => 'offer'` in `pg_list_table_source()` or `pg_list_table_printed()`. More kinds: a space between them. The table prints `data-pg-records`; the driver does the rest. A row's id is the record's id, or the line says how it is made: `'campaign*2'`, `'page*2 form*2+1'` (Content Review).
 
 ## How does an edit screen join?
 - One call in its form tag: `<form method="post"' . pg_record_form_attributes('offer', $offer_id, $typed) . '>` (`includes/fn/assistant_panel.php`, which the screen loads for `pg_assistant_panel_subject()`). `$typed`: the form is drawn with what a refused save posted.
@@ -33,6 +33,7 @@ module: assistant_panel, list_table
 | `shipping_method`, `shipping_zone`, `tax_zone`, `country`, `state`, `currency`, `arrival_date`, `ship_date_adjustment`, `verified_address`, `referral_source`, `product_attribute` | the same | their list and edit screen under Commerce: done |
 | `ad`, `ad_region`, `common_region`, `auto_dialog`, `menu_item` | the same | their list and edit screen |
 
+- `user_account`, `contact_group`, `campaign`, `form`, `comment`, `short_link`, `menu_item`, `common_region`: done, `open-screen-site-records.md`.
 - Without a list and edit screen of this kind: `setting`, `file`, `folder` (File Manager), `translation_update`, `exchange_rates` and the Workspace's own kinds (tasks, notes, channels, tables), which its screen reads itself.
 
 ## How many are done?

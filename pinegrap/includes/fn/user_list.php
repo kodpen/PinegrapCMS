@@ -408,6 +408,7 @@ function pg_user_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_users',
+        'records' => 'user_account',
         'columns' => $view['columns'],
         'from' => $view['from'],
         'where' => $view['where'],

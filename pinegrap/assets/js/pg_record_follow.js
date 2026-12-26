@@ -15,7 +15,8 @@
  *
  * - "product" on a list table (the source's 'records', list_table.php): the
  *   rows of those records are drawn again in place (Driver.prototype.again()).
- *   More than one kind: a space between them.
+ *   More than one kind: a space between them. A list whose row ids are made
+ *   from the records' says how: "page*2 form*2+1".
  * - "product:12" on a form (pg_record_form_attributes()): its page is read
  *   once more and what differs from what the server drew before is written
  *   into the fields, by each field's own setter and with its events, so what
@@ -81,11 +82,25 @@
     }
 
     // What of the records an element shows: {ids, gone} of a list's kinds,
-    // {id, gone} of a form's one record, null when none is its. Pure.
+    // the ids as its rows have them, {id, gone} of a form's one record, null
+    // when none is its. An element that names several records (a menu's
+    // items) changed when one of them went, it is not gone itself. Pure.
     function mine(shows, records) {
         var kinds = String(shows || '').split(/\s+/).filter(Boolean);
-        var own = records.filter(function (one) {
-            return (kinds.indexOf(one.kind) >= 0) || (kinds.indexOf(one.kind + ':' + one.id) >= 0);
+        var several = (kinds.length > 1) && (kinds[0].indexOf(':') > 0);
+        var own = [];
+
+        records.forEach(function (one) {
+            kinds.some(function (kind) {
+                var made = /^([a-z_]+)\*(\d+)(?:\+(\d+))?$/.exec(kind);
+
+                if ((kind !== one.kind) && (kind !== one.kind + ':' + one.id) && (!made || (made[1] !== one.kind))) {
+                    return false;
+                }
+                own.push({ id: made ? (one.id * made[2]) + (+made[3] || 0) : one.id, gone: one.gone && !several });
+
+                return true;
+            });
         });
 
         if (!own.length) {
@@ -113,7 +128,11 @@
         });
     }
 
+    // What the server drew into a box; nothing for a time told from now.
     function drawn(el) {
+        if (el.hasAttribute('data-pg-records-time')) {
+            return '';
+        }
         if (el.options) {
             return Array.prototype.filter.call(el.options, function (option) {
                 return option.defaultSelected;
@@ -177,7 +196,8 @@
         return out;
     }
 
-    // What an element says: its words, its boxes, its pictures and links.
+    // What an element says: its words, its boxes, its pictures and links,
+    // and where it leads when it is a link itself.
     // Without a time told from now ("2 minutes ago"), which every reading
     // words anew, and without what the panel's scripts add (the mark of a
     // required box, a code editor with its row of buttons).
@@ -188,7 +208,7 @@
             one.parentNode.removeChild(one);
         });
 
-        return (el.id || '') + ':' + copy.textContent.replace(/\s+/g, '') + ':' + Array.prototype.map.call(copy.querySelectorAll('input, select, textarea, a[href], img[src]'), function (one) {
+        return (el.id || '') + ':' + ((el.tagName === 'A') ? el.getAttribute('href') : '') + ':' + copy.textContent.replace(/\s+/g, '') + ':' + Array.prototype.map.call(copy.querySelectorAll('input, select, textarea, a[href], img[src]'), function (one) {
             if (/^(A|IMG)$/.test(one.tagName)) {
                 return one.getAttribute('href') || one.getAttribute('src');
             }
@@ -386,7 +406,7 @@
 
             if (now[key].el.type !== 'hidden') {
                 shown.push([self.was[key].el, now[key].el]);
-            } else if (/_was(\[\w*\])?$|^opened_values$/.test(name)) {
+            } else if (/_(was|opened)(\[\w*\])?$|^opened_values$/.test(name)) {
                 hidden.push(key);
             } else if (box) {
                 // The record a picker chose: written through its own box.

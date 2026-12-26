@@ -118,7 +118,7 @@ function test_campaign_test_subject_marked_once()
 function test_campaign_test_return_key_buttons()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_email_campaign.php');
-	$from = strpos($source, '<form name="form" action="edit_email_campaign.php"');
+	$from = strpos($source, '<form name="form" action="edit_email_campaign.php?id=');
 	pg_assert_true($from !== false, 'the edit form found');
 	$card = strpos($source, 'pg_campaign_content_card($content)', $from);
 	pg_assert_true(preg_match('/<button\b[^>]*type="submit"[^>]*>/', $source, $match, PREG_OFFSET_CAPTURE, $from) === 1, 'the edit form has a submit button');

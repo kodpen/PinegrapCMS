@@ -20,6 +20,7 @@ module: form_opened_values
 - Edit Account (ERP): credit limit, status, payment days, tax number, linked contact.
 - Edit Comment: a comment taken off the site was published again. Published, its date and its end are one choice.
 - Edit User: a save leaves the account fields nobody changed on the form as they are stored.
+- From #21729 also Edit Short Link, Edit Contact Group, Edit Campaign and Edit Common Region (`ui/open-screen-site-records.md`).
 
 ## What read clean?
 - Already guarded: View Order, returns, product stock, prices, measures, groups and pictures, Edit Product Group, Edit Page, a menu item, a contact's opt-in and groups, a user's rights, reward points, a submitted form, an offer's Enabled, a gift card, a key code, a calendar event, a draft invoice, a purchase order, Next Order Number, a booking, an SMS campaign, Workspace notes.

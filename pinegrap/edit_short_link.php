@@ -30,6 +30,8 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM short_links WHERE id = '"
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/short_link_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_short_link');
 
 // Get short link data that we will use later.
@@ -83,13 +85,15 @@ if ((string) $short_link['name'] === '') {
 }
 
 $short_link_file_id = $short_link['file_id'];
+// A designed catalog page goes to the field of its widget.
+$short_link['page_type'] = pg_picker_page_works_as($short_link['page_id'], $short_link['page_type']);
 
 // If the form was not just submitted then output form.
 if (!$_POST) {
     // If the form has not been submitted at all yet, pre-populate fields with data.
-    if ($liveform->field_in_session('id') == FALSE) {
-        // A designed catalog page goes to the field of its widget.
-        $short_link['page_type'] = pg_picker_page_works_as($short_link['page_id'], $short_link['page_type']);
+    $typed = $liveform->field_in_session('id');
+
+    if (!$typed) {
         pg_short_link_form_fill($liveform, $short_link);
     }
 
@@ -115,7 +119,7 @@ if (!$_POST) {
         // copy instead of an image.
         $output_short_link_qr_card =
             '
-                                <div class="card mb-7">
+                                <div class="card mb-7" data-pg-records-part="qr">
                                 <div class="card-header bg-reset border-0 pg-title-section">
                                     <span>' . h(lang('QR Code')) . '</span>
                                 </div>
@@ -129,7 +133,7 @@ if (!$_POST) {
 
         $output_short_link_qr_card =
             '
-                                <div class="card mb-7">
+                                <div class="card mb-7" data-pg-records-part="qr">
                                 <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
                                     <span>' . h(lang('QR Code')) . '</span>
                                     <a class="btn btn-sm btn-outline theme-secondary" download="' . h((($short_link_qr_file !== '') ? $short_link_qr_file : 'short-link') . '-qr.svg') . '" href="' . h(pg_qr_svg_data_uri($short_link_qr_url, 0, $short_link_qr_options)) . '"><i class="bi bi-download me-1" aria-hidden="true"></i>' . h(lang('Download SVG')) . '</a>
@@ -158,10 +162,11 @@ if (!$_POST) {
     ' . $liveform->output_errors() . '
     ' . $liveform->output_notices() . '
     ' . pg_screen_toolbar(array(
-                    'secondary' => ($short_link_is_pattern ? '' : '<a class="btn btn-sm btn-text theme-secondary" href="' . OUTPUT_PATH . h(encode_url_path($short_link['name'])) . '" target="_blank"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>' . lang('Visit') . '</a>'),
+                    'secondary' => ($short_link_is_pattern ? '' : '<a class="btn btn-sm btn-text theme-secondary" data-pg-records-part="visit" href="' . OUTPUT_PATH . h(encode_url_path($short_link['name'])) . '" target="_blank"><i class="bi bi-link-45deg me-1" aria-hidden="true"></i>' . lang('Visit') . '</a>'),
                 )) . '
-    <form name="form" action="edit_short_link.php" method="post">
+    <form name="form" action="edit_short_link.php" method="post"' . pg_record_form_attributes('short_link', $id, $typed) . '>
         ' . get_token_field() . '
+        ' . pg_form_opened_fields(pg_short_link_form_now($short_link), array(), $liveform->get_field_value('opened_values')) . '
         ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id', 'value'=>$_GET['id'])) . '
         <input type="hidden" name="send_to" value="' . h(pg_send_to_url('')) . '">
         ' . pg_short_link_form_layout(
@@ -189,6 +194,9 @@ if (!$_POST) {
 } else {
     validate_token_field();
     
+    // A field nobody changed here stands for what is stored now, in the
+    // checks and in the save.
+    $_REQUEST = pg_short_link_form_keep($_POST, pg_short_link_form_now($short_link)) + array_diff_key($_REQUEST, $_POST);
     $liveform->add_fields_to_session();
 
     // A field posted as a list (product_id[]=x) counts as not given: the

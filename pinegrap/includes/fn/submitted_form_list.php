@@ -1865,6 +1865,7 @@ function pg_submitted_form_list_kept_source($user)
 
     return pg_list_table_source(array(
         'list' => 'view_submitted_forms',
+        'records' => 'form',
         'columns' => $columns,
         'from' => $tables,
         'where' => $filter['condition'],

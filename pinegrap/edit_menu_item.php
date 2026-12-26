@@ -66,6 +66,7 @@ if (($user['role'] == 3) && (in_array($menu_id, get_items_user_can_edit('menus',
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/menu_item_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_menu_item', $id);
 
 // The item as it is stored now: what the form is drawn from, and what a save
@@ -74,7 +75,9 @@ $stored_item = pg_menu_item_form_stored($menu_id, $id);
 
 if (!$_POST) {
     // if edit menu item screen has not been submitted already, pre-populate fields with data
-    if (isset($_SESSION['software']['liveforms']['edit_menu_item'][$id]) == false) {
+    $typed = isset($_SESSION['software']['liveforms']['edit_menu_item'][$id]);
+
+    if (!$typed) {
         // Assign the values to the fields.
         $liveform->assign_field_value('name', $stored_item['name']);
         $liveform->assign_field_value('link_page_id', $stored_item['link_page_id']);
@@ -142,7 +145,7 @@ if (!$_POST) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
-                <form name="form" action="edit_menu_item.php" method="post">
+                <form name="form" action="edit_menu_item.php" method="post"' . pg_record_form_attributes('menu_item', $id, $typed) . '>
                     ' . get_token_field() . '
                     <input type="hidden" name="from" value="' . h(($_GET['from'] ?? '')) . '" />
                     <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />

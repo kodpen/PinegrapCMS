@@ -417,6 +417,7 @@ function pg_messages_campaign_list(array $filters, array $user, array $levels, $
 
     return pg_list_table_printed(array(
         'list' => 'view_email_campaigns',
+        'records' => 'campaign*2',
         'columns' => pg_messages_campaign_columns(),
         'levels' => $levels,
         'rows' => $printed,

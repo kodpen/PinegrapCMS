@@ -163,6 +163,7 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_moderation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/comment_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 $liveform = new liveform('edit_comment', $_REQUEST['id']);
 
 // A verified buyer's review keeps their stars and words: drawn as text and
@@ -181,7 +182,9 @@ if (!$_POST) {
     }
 
     // if edit comment screen has not been submitted already, pre-populate fields with data
-    if (isset($_SESSION['software']['liveforms']['edit_comment'][$_GET['id']]) == false) {
+    $typed = isset($_SESSION['software']['liveforms']['edit_comment'][$_GET['id']]);
+
+    if (!$typed) {
         $liveform->assign_field_value('send_to', ($_GET['send_to'] ?? ''));
         $liveform->assign_field_value('id', $_GET['id']);
         $liveform->assign_field_value('name', $name);
@@ -447,7 +450,7 @@ if (!$_POST) {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                 ' . pg_screen_toolbar(array('secondary' => $output_reference_button)) . '
-                <form name="form" action="edit_comment.php" method="post">
+                <form name="form" action="edit_comment.php" method="post"' . pg_record_form_attributes('comment', $id, $typed) . '>
                     ' . get_token_field() . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to')) . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id')) . '
@@ -493,7 +496,9 @@ if (!$_POST) {
                                                     'name' => 'publish_date_and_time',
                                                     'maxlength' => '19',
                                                     'class' => 'form-control',
-                                                    'data-pg-datetime' => '')) . '
+                                                    'data-pg-datetime' => '')
+                                                    // An hour from now, no value of the comment.
+                                                    + (($publish_date_and_time == '0000-00-00 00:00:00') ? array('data-pg-records-time' => '') : array())) . '
 
                                                 <div class="form-field ms-1 mt-3">
                                                     <div class="switch">' . $liveform->output_field(array(

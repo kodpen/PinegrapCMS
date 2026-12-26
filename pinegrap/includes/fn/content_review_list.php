@@ -756,6 +756,7 @@ function pg_content_review_list_source($user, $params)
 
     return pg_list_table_source(array(
         'list' => 'view_content_review',
+        'records' => 'page*2 form*2+1',
         'columns' => $columns,
         'branches' => $branches,
         'branch_id' => 'item_id',
