@@ -38,6 +38,7 @@ $did = array();      // what was written, in order
 $told = array();     // the lines posted
 $log = array();
 $rights = array();   // kind => false: a right taken away
+$holds = array();    // the rights to modules of whoever asks and presses
 $fails = array();    // kind.action => the writer's refusal
 $die_in = '';        // kind.action whose write ends the request half way
 $affected = 0;
@@ -100,11 +101,11 @@ function ws_change_types()
 {
 	return array(
 		// An order that is cancelled takes no change until it is open again.
-		'order'   => array('label' => 'Order', 'tag' => 'order', 'actions' => array('update'), 'names' => array('title'), 'fields' => array(
+		'order'   => array('label' => 'Order', 'tag' => 'order', 'actions' => array_merge(array('update'), ws_order_document_actions()), 'names' => array('title'), 'fields' => array(
 			'title'  => array('text', 50, 'Title', 'title'),
 			'status' => array('text', 50, 'Status', 'status'),
 			'place'  => array('text', 50, 'Place', 'place'),
-		), 'lifts' => array('update' => array('order_cancelled' => array('status', array('complete')))), 'choices' => array(
+		), 'lifts' => array('update' => array('order_cancelled' => array('status', array('complete')), 'order_open' => array('status', array('cancelled'))), 'invoice' => array('no_invoice' => true)), 'choices' => array(
 			'tell' => array('form' => 'switch', 'actions' => array('update'), 'label' => 'Tell them'),
 			'sure' => array('form' => 'tick', 'actions' => array('update'), 'label' => 'I counted it'),
 		)),
@@ -124,7 +125,7 @@ function ws_change_types()
 
 function ws_change_record($type, $id) { return db_item("SELECT * FROM records WHERE kind = '" . e($type) . "' AND id = " . (int) $id); }
 function ws_change_allowed($viewer, $type, $id = 0) { return $GLOBALS['rights'][$type] ?? true; }
-function ws_change_viewer_for_id($id) { return array('id' => (int) $id, 'role' => 0, 'member' => true); }
+function ws_change_viewer_for_id($id) { return array('id' => (int) $id, 'role' => 0, 'member' => true) + $GLOBALS['holds']; }
 function ws_change_person_only($type, $types = null) { return !empty(ws_change_types()[$type]['person_only']); }
 function ws_change_binned($type) { return $type !== 'visit'; }
 function ws_change_fields_for($kind, $action) { return $kind['fields']; }
@@ -171,6 +172,10 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 		return 'No right to ' . $type . '.';
 	}
 
+	if (ws_order_document_is($type, $action)) {
+		return ws_order_documents_check($viewer, $action, $record, $values);
+	}
+
 	if (($type === 'order') && ($record['status'] === 'cancelled') && !isset($values['status'])) {
 		return 'The order is cancelled.';
 	}
@@ -188,6 +193,10 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 
 	if (isset($GLOBALS['fails'][$at])) {
 		return array('ok' => false, 'error' => $GLOBALS['fails'][$at]);
+	}
+
+	if (ws_order_document_is($type, $action)) {
+		return ws_order_documents_write($viewer, $action, $record + array('order_number' => $record['id']), $values);
 	}
 
 	$GLOBALS['did'][] = $at . ' ' . ($record['id'] ?? 'new') . ' ' . json_encode($values) . ($set ? ' +' . implode(',', $set) : '');
@@ -297,6 +306,7 @@ take('change_new', array('ws_change_new_name', 'ws_change_new_ref', 'ws_change_n
 take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_store_row', 'ws_change_row_of_chain', 'ws_change_apply_check', 'ws_change_apply_record_check', 'ws_change_apply', 'ws_change_dismiss_check'));
 take('agent_tiers', array('ws_change_asks_fields', 'ws_change_asks_always', 'ws_change_row_names', 'ws_change_row_asks_always', 'ws_change_standing_kinds', 'ws_change_standing_permission', 'ws_agent_undo_asked'));
 take('assist_card', array('ws_assist_decide_all_takes'));
+take('change_order_documents');
 take('change_chain');
 take('change_chain_steps');
 take('change_chain_card');
@@ -313,7 +323,7 @@ function propose($steps, $asker = 1)
 // One press: ok or the refusal, then where the chain stands.
 function press($chain, $do, $position, $choices = array(), $person = 1)
 {
-	$done = ws_change_chain_act(array('id' => $person, 'role' => 0), $chain, $do, $position, $choices);
+	$done = ws_change_chain_act(array('id' => $person, 'role' => 0) + $GLOBALS['holds'], $chain, $do, $position, $choices);
 
 	return array($done['ok'] ? 'ok' : $done['error'], $done['chain']['state'] ?? null, $done['chain']['applied'] ?? null);
 }

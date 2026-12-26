@@ -12,7 +12,7 @@ description: How a chain of proposed changes is proposed, checked and applied st
 - One record is related to every step: the one a step changes, one in its ids fields or id columns, one tagged in its words, or a column its kind names under `hangs` (`ws_change_chain_about()`, `ws_change_chain_related()`). Otherwise the chain is refused.
 
 ## When is a step taken that is refused now?
-- Only when an earlier step on the same record lifts the one refusal it meets. A kind's `lifts` names it by key; `ws_change_refusal_key()` says which key a refusal is. The one key now is `order_cancelled`. A step on another record lifts nothing.
+- Only when an earlier step on the same record lifts the one refusal it meets. A kind's `lifts` names it by key; `ws_change_refusal_key()` says which key a refusal is. The keys: `assistant-chain-order-documents.md`. A step on another record lifts nothing.
 
 ## How does a step name a record not made yet?
 - `step:2` in a field that takes ids, or as its `id`: only an earlier step that makes a record. It is resolved and checked whole again right before its own run.

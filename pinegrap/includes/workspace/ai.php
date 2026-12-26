@@ -3792,7 +3792,7 @@ function ws_ai_change_out($change)
 
     if (in_array($change['action'], array('add', 'remove'), true)) {
         $out['product_ids'] = array_values((array) ($change['product_ids'] ?? array()));
-    } elseif (!in_array($change['action'], array('delete', 'invoice'), true)) {
+    } elseif (!in_array($change['action'], array('delete', 'invoice', 'edocument', 'unbill', 'return_inv'), true)) {
         $out['fields'] = (array) ($change['fields'] ?? array());
     }
 
@@ -3954,7 +3954,7 @@ function ws_ai_propose_change($row, &$state, $args)
         $field = substr($field, strrpos($field, '.') + 1);
     }
 
-    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship'), true)) {
+    if (!in_array($action, array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'edocument', 'waybill', 'unbill', 'return_inv'), true)) {
         $action = 'update';
     }
 
@@ -4043,7 +4043,7 @@ function ws_ai_propose_change($row, &$state, $args)
         if (empty($change['product_ids'])) {
             return array('error' => 'Give the product ids in value, separated by commas.');
         }
-    } elseif (($action !== 'delete') && ($action !== 'invoice') && !(($action === 'ship') && ($field === ''))) {
+    } elseif (!in_array($action, array('delete', 'invoice', 'edocument', 'unbill', 'return_inv'), true) && !(in_array($action, array('ship', 'waybill'), true) && ($field === ''))) {
         if (($field === '') || !ws_change_field($types[$type], $field)) {
             return array('error' => 'Name the field to set. A ' . $type . ' has these fields: ' . implode(', ', array_keys(ws_change_fields_for($types[$type], $action))) . '.');
         }
@@ -4877,7 +4877,8 @@ function ws_ai_changes_guide($asker, $channel_id)
 
         // Marked as shipped: View Order's button, with its own fields.
         if (($key === 'order') && !empty($type['ship'])) {
-            $line .= '. ship marks one shipping address as shipped, every line of it in full, as the order screen\'s Mark as shipped does: address_id (the order\'s only one when left out), parcels (a JSON list of {number, carrier}; carrier a key such as aras, yurtici, ups, or a name, or left out), ship_date (YYYY-MM-DD, not after today; today when left out). Only for an order not cancelled or incomplete, with no tracking number yet; the customer gets the shipping e-mail where the shop sends one';
+            $line .= '. ship marks one shipping address as shipped, every line of it in full, as the order screen\'s Mark as shipped does: address_id (the order\'s only one when left out), parcels (a JSON list of {number, carrier}; carrier a key such as aras, yurtici, ups, or a name, or left out), ship_date (YYYY-MM-DD, not after today; today when left out). Only for an order not cancelled or incomplete, with no tracking number yet; the customer gets the shipping e-mail where the shop sends one'
+                . '. Its documents, with the ERP on, each an action without a field: invoice issues its invoice, edocument sends the invoice to the e-document provider, waybill issues a paper delivery note (address_id where it ships to several, one each), unbill cancels the invoice of a cancelled order, return_inv returns all that is left of the invoice of a cancelled or fully refunded one. can_now.documents of the order says which to propose; no e-Delivery Note is sent from here, so propose the paper one';
         }
 
         // Added whole: the rows are one field, given at once.
@@ -6147,7 +6148,7 @@ function ws_ai_tools($row)
     if ($proposes) {
         $tools[] = $tool('propose_change', 'Propose a new value for one field of a record, only when the request asks to change, add or delete records. Call it once per field; calls for the same record make one change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
-            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'chain')),
+            'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'edocument', 'waybill', 'unbill', 'return_inv', 'chain')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
             'field'  => array('type' => 'string', 'description' => 'The field to set; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
             'value'  => array('type' => 'string', 'description' => 'The new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, as a JSON list of objects.'),
@@ -6331,7 +6332,7 @@ function ws_ai_tool_groups()
         'change' => array(
             'tools' => array('propose_change', 'propose_bulk_change', 'match_product_pictures'),
             'about' => 'propose a change to records',
-            'words' => array('değiş', 'degis', 'güncelle', 'guncelle', 'ekle', 'sil', 'kaldır', 'kaldir', 'oluştur', 'olustur', 'yeni', 'ayarla', 'düzelt', 'duzelt', 'yayınla', 'yayinla', 'gizle', 'fiyat', 'stok', 'stoğ', 'indirim', 'iptal', 'kargo', 'fatura', 'teklif', 'adını', 'ismini', 'yanıtla', 'yanitla', 'yerleştir', 'yerlestir', 'eşleştir', 'eslestir', 'change', 'update', 'add', 'delete', 'remove', 'create', 'new', 'set', 'rename', 'fix', 'publish', 'hide', 'price', 'stock', 'discount', 'cancel', 'ship', 'invoice', 'quote', 'reply', 'işaretle', 'isaretle', 'kapat', 'devret', 'mark ', 'close', 'reopen', 'hand over'),
+            'words' => array('değiş', 'degis', 'güncelle', 'guncelle', 'ekle', 'sil', 'kaldır', 'kaldir', 'oluştur', 'olustur', 'yeni', 'ayarla', 'düzelt', 'duzelt', 'yayınla', 'yayinla', 'gizle', 'fiyat', 'stok', 'stoğ', 'indirim', 'iptal', 'kargo', 'fatura', 'teklif', 'adını', 'ismini', 'yanıtla', 'yanitla', 'yerleştir', 'yerlestir', 'eşleştir', 'eslestir', 'change', 'update', 'add', 'delete', 'remove', 'create', 'new', 'set', 'rename', 'fix', 'publish', 'hide', 'price', 'stock', 'discount', 'cancel', 'ship', 'invoice', 'quote', 'reply', 'işaretle', 'isaretle', 'kapat', 'devret', 'mark ', 'close', 'reopen', 'hand over', 'irsaliye', 'iade', 'waybill', 'delivery note', 'return'),
         ),
         'task' => array(
             'tools' => array('propose_task', 'add_task_note', 'propose_bulk_change'),

@@ -434,5 +434,9 @@ function ws_change_chain_does($step)
         'invoice' => lang('made into an invoice draft'),
     );
 
+    if (ws_order_document_is($step['record_type'], $step['action'])) {
+        $words = ws_order_document_done_words();
+    }
+
     return $words[(string) $step['action']] ?? lang('changed');
 }

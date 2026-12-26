@@ -2344,7 +2344,7 @@ Work through the queue:
           name and is not on sale unless enabled is true. A deleted one goes to the
           Recycle Bin.
         stock (update): quantity (the new count)
-        order (update, ship): status (incomplete|complete|exported|cancelled), notes
+        order (update, ship, invoice, edocument, waybill, unbill, return_inv): status (incomplete|complete|exported|cancelled), notes
           (the buyer's), staff_note (the staff's own, never the buyer's),
           cancellation_reason (with cancelled only), cancel_booking (with
           cancelled only: whether the booking whose deposit the order is goes
@@ -2357,7 +2357,12 @@ Work through the queue:
           as aras or ups, a name, or left out), ship_date (YYYY-MM-DD, not
           after today; today when left out). Only an order not cancelled or
           incomplete with no tracking number yet; the customer gets the
-          shipping e-mail where the shop sends one.
+          shipping e-mail where the shop sends one. Its documents take no field
+          and the ERP's right: invoice, edocument (sends the invoice to the
+          provider), waybill (a paper delivery note; address_id where it ships
+          to several), unbill (cancels the invoice of a cancelled order),
+          return_inv (returns what is left of a cancelled or fully refunded
+          one's). No e-Delivery Note is sent: propose the paper one.
         contact (update, create, delete): salutation, first_name, last_name,
           suffix, nickname, company, title, department, office_location, email,
           opt_in, phone (mobile), business_phone, business_fax, website, address_1,

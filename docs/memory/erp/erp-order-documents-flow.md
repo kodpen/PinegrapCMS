@@ -4,12 +4,12 @@ description: The order screen's documents card (includes/erp/order_flow.php): th
 ---
 
 ## What does the card show?
-- `erp_order_flow_card()` on `view_order.php` (`#erp_order_documents`): the order's invoice, its e-document (e-Fatura or e-Arşiv, `erp_order_flow_edoc_kind()` from `erp_edoc_invoice_expected_kind()`), the delivery note and its e-Delivery Note, each with where it stands. A cancelled or refunded order adds the reverse steps (erp-order-cancel-and-refund.md).
+- `erp_order_flow_card()` on `view_order.php` (`#erp_order_documents`): the order's invoice, its e-document (e-Fatura or e-Arşiv, `erp_order_flow_edoc_kind()` from `erp_edoc_invoice_expected_kind()`), the delivery note and its e-Delivery Note. A cancelled or refunded order adds the reverse steps (erp-order-cancel-and-refund.md).
 - `erp_order_flow_state($order_id)` → steps with state `done | ready | waiting | blocked | unavailable | later`, a reason, links, and `next`. Without a provider the two e-document steps are not drawn (unless an earlier one took this order).
 
 ## How does a step run?
-- `erp_order_flow.php` (POST, token, ERP gate) → `erp_order_flow_run($order_id, $action)`. Actions (`erp_order_flow_actions()`): `invoice`, `edoc_send`, `edoc_submit`, `edoc_poll`, `waybill:<address>`, `ewaybill:<note>`, `invoice_cancel`, `invoice_outside` and `invoice_outside_undo` (`erp-books-start-date.md`).
-- Each step calls the same function its document screen calls, with the same gates (`erp_invoice_from_order()`, `erp_edoc_invoice_send/submit/poll()`, `erp_waybill_create()`, `erp_edoc_waybill_send()`). A new step is a new function there plus a branch here; the card never decides anything a document screen does not.
+- `erp_order_flow.php` (POST, token, ERP gate) → `erp_order_flow_run($order_id, $action)`. Actions (`erp_order_flow_actions()`): `invoice`, `edoc_send`, `edoc_submit`, `edoc_poll`, `waybill:<address>`, `ewaybill:<note>`, `invoice_cancel`, `invoice_return` (no button, `assistant-chain-order-documents.md`), `invoice_outside` and `invoice_outside_undo` (`erp-books-start-date.md`).
+- Each step calls its document screen's own function, same gates (`erp_invoice_from_order()`, `erp_edoc_invoice_send/submit/poll()`, `erp_waybill_create()`, `erp_edoc_waybill_send()`). A new step is a function there and a branch here; the card never decides anything a document screen does not.
 - Only a step the card offered runs: a stale page gets "This step is not available for the order any more".
 
 ## In which order do they run?
