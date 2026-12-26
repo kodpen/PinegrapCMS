@@ -211,6 +211,7 @@
 - erp-on-behalf-mark.md: The mark "Paid on the customer's behalf" (on_behalf) on invoice lines, products, expenses and expense categories; whose mark counts, which side keeps its tax, what a caller without the field does
 - erp-on-behalf-paper.md: The printed invoice and quote (PDF, e-mail) group lines marked "Paid on the customer's behalf" (on_behalf) last with a subtotal; template tokens, page breaks, custom templates
 - erp-on-behalf-reports.md: How Profit and loss, Profitability, an order's Profit card, the VAT report, the accountant's file and the API's reports treat a line or an expense marked "Paid on the customer's behalf" (on_behalf)
+- erp-on-behalf-screens.md: The switch "Paid on the customer's behalf" on the entry screens (document line, product, expense, category): what it shows and sends, when it takes a default, what taking it off gives back
 - erp-on-behalf-writers.md: Every writer of an invoice line, a quote line, an expense or a product, and whether the mark "Paid on the customer's behalf" (on_behalf) arrives through it
 - erp-open-deposit-note.md: The note on an open ERP invoice naming the account's receipts no invoice has taken (a deposit, an advance to a supplier): how much is held, which receipts, currency, rights, many receipts (#19475)
 - erp-order-cancel-and-refund.md: How a cancelled or refunded order reaches the ERP: the order card's two reverse steps, cancel or return invoice, the money owed per order (4.66), the card refund by line, orders writes.
@@ -236,7 +237,7 @@
 - erp-order-profit-screens.md: Where an order's profit is seen (#10664): the Profit card of view_order.php, the order list's Profit column and "Sold at a loss" filter, the gate, includes/erp/order_profit_view.php [decision: here]
 - erp-order-refund-currency.md: The order card's "Refund of the money" step counts what is owed in the invoice's currency and opens Record a Payment in it; what the rate did is never owed (#19397, PR #19553)
 - erp-order-refund-lines-noted.md: The order screen's refund by lines notes the lines it gave back on order_refunds.notes (lines:, or lines@<invoice>: when invoiced), so no line is refunded twice (#7129, #17070) [decision: decisions-made-product-32.md]
-- erp-order-refund-method.md: The Payment Method "Record the refund" opens Record a Payment with: the one the order's receipt came in with, of several the one most of the money came in with (#20963)
+- erp-order-refund-method.md: The Payment Method "Record the refund" opens Record a Payment with: the one the order's receipt came in with, of several the one most of the money still to give back came in with (#20963)
 - erp-order-reverse-hunt.md: Bug hunt of a cancelled or refunded order's way into Accounting (order_refund.php, the reverse steps of order_flow.php): what was fixed, what read clean, what was left
 - erp-order-tax-number-difference.md: The order's tax number not on its ERP account: automatic invoice held, documents card shows both numbers, bell and log neither (owner decision 2026-10-23, #1307) [decision: here]
 - erp-order-waits-again.md: A paid bank transfer order goes back to awaiting payment when its ERP invoice stops being paid, or by hand with Take Back Payment Received; gates, refusals, what stays
