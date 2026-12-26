@@ -784,6 +784,7 @@ description: Generated from the module field of the memory files: each includes/
 - `pack_line_state`: [[pick-pack-line-state]]
 - `pack_units`: [[pick-pack-refunded]]
 - `page_answer`: [[page-number-in-request]]
+- `page_as_visitor`: [[assistant-reads-drawn-page]]
 - `page_audience`: [[audience-conditions]], [[audience-conditions-hunt]], [[cookie-returning-visitor]]
 - `page_base_version`: [[designer-collab-base-version]], [[editor-open-server-cost]], [[page-draft-to-live-hunt]]
 - `page_bulk`: [[page-bulk-edit]], [[page-bulk-edit-dialog]], [[page-bulk-edit-file-manager]], [[page-bulk-edit-hunt]], [[page-delete-names-flows]]
