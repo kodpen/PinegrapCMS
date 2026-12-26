@@ -748,6 +748,7 @@
     "Delivery notes with a kept PDF or a note; they stay": "Saklanan PDF'i ya da notu olan irsaliyeler; bunlar kalır",
     "Delivery problem": "Teslimat sorunu",
     "Delivery problem settings": "Teslimat sorunu ayarları",
+    "Delivery problem: {{record}}, parcel {{trigger.number}}": "Teslimat sorunu: {{record}}, gönderi {{trigger.number}}",
     "Delivery problems": "Teslimat sorunları",
     "Delivery problems come with the software update that adds their table.": "Teslimat sorunları, tablosunu ekleyen yazılım güncellemesiyle gelir.",
     "Delivery report": "Teslim raporu",
