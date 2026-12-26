@@ -17,7 +17,7 @@ module: erp_stock_list
 ## What narrows it, and what is sorted and searched?
 - `?show=supplier` travels as the list's parameter `show`. `?product_id=` narrows the movements below, never the list.
 - Closed to sale, Value for sale and Value closed to sale are columns only while a costed product has such units; every batch asks (`pg_erp_stock_list_has_closed()`).
-- A product whose stock is not tracked sorts as -1, before an empty shelf, as it did in the browser. Rows alike come in the order of their ids.
+- A product whose stock is not tracked sorts as -1, before an empty shelf, as it did in the browser. Rows alike come in the order of their ids. The name sorts plainly, not by `pg_commerce_list_text_sort_sql()` as in Delivery Notes: that would reorder the Excel file, which was to stay as it was.
 - The search box is new: name, code, the figures and the day as they are written, "Stock not tracked", "At the supplier".
 
 ## What did it cost before and after?
