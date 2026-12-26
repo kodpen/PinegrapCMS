@@ -1088,6 +1088,10 @@ function pg_mcp_tool_answer($status_code, $body, $picture = null) {
 // enough for a client to read it whole.
 function pg_mcp_picture_block($path) {
 
+	// The file may have been written again in this request; PHP keeps the size
+	// it read first.
+	clearstatcache(true, $path);
+
 	$size = is_file($path) ? (int)filesize($path) : 0;
 
 	$type = (($size > 0) && ($size <= PG_MCP_PICTURE_BYTES)) ? (string)(@getimagesize($path)['mime'] ?? '') : '';
