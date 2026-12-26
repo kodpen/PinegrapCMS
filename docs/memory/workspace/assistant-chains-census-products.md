@@ -20,6 +20,7 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 - No kind writes a product's text: `translation` and `record_translation` hold pages and form records. Kind `translation_update` starts `pg_tr_update()` (`includes/translate/jobs.php`) for the whole catalog, never for one product; manager and above; the engine may charge.
 
 ## End of season: the price?
+- Tier (`ws_change_tier()`, run 2026-12-26, pinned by `tests/workspace_agent_tiers_test.php`): 3 for a price, a compare-at price, a price changed in bulk by percent and an offer made; 2 for on sale (`enabled`) and an offer's status.
 - Kind `product`, one or many (`includes/workspace/bulk.php`, percent). The old price kept as Compare-at Price is a change of its own before it.
 
 ## The offer?
