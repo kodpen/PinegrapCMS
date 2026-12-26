@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/clock_turn.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
@@ -394,8 +395,10 @@ function test_record_files_filter_sql_applies_form_fields()
 	$when = pg_record_file_filter_sql(array(array('field' => 'when', 'operator' => 'is less than', 'value' => '2026-01-02T10:30')), $fields);
 	pg_assert_contains("< '2026-01-02 10:30:00'", $when['where']);
 
-	$today = pg_record_file_filter_sql(array(array('field' => 'day', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date')), $fields);
-	pg_assert_contains(">= '" . date('Y-m-d') . "'", $today['where']);
+	list($day, $today) = pg_test_in_one(PG_TEST_ONE_DAY, function () use ($fields) {
+		return array(date('Y-m-d'), pg_record_file_filter_sql(array(array('field' => 'day', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date')), $fields));
+	});
+	pg_assert_contains(">= '" . $day . "'", $today['where']);
 
 	$quote = pg_record_file_filter_sql(array(array('field' => 'status', 'operator' => 'is equal to', 'value' => "O'Brien")), $fields);
 	pg_assert_contains("= 'O\\'Brien'", $quote['where'], 'the value is escaped');

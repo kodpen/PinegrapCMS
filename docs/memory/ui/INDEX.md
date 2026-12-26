@@ -1032,6 +1032,7 @@
 - page-form-refused-save.md: Create Page and Edit Page come back with what was typed when a save is refused: the stored post, the redraw helpers in includes/forms/page_form.php, what is not redrawn
 - page-form-refused-switches.md: After a refused save of Create or Edit Page the switches kept outside the type's table come back as set: Waits for a reply, WhatsApp, calendars, form list views, old address (#18006)
 - page-list-hunt.md: Bug hunt of the Pages list screen (2026-12-19, view_pages.php, includes/fn/page_list.php): two faults fixed, what read clean on the sandbox, what was left
+- page-list-large-site.md: The Pages list on a site with 50,000 pages and two years of visits: how the visits behind Impact are read, the figures on MariaDB and MySQL, what takes the time that is left
 - page-list-paging.md: The pages list (view_pages.php) on the list table driver (paged since #6114, issues #6076 #6088): views, source, bulk actions by selection, folder access in SQL, inherited styles
 - page-name-address-characters.md: What a page name loses on Add Page, Edit Page, Mass Edit and quick edit: space, &, ?, %, +, control characters become _; leading slashes and . or .. parts; why
 - page-shared-form.md: The page create and edit screens share includes/forms/page_form.php: the type picker and Page Type Settings card, and the save checks; what differs and what stays in the screens
@@ -1073,6 +1074,7 @@
 - panel-light-draw-census.md: Every blur and endless animation of the panel, the Workspace and the designer has its pg-light-draw twin or a reason in tests/panel_light_draw_census_test.php; what counts as a twin, --pg-wash-base [decision: decisions-made-panel-26.md]
 - panel-light-draw.md: A browser that draws in software, or asks for less transparency, gets pg-light-draw on <html>: no backdrop-filter, no blurred dial layers, opaque floating surfaces, Glass tint stronger [decision: decisions-made-panel-26.md]
 - panel-link-roles.md: Links turned into buttons (report Edit, Add Filter, Unlock Sign-in), real Create an User link, Optimize/Shipment Tracking/Print names
+- panel-lists-measured-large.md: How fast each panel list opens on a very large site, measured 2026-12-26 for the lists no one had measured: rows, seconds, what the slow ones wait for and their issue
 - panel-load-failures.md: Dashboard cards and the SEO detail panel when a load fails: the card retry line, the 401/403 fragment of get_seo_analysis.php, response.ok && !response.redirected in the fetch handlers
 - panel-money-base-currency.md: Panel amounts print in the base currency (prepare_amount()), never at the storefront currency the operator's browser picked; ERP documents in their own currency; Workspace and Marketplace helpers.
 - panel-offline-and-install.md: The panel's offline notice (sw.js answers offline.html when a page load fails), the worker registered on every panel page, "Install Pinegrap" in the account menu; the site manifest is Site Icon's
