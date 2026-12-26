@@ -22,5 +22,8 @@ description: A "Let people know" line draws the # tags of its text for its reade
 - `ws_notice_refs_ahead()`, at the end of `ws_inbox_rows_ahead()`, reads the records of all lines together, one query a kind of record. What it read answers only for a reader of the very same rights and scopes; another is resolved alone.
 - Measured in a warm process, MariaDB sandbox, 30 lines of orders, contacts, forms and pages: 3 queries before the names, 8 with them, for an administrator and for a person of no rights; 1 line: 6.
 
+## What does an application read in a bell line?
+- What an application reads names a record only with the scope that reads it, in a line of every kind. Outside a request there is no application, and a line is the person's.
+
 ## Which test holds it?
-- `tests/bell_notice_words_test.php`: an order, a form, a contact and a page for a reader with the right and one without, an application with and without the scope, a line alone against the same line read together, the half tag, the queries of 2 and 30 lines.
+- `tests/bell_notice_words_test.php`: an order, a form, a contact and a page for a reader with the right and one without, an application with and without the scope, a line alone against the same line read together, the half tag, the queries of 2 and 30 lines; and every kind of line whose words name a record.

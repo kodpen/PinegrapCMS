@@ -42,7 +42,13 @@ function bell_notice_words_run($scenario)
 
 	foreach (array(
 		'scheduled'     => array('ws_scheduled_notice', 'ws_scheduled_notify', 'ws_scheduled_people'),
-		'notify'        => array('ws_inbox_place', 'ws_inbox_describe'),
+		'notify'        => array('ws_inbox_place', 'ws_inbox_describe', 'ws_inbox_row', 'ws_bell_reader', 'ws_bell_viewer', 'ws_bell_lines_ahead', 'ws_bell_describe'),
+		'messages'      => array('ws_message'),
+		'tasks'         => array('ws_task', 'ws_task_assignees_map'),
+		'voice'         => array('ws_voice_excerpt', 'ws_voice_excerpt_text', 'ws_voice_transcript_clean'),
+		'approvals'     => array('ws_approval_inbox_describe'),
+		'mcp_agent'     => array('ws_mcp_agent_inbox_describe'),
+		'steps'         => array('ws_step_change_asked_whole', 'ws_step_change_asked_read'),
 	) as $file => $names) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
 
@@ -66,7 +72,7 @@ define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 require_once($pg_dir . '/../tests/helpers/sqlite.php');
 $pdo = pg_test_sqlite();
 $queries = 0;
-class db { public static $con = null; }
+class db { public static $con = true; }
 function db($sql) { $GLOBALS['queries']++; return $GLOBALS['pdo']->query(preg_replace('/^REPLACE INTO/', 'INSERT OR REPLACE INTO', $sql)); }
 function db_items($sql, $key = '') { $rows = db($sql)->fetchAll(PDO::FETCH_ASSOC); return ($key === '') ? $rows : array_column($rows, null, $key); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
@@ -75,7 +81,8 @@ function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : nul
 function e($text) { return str_replace("'", "''", (string) $text); }
 function h($text) { return htmlspecialchars((string) $text); }
 function lang($text) { if (!is_array($text)) { return $text; } foreach (array_values((array) $text['vars']) as $index => $value) { $text['string'] = str_replace('{var:' . ($index + 1) . '}', (string) $value, $text['string']); } return $text['string']; }
-function pg_schema_has($table, $column = null) { return false; }
+function pg_schema_has($table, $column = null) { return ($column === null) && in_array($table, array('ws_channels', 'ws_messages', 'ws_tasks', 'ws_inbox', 'ws_event_people'), true); }
+function pg_user_has_ws_columns() { return true; }
 function pg_short_time_text($time, $type = '') { return gmdate('Y-m-d', $time); }
 function pg_order_charged_ready() { return false; }
 function pg_name_search_column($expr, $in = '') { return $expr; }
@@ -93,8 +100,6 @@ function ws_inbox_flow_missed($id) { return false; }
 function ws_inbox_flow_run($id) { return null; }
 function ws_inbox_flow_run_line($run, $base) { return array('title' => 'Ended', 'url' => ''); }
 function ws_team_ids() { return array(1, 2); }
-function ws_task($id) { return null; }
-function ws_message($id) { return null; }
 function ws_person_name($id) { return 'Person ' . (int) $id; }
 function ws_scheduled_fill($text, $context) { return strtr($text, $context); }
 function ws_notify($user, $kind, $data) { return line($user, null, $kind); }
@@ -128,6 +133,79 @@ function line($user, $text, $kind = 'scheduled_notice') { $id = ++$GLOBALS['last
 $modules = array('ecommerce', 'contacts', 'erp', 'erp_cash', 'forms', 'calendars', 'users');
 $readers = array(1 => array('id' => 1, 'role' => 0, 'member' => true) + array_fill_keys($modules, true), 2 => array('id' => 2, 'role' => 3, 'member' => true) + array_fill_keys($modules, false));
 function said($viewer, $id) { return ws_inbox_describe($viewer, $GLOBALS['inbox'][$id])['body']; }
+// The bell as a list draws it: pages are read ahead, then each line is drawn.
+$accounts = array(1 => array('id' => 1, 'role' => 0, 'manage_workspace' => 1, 'workspace_excluded' => 0), 2 => array('id' => 2, 'role' => 3, 'manage_workspace' => 1, 'workspace_excluded' => 0));
+function pg_load_user_row($id) { return $GLOBALS['accounts'][(int) $id] ?? null; }
+function api_current_device() { return $GLOBALS['device'] ?? null; }
+function ws_inbox_row_visible($viewer, $row) { return true; }
+function ws_inbox_join_url($viewer, $row, $url) { return $url; }
+function ws_bell_title($kind, $who, $place) { return array('title' => '', 'place' => ''); }
+function ws_bell_fold_key($kind, $run) { return ''; }
+function ws_task_number($id) { return 'T-' . (int) $id; }
+function ws_task_work_ready() { return true; }
+function ws_app_sender($id) { return array('name' => 'App'); }
+function ws_voice_transcript_of($row) { return ''; }
+function ws_voice_is_recording($name) { return false; }
+function ws_mcp_agent_answers_map($ids) { return array_fill_keys($ids, array('mcp_server_id' => 1)); }
+function ws_mcp_server($id) { return array('alias' => 'tool'); }
+function ws_mcp_agent_answer_split($body) { return array('text' => $body); }
+function ws_mcp_agent_identity($server, $id) { return array('icon' => ''); }
+function ws_approval_of_message($id) { return array('id' => 1, 'title' => 'Approve the change: Contact', 'created_by' => 1, 'closed_at' => 0); }
+function ws_approval_answers($id) { return array(); }
+define('WS_FLOW_APPROVAL_WAIT', 'approval');
+function ws_flow_approval_key($id) { return 'a' . (int) $id; }
+function ws_flow_run($id) { return array('id' => 1, 'flow_id' => 1); }
+function ws_flow($id) { return array('id' => 1, 'owner_id' => 1); }
+function ws_flow_run_graph($run) { return array(); }
+function ws_flow_graph_node($graph, $id) { return array('kind' => 'change', 'config' => array()); }
+function ws_step_change_config_now($run, $step, $node, $graph, $owner) { return array('id' => 1); }
+function ws_step_change_reach_check($viewer, $kind, $config) { return array('ok' => true, 'action' => array('type' => 'change', 'record' => 'contact', 'id' => 1, 'action' => 'update', 'fields' => $GLOBALS['asked'] ?? array('company' => 'Secret Ltd'))); }
+function ws_scheduled_action_text($viewer, $action) { return 'Change Contact “Secret Ada”: ' . json_encode($action['fields']); }
+function ws_changes_ready() { return true; }
+function ws_change_types() { return array('contact' => array('tag' => 'contact', 'label' => 'Contact', 'fields' => array('company' => array('text', '', 'Company'), 'owner_id' => array('ids', 'user_account', 'Owner')))); }
+function ws_change_field($type, $name) { return $type['fields'][$name] ?? null; }
+function ws_ai_voice($text, $change) { return $text; }
+function ws_change_binned($type) { return false; }
+function ws_change_decision_text($types, $type, $action, $fields, $values, $record, $id) { return array('body' => '<#contact:' . $id . '> was changed. Company'); }
+$pdo->exec("CREATE TABLE user (user_id INT, user_role INT, manage_workspace INT, manage_workspace_assign INT, manage_workspace_board INT, manage_workspace_settings INT);
+CREATE TABLE ws_profiles (user_id INT, excluded INT);
+CREATE TABLE ws_inbox (id INTEGER PRIMARY KEY, user_id INT, kind TEXT, channel_id INT, message_id INT, task_id INT, note_id INT DEFAULT 0, plan_id INT DEFAULT 0, event_id INT DEFAULT 0, actor_id INT DEFAULT 0, created_at INT DEFAULT 5, read_at INT DEFAULT 0);
+CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, decision_message_id INT, message_id INT DEFAULT 0, record_type TEXT, record_id INT, action TEXT, fields TEXT, snapshot TEXT DEFAULT '');
+CREATE TABLE ws_flow_run_steps (id INTEGER PRIMARY KEY, run_id INT, node_id INT, status TEXT, wait_event TEXT, wait_key TEXT);
+INSERT INTO ws_flow_run_steps VALUES (1, 1, 1, 'waiting', 'approval', 'a1');
+CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, channel_id INT DEFAULT 1, parent_id INT DEFAULT 0, kind TEXT DEFAULT 'message', locked INT DEFAULT 0, sender_kind TEXT DEFAULT 'user', sender_id INT DEFAULT 2, body TEXT, file_id INT DEFAULT 0, file_name TEXT DEFAULT '', deleted_at INT DEFAULT 0, created_at INT DEFAULT 5);
+CREATE TABLE ws_tasks (id INTEGER PRIMARY KEY, title TEXT, channel_id INT DEFAULT 1, deleted_at INT DEFAULT 0);
+CREATE TABLE ws_task_assignees (task_id INT, user_id INT, assigned_at INT DEFAULT 0);
+INSERT INTO ws_tasks (id, title) VALUES (1, 'Call');
+CREATE TABLE ws_task_notes (id INTEGER PRIMARY KEY, task_id INT, sender_kind TEXT, sender_id INT, body TEXT, deleted_at INT DEFAULT 0);");
+// A line of each kind whose words can name contact 1: kind => its number.
+function named_lines($user)
+{
+	$text = 'About <#contact:1>.'; $lines = array();
+	$message = function ($body, $kind = 'message') { db("INSERT INTO ws_messages (kind, locked, body) VALUES ('$kind', " . (int) ($kind === 'decision') . ", '" . e($body) . "')"); return (int) db_value('SELECT MAX(id) FROM ws_messages'); };
+	$put = function ($kind, $message_id = 0, $task_id = 0) use ($user) { $id = line($user, null, $kind); db("INSERT INTO ws_inbox (id, user_id, kind, channel_id, message_id, task_id) VALUES ($id, $user, '$kind', " . ($message_id ? 1 : 0) . ", $message_id, $task_id)"); return $id; };
+	foreach (array('mention', 'question_asked', 'ack_reminder', 'agent_answer') as $kind) { $lines[$kind] = $put($kind, $message($text)); }
+	foreach (array('mention', 'ack_reminder') as $kind) {
+		$said = $message('Contact Secret Ada was changed. Company: Secret Ltd', 'decision');
+		db("INSERT INTO ws_ai_changes (decision_message_id, record_type, record_id, action, fields) VALUES ($said, 'contact', 1, 'update', '" . json_encode(array(array('name' => 'company', 'from' => 'Old Secret', 'to' => 'Secret Ltd'))) . "')");
+		$lines[$kind . ' of a decision'] = $put($kind, $said);
+	}
+	foreach (array('scheduled_notice', 'flow_finished') as $kind) { $lines[$kind] = $put($kind); db("INSERT INTO ws_scheduled_notices VALUES (" . $lines[$kind] . ", 0, '" . e($text) . "', 5)"); }
+	db("INSERT INTO ws_task_notes (task_id, sender_kind, sender_id, body) VALUES (1, 'user', 3, '" . e($text) . "')");
+	$lines['task_note'] = $put('task_note', 0, 1);
+	if ($user === 1) { $lines['approval_requested'] = $put('approval_requested', $message($text)); }
+	return $lines;
+}
+// The bell of a person as it draws these lines, alone and read ahead.
+function bell_says($user, $lines)
+{
+	$alone = array(); $ahead = array();
+	foreach ($lines as $kind => $id) { $alone[$kind] = ws_bell_describe($id, $user)['body']; }
+	$kept = ws_bell_lines_ahead($user, array_values($lines), true);
+	foreach ($lines as $kind => $id) { $ahead[$kind] = ws_bell_describe($id, $user)['body']; }
+	if ($kept) { ws_rows_ahead_forget(); }
+	return ($alone === $ahead) ? $alone : array('alone' => $alone, 'ahead' => $ahead);
+}
 // The same words for each reader, alone and in a list read ahead.
 function told($text) { $out = array(); foreach ($GLOBALS['readers'] as $me => $viewer) { $id = line($me, $text); $alone = said($viewer, $id); ws_inbox_rows_ahead($viewer, array($GLOBALS['inbox'][$id]), true); $ahead = said($viewer, $id); ws_rows_ahead_forget(); $out[$me] = ($alone === $ahead) ? $alone : array('alone' => $alone, 'ahead' => $ahead); } return $out; }
 PHP;
@@ -310,4 +388,111 @@ PHP
 	pg_assert_same('Paid: Order #501 of Contact', $run[1][2], 'what was read for one is not told to another');
 	pg_assert_same('Paid: Order #1 of Contact #1', $run[1][3], 'nor to an application');
 	pg_assert_contains('Order #530 of Secret', $run[1][4]);
+}
+
+// What an application reads names a record only with the scope that reads it:
+// every kind of line whose words can name one, in the bell.
+function test_bell_lines_name_a_record_to_an_application_by_its_scopes()
+{
+	$run = bell_notice_words_run(<<<'PHP'
+$lines = named_lines(1);
+$out = array('person' => bell_says(1, $lines));
+$app = array('workspace:read');
+$out['without'] = bell_says(1, $lines);
+$app = array('workspace:read', 'customers:read');
+$out['with'] = bell_says(1, $lines);
+// A value that names a record the scopes do not read.
+$asked = array('owner_id' => array(3));
+$out['names another'] = ws_bell_describe($lines['approval_requested'], 1)['body'];
+$asked = null;
+// A person's own team device reads by their rights, whatever it was granted.
+$app = array('workspace:read');
+$device = array('id' => 4, 'oauth_client_id' => 0);
+$out['own device'] = bell_says(1, $lines);
+$device = array('id' => 5, 'oauth_client_id' => 7);
+$out['connection'] = bell_says(1, $lines);
+unset($app, $device);
+$out['person again'] = bell_says(1, $lines);
+$out['no right'] = bell_says(2, named_lines(2));
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(10, count($run['person']), 'the kinds of line');
+
+	foreach ($run['person'] as $kind => $said) {
+		pg_assert_contains('Secret', $said, $kind . ' names it to a person who may see it');
+		pg_assert_same($said, $run['with'][$kind], $kind . ' with the scope');
+		pg_assert_same($said, $run['own device'][$kind], $kind . ' on the person\'s own device');
+		pg_assert_same($said, $run['person again'][$kind], $kind . ' to the person, after an application read it');
+
+		foreach (array('without', 'connection') as $reader) {
+			pg_assert_same(false, stripos($run[$reader][$kind], 'Secret'), $kind . ', ' . $reader . ': ' . $run[$reader][$kind]);
+			pg_assert_contains('Contact', $run[$reader][$kind], $kind . ', ' . $reader);
+			pg_assert_same(false, strpos($run[$reader][$kind], '<#'), $kind . ', ' . $reader);
+		}
+	}
+
+	foreach (array('mention', 'question_asked', 'ack_reminder', 'agent_answer', 'task_note', 'scheduled_notice') as $kind) {
+		pg_assert_same('About Contact #1.', $run['without'][$kind], $kind);
+		pg_assert_same('About Contact.', $run['no right'][$kind], $kind);
+	}
+
+	pg_assert_same('Contact #1 was changed. Company', $run['without']['mention of a decision']);
+	pg_assert_same('Approve the change: Contact', $run['without']['approval_requested'], 'the request\'s title');
+	pg_assert_same('Approve the change: Contact', $run['names another'], 'a value of the change that names one');
+}
+
+// Outside a request there is no application: a device's banner and the mails
+// are written with the person's own rights.
+function test_bell_lines_outside_a_request_keep_to_the_person()
+{
+	$run = bell_notice_words_run(<<<'PHP'
+echo json_encode(array(ws_change_reader_scopes(), isset(ws_bell_viewer(1)['record_scopes']), ws_bell_viewer(1) === ws_viewer($accounts[1]), ws_bell_viewer(9)['member']));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(null, false, true, false), $run);
+}
+
+// A list costs an application what it costs the person.
+function test_bell_lines_of_an_application_cost_what_the_persons_do()
+{
+	$run = bell_notice_words_run(<<<'PHP'
+for ($i = 2; $i <= 50; $i++) { db("INSERT INTO contacts (id) VALUES ($i)"); }
+$cost = function ($count) {
+	$lines = array();
+	for ($i = 1; $i <= $count; $i++) { $id = line(1, 'Paid by <#contact:' . $i . '>'); db("INSERT INTO ws_inbox (id, user_id, kind, channel_id, message_id, task_id) VALUES ($id, 1, 'scheduled_notice', 0, 0, 0)"); $lines[] = $id; }
+	$spent = array();
+	foreach (array(null, array('workspace:read')) as $scopes) {
+		if ($scopes) { $GLOBALS['app'] = $scopes; }
+		$GLOBALS['queries'] = 0;
+		ws_bell_lines_ahead(1, $lines, true);
+		foreach ($lines as $id) { $said = ws_bell_describe($id, 1)['body']; }
+		ws_rows_ahead_forget();
+		unset($GLOBALS['app']);
+		$spent[] = array($GLOBALS['queries'], $said);
+	}
+	return $spent;
+};
+echo json_encode(array($cost(2), $cost(50)));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same($run[0][0][0], $run[1][0][0], 'as many queries for 50 lines as for 2');
+	pg_assert_same($run[1][0][0], $run[1][1][0], 'and as many for an application');
+	pg_assert_contains('Secret', $run[1][0][1]);
+	pg_assert_same('Paid by Contact #50', $run[1][1][1]);
 }
