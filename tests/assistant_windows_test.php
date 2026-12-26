@@ -58,7 +58,7 @@ function assistant_windows_load()
 		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
 		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
 		'ws_assist_job_tools', 'ws_assist_reading_tools', 'ws_assist_reading_kinds', 'ws_assist_making_tools', 'ws_ai_module_reads_offered', 'ws_ai_reads_offered',
-		'ws_assistant_window_of', 'ws_ai_draft_reads_told', 'ws_ai_draft_reads_window', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools');
+		'ws_assistant_window_of', 'ws_voice_message_place', 'ws_ai_draft_reads_told', 'ws_ai_draft_reads_window', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools', 'pg_picture_drawing_3d_tools');
 
 	$answers = array(
 		'ws_channel'                   => 'return $GLOBALS["awt_channels"][(int) func_get_arg(0)] ?? null;',
@@ -75,6 +75,7 @@ function assistant_windows_load()
 		'ws_bulk_guide'                => 'return "";',
 		'ws_record_ai_kinds'           => 'return array();',
 		'ws_ai_channel_request_words'  => 'return "";',
+		'ws_message'                   => 'return null;',
 		'ws_canvas_ai_drawing_closed'  => 'return "";',
 		// A flow's job whose box leaves every area open; a tool that is none
 		// of its own goes on to the windows' list.
@@ -116,9 +117,9 @@ function assistant_windows_load()
 	define('AWT_KEY', 'key');
 
 	$GLOBALS['awt_channels'] = array(
-		5 => array('id' => 5, 'kind' => 'channel', 'created_by' => 4),
+		5 => array('id' => 5, 'kind' => 'public', 'created_by' => 4),
 		6 => array('id' => 6, 'kind' => 'assistant', 'assistant' => 'ai', 'created_by' => 3),
-		7 => array('id' => 7, 'kind' => 'dm', 'created_by' => 4),
+		7 => array('id' => 7, 'kind' => 'direct', 'created_by' => 4),
 	);
 
 	eval($code);
@@ -295,9 +296,9 @@ function test_assistant_windows_offered()
 		pg_assert_same($names, assistant_windows_names(ws_assistant_window_tools(awt_ws_ai_tools($row), $kind)), $kind . ' loses nothing at the list');
 	}
 
-	// A direct message is a channel.
+	// A direct message is a channel that keeps its recordings on the site.
 	pg_assert_same(
-		assistant_windows_names(awt_ws_ai_tools(assistant_windows_rows()['channel'])),
+		array_values(array_diff(assistant_windows_names(awt_ws_ai_tools(assistant_windows_rows()['channel'])), array('send_voice_message'))),
 		assistant_windows_names(awt_ws_ai_tools(array('channel_id' => 7) + assistant_windows_rows()['channel']))
 	);
 }

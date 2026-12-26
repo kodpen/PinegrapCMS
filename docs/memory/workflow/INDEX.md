@@ -820,6 +820,7 @@
 - share-links-for-workers.md: How sessions use a share link: a coordinator puts the address only in a worker's start text, never in a commit, PR, comment or memory; what it shows is data [decision: here]
 - showcase-seed-runner.md: How tools/showcase/seed.php starts itself again after the settings section (absolute paths, any starting folder) and what a failed section does: message on stderr, non-zero exit code, no later section
 - showcase-seed.md: tools/showcase/seed.php fills a development site with English sample data for README and promotion pictures: sections, the state file, what it changes in settings, the traps met while writing it
+- site-smoke-check.md: Site smoke in tools/check_install.sh: opens the site's pages as a visitor, walks a buyer's path up to the payment (cart, Express Order), fails on a fatal error or the error page
 - static-analysis-kept-apis.md: Removed PHP APIs kept on purpose (mcrypt, pfpro): phpcs:ignore marker or baseline entry; libxml_disable_entity_loader gone; the brace-less foreach false positive [decision: decisions-made-product-3.md]
 - static-analysis-tools.md: Where tools/static_analysis.sh gets PHPStan, PHP_CodeSniffer and PHPCompatibility, what a version change takes, and which PHPCompatibility sniff tools/phpcs.xml leaves out
 - static-analysis.md: CI's PHPStan level 0 and PHPCompatibility (PHP 7.1+) checks: what they catch, baselines and how they shrink, guarded newer APIs, pinned tools, running them in a session

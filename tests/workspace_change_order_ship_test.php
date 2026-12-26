@@ -139,6 +139,22 @@ function test_workspace_change_order_ship_request()
 	pg_assert_same(array('A1', array('number' => 'B2', 'carrier' => 'Kurye Ali')), $request['tracking_numbers']);
 }
 
+// Goods that are not in the shop yet: the action goes on only with a number,
+// and not once a quantity was counted.
+function test_workspace_change_order_ship_waits_for_its_goods()
+{
+	$mark = array('offered' => false, 'rest' => false, 'not_in' => true, 'items' => array(array('id' => 31, 'show_shipped_quantity' => 0)));
+	$number = array('parcels' => array(array('number' => 'A1', 'carrier' => '')));
+
+	pg_assert_false(ws_order_ship_takes($mark, array()));
+	pg_assert_false(ws_order_ship_takes($mark, array('parcels' => array())));
+	pg_assert_true(ws_order_ship_takes($mark, $number));
+	pg_assert_false(ws_order_ship_takes(array('items' => array(array('id' => 31, 'show_shipped_quantity' => 1))) + $mark, $number));
+	pg_assert_false(ws_order_ship_takes(array('not_in' => false) + $mark, $number));
+	pg_assert_true(ws_order_ship_takes(array('offered' => true, 'not_in' => false) + $mark, array()));
+	pg_assert_false(ws_order_ship_takes(array('offered' => true, 'rest' => true) + $mark, array()));
+}
+
 // Said only where the shop mails the shipment and the order is its own.
 function test_workspace_change_order_ship_mail_warning()
 {

@@ -16,6 +16,7 @@ module: order_ship_mark
 
 ## What is checked, at proposal and at apply?
 - `ws_order_ship_check()` from `ws_change_check()`: `ws_order_ship_refusal()` (cancelled, no address, which address, comma in a number, future date), then View Order's own rule read again: `pg_order_ship_mark_read()` must say `offered` (not incomplete, no number on the address its customer was told of, a carrier label's aside, a line left to ship), else "This shipment can no longer be marked shipped."
+- Goods that are not in the shop yet: refused with the units that wait. With `parcels`, and nothing counted before, it goes on (`ws_order_ship_takes()`): a number is recorded wherever it is told, with 0 shipped.
 - The rest of a pack closed short, its box counted already, is refused with the same text (`commerce/left-the-shop-counted-once.md`).
 
 ## How is it written?

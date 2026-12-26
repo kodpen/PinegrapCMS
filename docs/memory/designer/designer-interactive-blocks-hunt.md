@@ -5,7 +5,7 @@ description: Hunt of the designer's carousel, accordion, tabs, dropdown, offcanv
 
 ## What was fixed?
 - Duplicate (Ctrl+D) and Paste kept every element id: the copy of an accordion, carousel or tab set drove the original.
-- Now `_sdCopyFreshIds(copy, _sdIdsInUse())` gives an id already on the page (page tree, loaded shared trees) a free one, `<id>_2` and up, when the copy names it (data-bs-target, data-bs-parent, aria-controls, aria-labelledby, aria-describedby, a `#id` href) or it is a modal, offcanvas, collapse, carousel, accordion or tab pane.
+- Now `_sdCopyFreshIds(copy, _sdIdsInUse())` (Ctrl+D, Paste and, from #21608, Duplicate in both context menus) gives an id already on the page (page tree, loaded shared trees) a free one, `<id>_2` and up, when the copy names it (data-bs-target, data-bs-parent, aria-controls, aria-labelledby, aria-describedby, a `#id` href) or it is a modal, offcanvas, collapse, carousel, accordion or tab pane.
 - The copy's references follow. Other ids (section anchors, form fields) stay; a paste into a page without the id keeps it.
 - The canvas bar's New Slide added a bare paragraph slide: dark `.carousel-dark` controls on the page surface, black on black in a dark design. It and Carousel Options > Add slide now share `_sdCarouselAppendSlide()` (copy of the last slide and indicator).
 - The Options panel's Active switch on a tab pane, tab button or slide changed only that element. `_sdSyncActivePair(root, node)` moves the pair: the tab buttons of that tab content (and every tab button of their `.nav`), `show` on a fading pane, the slide's indicator with `aria-current`.

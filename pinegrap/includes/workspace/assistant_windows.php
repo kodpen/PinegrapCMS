@@ -85,6 +85,7 @@ function ws_assistant_abilities()
         'module'       => array('read_module'),
         'report'       => array('read_report'),
         'site'         => array('read_site'),
+        'visitor_page' => array('read_page_as_visitor'),
         'post_read'    => array('find_post_homes', 'read_posts'),
         'post_draft'   => array('draft_post'),
         'messages'     => array('search_messages'),
@@ -98,7 +99,7 @@ function ws_assistant_abilities()
         'page_start'   => array('ask_page_design'),
         'design'       => array(
             'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'design_details',
-            'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe',
+            'replace_text_many', 'find_components', 'place_component', 'find_collections', 'bind_list', 'move_to_variables', 'read_recipe', 'check_design',
             'add_site_part', 'add_folder', 'add_form', 'add_page', 'add_capability', 'place_photo', 'draw_illustration',
         ),
         'studio'       => array('console_read', 'console_run', 'list_pages', 'find_text'),
@@ -158,9 +159,7 @@ function ws_assistant_window_kinds()
         'canvas'  => $talk + $studio + $job,
         'studio'  => $talk + $canvas + $job + array(
             'screen_look'  => 'left_out: the page being designed is read with read_page and the Console',
-            'own_plans'    => 'owed: the person\'s own plans cannot be read from here: their switch and its sign stand in the talk\'s other windows',
             'allowance'    => 'left_out: the tab\'s Context row shows the allowance (workspace-ai-allowance-left)',
-            'voice'        => 'owed: a voice message cannot be made from here',
             'page_start'   => 'left_out: the page tools themselves are here',
             'ask'          => 'left_out: the Studio\'s tab draws no questions; the person is asked in their talk',
         ),
@@ -199,6 +198,7 @@ function ws_assistant_window_kinds()
             'ask'          => 'left_out: a job asks about a record with ask_question, answered on its card',
             'voice'        => 'left_out: a voice message is a message of a channel or a talk',
             'page_start'   => 'owed: a job cannot start a page\'s design yet',
+            'visitor_page' => 'owed: a job cannot read a page as a visitor meets it yet',
             'design'       => 'owed: a job cannot work on a page\'s design yet',
             'live_page'    => 'owed: a job cannot make or change a live page yet',
             'drawing3d'    => 'owed: a job cannot make a 3D drawing yet',
@@ -275,6 +275,7 @@ function ws_assistant_claude_routes()
         'workspace.claude.requests.canvas_photos' => array('ability' => 'photos', 'kinds' => array('talk', 'canvas', 'studio', 'task', 'note')),
         'workspace.claude.requests.work'          => array('ability' => '', 'kinds' => $talk),
         'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => array('talk', 'canvas', 'studio', 'channel', 'task', 'note')),
+        'workspace.claude.requests.voice'         => array('ability' => 'voice', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.feedback'      => array('ability' => 'feedback', 'kinds' => array('talk', 'canvas', 'studio')),
     );
 }
