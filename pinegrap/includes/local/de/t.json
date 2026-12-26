@@ -4890,6 +4890,7 @@
     "The earlier payment {var:1} of order #{var:2} was taken for another total than the order has now and could not be given back at {var:3}. MANUAL REFUND REQUIRED. {var:4}": "Die frühere Zahlung {var:1} der Bestellung #{var:2} wurde über eine andere Gesamtsumme eingezogen, als die Bestellung jetzt hat, und konnte bei {var:3} nicht zurückgegeben werden. MANUELLE ERSTATTUNG ERFORDERLICH. {var:4}",
     "The earlier payment {var:1} of order #{var:2} was taken for another total than the order has now: it was refunded in full.": "Die frühere Zahlung {var:1} der Bestellung #{var:2} wurde über eine andere Gesamtsumme eingezogen, als die Bestellung jetzt hat: Sie wurde vollständig erstattet.",
     "The earlier poll": "Die frühere Umfrage",
+    "The earlier question": "Die frühere Frage",
     "The earlier software files are being put back, a part at a time. Leave this page open.": "Die früheren Softwaredateien werden Teil für Teil zurückgelegt. Lassen Sie diese Seite geöffnet.",
     "The earliest a booking may start, counted from now.": "Der früheste Beginn einer Buchung, ab jetzt gezählt.",
     "The easiest rule is contrast. A round face looks good in frames with corners; a face with strong lines softens in round or oval frames.": "Die einfachste Regel ist Kontrast. Ein rundes Gesicht sieht in eckigen Fassungen gut aus; ein Gesicht mit kräftigen Linien wird in runden oder ovalen Fassungen weicher.",
