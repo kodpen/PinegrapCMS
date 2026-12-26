@@ -9831,7 +9831,7 @@
     function hashKinds(types) {
         var order = [
             ['message', 'violet'], ['task', 'violet'], ['plan', 'violet'], ['channel', 'violet'],
-            ['order', 'teal'], ['offer', 'teal'], ['cart_quote', 'teal'], ['erp_quote', 'teal'],
+            ['order', 'teal'], ['offer', 'teal'], ['cart_quote', 'teal'], ['erp_quote', 'teal'], ['label', 'teal'],
             ['product', 'amber'], ['product_group', 'amber'],
             ['contact', 'blue'], ['user_account', 'blue'], ['erp_account', 'blue'],
             ['invoice', 'rose'], ['waybill', 'rose'], ['receipt', 'rose'], ['edoc', 'rose'],

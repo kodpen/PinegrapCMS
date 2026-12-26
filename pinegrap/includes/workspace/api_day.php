@@ -592,6 +592,7 @@ function ws_api_search_record_scopes()
         'erp_account'    => 'erp:read',
         'invoice'        => 'erp:read',
         'waybill'        => 'erp:read',
+        'label'          => 'orders:read',
         'edoc'           => 'erp:read',
         'erp_quote'      => 'erp:read',
         'receipt'        => 'erp_cash:read',

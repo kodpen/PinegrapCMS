@@ -119,6 +119,8 @@ function pg_test_field_label_exceptions()
 		'order.custom_field_1' => 'the page that asked it names it',
 		'order.custom_field_2' => 'the page that asked it names it',
 		'order.cancel_booking' => $none . 'the booking screen\'s own',
+		'order.restock' => 'the Cancel window\'s switch (pg_order_cancel_stock_switches())',
+		'order.restock_sent' => 'the Cancel window\'s switch (pg_order_cancel_stock_switches())',
 		'user.role' => $box . 'the role cards',
 		'page.meta_keywords' => $none . 'kept for the API',
 		'page.noindex' => $words . 'Closed, Open',

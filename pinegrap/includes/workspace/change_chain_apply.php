@@ -117,8 +117,9 @@ function ws_change_chain_already($row)
     foreach ($fields as $item) {
         $field = ws_change_field($kind, (string) $item['name']);
 
-        // Why an order was cancelled is asked for beside its status alone.
-        if (($type === 'order') && ($item['name'] === 'cancellation_reason')) {
+        // Why an order was cancelled, and what became of its stock, is asked
+        // for beside its status alone.
+        if (($type === 'order') && in_array($item['name'], array('cancellation_reason', 'restock', 'restock_sent'), true)) {
             continue;
         }
 

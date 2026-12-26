@@ -95,6 +95,7 @@ function assistant_panel_screen_test_kinds_left_out()
 {
 	return array(
 		'file'    => 'no screen of its own in the panel',
+		'label'   => 'a document handed out (shipment_label.php), read on its order\'s screen',
 		'task'    => 'a kind of the Workspace, asked in the Workspace',
 		'plan'    => 'a kind of the Workspace, asked in the Workspace',
 		'channel' => 'a kind of the Workspace, asked in the Workspace',
@@ -194,6 +195,7 @@ function assistant_panel_screen_test_list_kinds_left_out()
 		'cart_quote'     => 'its screen view_cart_quotes.php shows one cart\'s quotes and names that record',
 		'receipt'        => 'no list screen of its own: receipts stand on the account\'s and the till\'s screens',
 		'edoc'           => 'the e-document inbox is the provider\'s mailbox, read live; search_records reads stored documents only',
+		'label'          => 'no list screen of its own: a label stands on its order\'s screen',
 		'calendar_event' => 'the calendar screen draws a month, not a list; its events are read by date with search_records',
 	);
 }

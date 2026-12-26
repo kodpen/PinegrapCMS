@@ -11,7 +11,7 @@ description: An order's documents proposed by an assistant (order actions invoic
 - An e-Delivery Note is never proposed: `can_now` says so and names the paper note.
 
 ## Whose right is asked for?
-- Two rights, the order kind's own (the shop's) and the ERP's: `ws_order_documents_right_refusal()`, at the proposal, on the card and again at the press. With the ERP off it says that.
+- Two rights, the order kind's own (the shop's) and the ERP's (Paraşüt's own documents and the label ask for the shop's alone: `assistant-chain-order-label-restock.md`): `ws_order_documents_right_refusal()`, at the proposal, on the card and again at the press. With the ERP off it says that.
 - Only a person's own press writes one: an application, a tier that applies by itself, "Apply all" and a job are refused (`ws_order_document_is()` beside `ws_change_person_only()` in `changes.php`; tier 3, `ws_change_tier()`).
 
 ## What if the document is there already?

@@ -234,7 +234,7 @@ function test_search_shared_kinds_closed_feature()
 
 	pg_assert_same(array(
 		'order' => 'ECOMMERCE', 'product' => 'ECOMMERCE', 'product_group' => 'ECOMMERCE', 'offer' => 'ECOMMERCE', 'cart_quote' => 'ECOMMERCE',
-		'erp_account' => 'ERP_ENABLED', 'invoice' => 'ERP_ENABLED', 'waybill' => 'ERP_ENABLED', 'receipt' => 'ERP_ENABLED', 'edoc' => 'ERP_ENABLED', 'erp_quote' => 'ERP_ENABLED',
+		'erp_account' => 'ERP_ENABLED', 'invoice' => 'ERP_ENABLED', 'waybill' => 'ERP_ENABLED', 'label' => 'ECOMMERCE', 'receipt' => 'ERP_ENABLED', 'edoc' => 'ERP_ENABLED', 'erp_quote' => 'ERP_ENABLED',
 		'form' => 'FORMS', 'calendar_event' => 'CALENDARS', 'booking' => 'CALENDARS',
 	), $modules, 'the feature of each kind');
 

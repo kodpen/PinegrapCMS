@@ -2357,11 +2357,13 @@ Work through the queue:
           name and is not on sale unless enabled is true. A deleted one goes to the
           Recycle Bin.
         stock (update): quantity (the new count)
-        order (update, ship, invoice, edocument, waybill, unbill, return_inv): status (incomplete|complete|exported|cancelled), notes
+        order (update, ship, invoice, edocument, waybill, unbill, return_inv, label): status (incomplete|complete|exported|cancelled), notes
           (the buyer's), staff_note (the staff's own, never the buyer's),
           cancellation_reason (with cancelled only), cancel_booking (with
           cancelled only: whether the booking whose deposit the order is goes
-          with it; true when left out), po_number, custom_field_1,
+          with it; true when left out), restock and restock_sent (with cancelled
+          only: whether the units not sent and the sent ones go back to stock;
+          true and false when left out), po_number, custom_field_1,
           custom_field_2, tracking_numbers (the whole list, for an order that
           ships to one address; the customer is not e-mailed). ship marks one
           shipping address as shipped, every line in full, as the order
@@ -2375,7 +2377,10 @@ Work through the queue:
           provider), waybill (a paper delivery note; address_id where it ships
           to several), unbill (cancels the invoice of a cancelled order),
           return_inv (returns what is left of a cancelled or fully refunded
-          one's). No e-Delivery Note is sent: propose the paper one.
+          one's). No e-Delivery Note is sent: propose the paper one. label
+          buys the shipping label of one address (address_id; where the order
+          has several, ask the person which) and takes the store's right alone;
+          the service may charge for it.
         contact (update, create, delete): salutation, first_name, last_name,
           suffix, nickname, company, title, department, office_location, email,
           opt_in, phone (mobile), business_phone, business_fax, website, address_1,

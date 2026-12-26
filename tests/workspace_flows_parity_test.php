@@ -2451,6 +2451,7 @@ function workspace_flows_parity_table()
 		'change_fields' => array(
 			array(array('order.cancellation_reason'), 3, 'change box: the reason an order is cancelled (no column of its own, so no condition reads it)'),
 			array(array('order.cancel_booking'), 3, 'change box: whether the booking an order is the deposit of is cancelled with it (no column of its own, so no condition reads it)'),
+			array(array('order.restock', 'order.restock_sent'), 3, 'change box: whether the units of a cancelled order go back to the stock (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
 			array(array('form.remove_sender'), 'form', 'no step takes it (ws_scheduled_action_input() leaves it out): whether the account that sent a record goes on seeing it is asked of the person who changes the address'),
 			array(array('order.staff_note'), 'form', 'no step takes it (ws_scheduled_action_input() leaves it out) and no condition reads it: the staff\'s own words, which a run would write over unread'),

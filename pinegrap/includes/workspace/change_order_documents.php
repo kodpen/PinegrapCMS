@@ -9,8 +9,11 @@
  * (erp_order_flow_run()), so the card's rules stand here too.
  *
  * The order kind's right is the shop's alone, so the ERP's own right is asked
- * for beside it wherever such a change is proposed, shown or written. All of
- * them are tier 3 (agent_tiers.php), and only a person applies them.
+ * for beside it wherever such a change is proposed, shown or written. Two
+ * roads ask for the shop's alone, as their screens do: the shipping label
+ * (change_order_label.php), and the invoice and delivery note of a site that
+ * writes them at Paraşüt itself (change_order_parasut.php). All of them are
+ * tier 3 (agent_tiers.php), and only a person applies them.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -29,7 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_order_document_actions()
 {
-    return array('invoice', 'edocument', 'waybill', 'unbill', 'return_inv');
+    return array('invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label');
 }
 
 /**
@@ -42,6 +45,18 @@ function ws_order_document_actions()
 function ws_order_document_is($type, $action)
 {
     return ((string) $type === 'order') && in_array((string) $action, ws_order_document_actions(), true);
+}
+
+/**
+ * Who writes an action: the shipping label's service, Paraşüt through the
+ * order screen's buttons, or the ERP's documents card.
+ *
+ * @param string $action one of ws_order_document_actions()
+ * @return string label, parasut or erp
+ */
+function ws_order_document_road($action)
+{
+    return ((string) $action === 'label') ? 'label' : (ws_order_parasut_road($action) ? 'parasut' : 'erp');
 }
 
 /**
@@ -75,6 +90,10 @@ function ws_order_documents_right_refusal($viewer, $on)
  */
 function ws_order_documents_refused($viewer, $type, $action)
 {
+    if (ws_order_document_is($type, $action) && (ws_order_document_road($action) !== 'erp')) {
+        return empty($viewer['ecommerce']) ? lang('You do not have access to orders.') : '';
+    }
+
     return ws_order_document_is($type, $action)
         ? ws_order_documents_right_refusal($viewer, defined('ERP_ENABLED') && ERP_ENABLED && pg_schema_has('orders', 'erp_invoice_id'))
         : '';
@@ -300,6 +319,12 @@ function ws_order_document_facts($action, $state, $viewer)
  */
 function ws_order_document_read($viewer, $action, $order_id, $values)
 {
+    $road = ws_order_document_road($action);
+
+    if ($road !== 'erp') {
+        return ($road === 'label') ? ws_order_label_read((int) $order_id, $values) : ws_order_parasut_read($action, (int) $order_id, $values);
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_flow_returns.php');
@@ -360,14 +385,22 @@ function ws_order_documents_already($viewer, $action, $order_id, $values)
 
 /**
  * The address the next delivery note of an order goes to, named on the card
- * when the order has several and none was given.
+ * when the order has several and none was given. A label's is named only when
+ * it is the order's one address: which of several is the person's to say.
  *
+ * @param string  $action
  * @param array   $record
  * @param array[] $list field rows: name, from, to
  * @return array[]
  */
-function ws_order_documents_fill($record, $list)
+function ws_order_documents_fill($action, $record, $list)
 {
+    $road = ws_order_document_road($action);
+
+    if ($road !== 'erp') {
+        return ($road === 'label') ? ws_order_ship_fill($record, $list) : $list;
+    }
+
     if (in_array('address_id', array_column($list, 'name'), true) || !defined('ERP_ENABLED') || !ERP_ENABLED) {
         return $list;
     }
@@ -400,7 +433,17 @@ function ws_order_documents_warning($viewer, $action, $order_id, $values)
 
     $read = ws_order_document_read($viewer, $action, $order_id, $values);
 
-    return ($read['state'] === null) ? '' : trim(ws_order_document_named($action, $read) . ' ' . ws_order_document_way_back($action));
+    if ($read['state'] === null) {
+        return '';
+    }
+
+    $road = ws_order_document_road($action);
+
+    if ($road !== 'erp') {
+        return ($road === 'label') ? ws_order_label_warning($read) : ws_order_parasut_warning($action, $read);
+    }
+
+    return trim(ws_order_document_named($action, $read) . ' ' . ws_order_document_way_back($action));
 }
 
 /**
@@ -439,6 +482,7 @@ function ws_order_document_way_back($action)
         'waybill'    => lang('A paper delivery note is issued; no e-Delivery Note is sent. It keeps its number and is never deleted, only cancelled on its own screen.'),
         'unbill'     => lang('There is no way back: the invoice keeps its number and stays in the register as cancelled.'),
         'return_inv' => lang('There is no way back: a return invoice is issued today for everything still left on the invoice, and it keeps its number.'),
+        'label'      => lang('The label is not undone from this card.'),
     );
 
     return $words[$action] ?? '';
@@ -472,7 +516,14 @@ function ws_order_documents_write($viewer, $action, $record, $values)
         return $fail($read['why']);
     }
 
-    $done = erp_order_flow_run((int) $record['id'], $read['run'], (int) $viewer['id']);
+    $road = ws_order_document_road($action);
+
+    if ($road !== 'erp') {
+        $done = ($road === 'label') ? ws_order_label_write($viewer, $read) : ws_order_parasut_write($action, (int) $record['id']);
+        $done += array('success' => $done['ok'], 'messages' => $done['told'] ?? array());
+    } else {
+        $done = erp_order_flow_run((int) $record['id'], $read['run'], (int) $viewer['id']);
+    }
 
     if (!$done['success']) {
         return $fail($done['error']);
@@ -496,6 +547,7 @@ function ws_order_document_labels()
         'waybill'    => lang('Issue the Delivery Note'),
         'unbill'     => lang('Cancel the invoice'),
         'return_inv' => lang('Issue the return invoice'),
+        'label'      => lang('Create the shipping label'),
     );
 }
 
@@ -512,6 +564,7 @@ function ws_order_document_done_words()
         'waybill'    => lang('issued'),
         'unbill'     => lang('cancelled'),
         'return_inv' => lang('issued'),
+        'label'      => lang('label created'),
     );
 }
 
@@ -530,7 +583,13 @@ function ws_order_document_sentence($action)
         'waybill'    => 'A delivery note was issued for {var:1} on Claude\'s proposal: {var:2}',
         'unbill'     => 'The invoice of {var:1} was cancelled on Claude\'s proposal: {var:2}',
         'return_inv' => 'A return invoice was issued for {var:1} on Claude\'s proposal: {var:2}',
+        'label'      => 'A shipping label was created for {var:1} on Claude\'s proposal: {var:2}',
     );
+
+    // Paraşüt's record is no record here, so nothing but the order is named.
+    if (ws_order_document_road($action) === 'parasut') {
+        return ($action === 'invoice') ? '{var:1} was invoiced in Paraşüt on Claude\'s proposal.' : 'A delivery note of {var:1} was created in Paraşüt on Claude\'s proposal.';
+    }
 
     return $sentences[$action];
 }

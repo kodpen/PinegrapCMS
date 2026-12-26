@@ -1289,6 +1289,8 @@ function ws_tag_neutral_label($type, $id)
             return lang('an invoice');
         case 'waybill':
             return lang('a delivery note');
+        case 'label':
+            return lang('a shipping label');
         case 'receipt':
             return lang('a cash receipt');
         case 'edoc':

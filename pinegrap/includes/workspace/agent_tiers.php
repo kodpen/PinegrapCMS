@@ -51,7 +51,7 @@ function ws_change_tier3_types()
 function ws_change_tier3_fields()
 {
     return array(
-        'order'   => array('status', 'cancellation_reason', 'cancel_booking'),
+        'order'   => array('status', 'cancellation_reason', 'cancel_booking', 'restock', 'restock_sent'),
         'stock'   => array('quantity'),
         'product' => array('track_stock', 'backorder'),
         'product_new' => array('track_stock', 'backorder'),
@@ -96,7 +96,7 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
     }
 
     // An order marked as shipped mails the customer where the shop does.
-    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'edocument', 'waybill', 'unbill', 'return_inv'), true)) {
+    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'edocument', 'waybill', 'unbill', 'return_inv', 'label'), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 

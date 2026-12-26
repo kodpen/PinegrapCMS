@@ -63,6 +63,10 @@ function ws_change_order_now($asker, $order_id, $scopes)
         'ship'   => array('possible' => ($why === '')) + (($why !== '') ? array('why_not' => $why) : array('addresses_left' => $open)),
     );
 
+    // The label and Paraşüt's own documents ask for the order's right alone.
+    $rows = array_merge(ws_order_label_now((int) $order_id, $addresses), ws_order_parasut_now((int) $order_id));
+    $out += $rows ? array('documents' => $rows) : array();
+
     if (empty($asker['erp']) || !in_array('erp:read', (array) $scopes, true) || !defined('ERP_ENABLED') || !ERP_ENABLED || !pg_schema_has('orders', 'erp_invoice_id')) {
         return $out;
     }
@@ -78,6 +82,11 @@ function ws_change_order_now($asker, $order_id, $scopes)
     foreach ((array) ($state['steps'] ?? array()) as $key => $step) {
         $action = $readonly ? '' : (string) ($step['action'] ?? '');
         $propose = $readonly ? '' : ws_order_document_action_of((string) $key, $action, erp_order_flow_return_offered($state) && (erp_order_flow_return_refusal($state) === ''));
+
+        // What Paraşüt writes is offered in a row of its own.
+        if (($propose !== '') && (ws_order_document_road($propose) !== 'erp')) {
+            $propose = $action = '';
+        }
 
         // Paper is what the Workspace issues.
         if ($key === 'ewaybill') {

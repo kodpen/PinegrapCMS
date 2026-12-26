@@ -6188,7 +6188,8 @@ function ws_scheduled_change($viewer, $row, $action)
 
     // Nobody reads a card here: the booking of a cancelled order goes with it
     // only when the action itself says so.
-    $change['fields'] = ws_order_booking_unasked($change['fields'], (array) $action['fields']);
+    // So is what the Cancel window asks about the stock.
+    $change['fields'] = ws_order_restock_unasked(ws_order_booking_unasked($change['fields'], (array) $action['fields']), (array) $action['fields']);
 
     $record = ws_change_record($type, (int) $action['id']);
 

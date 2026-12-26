@@ -162,7 +162,7 @@ function ws_quick_edit_short_list($type)
     $lists = array(
         'product'        => array('short_description', 'price', 'enabled', WS_QUICK_EDIT_STOCK_FIELD, 'minimum_quantity', 'maximum_quantity', 'brand', 'keywords'),
         'product_group'  => array('name', 'enabled', 'title'),
-        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'notes', 'staff_note', 'tracking_numbers'),
+        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'restock', 'restock_sent', 'notes', 'staff_note', 'tracking_numbers'),
         'contact'        => array('first_name', 'last_name', 'company', 'email', 'phone'),
         'erp_account'    => array('title', 'email', 'phone', 'payment_days', 'credit_limit', 'status'),
         'offer'          => array('status', 'start_date', 'end_date', 'description'),
@@ -318,6 +318,19 @@ function ws_quick_edit_fields($viewer, $type, $id)
 
             $meta['label'] .= ': ' . pg_booking_deposit_name($booking['facts']);
             $meta['value'] = true;
+        }
+
+        // The two switches of the Cancel window, drawn and set as it does.
+        if (($type === 'order') && isset(ws_order_restock_fields()[$name])) {
+            $stock = $stock ?? ws_order_restock_offer((int) $record['id'], (string) $record['status']);
+            $part = ws_order_restock_fields()[$name];
+
+            if ((int) $stock[$part] <= 0) {
+                continue;
+            }
+
+            $meta['label'] .= ' (' . (int) $stock[$part] . ')';
+            $meta['value'] = ($part === 'here');
         }
 
         $fields[] = $meta;

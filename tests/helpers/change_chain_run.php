@@ -44,6 +44,7 @@ $die_in = '';        // kind.action whose write ends the request half way
 $affected = 0;
 
 $pdo = pg_test_sqlite(array(
+	'IF' => function ($if, $then, $else) { return $if ? $then : $else; },
 	'GET_LOCK'     => function ($name) { if (isset($GLOBALS['locks'][$name])) { return 0; } $GLOBALS['locks'][$name] = 1; return 1; },
 	'RELEASE_LOCK' => function ($name) { unset($GLOBALS['locks'][$name]); return 1; },
 ));
@@ -53,6 +54,9 @@ $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, re
 $pdo->exec("CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, locked INT DEFAULT 0)");
 $pdo->exec("CREATE TABLE records (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT DEFAULT '', status TEXT DEFAULT 'complete', place TEXT DEFAULT '', order_id INT DEFAULT 0)");
 $pdo->exec("INSERT INTO records (id, kind, title, status) VALUES (7, 'order', 'A', 'complete'), (8, 'order', 'Other', 'complete'), (9, 'order', 'Gone', 'cancelled')");
+$pdo->exec("CREATE VIEW orders AS SELECT id, status, 'local' AS type FROM records WHERE kind = 'order'");
+$stock = array('here' => 0, 'sent' => 0); // what a cancelled order offers to put back
+function pg_order_cancel_stock_offer($id) { return $GLOBALS['stock']; }
 
 // A step of a chain is no twin of a card (change_twins.php): nothing to close.
 function ws_change_twins_stored($request) {}
@@ -109,6 +113,7 @@ function ws_change_types()
 			'title'  => array('text', 50, 'Title', 'title'),
 			'status' => array('text', 50, 'Status', 'status'),
 			'place'  => array('text', 50, 'Place', 'place'),
+			'address_id' => array('int', 10, 'Shipping address', ''),
 		), 'lifts' => array('update' => array('order_cancelled' => array('status', array('complete')), 'order_open' => array('status', array('cancelled'))), 'invoice' => array('no_invoice' => true)), 'choices' => array(
 			'tell' => array('form' => 'switch', 'actions' => array('update'), 'label' => 'Tell them'),
 			'sure' => array('form' => 'tick', 'actions' => array('update'), 'label' => 'I counted it'),
@@ -310,7 +315,11 @@ take('change_new', array('ws_change_new_name', 'ws_change_new_ref', 'ws_change_n
 take('changes', array('ws_changes_input', 'ws_changes_store', 'ws_change_store_row', 'ws_change_row_of_chain', 'ws_change_apply_check', 'ws_change_apply_record_check', 'ws_change_apply', 'ws_change_dismiss_check'));
 take('agent_tiers', array('ws_change_asks_fields', 'ws_change_asks_always', 'ws_change_row_names', 'ws_change_row_asks_always', 'ws_change_standing_kinds', 'ws_change_standing_permission', 'ws_agent_undo_asked'));
 take('assist_card', array('ws_assist_decide_all_takes'));
+take('change_order_ship', array('ws_order_ship_address_id', 'ws_order_ship_address_label', 'ws_order_ship_fill'));
 take('change_order_documents');
+take('change_order_label');
+take('change_order_parasut');
+take('change_order_restock');
 take('change_fields');
 take('change_chain');
 take('change_chain_steps');

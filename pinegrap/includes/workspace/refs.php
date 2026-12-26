@@ -285,6 +285,18 @@ function ws_record_kinds()
             'customer'   => false,
             'module'     => 'ERP_ENABLED',
         ),
+        // An order's shipping label; its document opens with the right of the
+        // order screen (shipment_label.php).
+        'label' => array(
+            'prefixes'   => array('etiket', 'kargoetiketi', 'label'),
+            'right'      => 'ecommerce',
+            'scope'      => 'orders:read',
+            'change'     => '',
+            'audit'      => '',
+            'quick_edit' => false,
+            'customer'   => false,
+            'module'     => 'ECOMMERCE',
+        ),
         'receipt' => array(
             'prefixes'   => array('makbuz', 'tahsilat', 'odeme', 'ödeme', 'receipt', 'm'),
             'right'      => 'erp_cash',
@@ -859,6 +871,7 @@ function ws_ref_types($viewer)
         // The product list sent to a customer as a link (cart_quotes): neither
         // the offer's "teklif" nor the sales quote's "satis" picks it.
         $add('cart_quote', lang('Cart quote'), 'bi-cart3', array('sepet', 'sepetteklifi', 'cartquote'));
+        $add('label', lang('Shipping Label'), 'bi-upc-scan', array('etiket', 'kargoetiketi', 'label'));
     }
 
     // A contact (the address book), a user (a login) and a current account
@@ -2419,6 +2432,31 @@ function ws_refs_resolve($viewer, $tokens)
         }
     }
 
+    if (!empty($ids['label'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
+
+        $rows = pg_shipment_labels_ready()
+            ? (array) db_items("SELECT l.id, l.order_id, l.number, l.driver, l.state, o.order_number
+                FROM shipment_labels l LEFT JOIN orders o ON o.id = l.order_id
+                WHERE l.id IN (" . $in('label') . ")")
+            : array();
+
+        $statuses = array('active' => lang('Active'), 'cancelled' => lang('Cancelled'), 'failed' => lang('Failed'), 'asked' => lang('Unknown'));
+
+        foreach ($rows as $row) {
+            if ($viewer['ecommerce']) {
+                // Only an active label has a document to open.
+                $put('label', $row['id'], lang('Shipping Label') . ' ' . (((string) $row['number'] !== '') ? $row['number'] : '#' . (int) $row['id']),
+                    $base . (($row['state'] === 'active') ? 'shipment_label.php?id=' . (int) $row['id'] : 'view_order.php?id=' . (int) $row['order_id']),
+                    trim(pg_shipment_label_driver_name($row['driver']) . (((string) $row['order_number'] !== '') ? ' · ' . lang('Order') . ' #' . $row['order_number'] : ''), ' ·'),
+                    $statuses[$row['state']] ?? (string) $row['state'], true, 'bi-upc-scan');
+                $finish('label', $row['id'], '', $row['state']);
+            } else {
+                $put('label', $row['id'], lang('Shipping Label'), '', '', '', false, 'bi-upc-scan');
+            }
+        }
+    }
+
     if (!empty($ids['receipt'])) {
         $rows = (defined('ERP_ENABLED') && ERP_ENABLED)
             ? (array) db_items("SELECT c.id, c.doc_type, c.doc_date, c.amount, c.currency, " . ws_erp_account_copy_select('erp_cash_transactions', 'c', 'a') . "
@@ -2730,6 +2768,7 @@ function ws_ref_status_tone($type, $code)
         'order'         => array('complete' => 'teal', 'exported' => 'blue', 'incomplete' => 'amber', 'cancelled' => 'rose'),
         'invoice'       => array('draft' => 'gray', 'issued' => 'blue', 'partially_paid' => 'amber', 'paid' => 'teal', 'cancelled' => 'rose'),
         'waybill'       => array('draft' => 'gray', 'issued' => 'blue', 'cancelled' => 'rose'),
+        'label'         => array('active' => 'teal', 'asked' => 'amber', 'failed' => 'amber', 'cancelled' => 'rose'),
         'edoc'          => array('new' => 'blue', 'imported' => 'teal', 'ignored' => 'gray'),
         'erp_quote'     => array('open' => 'blue', 'expired' => 'gray', 'accepted' => 'teal', 'rejected' => 'rose', 'invoiced' => 'violet', 'cancelled' => 'gray'),
         'cart_quote'    => array('open' => 'blue', 'ordered' => 'teal', 'expired' => 'gray', 'cancelled' => 'rose'),
@@ -3102,6 +3141,17 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             $found = db_values("SELECT w.id FROM erp_waybills w LEFT JOIN erp_accounts a ON a.id = w.account_id
                 WHERE " . ws_ref_search_like_sql($query, array(pg_name_search_column('a.title')), array('w.full_number')) . "
                 ORDER BY w.id DESC LIMIT " . $limit);
+            break;
+
+        case 'label':
+            // By its tracking number or its order's number, newest first.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
+
+            $found = pg_shipment_labels_ready()
+                ? db_values("SELECT l.id FROM shipment_labels l LEFT JOIN orders o ON o.id = l.order_id
+                    WHERE " . ws_ref_search_like_sql($query, array('l.number', 'o.order_number')) . "
+                    ORDER BY l.id DESC LIMIT " . $limit)
+                : array();
             break;
 
         case 'receipt':

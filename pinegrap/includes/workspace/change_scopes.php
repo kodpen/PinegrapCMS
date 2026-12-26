@@ -53,6 +53,7 @@ function ws_change_named_kinds()
         'erp_account'    => lang('Current account'),
         'invoice'        => lang('Invoice'),
         'waybill'        => lang('Delivery Note'),
+        'label'          => lang('Shipping Label'),
         'receipt'        => lang('Cash receipt'),
         'edoc'           => lang('Incoming e-invoice'),
         'erp_quote'      => lang('Sales quote'),

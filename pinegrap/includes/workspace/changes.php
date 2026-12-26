@@ -337,9 +337,9 @@ function ws_change_types()
             'right'   => 'ecommerce',
             'tag'     => 'order',
             'table'   => 'orders',
-            // Those after "ship" write its documents, which asks for the
-            // ERP's right too (change_order_documents.php).
-            'actions' => array('update', 'ship', 'invoice', 'edocument', 'waybill', 'unbill', 'return_inv'),
+            // Those after "ship" write its documents (the ERP's right is
+            // asked for too, change_order_documents.php) and its label.
+            'actions' => array('update', 'ship', 'invoice', 'edocument', 'waybill', 'unbill', 'return_inv', 'label'),
             // What an update of these fields, or the action itself (true),
             // ends: the refusal of a later step of a chain, by its key
             // (ws_change_refusal_key()).
@@ -363,6 +363,9 @@ function ws_change_types()
                 // Whether the booking whose deposit the order holds goes with
                 // a cancellation (change_order_booking.php).
                 'cancel_booking'      => array('bool', 0, lang('Also cancel the booking'), ''),
+                // The Cancel window's two switches (change_order_restock.php).
+                'restock'             => array('bool', 0, lang('Put the stock back'), ''),
+                'restock_sent'        => array('bool', 0, lang('Put the sent units back'), ''),
                 'po_number'           => array('text', 50, lang('PO Number'), 'po_number'),
                 'custom_field_1'      => array('text', 255, lang('Custom field 1'), 'custom_field_1'),
                 'custom_field_2'      => array('text', 255, lang('Custom field 2'), 'custom_field_2'),
@@ -1105,12 +1108,12 @@ function ws_change_fields_for($type, $action)
     }
 
     // A sales quote turned into an invoice draft takes no field, nor does an
-    // order's document but the address of a delivery note.
+    // order's document but the address of a delivery note or a label.
     if (in_array($action, array('invoice', 'edocument', 'unbill', 'return_inv'), true)) {
         return array();
     }
 
-    if ($action === 'waybill') {
+    if (in_array($action, array('waybill', 'label'), true)) {
         return array_intersect_key($type['ship'] ?? array(), array('address_id' => 1));
     }
 
@@ -4188,8 +4191,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             // document: the record is the whole change, so no field is taken.
         } else {
             // An order marked as shipped may name nothing: its only address,
-            // no tracking number, today. So may its delivery note.
-            if (empty($fields) && !in_array($action, array('ship', 'waybill'), true)) {
+            // no tracking number, today. So may its delivery note and label.
+            if (empty($fields) && !in_array($action, array('ship', 'waybill', 'label'), true)) {
                 return $refuse(lang('fields names at least one field and its new value.'));
             }
 
@@ -4397,14 +4400,16 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $list = ws_order_ship_fill($record, $list);
         }
 
-        // So is the address of a delivery note, where there are several.
-        if (($type === 'order') && ($action === 'waybill')) {
-            $list = ws_order_documents_fill($record, $list);
+        // So is the address of a delivery note, where there are several, and
+        // of a label, where there is one.
+        if (($type === 'order') && in_array($action, array('waybill', 'label'), true)) {
+            $list = ws_order_documents_fill($action, $record, $list);
         }
 
-        // The booking a cancelled order is the deposit of is on the card.
+        // The booking a cancelled order is the deposit of is on the card, and
+        // so is what the cancel does to the stock.
         if (($type === 'order') && ($action === 'update')) {
-            $list = ws_order_booking_fill($asker, $record_id, $list);
+            $list = ws_order_restock_fill($record_id, ws_order_booking_fill($asker, $record_id, $list));
         }
 
         // Whether the customer is told of a booking's move is on the card.
@@ -4454,6 +4459,10 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
                 if (($item['name'] === 'cancel_booking') && ($status !== 'cancelled')) {
                     return $refuse(lang('cancel_booking goes only with status cancelled.'));
+                }
+
+                if (isset(ws_order_restock_fields()[$item['name']]) && ($status !== 'cancelled')) {
+                    return $refuse(lang(array('string' => '{var:1} goes only with status cancelled.', 'vars' => array($item['name']))));
                 }
             }
         }
@@ -5469,7 +5478,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
         if ($sees && $cancels) {
             $warning = trim(lang('Cancelling tries to refund the payment and e-mails the customer.')
-                . (($row['status'] === 'pending') ? ' ' . ws_order_booking_warning($viewer, (int) $row['record_id']) : ''));
+                . (($row['status'] === 'pending') ? ' ' . trim(ws_order_restock_warning((int) $row['record_id'], $values) . ' ' . ws_order_booking_warning($viewer, (int) $row['record_id'])) : ''));
         } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
         } elseif ($sees && $pending && ws_order_document_is($type, $action)) {
@@ -7369,8 +7378,9 @@ function ws_change_write_order($viewer, $action, $record, $values)
             };
         }
 
-        $outcome = process_order_cancellation((int) $record['id'], $reason, true, (int) $viewer['id'], null, null, null, false,
-            array_key_exists('cancel_booking', $values) ? (bool) $values['cancel_booking'] : null);
+        $stock = ws_order_restock_asked($values);
+        $outcome = process_order_cancellation((int) $record['id'], $reason, true, (int) $viewer['id'], null, $stock['here'], null, false,
+            array_key_exists('cancel_booking', $values) ? (bool) $values['cancel_booking'] : null, array('sent_stock_back' => $stock['sent']));
 
         // A card has no place for the second question: the order's screen
         // asks it.

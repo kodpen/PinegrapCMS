@@ -71,7 +71,7 @@ function test_workspace_change_order_documents_are_a_persons_press()
 		pg_assert_true(in_array($action, $types['order']['actions'], true), $action);
 		pg_assert_same(3, ws_change_tier('order', $action, array(), $types), $action . ' is tier 3');
 		pg_assert_contains("'" . $action . "'", pg_test_function_source('ws_assist_change_tier'), $action . ' for a job as well');
-		pg_assert_same(($action === 'waybill') ? array('address_id') : array(), array_keys(ws_change_fields_for($types['order'], $action)), $action);
+		pg_assert_same(in_array($action, array('waybill', 'label'), true) ? array('address_id') : array(), array_keys(ws_change_fields_for($types['order'], $action)), $action);
 		pg_assert_contains('Claude\'s proposal', ws_order_document_sentence($action));
 		pg_assert_true((ws_order_document_way_back($action) !== '') && isset(ws_order_document_labels()[$action], ws_order_document_done_words()[$action]), $action . ' is told');
 	}

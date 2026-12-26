@@ -1697,6 +1697,7 @@
     "{var:1} gives its rates in {var:2}, and the shop's currency is {var:3}. A rate in another currency is not shown, so the shipping methods with its rates are left out at checkout.": "{var:1} fiyatlarını {var:2} olarak verir, mağazanın para birimi ise {var:3}. Başka para birimindeki fiyat gösterilmez; bu yüzden fiyatını ondan alan gönderim yöntemleri ödeme adımında listelenmez.",
     "{var:1} gives up its own key and calls with the connection's key.": "{var:1} kendi anahtarını bırakır ve bağlantıdaki anahtarla çağırır.",
     "{var:1} goes into {var:2}": "{var:1}, {var:2} alanına gidiyor",
+    "{var:1} goes only with status cancelled.": "{var:1} yalnızca iptal durumuyla birlikte verilir.",
     "{var:1} goes with target cheapest only.": "{var:1} yalnızca target cheapest ile kullanılır.",
     "{var:1} good of {var:2} measured": "{var:2} ölçümün {var:1} kadarı iyi",
     "{var:1} good, last 7 days": "{var:1} iyi, son 7 gün",
