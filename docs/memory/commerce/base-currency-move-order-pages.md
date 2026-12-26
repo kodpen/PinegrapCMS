@@ -23,7 +23,7 @@ module: order_currency, returns, sms_messages
 - The classic pages print such an order as they print one the job has reached: with the code after the figure ($250.20 USD) and without the "(base total) *" note.
 
 ## What does a new reader of `charged_currency` do?
-- Selects `id`, `status` and `order_date` with it and asks `pg_order_amount_currency()`, `pg_order_money()` or `pg_order_in_move()`; a row without them reads as the new base during a move. The order SMS was such a row until #21255: a $250.20 order was texted as ₺250.20.
+- Selects `id`, `status` and `order_date` with it and asks `pg_order_amount_currency()`, `pg_order_money()` or `pg_order_in_move()`; a row without them reads as the new base during a move. The order SMS was such a row until #21310: a $250.20 order was texted as ₺250.20. `^^total^^` is offered in "Order received" alone, so only an order placed just as the move opened met it.
 
 Tests: `tests/order_pages_base_move_test.php`, `tests/order_view_charged_total_test.php`.
 

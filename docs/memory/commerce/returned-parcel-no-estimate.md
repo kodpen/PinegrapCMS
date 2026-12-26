@@ -21,8 +21,7 @@ module: shipping, widgets_lists_order
 
 ## Which symptom did it fix?
 - `pg_shipment_timeline_steps()` was given the parcels' dates and not their status, so the page went on naming a delivery day while the carrier was bringing the parcel back (#19403).
-
-- The storefront API's order (`GET /storefront/customer/orders/{number}`) answered 500 while an address had no parcel or something was held back: `pg_shipment_address_progress()` called `pg_shipment_estimate_passed()` without loading `shipment_returned.php`. It loads the file itself now (#21255); the Order View widget and its e-mail had it from `pg_shipment_timeline_steps()`.
+- The storefront API's order (`GET /storefront/customer/orders/{number}`) answered 500 while an address had no parcel or something was held back: `pg_shipment_address_progress()` called `pg_shipment_estimate_passed()` without loading `shipment_returned.php`. It loads the file itself now (#21310); the Order View widget and its e-mail had it from `pg_shipment_timeline_steps()`.
 
 ## Which other places were read?
 - The classic order page and My Account print the arrival date the buyer asked for, Track Your Shipment the parcel's status, the shipment e-mails the numbers: none names an estimate. The API gives the stored `delivery_date` beside each parcel's status.
