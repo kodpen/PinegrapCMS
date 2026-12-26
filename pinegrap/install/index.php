@@ -2705,7 +2705,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			<div class="flex-grow-1">
 				<b>' . lang('An unfinished restore') . '</b>
 				<div class="small">' . h(lang(array('string' => '{var:1} · {var:2} · last step {var:3}', 'vars' => array(($install_unfinished_baseline == true) ? lang('A new site') : $install_unfinished_restore['folder'], pg_restore_progress_text($install_unfinished_restore), pg_install_short_time_text((int) $install_unfinished_restore['updated']))))) . '</div>
-				<div class="small mt-1">' . pg_install_unfinished_restore_hint($install_unfinished_baseline, $install_unfinished_restore['phase'] === 'swapped', $install_restore_closed) . '</div>
+				<div class="small mt-1">' . ((count($install_restore_lost) > 0) ? lang('The database is the backup\'s already, but its files are not all in place.') : pg_install_unfinished_restore_hint($install_unfinished_baseline, $install_unfinished_restore['phase'] === 'swapped', $install_restore_closed)) . '</div>
 				' . (($install_restore_closed == false) ? '<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . lang('Discard') . '</button>'
 					: pg_install_ui_restore_closed($install_restore_lost, ((isset($_GET['restore_discard'])) && ($_GET['restore_discard'] === 'ask')))) . '
 			</div>
@@ -7270,7 +7270,7 @@ function output_install_restore_discard() {
 
 		if ((count($lost) == 0) || (!isset($_POST['restore_discard_confirm'])) || ($_POST['restore_discard_confirm'] !== $state['id'])) {
 
-			header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/install/' . ((count($lost) > 0) ? '?restore_discard=ask' : ''));
+			header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/install/' . ((count($lost) > 0) ? '?restore_discard=ask#pg_restore_discard_question' : ''));
 
 			exit();
 

@@ -4485,6 +4485,7 @@
     "The database is empty and ready for the installation.": "Veritabanı boş ve kuruluma hazır.",
     "The database is not ready for the move. Run the software upgrade, then try again.": "Veritabanı taşımaya hazır değil. Yazılım yükseltmesini çalıştırıp yeniden deneyin.",
     "The database is not up to date.": "Veritabanı güncel değil.",
+    "The database is the backup's already, but its files are not all in place.": "Veritabanı artık yedeğin veritabanı, ancak dosyalarının tamamı yerinde değil.",
     "The database is the backup's already, but the restore did not finish. Choose the same backup and start the installation to finish it.": "Veritabanı artık yedeğin veritabanı, ancak geri yükleme tamamlanmadı. Tamamlamak için aynı yedeği seçip kurulumu başlatın.",
     "The database is the new site's already, but its installation did not finish. Install a new site again, with a design template or with the design chosen later, to continue where it stopped.": "Veritabanı artık yeni sitenin, ama kurulumu bitmedi. Kaldığı yerden devam etmek için bir tasarım şablonuyla veya tasarımı sonra seçerek yeniden yeni site kurun.",
     "The database schema version could not be updated.": "Veritabanı şema sürümü güncellenemedi.",
