@@ -67,7 +67,6 @@ function pg_config_text($name) { return ($name === 'company_history') ? $GLOBALS
 function erp_db_error() { return 'db error'; }
 function erp_query($sql) { $GLOBALS['written'][] = $sql; return true; }
 function erp_insert_id() { return 80; }
-function pg_schema_has($table, $column) { return true; }
 function db_items($sql) { return (strpos($sql, 'FROM order_items') !== false) ? array(array('product_id' => '1', 'product_name' => 'Mug', 'quantity' => '1', 'ship_to_id' => '0', 'short_description' => '')) : array(); }
 function db_item($sql)
 {
