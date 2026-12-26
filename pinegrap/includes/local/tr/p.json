@@ -969,6 +969,7 @@
     "PayPal order {var:1} for order #{var:2} was approved for {var:3}, the order now totals {var:4}; it was not captured.": "#{var:2} numaralı sipariş için {var:1} PayPal siparişi {var:3} tutarında onaylandı, siparişin toplamı artık {var:4}; tahsil edilmedi.",
     "PayPal reports that capture {var:1} of {var:2} {var:3} completed": "PayPal, {var:2} {var:3} tutarındaki {var:1} tahsilatının tamamlandığını bildiriyor",
     "PayPal reports that capture {var:1} of {var:2} {var:3} was DENIED: nothing was taken. Do not ship it": "PayPal, {var:2} {var:3} tutarındaki {var:1} tahsilatının REDDEDİLDİĞİNİ bildiriyor: hiçbir ücret alınmadı. Siparişi göndermeyin",
+    "PayPal reports that refund {var:1} failed": "PayPal, {var:1} iadesinin başarısız olduğunu bildirdi",
     "PayTR could not be reached for order #{var:1}: {var:2}": "#{var:1} numaralı sipariş için PayTR'ye ulaşılamadı: {var:2}",
     "PayTR does not take payments in this currency.": "PayTR bu para biriminde ödeme almıyor.",
     "PayTR has no payment {var:1}.": "PayTR'da {var:1} numaralı ödeme yok.",

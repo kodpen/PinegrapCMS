@@ -338,8 +338,9 @@ function pg_payment_capability_names()
  *              order's payment can come any more; refund_result(): the
  *              service has no such refund
  *   waiting    look(): the payment may still come
- *   failed     refund_result(): the service made the refund, and the money
- *              came back to the store
+ *   failed     refund_result(), notify(): the service made the refund, and
+ *              the money came back to the store; notify() names it in
+ *              raw.refund (key, reference, message)
  *
  * @return array
  */
@@ -420,7 +421,7 @@ function pg_payment_operation_statuses($operation)
             return array('cancelled');
 
         case 'notify':
-            return array('paid', 'authorized', 'pending', 'refunded', 'cancelled', 'saved');
+            return array('paid', 'authorized', 'pending', 'refunded', 'cancelled', 'saved', 'failed');
     }
 
     return array();

@@ -2988,7 +2988,9 @@ function pg_payment_iyzico_cancel_with($order, $transaction_id, $settings)
 
     $request = new \Iyzipay\Request\CreateCancelRequest();
     $request->setLocale(\Iyzipay\Model\Locale::TR);
-    $request->setConversationId((string) pg_payment_iyzico_order_value($order, 'id') . '-' . time());
+    // The void's own name, by which iyzico's report lists it.
+    $key = pg_payment_refund_key($order);
+    $request->setConversationId(($key !== '') ? $key : (string) pg_payment_iyzico_order_value($order, 'id') . '-' . time());
     $request->setPaymentId((string) $transaction_id);
     $request->setIp(pg_payment_iyzico_request_ip());
 
@@ -2996,12 +2998,19 @@ function pg_payment_iyzico_cancel_with($order, $transaction_id, $settings)
         $request->setDescription(mb_substr($reason, 0, 240));
     }
 
-    $cancel = \Iyzipay\Model\Cancel::create($request, pg_payment_iyzico_options($settings));
+    // A body that is not iyzico's JSON fails in the SDK's mapper, after the
+    // request went out.
+    try {
+        $cancel = \Iyzipay\Model\Cancel::create($request, pg_payment_iyzico_options($settings));
+    } catch (\TypeError $exception) {
+        return pg_payment_unclear(lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), array('message' => $exception->getMessage(), 'exception' => get_class($exception)));
+    }
 
     if ($cancel->getStatus() != 'success') {
         $message = (string) $cancel->getErrorMessage();
+        $read = pg_payment_iyzico_refund_answer(0, true, (string) $cancel->getStatus(), (string) $cancel->getErrorCode(), $message, '');
 
-        return pg_payment_failure($message, array('message' => $message));
+        return !empty($read['unclear']) ? pg_payment_unclear($message, array('message' => $message)) : pg_payment_failure($message, array('message' => $message));
     }
 
     $reference = (string) $cancel->getPaymentId();

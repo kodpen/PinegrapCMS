@@ -6159,10 +6159,10 @@ function pg_return_commission_line($order_number, $voided, $stopped)
  * driver is asked, under the order's lock, so a second click or a second
  * person cannot pay it twice; a refusal puts it back. An unclear answer (no
  * answer in time, one that cannot be read: the money may have gone back)
- * does not: the return stays refunded and the amount is recorded as refunded
- * but unconfirmed, the attempt is logged and the operator is told to check
- * the service's own screen - reopening it sent a second refund on the next
- * click. What was paid back is added to the order's refunded amount with an
+ * does not: the return stays refunded, unconfirmed, and its attempt holds
+ * back every other refund of the order until it is settled
+ * (includes/fn/order_refund_attempts.php); the money and what follows it are
+ * booked then, or the return goes back. What was paid back is added to the order's refunded amount with an
  * order_refunds row; the order's status and totals stay as they are (a
  * return is not a cancellation). Store credit and a recorded refund may go
  * beyond the payment money up to the gift card part still owed
@@ -6194,8 +6194,9 @@ function pg_return_commission_line($order_number, $voided, $stopped)
  *               amount_exceeds, changed, refused, unclear, no_customer
  *               (no account for store credit), credit (no card written),
  *               money_elsewhere (part of it pays another invoice and nobody
- *               confirmed: 'elsewhere' holds pg_refund_elsewhere()); '' when
- *               ok),
+ *               confirmed: 'elsewhere' holds pg_refund_elsewhere()),
+ *               refund_unclear (an attempt of the order waits for a clear
+ *               answer: 'attempt' is its id), not_written; '' when ok),
  *               amount, amount_text (the amount in the order's currency,
  *               when ok), method, mailed (null when notify was false),
  *               erp (pg_return_refund_plan()'s),
@@ -6272,6 +6273,17 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         $release();
 
         return $fail(lang('The order was cancelled: its money goes back with the cancellation, not with the return.'), 'order_cancelled');
+    }
+
+    // An attempt nobody knows the end of may have sent this money already,
+    // whichever way it would go back now. An amount of 0 gives nothing.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+    $held = ($amount !== 0) ? pg_refund_attempt_open((int) $return['order_id']) : null;
+
+    if ($held !== null) {
+        $release();
+
+        return array('attempt' => (int) $held['id']) + $fail(pg_refund_attempt_held_text($plan['order'], $held), 'refund_unclear');
     }
 
     if (($method === 'driver') && ($plan['driver'] === '')) {
@@ -6433,10 +6445,25 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         $credit = $issued['credit'];
     }
 
+    $attempt = null;
+
     if ($method === 'driver') {
         // A driver refund keeps only the service's own id of the refund: the
         // form's reference belongs to a refund made another way.
         $reference = '';
+
+        // Written down before the service is asked. The return names the lines.
+        if (pg_refund_attempts_ready()) {
+            $attempt = pg_refund_attempt_start($plan['order'], $plan['driver'], $amount, 'return', (int) $user_id,
+                array('tell' => !empty($options['notify'] ?? true)), array('return_id' => (int) $return['id']));
+
+            if ($attempt === null) {
+                $unmove();
+                $release();
+
+                return $fail(pg_refund_attempt_unwritten_text(), 'not_written');
+            }
+        }
 
         // While the service is asked, the return reads as a driver refund of
         // this amount that is not confirmed yet: a reader in between, or a
@@ -6457,7 +6484,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             WHERE (order_id = '" . (int) $return['order_id'] . "') AND (saved_for_later = 0)
             ORDER BY id ASC");
 
-        $answer = pg_payment_call($plan['driver'], 'refund', array($order_row, $amount, $order_lines));
+        $answer = pg_payment_call($plan['driver'], 'refund', array(pg_refund_attempt_order($order_row, $attempt), $amount, $order_lines));
 
         foreach ($answer['log'] as $line) {
             log_activity($line, $log_user);
@@ -6465,10 +6492,20 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
         list($service_words, $service_detail) = pg_return_refund_service_words($answer);
 
+        if (!$answer['success'] && $answer['unclear'] && is_array($attempt)) {
+            // The return stays refunded and unconfirmed. Nothing is booked,
+            // mailed or announced before the attempt is settled.
+            pg_refund_attempt_unclear($attempt, $answer, $plan['order'], $log_user);
+            $release();
+
+            return array('unclear' => true, 'attempt' => (int) $attempt['id'], 'amount' => $amount, 'method' => $method)
+                + $fail(pg_return_refund_waits_text($plan['order'], $amount, $plan['driver_label'], $service_words), 'unclear');
+        }
+
         if (!$answer['success'] && $answer['unclear']) {
-            // The return stays refunded and the money is booked: a second
-            // click must not send a second refund, and whatever the service
-            // did, the operator finishes it on its own screen.
+            // A site whose upgrade has not run yet keeps no attempts: the
+            // money is booked unconfirmed, so a second click does not send a
+            // second refund.
             $unclear = pg_return_refund_unclear_lines($return['id'], $plan['order'], $amount, $plan['driver_label'], $service_words, $service_detail);
 
             log_activity($unclear['log'], $log_user);
@@ -6476,6 +6513,10 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             db("UPDATE order_returns SET status = '" . e($status_before) . "', refunded_at = 0"
                 . ($kept ? ", refund_amount = 0, refund_method = '', refund_reference = '', refund_unclear = 0" : "") . pg_return_touch_sql() . "
                 WHERE (id = '" . (int) $return['id'] . "') AND (status = 'refunded')");
+
+            if (is_array($attempt)) {
+                pg_refund_attempt_close($attempt, 'refused', array('message' => pg_refund_attempt_words($answer)));
+            }
 
             $release();
 
@@ -6487,6 +6528,65 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         }
     }
 
+    return pg_return_refund_book(array(
+        'return'    => $return,
+        'moved'     => $moved['return'],
+        'before'    => $before,
+        'plan'      => $plan,
+        'split'     => $split,
+        'amount'    => $amount,
+        'method'    => $method,
+        'reference' => $reference,
+        'credit'    => $credit,
+        'unclear'   => $unclear,
+        'attempt'   => $attempt,
+        'how'       => array('by' => '', 'user_id' => 0, 'message' => ''),
+        'erp_on'    => $erp_on,
+        'unmove'    => $unmove,
+        'release'   => $release,
+        'elsewhere' => $elsewhere,
+        'notify'    => !empty($options['notify'] ?? true),
+        'user_id'   => (int) $user_id,
+        'log_user'  => $log_user,
+    ));
+}
+
+/**
+ * Books the refund of a return that is marked refunded, once its money is
+ * back or recorded: the order's refunded amount and its rows, what the
+ * returned lines gave, the return's own record, the event and the e-mail.
+ * Under the locks of pg_return_refund(), which it lets go before it announces
+ * and mails.
+ *
+ * @param array $c what pg_return_refund() worked out: return (as read before
+ *                 it moved), moved (after), before (the row, for the audit
+ *                 trail), plan, split, amount, method, reference, credit,
+ *                 unclear (pg_return_refund_unclear_lines() or null), attempt
+ *                 (its row or null), how (pg_order_refund_book()'s), erp_on,
+ *                 unmove, release, elsewhere, notify, user_id, log_user
+ * @return array as pg_return_refund()
+ */
+function pg_return_refund_book(array $c)
+{
+    $return = $c['return'];
+    $plan = $c['plan'];
+    $split = $c['split'];
+    $amount = (int) $c['amount'];
+    $method = $c['method'];
+    $reference = $c['reference'];
+    $credit = $c['credit'];
+    $unclear = $c['unclear'];
+    $attempt = $c['attempt'];
+    $erp_on = $c['erp_on'];
+    $unmove = $c['unmove'];
+    $release = $c['release'];
+    $log_user = $c['log_user'];
+    $user_id = (int) $c['user_id'];
+    $kept = pg_schema_has('order_returns', 'refund_method');
+    $fail = function ($error, $code) {
+        return array('ok' => false, 'error' => $error, 'code' => $code, 'amount' => 0, 'method' => '', 'mailed' => false, 'erp' => null, 'unclear' => false);
+    };
+
     // Payment money grows refunded_amount and keeps the method's row; the
     // gift card part is its own row of type return_gift_card, which
     // pg_order_gift_card_owed() subtracts, so a later cancellation or return
@@ -6497,8 +6597,16 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         array($split['gift_card'], 'return_gift_card'),
     );
 
+    // With an attempt the money, its row and the attempt's end are one write.
+    if (is_array($attempt)) {
+        db('START TRANSACTION');
+    }
+
+    $written = true;
+    $payment_row = 0;
+
     if ($split['payment'] > 0) {
-        db("UPDATE orders SET refunded_amount = " . pg_order_refunded_add_expr($split['payment']) . ", " . pg_order_touch_sql() . " WHERE id = '" . (int) $return['order_id'] . "'");
+        $written = false !== db("UPDATE orders SET refunded_amount = " . pg_order_refunded_add_expr($split['payment']) . ", " . pg_order_touch_sql() . " WHERE id = '" . (int) $return['order_id'] . "'");
     }
 
     foreach ($refund_rows as $refund_row) {
@@ -6506,7 +6614,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             continue;
         }
 
-        db("INSERT INTO order_refunds (order_id, amount_cents, refund_type, transaction_id, notes, created_at)
+        $inserted = db("INSERT INTO order_refunds (order_id, amount_cents, refund_type, transaction_id, notes, created_at)
             VALUES (
                 '" . (int) $return['order_id'] . "',
                 '" . (int) $refund_row[0] . "',
@@ -6514,6 +6622,20 @@ function pg_return_refund($return_id, $options, $user_id = 0)
                 '" . e($reference) . "',
                 '" . e($refund_note) . "',
                 NOW())");
+        $written = $written && ($inserted !== false);
+        $payment_row = ($payment_row > 0) ? $payment_row : (int) mysqli_insert_id(db::$con);
+    }
+
+    if (is_array($attempt)) {
+        $written = $written && pg_refund_attempt_close($attempt, pg_refund_attempt_settled_status(true, $c['how']),
+            array('order_refund_id' => $payment_row, 'reference' => $reference) + pg_refund_attempt_settled_fields(array('reference' => '') + $c['how']));
+        db($written ? 'COMMIT' : 'ROLLBACK');
+
+        if (!$written) {
+            $release();
+
+            return array('unclear' => true, 'attempt' => (int) $attempt['id']) + $fail(lang('The refund was made, but it could not be recorded.') . ' ' . pg_refund_attempt_held_text($plan['order'], $attempt), 'unclear');
+        }
     }
 
     if ($erp_on && !erp_tx_commit()) {
@@ -6541,20 +6663,29 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     }
 
     // The returned lines' reward points go back with the refund, once: only
-    // the request that moved the return to refunded gets here.
+    // the request that moved the return to refunded, or the one that settled
+    // its attempt, gets here. An order cancelled meanwhile gave everything
+    // back with the cancellation.
+    $stays = ((string) $plan['order']['status'] !== 'cancelled');
     $returned_quantities = array();
 
     foreach ((array) $return['items'] as $item) {
         $returned_quantities[(int) $item['order_item_id']] = ($returned_quantities[(int) $item['order_item_id']] ?? 0) + (int) $item['quantity'];
     }
 
-    pg_credit_points_lines_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
+    if ($stays) {
+        pg_credit_points_lines_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
+    } else {
+        pg_refund_attempt_order_paid_back($return['order_id'], $reference);
+    }
 
     // A referral's reward, when what is left of the order no longer counts.
-    pg_referral_order_refunded($return['order_id']);
+    if ($stays) {
+        pg_referral_order_refunded($return['order_id']);
+    }
 
     // The affiliate commissions, once nothing of the order's money is left.
-    if (pg_return_refund_completes_order($plan, $split)) {
+    if ($stays && pg_return_refund_completes_order($plan, $split)) {
         $cancelled_commissions = pg_order_cancel_commissions($return['order_id'], $user_id);
         $commission_line = pg_return_commission_line($plan['order']['order_number'], $cancelled_commissions['voided'], $cancelled_commissions['stopped']);
 
@@ -6568,25 +6699,29 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
     // And the folder access and the membership days those lines gave.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
-    pg_order_refund_rights_back($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
+    if ($stays) {
+        pg_order_refund_rights_back($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
+    }
 
     // The returned units' event tickets become void and their places come
     // back; a return reopened later does not give them back.
-    pg_event_tickets_return_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
+    if ($stays) {
+        pg_event_tickets_return_refunded($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
+    }
 
     // The ratings, the review request and the delivery survey.
     pg_review_order_refunded($return['order_id']);
 
     $release();
 
-    pg_refund_elsewhere_log($plan['order']['order_number'], $elsewhere, $log_user);
+    pg_refund_elsewhere_log($plan['order']['order_number'], $c['elsewhere'], $log_user);
 
-    $after = pg_return_audit_fields($moved['return']);
+    $after = pg_return_audit_fields($c['moved']);
     $after['refund_amount'] = (string) $amount;
     $after['refund_method'] = $method;
     $after['refund_reference'] = $reference;
 
-    $old = pg_return_audit_fields($before);
+    $old = pg_return_audit_fields($c['before']);
     $old['refund_amount'] = '';
     $old['refund_method'] = '';
     $old['refund_reference'] = '';
@@ -6598,12 +6733,11 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     pg_order_auto_receipt_back((int) $return['order_id']);
 
     // Announced once the outcome stands and the lock is let go: a refund the
-    // service made or that was recorded, and one the service gave no clear
-    // answer about (the return stays refunded and the amount is booked). A
-    // refusal put the return back to received above and announces nothing.
+    // service made or that was recorded. A refusal announces nothing, and
+    // one without a clear answer only once its attempt is settled as paid.
     // The row is the one read right after the move, so the event says
     // refunded even if somebody closes the return meanwhile.
-    pg_return_announce('order.return.refunded', $moved['return'], array(
+    pg_return_announce('order.return.refunded', $c['moved'], array(
         'amount'        => (int) $amount,
         'refund_method' => $method,
         'unclear'       => ($unclear !== null),
@@ -6635,7 +6769,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             : lang(array('string' => 'Return request {var:1} of order {var:2} was recorded as refunded another way: {var:3}.', 'vars' => $vars)), $log_user);
     }
 
-    $notify = !empty($options['notify'] ?? true);
+    $notify = (bool) $c['notify'];
     $mailed = $notify ? false : null;
     $mail_error = '';
 
@@ -6658,6 +6792,87 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         'unclear' => false,
         'credit' => $credit,
     );
+}
+
+/**
+ * Books the refund of a return whose attempt had no clear answer and turned
+ * out to have paid (pg_refund_attempt_settle()).
+ *
+ * @param array    $attempt
+ * @param array    $how     pg_refund_attempt_settle()
+ * @param callable $release lets go of the order's locks
+ * @return array as pg_return_refund()
+ */
+function pg_return_refund_attempt_paid(array $attempt, array $how, $release)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+
+    $return = pg_return_load((int) $attempt['return_id']);
+    $plan = $return ? pg_return_refund_plan($return) : null;
+
+    if (!is_array($plan)) {
+        return array('ok' => false, 'code' => 'gone', 'error' => lang('The return could not be found.'));
+    }
+
+    $amount = (int) $attempt['amount'];
+
+    // What was left when the service was asked: nothing else was given back
+    // since, as the attempt held it.
+    $split = array('payment' => $amount, 'gift_card' => 0);
+
+    return pg_return_refund_book(array(
+        'return'    => $return,
+        'moved'     => $return,
+        'before'    => db_item("SELECT * FROM order_returns WHERE id = '" . (int) $return['id'] . "'"),
+        'plan'      => $plan,
+        'split'     => $split,
+        'amount'    => $amount,
+        'method'    => 'driver',
+        'reference' => pg_return_text((string) $how['reference'], 255),
+        'credit'    => 0,
+        'unclear'   => null,
+        'attempt'   => $attempt,
+        'how'       => $how,
+        'erp_on'    => false,
+        'unmove'    => function () {},
+        'release'   => $release,
+        'elsewhere' => pg_refund_elsewhere((int) $return['order_id'], $amount),
+        'notify'    => pg_refund_attempt_details($attempt)['tell'],
+        'user_id'   => (int) $attempt['user_id'],
+        'log_user'  => (string) $how['log_user'],
+    ));
+}
+
+/**
+ * Puts a return back whose refund had no clear answer and did not go out:
+ * received again, or approved when its goods were never wanted, also when
+ * somebody closed it meanwhile.
+ *
+ * @param int $return_id
+ * @return void
+ */
+function pg_return_refund_undone($return_id)
+{
+    db("UPDATE order_returns
+        SET status = CASE WHEN received_at > 0 THEN 'received' ELSE 'approved' END, refunded_at = 0, closed_at = 0" . (pg_schema_has('order_returns', 'refund_method')
+            ? ", refund_amount = 0, refund_method = '', refund_reference = '', refund_unclear = 0" : '') . pg_return_touch_sql() . "
+        WHERE (id = '" . (int) $return_id . "') AND (status IN ('refunded', 'closed')) AND (refunded_at > 0)");
+}
+
+/**
+ * What the operator reads when a return's refund got no clear answer.
+ *
+ * @param array  $order
+ * @param int    $amount
+ * @param string $service the driver's label
+ * @param string $message the service's own words, '' for none
+ * @return string plain text
+ */
+function pg_return_refund_waits_text($order, $amount, $service, $message)
+{
+    return lang(array(
+        'string' => 'No clear answer came from {var:2} ({var:3}): the refund of {var:1} may have been made. The return reads refunded, not confirmed, and nothing was booked. Settle the refund attempt on the order\'s screen: until then no other refund of this order is sent.',
+        'vars'   => array(pg_return_money_text($amount, $order), (string) $service, ((string) $message !== '') ? (string) $message : lang('no answer'))));
 }
 
 /**

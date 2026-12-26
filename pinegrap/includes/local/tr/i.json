@@ -1,4 +1,6 @@
 {
+    "I Checked: It Did Not": "Baktım: Para Çıkmamış",
+    "I Checked: It Went Out": "Baktım: Para Çıkmış",
     "I Have Read and Accept": "Okudum, Kabul Ediyorum",
     "I agree that my details are kept to arrange this appointment.": "Bu randevuyu düzenlemek için bilgilerimin saklanmasını kabul ediyorum.",
     "I agree that the agency keeps my application and CV to find me a job and sends my CV to an employer only after asking me, as its privacy notice explains.": "Ajansın, gizlilik bildiriminde açıklandığı gibi, bana iş bulmak için başvurumu ve özgeçmişimi saklamasını ve özgeçmişimi bir işverene yalnızca bana sorduktan sonra göndermesini kabul ediyorum.",
@@ -512,6 +514,7 @@
     "If you have one (PDF or a picture). More can follow under your offer.": "Varsa (PDF ya da resim). Fazlası başvurunuzun altından gönderilebilir.",
     "If you have one: PDF, Word or a photo. Only our consultants see it.": "Varsa: PDF, Word veya bir fotoğraf. Yalnızca danışmanlarımız görür.",
     "If you know it: the amount, or the amount each month.": "Biliyorsanız: tutar ya da aylık tutar.",
+    "If you looked for it on {var:1}'s own screen, say what you found.": "İadeyi {var:1} hizmetinin kendi ekranında aradıysanız ne bulduğunuzu bildirin.",
     "If you make a small mistake, keep going calmly: one mistake does not end the test. Your instructor waits for you at the test centre.": "Küçük bir hata yaparsanız sakince devam edin: tek bir hata sınavı bitirmez. Eğitmeniniz sizi sınav merkezinde bekler.",
     "If you meet a barrier on this site, or need information in another format, tell us. We aim to reply within five working days.": "Bu sitede bir engelle karşılaşırsanız ya da bilgiye başka bir biçimde ihtiyaç duyarsanız bize bildirin. Beş iş günü içinde yanıt vermeyi hedefliyoruz.",
     "If you need the key and the secret apart": "Anahtar ve gizli anahtar ayrı ayrı gerekiyorsa",
@@ -1891,6 +1894,7 @@
     "It may also read:": "Ayrıca okuyabildikleri:",
     "It may also read: {var:1}": "Ayrıca okuyabildikleri: {var:1}",
     "It may be damaged or protected with a password.": "Bozuk ya da parolayla korunuyor olabilir.",
+    "It may be refund attempt {var:1}, which got no clear answer: settle it on the order's screen.": "Bu, net bir yanıt almayan {var:1} numaralı iade denemesi olabilir: onu sipariş ekranında sonuca bağlayın.",
     "It may:": "Yapabilecekleri:",
     "It moved my plan when I was ill and got me to the start line without an injury. The watch app is all I carry.": "Hastayken planımı kaydırdı ve beni sakatlanmadan başlangıç çizgisine getirdi. Yanımda taşıdığım tek şey saat uygulaması.",
     "It moves only this threshold of the signature scan: the rate limits and automatic bans keep their own settings.": "Yalnızca imza taramasının bu eşiğini değiştirir: hız sınırları ve otomatik yasaklar kendi ayarlarını korur.",

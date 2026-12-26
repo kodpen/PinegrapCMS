@@ -1063,6 +1063,12 @@ function pg_privacy_export_collect(array $found)
         $sections['refunds'] = _pg_privacy_export_select("SELECT * FROM order_refunds WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY id", $order_ids);
     }
 
+    // The refunds asked of the payment services, without the staff and the
+    // refund's own name at the service.
+    if (pg_schema_has('order_refund_attempts', 'order_id')) {
+        $sections['refund_attempts'] = _pg_privacy_export_select("SELECT id, order_id, return_id, order_refund_id, created_at, settled_at, amount, payment_service, status, reference, message, source, details FROM order_refund_attempts WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY id", $order_ids);
+    }
+
     // The proofs of the orders' lines, without the staff who sent or approved
     // one: their names are not the person's data.
     if (pg_schema_has('order_item_proofs', 'answer_name')) {

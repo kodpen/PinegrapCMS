@@ -1468,6 +1468,7 @@
     "{var:1} does not include any applicable shipping charges which will be calculated during checkout.": "{var:1}, ödeme sırasında hesaplanacak kargo ücretlerini içermez.",
     "{var:1} does not include any applicable taxes or shipping charges which will be calculated during checkout.": "{var:1}, ödeme sırasında hesaplanacak vergileri ve kargo ücretlerini içermez.",
     "{var:1} does not include any applicable taxes which will be calculated during checkout.": "{var:1}, ödeme sırasında hesaplanacak vergileri içermez.",
+    "{var:1} does not list this refund so far. It may list it late, so ask again after {var:2}.": "{var:1} bu iadeyi şimdilik listelemiyor. Geç listeleyebilir; {var:2} sonrasında yeniden sorun.",
     "{var:1} does not read mail yet: press Allow reading mail under it, then save.": "{var:1} henüz posta okumuyor: altındaki Posta okumaya izin ver düğmesine basın, ardından kaydedin.",
     "{var:1} does not send e-Delivery Notes through its API; the delivery note stays a paper document. Only a store registered for e-İrsaliye is required to send one.": "{var:1} API üzerinden e-İrsaliye göndermiyor; irsaliye kâğıt belge olarak kalır. e-İrsaliye yalnız e-İrsaliye mükellefi mağazalar için zorunludur.",
     "{var:1} does not take return invoices through its API. The return is kept here; its e-document, if one is needed, is made on the provider's own screen.": "{var:1} API'si üzerinden iade faturası almıyor. İade burada tutulur; e-Belgesi gerekiyorsa sağlayıcının kendi ekranında düzenlenir.",

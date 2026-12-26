@@ -64,7 +64,7 @@ function pg_payment_paypal_fields()
         array(
             'name'       => 'webhook_id',
             'label'      => lang('Webhook ID'),
-            'help'       => lang('Add the webhook address above to the same REST API app with the events Payment capture completed and Payment capture denied, and copy its webhook ID here; without it PayPal\'s messages are refused.'),
+            'help'       => lang('Add the webhook address above to the same REST API app with the events Payment capture completed, Payment capture denied and Payment refund failed, and copy its webhook ID here; without it PayPal\'s messages are refused.'),
             'max_length' => 64,
         ),
     );
@@ -1068,10 +1068,7 @@ function pg_payment_paypal_refund_with($order, $amount, $settings, $http)
     $refund_status = ($call['ok'] && isset($call['body']['status']) && is_string($call['body']['status'])) ? $call['body']['status'] : '';
     $reference = ($call['ok'] && isset($call['body']['id']) && is_string($call['body']['id'])) ? $call['body']['id'] : '';
 
-    // A server error, an answer without PayPal's error code (not JSON) or a
-    // 2xx that names no refund status: the refund may have been made, so the
-    // caller books it unconfirmed instead of offering it again.
-    if ((!$call['ok'] && (($call['status'] >= 500) || ($call['code'] === ''))) || ($call['ok'] && ($refund_status === ''))) {
+    if (pg_payment_paypal_refund_unclear($call, $refund_status)) {
         return pg_payment_unclear(lang('The payment service gave an answer that cannot be read. Check the payment on the service\'s own screen before trying again.'), array('message' => ($call['message'] !== '') ? $call['message'] : 'refund answer without a status'));
     }
 
@@ -1089,6 +1086,22 @@ function pg_payment_paypal_refund_with($order, $amount, $settings, $http)
         'amount'           => ($given !== null) ? $given : (int) $amount,
         'refund_reference' => $reference,
     );
+}
+
+/**
+ * Whether a refund PayPal did not confirm may have been made all the same: no
+ * answer, a server error, an answer without PayPal's error code (not JSON) or
+ * a 2xx that names no refund status. Pure.
+ *
+ * @param array  $call          pg_payment_paypal_refund_call()
+ * @param string $refund_status '' when the answer named none
+ * @return bool
+ */
+function pg_payment_paypal_refund_unclear($call, $refund_status)
+{
+    return ($call['code'] === 'unreached')
+        || (!$call['ok'] && (($call['status'] >= 500) || ($call['code'] === '')))
+        || ($call['ok'] && ($refund_status === ''));
 }
 
 /**
@@ -1178,7 +1191,8 @@ function pg_payment_paypal_cancel_with($order, $transaction_id, $settings, $http
         return pg_payment_failure(($token['message'] !== '') ? $token['message'] : lang('The payment service could not be reached.'), array('message' => $token['message']));
     }
 
-    $call = pg_payment_paypal_refund_call($http, $settings, $token['token'], $capture_id, null, 'pg-cancel-' . $capture_id);
+    $key = pg_payment_refund_key($order);
+    $call = pg_payment_paypal_refund_call($http, $settings, $token['token'], $capture_id, null, ($key !== '') ? 'pg-refund-' . $key : 'pg-cancel-' . $capture_id, $key);
     $refund_status = ($call['ok'] && isset($call['body']['status']) && is_string($call['body']['status'])) ? $call['body']['status'] : '';
 
     if (in_array($refund_status, array('COMPLETED', 'PENDING'), true) && isset($call['body']['id']) && is_string($call['body']['id'])) {
@@ -1187,7 +1201,9 @@ function pg_payment_paypal_cancel_with($order, $transaction_id, $settings, $http
 
     $message = ($call['message'] !== '') ? $call['message'] : 'refund ' . ($refund_status !== '' ? $refund_status : 'not made');
 
-    return pg_payment_failure($message, array('message' => $message));
+    return pg_payment_paypal_refund_unclear($call, $refund_status)
+        ? pg_payment_unclear($message, array('message' => $message))
+        : pg_payment_failure($message, array('message' => $message));
 }
 
 /* ---------------------------------------------------------------------------
@@ -1235,6 +1251,8 @@ function pg_payment_paypal_verify_body($headers, $body, $webhook_id)
  *
  *   PAYMENT.CAPTURE.COMPLETED  paid: a capture PayPal had left pending settled
  *   PAYMENT.CAPTURE.DENIED     cancelled: PayPal refused it; nothing was taken
+ *   PAYMENT.REFUND.FAILED      failed: a refund PayPal had accepted came back;
+ *                              raw.refund names it (key, reference, message)
  *
  * Every other event is ignored. The order is named by the capture's
  * custom_id (the store order's id, set when the PayPal order was created),
@@ -1293,6 +1311,22 @@ function pg_payment_paypal_notify_with($headers, $body, $settings, $http)
 
     $raw = array('signature' => 'valid', 'event' => $type, 'id' => (isset($capture['id']) && is_string($capture['id'])) ? $capture['id'] : '');
     $ignored = array('success' => false, 'error' => lang('This message is not used.'), 'raw' => array('ignored' => true) + $raw);
+
+    // The resource is the refund here, not the capture.
+    if (($type === 'PAYMENT.REFUND.FAILED') && pg_payment_paypal_id_valid($raw['id'])) {
+        return array(
+            'success'          => true,
+            'status'           => 'failed',
+            'amount'           => pg_payment_hundredths($capture['amount']['value'] ?? null),
+            'refund_reference' => $raw['id'],
+            'log'              => array(pg_log_lang(array('string' => 'PayPal reports that refund {var:1} failed', 'vars' => array($raw['id'])))),
+            'raw'              => $raw + array('refund' => array(
+                'key'       => is_string($capture['custom_id'] ?? null) ? $capture['custom_id'] : '',
+                'reference' => $raw['id'],
+                'message'   => is_string($capture['status_details']['reason'] ?? null) ? $capture['status_details']['reason'] : '',
+            )),
+        );
+    }
 
     if (!in_array($type, array('PAYMENT.CAPTURE.COMPLETED', 'PAYMENT.CAPTURE.DENIED'), true) || !pg_payment_paypal_id_valid($raw['id'])) {
         return $ignored;

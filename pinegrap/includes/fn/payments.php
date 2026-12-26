@@ -2720,7 +2720,11 @@ function pg_payment_cancel_outcome($order_number, $transaction_id, $answer, $ser
 
     $message = (isset($answer['raw']['message']) && is_scalar($answer['raw']['message'])) ? (string) $answer['raw']['message'] : '';
 
-    if (isset($answer['raw']['exception'])) {
+    if ($answer['unclear'] && !isset($answer['raw']['exception'])) {
+        $log[] = pg_log_lang(array(
+            'string' => 'Auto-refund got NO CLEAR ANSWER from {var:1} — order #{var:2}. The money may have been sent. Gateway message: {var:3}',
+            'vars'   => array($service, $order_number, ($message !== '') ? $message : pg_log_lang(array('string' => '(no message)')))));
+    } elseif (isset($answer['raw']['exception'])) {
         $log[] = pg_log_lang(array('string' => 'Auto-refund EXCEPTION — order #{var:1}. MANUAL REFUND REQUIRED. {var:2}', 'vars' => array($order_number, $message)));
     } else {
         $log[] = pg_log_lang(array(

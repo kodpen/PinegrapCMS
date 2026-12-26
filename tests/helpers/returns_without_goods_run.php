@@ -143,6 +143,12 @@ function pg_order_auto_receipt_back($order_id) { db::$followed['receipt'] = $ord
 function pg_order_cancel_commissions($order_id, $user_id) { db::$followed['commissions'] = (int) $order_id; return array('voided' => 1, 'stopped' => 0); }
 function pg_booking_deposit_order_refunded($order_id) { return false; }
 function pg_log_lang($text) { return lang($text); }
+function pg_order_log_number($order) { return $order['order_number']; }
+function pg_order_money($order, $cents) { return number_format($cents / 100, 2); }
+function pg_payment_log_name($driver) { return 'Bank'; }
+function pg_payment_provider_label($driver) { return 'Bank'; }
+function pg_audit_fetch($table, $id) { return array(); }
+function pg_audit_record($action, $table, $id, $before) {}
 
 function pg_product_form_pieces($type, $quantity, $highest) { return ($type === 'One Form per Quantity') ? (int) $quantity : 1; }
 
@@ -187,7 +193,7 @@ eval('function pg_announce() {}');
 // counts as recorded.
 eval('function pg_order_list_ids($ids) { return array(); }');
 
-foreach (array('returns', 'return_pieces') as $module) {
+foreach (array('returns', 'return_pieces', 'order_refund_attempts') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	// The parts that read the whole shop have a stand-in above.
 	$source = preg_replace('/^function (pg_return_(pieces_lines|order_lines|delivery_state|refund_plan|money_text|refund_lock_names|customer_id|order_fully_refunded|came_back))\(/m', 'function shop_$1(', $source);
@@ -208,7 +214,10 @@ function shop(array $return = array(), array $items = array(11 => 2), $status = 
 	db::$con->exec("CREATE TABLE orders (id INT, order_number TEXT, status TEXT, user_id INT, billing_first_name TEXT, billing_last_name TEXT, billing_country TEXT, total INT, gift_card_discount INT, refunded_amount INT, legal_acceptance TEXT)");
 	db::$con->exec("CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, quantity INT, saved_for_later INT DEFAULT 0)");
 	db::$con->exec("CREATE TABLE products (id INT, short_description TEXT)");
-	db::$con->exec("CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT, created_at TEXT)");
+	db::$con->exec("CREATE TABLE order_refund_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT DEFAULT 0, return_id INT DEFAULT 0, order_refund_id INT DEFAULT 0, user_id INT DEFAULT 0, checked_user_id INT DEFAULT 0,
+		created_at INT DEFAULT 0, settled_at INT DEFAULT 0, amount INT DEFAULT 0, payment_service TEXT DEFAULT '', status TEXT DEFAULT 'asked', reference TEXT DEFAULT '', message TEXT DEFAULT '', source TEXT DEFAULT '',
+		attempt_key TEXT NOT NULL UNIQUE, details TEXT)");
+	db::$con->exec("CREATE TABLE order_refunds (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT, created_at TEXT)");
 	db::$con->exec("CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, user_id INT, username TEXT, entity_type TEXT, entity_id INT, before_json TEXT, after_json TEXT)");
 	db::$con->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT)");
 	db::$con->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, status TEXT, reason TEXT DEFAULT 'faulty', customer_note TEXT DEFAULT '',
@@ -380,5 +389,48 @@ foreach (array(
 ) as $name => $money_back) {
 	$out['tick']['refund_' . $name] = $press($back, function ($tick) use ($money_back) { return pg_return_refund(1, $tick + $money_back, 3); });
 }
+
+// A refund without a clear answer waits: nothing of it is booked, mailed or
+// announced before its attempt is settled.
+function waiting(array $row, array $money)
+{
+	shop($row);
+	db::$followed = array();
+	db::$answer = array('success' => false, 'unclear' => true, 'log' => array(), 'refund_reference' => '', 'error' => 'Timed out', 'raw' => array());
+
+	return pg_return_refund(1, $money + array('amount' => 2259, 'method' => 'driver'), 3);
+}
+
+function settled($answer)
+{
+	return told($answer) + array('followed' => db::$followed, 'attempts' => db_items("SELECT status, order_refund_id, return_id, source FROM order_refund_attempts ORDER BY id"),
+		'unclear' => (int) db_value("SELECT refund_unclear FROM order_returns WHERE id = 1"), 'refunded' => (int) db_value("SELECT refunded_amount FROM orders"));
+}
+
+$settle = function ($paid) { return pg_refund_attempt_settle(1, $paid, array('by' => 'person', 'user_id' => 2)); };
+$out['waits']['asked'] = settled(waiting($back, array()));
+
+foreach (array('manual', 'credit', 'driver') as $method) {
+	$out['waits']['held'][$method] = settled(pg_return_refund(1, array('method' => $method) + $money, 3));
+}
+
+waiting($back, array());
+$out['waits']['paid'] = settled($settle(true));
+$out['waits']['paid_twice'] = settled($settle(true));
+waiting($back, array('notify' => false));
+$out['waits']['paid_quietly'] = settled($settle(true));
+waiting($back, array());
+$out['waits']['not_paid'] = settled($settle(false));
+waiting(array(), array());
+$out['waits']['too_soon'] = settled(array('ok' => true, 'error' => ''));
+shop();
+pg_return_waive_goods(1, array(), 3);
+db::$mails = db::$events = db::$log = array();
+pg_return_refund(1, array('method' => 'driver') + $money, 3);
+$out['waits']['not_paid_without_goods'] = settled($settle(false));
+waiting($back, array());
+db_q("UPDATE orders SET status = 'cancelled'");
+db::$followed = array();
+$out['waits']['paid_after_cancel'] = settled($settle(true));
 
 echo '@@RESULT@@' . json_encode($out);
