@@ -12027,10 +12027,10 @@
 
             // The extra questions answered with it.
             if (part.answers && part.answers.length) {
-                var given = el('div', 'pg-gather');
+                var given = el('div', 'pg-gather mt-2 mb-3');
 
                 part.answers.forEach(function (answer) {
-                    var line = el('div', 'pg-gather-line');
+                    var line = el('div', 'pg-gather-line flex-wrap row-gap-0');
 
                     if (answer.question) {
                         line.appendChild(el('b', '', answer.question));

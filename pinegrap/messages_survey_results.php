@@ -223,7 +223,7 @@ foreach (array_slice($comments, 0, PG_FEEDBACK_COMMENTS_SHOWN) as $comment) {
     $output_comments .= '<div class="pg-list-row is-read">' . pg_feedback_score_pill((int) $comment['score'], (int) $comment['band'])
         . '<div class="pg-list-row-main"><div class="pg-list-row-head"><span class="pg-list-row-title">' . h((string) $comment['survey']) . '</span>'
         . '<span class="pg-list-row-time">' . h(get_absolute_time(array('timestamp' => (int) $comment['answered_at'], 'type' => 'date', 'format' => 'plain_text'))) . '</span></div>'
-        . (((string) $comment['comment'] !== '') ? '<div class="pg-list-row-text text-break">' . nl2br(h((string) $comment['comment'])) . '</div>' : '')
+        . (((string) $comment['comment'] !== '') ? '<div class="fg-secondary small text-break">' . nl2br(h((string) $comment['comment'])) . '</div>' : '')
         . pg_feedback_answers_html($comment['answers'])
         . (($url !== '') ? '<div class="pg-list-row-actions"><a class="pg-button pg-button-quiet pg-button-sm" href="' . h($url) . '">' . h(lang('Open the record')) . '</a></div>' : '')
         . '</div></div>';

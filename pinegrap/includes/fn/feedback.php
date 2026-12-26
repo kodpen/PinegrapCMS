@@ -367,7 +367,8 @@ function pg_feedback_answers_read($stored)
 
 /**
  * The extra answers as lines under the answer they belong to, the question
- * and what was answered; '' with none. Pure.
+ * and what was answered, an answer too long for the rest of the line on one
+ * of its own; '' with none. Pure.
  *
  * @param array[] $answers pg_feedback_answers_read()
  * @return string
@@ -377,11 +378,11 @@ function pg_feedback_answers_html(array $answers)
     $lines = '';
 
     foreach ($answers as $answer) {
-        $lines .= '<div class="pg-gather-line">' . (($answer['question'] !== '') ? '<b>' . h($answer['question']) . '</b>' : '')
+        $lines .= '<div class="pg-gather-line flex-wrap row-gap-0">' . (($answer['question'] !== '') ? '<b>' . h($answer['question']) . '</b>' : '')
             . '<span>' . nl2br(h($answer['answer'])) . '</span></div>';
     }
 
-    return ($lines !== '') ? '<div class="pg-gather">' . $lines . '</div>' : '';
+    return ($lines !== '') ? '<div class="pg-gather mt-2 mb-3">' . $lines . '</div>' : '';
 }
 
 /**

@@ -608,13 +608,14 @@ function pg_feedback_report_where(array $scope, $touchpoint, array $bounds)
 }
 
 /**
- * The SQL condition, 1 or 0, of a row that holds an extra answer.
+ * The SQL condition of a row that holds an extra answer: a JSON list of
+ * entries, as pg_feedback_answer_write() stores it.
  *
  * @return string
  */
 function pg_feedback_answers_sql()
 {
-    return "(COALESCE(r.answers, '') NOT IN ('', '[]'))";
+    return "(COALESCE(r.answers, '') LIKE '[{%')";
 }
 
 /**
