@@ -248,7 +248,7 @@ function ws_memory_secret_password_value($raw, $after, $how, $far, $quoted)
 
     // An address or a path says where, a call or a variable is code, an
     // attribute or a parameter of its own follows its own name.
-    if (preg_match('~^(?:[a-z][a-z0-9+.-]*://|www\.|/|\$\w+(?:$|[\[;,)\-]))~i', $raw) || preg_match('/^[\w\\\\>:$-]+\(/', $raw)
+    if (preg_match('~^(?:[a-z][a-z0-9+.-]*://|www\.|/|!?\$\w+(?:$|[`\[;,)\-]))~i', $raw) || preg_match('/^!?[\w\\\\>:$-]+\(/', $raw)
         || (($how !== 'colon') && preg_match('/^[\w-]+=|^\p{L}{0,5}#\d+/u', $raw))) {
         return false;
     }
@@ -260,7 +260,7 @@ function ws_memory_secret_password_value($raw, $after, $how, $far, $quoted)
     $length = mb_strlen($word);
 
     if (($length < 4) || preg_match(WS_MEMORY_SECRET_NOT_A_PASSWORD, $word)
-        || preg_match('/^(?:' . WS_MEMORY_SECRET_PASSWORD_WORDS . ')$/iu', $word)
+        || preg_match('/^(?:' . WS_MEMORY_SECRET_PASSWORD_WORDS . ')\p{L}*$/iu', $word)
         // A length, a term: 8-20, 90-day, 12char.
         || preg_match('/^\d{1,3}(?:[-+]\d{0,3}|-\p{L}+|(?:hrs?|min|char\p{L}*|karakter\p{L}*|zeichen|gün\p{L}*|saat\p{L}*))$/iu', $word)) {
         return false;
@@ -291,8 +291,11 @@ function ws_memory_secret_password_value($raw, $after, $how, $far, $quoted)
         return true;
     }
 
-    // A word alone: the password itself where nothing goes on after it.
-    $ends = preg_match('/[.,;!|)]/', substr($raw, strlen($value))) || preg_match('/^[ \t]*(?:$|\n|[|\/,;)])/', $after);
+    // A word alone: the password itself where nothing goes on after it, or
+    // only the next thing said ("password: sunshine, user: ali").
+    $tail = substr($raw, strlen($value));
+    $ends = preg_match('/[.;!|)]/', $tail) || preg_match('/^[ \t]*(?:$|\n|[|\/;)])/', $after)
+        || ((strpos($tail, ',') !== false) && preg_match('/^\s*[^\s:=,]+(?: [^\s:=,]+)?\s*[:=]/', $after));
 
     return $ends && (($how === 'colon') || preg_match('/\p{Ll}\p{Lu}/u', $word));
 }
@@ -455,7 +458,7 @@ function ws_memory_secret_phone_found($text)
 
     if (preg_match_all($said, $text, $found)) {
         foreach ($found[1] as $number) {
-            if (!preg_match('/^\d{1,2}([.\/-])\d{1,2}\1\d{4}|^\d{4}-\d{2}-\d{2}|^\d{1,3}(?:\.\d{3})+$/', $number)) {
+            if (!preg_match('/^\(?\d{1,2}([.\/-])\d{1,2}\1\d{4}|^\(?\d{4}-\d{2}-\d{2}|^\d{1,3}(?:\.\d{3})+$/', $number)) {
                 return true;
             }
         }
