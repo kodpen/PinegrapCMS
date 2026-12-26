@@ -351,7 +351,8 @@ db::$told = array();
 
 $api_first = pg_order_proof_send(201, 1, 'Look', 7, $noon)['proof']['id'];
 $foreign = pg_order_proof_send(211, 3, '', 7, $noon)['proof']['id'];
-$api = array('ids' => array($api_first, $foreign), 'waiting' => $lines(), 'cancelled' => $lines('cancelled')[201]['versions'][0]['can_answer']);
+// Before PHP 8.1 the test database gives numbers back as text.
+$api = array('ids' => array((int) $api_first, (int) $foreign), 'waiting' => $lines(), 'cancelled' => $lines('cancelled')[201]['versions'][0]['can_answer']);
 $api['file'] = array($file($api_first), db::$asked);
 $api['not theirs'] = array($file($api_first, 8), $file($foreign), $file($foreign, 9, 2021), $file($foreign, 9, 9999), $file(9999), $file($api_first, 0),
 	$reply($api_first, 'approved', 'Eve', '', array('shopper' => 8)), $reply($foreign, 'approved'), $reply($foreign, 'approved', 'Ada', '', array('number' => 2021)));
