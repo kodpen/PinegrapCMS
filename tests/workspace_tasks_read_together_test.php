@@ -5,8 +5,10 @@
  * Tests for a list of tasks read together (includes/workspace/tasks.php,
  * ws_tasks_ahead()): a task is seen, changed and drawn in a list as it is
  * when asked on its own, what the list costs does not grow with its tasks or
- * their channels, and nothing read for it is kept. The access functions
- * themselves run, on an SQLite database.
+ * their channels, and nothing read for it is kept. So are the task cards of
+ * a channel (ws_task_cards()), the tasks of the API (ws_api_tasks_present())
+ * and the calendar's. The access functions themselves run, on an SQLite
+ * database.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -29,9 +31,10 @@ require_once(__DIR__ . '/helpers/source_reader.php');
  * 5 leads department 6, 8 is outside the team. 2 writes everything.
  *
  * @param string $scenario
+ * @param array  $more     file => functions the scenario runs beside those
  * @return array|null null without SQLite
  */
-function workspace_tasks_read_together_run($scenario)
+function workspace_tasks_read_together_run($scenario, $more = array())
 {
 	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 		return null;
@@ -45,7 +48,7 @@ function workspace_tasks_read_together_run($scenario)
 		'channel_stages.php' => array('ws_channel_stages', 'ws_channel_stages_read', 'ws_channel_stages_cache'),
 		'task_fields.php'    => array('ws_task_fields', 'ws_task_fields_read', 'ws_task_fields_cache'),
 		'tasks.php'          => array('ws_task_assignees_map', 'ws_tasks_ahead', 'ws_tasks_ahead_end', 'ws_tasks_list'),
-	) as $file => $names) {
+	) + $more as $file => $names) {
 		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file);
 
 		foreach ($names as $name) {
@@ -76,7 +79,7 @@ function ws_task_live_sql($alias = '') { return ($alias ? $alias . '.' : '') . '
 function ws_lead_task_departments($id) { return ($id === 5) ? array(6) : array(); }
 function ws_tasks_filters_sql($filters) { return array('join' => '', 'where' => array()); }
 function ws_tasks_place($row) { return $row['id']; }
-function ws_tasks_with_parts($rows) { return $rows; }
+function ws_tasks_with_parts($rows) { return function_exists('parts') ? parts($rows) : $rows; }
 function ws_task_can_delete($viewer, $task) { return ($task['channel_id'] > 0) && is_array(ws_channel($task['channel_id'])); }
 function ws_people($ids) { static $kept = array(); $ids = array_map('intval', $ids); $new = array_diff($ids, $kept); if ($new) { db_items("SELECT " . implode(',', $new)); $kept = array_merge($kept, $new); } return $ids; }
 function ws_task_brief($task, $assignees) { return array('id' => (int) $task['id'], 'people' => ws_people($assignees), 'stages' => ws_channel_stages($task['channel_id']), 'fields' => ws_task_fields($task['channel_id'])); }
@@ -220,4 +223,171 @@ PHP
 	pg_assert_same(array('public', array(7), 0), array($run['during'], $run['people'], $run['asked']), 'answered from what was read');
 	pg_assert_same('private', $run['after'], 'read again after the list');
 	pg_assert_same(array('note' => array(5 => array('id' => 5))), $run['store'], 'the caller\'s own rows stay');
+}
+
+/**
+ * ws_task_cards() and ws_api_tasks_present() beside the same tasks asked one
+ * at a time, as a single card and a single API answer are: every read of a
+ * task's parts is a query here, and a card says what it was drawn from.
+ *
+ * @param string $scenario
+ * @return array|null
+ */
+function workspace_tasks_read_together_drawn($scenario)
+{
+	return workspace_tasks_read_together_run(<<<'PHP'
+// A part of tasks, one query for all that are asked: task id => its mark.
+function part($name, $ids) { if (empty($ids)) { return array(); } $out = array(); foreach (db_items("SELECT id FROM ws_tasks WHERE id IN (" . implode(',', array_map('intval', $ids)) . ") AND id % 3 > 0") as $row) { $out[(int) $row['id']] = $name . $row['id']; } return $out; }
+function ws_task_covers_map($viewer, $tasks) { return part('cover', array_column($tasks, 'id')); }
+function ws_task_card_html($viewer, $task, $assignees) {
+	if (!ws_can_see_task($viewer, $task, $assignees)) { return 'hidden ' . $task['id']; }
+	$labels = array_key_exists('_labels', $task) ? $task['_labels'] : (part('label', array($task['id']))[$task['id']] ?? null);
+	$cover = array_key_exists('_ws_cover', $task) ? $task['_ws_cover'] : (ws_task_covers_map($viewer, array($task))[$task['id']] ?? null);
+	return json_encode(array($task['id'], $labels, $cover, ws_can_edit_task($viewer, $task, $assignees), ws_task_brief($task, $assignees)));
+}
+function parts($rows) { $labels = part('label', array_column($rows, 'id')); foreach ($rows as $at => $row) { $rows[$at]['_labels'] = $labels[$row['id']] ?? null; } return $rows; }
+function ws_task_links_map($ids) { part('link', $ids); $out = array(); foreach ($ids as $id) { $out[$id] = array('blocked_by' => array($id + 1), 'blocks' => array()); } return $out; }
+function ws_task_time_totals($ids) { return part('9', $ids); }
+function ws_task_delegation_waiting_map($ids) { return part('8', $ids); }
+function ws_task_delegation_open_map($ids) { return part('claude', $ids); }
+function ws_task_labels_map($ids) { return part('label', $ids); }
+function ws_task_field_lines($rows) { return part('field', array_column($rows, 'id')); }
+function ws_task_app_names($ids) { static $kept = array(); foreach (array_diff(array_filter(array_map('intval', $ids)), array_keys($kept)) as $id) { $kept[$id] = 'App ' . $id; } return $kept; }
+function ws_task_files_read($viewer, $refs) { $out = array(); part('file', array_keys($refs)); foreach ($refs as $id => $of) { $out[$id] = array('files' => array_map(function ($file) { return array('id' => $file); }, $of['file']), 'product_url' => $of['product'] ? '/p' . $of['product'][0] : ''); } return $out; }
+function ws_task_files_thumbs($files) { return array_column($files, 'id'); }
+function ws_task_cover_choice($stored, $thumbs, $product) { return $thumbs ? array('file_id' => $stored ?: $thumbs[0], 'url' => '/f' . $thumbs[0], 'chosen' => $stored > 0) : ($product ? array('file_id' => 0, 'url' => $product, 'chosen' => false) : null); }
+function ws_api_task_files($files, $messages) { foreach ($files as $at => $file) { $files[$at]['message'] = $messages[$file['id']] ?? null; } return $files; }
+function ws_task_files_messages_pick($rows, $readable) { $out = array(); foreach ($rows as $row) { if (in_array((int) $row['channel_id'], $readable, true)) { $out[(int) $row['file_id']] = (int) $row['id']; } } return $out; }
+function ws_task_number($id) { return 'T-' . $id; }
+function api_time($at) { return $at; }
+function ws_task_bin_days() { return 30; }
+function ws_api_task_bin_moments($task, $days) { return array('deleted_at' => null, 'restore_until' => null); }
+function ws_task_app_present($id, $names) { return $id ? array('id' => $id, 'name' => $names[$id] ?? null) : null; }
+function ws_task_field_values($task) { return array(); }
+function ws_api_task_field_line($line) { return $line; }
+function ws_task_stage($task) { return ws_channel_stages($task['channel_id'])[0] ?? null; }
+function ws_api_task_stage_present($stage) { return $stage; }
+$pdo->exec("CREATE TABLE ws_refs (id INTEGER PRIMARY KEY, source_type TEXT, source_id INT, ref_type TEXT, ref_id INT);
+CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, channel_id INT, file_id INT, deleted_at INT DEFAULT 0);
+ALTER TABLE ws_tasks ADD title TEXT DEFAULT 'Task'; ALTER TABLE ws_tasks ADD description TEXT DEFAULT ''; ALTER TABLE ws_tasks ADD start_date TEXT; ALTER TABLE ws_tasks ADD estimate_minutes INT DEFAULT 0;
+ALTER TABLE ws_tasks ADD completed_at INT DEFAULT 0; ALTER TABLE ws_tasks ADD created_at INT DEFAULT 5; ALTER TABLE ws_tasks ADD updated_at INT DEFAULT 6; ALTER TABLE ws_tasks ADD app_id INT DEFAULT 0; ALTER TABLE ws_tasks ADD cover_file_id INT DEFAULT 0;");
+// The tasks of tasks() tag people, files, products and notes; every file is
+// in a message of one of their channels, some in one the reader left.
+function tagged($me) {
+	$ids = array_values(tasks($me)); $channels = db_values("SELECT id FROM ws_channels ORDER BY id DESC LIMIT 11");
+	foreach ($ids as $at => $id) {
+		foreach (array_slice(array(array('user', 7), array('file', $id), array('note', 4), array('product', 3), array('file', $ids[0])), $at % 4, 1 + $at % 3) as $ref) { put('ws_refs', array('source_type' => 'task', 'source_id' => $id, 'ref_type' => $ref[0], 'ref_id' => $ref[1])); }
+		put('ws_messages', array('channel_id' => $channels[$at % count($channels)], 'file_id' => $id));
+		$GLOBALS['pdo']->exec("UPDATE ws_tasks SET app_id = " . ($at % 3) . ", cover_file_id = " . (($at % 5 === 4) ? $id : 0) . " WHERE id = $id");
+	}
+	return $ids;
+}
+function rows() { return db_items("SELECT * FROM ws_tasks WHERE deleted_at = 0 ORDER BY id"); }
+PHP
+	. "\n" . $scenario, array(
+		'../fn/ws_task_files.php' => array('ws_task_file_refs_map', 'ws_task_files_detail', 'ws_task_files_details', 'ws_task_files_messages'),
+		'./tasks.php'             => array('ws_task_cards'),
+		'./access.php'            => array('ws_channels_readable', 'ws_channels_can_read_ahead'),
+		'api_resources.php'       => array('ws_api_task_present', 'ws_api_tasks_known', 'ws_api_tasks_present'),
+	));
+}
+
+function test_workspace_tasks_read_together_cards_and_api_answer_as_each_alone()
+{
+	$run = workspace_tasks_read_together_drawn(<<<'PHP'
+$out = array();
+foreach (array(1, 3, 4, 5, 8) as $me) {
+	$pdo->exec("DELETE FROM ws_tasks"); $pdo->exec("DELETE FROM ws_refs"); $pdo->exec("DELETE FROM ws_messages");
+	tagged($me);
+	$viewer = $viewers[$me]; $cards = array(); $api = array();
+	foreach (rows() as $row) {
+		$cards[$row['id']] = array('html' => ws_task_card_html($viewer, $row, ws_task_assignee_ids($row['id'])), 'can_delete' => ws_task_can_delete($viewer, $row));
+		$api[] = ws_api_task_present($viewer, $row);
+	}
+	$GLOBALS['ws_membership_generation'] = ($GLOBALS['ws_membership_generation'] ?? 0) + 1;
+	$together = ws_task_cards($viewer, rows());
+	$backwards = array_reverse(ws_api_tasks_present($viewer, array_reverse(array_column(rows(), 'id'))));
+	$out[$me] = array('cards' => array($cards, $together), 'api' => array($api, $backwards), 'left' => count(ws_rows_ahead_store()) + count(ws_channel_rows_held()));
+}
+$binned = db_values("SELECT id FROM ws_tasks WHERE deleted_at > 0");
+echo json_encode(array('people' => $out, 'binned' => array(count($binned), ws_api_tasks_present($viewers[3], $binned)), 'none' => array(ws_task_cards($viewers[1], array()), ws_api_tasks_present($viewers[1], array()))));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach ($run['people'] as $who => $one) {
+		pg_assert_same(17, count($one['cards'][0]), 'every live task is drawn');
+		pg_assert_same($one['cards'][0], $one['cards'][1], 'the cards of ' . $who);
+		pg_assert_same($one['api'][0], $one['api'][1], 'the API\'s tasks of ' . $who . ', in the order asked');
+		pg_assert_same(0, $one['left'], 'nothing read ahead is kept');
+	}
+
+	$hidden = function ($who) use ($run) {
+		return count(array_filter(array_column($run['people'][$who]['cards'][1], 'html'), function ($html) { return strpos($html, 'hidden') === 0; }));
+	};
+	$files = array_merge(...array_column($run['people'][1]['api'][1], 'files'));
+
+	pg_assert_same(array(10, 17), array($hidden(1), $hidden(8)), 'a card of a task the reader may not see stays its number');
+	pg_assert_true(in_array(null, array_column($files, 'message'), true), 'a file in a channel the reader cannot read has no message');
+	pg_assert_true(count(array_filter(array_column($files, 'message'))) > 0, 'the others have theirs');
+	pg_assert_same(array(array('type' => 'note', 'id' => 4), array('type' => 'product', 'id' => 3), array('type' => 'file', 'id' => 1)), $run['people'][1]['api'][1][2]['refs'], 'in the order they were tagged');
+	pg_assert_same(array(), $run['people'][1]['api'][1][0]['refs'], 'a person is no record');
+	pg_assert_same(array(array(1, array()), array(array(), array())), array($run['binned'], $run['none']), 'a deleted task is left out, no tasks are no tasks');
+}
+
+function test_workspace_tasks_read_together_cards_and_api_cost_does_not_grow()
+{
+	$run = workspace_tasks_read_together_drawn(<<<'PHP'
+function ws_tasks_rows_seen($me, $draw) { $GLOBALS['ws_membership_generation'] = ($GLOBALS['ws_membership_generation'] ?? 0) + 1; $GLOBALS['queries'] = 0; $draw($GLOBALS['viewers'][$me]); return $GLOBALS['queries']; }
+$ways = array(
+	'calendar' => function ($viewer) { $before = ws_tasks_ahead($viewer, $GLOBALS['rows'], null, false); foreach ($GLOBALS['rows'] as $row) { ws_can_see_task($viewer, $row, array()); } ws_tasks_ahead_end($before); },
+	'calendar alone' => function ($viewer) { foreach ($GLOBALS['rows'] as $row) { ws_can_see_task($viewer, $row, array()); } },
+	'cards' => function ($viewer) { ws_task_cards($viewer, $GLOBALS['rows']); },
+	'cards alone' => function ($viewer) { foreach ($GLOBALS['rows'] as $row) { ws_task_card_html($viewer, $row, ws_task_assignee_ids($row['id'])); } },
+	'api' => function ($viewer) { ws_api_tasks_present($viewer, array_column($GLOBALS['rows'], 'id')); },
+	'api alone' => function ($viewer) { foreach ($GLOBALS['rows'] as $row) { ws_api_task_present($viewer, $row); } },
+);
+$out = array();
+foreach (array(1, 20) as $times) {
+	$pdo->exec("DELETE FROM ws_tasks"); $pdo->exec("DELETE FROM ws_refs"); $pdo->exec("DELETE FROM ws_messages");
+	for ($i = 0; $i < $times; $i++) { tagged(1); }
+	$rows = rows(); ws_people(array(1, 7));
+	foreach ($ways as $name => $draw) { $out[$name][] = ws_tasks_rows_seen(1, $draw); }
+}
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('cards' => 10, 'api' => 18, 'calendar' => 4) as $name => $most) {
+		pg_assert_same($run[$name][0], $run[$name][1], $name . ': as many queries for 340 tasks as for 17');
+		pg_assert_true($run[$name][1] <= $most, $name . ', and few: ' . $run[$name][1]);
+		pg_assert_true($run[$name . ' alone'][1] > 10 * $run[$name][1], $name . ' one at a time: ' . $run[$name . ' alone'][1]);
+	}
+}
+
+// Who draws a list draws it together, and asks who may see a task while its
+// channels are held.
+function test_workspace_tasks_read_together_by_every_list()
+{
+	foreach (array(
+		'messages.php::ws_message_payloads'         => 'ws_task_cards(',
+		'api_resources.php::ws_api_tasks_list'      => 'ws_api_tasks_present(',
+	) as $place => $call) {
+		list($file, $name) = explode('::', $place);
+		preg_match('/^function ' . $name . '\(.*?^\}/ms', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $match);
+		pg_assert_contains($call, $match[0] ?? '', $place);
+	}
+
+	preg_match('/^function ws_calendar\(.*?^\}/ms', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php'), $match);
+	$parts = preg_split('/ws_tasks_ahead(?:_end)?\(/', $match[0] ?? '');
+
+	pg_assert_same(3, count($parts), 'read ahead once, and ended');
+	pg_assert_same(array(0, 2, 0), array_map(function ($part) { return substr_count($part, 'ws_can_see_task('); }, $parts), 'the calendar\'s tasks and the coming copies in between');
 }

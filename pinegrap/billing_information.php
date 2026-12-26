@@ -321,8 +321,9 @@ if ($liveform->check_form_errors() == false) {
 
         // The box's answer where the screen drew it; without the box a contact
         // made above starts at 0 and one found keeps its own opt_in.
-        $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in);
-        $sql_opt_in = ($contact_opt_in !== null) ? (pg_contact_opt_in_sql(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in) . ', ') : '';
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_opt_in.php');
+        $opt_in_written = pg_checkout_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in, (int) $contact_id, $liveform->get_field_value('billing_email_address'), $user_id);
+        $sql_opt_in = $opt_in_written['set'];
 
         $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
@@ -357,14 +358,12 @@ if ($liveform->check_form_errors() == false) {
         // order started at 0 because nobody was asked.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
-        if (($contact_opt_in === null) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
+        if (!$opt_in_written['answered'] && empty($new_contact_id) && pg_email_given($contact_old_email, $liveform->get_field_value('billing_email_address'))) {
             pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
         }
 
-        // A no on the drawn box is the address's: its other contacts go off too.
-        if (($contact_opt_in === '0') && ($liveform->get_field_value('opt_in_displayed') === 'true')) {
-            pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true);
-        }
+        // The other contacts of a proven address, and an answer that waits.
+        pg_checkout_opt_in_spread($opt_in_written, (int) $contact_id, $liveform->get_field_value('billing_email_address'), $user_id);
 
         pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
 
@@ -375,7 +374,7 @@ if ($liveform->check_form_errors() == false) {
         // The box's answer goes to the consent log as the contact now holds
         // it, here where the contact takes it: the order may still be
         // refused or left unpaid, and the contact keeps the answer then too.
-        pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
+        pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, ($opt_in_written['answered'] ? 'true' : ''), $ghost, $opt_in,
             pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
     } else {
         if ($liveform->field_in_session('tax_number')) {

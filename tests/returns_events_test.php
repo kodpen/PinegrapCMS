@@ -83,8 +83,8 @@ function test_returns_events_payload_shape()
 		'reason'       => 'damaged',
 		'without_goods' => false,
 		'items'        => array(
-			array('order_item_id' => 9201, 'quantity' => 2, 'pieces' => null),
-			array('order_item_id' => 9202, 'quantity' => 1, 'pieces' => null),
+			array('order_item_id' => 9201, 'quantity' => 2, 'pieces' => null, 'exchange_product_id' => null),
+			array('order_item_id' => 9202, 'quantity' => 1, 'pieces' => null, 'exchange_product_id' => null),
 		),
 	), $payload);
 }
@@ -101,9 +101,13 @@ function test_returns_events_payload_names_the_pieces()
 	pg_assert_same(array(1, 3), $payload['items'][0]['pieces']);
 	pg_assert_same(null, $payload['items'][1]['pieces']);
 
+	// The variant wished for instead, by its id.
+	$row['items'][0]['exchange_product_id'] = 31;
+	pg_assert_same(array(31, null), array_column(pg_return_event_payload($row, '99001')['items'], 'exchange_product_id'));
+
 	// Nothing the form of a piece says goes out.
 	$row['items'][0]['texts'] = array(1 => array('Name: Ada'));
-	pg_assert_same(array('order_item_id', 'quantity', 'pieces'), array_keys(pg_return_event_payload($row, '99001')['items'][0]));
+	pg_assert_same(array('order_item_id', 'quantity', 'pieces', 'exchange_product_id'), array_keys(pg_return_event_payload($row, '99001')['items'][0]));
 }
 
 // The catalogue tells the same: the text of items, and the sample.
@@ -115,7 +119,7 @@ function test_returns_events_catalogue_names_the_pieces()
 		$entry = api_webhook_event_payloads()['order.return.' . $status];
 
 		pg_assert_true(strpos($entry['fields']['items'][1], 'pieces') !== false, $status);
-		pg_assert_same(array('order_item_id', 'quantity', 'pieces'), array_keys($entry['sample']['items'][0]), $status);
+		pg_assert_same(array('order_item_id', 'quantity', 'pieces', 'exchange_product_id'), array_keys($entry['sample']['items'][0]), $status);
 	}
 }
 
