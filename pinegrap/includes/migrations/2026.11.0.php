@@ -416,6 +416,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ai_change_chains();       // 11.0.427
 	upgrade_2026_11_0_delivered_told();         // 11.0.428
 	upgrade_2026_11_0_product_pictures();       // 11.0.429
+	upgrade_2026_11_0_order_staff_note();       // 11.0.430
 
 }
 
@@ -15458,5 +15459,18 @@ function upgrade_2026_11_0_product_pictures() {
 	install_add_column('products', 'image_alt', "VARCHAR(255) NOT NULL DEFAULT ''");
 	install_add_column('products_images_xref', 'sort_order', "SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER file_name");
 	install_add_index('products_images_xref', 'idx_product_sort', 'INDEX idx_product_sort (product, sort_order)');
+
+}
+
+// 11.0.430 - orders.staff_note, what the staff write on an order for each
+// other; no buyer reads it. orders.return_paid, what a return paid on the order
+// it is exchanged for, in minor units. Both in one ALTER: where the server
+// cannot add them in place, the orders are copied once.
+function upgrade_2026_11_0_order_staff_note() {
+
+	install_add_columns('orders', array(
+		'staff_note'  => "TEXT NULL",
+		'return_paid' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	));
 
 }

@@ -4851,6 +4851,8 @@ CREATE TABLE `orders` (
   `key_code` varchar(50) NOT NULL DEFAULT '',
   `tax_number` varchar(20) NOT NULL DEFAULT '',
   `tax_office` varchar(100) NOT NULL DEFAULT '',
+  `staff_note` text DEFAULT NULL,
+  `return_paid` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `order_date` (`order_date`),

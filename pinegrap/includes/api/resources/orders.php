@@ -176,7 +176,10 @@ function api_order_present($row, $items = null, $shipments = null) {
 		'vat_request_id' => array_key_exists('vat_request_id', $row) ? (string)$row['vat_request_id'] : null,
 		// What the buyer wrote with the order, plain text with its line
 		// breaks; '' for none.
-		'notes'          => array_key_exists('notes', $row) ? (string)$row['notes'] : null
+		'notes'          => array_key_exists('notes', $row) ? (string)$row['notes'] : null,
+		// What the staff keep on the order for each other; no answer to a
+		// buyer carries it (storefront_account.php names its keys).
+		'staff_note'     => array_key_exists('staff_note', $row) ? (string)$row['staff_note'] : null
 	);
 
 	foreach (api_order_money_fields() as $field) {
@@ -450,8 +453,8 @@ function api_order_shipment_answers_present($rows, $base_url = '/') {
 }
 
 // The order's kind, cancellation state, EU VAT id, payment time, the part
-// its gift cards left unpaid, the driver that took its payment and the buyer's
-// note, each added by a later migration (type 2026.1.4, refunded_amount
+// its gift cards left unpaid, the driver that took its payment, the buyer's
+// note and the staff's, each added by a later migration (type 2026.1.4, refunded_amount
 // 2026.1.14, the cancellation 2026.1.26, refund_status 2026.1.27, paid_at
 // 2026.4.4, the VAT id, gift_card_short, payment_driver and notes 2026.11.0):
 // the API also answers while an update has yet to run them, so a site without one
@@ -459,7 +462,7 @@ function api_order_shipment_answers_present($rows, $base_url = '/') {
 // awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes', 'key_code');
+	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes', 'key_code', 'staff_note');
 
 }
 
@@ -1260,6 +1263,21 @@ function api_orders_update($params) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 		$note = pg_order_note_stored($params['notes']);
 		$set[] = 'notes = ' . (($note === null) ? 'NULL' : "'" . escape($note) . "'");
+
+	}
+
+	if (isset($params['staff_note'])) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_staff_note.php');
+
+		if (!pg_order_staff_note_ready()) {
+
+			api_fail_validation(lang('The staff note of an order waits for a database update. Run the update, then try again.'), 'staff_note');
+
+		}
+
+		$staff_note = pg_order_staff_note_text($params['staff_note']);
+		$set[] = 'staff_note = ' . (($staff_note === '') ? 'NULL' : "'" . escape($staff_note) . "'");
 
 	}
 
@@ -3012,6 +3030,7 @@ function api_order_schema() {
 		'vat_checked_at'      => 'datetime?',
 		'vat_request_id'      => 'string?',
 		'notes'               => 'string?',
+		'staff_note'          => 'string?',
 		'items' => array(array(
 			'id'             => 'integer',
 			'product_id'     => 'integer?',

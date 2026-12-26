@@ -587,9 +587,11 @@ function ws_scheduled_record_types()
         // A form's answers, a product's pictures, options, prices by market,
         // zones, stock and shelves by location, a bundle's contents and the
         // values of its Submit Form are sets, not one value to wait on. What
-        // only a kind's card sets (`card`) is not offered either.
+        // only a kind's card sets (`card`) is not offered either. The staff's note
+        // of an order goes into no run: a run's messages may reach the buyer.
         $fields = array_filter(array_diff_key($info['fields'], array_flip($info['card'] ?? array())), function ($field) {
-            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values'), true);
+            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items', 'sale_values'), true)
+                && !in_array($field[3] ?? '', array('staff_note'), true);
         });
 
         $out[$type] = array('label' => $info['label'], 'tag' => $info['tag'], 'fields' => $fields);
@@ -1115,7 +1117,7 @@ function ws_scheduled_js_config($viewer, $flows = false)
             'label'   => $info['label'],
             'tag'     => $info['tag'],
             'actions' => array_values(array_intersect($info['actions'], array('update', 'delete'))),
-            'fields'  => $describe($type, array_diff_key($info['fields'], array_flip($info['card'] ?? array()))),
+            'fields'  => $describe($type, array_diff_key($info['fields'], array('staff_note' => true), array_flip($info['card'] ?? array()))),
         );
     }
 
@@ -2269,6 +2271,10 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
                 // Who goes on seeing a submitted form is a person's answer,
                 // given with the address they change.
                 unset($allowed['remove_sender']);
+
+                // The staff's note of an order holds people's words, which a
+                // run would write over unread.
+                unset($allowed['staff_note']);
 
                 foreach ((array) ($action['fields'] ?? array()) as $name => $value) {
                     $name = (string) $name;
