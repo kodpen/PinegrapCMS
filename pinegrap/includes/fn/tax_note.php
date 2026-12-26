@@ -59,7 +59,9 @@ function pg_tax_note_setting()
     static $include = null;
 
     if ($include === null) {
-        $include = pg_prices_include_tax();
+        // The switch of the online withdrawal is asked on the same pages.
+        pg_config_text_ahead(array('ecommerce_prices_include_tax', 'withdrawal_online'));
+        $include = pg_config_text('ecommerce_prices_include_tax') === '1';
     }
 
     return $include;

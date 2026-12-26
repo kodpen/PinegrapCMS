@@ -2265,7 +2265,12 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
 
     $bcc_email_addresses = pg_order_receipt_bcc_list(ECOMMERCE_EMAIL_ADDRESS, $product_addresses);
 
-    foreach (pg_order_receipt_copies($customer_email, $bcc_email_addresses, $has_account || $one_answer) as $receipt_copy) {
+    // The customer's copy may carry the link that opens the order's
+    // withdrawal page, so it goes to the customer alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+    $apart = $has_account || $one_answer || pg_withdrawal_online_on();
+
+    foreach (pg_order_receipt_copies($customer_email, $bcc_email_addresses, $apart) as $receipt_copy) {
         pg_order_receipt_audience($receipt_copy['audience']);
 
         // The renderers name the account this completion opened, never one

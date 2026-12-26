@@ -858,6 +858,7 @@ function _apply_shopping_cart_bindings(&$node, $context)
 // Note: requires ECOMMERCE to be active. Returns empty if ECOMMERCE is off.
 function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -1829,6 +1830,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     // visitor sees a consistent "this was discounted"
                     // strike-through everywhere their product is shown.
                     'unit_tax_note'            => pg_tax_note_cart_html($order_id, (int)$r['item_id'], (int)$r['product_id']),
+                    // "No right of withdrawal", under the price.
+                    'no_withdrawal_note'       => pg_withdrawal_exempt_cart_note_html($order_id, (int)$r['product_id']),
                     'unit_orig_price'          => $unit_orig_price_str,
                     'line_orig_total'          => $line_orig_total_str,
                     'has_discount'             => (string)$has_d,
@@ -2102,7 +2105,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // the unified strike+new HTML block (red strike-through
                 // original + green discounted) so binding to "Birim fiyat"
                 // / "Satır toplamı" Just Works without composing two spans.
-                '__item_price'             => (!empty($item['has_discount']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? ''),
+                '__item_price'             => (!empty($item['has_discount']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? '') . ($item['no_withdrawal_note'] ?? ''),
                 '__item_total'             => !empty($item['has_discount']) ? $item['line_total_block'] : $item['line_total'],
                 '__item_image'             => h($item['image']),
                 '__item_url'               => h($item['url']),
@@ -2118,7 +2121,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // Pre-rendered strike+new HTML — drop-in for designers
                 // who want the unified discount visual without composing
                 // their own bound spans.
-                '__item_price_block_html'  => (isset($item['unit_price_block']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? ''),
+                '__item_price_block_html'  => (isset($item['unit_price_block']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? '') . ($item['no_withdrawal_note'] ?? ''),
                 '__item_total_block_html'  => isset($item['line_total_block']) ? $item['line_total_block'] : $item['line_total'],
                 // Per-item product-form data (a gift card's recipient,
                 // message, delivery date …). Empty for products without

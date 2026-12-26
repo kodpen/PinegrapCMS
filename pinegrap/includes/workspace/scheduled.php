@@ -5106,6 +5106,13 @@ function ws_scheduled_do($viewer, $row, $action, $context = array())
                 $body = replace_variables(array('content' => $body, 'fields' => $fields, 'format' => $format));
             }
 
+            if ((string) ($action['withdrawal_url'] ?? '') !== '') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+                $body = pg_mail_body_ended($body, $format, ws_flow_mail_in_language($action, function () use ($action, $format) {
+                    return pg_withdrawal_mail_line($action['withdrawal_url'], $format);
+                }));
+            }
+
             // A flow's box hands its mail to the queue under the flow's id,
             // so Communication › Sends lists it with the flow as source.
             $flow_source = !empty($context['flow']['id']) ? 'flow:' . (int) $context['flow']['id'] : '';

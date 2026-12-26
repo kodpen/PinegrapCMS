@@ -10839,9 +10839,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $_ov_cancel_cards = '';
     if ($_ov_can_cancel) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
         $_ov_cancel_answer = pg_customer_order_cancel_answer($order_id);
         $_ov_can_cancel = $_ov_cancel_answer['can'];
-        $_ov_cancel_closed = pg_customer_order_cancel_block($_ov_cancel_answer);
+        $_ov_cancel_closed = pg_customer_order_cancel_block($_ov_cancel_answer, $_ov_can_cancel ? '' : pg_withdrawal_order_url($order_id));
         $_ov_cancel_refund = $_ov_can_cancel && pg_order_cancel_leaves_refund($order_id, $_ov_cancel_answer['unread']);
         // What gift cards and store credit paid, in the e-mail's words.
         if ($_ov_can_cancel) {
@@ -10981,6 +10982,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'has_access_waiting'     => false,
         'has_no_renewal'         => false,
         'has_access_return'      => false,
+        'can_withdraw_online'    => false,
     );
     // The account the order opened, access that waits, the membership's line
     // and the way back to the page the buyer came for.

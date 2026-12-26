@@ -9161,6 +9161,8 @@ function _pg_tpl_builtin_load($file)
     $tpl = _pg_tpl_include($file);
     if (!is_array($tpl) || empty($tpl['pages']) || !is_array($tpl['pages'])) return null;
     if (!_pg_tpl_requirement_met(isset($tpl['requires']) ? $tpl['requires'] : '')) return null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+    $tpl = pg_withdrawal_template_footer($tpl);
     $tpl['builtin'] = true;
     return _pg_tpl_normalize($tpl, $id);
 }

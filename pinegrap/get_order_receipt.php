@@ -122,6 +122,7 @@ function get_order_receipt_content($properties) {
     // What the receipt adds: the member number under a membership's line and
     // what an order that sold a subscription says of its renewals.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $receipt_notes = pg_order_receipt_notes($order_id);
     $renewal_text = pg_order_receipt_renewal_text($receipt_notes);
 
@@ -1451,7 +1452,8 @@ function get_order_receipt_content($properties) {
             ' . $output_applied_gift_cards . '
             ' . $output_payment_information . '
             ' . $output_auto_registration . (($receipt_notes['return_shipping'] !== '') ? '
-            <p class="return_shipping">' . h($receipt_notes['return_shipping']) . '</p>' : '');
+            <p class="return_shipping">' . h($receipt_notes['return_shipping']) . '</p>' : '') . (($receipt_notes['withdrawal_url'] !== '') ? '
+            <p class="withdrawal">' . pg_withdrawal_mail_line($receipt_notes['withdrawal_url'], 'html') . '</p>' : '');
 
         return
             '<div class="software_order_receipt">

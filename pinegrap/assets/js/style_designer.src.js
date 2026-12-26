@@ -52954,7 +52954,8 @@ const StyleDesigner = (function () {
     var SD_PAGE_FACTS = [
         ['__visit_signed_in',      _sdT('Visitor is signed in')],
         ['__visit_cart_has_items', _sdT('Cart has products')],
-        ['__visit_cart_count',     _sdT('Number of products in the cart')]
+        ['__visit_cart_count',     _sdT('Number of products in the cart')],
+        ['__shop_withdrawal_online', _sdT('Buyers can withdraw from an order online')]
     ];
 
     // The page's record (pg_page_record_tokens()): whether the record the
@@ -55065,7 +55066,9 @@ const StyleDesigner = (function () {
             ['__legal_contract_url',    _sdT('Distance Sales Contract copy URL (kept with the order)')],
             ['__legal_kvkk_url',        _sdT('Personal Data Notice copy URL (kept with the order)')],
             ['__withdrawal_deadline',   _sdT('Last day of the right of withdrawal')],
-            ['__withdrawal_text',       _sdT('The right of withdrawal line (last day, estimate or end)')]
+            ['__withdrawal_text',       _sdT('The right of withdrawal line (last day, estimate or end)')],
+            ['__withdrawal_online_url', _sdT('Online withdrawal link')],
+            ['__withdrawal_online_label', _sdT('Online withdrawal link text')]
         ]},
         { label: _sdT('Account and access'), tokens: [
             ['__new_account_email',            _sdT('New account email (when the order opened one)')],
@@ -58900,6 +58903,7 @@ const StyleDesigner = (function () {
     var SW_DEFAULT_TAILS = {
         order_view: [
             [['__return_form', '__returns', 'order.returns', 'order.return_deliveries'], function (cfg, tree) { return _sdPartOrderReturns(); }],
+            [['__withdrawal_online_url'], function (cfg, tree) { return _sdPartOrderWithdrawal(); }],
             [['__legal_preinfo_url', '__legal_contract_url', '__legal_kvkk_url'], function (cfg, tree) { return _sdPartOrderLegal(tree); }],
             [['__legal_kvkk_url'], function (cfg, tree) { return _sdPartOrderLegalKvkk(tree); }]
         ]
@@ -59606,6 +59610,16 @@ const StyleDesigner = (function () {
         ])];
     }
 
+    // The link to the online withdrawal (pg_sw_part_order_withdrawal()).
+    function _sdPartOrderWithdrawal() {
+        return [_sdPartEl('div', 'container pb-4 pg-ov-withdrawal', _sdT('Online withdrawal'), { _bindings: { eo_visible_if: 'can_withdraw_online' } }, [
+            _sdPartEl('a', 'btn btn-outline-secondary text-wrap', _sdT('Link to withdraw'), {
+                text: _sdT('Withdraw from contract here'), href: '#',
+                _bindings: { href: '__withdrawal_online_url', text: '__withdrawal_online_label' }
+            })
+        ])];
+    }
+
     // One line of the legal documents card (pg_sw_part_order_legal_link()).
     function _sdPartOrderLegalLink(label, token, flag) {
         return _sdPartEl('li', '', label, { _bindings: { eo_visible_if: flag } }, [
@@ -59827,6 +59841,7 @@ const StyleDesigner = (function () {
             ['withdrawal_deadline_firm', _sdT('The withdrawal deadline is firm and still ahead')],
             ['withdrawal_deadline_estimated', _sdT('The withdrawal deadline is an estimate')],
             ['withdrawal_ended',        _sdT('The right of withdrawal has ended')],
+            ['can_withdraw_online',     _sdT('The buyer can withdraw from the order online')],
             ['can_cancel',              _sdT('The order can be cancelled')],
             ['cancel_needs_refund',     _sdT('Cancelling the order leaves staff a payment to refund by hand')],
             ['is_cancelled',            _sdT('The order is cancelled')],

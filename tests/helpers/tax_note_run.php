@@ -43,6 +43,15 @@ function pg_schema_has($table, $column = null)
     return true;
 }
 
+function pg_config_text_ahead($names)
+{
+}
+
+function pg_config_text($name)
+{
+    return db_value("SELECT value FROM config_text WHERE name = '" . $name . "'");
+}
+
 function db_value($sql)
 {
     global $shop, $queries;

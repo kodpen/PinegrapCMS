@@ -1641,18 +1641,36 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
             continue;
         }
 
-        if ($format !== 'html') {
-            $body = rtrim($body) . "\n\n^^" . $field['name'] . '^^';
-            continue;
-        }
-
-        $paragraph = '<p style="font-family: arial; font-size: 14px; text-align: center; margin: 15px 0; padding: 0 20px">^^' . $field['name'] . '^^</p>';
-        $at = strripos($body, '<div class="software_email_footer"');
-        $at = ($at === false) ? strripos($body, '</body>') : $at;
-        $body = ($at === false) ? $body . $paragraph : substr($body, 0, $at) . $paragraph . substr($body, $at);
+        $body = pg_mail_body_ended($body, $format, '^^' . $field['name'] . '^^');
     }
 
     return $body;
+}
+
+/**
+ * A mail's body with one more paragraph at its end, before the footer of a
+ * page. Pure.
+ *
+ * @param string $body
+ * @param string $format html or plain_text
+ * @param string $text   as the format takes it; '' leaves the body as it is
+ * @return string
+ */
+function pg_mail_body_ended($body, $format, $text)
+{
+    if ((string) $text === '') {
+        return $body;
+    }
+
+    if ($format !== 'html') {
+        return rtrim($body) . "\n\n" . $text;
+    }
+
+    $paragraph = '<p style="font-family: arial; font-size: 14px; text-align: center; margin: 15px 0; padding: 0 20px">' . $text . '</p>';
+    $at = strripos($body, '<div class="software_email_footer"');
+    $at = ($at === false) ? strripos($body, '</body>') : $at;
+
+    return ($at === false) ? $body . $paragraph : substr($body, 0, $at) . $paragraph . substr($body, $at);
 }
 
 // Create function that is used to see if auto email campaigns need to be created after a specific action has occurred
@@ -1676,6 +1694,7 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // opt-out still counts.
 // fields: An array of mail-merge fields (e.g. so ^^order_number^^ can be replaced in subject/body).
 // unless_named: Names of fields whose text is put at the end of the body when the profile's text does not use the field.
+// ending: A closure given the profile and the recipient's address; what it returns, as the profile's format takes it, is put at the end of the body.
 // data: An array of misc data that will be passed to get_page_content(), so custom PHP on page can
 // use the data.
 // subject: A closure that is given a profile's subject and returns the one to fill in, for a
@@ -1902,6 +1921,7 @@ function pg_auto_campaigns_write($properties)
                 'format' => $email_campaign_profile['format']
             ));
         }
+        $body = !empty($properties['ending']) ? pg_mail_body_ended($body, $email_campaign_profile['format'], $properties['ending']($email_campaign_profile, $email_address)) : $body;
         // Prepare start date and time for email campaign.
         // We start with the schedule base and then use the length of the schedule to calculate the start timestamp.
         // The calculated start timestamp goes back or forward at least the amount of the schedule length (e.g. 5 days)

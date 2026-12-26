@@ -150,6 +150,9 @@ function pg_return_shop_country()
  */
 function pg_return_period()
 {
+    // The online withdrawal's switch is asked beside them.
+    pg_config_text_ahead(array('return_period_days', 'return_legal_days', 'withdrawal_online'));
+
     return pg_return_period_from(pg_config_text('return_period_days'), pg_config_text('return_legal_days'), pg_return_shop_country());
 }
 
