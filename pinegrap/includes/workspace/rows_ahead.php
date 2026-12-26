@@ -145,6 +145,14 @@ function ws_inbox_rows_ahead($viewer, $rows, $describe = false)
     ws_channels_hold($channel_ids, $me);
     ws_rows_ahead_keep('channel', array_diff($channel_ids, array_keys(ws_channel_rows_held())), array());
 
+    // The records these lines' own words tag (notice_words.php).
+    $worded = $describe ? array_column($of(array('scheduled_notice', 'flow_finished')), 'id') : array();
+
+    if ($worded) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_words.php');
+        ws_notice_refs_ahead($viewer, $worded);
+    }
+
     return true;
 }
 
