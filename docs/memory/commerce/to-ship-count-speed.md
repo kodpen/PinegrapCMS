@@ -27,6 +27,6 @@ module: order_list
 - The answer is the Shipping and Payment pills' (`order-shipped-from-facts.md`, `units-to-send.md`). A faster form is taken only when a test finds the same order ids by both forms: `tests/order_list_quick_test.php` keeps the former SQL and compares every filter over 600 seeded orders of every kind.
 - A condition added to the To ship filter counts in the menu, the list and the counts at once: all three read `pg_order_list_quick_sql('to_ship')`.
 - No index was added for it: the tables are read by the keys they have.
-- SQLite's parser, which the tests use, overflows ("parser stack overflow") when the counts query nests much deeper.
+- SQLite's parser (the tests) overflows when the counts query nests much deeper.
 
 Related: docs/memory/commerce/orders-list-quick-filters.md, docs/memory/commerce/order-shipped-from-facts.md, docs/memory/commerce/units-to-send.md
