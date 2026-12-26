@@ -2,13 +2,14 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Saves the Pinegrap licence key of the environment variable
- * PINEGRAP_LICENSE_KEY in the sandbox that tools/setup_sandbox.sh has just
+ * Saves the licence key of the environment variable PINEGRAP_LICENSE_KEY, a
+ * made-up one of the right shape (see tools/setup_sandbox.sh), in the sandbox that tools/setup_sandbox.sh has just
  * installed, as Site Settings > General does: normalised, in
  * config.subscription_key. A value without the shape of a licence key is not
  * saved.
  *
- * Neither the value nor a part of it is ever printed. It is read with
+ * Neither the value nor a part of it is ever printed, in case it is a real
+ * key after all. It is read with
  * getenv(), never taken as an argument, which the process list would show,
  * and PHP's own messages are off: a stack trace or a database error can quote
  * what it was given.

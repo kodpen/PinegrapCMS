@@ -18,10 +18,13 @@
 #                                                   config.php and clears the
 #                                                   skip-worktree mark
 #
-# With a Pinegrap licence key in the environment variable PINEGRAP_LICENSE_KEY
-# the key is saved in the new site (tools/sandbox_license_key.php). The value
-# is never printed, and this script never expands the variable: bash -x would
-# show it.
+# A made-up key with the shape of a Pinegrap licence key in the environment
+# variable PINEGRAP_LICENSE_KEY is saved in the new site
+# (tools/sandbox_license_key.php), which sends no request without one. The
+# real key never goes there: it is a network secret of the cloud environment,
+# whose proxy puts it on the requests. In case one is put there by mistake the
+# value is never printed, and this script never expands the variable: bash -x
+# would show it.
 #
 # @author      Erdal Güral (Kodpen)
 # @link        https://kodpen.com
