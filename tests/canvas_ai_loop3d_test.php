@@ -293,6 +293,9 @@ function test_canvas_ai_loop3d_redraw()
 		pg_assert_same('', $still['error']);
 		pg_assert_same(array(array('image', 'text'), array('seconds' => 3, 'move' => array('tag' => 'swing'))), array(array_column($still['doc']['layers'], 'type'), $still['doc']['layers'][0]['drawing3d']['loop']));
 
+		pg_assert_contains('is gone', ws_canvas_loop3d_order(json_decode(json_encode($still['doc'])), $context, $doc)['told']);
+		pg_assert_same('', ws_canvas_loop3d_order(json_decode(json_encode($still['doc'])), $context, $still['doc'])['told']);
+
 		$draw(array('message_id' => 5, 'from' => $id, 'change' => '{"items":{"cup":{"turn":12}}}', 'seconds' => 6));
 		$moving = $redraw('d3')['doc']['layers'][0]['drawing3d']['loop'];
 		pg_assert_same(array(6, array('tag' => 'swing'), 'new-'), array($moving['seconds'], $moving['move'], substr($moving['want'], 0, 4)));

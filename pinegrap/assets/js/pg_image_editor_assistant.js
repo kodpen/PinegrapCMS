@@ -127,7 +127,7 @@
         });
 
         // Whether it lies in Files: a loop of a 3D drawing is kept there.
-        if (this.importApi && this.importApi() && (this.opts.fileId || (this.opts.save && this.opts.save.folderId))) {
+        if (this.drawing3dLoopKeeps && this.drawing3dLoopKeeps()) {
             outline.files = true;
         }
 

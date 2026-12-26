@@ -576,7 +576,7 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_loop3d.php');
-        $loops = ws_canvas_loop3d_order($doc);
+        $loops = ws_canvas_loop3d_order($doc, array(), $target['doc']);
     }
 
     // Kept only over the version the edit was made against: a save made

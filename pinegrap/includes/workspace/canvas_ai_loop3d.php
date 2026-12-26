@@ -211,12 +211,13 @@ function ws_canvas_loop3d_field($draft)
  * design is kept, so that it is kept with their ids. One that cannot be had
  * leaves its drawing a still.
  *
- * @param object $doc     decoded as objects; its layers are changed
- * @param array  $context pg_drawing_3d_call()'s
+ * @param object     $doc     decoded as objects; its layers are changed
+ * @param array      $context pg_drawing_3d_call()'s
+ * @param array|null $was     the design before an edit, decoded as arrays
  * @return array ids (string[]), told (what the assistant is told, '' for
  *               nothing)
  */
-function ws_canvas_loop3d_order($doc, array $context = array())
+function ws_canvas_loop3d_order($doc, array $context = array(), $was = null)
 {
     $ids = array();
     $told = array();
@@ -253,7 +254,38 @@ function ws_canvas_loop3d_order($doc, array $context = array())
 
     $ids = array_values(array_unique($ids));
 
+    if (!$ids && !$told && ws_canvas_loop3d_lost($was, $doc)) {
+        $told[] = 'The loop belonged to the drawing as it was and is gone: tell the person that the drawing is a still now, and offer to make it move again (draw_3d with seconds, then redraw).';
+    }
+
     return array('ids' => $ids, 'told' => implode(' ', array_unique($told)) . ($ids ? ($told ? ' ' : '') . 'The loop is being made and appears on the design by itself: say that it is still to come.' : ''));
+}
+
+/**
+ * Whether an edit drew a drawing again that had a loop or waited for one,
+ * and has none now. Pure.
+ *
+ * @param array|null $was decoded as arrays
+ * @param object     $doc decoded as objects
+ * @return bool
+ */
+function ws_canvas_loop3d_lost($was, $doc)
+{
+    $had = array();
+
+    foreach ((array) ($was['layers'] ?? array()) as $layer) {
+        if (!empty($layer['drawing3d']['loop']['of'])) {
+            $had[(string) $layer['id']] = true;
+        }
+    }
+
+    foreach (is_array($doc->layers ?? null) ? $doc->layers : array() as $layer) {
+        if (isset($had[(string) ($layer->id ?? '')], $layer->drawing3d) && empty($layer->drawing3d->loop->of)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
