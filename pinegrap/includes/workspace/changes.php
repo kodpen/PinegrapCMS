@@ -1564,7 +1564,9 @@ function ws_change_value_refusal($field, $value, $label)
         return lang(array('string' => '{var:1} is a list of {name, options}: each attribute once, each of its options once.', 'vars' => (string) $label));
     }
 
-    if (in_array($field[0], ws_cp_types(), true)) {
+    if (($field[0] === 'record_files') || ($field[0] === 'page_picture')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_picture.php');
+
         return ws_cp_value_refusal($field, (string) $label);
     }
 

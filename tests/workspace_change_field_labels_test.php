@@ -101,6 +101,7 @@ function pg_test_field_label_exceptions()
 		'erp_quote.account_id' => $box . 'the account picker',
 		'erp_quote.lines' => $box . 'the table of lines',
 		'erp_quote.currency' => $box . 'chosen beside the account',
+		'page.share_image' => $none . 'the og:image line of the page\'s meta tags',
 		'plan_item.people' => $box . 'the faces of the people',
 		'variant_set.parent_name' => $none . 'the parent group by its name',
 		'variant_set.axes' => $box . 'the attributes of the set',
