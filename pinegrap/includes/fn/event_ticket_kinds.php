@@ -9,8 +9,7 @@
  * An event without rows sells its own product, one place a piece, and
  * calendar_events.product_id is always the first kind.
  *
- * Read by get_calendar_event() and by the count of a date's places
- * (includes/fn/reservation_spots.php), which both load this file.
+ * Loaded where it is needed (require_once), not by functions.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -72,17 +71,18 @@ function pg_event_ticket_kinds_of(array $rows, $product_id)
 }
 
 /**
- * The rows read in this request: event id => rows.
+ * What was read in this request: rows and sold by event id, products (those
+ * pg_event_ticket_kinds_prime() read) by product id.
  *
  * @param bool $forget true empties it, after a write
  * @return array by reference
  */
 function &pg_event_ticket_kinds_cache($forget = false)
 {
-    static $cache = array('any' => null, 'rows' => array(), 'sold' => array());
+    static $cache = array('any' => null, 'rows' => array(), 'sold' => array(), 'products' => array());
 
     if ($forget) {
-        $cache = array('any' => null, 'rows' => array(), 'sold' => array());
+        $cache = array('any' => null, 'rows' => array(), 'sold' => array(), 'products' => array());
     }
 
     return $cache;
@@ -209,6 +209,24 @@ function pg_event_ticket_piece_places($event_id, $product_id)
 }
 
 /**
+ * Order lines with piece_places: the places a piece of each line's kind takes
+ * now (pg_event_ticket_piece_places()).
+ *
+ * @param array $lines rows with calendar_event_id and product_id
+ * @return array
+ */
+function pg_reservation_lines_with_places(array $lines)
+{
+    pg_event_ticket_kind_rows(array_column($lines, 'calendar_event_id'));
+
+    foreach ($lines as $index => $line) {
+        $lines[$index]['piece_places'] = pg_event_ticket_piece_places($line['calendar_event_id'], $line['product_id']);
+    }
+
+    return $lines;
+}
+
+/**
  * The places one piece of an order line takes, as SQL over order_items: 1 for
  * an event without rows.
  *
@@ -227,42 +245,90 @@ function pg_event_ticket_places_sql($event_id)
 }
 
 /**
- * The pieces of each kind placed orders hold on an event's dates: cancelled
- * orders and units a refund took hold none.
+ * The pieces of each kind placed orders hold on the dates of events:
+ * cancelled orders and units a refund took hold none.
  *
- * @param int  $event_id
- * @param int  $except_order_id an order left out, 0 for none; such a question
- *                              reads the orders anew
+ * @param int[] $event_ids
+ * @param int   $except_order_id an order left out, 0 for none
+ * @return array event id => date => product id => pieces
+ */
+function pg_event_kind_pieces_read(array $event_ids, $except_order_id = 0)
+{
+    $event_ids = array_map('intval', $event_ids);
+    $of = "order_items.calendar_event_id IN (" . implode(',', $event_ids) . ")";
+    $sold = array_fill_keys($event_ids, array());
+
+    foreach ($event_ids ? (array) db_items(
+        "SELECT order_items.calendar_event_id, order_items.recurrence_number, order_items.product_id,
+            SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - " . pg_calendar_event_returned_sql($of) . ", 0)) AS pieces
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE (" . $of . ") AND (order_items.order_id <> '" . (int) $except_order_id . "')
+            AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . "
+        GROUP BY order_items.calendar_event_id, order_items.recurrence_number, order_items.product_id") : array() as $row) {
+        $sold[(int) $row['calendar_event_id']][(int) $row['recurrence_number']][(int) $row['product_id']] = (int) $row['pieces'];
+    }
+
+    return $sold;
+}
+
+/**
+ * pg_event_kind_pieces_read() for one event, kept for the request until
+ * pieces are given back (pg_event_kind_dates_freed()).
+ *
+ * @param int $event_id
+ * @param int $except_order_id such a question reads the orders anew
  * @return array date => product id => pieces
  */
 function pg_event_kind_pieces_sold($event_id, $except_order_id = 0)
 {
     $cache = &pg_event_ticket_kinds_cache();
     $event_id = (int) $event_id;
-    $except_order_id = (int) $except_order_id;
 
-    if (($except_order_id === 0) && isset($cache['sold'][$event_id])) {
-        return $cache['sold'][$event_id];
+    if ((int) $except_order_id > 0) {
+        return pg_event_kind_pieces_read(array($event_id), $except_order_id)[$event_id];
     }
 
-    $sold = array();
-
-    foreach ((array) db_items(
-        "SELECT order_items.recurrence_number, order_items.product_id,
-            SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - " . pg_calendar_event_returned_sql("order_items.calendar_event_id = '" . $event_id . "'") . ", 0)) AS pieces
-        FROM order_items
-        INNER JOIN orders ON orders.id = order_items.order_id
-        WHERE (order_items.calendar_event_id = '" . $event_id . "') AND (order_items.order_id <> '" . $except_order_id . "')
-            AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . "
-        GROUP BY order_items.recurrence_number, order_items.product_id") as $row) {
-        $sold[(int) $row['recurrence_number']][(int) $row['product_id']] = (int) $row['pieces'];
+    if (!isset($cache['sold'][$event_id])) {
+        $cache['sold'] += pg_event_kind_pieces_read(array($event_id));
     }
 
-    if ($except_order_id === 0) {
-        $cache['sold'][$event_id] = $sold;
+    return $cache['sold'][$event_id];
+}
+
+/**
+ * Reads at once what a list of events asks of their kinds one by one: the
+ * rows, the pieces sold of those with a most per date, and the products
+ * offered in place of the events' own.
+ *
+ * @param int[] $event_ids
+ * @return void
+ */
+function pg_event_ticket_kinds_prime(array $event_ids)
+{
+    $cache = &pg_event_ticket_kinds_cache();
+    $limited = array();
+    $offered = array();
+
+    foreach (pg_event_ticket_kind_rows($event_ids) as $event_id => $rows) {
+        $kind = pg_event_ticket_kind_offered(pg_event_ticket_kinds_of($rows, 0));
+
+        if ($kind && ($kind['product_id'] !== (int) $rows[0]['product_id'])) {
+            $offered[$kind['product_id']] = $kind['product_id'];
+        }
+
+        if ($rows && (max(array_map('intval', array_column($rows, 'max_per_date'))) > 0) && !isset($cache['sold'][$event_id])) {
+            $limited[] = $event_id;
+        }
     }
 
-    return $sold;
+    if ($limited) {
+        $cache['sold'] += pg_event_kind_pieces_read($limited);
+    }
+
+    if ($offered) {
+        $cache['products'] = pg_event_ticket_products_read($offered);
+    }
 }
 
 /**
@@ -384,7 +450,8 @@ function pg_event_kinds_short($order_id)
 
 /**
  * The dates where pieces given back open a kind that has a most per date,
- * whether or not the date's own places moved.
+ * whether or not the date's own places moved. What was read of the pieces
+ * sold is dropped, as one request may cancel many orders.
  *
  * @param array $lines rows with calendar_event_id, recurrence_number,
  *                     product_id, recurrence and separate_reservations
@@ -393,6 +460,8 @@ function pg_event_kinds_short($order_id)
 function pg_event_kind_dates_freed(array $lines)
 {
     $dates = array();
+    $cache = &pg_event_ticket_kinds_cache();
+    $cache['sold'] = array();
 
     foreach ($lines as $line) {
         $kind = pg_event_ticket_kind(pg_event_ticket_kinds($line['calendar_event_id'], 0), $line['product_id'] ?? 0);
@@ -403,6 +472,27 @@ function pg_event_kind_dates_freed(array $lines)
     }
 
     return array_values(array_unique($dates, SORT_REGULAR));
+}
+
+/**
+ * The product fields of get_calendar_event()'s row, for some products.
+ *
+ * @param int[] $product_ids
+ * @return array product id => fields
+ */
+function pg_event_ticket_products_read(array $product_ids)
+{
+    $products = array();
+
+    foreach ((array) db_items(
+        "SELECT products.id AS product_id, products.enabled AS product_enabled, products.inventory,
+            " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder, products.out_of_stock_message
+        FROM products
+        WHERE products.id IN (" . implode(',', array_map('intval', $product_ids)) . ")") as $row) {
+        $products[(int) $row['product_id']] = $row;
+    }
+
+    return $products;
 }
 
 /**
@@ -426,11 +516,8 @@ function pg_event_ticket_offer_row(array $row)
     $kind = pg_event_ticket_kind_offered(pg_event_ticket_kinds_of($rows, 0));
 
     if ($kind && ($kind['product_id'] !== (int) $row['product_id'])) {
-        $product = db_item(
-            "SELECT products.id AS product_id, products.enabled AS product_enabled, products.inventory,
-                " . pg_stock_web_sql('products') . " AS inventory_quantity, products.backorder, products.out_of_stock_message
-            FROM products
-            WHERE products.id = '" . $kind['product_id'] . "'");
+        $cache = &pg_event_ticket_kinds_cache();
+        $product = $cache['products'][$kind['product_id']] ?? (pg_event_ticket_products_read(array($kind['product_id']))[$kind['product_id']] ?? null);
         $row = array_merge($row, is_array($product) ? $product : array('product_id' => null, 'product_enabled' => null));
     }
 

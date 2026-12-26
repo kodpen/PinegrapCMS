@@ -486,7 +486,7 @@ function pg_calendar_event_form_product_field($liveform, $user, $stored, $produc
 {
     if ($kind) {
         if (pg_calendar_event_form_product_searched($user)) {
-            return pg_picker_product_field($kind['name'], $kind['value'], $stored, array('id' => $kind['id']));
+            return pg_picker_product_field($kind['name'], $kind['value'], $stored, array('id' => $kind['id'], 'aria_required' => true, 'describedby' => 'product_id_help'));
         }
 
         $options = '';
@@ -495,7 +495,7 @@ function pg_calendar_event_form_product_field($liveform, $user, $stored, $produc
             $options .= '<option value="' . h((string) $value) . '"' . (((string) $value === (string) $kind['value']) ? ' selected' : '') . '>' . h((string) $label) . '</option>';
         }
 
-        return '<select class="form-control" name="' . h($kind['name']) . '" id="' . h($kind['id']) . '">' . $options . '</select>';
+        return '<select class="form-control" name="' . h($kind['name']) . '" id="' . h($kind['id']) . '" aria-required="true" aria-describedby="product_id_help">' . $options . '</select>';
     }
 
     if (!pg_calendar_event_form_product_searched($user)) {
@@ -1337,9 +1337,11 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                             <div class="form-text">' . lang('E-commerce is not enabled on this site.') . '</div>';
     }
 
-    // What the product is for goes with whatever stands under its field.
+    // What the product is for goes with whatever stands under its field: the
+    // first sentence for one plain product, the second for ticket kinds.
     $output_product_shop_off = '
-                                                            <div class="form-text" id="product_id_help">' . lang('Each place reserved is sold as this product, through the cart. For a free event, choose a product priced 0.') . '</div>' . $output_product_shop_off;
+                                                            <div class="form-text pg-tk-help" id="product_id_help"><span>' . lang('Each place reserved is sold as this product, through the cart. For a free event, choose a product priced 0.') . '</span>
+                                                                <span>' . lang('Each ticket is sold as the product of its kind, through the cart. For a free ticket, choose a product priced 0.') . '</span></div>' . $output_product_shop_off;
 
     // Where a visitor finds a stored event. An event being created has no
     // address yet.

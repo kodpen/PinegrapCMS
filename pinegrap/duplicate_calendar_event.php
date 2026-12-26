@@ -243,6 +243,8 @@ foreach ($calendar_event_location_ids as $calendar_event_location_id) {
 }
 
 // Its ticket kinds and the time its bookings close.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
 if (!pg_event_ticket_kinds_copy($id, $new_calendar_event_id)) {
     pg_calendar_event_copy_failed($new_calendar_event_id);
 }

@@ -1461,6 +1461,8 @@ function pg_stock_notify_event_read_occurrence(array $event, $date)
  */
 function pg_stock_notify_event_state($event, $now)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     if (!is_array($event) || ((int) ($event['reservations'] ?? 0) !== 1)
         || ((string) ($event['product_id'] ?? '') === '') || ((int) ($event['product_enabled'] ?? 0) !== 1)
         || ((int) ($event['published'] ?? 1) !== 1)) {
@@ -1543,6 +1545,8 @@ function pg_stock_notify_event_status_message($status)
         case 'open':
             return lang('There are places left on this date, so you can reserve now.');
         case 'closed':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
             return pg_event_sale_closed_text();
         case 'event':
             return lang('Sorry, this date cannot be reserved.');

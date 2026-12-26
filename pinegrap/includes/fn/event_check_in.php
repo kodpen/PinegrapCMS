@@ -1045,6 +1045,10 @@ function pg_check_in_picks(array $user, $event_access)
 
     $groups = pg_check_in_picks_nearest(pg_check_in_rows(pg_check_in_picks_groups_sql(), array()), time() - 86400);
 
+    // get_calendar_event() asks each date's ticket kinds: read at once.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+    pg_event_ticket_kinds_prime(array_column($groups, 'calendar_event_id'));
+
     foreach ($groups as $group) {
         $event_id = (int) $group['calendar_event_id'];
 

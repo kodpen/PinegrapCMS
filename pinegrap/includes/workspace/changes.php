@@ -8534,6 +8534,7 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         db("DELETE FROM calendar_events_calendars_xref WHERE calendar_event_id = '" . $id . "'");
         db("DELETE FROM calendar_events_calendar_event_locations_xref WHERE calendar_event_id = '" . $id . "'");
         db("DELETE FROM remaining_reservation_spots WHERE calendar_event_id = '" . $id . "'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
         pg_event_ticket_kinds_forget_event($id);
         pg_stock_notify_forget_event($id);
 

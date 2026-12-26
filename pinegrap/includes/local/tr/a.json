@@ -6280,6 +6280,7 @@
     "Admissions and school life. Not answered here? Write to us.": "Ön kayıt ve okul yaşamı. Yanıtını burada bulamadınız mı? Bize yazın.",
     "Admissions are open for the next school year": "Gelecek eğitim yılı için ön kayıtlar açık",
     "Admits 1 person": "1 kişi girebilir",
+    "Admits {var:1} people": "{var:1} kişi girebilir",
     "Admitted": "Baroya kayıt",
     "Adopt": "Sahiplen",
     "Adopt Amani": "Amani'yi sahiplenin",

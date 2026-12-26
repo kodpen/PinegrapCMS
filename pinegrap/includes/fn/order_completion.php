@@ -1846,6 +1846,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     $places_short = pg_reservation_spots_short($place_takes);
 
     if ($place_takes && ($places_short['asked'] === 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
         $places_short = pg_event_kinds_short($order_id);
     }
 
@@ -2792,6 +2793,7 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
     // keeps the places it got (pg_reservation_spots_write()). A piece takes
     // the places of its kind.
     if ($line['limit_reservations'] == 1) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
         $places = (int) $quantity * pg_event_ticket_piece_places($calendar_event_id, $line['product_id'] ?? 0);
         pg_reservation_spots_write($calendar_event_id, $recurrence_number, 'take', $places, (int) $line['number_of_initial_spots'], $had, (int) ($line['order_item_id'] ?? 0));
 

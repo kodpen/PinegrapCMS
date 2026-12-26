@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_form.php');
 
 function event_ticket_kinds_test_kind($product_id, $places = 1, $most = 0, $sold = 1)
@@ -242,6 +243,7 @@ function test_event_ticket_kinds_every_reader_asks_the_one_function()
 		'includes/api/resources/calendars.php',
 		'includes/fn/calendar.php',
 		'includes/fn/event_ticket_kinds.php',
+		'includes/fn/widgets_calendar_day.php',
 		'includes/fn/widgets_entity_fields.php',
 		'includes/forms/calendar_event_form.php',
 	), $found, 'a new reader asks pg_event_ticket_kinds()');
@@ -257,6 +259,132 @@ function test_event_ticket_kinds_every_reader_asks_the_one_function()
 	pg_assert_contains('pg_event_ticket_kinds_copy(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/duplicate_calendar_event.php'));
 }
 
+// "Day with times": an entry says what its event page says.
+function test_event_ticket_kinds_an_entry_of_the_day_says_the_same()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar_day.php');
+
+	$says = function (array $more) {
+		return array_values(pg_sw_calendar_place_values($more + array(
+			'reservations' => '1', 'product_id' => '6', 'product_enabled' => '1', 'start_date_and_time' => '2027-02-10 10:00:00', 'end_date_and_time' => '2027-02-10 11:00:00',
+			'limit_reservations' => '1', 'number_of_remaining_spots' => '6', 'inventory' => '0', 'inventory_quantity' => '0', 'backorder' => '0',
+			'piece_places' => 4, 'kind_left' => null, 'reservations_close_minutes' => '60',
+		), strtotime('2027-02-10 08:59:59'), true));
+	};
+	$left = lang(array('string' => '{var:1} left', 'vars' => '6'));
+	$full = array(lang(array('string' => 'Full (no places left)', 'if_known' => true)) ?? lang('Full'), '1', '');
+
+	pg_assert_same(array($left, '', '1'), $says(array()));
+	pg_assert_same($full, $says(array('number_of_remaining_spots' => '3')), 'fewer places than one piece takes');
+	pg_assert_same($full, $says(array('kind_left' => 0)), 'the most per date is sold');
+	pg_assert_same($full, $says(array('kind_left' => 0, 'limit_reservations' => '0')), 'also where the places are not limited');
+	pg_assert_same(array(lang('Closed'), '', ''), $says(array('reservations_close_minutes' => '120')), 'the sale has closed');
+	pg_assert_same(array(lang('Closed'), '', ''), $says(array('reservations_close_minutes' => '120', 'number_of_remaining_spots' => '0')), 'closed, never full');
+
+	// The ready layout prints the word for each entry that cannot be booked.
+	$layout = (string) json_encode(_pg_st_calendar_view());
+	pg_assert_contains('"show_if":"__event_places_text","show_if_2":"__event_is_bookable"', $layout);
+}
+
+function test_event_ticket_kinds_the_door_reads_how_many_a_ticket_admits()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_check_in.php');
+
+	$ticket = array('calendar_event_id' => 9, 'product_id' => 6);
+	pg_assert_same(lang('Admits 1 person'), pg_check_in_admits_text($ticket, 1));
+	pg_assert_same(lang(array('string' => 'Admits {var:1} people', 'vars' => array('4'))), pg_check_in_admits_text($ticket, 4), 'a family ticket');
+	pg_assert_same(lang('Admits 1 person'), pg_check_in_admits_text($ticket, 0), 'a child in arms takes no place and is one person');
+	pg_assert_same(lang('Admits 1 person'), pg_check_in_admits_text(array('calendar_event_id' => 0, 'product_id' => 6)), 'a ticket of no event');
+}
+
+// The module alone on a database of two tables: sixty events with an adult,
+// a family (one a date) and a first kind that takes no place.
+function event_ticket_kinds_test_run($work)
+{
+	return pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+$GLOBALS['asked'] = array();
+$GLOBALS['sold'] = array();
+function pg_schema_has($table, $column = '') { return true; }
+function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
+function pg_order_item_active_sql() { return ''; }
+function pg_calendar_event_returned_sql($of = '') { return '0'; }
+function pg_stock_notify_event_date($event, $number) { return $number; }
+function db_value($sql) { $GLOBALS['asked'][] = $sql; return 1; }
+function db_items($sql) {
+	$GLOBALS['asked'][] = $sql;
+	$rows = array();
+	preg_match('/calendar_event_id IN \(([\d,]+)\)/', $sql, $in);
+	if (strpos($sql, 'FROM calendar_event_products') !== false) {
+		foreach (explode(',', $in[1]) as $id) {
+			foreach (array(array(7, 0, 0), array(6, 4, 1), array(5, 1, 0)) as $kind) {
+				$rows[] = array('calendar_event_id' => $id, 'product_id' => $kind[0], 'places' => $kind[1], 'max_per_date' => $kind[2], 'sold' => 1);
+			}
+		}
+	} elseif (strpos($sql, 'FROM order_items') !== false) {
+		foreach ($GLOBALS['sold'] as $row) {
+			$rows[] = array_combine(array('calendar_event_id', 'recurrence_number', 'product_id', 'pieces'), $row);
+		}
+	} elseif (strpos($sql, 'FROM products') !== false) {
+		$rows[] = array('product_id' => 6, 'product_enabled' => 1, 'inventory' => 0, 'inventory_quantity' => 0, 'backorder' => 0, 'out_of_stock_message' => '');
+	}
+	return $rows;
+}
+function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
+require $pg_dir . '/includes/fn/event_ticket_kinds.php';
+PHP
+		. "\n" . $work);
+}
+
+function test_event_ticket_kinds_a_page_of_events_asks_once()
+{
+	$run = event_ticket_kinds_test_run(<<<'PHP'
+$count = array();
+foreach (array(1, 60) as $events) {
+	pg_event_ticket_kinds_cache(true);
+	$GLOBALS['asked'] = array();
+	$GLOBALS['sold'] = array(array(1, 3, 6, 1));
+	pg_event_ticket_kinds_prime(range(1, $events));
+	$left = array();
+	for ($id = 1; $id <= $events; $id++) {
+		$row = pg_event_ticket_offer_row(array('id' => $id, 'product_id' => 7));
+		$left[] = $row['product_id'] . ':' . pg_event_kind_left($row['kind'], $id, 3);
+	}
+	$count[] = array(count($GLOBALS['asked']), $left[0], end($left));
+}
+echo json_encode($count);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(4, '6:0', '6:0'), array(4, '6:0', '6:1')), $run, 'the same questions for one event and for sixty');
+}
+
+// A bulk cancel is one request: each order's freed date is read anew.
+function test_event_ticket_kinds_places_given_back_are_counted_anew()
+{
+	$run = event_ticket_kinds_test_run(<<<'PHP'
+$kind = array('product_id' => 6, 'places' => 4, 'max_per_date' => 1, 'sold' => true);
+$GLOBALS['sold'] = array(array(9, 0, 6, 1), array(9, 1, 6, 1));
+$left = array(pg_event_kind_left($kind, 9, 0), pg_event_kind_left($kind, 9, 1));
+$GLOBALS['sold'] = array(array(9, 0, 6, 1));
+$dates = pg_event_kind_dates_freed(array(array('calendar_event_id' => 9, 'recurrence_number' => 1, 'product_id' => 6)));
+echo json_encode(array($left, $dates, pg_event_kind_left($kind, 9, 1)));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(0, 0), array(array(9, 1)), 1), $run, 'the second date is open after its cancel');
+}
+
+// The table and the column stand in the installer and the baseline; this
+// feature adds no step of its own.
 function test_event_ticket_kinds_step()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');

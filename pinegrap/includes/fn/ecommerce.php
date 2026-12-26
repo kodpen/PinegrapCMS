@@ -12789,6 +12789,10 @@ function check_reservations($liveform)
         while ($row = mysqli_fetch_assoc($result)) {
             $reservation_order_items[] = $row;
         }
+        if ($reservation_order_items) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+            pg_event_ticket_kinds_prime(array_column($reservation_order_items, 'calendar_event_id'));
+        }
         // loop through all reservation order items in order to perform maintenance on them
         foreach ($reservation_order_items as $reservation_order_item) {
             $calendar_event = get_calendar_event($reservation_order_item['calendar_event_id'], $reservation_order_item['recurrence_number']);
@@ -19089,6 +19093,7 @@ function pg_order_event_places_move($order_id, $direction, $tickets_back = null)
     // (pg_event_tickets_return_places()): only the rest moves here, and a
     // cancel gives back no more than the lines got.
     $refunded = pg_event_tickets_refunded_units($order_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
     $lines = pg_reservation_lines_with_places((array) $lines);
     $asked = $lines;
     $lines = ($direction === 'give')

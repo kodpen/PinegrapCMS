@@ -19,7 +19,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ics_text.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
 
 /**
  * The name of a duplicated calendar event: the original's with the copy
@@ -59,6 +58,7 @@ function pg_calendar_event_copy_failed($new_calendar_event_id)
         db_q("DELETE FROM calendar_events_calendars_xref WHERE calendar_event_id = ?", array($id));
         db_q("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = ?", array($id));
         db_q("DELETE FROM calendar_events_calendar_event_locations_xref WHERE calendar_event_id = ?", array($id));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
         pg_event_ticket_kinds_forget_event($id);
     }
 
@@ -579,7 +579,8 @@ function pg_calendar_event_panel_rights($event, $user)
 /**
  * The reservation dot before an occurrence's name: a published date that
  * takes reservations through an enabled product, open while it is not over,
- * its sale has not closed, it has places left and its product can be bought; '' for any other date.
+ * its sale has not closed, it has places left and its product can be bought;
+ * '' for any other date.
  *
  * @param array       $event  get_calendar()'s row
  * @param array       $detail get_calendar_event()'s answer for the date
@@ -588,6 +589,8 @@ function pg_calendar_event_panel_rights($event, $user)
  */
 function pg_calendar_occurrence_availability($event, $detail, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     if (($event['published'] != 1) || ($event['hidden_exception'] != 0) || ($event['reservations'] != 1) || ($detail['product_id'] == '') || ($detail['product_enabled'] != 1)) {
         return '';
     }
@@ -1224,6 +1227,11 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
         // day it stands on as event_end_date.
         if (($return == 'array') && ($view != 'upcoming')) {
             return $events;
+        }
+        // The ticket kinds of the events drawn are read at once.
+        if ($events && ($return != 'array')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+            pg_event_ticket_kinds_prime(array_column($events, 'id'));
         }
         // Output Calendar based on View
         if ($view == 'upcoming') {
@@ -2398,6 +2406,8 @@ function pg_calendar_event_place(array $rooms, $custom)
 
 function get_calendar_event($event_id, $recurrence_number)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     // get calendar event data
     $query = "SELECT
 

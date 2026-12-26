@@ -19,8 +19,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
-
 /**
  * Seconds a write waits for the date's lock before it goes on without it.
  */
@@ -261,22 +259,6 @@ function pg_reservation_places_to_open($taken, $asked, $before, $units, $places 
 }
 
 /**
- * Order lines with piece_places: the places a piece of each line's kind takes
- * now (pg_event_ticket_piece_places()).
- *
- * @param array $lines rows with calendar_event_id and product_id
- * @return array
- */
-function pg_reservation_lines_with_places(array $lines)
-{
-    foreach ($lines as $index => $line) {
-        $lines[$index]['piece_places'] = pg_event_ticket_piece_places($line['calendar_event_id'], $line['product_id']);
-    }
-
-    return $lines;
-}
-
-/**
  * An order's reservation lines, each quantity set to the places a cancel
  * opens: what the line got less what its refunds opened
  * (pg_reservation_places_to_open()). Pure.
@@ -500,6 +482,8 @@ function pg_reservation_spots_recount($event_id, $date, $initial, $order_item_id
     while ($row = mysqli_fetch_assoc($result)) {
         $lines[] = $row;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
 
     return max(0, (int) $initial - pg_reservation_spots_held(pg_reservation_lines_with_places($lines)));
 }

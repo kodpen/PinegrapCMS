@@ -18,6 +18,8 @@
 
 function get_calendar_event_view_screen_content($properties)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+
     global $user;
 
     // A calendar event view page draws nothing while Calendars is switched

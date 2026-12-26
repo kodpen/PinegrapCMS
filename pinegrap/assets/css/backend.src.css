@@ -52277,6 +52277,8 @@ main#content.pg-install {
    columns, and on a phone each box has its own label again. */
 .pg-tk.is-single .pg-tk-more { display: none; }
 .pg-tk .pg-tk-table > * > tr > * { background-color: transparent; }
+.pg-tk-help > :last-child, .pg-tk:not(.is-single) ~ .pg-tk-help > :first-child { display: none; }
+.pg-tk:not(.is-single) ~ .pg-tk-help > :last-child { display: inline; }
 .pg-tk.is-single .pg-tk-table { max-width: 32rem; }
 .pg-tk.is-single .pg-tk-table, .pg-tk.is-single :is(tbody, tr, .pg-tk-product) { display: block; }
 .pg-tk.is-single .pg-tk-table td { padding: 0; border: 0; }

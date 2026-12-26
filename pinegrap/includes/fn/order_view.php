@@ -308,6 +308,7 @@ function pg_order_view_line_places($order_id, $order_item_id)
         $orders[$order_id] = array();
 
         if (pg_schema_has('order_items', 'places_taken')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
             $tickets = pg_event_tickets_on() ? "(SELECT COUNT(*) FROM event_tickets WHERE event_tickets.order_item_id = order_items.id)" : "NULL";
 
             foreach ((array) db_items("SELECT order_items.id, order_items.calendar_event_id, order_items.product_id, order_items.quantity, order_items.places_taken, " . $tickets . " AS tickets

@@ -12267,6 +12267,10 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar_day.php');
         $day_details = pg_sw_calendar_occurrence_details($events);
     }
+    if ($needs_detail && !$daily) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+        pg_event_ticket_kinds_prime(array_column($events, 'id'));
+    }
     $rows = array();
     $row_events = array();
     $by_day = array();
@@ -12394,11 +12398,12 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
 }
 
 // Why an event's reservations are closed, for the widget: the sale of the date
-// has closed, else the event's own "no places left" message, its product's "out of stock" message or both. They
-// are rich text (HTML); their paragraphs go (_pg_rich_text_to_inline()), as
+// has closed, else the event's own "no places left" message, its product's
+// "out of stock" message or both. They are rich text (HTML); their paragraphs go (_pg_rich_text_to_inline()), as
 // a design prints them in a paragraph. Pure.
 function pg_sw_calendar_event_closed_message($event)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
     if (!empty($event['sale_closed'])) return h(pg_event_sale_closed_text());
     $messages = array();
     if (pg_event_date_full($event)) $messages[] = _pg_rich_text_to_inline($event['no_remaining_spots_message']);
@@ -12497,6 +12502,7 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
         // Reservation — the same gates the legacy page applies.
         if ((int)$event['reservations'] === 1 && (string)$event['product_id'] !== ''
             && (int)$event['product_enabled'] === 1 && $end_ts >= time()) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
             $has_spots = empty($event['sale_closed']) && !pg_event_date_full($event);
             $in_stock  = ((int)$event['inventory'] === 0 || (int)$event['inventory_quantity'] > 0 || (int)$event['backorder'] === 1);
             if ($has_spots && $in_stock) {

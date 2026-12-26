@@ -1196,6 +1196,7 @@ function pg_event_tickets_return_places($order_id, array $quantities, array $bef
         WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.calendar_event_id > 0)
             AND (order_items.id IN (" . implode(', ', $ids) . "))");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
     $lines = pg_reservation_lines_with_places((array) $lines);
     $freed = pg_event_kind_dates_freed($lines);
 
