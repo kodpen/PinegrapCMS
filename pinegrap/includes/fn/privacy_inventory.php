@@ -112,6 +112,7 @@ function pg_privacy_inventory_retentions()
         'ad_conversions'   => 'Ad conversion events: 30 days',
         'import_keys'      => 'Keys of imported contacts and authors: 30 days after the import',
         'import_files'     => 'Uploaded import files: 30 days after the import, 7 days for one not started',
+        'waiting_imports'  => 'Files between two steps of an import: 1 day; marks of erased addresses go with their import',
         'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',
         'list_imports'     => 'Cut-off imports: 7 days after the last row',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
@@ -418,6 +419,10 @@ function pg_privacy_inventory()
         'import_files' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer', 'staff'),
             'purpose' => 'Uploaded files of imports from another platform', 'ground' => 'legitimate_interest', 'retention' => array('import_files', 'until_erased'),
             'files' => 'pg_privacy_import_files_kept'),
+        // Files in data/temp and the system's temporary folder, not a table.
+        'waiting_imports' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Files that wait between two steps of an import of accounts, of a workbook or into a Data table; after an erasure the import leaves out the rows of the person', 'ground' => 'legitimate_interest', 'retention' => array('waiting_imports', 'until_erased'),
+            'files' => 'pg_import_waiting_files_kept'),
         'key_codes' => array('categories' => array('contact'), 'subjects' => array('customer'),
             'purpose' => 'Notes of key codes, with the number a code was sent to', 'ground' => 'legitimate_interest', 'retention' => 'until_erased',
             'where' => "`notes` <> ''"),

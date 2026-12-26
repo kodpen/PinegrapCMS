@@ -2840,6 +2840,7 @@
     "{var:1} rows link to it: those links are cleared, and a restore does not bring them back.": "{var:1} lignes y sont liées : ces liens sont effacés, et une restauration ne les rétablit pas.",
     "{var:1} rows loaded": "{var:1} lignes chargées",
     "{var:1} rows of their Record rows fields are deleted with them.": "{var:1} lignes de leurs champs Lignes d’enregistrements sont supprimées avec eux.",
+    "{var:1} rows skipped: the data of the people in them was erased.": "{var:1} lignes ignorées : les données des personnes concernées ont été effacées.",
     "{var:1} rows were imported.": "{var:1} lignes ont été importées.",
     "{var:1} rows were refused (the header is row 1):": "{var:1} lignes ont été refusées (l’en-tête est la ligne 1) :",
     "{var:1} rows, {var:2}": "{var:1} lignes, {var:2}",

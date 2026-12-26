@@ -1577,6 +1577,9 @@ try {
 // (includes/fn/list_import_run.php): it goes a week after its last row.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run.php');
 pg_list_run_sweep();
+// Files that wait between two steps of an import, and the marks of erased
+// addresses beside them (includes/fn/import_erased_marks.php): a day.
+pg_import_waiting_sweep();
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }

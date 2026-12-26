@@ -1160,6 +1160,9 @@ function pg_privacy_erase_tables()
             'source_key' => '',
         )),
         'import_files' => array('files' => 'pg_privacy_import_files_delete', 'find' => array('id' => 'import_file_ids'), 'action' => 'delete', 'fields' => array()),
+        // An import that waits or runs leaves the person's rows out
+        // (includes/fn/privacy_waiting_imports.php).
+        'waiting_imports' => array('files' => 'pg_privacy_waiting_imports', 'find' => array('email' => 'plain_emails'), 'action' => 'delete', 'fields' => array()),
         // What was noted when something was sent: the number in a key code's
         // note, not the note, and the address of a reconciliation letter
         // (includes/fn/privacy_sent_copies.php).
@@ -1738,6 +1741,7 @@ function pg_privacy_erase_labels()
         'import_reports'               => lang('Reports of imports'),
         'import_items'                 => lang('Row keys of imports'),
         'import_files'                 => lang('Uploaded files of finished imports'),
+        'waiting_imports'              => lang('Rows left out of imports that wait or run (number of imports)'),
         'key_code_notes'               => lang('Notes of key codes'),
         'erp_reconciliation_log'       => lang('Addresses reconciliation letters were sent to'),
         'order_vat_ids'                => lang('EU VAT ids of orders'),
