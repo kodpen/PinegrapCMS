@@ -602,6 +602,8 @@ function pg_booking_deposit_receipt_words($facts)
  */
 function pg_booking_deposit_line_html($facts, $opens)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
     $words = h(implode(' · ', array_filter(array($facts['service'], $facts['when'], $facts['staff']), 'strlen')));
 
     if ($opens) {

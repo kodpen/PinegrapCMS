@@ -637,7 +637,7 @@ function pg_audit_view_labels($kind)
             'store_credit' => lang('Store credit'),
             'booking'      => lang('Booking'),
             'application_program' => lang('Application programme'),
-            'application_entry'   => lang('Application'),
+            'application_entry'   => (lang(array('string' => 'Application (to a programme)', 'if_known' => true)) ?? lang('Application')),
             'file'         => lang('File'),
             'offer'        => lang('Offer'),
             'contact'      => lang('Contact'),

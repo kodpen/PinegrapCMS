@@ -685,7 +685,7 @@ function test_privacy_export_reads_document_mails_and_leads_as_the_erasure()
 
 	$collect = pg_test_function_source('pg_privacy_export_collect');
 
-	pg_assert_contains('$erase_scope = pg_privacy_erase_scope($found);', $collect, 'the erasure\'s scope');
+	pg_assert_contains('$erase_scope = pg_privacy_erase_scope($found, true);', $collect, 'the erasure\'s scope');
 	pg_assert_contains("_pg_privacy_export_in('id', \$erase_scope['ad_conversion_ids'])", $collect, 'Lead and sign-up rows');
 	pg_assert_contains("_pg_privacy_export_in('order_id', \$order_ids)", $collect, 'the orders\' rows stay');
 	pg_assert_contains('_pg_privacy_erase_document_mail_rows($erase_scope)', $collect, 'the document e-mails');

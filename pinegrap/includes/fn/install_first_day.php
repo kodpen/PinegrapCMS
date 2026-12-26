@@ -107,9 +107,17 @@ function pg_install_url_scheme($stored)
 // What the Language step's "An unfinished restore" alert tells to do: a
 // backup is continued by choosing it again; a new site from the baseline
 // ($baseline) by installing a new site again with a design template or
-// with the design chosen later, the two that load the baseline. Pure but for lang().
-function pg_install_unfinished_restore_hint($baseline)
+// with the design chosen later, the two that load the baseline. $swapped: the
+// loaded tables are the site's already, and what follows them is missing.
+// Pure but for lang().
+function pg_install_unfinished_restore_hint($baseline, $swapped = false)
 {
+    if ($swapped) {
+        return $baseline
+            ? lang('The database is the new site\'s already, but its installation did not finish. Install a new site again, with a design template or with the design chosen later, to continue where it stopped.')
+            : lang('The database is the backup\'s already, but its files and design templates may be missing. Choose the same backup and start the installation to finish it: the files of the site are then replaced with the backup\'s. Discarding only forgets this restore and leaves the site as it is now.');
+    }
+
     return $baseline
         ? lang('The site still runs on its own tables. Install a new site again, with a design template or with the design chosen later, to continue where it stopped, or discard what was loaded.')
         : lang('The site still runs on its own tables. Choose the same backup and start the installation to continue where it stopped, or discard what was loaded.');

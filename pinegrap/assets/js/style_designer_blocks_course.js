@@ -57,7 +57,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
             kit.tag('li', 'list-group-item', _sdT('Row'), [
                 kit.div('d-flex flex-wrap justify-content-between align-items-center column-gap-3 row-gap-1', _sdT('Line'), [
                     marked(kit.link(rowName, '#', 'link-body-emphasis', _sdT('Name')), [mark('link')]),
-                    kit.createNode('semantic', { tag: 'span', cssClass: 'badge text-bg-primary', text: _sdT('Open'), customName: _sdT('State'), _attrs: [mark('state')] })
+                    kit.createNode('semantic', { tag: 'span', cssClass: 'badge text-bg-primary', text: _sdT('Open'), customName: _sdT('State (condition)', null, 'State'), _attrs: [mark('state')] })
                 ])
             ], [mark('item')])
         ], [mark('list')]);

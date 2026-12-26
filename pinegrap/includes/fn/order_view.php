@@ -1118,10 +1118,13 @@ function pg_order_update_request_error(array $recipients, $order_id, array $ship
  * the subtotal and the total always have one.
  *
  * @param array $order orders row (minor units); a missing column counts as 0
+ * @param array $gift_cards the gift card discount by name
+ *                          (pg_credit_order_totals_lines()): a row for each
  * @return array list of ['key', 'amount' (minor units, not negative),
- *                       'negative' (taken off), 'grand' (the total)]
+ *                       'negative' (taken off), 'grand' (the total)], a named
+ *                       gift card row with its 'label'
  */
-function pg_order_print_totals(array $order)
+function pg_order_print_totals(array $order, array $gift_cards = array())
 {
     $figures = array(
         'subtotal' => false,
@@ -1139,6 +1142,14 @@ function pg_order_print_totals(array $order)
         $amount = (int) ($order[$column] ?? 0);
 
         if (($amount <= 0) && ($column !== 'subtotal')) {
+            continue;
+        }
+
+        if (($column === 'gift_card_discount') && $gift_cards) {
+            foreach ($gift_cards as $line) {
+                $rows[] = array('key' => 'gift_card', 'label' => $line['label'], 'amount' => (int) $line['amount'], 'negative' => true, 'grand' => false);
+            }
+
             continue;
         }
 

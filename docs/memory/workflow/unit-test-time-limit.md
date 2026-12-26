@@ -1,6 +1,6 @@
 ---
 name: unit-test-time-limit
-description: Time in unit tests: tools/test.php gives each test the run's time limit back (Windows counts set_time_limit in wall-clock time); a speed assertion measures CPU time, not the wall clock
+description: Time in unit tests: each test gets the run's time limit back (Windows counts it in wall-clock time); a speed assertion measures CPU time; a comparison stays free of the clock
 ---
 
 ## Why does every unit test start with the run's own time limit?
@@ -15,5 +15,8 @@ description: Time in unit tests: tools/test.php gives each test the run's time l
 - In the process's own CPU time, `getrusage()` user plus system, not `microtime(true)`: sessions run their tests on one machine at once, and that adds to the wall clock while the test waits for a processor, not to its CPU time. Read `ru_utime`/`ru_stime` `.tv_sec`/`.tv_usec` only when set (Windows has fewer fields) and fall back to the wall clock only when there are no times.
 - CPU time still grows on a busy machine (a shared core, contended file system work: up to three times as much in #12089), so the fastest of a few tries counts, stopping at the first inside the limit. Waiting (sleep, I/O) is no CPU time: a slowdown made with `usleep()` is not seen.
 - Example: `tests/security_scan_round_test.php`, whose wall-clock budget stopped pushes (#12080, `waf/security-scan-test-round.md`). A hang guard with a margin of a hundred times or more stays on the wall clock: `ods_cell_ceiling_test.php` and `sheet_read_test.php` take milliseconds against 5 and 10 s.
+
+## How does a test stay free of the clock?
+- A test never reads the clock itself, it is given a fixed time, and one that compares two runs takes the time out of what it compares; where the product reads its own clock, the run goes through `pg_test_in_one()` (`tests/helpers/clock_turn.php`), which repeats a run the minute or the day turned in (#21153).
 
 Related: docs/memory/workflow/pre-push-checks.md, docs/memory/workflow/unit-test-runner.md

@@ -106,6 +106,7 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 
 // The modules ask function_exists(), which names the global one.
 eval('function pg_announce() {}');
+eval('function pg_schema_has($table, $column = "") { return PgReturnsTakenUp\\pg_schema_has($table, $column); }');
 
 foreach (array('returns', 'return_pieces') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
@@ -123,7 +124,7 @@ function shop(array $return = array(), array $items = array(11 => 1), $status = 
 	db::$meanwhile = null;
 
 	db::$con->exec("CREATE TABLE orders (id INT, order_number TEXT, status TEXT)");
-	db::$con->exec("CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, quantity INT)");
+	db::$con->exec("CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT)");
 	db::$con->exec("CREATE TABLE products (id INT, short_description TEXT)");
 	db::$con->exec("CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT)");
 	db::$con->exec("CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, status TEXT, reason TEXT DEFAULT 'changed_mind', customer_note TEXT DEFAULT '',
@@ -132,7 +133,7 @@ function shop(array $return = array(), array $items = array(11 => 1), $status = 
 		refunded_at INT DEFAULT 0, closed_at INT DEFAULT 0, updated_at INT DEFAULT 0)");
 	db::$con->exec("INSERT INTO orders VALUES (5, '1042', '" . $status . "')");
 	db::$con->exec("INSERT INTO products VALUES (1, 'Mug'), (2, 'Plate'), (3, 'Gift set')");
-	db::$con->exec("INSERT INTO order_items VALUES (11, 5, 1, 'mug', 2), (12, 5, 2, 'plate', 3), (13, 5, 3, 'set', 1)");
+	db::$con->exec("INSERT INTO order_items (id, order_id, product_id, product_name, quantity) VALUES (11, 5, 1, 'mug', 2), (12, 5, 2, 'plate', 3), (13, 5, 3, 'set', 1)");
 
 	add($return + array('id' => 1), $items);
 }

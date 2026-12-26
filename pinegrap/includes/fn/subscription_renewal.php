@@ -99,6 +99,31 @@ function pg_subscription_renewal_is_due($row, $now)
 }
 
 /**
+ * The statuses a subscription can still charge its customer in: those the
+ * renewal charges, and those that may go back to one (a paused row). Asked of
+ * the rules themselves, status by status. Pure.
+ *
+ * @return string[]
+ */
+function pg_subscription_renewal_charging_statuses()
+{
+    $now = time();
+    $charged = array_filter(pg_subscription_statuses(), function ($status) use ($now) {
+        return pg_subscription_renewal_is_due(array('status' => $status, 'next_charge_at' => $now), $now);
+    });
+
+    return array_values(array_filter(pg_subscription_statuses(), function ($status) use ($charged) {
+        foreach ($charged as $to) {
+            if (($status === $to) || pg_subscription_transition_allowed($status, $to)) {
+                return true;
+            }
+        }
+
+        return false;
+    }));
+}
+
+/**
  * Whether a stored card_ref is sealed and the site's key does not open it:
  * the backup was restored on an installation with another encryption key. An
  * empty or a plain card_ref is not sealed, so it is not this. An older value

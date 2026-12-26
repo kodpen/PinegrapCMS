@@ -340,6 +340,8 @@ function pg_design_ai_picture_doc($bw, $bh, $background, $base, $layers, $catalo
  */
 function pg_design_ai_picture_base($user, $value)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
+
     $value = is_scalar($value) ? trim((string) $value) : '';
     $id = ctype_digit($value) ? (int) $value : 0;
 
@@ -416,6 +418,8 @@ function pg_design_ai_picture_op($args, $src)
  */
 function pg_design_ai_picture_precheck($tree, $earlier, $args)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     $ops = array_values((array) $earlier);
     $ops[] = pg_design_ai_picture_op($args, (defined('PATH') ? (string) PATH : '/') . 'picture.png');
     $result = pg_design_ai_apply_ops($tree, $ops);
@@ -455,6 +459,7 @@ function pg_design_ai_picture_forget($drawn)
  */
 function pg_design_ai_picture_draw($user, $page, $tree, $args, $ground = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/designer_ai_attach.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
 
     $node_id = pg_design_ai_picture_arg($args, 'node');

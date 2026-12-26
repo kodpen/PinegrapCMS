@@ -5,7 +5,7 @@ module: order_list
 ---
 
 ## Why was the first panel page slow in a shop with many orders?
-- The main menu's To ship count reads every complete order of the shop, once a minute for each session, and All Orders counts four quick filters over its period. Each filter asked again whether every parcel of every order had gone, and MariaDB turned the `EXISTS` parts into reads of whole tables (#19369, PR #20247).
+- The main menu's To ship count read every complete order of the shop, once a minute for each session, and All Orders counts four quick filters over its period. Each filter asked again whether every parcel of every order had gone, and MariaDB turned the `EXISTS` parts into reads of whole tables (#19369, PR #20247).
 
 ## How is it read now?
 - To ship asks a line in this order: quantity above the shipped quantity, whether its parcel has gone, then the refunds, returns and pre-orders (`$unsent` in `pg_order_list_quick_sql()`). The order is held by a `CASE`: joined by `AND`, MySQL asked the refunds of every line first (16 s over a million orders, #21092).
@@ -21,7 +21,7 @@ module: order_list
 ## Why is it not under a second?
 - Every unsent-looking line (1.26 M: a line sent by its parcel keeps shipped quantity 0) is looked up among 0.8 M parcels; that alone is 1.9 s on MySQL, 3 s on MariaDB. Covering indexes on both tables gave nothing (3.0 s and 4.1 s): the lookups cost, not the reads.
 - What did: a stored mark of the orders with an unsent line, tried as a side table: 0.6 s on both with 6,272 waiting, 2.0 to 2.5 s with 93,923. It is not built.
-- Ten sessions at once each run it (the minute is kept in the session): 15 s each on MySQL, 30 s on MariaDB.
+- So one request a minute counts for the whole site and nobody waits for it (`ui/main-menu-counts-kept.md`). Ten page views at once, MariaDB: one of 3.4 s, nine of 0.03 to 0.06 s; before #21214 each counted, 37 to 41 s each.
 
 ## What must a change to that SQL keep?
 - The answer is the Shipping and Payment pills' (`order-shipped-from-facts.md`, `units-to-send.md`). A faster form is taken only when a test finds the same order ids by both forms: `tests/order_list_quick_test.php` keeps the former SQL and compares every filter over 600 seeded orders of every kind.

@@ -267,6 +267,8 @@ function ws_record_site_reader($row, $asker, $kind)
  */
 function ws_record_site_comment_where($try)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
     $where = array(pg_form_reply_out_sql());
     $try = trim((string) $try);
     $status = ws_record_site_status_word('comment', $try);
@@ -297,6 +299,8 @@ function ws_record_site_comment_where($try)
  */
 function ws_record_site_comment_line($row, $most)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/comments.php');
+
     $present = api_comment_present($row);
 
     return array(
@@ -325,6 +329,8 @@ function ws_record_site_comment_line($row, $most)
  */
 function ws_record_site_comment_search(&$state, $try)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/comments.php');
+
     $out = array();
 
     foreach ((array) api_rows(api_comment_select() . ' WHERE ' . implode(' AND ', ws_record_site_comment_where($try))
@@ -346,6 +352,9 @@ function ws_record_site_comment_search(&$state, $try)
  */
 function ws_record_site_comment_read(&$state, $id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/comments.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
     $row = api_row(api_comment_select() . " WHERE comments.id = '" . (int) $id . "' AND " . pg_form_reply_out_sql() . ' LIMIT 1');
 
     if ($row === null) {
@@ -420,6 +429,8 @@ function ws_record_site_campaign_line($present, $short)
  */
 function ws_record_site_campaign_search($owner, &$state, $try)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/campaigns.php');
+
     $where = array();
     $rule = api_campaign_owner_filter($owner);
     $try = trim((string) $try);
@@ -463,6 +474,8 @@ function ws_record_site_campaign_search($owner, &$state, $try)
  */
 function ws_record_site_campaign_read($owner, &$state, $id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/campaigns.php');
+
     $where = array("email_campaigns.id = '" . (int) $id . "'");
     $rule = api_campaign_owner_filter($owner);
 
@@ -508,6 +521,8 @@ function ws_record_site_campaign_read($owner, &$state, $id)
  */
 function ws_record_site_return_line($row, $most, $payments = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
+
     $present = api_order_return_present($row, null, api_order_return_windows(array($row)), $payments);
     $out = array('type' => 'return', 'order' => '<#order:' . (int) $row['order_id'] . '>') + $present;
     $out['customer_note'] = ws_record_site_text($present['customer_note'], $most);
@@ -526,6 +541,8 @@ function ws_record_site_return_line($row, $most, $payments = array())
  */
 function ws_record_site_return_search(&$state, $try)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/returns.php');
+
     $try = trim((string) $try);
     $status = ws_record_site_status_word('return', $try);
 
@@ -568,6 +585,8 @@ function ws_record_site_return_search(&$state, $try)
  */
 function ws_record_site_return_read(&$state, $id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
+
     $row = pg_return_load((int) $id);
 
     if ($row === null) {
@@ -598,6 +617,8 @@ function ws_record_site_return_read(&$state, $id)
  */
 function ws_record_site_subscription_line($asker, $row, $scopes)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/customers.php');
+
     $out = array('type' => 'subscription') + api_subscription_present($row, api_subscription_order_data_shown($scopes));
 
     if (!empty($asker['ecommerce']) && ((int) $row['order_id'] > 0)) {
@@ -621,6 +642,9 @@ function ws_record_site_subscription_line($asker, $row, $scopes)
  */
 function ws_record_site_subscription_rows($asker, $reader, &$state, $try, $id = 0)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/customers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/subscriptions.php');
+
     $try = trim((string) $try);
     $where = api_subscriptions_where(array(), $reader['owner']);
     $status = ws_record_site_status_word('subscription', $try);
@@ -668,6 +692,9 @@ function ws_record_site_subscription_rows($asker, $reader, &$state, $try, $id = 
  */
 function ws_record_site_subscription_addresses($reader, $try)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/customers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/subscriptions.php');
+
     $id = ctype_digit(trim((string) $try)) ? (int) $try : 0;
 
     if ($id <= 0) {

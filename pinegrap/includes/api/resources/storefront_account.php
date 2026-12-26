@@ -21,7 +21,12 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(dirname(__FILE__) . '/storefront_customer.php');
+require_once(dirname(__FILE__) . '/storefront_addresses_returns.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/member_profile.php');
+require_once(dirname(__FILE__) . '/orders.php');
 
 // The profile's fields by the name of the API, each with its column on the
 // contact (timezone: on the account).
@@ -369,7 +374,7 @@ function api_storefront_order_titles($order_id) {
 
 	$titles = array();
 
-	foreach (api_rows("SELECT order_items.id, order_items.product_name, products.short_description
+	foreach (api_rows("SELECT order_items.id, order_items.product_name, " . pg_order_line_title_sql() . " AS short_description
 		FROM order_items
 		LEFT JOIN products ON products.id = order_items.product_id
 		WHERE order_items.order_id = '" . (int)$order_id . "'") as $row) {

@@ -2038,7 +2038,9 @@ function ws_mcp_agent_kick($budget = 1, $timeout = WS_MCP_AGENT_TIMEOUT)
             }
 
             $status = 'working';
-            ws_mcp_agent_poll($row, $timeout);
+            ws_request_carry(function () use ($row, $timeout) {
+                return ws_mcp_agent_poll($row, $timeout);
+            });
 
             if ((time() - $started) >= $budget) {
                 return array('status' => $status);
@@ -2065,7 +2067,9 @@ function ws_mcp_agent_kick($budget = 1, $timeout = WS_MCP_AGENT_TIMEOUT)
 
         $status = 'working';
         ws_mcp_agent_touch($row);
-        ws_mcp_agent_run(array_merge($row, array('status' => 'running')), $timeout);
+        ws_request_carry(function () use ($row, $timeout) {
+            return ws_mcp_agent_run(array_merge($row, array('status' => 'running')), $timeout);
+        });
 
         if ((time() - $started) >= $budget) {
             break;

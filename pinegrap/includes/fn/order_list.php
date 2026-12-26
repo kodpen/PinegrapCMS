@@ -29,6 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // Which card orders wait for the store to charge them; every reader of the
 // payment state asks it.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/card_charge.php');
@@ -784,7 +786,7 @@ function pg_order_list_customer_text($first_name, $last_name, $company, $contact
 /**
  * The query that reads the first line of each order and how many lines it
  * has (order_id, product_name, line_count). product_name is the name people
- * know (products.short_description), as Summary reads it: order_items keeps
+ * know (pg_order_line_name_sql()), as Summary reads it: order_items keeps
  * the SKU there, which a deleted product falls back to. Lines saved for
  * later are left out, as the cart and the order leave them out.
  *
@@ -802,7 +804,7 @@ function pg_order_list_items_sql($order_ids, $active_sql = '')
 
     return "SELECT
             first_line.order_id,
-            COALESCE(NULLIF(products.short_description, ''), order_items.product_name) AS product_name,
+            " . pg_order_line_name_sql() . " AS product_name,
             first_line.line_count
         FROM (
             SELECT
@@ -1598,6 +1600,8 @@ function pg_order_line_shipped_units_sql($status_ready = null, $refunds_known = 
  */
 function pg_order_line_stayed_units_sql($status_ready = null, $refunds_known = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $asks = ($refunds_known === null);
 
     if (!(($status_ready === null) ? pg_shipment_rows_ready() : $status_ready)
@@ -1800,8 +1804,9 @@ function pg_order_to_ship_menu_url($oldest, $now)
 
 /**
  * The main menu's Orders count: the orders to ship and the date of the
- * oldest, read once a page and kept in the session for a minute, since the
- * count reads every order line and the menu is drawn on every panel page.
+ * oldest. The count reads every order line and the menu is drawn on every
+ * panel page, so one request a minute works it out for the whole site
+ * (pg_menu_count_kept()).
  *
  * @return array array('count' => int, 'oldest' => int Unix time or 0)
  */
@@ -1809,22 +1814,14 @@ function pg_order_to_ship_menu_count()
 {
     static $result = null;
 
-    if ($result !== null) {
-        return $result;
-    }
+    if ($result === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/menu_counts.php');
 
-    $kept = $_SESSION['software']['menu_counts']['to_ship'] ?? null;
+        $result = pg_menu_count_kept('to_ship', function () {
+            $row = pg_menu_count_row(pg_order_to_ship_menu_sql(date('Y-m-d'), pg_schema_has('orders', 'paid_at'), pg_shipment_rows_ready()));
 
-    if (is_array($kept) && (($kept['at'] ?? 0) > (time() - 60)) && (($kept['at'] ?? 0) <= time())) {
-        $result = array('count' => (int) ($kept['count'] ?? 0), 'oldest' => (int) ($kept['oldest'] ?? 0));
-        return $result;
-    }
-
-    $row = db_item(pg_order_to_ship_menu_sql(date('Y-m-d'), pg_schema_has('orders', 'paid_at'), pg_shipment_rows_ready()));
-    $result = array('count' => (int) ($row['n'] ?? 0), 'oldest' => (int) ($row['oldest'] ?? 0));
-
-    if (isset($_SESSION)) {
-        $_SESSION['software']['menu_counts']['to_ship'] = $result + array('at' => time());
+            return ($row === null) ? null : array('count' => (int) $row['n'], 'oldest' => (int) $row['oldest']);
+        });
     }
 
     return $result;

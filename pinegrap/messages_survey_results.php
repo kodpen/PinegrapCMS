@@ -95,26 +95,22 @@ if ($grouping === 'month') {
 
 // ------------------------------------------------------------------ export
 if (($_GET['export'] ?? '') === 'xlsx') {
-    $head = array(lang($groupings[$grouping]), lang('Sent'), lang('Answers'), lang('Answer rate') . ' %', lang($kinds[$kind]), lang('Low scores'));
+    $head = array(lang($groupings[$grouping]), lang('Sent'), lang('Answers'), lang('Answer rate') . ' %', lang($kinds[$kind]), lang('Low scores'), lang('Extra questions answered'));
     $table = array();
 
     foreach ($lines as $line) {
         $row = $line['row'];
         $table[] = $line['few']
-            ? array($line['name'], $row['sent'], null, null, lang('Fewer than 5 answers'), null)
-            : array($line['name'], $row['sent'], $row['answered'], $row['rate'], pg_feedback_report_score_text($kind, $row['sum']), $row['low']);
+            ? array($line['name'], $row['sent'], null, null, lang('Fewer than 5 answers'), null, null)
+            : array($line['name'], $row['sent'], $row['answered'], $row['rate'], pg_feedback_report_score_text($kind, $row['sum']), $row['low'], $row['extra']);
     }
 
-    $table[] = array(lang('Total'), $fold['total']['sent'], $fold['total']['answered'], $fold['total']['rate'], pg_feedback_report_score_text($kind, $fold['total']['sum']), $fold['total']['low']);
-    $notes = array();
-
-    foreach ($comments as $comment) {
-        $notes[] = array(array('date' => date('Y-m-d H:i', (int) $comment['answered_at'])), (string) $comment['survey'], (int) $comment['score'], (string) $comment['comment']);
-    }
+    $table[] = array(lang('Total'), $fold['total']['sent'], $fold['total']['answered'], $fold['total']['rate'], pg_feedback_report_score_text($kind, $fold['total']['sum']), $fold['total']['low'], $fold['total']['extra']);
+    list($notes_head, $notes) = pg_feedback_report_notes($comments);
 
     $sheets = array(
         pg_feedback_report_sheet($head, $table),
-        pg_feedback_report_sheet(array(lang('Answered'), lang('Survey'), lang('Score'), lang('Comment')), $notes),
+        pg_feedback_report_sheet($notes_head, $notes),
     );
     $path = tempnam(sys_get_temp_dir(), 'pgf');
 
@@ -217,7 +213,8 @@ $output_tools = '
         <a class="pg-button pg-button-quiet ms-auto" href="' . h($link(array('export' => 'xlsx'))) . '"><i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>' . h(lang('Excel')) . '</a>
     </form>';
 
-// Comments: a row each with the score's pill, the comment and its record;
+// Comments: a row each with the score's pill, the comment, the extra
+// questions answered and its record;
 // the frequent words beside them.
 $output_comments = '';
 
@@ -226,7 +223,8 @@ foreach (array_slice($comments, 0, PG_FEEDBACK_COMMENTS_SHOWN) as $comment) {
     $output_comments .= '<div class="pg-list-row is-read">' . pg_feedback_score_pill((int) $comment['score'], (int) $comment['band'])
         . '<div class="pg-list-row-main"><div class="pg-list-row-head"><span class="pg-list-row-title">' . h((string) $comment['survey']) . '</span>'
         . '<span class="pg-list-row-time">' . h(get_absolute_time(array('timestamp' => (int) $comment['answered_at'], 'type' => 'date', 'format' => 'plain_text'))) . '</span></div>'
-        . '<div class="pg-list-row-text text-break">' . nl2br(h((string) $comment['comment'])) . '</div>'
+        . (((string) $comment['comment'] !== '') ? '<div class="fg-secondary small text-break">' . nl2br(h((string) $comment['comment'])) . '</div>' : '')
+        . pg_feedback_answers_html($comment['answers'])
         . (($url !== '') ? '<div class="pg-list-row-actions"><a class="pg-button pg-button-quiet pg-button-sm" href="' . h($url) . '">' . h(lang('Open the record')) . '</a></div>' : '')
         . '</div></div>';
 }

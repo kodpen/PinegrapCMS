@@ -117,7 +117,7 @@ function test_mail_failure_return_senders_carry_the_reason()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 
-	foreach (array('pg_return_send_decision_mail($after[\'id\'])', 'pg_return_send_label_mail($before[\'id\'])', 'pg_return_send_request_mail($id)', 'pg_return_send_refund_mail($return[\'id\'], $amount, $method, $credit)') as $call) {
+	foreach (array('pg_return_send_decision_mail($after[\'id\'])', 'pg_return_send_label_mail($before[\'id\'])', 'pg_return_send_request_mail($id)', 'pg_return_send_refund_mail($return[\'id\'], $amount, $method, $credit,') as $call) {
 		$at = strpos($source, $call);
 		pg_assert_true($at !== false, 'returns.php calls ' . $call);
 		pg_assert_true(strpos(substr($source, max(0, $at - 400), 400), "pg_mail_last_error('');") !== false, 'the reason is cleared before ' . $call);

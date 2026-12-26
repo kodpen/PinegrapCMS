@@ -2621,7 +2621,10 @@ function pg_picker_field_view($kind, $value, $item)
  *                          invalid (a form's check refused the value: a red
  *                          box until another is chosen; the form shows the
  *                          message), required (the browser refuses to send
- *                          the form while nothing is chosen),
+ *                          the form while nothing is chosen), aria_required
+ *                          (the label carries the required mark and the
+ *                          server refuses an empty one, for a field a form
+ *                          can hide),
  *                          value_attributes (name => value,
  *                          more attributes of the posted hidden input, such
  *                          as a screen script's data-on hook), browse
@@ -2668,7 +2671,7 @@ function pg_picker_field_markup($kind_name, $name, $value, $view, $options = arr
         . '<div class="pg-pfield-box">'
         . '<span class="pg-pfield-thumb" aria-hidden="true">' . $thumb . '</span>'
         . '<span class="pg-pfield-text">'
-        . '<input type="text" id="' . h($id) . '" class="pg-pfield-input" value="' . h($view['text']) . '" placeholder="' . h($placeholder) . '" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="' . h($id) . '_list" aria-describedby="' . h($described) . '"' . ($invalid ? ' aria-invalid="true"' : '') . (!empty($options['required']) ? ' required' : '') . ' autocomplete="off" spellcheck="false"/>'
+        . '<input type="text" id="' . h($id) . '" class="pg-pfield-input" value="' . h($view['text']) . '" placeholder="' . h($placeholder) . '" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="' . h($id) . '_list" aria-describedby="' . h($described) . '"' . ($invalid ? ' aria-invalid="true"' : '') . (!empty($options['required']) ? ' required' : '') . (!empty($options['aria_required']) ? ' aria-required="true"' : '') . ' autocomplete="off" spellcheck="false"/>'
         . '<span class="pg-pfield-meta" id="' . h($id) . '_meta">' . h($view['meta']) . '</span>'
         . '</span>'
         . '<button type="button" class="pg-pfield-clear" aria-label="' . h(lang('Clear the choice')) . '" title="' . h(lang('Clear the choice')) . '"><span class="bi bi-x-lg" aria-hidden="true"></span></button>'

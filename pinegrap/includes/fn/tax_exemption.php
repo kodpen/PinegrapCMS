@@ -544,10 +544,25 @@ function pg_checkout_exempt_settle($order_id)
  */
 function pg_order_exempt_in_part($order_id)
 {
-    return ((int) $order_id > 0) && ((int) db_value("SELECT COUNT(*)
+    return (bool) pg_orders_exempt_in_part(array($order_id));
+}
+
+/**
+ * pg_order_exempt_in_part() of several orders, in one query.
+ *
+ * @param int[] $order_ids
+ * @return int[]  the ids it holds for
+ */
+function pg_orders_exempt_in_part(array $order_ids)
+{
+    $ids = array_filter(array_map('intval', $order_ids), function ($id) {
+        return $id > 0;
+    });
+
+    return $ids ? array_map('intval', (array) db_values("SELECT DISTINCT orders.id
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
-        WHERE (orders.id = '" . (int) $order_id . "') AND (orders.tax_exempt = 1) AND (order_items.tax_total > 0)" . pg_order_item_active_sql()) > 0);
+        WHERE (orders.id IN (" . implode(', ', $ids) . ")) AND (orders.tax_exempt = 1) AND (order_items.tax_total > 0)" . pg_order_item_active_sql())) : array();
 }
 
 /**

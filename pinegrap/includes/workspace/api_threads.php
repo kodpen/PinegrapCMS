@@ -42,11 +42,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param array $viewer
  * @param array $thread  the ws_threads row
  * @param array $channel the discussion's channel row
+ * @param array|null $present its ws_thread_present() when a list drew it already
  * @return array
  */
-function ws_api_thread_present($viewer, $thread, $channel)
+function ws_api_thread_present($viewer, $thread, $channel, $present = null)
 {
-    $present = ws_thread_present($viewer, $thread, $channel);
+    $present = $present ?? ws_thread_present($viewer, $thread, $channel);
     $people = array();
 
     foreach ((array) $present['people'] as $person) {
@@ -185,27 +186,26 @@ function ws_api_threads_list($params)
         ORDER BY c.last_message_at DESC, c.id DESC
         LIMIT " . max(1, $limit));
 
-    $channels = array();
+    // The rows ws_can_read_channel() asks for each discussion, read together:
+    // this request changes no channel.
+    $ids = array_column($threads, 'channel_id');
+    ws_channels_hold($ids ? array_merge($ids, array((int) $channel['id'])) : array(), $viewer['id']);
+    ws_threads_hold($threads);
 
-    if (!empty($threads)) {
-        $ids = array();
-
-        foreach ($threads as $thread) {
-            $ids[] = (int) $thread['channel_id'];
-        }
-
-        foreach ((array) db_items("SELECT * FROM ws_channels WHERE id IN (" . implode(',', $ids) . ")") as $row) {
-            $channels[(int) $row['id']] = $row;
-        }
-    }
-
+    $channels = array_filter(ws_channels_by_ids($ids), function ($room) use ($viewer) {
+        return ws_can_read_channel($viewer, $room);
+    });
+    $presents = ws_threads_present($viewer, $threads, $channels);
     $out = array();
 
-    foreach ($threads as $thread) {
-        $room = $channels[(int) $thread['channel_id']] ?? null;
+    // ws_people() keeps who it read.
+    ws_people(array_column($threads, 'created_by'));
 
-        if ($room && ws_can_read_channel($viewer, $room)) {
-            $out[] = ws_api_thread_present($viewer, $thread, $room);
+    foreach ($threads as $thread) {
+        $id = (int) $thread['channel_id'];
+
+        if (isset($presents[$id])) {
+            $out[] = ws_api_thread_present($viewer, $thread, $channels[$id], $presents[$id]);
         }
     }
 

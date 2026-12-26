@@ -96,3 +96,20 @@ function test_import_undone_name_fits_its_column()
     pg_assert_same(100, mb_strlen(pg_import_undone_name(str_repeat('ş', 100), 76)), 'a long one is cut before the suffix');
     pg_assert_same('-undone-76', mb_substr(pg_import_undone_name(str_repeat('ş', 100), 76), -10), 'which stays whole');
 }
+
+// Pages the site cannot take: the check and the run give one reason, and the
+// run skips them instead of counting them as failed.
+function test_import_pages_the_site_cannot_take()
+{
+    if (($a = pg_test_import_undone()) === null) {
+        return;
+    }
+
+    $role = 'Only a designer or an administrator can import pages.';
+    $design = 'The site has no design to place the page in.';
+
+    pg_assert_same(array($role, 'skipped', $role), $a['page_manager'], 'a manager uploaded the file');
+    pg_assert_same(array($design, 'skipped', $design), $a['page_no_design'], 'no design made in the designer');
+    pg_assert_same('', $a['page_ready'], 'a designer on a site with one');
+    pg_assert_same($role, $a['page_nobody'], 'the uploader is gone');
+}
