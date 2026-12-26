@@ -123,7 +123,7 @@ function pg_fs_parse($source)
  *          than five minutes ahead of this clock;
  * member:  the contact is subscribed already (a second click), see
  *          pg_fs_subscribed();
- * expired: older than pg_fs_ttl();
+ * expired: older than pg_fs_ttl(), or the person refused since it was made;
  * confirm: the button may add the contact to the group.
  *
  * @param array|null $parsed    pg_fs_parse()
@@ -131,9 +131,10 @@ function pg_fs_parse($source)
  *                              contact's current address
  * @param int        $now
  * @param bool       $is_member
+ * @param bool       $refused_since  pg_fs_refused_since() the link was made
  * @return string
  */
-function pg_fs_link_state($parsed, $expected, $now, $is_member)
+function pg_fs_link_state($parsed, $expected, $now, $is_member, $refused_since = false)
 {
     if (
         !is_array($parsed)
@@ -150,7 +151,7 @@ function pg_fs_link_state($parsed, $expected, $now, $is_member)
         return 'member';
     }
 
-    if ((int) $now > (int) $parsed['t'] + pg_fs_ttl()) {
+    if ($refused_since || ((int) $now > (int) $parsed['t'] + pg_fs_ttl())) {
         return 'expired';
     }
 
@@ -190,13 +191,70 @@ function pg_fs_hold_group($double_opt_in, $group_id, $is_member)
 }
 
 /**
+ * Whether what a form's opt-in field holds is left out of the send, because
+ * the form asks for confirmation by e-mail: a yes is written by the press on
+ * the mailed link, and a field the visitor did not see is no answer. A no the
+ * visitor gave is written at once, and so is what staff filled in. Pure.
+ *
+ * @param mixed $double_opt_in
+ * @param mixed $group_id  the form's own group, also when this submission is
+ *                         not given it
+ * @param bool  $asked     the visitor saw the field
+ * @param bool  $yes       its value is a yes
+ * @param bool  $by_staff  staff filled the field in
+ * @return bool
+ */
+function pg_fs_opt_in_waits($double_opt_in, $group_id, $asked, $yes, $by_staff)
+{
+    return ((int) $double_opt_in === 1) && ((int) $group_id > 0) && !$by_staff && (!$asked || $yes);
+}
+
+/**
+ * Whether the person refused marketing e-mail, or the group's, after a
+ * moment, as the consent log has it. The newest answer of each counts, so one
+ * taken back since is none.
+ *
+ * @param int    $contact_id
+ * @param int    $group_id
+ * @param string $email  the contact's address
+ * @param int    $since  Unix time
+ * @return bool
+ */
+function pg_fs_refused_since($contact_id, $group_id, $email, $since)
+{
+    if (((int) $contact_id <= 0) || !pg_consent_log_ready()) {
+        return false;
+    }
+
+    $token = pg_privacy_person_token($email);
+    $last = array();
+
+    foreach ((array) db_items(
+        "SELECT purpose, status
+        FROM consent_log
+        WHERE
+            ((contact_id = '" . (int) $contact_id . "')" . (($token !== '') ? " OR (person_token = '" . e($token) . "')" : '') . ")
+            AND (channel = 'email')
+            AND (purpose IN ('marketing', 'group:" . (int) $group_id . "'))
+            AND (status IN ('granted', 'refused'))
+            AND (created_at > '" . (int) $since . "')
+        ORDER BY created_at, id") as $row) {
+        $last[$row['purpose']] = $row['status'];
+    }
+
+    return in_array('refused', $last, true);
+}
+
+/**
  * Whether the confirmation link of a held group is mailed. A form that asks
  * the e-mail question itself and got a no has its answer: the group stays
  * out, and nobody is asked again by mail. Pure.
  *
- * @param bool $held     pg_fs_hold_group()
+ * @param bool $held     pg_fs_hold_group(), or the group is joined another
+ *                       way and the yes to its e-mail still waits
  * @param bool $asked    the visitor was asked the opt_in question
- * @param bool $opted_in the contact's general opt-in after the submission
+ * @param bool $opted_in the visitor's yes, or the contact's general opt-in
+ *                       after the submission
  * @return bool
  */
 function pg_fs_ask_by_mail($held, $asked, $opted_in)
@@ -661,7 +719,8 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id, $by_staff = fal
 
     $last_pending_at = pg_fs_last_pending($email, $group_id);
 
-    if (!pg_fs_resend_allowed($last_pending_at, time())) {
+    // A refusal ended the link mailed before it, so this send mails a new one.
+    if (!pg_fs_resend_allowed($last_pending_at, time()) && !pg_fs_refused_since($contact_id, $group_id, $email, $last_pending_at)) {
         pg_mail_refused_again($email, pg_fs_resend_ref($group_id), $last_pending_at);
 
         return $url;
@@ -761,15 +820,20 @@ function pg_fs_confirm($contact_id, $group_id, $email)
         }
     }
 
+    // Written before the join is announced: a commercial "joined a group"
+    // mail goes only to a contact that is opted in by then.
+    $opted_in = pg_fs_opt_in_write($contact_id);
+
     // The same seam every other door announces through, so a "joined a group"
-    // campaign profile or flow starts for a confirmed sign-up too.
+    // campaign profile or flow starts for a confirmed sign-up too. The row is
+    // new only once, so it is announced whether or not the opt-in was written.
     if ($joined && function_exists('pg_announce_contact_group_members')) {
         pg_announce_contact_group_members($group_id, $joined);
     }
 
-    // When it fails the contact still counts as not subscribed, so the
+    // When it failed the contact still counts as not subscribed, so the
     // button can be pressed again.
-    if (!pg_fs_opt_in_write($contact_id)) {
+    if (!$opted_in) {
         return false;
     }
 

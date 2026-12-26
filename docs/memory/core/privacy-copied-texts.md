@@ -1,6 +1,6 @@
 ---
 name: privacy-copied-texts
-description: Personal data erasure and the texts the software copied by itself (a payment's words from the bank line, site log, product audit lines, import reports), the card "Where the name may still stand"
+description: An erasure and the texts the software copied by itself (bank words on a payment, site log, product audit lines, import reports); the card "Where the name may still stand"
 module: privacy_copied_texts, privacy_names_left
 ---
 
@@ -25,7 +25,9 @@ module: privacy_copied_texts, privacy_names_left
 
 - Architect (2026-12-25, #20708): guest comments that carry exactly the name (case, Turkish letters and outer spaces aside) are listed with a link each as possibly somebody else's, none ticked or changed. One of the person's account is erased as before.
 
-## What does a paper print for an erased person?
-- Nothing where the e-mail address was: `pg_privacy_shown_address()` in every PDF, print, label and e-document. A new paper that reads `erp_accounts.email`, `account_email` or `billing_email_address` asks it (`tests/privacy_paper_address_test.php`).
+- Architect (2026-12-25): also listed: a bank statement whose columns are not chosen yet, accountant packs already made (by a document, a payment or a balance of the person's account in the pack's period), PDFs kept with invoices, waybills and letters, and Site Log lines that hold only the address or the user name.
+- Site Log lines carry the day the last of them is gone by itself (`goes`; `PG_PRIVACY_SITE_LOG_KEEP`, the 180 days of `log_activity()`), on the screen and in the audit line.
 
-Related: docs/memory/core/personal-data-erasure.md, docs/memory/erp/erp-audit-erased-person.md, docs/memory/erp/erp-bank-statement-lines.md
+- The files of imports in use, the import keys, key code notes and letter addresses: `erasure-imports.md`, `erasure-sent-copies.md`.
+
+Related: docs/memory/core/privacy-waiting-events.md, docs/memory/core/erased-person-shown.md, docs/memory/core/erased-public-addresses.md, docs/memory/core/personal-data-erasure.md, docs/memory/erp/erp-audit-erased-person.md, docs/memory/erp/erp-bank-statement-lines.md

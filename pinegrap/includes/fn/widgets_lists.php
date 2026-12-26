@@ -789,6 +789,22 @@ function pg_sw_lists_guard_addresses($html, $map)
     return $out . substr($html, $pos);
 }
 
+// $html (a list row's template) with $token written as $drawn where it
+// stands as text: not inside a tag, not before a format, and not in an
+// element that holds text alone. Those keep the plain value.
+function pg_sw_lists_draw_values($html, $token, $drawn)
+{
+    if (strpos($html, $token) === false) return $html;
+    $parts = preg_split('/(<(?:[^<>"\']|"[^"]*"|\'[^\']*\')*>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+    if ($parts === false) return $html;
+    foreach ($parts as $i => $part) {
+        if (($i % 2) || strpos($part, $token) === false) continue;
+        if ($i && preg_match('/^<(?:option|textarea|title|script|style)\b/i', $parts[$i - 1])) continue;
+        $parts[$i] = preg_replace('/' . preg_quote($token, '/') . '(?!%%)/', $drawn, $part);
+    }
+    return implode('', $parts);
+}
+
 // The pass half (stage 2 of pg_sw_finish_widget_html()): every list span
 // of $nonce drawn from $published (pg_sw_list_take()), level by level, at
 // most four levels of lists in lists. Each row is the template filled in
@@ -863,6 +879,12 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
             $count = count($list);
             foreach ($list as $i => $row) {
                 $map = array();
+                // A value with its markup made by the source: where the row's
+                // template writes it as text, nowhere else.
+                $drawn = isset($row['attr_value_drawn']) ? (string)$row['attr_value_drawn'] : '';
+                unset($row['attr_value_drawn']);
+                $template = ($drawn === '') ? $t['html'] : pg_sw_lists_draw_values($t['html'], '^^__attr_value^^', '^^attr_value_drawn^^');
+                if ($drawn !== '') $map['^^attr_value_drawn^^'] = $drawn;
                 foreach (pg_sw_escape_token_values($row) + pg_sw_finish_position_values($i, $count) as $name => $value) {
                     $map['^^' . $name . '^^'] = (string)$value;
                 }
@@ -876,7 +898,7 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
                     $url = pg_sw_page_link_row_value($map[$text], $nonce, $row);
                     if ($url !== '') $map[$text] = $url;
                 }
-                $filled = pg_sw_sweep_tokens(pg_sw_lists_fill_row(pg_sw_lists_guard_addresses($t['html'], $map), $map));
+                $filled = pg_sw_sweep_tokens(pg_sw_lists_fill_row(pg_sw_lists_guard_addresses($template, $map), $map));
                 if ($breaks) $filled = pg_sw_order_long_words($filled);
                 $out   .= pg_sw_uniquify_row_ids(pg_sw_uniquify_row_ids($filled, $t['n'], $i + 1), $sid, $copy + 1);
             }

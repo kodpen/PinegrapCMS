@@ -170,14 +170,9 @@ function pg_explorer_handle_catalog_list($type, $request, $user)
             // deleted folder rather than everything that was inside it.
             $recycled_map = pg_catalog_group_map(true);
 
-            foreach ($recycled_map as $row) {
-
-                if (isset($recycled_map[(int) $row['parent_id']])) {
-                    continue;
-                }
-
-                $groups[] = pg_catalog_group_item($row);
-            }
+            $groups = pg_catalog_group_items(array_filter($recycled_map, function ($row) use ($recycled_map) {
+                return (isset($recycled_map[(int) $row['parent_id']]) == false);
+            }));
 
             $rows = db_items(
                 "SELECT products.*
@@ -198,12 +193,9 @@ function pg_explorer_handle_catalog_list($type, $request, $user)
         // one product in several forms, so the store lists those on
         // their own the way view_products.php?mode=variant_sets does.
         // Same rows, same builder -- the grid needs nothing new.
-        foreach (pg_catalog_group_map() as $row) {
-
-            if ($row['display_type'] == 'select') {
-                $groups[] = pg_catalog_group_item($row);
-            }
-        }
+        $groups = pg_catalog_group_items(array_filter(pg_catalog_group_map(), function ($row) {
+            return ($row['display_type'] == 'select');
+        }));
 
     } elseif ($view_mode == 'all_products') {
 
@@ -246,14 +238,17 @@ function pg_explorer_handle_catalog_list($type, $request, $user)
             }
         }
 
+        $children = pg_catalog_child_groups($group_id);
+
         if (($group_id > 0) && (isset($map[$group_id]))) {
+            // The open group is counted with its subgroups.
+            pg_catalog_groups_count_together(array_merge(array($group_id), array_column($children, 'id')));
+
             $current = pg_catalog_group_item($map[$group_id]);
             $breadcrumb = pg_catalog_breadcrumb($group_id);
         }
 
-        foreach (pg_catalog_child_groups($group_id) as $row) {
-            $groups[] = pg_catalog_group_item($row);
-        }
+        $groups = pg_catalog_group_items($children);
 
         // Direct members only.  Opening the whole subtree here would
         // pile every product in the store next to the category tiles
@@ -335,8 +330,11 @@ function pg_explorer_handle_catalog_tree($type, $request, $user)
 
     $node_id = (int) (isset($request['node_id']) ? $request['node_id'] : 0);
     $children = array();
+    $rows = pg_catalog_child_groups($node_id);
 
-    foreach (pg_catalog_child_groups($node_id) as $row) {
+    pg_catalog_groups_count_together(array_column($rows, 'id'));
+
+    foreach ($rows as $row) {
 
         $id = (int) $row['id'];
         $stats = pg_catalog_group_stats($id);

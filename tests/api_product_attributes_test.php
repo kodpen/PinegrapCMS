@@ -213,7 +213,7 @@ function test_api_product_attributes_option_object()
 {
 	$option = api_product_attribute_option_present(array('id' => '12', 'label' => 'M', 'no_value' => '1'));
 
-	pg_assert_same(array('id' => 12, 'label' => 'M', 'no_value' => true), $option);
+	pg_assert_same(array('id' => 12, 'label' => 'M', 'no_value' => true, 'color' => null, 'color2' => null, 'image' => null, 'amount' => null), $option);
 	pg_assert_same(array_keys(api_product_attribute_option_schema()), array_keys($option), 'every field declared, in order');
 }
 

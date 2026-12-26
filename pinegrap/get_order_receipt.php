@@ -151,7 +151,7 @@ function get_order_receipt_content($properties) {
     $billing_country = pg_geo_country_label($row['billing_country'] ?? '', $billing_country_code);
     $billing_phone_number = $row['billing_phone_number'];
     $billing_fax_number = $row['billing_fax_number'];
-    $billing_email_address = $row['billing_email_address'];
+    $billing_email_address = pg_privacy_shown_address($row['billing_email_address'], 'words');
     $custom_field_1 = $row['custom_field_1'];
     $custom_field_2 = $row['custom_field_2'];
     $po_number = $row['po_number'];
@@ -238,6 +238,9 @@ function get_order_receipt_content($properties) {
             }
             
             $applied_offers = array();
+
+            // The product form answers, asked once for all lines.
+            $forms_answered = pg_product_form_order_answered($order_id);
             
             // loop through all ship tos
             foreach ($ship_tos as $ship_to_id) {
@@ -562,7 +565,7 @@ function get_order_receipt_content($properties) {
                     $output_forms = '';
                     
                     // What the buyer answered, whatever became of the product's form since.
-                    $number_of_forms = pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity);
+                    $number_of_forms = pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity, $forms_answered);
 
                     if ($number_of_forms > 0) {
                         // create loop in order to output all forms
@@ -1019,11 +1022,19 @@ function get_order_receipt_content($properties) {
             
             $grand_total += $include_tax ? 0 : $grand_tax;
 
-            $output_grand_tax =
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+            $money = function ($cents) use ($include_tax) {
+                return pg_order_tax_words_html($include_tax, $cents, prepare_price_for_output($cents, false, '', 'html'));
+            };
+            $output_grand_tax = '';
+
+            foreach (pg_tax_rows(pg_order_tax_lines($order_id, (int) round($grand_tax * 100)), lang('Tax'), pg_order_tax_words_html($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html')), $money) as $tax_row) {
+                $output_grand_tax .=
                     '<tr class="order_totals data">
-                        <td class="mobile_left" colspan="4" style="text-align: right">' . h(lang('Tax')) . ':</td>
-                        <td class="mobile_right" style="text-align: right">' . pg_order_tax_words_html($include_tax, (int) round($grand_tax * 100), prepare_price_for_output($grand_tax * 100, FALSE, $discounted_price = '', 'html')) . '</td>
+                        <td class="mobile_left" colspan="4" style="text-align: right">' . $tax_row['label_html'] . ':</td>
+                        <td class="mobile_right" style="text-align: right">' . $tax_row['amount'] . '</td>
                     </tr>';
+            }
         }
 
         // if there was at least one shipping recipient for this order, output grand shipping total
@@ -1589,6 +1600,9 @@ function get_order_receipt_content($properties) {
         // was deleted.
         $line_pictures = pg_shop_order_pictures($order_id);
 
+        // The product form answers, asked once for all lines.
+        $forms_answered = pg_product_form_order_answered($order_id);
+
         foreach ($recipients as $key => $recipient) {
 
             // The layout templates always read these, and 'name' is also read while it is being
@@ -1838,7 +1852,7 @@ function get_order_receipt_content($properties) {
                 }
 
                 // What the buyer answered, whatever became of the product's form since.
-                $item['number_of_forms'] = pg_product_form_order_pieces($item['id'], $item['form_quantity_type'], $item['quantity']);
+                $item['number_of_forms'] = pg_product_form_order_pieces($item['id'], $item['form_quantity_type'], $item['quantity'], $forms_answered);
                 $item['form'] = ($item['number_of_forms'] > 0);
 
                 if ($item['form']) {
@@ -1968,7 +1982,11 @@ function get_order_receipt_content($properties) {
 
             $total += $include_tax ? 0 : $tax;
 
-            $tax_info = pg_order_tax_words_html($include_tax, (int) round($tax * 100), prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+            $tax_info = pg_tax_lines_html(pg_order_tax_lines($order_id, (int) round($tax * 100)),
+                pg_order_tax_words_html($include_tax, (int) round($tax * 100), prepare_price_for_output($tax * 100, false, $discounted_price = '', 'html')), function ($cents) {
+                    return prepare_price_for_output($cents, false, '', 'html');
+                });
         }
 
         // The cost counts also when its product no longer ships or is gone.

@@ -1460,9 +1460,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // A stored ID that is not a Google tag ID prints no tag at all: it
         // would break the script address and the inline script.
         // An ID stored in lower case before the form took it in upper case.
+        // None while staff act as the customer: their browsing, and the order
+        // they place, are no visit of the customer's.
         $google_analytics_tag_id = strtoupper(pg_ga_tag_id(GOOGLE_ANALYTICS_WEB_PROPERTY_ID));
 
-        if ((GOOGLE_ANALYTICS == TRUE) && ($google_analytics_tag_id !== '') && !pg_seo_rendering()) {
+        if ((GOOGLE_ANALYTICS == TRUE) && ($google_analytics_tag_id !== '') && !pg_seo_rendering()
+            && !pg_consent_staff_session($_SESSION['software'] ?? null)) {
 
             $output_ecommerce_tracking_data = '';
 
@@ -1970,9 +1973,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         if (mysqli_num_rows($result) > 0) {
             $row = mysqli_fetch_assoc($result);
             $menu_id = $row['id'];
-            $menu_effect = $row['effect'];
-            $menu_first_level_popup_position = $row['first_level_popup_position'];
-            $menu_second_level_popup_position = $row['second_level_popup_position'];
             
             // The first item by id, among those the visitor sees, that links to this page:
             // it is marked as the current one and tells an accordion menu what to open.
@@ -1993,12 +1993,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
             // If this page is not being e-mailed and it is a pop-up menu, then initialize pop-up menu.
             if ($email == FALSE) {
-                if ($menu_effect == 'Pop-up') {
-                    $menu_content .= '<script>software.init_menu({name: "' . escape_javascript($menu_name) . '", effect: "popup", first_level_popup_position: "' . mb_strtolower($menu_first_level_popup_position) . '", second_level_popup_position: "' . mb_strtolower($menu_second_level_popup_position) . '"})</script>';
-                    
-                } else if ($menu_effect == 'Accordion') {
-                    $menu_content .= '<script>software.init_menu({name: "' . escape_javascript($menu_name) . '", effect: "accordion"})</script>';
-                }
+                $menu_content .= pg_menu_effect_script($row);
             }
             
             // if mode is edit, and user is at least a manager or if they have access to edit this menu, then add edit container
@@ -2965,6 +2960,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     'image'             => pg_product_jsonld_images($item['id'], $item['image_name']),
                                     'category'          => pg_product_jsonld_category($item['id'], $jsonld_list_page ? $jsonld_list_page['root'] : 0),
                                     'price_valid_until' => $jsonld_price['valid_until'],
+                                    'meanings'          => pg_product_jsonld_meanings($item['id']),
                                 ));
 
                                 // A meta description the shop wrote stays as it wrote it.

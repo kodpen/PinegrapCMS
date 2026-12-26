@@ -5,7 +5,7 @@ description: The Page links list on the designer canvas (CB2b, #9765): one item 
 
 ## How does the canvas lay out the Page links list?
 - The list's area (`.sd-loop-area` of `_sdPagingListStarter()`, [[widget-lists-paging]]) is one item of the `ul.pagination` line between Previous and Next, as wide as its links. Its wrapper is `display: contents` there.
-- `_sdFxLoopArea()` copies the parent's flex layout onto a loop area. In a flex row that does not wrap and holds other items (`_sdFxLoopHasSiblings()`) it writes `flex: 0 1 auto; width: auto`.
+- `_sdFxLoopArea()` works out a loop area's layout from its parent's. In a flex row that does not wrap and holds other items (`_sdFxLoopHasSiblings()`) it writes `flex: 0 1 auto; width: auto`.
 - A wrapping row (a `.row` of cards) keeps `flex: 0 0 100%`: the records take a line of their own there, as before. A column keeps `0 0 auto`.
 - `width` is in `_SD_FX_LOOP_PROPS`, so it is cleared when the area moves to another parent.
 

@@ -484,7 +484,7 @@ function pg_classic_closed_census($tree, $components = array())
  * Pure: no query.
  *
  * @param array $censuses  list of pg_classic_closed_census() results
- * @param int   $styles    classic styles left
+ * @param int   $styles    classic styles left to move (pg_ltd_moved_styles() taken off)
  * @param int   $designs   Legacy designs
  * @return array  'pages', 'editable', 'classic', 'styles', 'designs', 'kinds'
  */
@@ -514,6 +514,41 @@ function pg_ltd_closed_figures($censuses, $styles, $designs)
         'designs' => (int)$designs,
         'kinds' => $names ? array_combine($names, $counts) : array(),
     );
+}
+
+/**
+ * The classic styles already moved: they have no page left, and a page of a
+ * Legacy design came from them, or the run moved them with a set whose
+ * design stands. They are kept so that Back to classic can give them their
+ * pages again.
+ *
+ * Pure: no query.
+ *
+ * @param array $report   pg_ltd_report() entries
+ * @param array $designs  pg_ltc_designs()
+ * @param array $runs     pg_ltc_runs()
+ * @return array  style id => true
+ */
+function pg_ltd_moved_styles($report, $designs, $runs)
+{
+    $from = array();
+    $standing = array();
+    foreach ((array)$designs as $d) {
+        if (empty($d['pages'])) continue;
+        $standing[(int)$d['id']] = true;
+        foreach ($d['pages'] as $p) $from[(int)$p['origin']] = true;
+    }
+    foreach ((array)$runs as $run) {
+        foreach ((array)($run['sets'] ?? array()) as $set) {
+            if (!isset($standing[(int)($set['design'] ?? 0)])) continue;
+            foreach ((array)($set['styles'] ?? array()) as $id) $from[(int)$id] = true;
+        }
+    }
+    $out = array();
+    foreach ((array)$report as $s) {
+        if (isset($from[(int)$s['id']]) && !$s['own'] && !$s['folder']) $out[(int)$s['id']] = true;
+    }
+    return $out;
 }
 
 /**

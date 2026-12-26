@@ -417,15 +417,24 @@ function pg_product_attribute_edit_columns()
 }
 
 /**
- * The product attributes list's columns.
+ * The product attributes list's columns; kind and use on a site that has
+ * them.
  *
  * @return array key => spec
  */
 function pg_product_attribute_list_columns()
 {
-    return array(
+    $columns = array(
         'name' => array('heading' => lang('Name'), 'editable' => 'text'),
         'label' => array('heading' => lang('Label'), 'editable' => 'text'),
+    );
+
+    if (pg_product_attribute_kinds_ready()) {
+        $columns['kind'] = array('heading' => lang('Kind'));
+        $columns['role'] = array('heading' => lang('What for'));
+    }
+
+    return $columns + array(
         'options' => array('heading' => lang('Options')),
         'created' => array('heading' => lang('Created'), 'kind' => 'date'),
         'last_modified' => array('heading' => lang('Last Modified'), 'kind' => 'date'),
@@ -434,7 +443,8 @@ function pg_product_attribute_list_columns()
 
 /**
  * The product attributes read for the list, each with its option labels in
- * their order: every one, or the one asked for.
+ * their order and, on a site that has kinds, its settings and what its
+ * options are drawn from: every one, or the one asked for.
  *
  * @param int $id 0 for all
  * @return array
@@ -452,14 +462,29 @@ function pg_product_attribute_list_rows($id = 0)
         LEFT JOIN user AS last_modified_user ON product_attributes.last_modified_user_id = last_modified_user.user_id
         " . ($id ? "WHERE product_attributes.id = '" . (int) $id . "'" : "") . "
         ORDER BY product_attributes.name") ?: array();
+    $ready = pg_product_attribute_kinds_ready();
     $options = array();
+    $all = array();
 
-    foreach ((db_items("SELECT product_attribute_id, label, no_value FROM product_attribute_options" . ($id ? " WHERE product_attribute_id = '" . (int) $id . "'" : "") . " ORDER BY sort_order") ?: array()) as $option) {
-        $options[(int) $option['product_attribute_id']][] = (string) $option['label'] . ($option['no_value'] ? lang(' [\'No Thanks\' Option]') : '');
+    foreach ((db_items("SELECT product_attribute_id, label, no_value" . ($ready ? ", color, color2, image_name" : "") . " FROM product_attribute_options" . ($id ? " WHERE product_attribute_id = '" . (int) $id . "'" : "") . " ORDER BY sort_order") ?: array()) as $option) {
+        $option['label'] = (string) $option['label'] . ($option['no_value'] ? lang(' [\'No Thanks\' Option]') : '');
+        $all[] = $option;
+    }
+
+    // A picture deleted in the File Manager is no picture; the files are
+    // asked once for every option.
+    foreach ($ready ? pg_product_rows_pictures_shown($all) : $all as $option) {
+        $options[(int) $option['product_attribute_id']][] = $option;
     }
 
     foreach ($rows as $index => $row) {
-        $rows[$index]['options'] = $options[(int) $row['id']] ?? array();
+        $own = $options[(int) $row['id']] ?? array();
+        $rows[$index]['options'] = array_column($own, 'label');
+
+        if ($ready) {
+            $rows[$index]['setting'] = pg_product_attribute_setting($row['id']);
+            $rows[$index]['drawn'] = $own;
+        }
     }
 
     return $rows;
@@ -475,11 +500,27 @@ function pg_product_attribute_list_rows($id = 0)
 function pg_product_attribute_list_cells(array $row, array $quick_edit)
 {
     $id = (int) $row['id'];
+    $options = h(implode(', ', $row['options']));
+    $kind_cells = array();
+
+    if (isset($row['setting'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_sample.php');
+
+        $words = pg_product_attribute_words();
+        $role = h($words[$row['setting']['role']]);
+        $options = pg_product_attribute_samples($row['setting']['kind'], $row['drawn'], $row['setting']['unit']);
+        $kind_cells = array(
+            'kind' => pg_list_cell('<span class="pg-pill pg-tone-gray">' . h($words[$row['setting']['kind']]) . '</span>', 'align-middle'),
+            'role' => pg_list_cell(($row['setting']['role'] === PG_ATTRIBUTE_ROLE_VIEW) ? '<span class="pg-pill pg-tone-teal">' . $role . '</span>' : $role, 'align-middle'),
+        );
+    }
 
     return array(
         'name' => pg_list_cell(pg_commerce_list_open_link('edit_product_attribute.php?id=' . $id, h($row['name'])), 'align-middle', pg_list_edit_cell_attributes($quick_edit, 'name', $id, $row['name'])),
         'label' => pg_list_cell((trim((string) $row['label']) !== '') ? h($row['label']) : '<span class="fg-danger">[' . h(lang('No Label')) . ']</span>', 'align-middle', pg_list_edit_cell_attributes($quick_edit, 'label', $id, $row['label'])),
-        'options' => pg_list_cell(h(implode(', ', $row['options'])), 'align-middle', array('data-pg-sort-value' => count($row['options']) . ' ' . implode(', ', $row['options']))),
+    ) + $kind_cells + array(
+        'options' => pg_list_cell($options, 'align-middle', array('data-pg-sort-value' => count($row['options']) . ' ' . implode(', ', $row['options']))),
         'created' => pg_list_table_when_cell($row['created_timestamp'], (string) ($row['created_username'] ?? '')),
         'last_modified' => pg_list_table_when_cell($row['last_modified_timestamp'], (string) ($row['last_modified_username'] ?? '')),
     );

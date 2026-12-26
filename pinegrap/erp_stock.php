@@ -159,7 +159,7 @@ foreach ($moves as $move) {
 }
 
 if ($output_moves === '') {
-    $output_moves = '<tr data-pg-sort-fixed><td colspan="7" class="text-center fg-secondary py-7">' . lang('No movement yet. A purchase invoice with lines linked to products brings goods in.') . '</td></tr>';
+    $output_moves = pg_table_empty_row(7, lang('No movement yet. A purchase invoice with lines linked to products brings goods in.'));
 }
 
 $uncosted = erp_stock_uncosted_count();

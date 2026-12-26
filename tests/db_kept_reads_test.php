@@ -17,10 +17,10 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-function db_kept_reads_test_run($lines)
+function db_kept_reads_test_run($lines, $max = null)
 {
 	$output = array();
-	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/db_kept_reads_run.php') . ' ' . (int) $lines . ' 2>&1', $output);
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/db_kept_reads_run.php') . ' ' . (int) $lines . (($max === null) ? '' : (' ' . (int) $max)) . ' 2>&1', $output);
 	$answer = json_decode(implode("\n", $output), true);
 	pg_assert_true(is_array($answer), 'the cart is drawn: ' . (is_array($answer) ? '' : implode("\n", $output)));
 
@@ -45,6 +45,40 @@ function test_db_kept_reads_change_no_answer_and_do_not_grow_with_the_lines()
 	$countries = array_filter($many['kept_ran'], function ($sql) { return strpos($sql, "SELECT id FROM countries WHERE code = 'US'") === 0; });
 	pg_assert_same(1, count($countries), 'a country is looked up once');
 	pg_assert_same(0, $many['left'], 'nothing is kept after the page');
+}
+
+function test_db_kept_reads_stop_at_the_limit_with_the_same_answers()
+{
+	$rows = pg_db_keeping(function () {
+		for ($i = 1; $i <= PG_DB_KEPT_MAX + 5; $i++) {
+			pg_db_keep('db_value', 'SELECT a FROM b WHERE id = ' . $i, $i);
+		}
+
+		// A question already kept takes its other answers and a newer one.
+		pg_db_keep('db_item', 'SELECT a FROM b WHERE id = 1', array('a' => 1));
+		pg_db_keep('db_value', 'SELECT a FROM b WHERE id = 2', 'new');
+
+		return array(count(pg_db_kept()['answers']), pg_db_kept_answer('db_value', 'SELECT a FROM b WHERE id = ' . PG_DB_KEPT_MAX),
+			pg_db_kept_answer('db_value', 'SELECT a FROM b WHERE id = ' . (PG_DB_KEPT_MAX + 1)), pg_db_kept_answer('db_item', 'SELECT a FROM b WHERE id = 1'),
+			pg_db_kept_answer('db_value', 'SELECT a FROM b WHERE id = 2'));
+	});
+
+	pg_assert_same(array(PG_DB_KEPT_MAX, array(PG_DB_KEPT_MAX), null, array(array('a' => 1)), array('new')), $rows, 'nothing more is kept past the limit');
+
+	if (!in_array('sqlite', class_exists('PDO') ? PDO::getAvailableDrivers() : array(), true)) {
+		return;
+	}
+
+	// The cart of 40 lines with room for 5 answers, and with room for none.
+	foreach (array(5, 0) as $max) {
+		$run = db_kept_reads_test_run(40, $max);
+		pg_assert_same($max, $run['held'], 'answers held with a limit of ' . $max);
+		pg_assert_same($run['plain'], $run['kept'], 'the same answers with a limit of ' . $max);
+		pg_assert_same(array(true, '8.250', '9.000', 'Changed', '40', '39'), $run['saved'], 'a save is seen with a limit of ' . $max);
+	}
+
+	$run = db_kept_reads_test_run(40);
+	pg_assert_true($run['held'] < PG_DB_KEPT_MAX, 'a cart of 40 lines stays under the limit');
 }
 
 function test_db_kept_reads_do_not_outlive_a_write()
@@ -113,6 +147,75 @@ function test_db_kept_reads_outside_a_page_keep_nothing()
 	} catch (RuntimeException $e) {
 		pg_assert_false(pg_db_is_keeping(), 'a page that ends with an error keeps nothing after it');
 	}
+}
+
+// Work that writes what stock or money rests on keeps nothing, then keeping
+// goes on empty.
+function test_db_kept_reads_stop_for_work_that_writes()
+{
+	$ask = function () { return pg_db_kept_answer('db_value', 'SELECT 1 FROM a'); };
+	$keep = function ($value) { pg_db_keep('db_value', 'SELECT 1 FROM a', $value); };
+
+	$seen = pg_db_keeping(function () use ($ask, $keep) {
+		return pg_db_keeping(function () use ($ask, $keep) {
+			$keep('before');
+			$seen = pg_db_not_keeping(function () use ($ask, $keep) {
+				$keep('inside');
+				$seen = array($ask(), pg_db_is_keeping());
+				// A helper's own run of reads opens and closes by itself.
+				$seen[] = pg_db_keeping(function () use ($ask, $keep) { $keep('run'); return $ask(); });
+				$seen[] = pg_db_not_keeping(function () { return 'nested'; });
+				$seen[] = $ask();
+
+				return $seen;
+			});
+			$seen[] = $ask();
+			$seen[] = pg_db_kept()['open'];
+
+			try {
+				pg_db_not_keeping(function () { throw new RuntimeException('stop'); });
+			} catch (RuntimeException $e) {
+				$seen[] = pg_db_kept()['open'];
+			}
+
+			$keep('after');
+			$seen[] = $ask();
+
+			return $seen;
+		});
+	});
+
+	pg_assert_same(array(null, false, array('run'), 'nested', null, null, 2, 2, array('after')), $seen, 'nothing is kept inside, and the page keeps again after it');
+	pg_assert_false(pg_db_is_keeping(), 'and nothing after the page');
+	pg_assert_same('plain', pg_db_not_keeping(function () { return 'plain'; }), 'outside a page it only runs');
+
+	if (!in_array('sqlite', class_exists('PDO') ? PDO::getAvailableDrivers() : array(), true)) {
+		return;
+	}
+
+	$run = db_kept_reads_test_run(8);
+	pg_assert_same(array('5', '3', '1', '1'), $run['written'], 'what another request writes during the work is read inside it and after it');
+}
+
+// The payment check a page's drawing can start: from its lock to its unlock
+// nothing is kept.
+function test_db_kept_reads_stop_for_the_payment_check()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+	$seen = array();
+	$note = function ($name, $answer) use (&$seen) {
+		return function () use (&$seen, $name, $answer) {
+			$seen[$name] = pg_db_is_keeping();
+			return $answer;
+		};
+	};
+
+	$state = pg_db_keeping(function () use ($note) {
+		return pg_order_under_payment(7, array('lock' => $note('lock', true), 'order' => $note('order', array('id' => 7, 'status' => 'complete', 'order_number' => '9')), 'unlock' => $note('unlock', null)));
+	});
+
+	pg_assert_same('taken', $state, 'the answer comes through');
+	pg_assert_same(array('lock' => false, 'order' => false, 'unlock' => false), $seen, 'nothing is kept while it runs');
 }
 
 // A recipient's shipping is worked out once for a save, after its last line.

@@ -20,6 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// Whether the design template's note waits for a request.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_design_cut.php');
+
 // The last steps in the order they run. Pure.
 function pg_install_owed_keys()
 {
@@ -533,7 +536,7 @@ function pg_install_owed_run(array &$state, $save, $design = true)
     // The template was prepared by a request whose answer never reached a screen (it was
     // cut, or its door had no screen): while its note still waits, a door with a screen
     // writes it again, and only the new key opens it.
-    if ($design && ($answer['design_key'] === '') && pg_install_owed_note_waits($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
+    if ($design && ($answer['design_key'] === '') && pg_install_owed_note_waits($state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {
         $step = pg_install_owed_step('design_template', $state['owed']);
 
         if ($step['key'] !== '') {
@@ -566,8 +569,11 @@ function pg_install_owed_finish($design = true)
 
     // Every step ran: the state goes, unless the design template's note still
     // waits, which a door with a screen writes again below with a new key.
-    if (!pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
-        pg_restore_state_clear();
+    if (!pg_install_owed_outstanding($state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {
+        // While the template's request runs, the state is that request's to end.
+        if (!is_file(pg_install_owed_design_note_path() . '.running')) {
+            pg_restore_state_clear();
+        }
         return null;
     }
 
@@ -577,7 +583,7 @@ function pg_install_owed_finish($design = true)
 
     $answer = pg_install_owed_run($state, $save, $design);
 
-    if (!$answer['busy'] && !$answer['gone'] && !pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
+    if (!$answer['busy'] && !$answer['gone'] && !pg_install_owed_outstanding($state['owed'], pg_install_design_waits(pg_install_owed_design_note_path()), time())) {
         pg_restore_state_clear();
     }
 

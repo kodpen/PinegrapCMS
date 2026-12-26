@@ -15,13 +15,13 @@ module: seo_settings_open
 - The pane's section bar names the five parts as their rows do (Search engines, Site icon, Social sharing, Structured data, AI crawlers; `registry.php`); the cards' own headings stay, so their old names still find them in search (#12397).
 - Site icon: the site icon picker, the group Installed Application (`pgsub-app`) with the application icon.
 - Social sharing: the default share image, the Share card switch, its cause or note line (amber when the server cannot draw), the group Card colours with the two colours as swatches with their hex value, two a row from 768 px. The swatch's edge is the shared rule (`settings-card-shared-style.md`).
-- Structured data: the switch, then the Site-Wide JSON-LD and the group Google Merchant drawn whatever its state; the six Merchant fields `col-12 md:col-6`, each in an inner `div`.
+- Structured data: the switch, then the Site-Wide JSON-LD and the group Google Merchant drawn whatever its state; the six Merchant fields `col-12 md:col-6`, each in an inner `div`. An empty "Merchant Country" takes General's country as its placeholder, and a line names the shipping methods beside the shipping promise ([[shop-country]], #21025).
 - AI crawlers: the two robots switches, group Firewall (the two AI switches, Update Bot IP Lists with one line holding the lists' ages), group llms.txt (the switch, the field), the robots.txt and llms.txt links at the end.
 
 ## What stayed?
 - Every field name, id and value, the card ids, `pgsub-indexnow`, `pgsub-sitemap`, `pgsub-app`, `seo.save.php`. Help lines were cut to one line each; what "Allow AI training" does is unchanged.
 - Block All Search Engines (`pgRobotsCatchAllClosed()` in `includes/settings/seo.php`) reads the text group by group with comments off, as the row's line does (`pg_robots_catch_all_closed()`): a `Disallow: /` in another crawler's group no longer makes it say "This rule has already been added." while the site is open. After writing the rule it sets the robots fold's line count to the new text (#12451). Test: `tests/settings_seo_robots_block_test.php`.
 - `pgSettingsFoldReveal()` (`backend.src.js`) also opens a closed `details` around the element it reveals, so a search hit or a refused field inside a fold is seen.
-- The scan's SEO line (white colour box unseen, spacing) is fixed here (SE2, #12339) and gone from `plans/settings-scan-findings.md`.
+- The scan's SEO line (white colour box unseen, spacing) is fixed here (SE2, #12339).
 
 Related: docs/memory/ui/settings-seo.md, docs/memory/ui/settings-fold-rows.md, docs/memory/ui/settings-last-panes-drawing.md

@@ -285,6 +285,8 @@ function ws_ps_show($name, $value, $limit = 300)
             break;
 
         case 'contact_group_id':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
             // Its name is for a reader who reaches it (ws_change_reader_field()).
             $text = ($id > 0) ? ws_ai_cn_groups_hidden() : '';
             break;

@@ -137,6 +137,8 @@ function pg_order_proof_file_rows($file_ids, $read)
             order_item_proofs.order_item_id AS id,
             order_item_proofs.order_id,
             orders.reference_code,
+            orders.billing_email_address,
+            orders.billing_first_name,
             orders.status AS order_status,
             orders.user_id,
             orders.contact_id,

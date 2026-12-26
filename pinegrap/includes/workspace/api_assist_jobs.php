@@ -33,6 +33,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The names of a job's records, as the caller may read them.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+
 /** The header a job's token travels in; over MCP the argument job. */
 define('WS_ASSIST_JOB_HEADER', 'X-Pinegrap-Job');
 
@@ -323,7 +326,7 @@ function ws_assist_api_routes()
             'returns'     => 'WorkspaceAssistJob',
             'summary'     => 'One job of a flow box "Complete with an assistant"',
             'description' => 'A job as its run record and its work card show it: state, progress, the log as sentences, the questions the assistant asked and their answers, tokens. For a reader of its flow run (GET /workspace/flow-runs/{id}, where a step of kind assist names its job) or of the channel its card is in; the job itself reads it with its token (header X-Pinegrap-Job). Anything else is 404.',
-            'details'     => 'status is the job\'s row: queued, running, waiting (proposals or questions wait for a person), done, stopped, failed; state is the card\'s: working, waiting, done, unfinished, failed, empty. outcome (null while open) is the arrow the box leaves by: changed, nothing, question, partial, rejected, failed. progress counts the records: total, looked (taken up), skipped (unchanged since the last look), left (for the next run), and the changes: proposed, applied, rejected, pending, undone. log is the job\'s record, one sentence a line, oldest first; records read or skipped beyond its size fold into one line (kind folded). A record of a kind the reader may not read is named "A record". error and a failure\'s reason in the log only for who edits the flow. The job\'s changes: GET /workspace/changes?job_id={id}.',
+            'details'     => 'status is the job\'s row: queued, running, waiting (proposals or questions wait for a person), done, stopped, failed; state is the card\'s: working, waiting, done, unfinished, failed, empty. outcome (null while open) is the arrow the box leaves by: changed, nothing, question, partial, rejected, failed. progress counts the records: total, looked (taken up), skipped (unchanged since the last look), left (for the next run), and the changes: proposed, applied, rejected, pending, undone. log is the job\'s record, one sentence a line, oldest first; records read or skipped beyond its size fold into one line (kind folded). A record the reader may not open now is named "A record", however it was when the job read it; an application without the scope that reads such a record is given its kind and number (Contact #12), and a call with the job\'s token reads as the person the job runs for. error and a failure\'s reason in the log only for who edits the flow. The job\'s changes: GET /workspace/changes?job_id={id}.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -666,7 +669,9 @@ function ws_assist_api_job_or_404($viewer, $id)
 }
 
 /**
- * Answers with the job as GET /workspace/assist-jobs/{id} reads it.
+ * Answers with the job as GET /workspace/assist-jobs/{id} reads it: with the
+ * job's own token its records are named as the person it runs for reads
+ * them, for any other caller as that caller does.
  *
  * @param array $viewer
  * @param int   $id
@@ -680,9 +685,12 @@ function ws_assist_api_job_answer($viewer, $id)
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position, id");
     $changes = (array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
     $sees = array();
+    $own = ws_assist_api_job();
+    $names = ($own && ((int) $own['id'] === (int) $job['id'])) ? ws_ai_viewer((int) $job['actor_id']) : $viewer;
+    $items = ws_assist_api_items_as_read($names, $items);
 
     foreach (ws_change_types() as $type => $info) {
-        $sees[$type] = ((string) $info['right'] === '') || !empty($viewer[$info['right']]);
+        $sees[$type] = ((string) $info['right'] === '') || !empty($names[$info['right']]);
     }
 
     $reader = ws_assist_record_reader($viewer, $job, $access === 'edit');

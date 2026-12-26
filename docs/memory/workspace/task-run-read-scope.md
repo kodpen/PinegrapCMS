@@ -1,19 +1,28 @@
 ---
 name: task-run-read-scope
-description: What an assistant's run on a task reads and may answer once the task's channel no longer lets it be asked (#12500): the task block stays empty, Claude's answer 403
+description: What a request on a task gives the assistant it is addressed to: the task block and the brief by one function, ws_task_run_given(), without tasks:read, while the request is open (#12500)
 ---
 
-## What does a run on a task read?
-- The task as the person who asked reads it (`ws_task_delegation_context()`: the asker must still see the task), its notes and the earlier runs; for Claude and the registry agents through the request's `task` block (`ws_api_claude_task_present()` in api_claude.php), for Pinegrap AI and an MCP alias through the engine's own briefing (ai.php, mcp_ask.php).
+## Who reads the task of a request?
+- Architect (2026-12-25): handing a task over is the permission, for that task and that application only. The application the request is addressed to reads the task in the request's `task` block as in its brief, without tasks:read; every other application needs the scope. A task only asked about, not handed over, follows the same function.
+- The task as the person who asked reads it, its notes and the earlier runs. A tag in its words still names a record by the application's scopes (`workspace-app-record-names.md`).
 
-## And when the channel changed after the run began?
-- The hand-over and a note check the channel only when the run starts. A channel can be switched off for the assistant, or shared with somebody outside the team (Claude and Pinegrap AI are never allowed there), while the run waits.
-- Since #12500 the `task` block is empty then (`id` 0): `ws_task_run_may_read()` (delegation.php, pure) gives it only while the task is in no channel or its channel still lets the assistant be asked; a registry agent by its channel row (`ws_agent_task_problem()`, which also refuses a task that left its channel).
-- Claude's answer on such a run is refused, 403 "Claude may not be asked in the channel of this task.", as its answer in a channel already was and as an agent's task answer already was (`ws_api_agent_task_answer()`). Claude gives the run up with /fail.
-- Pinegrap AI's engine (ai.php) and an MCP alias (mcp_ask.php) already failed the run with the same sentence.
+## Under which conditions?
+- The request is open (queued, sent, running): a finished, failed or stopped one gives the task to nobody.
+- The person who asked still sees the task.
+- The task is in no channel, or its channel still lets the assistant be asked. A registry agent takes only a task of a channel whose row allows it (`ws_agent_task_problem()`), so none in no channel.
+- When one fails, the block is empty (`id` 0) and the brief says nothing of the task: 409 `closed`, or 403 to an agent whose channel no longer allows it.
 
-## Why?
-- Before, the block carried the title, description and last ten notes of a task to an assistant the channel's managers had just shut out; only the channel id was held back.
-- Test: `tests/workspace_delegation_test.php`.
+## Which function answers it?
+- `ws_task_run_given($asker, $row)` (delegation.php): `context` (`ws_task_delegation_context()`) or null, and `error` with the reason. The channel rule in it is `ws_task_run_may_read()` (pure).
+- Asked by the block (`ws_api_claude_task_present()`), an agent's brief (`ws_agent_brief()`) and Claude's (`ws_ai_briefing()` for `claude`). A new door that gives a request's task asks it too.
+- Whose request it is, the doors decide: an agent reads its own requests (`ws_api_agent_request_or_404()`), and a run on a task is the routine's, never a connection's (`ws_claude_request_holder()`).
+
+## And an answer?
+- Claude's answer on a task whose channel no longer lets it be asked is refused, 403 "Claude may not be asked in the channel of this task."; an agent's likewise (`ws_api_agent_task_answer()`). The run is given up with /fail.
+- Pinegrap AI's engine (ai.php) and an MCP alias (mcp_ask.php) are the site itself, with no scopes: they fail the run with the same sentence.
+
+## Tests?
+- `tests/workspace_answers_record_names_test.php`: the block and the brief side by side, a row for each condition, for an agent and for Claude. `tests/workspace_delegation_test.php`: the channel rule.
 
 Related: docs/memory/workspace/agent-tasks.md

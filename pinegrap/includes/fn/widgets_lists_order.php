@@ -1069,13 +1069,14 @@ function pg_sw_list_order_rows($shipments, $items, $parcels, $steps)
 }
 
 // An order history row's total as plain text: in the order's own currency
-// when it is kept in another than the base (charged_currency), else with the
-// base symbol as before. $o['total'] is in major units.
+// when it is kept in another than the base (charged_currency; the old base
+// while a move of the base has not reached the order, pg_order_in_move()),
+// else with the base symbol as before. $o['total'] is in major units.
 function pg_sw_list_account_order_total($o)
 {
     $total = isset($o['total']) ? $o['total'] : 0;
-    $code = pg_order_currency_code(isset($o['charged_currency']) ? $o['charged_currency'] : '');
-    if (($code !== '') && ($code !== pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''))) {
+    $base = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
+    if (pg_order_amount_currency($o, $base) !== pg_order_currency_code($base)) {
         return pg_order_money($o, (int)round((float)$total * 100));
     }
     return html_entity_decode(prepare_amount($total), ENT_QUOTES | ENT_HTML5, 'UTF-8');

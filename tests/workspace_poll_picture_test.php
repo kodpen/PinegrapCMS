@@ -104,7 +104,8 @@ function test_ws_poll_picture_change_refusal()
 	pg_assert_same('', ws_poll_picture_change_refusal(true, false, 0), 'open and unanswered');
 	pg_assert_true(ws_poll_picture_change_refusal(true, false, 1) !== '', 'answered: refused');
 	pg_assert_true(ws_poll_picture_change_refusal(false, false, 0) !== '', 'closed: refused');
-	pg_assert_true(ws_poll_picture_change_refusal(true, true, 0) !== '', 'taken back: refused');
+	pg_assert_same(lang('The poll was taken back.'), ws_poll_picture_change_refusal(true, true, 0), 'taken back: refused');
+	pg_assert_same(lang('The question was taken back.'), ws_poll_picture_change_refusal(true, true, 0, false, array('agent_question' => 1)), 'an agent question by its name');
 
 	$check = ws_poll_picture_test_source('ws_poll_picture_change_check');
 	pg_assert_contains('ws_poll_is_asker(', $check, 'only the asker');

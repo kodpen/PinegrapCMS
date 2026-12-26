@@ -490,6 +490,13 @@ function pg_form_finish_give($page_id, $form_id, $reference_code, array $setting
         $answers = array('columns' => array(), 'opt_in_asked' => false, 'sms_opt_in_asked' => false) + $answers;
     }
 
+    // With double opt-in the press on the mailed link writes the yes.
+    if (isset($answers['columns']['opt_in'])
+        && pg_fs_opt_in_waits($settings['double_opt_in'], $settings['contact_group_id'], $answers['opt_in_asked'], (int) $answers['columns']['opt_in'] === 1, false)) {
+        $answers['opt_in_waits'] = $answers['opt_in_asked'];
+        unset($answers['columns']['opt_in'], $answers['columns']['opt_in_unasked']);
+    }
+
     foreach ($answers['columns'] as $column => $value) {
         $sql .= $column . " = '" . e($value) . "', ";
     }

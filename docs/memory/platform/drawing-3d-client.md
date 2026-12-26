@@ -27,10 +27,10 @@ module: drawing_3d
 
 ## What is kept?
 - `data/cache/drawing_3d/`: `state.json`, `catalogue.json` (a day, then its ETag), `things/`, `examples/` (30 days), `{id}.json`, `{id}.jpg`, `{id}-loop` and `{id}-still` (two days).
-- The site mark: 32 random hex in the `config_text` row `drawing_3d` (JSON, field `site`; other settings of the feature go beside it). Made at the first call, sent with every one (`pg_drawing_3d_options()`); a site that cannot keep one calls nothing. The Privacy centre names it as a random installation id.
+- The site mark: 32 random hex in the `config_text` row `drawing_3d` (JSON, field `site`; other settings of the feature go beside it). Made at the first call, sent with every one (`pg_drawing_3d_options()`); a site that cannot keep one calls nothing. The Privacy centre names it.
 
 ## How is it tried without the address?
-- `php tools/drawing_3d_stand_in.php` on 127.0.0.1 prints the two `data/config.php` lines; `--slow=<seconds>`, `--away`, `--off`, `--used`, `--site-used`, `--refuse`. It takes any well-formed licence key and mark, and answers 422 without the mark. A loop plays where the machine has ffmpeg, else it is a stub. One call at a time: a waiting one holds the next.
+- `php tools/drawing_3d_stand_in.php` on 127.0.0.1 prints the two `data/config.php` lines; `--slow=<seconds>`, `--away`, `--off`, `--used`, `--site-used`, `--refuse`. It takes any well-formed licence key and mark, and answers 422 without the mark. A running turn or loop tells `step`; a loop plays where ffmpeg is, else a stub. One call at a time.
 - `tests/drawing_3d_test.php` uses its answers without a socket; recorded answers: `tests/fixtures/drawing_3d/answers.json` (its `about` names those not recorded; the 422's code is a stand-in).
 
-Related: docs/memory/platform/drawing-3d-refusals.md, docs/memory/platform/photo-route.md, docs/memory/platform/vendor-api-client.md, docs/memory/plans/canvas-3d-drawings.md
+Related: docs/memory/platform/drawing-3d-refusals.md, docs/memory/ui/image-editor-drawing-3d-turning.md, docs/memory/platform/vendor-api-client.md, docs/memory/plans/canvas-3d-drawings.md

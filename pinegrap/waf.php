@@ -1891,7 +1891,7 @@ function waf_good_bots()
 
         // Payment gateways and platform callbacks. These must never be
         // blocked: a 403 on a webhook loses an order.
-        'iyzico'               => array('name' => 'Iyzico',   'verify' => array()),
+        'iyzico'               => array('name' => 'iyzico',   'verify' => array()),
         'stripe'               => array('name' => 'Stripe',   'verify' => array()),
         'paypal'               => array('name' => 'PayPal',   'verify' => array()),
         'garanti'              => array('name' => 'Garanti',  'verify' => array()),

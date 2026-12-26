@@ -806,7 +806,11 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     $items = array();
     $proposed = array();
 
-    foreach ((array) db_items("SELECT * FROM ws_assist_items WHERE job_id IN (" . implode(',', $job_ids) . ") ORDER BY job_id, position, id") as $item) {
+    // The records are named as the reader may read them now, those of every
+    // card of the page together.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+
+    foreach (ws_assist_api_items_as_read($viewer, (array) db_items("SELECT * FROM ws_assist_items WHERE job_id IN (" . implode(',', $job_ids) . ") ORDER BY job_id, position, id")) as $item) {
         $items[(int) $item['job_id']][] = $item;
     }
 

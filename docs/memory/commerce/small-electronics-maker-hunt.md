@@ -8,7 +8,7 @@ description: Bug hunt (2026-12-25) of a small maker of electronics with serial n
 - The search box of Submitted Forms reads every answer, so a registered number is found there. Orders has no search of an order's notes, and `POST /orders/{id}/shipment` no field for a number: features that are missing, not faults.
 
 ## What was fixed?
-- The designed order page showed a buyer who browses in pounds a converted total alone, though the shop charges in euros. The total now names the charged amount beside it, as the checkout does (`pg_order_total_with_charged()`, `order_currency.php`).
+- The designed order page showed a buyer who browses in pounds a converted total alone, though the shop charges in euros. It prints what was charged: `order-view-prints-as-kept.md`.
 - The order page's history said nothing of money that went back: a partly refunded order read as if nothing had happened. One "Refunded" step a refund, with its amount (`pg_sw_order_refund_steps()`).
 - A second parcel added after the first shipping message told the buyer both numbers, but its link and carrier were the first parcel's. The e-mail, the event a flow starts from, the text and the WhatsApp message now link to the parcel just added (`shipment-mail-fields.md`).
 
