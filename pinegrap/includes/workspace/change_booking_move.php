@@ -241,15 +241,19 @@ function ws_booking_move_half($type, $action, $fields, $error)
  */
 function ws_booking_move_times_told($body)
 {
+    $local = function ($moment) {
+        return date('Y-m-d H:i', (int) strtotime((string) $moment));
+    };
+
     foreach ((array) ($body['slots'] ?? array()) as $i => $slot) {
-        $body['slots'][$i]['start'] = date('Y-m-d H:i', (int) strtotime((string) $slot['start_at']));
+        $body['slots'][$i]['start'] = $local($slot['start_at']);
         unset($body['slots'][$i]['start_at'], $body['slots'][$i]['end_at']);
     }
 
     foreach (array('bookings', 'out_of_use') as $list) {
         foreach ((array) ($body[$list] ?? array()) as $i => $range) {
-            $body[$list][$i]['start'] = date('Y-m-d H:i', (int) strtotime((string) $range['start_at']));
-            $body[$list][$i]['end'] = date('Y-m-d H:i', (int) strtotime((string) $range['end_at']));
+            $body[$list][$i]['start'] = $local($range['start_at']);
+            $body[$list][$i]['end'] = $local($range['end_at']);
             unset($body[$list][$i]['start_at'], $body[$list][$i]['end_at']);
         }
     }
