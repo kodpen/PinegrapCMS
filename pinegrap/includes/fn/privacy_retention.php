@@ -299,10 +299,11 @@ function pg_privacy_rules_catalogue()
         'tiktok_shop_orders' => array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders'), 'needs' => array('marketplace' => 'tiktok_shop')),
     );
 
-    // The proofs of an order's lines go where its shipping labels go.
+    // The proofs of an order's lines and what its refunds were asked with go
+    // where its shipping labels go.
     foreach ($rules as $key => $rule) {
         if (in_array('shipment_labels', (array) $rule['entries'], true)) {
-            array_splice($rules[$key]['entries'], -1, 0, array('order_item_proofs'));
+            array_splice($rules[$key]['entries'], -1, 0, array('order_item_proofs', 'order_refund_attempts'));
         }
     }
 
@@ -395,7 +396,7 @@ function pg_privacy_rules_interval_limits()
 function pg_privacy_rules_never_entries()
 {
     return array('erp_audit_log', 'erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_cash_transactions', 'erp_cheques', 'erp_document_mails', 'order_documents',
-        'site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash');
+        'site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'ws_assist_items', 'ws_assist_jobs', 'ws_ai_changes', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash');
 }
 
 /**

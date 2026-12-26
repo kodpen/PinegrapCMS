@@ -392,6 +392,7 @@
 - edit-page-opened-earlier.md: Edit Page saved from a form opened earlier keeps the folder, name, texts, comments and robots settings changed meanwhile; the "_was" fields (#17900, #18013)
 - edit-page-type-opened-earlier.md: Edit Page and the Page Type pane, opened earlier: a type a colleague set is kept with its settings, and so is each untouched setting, list or card of the same type (#18013, #18120)
 - edit-screen-wide-layout.md: Owner decision for panel edit screens: a wide screen is not spent on one column of stacked cards; form column, sticky status column, sticky save bar, modeled on product_builder.php. [decision: decisions-made-panel-3.md, decisions-made-panel-7.md, decisions-made-panel-8.md, decisions-made-product-48.md]
+- edit-user-query-count.md: Cost of opening Edit User: how many queries it runs with many calendars, contact groups, users and folders, and what is read once for all boxes
 - edit-user-return-key.md: Return in an Edit User field saves through a hidden nameless first submit; the Create Contact button saves the form first, then creates and opens the contact
 - editor-edit-file-save-guards.md: The design file text editor (editor_edit_file.php) refuses a stale save, leaves Recycle Bin files out and names an unreadable file, as Edit JS and Edit CSS do (issue #14859)
 - editor-save-keeps-window.md: Save in the Word, Excel and image editors (file window, a channel's Preview, Artifact Canvas) only saves: the window stays open, the unsaved mark clears, a notice says so (#12607) [decision: here]

@@ -20,7 +20,7 @@ module: list_import_run, list_import_run_rows, list_import_run_screen, list_impo
 ## How is no row written twice?
 - The log gets `["b", line]` before a row, `["d"]` after it, and each change of the result as it happens (`pg_list_run_note()`); reading it again gives the totals. A change the interrupted row noted before counts once when the row is done over.
 - The interrupted row looks for what it wrote: the noted contact or account, else a newer one of the same person with the same text values and no audit line of another request (`pg_list_run_contact_made()`). Groups, list opt-outs, audit lines and rights are completed, not repeated.
-- A new write in either import's row needs its note and a check for the row done over.
+- A new write in a row needs its note and a check for the row done over.
 - A contact or account deleted meanwhile is not made again (`pg_list_run_gone()`).
 - A row that cut the import off twice is left and named by its line.
 - "New Account" e-mail: noted before it is sent and never sent again; users whose e-mail was cut are named as not known.
@@ -28,13 +28,13 @@ module: list_import_run, list_import_run_rows, list_import_run_screen, list_impo
 - Give Up and Begin Again first write the audit lines and announce the joins still owed.
 
 ## What of an erasure of personal data?
-- Entry `list_imports` of `pg_privacy_erase_tables()`: rows naming the address, in any cell, are emptied, and rows still to come without any address too (nothing tells whose they are); the result names them. An import that runs stops at its next row and can be continued.
+- Entry `list_imports` of `pg_privacy_erase_tables()`: rows naming the address, in any cell, are emptied, and rows still to come without any address too (nothing tells whose they are); the result names them. An import that runs stops at its next row and can be continued. When: `erasure-waiting-imports.md`.
 
 ## What stops Continue?
 - A changed date order of the site: the remaining dates would be read the other way round.
 
 ## How was it tried?
-- Each SQL send and file write of small imports was made the last one (`strace -e inject=…:signal=KILL:when=N`), then continued and compared with an uncut run. Two such trials on one database at once give false differences.
+- Each SQL send and file write of small imports was made the last one (`strace -e inject=…:signal=KILL:when=N`), then continued and compared with an uncut run. Never two such trials on one database at once.
 - The Site API has no import of contacts or users. Key codes and submitted forms go on too (`list-import-key-codes-and-forms.md`), and products (`list-import-products.md`).
 
 Tests: `tests/list_import_run_test.php`.

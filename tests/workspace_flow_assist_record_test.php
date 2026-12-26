@@ -144,6 +144,18 @@ function test_workspace_flow_assist_record_sentences()
 	}
 }
 
+// A question's end: answered, left, or closed by a personal data erasure,
+// each with who did it.
+function test_workspace_flow_assist_record_question_closed()
+{
+	$context = array('title' => function ($type, $id) { return $type . ' ' . $id; }, 'place' => function () { return ''; }, 'names' => array(7 => 'Ada'));
+
+	foreach (array('Question answered' => array('leave' => false), 'Question left' => array('leave' => true), 'Question closed by a personal data erasure' => array('leave' => true, 'erased' => true)) as $text => $values) {
+		$sentence = ws_assist_record_sentence(workspace_flow_assist_record_test_line(1, 'answered', $values + array('record_type' => 'contact', 'record_id' => 8, 'by' => 7)), $context);
+		pg_assert_same(array($text, array('contact 8', 'Ada')), array($sentence['text'], $sentence['detail']));
+	}
+}
+
 // The six figures, the state's pill, the card's link; an open job counts
 // its time up to its last step and its requests' tokens as they stand.
 function test_workspace_flow_assist_record_figures()

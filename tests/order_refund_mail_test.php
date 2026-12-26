@@ -25,7 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_mail.php');
 function order_refund_mail_test_handler()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
-	$start = strpos($source, "get_field_value('submit_payment_refund'), array('refund', 'record'), true)) {");
+	$start = strpos($source, "submitted the refund modal");
 	$end = ($start === false) ? false : strpos($source, "get_field_value('submit_mark_paid') == 'paid'", $start);
 
 	pg_assert_true(($start !== false) && ($end !== false), 'the refund handler is found');
@@ -44,7 +44,9 @@ function test_order_refund_mail_goes_after_the_money_and_the_cancellation()
 	pg_assert_true($money < $followed, 'the money and its record, then what follows');
 
 	$booking = pg_test_function_source('pg_order_refund_send_locked');
-	pg_assert_true(strpos($booking, "pg_payment_call(\$plan['driver'], 'refund'") < strpos($booking, 'INSERT INTO order_refunds'), 'the money, then its record');
+	pg_assert_true(strpos($booking, 'pg_refund_attempt_start(') < strpos($booking, "pg_payment_call(\$plan['driver'], 'refund'"), 'the attempt, then the service');
+	pg_assert_true(strpos($booking, "pg_payment_call(\$plan['driver'], 'refund'") < strpos($booking, 'pg_order_refund_book('), 'the money, then its record');
+	$booking .= pg_test_function_source('pg_order_refund_book');
 	pg_assert_same(false, strpos($booking, 'process_order_cancellation('), 'nothing is cancelled under the refund lock');
 
 	$follow = pg_test_function_source('pg_order_refund_follow');

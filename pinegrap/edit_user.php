@@ -650,18 +650,19 @@ if (!$_POST) {
 
         $output_calendars = '';
 
+        $calendars_user_can_edit = array_flip(get_items_user_can_edit('calendars', $_GET['id']));
+
         $result = mysqli_query(db::$con, "SELECT id, name FROM calendars ORDER BY name") or output_error('Query failed.');
 
         while ($calendar = mysqli_fetch_assoc($result)) {
 
-            $calendar_checked = db_value("SELECT user_id FROM users_calendars_xref
-                WHERE (user_id = '" . escape($_GET['id']) . "') AND (calendar_id = '" . escape($calendar['id']) . "')");
+            $calendar_checked = isset($calendars_user_can_edit[$calendar['id']]);
 
-            if ($calendar_checked != '') {
+            if ($calendar_checked) {
                 $calendar_count++;
             }
 
-            $output_calendars .= '<div class="form-field"><input type="checkbox" name="calendar_' . $calendar['id'] . '" id="calendar_' . $calendar['id'] . '" value="1" class="check multiselect-checkbox"' . (($calendar_checked != '') ? ' checked="checked"' : '') . ' /><label class="" for="calendar_' . $calendar['id'] . '"> ' . h($calendar['name']) . '</label></div>';
+            $output_calendars .= '<div class="form-field"><input type="checkbox" name="calendar_' . $calendar['id'] . '" id="calendar_' . $calendar['id'] . '" value="1" class="check multiselect-checkbox"' . ($calendar_checked ? ' checked="checked"' : '') . ' /><label class="" for="calendar_' . $calendar['id'] . '"> ' . h($calendar['name']) . '</label></div>';
         }
 
         $permission_panels['calendars'] = $output_calendars;
@@ -705,18 +706,19 @@ if (!$_POST) {
     $output_contact_groups = '';
     $contact_group_count   = 0;
 
+    $contact_groups_user_can_edit = array_flip(get_items_user_can_edit('contact_groups', $_GET['id']));
+
     $result = mysqli_query(db::$con, "SELECT id, name FROM contact_groups ORDER BY name") or output_error('Query failed.');
 
     while ($contact_group = mysqli_fetch_assoc($result)) {
 
-        $contact_group_checked = db_value("SELECT user_id FROM users_contact_groups_xref
-            WHERE (user_id = '" . escape($_GET['id']) . "') AND (contact_group_id = '" . escape($contact_group['id']) . "')");
+        $contact_group_checked = isset($contact_groups_user_can_edit[$contact_group['id']]);
 
-        if ($contact_group_checked != '') {
+        if ($contact_group_checked) {
             $contact_group_count++;
         }
 
-        $output_contact_groups .= '<div class="form-field"><input type="checkbox" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1" class="check multiselect-checkbox"' . (($contact_group_checked != '') ? ' checked="checked"' : '') . ' /><label class="" for="contact_group_' . $contact_group['id'] . '">' . h($contact_group['name']) . '</label></div>';
+        $output_contact_groups .= '<div class="form-field"><input type="checkbox" name="contact_group_' . $contact_group['id'] . '" id="contact_group_' . $contact_group['id'] . '" value="1" class="check multiselect-checkbox"' . ($contact_group_checked ? ' checked="checked"' : '') . ' /><label class="" for="contact_group_' . $contact_group['id'] . '">' . h($contact_group['name']) . '</label></div>';
     }
 
     $permission_panels['contact_groups'] = $output_contact_groups;

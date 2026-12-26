@@ -25,10 +25,12 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
 /**
  * The tax number a sale to a contact goes by. The one place the number is
  * read for the account a sale is billed to and for the notes on two accounts
- * of one number: today it is the contact card's.
+ * of one number: the order's own, else the contact card's (pg_order_tax()).
  *
  * @param int        $contact_id
  * @param array|null $order  The orders row, when the sale is one already
@@ -36,11 +38,7 @@ if (!defined('PG_ERP_ENTRY')) {
  */
 function erp_sale_tax_number($contact_id, $order = null)
 {
-    if ((int) $contact_id <= 0) {
-        return '';
-    }
-
-    return trim((string) db_value("SELECT tax_number FROM contacts WHERE id = '" . (int) $contact_id . "' LIMIT 1"));
+    return pg_order_tax(is_array($order) ? $order : 0, (int) $contact_id)['tax_number'];
 }
 
 /**

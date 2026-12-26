@@ -132,7 +132,7 @@ function db_value($sql)
 		return ($fresh && ($GLOBALS['other_side'] === 'cancel')) ? 90 : 0;
 	}
 	if (strpos($sql, 'FROM erp_settlements') !== false) {
-		if (strpos($sql, "AND invoice_id") !== false) {
+		if (strpos($sql, "AND e.invoice_id") !== false) {
 			return 0;
 		}
 		return ($fresh && ($GLOBALS['other_side'] === 'receipt')) ? 6000 : 0;

@@ -1376,7 +1376,7 @@ function ws_wtable_import_people($viewer = null, $columns = array())
  * @param array $table ws_wtable()
  * @param array $rows  the file's rows, header left out
  * @param array $map   file column index => column id
- * @return array added, updated (rows changed by their key), refused (list of line, error, errors), refused_count
+ * @return array added, updated (rows changed by their key), refused (list of line, error, errors), refused_count, erased (rows of the kept file left out for an erasure, when there are any)
  */
 function ws_wtable_import_rows($viewer, $table, $rows, $map)
 {
@@ -1407,8 +1407,24 @@ function ws_wtable_import_rows($viewer, $table, $rows, $map)
     };
 
     ws_wtable_row_announce_quiet(true);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
+    $mark = ws_wtable_import_mark_path();
+    $held = false;
 
     foreach (array_values($rows) as $i => $row) {
+        if ($held) {
+            fclose($held);
+        }
+
+        // Held until the row is written: an erasure finds it whole or it is
+        // not written.
+        $held = ($mark !== '') ? pg_import_mark_hold($mark) : false;
+
+        if (($mark !== '') && (($row === array()) || pg_import_marked(pg_import_marks_read($mark), $row))) {
+            $report['erased'] = ($report['erased'] ?? 0) + 1;
+            continue;
+        }
+
         $cells = ws_wtable_import_row_cells($row, $map, $columns, $people);
         $filled = ws_wtable_import_filled($row, $map, $cells);
 
@@ -1453,6 +1469,10 @@ function ws_wtable_import_rows($viewer, $table, $rows, $map)
             $report['refused_count'] += count($rows) - $i - 1;
             break;
         }
+    }
+
+    if ($held) {
+        fclose($held);
     }
 
     ws_wtable_row_announce_quiet(false);
@@ -1891,6 +1911,17 @@ function ws_wtable_import_kept()
         return null;
     }
 
+    // A row an erasure marked keeps its place and nothing else, so that no
+    // choice of a column is made from it either.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
+    $marks = pg_import_marks_read(ws_wtable_import_mark_path());
+
+    foreach ($marks ? array_keys($table) : array() as $i) {
+        if (($i > 0) && pg_import_marked($marks, (array) $table[$i])) {
+            $table[$i] = array();
+        }
+    }
+
     return array(
         'file'  => (string) $kept['file'],
         'table' => (int) $kept['table'],
@@ -1903,6 +1934,19 @@ function ws_wtable_import_kept()
     );
 }
 
+/**
+ * The mark of erased addresses beside the kept file, '' without one.
+ *
+ * @return string
+ */
+function ws_wtable_import_mark_path()
+{
+    $kept = $_SESSION['software']['ws_wtable_import'] ?? null;
+    $path = ws_wtable_import_kept_path(is_array($kept) ? (string) ($kept['path'] ?? '') : '');
+
+    return ($path === '') ? '' : $path . '.erased';
+}
+
 /** Forget the kept file and delete it. */
 function ws_wtable_import_drop()
 {
@@ -1911,6 +1955,7 @@ function ws_wtable_import_drop()
 
     if ($path !== '') {
         @unlink($path);
+        @unlink($path . '.erased');
     }
 
     unset($_SESSION['software']['ws_wtable_import']);
@@ -1966,6 +2011,14 @@ function ws_wtable_import_temp_name($path)
 function ws_wtable_import_report_text($report)
 {
     $updated = (int) ($report['updated'] ?? 0);
+
+    if (!empty($report['erased'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_erased_marks.php');
+        $erased = pg_import_erased_count_text($report['erased']);
+        unset($report['erased']);
+
+        return ws_wtable_import_report_text($report) . ' ' . $erased;
+    }
 
     return ($updated > 0)
         ? lang(array('string' => '{var:1} row{suffix:1} imported and {var:2} row{suffix:2} changed by key.', 'vars' => array((int) $report['added'], $updated), 'suffix' => array(((int) $report['added'] === 1) ? '' : 's', ((int) $updated === 1) ? '' : 's')))

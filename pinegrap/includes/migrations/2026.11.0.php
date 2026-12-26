@@ -406,6 +406,9 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_opt_in_confirmation();    // 11.0.417
 	upgrade_2026_11_0_contact_binding_text();   // 11.0.418
 	upgrade_2026_11_0_conversation_parts();     // 11.0.419
+	upgrade_2026_11_0_fediverse_addresses_exact(); // 11.0.420
+	upgrade_2026_11_0_order_tax_number_fill();  // 11.0.421
+	upgrade_2026_11_0_beta_shipping_mail_flow(); // 11.0.422
 
 }
 
@@ -5632,7 +5635,7 @@ function upgrade_2026_11_0_activitypub() {
 
 	install_create_table('ap_followers', "CREATE TABLE ap_followers (
 		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		actor_id     VARCHAR(255) NOT NULL DEFAULT '',
+		actor_id     VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		inbox        VARCHAR(255) NOT NULL DEFAULT '',
 		shared_inbox VARCHAR(255) NOT NULL DEFAULT '',
 		name         VARCHAR(100) NOT NULL DEFAULT '',
@@ -5645,7 +5648,7 @@ function upgrade_2026_11_0_activitypub() {
 	install_create_table('ap_outbox', "CREATE TABLE ap_outbox (
 		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		activity_id VARCHAR(255) NOT NULL DEFAULT '',
-		inbox       VARCHAR(255) NOT NULL DEFAULT '',
+		inbox       VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		body        MEDIUMTEXT NULL,
 		attempts    TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		next_at     INT UNSIGNED NOT NULL DEFAULT 0,
@@ -5658,7 +5661,7 @@ function upgrade_2026_11_0_activitypub() {
 	install_create_table('ap_blocks', "CREATE TABLE ap_blocks (
 		id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		kind       ENUM('actor','domain') NOT NULL DEFAULT 'actor',
-		value      VARCHAR(255) NOT NULL DEFAULT '',
+		value      VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		created_at INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY idx_block (kind, value(191))
@@ -5667,8 +5670,8 @@ function upgrade_2026_11_0_activitypub() {
 	// Instantly where the server can, so a site with many comments does not
 	// wait for a copy of the table; copied otherwise.
 	$remote = array(
-		'remote_actor' => "VARCHAR(255) NOT NULL DEFAULT ''",
-		'remote_id'    => "VARCHAR(255) NOT NULL DEFAULT ''",
+		'remote_actor' => "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''",
+		'remote_id'    => "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''",
 	);
 
 	if (!install_add_columns_instant('comments', $remote)) {
@@ -5819,7 +5822,7 @@ function upgrade_2026_11_0_ap_reactions() {
 	install_create_table('ap_reactions', "CREATE TABLE ap_reactions (
 		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		kind         ENUM('like','announce') NOT NULL DEFAULT 'like',
-		actor_id     VARCHAR(255) NOT NULL DEFAULT '',
+		actor_id     VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		object_id    VARCHAR(255) NOT NULL DEFAULT '',
 		activity_id  VARCHAR(255) NOT NULL DEFAULT '',
 		reaction_key CHAR(40) NOT NULL DEFAULT '',
@@ -14587,5 +14590,219 @@ function upgrade_2026_11_0_conversation_parts() {
 	install_add_index('ws_channel_eras', 'idx_continues', 'INDEX idx_continues (continues_id)');
 
 	install_add_column('ws_channels', 'era_continues', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+}
+
+// 11.0.420 - The addresses of Fediverse accounts and notes compare exactly
+// (includes/fn/activitypub_inbox.php, activitypub_outbox.php,
+// activitypub_moderation.php): ap_blocks.value, ap_followers.actor_id,
+// ap_reactions.actor_id, ap_outbox.inbox, comments.remote_actor and
+// comments.remote_id.
+//
+// The host of an address has no letter case and is written in lower case
+// (pg_ap_address()); the path is the account's own, so two that differ in a
+// letter's case or accent are two accounts. The steps that create the tables
+// and add the two columns of comments have the same shape; this one is for a
+// database that ran them before. 11.0.392 reads the same columns from
+// pg_exact_columns(), so most are exact when this step looks. The keys are
+// rebuilt by the MODIFY; rows that differed under the looser collation differ
+// under the exact one, so no key can refuse a row.
+//
+// Rows stored with capitals in the host are written over in lower case, or
+// the exact comparison would not find them. A reaction's key is made of its
+// actor's address, so it is made again. A row whose lower-case twin is there
+// (the same account, kind and object) goes. The second run finds none.
+function upgrade_2026_11_0_fediverse_addresses_exact() {
+
+	$columns = array(
+		array('ap_followers', 'actor_id'),
+		array('ap_reactions', 'actor_id'),
+		array('ap_blocks', 'value'),
+		array('ap_outbox', 'inbox'),
+		array('comments', 'remote_actor'),
+		array('comments', 'remote_id'),
+	);
+
+	foreach ($columns as $address) {
+
+		list($table, $name) = $address;
+
+		if (!install_table_exists($table)) {
+
+			continue;
+
+		}
+
+		$column = db_item("SHOW FULL COLUMNS FROM " . $table . " WHERE Field = '" . $name . "'");
+
+		if (is_array($column) && isset($column['Collation']) && ($column['Collation'] === 'utf8mb4_bin')) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (utf8mb4_bin)')));
+
+		} else {
+
+			if (install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'Fediverse addresses: {var:1} follows in the next pass', 'vars' => $table . '.' . $name)));
+
+			}
+
+			install_modify_column($table, $name, "VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''");
+
+		}
+
+		// Scheme, host and port: all before the third slash.
+		$host = "SUBSTRING_INDEX(old." . $name . ", '/', 3)";
+		$lower = "CONCAT(LOWER(" . $host . "), SUBSTRING(old." . $name . ", CHAR_LENGTH(" . $host . ") + 1))";
+		$capitals = "(old." . $name . " LIKE '%://%') AND (" . $host . " NOT LIKE '%?%') AND (BINARY " . $host . " <> BINARY LOWER(" . $host . "))";
+		$twin = "new." . $name . " = " . $lower;
+		$key = '';
+
+		if ($table === 'ap_reactions') {
+
+			$twin = "new.reaction_key = SHA1(CONCAT(old.kind, '\n', " . $lower . ", '\n', old.object_id))";
+			$key = "old.reaction_key = SHA1(CONCAT(old.kind, '\n', " . $lower . ", '\n', old.object_id)), ";
+
+		} elseif ($table === 'ap_blocks') {
+
+			$twin .= " AND new.kind = old.kind";
+
+		}
+
+		db("UPDATE IGNORE " . $table . " AS old SET " . $key . "old." . $name . " = " . $lower . " WHERE " . $capitals);
+
+		// A delivery and a comment have no twin: no unique key holds them.
+		if (($table !== 'ap_outbox') && ($table !== 'comments')) {
+
+			db("DELETE old FROM " . $table . " AS old INNER JOIN " . $table . " AS new ON " . $twin . " AND new.id <> old.id WHERE " . $capitals);
+
+		}
+
+	}
+
+}
+
+// 11.0.421 - The orders placed before 11.0.407 get, once, the tax number and
+// the tax office their screen shows today, the contact card's
+// (pg_order_tax_fill_range(), includes/fn/order_tax_number.php), so a card
+// changed later leaves them as they are. A cart takes its number when it is
+// placed. No schema change.
+//
+// Orders are walked by their primary key, 5,000 ids at a time. The config_text
+// row order_tax_number_fill keeps the last id done, so a pass or a request cut
+// short goes on from there, and 'done' at the end, so a rerun never copies a
+// card that changed since. The end is said from that row as it is read back,
+// not from what this request counted: another one may have filled the orders.
+function upgrade_2026_11_0_order_tax_number_fill() {
+
+	foreach (array('orders.tax_number', 'orders.tax_office', 'config_text.value') as $name) {
+
+		list($table, $column) = explode('.', $name);
+
+		if (!install_table_exists($table) || !install_column_exists($table, $column)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $name)));
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
+	$place = function () {
+
+		return (string) db_value("SELECT value FROM config_text WHERE name = 'order_tax_number_fill'");
+
+	};
+
+	$keep = function ($value) {
+
+		return db_q("INSERT INTO config_text (name, value) VALUES ('order_tax_number_fill', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)", array((string) $value)) !== false;
+
+	};
+
+	if ($place() === 'done') {
+
+		install_skipped(lang('Orders: every order already keeps its own tax number'));
+
+		return;
+
+	}
+
+	$after = (int) $place();
+	$last = (int) db_value("SELECT MAX(id) FROM orders");
+	$read = false;
+
+	while ($after < $last) {
+
+		if ($read && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause(lang(array('string' => 'Orders: the tax numbers are being copied from the contact cards, order {var:1} of {var:2}', 'vars' => array($after, $last))));
+
+		}
+
+		$to = min($last, $after + 5000);
+
+		if ((pg_order_tax_fill_range($after, $to) === false) || !$keep($to)) {
+
+			return;
+
+		}
+
+		$after = $to;
+		$read = true;
+
+	}
+
+	if ($keep('done') && ($place() === 'done')) {
+
+		install_ran(lang('Orders: every order placed until now keeps the tax number of its contact card'));
+
+	}
+
+}
+
+// The "Order Shipped" e-mail of a shop installed from a beta of this
+// version becomes a flow, as a new shop's does. Its installer wrote the profile
+// after the step for upgraded sites had set its mark, so the profile
+// stood above the mark and stayed one. No schema: the step marks the
+// conversion due once more and the general job turns the profile
+// (includes/fn/campaign_profile_switch.php). Only the installer's own profile
+// counts, and only while no person made or changed one since. An upgraded
+// site has no new_installation row; with the flow there, or the profile under
+// the mark, a second run marks nothing.
+function upgrade_2026_11_0_beta_shipping_mail_flow() {
+
+	foreach (array('email_campaign_profiles', 'ws_flows', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped($table . ' does not exist, skipped');
+
+			return;
+
+		}
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+	$mark = pg_profile_flow_switch_mark_beta_site(time());
+
+	if ($mark['error'] !== '') {
+
+		install_note(lang('E-mail campaign profiles: they keep sending as profiles, because the data folder cannot be written; make it writable and run the upgrade steps again to turn them into flows.'));
+
+	} elseif ($mark['marked']) {
+
+		install_note(lang('The shipping e-mail written at the installation becomes an automation flow at the general job\'s next run.'));
+
+	} else {
+
+		install_skipped('no untouched shipping e-mail of a beta\'s installer left as a profile, skipped');
+
+	}
 
 }

@@ -1326,6 +1326,13 @@ function mp_order_write($account, $package, $map_id) {
 
 	}
 
+	// The number the marketplace names the buyer by, else the contact card's.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
+
+	pg_order_tax_write($order_id, mp_order_tax($customer, $billing));
+
+	pg_order_tax_settle($order_id);
+
 	// This order never passes the checkout's completion, so each line is
 	// inserted with the proof mark of its product, once: a known package comes
 	// back without this function. One that already left waits for nothing.
@@ -1726,6 +1733,30 @@ function mp_order_contact($customer, $billing) {
 		timestamp        = UNIX_TIMESTAMP()");
 
 	return (int) mysqli_insert_id(db::$con);
+
+}
+
+// The tax number and office a marketplace names the buyer by
+// (customer['tax_number'], customer['tax_office']), as the order keeps them;
+// none for a hidden number (one with asterisks) and for one digit repeated,
+// which stands for a buyer who gave none. Pure.
+function mp_order_tax($customer, $billing) {
+
+	$read = function ($name) use ($customer) {
+
+		return (is_array($customer) && isset($customer[$name]) && is_scalar($customer[$name])) ? trim((string)$customer[$name]) : '';
+
+	};
+
+	$number = $read('tax_number');
+
+	if (($number === '') || preg_match('/^(\d)\1*$/', $number) || (strpos($number, '*') !== false)) {
+
+		return array();
+
+	}
+
+	return pg_order_tax_typed($number, $read('tax_office'), (is_array($billing) && isset($billing['country'])) ? (string)$billing['country'] : '');
 
 }
 

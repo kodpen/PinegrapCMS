@@ -19,7 +19,7 @@ description: The bug hunt of the ERP period lock and the accountant pack (archit
 
 ## What was left?
 - A waybill fills an empty shipment date or carrier on an issued invoice even inside the locked period (`waybills.php`); only blanks are filled, so no fault was built.
-- Allocating or removing an allocation between a receipt and an invoice of the locked period changes the invoice's paid status (no ledger row); read as a product choice.
+- Allocations of the locked period: decided since, `erp-settlement-change-day.md`.
 - `erp_accountant_job.php` run from the panel by GET builds and sends without a form token; other jobs run the same way.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/erp/erp-period-lock.md, docs/memory/erp/erp-accountant-pack.md

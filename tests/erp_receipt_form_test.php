@@ -72,7 +72,7 @@ function test_erp_receipt_cancel_words_a_payment_as_a_payment()
 	$src = erp_receipt_form_source('includes/erp/cash.php');
 	$cancel = substr($src, (int) strpos($src, 'function erp_receipt_cancel('));
 
-	pg_assert_contains("'Cancellation of payment #{var:1} dated {var:2}: {var:3}'", $cancel, 'the payment wording');
+	pg_assert_contains("'Cancellation of payment {var:1} dated {var:2}: {var:3}'", $cancel, 'the payment wording');
 	pg_assert_contains("((string) \$receipt['direction'] === 'out')", $cancel, 'chosen by the money\'s direction');
 }
 
