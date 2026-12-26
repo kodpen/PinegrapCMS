@@ -41,8 +41,8 @@ function pg_privacy_open_imports()
 
 /**
  * Marks every import that waits or runs, whether an address is found in its
- * file or not: a workbook cannot be searched, and a file may write one in
- * another way. One that cannot be marked ends and its file goes.
+ * file or not: a file may write one in another way. One that cannot be marked
+ * ends and its file goes.
  *
  * @param string[] $emails
  * @return array mark => the digests that are new in it
@@ -82,6 +82,37 @@ function pg_privacy_imports_mark(array $emails)
 }
 
 /**
+ * What of a waiting file is read for an address: the file, or the parts of a
+ * packed workbook that hold cells.
+ *
+ * @param string $file
+ * @return string[] paths fopen() takes
+ */
+function pg_privacy_waiting_file_parts($file)
+{
+    if ((@file_get_contents($file, false, null, 0, 2) !== 'PK') || !class_exists('ZipArchive')) {
+        return array($file);
+    }
+
+    $zip = new ZipArchive();
+    $parts = array();
+
+    if ($zip->open($file) === true) {
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = (string) $zip->getNameIndex($i);
+
+            if (preg_match('/^(xl\/sharedStrings\.xml|xl\/worksheets\/[^\/]+\.xml|content\.xml)$/iD', $name) === 1) {
+                $parts[] = 'zip://' . $file . '#' . $name;
+            }
+        }
+
+        $zip->close();
+    }
+
+    return $parts ?: array($file);
+}
+
+/**
  * The erasure's entry waiting_imports: counts the imports that wait or run
  * and whose file holds one of the addresses, and marks every one.
  *
@@ -100,8 +131,7 @@ function pg_privacy_waiting_imports(array $emails, $apply)
     }
 
     foreach ($emails ? pg_import_waiting_files() : array() as $file) {
-        // A workbook is packed: it is marked, not counted.
-        $held += ((substr($file, -4) !== '.bin') && pg_privacy_import_files_hold(array($file), $emails)) ? 1 : 0;
+        $held += pg_privacy_import_files_hold(pg_privacy_waiting_file_parts($file), $emails) ? 1 : 0;
     }
 
     if ($apply) {

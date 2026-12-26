@@ -3317,7 +3317,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         if (empty($result['ran'])) {
             pg_privacy_imports_let_go($held);
         }
-    } elseif (!$result['tables']) {
+    } elseif (!$result['tables'] && empty($held['tables'])) {
         $result['status'] = 'not_found';
     } elseif ($apply) {
         $result['ran'] = true;

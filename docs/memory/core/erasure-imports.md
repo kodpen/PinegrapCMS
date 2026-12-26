@@ -16,9 +16,9 @@ module: privacy_imports
 ## What happens to the files?
 - Architect (2026-12-25): the uploaded file of a finished (done or failed) import that holds the person goes with the erasure, and so does the place it kept (`data/temp/import_<id>.json`); the import's own result rows stay. Without the file the import can still be undone.
 - A file holds the person when it made their contact or account, when its report names them, or when one of their addresses stands in it (read in pieces of 1 MB).
-- The file of an import still running, or checked and not started, stays: it is listed under "Where the name may still stand" with the day it goes by itself (30 days after the end; 7 days after the upload).
+- The file of an import still running, or checked and not started, stays, and the import leaves the person's rows out (`erasure-waiting-imports.md`): it is listed under "Where the name may still stand" with the day it goes by itself (30 days after the end; 7 days after the upload).
 
 ## Where is it?
 - `includes/fn/privacy_imports.php`; entries `import_items` and `import_files` of `pg_privacy_erase_tables()`, kinds `import_files_running` and `import_files_waiting` of `pg_privacy_names_left_kinds()`.
 
-Related: docs/memory/core/privacy-copied-texts.md, docs/memory/core/personal-data-erasure.md
+Related: docs/memory/core/erasure-waiting-imports.md, docs/memory/core/privacy-copied-texts.md, docs/memory/core/personal-data-erasure.md

@@ -174,7 +174,18 @@ foreach ($files as $shop => $text) {
 	$seen['named'] = $report['lines'][0]['title'];
 	$waiting = $upload($shop, 'dry_run', $text);
 	$ended = $upload($shop, 'done', $text);
-	$seen['marked'] = array_map('basename', array_keys(pg_privacy_imports_mark(array('AYSE@example.com'))));
+	$marked = pg_privacy_imports_mark(array('AYSE@example.com'));
+	$seen['marked'] = array();
+
+	foreach ($marked as $path => $digests) {
+		if (strncmp(basename($path), 'import_', 7) === 0) {
+			$seen['marked'][] = basename($path);
+		} else {
+			// A file that waits on the machine the tests run on.
+			pg_import_marks_take($path, $digests);
+		}
+	}
+
 	$seen['names'] = array(basename(pg_import_mark_path($paused)), basename(pg_import_mark_path($waiting)));
 	$pdo->exec('DELETE FROM contacts');
 
