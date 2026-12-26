@@ -5238,8 +5238,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
         // The one who asked may apply it only with a right to this very record
         // (a role only an administrator, a page only in a folder they edit).
-        $may = $asker && $sees && ws_change_allowed($viewer, $type, (int) $row['record_id'])
-            && (ws_order_documents_refused($viewer, $type, (string) $row['action']) === '');
+        $may = $asker && $sees && ws_change_allowed($viewer, $type, (int) $row['record_id']);
+        $may = $may && (ws_order_documents_refused($viewer, $type, (string) $row['action']) === '');
         $fields = json_decode((string) $row['fields'], true);
         $fields = is_array($fields) ? $fields : array();
         $items = array();
