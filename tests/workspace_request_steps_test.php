@@ -145,6 +145,7 @@ function ws_ai_http($method, $path, $payload, $timeout)
 {
 	$n = ++$GLOBALS['calls'];
 	$GLOBALS['log'][] = 'model ' . $n;
+	$GLOBALS['payloads'][$n] = $payload;
 	$said = $GLOBALS['model'][$n - 1] ?? array('answer');
 	outside($GLOBALS['during'][$n] ?? '');
 	if (isset($said['calls'])) {
@@ -1022,4 +1023,144 @@ function test_workspace_request_steps_caches_follow_the_round()
 	}
 
 	pg_assert_contains('ws_person_rounds', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/calendars.php'), 'the calendars given to a person');
+}
+
+/**
+ * The world above with the lines written while a request works: the module
+ * itself, a request's work file in a folder of the test's own, and stand-ins
+ * for what tells a line. Request 1 is of the talk's line 62, running.
+ *
+ * @param string $scenario
+ * @return array|null
+ */
+function workspace_request_steps_added_run($scenario)
+{
+	$cards = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
+	$sources = '';
+
+	foreach (array('ws_talk_work_file', 'ws_talk_work_file_change') as $name) {
+		pg_assert_same(1, preg_match('/^function ' . $name . '\(.*?^\}/ms', $cards, $match), $name . ' is there');
+		$sources .= ($match[0] ?? '') . "\n";
+	}
+
+	return workspace_request_steps_run($sources . <<<'PHP'
+$dir = sys_get_temp_dir() . '/pg_added_' . getmypid();
+register_shutdown_function(function () use ($dir) { array_map('unlink', (array) glob($dir . '/*')); @rmdir($dir); });
+$leave = array();
+function ws_talk_work_path($id) { return $GLOBALS['dir'] . '/request-' . $id . '.json'; }
+function ws_channel_floor($id) { return 0; }
+function ws_talk_cut($text, $most, $line = false) { return $text; }
+function ws_talk_lines($asker, $channel, $where, $order, $limit)
+{
+	$GLOBALS['reads'] = ($GLOBALS['reads'] ?? 0) + 1;
+	return array_map(function ($row) { return array('id' => (int) $row['id'], 'created_at' => 0, 'text' => $row['body'], 'place' => ''); },
+		db_items("SELECT * FROM ws_messages WHERE channel_id = " . $channel['id'] . " AND deleted_at = 0" . $where . " ORDER BY id $order LIMIT $limit"));
+}
+function ws_talk_reply_line($asker, $channel, $message) { return null; }
+function ws_talk_reply_told($line) { return ''; }
+function ws_file_group_rows($message) { return array(); }
+function ws_ai_files_to_read($message, $group) { return array(); }
+function ws_ai_seen_add(&$state, $text) { $state['seen'][] = $text; }
+function ws_ai_tw_seen(&$state, $text) {}
+function ws_talk_leave_ended_by_line($row) { $GLOBALS['leave'][] = (int) $row['id']; return true; }
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+$pdo->exec("ALTER TABLE ws_messages ADD COLUMN sender_kind TEXT DEFAULT 'user'");
+$pdo->exec("ALTER TABLE ws_messages ADD COLUMN sender_id INT DEFAULT 1");
+$pdo->exec("INSERT INTO ws_ai_requests (id, channel_id, message_id) VALUES (1, 12, 62)");
+function line($id, $body, $from = 1) { $GLOBALS['pdo']->exec("INSERT INTO ws_messages (id, channel_id, body, sender_id) VALUES ($id, 12, '$body', $from)"); }
+function hold($ids) { ws_talk_added_change(1, function ($entries) use ($ids) { foreach ($ids as $id) { $entries[$id] = array('id' => $id); } return $entries; }); }
+function step() { return ws_ai_step(db_item("SELECT * FROM ws_ai_requests WHERE id = 1")); }
+function told($n) { return implode("\n", array_column($GLOBALS['payloads'][$n]['messages'], 'content')); }
+function entries() { return array_map(function ($entry) { return ($entry['taken'] ? 'taken' : '') . ($entry['gone'] ? 'gone' : '') . ($entry['late'] ? 'late' : ''); }, ws_talk_added_of(ws_talk_work_file(1))); }
+PHP
+	. "\n" . $scenario);
+}
+
+// Two lines come while the first call is under way: the next step tells
+// both, in the order written, and no later step tells them again.
+function test_workspace_request_steps_take_a_line_in_once_and_in_order()
+{
+	$run = workspace_request_steps_added_run(<<<'PHP'
+$model = array(array('read'), array('read'), array('answer'));
+step();
+line(63, 'And the prices'); line(64, 'In euro');
+hold(array(64, 63));
+step();
+$between = entries();
+step();
+echo json_encode(array('told' => array(told(1), told(2), told(3)), 'between' => $between, 'leave' => $leave, 'reads' => $reads, 'request' => json_decode(db_value("SELECT ai_state FROM ws_ai_requests WHERE id = 1"), true)['request'] ?? ''));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_false(strpos($run['told'][0], 'prices'), 'the first call is before them');
+
+	foreach (array(1, 2) as $n) {
+		pg_assert_same(1, substr_count($run['told'][$n], 'And the prices'), 'call ' . ($n + 1) . ' has the first line once');
+		pg_assert_same(1, substr_count($run['told'][$n], 'while you were working'), 'call ' . ($n + 1) . ' has one message for both');
+		pg_assert_true(strpos($run['told'][$n], 'And the prices') < strpos($run['told'][$n], 'In euro'), 'in the order written');
+	}
+
+	pg_assert_same(array('63' => 'taken', '64' => 'taken'), $run['between'], 'both are marked as taken');
+	pg_assert_same(array(1), $run['leave'], 'the leave for the job ended once');
+	pg_assert_same(1, $run['reads'], 'a step with nothing new reads no line');
+	pg_assert_same("And the prices\nIn euro", $run['request'], 'the tools offered follow them too');
+}
+
+// The process is cut in the middle of the call that told a line: the step
+// taken up again tells it, once.
+function test_workspace_request_steps_tell_a_line_once_when_the_run_is_cut()
+{
+	$run = workspace_request_steps_added_run(<<<'PHP'
+$model = array(array('read'), array('read'), array('read'), array('answer'));
+$during = array(2 => 'this is no SQL');
+step();
+line(63, 'And the prices'); hold(array(63));
+$cut = false;
+try { step(); } catch (Throwable $e) { $cut = true; }
+$marked = entries();
+step(); step();
+echo json_encode(array('cut' => $cut, 'marked' => $marked, 'told' => array(told(2), told(3), told(4)), 'status' => db_value("SELECT status FROM ws_ai_requests WHERE id = 1")));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_true($run['cut'], 'the second call was cut');
+	pg_assert_same(array('63' => 'taken'), $run['marked'], 'the line was marked before the call');
+
+	foreach ($run['told'] as $told) {
+		pg_assert_same(1, substr_count($told, 'And the prices'), 'each call has it once');
+	}
+
+	pg_assert_same('answered', $run['status'], 'and the run answers');
+}
+
+// Only the asker's own lines, still standing; the last turn takes none.
+function test_workspace_request_steps_take_no_other_line_in()
+{
+	$run = workspace_request_steps_added_run(<<<'PHP'
+$model = array(array('read'), array('read'), array('read'), array('read'), array('read'), array('read'), array('read'), 'Words.');
+line(63, 'Of a colleague', 2); line(64, 'Taken back'); line(65, 'Mine');
+$pdo->exec("UPDATE ws_messages SET deleted_at = 5 WHERE id = 64");
+hold(array(63, 64, 65));
+step();
+$first = entries();
+echo json_encode(array('told' => told(1), 'first' => $first));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(false, strpos($run['told'], 'colleague'), 'another person\'s line is never told');
+	pg_assert_same(false, strpos($run['told'], 'Taken back'), 'nor a deleted one');
+	pg_assert_true(strpos($run['told'], 'Mine') !== false, 'the asker\'s own is');
+	pg_assert_same(array('63' => '', '64' => 'gone', '65' => 'taken'), $run['first'], 'and marked so');
 }

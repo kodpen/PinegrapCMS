@@ -1086,6 +1086,9 @@ function ws_agent_activity_retry_locked($viewer, $row, $agent, $rows, $channel_r
         return lang('The request could not be saved.');
     }
 
+    // The lines a talk's request held are told to the new one.
+    ws_talk_added_carry((int) $row['id'], $request_id);
+
     if (((string) $channel_row['kind'] === 'app') && ((string) $channel_row['door_kind'] === 'push')) {
         ws_agent_knock($channel_row, $request_id);
     }

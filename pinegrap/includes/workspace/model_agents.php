@@ -1909,6 +1909,7 @@ function ws_model_agent_steps($agent, $budget)
 
         if ($refusal !== '') {
             ws_ai_finish_fail($row, $refusal);
+            ws_talk_added_settle((int) $row['id']);
             continue;
         }
 
@@ -1929,6 +1930,8 @@ function ws_model_agent_steps($agent, $budget)
         }
 
         ws_ai_usage_request(0);
+        // A line that came too late for the closed request is asked now.
+        ws_talk_added_settle((int) $row['id']);
 
         if ($step === 'held') {
             $status = 'held';

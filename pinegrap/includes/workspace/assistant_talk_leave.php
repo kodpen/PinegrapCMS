@@ -294,6 +294,36 @@ function ws_talk_leave_stands($leave, $owner_id, $asker_id)
 }
 
 /**
+ * A line taken into a run ends the leave "For this job" of its job: it was
+ * given for the work as it was asked then. The card asks again under the
+ * newest answer. A leave taken back and a "No" stay as they are.
+ *
+ * @param array $row ws_ai_requests
+ * @return bool no such leave stands now
+ */
+function ws_talk_leave_ended_by_line($row)
+{
+    $first = ws_talk_job_first_of($row);
+    $given = function ($file) {
+        $leave = ws_talk_leave_clean($file['leave'] ?? null);
+
+        return is_array($leave) && ($leave['choice'] === 'job') && ((int) $leave['back_at'] === 0);
+    };
+
+    if (!$given(ws_talk_work_file($first))) {
+        return true;
+    }
+
+    return ws_talk_work_file_change($first, function ($file) use ($given) {
+        if ($given($file)) {
+            unset($file['leave']);
+        }
+
+        return $file;
+    });
+}
+
+/**
  * What the leave card of a job shows: ask (its question and three buttons),
  * given (the quiet line with Take it back), back (the quiet line that says
  * it was taken back) or none. The card asks while something is left to

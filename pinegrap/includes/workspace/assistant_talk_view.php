@@ -274,6 +274,12 @@ function ws_talk_view_lines($viewer, $rows, $extras = true)
         $out = ws_talk_think_marks($out);
     }
 
+    // A line of the person's written while the assistant worked says whether
+    // it was taken in (assistant_talk_added.php).
+    if ($extras && function_exists('ws_talk_added_marks')) {
+        $out = ws_talk_added_marks($out, (int) (reset($rows)['channel_id'] ?? 0));
+    }
+
     // Under each answer: its request's work list, its proposals' cards and
     // its link buttons (assistant_talk_cards.php).
     return ($extras && function_exists('ws_talk_extras')) ? ws_talk_extras($viewer, $rows, $changes, $out) : $out;
