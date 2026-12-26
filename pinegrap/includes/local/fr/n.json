@@ -4130,7 +4130,7 @@
     "Nothing is sent while the survey is off.": "Rien n’est envoyé tant que l’enquête est désactivée.",
     "Nothing is sent while this application has expired. Clear or move its expiry date first.": "Rien n’est envoyé tant que cette application est expirée. Effacez ou repoussez d’abord sa date d’expiration.",
     "Nothing is sent while this application is switched off. Turn it on first.": "Rien n’est envoyé tant que cette application est désactivée. Activez-la d’abord.",
-    "Nothing is sent. The address is emptied and the request is closed. This cannot be undone.": "Rien n'est envoyé. L'adresse est vidée et la demande est close. Cette action est irréversible.",
+    "Nothing is sent. The address is emptied and the request is closed. This cannot be undone.": "Rien n’est envoyé. L’adresse est vidée et la demande est close. Cette action est irréversible.",
     "Nothing is set for {var}.": "Rien n’est défini pour {var}.",
     "Nothing is shared outside this channel.": "Rien n’est partagé hors de ce canal.",
     "Nothing is shared with you yet": "Rien n’est partagé avec vous pour l’instant",
