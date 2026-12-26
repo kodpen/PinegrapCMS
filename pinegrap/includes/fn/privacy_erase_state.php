@@ -1430,6 +1430,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     }
 
     if (empty($result['ran'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
         $result['names_left'] = pg_privacy_own_memory_unsaid($result['names_left']);
     }
 

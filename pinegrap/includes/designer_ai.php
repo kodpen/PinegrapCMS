@@ -6092,6 +6092,10 @@ function pg_design_ai_panel($sub, $request, $user)
                 'size'          => (string) ($request['size'] ?? ''),
             ));
 
+            if ($asked['ok']) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+            }
+
             return $asked['ok'] ? array('status' => 'success', 'request' => $asked['request'],
                 // A New conversation begun elsewhere since the tab read its talk.
                 'floor' => ws_channel_floor((int) ($asked['request']['talk_id'] ?? 0))) : $error($asked['error']);

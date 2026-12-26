@@ -544,6 +544,10 @@ function pg_design_ai_work_take_up_check($user, $old_id, $mode, $page_id)
         return $fail(lang('This request cannot be taken up again.'));
     }
 
+    if ((int) $row['message_id'] > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    }
+
     // One of a conversation put away since: its transcript is not told in
     // the new one.
     if (((int) $row['message_id'] > 0) && ws_message_kept((int) $row['message_id'])) {
