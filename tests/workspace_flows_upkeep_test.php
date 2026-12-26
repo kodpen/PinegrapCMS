@@ -197,23 +197,71 @@ function test_workspace_flows_upkeep_again_route()
 // #19189: which runs, starts and events are about a person who is erased.
 function test_workspace_flows_upkeep_erased_person_is_named()
 {
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
 
-	$scope = array('contact_ids' => array(12), 'order_ids' => array(30), 'form_ids' => array(40), 'plain_emails' => array('Ali@example.com'));
-	$names = function ($event, $payload) use ($scope) {
-		return pg_privacy_flow_names_person($event, $payload, $scope, ws_events_record_of($event, $payload));
+	$scope = array('contact_ids' => array(12), 'order_ids' => array(30), 'form_ids' => array(40), 'account_ids' => array(50), 'booking_ids' => array(60), 'user_ids' => array(70), 'plain_emails' => array('Ali@example.com'));
+	$names = function ($event, $payload, $theirs = false) use ($scope) {
+		return pg_privacy_webhook_names_person($event, $payload, $scope, $theirs);
 	};
 
 	pg_assert_true($names('order.created', array('id' => 30)), 'their order');
 	pg_assert_false($names('order.created', array('id' => 12)), 'an order whose number is their contact\'s');
 	pg_assert_true($names('form.submitted', array('id' => 40)), 'their submission');
 	pg_assert_true($names('contact_group.joined', array('id' => 12, 'group_id' => 3)));
+	pg_assert_false($names('contact_group.joined', array('id' => 13, 'group_id' => 12)));
 	pg_assert_true($names('booking.created', array('id' => 5, 'contact_id' => '12')));
-	pg_assert_true($names('booking.created', array('id' => 5, 'email' => ' ali@example.com')), 'their address, however it is written');
+	pg_assert_true($names('booking.created', array('id' => 60)), 'their booking, with no contact');
+	pg_assert_true($names('erp.receipt.created', array('id' => 1, 'account_id' => 50), true), 'a record of their current account');
+	pg_assert_false($names('erp.receipt.created', array('id' => 50, 'account_id' => 51, 'description' => 'TRANSFER ALI')), 'the name alone ties nothing');
+	pg_assert_true($names('booking.created', array('id' => 5, 'email' => ' ali@example.com'), true), 'their address, however it is written');
 	pg_assert_false($names('booking.created', array('id' => 5, 'email' => 'veli@example.com', 'contact_id' => 13)));
 	pg_assert_true($names('workspace.table.row_created', array('table_id' => 1, 'cells' => array('4' => array('kind' => 'contact', 'id' => 12)))), 'linked in a cell');
 	pg_assert_false($names('workspace.table.row_created', array('table_id' => 1, 'cells' => array('4' => array('kind' => 'product', 'id' => 12)))));
-	pg_assert_false(pg_privacy_flow_names_person('', array('id' => 12), array('contact_ids' => array(), 'plain_emails' => array())), 'nobody meant');
+	pg_assert_false(pg_privacy_webhook_names_person('', array('id' => 12), array('contact_ids' => array(), 'plain_emails' => array())), 'nobody meant');
+
+	// Another person's event that mentions them is not theirs.
+	$said = array('id' => 1, 'account_id' => 51, 'description' => 'for Veli, from ali@example.com');
+	pg_assert_true($names('erp.receipt.created', $said));
+	pg_assert_false($names('erp.receipt.created', $said, true));
+}
+
+// One rule for every place: whatever record of a person the Workspace reads
+// an event to be about, the erasure finds it by.
+function test_workspace_flows_upkeep_every_event_is_found_by_its_record()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_webhook_queue.php');
+
+	$lists = array('contact' => 'contact_ids', 'order' => 'order_ids', 'form' => 'form_ids', 'booking' => 'booking_ids', 'user_account' => 'user_ids');
+	$payloads = array(array('id' => 12), array('id' => 12, 'kind' => 'record'), array('contact_id' => 12), array('customer_id' => 12), array('order_id' => 12), array('id' => 5, 'contact_id' => 12), array('id' => 5, 'customer_id' => 12));
+	$seen = 0;
+
+	foreach (pg_event_workspace_events() as $event) {
+		foreach ($payloads as $payload) {
+			$record = ws_events_record_of($event, $payload);
+
+			if (isset($lists[$record[0]]) && ((int) $record[1] === 12)) {
+				$seen++;
+				pg_assert_true(pg_privacy_webhook_names_person($event, $payload, array($lists[$record[0]] => array(12)), true), $event . ' ' . json_encode($payload));
+			}
+		}
+	}
+
+	pg_assert_true($seen > 20, 'events were read');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
+	pg_assert_false(strpos($source, "'customer_id'"), 'flows keep no list of their own');
+}
+
+// Another person's event goes on; only the words about the erased one change.
+function test_workspace_flows_upkeep_mention_is_taken_out()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
+
+	$patterns = array(pg_privacy_addresses_pattern(array('ali@example.com')), pg_privacy_names_pattern(array('Ali Örnek')));
+	$json = '{"event":"order.created","payload":{"id":7,"cells":{},"notes":"Veli Kaya, from ali@example.com"}}';
+
+	pg_assert_same('{"event":"order.created","payload":{"id":7,"cells":{},"notes":"Veli Kaya, from Deleted customer"}}', pg_privacy_flow_text_without($json, $patterns, 'Deleted customer'));
+	pg_assert_same(null, pg_privacy_flow_text_without('{"notes":"Veli"}', $patterns, 'Deleted customer'), 'nothing to write');
+	pg_assert_same(null, pg_privacy_flow_text_without('not json', $patterns, 'Deleted customer'));
 }
 
 function test_workspace_flows_upkeep_erased_run_is_emptied()

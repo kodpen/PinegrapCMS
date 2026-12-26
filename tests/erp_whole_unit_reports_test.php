@@ -130,7 +130,7 @@ function test_erp_whole_unit_reports_ask_the_home_unit()
 	pg_assert_contains("\$today, '', 1);", pg_test_function_source('erp_profitability_break_evens'), 'a break-even price is worked out from exact figures');
 	pg_assert_contains('pg_shop_money_step()', pg_test_function_source('pg_dashboard_stock_summary'));
 
-	foreach (array('/erp_stock.php', '/includes/erp/accountant.php') as $file) {
+	foreach (array('/includes/fn/erp_stock_list.php', '/includes/erp/accountant.php') as $file) {
 		pg_assert_contains('erp_stock_worth_whole(', (string) file_get_contents(PG_FUNCTIONS_DIR . $file), $file);
 	}
 }

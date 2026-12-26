@@ -5768,7 +5768,7 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                         'regex_message'   => $cf['validation_message'],
                         // The rules on a day are for a day picker, not a
                         // month or week control that is stored as a date.
-                        'rules'           => pg_cf_rules_clean(_pg_cf_rules_with($cf['rules'], $with), ($type === 'date' && $it !== 'date') ? 'month' : $type),
+                        'rules'           => pg_cf_rules_clean(pg_cf_rules_number_box(_pg_cf_rules_with($cf['rules'], $with), $it), ($type === 'date' && $it !== 'date') ? 'month' : $type),
                         'options'         => array(),
                     );
                     if ($type === 'date' && $it !== 'date') $not_a_day[] = $key;

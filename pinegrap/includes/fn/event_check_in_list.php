@@ -64,6 +64,8 @@ function pg_check_in_list_show($value)
  */
 function pg_check_in_search_where($text, $turkish = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
     $text = mb_substr((string) $text, 0, 100);
     $words = array_slice(preg_split('/\s+/u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: array($text), 0, 6);
     $order_number = pg_check_in_search_order_number($text);
@@ -73,7 +75,7 @@ function pg_check_in_search_where($text, $turkish = null)
                     LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
                     WHERE
                         (form_data.order_item_id = t.order_item_id)
-                        AND (form_data.quantity_number = t.unit)
+                        AND (form_data.quantity_number = t.unit)" . pg_form_data_part_sql(0) . "
                         AND ";
 
     $buyer = pg_list_search_where($words, array("CONCAT_WS(' ', orders.billing_first_name, orders.billing_last_name)"), array(), $turkish);
@@ -383,7 +385,9 @@ function pg_check_in_awaiting_text($ticket)
  *               name, of (booked by, ticket 1 of 2, the order), came ('' for
  *               a reservation of one place), entry (its hour, '' but on
  *               a day), state, pill, tone, note,
- *               awaiting (pg_check_in_awaiting_text())
+ *               awaiting (pg_check_in_awaiting_text()), move (whether
+ *               "Move to another date" is offered: nobody of the
+ *               reservation came yet)
  */
 function pg_check_in_row_out(array $ticket)
 {
@@ -410,6 +414,7 @@ function pg_check_in_row_out(array $ticket)
         'tone'  => ($state === 'used') ? 'teal' : (($state === 'void') ? 'rose' : 'gray'),
         'note'  => ($state === 'used') ? pg_check_in_used_text($ticket) : (($state === 'void') ? pg_check_in_void_text($ticket) : ''),
         'awaiting' => pg_check_in_awaiting_text($ticket),
+        'move'  => ($state === 'valid') && ((int) $ticket['calendar_event_id'] > 0) && ((int) ($ticket['came'] ?? 0) === 0),
     );
 }
 

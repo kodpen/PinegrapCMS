@@ -159,6 +159,16 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
             : lang(array('string' => '{var:1} changes on {var:2}', 'vars' => array($count, $page)));
     }
 
+    // The rules of the page's CSS that go, change and are added; the ones
+    // that go stand by name, a long list after the other lines.
+    $rules = array();
+
+    foreach ((array) ($proposal['css'] ?? array()) as $css) {
+        $long = (count($css['rules']) > PG_DESIGN_AI_TAB_CARD_ROWS);
+        $texts[] = $css['line'] . ': ' . implode(' · ', array_slice($css['rules'], 0, $long ? 3 : PG_DESIGN_AI_TAB_CARD_ROWS)) . ($long ? ' …' : '');
+        $rules = ($long && ($css['kind'] === 'lost')) ? $css['rules'] : $rules;
+    }
+
     foreach ((array) ($proposal['details'] ?? array()) as $detail) {
         $texts[] = (string) ($detail['line'] ?? '');
         $design = $design || ((string) ($detail['kind'] ?? '') === 'design');
@@ -170,7 +180,11 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
         $texts[] = lang('Rewrites the whole page');
     }
 
-    foreach (array('check', 'browser') as $key) {
+    // Looked at again once applied: what stands now is told, not the check
+    // of the proposal.
+    $found = ($status === 'applied') ? ($proposal['found'] ?? null) : null;
+
+    foreach ($found ? array('browser') : array('check', 'browser') as $key) {
         if (is_array($proposal[$key] ?? null) && ((string) ($proposal[$key]['line'] ?? '') !== '')) {
             $texts[] = (string) $proposal[$key]['line'];
         }
@@ -182,6 +196,15 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
         if ($text !== '') {
             $rows[] = array('label' => '', 'from' => '', 'to' => $text, 'html' => '');
         }
+    }
+
+    // Folded past the first rows, every rule that goes can be read, and
+    // the lines past them with it.
+    $more = $rules ? 0 : max(0, count($rows) - PG_DESIGN_AI_TAB_CARD_ROWS);
+    $rows = $rules ? $rows : array_slice($rows, 0, PG_DESIGN_AI_TAB_CARD_ROWS);
+
+    foreach ($rules as $rule) {
+        $rows[] = array('label' => lang('Goes from the page\'s CSS'), 'from' => '', 'to' => $rule, 'html' => '');
     }
 
     // Design details, a palette block, a bound list and a shared component
@@ -224,12 +247,14 @@ function pg_design_ai_talk_card($proposal, $revertible, $decided, $open_url, $ma
         'action'      => '',
         'name'        => $page,
         'record_html' => '',
-        'rows'        => array_slice($rows, 0, PG_DESIGN_AI_TAB_CARD_ROWS),
-        'more'        => max(0, count($rows) - PG_DESIGN_AI_TAB_CARD_ROWS),
+        'rows'        => $rows,
+        'more'        => $more,
+        'fold'        => $rules ? PG_DESIGN_AI_TAB_CARD_ROWS : 0,
         'hidden'      => false,
         'warning'     => '',
         'status'      => $shown,
         'line'        => $line,
+        'found'       => $found,
         'can_apply'   => ($status === 'pending') && !$studio && !$gone && $may,
         'can_dismiss' => $open && $may,
         'can_undo'    => $may && ($status === 'applied') && ((string) ($proposal['applied_to'] ?? '') === 'page') && $revertible,
@@ -311,10 +336,24 @@ function pg_design_ai_talk_row_card($row, $viewer, $page, $people)
     // operations, not only the details the card can show.
     $present['design_details'] = pg_design_ai_details_kinds(json_decode((string) $row['ops'], true))['design'];
     $present['gone'] = ((int) $row['page_id'] > 0) && in_array((string) $row['status'], array('pending', 'applied', 'stale'), true) && (!$page || !empty($page['gone']));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+    $card = 'design:' . (int) $row['id'];
+    $present['found'] = ((string) $row['status'] === 'applied') ? (ws_after_look_found((int) $viewer['id'], array($card => (int) $row['request_id']))[$card] ?? null) : null;
     $decided = ((int) $row['decided_at'] > 0) ? ws_time_label((int) $row['decided_at']) : '';
     $url = ((string) $present['edit_url'] !== '') ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . (string) $present['edit_url'] : '';
 
-    return pg_design_ai_talk_card($present, pg_design_ai_revertible($row), $decided, $url, pg_design_ai_user_may($viewer), (string) ($people[(int) $row['decided_by']]['name'] ?? ''));
+    $card = pg_design_ai_talk_card($present, pg_design_ai_revertible($row), $decided, $url, pg_design_ai_user_may($viewer), (string) ($people[(int) $row['decided_by']]['name'] ?? ''));
+
+    // The page it wrote or put back a moment ago, for the screens that are
+    // open (change_open_records.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open_records.php');
+
+    if (((int) $row['page_id'] > 0) && ((int) $row['decided_at'] >= time() - WS_CHANGE_OPEN_SECONDS)
+        && (((string) $row['status'] === 'reverted') || (((string) $row['status'] === 'applied') && ((string) $row['applied_to'] === 'page')))) {
+        $card['changed'] = array(array('kind' => 'page', 'id' => (int) $row['page_id']));
+    }
+
+    return $card;
 }
 
 /**

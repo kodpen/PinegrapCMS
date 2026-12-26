@@ -297,7 +297,7 @@ if (!$_POST) {
                 ' . $liveform_edit_contact->output_errors() . '
                 ' . $liveform_edit_contact->get_warnings() . '
                 ' . $liveform_edit_contact->output_notices() . '
-                <form name="form" action="edit_contact.php" method="post">
+                <form name="form" action="edit_contact.php" method="post"' . pg_record_form_attributes('contact', $id, (bool) $sent) . '>
                     ' . get_token_field() . '
                     <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                     <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />

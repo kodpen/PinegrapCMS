@@ -226,7 +226,8 @@ function ws_assist_deciding($set = null)
 function ws_assist_decide_context($change)
 {
     // A change the job applies itself (its area at "Applies") is no decision.
-    if (ws_assist_deciding() || ws_assist_applying() || ((int) ($change['assist_job_id'] ?? 0) <= 0) || !ws_assist_ready()) {
+    // Nor is a step of a chain, which the person who asked alone applies.
+    if (ws_assist_deciding() || ws_assist_applying() || ((int) ($change['assist_job_id'] ?? 0) <= 0) || ((int) ($change['chain_id'] ?? 0) > 0) || !ws_assist_ready()) {
         return null;
     }
 
@@ -345,7 +346,7 @@ function ws_assist_decide($viewer, $change_id, $decision)
 
         // "Apply none": one refusal sets the job's other proposals aside.
         if ($settings['partial'] === 'none') {
-            $others = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'"));
+            $others = ws_assist_decide_pending($job);
             ws_assist_decide_set_aside($job, $others, (int) $viewer['id'], lang('Set aside: another proposal of the job was refused.'));
         }
 
@@ -358,7 +359,7 @@ function ws_assist_decide($viewer, $change_id, $decision)
     ws_assist_log((int) $job['id'], 'approved', array('change' => (int) $change['id'], 'by' => (int) $viewer['id']));
     $lines = ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'"));
     $need = ws_assist_approvals_need($settings['deciders']);
-    $pending = array_map('intval', (array) db_values("SELECT id FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id"));
+    $pending = ws_assist_decide_pending($job);
     $ready = true;
 
     foreach ($pending as $id) {
@@ -378,6 +379,27 @@ function ws_assist_decide($viewer, $change_id, $decision)
     $done = ws_assist_decide_apply($job, ($next === 'apply_all') ? $pending : array((int) $change['id']), false, (int) $viewer['id']);
 
     return $done[(int) $change['id']] ?? array('ok' => false, 'error' => lang('Somebody has already decided about this proposal.'), 'stale' => false, 'decision_id' => 0);
+}
+
+/**
+ * The proposals of a job its deciders still decide about: the steps of a
+ * chain are the person's who asked, so they are neither counted here nor set
+ * aside with the others.
+ *
+ * @param array $job
+ * @return int[]
+ */
+function ws_assist_decide_pending($job)
+{
+    $ids = array();
+
+    foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id") as $row) {
+        if ((int) ($row['chain_id'] ?? 0) === 0) {
+            $ids[] = (int) $row['id'];
+        }
+    }
+
+    return $ids;
 }
 
 /**
@@ -454,6 +476,12 @@ function ws_assist_decide_close($job)
     $pending = array();
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending' ORDER BY id") as $change) {
+        // A chain asks the person: the end of the time applies no step of it.
+        if ((int) ($change['chain_id'] ?? 0) > 0) {
+            $pending[(int) $change['id']] = false;
+            continue;
+        }
+
         $fields = ws_assist_change_fields($change);
 
         $pending[(int) $change['id']] = ($settings['on_close'] === 'apply')
@@ -502,7 +530,10 @@ function ws_assist_decide_entries($viewer, $job, $entries)
     $rows = array();
 
     foreach ((array) db_items("SELECT * FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' AND status = 'pending'") as $row) {
-        $rows[(int) $row['id']] = $row;
+        // A chain's step keeps the card without buttons it has.
+        if ((int) ($row['chain_id'] ?? 0) === 0) {
+            $rows[(int) $row['id']] = $row;
+        }
     }
 
     foreach ($entries as $id => $entry) {

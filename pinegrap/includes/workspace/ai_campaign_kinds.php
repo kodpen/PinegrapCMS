@@ -73,8 +73,8 @@ function ws_ai_campaign_kinds()
         'body'       => array('long', 200000, lang('Body'), 'body'),
         'from_name'  => array('text', 100, lang('From Name'), 'from_name'),
         'from_email' => array('text', 100, lang('From E-mail Address'), 'from_email_address'),
-        'reply_to'   => array('text', 100, lang('Reply-to E-mail Address'), 'reply_email_address'),
-        'send_at'    => array('datetime', 0, lang('Start Time'), 'start_time'),
+        'reply_to'   => array('text', 100, lang('Reply to E-mail Address'), 'reply_email_address'),
+        'send_at'    => array('datetime', 0, lang('Date and time to send'), 'start_time'),
         'purpose'    => array('enum', array('commercial', 'transactional'), lang('Purpose'), 'purpose'),
     );
 
@@ -106,9 +106,9 @@ function ws_ai_campaign_kinds()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'               => array('text', 100, lang('Name'), 'name'),
+                'name'               => array('text', 100, lang('Contact Group Name'), 'name'),
                 'description'        => array('long', 255, lang('Description'), 'description'),
-                'email_subscription' => array('bool', 0, lang('E-mail Subscription'), 'email_subscription'),
+                'email_subscription' => array('bool', 0, lang('Enable E-mail Subscription'), 'email_subscription'),
                 'subscription_type'  => array('enum', array('open', 'closed'), lang('Subscription Type'), 'email_subscription_type'),
             ),
             'guide'    => 'A name unique among contact groups, whatever its case. email_subscription lets campaigns go to it; subscription_type open offers it to every contact on the e-mail preferences page, closed only to its members. A new one is made from the manager role up and starts empty; delete removes only an empty one. Its members are changed with type group_members',
@@ -126,7 +126,7 @@ function ws_ai_campaign_kinds()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name' => array('text', 100, lang('Name'), 'name'),
+                'name' => array('text', 100, lang(array('string' => '{var:1} Name', 'vars' => lang('Event Location'))), 'name'),
             ),
             'guide'    => 'A room the events of every calendar may book. Its name is unique among event locations. delete removes it from the events that booked it; the events stay',
         );

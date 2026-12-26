@@ -11,6 +11,8 @@ description: The agent form's "Door" field as two described choices, the door's 
 - Architect (2026-11-15): each choice keeps its door's name in front; in Turkish a knock is "dürtme" and the poll door "yoklama" (the owner's words, as "Dürtme adresi" under them), never "çalma", which reads as "steals". The card's routine help and "Last knock" in Channel settings say "dürtme" too.
 - The field name `ws_agent[<id>][door_kind]` and the stored values stay. The form's script reads a radio group's checked value, so "Push address" and "Push token" still hang on `door_kind=push`.
 
+- Choosing Poll clears the address (`ws_agents_settings_input()`): the hidden field is still posted, and the save was refused with "A poll door has no address".
+
 ## What does the drawer say about the door?
 - One sentence above the agent's activity, `ws_agent_door_state_words($agent, $now)` (pure, `agents.php`), only for an `app` agent (`data-ws-agent-door-state`):
 - Poll: it waits on its queue and when it last read it (or not yet). Push: the address's host and how the last knock went (none yet, answered, or failed with the failures in a row). The error's own words stand under it in the red alert.

@@ -4,7 +4,7 @@ description: The Trello import in the external API: POST /workspace/board-import
 ---
 
 ## Which routes bring a Trello board in through the API?
-- `POST /workspace/board-imports` (`workspace.board_imports.create`, 201) and `POST /workspace/board-imports/{id}/run` (`workspace.board_imports.run`), both `workspace:write`, `dry_run`, `'mcp' => false` (an export is too large for a tool call). Code: `includes/workspace/api_board_imports.php`. Plan workspace-api-catch-up GB7.
+- `POST /workspace/board-imports` (`workspace.board_imports.create`, 201) and `POST /workspace/board-imports/{id}/run` (`workspace.board_imports.run`), both `workspace:write`, `dry_run`, `'mcp' => false` (an export is too large for a tool call; over MCP a board posted as a file is proposed with `workspace.changes.propose`, kind `board_import`). Code: `includes/workspace/api_board_imports.php`. Plan workspace-api-catch-up GB7.
 - They call the panel's functions (`ws_board_import_trello_read()`, `_choices()`, `_columns()`, `_begin()`, `_batch()`, `_finish()`), so the New channel window's import and the API write the same channel.
 
 ## What does the first call take and answer?

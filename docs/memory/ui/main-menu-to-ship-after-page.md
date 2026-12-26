@@ -10,6 +10,9 @@ module: menu_to_ship
 - The request checks the token and the Orders row's right, lets go of the session (`pg_session_release()`), and counts with `pg_order_to_ship_menu_count(true)`; the lock and the minute are those of `main-menu-counts-kept.md`, so of ten windows one counts.
 - It answers the row's pill, the To ship entry and the dashboard's older line. The markup is one place, `includes/fn/menu_to_ship.php`, for the page and the answer.
 
+## Why did the request end with a 500 while the count worked?
+- The older line's window (`pg_dashboard_ops_shipping_scope()`) stands in `widget_9.php`, which only the counting closure loaded. A request given the number another one had just kept called a function that was not there, and the menu kept its old number. The handler now loads the file itself. Code beside a kept count never relies on what the count loads.
+
 ## Why?
 - One page view a minute waited for the count: 5.8 to 6.6 s with 1.00 M orders on MariaDB 10.11, now 0.5 to 0.7 s; the person's other pages stood behind its session (6.0 s), now 0.4 s. MySQL was not measured.
 
@@ -21,6 +24,6 @@ module: menu_to_ship
 ## Who may read the last number?
 - Only what shows it: the Orders row, the row of a shop switched off (`shop_owed.php`), the dashboard's older line (`older_waiting.php`). Where a decision hangs on the number, call it with `true`.
 
-Test: `tests/menu_counts_test.php`.
+Test: `tests/menu_counts_test.php`; the handler with a kept number runs in a process of its own (`tests/helpers/menu_to_ship_kept_run.php`), as the runner has the widget's file loaded.
 
 Related: docs/memory/ui/main-menu-counts-kept.md, docs/memory/ui/dashboard-older-waiting.md, docs/memory/commerce/to-ship-count-speed.md

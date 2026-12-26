@@ -71,3 +71,94 @@ function erp_order_flow_returns_rows(array $returns)
     return ($output !== '') ? '<ul class="list-unstyled mb-0 mt-3">' . $output . '
                         </ul>' : '';
 }
+
+/**
+ * Whether the card names the return form for an order: on its step's button,
+ * or beside the cancellation of a paper invoice the customer may hold. Pure.
+ *
+ * @param array|null $state  From erp_order_flow_state()
+ * @return bool
+ */
+function erp_order_flow_return_offered($state)
+{
+    $step = (array) ($state['steps']['reverse'] ?? array());
+    $urls = array_merge(array($step['goto']['url'] ?? ''), array_column((array) ($step['links'] ?? array()), 'url'));
+
+    foreach ($urls as $url) {
+        if (strpos((string) $url, 'add_erp_return.php') === 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Why everything still left on an order's invoice is not returned in one go,
+ * or ''. A refund of part of the money does not say which lines came back,
+ * so that return is written on its form. Pure but for the amounts' text.
+ *
+ * @param array|null $state  From erp_order_flow_state()
+ * @return string
+ */
+function erp_order_flow_return_refusal($state)
+{
+    if (!erp_order_flow_return_offered($state)) {
+        return lang('This step is not available for the order any more; the screen has been refreshed.');
+    }
+
+    $invoice = (array) $state['invoice'];
+    $refunded = (int) ($state['order']['refunded_amount'] ?? 0);
+
+    if (((string) $state['order']['status'] !== 'cancelled') && ($refunded < (int) $invoice['grand_total'])) {
+        $currency = strtoupper(trim((string) $invoice['currency']));
+
+        return lang(array('string' => '{var:1} of the {var:2} on the invoice was refunded, which does not say what came back: choose the lines on the return form.', 'vars' => array(erp_money_out_currency($refunded, $currency), erp_money_out_currency((int) $invoice['grand_total'], $currency))));
+    }
+
+    return '';
+}
+
+/**
+ * Writes the return invoice of everything still left on an order's invoice,
+ * dated today: the quantities the return form opens with. A line below zero
+ * comes back with the goods in proportion, as there.
+ *
+ * @param array $state  From erp_order_flow_state()
+ * @param int   $user_id
+ * @return array  As erp_order_flow_run()
+ */
+function erp_order_flow_return_rest($state, $user_id)
+{
+    $refusal = erp_order_flow_return_refusal($state);
+    $result = array('success' => false, 'error' => $refusal);
+
+    if ($refusal === '') {
+        $quantities = array();
+
+        foreach (erp_returnable_lines((int) $state['invoice']['id']) as $line) {
+            $quantities[(int) $line['id']] = ((int) $line['line_total'] < 0) ? 0 : (float) $line['remaining_qty'];
+        }
+
+        $result = erp_invoice_return(array(
+            'invoice_id' => (int) $state['invoice']['id'],
+            'quantities' => $quantities,
+            'issue_date' => date('Y-m-d'),
+            'created_by' => (int) $user_id,
+        ));
+    }
+
+    if (!$result['success']) {
+        return array('success' => false, 'messages' => array(), 'error' => (string) $result['error']);
+    }
+
+    $return_id = (int) $result['invoice_id'];
+    log_activity(pg_log_lang(array('string' => 'erp return ({var:1}) was created', 'vars' => $result['full_number'])));
+
+    return array(
+        'success' => true,
+        'error' => '',
+        'messages' => array_merge(array(lang(array('string' => 'Return {var:1} created.', 'vars' => $result['full_number']))), erp_stock_shortage_warnings($return_id), erp_stock_fraction_warnings($return_id)),
+        'made' => array('type' => 'invoice', 'id' => $return_id),
+    );
+}

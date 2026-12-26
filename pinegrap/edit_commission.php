@@ -51,7 +51,7 @@ $query =
         commissions.order_id,
         contacts.affiliate_name,
         orders.order_number,
-        orders.status AS order_status" . pg_commission_order_refund_sql(pg_schema_has('orders', 'refunded_amount')) . "
+        orders.status AS order_status" . pg_commission_order_refund_sql(pg_schema_has('orders', 'refunded_amount')) . pg_commission_order_follows_sql(pg_schema_has('orders', 'follows_order_id') && pg_schema_has('orders', 'follows_kind')) . "
     FROM commissions
     " . pg_commission_affiliate_join('commissions.affiliate_code') . "
     LEFT JOIN orders ON commissions.order_id = orders.id

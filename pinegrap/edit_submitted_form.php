@@ -510,8 +510,9 @@ if (!$_POST) {
             // The payment asked about, which the press records or nothing: the
             // part the gift cards left unpaid comes before the order's own.
             $payment_row = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $payment_order['id'] . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
             $payment_question = (pg_order_gift_card_short_waits($payment_order)
-                ? lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($payment_row, $payment_order['gift_card_short']))))
+                ? pg_order_short_text($payment_row, 'question')
                 : lang('Record that the payment for this order has arrived?'))
                 . pg_order_paid_mail_line($payment_row);
             $output_payment_button = '<button type="submit" form="pg_record_offline_payment" name="record_offline_payment" value="1" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h($payment_question) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . lang('Record an offline payment') . '</button>';
@@ -521,6 +522,22 @@ if (!$_POST) {
                         <input type="hidden" name="id" value="' . $id . '" />
                         <input type="hidden" name="payment_part" value="' . h(pg_order_record_payment_plan($payment_order)) . '" autocomplete="off" />
                     </form>';
+        }
+    }
+
+    // The Account card of a record without an account, and when one was given
+    // to the account it has (includes/fn/record_sender_give.php).
+    $output_give = array('card' => '', 'form' => '');
+    $given_row = '';
+
+    if ($submitted_forms_manager) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender_give.php');
+        $output_give = pg_record_give_card($id, $user, (string) ($liveform->field_error_texts()['give_to_user'] ?? ''));
+        $given = pg_record_given($id, $submitter_id);
+
+        if ($given !== null) {
+            $given_row = pg_submitted_form_status_row(lang('Given to the Account'), get_relative_time(array('timestamp' => $given['at']))
+                . (($given['by'] !== '') ? ' ' . lang(array('string' => 'by {var:1}', 'vars' => array(h($given['by'])))) : ''));
         }
     }
 
@@ -675,11 +692,13 @@ if (!$_POST) {
                                 . $output_payment
                                 . (($address_limit_note !== '') ? pg_submitted_form_status_row(lang('Automatic e-mails'), h($address_limit_note)) : '')
                                 . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username)
+                                . $given_row
                                 . (($first_saved > 0) ? pg_submitted_form_status_row(lang('First Saved'), get_relative_time(array('timestamp' => $first_saved))) : '')
                                 . pg_submitted_form_status_row(lang('Last Modified Date'), get_relative_time(array('timestamp' => $last_modified_timestamp)) . $last_modified_username) . '
                                         </dl>'
                                 . (($output_summary_buttons !== '') ? '
                                         <div class="mt-4 d-flex flex-wrap gap-2">' . $output_summary_buttons . '</div>' : ''))
+                            . $output_give['card']
                             . $output_seo_card
                             . $output_reply['card']
                             . $output_application['card']
@@ -698,7 +717,7 @@ if (!$_POST) {
                             pg_save_bar_return_button() . '
                                         <button type="submit" name="delete_button" value="Delete" class="btn my-1  btn-solid theme-danger " ' . $delete_confirm . '><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>' . $output_buttons
                         ) . '
-                    </form>' . $output_payment_form . $output_reply['form'] . $output_application['form'] . '
+                    </form>' . $output_payment_form . $output_give['form'] . $output_reply['form'] . $output_application['form'] . '
                     ' . ($history_enabled ? pg_record_revision_history_markup($id, $page_id, (is_scalar($_GET['compare'] ?? null) ? (int) $_GET['compare'] : 0), $send_to) : '') . '
     
     ' . pg_ai_write_assets() . '
@@ -739,6 +758,25 @@ if (!$_POST) {
                 // Its cancel was under way, so nothing was recorded.
                 $liveform->mark_error('_error', lang('This order is not awaiting payment.'));
             }
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php?id=' . $id);
+    }
+
+    // A record without an account given to the one that was chosen.
+    if (!empty($_POST['give_record'])) {
+        if (!$submitted_forms_manager) {
+            log_activity(lang('access denied to forms'), $_SESSION['sessionusername']);
+            output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender_give.php');
+        $given = pg_record_give($id, $_POST['give_to_user'] ?? 0, $user, $_SESSION['sessionusername']);
+
+        if ($given['state'] === 'given') {
+            $liveform->add_notice(h(lang(array('string' => 'The record was given to {var:1}.', 'vars' => array($given['name'])))));
+        } else {
+            $liveform->mark_error('give_to_user', h(pg_record_give_refusal($given['state'])));
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php?id=' . $id);

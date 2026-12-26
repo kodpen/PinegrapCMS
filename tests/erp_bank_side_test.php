@@ -171,7 +171,7 @@ function test_erp_bank_side_balance_holds()
 
 function test_erp_bank_side_remembered_is_tried()
 {
-	$stored = array('header' => true, 'date' => 0, 'description' => 1, 'amount' => 2, 'debit' => -1, 'credit' => -1, 'direction' => -1, 'balance' => 3, 'sign' => 'plus_in', 'minus' => '', 'directions' => array(), 'date_order' => '', 'separator' => 'semicolon');
+	$stored = array('header' => true, 'date' => 0, 'description' => 1, 'amount' => 2, 'debit' => -1, 'credit' => -1, 'direction' => -1, 'balance' => 3, 'sign' => 'plus_in', 'sign_asked' => true, 'minus' => '', 'directions' => array(), 'date_order' => '', 'separator' => 'semicolon');
 	$fits = erp_bank_side_test_rows("Date;Description;Amount;Balance\n23.09.2026;One;100,00;1.100,00\n24.09.2026;Two;-30,00;1.070,00\n25.09.2026;Three;-5,00;1.065,00");
 	$screen = erp_bank_screen_mapping($stored, $fits);
 	pg_assert_same(array(true, false, 'plus_in', array()), array($screen['remembered'], $screen['refit'], $screen['sign'], $screen['guessed']));

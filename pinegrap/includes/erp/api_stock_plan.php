@@ -70,6 +70,7 @@ function erp_api_stock_plan_where(array $params)
  *
  * @param array $row erp_stock_plan with product_sku, product_name,
  *                   inventory_quantity, closed_quantity, supplier_title, avg_cost
+ *                   (pg_stock_cost_sql())
  * @param array $ctx
  * @return array
  */
@@ -77,7 +78,7 @@ function erp_api_stock_plan_present($row, array $ctx)
 {
     $stock = (int) $row['inventory_quantity'];
     $last_sale = erp_api_date((string) ($row['last_sale'] ?? ''));
-    $cost = (($row['avg_cost'] ?? null) === null) ? null : (int) $row['avg_cost'];
+    $cost = (($row['avg_cost'] ?? null) === null) ? null : pg_stock_cost_number($row['avg_cost']);
     $dead = erp_stock_plan_dead(isset($ctx['supplier_held'][(int) $row['product_id']]) ? 0 : $stock, $last_sale, (string) $ctx['history_from'], (string) $ctx['today'], (int) $ctx['dead_days'], $cost,
         $ctx['records'][(int) $row['product_id']] ?? array());
     $supplier = (int) $row['supplier_id'];
@@ -154,7 +155,7 @@ function erp_api_stock_plan_list($params)
         . ($costs ? " LEFT JOIN erp_product_costs c ON c.product_id = sp.product_id" : '');
 
     $page = erp_api_page("SELECT sp.*, sp.product_id AS id, p.name AS product_sku, p.short_description AS product_name,
-            p.inventory_quantity, a.title AS supplier_title, " . ($costs ? 'c.avg_cost' : 'NULL AS avg_cost') . " " . $from,
+            p.inventory_quantity, a.title AS supplier_title, " . ($costs ? pg_stock_cost_sql('avg_cost', 'c') : 'NULL') . " AS avg_cost " . $from,
         erp_api_stock_plan_where($params), '', 'sp.product_id', $params,
         "FROM erp_stock_plan sp INNER JOIN products p ON p.id = sp.product_id" . pg_catalog_bin_live_sql('p'));
 

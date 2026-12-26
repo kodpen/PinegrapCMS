@@ -193,6 +193,14 @@ S::$pdo->exec('UPDATE order_items SET stock_taken = 60 WHERE id = 7');
 S::$pdo->exec("UPDATE products SET preorder_date = '2020-01-01' WHERE id = 20");
 $out['mixed next label'] = pg_units_parcel_short(2);
 
+// What a mark makes of the pre-order alone, of the back order alone, and of
+// the pre-order once its day has come.
+foreach (array('pre-order' => array(10, 30), 'back order' => array(11, 30), 'after the day' => array(10, -1)) as $name => $case) {
+	mixed(date('Y-m-d', time() + $case[1] * 86400));
+	S::$pdo->exec('DELETE FROM order_items WHERE id <> ' . $case[0]);
+	$out['alone'][$name] = marked();
+}
+
 // The day has come and nothing came in: a back order like any other.
 mixed(date('Y-m-d', time() - 86400));
 move();

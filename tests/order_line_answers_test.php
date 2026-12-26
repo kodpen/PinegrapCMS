@@ -159,5 +159,6 @@ function test_order_line_answers_link_stands_under_both_forms_of_view_order()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
 
 	pg_assert_same(2, substr_count($source, 'pg_order_line_answers_button($id, $order_item_id, $quantity_number)'));
-	pg_assert_same(2, substr_count($source, 'get_submitted_product_form_content_without_form_fields('));
+	// And under both, the forms of a bundle's parts, which are not corrected there.
+	pg_assert_same(4, substr_count($source, 'get_submitted_product_form_content_without_form_fields('));
 }

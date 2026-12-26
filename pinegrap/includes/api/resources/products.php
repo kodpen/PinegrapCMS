@@ -1987,28 +1987,9 @@ function api_products_update($params) {
 
 	}
 
-	// Site search keeps its own index of the promoted keywords. The panel syncs
-	// it on every save and the values are read back rather than taken from the
-	// request, because a request that changed only the title still has to leave
-	// the index agreeing with the row.
-	$indexed = api_row("SELECT keywords, enabled FROM products WHERE id = '" . $id . "' LIMIT 1");
-
-	// The sync lives with the product screen's own writer. That file is a
-	// function library with an include guard and draws nothing, so it is pulled
-	// in here rather than having a second copy of the same difference walk.
-	if (!function_exists('pg_pb_sync_tag_cloud_keywords')) {
-
-		$directory = defined('PG_FUNCTIONS_DIR') ? PG_FUNCTIONS_DIR : dirname(dirname(dirname(__FILE__)));
-
-		require_once($directory . '/product_builder.php');
-
-	}
-
-	if ($indexed !== null) {
-
-		pg_pb_sync_tag_cloud_keywords($id, $indexed['keywords'], ((int)$indexed['enabled'] === 1));
-
-	}
+	// The search pages' tag clouds follow the row and its groups as stored.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+	pg_tag_cloud_follow_products($id);
 
 	api_products_rescore($id);
 
@@ -2085,15 +2066,8 @@ function api_products_set_enabled($id, $enabled, $by) {
 
 	}
 
-	if (!function_exists('pg_pb_sync_tag_cloud_keywords')) {
-
-		$directory = defined('PG_FUNCTIONS_DIR') ? PG_FUNCTIONS_DIR : dirname(dirname(dirname(__FILE__)));
-
-		require_once($directory . '/product_builder.php');
-
-	}
-
-	pg_pb_sync_tag_cloud_keywords($id, $product['keywords'], ($enabled === 1));
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+	pg_tag_cloud_follow_products($id);
 
 	pg_audit_record('update', 'products', $id, $audit_before);
 

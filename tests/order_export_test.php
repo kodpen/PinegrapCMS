@@ -72,6 +72,7 @@ function order_export_test_answer($sql, $key = '')
 			if ($column === 'order_item_id') {
 				$row['name'] = ($row['name'] === '') ? ($fields[$row['form_field_id']]['name'] ?? '') : $row['name'];
 				$row['file_name'] = null;
+				$row += array('part_product_id' => 0);
 			}
 		} elseif ($table === 'shipping_tracking_numbers') {
 			$row['order_number'] = $numbers[$row['order_id']];

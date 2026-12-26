@@ -1,0 +1,391 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * What a return paid of the order it was exchanged into: orders.return_paid,
+ * minor units of the order's currency. orders.total states the full price of
+ * the goods, so what a return paid is not money that came in: no payment
+ * service, no receipt and no cancellation gives it back.
+ *
+ * Every reader and the one writer of the column are here.
+ *
+ * Loaded where it is needed (require_once), not by functions.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * Whether the database keeps what a return paid.
+ *
+ * @return bool
+ */
+function pg_order_return_paid_ready()
+{
+    return pg_schema_has('orders', 'return_paid') && pg_schema_has('orders', 'follows_kind') && pg_schema_has('orders', 'gift_card_short');
+}
+
+/**
+ * The columns the functions below read of an order. A row that carries them
+ * is taken as it is; one that names only its id is read.
+ *
+ * @param array $order orders row
+ * @return array return_paid, follows_kind, gift_card_short
+ */
+function pg_order_return_paid_row(array $order)
+{
+    $none = array('return_paid' => 0, 'follows_kind' => '', 'gift_card_short' => 0);
+
+    if (array_key_exists('return_paid', $order) && array_key_exists('follows_kind', $order) && array_key_exists('gift_card_short', $order)) {
+        return array_intersect_key($order, $none);
+    }
+
+    $order_id = (int) ($order['id'] ?? 0);
+
+    // An order known to follow none was paid by no return.
+    if (($order_id <= 0) || (($order['follows_kind'] ?? 'exchange') !== 'exchange') || !pg_order_return_paid_ready()) {
+        return $none;
+    }
+
+    $row = db_item("SELECT return_paid, follows_kind, gift_card_short FROM orders WHERE id = '" . $order_id . "'");
+
+    return (is_array($row) ? $row : array()) + $none;
+}
+
+/**
+ * What a return paid of an order.
+ *
+ * @param array $order orders row, or its id alone
+ * @return int minor units, never below 0
+ */
+function pg_order_return_paid(array $order)
+{
+    $row = pg_order_return_paid_row($order);
+
+    return ((string) $row['follows_kind'] === 'exchange') ? max(0, (int) $row['return_paid']) : 0;
+}
+
+/**
+ * What an order asked for in money: its total, less what a return paid and
+ * what the buyer of an exchange still owes. The most that came in, so the
+ * most that can go back as a refund of its payment.
+ *
+ * @param array $order orders row with total; the rest is read by its id
+ * @return int minor units, never below 0
+ */
+function pg_order_money_asked(array $order)
+{
+    $row = pg_order_return_paid_row($order);
+    $total = (int) round((float) ($order['total'] ?? 0));
+
+    if ((string) $row['follows_kind'] !== 'exchange') {
+        return $total;
+    }
+
+    return max(0, $total - max(0, (int) $row['return_paid']) - max(0, (int) $row['gift_card_short']));
+}
+
+/**
+ * pg_order_money_asked() as SQL over an orders row.
+ *
+ * @param string    $table the table's name or alias in the query
+ * @param bool|null $ready pg_order_return_paid_ready(), null to ask it
+ * @return string
+ */
+function pg_order_money_asked_sql($table = 'orders', $ready = null)
+{
+    if (!(($ready === null) ? pg_order_return_paid_ready() : $ready)) {
+        return $table . '.total';
+    }
+
+    return "(CASE WHEN " . $table . ".follows_kind = 'exchange'
+        THEN GREATEST(0, CAST(" . $table . ".total AS SIGNED) - CAST(" . $table . ".return_paid AS SIGNED) - CAST(" . $table . ".gift_card_short AS SIGNED))
+        ELSE " . $table . ".total END)";
+}
+
+/**
+ * What a return holds paid of an exchange order, as SQL over its row. One
+ * that was cancelled frees it, but for what was given back of it by hand
+ * while it stood.
+ *
+ * @param string $table the exchange order's alias
+ * @return string
+ */
+function pg_order_return_paid_now_sql($table)
+{
+    return "(CASE
+            WHEN " . $table . ".status = 'incomplete' THEN 0
+            WHEN " . $table . ".status = 'cancelled' THEN LEAST(CAST(" . $table . ".return_paid AS SIGNED),
+                GREATEST(0, CAST(" . $table . ".refunded_amount AS SIGNED) - CAST(" . $table . ".total AS SIGNED) + CAST(" . $table . ".return_paid AS SIGNED) + CAST(" . $table . ".gift_card_short AS SIGNED)))
+            ELSE CAST(" . $table . ".return_paid AS SIGNED) END)";
+}
+
+/**
+ * The part of an order's money its returns paid other orders with, as SQL.
+ *
+ * @param string $order_id SQL of the first order's id
+ * @return string
+ */
+function pg_order_exchanged_away_sql($order_id = 'orders.id')
+{
+    return "(SELECT COALESCE(SUM(" . pg_order_return_paid_now_sql('follower') . "), 0)
+        FROM orders follower
+        WHERE (follower.follows_order_id = " . $order_id . ") AND (follower.follows_kind = 'exchange'))";
+}
+
+/**
+ * What of an order's money its returns paid other orders with: it is not on
+ * the order any more, so no refund and no cancellation gives it back.
+ *
+ * @param array $order orders row with its id
+ * @return int minor units, never below 0
+ */
+function pg_order_exchanged_away(array $order)
+{
+    $order_id = (int) ($order['id'] ?? 0);
+
+    if (($order_id <= 0) || !pg_order_return_paid_ready()) {
+        return 0;
+    }
+
+    return max(0, (int) db_value('SELECT ' . pg_order_exchanged_away_sql("'" . $order_id . "'")));
+}
+
+/**
+ * What a return holds paid of the order it was exchanged into, now: nothing
+ * once that order is cancelled, but for what was given back of it by hand.
+ *
+ * @param int $order_id order_returns.exchange_order_id
+ * @return int minor units, never below 0
+ */
+function pg_order_return_paid_now($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_order_return_paid_ready()) {
+        return 0;
+    }
+
+    return max(0, (int) db_value('SELECT ' . pg_order_return_paid_now_sql('follower') . " FROM orders follower WHERE (follower.id = '" . (int) $order_id . "') AND (follower.follows_kind = 'exchange')"));
+}
+
+/**
+ * Whether what a return paid of a cancelled exchange order was used since:
+ * no return names the order any more, for it was refunded or exchanged again.
+ *
+ * @param int $order_id the exchange order
+ * @return bool
+ */
+function pg_order_return_paid_spent($order_id)
+{
+    $order_id = (int) $order_id;
+
+    return pg_order_return_paid_ready() && pg_schema_has('order_returns', 'exchange_order_id')
+        && ((int) db_value("SELECT COUNT(*) FROM orders WHERE (id = '" . $order_id . "') AND (follows_kind = 'exchange') AND (return_paid > 0)") > 0)
+        && ((int) db_value("SELECT COUNT(*) FROM order_returns WHERE exchange_order_id = '" . $order_id . "'") === 0);
+}
+
+/**
+ * Whether a refunded return is open again for what it paid: its exchange
+ * order was cancelled, or was made only after that refund, in the place of a
+ * cancelled one, and may leave a part to give back.
+ *
+ * @param int $order_id    order_returns.exchange_order_id
+ * @param int $refunded_at order_returns.refunded_at
+ * @return bool
+ */
+function pg_order_return_paid_freed($order_id, $refunded_at)
+{
+    return pg_order_return_paid_ready()
+        && ((int) db_value("SELECT COUNT(*) FROM orders
+            WHERE (id = '" . (int) $order_id . "') AND (follows_kind = 'exchange')
+                AND ((status = 'cancelled') OR (order_date > '" . (int) $refunded_at . "'))") > 0);
+}
+
+/**
+ * What an order is short of beside its total: the part its gift cards left.
+ * The part the buyer of an exchange still owes is inside the total.
+ *
+ * @param array $order orders row
+ * @return int minor units, never below 0
+ */
+function pg_order_short_beside_total(array $order)
+{
+    return (pg_order_short_reason($order) === 'exchange') ? 0 : max(0, (int) ($order['gift_card_short'] ?? 0));
+}
+
+/**
+ * What is left of an order's money once its returns paid other orders with
+ * a part of it: the payment first, then what gift cards gave. Pure.
+ *
+ * @param int $payment   payment money not refunded yet
+ * @param int $gift_card what gift cards gave that has not gone back
+ * @param int $away      pg_order_exchanged_away()
+ * @return int[] payment, gift_card
+ */
+function pg_order_money_kept($payment, $gift_card, $away)
+{
+    $payment = max(0, (int) $payment);
+    $gift_card = max(0, (int) $gift_card);
+    $taken = min($payment, max(0, (int) $away));
+
+    return array($payment - $taken, max(0, $gift_card - (max(0, (int) $away) - $taken)));
+}
+
+/**
+ * pg_order_cancel_payment_plan() of an order a return is part of: neither
+ * what a return paid nor what its returns paid other orders with goes back
+ * with a cancellation. A void gives back the whole payment, so such a
+ * payment is left to staff. Pure.
+ *
+ * @param array $plan  pg_order_cancel_payment_plan()'s, worked out from
+ *                     pg_order_money_asked()
+ * @param int   $away  pg_order_exchanged_away()
+ * @return array the plan
+ */
+function pg_order_cancel_plan_kept(array $plan, $away)
+{
+    if ((int) $away <= 0) {
+        return $plan;
+    }
+
+    list($plan['remaining']) = pg_order_money_kept($plan['remaining'], 0, $away);
+
+    if ($plan['remaining'] <= 0) {
+        $plan['action'] = 'none';
+    } elseif ($plan['action'] === 'void') {
+        $plan['action'] = 'manual';
+    }
+
+    return $plan;
+}
+
+/**
+ * Writes what a return paid, once: an order that says it already keeps what
+ * it says, a cancelled one too.
+ *
+ * @param int $order_id
+ * @param int $amount   minor units of the order's currency
+ * @return bool whether the order says it now
+ */
+function pg_order_return_paid_write($order_id, $amount)
+{
+    $order_id = (int) $order_id;
+    $amount = max(0, (int) $amount);
+
+    if (($order_id <= 0) || !pg_order_return_paid_ready()) {
+        return false;
+    }
+
+    db("UPDATE orders SET return_paid = '" . $amount . "'
+        WHERE (id = '" . $order_id . "') AND (follows_kind = 'exchange') AND (return_paid = 0) AND (status = 'incomplete')");
+
+    return db_value("SELECT return_paid FROM orders WHERE id = '" . $order_id . "'") === (string) $amount;
+}
+
+/**
+ * Why orders.gift_card_short is waited for: the difference of an exchange,
+ * or what gift cards left unpaid. No reader words it itself. Pure.
+ *
+ * @param array $order orders row with follows_kind (absent: gift cards)
+ * @return string 'exchange' or 'gift_card'
+ */
+function pg_order_short_reason(array $order)
+{
+    return ((string) ($order['follows_kind'] ?? '') === 'exchange') ? 'exchange' : 'gift_card';
+}
+
+/**
+ * The three texts that name the part an order still waits for: the state, the
+ * question before it is recorded as paid, and the activity log line. Plain
+ * text the caller escapes.
+ *
+ * @param array  $order  orders row with follows_kind, gift_card_short,
+ *                       charged_currency and, for the log, order_number
+ * @param string $text   'label', 'question' or 'log'
+ * @param int    $amount minor units; null for the row's own
+ * @return string
+ */
+function pg_order_short_text(array $order, $text, $amount = null)
+{
+    $money = pg_order_money($order, (int) (($amount === null) ? ($order['gift_card_short'] ?? 0) : $amount));
+    $exchange = (pg_order_short_reason($order) === 'exchange');
+
+    if ($text === 'question') {
+        return $exchange
+            ? lang(array('string' => 'Record that the {var:1} the exchange left to pay has been paid?', 'vars' => array($money)))
+            : lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array($money)));
+    }
+
+    if ($text === 'log') {
+        $vars = array((string) ($order['order_number'] ?? ''), $money);
+
+        return $exchange
+            ? lang(array('string' => 'Order (#{var:1}): the payment of {var:2} the exchange left to pay was recorded.', 'vars' => $vars))
+            : lang(array('string' => 'Order (#{var:1}): the payment of {var:2} the gift cards did not cover was recorded.', 'vars' => $vars));
+    }
+
+    return $exchange
+        ? lang(array('string' => 'Awaiting {var:1} (exchange difference)', 'vars' => array($money)))
+        : lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array($money)));
+}
+
+/**
+ * The return a cancelled exchange order set free: it still names the order,
+ * and can be refunded or exchanged again.
+ *
+ * @param int $order_id
+ * @return int the return's id, 0 when there is none
+ */
+function pg_order_freed_return($order_id)
+{
+    if (!pg_order_return_paid_ready() || !pg_schema_has('order_returns', 'exchange_order_id')) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT r.id FROM order_returns r INNER JOIN orders o ON o.id = r.exchange_order_id
+        WHERE (o.id = '" . (int) $order_id . "') AND (o.status = 'cancelled') AND (o.follows_kind = 'exchange') LIMIT 1");
+}
+
+/**
+ * What a cancelled exchange order says of that return, with its link.
+ *
+ * @param int $order_id
+ * @return string HTML, '' when there is none
+ */
+function pg_order_freed_return_html($order_id)
+{
+    $return_id = pg_order_freed_return($order_id);
+
+    if ($return_id <= 0) {
+        return '';
+    }
+
+    return '<div class="alert theme-info d-flex align-items-center gap-3 pg-print-none" role="alert">
+                <i class="bi bi-info-circle" aria-hidden="true"></i>
+                <div>' . lang(array(
+                    'string' => 'Return {var:1} paid for this order. As the order is cancelled, that return can be refunded or exchanged again.',
+                    'vars'   => array('<a href="view_return.php?id=' . $return_id . '">#' . $return_id . '</a>'))) . '</div>
+            </div>';
+}
+
+/**
+ * The site log's line of it, written when the order is cancelled.
+ *
+ * @param int    $order_id
+ * @param string $number   pg_order_log_number()
+ */
+function pg_order_freed_return_log($order_id, $number)
+{
+    $return_id = pg_order_freed_return($order_id);
+
+    if ($return_id > 0) {
+        log_activity(pg_log_lang(array(
+            'string' => 'Return #{var:1} can be refunded or exchanged again: its exchange order (#{var:2}) was cancelled.',
+            'vars'   => array($return_id, $number))));
+    }
+}

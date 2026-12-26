@@ -12,10 +12,10 @@ description: A choice a person makes as they apply a change card: the switch tha
 - The card draws it with the server's own HTML (`ws_change_choices_html()`); a new kind needs no script.
 
 ## Who can set one?
-- Only the press of a person on that card: `ws_change_apply()` takes it as an argument of its own, from the actions `ws_ai_change_apply` and the panel talk's `apply:<key>`. A key the card did not show is dropped.
+- Only the press of a person on that card: `ws_change_apply()` takes it as an argument of its own, from the actions `ws_ai_change_apply`, `ws_ai_chain_step` (a step of a chain) and the panel talk's `apply:<key>`. A key the card did not show is dropped.
 - No assistant, tier, leave, job, flow, application or "Approve all" sets one: a switch is off there, and a change with a tick is refused with "This is applied only by a person who ticks …". A field of the proposal by that name is refused as unknown.
 - "Approve all" and "Apply all" say so in their question while a switch is on, or a person would delete an event believing people are told.
-- In a flow's box with several deciders the card says the sentence and offers no switch, since the last approval writes for all. So a change with a tick cannot be applied from such a box: settle that before a kind with a tick is sent there.
+- In a flow's box with several deciders the card says the sentence and offers no switch, since the last approval writes for all. So a change with a tick cannot be applied from such a box: settle that before a kind with a tick is sent there. A chain in such a box is the exception: the person who asked alone decides it and sets its ticks (`assistant-chain-apply.md`).
 
 ## Where is what was chosen kept?
 - In the change's `snapshot`, key `choices`: whether it was set, and counts. No column. The decision and the applied card read the sentence from it.

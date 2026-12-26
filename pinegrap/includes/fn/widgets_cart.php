@@ -844,6 +844,8 @@ function _apply_shopping_cart_bindings(&$node, $context)
 //   ^^__item_inventory_quantity^^, ^^__item_out_of_stock^^,
 //   ^^__item_out_of_stock_message^^ (product's own WYSIWYG message, inlined)
 //   ^^__item_preorder_label^^ ("Pre-order, ships from <date>" or empty)
+//   ^^__item_customer_quantity_label^^ (the product's most for one customer
+//                               over all of their orders, or empty)
 //
 // Architecture notes:
 //   • A single empty <form id="pg-cart-form-wN"> is rendered up front; every
@@ -858,6 +860,7 @@ function _apply_shopping_cart_bindings(&$node, $context)
 // Note: requires ECOMMERCE to be active. Returns empty if ECOMMERCE is off.
 function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -1556,6 +1559,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // form (`p.form = 1`).
         // `p.form_name` mirrors what the express order widget shows above the
         // custom form block — keeps cart and checkout visually consistent.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+        $_customer_quantity = pg_customer_quantity_line_labels($order_id);
         $rows = db_items(
             "SELECT oi.id AS item_id, oi.product_id, oi.product_name, oi.quantity, oi.price,
                     oi.added_by_offer,
@@ -1829,6 +1834,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     // visitor sees a consistent "this was discounted"
                     // strike-through everywhere their product is shown.
                     'unit_tax_note'            => pg_tax_note_cart_html($order_id, (int)$r['item_id'], (int)$r['product_id']),
+                    // "No right of withdrawal", under the price.
+                    'no_withdrawal_note'       => pg_withdrawal_exempt_cart_note_html($order_id, (int)$r['product_id']),
                     'unit_orig_price'          => $unit_orig_price_str,
                     'line_orig_total'          => $line_orig_total_str,
                     'has_discount'             => (string)$has_d,
@@ -2102,7 +2109,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // the unified strike+new HTML block (red strike-through
                 // original + green discounted) so binding to "Birim fiyat"
                 // / "Satır toplamı" Just Works without composing two spans.
-                '__item_price'             => (!empty($item['has_discount']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? ''),
+                '__item_price'             => (!empty($item['has_discount']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? '') . ($item['no_withdrawal_note'] ?? ''),
                 '__item_total'             => !empty($item['has_discount']) ? $item['line_total_block'] : $item['line_total'],
                 '__item_image'             => h($item['image']),
                 '__item_url'               => h($item['url']),
@@ -2118,7 +2125,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 // Pre-rendered strike+new HTML — drop-in for designers
                 // who want the unified discount visual without composing
                 // their own bound spans.
-                '__item_price_block_html'  => (isset($item['unit_price_block']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? ''),
+                '__item_price_block_html'  => (isset($item['unit_price_block']) ? $item['unit_price_block'] : $item['unit_price']) . ($item['unit_tax_note'] ?? '') . ($item['no_withdrawal_note'] ?? ''),
                 '__item_total_block_html'  => isset($item['line_total_block']) ? $item['line_total_block'] : $item['line_total'],
                 // Per-item product-form data (a gift card's recipient,
                 // message, delivery date …). Empty for products without
@@ -2183,6 +2190,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
             // "Pre-order, ships from <date>" while the product's pre-order
             // runs (includes/fn/preorder.php); empty otherwise.
             $row_values['__item_preorder_label'] = h(pg_preorder_label($item, pg_preorder_today()));
+            $row_values['__item_customer_quantity_label'] = h($_customer_quantity[(int) $item['item_id']] ?? '');
 
             // ── Recipient grouping ─────────────────────────────────────
             // Legacy prints a "Ship to <name>" band above each recipient's
@@ -3793,6 +3801,12 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if (is_array($items)) $items = pg_preview_as_rows($items, array('product_name', 'short_description', 'full_description'));
         // preorder_label: "Pre-order, ships from <date>", '' when none runs.
         if (is_array($items)) $items = pg_preorder_label_rows($items, 'product_id');
+        // customer_quantity_label: the most for one customer, '' without one.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+        $_eo_customer_quantity = pg_customer_quantity_line_labels($order_id);
+        foreach (is_array($items) ? $items : array() as $_eo_key => $_eo_item) {
+            $items[$_eo_key]['customer_quantity_label'] = $_eo_customer_quantity[(int) $_eo_item['item_id']] ?? '';
+        }
         // No picture whose file was deleted, asked once for the page.
         if (is_array($items)) $items = pg_shop_rows_pictures($items, 'product_id');
     }

@@ -106,7 +106,7 @@ function test_calendar_renderers_use_the_builders()
 
 	pg_assert_contains('$picker = pg_sw_calendar_picker_html($path, _pg_sw_hidden_query_inputs(array(\'calendar_id\', \'view\')), $calendars, $calendar_id, $view);', $widgets);
 	pg_assert_contains('$reserve_form = pg_sw_calendar_reserve_form_html(', $widgets);
-	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_calendar.php');", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php'));
+	pg_assert_contains("pg_widget_load('calendar');", $widgets);
 }
 
 function test_calendar_editor_wiring()

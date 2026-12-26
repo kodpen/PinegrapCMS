@@ -31,6 +31,7 @@ function guest_page_language_test_pages()
 		'application_fix.php'         => 'first',
 		'application_juror.php'       => 'first',
 		'cart_quote.php'              => 'first',
+		'confirm_account_address.php' => 'first',
 		'confirm_email_address.php'   => 'first',
 		'confirm_membership.php'      => 'first',
 		'confirm_sign_up.php'         => 'first',
@@ -253,6 +254,7 @@ function guest_page_language_test_secure_pages()
 {
 	return array(
 		'application_juror.php',
+		'confirm_account_address.php',
 		'confirm_email_address.php',
 		'confirm_membership.php',
 		'confirm_sign_up.php',

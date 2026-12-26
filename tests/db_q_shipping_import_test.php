@@ -139,7 +139,7 @@ function db_q_shipping_import_test_files()
 		'includes/forms/arrival_date_form.php' => 0,
 		'view_commissions.php' => 1,
 		'includes/settings/commerce.save.php' => 1,
-		'import_products.php' => 6,
+		'import_products.php' => 2,
 	);
 }
 

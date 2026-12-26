@@ -70,11 +70,15 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 
-// The office and the picture files, which functions.php leaves to what uses them: many tests
-// call them by name. That the product loads them on every way to them is read
+// The office, the picture and the widget families' files, which functions.php
+// leaves to what uses them: many tests call them by name. That the product loads them on every way to them is read
 // from the code (tests/functions_manifest_load_test.php), not seen here.
 pg_office_load();
 pg_picture_load();
+
+foreach (array('accessibility', 'ad_region', 'calendar', 'comments', 'data_view', 'error', 'folder_view', 'google_reviews', 'language', 'menu', 'photo_gallery', 'tag_cloud') as $family) {
+	pg_widget_load($family);
+}
 
 // -- assertions --------------------------------------------------------------
 

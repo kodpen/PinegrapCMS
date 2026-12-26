@@ -1007,7 +1007,8 @@ function erp_post_receipt($data)
         'exchange_rate' => $exchange_rate,
         'exchange_rate_date' => $money['exchange_rate_date'],
         'exchange_rate_source' => $money['exchange_rate_source'],
-        'amount_base' => erp_home_receipt_base($invoice_id, $account_id, $currency, $amount, (float) $exchange_rate, $is_collection ? 'credit' : 'debit'),
+        'amount_base' => erp_home_receipt_base($invoice_id, $account_id, $currency, $amount, (float) $exchange_rate, $is_collection ? 'credit' : 'debit',
+            !empty($data['closes_deposit']) || !empty($data['held_deposit'])),
         'description' => $data['description'] ?? '',
         'created_by' => $data['created_by'] ?? 0,
     );

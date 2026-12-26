@@ -16,7 +16,7 @@ description: Bug hunt of a shop that sells spare parts (2026-12-24): codes with 
 
 ## What was left?
 - #19414 Create Short Link does not offer a designed site's product page.
-- Waiting for a decision: an order typed as a list of codes (#19418).
+- An order typed as a list of codes (#19418): the Order Form widget's box, `pasted-order-list.md`; Create Order follows.
 - The code on the ERP papers and on the Store template's product page came with PR #19599: `erp/erp-line-product-code.md`, `designer/design-template-starter-add.md`.
 
 ## What was not tried?

@@ -236,7 +236,7 @@ function test_list_view_export_values_erp_account_price()
 function test_list_view_export_values_erp_more_screens_use_the_helpers()
 {
 	$screens = array(
-		'erp_stock.php' => 'erp_list_export_stock(',
+		'includes/fn/erp_stock_list.php' => 'erp_list_export_stock(',
 		'erp_stock_minimums.php' => 'erp_list_export_stock_minimum(',
 		'erp_stock_plan.php' => 'erp_list_export_stock_plan(',
 		'erp_account_prices.php' => 'erp_list_export_account_price(',

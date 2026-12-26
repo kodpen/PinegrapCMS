@@ -80,7 +80,7 @@ function test_products_mass_change_skips_binned_and_refused()
 
 	$binned = strpos($loop, 'pg_catalog_product_binned(');
 	pg_assert_true($binned !== false, 'checks the bin');
-	pg_assert_true($binned < strpos($loop, 'DELETE FROM tag_cloud_keywords'), 'before the first write');
+	pg_assert_true($binned < strpos($loop, '$cloud_product_ids[] = $product_id;'), 'before the first write');
 	pg_assert_contains("'{var:1} product(s) were not changed because they are in the Recycle Bin.'", $screen, 'says so');
 
 	pg_assert_contains('$number_of_price_changed_products > 0', $screen, 'price changed only when one moved');

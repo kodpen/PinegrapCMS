@@ -156,13 +156,15 @@ function pg_calendar_views_of(array $views, array $calendar_ids)
  * @return array 'state' ('shown', 'unpublished', 'no_date' when every date of
  *               it was removed, 'none'), 'url' ('' when it opens on no page of
  *               its own), 'page' (page_name and page_folder of the page that
- *               shows it, null for 'none') and 'listed' (whether a calendar
- *               page shows it)
+ *               shows it, null for 'none'), 'listed' (whether a calendar page
+ *               shows it), 'classic' (whether that page is a calendar page of
+ *               the classic kind, which names its event page itself) and
+ *               'reservations' (whether the event accepts them)
  */
 function pg_calendar_event_address($event_id, array $views)
 {
-    $none = array('state' => 'none', 'url' => '', 'page' => null, 'listed' => false);
-    $event = db_item("SELECT id, published, recurrence, recurrence_number, recurrence_type FROM calendar_events WHERE id = '" . (int) $event_id . "'");
+    $none = array('state' => 'none', 'url' => '', 'page' => null, 'listed' => false, 'classic' => false, 'reservations' => false);
+    $event = db_item("SELECT id, published, reservations, recurrence, recurrence_number, recurrence_type FROM calendar_events WHERE id = '" . (int) $event_id . "'");
     $calendars = _pg_sw_calendar_event_calendar_ids($event_id);
 
     if (!$event || !$calendars || (pg_sw_feature_off('calendar_event_view') !== '')) {
@@ -240,6 +242,8 @@ function pg_calendar_event_address($event_id, array $views)
         'url' => ($url !== '') ? $url . $query : '',
         'page' => array('page_name' => $place['page_name'], 'page_folder' => $place['page_folder']),
         'listed' => $place['listed'],
+        'classic' => isset($place['event_page_id']),
+        'reservations' => ((string) $event['reservations'] === '1'),
     );
 }
 
@@ -374,6 +378,22 @@ function pg_calendar_pages_how()
 }
 
 /**
+ * How an event a calendar page shows gets a page of its own. A designed
+ * calendar finds the event page itself; a classic one has it chosen.
+ *
+ * @param bool $classic      whether the calendar page is a classic one
+ * @param bool $reservations whether the event accepts reservations
+ * @return string plain text
+ */
+function pg_calendar_event_page_how($classic, $reservations)
+{
+    return ($classic
+        ? lang('To give the event a page, give a page the Calendar Event View page type and choose the calendar there, then choose that page under Calendar Event View in the settings of the calendar page.')
+        : lang('To give the event a page, put the Calendar Event widget on a page in the visual designer, or give a page the Calendar Event View page type, and choose the calendar there.'))
+        . ($reservations ? ' ' . lang('Visitors cannot reserve a place until then.') : '');
+}
+
+/**
  * The event's place on the site for the status column of its edit screen:
  * the address, or why a visitor does not reach it.
  *
@@ -393,7 +413,7 @@ function pg_calendar_event_address_html(array $place)
         $help = lang('Visitors do not see this event until it is published.');
     } elseif ($place['url'] === '') {
         $value = pg_calendar_page_link_html($place['page']);
-        $help = lang('The calendar on this page shows the event, but opens no page of its own for it.');
+        $help = lang('The calendar on this page shows the event, but opens no page of its own for it.') . ' ' . pg_calendar_event_page_how($place['classic'], $place['reservations']);
     } else {
         $value = pg_calendar_page_link_html($place['page'], $place['url'], $place['url']);
         $help = $place['listed'] ? '' : lang('No calendar page shows this event. Only a visitor who has this address finds it.');

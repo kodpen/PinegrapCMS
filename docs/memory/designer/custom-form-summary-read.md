@@ -5,13 +5,14 @@ module: form_summary
 ---
 
 ## What does it answer?
-- `pg_form_summary($user, $page_ids)` in `includes/fn/form_summary.php` (loaded with `require_once`): one page or a form name's pages; `submissions` (complete ones in the list's period and filters) and `fields`, one entry per question in `sort_order`. Built by FA1 and FA2 (#13947).
+- `pg_form_summary($user, $page_ids)` in `includes/fn/form_summary.php`: one page or a form name's pages; `submissions` (complete ones in the list's period and filters) and `fields`, one entry per question in `sort_order`.
 - An entry has `id`, `ids`, `name`, `label` (cut at 120), `title`, `kind`, `shape`, `answers`. By shape: `number` → `values`, `average` (two places, null with none), `scale`, `from`, `look` (star, heart, number); `choice` → `options` (`value`, `label`, `count`, `share`, `option`, `other`), `other_latest`.
+- `total` (a number box): `custom-form-number-box.md`.
 - `table` → `columns`, `rows` (`label`, `answers`, `counts`); `ranking` → `ranks` (`label`, `average`, `count`); `text` → `latest` (five, cut at 500; a rich-text answer as plain words, `pg_form_summary_answer_text()`); `count` → nothing more.
-- No entry: an `information` row, an `office_use_only` (staff only) field. A hidden input still gets one.
+- No entry: an `information` row, an `office_use_only` (staff only) field.
 
 ## How is a field's shape chosen?
-- Duration kind: `collection-duration.md`. `pg_form_summary_shape(pg_cf_field_kind($field))`: rating, scale `number`; pick list, radio, check box, picture `choice`; `table`; `ranking`; text box, text area, e-mail `text`; the rest (date, file, …) `count`.
+- Duration kind: `collection-duration.md`. `pg_form_summary_shape(pg_cf_field_kind($field))`: rating, scale `number`; pick list, radio, check box, picture `choice`; `table`; `ranking`; a number box `total`; text box, text area, e-mail `text`; the rest (date, file, …) `count`.
 - A choice's bars: most first, the form's option order on a tie, a stored value that is no option (removed later) as its own bar after the options with the same count. With `rules.other` every "<label>" and "<label>: <text>" answer is one bar (`custom-form-other-reworded.md`).
 - A Reference, product or page answer is named by title (`pg_form_summary_reference_labels()`); `value` stays the code, behind a shared title.
 - A table's rows (kind `table`, one field each) are folded into one entry at the first row's place (`pg_form_summary_tables()`): title from "Table · Row" (`pg_form_summary_table_title()`, also from a label cut at 255), cut at 120, columns in the form's order, answers the submissions that answered any row.
@@ -28,7 +29,7 @@ module: form_summary
 - A number outside its rating or scale (9 on 1..5) is in no bar and not in `answers`.
 
 ## Which queries run?
-- Fields, total, options, one answers query for the fields not counted by their values (text, count, check boxes, multiple pick list), one grouped query per number, choice, table row or ranking, one `LIMIT 5` per answered text and per "Other" (`LIKE '<label>: %'`), one per table of two rows or more.
+- Fields, total, options, one answers query for the fields not counted by their values (text, count, check boxes, multiple pick list), one grouped query per number, total, choice, table row or ranking, one `LIMIT 5` per answered text and per "Other" (`LIKE '<label>: %'`), one per table of two rows or more.
 - No submission: nothing over `form_data` runs.
 
 ## How long does it take?

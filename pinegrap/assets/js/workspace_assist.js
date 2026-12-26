@@ -343,11 +343,13 @@
                 answer(wrap, button, view, h, card.job_id, itemId, what);
             } else if (what === 'diff') {
                 openDiff(message, view, h, changeId);
-            } else if (what === 'apply') {
-                var choices = chosen(button.closest('.ws-assist-row'));
+            } else if ((what === 'apply') || (what === 'for-good')) {
+                // for-good: applied, and not asked again.
+                var row = button.closest('.ws-assist-row');
+                var choices = chosen(row);
 
                 if (choices) {
-                    send([button], view, h, 'ws_ai_change_apply', { change_id: changeId, choices: choices }, function (answer) { bookingsSaid(h, answer); });
+                    send(Array.prototype.slice.call(row.querySelectorAll('[data-ws-assist="apply"], [data-ws-assist="for-good"], [data-ws-assist="dismiss"]')), view, h, 'ws_ai_change_apply', { change_id: changeId, choices: choices, for_good: (what === 'for-good') ? 1 : 0 }, function (answer) { bookingsSaid(h, answer); });
                 }
             } else if (what === 'dismiss') {
                 send([button], view, h, 'ws_ai_change_dismiss', { change_id: changeId });

@@ -245,7 +245,8 @@ if ($packer_only) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 
     $pack = ($row && pg_pick_user_can($user) && pg_pick_waves_ready())
-        ? db_item("SELECT ship_to_id, status, packer_id FROM order_packs WHERE ship_to_id = '" . (int) $row['ship_to_id'] . "'")
+        ? db_item("SELECT ship_to_id, status, packer_id FROM order_packs WHERE ship_to_id = '" . (int) $row['ship_to_id'] . "'"
+            . (!empty($row['pack_id']) ? " AND id = '" . (int) $row['pack_id'] . "'" : '') . " ORDER BY id LIMIT 1")
         : null;
 
     // A missing label answers as a refused one, so ids cannot be probed.

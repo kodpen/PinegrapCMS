@@ -496,6 +496,47 @@ function test_erp_on_behalf_reports_card_knows_no_purchase_of_another()
 	pg_assert_same(null, $alone['margins'][ERP_ON_BEHALF_TEST_DUTY]);
 }
 
+// A year read in one block of months has the documents, with every figure, of
+// its twelve months read alone: a foreign invoice given back over two months,
+// a cancelled return, a purchase and an expense among them.
+function test_erp_on_behalf_reports_a_year_is_its_months()
+{
+	$foreign = array('currency' => 'EUR', 'exchange_rate' => 41.237);
+	$back = $foreign + array('doc_type' => 'return', 'parent_invoice_id' => 1);
+	$run = erp_on_behalf_test_firm(array(
+		'erp_invoices' => array(
+			erp_on_behalf_test_document(1, 12396, $foreign + array('issue_date' => '2026-01-31')),
+			erp_on_behalf_test_document(2, 60000, array('issue_date' => '2026-02-01', 'direction' => 'purchase')),
+			erp_on_behalf_test_document(3, 4132, $back + array('issue_date' => '2026-02-28')),
+			erp_on_behalf_test_document(4, 8264, $back + array('issue_date' => '2026-05-01', 'status' => 'cancelled')),
+			erp_on_behalf_test_document(5, 8264, $back + array('issue_date' => '2026-07-15')),
+			erp_on_behalf_test_document(6, 24000, array('issue_date' => '2026-12-31', 'status' => 'cancelled')),
+			erp_on_behalf_test_document(7, 24000, array('issue_date' => '2026-12-31', 'status' => 'draft')),
+			erp_on_behalf_test_document(8, 24000, array('issue_date' => '2026-12-31', 'status' => 'paid')),
+		),
+		'erp_invoice_items' => array(
+			erp_on_behalf_test_fee(1, 1, 10330, 2066), erp_on_behalf_test_fee(2, 2, 50000, 10000, array('product_id' => 0)),
+			erp_on_behalf_test_fee(3, 3, 3443, 689, array('parent_line_id' => 1)), erp_on_behalf_test_fee(4, 4, 6887, 1377, array('parent_line_id' => 1)),
+			erp_on_behalf_test_fee(5, 5, 6887, 1377, array('parent_line_id' => 1)), erp_on_behalf_test_fee(6, 6, 20000, 4000),
+			erp_on_behalf_test_fee(7, 7, 20000, 4000), erp_on_behalf_test_fee(8, 8, 20000, 4000),
+		),
+		'erp_expenses' => array(erp_on_behalf_test_expense(1, 80000, 16000)),
+	));
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_true(count($run['vat_year']) >= 5, 'the year has its documents: ' . count($run['vat_year']));
+
+	$sorted = function ($documents) {
+		$texts = array_map('json_encode', $documents);
+		sort($texts);
+		return $texts;
+	};
+	pg_assert_same($sorted($run['vat_by_month']), $sorted($run['vat_year']));
+}
+
 // The answer for an order without a mark: what it was, and the new field at 0.
 function test_erp_on_behalf_reports_order_profit_api()
 {

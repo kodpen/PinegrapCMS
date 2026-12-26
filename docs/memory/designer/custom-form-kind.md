@@ -7,8 +7,9 @@ module: custom_form_kind
 ## What is a field's kind?
 - A key of `form_fields.rules`: `{"kind": {"is": "rating", …its settings}}`. No column and no new `form_fields.type` value. Not `_cf.kind`, which is a collection field's kind (`collection-fields.md`).
 - A field without a kind is what its control says: `pg_cf_field_kind($field)` returns `array('is' => <form_fields.type>)`. Its designer twin is `_cfKindOf(lead)`; `_cfFieldsOf()` gives every field a `kind`.
-- `pg_cf_kind_clean($kind, $type)` (`includes/fn/custom_form_kind.php`) gives the one shape, or null for an unknown kind or one that does not fit the type; `pg_cf_rules_clean()` keeps `kind` through it. built by FF1 (`custom-form-surveys.md`).
+- `pg_cf_kind_clean($kind, $type)` (`includes/fn/custom_form_kind.php`) gives the one shape, or null for an unknown kind or one that does not fit the type; `pg_cf_rules_clean()` keeps `kind` through it.
 - Kinds so far: `rating` (below), `scale` (`custom-form-scale.md`), `table` (`custom-form-table.md`), `ranking` (`custom-form-ranking.md`, on a pick list or a text area) and `picture` (`custom-form-picture.md`, on a radio group or check boxes).
+- `number`, a text box drawn as a number box, set by the server: `custom-form-number-box.md`.
 - `video` (a YouTube or Vimeo address on a text box) and `updated` (an update time on a date and time, `after` = the publication field) change what a record's page prints: `record-update-time-and-video.md`.
 - The "Other" option is no kind but a rule of its own, `rules.other` (`custom-form-other.md`).
 
@@ -23,7 +24,7 @@ module: custom_form_kind
 ## How is it drawn?
 - `pg_cf_rating_css()`: 44 px targets; star or heart glyphs 28 px in the warning colour, filled for the chosen one and those before it (`:has(~ .btn-check:checked)`); Number draws grey outlined round buttons (the editor's contrast check refused warning-coloured digits) filled in the warning colour the same way.
 - The selectors are descendant ones and the row has `clear:left`: the canvas wraps every node in `.sd-wrap`, which also kept Bootstrap's floated `<legend>` from being cleared. The canvas has the same text in `IFRAME_CSS` (a test compares them).
-- Site: `pg_cf_rating_draw()` (in `pg_cf_apply_field_bindings()`) sets `data-pg-rating` from the stored kind; the custom form widget adds `pg_cf_rating_assets()` once a page when the output has a rating: the stylesheet and a click script that clears the chosen one of a field that is not required. Without the script a rating is answered and sent.
+- Site: `pg_cf_rating_draw()` (in `pg_cf_apply_field_bindings()`) sets `data-pg-rating` from the stored kind; the custom form widget adds `pg_cf_rating_assets()` once a page when the output has a rating: the stylesheet and a click script that clears the chosen one of a field that is not required.
 
 ## Where is "4 / 5" shown?
 - `pg_cf_kind_answer_text($field, $value)`: "4 / 5" for a number of the rating; anything else, and every field that is not a rating, unchanged.

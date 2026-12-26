@@ -95,7 +95,7 @@ function test_designer_copy_fresh_ids_wiring()
 {
 	$source = _test_blocks_js();
 
-	foreach (array('function onDuplicate(', 'function _sdPasteNodes(') as $fn) {
+	foreach (array('function onDuplicate(', 'function _sdDuplicateNodes(', 'function _sdPasteNodes(') as $fn) {
 		$from = strpos($source, $fn);
 		pg_assert_true($from !== false, $fn . ' exists');
 		$body = substr($source, $from, 2500);

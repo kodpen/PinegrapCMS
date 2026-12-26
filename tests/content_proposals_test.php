@@ -219,7 +219,7 @@ function test_content_proposals_assistant_readers_skip_editor_rows()
 		'pg_design_ai_proposals_map()'    => array($ai, "WHERE message_id IN (\" . implode(',', \$ids) . \") AND \" . PG_DESIGN_AI_ROWS"),
 		'pg_design_ai_set_rows()'         => array($ai, "WHERE request_id = '\" . (int) \$request_id . \"' AND \" . PG_DESIGN_AI_ROWS"),
 		'api_design_proposals_list()'     => array($api, "\$where = \"page_id = '\" . (int)\$page['page_id'] . \"' AND \" . PG_DESIGN_AI_ROWS;"),
-		'pending_proposals'               => array($api, "design_proposals.status = 'pending' AND design_proposals.agent <> 'editor'"),
+		'pending_proposals'               => array($api, "AND status = 'pending' AND \" . PG_DESIGN_AI_ROWS"),
 		'the conversation cleanup'        => array($threads, "((\$table === 'design_proposals') ? \" AND agent <> 'editor'\" : '')"),
 	);
 
@@ -229,7 +229,8 @@ function test_content_proposals_assistant_readers_skip_editor_rows()
 
 	// Every other query of the table in those files goes through one of them.
 	pg_assert_same(5, substr_count($ai, 'FROM design_proposals') + substr_count($ai, 'UPDATE design_proposals SET channel_id'), 'the readers of designer_ai.php');
-	pg_assert_same(2, substr_count($api, 'FROM design_proposals'), 'the readers of the API');
+	// The third reads the rows the list has just chosen, by their ids.
+	pg_assert_same(3, substr_count($api, 'FROM design_proposals'), 'the readers of the API');
 }
 
 // Only a designer or an administrator may turn the hold on or off: the

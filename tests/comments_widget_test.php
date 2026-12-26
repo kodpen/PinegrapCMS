@@ -1122,16 +1122,15 @@ function test_comments_widget_rating_input_html()
 		pg_assert_contains('id="comment_rating_' . $i . '" value="' . $i . '"', $default, 'radio ' . $i);
 		pg_assert_contains('for="comment_rating_' . $i . '"', $default, 'label ' . $i);
 	}
-	pg_assert_same(1, substr_count($default, ' checked'), 'one checked');
-	pg_assert_contains('value="5" autocomplete="off" checked', $default, 'five by default');
+	pg_assert_same(0, substr_count($default, ' checked'), 'none checked');
 	pg_assert_contains('role="radiogroup" aria-label="Rating"', $default, 'a labelled radio group');
 	pg_assert_contains('<span class="visually-hidden">3 out of 5</span>', $default, 'each number said in words');
 	pg_assert_false(strpos($default, 'style'), 'no style');
 
 	pg_assert_contains('value="3" autocomplete="off" checked', pg_comments_rating_input_html(3), 'three');
 	pg_assert_contains('value="2" autocomplete="off" checked', pg_comments_rating_input_html('2'), 'a digit string');
-	pg_assert_contains('value="5" autocomplete="off" checked', pg_comments_rating_input_html(9), 'out of range');
-	pg_assert_contains('value="5" autocomplete="off" checked', pg_comments_rating_input_html('x'), 'not a number');
+	pg_assert_same(0, substr_count(pg_comments_rating_input_html(9), ' checked'), 'out of range');
+	pg_assert_same(0, substr_count(pg_comments_rating_input_html('x'), ' checked'), 'not a number');
 }
 
 function test_comments_widget_name_options_html()
@@ -2362,6 +2361,7 @@ function test_comments_widget_draw_datetime()
 		. "define('USER_LOGGED_IN', false);\n"
 		. "define('USER_TIMEZONE', '');\n"
 		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
+		. "pg_widget_load('comments');\n"
 		. 'echo pg_comments_widget_draw(' . var_export(comments_widget_test_dated_tree(), true) . ', ' . var_export($data, true) . ");\n");
 
 	$out = array();
@@ -2379,7 +2379,7 @@ function test_comments_widget_draw_datetime()
 
 function test_comments_widget_module_wiring()
 {
-	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments.php');", comments_widget_test_source('functions.php'), 'loaded with the other widgets');
+	pg_assert_contains("'/includes/fn/widgets_comments.php',", comments_widget_test_source('includes/fn/widget_load.php'), 'a widget family of its own');
 
 	$designer = comments_widget_test_source('includes/fn/designer.php');
 	pg_assert_contains("if (\$region_type === 'comments') {", $designer, 'dispatched');

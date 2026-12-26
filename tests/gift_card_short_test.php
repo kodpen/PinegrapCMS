@@ -160,12 +160,11 @@ function test_gift_card_short_amount_in_the_order_currency()
 	pg_assert_contains(pg_order_money($order, 500), pg_order_gift_card_short_label($order));
 
 	$ecommerce = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
-	pg_assert_contains("pg_order_money(\$order, (int) (\$order['gift_card_short'] ?? 0))", $ecommerce, 'the label');
-	pg_assert_contains("pg_order_money(\$order, \$amount)", $ecommerce, 'the log line of the recorded payment');
+	pg_assert_contains("pg_order_short_text(\$order, ", $ecommerce, 'the label and the log line of the recorded payment');
 
 	$print = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/print_order.php');
 	pg_assert_contains("pg_order_money(\$row, (int) \$row['gift_card_short'])", $print, 'the printed order');
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
-	pg_assert_contains("pg_order_money(\$head_order, (int) \$head_order['gift_card_short'])", $screen, 'the confirm text');
+	pg_assert_contains("pg_order_short_text(\$head_order, 'question')", $screen, 'the confirm text');
 }

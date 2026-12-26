@@ -17,6 +17,9 @@
  * the form and, on a tablet with no Back button, take what was typed with
  * it: the form stays and a line says why.
  *
+ * pg_form_values.js holds a press until the form has its values: it asks for
+ * the same line with the event pg-send-held (detail.on).
+ *
  * Printed by get_page_content.php; data-text and data-offline are the lines,
  * translated.
  *
@@ -117,6 +120,13 @@
             return;
         }
         sent = { form: form, button: button, slow: setTimeout(function () { say(text); }, SLOW), end: setTimeout(clear, carriesFile(form) ? HOLD_FILE : HOLD) };
+    });
+
+    window.addEventListener('pg-send-held', function (e) {
+        clear();
+        if (e.detail && e.detail.on) {
+            say(text);
+        }
     });
 
     // Back from the next page: everything can be sent again.

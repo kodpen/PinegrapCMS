@@ -288,6 +288,37 @@ JS;
 	pg_assert_same(array(), $staff[5], 'and none sent');
 }
 
+// "Move to another date" goes from every row of the reservation once one of
+// its guests is in, and comes back with the undo.
+function test_event_door_offers_the_move_while_nobody_came()
+{
+	$run = event_door_test_run(<<<'JS'
+const row = function (id, state, came) { return door.row(id, 'Ali', state, { line: 9, came: came + ' of 2', move: (came === 0) && (state === 'valid') }); };
+door.server(function (v) {
+    if (v.request === 'list') { return { ok: true, more: false, next: 6, rows: [row(5, 'valid', 0), row(6, 'valid', 0)] }; }
+    if (v.request === 'check_in') { return { ok: true, answer: 'valid', text: { title: 'Valid' }, ticket: { id: 5, state: 'used' }, row: row(5, 'used', 1) }; }
+    if (v.request === 'undo') { return { ok: true, undone: true, message: 'undone now', row: row(5, 'valid', 0) }; }
+    return { ok: true };
+});
+door.el('show_all').fire('click');
+await door.wait(100);
+const before = door.rows();
+door.button(0).fire('click');
+await door.wait(1500);
+const came = door.rows();
+door.button(0).fire('click');
+await door.wait(100);
+return [before, came, door.rows()].map(function (rows) { return rows.map(function (text) { return text.indexOf('move') !== -1; }); });
+JS
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(true, true), array(false, false), array(true, true)), $run, 'before, with one in, and after the undo');
+}
+
 // Two doors: the guest let in at the other one is said to be in, by whom
 // and when; a press that got no answer says so in the row and can be made
 // again.

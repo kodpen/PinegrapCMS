@@ -255,6 +255,14 @@ const PG_BACKUP_WRITING_MARKER = '.pg_backup_writing';
 
 
 /**
+ * The list of names and sizes in a folder backup
+ * (includes/fn/backup_file_list.php). Not a dotfile: a program that copies the
+ * folder to another server may leave those out.
+ */
+const PG_BACKUP_FILE_LIST = 'file-list.txt';
+
+
+/**
  * Mark a folder backup as being written, or as finished.
  *
  * @param string $folder the backup folder
@@ -316,8 +324,9 @@ function pg_backup_folder_target($folder, $start = false)
 
 
 /**
- * Finish a folder backup: a copy written beside an earlier one takes its
- * place (pg_backup_folder_target()), and the marker goes.
+ * Finish a folder backup: the list of its files is written last, then a copy
+ * written beside an earlier one takes its place (pg_backup_folder_target()),
+ * and the marker goes.
  *
  * @param string $folder the backup folder
  * @return bool false when it could not; the earlier backup is there then
@@ -325,6 +334,16 @@ function pg_backup_folder_target($folder, $start = false)
 function pg_backup_folder_finish($folder)
 {
     $new = pg_backup_folder_target($folder);
+
+    // Only for a folder still being written: a list made later would name
+    // what a damaged backup has left.
+    if (file_exists($new . '/' . PG_BACKUP_WRITING_MARKER)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/backup_file_list.php');
+
+        if (!pg_backup_file_list_write($new)) {
+            return false;
+        }
+    }
 
     if (!pg_backup_folder_writing($new, false)) {
         return false;
@@ -878,11 +897,13 @@ function pg_backup_delete_tree($path)
  *
  * @param string $source folder to read
  * @param string $target folder to write; it must already exist
+ * @param array  $keep   names that are not copied
  * @return array the names that could not be copied, in reading order
  */
-function pg_backup_copy_folder($source, $target)
+function pg_backup_copy_folder($source, $target, array $keep = array())
 {
     $failed = array();
+    $keep = array_flip($keep);
 
     $handle = is_dir($source) ? @opendir($source) : false;
 
@@ -894,7 +915,7 @@ function pg_backup_copy_folder($source, $target)
 
         $from = $source . '/' . $entry;
 
-        if (($entry === '.') || ($entry === '..') || !is_file($from)) {
+        if (($entry === '.') || ($entry === '..') || !is_file($from) || isset($keep[$entry])) {
             continue;
         }
 
@@ -1716,7 +1737,8 @@ function pg_backup_remote_shared($type, $config)
  * @param string $file
  * @param string|null $type a remote type or ''; null reads the saved settings
  * @param array|null $config that destination's settings; null reads the saved ones
- * @return array array('ok' => bool, 'error' => string)
+ * @return array array('ok' => bool, 'error' => string), and 'unchecked' =>
+ *               true for a copy whose size the destination did not tell
  */
 function pg_backup_remote_send($file, $type = null, $config = null)
 {
@@ -1791,14 +1813,58 @@ function pg_backup_remote_record($result)
 
 
 /**
+ * Whether a destination holds as many bytes as the file sent has. Pure.
+ *
+ * A size PHP cannot count (32-bit PHP reads one past 2 GB as the largest or
+ * a negative number) says nothing, as no answer does.
+ *
+ * @param mixed $size bytes of the file here
+ * @param mixed $there bytes the destination names, -1 or null when it does not
+ * @return bool|null null when they cannot be compared
+ */
+function pg_backup_copy_whole($size, $there)
+{
+    foreach (array($size, $there) as $bytes) {
+        if ((!is_int($bytes) && !is_float($bytes)) || ($bytes < 0) || ($bytes === PHP_INT_MAX)) {
+            return null;
+        }
+    }
+
+    return ((float) $size === (float) $there);
+}
+
+
+/**
+ * The failure of a copy whose size at the destination is another one.
+ *
+ * @param string $name the file's name
+ * @param int $size bytes of the file here
+ * @param int $there bytes at the destination
+ * @return array array('ok' => false, 'error' => string)
+ */
+function pg_backup_copy_not_whole($name, $size, $there)
+{
+    return array('ok' => false, 'error' => lang(array(
+        'string' => 'The copy of {var:1} did not arrive whole: the file has {var:2} bytes, the copy {var:3}.',
+        'vars'   => array($name, $size, $there),
+    )));
+}
+
+
+/**
  * Upload a file over FTP (or explicit FTPS).
  *
  * The file is written under a temporary name and renamed when complete, so an
  * interrupted upload never leaves a truncated archive under the real name.
+ * A server on a full disk or a quota can keep a short file and still answer
+ * that the transfer is complete, so its size is asked before the older file
+ * of that name goes. A server that does not tell sizes is believed, and the
+ * result says so.
  *
  * @param string $file
  * @param array $config pg_backup_remote_normalize('ftp', ...)
- * @return array array('ok' => bool, 'error' => string)
+ * @return array array('ok' => bool, 'error' => string), and 'unchecked' =>
+ *               true when the server did not tell the size of what it holds
  */
 function pg_backup_ftp_put($file, array $config)
 {
@@ -1848,11 +1914,32 @@ function pg_backup_ftp_put($file, array $config)
     $path   = rtrim($config['path'], '/');
     $target = (($path !== '') ? $path . '/' : '') . basename($file);
     $part   = $target . '.part';
+    $size   = @filesize($file);
 
     if (!@ftp_put($connection, $part, $file, FTP_BINARY)) {
         $last = error_get_last();
+
+        // What did arrive would only take room there.
+        if (function_exists('ftp_delete')) {
+            @ftp_delete($connection, $part);
+        }
+
         @ftp_close($connection);
         return array('ok' => false, 'error' => lang(array('string' => 'The file could not be written to {var:1} on the FTP server. {var:2}', 'vars' => array($target, isset($last['message']) ? $last['message'] : ''))));
+    }
+
+    // ftp_size() switches to binary mode itself: some servers refuse SIZE in
+    // ASCII mode.
+    $there = function_exists('ftp_size') ? @ftp_size($connection, $part) : -1;
+    $whole = pg_backup_copy_whole($size, $there);
+
+    if ($whole === false) {
+        if (function_exists('ftp_delete')) {
+            @ftp_delete($connection, $part);
+        }
+
+        @ftp_close($connection);
+        return pg_backup_copy_not_whole(basename($file), $size, $there);
     }
 
     // Some servers refuse to rename over an existing file.
@@ -1867,7 +1954,7 @@ function pg_backup_ftp_put($file, array $config)
 
     @ftp_close($connection);
 
-    return array('ok' => true, 'error' => '');
+    return array('ok' => true, 'error' => '') + (($whole === null) ? array('unchecked' => true) : array());
 }
 
 

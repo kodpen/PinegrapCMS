@@ -194,7 +194,8 @@ if ($_POST) {
     $_POST = pg_pb_keep_unmoved_links(
         $_POST,
         pg_pb_product_group_ids($product_id),
-        pg_pb_selected_images(pg_product_images_stored($product_id)));
+        pg_pb_selected_images(pg_product_images_stored($product_id)),
+        (array) db_values("SELECT zone_id FROM products_zones_xref WHERE product_id = '" . (int) $product_id . "'"));
 
     // Contact group access for contributors, and the two e-mail addresses.
     // Kept in product_builder.php so the create screen runs the same ones.

@@ -32,6 +32,7 @@
                 <div class="mb32 mb-xs-24 number price"><?=$price_info?></div>
                 <?php // Always printed: the attribute system writes the chosen product's pre-order note into it. ?>
                 <div class="preorder_label" style="font-weight: bold"><?=h($preorder_label)?></div>
+                <div class="customer_quantity_label"><?=h($customer_quantity_label)?></div>
                     
                 <hr class="mb24">
                  

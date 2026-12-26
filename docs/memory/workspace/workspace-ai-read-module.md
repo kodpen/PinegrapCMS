@@ -17,7 +17,7 @@ description: Pinegrap AI's read_module (PP3b-PP3d): accounting, translations, ca
 ## How are scopes and rights checked?
 - The kind's scope in Pinegrap AI's application first; without it the answer names the permission and Site Settings > Assistants and agents > Pinegrap AI, with the `insufficient_scope` hint (`ws_ai_module_reads_scope_refusal()`). Then `api_effective_scopes()` for the asker.
 - Offered by the asker's rights: `erp`, `erp_cash`, `calendars`; translations, bookings and the Workspace kinds by scope alone. Not to an MCP alias or a Studio request. A flow's job: `workspace-flows-assist-reading.md`.
-- Memory reads only a channel the asker may read that lets Pinegrap AI in; not the general memory.
+- Memory reads only a channel the asker may read that `ws_ai_loop_channel_told()` passes; not the general memory.
 
 ## Why are plan_items and memory not route runs?
 - A panel request has no application and must not get one. They call the routes' own functions (`ws_events_between()`, `ws_api_plan_item_present()`, `ws_memory_index_rows()`, `ws_api_memory_present()`) with the asker as viewer.

@@ -711,7 +711,11 @@ if (!$_POST) {
     }
 
     if (pg_user_permission_ws_available()) {
-        $permission_panels['workspace_switches'] = pg_user_permission_ws_switches($ws_rights);
+        // Loads the registry that holds the category's gate.
+        pg_settings_link('workspace_team');
+
+        $permission_panels['workspace_switches'] = pg_user_permission_ws_switches($ws_rights)
+            . pg_user_permission_ws_team_note(pg_settings_may_open('workspace_team', $user));
     }
 
     if (ADS === true) {

@@ -125,6 +125,20 @@ function pg_maintenance_cron_job_line($name)
 }
 
 /**
+ * The id of a job's row, which a link opens the list at
+ * (pg_settings_link('maintenance', pg_maintenance_cron_row_id($name))). pgsub-,
+ * as the row is a part of the Scheduled jobs card: a pgset- id would end the
+ * card for the settings search (pg_settings_card_labels()).
+ *
+ * @param string $name a key of pg_cron_jobs()
+ * @return string
+ */
+function pg_maintenance_cron_row_id($name)
+{
+    return 'pgsub-cron-' . str_replace('_', '-', (string) $name);
+}
+
+/**
  * The id of a job's steps drawer.
  *
  * @param string $name a key of pg_cron_jobs()
@@ -365,7 +379,7 @@ function pg_maintenance_cron_list_html($rows, $master_on)
         $off = empty($row['active']) ? pg_maintenance_cron_off_note($name) : '';
 
         $items .= '
-                <li class="d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
+                <li id="' . h(pg_maintenance_cron_row_id($name)) . '" class="d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
                     <div class="flex-grow-1 min-w-0">
                         <div class="d-flex flex-wrap align-items-baseline column-gap-3"><label class="pg-field-label mb-0" id="' . h($id . '_name') . '">' . h($row['name']) . '</label>' . $off . '</div>' . (($row['line'] !== '') ? '
                         <div class="pg-text-2 fg-secondary">' . h($row['line']) . '</div>' : '') . '

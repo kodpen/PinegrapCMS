@@ -298,6 +298,12 @@ function ws_channel_agent_row()
 	return null;
 }
 
+// No request here mends another's cards.
+function ws_talk_work_file($request_id)
+{
+	return array();
+}
+
 function ws_agent_request_asker_app()
 {
 	return null;
@@ -327,6 +333,7 @@ foreach (array(
 	'ws_agent_everyone_wakes_no_agent_line' => 'workspace/agent_queue',
 	'ws_flow_kinds' => 'workspace/flows',
 	'ws_flow_run' => 'workspace/flow_runs',
+	'ws_flow_run_context' => 'workspace/flow_runs',
 	'ws_flows_ready' => 'workspace/flows',
 	'ws_flow' => 'workspace/flows',
 	'ws_flow_text' => 'workspace/flows',

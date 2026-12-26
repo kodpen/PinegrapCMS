@@ -81,9 +81,11 @@ function test_product_form_answers_classic_readers()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
 
-	foreach (array('get_submitted_product_form_content_with_form_fields', 'get_form_review_info') as $name) {
+	foreach (array('pg_product_form_content_rows', 'get_form_review_info') as $name) {
 		$start = strpos($source, 'function ' . $name . '(');
 		$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 		pg_assert_contains('pg_product_form_answers_matched(', $body, $name);
 	}
+
+	pg_assert_contains('return pg_product_form_content_rows(', pg_test_function_source('get_submitted_product_form_content_with_form_fields'));
 }

@@ -1872,6 +1872,8 @@ function ws_mcp_settings_post($viewer, $action, $liveform, $input = null)
 
             ws_mcp_oauth_forget($server);
             db("DELETE FROM ws_mcp_servers WHERE id = '" . (int) $server['id'] . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+            ws_standing_forget('mcp:' . (int) $server['id']);
             ws_mcp_servers(true);
 
             // The tasks handed to its alias are with nobody now

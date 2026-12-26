@@ -103,7 +103,8 @@ function test_answer_shows_names_only_to_who_may_open()
 	pg_assert_same('See a record.', ws_kind_tags_said('See <#menu_thing:5>.', $types, null, true), 'an answer keeps no tag of an unknown kind either');
 
 	$own = pg_test_function_source('ws_answer_tags_said');
-	pg_assert_contains('ws_change_allowed(', $own, 'the name is asked with the reader\'s rights');
+	pg_assert_contains('ws_answer_record_name($viewer', $own, 'the name is asked for the reader');
+	pg_assert_contains('ws_change_allowed(', pg_test_function_source('ws_answer_record_name'), 'and with the reader\'s rights');
 	pg_assert_contains('ws_answer_tags_said(', pg_test_function_source('ws_ai_deliver'), 'Pinegrap AI\'s answer');
 	pg_assert_contains('ws_answer_tags_said(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php'), 'Claude\'s answer');
 }

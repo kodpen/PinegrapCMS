@@ -908,11 +908,13 @@ function api_notification_subjects() {
 	return array(
 		'new_order'     => array('order', 'order_id'),
 		'order_return'  => array('order', 'order_id'),
+		'order_withdrawal' => array('order', 'order_id'),
 		'booking_customer' => array('booking', 'reference_id'),
 		'out_stock'     => array('product', 'product_id'),
 		'oversold'      => array('order', 'order_id'),
 		'access_waits'  => array('order', 'order_id'),
 		'gift_cards_wait' => array('order', 'order_id'),
+		'customer_quantity' => array('order', 'order_id'),
 		'order_proof'   => array('order', 'order_id'),
 		'subscription_no_card' => array('order', 'order_id'),
 		'form_submited' => array('form_submission', 'form_id'),

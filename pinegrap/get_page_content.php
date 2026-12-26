@@ -607,13 +607,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // Each pass keeps its own record of the pages a comments widget drew:
         // an e-mail or another page drawn meanwhile neither adds to it nor
         // clears it.
-        $pg_cw_prev = function_exists('pg_comments_widget_pages') ? pg_comments_widget_pages(array()) : null;
+        $pg_cw_prev = pg_comments_widget_pages(array());
         // A widget's own layout can place shared components and other
         // widgets; their markers come out of the widget's render. The Cart
         // Link widgets are drawn last, once the cart is priced.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_header_late.php');
         $content = pg_cart_link_expand_last($content, $mode, $email, $page_type);
-        if (is_array($pg_cw_prev)) $pg_cw_pages = pg_comments_widget_pages($pg_cw_prev);
+        $pg_cw_pages = pg_comments_widget_pages($pg_cw_prev);
         if (is_array($pg_sw_prev_ctx)) pg_sw_render_context($pg_sw_prev_ctx);
 
         // A list page asked for a page past its last one is not there: a
@@ -1081,7 +1081,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // A designed page drawn as the error screen (pg_sw_error_context()) is one too: the
     // language pass builds the language links and the alternates from this address.
     } else if (($page_type == 'error')
-        || (function_exists('pg_sw_error_context') && (pg_sw_error_context() !== null))) {
+        || (pg_sw_error_context() !== null)) {
         
         $path = pg_market_link_strip(REQUEST_URL);
 
@@ -2112,6 +2112,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // replace tag cloud region with a tag cloud
     preg_match_all('/<tcloud>.*?<\/tcloud>/i', $content, $regions);
     foreach ($regions[0] as $region) {
+        pg_widget_load('tag_cloud');
         $search_results_page_name = strip_tags($region);
         
         // A page in the Drafts folder or the recycle bin is not on the site:
@@ -2415,6 +2416,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // picture and og:type=product, like its legacy twin,
                         // a product without a picture too.
                         if (!$_pg_sw_detail_only) {
+                            $pg_og_sw_product_id = (int) ($_pg_sw_product['id'] ?? 0);
                             $pg_og_sw_product_image_name = pg_shop_picture($_pg_sw_product['image_name'] ?? '', $_pg_sw_product['id'] ?? 0);
                             $pg_og_sw_product = true;
                         }
@@ -2530,6 +2532,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // data further down read it.
     $catalog_product_group_id = 0;
 
+    // Read as text, each region is named where it stands (page_as_visitor.php).
+    $content = pg_sw_drawn_regions($content, $page_type);
+
     // replace system region tags with system region content
     preg_match_all('/<system>.*?<\/system>/i', $content, $regions);
     foreach ($regions[0] as $region) {
@@ -2608,6 +2613,18 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             }
 
             $system_region_properties = $row;
+
+            // A region that draws another page asks that page's right to
+            // view. Who may not see it gets nothing in this place, as for a
+            // page that is gone.
+            if ($system_region_properties['page_id'] != $page_id) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+
+                if (!pg_region_page_shown($system_region_properties['page_folder'], $email && !empty($dynamic_properties['email_sent']))) {
+                    $content = pg_system_region_fill($content, $system_page_name, '');
+                    continue;
+                }
+            }
         }
         
         // init the primary system region variable to false until proven otherwise
@@ -4145,6 +4162,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // no second reader of the add_comment form state and no append to the
             // System region. A comments-block marker is still emptied further down,
             // as $comments_block_html stays empty.
+            if ($comments_settings['enabled']) {
+                pg_widget_load('comments');
+            }
+
             if ($comments_settings['enabled'] && (($comments_record === null) || $comments_record['visible']) && (!$comments_product_view || ($comments_product_item !== null)) && !pg_comments_widget_drawn($system_region_properties['page_id'], $pg_cw_pages)) {
                 $item_id = '0';
                 $item_type = '';
@@ -5191,25 +5212,33 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         $output_rating_field = '';
                        
                         if($comments_rating != false){
+                            // Clipped rather than display:none, which the keyboard skips and
+                            // the browser cannot point at when no star is chosen.
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_stars.php');
+                            $rating_error = (string) ($liveform->field_error_texts()['rating'] ?? '');
+                            $rating_field_attributes = array('class' => 'btn-check', 'required' => 'true', 'feedback_id' => 'comment_rating_note',
+                                'style' => 'position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip:rect(0,0,0,0);pointer-events:none');
                             $output_rating_field = '
                             <style>
+                            .rating .btn-check:focus-visible+label{outline: 2px solid currentColor; outline-offset: 2px;}
+                            .rating:not(:has(.btn-check:checked)) label,
                             .rating .btn-check:checked+label~label{
                                 background-image: url("data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' fill=\'currentColor\' class=\'bi bi-star\' viewBox=\'0 0 16 16\'><path d=\'M2.866 14.85c-.078.444.36.791.746.593l4.39-2.256 4.389 2.256c.386.198.824-.149.746-.592l-.83-4.73 3.522-3.356c.33-.314.16-.888-.282-.95l-4.898-.696L8.465.792a.513.513 0 0 0-.927 0L5.354 5.12l-4.898.696c-.441.062-.612.636-.283.95l3.523 3.356-.83 4.73zm4.905-2.767-3.686 1.894.694-3.957a.565.565 0 0 0-.163-.505L1.71 6.745l4.052-.576a.525.525 0 0 0 .393-.288L8 2.223l1.847 3.658a.525.525 0 0 0 .393.288l4.052.575-2.906 2.77a.565.565 0 0 0-.163.506l.694 3.957-3.686-1.894a.503.503 0 0 0-.461 0z\'/></svg>") !important;
                             }
                             </style>
                             <div>' . lang('Rating') . ':</div>
-                            <div class="rating btn-group" role="group" aria-label="Rating">
-                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_1', 'value'=>'1', 'class'=>'btn-check' , 'style'=>'display:none')) . '
+                            <div class="rating btn-group" role="radiogroup" aria-label="' . h(lang('Rating')) . '" aria-required="true"' . (($rating_error !== '') ? ' aria-invalid="true" aria-describedby="comment_rating_note"' : '') . '>
+                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_1', 'value'=>'1', 'aria-label'=>lang(array('string'=>'{var:1} out of 5', 'vars'=>'1'))) + $rating_field_attributes) . '
                                 <label for="comment_rating_1" style="cursor:pointer;min-width: 16px;min-height: 16px;background-image: url(&quot;data: image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' fill=\'currentColor\' class=\'bi bi-star-fill\' viewBox=\'0 0 16 16\'><path d=\'M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z\'/></svg>&quot;);background-repeat: no-repeat;background-position: center;"></label>
-                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_2', 'value'=>'2', 'class'=>'btn-check' , 'style'=>'display:none')) . '
+                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_2', 'value'=>'2', 'aria-label'=>lang(array('string'=>'{var:1} out of 5', 'vars'=>'2'))) + $rating_field_attributes) . '
                                 <label for="comment_rating_2" style="cursor:pointer;min-width: 16px;min-height: 16px;background-image: url(&quot;data: image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' fill=\'currentColor\' class=\'bi bi-star-fill\' viewBox=\'0 0 16 16\'><path d=\'M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z\'/></svg>&quot;);background-repeat: no-repeat;background-position: center;"></label>
-                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_3', 'value'=>'3', 'class'=>'btn-check' , 'style'=>'display:none')) . '
+                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_3', 'value'=>'3', 'aria-label'=>lang(array('string'=>'{var:1} out of 5', 'vars'=>'3'))) + $rating_field_attributes) . '
                                 <label for="comment_rating_3" style="cursor:pointer;min-width: 16px;min-height: 16px;background-image: url(&quot;data: image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' fill=\'currentColor\' class=\'bi bi-star-fill\' viewBox=\'0 0 16 16\'><path d=\'M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z\'/></svg>&quot;);background-repeat: no-repeat;background-position: center;"></label>
-                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_4', 'value'=>'4', 'class'=>'btn-check' , 'style'=>'display:none')) . '
+                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_4', 'value'=>'4', 'aria-label'=>lang(array('string'=>'{var:1} out of 5', 'vars'=>'4'))) + $rating_field_attributes) . '
                                 <label for="comment_rating_4" style="cursor:pointer;min-width: 16px;min-height: 16px;background-image: url(&quot;data: image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' fill=\'currentColor\' class=\'bi bi-star-fill\' viewBox=\'0 0 16 16\'><path d=\'M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z\'/></svg>&quot;);background-repeat: no-repeat;background-position: center;"></label>
-                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_5', 'value'=>'5', 'checked'=>'checked', 'class'=>'btn-check' , 'style'=>'display:none')) . '
+                                ' . $liveform->output_field(array('type'=>'radio', 'name'=>'rating', 'id'=>'comment_rating_5', 'value'=>'5', 'aria-label'=>lang(array('string'=>'{var:1} out of 5', 'vars'=>'5'))) + $rating_field_attributes) . '
                                 <label for="comment_rating_5" style="cursor:pointer;min-width: 16px;min-height: 16px;background-image: url(&quot;data: image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'16\' height=\'16\' fill=\'currentColor\' class=\'bi bi-star-fill\' viewBox=\'0 0 16 16\'><path d=\'M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z\'/></svg>&quot;);background-repeat: no-repeat;background-position: center;"></label>
-                            </div>';
+                            </div>' . pg_comment_stars_note_html('comment_rating_note', $rating_error);
                         }
 
 
@@ -5608,6 +5637,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // if there is any extra system content (a comment e-mail's fixed comment markup), then output it now,
             // unless a comments widget on this e-mail page drew that comment in its own layout in this pass
             // (widgets_comments.php)
+            if ($extra_system_content != '') {
+                pg_widget_load('comments');
+            }
+
             if (($extra_system_content != '') && ($primary_system_region == TRUE) && pg_comments_email_keeps_fixed_markup($email, $page_id, $pg_cw_pages)) {
                 $system_output .= $extra_system_content;
             }
@@ -5977,6 +6010,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
 
         if (($pg_sw_item['type'] == 'product') && empty($pg_og_sw_product_image_name) && ($pg_sw_item['image_name'] != '')) {
+            $pg_og_sw_product_id = (int) ($pg_sw_item['id'] ?? 0);
             $pg_og_sw_product_image_name = pg_shop_picture($pg_sw_item['image_name'], $pg_sw_item['id'] ?? 0);
         }
 
@@ -6141,7 +6175,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
     // The page is drawn as the site's error screen (output_error()): the
     // error may call for a title of its own (maintenance mode).
-    if (function_exists('pg_sw_error_context') && (($pg_error_screen = pg_sw_error_context()) !== null)) {
+    if (($pg_error_screen = pg_sw_error_context()) !== null) {
+        pg_widget_load('error');
         $page_title = pg_sw_error_title($pg_error_screen['code'], $page_title);
     }
 
@@ -6191,7 +6226,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
     if (($page_type == 'catalog') || ($page_type == 'catalog detail')) {
         if (isset($image_name) && ($image_name != '')) {
-            $og_image = pg_og_image_from_file_name($image_name);
+            $og_image = pg_shop_share_image(pg_og_image_from_file_name($image_name), ($sql_table == 'products') ? $item['id'] : 0, $image_name);
         }
 
         if (($page_type == 'catalog detail') && !pg_shop_off_page_feed($page_type) && !$pg_item_gone) {
@@ -6226,7 +6261,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $og_type = 'product';
 
         if (!empty($pg_og_sw_product_image_name)) {
-            $og_image = pg_og_image_from_file_name($pg_og_sw_product_image_name);
+            $og_image = pg_shop_share_image(pg_og_image_from_file_name($pg_og_sw_product_image_name), $pg_og_sw_product_id, $pg_og_sw_product_image_name);
         }
     }
 

@@ -30,8 +30,8 @@ module: custom_form
 - A form built with nested fields is not moved. Its stored label is mended by the next save that writes the page; pressing Save with nothing changed skips the page and leaves it (tried 2026-12-26).
 - A Switch nested in a Checkbox group shares the group's name: it stays one of its answers until it is moved out by hand.
 
-## What was left?
-- Two Switch (or two Checkbox) items in one form share a name outside a `fieldset` and are stored as one field, dragged or double-clicked (`custom-form-sync.md`). A field name written in the Form Field panel goes to both.
+## Which name does the added field get?
+- One of its own, a Switch and a Checkbox too: `form-box-own-name.md`.
 
 Tests: `tests/designer_form_field_after_field_test.php`.
 

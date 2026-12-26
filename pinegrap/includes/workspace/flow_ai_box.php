@@ -642,18 +642,6 @@ function ws_step_ai_unread($reply)
 }
 
 /**
- * How a box with no answer by its deadline settles: on failed where an
- * arrow leaves on it, else the box fails. Pure.
- *
- * @param bool $failed_routed
- * @return array status, outcome
- */
-function ws_step_ai_timeout_settlement($failed_routed)
-{
-    return array('status' => $failed_routed ? 'done' : 'failed', 'outcome' => 'failed');
-}
-
-/**
  * The filled prompt and text as the step keeps them for the call: each cut
  * to its limit, then the text cut on a letter until both fit the step's
  * result with room for the sentence and the tries. A run's value may fill
@@ -826,7 +814,7 @@ function ws_step_ai_wait($step, $config, $prompt, $text)
 
     db("UPDATE ws_flow_run_steps SET effect = '" . e($key) . "', status = 'waiting',
             wait_event = '', wait_key = '" . e($key) . "', wake_at = '" . (int) $look . "',
-            result = '" . e(ws_flow_result_pack($said, ws_step_ai_kept($prompt, $text) + array('asked' => $now))) . "'
+            result = '" . e(ws_flow_result_pack($said, ws_step_ai_kept($prompt, $text) + array('asked' => $now) + ws_flow_earlier_kept($step))) . "'
         WHERE id = '" . (int) $step['id'] . "' AND status = 'running'");
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
@@ -962,8 +950,8 @@ function ws_step_ai_call($step_id)
  * A call that gave the box nothing it can use: the box goes on waiting, its
  * sentence and its tries saying why, for its next look; sooner than the hour
  * while Pinegrap AI is only held back, or from $again_at on. Written only
- * while the box still waits as $effect says, so a "Write a post" box another
- * request is writing for is left alone.
+ * while the box still waits as $effect says and on the same try, so a "Write
+ * a post" box another request is writing for is left alone.
  *
  * @param array       $step     ws_flow_run_steps row, as it was read before the call
  * @param int         $asked    when the call was made
@@ -979,20 +967,20 @@ function ws_step_ai_ask_later($step, $asked, $why, $again_at = 0, $extra = array
     $kept = ws_step_ai_stored($step['result'] ?? '');
     $tries = ws_step_ai_tries_add(ws_step_ai_tries((string) ($step['result'] ?? '')), $asked, $why);
     $said = lang(array('string' => 'No answer yet: {var:1} The box asks again within the hour.', 'vars' => $why));
-    $kept = ws_step_ai_kept((string) ($kept['prompt'] ?? ''), (string) ($kept['text'] ?? '')) + array('tries' => $tries) + $extra;
+    $kept = ws_step_ai_kept((string) ($kept['prompt'] ?? ''), (string) ($kept['text'] ?? '')) + array('tries' => $tries) + $extra + ws_flow_earlier_kept($step);
     $hold = function_exists('ws_ai_config') ? (int) ws_ai_config(true)['hold_until'] : 0;
     $look = ws_step_ai_soon_look(time(), max($hold, (int) $again_at), (int) $step['wake_at'], array_sum(array_column($tries, 'count')));
 
     db("UPDATE ws_flow_run_steps SET wake_at = '" . (int) $look . "', effect = '" . e($key) . "', result = '" . e(ws_flow_result_pack($said, $kept)) . "'
-        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting' AND wait_key = '" . e($key) . "' AND effect = '" . e(($effect === null) ? $key : $effect) . "'");
+        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting' AND effect = '" . e(($effect === null) ? $key : $effect) . "'" . ws_flow_step_same_wait($step, 'waiting'));
 
     return false;
 }
 
 /**
  * The hourly look at a waiting box: a run that ended lets it go; past its
- * deadline it settles on failed (ws_step_ai_timeout_settlement()); else it
- * is asked again after the response, its next look no later than the
+ * deadline it fails (ws_flow_step_fail()), and its next try waits as long
+ * again; else it is asked again after the response, its next look no later than the
  * deadline. A call before it that never came back is told among its tries.
  *
  * @param array $step ws_flow_run_steps row, waiting
@@ -1033,12 +1021,12 @@ function ws_step_ai_recheck($step)
             return false;
         }
 
-        $end = ws_step_ai_timeout_settlement(ws_flow_outcome_routed($graph, $step['node_id'], 'failed'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
         $tries = ws_step_ai_tries((string) json_encode(array('data' => $data)));
 
         // What the calls said stays in the tries: a later box can fill the
         // sentence into a text that leaves the site.
-        return ws_flow_step_settle($step, 'waiting', $end['status'], $end['outcome'], lang(array('string' => 'Pinegrap AI gave no answer within {var:1} hours.', 'vars' => $config['closes_in'])),
+        return ws_flow_step_fail($step, 'waiting', lang(array('string' => 'Pinegrap AI gave no answer within {var:1} hours.', 'vars' => $config['closes_in'])),
             ws_step_result_data($kind, $config, array()) + (!empty($tries) ? array('tries' => $tries) : array()));
     }
 
@@ -1046,7 +1034,7 @@ function ws_step_ai_recheck($step)
         WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting' AND effect = '" . e(ws_step_ai_key($step['id'])) . "' AND wake_at > '" . (int) $deadline . "'");
 
     // The sentence stays the last call's until this one says something else.
-    $kept = ws_step_ai_kept((string) ($data['prompt'] ?? ''), (string) ($data['text'] ?? '')) + array_intersect_key($data, array('asked' => 1, 'tries' => 1, 'refused' => 1));
+    $kept = ws_step_ai_kept((string) ($data['prompt'] ?? ''), (string) ($data['text'] ?? '')) + array_intersect_key($data, array('asked' => 1, 'tries' => 1, 'refused' => 1, 'earlier' => 1));
 
     db("UPDATE ws_flow_run_steps SET result = '" . e(ws_flow_result_pack(ws_flow_result_text((string) ($step['result'] ?? '')), $kept)) . "'
         WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting' AND effect = '" . e(ws_step_ai_key($step['id'])) . "' AND wait_key = '" . e(ws_step_ai_key($step['id'])) . "'");

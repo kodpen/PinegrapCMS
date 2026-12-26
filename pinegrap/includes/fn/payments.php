@@ -2389,6 +2389,23 @@ function pg_payment_checkout_driver($method, $gateway, $mode, $started = false)
 }
 
 /**
+ * The site log's line that staff acting as the customer sent an order to be
+ * paid: log_activity() adds who they are. A payment service's message that
+ * completes the order later has no session, so its own line names nobody.
+ * Nothing is written in a buyer's own session.
+ *
+ * @param string $reference_code orders.reference_code, which the order's
+ *                               screen shows; an unpaid order has no number
+ * @return void
+ */
+function pg_order_sent_to_pay_log($reference_code)
+{
+    if (pg_consent_staff_session($_SESSION['software'] ?? null)) {
+        log_activity(pg_log_lang(array('string' => 'Order was sent to the payment page (reference code: {var:1}).', 'vars' => array((string) $reference_code))));
+    }
+}
+
+/**
  * What an incomplete order keeps of a payment a driver started and the
  * service finishes after a redirect (Stripe's 3-D Secure page): the
  * service's payment id and the total it was started for. A message the

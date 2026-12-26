@@ -140,6 +140,16 @@
   .ws-assist-others {
     margin: -4px 16px 12px;
   }
+  /* A row with "Allow for good" has four buttons and a sentence: beside
+     them the name had room for one word, so they go below it. */
+  .ws-assist-card .ws-assist-row-long {
+    flex-wrap: wrap;
+  }
+  .ws-assist-card .ws-assist-row-long .ws-assist-row-side {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    padding-left: 38px;
+  }
   @container ws-assist (max-width: 26rem) {
     .ws-assist-card .ws-assist-row {
       flex-wrap: wrap;

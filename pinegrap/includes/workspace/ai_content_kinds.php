@@ -65,11 +65,11 @@ function ws_ai_content_kinds()
             'required' => array('name'),
             'names'    => array('name'),
             'fields'   => array(
-                'name'       => array('text', 100, lang('Name'), 'name'),
+                'name'       => array('text', 100, lang('Menu Item Name'), 'name'),
                 'page_id'    => array('int', array(0, 2147483647), lang('Page'), 'link_page_id'),
-                'url'        => array('text', 255, lang('Link URL'), 'link_url'),
+                'url'        => array('text', 255, lang('URL'), 'link_url'),
                 'new_window' => array('bool', 0, lang('Open in a new window'), '__new_window'),
-                'parent_id'  => array('int', array(0, 2147483647), lang('Parent'), 'parent_id'),
+                'parent_id'  => array('int', array(0, 2147483647), lang('Parent Menu Item'), 'parent_id'),
             ),
             'create'   => array(
                 'menu_id' => array('int', array(1, 2147483647), lang('Menu'), ''),
@@ -92,7 +92,7 @@ function ws_ai_content_kinds()
                 'page_id'          => array('int', array(0, 2147483647), lang('Page'), 'page_id'),
                 'product_group_id' => array('int', array(0, 2147483647), lang('Product Group'), 'product_group_id'),
                 'product_id'       => array('int', array(0, 2147483647), lang('Product'), 'product_id'),
-                'url'              => array('text', 255, lang('URL'), 'url'),
+                'url'              => array('text', 255, lang('Destination URL'), 'url'),
                 'file_id'          => array('int', array(0, 2147483647), lang('File'), 'file_id'),
                 'tracking_code'    => array('text', 100, lang('Tracking Code'), 'tracking_code'),
             ),

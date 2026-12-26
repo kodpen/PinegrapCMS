@@ -373,7 +373,7 @@ function test_assistant_panel_talk_lines()
 function test_assistant_panel_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text and fields, then the column');
+	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_conversations.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text and fields, then the column');
 
 	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
 	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');
@@ -492,7 +492,7 @@ function test_assistant_panel_send_keeps_words_typed_meanwhile()
 	pg_assert_same(1, substr_count($talk, 'field.value = "";'), 'emptied in one place only, whatever it holds');
 	pg_assert_contains('function clearSent(text) {', $talk, 'one helper empties it');
 	pg_assert_contains('if (field.value.trim() === text) {', $talk, 'only while it still holds the sent words');
-	pg_assert_same(2, substr_count($talk, 'clearSent(text);'), 'after a line and after a command');
+	pg_assert_same(3, substr_count($talk, 'clearSent(text);'), 'after a line, a command and /history');
 }
 
 function test_assistant_panel_try_again_takes_up_go_on()
@@ -631,7 +631,7 @@ function test_assistant_panel_log_gives_the_room_between_its_parts()
 	foreach (array('steps', 'wait', 'card', 'failed') as $part) {
 		pg_assert_false(in_array('.pg-assistant-' . $part, $left_out, true), $part . ' has the room');
 	}
-	foreach (array('line', 'day', 'place', 'mark', 'folded', 'earlier', 'empty', 'quiet') as $part) {
+	foreach (array('line', 'day', 'place', 'folded', 'earlier', 'empty', 'quiet') as $part) {
 		pg_assert_true(in_array('.pg-assistant-' . $part, $left_out, true), $part . ' keeps its own');
 	}
 

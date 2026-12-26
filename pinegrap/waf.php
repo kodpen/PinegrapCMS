@@ -69,6 +69,12 @@ if (!defined('WAF_QUEUE_STATUS_RATE_LIMIT')) {
     define('WAF_QUEUE_STATUS_RATE_LIMIT', 240);
 }
 
+// Calls for the values of a kept page's forms a single address may send in a
+// minute; see waf_handle_rate_form_values().
+if (!defined('WAF_FORM_VALUES_RATE_LIMIT')) {
+    define('WAF_FORM_VALUES_RATE_LIMIT', 240);
+}
+
 // Firewall log aggregation bucket, in seconds. Identical events inside one
 // bucket become a single row with a hit counter rather than N rows. Five
 // minutes keeps enough resolution to read an attack's shape while collapsing
@@ -3421,7 +3427,7 @@ function waf_sensitive_scripts()
         'workspace_share.php', 'launch_summary.php', 'support_request.php',
         'workspace_approval.php', 'erp_accountant_download.php',
         'subscription_card.php', 'confirm_subscription.php', 'confirm_email_address.php', 'confirm_membership.php',
-        'confirm_sign_up.php',
+        'confirm_sign_up.php', 'confirm_account_address.php',
         'proof.php', 'withdraw.php',
         'open_paid_form.php',
     );
@@ -3533,6 +3539,12 @@ function waf_sensitive_request_counts($method, $script, $dest, $accept, array $q
     // (waf_handle_rate_beacon()), and so is a queue number's status read
     // (waf_handle_rate_queue_status()).
     if (in_array($script, waf_beacon_scripts(), true) || waf_queue_status_read($method, $script, $query)) {
+        return false;
+    }
+
+    // So are the calls for the values of a kept page's forms
+    // (waf_handle_rate_form_values()): one at the first touch of a form.
+    if ($script === 'form_values.php') {
         return false;
     }
 
@@ -4372,6 +4384,7 @@ function waf_credential_params($script)
         'cart_quote.php'            => array('t'),
         'confirm_membership.php'    => array('t'),
         'confirm_sign_up.php'       => array('t'),
+        'confirm_account_address.php' => array('t'),
         'erp_accountant_download.php' => array('t'),
         'erp_invoice.php'           => array('t'),
         'erp_quote.php'             => array('t'),
@@ -5443,34 +5456,218 @@ function waf_sweep()
     waf_rate_sweep();
     waf_inflight_sweep();
 
-    $days = (int) waf_setting('waf_log_retention_days', 14);
+    waf_upkeep();
+}
+
+/**
+ * What the firewall keeps for a period, brought down to it: the log by its
+ * age and its row cap, expired automatic bans, the reputation rows, and the
+ * text log by its age.
+ *
+ * Two callers: waf_sweep(), one slice of each on a request, and the general
+ * job (job.php), slice after slice until nothing is left or its share of time
+ * is spent. The periods hold whether or not the firewall is switched on, and
+ * waf_sweep() runs only while it is.
+ *
+ * @param float $seconds 0: one slice of each
+ * @return int rows removed
+ */
+function waf_upkeep($seconds = 0)
+{
+    if (!isset(db::$con) || !db::$con) {
+        return 0;
+    }
+
+    $stop    = microtime(true) + max(0, (float) $seconds);
+    $slice   = 5000;
+    $removed = 0;
+    $queries = waf_upkeep_queries(
+        time(),
+        (int) waf_setting('waf_log_retention_days', 14),
+        waf_log_cap_cut_off(),
+        waf_table_has_column('banned_ip_addresses', 'expires_at'),
+        $slice
+    );
+
+    foreach ($queries as $query) {
+        do {
+            $rows     = @mysqli_query(db::$con, $query) ? max(0, (int) mysqli_affected_rows(db::$con)) : 0;
+            $removed += $rows;
+        } while (($rows >= $slice) && (microtime(true) < $stop));
+    }
+
+    waf_text_log_upkeep(waf_text_log_file(), time(), (int) waf_setting('waf_log_retention_days', 14));
+
+    return $removed;
+}
+
+/**
+ * The text log (data/firewall.log) held to the log's period, whether or not
+ * it is still being written.
+ *
+ * The file in use is never rewritten. An outside reader (fail2ban) keeps its
+ * place in it and starts from the top when the file changes under it, which
+ * would count the last minutes' refusals twice. Once its first line is past
+ * the period it is rotated as waf_text_log() rotates it, which that reader
+ * follows; the copy this replaces holds older lines only.
+ *
+ * The copy then loses the lines past the period, at most once a day: it must
+ * not have been written to for a day, so no request still holds it open.
+ * A line is therefore gone at most a day after its period.
+ *
+ * @param string $file
+ * @param int    $now
+ * @param int    $days the log's period; 0 keeps the lines
+ */
+function waf_text_log_upkeep($file, $now, $days)
+{
+    if ((int) $days <= 0) {
+        return;
+    }
+
+    $oldest = date('Y-m-d H:i:s', (int) $now - ((int) $days * 86400));
+    $copy   = $file . '.1';
+
+    clearstatcache();
+
+    if (is_file($file) && ($handle = @fopen($file, 'rb'))) {
+        $past = @flock($handle, LOCK_EX | LOCK_NB)
+            && waf_text_log_line_past(fgets($handle), $oldest, true)
+            && waf_text_log_same_file($handle, $file);
+        fclose($handle);
+
+        if ($past) {
+            @unlink($copy);
+            @rename($file, $copy);
+            clearstatcache();
+        }
+    }
+
+    if (!is_file($copy) || ((int) @filemtime($copy) > ((int) $now - 86400)) || !($handle = @fopen($copy, 'rb'))) {
+        return;
+    }
+
+    if (!@flock($handle, LOCK_EX | LOCK_NB) || !waf_text_log_line_past(fgets($handle), $oldest, true)) {
+        fclose($handle);
+        return;
+    }
+
+    rewind($handle);
+
+    $new     = $copy . '.new';
+    $target  = @fopen($new, 'wb');
+    $written = ($target !== false);
+    $past    = true;
+    $kept    = 0;
+
+    while ($written && (($line = fgets($handle)) !== false)) {
+        $past = waf_text_log_line_past($line, $oldest, $past);
+
+        if (!$past) {
+            $written = (@fwrite($target, $line) === strlen($line));
+            $kept++;
+        }
+    }
+
+    if ($target !== false) {
+        $written = fclose($target) && $written;
+    }
+
+    // A request may have rotated the file in use onto the copy meanwhile.
+    $written = $written && waf_text_log_same_file($handle, $copy);
+    fclose($handle);
+
+    if ($written && ($kept > 0)) {
+        @rename($new, $copy);
+        return;
+    }
+
+    @unlink($new);
+
+    if ($written) {
+        @unlink($copy);
+    }
+}
+
+/**
+ * Whether a text log line is older than the period. A line without a time
+ * goes with the line before it.
+ *
+ * @param string|false $line
+ * @param string       $oldest the oldest time kept, as the lines write it
+ * @param bool         $before the answer for the line before
+ * @return bool
+ */
+function waf_text_log_line_past($line, $oldest, $before)
+{
+    if ($line === false) {
+        return false;
+    }
+
+    if (!preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d /', $line)) {
+        return $before;
+    }
+
+    return strcmp(substr($line, 0, 19), $oldest) < 0;
+}
+
+/**
+ * Whether an open file is still the one its path names.
+ *
+ * @param resource $handle
+ * @param string   $file
+ * @return bool
+ */
+function waf_text_log_same_file($handle, $file)
+{
+    clearstatcache();
+
+    $open = fstat($handle);
+    $path = @stat($file);
+
+    return $open && $path && ($open['ino'] === $path['ino']);
+}
+
+/**
+ * The DELETE statements of waf_upkeep(), each one slice long. Pure, so the
+ * periods can be tested without a database.
+ *
+ * Expired automatic bans are kept for as long as the log is kept (thirty
+ * days when retention is off). They block nothing - waf_ip_lists() skips an
+ * expired row - but waf_auto_ban() reads hit_count from them to make a repeat
+ * ban longer than the last, and a row deleted on expiry would reset that
+ * ladder every time.
+ *
+ * @param int  $now
+ * @param int  $days    the log's period; 0 keeps it by age for good
+ * @param int  $cut_off the newest id over the row cap, 0 for none
+ * @param bool $expires whether the bans carry an end
+ * @param int  $slice
+ * @return string[]
+ */
+function waf_upkeep_queries($now, $days, $cut_off, $expires, $slice)
+{
+    $now     = (int) $now;
+    $days    = max(0, (int) $days);
+    $limit   = " LIMIT " . max(1, (int) $slice);
+    $queries = array();
 
     if ($days > 0) {
-        @mysqli_query(
-            db::$con,
-            "DELETE FROM waf_log WHERE log_timestamp < " . (time() - ($days * 86400)) . " LIMIT 5000"
-        );
+        $queries[] = "DELETE FROM waf_log WHERE log_timestamp < " . ($now - ($days * 86400)) . $limit;
     }
 
-    // Expired automatic rows are kept for as long as the log is kept (thirty
-    // days when retention is off). They block nothing - waf_ip_lists() skips
-    // an expired row - but waf_auto_ban() reads hit_count from them to make a
-    // repeat ban longer than the last, and a row deleted on expiry would reset
-    // that ladder every time.
-    if (waf_table_has_column('banned_ip_addresses', 'expires_at')) {
-        $memory = (($days > 0) ? $days : 30) * 86400;
-
-        @mysqli_query(
-            db::$con,
-            "DELETE FROM banned_ip_addresses
-             WHERE source = 'auto' AND expires_at > 0 AND expires_at < " . (time() - $memory)
-        );
+    if ((int) $cut_off > 0) {
+        $queries[] = "DELETE FROM waf_log WHERE id <= " . (int) $cut_off . $limit;
     }
 
-    @mysqli_query(
-        db::$con,
-        "DELETE FROM waf_ip_reputation WHERE checked_at < " . (time() - 2592000)
-    );
+    if ($expires) {
+        $queries[] = "DELETE FROM banned_ip_addresses WHERE source = 'auto' AND expires_at > 0 AND expires_at < "
+            . ($now - ((($days > 0) ? $days : 30) * 86400)) . $limit;
+    }
+
+    $queries[] = "DELETE FROM waf_ip_reputation WHERE checked_at < " . ($now - 2592000) . $limit;
+
+    return $queries;
 }
 
 
@@ -5493,25 +5690,7 @@ function waf_sweep()
  */
 function waf_enforce_log_cap()
 {
-    $max_rows = (int) waf_setting('waf_log_max_rows', 20000);
-
-    if ($max_rows <= 0) {
-        return;
-    }
-
-    $result = @mysqli_query(db::$con, "SELECT MAX(id) AS max_id FROM waf_log");
-
-    if (!$result) {
-        return;
-    }
-
-    $row = @mysqli_fetch_assoc($result);
-
-    if (!$row || !$row['max_id']) {
-        return;
-    }
-
-    $cut_off = (int) $row['max_id'] - $max_rows;
+    $cut_off = waf_log_cap_cut_off();
 
     if ($cut_off <= 0) {
         return;
@@ -5520,6 +5699,25 @@ function waf_enforce_log_cap()
     // LIMIT keeps a single sweep short. Repeated calls converge on the cap
     // rather than one call stalling the request that happened to trigger it.
     @mysqli_query(db::$con, "DELETE FROM waf_log WHERE id <= " . $cut_off . " LIMIT 10000");
+}
+
+/**
+ * The newest id over the log's row cap, or 0 when nothing is over it.
+ *
+ * @return int
+ */
+function waf_log_cap_cut_off()
+{
+    $max_rows = (int) waf_setting('waf_log_max_rows', 20000);
+
+    if ($max_rows <= 0) {
+        return 0;
+    }
+
+    $result = @mysqli_query(db::$con, "SELECT MAX(id) AS max_id FROM waf_log");
+    $row = $result ? @mysqli_fetch_assoc($result) : null;
+
+    return $row ? max(0, (int) $row['max_id'] - $max_rows) : 0;
 }
 
 function waf_escape($value)
@@ -6944,6 +7142,11 @@ function waf_run($stage = 'init')
             if ($stage === 'init' && empty($done['rate_queue_status'])) {
                 $done['rate_queue_status'] = true;
                 waf_handle_rate_queue_status($ip, $blocking);
+            }
+
+            if ($stage === 'init' && empty($done['rate_form_values'])) {
+                $done['rate_form_values'] = true;
+                waf_handle_rate_form_values($ip, $blocking);
             }
 
             if ($stage === 'init' && empty($done['rate_ap_inbox'])) {
@@ -8617,10 +8820,40 @@ function waf_handle_rate_beacon($ip, $blocking)
  */
 function waf_handle_rate_queue_status($ip, $blocking)
 {
-    if (!waf_queue_status_read(isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '', waf_script_name(), $_GET)) {
-        return;
+    if (waf_queue_status_read(isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '', waf_script_name(), $_GET)) {
+        waf_rate_small_bucket($ip, $blocking, 'queue_status', WAF_QUEUE_STATUS_RATE_LIMIT, 15);
     }
+}
 
+/**
+ * The allowance for the values of a kept page's forms (form_values.php),
+ * which the page asks for at the first touch of a form. On the sensitive
+ * allowance a school or an office behind one address would spend the 30 a
+ * minute its sign-ins and orders are then sent with. Over the limit the call
+ * gets a 429 without running the script, and the form goes the way of a
+ * browser without scripts, so nobody is kept from sending it.
+ */
+function waf_handle_rate_form_values($ip, $blocking)
+{
+    if (waf_script_name() === 'form_values.php') {
+        waf_rate_small_bucket($ip, $blocking, 'form_values', WAF_FORM_VALUES_RATE_LIMIT, 60);
+    }
+}
+
+/**
+ * Counts a request on a bucket of its own and answers it with an empty 429
+ * over the limit: no offence, no line in data/firewall.log, one waf_log row a
+ * minute (waf_beacon_bucket_answer()); Monitor mode logs would-rate and lets
+ * it run.
+ *
+ * @param string $ip
+ * @param bool   $blocking
+ * @param string $scope    the counter's name; the rule logged is rate-<scope>
+ * @param int    $limit    requests allowed in a minute
+ * @param int    $retry    seconds, for Retry-After
+ */
+function waf_rate_small_bucket($ip, $blocking, $scope, $limit, $retry)
+{
     if (waf_bot_rate_exempt(waf_bot_verified())) {
         return;
     }
@@ -8631,15 +8864,14 @@ function waf_handle_rate_queue_status($ip, $blocking)
         return;
     }
 
-    $limit = WAF_QUEUE_STATUS_RATE_LIMIT;
-    $answer = waf_beacon_bucket_answer(waf_rate_record(waf_ip_subject($ip), 'queue_status', 60), $limit);
+    $answer = waf_beacon_bucket_answer(waf_rate_record(waf_ip_subject($ip), $scope, 60), $limit);
 
     if ($answer === 'pass') {
         return;
     }
 
     if ($answer === 'log') {
-        waf_log_event($blocking ? 'rate' : 'would-rate', 'rate-queue-status', 'rate', 3, waf_script_name(), $limit . '/min');
+        waf_log_event($blocking ? 'rate' : 'would-rate', 'rate-' . str_replace('_', '-', $scope), 'rate', 3, waf_script_name(), $limit . '/min');
     }
 
     // The same promise waf_deny() keeps: Monitor mode stops nothing.
@@ -8649,7 +8881,7 @@ function waf_handle_rate_queue_status($ip, $blocking)
 
     if (!headers_sent()) {
         http_response_code(429);
-        header('Retry-After: 15');
+        header('Retry-After: ' . (int) $retry);
         header('Cache-Control: no-store');
     }
 

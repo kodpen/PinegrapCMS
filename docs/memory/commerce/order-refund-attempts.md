@@ -13,6 +13,7 @@ module: order_refund_attempts
 
 ## What does an open attempt hold back?
 - While one is asked or unclear, no door sends another refund, restores the order or voids it: the screen names the attempt, the API answers 409 `refund_unclear` with its id in `error.id`. There is no way past it but settling it.
+- Nor is an exchange order made of any return of that order. What an exchange order holds of the money is never sent again (`pg_refund_attempt_to_send_again()`).
 - A cancellation goes through without the void; the attempt's outcome then sets its refund.
 
 ## How is an unclear attempt settled?

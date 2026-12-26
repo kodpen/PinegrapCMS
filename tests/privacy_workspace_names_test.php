@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_workspace_names.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
 
@@ -151,7 +152,9 @@ function test_privacy_workspace_conversations_stay()
 	}
 
 	pg_assert_same('delete', $tables['whatsapp_inbox']);
-	pg_assert_false(isset($tables['ws_mail_conversations']) || isset($tables['ws_mail_items']), 'no conversation is an entry');
+	pg_assert_false(isset($tables['ws_mail_items']), 'a mail alone is no entry');
+	pg_assert_same(array('id' => 'mail_conversation_ids'), pg_privacy_erase_tables()['ws_mail_conversations']['find'], 'a conversation goes by the retention rule only');
+	pg_assert_false(strpos(pg_test_function_source('pg_privacy_erase_scope'), 'mail_conversation_ids') !== false, 'an erasure names none');
 }
 
 function test_privacy_workspace_kinds_are_tables_with_a_label()

@@ -149,6 +149,9 @@ function test_product_builder_counts_fit_their_columns()
 {
 	pg_assert_same('', pg_pb_number_fields_problem(array('maximum_quantity' => '4294967295'), '.'), 'the column top');
 	pg_assert_contains(lang('Max. Quantity'), pg_pb_number_fields_problem(array('maximum_quantity' => '4294967296'), '.'), 'above the column');
+	pg_assert_same('', pg_pb_number_fields_problem(array('maximum_quantity_days' => '65535'), '.'), 'the top of the days');
+	pg_assert_contains(lang('Days counted'), pg_pb_number_fields_problem(array('maximum_quantity_days' => '65536'), '.'), 'above the days');
+	pg_assert_contains(lang('Days counted'), pg_pb_number_fields_problem(array('maximum_quantity_days' => '1.5'), '.'), 'half a day');
 	pg_assert_contains(lang('Reward Points'), pg_pb_number_fields_problem(array('reward_points' => '99999999999999999999'), '.'), 'far above the column');
 }
 

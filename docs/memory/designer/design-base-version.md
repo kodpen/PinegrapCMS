@@ -24,7 +24,7 @@ module: design_base_version
 - When the stored tree replaces the cached one, undo steps forget the older tree.
 
 ## What is not covered?
-- `update_config` (a widget's settings, saved as they are changed) has no base. Most rows read the settings anew before they write; "The form binding was saved." sends what the window holds.
+- `update_config` (a widget's settings, saved as they are changed) has no base and asks nothing: each row changes its own value or entry in what is stored (`widget-settings-two-windows.md`).
 - Two saves in the same instant: the check and the write are not one step, as for a page.
 
 Tests: `tests/design_base_version_test.php`.

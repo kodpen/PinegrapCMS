@@ -9,7 +9,9 @@
  * the marketplace package accepted, order.packed announced and one audit
  * line written. A pack closed short keeps its missing lines, may set the
  * location's count down, tells staff (pack_short) and announces
- * order.pack_short; "Finish the pack" opens it again. The Packing card's
+ * order.pack_short; "Finish the pack" opens it again. An address of which
+ * only a part is in the shop leaves in parcels, each with a pack of its own
+ * (includes/fn/pack_parcels.php). The Packing card's
  * figures are read from the pack rows. The rules are the pure functions of
  * includes/fn/pick_pack.php.
  *
@@ -31,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
 
 // Most addresses the "or pick an address" list offers.
@@ -58,11 +61,7 @@ function pg_pack_address($ship_to_id)
     }
 
     $row = $rows[0];
-    $wave_id = (int) db_value(
-        "SELECT wave_row.wave_id FROM pick_wave_orders AS wave_row
-        INNER JOIN pick_waves ON pick_waves.id = wave_row.wave_id
-        WHERE wave_row.ship_to_id = '" . (int) $ship_to_id . "' AND wave_row.removed_at = 0 AND pick_waves.status <> '" . PG_WAVE_CLOSED . "'
-        ORDER BY wave_row.wave_id DESC LIMIT 1");
+    $wave_id = pg_pack_open_wave($ship_to_id);
 
     return array(
         'ship_to_id' => (int) $row['ship_to_id'],
@@ -202,30 +201,70 @@ function pg_pack_product_facts(array $ids)
 }
 
 /**
- * The address's pack as it stands, without writing: its row, or a pack not
- * started yet (id 0), with its lines and what was scanned so far.
+ * The address's pack as it stands, without writing: the one being packed, or
+ * a pack not started yet (id 0) when there is something for it, else the last
+ * one closed; with its lines and what was scanned so far.
  *
  * @param array $address pg_pack_address()
+ * @param int   $pack_id this pack of the address, whatever stands after it
  * @return array the order_packs row with 'status' as an integer, 'lines',
- *               'refunded' and 'over' (pg_pack_lines_after_refunds()), and
- *               'sent_off' and 'all_refunded' (pg_pack_address_units())
+ *               'refunded' and 'over' (pg_pack_lines_after_refunds()),
+ *               'sent_off' and 'all_refunded' (pg_pack_address_units()),
+ *               'missing' (null for a packed one), 'later' (product id =>
+ *               units a packed one left for a further parcel), 'elsewhere'
+ *               (pg_pack_rows_elsewhere()) and 'apart'
  */
-function pg_pack_read(array $address)
+function pg_pack_read(array $address, $pack_id = 0)
 {
-    $pack = db_item("SELECT * FROM order_packs WHERE ship_to_id = '" . (int) $address['ship_to_id'] . "'");
+    $ship_to_id = (int) $address['ship_to_id'];
+    $packs = pg_pack_rows(array($ship_to_id))[$ship_to_id] ?? array();
+    $pack = null;
 
-    if (!$pack) {
-        $pack = array('id' => 0, 'order_id' => (int) $address['order_id'], 'ship_to_id' => (int) $address['ship_to_id'], 'wave_id' => (int) $address['wave_id'],
-            'status' => PG_PACK_OPEN, 'packer_id' => 0, 'started_at' => 0, 'packed_at' => 0, 'short_at' => 0, 'units' => 0, 'scanned' => 0, 'refused' => 0, 'scan_lines' => null, 'missing' => null);
+    if ((int) $pack_id > 0) {
+        $pack = array_column($packs, null, 'id')[(int) $pack_id] ?? null;
+    } elseif ($packs) {
+        $pack = pg_pack_rows_unfinished($packs)
+            ?: ((pg_pack_rows_rest($packs) && ((pg_pack_rest(array($ship_to_id))[$ship_to_id]['here'] ?? 0) > 0)) ? null : end($packs));
     }
 
-    $pack['status'] = (int) $pack['status'];
-    $units = pg_pack_addresses_units(array($address['ship_to_id']))[(int) $address['ship_to_id']] ?? array('lines' => array(), 'sent_off' => false, 'all_refunded' => false);
+    if (!$pack) {
+        $pack = array('id' => 0, 'order_id' => (int) $address['order_id'], 'ship_to_id' => $ship_to_id, 'parcel_no' => $packs ? max(array_column($packs, 'parcel_no')) + 1 : 1, 'wave_id' => (int) $address['wave_id'], 'location_id' => 0,
+            'status' => PG_PACK_OPEN, 'packer_id' => 0, 'started_at' => 0, 'packed_at' => 0, 'short_at' => 0, 'units' => 0, 'scanned' => 0, 'refused' => 0, 'scan_lines' => null, 'missing' => null,
+            'scans' => array(), 'later' => array(), 'apart' => array());
+    }
+
+    $units = pg_pack_addresses_units(array($ship_to_id))[$ship_to_id] ?? array('lines' => array(), 'sent_off' => false, 'all_refunded' => false);
     $pack['sent_off'] = $units['sent_off'];
     $pack['all_refunded'] = $units['all_refunded'];
+    $items = pg_pack_items($ship_to_id, $units['lines']);
+
+    // Known once, when its first unit is scanned: what left before it.
+    if (($pack['scan_lines'] === null) && !$pack['sent_off']) {
+        $pack['apart'] = pg_pack_rows_apart($items, $packs);
+    }
+
+    $pack['elsewhere'] = pg_pack_rows_elsewhere($packs, $pack['id'], $pack['apart']);
+    $over = array();
+
+    if ($pack['elsewhere']) {
+        $without = pg_pack_items_without($items, $pack['elsewhere']);
+        $items = $without['items'];
+        $over = $pack['sent_off'] ? array() : $without['over'];
+    }
+
     $pack = pg_pack_lines_after_refunds(
-        pg_pack_lines_build(pg_pack_items($address['ship_to_id'], $units['lines']), json_decode((string) $pack['scan_lines'], true)),
-        $pack['status'], (int) $pack['short_at'], $pack['sent_off']) + $pack;
+        pg_pack_lines_build($items, json_decode((string) $pack['scan_lines'], true)),
+        $pack['status'], (int) $pack['short_at'], $pack['sent_off'], $pack['later']) + $pack;
+
+    // Refunded units in another box of the address are to be taken out too.
+    foreach ($over as $id => $count) {
+        $pack['over'][$id] = ($pack['over'][$id] ?? 0) + $count;
+    }
+
+    if ($pack['status'] === PG_PACK_PACKED) {
+        $pack['missing'] = null;
+    }
+
     $state = pg_pack_state($pack['lines']);
     $pack['units'] = $state['units'];
     $pack['scanned'] = $state['scanned'];
@@ -235,7 +274,8 @@ function pg_pack_read(array $address)
 
 /**
  * The address's pack, its row made on the first scan: the packer who starts
- * it and its open wave are kept.
+ * it, its open wave and that wave's stock location are kept. Under the
+ * address's pack lock.
  *
  * @param array $address pg_pack_address()
  * @param int   $user_id
@@ -243,10 +283,18 @@ function pg_pack_read(array $address)
  */
 function pg_pack_open(array $address, $user_id)
 {
-    // The unique key on ship_to_id keeps one row an address.
+    $pack = pg_pack_read($address);
+
+    if ((int) $pack['id'] > 0) {
+        return $pack;
+    }
+
+    // The unique key on the address and the parcel's number keeps one row a
+    // parcel.
     db(
-        "INSERT IGNORE INTO order_packs (order_id, ship_to_id, wave_id, status, packer_id, started_at, packed_at, short_at, units, scanned, refused, scan_lines, missing)
-        VALUES ('" . (int) $address['order_id'] . "', '" . (int) $address['ship_to_id'] . "', '" . (int) $address['wave_id'] . "', '" . PG_PACK_OPEN . "', '" . (int) $user_id . "', '" . time() . "', 0, 0, 0, 0, 0, NULL, NULL)");
+        "INSERT IGNORE INTO order_packs (order_id, ship_to_id, parcel_no, wave_id, location_id, status, packer_id, started_at, packed_at, short_at, units, scanned, refused, scan_lines, missing)
+        VALUES ('" . (int) $address['order_id'] . "', '" . (int) $address['ship_to_id'] . "', '" . (int) $pack['parcel_no'] . "', '" . (int) $address['wave_id'] . "',
+            '" . (int) db_value("SELECT location_id FROM pick_waves WHERE id = '" . (int) $address['wave_id'] . "'") . "', '" . PG_PACK_OPEN . "', '" . (int) $user_id . "', '" . time() . "', 0, 0, 0, 0, 0, NULL, NULL)");
 
     return pg_pack_read($address);
 }
@@ -279,6 +327,8 @@ function pg_pack_items($ship_to_id, array $units = array())
         $out[] = array(
             'item_id' => (int) $item['item_id'],
             'product_id' => $id,
+            // A product deleted since the sale is still told by its packs.
+            'sold_id' => (int) $item['product_id'],
             'quantity' => (int) $item['quantity'],
             'name' => $names['name'],
             'code' => $names['code'],
@@ -288,6 +338,7 @@ function pg_pack_items($ship_to_id, array $units = array())
             'to_send' => $item['to_send'],
             'sent' => $item['sent'],
             'refunded' => $item['refunded'],
+            'want' => $item['want'],
         );
     }
 
@@ -296,8 +347,9 @@ function pg_pack_items($ship_to_id, array $units = array())
 
 /**
  * The product form answers of each pack line: those of every order line
- * summed into it, numbered on; a bundle's answers go to the first of its
- * components, once. Pure.
+ * summed into it, numbered on; a bundle's own answers go to the first of its
+ * components, once, and those about a product inside it to that product's
+ * line. Pure.
  *
  * @param array $lines pg_pack_lines_build()
  * @param array $forms pg_recipient_line_forms()
@@ -306,25 +358,46 @@ function pg_pack_items($ship_to_id, array $units = array())
 function pg_pack_line_forms(array $lines, array $forms)
 {
     $out = array();
+    $add = function ($index, array $given) use (&$out) {
+        if (!isset($out[$index])) {
+            $out[$index] = array('count' => 0, 'forms' => array());
+        }
+
+        foreach ($given['forms'] as $number => $answers) {
+            $out[$index]['forms'][$out[$index]['count'] + $number] = $answers;
+        }
+
+        $out[$index]['count'] += $given['count'];
+    };
 
     foreach ($lines as $index => $line) {
         foreach ($line['items'] as $item_id) {
-            if (!isset($forms[$item_id])) {
-                continue;
+            if (!empty($forms[$item_id]['forms'])) {
+                $add($index, $forms[$item_id]);
+                $forms[$item_id]['forms'] = array();
             }
 
-            if (!isset($out[$index])) {
-                $out[$index] = array('count' => 0, 'forms' => array());
-            }
+            $part = (int) ($line['product_id'] ?? 0);
 
-            foreach ($forms[$item_id]['forms'] as $number => $answers) {
-                $out[$index]['forms'][$out[$index]['count'] + $number] = $answers;
+            if (isset($forms[$item_id]['parts'][$part])) {
+                $add($index, $forms[$item_id]['parts'][$part]);
+                unset($forms[$item_id]['parts'][$part]);
             }
-
-            $out[$index]['count'] += $forms[$item_id]['count'];
-            unset($forms[$item_id]);
         }
     }
+
+    // A product that left the catalog has no line of its own by its id: its
+    // answers are not lost, they stand on the bundle's first line.
+    foreach ($lines as $index => $line) {
+        foreach ($line['items'] as $item_id) {
+            foreach ($forms[$item_id]['parts'] ?? array() as $part => $given) {
+                $add($index, $given);
+                unset($forms[$item_id]['parts'][$part]);
+            }
+        }
+    }
+
+    ksort($out);
 
     return $out;
 }
@@ -442,7 +515,8 @@ function pg_pack_slip_ids(array $user, array $ship_to_ids)
         return array();
     }
 
-    $packers = array_column(db_items("SELECT ship_to_id, packer_id FROM order_packs WHERE ship_to_id IN (" . implode(',', $ids) . ")"), 'packer_id', 'ship_to_id');
+    // The slip is that of the parcel the address is at.
+    $packers = array_column(db_items("SELECT ship_to_id, packer_id FROM order_packs WHERE ship_to_id IN (" . implode(',', $ids) . ") ORDER BY id"), 'packer_id', 'ship_to_id');
     $out = array();
 
     foreach (pg_pick_waiting_addresses($ids) as $row) {
@@ -620,7 +694,7 @@ function pg_pack_write(array $pack, $user_id)
             scanned = '" . (int) $state['scanned'] . "',
             refused = '" . (int) $pack['refused'] . "',
             units = '" . (int) $state['units'] . "',
-            scan_lines = '" . e(json_encode(pg_pack_scan_lines_store($pack['lines']))) . "'"
+            scan_lines = '" . e(json_encode(pg_pack_scan_lines_store($pack['lines'], $pack['apart'] ?? array()))) . "'"
             . ($closed ? ",
             status = '" . PG_PACK_PACKED . "',
             packer_id = '" . (int) $user_id . "',
@@ -718,6 +792,7 @@ function pg_pack_scan(array $address, $code, $user_id, $drawn = null)
 function pg_pack_after_packed(array $address, array $pack, $user_id)
 {
     $label = lang(array('string' => 'Order {var:1}', 'vars' => array($address['order_number'])));
+    $later = (int) array_sum($pack['later'] ?? array());
 
     pg_audit('pack', 'order_pack', (int) $pack['id'], array('status' => PG_PACK_OPEN), array(
         'status' => PG_PACK_PACKED,
@@ -725,11 +800,16 @@ function pg_pack_after_packed(array $address, array $pack, $user_id)
         'units' => (int) $pack['units'],
         'scanned' => (int) $pack['scanned'],
         'refused' => (int) $pack['refused'],
-    ), $label);
+    ) + ($later ? array('ships_later' => $later) : array()), $label);
 
     $rows = array(array('tone' => 'teal', 'text' => lang(array('string' => ((int) $pack['units'] === 1) ? '{var:1} unit checked into the box' : '{var:1} units checked into the box', 'vars' => array((int) $pack['units']))), 'url' => ''));
 
-    $label_row = pg_pack_label($address, $user_id);
+    if ($later > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_left.php');
+        $rows[] = array('tone' => 'amber', 'text' => pg_units_waiting_text($later), 'url' => '');
+    }
+
+    $label_row = pg_pack_label($address, $user_id, !empty($pack['elsewhere']));
 
     if ($label_row !== null) {
         $rows[] = $label_row;
@@ -739,7 +819,7 @@ function pg_pack_after_packed(array $address, array $pack, $user_id)
         $rows[] = $row;
     }
 
-    pg_announce('order.packed', pg_pack_event_payload($pack + array('order_id' => $address['order_id'], 'wave_id' => $address['wave_id']), $address['order_number']));
+    pg_announce('order.packed', pg_pack_event_payload($pack + array('order_id' => $address['order_id'], 'wave_id' => $address['wave_id']), $address['order_number']) + array('ships_later' => $later));
 
     return $rows;
 }
@@ -747,15 +827,17 @@ function pg_pack_after_packed(array $address, array $pack, $user_id)
 /**
  * The label of a checked pack: made through the label path when the address
  * has neither a label nor a tracking number and a label service ships with
- * its carrier.
+ * its carrier. A further parcel gets one of its own.
  *
  * @param array $address pg_pack_address()
  * @param int   $user_id
+ * @param bool  $further something of the address is in another box or left
+ *                       before this one
  * @return array|null a row for the screen, null when nothing was asked
  */
-function pg_pack_label(array $address, $user_id)
+function pg_pack_label(array $address, $user_id, $further = false)
 {
-    if (!empty($address['parcel']) || !pg_shipment_labels_ready()) {
+    if ((!empty($address['parcel']) && !$further) || !pg_shipment_labels_ready()) {
         return null;
     }
 
@@ -877,15 +959,17 @@ function pg_pack_tracked_products(array $ids)
 }
 
 /**
- * Closes the address's pack as short: the lines not full are kept as its
- * missing units, the packer and the time with them, and the address waits
- * to be finished. A pack with every unit scanned, or none to send, is not
- * closed short.
+ * Closes the address's pack by hand. Where only units that are not in the shop
+ * are missing it is packed as any other, and those units wait for a parcel of
+ * their own (pg_pack_close_state()). Else it is short: the lines not full are
+ * kept as its missing units, the packer and the time with them, and the
+ * address waits to be finished. A pack with every unit scanned, or none to
+ * send, is not closed short.
  *
  * @param array $address pg_pack_address()
  * @param int   $user_id
  * @return array 'ok', 'error' ('busy', 'closed', 'not_short'), 'pack' (its
- *               'missing' as product_id => units)
+ *               'status'; a short one's 'missing' as product_id => units)
  */
 function pg_pack_close_short(array $address, $user_id)
 {
@@ -896,8 +980,10 @@ function pg_pack_close_short(array $address, $user_id)
     }
 
     $pack = pg_pack_open($address, $user_id);
-    $state = pg_pack_state($pack['lines'], true);
-    $error = ($pack['status'] !== PG_PACK_OPEN) ? 'closed' : (($state['status'] !== PG_PACK_SHORT) ? 'not_short' : '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_line_state.php');
+    $state = pg_pack_close_state(pg_pack_lines_with_states($pack['lines'], pg_pack_line_states(array($address['ship_to_id']))), pg_pack_parts_allowed($address['ship_to_id']));
+    $packed = ($state['status'] === PG_PACK_PACKED) && $state['missing'];
+    $error = ($pack['status'] !== PG_PACK_OPEN) ? 'closed' : ((($state['status'] !== PG_PACK_SHORT) && !$packed) ? 'not_short' : '');
 
     if ($error !== '') {
         db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
@@ -909,102 +995,73 @@ function pg_pack_close_short(array $address, $user_id)
 
     db(
         "UPDATE order_packs SET
-            status = '" . PG_PACK_SHORT . "',
+            status = '" . (int) $state['status'] . "',
             packer_id = '" . (int) $user_id . "',
-            short_at = '" . $now . "',
+            " . ($packed ? 'packed_at' : 'short_at') . " = '" . $now . "',
             units = '" . (int) $state['units'] . "',
             scanned = '" . (int) $state['scanned'] . "',
-            scan_lines = '" . e(json_encode(pg_pack_scan_lines_store(pg_pack_over_taken_out($pack)['lines']))) . "',
+            scan_lines = '" . e(json_encode(pg_pack_scan_lines_store(pg_pack_over_taken_out($pack)['lines'], $pack['apart']))) . "',
             missing = '" . e(json_encode($state['missing'])) . "'
         WHERE id = '" . (int) $pack['id'] . "' AND status = '" . PG_PACK_OPEN . "'");
     db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
 
-    $pack['status'] = PG_PACK_SHORT;
+    $pack['status'] = $state['status'];
     $pack['packer_id'] = (int) $user_id;
-    $pack['short_at'] = $now;
+    $pack[$packed ? 'packed_at' : 'short_at'] = $now;
     $pack['units'] = $state['units'];
     $pack['scanned'] = $state['scanned'];
-    $pack['missing'] = $state['missing'];
+    $pack['missing'] = $packed ? array() : $state['missing'];
+    $pack['later'] = $packed ? $state['missing'] : array();
 
     return array('ok' => true, 'error' => '', 'pack' => $pack);
 }
 
 /**
- * The units of a product that the addresses of orders waiting to be
- * sent hold, one row per address: what each line took from the stock at
- * completion (stock_taken; the line's quantity when not recorded, a line
- * from before the column), a bundle's components included. A line sold
- * while its product tracked no stock records 0 and holds nothing: its
- * units never left the count. Only tracked products are counted here
- * (pg_pack_count_fixes()). Orders as pg_pick_waiting_addresses()
- * reads them; an address with a parcel that left (pg_shipment_left_shop())
- * or a unit shipped holds nothing, as its units are off the shelf.
+ * The units of products that the addresses of orders waiting to be sent hold
+ * on the shelf, one row per address: what each line took from the stock less
+ * what left, by the stock count's rule (pg_stock_count_held_units()). An
+ * address that sent a part holds its rest. Paid orders and those sent unpaid,
+ * as pg_pick_waiting_addresses() reads them.
  *
- * @param int $product_id
- * @return array rows: 'ship_to_id', 'location_id' (pg_pick_location_of()),
- *               'units'
+ * @param int[] $product_ids
+ * @return array product id => rows: 'ship_to_id', 'location_id'
+ *               (pg_pick_location_of()), 'units'; a product nobody holds is
+ *               absent
  */
-function pg_pack_held_rows($product_id)
+function pg_pack_held_rows(array $product_ids)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_count_held.php');
 
-    $product_id = (int) $product_id;
-    $line_taken = pg_schema_has('order_items', 'stock_taken') ? 'COALESCE(order_items.stock_taken, order_items.quantity)' : 'order_items.quantity';
-    $waiting = "orders.status IN ('complete', 'exported')
-            AND " . pg_pick_payment_ready_sql() . "
-            AND " . pg_preorder_line_recent_sql(PG_PICK_WAITING_DAYS, time()) . "
-            AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers AS tracking WHERE tracking.ship_to_id = ship_tos.id AND " . pg_shipment_left_shop_sql('tracking') . ")
-            AND NOT EXISTS (SELECT 1 FROM order_items AS sent WHERE sent.ship_to_id = ship_tos.id AND sent.shipped_quantity > 0)" . pg_order_item_active_sql();
-    $sql = "SELECT ship_tos.id AS ship_to_id, orders.stock_location_id, " . $line_taken . " AS units
-        FROM order_items
-        INNER JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
-        INNER JOIN orders ON orders.id = order_items.order_id
-        WHERE order_items.product_id = '" . $product_id . "' AND " . $waiting;
+    $lines = pg_stock_count_held_read($product_ids, array(
+        'columns' => ', order_items.ship_to_id, orders.stock_location_id',
+        'where' => ' AND order_items.ship_to_id > 0 AND ' . pg_pick_payment_ready_sql(),
+    ));
 
-    // A bundle line with component rows is picked and packed as its
-    // components (pg_pick_pack_expand_bundles()), so only they hold units.
-    if (pg_schema_has('order_item_components')) {
-        $sql .= "
-            AND NOT EXISTS (SELECT 1 FROM order_item_components AS part WHERE part.order_item_id = order_items.id)";
-    }
-
-    if (pg_schema_has('order_item_components', 'stock_taken')) {
-        $sql .= "
-        UNION ALL
-        SELECT ship_tos.id AS ship_to_id, orders.stock_location_id,
-            COALESCE(order_item_components.stock_taken, order_item_components.quantity * order_items.quantity) AS units
-        FROM order_item_components
-        INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
-        INNER JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
-        INNER JOIN orders ON orders.id = order_items.order_id
-        WHERE order_item_components.product_id = '" . $product_id . "' AND " . $waiting;
-    }
-
-    $by_address = array();
-
-    foreach (db_items($sql) as $row) {
-        $id = (int) $row['ship_to_id'];
-
-        if (!isset($by_address[$id])) {
-            $by_address[$id] = array('ship_to_id' => $id, 'location_id' => pg_pick_location_of($row['stock_location_id']), 'units' => 0);
-        }
-
-        $by_address[$id]['units'] += max(0, (int) $row['units']);
-    }
-
-    return array_values($by_address);
+    return $lines ? pg_pack_held_of(pg_stock_count_held_rows($lines, pg_orders_units_to_send(array_column($lines, 'order_id')))) : array();
 }
 
 /**
- * The units of a product that orders waiting to be sent hold, over every
- * stock location: what stands on the shelf beyond the product's stock.
+ * The lines that hold units, added up by product and address. Pure.
  *
- * @param int $product_id
- * @return int
+ * @param array $lines pg_stock_count_held_rows() with ship_to_id and
+ *                     stock_location_id
+ * @return array pg_pack_held_rows()
  */
-function pg_pack_held_total($product_id)
+function pg_pack_held_of(array $lines)
 {
-    return (int) array_sum(array_column(pg_pack_held_rows($product_id), 'units'));
+    $out = array();
+
+    foreach ($lines as $line) {
+        $product_id = (int) $line['product_id'];
+        $id = (int) $line['ship_to_id'];
+
+        if ($line['units'] > 0) {
+            $units = $line['units'] + ($out[$product_id][$id]['units'] ?? 0);
+            $out[$product_id][$id] = array('ship_to_id' => $id, 'location_id' => pg_pick_location_of($line['stock_location_id']), 'units' => $units);
+        }
+    }
+
+    return array_map('array_values', $out);
 }
 
 /**
@@ -1034,10 +1091,11 @@ function pg_pack_after_short(array $address, array $pack, array $fixes, $user_id
     }
 
     $counted = array();
+    $rows_held = $fixes ? pg_pack_held_rows(array_keys($fixes)) : array();
 
     foreach ($fixes as $product_id => $shelf) {
-        $own_off = (isset($scanned[$product_id]) ? $scanned[$product_id] : 0) + (isset($pack['missing'][$product_id]) ? (int) $pack['missing'][$product_id] : 0);
-        $held = pg_pack_held_units(pg_pack_held_rows((int) $product_id), (int) $address['location_id'], (int) $address['ship_to_id'], $own_off);
+        $own_off = (int) ($pack['elsewhere'][$product_id] ?? 0) + (isset($scanned[$product_id]) ? $scanned[$product_id] : 0) + (isset($pack['missing'][$product_id]) ? (int) $pack['missing'][$product_id] : 0);
+        $held = pg_pack_held_units($rows_held[$product_id] ?? array(), (int) $address['location_id'], (int) $address['ship_to_id'], $own_off);
         $units = pg_pack_count_after((int) $shelf, $held);
         $counted[$product_id] = array('shelf' => (int) $shelf, 'held' => $held, 'count' => $units);
         $set = pg_stock_set((int) $product_id, (int) $address['location_id'], $units, 'count', (string) $address['order_number'],
@@ -1128,7 +1186,8 @@ function pg_pack_finish(array $address, $user_id)
 
 /**
  * Names of products to show beside a short pack's missing units: the name
- * its pack line shows, else the product's short description, else its code.
+ * its pack line shows (a deleted product's too), else the product's short
+ * description, else its code.
  *
  * @param array $ids   product ids
  * @param array $lines the pack's lines (pg_pack_read())
@@ -1149,7 +1208,7 @@ function pg_pack_product_names(array $ids, array $lines = array())
     }
 
     foreach (array_reverse($lines) as $line) {
-        if (isset($out[(int) $line['product_id']]) && ((string) $line['name'] !== '')) {
+        if (in_array((int) $line['product_id'], $ids, true) && ((string) $line['name'] !== '')) {
             $out[(int) $line['product_id']] = (string) $line['name'];
         }
     }

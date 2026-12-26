@@ -180,7 +180,9 @@ foreach (
 
     $sends_count = $sends_counts[$sends_tile[1]];
     $sends_unread = $sends_unread || ($sends_count === null);
-    $sends_figure = pg_report_view_figure($sends_tile[0], ($sends_count === null) ? '—' : pg_format_number($sends_count, 0), $sends_tile[2], $sends_tile[3]);
+    $sends_figure = pg_report_view_figure($sends_tile[0], ($sends_count === null) ? '—' : pg_format_number($sends_count, 0), $sends_tile[2], $sends_tile[3],
+        // The queues keep when a message left, a campaign's e-mails do not.
+        ($sends_tile[1] === 'sent') ? lang('Campaign e-mails are not counted') : '');
 
     // These two count every message kept, the list opens on seven days: a
     // mail server that refused for weeks left "Failed 93" over an empty list.

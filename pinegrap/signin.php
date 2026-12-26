@@ -39,6 +39,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/signin_in_app.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_existence.php');
 
 if (pg_post_body_discarded()) {
     output_error(lang('The request was too large for this server and arrived empty.'), 413);
@@ -150,13 +151,13 @@ if (pg_signin_block_refuses($blocked_address !== '', $identity['connect_user'], 
         'vars'   => array($label, $blocked_address))), '');
     // The account's own address is on the list, not the one the provider
     // reported: said as the account, not as that address.
-    pg_signin_fail(pg_email_address_matches($blocked_address, $email)
+    pg_signin_fail(pg_account_existence_refusal($label, pg_email_address_matches($blocked_address, $email)
         ? lang(array(
             'string' => 'You signed in to {var:1} as {var:2}, but this e-mail address cannot be used on this site.',
             'vars'   => array($label, $email)))
         : lang(array(
             'string' => 'You signed in to {var:1}, but the account on this site it is connected to cannot sign in.',
-            'vars'   => $label)), $identity);
+            'vars'   => $label))), $identity);
 }
 
 // A "Connect": the identity is tied to the account that pressed the button;
@@ -176,13 +177,13 @@ if (!$user_id && pg_signin_reaches_disabled($identity)) {
         'vars'   => array($label, ($email !== '') ? $email : $identity['subject']))), '');
     // A provider that reported no address (Microsoft sends none unless the
     // application asks for the optional claim) is not named "as ".
-    pg_signin_fail(($email !== '')
+    pg_signin_fail(pg_account_existence_refusal($label, ($email !== '')
         ? lang(array(
             'string' => 'You signed in to {var:1} as {var:2}, but this e-mail address cannot be used on this site.',
             'vars'   => array($label, $email)))
         : lang(array(
             'string' => 'You signed in to {var:1}, but the account on this site it is connected to cannot sign in.',
-            'vars'   => $label)), $identity);
+            'vars'   => $label))), $identity);
 }
 
 if (!$user_id && !$identity['email_verified']) {
@@ -201,9 +202,9 @@ if (!$user_id && pg_signin_address_accounts($email)) {
     log_activity(pg_log_lang(array(
         'string' => '{var:1} sign-in refused: the account with the address {var:2} is connected to another {var:1} account',
         'vars'   => array($label, $email))), '');
-    pg_signin_fail(lang(array(
+    pg_signin_fail(pg_account_existence_refusal($label, lang(array(
         'string' => 'You signed in to {var:1} as {var:2}. The account on this site with that address is already connected to another {var:1} account, so this one cannot sign in to it. Please sign in with your password, or ask the site owner to disconnect the other {var:1} account from yours.',
-        'vars'   => array($label, $email))), $identity);
+        'vars'   => array($label, $email)))), $identity);
 }
 
 // Nobody matched and this screen may not open an account (the staff login,
@@ -213,9 +214,9 @@ if (!$user_id && ($signup_mode === 'none')) {
     log_activity(pg_log_lang(array(
         'string' => '{var:1} sign-in refused for an unknown account ({var:2})',
         'vars'   => array($label, $email))), '');
-    pg_signin_fail(lang(array(
+    pg_signin_fail(pg_account_existence_refusal($label, lang(array(
         'string' => 'You signed in to {var:1} as {var:2}, but no account on this site uses that address, and accounts cannot be opened from this screen. If your account here has another e-mail address, sign in with your password, or ask the site owner to change the e-mail address of your account to {var:2}.',
-        'vars'   => array($label, $email))), $identity);
+        'vars'   => array($label, $email)))), $identity);
 }
 
 // Membership: the identity is handed to the membership form, which still

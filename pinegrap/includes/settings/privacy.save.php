@@ -235,6 +235,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // The accessibility statement's texts (includes/fn/widgets_accessibility.php):
     // one config_text row as JSON; all empty removes it.
     if (array_key_exists('a11y_statement_card', $_POST) && pg_schema_has('config_text')) {
+        pg_widget_load('accessibility');
         $a11y_statement_post = array();
 
         foreach (pg_a11y_statement_fields() as $a11y_field => $a11y_max) {

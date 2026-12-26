@@ -118,15 +118,47 @@ function ws_notice_words($viewer, $text)
 }
 
 /**
+ * Reads what the sentences of these lines about a run say to an application
+ * that lacks a scope (flow_scopes.php); nothing for any other reader.
+ *
+ * @param array $viewer    whose lines they are
+ * @param int[] $inbox_ids flow_finished lines
+ * @return array inbox id => sentence
+ */
+function ws_notice_runs_ahead($viewer, $inbox_ids)
+{
+    $scopes = ws_notice_reader($viewer)['record_scopes'] ?? null;
+
+    if (($scopes === null) || !$inbox_ids) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+    $said = ws_flow_notices_scoped($inbox_ids, $scopes);
+    ws_rows_ahead_keep('run_notice', $inbox_ids, $said);
+
+    return $said;
+}
+
+/**
  * The sentence of a run that ended. The software writes it, so it stays as
- * it is written unless a value a box was given brought a tag into it.
+ * it is written unless a value a box was given brought a tag into it, or an
+ * application reads it that lacks the scope of a record it may name.
  *
  * @param array  $viewer
  * @param string $text
+ * @param int    $inbox_id
  * @return string
  */
-function ws_notice_run_words($viewer, $text)
+function ws_notice_run_words($viewer, $text, $inbox_id)
 {
+    if (isset(ws_notice_reader($viewer)['record_scopes'])) {
+        $said = ws_row_ahead('run_notice', $inbox_id);
+        $said = ($said === false) ? (ws_notice_runs_ahead($viewer, array((int) $inbox_id))[(int) $inbox_id] ?? null) : $said;
+        // A line about a start that did not happen names no record.
+        $text = $said ?? (ws_inbox_flow_missed($inbox_id) ? $text : '');
+    }
+
     $text = ws_notice_whole($text);
 
     return ws_tokens($text) ? ws_notice_words($viewer, $text) : $text;

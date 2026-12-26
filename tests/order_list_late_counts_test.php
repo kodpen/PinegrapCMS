@@ -41,7 +41,11 @@ function test_order_list_late_counts_leave_the_lists_figures_alone()
 			$whole = $read($filter, $quick, true);
 			$first = $read($filter, $quick, false);
 			$own = 'n_' . (($quick === '') ? 'all' : $quick);
-			pg_assert_same($whole['quick']['n_all'], $first['quick']['n_all'], $quick . ': the count of All');
+			// To ship reads its own orders alone, so it cannot say All.
+			if ($quick !== 'to_ship') {
+				pg_assert_same($whole['quick']['n_all'], $first['quick']['n_all'], $quick . ': the count of All');
+			}
+
 			pg_assert_same($whole['quick'][$own], $first['quick'][$own], $quick . ': its own count');
 			pg_assert_same($whole['quick'], $read(_order_list_figures_filter($status, '', '', '', true), '', true)['quick'], $quick . ': the later request counts the same');
 			unset($whole['quick'], $first['quick']);
@@ -82,7 +86,11 @@ function test_order_list_late_counts_follow_the_number_of_orders()
 	pg_assert_contains('LEFT JOIN ship_tos ON orders.id = ship_tos.order_id WHERE (ship_tos.', $ship[1], 'the ship dates are joined');
 
 	foreach (array('to_ship', 'shipped', 'delivered', 'proof') as $quick) {
-		pg_assert_false(pg_order_list_counts_late($filter, $quick, 0), $quick . ' has asked every order already');
+		pg_assert_true(pg_order_list_figures_late($quick), $quick . ' walks over the lines, so its figures wait too');
+	}
+
+	foreach (array('', 'awaiting_payment') as $quick) {
+		pg_assert_false(pg_order_list_figures_late($quick), 'the figures of "' . $quick . '" need no line');
 	}
 }
 
@@ -108,14 +116,87 @@ function test_order_list_late_counts_places_wait()
 
 	pg_assert_same(1, substr_count(pg_order_list_quick_late_html('', $known, 'abc', false), '<a class="pg-seg-item" hidden href="view_orders.php?quick=proof'), 'no proofs, no filter until one is counted');
 	pg_assert_false(strpos($html, ' hidden href') !== false, 'a shop with proofs has it at once');
+
+	// Rows drawn before their figures: no count is known yet, All included.
+	$none = pg_order_list_quick_late_html('to_ship', array(), 'abc', true, 1000000);
+	pg_assert_same(6, substr_count($none, 'class="spinner-border"'), 'every filter waits');
+	pg_assert_contains('data-count="all"', $none, 'All too');
+	pg_assert_contains('--pg-seg-count-width: ' . strlen(pg_format_number(1000000, 0)) . 'ch', $none, 'as wide as the most there can be');
+}
+
+// The reads that ask To ship alone keep the orders, the total, the days and
+// what the filters hide of the whole reading: over parcels, returns, refunds,
+// cancelled lines and pre-orders, one order at a time and from the lines.
+function test_order_list_to_ship_alone_says_what_the_whole_reading_says()
+{
+	$seen = 0;
+
+	foreach (array(_order_list_quick_samples(), _order_list_quick_states()[0], _order_list_goods_seeded(300)) as $set => $orders) {
+		$db = _order_list_figures_db($orders);
+
+		if ($db === null) {
+			return;
+		}
+
+		$db->exec('CREATE INDEX lines ON order_items (order_id)');
+		$db->exec('CREATE INDEX parcels ON shipping_tracking_numbers (order_id, ship_to_id)');
+		$db->exec('CREATE INDEX refunds ON order_refunds (order_id)');
+		_order_list_late_preorders($db);
+		$kept = array();
+
+		foreach (array(false, true) as $preorders) {
+			foreach (array(array('', ''), array("AND (orders.status = 'complete')", "AND (orders.type = 'online')")) as $shape) {
+				$filter = _order_list_figures_filter($shape[0], $shape[1], '', 'to_ship', true);
+				$filter['where_period'] = $filter['where'] = 'WHERE (orders.order_date >= 1003) AND (orders.order_date <= 1250)';
+				$filter['where_previous_period'] = $filter['where_period'];
+				$filter['preorder_known'] = $preorders;
+				$read = function ($from_lines, $previous, $counts) use ($db, $filter) {
+					$sql = pg_order_list_figures_sql(array('from_lines' => $from_lines) + $filter, 'to_ship', 'orders.id', $previous, true, $counts);
+					$st = $db->query($sql);
+					pg_assert_true($st !== false, 'the figures run');
+					$figures = pg_order_list_figures($st ? $st->fetchAll(PDO::FETCH_ASSOC) : array(), 'to_ship');
+					$figures['quick'] = $figures['quick']['n_to_ship'] ?? 0;
+					ksort($figures['buckets']);
+
+					return $figures;
+				};
+				$what = 'set ' . $set . ($preorders ? ', pre-orders' : '') . (($shape[0] === '') ? '' : ', Status and Type');
+				$whole = $read(false, false, true);
+				$seen += $whole['n'];
+				$kept[$shape[0]][(int) $preorders] = $whole['n'];
+
+				// The buckets are the orders' ids.
+				pg_assert_same($whole, $read(false, false, false), $what . ': one order at a time');
+				pg_assert_same($whole, $read(true, false, false), $what . ': from the lines');
+
+				$before = $read(true, true, true);
+				pg_assert_same(array($whole['n'], $whole['total']), array($before['n'], $before['total']), $what . ': the period before');
+			}
+		}
+
+		pg_assert_true($kept[''][1] < $kept[''][0], 'set ' . $set . ': some orders wait for their pre-order day');
+	}
+
+	pg_assert_true($seen > 100, 'the sets hold orders to ship');
+}
+
+// Lines sold on pre-order: the product of one half comes out later, that of
+// the other is out.
+function _order_list_late_preorders($db)
+{
+	$db->exec('ALTER TABLE order_items ADD COLUMN preorder_date TEXT');
+	$db->exec('ALTER TABLE order_items ADD COLUMN product_id INT DEFAULT 0');
+	$db->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT)');
+	$db->exec("INSERT INTO products VALUES (1, 1, 0, 1, '2026-12-20'), (2, 1, 0, 1, '2026-11-01')");
+	$db->exec("UPDATE order_items SET product_id = 1 + (order_id % 2), preorder_date = '2026-12-20' WHERE order_id % 4 < 2");
 }
 
 function test_order_list_late_counts_are_written_as_the_panel_does()
 {
 	pg_assert_same(
-		array('awaiting_payment' => '0', 'to_ship' => pg_format_number(1170, 0), 'shipped' => '3', 'delivered' => '0', 'proof' => '0'),
+		array('all' => pg_format_number(9999, 0), 'awaiting_payment' => '0', 'to_ship' => pg_format_number(1170, 0), 'shipped' => '3', 'delivered' => '0', 'proof' => '0'),
 		pg_order_list_late_counts(array('n_all' => 9999, 'n_to_ship' => 1170, 'n_shipped' => 3)),
-		'every filter but All, with its number');
+		'every filter with its number');
 }
 
 function test_order_list_late_request_is_gated_and_holds_nothing()
@@ -125,21 +206,27 @@ function test_order_list_late_request_is_gated_and_holds_nothing()
 	pg_assert_true(($reply !== false) && (strpos($screen, 'validate_ecommerce_access($user);') < $reply), 'the rights of the list come first');
 	pg_assert_true($reply < strpos($screen, 'pg_order_page_list_opening_state('), 'none of the request is kept as a filter');
 
+	$figures = strpos($screen, 'pg_order_list_late_figures_reply($user');
+	pg_assert_true(($figures !== false) && (strpos($screen, 'validate_ecommerce_access($user);') < $figures) && ($figures < strpos($screen, 'pg_order_page_list_opening_state(')), 'the figures stand behind the same rights');
+
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_list_late_counts.php');
-	$body = substr($source, strpos($source, 'function pg_order_list_late_reply('));
-	pg_assert_true(strpos($body, 'session_write_close();') < strpos($body, 'pg_order_list_figures_read('), 'the session is closed before the counting');
+
+	foreach (array('pg_order_list_late_reply', 'pg_order_list_late_figures_reply') as $name) {
+		$body = substr($source, strpos($source, 'function ' . $name . '('));
+		pg_assert_true(strpos($body, 'session_write_close();') < strpos($body, 'pg_order_list_figures_read('), $name . ' closes the session before the counting');
+	}
 }
 
 // What the real screen answers to the request of one user, whose row the
 // database holds as given at that moment; null when PHP cannot be started.
-function _order_list_late_asked($role, $commerce, $drawn)
+function _order_list_late_asked($role, $commerce, $drawn, $what = 'counts')
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
 	}
 
 	$lines = array();
-	@exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_list_late_request_run.php') . ' ' . (int) $role . ' ' . $commerce . ' ' . ($drawn ? '1' : '0'), $lines);
+	@exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_list_late_request_run.php') . ' ' . (int) $role . ' ' . $commerce . ' ' . ($drawn ? '1' : '0') . ' ' . $what, $lines);
 
 	return json_decode(implode("\n", $lines), true);
 }
@@ -155,6 +242,8 @@ function test_order_list_late_counts_are_refused_without_the_commerce_right()
 
 	pg_assert_same(array('answer' => 'REFUSED Access denied. Go back.', 'queries' => 0), $asked, 'a refusal, no number, nothing counted');
 	pg_assert_same(array('answer' => '{"counts":null}', 'queries' => 0), _order_list_late_asked(3, 'yes', false), 'a list this user never drew has no counts');
+	pg_assert_same(array('answer' => 'REFUSED Access denied. Go back.', 'queries' => 0), _order_list_late_asked(3, 'no', false, 'figures'), 'the figures are refused the same way');
+	pg_assert_same(array('answer' => '{"places":null}', 'queries' => 0), _order_list_late_asked(3, 'yes', false, 'figures'), 'nor any figures');
 }
 
 function test_order_list_late_counts_are_refused_once_the_right_is_taken_away()
@@ -172,4 +261,82 @@ function test_order_list_late_counts_are_refused_once_the_right_is_taken_away()
 
 	// The same session, the right gone from the user's row.
 	pg_assert_same(array('answer' => 'REFUSED Access denied. Go back.', 'queries' => 0), _order_list_late_asked(3, 'no', true), 'a refusal, no number, nothing counted');
+
+	$figures = _order_list_late_asked(3, 'yes', true, 'figures');
+	$answer = json_decode($figures['answer'], true);
+	pg_assert_same(2, $figures['queries'], 'the list and the period before are read');
+	pg_assert_same(array('to_ship', 7143, '7143'), array($answer['code'], $answer['total'], preg_replace('/\D/', '', $answer['places']['count'])), 'and the figures come back');
+	pg_assert_same(array(7143, 7143), array(array_sum($answer['spark']['counts']), max($answer['spark']['counts'])), 'the sparkline holds them on their day');
+	pg_assert_same(count($answer['spark']['labels']), count($answer['spark']['totals']), 'an empty month is 0');
+	pg_assert_same(array('answer' => 'REFUSED Access denied. Go back.', 'queries' => 0), _order_list_late_asked(3, 'no', true, 'figures'), 'no figure once the right is gone');
+}
+
+function test_order_list_late_places()
+{
+	foreach (array('total', 'count') as $name) {
+		pg_assert_contains('data-late="' . $name . '"', pg_order_list_late_place($name), $name);
+		pg_assert_contains(pg_order_list_late_mark_html(), pg_order_list_late_place($name), $name . ' shows the waiting mark');
+	}
+
+	pg_assert_same('<div class="pg-orders-late-line" data-late="hidden"></div>', pg_order_list_late_place('hidden'), 'a line of its own keeps its height');
+
+	$zero = pg_order_list_figures(array(), 'to_ship');
+	pg_assert_same(array('total', 'count', 'change_total', 'change_count', 'hidden', 'refunded'), array_keys(pg_order_list_late_places($zero, $zero, 'abc')), 'every place has its answer');
+}
+
+function test_order_list_late_spark_days()
+{
+	$state = array('start_month' => 1, 'start_day' => 30, 'start_year' => 2026, 'stop_month' => 2, 'stop_day' => 2, 'stop_year' => 2026);
+	$keys = pg_order_list_spark_days($state)['keys'];
+	pg_assert_same(array('2026-01-30', '2026-01-31', '2026-02-01', '2026-02-02'), array_keys($keys), 'a day each');
+	pg_assert_same(array('2025-01', '2025-02'), array_slice(array_keys(pg_order_list_spark_days(array('start_year' => 2025, 'start_day' => 30) + $state)['keys']), 0, 2), 'a month each past a year, none left out after the 30th');
+}
+
+// The table drawn before its rows are counted says so; 0 would be a count.
+function test_order_list_late_total_is_left_empty()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+	$source = pg_list_table_source(array('list' => 'view_orders', 'columns' => array('name' => array('heading' => 'Name'))));
+	$total = function ($total) use ($source) {
+		preg_match('/ data-pg-list-total="([^"]*)"/', pg_list_table_html($source, array('rows' => array(), 'next' => null, 'total' => $total), 'Orders'), $found);
+		return $found[1];
+	};
+	pg_assert_same(array('', '0', '1187'), array($total(null), $total(0), $total(1187)));
+}
+
+// The list, its next rows, its figures in both forms, the number on its quick
+// filter and the main menu's count ask one rule: an order in one of them is in
+// all. With units left, an address sent of two and a pre-order not out yet.
+function test_order_list_to_ship_agrees_with_the_menu()
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '') || !class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$lines = array();
+	exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_list_to_ship_agrees_run.php') . ' 2>&1', $lines);
+	$seen = json_decode(implode("\n", $lines), true);
+
+	if (!pg_assert_true(is_array($seen), implode("\n", $lines))) {
+		return;
+	}
+
+	$to_ship = array(
+		'nothing sent',
+		'units left, in the shop',
+		'one address sent of two',
+		'one address sent, one with units in the shop',
+		'a pre-order not out, the other address unsent',
+		'a pre-order that is out',
+	);
+
+	pg_assert_same($to_ship, $seen['rows'], 'the list');
+	pg_assert_same($to_ship, $seen['next'], 'its next rows');
+	pg_assert_same(true, $seen['next_differs'], 'which ask the lines of one order at a time');
+
+	foreach (array('menu', 'whole', 'by_order', 'from_lines', 'count') as $reading) {
+		pg_assert_same(count($to_ship), $seen[$reading], $reading);
+	}
+
+	pg_assert_same(null, $seen['refused'], 'no source without the Commerce right');
 }

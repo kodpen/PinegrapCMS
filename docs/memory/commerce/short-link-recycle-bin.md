@@ -19,7 +19,8 @@ Three entry points share one rule set:
 Products/groups are binned by the `recycled` flag (`pg_catalog_*_binned()`);
 pages and files by folder: the bin folder or a folder sent into it
 (`pg_recycle_page_binned()`, `pg_recycle_file_binned()`, `fn/designer.php`).
-- Lists leave them out: `get_product_options()`,
+- Lists leave them out: `get_product_options()`, the product search
+  (`ui/product-choice-search.md`),
   `get_product_group_options(..., $include_recycled = FALSE, $keep_ids)`,
   pages and files are picker fields (`ui/picker-page-fields-screens.md`,
   `ui/picker-field.md`).

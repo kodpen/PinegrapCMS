@@ -364,8 +364,8 @@ function test_erp_fx_square_home_account_is_written_on_request()
 	}
 
 	pg_assert_same(array('lines' => array(
-		array('currency' => 'EUR', 'base' => 180, 'last_date' => '2026-11-10', 'date' => '2026-11-16'),
-		array('currency' => 'GBP', 'base' => -300, 'last_date' => '2026-11-20', 'date' => '2026-11-20'),
+		array('currency' => 'EUR', 'type' => 'fx_square', 'base' => 180, 'last_date' => '2026-11-10', 'date' => '2026-11-16'),
+		array('currency' => 'GBP', 'type' => 'fx_square', 'base' => -300, 'last_date' => '2026-11-20', 'date' => '2026-11-20'),
 	), 'open' => array('CHF')), $run['lines'], 'the EUR day is locked, so its line names the first open one');
 	pg_assert_same(array(180, 'refused', 'refused', 'refused', 300, 'refused'), $run['answers'], 'a second press, an open currency and home money write nothing');
 	pg_assert_same(array('fx_square 4 -180 USD 2026-11-16', 'fx_square 5 300 USD 2026-11-20'), $run['written']);

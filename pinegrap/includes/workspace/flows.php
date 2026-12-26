@@ -477,6 +477,53 @@ function ws_flow_arrow_outcomes($kind)
 }
 
 /**
+ * What an arrow is taken on, in words, as the canvas says it (its
+ * outcomeText()): a class of an AI box and an arm of a split by the name the
+ * box gives them, a code no box has as it is.
+ *
+ * @param array  $node ws_flow_graph_normalize() box
+ * @param string $on
+ * @return string
+ */
+function ws_flow_outcome_said($node, $on)
+{
+    $words = array(
+        'done'      => lang('Done'),
+        'cancelled' => lang('Cancelled'),
+        'failed'    => lang('Failed'),
+        'yes'       => lang('Yes'),
+        'no'        => lang('No'),
+        'approved'  => lang('Approval given'),
+        'rejected'  => lang('Rejected'),
+        'expired'   => lang('Approval expired'),
+        'withdrawn' => lang('Closed without a decision'),
+        'timeout'   => lang('Not done in time'),
+        'each'      => lang('For each item'),
+        'other'     => lang('None of these'),
+        'changed'   => lang('Made changes'),
+        'nothing'   => lang('Nothing to do'),
+        'question'  => lang('Has a question'),
+        'partial'   => lang('Left unfinished'),
+        'always'    => lang('However it ended'),
+    );
+    $config = is_array($node['config'] ?? null) ? $node['config'] : array();
+
+    if (preg_match('/^class_([1-9][0-9]?)$/', (string) $on, $match)) {
+        $name = (string) (((array) ($config['classes'] ?? array()))[(int) $match[1] - 1] ?? '');
+
+        return ($name !== '') ? $name : lang(array('string' => 'Outcome {var:1}', 'vars' => $match[1]));
+    }
+
+    if (preg_match('/^arm_([1-9])$/', (string) $on, $match)) {
+        $name = (string) (((array) ($config['arms'] ?? array()))[(int) $match[1] - 1]['name'] ?? '');
+
+        return ($name !== '') ? $name : chr(64 + (int) $match[1]);
+    }
+
+    return $words[(string) $on] ?? (((string) $on !== '') ? (string) $on : '-');
+}
+
+/**
  * Is this a box id a flow may use? It names the box in a run's steps
  * (ws_flow_run_steps.node_id) and in the values later boxes read.
  *
@@ -1578,6 +1625,10 @@ function ws_flow_graph_check($graph)
             foreach (ws_flow_delay_problems($node['config'], $name) as $text) {
                 $problems[] = ws_flow_problem('bad_config', $id, null, $text);
             }
+
+            foreach (ws_flow_delay_warnings($node['config'], $name, time()) as $text) {
+                $problems[] = ws_flow_problem('far_date', $id, null, $text, true);
+            }
         }
 
         if ($node['kind'] === 'constants') {
@@ -1652,7 +1703,7 @@ function ws_flow_graph_check($graph)
         $kind = $nodes[$from]['kind'];
 
         if (isset($kinds[$kind]) && !in_array($edge['on'], ws_flow_node_arrow_outcomes($kinds[$kind], $nodes[$from]), true)) {
-            $problems[] = ws_flow_problem('bad_outcome', $from, $index, lang(array('string' => 'An arrow leaves the box {var:1} on {var:2}, which is not one of its outcomes.', 'vars' => array($names[(string) $from], ($edge['on'] !== '') ? $edge['on'] : '-'))));
+            $problems[] = ws_flow_problem('bad_outcome', $from, $index, lang(array('string' => 'An arrow leaves the box {var:1} on {var:2}, which is not one of its outcomes.', 'vars' => array($names[(string) $from], ws_flow_outcome_said($nodes[$from], $edge['on'])))));
         }
 
         $key = $from . "\n" . $to . "\n" . $edge['on'];
@@ -3981,6 +4032,7 @@ function ws_flow_js_strings()
         'fl_delay_none'       => lang('No time set'),
         'fl_self_retry'       => lang('Tries again after a failure'),
         'fl_self_retry_help'  => lang('0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used.'),
+        'fl_self_retry_work_help' => lang('0 for never; at most 7 more tries, 8 in all. The arrow on failed is taken once they are used. Work that may have changed something already is not done again.'),
         'fl_self_retry_after' => lang('Minutes before each try'),
         'fl_self_retry_after_help' => lang('At least a minute, at most a week (10,080 minutes). A try may post or send again.'),
         'fl_delay_minutes'    => ws_js_template('{var:1} minutes', 1),
@@ -4002,6 +4054,8 @@ function ws_flow_js_strings()
         'fl_approval_no_channel' => lang('No channel to ask in'),
         'fl_approval_who'     => lang('People asked to approve'),
         'fl_approval_who_help' => lang('People of the channel who may write in it.'),
+        'fl_approval_who_out' => lang('cannot answer in this channel'),
+        'fl_approval_who_none' => lang('Nobody of the channel may be asked.'),
         'fl_approval_rule'    => lang('Settled by'),
         'fl_approval_any'     => lang('Any one of them'),
         'fl_approval_all'     => lang('All of them'),
@@ -4218,6 +4272,7 @@ function ws_flow_js_strings()
         'fl_on_partial'       => lang('Left unfinished'),
         'fl_assist_record'    => lang('Job record'),
         'fl_assist_record_head' => ws_js_template('Job record · {var:1} · version {var:2}', 2),
+        'fl_assist_record_try' => ws_js_template('Try {var:1}', 1),
         'fl_assist_record_log' => lang('The job\'s log'),
         'fl_assist_record_tokens' => ws_js_template('{var:1} tokens', 1),
         'fl_assist_record_card' => lang('Open the work card'),
@@ -4597,6 +4652,10 @@ function ws_flow_js_strings()
         'fl_back_line'        => ws_js_template('then back to {var:1}, at most {var:2} time{suffix:2}', 2),
         'fl_back_line_none'   => ws_js_template('then back to {var:1}; how many times at most is not set yet', 1),
         'fl_run_pass'         => ws_js_template('{var:1} of {var:2}', 2),
+        'fl_run_round'        => ws_js_template('Round {var:1} of {var:2}', 2),
+        'fl_run_rounds'       => lang('Rounds of the loop'),
+        'fl_run_round_before' => lang('Previous round'),
+        'fl_run_round_after'  => lang('Next round'),
         'fl_added'            => ws_js_template('Added: {var:1}', 1),
         'fl_removed'          => ws_js_template('Removed: {var:1}', 1),
         'fl_removed_values_one' => ws_js_template('Removed: {var:1}; its value was removed from {var:2} field', 2),
@@ -5294,7 +5353,7 @@ function ws_flow_js_config($viewer, $mode)
 
     // The boxes that may try again on their own after a failure, and how
     // many times at most (flow_runs.php).
-    $steps['retry'] = array('kinds' => function_exists('ws_step_kinds') ? array_keys(ws_step_kinds()) : array(), 'max' => WS_FLOW_RETRY_MAX, 'after_max' => WS_FLOW_RETRY_AFTER_MAX);
+    $steps['retry'] = array('kinds' => function_exists('ws_step_kinds') ? array_keys(ws_step_kinds()) : array(), 'work' => array('assist', 'agent', 'write_post'), 'max' => WS_FLOW_RETRY_MAX, 'after_max' => WS_FLOW_RETRY_AFTER_MAX);
 
     // The boxes that take sending hours (flow_send_hours.php).
     $steps['hours_kinds'] = function_exists('ws_flow_hours_kinds') ? ws_flow_hours_kinds() : array();
@@ -5312,7 +5371,7 @@ function ws_flow_js_config($viewer, $mode)
         // The kinds of record the person may change, with their actions and
         // fields, as the scheduled form offers them.
         $scheduled = function_exists('ws_scheduled_js_config') ? ws_scheduled_js_config($viewer, true) : null;
-        $steps['changes'] = (object) (is_array($scheduled) ? ws_change_flow_kinds($scheduled['changes']) : array());
+        $steps['changes'] = (object) (is_array($scheduled) ? ws_flow_change_offers(ws_change_flow_kinds($scheduled['changes'])) : array());
 
         // What a condition box looks at: the kinds of record with their
         // fields, and how a value or a count is compared.
@@ -5593,6 +5652,28 @@ function ws_flow_embed_lists($lists)
         'records'   => $fields($lists['records'] ?? array()),
         'operators' => (object) $operators,
     );
+}
+
+/**
+ * The kinds of record a "Change a record" box offers, marked: one no box can
+ * change (a kind that is only ever added: a new page, a file for a channel)
+ * carries offered false, so that the canvas leaves it out of its list and
+ * still names it in a box that holds it. Pure.
+ *
+ * @param array $changes type => label, actions, fields (ws_scheduled_js_config())
+ * @return array
+ */
+function ws_flow_change_offers($changes)
+{
+    foreach ($changes as $type => $info) {
+        $actions = (array) $info['actions'];
+
+        if (empty($actions) || ((substr((string) $type, -4) === '_new') && !in_array('update', $actions, true))) {
+            $changes[$type]['offered'] = false;
+        }
+    }
+
+    return $changes;
 }
 
 /**

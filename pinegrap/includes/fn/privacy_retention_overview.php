@@ -26,6 +26,10 @@ if (!defined('PG_RECYCLE_DAYS_DEFAULT')) {
     define('PG_RECYCLE_DAYS_MAX', 365);
 }
 
+// The days a memory record stays after its expiry date (ws_memory_sweep(),
+// which the Workspace loads).
+define('PG_PRIVACY_MEMORY_DAYS', 30);
+
 /**
  * The Recycle Bin's days as the bins apply them: the stored figure, 30 when
  * none is set. Pure.
@@ -110,7 +114,9 @@ function pg_privacy_overview_queue_days()
  *
  * @param array $facts audit_years (int, null: no column yet), consent_years,
  *                     waf_days, waf_rows, api_days, booking_days (int, null:
- *                     no bookings), rules (pg_privacy_rules_normalise()),
+ *                     no bookings), whatsapp_years (int, null: no WhatsApp
+ *                     inbox), memory_days (int, null: no assistant
+ *                     memory), rules (pg_privacy_rules_normalise()),
  *                     present (pg_privacy_rules_present()), journey_months
  *                     (int, null: no journeys), queue_days (place id =>
  *                     days), bin_days (int, null: the reader has the field)
@@ -165,12 +171,24 @@ function pg_privacy_retention_overview(array $facts)
         $rows[] = $row('queue', lang('Names and phones in the queue'), (min($queue) === max($queue)) ? $kept(min($queue), 'days') : lang(array('string' => 'Kept {var:1} to {var:2} days, set at each place', 'vars' => array(min($queue), max($queue)))), 'bi-people', 'pg-tone-amber', '', '', (count($queue) === 1) ? 'edit_queue_place.php?id=' . (int) key($queue) . '#pg-fold-keep' : 'view_queue_places.php');
     }
 
+    if (isset($facts['whatsapp_years'])) {
+        $years = (int) $facts['whatsapp_years'];
+        $rows[] = $row('whatsapp', lang('WhatsApp messages received'), lang(array('string' => 'Kept {var:1} year{suffix:1} after they arrived: a fixed period', 'vars' => $years, 'suffix' => array(($years === 1) ? '' : 's'))), 'bi-whatsapp', 'pg-tone-teal');
+    }
+
+    // Each record has its own expiry date or none, set where it is written.
+    if (isset($facts['memory_days'])) {
+        $days = (int) $facts['memory_days'];
+        $rows[] = $row('memory', lang('Assistant memory'), lang(array('string' => 'Kept until deleted; a record with an expiry date goes {var:1} day{suffix:1} after it. A person\'s own goes with their account', 'vars' => $days, 'suffix' => array(($days === 1) ? '' : 's'))), 'bi-journal-bookmark', 'pg-tone-violet');
+    }
+
     // The Privacy centre's rules: a rule runs only while on, with a period
     // and the yes after its dry run.
     $catalogue = pg_privacy_rules_catalogue();
     $rules = (isset($facts['rules']) && is_array($facts['rules'])) ? $facts['rules'] : pg_privacy_rules_normalise(array());
     $names = array(
         'chats'    => array(lang('Site chats'), 'bi-chat-dots'),
+        'conversations' => array(lang('Customer conversations'), 'bi-chat-left-text'),
         'contacts' => array(lang('Passive contacts'), 'bi-person-dash'),
         'forms'    => array(lang('Form submissions'), 'bi-ui-checks'),
         'carts'    => array(lang('Incomplete carts'), 'bi-cart-x'),
@@ -197,6 +215,11 @@ function pg_privacy_retention_overview(array $facts)
             $line = lang('On, waiting for a dry run and your yes: kept until deleted');
         } else {
             $line = $kept($rule['period'], $catalogue[$key]['unit']);
+
+            // A kind that is not ticked is kept.
+            if ($key === 'conversations') {
+                $line = lang(array('string' => '{var:1}: {var:2}', 'vars' => array($line, implode(', ', array_intersect_key(pg_privacy_rules_labels()['kinds'], array_flip($rule['kinds']))))));
+            }
         }
 
         $rows[] = $row($key, $face[0], $line, $face[1], 'pg-tone-gray', '', '', 'privacy_centre.php?view=rules#privacy-rules');

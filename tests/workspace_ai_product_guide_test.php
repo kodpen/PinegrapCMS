@@ -23,6 +23,7 @@ if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
@@ -69,7 +70,8 @@ function test_product_guide_describes_every_field_kind()
 
 		pg_assert_true($line !== '', $kind . ' has a line');
 
-		foreach ($types[$kind]['fields'] + ($types[$kind]['create'] ?? array()) as $name => $field) {
+		foreach ($types[$kind]['fields'] + ($types[$kind]['create'] ?? array()) as $key => $field) {
+			$name = ws_change_field_called($kind, $key);
 			$seen[$field[0]] = true;
 
 			if (!in_array($field[0], $plain, true)) {
@@ -133,15 +135,15 @@ function test_product_guide_names_the_two_name_fields()
 		$line = pg_test_product_guide_line($guide, $kind);
 
 		pg_assert_contains('name is the Product ID / SKU', $line, $kind);
-		pg_assert_contains('short_description is the Product Name, which customers see', $line, $kind);
+		pg_assert_contains('product_name is the Product Name, which customers see', $line, $kind);
 	}
 
-	pg_assert_same(1, substr_count($guide, 'Asked to rename a product, change name and short_description both where both hold the old name'), 'renaming, once');
+	pg_assert_same(1, substr_count($guide, 'Asked to rename a product, change name and product_name both where both hold the old name'), 'renaming, once');
 
 	$bulk = pg_test_function_source('ws_bulk_guide');
 
 	pg_assert_contains('name (its Product ID / SKU, unique)', $bulk, 'the bulk guide');
-	pg_assert_contains('short_description (its Product Name, which customers see)', $bulk);
+	pg_assert_contains('product_name (its Product Name, which customers see)', $bulk);
 }
 
 function test_product_guide_on_pictures()
@@ -168,7 +170,7 @@ function test_product_guide_only_for_who_may_change_products()
 
 	pg_assert_contains('- contact (', $guide);
 
-	foreach (array('Product ID / SKU', 'short_description', 'images', 'rename a product', 'files already on the site') as $words) {
+	foreach (array('Product ID / SKU', 'product_name', 'images', 'rename a product', 'files already on the site') as $words) {
 		pg_assert_false(strpos($guide, $words) !== false, 'no "' . $words . '"');
 	}
 }
@@ -186,7 +188,9 @@ function test_product_guide_claude_and_api_say_the_same()
 	$api = substr($api, $start, strpos($api, ' stock: quantity') - $start) . substr($api, (int) $more, strpos($api, ' Each create of the list') - (int) $more);
 
 	foreach (array('Claude' => $claude, 'the API' => $api) as $who => $text) {
-		foreach (array_keys(pg_test_ws_change_types()['product']['fields']) as $name) {
+		foreach (array_keys(pg_test_ws_change_types()['product']['fields']) as $key) {
+			$name = ws_change_field_called('product', $key);
+
 			if (!preg_match('/^custom_field_[23]$/', $name)) {
 				pg_assert_true(preg_match('/\b' . $name . '\b/', $text) === 1, $who . ' names ' . $name);
 			}

@@ -83,10 +83,10 @@ function test_panel_currency_symbol_container_summary()
 function test_panel_currency_symbol_orders_chart_tooltip()
 {
 	$code = panel_currency_symbol_text_code('view_orders.php');
-	$data = pg_test_source_array_in($code, '$orders_chart_data');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_figures.php');
 
-	pg_assert_true(isset($data['currency']) && ($data['currency'] instanceof PgTestSourceExpression), 'the chart data has a computed symbol');
-	pg_assert_same("html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8')", isset($data['currency']->code) ? $data['currency']->code : null, 'the character');
-	pg_assert_contains('var data = \' . json_encode($orders_chart_data, JSON_HEX_TAG | JSON_HEX_AMP) . \';', $code, 'no tag in the data can end the script');
+	pg_assert_contains("'currency' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),", pg_test_function_source('pg_order_list_spark_data'), 'the character');
+	pg_assert_contains('$orders_chart_data = $figures_late ? null : pg_order_list_spark_data(', $code, 'the chart takes its data there');
+	pg_assert_contains('window.pgOrdersSpark(\' . json_encode($orders_chart_data, JSON_HEX_TAG | JSON_HEX_AMP) . \');', $code, 'no tag in the data can end the script');
 	pg_assert_contains('return pgMoneyPlaced(data.sign, Math.abs(value)', $code, 'the tooltip writes it where the panel\'s language does');
 }

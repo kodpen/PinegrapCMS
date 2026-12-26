@@ -35,6 +35,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_import.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/legacy_own_files.php');
 
 /**
  * The tree of a shared component drawing a designer region's content.
@@ -52,6 +53,10 @@ function pg_di_designer_region_tree($content, $lookup, $opts = array())
     $content = (string)$content;
     $out = array('tree' => pg_di_root(array()), 'php' => 'none', 'warnings' => array());
     if (trim($content) === '') return $out;
+
+    // A file loaded through the cache helper needs no PHP: the page versions
+    // its plain address.
+    if (!empty($opts['php'])) $content = pg_legacy_own_files_code($content, true);
 
     $parts = pg_di_php_parts($content);
     $has_php = ($parts === null);

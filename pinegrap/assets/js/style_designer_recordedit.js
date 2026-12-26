@@ -19,7 +19,9 @@
  * - On, the core draws the Preview with node marks (data-pg-node) and the
  *   spots of PGRecordEditSpots get a dashed frame; a click (Enter from the
  *   keyboard) edits one with its field's control: a line of text, the
- *   small text bar, a number, the calendar, the picture menu.
+ *   small text bar, a number, the calendar, the picture menu. A formatted
+ *   text is always edited in its formatted form (drawnRich()), so its
+ *   paragraphs, links and pictures stay the record's own.
  * - An empty field's frame shows its placeholder ("Write the title").
  * - The side panel "Fields not on this page" (240 px at the right, a sheet
  *   opened by the foot bar's "Fields" under 900 px) holds every field
@@ -140,7 +142,6 @@ StyleDesigner.definePart('recordedit', function (K) {
         '.pg-re-f.pg-re-empty:empty:before{content:attr(data-re-ph);opacity:.5;font-style:italic}' +
         '.pg-re-pic.ph{background:rgba(22,27,34,.72)}' +
         'html.pg-re-side-w{padding-right:240px!important}' +
-        'html.pg-re-side-w #pg-pv-hotspots{right:252px!important}' +
         '#pg-re-side{position:fixed;z-index:2147483644;right:0;top:var(--pg-pva-h,40px);bottom:var(--pg-re-h,0px);width:240px;overflow:auto;padding:12px;background:#161b22;border-left:1px solid #30363d;color:#c9d1d9;color-scheme:dark;font:12.5px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left;letter-spacing:normal}' +
         '#pg-re-side *{box-sizing:border-box}' +
         '#pg-re-side h2{margin:0 0 8px;font-size:10.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:#8c96a4}' +
@@ -178,7 +179,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         '@media (max-width:' + (NARROW - 0.02) + 'px){' +
             'html.pg-re-side-w{padding-right:0!important}' +
             '#pg-re-foot .pg-re-fb{display:inline-block}' +
-            '#pg-re-side{display:none;left:0;width:auto;top:auto;max-height:70vh;border-left:0;border-top:1px solid #30363d;border-radius:16px 16px 0 0;box-shadow:0 -14px 34px rgba(0,0,0,.45)}' +
+            '#pg-re-side{display:none;left:0;width:auto;top:auto;max-height:min(70vh,calc(100vh - var(--pg-pva-h,40px) - var(--pg-re-h,0px)));border-left:0;border-top:1px solid #30363d;border-radius:16px 16px 0 0;box-shadow:0 -14px 34px rgba(0,0,0,.45)}' +
             '#pg-re-side.open{display:block}' +
             'html.pg-re-sheet #pg-pv-hotspots{display:none!important}' +
             '.pg-re-fl input[type=text],.pg-re-fl input[type=date],.pg-re-fl select{min-height:40px}' +
@@ -186,7 +187,11 @@ StyleDesigner.definePart('recordedit', function (K) {
         '@media (max-width:560px){' +
             '#pg-re-foot .pg-re-r>span{flex-basis:100%}' +
             '.pg-re-cards{grid-template-columns:1fr}' +
-            '.pg-re-pop{position:fixed!important;left:0!important;right:0;top:auto!important;bottom:0;border-radius:16px 16px 0 0;padding:10px 10px 14px}' +
+            // A sheet above the foot bar, which is always there at this width.
+            // Only the layer's menus: the side panel's own text bar stays in
+            // its row.
+            '#pg-re-layer .pg-re-pop{position:fixed!important;left:0!important;right:0;top:auto!important;bottom:var(--pg-re-h,0px);border-radius:16px 16px 0 0;padding:10px 10px 14px}' +
+            'html.pg-re-popped #pg-pv-hotspots{display:none!important}' +
             '.pg-re-cal{width:auto}' +
         '}';
 
@@ -215,10 +220,12 @@ StyleDesigner.definePart('recordedit', function (K) {
         return Object.keys(R.edits).map(Number).filter(function (fid) { return !(R.bad[fid] && R.bad[fid].local); });
     }
 
+    // A formatted text as its words: a block's end is a space, as the site
+    // reads a post's title (pg_sw_entity_post_values()).
     function plainOf(html) {
         var d = (R.doc || document).createElement('div');
-        d.innerHTML = String(html || '');
-        return String(d.textContent || '').trim();
+        d.innerHTML = String(html || '').replace(/<(br|\/p|\/div|\/li|\/h[1-6])\b[^>]*>/gi, ' $&');
+        return String(d.textContent || '').replace(/\s+/g, ' ').trim();
     }
 
     function pictureUrl(name) {
@@ -287,10 +294,15 @@ StyleDesigner.definePart('recordedit', function (K) {
         }).then(function (r) { return r.json(); });
     }
 
-    function takeFields(list) {
+    // The values the record holds. A change still held here that `sent` (the
+    // save just answered, field id => value) did not carry keeps the value it
+    // started from: were it moved to a value someone else wrote meanwhile,
+    // its own save would pass over that value without asking.
+    function takeFields(list, sent) {
+        var own = Object.prototype.hasOwnProperty;
         (list || []).forEach(function (f) {
-            var fid = parseInt(f.id, 10);
-            R.base[fid] = String(f.value == null ? '' : f.value);
+            var fid = parseInt(f.id, 10), v = String(f.value == null ? '' : f.value);
+            if (!own.call(R.base, fid) || !own.call(R.edits, fid) || R.edits[fid] === v || (sent && own.call(sent, fid))) R.base[fid] = v;
             if (f.control === 'picture' && !Object.prototype.hasOwnProperty.call(R.edits, fid)) R.names[fid] = String(f.file_name || '');
         });
     }
@@ -358,8 +370,47 @@ StyleDesigner.definePart('recordedit', function (K) {
         return { kind: String(cfg.regionType || 'widget'), formId: parseInt(cfg.custom_form_page_id || cfg.form_page_id, 10) || 0, tree: c.tree };
     }
 
+    // A text's words and whether it holds elements, to tell that an element
+    // holds a value whole. The spaces between blocks do not count.
+    function whole(el, v) {
+        var d = R.doc.createElement('div');
+        d.innerHTML = v;
+        var words = function (n) { return String(n.textContent || '').replace(/\s+/g, ''); };
+        return words(el) === words(d) && (!d.firstElementChild || !!el.firstElementChild);
+    }
+
+    // The element that holds the formatted text `v` drawn for `el`, null when
+    // none does. Blocks cannot stand in a <p>: the browser ends it before the
+    // first one and draws the text after it, an empty <p> last. Those nodes
+    // are put in a <div> of their own (data-re-of), so the frame and the edit
+    // are on what the page draws. Text the browser split another way (a link
+    // in a link), or that is not the record's own (a translation), has no
+    // element: its field stands in the panel, whole.
+    function drawnRich(el, v) {
+        var after = el.nextElementSibling;
+        if (after && after.getAttribute('data-re-of') === el.getAttribute('data-pg-node')) return after;
+        if (whole(el, v)) return el;
+        if (el.tagName !== 'P' || el.textContent.trim() !== '' || el.firstElementChild) return null;
+        var d = R.doc.createElement('div'), n = el.nextSibling, i;
+        d.innerHTML = v;
+        for (i = 0; i < d.childNodes.length; i++) {
+            if (!n || n.nodeName !== d.childNodes[i].nodeName) return null;
+            n = n.nextSibling;
+        }
+        var box = R.doc.createElement('div'), last = i;
+        var copy = R.doc.createElement('div');
+        for (i = 0, n = el.nextSibling; i < last; i++, n = n.nextSibling) copy.appendChild(n.cloneNode(true));
+        if (!last || !whole(copy, v)) return null;
+        for (i = 0; i < last; i++) box.appendChild(el.nextSibling);
+        box.setAttribute('data-re-of', el.getAttribute('data-pg-node'));
+        el.parentNode.insertBefore(box, el.nextSibling);
+        return box;
+    }
+
     // Each framed element: {el, fid, prop, control, page} (page: a value of
-    // the page's record outside a widget, which the Preview draws by name).
+    // the page's record outside a widget, which the Preview draws by name;
+    // words: a formatted text the page draws as its words alone, a post's
+    // title). frame() adds what the page drew: drawn, and was, its value.
     function spots() {
         var P = window.PGRecordEditSpots, d = R.doc;
         if (!P || !d || !R.read) return [];
@@ -368,7 +419,15 @@ StyleDesigner.definePart('recordedit', function (K) {
             var list = d.querySelectorAll('[data-pg-node="' + String(s.node).replace(/["\\]/g, '') + '"]');
             Array.prototype.forEach.call(list, function (el) {
                 if (el.closest('#pg-pva,#pg-re-foot,#pg-re-layer')) return;
-                out.push({ el: el, node: String(s.node), fid: s.field, prop: s.prop, control: s.control, page: String(s.token).indexOf('__record__') === 0 });
+                var token = String(s.token).toLowerCase(), page = token.indexOf('__record__') === 0, words = false;
+                if (s.control === 'rich') {
+                    words = /^(__record)?__post_title$/.test(token);
+                    // The site prints no formatted text of the page's record.
+                    if (page && !words) return;
+                    if (!words) el = drawnRich(el, String(R.base[s.field] == null ? '' : R.base[s.field]));
+                    if (!el) return;
+                }
+                out.push({ el: el, node: String(s.node), fid: s.field, prop: s.prop, control: s.control, page: page, words: words });
             });
         });
         return out;
@@ -384,6 +443,10 @@ StyleDesigner.definePart('recordedit', function (K) {
                 s.el.setAttribute('data-re-f', String(s.fid));
                 s.el.setAttribute('data-re-c', s.control);
                 s.el.setAttribute('tabindex', '0');
+            }
+            if (!s.page && s.prop !== 'alt' && s.control !== 'picture') {
+                s.drawn = s.el.innerHTML;
+                s.was = String(R.base[s.fid] == null ? '' : R.base[s.fid]);
             }
             if (s.page || Object.prototype.hasOwnProperty.call(R.edits, s.fid)) show(s, valueOf(s.fid));
             else empty(s, valueOf(s.fid));
@@ -412,7 +475,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         if (l) l.parentNode.removeChild(l);
         var p = d.getElementById('pg-re-side');
         if (p) p.parentNode.removeChild(p);
-        d.documentElement.classList.remove('pg-re-side-w', 'pg-re-sheet');
+        d.documentElement.classList.remove('pg-re-side-w', 'pg-re-sheet', 'pg-re-popped');
         R.pop = null;
         R.spots = [];
         clearTimeout(R.warn.timer);
@@ -425,8 +488,12 @@ StyleDesigner.definePart('recordedit', function (K) {
         empty(s, v);
         if (s.prop === 'alt') { s.el.setAttribute('alt', v); return; }
         if (s.control === 'picture') { s.el.setAttribute('src', pictureUrl(v ? R.names[s.fid] : '')); s.el.removeAttribute('srcset'); return; }
-        if (s.control === 'rich' && s.prop === 'html') { s.el.innerHTML = v; return; }
+        // The value the page drew stands as the page drew it: its format, a
+        // cut with "…", its line breaks, the markup around it.
+        if (s.drawn !== undefined && v === s.was) { s.el.innerHTML = s.drawn; return; }
+        if (s.control === 'rich' && !s.words) { s.el.innerHTML = v; return; }
         if (s.control === 'rich') { s.el.textContent = plainOf(v); return; }
+        if ((field(s.fid) || {}).multiline) { s.el.innerHTML = esc(v).replace(/\r\n|\r|\n/g, '<br>'); return; }
         s.el.textContent = s.control === 'date' ? dateText(v) : v;
     }
 
@@ -492,17 +559,30 @@ StyleDesigner.definePart('recordedit', function (K) {
         R.open = { el: s.el, fid: s.fid, s: s, before: valueOf(s.fid) };
         s.el.classList.add('pg-re-on');
         if (s.control === 'date') { calendar(s); return; }
-        var rich = s.control === 'rich' && s.prop === 'html';
+        var rich = s.control === 'rich';
         try { s.el.contentEditable = rich ? 'true' : 'plaintext-only'; } catch (e) { s.el.contentEditable = 'true'; }
         if (!rich && s.el.contentEditable !== 'plaintext-only') s.el.contentEditable = 'true';
-        if (rich) { s.el.innerHTML = valueOf(s.fid); textBar(s); }
-        else s.el.textContent = valueOf(s.fid);
+        if (rich) { s.el.innerHTML = R.open.before; textBar(s); }
+        else {
+            // The line breaks of a plain text area show while it is edited.
+            if ((field(s.fid) || {}).multiline) {
+                R.open.space = s.el.style.whiteSpace;
+                s.el.style.whiteSpace = 'pre-wrap';
+            }
+            s.el.textContent = R.open.before.replace(/\r\n?/g, '\n');
+        }
+        R.open.same = held(R.open);
         s.el.focus();
         var sel = R.win.getSelection(), range = R.doc.createRange();
         range.selectNodeContents(s.el);
         if (rich) range.collapse(false);
         sel.removeAllRanges();
         sel.addRange(range);
+    }
+
+    // What the element being edited holds, as the browser writes it.
+    function held(o) {
+        return o.s.control === 'rich' ? o.el.innerHTML : String(o.el.textContent || '');
     }
 
     // Ends the edit: `keep` keeps what was typed, else gives back what the
@@ -514,6 +594,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         R.open = null;
         o.el.classList.remove('pg-re-on');
         o.el.removeAttribute('contenteditable');
+        if (o.space !== undefined) o.el.style.whiteSpace = o.space;
         // Escape on a value refused in place gives back what the record holds.
         if (!keep) change(o.fid, refusal(field(o.fid) || {}, o.before) ? String(R.base[o.fid] == null ? '' : R.base[o.fid]) : o.before, null);
         showField(o.fid);
@@ -540,13 +621,15 @@ StyleDesigner.definePart('recordedit', function (K) {
     function typed(el) {
         var o = R.open;
         if (!o || o.el !== el) return;
-        var rich = o.s.control === 'rich' && o.s.prop === 'html';
         // A plain text area keeps the line breaks it holds; Enter still
         // ends the edit, so a line of text stays one line.
         var multi = !!(field(o.fid) || {}).multiline;
-        var v = rich ? el.innerHTML : String(el.textContent || '');
-        if (!rich && !multi) v = v.replace(/[\r\n]+/g, ' ');
-        if (o.s.control === 'rich' && !rich) v = esc(v);
+        var v = held(o);
+        // A letter typed and taken back is no change, however the browser
+        // writes the markup.
+        if (v === o.same) v = o.before;
+        else if (o.s.control !== 'rich' && !multi) v = v.replace(/[\r\n]+/g, ' ');
+        else if (multi && o.before.indexOf('\r\n') !== -1) v = v.replace(/\r?\n/g, '\r\n');
         change(o.fid, v, el);
     }
 
@@ -554,6 +637,7 @@ StyleDesigner.definePart('recordedit', function (K) {
     function closePop() {
         if (R.pop && R.pop.node && R.pop.node.parentNode) R.pop.node.parentNode.removeChild(R.pop.node);
         R.pop = null;
+        if (R.doc) R.doc.documentElement.classList.remove('pg-re-popped');
     }
 
     function openPop(s, cls, inner, above) {
@@ -563,6 +647,7 @@ StyleDesigner.definePart('recordedit', function (K) {
         node.setAttribute('role', 'dialog');
         node.innerHTML = inner;
         layer().appendChild(node);
+        R.doc.documentElement.classList.add('pg-re-popped');
         node.style.left = Math.max(8, Math.min(b.left, R.win.pageXOffset + R.doc.documentElement.clientWidth - node.offsetWidth - 8)) + 'px';
         node.style.top = (above ? b.top - node.offsetHeight - 8 : b.bottom + 8) + 'px';
         R.pop = { node: node, el: s.el, s: s };
@@ -1036,8 +1121,8 @@ StyleDesigner.definePart('recordedit', function (K) {
                 delete R.theirs[fid];
                 if (!Object.prototype.hasOwnProperty.call(R.edits, fid)) delete R.bad[fid];
             });
+            takeFields(R.read.fields, R.sent);
             R.sent = {}; R.conflicts = []; R.mode = '';
-            takeFields(R.read.fields);
             // A change typed meanwhile that the record now holds is none.
             Object.keys(R.edits).forEach(function (k) {
                 var fid = parseInt(k, 10);
@@ -1177,7 +1262,7 @@ StyleDesigner.definePart('recordedit', function (K) {
             else if (R.pop) { e.preventDefault(); var pel = R.pop.el; closePop(); marks(); pel.focus(); }
             return;
         }
-        if (R.open && t === R.open.el && e.key === 'Enter' && !(R.open.s.control === 'rich' && R.open.s.prop === 'html')) {
+        if (R.open && t === R.open.el && e.key === 'Enter' && R.open.s.control !== 'rich') {
             e.preventDefault();
             closeEdit(true);
             t.focus();
@@ -1200,7 +1285,7 @@ StyleDesigner.definePart('recordedit', function (K) {
     // A paste into a line of text comes in as plain text.
     function onPaste(e) {
         if (!R.open || e.target !== R.open.el && !R.open.el.contains(e.target)) return;
-        if (R.open.s.control === 'rich' && R.open.s.prop === 'html') return;
+        if (R.open.s.control === 'rich') return;
         e.preventDefault();
         var text = String((e.clipboardData && e.clipboardData.getData('text/plain')) || '').replace(/[\r\n]+/g, ' ');
         R.doc.execCommand('insertText', false, text);

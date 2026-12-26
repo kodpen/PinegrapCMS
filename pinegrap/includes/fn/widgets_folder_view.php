@@ -25,32 +25,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// The folder view source, in the shape of pg_sw_list_sources(). The name
-// comes first: the A to Z order compares a row's first value.
-function pg_sw_list_folder_view_sources()
-{
-    return array(
-        'folder_view.children' => array(
-            'family'       => 'folder_view',
-            'key'          => '__folder_item_key',
-            'label'        => lang('Entries of a folder'),
-            'arg'          => '',
-            'arg_required' => false,
-            'tokens'       => array(
-                array('__folder_item_name', lang('Entry name')),
-                array('__folder_item_key', lang('Folder of the entry (empty for a page or a file)')),
-                array('__folder_item_url', lang('Entry address (empty for a folder)')),
-                array('__folder_item_description', lang('Entry description')),
-                array('__folder_item_is_folder', lang('The entry is a folder (1 or empty)')),
-                array('__folder_item_is_page', lang('The entry is a page (1 or empty)')),
-                array('__folder_item_is_file', lang('The entry is a file (1 or empty)')),
-                array('__folder_item_is_design', lang('The file is a design file (1 or empty)')),
-                array('__folder_item_access', lang('Access of the folder (public, private, guest, registration or membership)')),
-            ),
-        ),
-    );
-}
-
 /**
  * The page types a folder view leaves out: screens that only work as a
  * step of something else (a confirmation, a checkout step, a detail page),
@@ -244,8 +218,7 @@ function pg_fv_chat_ready()
 {
     static $ready = null;
     if ($ready === null) {
-        $ready = function_exists('pg_schema_has')
-            && pg_schema_has('chat_messages', 'attachment_file_id');
+        $ready = pg_schema_has('chat_messages', 'attachment_file_id');
     }
     return $ready;
 }
@@ -362,9 +335,9 @@ function _pg_fv_read($root_id, $include_pages, $include_files)
 {
     $data = array('folders' => array(), 'pages' => array(), 'files' => array(), 'view' => array(), 'offline' => array());
     $offline = pg_fv_offline_folder_ids(
-        function_exists('pg_recycle_bin_folder_ids') ? pg_recycle_bin_folder_ids() : array(),
-        function_exists('pg_page_draft_folder_id') ? pg_page_draft_folder_id(false) : 0,
-        function_exists('pg_workspace_folder_id') ? pg_workspace_folder_id() : 0);
+        pg_recycle_bin_folder_ids(),
+        pg_page_draft_folder_id(false),
+        pg_workspace_folder_id());
     $data['offline'] = array_fill_keys($offline, true);
     if (isset($data['offline'][(int)$root_id])) return $data;
     $hidden = "'" . implode("', '", array_map('e', pg_fv_hidden_page_types())) . "'";
@@ -430,7 +403,7 @@ function _render_system_widget_folder_view($tree_json, $widget_id, $cfg = array(
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return '';
     // What a visitor sees depends on the folders they may view.
-    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('access');
+    pg_page_cache_personal('access');
 
     $page_id = _pg_sa_page_id();
     $folder_id = ($page_id > 0) ? (int)db_value("SELECT page_folder FROM page WHERE page_id = '" . $page_id . "'") : 0;

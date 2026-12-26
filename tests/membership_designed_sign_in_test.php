@@ -87,7 +87,7 @@ function test_membership_gallery_albums_ask_for_the_designed_sign_in_page()
 // members' folder itself would send them round in a circle.
 function test_membership_sign_in_page_in_a_members_folder_does_not_count()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_account.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widget_helpers.php');
 	$start = strpos($source, 'function _pg_sw_open_widget_page_name(');
 	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
 

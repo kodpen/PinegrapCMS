@@ -16,6 +16,9 @@
  * - Returns refunded without the goods (pg_return_goods_not_back()): every
  *   unit, in the month of the refund, less the same units whose cost still
  *   stands in the cost of goods sold.
+ *   The units of an order whose goods were sent again at no price are in
+ *   neither: the whole cost of what that order took is in a line of its own
+ *   (includes/erp/profit_goods_sent_again.php).
  * - Stock counts: the differences of the counts applied, in the month they
  *   were applied, as the count's screen values them (stock_count_value.php).
  *   Pieces found lower the line.
@@ -43,6 +46,7 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_value.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_sent_again.php');
 
 /**
  * The goods lost in a period.
@@ -68,7 +72,7 @@ function erp_profit_goods_lost($from, $to, $orders)
         $read = function ($from, $where, $to) {
             return array_merge(pg_return_goods_figures($from, true, $where, $to)['lines'], pg_return_goods_not_back($from, true, $where, $to)['lines']);
         };
-        $lines = $read($start, '', $end);
+        $lines = $read($start, 'NOT ' . erp_profit_goods_sent_again_sql(), $end);
         $sales = erp_profit_goods_lost_sales(array_column($lines, 'order_id'), $orders);
 
         // Return invoices take units back at any time: the returns received
@@ -91,7 +95,7 @@ function erp_profit_goods_lost($from, $to, $orders)
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
-        $picks = !pg_stock_ready() ? array() : (array) db_items("SELECT m.delta, m.created_at, c.avg_cost
+        $picks = !pg_stock_ready() ? array() : (array) db_items("SELECT m.delta, m.created_at, " . pg_stock_cost_columns('avg_cost', 'c') . "
             FROM stock_moves m
             LEFT JOIN erp_product_costs c ON c.product_id = m.product_id
             WHERE m.created_at BETWEEN '" . $start . "' AND '" . $end . "' AND m.reason = 'count' AND m.delta <> 0
@@ -338,7 +342,7 @@ function erp_profit_goods_lost_fold(array $lines, array $counts, array $picks, $
 
     foreach ($lines as $line) {
         $held = ($line['held'] >= $line['units']) ? $line['lost']
-            : (int) pg_round_to_step($line['held'] * $line['cost'], pg_currency_minor_step($currency));
+            : (int) pg_round_to_step(pg_stock_cost_total($line['cost'], $line['held']), pg_currency_minor_step($currency));
         $part = empty($line['without_goods']) ? 'returns' : 'not_back';
         $returns[$part][$line['return_id']] = true;
         $lost[$part]['rows'] = count($returns[$part]);

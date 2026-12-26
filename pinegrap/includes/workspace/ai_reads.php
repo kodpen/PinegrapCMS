@@ -42,7 +42,8 @@ define('WS_AI_READS_LIMIT', 20);
  * list route's id), get (the one-record route's id, '' when there is
  * none), scope (both routes' scope), search / status / of (the list
  * route's query parameter the tool's search, status and of_id fill, ''
- * when it has none) and about (for the model). Pure.
+ * when it has none), about (for the model) and, where the kind is a part of
+ * its list, view (what the list route is sent to keep that part). Pure.
  *
  * @return array[]
  */
@@ -89,6 +90,8 @@ function ws_ai_reads_catalogue()
         'short_links'           => $kind('content', 'short_links.list', 'short_links.get', 'pages:read', 'q', '', 'page_id', 'short links (of_id: the page they lead to)'),
         'comments'              => $kind('content', 'comments.list', 'comments.get', 'comments:read', 'q', 'status', 'page_id', 'comments and reviews (of_id: a page; status: pending or published)'),
         'files'                 => $kind('content', 'files.list', 'files.get', 'files:read', 'q', '', 'folder_id', 'files (of_id: a folder)'),
+        'artifacts'             => $kind('content', 'files.list', 'files.get', 'files:read', 'q', 'artifact_kind', 'folder_id', 'the posters, animations, videos and presentations people made in the Artifact Canvas, newest first (status: picture, animation, video or presentation): give the file\'s name with canvas_url, the link that opens it there')
+            + array('view' => array('artifact' => 'true', 'sort' => 'newest')),
     );
 }
 
@@ -148,6 +151,7 @@ function ws_ai_reads_tools($tool, $keys)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
     $catalogue = ws_ai_reads_catalogue();
     $about = array();
 
@@ -156,7 +160,7 @@ function ws_ai_reads_tools($tool, $keys)
     }
 
     return array(
-        $tool('read_site', 'List the site\'s store and content records, or read one by id, as the Site API answers, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. Money is in minor units. Nothing is changed.', array(
+        $tool('read_site', 'List the site\'s store and content records, or read one by id, as the Site API answers, within Pinegrap AI\'s permissions and what the person who asked may open: ' . implode('; ', $about) . '. ' . WS_AI_MONEY_TOLD . '. Nothing is changed.', array(
             'kind'   => array('type' => 'string', 'enum' => array_values($keys)),
             'id'     => array('type' => 'integer', 'description' => 'Optional: one record\'s id; the list is read when left out.'),
             'search' => array('type' => 'string', 'description' => 'Optional, for a list: a word, a name or a code, where the kind says so.'),
@@ -197,7 +201,7 @@ function ws_ai_reads_query($kind, $args)
         $query[$kind['of']] = (string) $of;
     }
 
-    foreach (ws_ai_reads_list_view($kind['list']) as $name => $value) {
+    foreach (($kind['view'] ?? ws_ai_reads_list_view($kind['list'])) as $name => $value) {
         if (!isset($query[$name])) {
             $query[$name] = $value;
         }
@@ -562,8 +566,10 @@ function ws_ai_reads_read($row, $asker, $args)
         $route['path'] = str_replace('{id}', (string) $id, (string) $route['path']);
     }
 
-    $run = function ($query) use ($route, $granted, $owner) {
-        return ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner));
+    // The amounts are written before the answer is measured and fitted.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    $run = function ($query) use ($route, $granted, $owner, $key) {
+        return ws_ai_money_run(ws_report_ai_route_run($route, $query, api_effective_scopes($granted, $owner)), $key);
     };
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
     $done = ($id > 0) ? call_user_func($run, array()) : ws_ai_reads_run_fit($run, ws_ai_reads_query($kind, (array) $args));
@@ -604,7 +610,7 @@ function ws_ai_reads_group()
 {
     return array(
         'tools' => array('read_site'),
-        'about' => 'list and read the store\'s and the content\'s records: products, stock, orders, returns, offers, gift cards, commissions, store settings, pages, menus, short links, comments, folders, files',
-        'words' => array('ürün', 'urun', 'product', 'stok', 'stock', 'envanter', 'inventory', 'sipariş', 'siparis', 'order', 'iade', 'return', 'kupon', 'coupon', 'indirim', 'offer', 'hediye', 'gift', 'komisyon', 'commission', 'kargo', 'shipping', 'vergi', 'tax', 'ülke', 'ulke', 'country', 'para birim', 'currency', 'sayfa', 'page', 'menü', 'menu', 'kısa link', 'kisa link', 'short link', 'yorum', 'comment', 'review', 'klasör', 'klasor', 'folder', 'dosya', 'file', 'listele', 'list', 'mağaza', 'magaza', 'store', 'shop'),
+        'about' => 'list and read the store\'s and the content\'s records: products, stock, orders, returns, offers, gift cards, commissions, store settings, pages, menus, short links, comments, folders, files, what was made in the Artifact Canvas',
+        'words' => array('ürün', 'urun', 'product', 'stok', 'stock', 'envanter', 'inventory', 'sipariş', 'siparis', 'order', 'iade', 'return', 'kupon', 'coupon', 'indirim', 'offer', 'hediye', 'gift', 'komisyon', 'commission', 'kargo', 'shipping', 'vergi', 'tax', 'ülke', 'ulke', 'country', 'para birim', 'currency', 'sayfa', 'page', 'menü', 'menu', 'kısa link', 'kisa link', 'short link', 'yorum', 'comment', 'review', 'klasör', 'klasor', 'folder', 'dosya', 'file', 'artifact', 'artefakt', 'poster', 'afiş', 'afis', 'animasyon', 'animation', 'video', 'sunum', 'presentation', 'listele', 'list', 'mağaza', 'magaza', 'store', 'shop'),
     );
 }

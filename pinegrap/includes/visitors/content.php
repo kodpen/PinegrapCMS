@@ -76,6 +76,21 @@ function pg_visitors_content_window($from_ts, $to_ts)
 }
 
 /**
+ * The condition of a window on visitor_content_hourly, with its values.
+ * Pure.
+ *
+ * @param array $window pg_visitors_content_window()
+ * @return array array(SQL with ? places, list of values)
+ */
+function pg_visitors_content_dates(array $window)
+{
+    return array(
+        "stat_date >= ? AND (stat_date < ? OR (stat_date = ? AND stat_hour <= ?))",
+        array((string) $window['first'], (string) $window['last'], (string) $window['last'], (int) $window['last_hour']),
+    );
+}
+
+/**
  * The most viewed content of one kind in a window, largest first. A page is
  * one row per page (by its id, by its recorded name when it has none); an
  * item is one row per item, whichever page showed it. The pages list holds
@@ -95,26 +110,77 @@ function pg_visitors_content_window($from_ts, $to_ts)
  */
 function pg_visitors_content_read($kind, array $window, $limit, $names = true)
 {
+    $lists = pg_visitors_content_lists(array($kind => $limit), $window, $names);
+
+    return $lists[$kind];
+}
+
+/**
+ * The lists of pg_visitors_content_read() for several kinds, the names of
+ * all of them read together.
+ *
+ * @param array $limits kind => limit
+ * @param array $window pg_visitors_content_window()
+ * @param bool  $names  as for pg_visitors_content_read()
+ * @return array kind => rows
+ */
+function pg_visitors_content_lists(array $limits, array $window, $names = true)
+{
+    $lists = array();
+
+    foreach ($limits as $kind => $limit) {
+        $lists[$kind] = pg_visitors_content_sums($kind, $window, $limit);
+    }
+
+    if ($names) {
+        $lists = pg_visitors_content_names($lists, $window);
+    }
+
+    foreach ($lists as $kind => $rows) {
+        foreach (array_keys($rows) as $index) {
+            unset($lists[$kind][$index]['buckets']);
+        }
+    }
+
+    return $lists;
+}
+
+/**
+ * The rows of one list with their views, page_name '' where the row has an
+ * id. 'buckets' is where the row's lines of the rollup lie: the first and
+ * the last id and how many they are.
+ *
+ * @param string $kind   a key of pg_visitors_content_kinds()
+ * @param array  $window pg_visitors_content_window()
+ * @param int    $limit
+ * @return array
+ */
+function pg_visitors_content_sums($kind, array $window, $limit)
+{
     if (!function_exists('pg_visitor_rollup_ready') || !pg_visitor_rollup_ready()) {
         return array();
     }
 
     $limit = max(1, (int) $limit);
-    $dates = "stat_date >= ? AND (stat_date < ? OR (stat_date = ? AND stat_hour <= ?))";
-    $values = array((string) $window['first'], (string) $window['last'], (string) $window['last'], (int) $window['last_hour']);
+    list($dates, $values) = pg_visitors_content_dates($window);
 
     if ($kind === 'page') {
         $where = "((item_type = '' AND page_id > 0) OR (item_type = 'form' AND item_id > 0))";
         $record = "CASE WHEN item_type = 'form' THEN 1 ELSE 0 END";
         $number = "CASE WHEN item_type = 'form' THEN item_id ELSE page_id END";
     } else {
-        $where = "item_type = '" . e($kind) . "' AND item_id > 0";
+        // The type inside CONCAT() keeps the read on the index that begins
+        // with the day and holds every column asked. The one that begins with
+        // the type lacks the page: a row of the table is fetched for each of
+        // its entries, five times as slow over a year.
+        $where = "CONCAT(item_type, '') = '" . e($kind) . "' AND item_id > 0";
         $record = "1";
         $number = "item_id";
     }
 
     $result = db_q(
-        "SELECT " . $record . " AS is_item, " . $number . " AS number, MAX(page_id) AS top_page_id, SUM(views) AS total_views
+        "SELECT " . $record . " AS is_item, " . $number . " AS number, MAX(page_id) AS top_page_id, SUM(views) AS total_views,
+             MIN(id) AS first_bucket, MAX(id) AS last_bucket, COUNT(*) AS buckets
          FROM visitor_content_hourly
          WHERE " . $where . " AND " . $dates . "
          GROUP BY " . (($kind === 'page') ? "is_item, " : '') . "number
@@ -134,11 +200,8 @@ function pg_visitors_content_read($kind, array $window, $limit, $names = true)
             'item_type' => $item ? (($kind === 'page') ? 'form' : (string) $kind) : '',
             'item_id'   => $item ? (int) $row['number'] : 0,
             'views'     => (int) $row['total_views'],
+            'buckets'   => array((int) $row['first_bucket'], (int) $row['last_bucket'], (int) $row['buckets']),
         );
-    }
-
-    if ($names) {
-        $rows = pg_visitors_content_names($rows, $dates, $values);
     }
 
     // Pages without an id, one row a name: an hour holds one such bucket, so
@@ -194,49 +257,131 @@ function pg_visitors_content_rank(array $rows, $limit)
 }
 
 /**
- * Content rows with the name each was recorded under in the window, the last
- * by the alphabet where a page was renamed or an item shown under several.
+ * Whether the names of some rows are read by going through the rollup in the
+ * order it was written, from their first bucket to their last. Written hour
+ * by hour, a period lies together there, and a bucket passed on the way costs
+ * a small part of one fetched through an index on its own; a period whose
+ * buckets lie far apart keeps the index. Pure.
  *
- * @param array  $rows   pg_visitors_content_read() rows with an id
- * @param string $dates  the window's condition
- * @param array  $values its values
+ * @param int $first   the first bucket's id
+ * @param int $last    the last bucket's id
+ * @param int $buckets how many buckets the rows have
+ * @return bool
+ */
+function pg_visitors_content_in_order($first, $last, $buckets)
+{
+    return ($last - $first + 1) <= ($buckets * 20);
+}
+
+/**
+ * Content lists with the name each row was recorded under in the window, the
+ * last by the alphabet where a page was renamed or an item shown under
+ * several. Types whose buckets are read in order share one read.
+ *
+ * @param array $lists  kind => pg_visitors_content_sums() rows
+ * @param array $window pg_visitors_content_window()
  * @return array
  */
-function pg_visitors_content_names(array $rows, $dates, array $values)
+function pg_visitors_content_names(array $lists, array $window)
 {
-    $ids = array();
+    $types = array();
 
-    foreach ($rows as $row) {
-        $type = (string) $row['item_type'];
-        $ids[$type][] = (int) (($type === '') ? $row['page_id'] : $row['item_id']);
-    }
+    foreach ($lists as $rows) {
+        foreach ($rows as $row) {
+            if (!isset($row['buckets'])) {
+                continue;
+            }
 
-    $found = array();
+            $type = (string) $row['item_type'];
+            list($first, $last, $buckets) = $row['buckets'];
 
-    foreach ($ids as $type => $numbers) {
-        $type = (string) $type;
-        $column = ($type === '') ? 'page_id' : 'item_id';
+            if (!isset($types[$type])) {
+                $types[$type] = array('numbers' => array(), 'first' => $first, 'last' => $last, 'buckets' => 0);
+            }
 
-        $result = db_q(
-            "SELECT " . $column . " AS number, MAX(page_name) AS top_name
-             FROM visitor_content_hourly
-             WHERE item_type = ? AND " . $column . " IN (" . implode(', ', array_fill(0, count($numbers), '?')) . ") AND " . $dates . "
-             GROUP BY " . $column,
-            array_merge(array($type), $numbers, $values)
-        );
-
-        while ($result && ($row = @mysqli_fetch_assoc($result))) {
-            $found[$type][(int) $row['number']] = (string) $row['top_name'];
+            $types[$type]['numbers'][] = (int) (($type === '') ? $row['page_id'] : $row['item_id']);
+            $types[$type]['first'] = min($types[$type]['first'], $first);
+            $types[$type]['last'] = max($types[$type]['last'], $last);
+            $types[$type]['buckets'] += $buckets;
         }
     }
 
-    foreach ($rows as $index => $row) {
-        $type = (string) $row['item_type'];
-        $number = (int) (($type === '') ? $row['page_id'] : $row['item_id']);
-        $rows[$index]['page_name'] = $found[$type][$number] ?? '';
+    // A type lying inside the stretch gone through for another one is met on
+    // the way, however few its buckets are.
+    $first = null;
+    $last = null;
+
+    foreach ($types as $part) {
+        if (pg_visitors_content_in_order($part['first'], $part['last'], $part['buckets'])) {
+            $first = ($first === null) ? $part['first'] : min($first, $part['first']);
+            $last = ($last === null) ? $part['last'] : max($last, $part['last']);
+        }
     }
 
-    return $rows;
+    $reads = array();
+    $in_order = array();
+
+    foreach ($types as $type => $part) {
+        if (($first !== null) && ($part['first'] >= $first) && ($part['last'] <= $last)) {
+            $in_order[$type] = $part;
+        } else {
+            $reads[] = array('types' => array($type => $part), 'in_order' => false);
+        }
+    }
+
+    if ($in_order) {
+        $reads[] = array('types' => $in_order, 'in_order' => true);
+    }
+
+    list($dates, $date_values) = pg_visitors_content_dates($window);
+    $found = array();
+
+    foreach ($reads as $read) {
+        $names = array_map('strval', array_keys($read['types']));
+        $cases = '';
+        $parts = array();
+        $values = array();
+
+        foreach ($names as $place => $type) {
+            $numbers = $read['types'][$type]['numbers'];
+            $cases .= " WHEN '" . e($type) . "' THEN " . (int) $place;
+            $parts[] = "(item_type = ? AND " . (($type === '') ? 'page_id' : 'item_id') . " IN (" . implode(', ', array_fill(0, count($numbers), '?')) . "))";
+            $values = array_merge($values, array($type), $numbers);
+        }
+
+        $values = array_merge($values, $date_values);
+
+        if ($read['in_order']) {
+            $values[] = (int) $first;
+            $values[] = (int) $last;
+        }
+
+        $result = db_q(
+            "SELECT CASE item_type" . $cases . " END AS type_place,
+                 CASE WHEN item_type = '' THEN page_id ELSE item_id END AS number,
+                 MAX(page_name) AS top_name
+             FROM visitor_content_hourly" . ($read['in_order'] ? " USE INDEX (PRIMARY)" : '') . "
+             WHERE (" . implode(' OR ', $parts) . ") AND " . $dates . ($read['in_order'] ? " AND id >= ? AND id <= ?" : '') . "
+             GROUP BY type_place, number",
+            $values
+        );
+
+        while ($result && ($row = @mysqli_fetch_assoc($result))) {
+            $found[$names[(int) $row['type_place']]][(int) $row['number']] = (string) $row['top_name'];
+        }
+    }
+
+    foreach ($lists as $kind => $rows) {
+        foreach ($rows as $index => $row) {
+            if (isset($row['buckets'])) {
+                $type = (string) $row['item_type'];
+                $number = (int) (($type === '') ? $row['page_id'] : $row['item_id']);
+                $lists[$kind][$index]['page_name'] = $found[$type][$number] ?? '';
+            }
+        }
+    }
+
+    return $lists;
 }
 
 /**
@@ -630,13 +775,20 @@ function pg_visitors_section_content(array $period, array $user)
     $previous = pg_visitors_content_window((int) $period['previous_from_ts'], (int) $period['previous_to_ts']);
 
     $lists = '';
+    $kinds = pg_visitors_content_kinds($ecommerce);
 
-    foreach (pg_visitors_content_kinds($ecommerce) as $kind => $title) {
-        // The pages list is read deeper and cut after the pages drawing its
-        // records are left out.
-        $rows = ($kind === 'page')
-            ? pg_visitor_record_rows(pg_visitor_label_content_rows(pg_visitors_content_read($kind, $window, PG_VISITORS_CONTENT_TOP + PG_VISITOR_RECORDS_SPARE)), PG_VISITORS_CONTENT_TOP)
-            : pg_visitor_label_content_rows(pg_visitors_content_read($kind, $window, PG_VISITORS_CONTENT_TOP));
+    // The pages list is read deeper and cut after the pages drawing its
+    // records are left out.
+    $limits = array_fill_keys(array_keys($kinds), PG_VISITORS_CONTENT_TOP);
+    $limits['page'] = PG_VISITORS_CONTENT_TOP + PG_VISITOR_RECORDS_SPARE;
+    $read = pg_visitors_content_lists($limits, $window);
+
+    foreach ($kinds as $kind => $title) {
+        $rows = pg_visitor_label_content_rows($read[$kind]);
+
+        if ($kind === 'page') {
+            $rows = pg_visitor_record_rows($rows, PG_VISITORS_CONTENT_TOP);
+        }
 
         // A kind with no view in the period is left out, so a site without
         // a catalog or form items shows no empty tables for them.

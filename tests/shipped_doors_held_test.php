@@ -60,15 +60,46 @@ function test_shipped_doors_mark_as_shipped()
 	pg_assert_true(pg_order_ship_mark_offered('complete', 1, false, array(shipped_doors_line(36, null))));
 	pg_assert_same(array(array('id' => 7, 'shipped_quantity' => 60)), pg_shipping_bulk_mark_request(array($recipient), array(2 => array(shipped_doors_line(36, null))), '2026-12-26')[0]['items']);
 
-	// An address the shop holds nothing of is marked once: 0 left.
-	pg_assert_true(pg_shipping_bulk_mark_left(array(shipped_doors_line(null, 0))));
-	pg_assert_same(array(array('id' => 7, 'shipped_quantity' => 0, 'waits' => 60)), pg_shipping_full_items(array(shipped_doors_line(null, 0))));
-	pg_assert_false(pg_shipping_bulk_mark_left(array(shipped_doors_line(0, 0))));
-
 	pg_assert_same(array(array('id' => 7, 'shipped_quantity' => 40, 'waits' => 20)), pg_shipping_full_items(array(shipped_doors_line(40, 40))), 'a higher figure stands');
 	pg_assert_same('not_in', pg_order_bulk_ship_refunded('shipped_in_full', array(2 => array(shipped_doors_line(36))), array()));
 	pg_assert_same('shipped_in_full', pg_order_bulk_ship_refunded('shipped_in_full', array(2 => array(shipped_doors_line(60, null))), array()));
 	pg_assert_contains('#9', pg_order_bulk_left_texts('mark_shipped', array('not_in' => array('9')))[0]['text']);
+}
+
+// All of it sold on pre-order and not out yet: nothing can have left, so no
+// mark is made, a first one neither.
+function test_shipped_doors_skip_an_address_that_only_waits()
+{
+	$recipient = array('id' => 2, 'delivery_date' => '0000-00-00', 'pack' => null);
+	$other = array('id' => 3, 'delivery_date' => '0000-00-00', 'pack' => null);
+	$waits = array(shipped_doors_line(null, 0));
+	$goes = array('id' => 8) + shipped_doors_line(null, null);
+
+	foreach (array('nothing counted' => $waits, 'a 0 counted' => array(shipped_doors_line(0, 0))) as $what => $items) {
+		pg_assert_false(pg_order_ship_mark_offered('complete', 1, false, $items), $what);
+		pg_assert_true(pg_order_ship_mark_not_in('complete', 1, false, $items), $what);
+		pg_assert_same(array(), pg_shipping_bulk_mark_request(array($recipient), array(2 => $items), '2026-12-26'), $what);
+		pg_assert_same('not_in', pg_order_bulk_ship_refunded(pg_shipping_bulk_mark_skip('complete', 1, false, pg_shipping_bulk_mark_left($items)), array(2 => $items), array()), $what);
+	}
+
+	// Of two addresses the one with goods is marked.
+	pg_assert_same(array(3), array_column(pg_shipping_bulk_mark_request(array($recipient, $other), array(2 => $waits, 3 => array($goes)), '2026-12-26'), 'id'));
+
+	// One line that can go takes the address with it; a back order goes whole.
+	pg_assert_true(pg_order_ship_mark_offered('complete', 1, false, array_merge($waits, array($goes))));
+	pg_assert_same(array(array('id' => 7, 'shipped_quantity' => 0, 'waits' => 60), array('id' => 8, 'shipped_quantity' => 60)),
+		pg_order_ship_mark_request($recipient, array_merge($waits, array($goes)), '2026-12-26', array())['items']);
+	pg_assert_true(pg_order_ship_mark_offered('complete', 1, false, array(shipped_doors_line(null, null))));
+
+	// Another reason is said as it is.
+	pg_assert_false(pg_order_ship_mark_not_in('cancelled', 1, false, $waits));
+	pg_assert_false(pg_order_ship_mark_not_in('complete', 1, true, $waits));
+	pg_assert_false(pg_order_ship_mark_not_in('complete', 1, false, array(shipped_doors_line(60, null))));
+	pg_assert_contains(pg_units_waiting_text(60), pg_order_ship_mark_refused_text(array('not_in' => true, 'waits' => 60)));
+	pg_assert_same(lang('This shipment can no longer be marked shipped.'), pg_order_ship_mark_refused_text(null));
+
+	// A number is recorded wherever it is told, with 0 for what is not here.
+	pg_assert_same(array(array('id' => 7, 'shipped_quantity' => 0, 'waits' => 60)), pg_shipping_sent_items($waits, array('A1'), array(), null));
 }
 
 function test_shipped_doors_file_and_api_count_a_parcel()

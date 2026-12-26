@@ -43,11 +43,13 @@
 - api-announce-door.md: The one door for announced moments: pg_announce() is the only caller of api_webhook_enqueue(); the listeners option keeps the quiet callers as they were; erp_event() goes through it
 - api-answer-check.md: tools/check_api_answers.php, the read-only check that calls every GET route of a running site and compares each answer with the site's OpenAPI document; how it is run, what it flags and skips
 - api-app-token.md: An application key and its secret as one token (Authorization: Bearer pgkt_<key>.<secret>, feature U10): format, where it is read, same path as HTTP Basic, never from the query string
+- api-assistant-tool-routes.md: The routes that give an application what only Pinegrap AI could do: records searched by words, a panel screen found, a post's homes and a draft, its own message changed, deleted or pinned
 - api-batch-reads.md: POST /batch (M8b): up to 20 GETs of the API in one request, each checked as its own call; which routes are no entry, rate limit, 304, headers, page cache, no MCP tool
 - api-booking-move.md: POST /bookings/{id}/move: a booking moved in time or handed to another staff member through the Site API and MCP; who may, the refusal codes, the free times of a booking, the event's previous_* fields [decision: decisions-made-product-323.md]
 - api-bookings.md: Bookings API (BK8): list, get, free slots, staff-made create, status, move and cancel through the agenda's write path, bookings:* for roles 0-2 and role-3 staff (own rows), events
 - api-calendar-event-move.md: External API POST /calendars/events/{id}: what moving an event (start, end, all_day) does to its cancelled repeats and its room bookings
 - api-calendar-locations-reservations.md: /calendars/locations CRUD (fn/calendar_writes.php, role 3 refused), GET /calendars/events/{id}/reservations, the calendar_event.reserved webhook
+- api-calendar-reserved-places.md: External API, reserved_places: how many places of a calendar event are reserved, answered by its deletes and by a change that moves it, dry runs too
 - api-calendar-writes.md: Calendar create, rename, delete over the API (calendars:write) through fn/calendar_writes.php shared with the screens; role-3 rules, name_taken, calendar_has_events
 - api-calendars-hunt.md: Bug hunt of the external API calendars and events (includes/api/resources/calendars.php, 2026-12-05, PR #13609): the three faults fixed and what read clean
 - api-campaign-create.md: POST /campaigns (plain-text draft) and POST /campaigns/{id}/schedule through the create screen's recipient pick and insert (fn/email_campaign_create.php); why HTML is not offered
@@ -112,6 +114,7 @@
 - api-feedback.md: GET /feedback/responses and GET /feedback/summary (FD7, customers:read, MCP tools): the sent surveys with their answers, the Results screen's figures, staff and contact rules for the user role
 - api-field-errors.md: External API 422 lists every wrong field in error.errors (field, code, message; at most 20); a JSON list as body is 400 invalid_json, [] an empty body (#10156)
 - api-fields-parameter.md: External API ?fields= on reads: which answers are trimmed row by row (paged listings and GET /webhooks, api_route_returns_listing()) and which as one record
+- api-file-artifacts.md: Artifacts over the files API and MCP: the two filters of GET /files, the fields a file answers, the link that opens the Artifact Canvas, how both assistants find a person's artifacts
 - api-file-drawings-on-a-thing.md: operations of POST /files/drawings: a price or a picture laid on a thing of the 3D drawing (on), checked and refused as on a channel's canvas; what a rehearsal says is laid where
 - api-file-drawings.md: POST /files/drawings (files:write, MCP tool): a picture with words into Files from an svg or layers, over a site picture, a 3D draft or a colour; its words stay text layers
 - api-file-endpoints.md: External API routes that send or take a file: api_send_file() and binary routes, Range/If-Range, multipart form_file uploads, $_FILES outside MCP, the Idempotency-Key fingerprint, picture copies
@@ -300,6 +303,7 @@
 - connections-registry-rows.md: Every row of the registry of outside services by group: the place of its setting (Site Settings card or screen) and how its state is read, and the services that show no state, with why
 - connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (96 + 12 MCP connectors), the difference from the census's 79, adding a service [decision: here]
 - design-proposal-apply.md: POST /design/proposals/{id}/apply: an application applies its own words-only proposal; which ones, the 409 codes, the dry run, the activity line, taking it back
+- design-proposals-reader.md: Who reads a page proposal over the Site API and MCP (design.proposals.list, .get, .apply, pending_proposals): the application that sent it and who may read where it was left
 - design-replace-text.md: The proposal operation replace_text: an agent changes a page's words without the element's whole text; what it reads, letter case, whole word, the refusal design_text_not_found, the dry run's steps [decision: here]
 - event-subscription-permissions-in-force.md: An application's event subscriptions are never sent more than its own calls may read: asked at queueing and at sending, the Events tab line, the bell line [decision: here]
 - external-api-authorization.md: External API authorization: app scopes x owner scopes, write implies read, where a new scope goes, what failed sign-ins do, the removed apps.php model; role-3 rows in api-user-role-rows
@@ -331,7 +335,7 @@
 - mailchimp-sync-lists-and-orders.md: MailChimp sync: lists read page by page, a title for every product, orders without lines or already sent marked synced, opt_in_status from the order's own box [decision: decisions-made-product-178.md, decisions-made-product-179.md]
 - mailchimp-sync-running-claim.md: How the MailChimp sync in the general job keeps two overlapping runs from syncing at once.
 - mcp-3d-drawings.md: 3D drawings over MCP: tools and parameters listed only while the site makes them (needs, mcp_with), the draft's look as a picture in the tool's answer (mcp_look), the size budgets
-- mcp-agent-own-tools.md: An application agent's own routes as MCP tools ('mcp' => 'agent', #10867): which eleven, only for an active app agent's own key, the callers that never see them, the budget, the second sending form [decision: decisions-made-workspace-43.md]
+- mcp-agent-own-tools.md: An application agent's own routes as MCP tools ('mcp' => 'agent', #10867): which thirteen, only for an active app agent's own key, the callers that never see them, the budget, the second sending form [decision: decisions-made-workspace-43.md]
 - mcp-brief-params.md: The route key mcp_brief: shorter parameter words for a tool with very many parameters (products_create, products_update), so that it stays under 4,096 bytes while OpenAPI keeps the full text
 - mcp-compact-list.md: The MCP server's compact list (mcp_compact.php, AG7): guide_read, tools_find, tools_describe, tools_read, tools_write and the money tools by name; one OAuth resource with mcp.php; refusal codes; sizes
 - mcp-dry-run-argument.md: MCP tool calls read the dry_run argument by the X-Dry-Run rule (1/true/yes/on, any case); a value that is neither is refused with 400 invalid_dry_run before anything runs
@@ -349,6 +353,7 @@
 - oauth-connected-accounts-hunt.md: The bug hunt of OAuth and connected accounts (2026-11-24, area 42): the two faults fixed, what was read clean
 - quickbooks-connection.md: QuickBooks Online connected (AS6): the site's own Intuit app, environment, discovery addresses, realmId kept from the return, the company read, accounts and tax codes chosen, one service at a time [decision: decisions-made-product-250.md]
 - quickbooks-hunt.md: Bug hunt of the QuickBooks connection and sync driver (2026-12-19): a 200 with a Fault, names with a colon, an inactive item's name; what read clean, what was left
+- quickbooks-one-piece-item.md: A line QuickBooks is sent as one instead of its quantity goes on a second NonInventory item of the product, "<SKU> (pg-<id>-sum)": which lines, its name, its pairing, returns
 - quickbooks-service-facts.md: What QuickBooks Online asks of the accounting sync (2026-11): sign-in, realmId, tokens, App Assessment, partner fees, limits, sale records, tax, requestid
 - quickbooks-sync-driver.md: QuickBooks Online's accounting sync driver: SalesReceipt, Invoice, Payment, RefundReceipt, CreditMemo, void, customers and items, requestid and SyncToken, its call spacing
 - removed-rest-api-apps.md: History note: apps.php, apps_settings.php and the custom_apps table were removed in 2026.4.4 and replaced by the external API (integration.php, includes/api/). [decision: decisions-made-data.md, decisions-made.md]
@@ -385,6 +390,7 @@
 - workspace-task-timer-notes-approvals-api.md: GB6 API/MCP: task timer start and stop, a task note changed or deleted (own words), task_id on approvals, waiting_approval on a task, series on the update (ws_recurrence_moved)
 - workspace-thread-approval-api.md: The API routes (#9794) that conclude or rename a discussion and take back or close an approval request: the panel function each runs, the check it shares for the dry run, who may and the refusals
 - xero-connection.md: Xero connected (#12069): the site's own app, provider and purpose, the organisation read from /connections, the four accounts, the sealed service entry, when Xero is called, Disconnect [decision: decisions-made-product-250.md]
+- xero-one-piece-item.md: A line Xero is sent as one instead of its quantity goes on a second untracked item of the product, code "<SKU> (pg-<id>-sum)": which lines, its code, its pairing, credit notes
 - xero-page-hunt.md: Bug hunt of Xero's Connections page (2026-12-06): the Status organisation line, Connection details and its three forms; the three faults fixed, what read clean
 - xero-service-facts.md: What Xero asks of the accounting sync (2026-11): sign-in, tokens, scopes, app tiers, Custom Connections closing, limits, sale records, Idempotency-Key
 - xero-sync-driver.md: Xero's accounting sync driver: what each queued row becomes (invoice, payment, credit note, void), contacts and items, Idempotency-Key, limit headers

@@ -83,6 +83,8 @@ foreach (array('ws_mail_ready', 'ws_mail_phone_ready', 'ws_mail_away_ready', 'ws
 function ws_people($ids) { $people = array(); foreach ($ids as $id) { $people[(int) $id] = array('name' => 'Person ' . (int) $id); } return $people; }
 function e($text) { return str_replace("'", "''", (string) $text); }
 function ws_person_name($id) { return 'Person ' . (int) $id; }
+// The titles have a test of their own (workspace_change_title_person_test.php).
+function ws_titles_as_read($viewer, $rows, $field = 'title') { return $rows; }
 function ws_approval_agent_label($agent) { return '@' . $agent; }
 function pg_short_time_text($time) { return (string) $time; }
 function ws_channel($id) { return array('id' => (int) $id); }
@@ -118,7 +120,7 @@ CREATE TABLE ws_channel_members (channel_id INT, user_id INT, last_read_id INT D
 CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, channel_id INT, sender_kind TEXT DEFAULT 'user', sender_id INT DEFAULT 0, body TEXT DEFAULT '', file_id INT DEFAULT 0, deleted_at INT DEFAULT 0);
 CREATE TABLE ws_approvals (id INTEGER PRIMARY KEY, message_id INT, channel_id INT, title TEXT, rule TEXT DEFAULT 'any', outcome TEXT DEFAULT '', closes_at INT DEFAULT 0, closed_at INT DEFAULT 0, closed_by INT DEFAULT 0, created_by INT DEFAULT 1);
 CREATE TABLE ws_approval_people (approval_id INT, user_id INT, note TEXT DEFAULT '', decision TEXT DEFAULT 'pending', decided_at INT DEFAULT 0);
-CREATE TABLE ws_approval_guests (id INTEGER PRIMARY KEY, approval_id INT, name TEXT, decision TEXT DEFAULT 'pending', decided_at INT DEFAULT 0);
+CREATE TABLE ws_approval_guests (id INTEGER PRIMARY KEY, approval_id INT, name TEXT, email TEXT DEFAULT '', sent_at INT DEFAULT 1, expires_at INT DEFAULT 1, decision TEXT DEFAULT 'pending', decided_at INT DEFAULT 0);
 CREATE TABLE ws_approval_agents (approval_id INT, agent TEXT, decision TEXT DEFAULT 'pending', decided_at INT DEFAULT 0);
 CREATE TABLE ws_scheduled_notices (inbox_id INT, action_id INT);
 CREATE TABLE ws_flows (id INTEGER PRIMARY KEY, owner_id INT, channel_id INT DEFAULT 0, status TEXT DEFAULT 'live');

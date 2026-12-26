@@ -329,6 +329,9 @@ function pg_designer_screen_render($ctx)
     }
 
     // The site's languages, source first (pg_language_switcher_editor_languages()).
+    // The date samples below name the accessibility statement's too.
+    pg_widget_load('accessibility');
+    pg_widget_load('language');
     $sd_site_languages = pg_language_switcher_editor_languages();
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
@@ -886,14 +889,12 @@ function pg_designer_screen_render($ctx)
             // placeholders: with the marks of the language the pages are in.
             var software_money_format = ' . (function_exists('pg_money_format_json') ? pg_site_lang('pg_money_format_json') : 'null') . ';
             var software_metric_units = ' . (pg_site_metric_units() ? 'true' : 'false') . ';
-            var software_date_samples = ' . (function_exists('pg_sw_default_date_format')
-                ? json_encode(array(
-                    'date'     => date(pg_sw_default_date_format('date')),
-                    'datetime' => date(pg_sw_default_date_format('date and time')),
-                    'statement' => pg_a11y_statement_date_text(date('Y-m-d')),
-                    'event'    => pg_sw_event_date_samples(),
-                ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)
-                : 'null') . ';
+            var software_date_samples = ' . json_encode(array(
+                'date'     => date(pg_sw_default_date_format('date')),
+                'datetime' => date(pg_sw_default_date_format('date and time')),
+                'statement' => pg_a11y_statement_date_text(date('Y-m-d')),
+                'event'    => pg_sw_event_date_samples(),
+            ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) . ';
             window.PgCodeModalLabels = ' . encode_json(array(
                 'Code Editor'  => lang('Code Editor'),
                 'Close'        => lang('Close'),

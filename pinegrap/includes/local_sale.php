@@ -576,19 +576,52 @@ function local_sale_stock_units($total, $at_location)
  */
 function local_sale_product_stock($product)
 {
-    $total = (int) ($product['inventory_quantity'] ?? 0);
-    $product_id = array_key_exists('product_id', $product) ? (int) $product['product_id'] : (int) ($product['id'] ?? 0);
-    $at_location = null;
+    return local_sale_products_stock(array($product))[0];
+}
 
-    if (($product_id > 0) && function_exists('pg_stock_quantity_at')) {
-        // A bundle has what its parts there allow; a row read without the
-        // bundle column is looked up.
-        $location_id = pg_stock_default_location();
-        $at_location = ((int) ($product['bundle'] ?? 1) === 1) ? pg_bundle_quantity_at($product_id, $location_id) : null;
-        $at_location = $at_location ?? pg_stock_quantity_at($product_id, $location_id, $total);
+/**
+ * local_sale_product_stock() of several products or cart lines, the stock
+ * read once for all of them.
+ *
+ * @param array $products as local_sale_product_stock() takes one
+ * @return int[] the same keys => units
+ */
+function local_sale_products_stock(array $products)
+{
+    $units = array();
+    $ids = array();
+    $totals = array();
+    $maybe_bundles = array();
+
+    foreach ($products as $key => $product) {
+        $product_id = array_key_exists('product_id', $product) ? (int) $product['product_id'] : (int) ($product['id'] ?? 0);
+        $units[$key] = (int) ($product['inventory_quantity'] ?? 0);
+
+        if ($product_id > 0) {
+            $ids[$key] = $product_id;
+            $totals[$product_id] = $units[$key];
+
+            // A row read without the bundle column is looked up.
+            if ((int) ($product['bundle'] ?? 1) === 1) {
+                $maybe_bundles[] = $product_id;
+            }
+        }
     }
 
-    return local_sale_stock_units($total, $at_location);
+    if (!$ids || !function_exists('pg_stock_quantities_at')) {
+        return $units;
+    }
+
+    // A bundle has what its parts there allow.
+    $location_id = pg_stock_default_location();
+    $at_location = $maybe_bundles ? pg_bundles_quantity_at($maybe_bundles, $location_id) : array();
+    $at_location += pg_stock_quantities_at(array_diff_key($totals, $at_location), $location_id);
+
+    foreach ($ids as $key => $product_id) {
+        $units[$key] = local_sale_stock_units($units[$key], $at_location[$product_id] ?? null);
+    }
+
+    return $units;
 }
 
 /**
@@ -653,7 +686,10 @@ function local_sale_product_refusal($product)
         return lang('A donation without a price cannot be sold at the counter: its amount is entered on the site.');
     }
 
-    return '';
+    // A ticket of an event needs its date (a cart line's id is not the product's).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+
+    return pg_event_ticket_only_reason($product['product_id'] ?? $product['id'] ?? 0);
 }
 
 /**
@@ -1732,7 +1768,7 @@ function local_sale_finished($cart_id)
  * sale.
  *
  * @param array $user
- * @param array $input  pay_method, pay_till, received (kuruş, display only), pay_parts, credit_seen
+ * @param array $input  pay_method, pay_till, received (kuruş, display only), pay_parts, credit_seen, limit_seen
  * @return array
  */
 function local_sale_complete($user, $input)
@@ -1967,11 +2003,15 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
     $lines = pg_product_rows_pictures_shown($lines);
 
-    foreach ($lines as $line) {
+    $stocks = local_sale_products_stock(array_filter($lines, function ($line) {
+        return (int) $line['inventory'] === 1;
+    }));
+
+    foreach ($lines as $key => $line) {
         $number++;
         $id = (int) $line['id'];
         $tracked = ((int) $line['inventory'] === 1);
-        $stock = $tracked ? local_sale_product_stock($line) : 0;
+        $stock = $stocks[$key] ?? 0;
         $at_limit = $tracked && ((int) ($line['backorder'] ?? 0) !== 1) && ((int) $line['quantity'] >= $stock);
         $error = isset($line_errors[$id]) ? (string) $line_errors[$id] : '';
         $label = local_sale_product_label($line);
@@ -2146,6 +2186,25 @@ function local_sale_credit_note($user, $totals)
     return array(
         'html' => ($credit['text'] === '') ? '' : '<div class="alert theme-warning d-flex gap-3 mt-5 mb-0 small"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span>' . h($credit['text']) . '</span></div>',
         'key' => $credit['key'],
+    );
+}
+
+/**
+ * The warning of a sale past a product's maximum for one customer, as the
+ * cart stands (pg_customer_quantity_staff()).
+ *
+ * @param int $order_id the cart
+ * @return array  html ('' within it), key
+ */
+function local_sale_limit_note($order_id)
+{
+    $customer = local_sale_customer();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    $limit = pg_customer_quantity_staff($order_id, $customer ? (int) $customer['contact_id'] : 0);
+
+    return array(
+        'html' => ($limit['text'] === '') ? '' : '<div class="alert theme-warning d-flex gap-3 mt-5 mb-0 small"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><span>' . h($limit['text']) . '</span></div>',
+        'key' => $limit['key'],
     );
 }
 
@@ -2433,7 +2492,8 @@ function local_sale_render_pay($user)
     // leaves unpaid; the script fills it (refreshWalkin()).
     $invoice = '<div id="pg_sale_invoice">' . local_sale_render_invoice_note($user) . '</div>';
     $output .= ($erp ? '<div>' . $invoice . '<div aria-live="polite"><div class="pg-sale-note" id="pg_sale_walkin" hidden><i class="bi bi-person-x" aria-hidden="true"></i><span></span></div></div></div>' : $invoice)
-        . '<div id="pg_sale_credit" data-sale-when="later"></div>';
+        . '<div id="pg_sale_credit" data-sale-when="later"></div>'
+        . '<div id="pg_sale_limit" aria-live="polite"></div>';
 
     $output .= '<button type="button" class="btn btn-solid theme-success pg-sale-go no-submit" id="pg_sale_complete" disabled>'
         . '<i class="bi bi-check2-circle" aria-hidden="true"></i><span>' . lang('Complete the sale') . '</span><kbd>F9</kbd></button>';
@@ -2621,8 +2681,10 @@ function local_sale_payload($user, $res, $with_customer)
             'summary' => local_sale_render_summary($totals, $exempt),
             'agreed' => local_sale_agreed_text($lines, $user),
             'credit' => local_sale_credit_note($user, $totals),
+            'limit' => local_sale_limit_note($order_id),
         ),
         'credit_key' => (string) ($res['credit_key'] ?? ''),
+        'limit_key' => (string) ($res['limit_key'] ?? ''),
         'tax_exempt' => array('on' => $exempt, 'price_label' => local_sale_till_price_label($exempt), 'html' => local_sale_render_tax_exempt()),
     );
 

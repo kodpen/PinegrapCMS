@@ -48,6 +48,8 @@ define('PG_BASE_MOVE_ERP_MAX', 9007199254740991);
  *   rate   the row keeps a rate to the base
  *   plain  figures in the base, rounded also to 0: a balance is their sum
  *   unit   costs and figures without a currency: never 0 from one that was not
+ *   fine   those of 'unit' kept in two columns, hundredths => millionths
+ *          (erp_price_pair()): moved together, with every decimal
  *   settings  the row is no document: it does not ask for foreign currency
  * The accounts are last: their balances are added up from the ledger.
  *
@@ -55,6 +57,18 @@ define('PG_BASE_MOVE_ERP_MAX', 9007199254740991);
  */
 function pg_base_move_erp_tables()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_cost.php');
+
+    $fine = function (array $columns) {
+        $pairs = array();
+
+        foreach ($columns as $column) {
+            $pairs += pg_stock_cost_fine($column) ? array($column => $column . '_fine') : array();
+        }
+
+        return $pairs;
+    };
+
     return array(
         'erp_cash_accounts' => array('code' => true),
         'erp_cash_transactions' => array('code' => true, 'rate' => true, 'plain' => array('amount_base')),
@@ -68,8 +82,8 @@ function pg_base_move_erp_tables()
         'erp_expense_recurrences' => array('code' => true),
         'erp_invoice_recurrences' => array('code' => true),
         'erp_edoc_inbox' => array('code' => true, 'settings' => true),
-        'erp_product_costs' => array('key' => 'product_id', 'unit' => array('avg_cost', 'last_cost')),
-        'erp_stock_moves' => array('unit' => array('cost_total', 'unit_cost')),
+        'erp_product_costs' => array('key' => 'product_id', 'unit' => array('avg_cost', 'last_cost'), 'fine' => $fine(array('avg_cost', 'last_cost'))),
+        'erp_stock_moves' => array('unit' => array('cost_total', 'unit_cost'), 'fine' => $fine(array('unit_cost'))),
         // What the parts of a set cost when it was sold. Their unit_price,
         // and the kept_amount of a returned set's part
         // (order_return_item_parts), are in the order's own currency as its
@@ -92,6 +106,43 @@ function pg_base_move_erp_tables()
 function pg_base_move_erp_amount($minor, $rate, $code)
 {
     return (int) pg_round_to_step((int) round((int) $minor * (float) $rate), pg_currency_minor_step($code));
+}
+
+/**
+ * A unit cost kept in two columns, in the new base: the exact cost times the
+ * rate, to the millionth the columns hold, so what the stock is worth moves at
+ * the rate alone. A cost of whole hundredths gets its decimals too. Never 0
+ * from one that was not; a unit cost keeps its fraction in a currency without
+ * decimals as well. Pure.
+ *
+ * @param int|string   $cost  hundredths
+ * @param int|string   $fine  millionths, 0 for a cost of whole hundredths
+ * @param float|string $rate
+ * @return array  hundredths, millionths
+ */
+function pg_base_move_erp_cost($cost, $fine, $rate)
+{
+    // The gate every file under includes/erp/ checks; the ERP's bootstrap
+    // defines it the same way.
+    if (!defined('PG_ERP_ENTRY')) {
+        define('PG_ERP_ENTRY', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
+
+    $units = erp_price_millionths(erp_price_exact(array('cost' => $cost, 'cost_fine' => $fine), 'cost'));
+    $moved = round($units * (float) $rate);
+
+    if (($moved == 0) && ($units != 0)) {
+        $moved = ($units < 0) ? -1 : 1;
+    }
+
+    // Past the reach of the fine column a cost has no decimals to keep.
+    if (abs($moved) >= ERP_MAX_FINE_PRICE * 1000000) {
+        return array((int) round($units / 10000 * (float) $rate), 0);
+    }
+
+    return array_values(erp_price_pair(erp_price_from_units($moved, 6)));
 }
 
 /**
@@ -125,7 +176,17 @@ function pg_base_move_erp_values($table, array $row, array $move)
     }
 
     foreach ($about['unit'] ?? array() as $column) {
+        $fine = $about['fine'][$column] ?? '';
         $was[$column] = (int) $row[$column];
+
+        // Both columns are searched for in the write, so a cost written since
+        // the plan never ends as half of each.
+        if (($fine !== '') && array_key_exists($fine, $row)) {
+            $was[$fine] = (int) $row[$fine];
+            list($set[$column], $set[$fine]) = pg_base_move_erp_cost($row[$column], $row[$fine], $move['rate']);
+            continue;
+        }
+
         $set[$column] = pg_base_move_amount($row[$column], $move['rate'], $move['new']);
     }
 
@@ -259,7 +320,8 @@ function pg_base_move_erp_columns($table)
         empty($about['code']) ? array() : array('currency'),
         empty($about['rate']) ? array() : array('exchange_rate'),
         $about['plain'] ?? array(),
-        $about['unit'] ?? array()
+        $about['unit'] ?? array(),
+        array_values($about['fine'] ?? array())
     );
 }
 

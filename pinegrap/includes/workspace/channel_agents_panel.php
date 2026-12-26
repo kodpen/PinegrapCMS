@@ -27,7 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_channel_agents_actions()
 {
-    return array('ws_channel_agents_list', 'ws_channel_agents_set', 'ws_channel_agents_add_many', 'ws_channel_agents_remove', 'ws_agent_card', 'ws_channel_activity');
+    return array('ws_channel_agents_list', 'ws_channel_agents_set', 'ws_channel_agents_add_many', 'ws_channel_agents_remove', 'ws_channel_agents_take_back', 'ws_agent_card', 'ws_channel_activity');
 }
 
 /**
@@ -297,10 +297,18 @@ function ws_channel_agents_panel_state($viewer, $channel)
         ? ws_channel_agents_from_channel($addable, array_column(ws_agent_channel_rows((int) $parent['id']), 'id'))
         : array();
 
+    // What its managers allowed each agent here for good.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+    $leaves = array();
+
+    foreach (ws_standing_list(0, (int) $channel['id']) as $leave) {
+        $leaves[$leave['assistant']][] = $leave;
+    }
+
     return array(
         'ready'    => true,
-        'agents'   => array_map(function ($row) use ($now, $counts) {
-            return ws_channel_agent_panel_row($row, $now, $counts);
+        'agents'   => array_map(function ($row) use ($now, $counts, $leaves) {
+            return ws_channel_agent_panel_row($row, $now, $counts) + array('leaves' => $leaves['agent:' . (int) $row['agent']['id']] ?? array());
         }, $rows),
         'addable'  => $addable,
         'from_channel' => $from_channel,
@@ -362,6 +370,21 @@ function ws_channel_agents_action($action, $request)
 
     if (!ws_agents_ready()) {
         return ws_action_error(lang('The database has to be updated first.'));
+    }
+
+    // What an agent was allowed here for good, taken back by whoever manages
+    // the channel (standing_leave.php).
+    if ($action === 'ws_channel_agents_take_back') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+        $id = (int) ($request['leave_id'] ?? 0);
+        $here = in_array($id, array_column(ws_standing_list(0, (int) $channel['id']), 'id'), true);
+
+        // One that is gone already is taken back.
+        if ($here && !ws_standing_take_back($viewer, $id)) {
+            return ws_action_error(lang('Access denied.'));
+        }
+
+        return ws_action_ok(ws_channel_agents_panel_state($viewer, $channel));
     }
 
     $problem = ws_channel_agent_add_problem($viewer, $channel);
@@ -495,6 +518,8 @@ function ws_channel_agents_js_strings()
         'cha_tier_3'      => lang('Make every change'),
         'cha_tier_3_help' => lang('It applies every change, deletions and money included; these cannot be undone. A product\'s "on sale" and an offer\'s status still wait for approval.'),
         'cha_tier_help'   => lang('Only the manager of the channel changes what it may do by itself.'),
+        'cha_leaves'      => lang('What it may do without asking'),
+        'cha_leave_back'  => lang('Take back'),
         'cha_loop_guard'  => lang('Stop long agent conversations'),
         'cha_loop_guard_help' => lang('Agents answering one another are told to stop after a few turns and wait for a person.'),
         'cha_readonly'    => lang('Only whoever may post here, and in a private channel only a member, changes the agents.'),

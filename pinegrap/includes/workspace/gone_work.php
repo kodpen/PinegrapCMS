@@ -240,17 +240,18 @@ function ws_gone_approvals_tell($user_id, $name, $quiet = false)
  * The inbox line of ws_gone_approvals_tell() (approval_answered with the
  * gone person as its actor).
  *
+ * @param array  $viewer
  * @param array  $row  ws_inbox row
  * @param string $base the panel's address
  * @return array title, body, url, icon
  */
-function ws_gone_approval_describe($row, $base)
+function ws_gone_approval_describe($viewer, $row, $base)
 {
     $approval = ws_approval_of_message((int) $row['message_id']);
 
     return array(
         'title' => lang('Somebody you asked to approve is no longer on the team'),
-        'body'  => $approval ? (string) $approval['title'] : '',
+        'body'  => $approval ? (string) ws_titles_as_read($viewer, array($approval))[0]['title'] : '',
         'url'   => $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'],
         'icon'  => 'bi-patch-exclamation',
     );

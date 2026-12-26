@@ -36,6 +36,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_parts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 // The most components one bundle holds, and the most of one component.
 define('PG_BUNDLE_MAX_ITEMS', 50);
@@ -326,12 +327,29 @@ function pg_bundle_part_rows(array $contents)
  */
 function pg_bundle_quantity_at($product_id, $location_id)
 {
-    if (!$location_id || !pg_stock_has_locations() || !pg_bundle_ids_among(array($product_id))) {
-        return null;
+    return pg_bundles_quantity_at(array($product_id), $location_id)[(int) $product_id] ?? null;
+}
+
+/**
+ * pg_bundle_quantity_at() of several products, their contents and the parts'
+ * stock read once.
+ *
+ * @param int[] $product_ids
+ * @param int   $location_id
+ * @return array product id => units; a product that is no bundle is left out
+ */
+function pg_bundles_quantity_at(array $product_ids, $location_id)
+{
+    $bundle_ids = ($location_id && pg_stock_has_locations()) ? array_keys(pg_bundle_ids_among($product_ids)) : array();
+
+    if (!$bundle_ids) {
+        return array();
     }
 
-    $components = pg_bundle_items($product_id);
+    $contents = pg_bundle_items_of($bundle_ids);
+    $rows = pg_bundle_part_rows($contents);
     $here = array();
+    $units = array();
 
     foreach (pg_stock_locations() as $location) {
         if (((int) $location['id'] === (int) $location_id) && !pg_stock_location_is_closed($location)) {
@@ -339,7 +357,11 @@ function pg_bundle_quantity_at($product_id, $location_id)
         }
     }
 
-    return pg_bundle_stock_by_location($components, pg_bundle_part_rows(array($components)), $here, pg_stock_default_location())[(int) $location_id] ?? 0;
+    foreach ($bundle_ids as $bundle_id) {
+        $units[$bundle_id] = pg_bundle_stock_by_location($contents[$bundle_id] ?? array(), $rows, $here, pg_stock_default_location())[(int) $location_id] ?? 0;
+    }
+
+    return $units;
 }
 
 /**
@@ -1227,7 +1249,9 @@ function pg_bundle_part_unit_price($price, $order, $base = null)
  * Take a sold bundle line off its components' stock and keep the contents
  * it was sold with in order_item_components, each with its cost and its own
  * selling price, so a later edit of the bundle or of a part's price never
- * changes this order, its return or its invoice.
+ * changes this order, its return or its invoice. The name each was sold
+ * under, in the language the order was made in, is written here and never
+ * again: a part renamed or deleted since keeps it (pg_order_part_name()).
  *
  * Each tracked component with stock left goes down by its quantity per
  * bundle times the line's quantity (pg_stock_order_take(), as a plain line)
@@ -1258,11 +1282,15 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $l
     // While the shop moves to another base currency the averages are still in
     // the old one: a part kept without a cost is worked out at its average
     // later.
+    // The row keeps hundredths; order_profit.php takes the decimals of a finer
+    // cost from the average that still rounds to them.
     $costs = pg_schema_has('erp_product_costs') && !pg_base_move_waits('erp');
     $prices = pg_schema_has('order_item_components', 'unit_price');
     // The same for the prices of the catalogue, which nothing works out
     // later: such a sale keeps none.
     $priced = $prices && !pg_base_move_waits('catalogue');
+    $titled = pg_order_part_title_ready();
+    $language = $titled ? pg_auto_campaign_order_language($order_id) : '';
 
     foreach (pg_bundle_items($bundle_id) as $component) {
         $product_id = (int) $component['product_id'];
@@ -1275,9 +1303,15 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $l
             $values[] = $priced ? pg_bundle_part_unit_price($component['price'], $order) : 0;
         }
 
+        if ($titled) {
+            $values[] = pg_tr_in_language($language, function () use ($component) {
+                return pg_order_line_title_seen($component['short_description']);
+            });
+        }
+
         db_q(
-            "INSERT INTO order_item_components (order_id, order_item_id, product_id, quantity, unit_cost" . ($prices ? ', unit_price' : '') . ")
-            VALUES (?, ?, ?, ?, ?" . ($prices ? ', ?' : '') . ")",
+            "INSERT INTO order_item_components (order_id, order_item_id, product_id, quantity, unit_cost" . ($prices ? ', unit_price' : '') . ($titled ? ', product_title' : '') . ")
+            VALUES (?, ?, ?, ?, ?" . ($prices ? ', ?' : '') . ($titled ? ', ?' : '') . ")",
             $values);
 
         // The component row keeps what this sale took (stock_taken), so a

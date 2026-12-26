@@ -629,7 +629,9 @@ function pg_order_export_tracking(array $filter, array $ids)
 }
 
 /**
- * The answers of several lines' product forms, as rows of the single file.
+ * The answers of several lines' product forms, as rows of the single file:
+ * the line's own form, then under its name that of each product inside a
+ * bundle.
  *
  * @param array  $lines  pg_order_export_lines()
  * @param string $indent the empty cells before the answers
@@ -641,27 +643,40 @@ function pg_order_export_product_forms(array $lines, $indent)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
     $answers = array();
 
     foreach (db_items(
         "SELECT
             form_data.order_item_id,
+            " . pg_form_data_part_column_sql() . ",
             form_data.quantity_number,
             form_data.form_field_id,
             " . pg_form_data_name_sql() . " AS name,
             form_data.data,
             " . pg_form_answer_text_sql() . ",
-            files.name AS file_name
+            files.name AS file_name,
+            part.id AS part_id, part.name AS part_code, " . pg_order_part_answer_title_sql('part', pg_form_data_part_ready() && pg_order_part_title_ready()) . " AS part_title,
+            " . (pg_schema_has('products', 'recycled') ? 'part.recycled' : '0') . " AS part_recycled
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
         LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
+        LEFT JOIN products AS part ON part.id = " . (pg_form_data_part_ready() ? 'form_data.part_product_id' : '0') . "
         WHERE form_data.order_item_id IN (" . implode(',', array_map('intval', array_column($lines, 'id'))) . ")
-        ORDER BY form_data.quantity_number, (form_fields.id IS NULL), form_fields.sort_order, form_data.id") as $row) {
-        $answers[$row['order_item_id']][] = $row;
+        ORDER BY " . pg_form_data_part_order_sql() . "form_data.quantity_number, (form_fields.id IS NULL), form_fields.sort_order, form_data.id") as $row) {
+        $answers[$row['order_item_id']][(int) $row['part_product_id']][] = $row;
     }
 
-    foreach ($answers as $id => $rows) {
-        $answers[$id] = pg_product_form_pieces_csv($rows, $indent);
+    foreach ($answers as $id => $forms) {
+        $answers[$id] = '';
+
+        foreach ($forms as $part => $rows) {
+            $answers[$id] .= (($part > 0) ? pg_order_export_row(array(csv_cell(pg_order_part_form_name(array(
+                    'title' => (string) $rows[0]['part_title'], 'code' => (string) $rows[0]['part_code'],
+                    'gone' => empty($rows[0]['part_id']) || !empty($rows[0]['part_recycled'])), true))), $indent) : '')
+                . pg_product_form_pieces_csv($rows, $indent);
+        }
     }
 
     return $answers;

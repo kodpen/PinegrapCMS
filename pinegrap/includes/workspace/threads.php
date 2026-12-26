@@ -221,8 +221,10 @@ function ws_thread_start($viewer, $message, $title = '')
     if ($title === '') {
         // The title is every reader's: a message tag reads as its number and
         // every other # tag as its kind's word, never named by the starter's
-        // rights (a private channel, a page, a contact).
-        $title = ws_thread_clean_title(ws_plain_excerpt($viewer, (string) $message['body'], WS_THREAD_TITLE_MAX, true));
+        // rights (a private channel, a page, a contact). Nor is the record
+        // of a request to approve a change.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_titles.php');
+        $title = ws_thread_clean_title(ws_plain_excerpt($viewer, ws_app_text_as_read($message['body'], null, null), WS_THREAD_TITLE_MAX, true));
     }
 
     if (($title === '') && ((int) $message['task_id'] > 0)) {
@@ -2252,6 +2254,8 @@ function ws_threads_purge($limit = WS_THREAD_PURGE_BATCH)
         // gone.
         if (function_exists('ws_agents_ready') && ws_agents_ready()) {
             db("DELETE FROM ws_channel_agents WHERE channel_id = '" . $thread_id . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+            ws_standing_forget('', (int) $thread_id);
         }
 
         // Applications' answers to commands typed in it (app_answers.php).

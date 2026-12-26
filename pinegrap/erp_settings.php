@@ -261,6 +261,17 @@ $placeholders = array(
         'tax_rate' => lang('Rate'),
         'tax' => erp_tax_label('tax'),
         'total' => lang('Total'),
+        'is_on_behalf' => lang('True for a line paid on the customer\'s behalf; these lines come last'),
+        'on_behalf_first' => lang('True on the first line paid on the customer\'s behalf; print their heading above it'),
+        'on_behalf_last' => lang('True on the last line paid on the customer\'s behalf; print their subtotal below it'),
+        'keep_next' => lang('True where the page must not end after the line'),
+    ),
+    lang('Paid on the customer\'s behalf') => array(
+        'on_behalf' => lang('Set when the document has lines paid on the customer\'s behalf, empty otherwise; show a block with {{#on_behalf}} ... {{/on_behalf}}'),
+        'on_behalf.count' => lang('Number of these lines'),
+        'on_behalf.base' => lang('Subtotal of these lines before tax, already inside the totals'),
+        'on_behalf.tax' => lang('Tax of these lines, already inside the totals'),
+        'on_behalf.total' => lang('Total of these lines with their tax, already inside the totals'),
     ),
     lang('Totals') => array(
         'totals.subtotal' => lang('Subtotal'),

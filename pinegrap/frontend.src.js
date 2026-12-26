@@ -5131,6 +5131,27 @@ var software = {
                     var image_name = default_image_name;
                 }
 
+                // The alt text of that product's picture, else what the page
+                // printed there. Set with the picture, once the old one is gone.
+                if (image.data('pg_drawn_alt') === undefined) {
+                    image.data('pg_drawn_alt', image.attr('alt') || '');
+                    image.data('pg_alt', (image.attr('data-pg-alt') !== undefined) ? image.attr('data-pg-alt') : image.data('pg_drawn_alt'));
+                }
+
+                var image_alt = ((matched_products.length == 1) && (matched_products[0].image_name != ''))
+                    ? (matched_products[0].image_alt || '')
+                    : image.data('pg_drawn_alt');
+                var set_image_alt = function() {
+                    if (image_alt || (image.attr('data-pg-alt') !== undefined)) {
+                        image.attr('data-pg-alt', image.data('pg_alt'));
+                        image.attr('alt', image_alt || image.data('pg_alt'));
+                    }
+                };
+
+                if (image_name == current_image_name) {
+                    set_image_alt();
+                }
+
                 // If the new image name is different from the current image name,
                 // then update the image.
                 if (image_name != current_image_name) {
@@ -5140,6 +5161,7 @@ var software = {
                     if (image_name != '') {
                         image.fadeOut(function() {
                             image.attr('src', software_path + encodeURI(image_name));
+                            set_image_alt();
                         }).fadeIn();
 
                     // Otherwise there is no image name, so hide the image.
@@ -5200,6 +5222,10 @@ var software = {
             // none while more than one product still matches.
             software_$('.software_catalog_detail .preorder_label:first').text(
                 (matched_products.length == 1) ? (matched_products[0].preorder_label || '') : ''
+            );
+            // The most one customer can buy of it, by the same rule.
+            software_$('.software_catalog_detail .customer_quantity_label:first').text(
+                (matched_products.length == 1) ? (matched_products[0].customer_quantity_label || '') : ''
             );
 
             // What only the chosen product is (its options of an attribute a product can have several of).

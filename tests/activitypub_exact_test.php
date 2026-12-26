@@ -123,3 +123,16 @@ function test_activitypub_exact_every_column_is_exact()
 	pg_assert_same(array('remote_actor' => 'utf8mb4_bin', 'remote_id' => 'utf8mb4_bin'), isset($list['comments']) ? $list['comments'] : null);
 	pg_assert_same(1, preg_match("/'remote_actor' => \"VARCHAR\(255\) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin [^\n]*\n\s*'remote_id'    => \"VARCHAR\(255\) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin /", $step), 'comments gets them so');
 }
+
+// Only the comment leads to its bell rows and its likes, so it goes last.
+function test_comment_goes_after_what_hangs_on_it()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_moderation.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_delete.php');
+
+	foreach (array('pg_ap_remove_comments', 'pg_comment_delete') as $function) {
+		$source = pg_test_function_source($function);
+		$delete = strpos($source, 'DELETE FROM comments');
+		pg_assert_true(($delete !== false) && (strpos($source, 'pg_notification_delete_for_record(') < $delete) && (strpos($source, 'pg_comment_likes_forget_ids(') < $delete), $function);
+	}
+}

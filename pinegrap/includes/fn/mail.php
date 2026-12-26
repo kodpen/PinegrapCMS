@@ -770,10 +770,11 @@ function send_comment_email_to_custom_form_submitter($comment_id)
             // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
             // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
             // as before, with the markup in its System region.
+            pg_widget_load('comments');
             if (pg_comments_page_has_widget($comments_submitter_email_page_id)) {
-                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
+                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true, 'comment_id' => (int) $comment_id));
             } else {
-                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
+                $body = get_page_content($comments_submitter_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true));
             }
 
             return $body;
@@ -966,10 +967,11 @@ function send_comment_email_to_watchers($comment_id)
             // An e-mail page that places a comments widget is told which comment this is: the widget draws it in its
             // own layout and the markup above is then left out (widgets_comments.php). Any other e-mail page is drawn
             // as before, with the markup in its System region.
+            pg_widget_load('comments');
             if (pg_comments_page_has_widget($comments_watcher_email_page_id)) {
-                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('comment_id' => (int) $comment_id));
+                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true, 'comment_id' => (int) $comment_id));
             } else {
-                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true);
+                $body = get_page_content($comments_watcher_email_page_id, $system_content = '', $extra_system_content, $mode = 'preview', $email = true, array('email_sent' => true));
             }
 
             return $body;
@@ -1641,18 +1643,36 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
             continue;
         }
 
-        if ($format !== 'html') {
-            $body = rtrim($body) . "\n\n^^" . $field['name'] . '^^';
-            continue;
-        }
-
-        $paragraph = '<p style="font-family: arial; font-size: 14px; text-align: center; margin: 15px 0; padding: 0 20px">^^' . $field['name'] . '^^</p>';
-        $at = strripos($body, '<div class="software_email_footer"');
-        $at = ($at === false) ? strripos($body, '</body>') : $at;
-        $body = ($at === false) ? $body . $paragraph : substr($body, 0, $at) . $paragraph . substr($body, $at);
+        $body = pg_mail_body_ended($body, $format, '^^' . $field['name'] . '^^');
     }
 
     return $body;
+}
+
+/**
+ * A mail's body with one more paragraph at its end, before the footer of a
+ * page. Pure.
+ *
+ * @param string $body
+ * @param string $format html or plain_text
+ * @param string $text   as the format takes it; '' leaves the body as it is
+ * @return string
+ */
+function pg_mail_body_ended($body, $format, $text)
+{
+    if ((string) $text === '') {
+        return $body;
+    }
+
+    if ($format !== 'html') {
+        return rtrim($body) . "\n\n" . $text;
+    }
+
+    $paragraph = '<p style="font-family: arial; font-size: 14px; text-align: center; margin: 15px 0; padding: 0 20px">' . $text . '</p>';
+    $at = strripos($body, '<div class="software_email_footer"');
+    $at = ($at === false) ? strripos($body, '</body>') : $at;
+
+    return ($at === false) ? $body . $paragraph : substr($body, 0, $at) . $paragraph . substr($body, $at);
 }
 
 // Create function that is used to see if auto email campaigns need to be created after a specific action has occurred
@@ -1676,6 +1696,7 @@ function pg_auto_campaign_unless_named($body, $format, array $fields, array $nam
 // opt-out still counts.
 // fields: An array of mail-merge fields (e.g. so ^^order_number^^ can be replaced in subject/body).
 // unless_named: Names of fields whose text is put at the end of the body when the profile's text does not use the field.
+// ending: A closure given the profile and the recipient's address; what it returns, as the profile's format takes it, is put at the end of the body.
 // data: An array of misc data that will be passed to get_page_content(), so custom PHP on page can
 // use the data.
 // subject: A closure that is given a profile's subject and returns the one to fill in, for a
@@ -1866,7 +1887,7 @@ function pg_auto_campaigns_write($properties)
         } else {
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
             // Get html for page.
-            $body = pg_mail_decode_merge_fields(get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, $data));
+            $body = pg_mail_decode_merge_fields(get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true) + (array) $data));
             // A link made with the editor's Link button to a field holding a whole address (^^review_url^^, ^^tracking_url^^, ...) was stored with http:// in front of it.
             $body = pg_mail_merge_address_hrefs($body);
             $body = pg_auto_campaign_page_translated($body);
@@ -1902,6 +1923,7 @@ function pg_auto_campaigns_write($properties)
                 'format' => $email_campaign_profile['format']
             ));
         }
+        $body = !empty($properties['ending']) ? pg_mail_body_ended($body, $email_campaign_profile['format'], $properties['ending']($email_campaign_profile, $email_address)) : $body;
         // Prepare start date and time for email campaign.
         // We start with the schedule base and then use the length of the schedule to calculate the start timestamp.
         // The calculated start timestamp goes back or forward at least the amount of the schedule length (e.g. 5 days)
@@ -3644,7 +3666,7 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
 
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-                $body = get_page_content($custom_form['submitter_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+                $body = get_page_content($custom_form['submitter_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true, 'form_id' => $form_id));
 
                 if ((int) $contact_id > 0) {
                     $body = pg_tr_email($body);
@@ -3742,7 +3764,7 @@ function pg_send_custom_form_notifications($custom_form_page_id, $form_id, $cont
 
                 require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
-                $body = get_page_content($custom_form['administrator_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('form_id' => $form_id));
+                $body = get_page_content($custom_form['administrator_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true, 'form_id' => $form_id));
                 $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
 
             }

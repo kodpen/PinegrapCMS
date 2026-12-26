@@ -669,6 +669,7 @@ function _eo_currency_disclaimer()
 
 function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_data, $base, $sw_dir, $csrf_token, $back_url)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $iid     = (int)$item['item_id'];
     $qty     = (int)$item['quantity'];
     $price   = (int)$item['price'];      // cents
@@ -805,7 +806,8 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
         // The accessible name of the row's quantity box, or of its amount
         // box on a donation (_eo_control_fallback_name()).
         '^^__item_qty_label^^'            => h((($item['selection_type'] ?? '') === 'donation') ? pg_sw_amount_label($title) : pg_sw_quantity_label($title)),
-        '^^__item_price^^'      => $fmt($price) . pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($item['product_id'] ?? 0)),
+        '^^__item_price^^'      => $fmt($price) . pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($item['product_id'] ?? 0))
+            . pg_withdrawal_exempt_cart_note_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), (int)($item['product_id'] ?? 0)),
         '^^__item_total^^' => $fmt($line),
         '^^__item_image^^'                => h($img_url),
         '^^__item_url^^'           => h($detail_url),
@@ -830,7 +832,8 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
  *                     'recurring_schedule_editable_by_customer',
  *                     'product_number_of_payments',
  *                     'inventory', 'backorder', 'inventory_quantity',
- *                     'out_of_stock_message', 'preorder_label'
+ *                     'out_of_stock_message', 'preorder_label',
+ *                     'customer_quantity_label'
  * @param array $event the reserved event (get_calendar_event()): 'name',
  *                     'date_and_time_range' (markup)
  * @return array token => value, escaped
@@ -847,6 +850,7 @@ function pg_eo_item_layout_values($item, $event = array())
             ? h(pg_order_view_period_told($period, $item['recurring_schedule_editable_by_customer'] ?? 0, $item['product_number_of_payments'] ?? 0)) : '',
         '^^__item_out_of_stock_message^^'  => ($out && trim(strip_tags($message)) !== '') ? _pg_rich_text_to_inline($message) : '',
         '^^__item_preorder_label^^'        => h((string)($item['preorder_label'] ?? '')),
+        '^^__item_customer_quantity_label^^' => h((string)($item['customer_quantity_label'] ?? '')),
         '^^__item_calendar_event_name^^'   => h((string)($event['name'] ?? '')),
         '^^__item_calendar_event_dates^^'  => (string)($event['date_and_time_range'] ?? ''),
     );
@@ -2586,6 +2590,7 @@ function _eo_default_designer_tree()
                                                                 // Full description — real <p> with text binding.
                                                                 $sem('p', 'small text-muted mb-0', lang('A sample product description — short and clear.'), array('bindings' => array('text' => '__item_summary'))),
                                                                 $sem('p', 'pg-hide-if-empty small fw-semibold mb-0', lang('Pre-order'), array('bindings' => array('text' => '__item_preorder_label'))),
+                                                                $sem('p', 'pg-hide-if-empty small text-muted mb-0', lang('Maximum for one customer'), array('bindings' => array('text' => '__item_customer_quantity_label'))),
                                                             )),
                                                         )),
                                                     )),
@@ -3115,6 +3120,7 @@ function _eo_required_section_bindings()
 //   order_item_<oi_id>_quantity_number_<n>_form_field_<field_id>
 function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null, $gift_card_data = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     if (!is_array($items) || empty($items)) {
         return '<div class="text-muted small">' . h(lang('No items in cart.')) . '</div>';
     }
@@ -3191,6 +3197,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
           .   '<td class="text-start text-lg-end d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small me-2">' . h(lang('Price')) . '</span>' . $fmt($price)
           .     pg_tax_note_cart_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), $iid, (int)($it['product_id'] ?? 0))
+          .     pg_withdrawal_exempt_cart_note_html((int)($_SESSION['ecommerce']['order_id'] ?? 0), (int)($it['product_id'] ?? 0))
           .   '</td>'
           .   '<td class="text-start text-lg-end fw-semibold d-block d-lg-table-cell">'
           .     '<span class="d-lg-none text-muted small fw-normal me-2">' . h(lang('Amount')) . '</span>' . $fmt($line)

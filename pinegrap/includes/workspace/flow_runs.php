@@ -786,6 +786,35 @@ function ws_flow_delay_problems($config, $name)
 }
 
 /**
+ * What a delay box may be published with but its reader should know: its
+ * written date is further away than a run may wait (ws_flow_delay_far()), so
+ * a run that reaches it too soon fails. No problem, as the flow may well
+ * start later. A value in at is read at run time.
+ *
+ * @param array  $config
+ * @param string $name the box as the problems name it
+ * @param int    $now
+ * @return string[]
+ */
+function ws_flow_delay_warnings($config, $name, $now)
+{
+    $config = ws_flow_delay_normalize($config);
+
+    if (($config['mode'] !== 'until') || ($config['at'] === '') || (strpos($config['at'], '{{') !== false)) {
+        return array();
+    }
+
+    $date = ws_flow_delay_until_date($config, $config['at'], $now);
+
+    if (($date['until'] > 0) || (ws_flow_delay_moment($config['at']) === 0)) {
+        return array();
+    }
+
+    return array(lang(array('string' => 'The delay box {var:1} waits until a date more than 90 days ahead: a run that reaches it before {var:2} fails.',
+        'vars' => array($name, pg_short_time_text(ws_flow_delay_side_moment($config, ws_flow_delay_moment($config['at'])) - WS_FLOW_DELAY_MAX * 60)))));
+}
+
+/**
  * The moment a written date and time means: an ISO time with its zone
  * (2026-11-20T09:00:00Z, as flows give times), a Unix time, or a date and
  * time as ws_flow_derived_date() reads it, in the site's zone; 0 when it is
@@ -2111,10 +2140,12 @@ function ws_flow_runs_scan($where, $filters, $access_of)
  */
 function ws_flow_run_result_of($run, $steps, $graph)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+
     $edit = ((string) ($run['access'] ?? '') === 'edit');
     $lines = array();
 
-    foreach ((array) $steps as $step) {
+    foreach (ws_flow_steps_as_read((array) $steps, $graph, ws_change_reader_scopes(), $run) as $step) {
         $node = ws_flow_graph_node($graph, (string) $step['node_id']);
 
         $lines[] = array(
@@ -2943,6 +2974,9 @@ function ws_flow_run_touch($run_id)
  * state it was read in: a box another request settled, or a run cancelled
  * meanwhile, is left as it is. The run is walked again either way, so a
  * request that lost the box puts back the state its mark of the run changed.
+ * A waiting box settles on the wait and the try it was read in: an answer
+ * that comes for an earlier try changes nothing once the box waits for its
+ * next try or for what that one asked. The tries before stay named with it.
  * A box let go because its run ended is held instead when the run stopped at
  * a box (flow_message_ceiling.php): Try again on that box goes on with it.
  *
@@ -2969,14 +3003,61 @@ function ws_flow_step_settle($step, $from, $status, $outcome, $text, $data = arr
     ws_flow_run_touch((int) $step['run_id']);
 
     db("UPDATE ws_flow_run_steps SET status = '" . e($status) . "', outcome = '" . e($outcome) . "',
-            result = '" . e(ws_flow_result_pack($text, $data)) . "', finished_at = '" . time() . "'
-        WHERE id = '" . (int) $step['id'] . "' AND status = '" . e($from) . "'");
+            result = '" . e(ws_flow_result_pack($text, $data + ws_flow_earlier_kept($step))) . "', finished_at = '" . time() . "'
+        WHERE id = '" . (int) $step['id'] . "' AND status = '" . e($from) . "'" . ws_flow_step_same_wait($step, $from));
 
     $settled = ((int) mysqli_affected_rows(db::$con) === 1);
 
     ws_flow_run_refresh((int) $step['run_id']);
 
     return $settled;
+}
+
+/**
+ * The SQL that holds a write to the wait and the try a waiting box was read
+ * in: its status alone reads waiting again on the next try. Nothing for a
+ * box read in another state. Pure but for the escaping.
+ *
+ * @param array  $step ws_flow_run_steps row
+ * @param string $from the state it was read in
+ * @return string " AND ..." or ''
+ */
+function ws_flow_step_same_wait($step, $from)
+{
+    if (((string) $from !== 'waiting') || !isset($step['wait_key'], $step['attempt'])) {
+        return '';
+    }
+
+    return " AND wait_key = '" . e((string) $step['wait_key']) . "' AND attempt = '" . (int) $step['attempt'] . "'";
+}
+
+/**
+ * The tries of a box that failed before the one it is on, as its stored
+ * result keeps them (data.earlier): a list and no plain value, so no later
+ * box can fill it into a text. Pure.
+ *
+ * @param string $stored ws_flow_run_steps.result
+ * @return array[] at, why
+ */
+function ws_flow_earlier($stored)
+{
+    $result = is_string($stored) ? json_decode($stored, true) : null;
+    $earlier = $result['data']['earlier'] ?? null;
+
+    return array_values(array_filter(is_array($earlier) ? $earlier : array(), 'is_array'));
+}
+
+/**
+ * The same as the data a box's next result keeps on, empty for none. Pure.
+ *
+ * @param array $step ws_flow_run_steps row
+ * @return array
+ */
+function ws_flow_earlier_kept($step)
+{
+    $earlier = ws_flow_earlier((string) ($step['result'] ?? ''));
+
+    return empty($earlier) ? array() : array('earlier' => $earlier);
 }
 
 /**
@@ -4123,16 +4204,21 @@ function ws_flow_delay_recheck($step)
  * again, as the scheduled action that started itself again did), waits on no
  * event and has its next look at the moment, keyed retry:<until>. Its result
  * says why it failed and when it tries again, by its date: it is read on
- * later days too. Each try counts against the
- * run's limit of boxes, as every claim does.
+ * later days too, and the tries before it stay named (data.earlier). Each
+ * try counts against the run's limit of boxes, as every claim does.
  *
- * @param array  $step ws_flow_run_steps row, running
+ * A box that fails while it waits comes from waiting
+ * (ws_flow_step_fail(), flow_retry.php): of two requests that see it fail
+ * one writes its next try, and the other changes nothing.
+ *
+ * @param array  $step ws_flow_run_steps row
  * @param array  $node its box
  * @param string $text why it failed
  * @param array  $data the values it gave
+ * @param string $from the state it was read in (running, waiting)
  * @return bool whether it waits (false: settle it as failed)
  */
-function ws_flow_retry_wait($step, $node, $text, $data = array())
+function ws_flow_retry_wait($step, $node, $text, $data = array(), $from = 'running')
 {
     $config = ws_flow_retry_normalize($node['config'] ?? array());
     $attempt = (int) ($step['attempt'] ?? 0);
@@ -4144,11 +4230,13 @@ function ws_flow_retry_wait($step, $node, $text, $data = array())
 
     $said = lang(array('string' => '{var:1} Tries again at {var:2} (try {var:3} of {var:4}).', 'vars' => array(rtrim($text), pg_short_time_text($until), $attempt + 1, $config['retry'] + 1)));
     $key = ws_flow_retry_key($until);
+    $data['earlier'] = ws_flow_earlier((string) ($step['result'] ?? ''));
+    $data['earlier'][] = array('at' => time(), 'why' => mb_substr(rtrim($text), 0, 300));
 
     db("UPDATE ws_flow_run_steps SET status = 'waiting', effect = '', wait_event = '',
             wait_key = '" . e($key) . "', wake_at = '" . $until . "',
             result = '" . e(ws_flow_result_pack($said, $data)) . "'
-        WHERE id = '" . (int) $step['id'] . "' AND status = 'running'");
+        WHERE id = '" . (int) $step['id'] . "' AND status = '" . (($from === 'waiting') ? 'waiting' : 'running') . "'" . ws_flow_step_same_wait($step, $from));
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
         return true;
@@ -4233,7 +4321,7 @@ function ws_flow_approval_wait($step, $approval_id, $text, $data, $kind = 'appro
 
     db("UPDATE ws_flow_run_steps SET effect = '" . e($key) . "', status = 'waiting',
             wait_event = '" . e(WS_FLOW_APPROVAL_WAIT) . "', wait_key = '" . e($key) . "', wake_at = '" . (time() + WS_FLOW_RECHECK) . "',
-            result = '" . e(ws_flow_result_pack($text, $data)) . "'
+            result = '" . e(ws_flow_result_pack($text, $data + ws_flow_earlier_kept($step))) . "'
         WHERE id = '" . (int) $step['id'] . "' AND status = 'running'");
 
     if ((int) mysqli_affected_rows(db::$con) === 1) {

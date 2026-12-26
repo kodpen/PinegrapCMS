@@ -145,7 +145,7 @@ function test_ws_ai_wf_wired()
 {
 	pg_assert_contains('ws_ai_wf_kinds()', pg_test_function_source('ws_ai_wk_kinds'), 'the kinds join the Workspace writes');
 	pg_assert_contains('ws_ai_wf_check(', pg_test_function_source('ws_ai_wk_check'), 'their check is the module\'s');
-	pg_assert_contains('ws_ai_wf_scope_refusal(', pg_test_function_source('ws_ai_propose_change'), 'propose_change asks the permission');
+	pg_assert_contains('ws_ai_wf_scope_refusal(', pg_test_function_source('ws_ai_propose_refusal'), 'propose_change asks the permission');
 	pg_assert_contains('ws_ai_wf_read_extra(', pg_test_function_source('ws_ai_file_tool_run'), 'read_file gives the version and paragraph numbers');
 	pg_assert_contains("'message_file'", pg_test_function_source('ws_ai_file_tool_run'), 'a file read whole may be changed');
 

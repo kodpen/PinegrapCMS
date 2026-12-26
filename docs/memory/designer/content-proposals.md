@@ -22,7 +22,7 @@ module: content_proposals
 - `pg_content_proposals_plan()`: no waiting change and a change → insert; a waiting change → replaced in place; the page saved as it is → withdrawn (`dismissed`, `decided_by = requested_by`).
 
 ## Who reads an editor's row?
-- This module and `workspace/assistant-reads-drafts.md`. Other readers take `PG_DESIGN_AI_ROWS` (`agent <> 'editor'`): `pg_design_ai_proposal()`, `_request_present()`, `_attach()`, `_proposals_map()`, `api_design_proposals_list()`; the API's `pending_proposals` count and the cleanup in `includes/workspace/threads.php` say it in SQL.
+- This module and `workspace/assistant-reads-drafts.md`. Other readers take `PG_DESIGN_AI_ROWS` (`agent <> 'editor'`): `pg_design_ai_proposal()`, `_request_present()`, `_attach()`, `_proposals_map()`, `api_design_proposals_list()`; `api_design_pages_pending()`; `includes/workspace/threads.php` says it in SQL.
 
 ## Where are the other parts?
 - Each part's file, the decisions and what is left out: `content-proposals-overview.md` (editor's side PA3, designer's side PA4a, bell PA4b, Workspace PA5).

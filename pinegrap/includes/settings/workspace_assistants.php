@@ -222,6 +222,16 @@ if ($ws_assist !== null) {
     }
 }
 
+// ── Changes without asking ──
+// What each assistant may do for the whole site without asking; drawn for
+// roles 0 to 2 alone.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_site_card.php');
+$ws_standing = ws_standing_site_card_values($ws_viewer);
+
+if ($ws_standing !== null) {
+    $ws_parts['ws-standing'] = array('html' => ws_standing_site_card_html($ws_standing)) + ws_assistants_fold_standing($ws_standing);
+}
+
 // ── Canvas templates ──
 $ws_all = '';
 $ws_card = ws_canvas_templates_settings_card($ws_viewer, $ws_form, $ws_all);

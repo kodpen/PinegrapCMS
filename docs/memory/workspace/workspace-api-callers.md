@@ -4,11 +4,11 @@ description: Which Workspace API writes the person must make themselves: ws_api_
 ---
 
 ## Whose name does a write carry?
-- A team devices session (`POST /auth/login`) writes as the person (`ws_api_device_writes_as_person()`; `ws_api_writer_app_id()` is 0), so their rate limit, auto-join and read mark apply as in the panel. A key writes as the application; an OAuth connection's message is its owner's (`agent-sessions.md`). Callers: `api-device-sessions.md`.
+- A team devices session (`POST /auth/login`) writes as the person (`ws_api_device_writes_as_person()`), so their rate limit, auto-join and read mark apply. An agent votes as itself: `agent-poll-votes.md`. A key writes as the application; an OAuth connection's message is its owner's (`agent-sessions.md`). Callers: `api-device-sessions.md`.
 
 ## Which answers must be the person's own? (`ws_api_person_only()`)
 - The person's answer or preference: read receipt, read mark, approval, applying or setting aside a proposed change, vote, notify level, pinning a channel and its order, joining a discussion, closing a poll. A key gets 403; an OAuth connection passes, acting for its approver. Refusals say "signed in on a device".
-- Over REST only for the decisions on a card: approvals decide, changes apply and dismiss carry `'mcp' => false` (owner decision 2026-10-24), so an assistant never decides in the person's name (`test_ws_api_card_decisions_are_no_tools`).
+- Over REST only for the decisions on a card: approvals decide, changes apply and dismiss carry `'mcp' => false` (owner decision 2026-10-24), so an assistant never decides in the person's name.
 - What an application asked is answered from the team devices session only (`ws_api_own_words_only()`), whichever application asked, as a connection would answer for its approver:
   - A change it proposed, applied or set aside: `ws_api_proposal_decision_gate()` (`test_ws_api_proposals_are_decided_by_the_person`).
   - A vote on an agent question, and an approval request whose message is an application's (`ws_message_app_id()`): #9818, after #9807 (`test_ws_api_application_questions_are_answered_by_the_person`). A person's poll or request keeps `ws_api_person_only()`.
@@ -16,12 +16,13 @@ description: Which Workspace API writes the person must make themselves: ws_api_
 
 ## Which writes need the team devices session? (`ws_api_own_words_only()`)
 - Marking an agent's answer right or wrong (#10340).
-- Editing or deleting the person's own words (edit, delete for me), and anything opened in their name that later runs as their word or that only they may change: a scheduled message, changing, taking back or asking again a person's poll (an application only its own, `agent-questions.md`), a pin (`ws_api_pin_target()`), publishing a flow (drafting is open to both: `workspace-flows-store.md`), sharing one or taking a share back (`test_ws_api_flow_shares_routes`).
+- Editing or deleting the person's own words, deleting a message for oneself, and anything opened in their name that later runs as their word or that only they may change: a scheduled message, changing, taking back or asking again a person's poll (an application only its own, `agent-questions.md`), closing the pin for oneself (`ws_api_pin_target()`), publishing a flow (drafting is open to both: `workspace-flows-store.md`), sharing one or taking a share back (`test_ws_api_flow_shares_routes`).
 - Setting one's own quiet hours (`api/api-workspace-quiet-hours.md`).
-- Key and OAuth are refused there (#371, #375): a connection writes as the application, so what it set up would later read as the person's word. Both may still list and cancel the owner's scheduled messages.
+- An application changes, deletes and pins only messages it wrote: `api/api-assistant-tool-routes.md`.
+- Key and OAuth are refused elsewhere (#371, #375): what a connection set up would later read as the person's word. Both may still list and cancel the owner's scheduled messages.
 - A published flow moved to another home channel is refused to both by `ws_api_flow_home_move_gate()`, inside the draft change, which stays a tool: the gate checks `ws_api_device_writes_as_person()` itself, not through `ws_api_own_words_only()`.
 - Such a route, gated directly or through a helper, carries `'mcp' => false`: an MCP client always comes through an OAuth connection and would get 403 on every call (`test_ws_api_own_words_routes_are_no_tools`).
-- Its refusal names "team devices session (POST /auth/login)" and "OAuth connection", never "signed in on a device", as a connection is a device row too (`test_ws_api_own_words_refusals_name_the_team_devices_session`).
+- Its refusal names "team devices session (POST /auth/login)" and "OAuth connection", never "signed in on a device" (a connection is a device row too).
 
 ## Which write is an application's only?
 - Proposing record changes (`workspace.changes.propose`, `workspace.tasks.changes.propose`): an application key or an OAuth connection, under its own agent; a team devices session gets 403, since the person changes the record themselves, and so do the Claude and Pinegrap AI keys, which propose in their answers (`workspace-change-proposals.md`).

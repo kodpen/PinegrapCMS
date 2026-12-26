@@ -365,7 +365,7 @@ function mp_pricing_floor_rates($listing_percent, $account_rate)
  * exact fractions is walked in minor units to the lowest P that holds.
  *
  * @param array $input
- *   cost                int, minor units (erp_product_costs.avg_cost); 0 or null is no cost
+ *   cost                minor units with their decimals (pg_stock_cost_number()); 0 or null is no cost
  *   vat_rate            float, percent inside the price
  *   commission_percent  float, percent of the price
  *   commission_fixed    int, minor units
@@ -377,7 +377,7 @@ function mp_pricing_floor_rates($listing_percent, $account_rate)
  */
 function mp_pricing_floor($input)
 {
-    $cost = isset($input['cost']) ? (int) $input['cost'] : 0;
+    $cost = isset($input['cost']) ? $input['cost'] + 0 : 0;
 
     if ($cost <= 0) {
         return null;
@@ -833,7 +833,8 @@ function mp_pricing_product_figures($account_id, $product_id)
     $joins = array();
 
     if (pg_schema_has('erp_product_costs', 'avg_cost')) {
-        $select[0] = "COALESCE(costs.avg_cost, 0) AS cost";
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_cost.php');
+        $select[0] = "COALESCE(" . pg_stock_cost_sql('avg_cost', 'costs') . ", 0) AS cost";
         $joins[] = "LEFT JOIN erp_product_costs AS costs ON costs.product_id = map.product_id";
     }
 
@@ -858,14 +859,15 @@ function mp_pricing_product_figures($account_id, $product_id)
  * A listing's figures typed from its row, zeros for no row.
  *
  * @param array|null $row
- * @return array ['cost' => int, 'commission' => float|null, 'own_floor' => int, 'own_price' => int,
+ * @return array ['cost' => int|float, 'commission' => float|null, 'own_floor' => int, 'own_price' => int,
  *                'strategy' => int, 'robot_price' => int, 'lost_price' => int, 'lost_at' => int]
  */
 function mp_pricing_figures_of($row)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_cost.php');
     $row = is_array($row) ? $row : array();
     $figures = array(
-        'cost' => (int) ($row['cost'] ?? 0),
+        'cost' => pg_stock_cost_number($row['cost'] ?? 0),
         'commission' => (isset($row['commission']) && ($row['commission'] !== null)) ? (float) $row['commission'] : null,
     );
 

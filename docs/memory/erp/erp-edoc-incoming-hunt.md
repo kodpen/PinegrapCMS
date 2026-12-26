@@ -12,7 +12,7 @@ description: Bug hunt of ERP incoming e-invoices (2026-12-18): the zip reader, t
 - Tests: `tests/erp_edoc_ubl_test.php` (zip and UBL fixtures built in the test), `tests/erp_edoc_inbox_link_test.php`.
 
 ## What read clean?
-- Amounts: `erp_ubl_kurus()` rounds with `round()`; line discounts with or without a rate, sub-kuruş prices folded to one unit, a kuruş of VAT per rate group tolerated, line withholding carried with its code, document-level allowances and document-only withholding refused, rounding added only on the document side.
+- Amounts: `erp_ubl_kurus()` rounds with `round()`; line discounts with or without a rate, prices of more than four decimals folded to one unit, a kuruş of VAT per rate group tolerated, line withholding carried with its code, document-level allowances and document-only withholding refused, rounding added only on the document side.
 - Double take-in: the import compares status and invoice id under `FOR UPDATE`; a second tab or a double press is refused; a re-read's auto-mark touches only `new` rows and never `status` or `invoice_id` of a decided one.
 - Rights and CSRF: both screens pass `validate_erp_access()` (a read-only accountant's POST is refused there) and `validate_token_field()`; the forms are hidden under `USER_ERP_READONLY`.
 - Escaping: supplier text, numbers, notes and references go through `h()`; the breadcrumb escapes its label; the UBL download is an attachment, never shown. Translation: `check_lang.php` clean.

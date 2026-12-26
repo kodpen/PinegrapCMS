@@ -192,7 +192,7 @@ function ws_assistants_guide_steps($key)
                     'text'  => lang(array(
                         'string' => 'The text of an assistant\'s answer to a voice message is sent to the speech service, and the sound made from it is kept beside the answer as a voice message. Answers longer than {var:1} characters are spoken up to the sentence that fits.',
                         'vars'   => defined('WS_VOICE_SPEECH_MAX_CHARS') ? WS_VOICE_SPEECH_MAX_CHARS : 1500,
-                    )),
+                    )) . ' ' . lang('The words of a voice message you ask for in your own talk with an assistant go to it too, and nothing else of that talk: your own recordings stay on the site.'),
                 ),
             );
 

@@ -467,7 +467,7 @@ function pg_cron_jobs()
             'lane'        => 'heavy',
         ),
         'seo_analyze_job' => array(
-            'label'       => lang('SEO structure'),
+            'label'       => lang('HTML structure'),
             'script'      => 'seo_analyze_job.php',
             'interval'    => 86400,
             'stale_after' => 172800,

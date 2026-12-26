@@ -6,8 +6,9 @@
  *
  * Three things say it: a plus or a minus, whose meaning a person confirms
  * (one bank writes a purchase on a card as a plus, the next as a minus); a
- * column of letters or words beside amounts without a sign (D/C, B/A, S/H);
- * or a money-out and a money-in column. The file's running balance, where
+ * column of letters or words beside amounts without a sign (D/C, B/A, S/H),
+ * or such a letter in the amount's own cell (bank_letters.php); or a
+ * money-out and a money-in column. The file's running balance, where
  * it has one, is the witness: reckoned from the chosen columns it has to
  * give the file's own on every line, or the lines are not taken in.
  *
@@ -26,6 +27,7 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 require_once(__DIR__ . '/bank_dates.php');
+require_once(__DIR__ . '/bank_letters.php');
 
 // More different values than this, or longer ones, are no direction: a
 // description chosen by mistake is not stored value by value.
@@ -71,8 +73,9 @@ function erp_bank_direction_field($column, $key)
 }
 
 /**
- * The words of a direction column, folded: every whole heading that names a
- * money-out or a money-in column, and what is written only in a cell.
+ * The words of a direction column and of an amount's own cell, folded: every
+ * whole heading that names a money-out or a money-in column, and what is
+ * written only in a cell.
  *
  * @return array  word => out | in
  */
@@ -83,6 +86,8 @@ function erp_bank_direction_words()
     if ($words !== null) {
         return $words;
     }
+
+    require_once(__DIR__ . '/bank_guess.php');
 
     $words = array('-' => 'out', '+' => 'in')
         + array_fill_keys(explode('|', 'dr|db|dt|deb|wn|outgoing|outflow|sent|expense|giden|cikis|odeme|sortant|debiteur|saliente|usc|minus|negative|negatif|negativ|negativo|negatief|eksi|moins|menos|meno|min|расходная'), 'out')
@@ -243,7 +248,7 @@ function erp_bank_direction_values($rows, $mapping)
     }
 
     foreach ((array) $rows as $cells) {
-        if (erp_bank_line_read($cells, array('direction' => -1) + $mapping) === null) {
+        if (erp_bank_line_read($cells, array('letters' => false, 'direction' => -1, 'sign' => 'plus_in') + $mapping) === null) {
             continue;
         }
 
@@ -291,9 +296,26 @@ function erp_bank_direction_fits($values)
  */
 function erp_bank_direction_guess($rows, $mapping, $values, $heading, $card = false)
 {
-    $sides = erp_bank_direction_read(array_map('strval', array_keys($values)), $heading);
-    $entries = $card ? array() : erp_bank_balance_entries($rows, array('direction' => -1, 'sign' => 'plus_in') + $mapping);
     $column = (int) $mapping['direction'];
+
+    return erp_bank_sides_by_balance($rows, $mapping, function ($cells) use ($column) {
+        return erp_bank_direction_key((string) ($cells[$column] ?? ''));
+    }, $card) + erp_bank_direction_read(array_map('strval', array_keys($values)), $heading);
+}
+
+/**
+ * Which way each value beside the amounts says the money went, by how the
+ * running balance moved on its lines.
+ *
+ * @param array    $rows     without the heading row
+ * @param array    $mapping  with 'balance'
+ * @param callable $key_of   the value of a row's cells
+ * @param bool     $card     a credit card's balance is a debt and tells nothing
+ * @return array  key => out | in, only for the values it tells
+ */
+function erp_bank_sides_by_balance($rows, $mapping, $key_of, $card = false)
+{
+    $entries = $card ? array() : erp_bank_balance_entries($rows, $mapping, true);
     $found = array();
     $best = 0;
 
@@ -315,7 +337,7 @@ function erp_bank_direction_guess($rows, $mapping, $values, $heading, $card = fa
 
             if (abs($moved) == abs($entry['line']['amount'])) {
                 $matched++;
-                $said[erp_bank_direction_key((string) ($entry['cells'][$column] ?? ''))][($moved > 0) ? 'in' : 'out'] = true;
+                $said[$key_of($entry['cells'])][($moved > 0) ? 'in' : 'out'] = true;
             }
         }
 
@@ -332,16 +354,16 @@ function erp_bank_direction_guess($rows, $mapping, $values, $heading, $card = fa
         $best = $matched;
     }
 
-    return $found + $sides;
+    return $found;
 }
 
 /**
- * What a minus means in a file that has a direction column as well: it
- * repeats the direction (D -800,00) or turns it round (a payment taken
+ * What a minus means in a file that has a direction column, or a letter
+ * beside the amount, as well: it repeats the direction (D -800,00) or turns it round (a payment taken
  * back, D -20,00 among payments without a minus).
  *
  * @param array $rows     without the heading row
- * @param array $mapping  with 'directions'
+ * @param array $mapping  with 'directions', or 'letters' and the sign 'letters'
  * @return string  repeat | turn, '' when no amount has a minus, open when the
  *                 file does not say
  */
@@ -350,8 +372,8 @@ function erp_bank_direction_minus($rows, $mapping)
     $signs = array('in' => array(), 'out' => array());
 
     foreach ((array) $rows as $cells) {
-        $line = erp_bank_line_read($cells, array('direction' => -1, 'sign' => 'plus_in') + $mapping);
-        $side = ($line !== null) ? erp_bank_direction_side($cells, $mapping) : '';
+        $line = erp_bank_line_read($cells, array('letters' => false, 'direction' => -1, 'sign' => 'plus_in') + $mapping);
+        $side = ($line !== null) ? erp_bank_line_side($cells, $mapping) : '';
 
         if ($side !== '') {
             $signs[$side][($line['amount'] < 0) ? '-' : '+'] = true;
@@ -388,6 +410,31 @@ function erp_bank_direction_side($cells, $mapping)
 {
     $key = erp_bank_direction_key((string) (((array) $cells)[(int) $mapping['direction']] ?? ''));
     $side = ((array) ($mapping['directions'] ?? array()))[$key] ?? '';
+
+    return in_array($side, array('in', 'out'), true) ? $side : '';
+}
+
+/**
+ * The side a row of a single amount column was given, by its direction cell
+ * or by the letter beside its amount.
+ *
+ * @param array $cells
+ * @param array $mapping
+ * @return string  in | out, '' when it has none
+ */
+function erp_bank_line_side($cells, $mapping)
+{
+    if ((string) ($mapping['sign'] ?? '') !== 'letters') {
+        return erp_bank_direction_side($cells, $mapping);
+    }
+
+    $letters = (array) ($mapping['letters'] ?? array());
+    $side = erp_bank_letter_side((string) (((array) $cells)[(int) $mapping['amount']] ?? ''), $letters);
+
+    // An amount without a letter among ones that have it is a value as well.
+    if ($side === '') {
+        $side = $letters[''] ?? '';
+    }
 
     return in_array($side, array('in', 'out'), true) ? $side : '';
 }
@@ -450,9 +497,10 @@ function erp_bank_row_orders($days)
  *
  * @param array $rows     without the heading row
  * @param array $mapping  with 'balance'
+ * @param bool  $bare     the amounts as they are written, before a side is known
  * @return array  list of ['line' => erp_bank_line_read() | null, 'balance' => kurus | null, 'day' => Y-m-d, 'cells' => array]
  */
-function erp_bank_balance_entries($rows, $mapping)
+function erp_bank_balance_entries($rows, $mapping, $bare = false)
 {
     $column = (int) ($mapping['balance'] ?? -1);
     $entries = array();
@@ -461,10 +509,16 @@ function erp_bank_balance_entries($rows, $mapping)
         return $entries;
     }
 
-    foreach ((array) $rows as $cells) {
+    $rows = array_values((array) $rows);
+    $balances = erp_bank_balances(array_map(function ($cells) use ($column) {
+        return (string) (((array) $cells)[$column] ?? '');
+    }, $rows), $mapping);
+    $read = $bare ? array('letters' => false, 'direction' => -1, 'sign' => 'plus_in') + $mapping : $mapping;
+
+    foreach ($rows as $at => $cells) {
         $cells = (array) $cells;
-        $line = erp_bank_line_read($cells, $mapping);
-        $balance = erp_bank_amount((string) ($cells[$column] ?? ''), (string) ($mapping['decimal'] ?? ''));
+        $line = erp_bank_line_read($cells, $read);
+        $balance = $balances[$at];
         $day = ($line !== null) ? $line['date'] : erp_bank_date((string) ($cells[(int) ($mapping['date'] ?? -1)] ?? ''), (string) ($mapping['date_order'] ?? ''));
 
         if (($line !== null) || (($day !== '') && ($balance !== null))) {
@@ -539,6 +593,23 @@ function erp_bank_balance_check($rows, $mapping, $card = false)
     }
 
     return $best;
+}
+
+/**
+ * Whether the file has a running balance a line can be checked against: two
+ * of them, one on a line.
+ *
+ * @param array $rows     without the heading row
+ * @param array $mapping  with 'balance'
+ * @return bool
+ */
+function erp_bank_balance_there($rows, $mapping)
+{
+    $held = array_filter(erp_bank_balance_entries($rows, $mapping, true), function ($entry) {
+        return $entry['balance'] !== null;
+    });
+
+    return (count($held) > 1) && (bool) array_filter(array_column($held, 'line'));
 }
 
 /**

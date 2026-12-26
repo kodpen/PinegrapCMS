@@ -330,3 +330,11 @@ function test_messages_sends_run_now_totals()
 
 	pg_assert_same(array('sent' => 0, 'failed' => 0), pg_messages_sends_run_totals(array()), 'no run');
 }
+
+// The queues know when a message left; a campaign's e-mails do not pass them.
+function test_messages_sends_day_figure_says_what_it_leaves_out()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/messages_sends.php');
+
+	pg_assert_contains("(\$sends_tile[1] === 'sent') ? lang('Campaign e-mails are not counted') : ''", $screen);
+}

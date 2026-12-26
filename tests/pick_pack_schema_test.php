@@ -160,7 +160,9 @@ function test_pick_pack_schema_order_packs_columns_and_keys()
 		'id'         => 'INT UNSIGNED NOT NULL AUTO_INCREMENT',
 		'order_id'   => 'INT UNSIGNED NOT NULL DEFAULT 0',
 		'ship_to_id' => 'INT UNSIGNED NOT NULL DEFAULT 0',
+		'parcel_no'  => 'SMALLINT UNSIGNED NOT NULL DEFAULT 1',
 		'wave_id'    => 'INT UNSIGNED NOT NULL DEFAULT 0',
+		'location_id' => 'INT UNSIGNED NOT NULL DEFAULT 0',
 		'status'     => 'TINYINT UNSIGNED NOT NULL DEFAULT 0',
 		'packer_id'  => 'INT UNSIGNED NOT NULL DEFAULT 0',
 		'started_at' => 'INT UNSIGNED NOT NULL DEFAULT 0',
@@ -175,7 +177,7 @@ function test_pick_pack_schema_order_packs_columns_and_keys()
 
 	pg_assert_same(array(
 		'PRIMARY KEY (id)',
-		'UNIQUE KEY uniq_ship_to (ship_to_id)',
+		'UNIQUE KEY uniq_ship_to_parcel (ship_to_id, parcel_no)',
 		'KEY idx_order (order_id)',
 		'KEY idx_status_packed (status, packed_at)',
 		'KEY idx_packer_packed (packer_id, packed_at)',

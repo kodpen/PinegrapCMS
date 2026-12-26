@@ -1355,7 +1355,8 @@ function get_error_screen($content)
         // A designed page carrying the error page widget comes first. The
         // starter sites ship a legacy error page, so the other order would
         // never show the one an operator built in the editor.
-        if (!$designed_rendering && function_exists('pg_sw_error_page_id')) {
+        if (!$designed_rendering) {
+            pg_widget_load('error');
             $designed_page_id = pg_sw_error_page_id();
             if ($designed_page_id > 0) {
                 $designed_rendering = true;
@@ -1566,7 +1567,7 @@ function get_affiliate_welcome_screen()
     if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
-        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true);
+        $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, array('email_sent' => true));
         // else there is not an affiliate welcome page, so use default screen
     } else {
         require_once(PG_FUNCTIONS_DIR . '/get_affiliate_welcome_screen_content.php');
@@ -2164,6 +2165,7 @@ function select_product($selected_value = '', $value_type = 'id')
 // record being edited already points at (see pg_catalog_bin_live_sql()).
 function get_product_options($include_blank_option = true, $keep_id = 0)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_choice_search.php');
     $product_options = array();
     if ($include_blank_option) {
         $product_options['-' . lang(array('string' => 'Select {var:1}', 'vars' => array(lang('product')))) . '-'] = '';
@@ -2184,15 +2186,7 @@ function get_product_options($include_blank_option = true, $keep_id = 0)
     $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
     // loop through each product in order to add it to array
     while ($row = mysqli_fetch_assoc($result)) {
-        $output_disabled_label = '';
-        // If this product is disabled, then output "disabled" next to the name and short description.
-        if ($keep_binned && ((int) $row['id'] === $keep_id)) {
-            $output_disabled_label = ' [' . lang('IN RECYCLE BIN') . ']';
-        } elseif ($row['enabled'] == 0) {
-            $output_disabled_label = ' [' . lang('DISABLED') . ']';
-        }
-        $label = h(pg_product_pair_name($row['name'], $row['short_description'])) . ' (' . prepare_amount($row['price'] / 100) . ')' . $output_disabled_label;
-        $product_options[$label] = $row['id'];
+        $product_options[pg_product_choice_label($row, $keep_binned && ((int) $row['id'] === $keep_id))] = $row['id'];
     }
     return $product_options;
 }

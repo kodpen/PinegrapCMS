@@ -123,13 +123,14 @@ function pg_erp_account_list_text_sql($text)
  * @param string $symbol     SQL of the symbol before the figure
  * @param string $suffix     SQL of the text after it
  * @param array  $separators erp_number_separators()
+ * @param int    $decimals   how many are written
  * @return string
  */
-function pg_erp_account_list_amount_sql($amount, $symbol, $suffix, array $separators)
+function pg_erp_account_list_amount_sql($amount, $symbol, $suffix, array $separators, $decimals = 2)
 {
     // FORMAT() writes 1,234.56; the | keeps the two marks apart while they
     // change places.
-    return 'CONCAT(' . $symbol . ", REPLACE(REPLACE(REPLACE(FORMAT(" . $amount . " / 100, 2), ',', '|'), '.', "
+    return 'CONCAT(' . $symbol . ", REPLACE(REPLACE(REPLACE(FORMAT(" . $amount . " / 100, " . (int) $decimals . "), ',', '|'), '.', "
         . pg_erp_account_list_text_sql($separators['decimal']) . "), '|', " . pg_erp_account_list_text_sql($separators['thousands']) . '), ' . $suffix . ')';
 }
 
@@ -347,7 +348,7 @@ function pg_erp_account_list_foreign()
 
     if (erp_fx_enabled()) {
         foreach ((array) db_items('SELECT DISTINCT currency FROM erp_accounts') as $row) {
-            $code = strtoupper(trim((string) $row['currency']));
+            $code = erp_account_own_currency($row['currency']);
 
             if ($code !== erp_base_currency()) {
                 $foreign[$code] = erp_currency_marks($code);
@@ -452,7 +453,7 @@ function pg_erp_account_list_rows(array $records, $user, $contacts_access, $list
 
         // A foreign-currency account shows its own-currency position too; the
         // base figure stays the one the list sorts on.
-        $account_currency = strtoupper(trim((string) $account['currency']));
+        $account_currency = erp_account_own_currency($account['currency']);
         $output_balance_fc = '';
         if (erp_fx_enabled() && ($account_currency !== erp_base_currency())) {
             $output_balance_fc = '<div class="small fw-normal">' . h(erp_balance_fc_text($account['balance_fc'], $balance, $account_currency)) . '</div>';

@@ -99,6 +99,8 @@ function pg_order_mark_paid($order_id, $user_id = 0) { return $GLOBALS["pdo"]->e
 function pg_order_unmark_paid($order_id, $user_id = 0) { return $GLOBALS["pdo"]->exec(str_replace("UNIX_TIMESTAMP()", (string) time(), pg_order_unmark_paid_sql($order_id))) > 0; }
 require $pg_dir . "/includes/fn/card_charge.php";
 require $pg_dir . "/includes/fn/counter_sale.php";
+// No deposit stands in these cases.
+function erp_fx_positions_allocated() {}
 require $pg_dir . "/includes/erp/settlement.php";
 require $pg_dir . "/includes/erp/returns.php";
 require $pg_dir . "/includes/erp/cash.php";

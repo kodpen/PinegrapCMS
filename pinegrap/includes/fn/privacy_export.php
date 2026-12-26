@@ -44,7 +44,7 @@ function pg_privacy_export_sections()
         'two_step'           => lang('Two-step verification'),
         'identities'         => lang('Connected sign-in accounts'),
         'passkeys'           => lang('Passkeys'),
-        'email_confirmations' => lang('Sign-ups waiting for confirmation'),
+        'email_confirmations' => lang('Requests waiting for the link of their e-mail'),
         'push_subscriptions' => lang('Device notifications'),
         'site_push'          => lang('Site notifications'),
         'contact'            => lang('Contact'),
@@ -403,6 +403,8 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
     $own_notes = pg_privacy_own_notes_line(isset($sections['workspace']['rows']) ? $sections['workspace']['rows'] : array());
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export_mail.php');
     $closed = pg_privacy_export_conversations_line($sections);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
+    $own_memory = pg_privacy_own_memory_line($sections['workspace']['rows'] ?? array());
 
     return array(
         'format'       => 'pinegrap-personal-data',
@@ -419,6 +421,7 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
         'sections'     => $sections,
     ) + ($unsure ? array('unsure_forms' => $unsure) : array())
         + (($own_notes !== '') ? array('own_notes' => $own_notes) : array())
+        + (($own_memory !== '') ? array('own_memory' => $own_memory) : array())
         + (($closed !== '') ? array('closed_conversations' => $closed) : array());
 }
 
@@ -633,7 +636,7 @@ function pg_privacy_export_summary_html(array $document)
         $html .= '<p>' . h((string) $unsure['note']) . '</p>';
     }
 
-    foreach (array('own_notes', 'closed_conversations') as $line) {
+    foreach (array('own_notes', 'own_memory', 'closed_conversations') as $line) {
         if (!empty($document[$line])) {
             $html .= '<p class="muted">' . h((string) $document[$line]) . '</p>';
         }
@@ -922,10 +925,12 @@ function _pg_privacy_export_order_items_sql($where, $access)
 /**
  * Read every section of a person's pack.
  *
- * @param array $found  see pg_privacy_export_find()
+ * @param array  $found        see pg_privacy_export_find()
+ * @param int    $operator_id  who runs the export, 0 for none
+ * @param string $sent_to      see pg_privacy_export_build()
  * @return array  section key => rows, truncated
  */
-function pg_privacy_export_collect(array $found, $operator_id = 0)
+function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = '')
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_erase_state.php');
 
@@ -1013,10 +1018,16 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
     $order_ids = _pg_privacy_export_column($sections['orders']['rows'], 'id');
 
     if ($order_ids) {
-        // A product form's answers belong to the order line they were given for.
+        // A product form's answers belong to the order line they were given
+        // for; one about a product inside a bundle names that product.
         $answers = array();
+        $part = pg_schema_has('form_data', 'part_product_id') ? ', part_product_id' : '';
 
-        foreach (db_items("SELECT order_id, order_item_id, ship_to_id, quantity_number, form_field_id, name, data, type, file_id FROM form_data WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY order_id, id LIMIT " . ($limit * 20)) as $row) {
+        foreach (db_items("SELECT order_id, order_item_id, ship_to_id, quantity_number, form_field_id, name, data, type, file_id" . $part . " FROM form_data WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY order_id, id LIMIT " . ($limit * 20)) as $row) {
+            if (empty($row['part_product_id'])) {
+                unset($row['part_product_id']);
+            }
+
             $answers[(int) $row['order_id']][] = $row;
         }
 
@@ -1330,7 +1341,8 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
         );
     }
 
-    // A sign-up that waits for the link of its e-mail, without the links.
+    // A sign-up, a new address or a form's record that waits for the link of
+    // its e-mail, without the links.
     if (pg_schema_has('email_confirmations')) {
         $waiting_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('user_id', $user_ids),
@@ -1771,9 +1783,18 @@ function pg_privacy_export_collect(array $found, $operator_id = 0)
         $workspace[] = _pg_privacy_export_select("SELECT 'hourly_rate' AS record, id, rate, currency, erp_account_id, channel_id, updated_at FROM ws_time_rates WHERE user_id > 0 AND " . _pg_privacy_export_in('user_id', $user_ids) . " ORDER BY id", $user_ids);
     }
 
+    // What the person allowed an assistant for good, and where.
+    if (pg_schema_has('ws_standing_leaves')) {
+        $workspace[] = _pg_privacy_export_select("SELECT 'standing_permission' AS record, id, channel_id, assistant, kind, given_at FROM ws_standing_leaves WHERE given_by > 0 AND " . _pg_privacy_export_in('given_by', $user_ids) . " ORDER BY id", $user_ids);
+    }
+
     // The notes that go with the person's account.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
     $workspace[] = pg_privacy_own_notes_export($user_ids, $limit);
+
+    // Their own assistant memory, whole in the file they take themselves.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_memory.php');
+    $workspace[] = pg_privacy_own_memory_export($user_ids, pg_privacy_own_memory_readers($users, $sent_to));
 
     $sections['workspace'] = pg_privacy_export_join($workspace);
 
@@ -2190,7 +2211,9 @@ function pg_privacy_export_check_users(array $found)
  *
  * @param array $input     any of email, user_id, contact_id
  * @param array $operator  role, id
- * @param array $meta      site, prepared_by (time is now)
+ * @param array $meta      site, prepared_by (time is now), sent_to (the
+ *                         address the person gets the file at, for one no
+ *                         staff reads)
  * @return array  status (empty | refused | choose | not_found | ok), found,
  *                document, left (records left out as they name nobody);
  *                choose: several people share the address and nobody is
@@ -2213,7 +2236,7 @@ function pg_privacy_export_build(array $input, array $operator, array $meta)
     }
 
     $meta['time'] = time();
-    $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0)), $meta);
+    $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found, (int) ($operator['id'] ?? 0), (string) ($meta['sent_to'] ?? '')), $meta);
 
     return array(
         'status'   => array_sum(pg_privacy_export_counts($document)) ? 'ok' : 'not_found',

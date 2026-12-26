@@ -23,6 +23,7 @@ if (!validate_erp_access($user, 'cash')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/till_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/till_book.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/statement_print.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_till');
@@ -65,7 +66,8 @@ if (!$_POST) {
 
     // The whole till, whatever period its book is read for: these say whether
     // it can be deleted, its currency changed and its opening figure edited.
-    $till_totals = db_item("SELECT COUNT(*) AS movements, MIN(doc_date) AS first_date, MAX(doc_date) AS last_date
+    $till_totals = db_item("SELECT COUNT(*) AS movements, MIN(doc_date) AS first_date, MAX(doc_date) AS last_date,
+        COALESCE(SUM(CASE WHEN direction = 'in' THEN amount ELSE -amount END), 0) AS total
         FROM erp_cash_transactions WHERE cash_account_id = '" . $till_id . "'");
     $movement_count = (int) ($till_totals['movements'] ?? 0);
     $has_movements = ($movement_count > 0);
@@ -88,6 +90,11 @@ if (!$_POST) {
             FROM erp_cash_transactions WHERE cash_account_id = '" . $till_id . "' AND doc_date < '" . escape($period['from']) . "'");
     }
 
+    // Without a period a till of many movements shows its latest, the older
+    // ones on request: read from the end and turned round.
+    $book_shown = erp_till_book_shown($_GET['movements'] ?? null, $movement_count, $in_period);
+    $book_order = ($book_shown > 0) ? 'DESC' : 'ASC';
+
     // A receipt that was cancelled is still in the book, struck through, next
     // to the reversal that cancelled it; the reversal row is what says so.
     $movements = (array) db_items("SELECT c.*, " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ",
@@ -95,7 +102,15 @@ if (!$_POST) {
         FROM erp_cash_transactions c
         LEFT JOIN erp_accounts a ON c.account_id = a.id
         WHERE c.cash_account_id = '" . $till_id . "'" . $sql_period . "
-        ORDER BY c.doc_date ASC, c.id ASC");
+        ORDER BY c.doc_date " . $book_order . ", c.id " . $book_order . (($book_shown > 0) ? ' LIMIT ' . $book_shown : ''));
+
+    $start_label = $in_period ? lang('Balance brought forward') : lang('Opening Balance');
+
+    if ($book_shown > 0) {
+        $movements = array_reverse($movements);
+        $start_balance = erp_till_book_carried($start_balance, $till_totals['total'], $movements);
+        $start_label = lang('Balance carried forward');
+    }
 
     // Deliberately not a sortable list: a cash book is read down the page in date
     // order, and the running balance on each line only means anything in that
@@ -106,7 +121,7 @@ if (!$_POST) {
     $send_to_query = $in_period ? h('&send_to=' . urlencode(REQUEST_URL)) : '';
     $output_movements = '
         <tr class="fg-secondary" data-pg-sort-fixed="top">
-            <td colspan="4">' . ($in_period ? lang('Balance brought forward') : lang('Opening Balance')) . '</td>
+            <td colspan="4">' . $start_label . '</td>
             <td class="text-end">' . $money($start_balance) . '</td>
         </tr>';
 
@@ -278,7 +293,7 @@ if (!$_POST) {
                 <h2 class="card-header bg-reset border-0 pg-title-section">
                     ' . h($book_title) . '
                 </h2>
-                <div class="card-body p-0 position-relative table-responsive">
+                ' . erp_till_book_tools_html($movement_count, $book_shown, 'edit_erp_till.php?id=' . $till_id) . '<div class="card-body p-0 position-relative table-responsive">
                     <table class="table table-hover align-middle mb-0" data-pg-sort>
                         <thead>
                             <tr>

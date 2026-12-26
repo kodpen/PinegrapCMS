@@ -23,6 +23,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
 
 /**
@@ -330,7 +331,7 @@ function pg_return_kept_of_return($order_id, $return_id)
         }
     }
 
-    $names = pg_return_kept_names(array_column($kept['parts'], 'product_id'));
+    $names = pg_return_kept_names(array_column($kept['parts'], 'product_id'), $order_id);
 
     foreach ($kept['parts'] as $index => $part) {
         $kept['parts'][$index]['name'] = $names[$part['product_id']];
@@ -340,20 +341,32 @@ function pg_return_kept_of_return($order_id, $return_id)
 }
 
 /**
- * The names the parts of a set are written with.
+ * The names the parts of an order's sets are written with: those they were
+ * sold under (pg_order_part_name()).
  *
  * @param int[] $product_ids
+ * @param int   $order_id
  * @return array product id => name, plain text
  */
-function pg_return_kept_names(array $product_ids)
+function pg_return_kept_names(array $product_ids, $order_id)
 {
     $ids = array_filter(array_unique(array_map('intval', $product_ids)));
-    $names = array_fill_keys($ids, lang('A removed product'));
+    $names = array();
 
-    if ($ids) {
-        foreach ((array) db_items("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
-            $names[(int) $row['id']] = pg_product_title_text(pg_product_store_name($row['short_description'], $row['name']));
-        }
+    if (!$ids) {
+        return $names;
+    }
+
+    // A set sold before its contents were kept has no row here.
+    $titles = !pg_order_part_title_ready() ? array() : array_column((array) db_items("SELECT order_item_components.product_id, order_item_components.product_title
+        FROM order_item_components
+        INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
+        WHERE (order_items.order_id = '" . (int) $order_id . "') AND (order_item_components.product_title != '')
+            AND (order_item_components.product_id IN (" . implode(',', $ids) . "))"), 'product_title', 'product_id');
+    $products = array_column((array) db_items("SELECT id, name, short_description FROM products WHERE id IN (" . implode(',', $ids) . ")"), null, 'id');
+
+    foreach ($ids as $id) {
+        $names[$id] = pg_order_part_name($titles[$id] ?? ($products[$id]['short_description'] ?? ''), $products[$id]['name'] ?? '');
     }
 
     return $names;

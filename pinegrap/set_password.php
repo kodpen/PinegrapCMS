@@ -145,6 +145,11 @@ if (mysqli_affected_rows(db::$con) < 1) {
 $pg_link_proves = pg_set_password_link_proves_email($token, $user['id'], $user['token_timestamp'], pg_encryption_key_own());
 $pg_proof_notice = pg_set_password_proof_notice_text(pg_set_password_link_proof_apply($user['id'], $pg_link_proves));
 
+// The record of the form or the order that opened the account is the
+// account's from here on, when this link came with it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_record_account.php');
+pg_form_record_link_open((int) $user['id'], $token);
+
 // Setting a password (via the reset link) invalidates every remembered session
 // for this account; a fresh token is minted below for the browser doing it.
 pg_auth_token_revoke_user($user['id']);

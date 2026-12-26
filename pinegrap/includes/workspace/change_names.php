@@ -113,7 +113,7 @@ function ws_change_decision_unsaid($type)
     $unsaid = array(
         'user'             => array('email'),
         'product'          => array('order_receipt_bcc_email_address', 'email_bcc'),
-        'form'             => array('answers'),
+        'form'             => array('answers', 'message'),
         // An event is open by one of its calendars, not by each of them.
         'calendar_event'   => array('calendar_ids'),
         'form_new'         => array('notify_email'),
@@ -279,6 +279,7 @@ function ws_change_decision_label_line($field, $to, $record)
  */
 function ws_change_answer_labels($to, $record)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
     $labels = array();
     $more = 0;
 
@@ -294,9 +295,7 @@ function ws_change_answer_labels($to, $record)
             continue;
         }
 
-        $label = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) ($kind['label'] ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
-        $label = rtrim(($label !== '') ? $label : (string) $name, ': ');
-        $labels[] = (mb_strlen($label) > 60) ? rtrim(mb_substr($label, 0, 59)) . '…' : $label;
+        $labels[] = ws_change_answer_label($kind['label'] ?? '', $name);
     }
 
     return array('labels' => $labels, 'more' => $more);
@@ -715,7 +714,8 @@ function ws_change_deleted_kept($viewer, $type, $right)
 /**
  * Whether a person reads what a stored change proposes, for the places that
  * tell it without its card: the card's rule, of a change of many for every
- * record it is on. What is not a kind of record keeps its own rule.
+ * record it is on, of a flow draft for the flow it is about. What is not a
+ * kind of record keeps its own rule.
  *
  * @param array $viewer
  * @param array $row    ws_ai_changes
@@ -725,6 +725,10 @@ function ws_change_values_read($viewer, $row)
 {
     $type = (string) ($row['record_type'] ?? '');
     $kind = ws_change_types()[$type] ?? null;
+
+    if ($type === 'flow') {
+        return ws_flow_draft_sees($viewer, $row, json_decode((string) ($row['snapshot'] ?? ''), true));
+    }
 
     if ($kind === null) {
         return true;

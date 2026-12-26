@@ -2480,14 +2480,14 @@ function ws_step_run($run, $step, $node, $graph, $owner)
             return;
         }
 
-        ws_step_agent_ask($step, $owner, $action, $routed);
+        ws_step_agent_ask($step, $owner, $action);
         return;
     }
 
     // An assistant's job is written and handed over, and the box waits for
     // it (assist_jobs.php).
     if ($kind === 'assist') {
-        ws_assist_job_start($run, $step, $node, $owner, $action, $routed);
+        ws_assist_job_start($run, $step, $node, $owner, $action);
         return;
     }
 
@@ -4108,6 +4108,7 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
         'approvers' => array((int) $owner['id']),
         'rule'      => 'any',
         'closes_at' => (int) ($action['closes_at'] ?? 0),
+        'change'    => ws_step_change_kept($action),
     ), 0, true, true);
 
     if (!$created['ok']) {
@@ -4125,6 +4126,22 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
         // The record asked about, which is the one written.
         'call'        => array('id' => (int) $action['id']),
     );
+}
+
+/**
+ * The record a request keeps for a change of a kind no tag names: who may
+ * read its title is asked of it (title_readers.php). Pure, but for the
+ * labels.
+ *
+ * @param array $action the checked change
+ * @return array type, id; none where a tag names it, and for a new record
+ */
+function ws_step_change_kept($action)
+{
+    $kind = ws_change_types()[(string) $action['record']] ?? array('tag' => 'none');
+    $tagless = ((string) $kind['tag'] === '') && ((string) ($kind['done_tag'] ?? '') === '');
+
+    return ($tagless && ((int) $action['id'] > 0)) ? array((string) $action['record'], (int) $action['id']) : array();
 }
 
 /**
@@ -4465,6 +4482,21 @@ function ws_step_row_refusal($by, $row)
 }
 
 /**
+ * The row text as an error quotes it: short, and never with a part of a tag
+ * at its end. Pure.
+ *
+ * @param string $row
+ * @return string
+ */
+function ws_step_row_cut($row)
+{
+    $row = trim((string) $row);
+    $cut = mb_substr($row, 0, 60);
+
+    return ($cut === $row) ? $row : rtrim((string) preg_replace('/<[#@][^<>]*$/u', '', $cut));
+}
+
+/**
  * The words for a row a box did not find in its table, the row text filled
  * in: by its number, by its id, the last row of an empty table, or a text
  * that is no row at all. Pure but for lang().
@@ -4487,11 +4519,11 @@ function ws_step_row_missing_text($by, $row, $name)
     }
 
     if ($by === 'key') {
-        return lang(array('string' => 'The table “{var:1}” has no row with the key “{var:2}”.', 'vars' => array($name, mb_substr(trim((string) $row), 0, 60))));
+        return lang(array('string' => 'The table “{var:1}” has no row with the key “{var:2}”.', 'vars' => array($name, ws_step_row_cut($row))));
     }
 
     if ($number <= 0) {
-        return lang(array('string' => 'The table “{var:1}” has no row “{var:2}”.', 'vars' => array($name, mb_substr(trim((string) $row), 0, 60))));
+        return lang(array('string' => 'The table “{var:1}” has no row “{var:2}”.', 'vars' => array($name, ws_step_row_cut($row))));
     }
 
     if ($by === 'number') {

@@ -65,7 +65,7 @@ function test_product_view_shop_cards_carry_their_pictures()
 	$body = product_view_shop_run()['half']['body'];
 
 	pg_assert_contains('<img data-pg-view-pictures="{&quot;1&quot;:{&quot;12&quot;:&quot;/p1-on.jpg?v=1&quot;}}" data-pg-bind="src:image_url" src="/p1-off.jpg?v=1">', $body, 'the first option\'s picture opens the page');
-	pg_assert_contains('{&quot;12&quot;:&quot;/p2-on.jpg?v=1&quot;}}" data-pg-bind="src:image_url" src="/p2.jpg?v=1"', $body, 'without one the card keeps its own');
+	pg_assert_contains('{&quot;12&quot;:&quot;/p2-on.jpg?v=1&quot;}}" data-pg-view-texts="{&quot;/p2-on.jpg?v=1&quot;:&quot;Lamp, lit&quot;}" data-pg-bind="src:image_url" src="/p2.jpg?v=1"', $body, 'without one the card keeps its own');
 	pg_assert_contains('<img data-pg-bind="src:image_url" src="/p3.jpg?v=1">', $body, 'a product without a view is as it was');
 	pg_assert_contains('<img data-pg-bind="src:image_url" src="/p4.jpg?v=1">', $body, 'and one whose file is gone');
 	pg_assert_false(strpos($body, 'gone.jpg'));

@@ -54,6 +54,7 @@ define("PATH", "/");
 define("URL_SCHEME", "https://");
 define("HOSTNAME_SETTING", "shop.example");
 $db = new PDO("sqlite::memory:");
+$texts = array();
 $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $db->exec("CREATE TABLE products_images_xref (id INTEGER PRIMARY KEY, product INT, file_name TEXT, sort_order INT DEFAULT 0)");
 $db->exec("CREATE TABLE files (id INTEGER PRIMARY KEY, name TEXT, folder INT, attachment TEXT DEFAULT \'0\')");
@@ -75,6 +76,8 @@ function pg_normalize_url_slashes($url) { return $url; }
 function pg_feed_structured_data_on() { return true; }
 function pg_files_public_sql() { return "(files.folder IN (1)) AND (files.attachment = \'0\')"; }
 function pg_recycle_bin_folder_ids() { return array(); }
+function pg_product_picture_key($name) { return strtolower($name); }
+function pg_shop_picture_texts($ids) { global $texts; return $texts; }
 require_once(PG_FUNCTIONS_DIR . "/includes/fn/product_own_picture.php");
 ' . implode("\n", array_map('pg_test_function_source', $functions)) . '
 $list = pg_sw_list_product_read(array(array("id" => 1, "image_name" => "cover.jpg"), array("id" => 2, "image_name" => ""), array("id" => 3, "image_name" => "a.jpg")), array("product.images" => true));
@@ -82,6 +85,7 @@ echo json_encode(array(
 	"list" => array_map(function ($rows) { return array_column($rows, "__gallery_url"); }, $list["product.images"]),
 	"feed" => _pg_product_rss_galleries(array(2, 1, 3)),
 	"jsonld" => pg_product_jsonld_images(1, "cover.jpg"),
+	"jsonld_texts" => call_user_func(function () { global $texts; $texts = array(1 => array("cover.jpg" => "A \\"mug\\"")); return array(array_slice(pg_product_jsonld_images(1, "cover.jpg"), 0, 2), pg_product_jsonld_images(9, "cover.jpg"), pg_product_jsonld_image_value(array("cover.jpg"), null, "https://shop.example/", $texts[1])); }),
 ));');
 }
 
@@ -125,6 +129,11 @@ function test_product_pictures_shop_order_in_structured_data()
 	pg_assert_same(
 		array('https://shop.example/cover.jpg', 'https://shop.example/c.jpg', 'https://cdn.example.com/0.jpg', 'https://shop.example/b.jpg', 'https://shop.example/a.jpg'),
 		$run['jsonld'], 'the picture, then the order saved');
+
+	$with = array('@type' => 'ImageObject', 'url' => 'https://shop.example/cover.jpg', 'caption' => 'A "mug"');
+	pg_assert_same(array($with, 'https://shop.example/c.jpg'), $run['jsonld_texts'][0], 'a picture with an alt text carries it, one without is its address');
+	pg_assert_same('https://shop.example/cover.jpg', $run['jsonld_texts'][1], 'another product\'s text is not its own');
+	pg_assert_same(array($with), $run['jsonld_texts'][2]);
 }
 
 // The designed product page: the pictures drawn, those of its variants and

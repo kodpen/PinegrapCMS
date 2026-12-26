@@ -66,11 +66,12 @@ function test_sign_in_page_language_page_base_source_language()
 // fallback starts at the language's directory.
 function test_sign_in_page_language_designed_pages()
 {
-	$source = _sign_in_page_language_source('includes/fn/widgets_account.php');
+	$source = _sign_in_page_language_source('includes/fn/widget_helpers.php');
+	$screens = _sign_in_page_language_source('includes/fn/widgets_account.php');
 
 	pg_assert_contains("defined('LANGUAGE_PATH')", _sign_in_page_language_function($source, '_pg_sw_page_base'));
 	pg_assert_contains('$url = _pg_sw_page_base() . encode_url_path($name);', _sign_in_page_language_function($source, 'pg_sw_sign_in_url'), 'the sign-in redirect of a private or registration page');
-	pg_assert_contains('$url = _pg_sw_page_base() . encode_url_path($name);', _sign_in_page_language_function($source, 'pg_sw_screen_page_url'), 'index.php and forgot_password.php sending on to the designed page');
+	pg_assert_contains('$url = _pg_sw_page_base() . encode_url_path($name);', _sign_in_page_language_function($screens, 'pg_sw_screen_page_url'), 'index.php and forgot_password.php sending on to the designed page');
 }
 
 // Every redirect of get_page.php to a software script carries the language.

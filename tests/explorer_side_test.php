@@ -58,6 +58,8 @@ function test_explorer_side_quick_entries_follow_the_screen_gates()
 	pg_assert_same(array('files', 'images', 'pages', 'short_links', 'shared', 'backups'), $keys(pg_explorer_side_quick('files', 0, false)), 'administrator');
 	pg_assert_same(array('files', 'images', 'pages', 'short_links', 'shared'), $keys(pg_explorer_side_quick('files', 2, false)), 'manager: no backups');
 	pg_assert_same(array('files', 'images', 'pages'), $keys(pg_explorer_side_quick('files', 3, false)), 'role 3: no short links, shared folders or backups');
+	pg_assert_same(array('files', 'images', 'artifacts', 'pages'), $keys(pg_explorer_side_quick('files', 3, false, true)), 'the artifacts once the mark can be read');
+	pg_assert_false(in_array('artifacts', $keys(pg_explorer_side_quick('catalog', 0, false, true)), true), 'the catalog has none');
 	pg_assert_same(array('files', 'images', 'pages', 'erp'), $keys(pg_explorer_side_quick('files', 3, true)), 'the ERP section where it is drawn');
 	pg_assert_same(array('products', 'variants'), $keys(pg_explorer_side_quick('catalog', 0, true)), 'the catalog has no ERP and no file views');
 
@@ -167,7 +169,7 @@ function test_explorer_side_in_the_menu_rows_only_under_their_gates()
 	}
 
 	$side = pg_test_function_source('pg_menu_explorer_side');
-	pg_assert_contains("pg_explorer_side_quick(\$area, (int) \$user['role'], \$erp)", $side, 'the fixed entries under the screen\'s gates');
+	pg_assert_contains("pg_explorer_side_quick(\$area, (int) \$user['role'], \$erp, pg_schema_has('file_versions', 'artifact'))", $side, 'the fixed entries under the screen\'s gates');
 	pg_assert_contains("\$erp = defined('ERP_ENABLED') && ERP_ENABLED && ((\$user['role'] < 3) || !empty(\$user['manage_erp']));", $side, 'the ERP section\'s own rule (view_folders.php)');
 	pg_assert_contains("'target'  => (\$toolbar == true) ? '_parent' : '',", $side, 'the toolbar frame opens them in the page');
 	pg_assert_contains('pg_menu_navigator(true);', $side, 'its own screen is a navigator');
@@ -206,9 +208,9 @@ function test_explorer_screen_moves_its_tree_into_the_menu()
 	pg_assert_contains("#pg-chat-root, #explorer_menu, .menu.show, #menu');", $source, 'keys in the main menu are its own');
 
 	// The tour says where the tree is now and is seen once more.
-	pg_assert_contains("'explorer_catalog.4' : 'explorer_files.4'", $source, 'tour keys raised');
+	pg_assert_contains("'explorer_catalog.4' : 'explorer_files.5'", $source, 'tour keys raised');
 	pg_assert_false(strpos($source, 'The folder tree and the preview panel are switched on and off') !== false, 'no word of the old switch');
-	pg_assert_contains("if ((entry.at === 'tree') || (entry.at === 'all_row')) {", $source, 'tree steps skip a tree off the screen');
+	pg_assert_contains("if ((entry.at === 'tree') || (entry.at === 'all_row') || (entry.at === 'artifacts')) {", $source, 'tree steps skip a tree off the screen');
 }
 
 function test_explorer_side_pinned_and_recent_are_checked_by_the_server()

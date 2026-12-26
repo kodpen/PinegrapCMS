@@ -431,6 +431,8 @@ function api_orders_create($params) {
 		// A warning is answered with the sale; the rehearsal says it first.
 		'billing_account_id' => ($customer === null) ? 0 : (int)$customer['account_id'],
 		'credit_seen'      => true,
+		// The customer's maximum is refused below, before anything is written.
+		'limit_seen'       => true,
 		'credit_figures'   => $reads_accounts && pg_local_order_account_open($user, ($customer === null) ? 0 : (int)$customer['account_id'])
 	);
 

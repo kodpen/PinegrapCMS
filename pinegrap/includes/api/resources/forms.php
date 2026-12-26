@@ -1264,7 +1264,7 @@ function api_form_collection_settings($form_page_id) {
 
 	$view = pg_ap_record_page((int)$form_page_id);
 
-	$filters = (($view !== null) && function_exists('pg_sw_record_view_filters')) ? pg_sw_record_view_filters($view['cfg']) : array();
+	$filters = ($view !== null) ? pg_sw_record_view_filters($view['cfg']) : array();
 
 	return array(
 		'share_image_field_id' => $has_share ? (int)$custom['share_image_field_id'] : 0,
@@ -1830,7 +1830,7 @@ function api_form_submission_update($params) {
 
 	}
 
-	if (empty($answers) && empty($uploads) && !array_key_exists('complete', $params)) {
+	if (empty($answers) && empty($uploads) && !array_key_exists('complete', $params) && !array_key_exists('give_to_user_id', $params)) {
 
 		api_fail_validation(lang('No writable field was sent.'));
 
@@ -1965,8 +1965,19 @@ function api_form_submission_update($params) {
 
 	}
 
+	// A record without an account given to one, as the screen's Account card.
+	$gives = array_key_exists('give_to_user_id', $params);
+
+	if ($gives) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_sender_give.php');
+
+		api_form_give_fail(pg_record_give_refused($id, $params['give_to_user_id'], $app['owner']));
+
+	}
+
 	// What the account's leave takes with it, a line a part.
-	$leaves = array();
+	$leaves = $gives ? array('sender' => array(array('part' => 'sender', 'text' => pg_record_give_sentence()))) : array();
 
 	if (($sender !== null) && api_dry_run_requested()) {
 
@@ -1983,6 +1994,13 @@ function api_form_submission_update($params) {
 	}
 
 	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($answers) + count($uploads), 'removed' => $removed) + $leaves);
+
+	// Before the other writes: refused, the call has changed nothing.
+	if ($gives) {
+
+		api_form_give_fail(pg_record_give($id, $params['give_to_user_id'], $app['owner'], $app['owner']['username'])['state']);
+
+	}
 
 	// The item as it was, for its revision (collection items only;
 	// includes/fn/record_revisions.php).
@@ -2117,7 +2135,35 @@ function api_form_submission_update($params) {
 
 	$out += api_form_sender_left_present($sender_left, api_has_scope(api_current_scopes(), 'orders:read'));
 
+	$out['sender_given'] = $gives;
+
 	api_ok($out);
+
+}
+
+// Ends an update whose record was not given to the account it named; returns
+// for '' and 'given'.
+function api_form_give_fail($state) {
+
+	if (($state === '') || ($state === 'given')) {
+
+		return;
+
+	}
+
+	if ($state === 'account') {
+
+		api_fail_validation(pg_record_give_refusal($state), 'give_to_user_id');
+
+	}
+
+	if (($state === 'failed') || ($state === 'gone')) {
+
+		api_fail(($state === 'gone') ? 404 : 500, ($state === 'gone') ? 'not_found' : 'record_not_given', pg_record_give_refusal($state));
+
+	}
+
+	api_fail(409, ($state === 'waits') ? 'gift_waits' : 'record_has_account', pg_record_give_refusal($state), 'give_to_user_id');
 
 }
 
@@ -3820,6 +3866,8 @@ function api_form_submission_create($params) {
 
 	$out += api_form_sender_left_present(null, false);
 
+	$out['sender_given'] = false;
+
 	api_ok($out, 201);
 
 }
@@ -4088,7 +4136,8 @@ function api_form_submission_written_schema() {
 		)),
 		'sender_removed' => 'boolean',
 		'sender_failed'  => 'string?',
-		'fee_order'      => 'object?'
+		'fee_order'      => 'object?',
+		'sender_given'   => 'boolean'
 	);
 
 }

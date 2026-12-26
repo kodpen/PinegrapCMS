@@ -1,6 +1,6 @@
 ---
 name: assistant-talk-canvas
-description: The canvas outline a talk line from the Artifact Canvas's Assistant tab carries, and change_canvas, the operations Pinegrap AI answers with
+description: The canvas outline a talk line from the Artifact Canvas's Assistant tab carries, and change_canvas, the operations Pinegrap AI changes it with
 ---
 
 ## How is the outline checked and told?
@@ -16,11 +16,12 @@ description: The canvas outline a talk line from the Artifact Canvas's Assistant
 - The canvas's picture: `ui/image-editor-assistant-picture.md`. Looks, devices, layouts: `assistant-talk-canvas-looks.md`; files: `assistant-talk-canvas-files.md`; locks: `assistant-talk-canvas-locked.md`; photos: `assistant-canvas-photos.md`; on a photo: `assistant-talk-canvas-photo.md`; notes pinned on it: `assistant-talk-canvas-notes.md`.
 - Both assistants read the steps from `ws_talk_canvas_ops_text()`: change_canvas's description and Claude's brief.
 - Claude sends the same operations through `POST /workspace/claude/requests/{id}/canvas-steps`, which runs `ws_talk_canvas_tool_run()` itself: same check, limits and line.
-- `ws_talk_canvas_tool_run()` appends them to the work file's `canvas` (at most 60 an answer; a call that does not fit is refused whole, `ws_talk_canvas_room()`, never cut); a work file that cannot be written is told as nothing changed. Nothing is written to a file of Files. `ws_talk_extras()` puts them on the answer's line as `canvas` (`ws_talk_canvas_line_ops()`); the work list's row reads "Prepared changes for the canvas". The canvas runs them: `ui/image-editor-assistant-steps.md`.
+- An open canvas runs them while the call waits (`assistant-canvas-live.md`). Otherwise `ws_talk_canvas_tool_run()` appends them to the work file's `canvas` (at most 60 a request; a call that does not fit is refused whole, `ws_talk_canvas_room()`, never cut); a work file that cannot be written is told as nothing changed. Nothing is written to a file of Files.
+- `ws_talk_extras()` puts them on the answer's line as `canvas` (`ws_talk_canvas_line_ops()`); the work list's row reads "Prepared changes for the canvas", or "Changed the open canvas" for those already run. The canvas runs them: `ui/image-editor-assistant-steps.md`.
 
 ## Tests?
 - `tests/assistant_canvas_*test.php`.
 
-Hunt (2026-12-22), what was fixed and left: `assistant-talk-canvas-hunt.md`.
+Hunt (2026-12-22): `assistant-talk-canvas-hunt.md`.
 
 Related: ui/image-editor-assistant.md, assistant-screen-block.md, assistant-talk-told.md

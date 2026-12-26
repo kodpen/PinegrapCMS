@@ -25,7 +25,4 @@ description: Complex flow templates, with branches, a wait and a follow-up: Mess
 - The columns are asked by the roles setting (`workspace-flows-template-roles.md`). On a site with several places for posts, publishing asks for the place on the Write a post box.
 - The reason of a rejection is not in the task: an approval gives it as a value only with a written answer, which approving would then need too. The task says where it stands.
 
-## What does the third of them wait for?
-- "The shop's weekly round": architect (2026-12-25): it waits for a box "Find records", a step of its own (RS9); today's boxes only count overdue invoices, low stock and unanswered messages.
-
-Related: docs/memory/workspace/workspace-flows-template-adding.md, docs/memory/workspace/workspace-flows-template-roles.md, docs/memory/workspace/workspace-flows-template-form-sort.md
+Related: docs/memory/workspace/workspace-flows-template-weekly-round.md, docs/memory/workspace/workspace-flows-template-adding.md, docs/memory/workspace/workspace-flows-template-roles.md, docs/memory/workspace/workspace-flows-template-form-sort.md

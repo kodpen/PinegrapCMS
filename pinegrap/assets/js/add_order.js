@@ -82,6 +82,7 @@
         customer: byId('pg_sale_customer'),
         agreed: byId('pg_sale_agreed'),
         credit: byId('pg_sale_credit'),
+        limit: byId('pg_sale_limit'),
         taxExempt: byId('pg_sale_tax_exempt'),
         rows: byId('pg_sale_rows'),
         head: byId('pg_sale_head'),
@@ -123,6 +124,8 @@
         taxExempt: !!cfg.taxExempt,
         // The credit warning the operator was shown last.
         creditKey: '',
+        // The warning of a sale past a product's maximum for one customer.
+        limitKey: '',
         count: el.rows.querySelectorAll('tr[data-line]').length,
         pending: 0,
         done: false,
@@ -411,6 +414,9 @@
         if (d.credit_key) {
             state.creditKey = d.credit_key;
         }
+        if (d.limit_key) {
+            state.limitKey = d.limit_key;
+        }
         if (d.result) {
             showDone(d.result);
         }
@@ -541,6 +547,7 @@
             el.agreed.hidden = !cart.agreed;
         }
         renderCredit(cart.credit);
+        renderLimit(cart.limit);
         state.cartId = Number(cart.id) || 0;
         state.total = Number(cart.total_cents) || 0;
         state.count = Number(cart.count) || 0;
@@ -570,6 +577,14 @@
             el.credit.innerHTML = (credit && credit.html) || '';
         }
         state.creditKey = (credit && credit.key) || '';
+    }
+
+    // A sale past a product's maximum for one customer (local_sale_limit_note()).
+    function renderLimit(limit) {
+        if (el.limit) {
+            el.limit.innerHTML = (limit && limit.html) || '';
+        }
+        state.limitKey = (limit && limit.key) || '';
     }
 
     function renderCustomer(customer) {
@@ -1704,7 +1719,8 @@
             pay_till: el.till ? el.till.value : 0,
             received: el.received ? parseAmount(el.received.value) : 0,
             pay_parts: (state.method === 'split') ? JSON.stringify(splitParts()) : '',
-            credit_seen: state.creditKey
+            credit_seen: state.creditKey,
+            limit_seen: state.limitKey
         }).then(function () {
             state.completing = false;
             refreshButtons();
@@ -1883,6 +1899,7 @@
     el.soundTick.style.visibility = state.sound ? 'visible' : 'hidden';
     resetSplit();
     renderCredit(cfg.credit);
+    renderLimit(cfg.limit);
     setMethod(state.method, false);
     renderFoot();
     refreshButtons();

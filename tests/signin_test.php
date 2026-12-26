@@ -594,7 +594,7 @@ function test_signin_disabled_refusal_without_address()
 	$start = strpos($cb, 'if (!$user_id && pg_signin_reaches_disabled($identity)) {');
 	$end = ($start === false) ? false : strpos($cb, "\n}\n", $start);
 	$body = ($end === false) ? '' : substr($cb, $start, $end - $start);
-	pg_assert_true(strpos($body, "pg_signin_fail((\$email !== '')") !== false, 'the address is named only when there is one');
+	pg_assert_true(strpos($body, "pg_account_existence_refusal(\$label, (\$email !== '')") !== false, 'the address is named only when there is one');
 	pg_assert_true(strpos($body, 'the account on this site it is connected to cannot sign in') !== false, 'else the account is');
 }
 

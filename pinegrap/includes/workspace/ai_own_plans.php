@@ -5,7 +5,8 @@
  * Workspace: Pinegrap AI reads a person's own plans (My calendar) in that
  * person's own talk with it, only while their switch "Read my plans" is on
  * (the head menu of the panel's Assistant column and of the talk in the
- * Workspace, assets/js/pg_assistant_plans.js).
+ * Workspace, Context in the Studio's Assistant tab;
+ * assets/js/pg_assistant_plans.js).
  *
  * The switch is off for everybody and lives in the person's session. The
  * process that runs a request cannot read a session, so a line sent while
@@ -128,15 +129,19 @@ function ws_ai_own_plans_view($assistant)
  *
  * @param int $message_id
  * @param int $user_id
+ * @param int $continues  the request whose conversation is carried over
+ *                        ("Go on" in the Studio), maybe one from before New
+ *                        conversation; 0 for none
  * @return void
  */
-function ws_ai_own_plans_keep($message_id, $user_id)
+function ws_ai_own_plans_keep($message_id, $user_id, $continues = 0)
 {
     if ((int) $message_id <= 0) {
         return;
     }
 
     $since = array();
+    $carried = ws_ai_own_plans_told($continues);
 
     foreach (db_items("SELECT id, channel_id, status FROM ws_ai_requests WHERE message_id = '" . (int) $message_id . "' AND requested_by = '" . (int) $user_id . "' AND status IN ('queued', 'sent', 'running')") as $request) {
         $talk = (int) $request['channel_id'];
@@ -145,7 +150,7 @@ function ws_ai_own_plans_keep($message_id, $user_id)
             $since[$talk] = ws_ai_own_plans_since(array('id' => $talk));
         }
 
-        if ($since[$talk] > 0) {
+        if ($carried || ($since[$talk] > 0)) {
             ws_ai_own_plans_mark_read((int) $request['id']);
         }
 
@@ -173,6 +178,21 @@ function ws_ai_own_plans_mark_read($request_id)
 
         return $file;
     });
+}
+
+/**
+ * Does a request know what a plan says (ws_ai_own_plans_mark_read())?
+ *
+ * @param int $request_id
+ * @return bool
+ */
+function ws_ai_own_plans_told($request_id)
+{
+    if ((int) $request_id <= 0) {
+        return false;
+    }
+
+    return !empty(ws_talk_work_file((int) $request_id)['own_plans_read']);
 }
 
 /**

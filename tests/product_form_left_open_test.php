@@ -40,6 +40,21 @@ function test_a_product_tax_rate_changed_here_is_written()
 	pg_assert_false(in_array('tax_rate', pg_product_left_open(array('tax_rate' => null)), true));
 }
 
+function test_a_product_choice_left_empty_is_not_written_over_a_new_one()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/product_builder.php');
+
+	// The row held 0 or nothing, the switch that is off posts ''.
+	foreach (array('0', null) as $stored) {
+		$opened = pg_form_opened_text(array('recurring' => $stored, 'tax_rate' => $stored), array('recurring' => 'number', 'tax_rate' => 'number_null'));
+		pg_assert_same(array('recurring'), array_values(array_diff(pg_pb_untouched_columns(array('recurring' => '', 'tax_rate' => ($stored === null) ? '0' : ''), array('opened_values' => $opened), array('recurring' => 'number', 'tax_rate' => 'number_null')), array())), 'an empty switch is no change, an empty tax rate is one');
+	}
+
+	pg_assert_true(strpos($source, "in_array(\$column, array('tax_rate', 'preorder_limit'), true)") !== false, 'only these two tell nothing from 0');
+	pg_assert_true(strpos($source, "array('address_name' => 'text') + pg_pb_opened_kinds()") !== false, 'the address is known as it was opened');
+	pg_assert_true(strpos($source, '!($address_kept && ($current != \'\'))') !== false, 'and one changed elsewhere is not put back');
+}
+
 function test_a_product_pre_order_is_written_whole()
 {
 	pg_assert_same(array('tax_rate', 'name'), pg_product_left_open(array('preorder' => 1, 'backorder' => '1', 'preorder_date' => '2027-05-01')));

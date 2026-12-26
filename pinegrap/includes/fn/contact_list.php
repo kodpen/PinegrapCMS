@@ -1736,6 +1736,7 @@ function pg_contact_list_kept_source($user, $filter)
 
     return pg_list_table_source(array(
         'list' => 'view_contacts',
+        'records' => 'contact',
         'columns' => pg_contact_list_editable_columns(pg_contact_list_columns($filter, $shows_groups, $scores), $quick_edit),
         // One scores row a contact at most (its key), so the join adds no row.
         // The hot view joins the scores itself (pg_contact_list_view()).

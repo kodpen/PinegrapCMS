@@ -32,8 +32,10 @@ include_once('liveform.class.php');
 $liveform = new liveform('erp_dashboard');
 
 $today = date('Y-m-d');
-$receivables = erp_aging_summary('sales', $today, 5);
-$payables = erp_aging_summary('purchase', $today, 5);
+$open_documents = erp_aging_invoices('', $today);
+$receivables = erp_aging_summary('sales', $today, 5, $open_documents);
+$payables = erp_aging_summary('purchase', $today, 5, $open_documents);
+unset($open_documents);
 $cash = erp_aging_cash_total();
 $buckets = erp_aging_buckets();
 
@@ -91,6 +93,15 @@ if (function_exists('erp_profit_report')) {
         $cards_month[] = $card(lang('Goods lost this month'), erp_money_out($month_lost),
             ($month_lost > 0) ? lang('Already off the profit') : lang('More was found than lost'),
             'bi-box-arrow-down', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7), '', 'gray');
+    }
+
+    // Goods sent again at no price, below zero when more of them came back.
+    $month_sent_again = (int) $month_report['totals']['goods_sent_again'];
+
+    if ($month_sent_again !== 0) {
+        $cards_month[] = $card(lang('Goods sent again this month'), erp_money_out($month_sent_again),
+            ($month_sent_again > 0) ? lang('Already off the profit') : lang('More came back than was sent'),
+            'bi-arrow-repeat', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7), '', 'gray');
     }
 
     if (erp_expenses_ready()) {
@@ -215,7 +226,7 @@ foreach ($buckets as $key => $label) {
 
 // ---------------------------------------------------------- top overdue accounts
 $output_top = '';
-foreach ($receivables['top'] as $account) {
+foreach (erp_aging_labelled($receivables['top']) as $account) {
     // Under the name, as the amount's column is too narrow for a line of words.
     $held = '';
     foreach (array('Unallocated: {var:1}' => (int) $account['unallocated'], 'Deposit held: {var:1}' => (int) $account['held_deposit']) as $words => $amount) {
@@ -224,7 +235,7 @@ foreach ($receivables['top'] as $account) {
 
     $output_top .= '
                         <tr>
-                            <th scope="row" class="text-wrap text-break"><a href="edit_erp_account.php?id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h($account['title']) . '</a>' . $held . '</th>
+                            <th scope="row" class="text-wrap text-break"><a href="edit_erp_account.php?id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h($account['label']) . '</a>' . $held . '</th>
                             <td class="text-end text-nowrap fg-secondary" data-sort="' . (int) $account['oldest_days'] . '">' . h(lang(array('string' => '{var:1} day{suffix:1}', 'vars' => (int) $account['oldest_days'], 'suffix' => ((int) $account['oldest_days'] == 1) ? '' : 's'))) . '</td>
                             <td class="text-end text-nowrap" data-sort="' . (int) $account['total'] . '"><a href="erp_invoices.php?filter=overdue&amp;direction=sales&amp;account_id=' . (int) $account['id'] . '" class="pg-link-body-emphasis">' . h(erp_money_out((int) $account['total'])) . '</a></td>
                         </tr>';

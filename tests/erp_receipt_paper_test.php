@@ -322,7 +322,7 @@ function test_erp_receipt_paper_doors()
 	pg_assert_contains("'receipt' => 'erp_cash_transactions'", $privacy);
 
 	$types = array_column(erp_audit_mail_sentence_keys(), 'type');
-	pg_assert_same(2, count(array_keys($types, 'receipt', true)));
+	pg_assert_same(3, count(array_keys($types, 'receipt', true)), 'a receipt, a payment, and either through the API');
 	$line = lang(array('string' => 'erp payment {var:1} was e-mailed to {var:2}', 'vars' => array('#13', 'jane@example.com')));
 	$read = erp_audit_erase_mail_sentence($line, array('receipt' => array('#13')), function () { return 'gone'; }, erp_audit_sentences(erp_audit_mail_sentence_keys(), defined('SOFTWARE_LANGUAGE') ? SOFTWARE_LANGUAGE : 'en'));
 	pg_assert_same(false, strpos($read['line'], 'jane@'), 'one without a number too');

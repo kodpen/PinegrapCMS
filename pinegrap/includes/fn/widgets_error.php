@@ -8,10 +8,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// A module of functions.php: the error page system widget - the designed page
-// a visitor sees for "page not found" and every other site error.
+// The error page system widget - the designed page a visitor sees for "page not
+// found" and every other site error.
 //
-// Loaded by functions.php through require_once, never on its own.
+// Loaded by pg_widget_load('error') (includes/fn/widget_load.php).
 //
 // output_error() records what went wrong (pg_sw_error_context()) and hands
 // over to get_error_screen(). When a designed page carries this widget, that
@@ -20,21 +20,6 @@
 // starter sites all ship a legacy error page that would otherwise win.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
-}
-
-// The error being shown in this request: its message (as output_error()
-// received it, HTML allowed) and its response code. Called with arguments by
-// output_error(), without by the renderer. null until an error happened.
-function pg_sw_error_context($message = null, $code = null)
-{
-    static $stored = null;
-    if ($message !== null || $code !== null) {
-        $stored = array(
-            'message' => is_scalar($message) ? (string)$message : '',
-            'code'    => (int)$code,
-        );
-    }
-    return $stored;
 }
 
 // The software's message as HTML for the ^^__error_message^^ token: its words

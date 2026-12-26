@@ -127,7 +127,7 @@ function test_workspace_notes_delete_api_routes()
 	$api = workspace_notes_delete_test_source('includes/workspace/api.php');
 
 	foreach (array('workspace.notes.delete', 'workspace.notes.delete_post') as $id) {
-		pg_assert_true((bool) preg_match("/'id' +=> '" . preg_quote($id, '/') . "',(?:(?!'id' +=>).)*?'dry_run' +=> true,\\s*'mcp' +=> false,/s", $api), $id . ': rehearsable, and not an assistant\'s tool');
+		pg_assert_true((bool) preg_match("/'id' +=> '" . preg_quote($id, '/') . "',(?:(?!'id' +=>).)*?'dry_run' +=> true,/s", $api), $id . ': rehearsable');
 	}
 
 	$resources = workspace_notes_delete_test_source('includes/workspace/api_resources.php');

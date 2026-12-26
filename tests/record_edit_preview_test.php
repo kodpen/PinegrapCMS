@@ -159,7 +159,7 @@ function test_record_edit_preview_keeps_line_breaks()
 {
 	$typed = record_edit_preview_cut(record_edit_preview_source('assets/js/style_designer_recordedit.js'), 'typed');
 	pg_assert_contains('var multi = !!(field(o.fid) || {}).multiline;', $typed);
-	pg_assert_contains("if (!rich && !multi) v = v.replace(/[\\r\\n]+/g, ' ');", $typed, 'only a single line drops them');
+	pg_assert_contains("else if (o.s.control !== 'rich' && !multi) v = v.replace(", $typed, 'only a single line drops them');
 }
 
 // A save takes off the changes it sent; a change typed while it was on its way stays counted.
@@ -267,4 +267,25 @@ function test_record_edit_preview_warnings()
 	pg_assert_contains("data-re-act=\"warn\"", record_edit_preview_cut($part, 'warnHtml'));
 	pg_assert_contains("a === 'warn'", record_edit_preview_cut($part, 'onClick'));
 	pg_assert_contains('s.el.focus();', record_edit_preview_cut($part, 'markField'));
+}
+
+// The Preview's fixed parts under each other on a phone width: a field's
+// sheet (calendar, picture menu, text bar) ends where the foot bar starts,
+// "Hotspots" is away while one is open and is never stretched by a right
+// offset, and the side panel's own text bar stays in its row.
+function test_record_edit_preview_sheets_stand_above_the_foot_bar()
+{
+	$part = record_edit_preview_source('assets/js/style_designer_recordedit.js');
+
+	$at = strpos($part, "'@media (max-width:560px){'");
+	pg_assert_true($at !== false, 'the phone rules');
+	$phone = substr($part, (int) $at, 1400);
+	pg_assert_contains("'#pg-re-layer .pg-re-pop{position:fixed!important;", $phone, 'only the menus of the layer are sheets');
+	pg_assert_contains('bottom:var(--pg-re-h,0px)', $phone, 'above the foot bar');
+	pg_assert_contains('html.pg-re-popped #pg-pv-hotspots{display:none!important}', $phone);
+
+	pg_assert_contains('max-height:min(70vh,calc(100vh - var(--pg-pva-h,40px) - var(--pg-re-h,0px)))', $part, 'the "Fields" sheet ends under the "Preview as" bar');
+	pg_assert_contains("classList.add('pg-re-popped')", record_edit_preview_cut($part, 'openPop'));
+	pg_assert_contains("classList.remove('pg-re-popped')", record_edit_preview_cut($part, 'closePop'), 'the button comes back');
+	pg_assert_false((bool) preg_match('/#pg-pv-hotspots\{[^}]*right:/', $part), 'left and right together stretch the button');
 }

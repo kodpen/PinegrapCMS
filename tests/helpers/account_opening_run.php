@@ -42,6 +42,8 @@ class state
 	public static $after = array();
 	public static $location = '';
 	public static $told_known = 0;
+	public static $kept = array();
+	public static $record = null;
 }
 
 state::$case = $case;
@@ -86,7 +88,7 @@ function pg_order_receipt_notes($order_id) { return array('members' => (state::$
 function pg_order_receipt_member_text($notes, $id) { return '  Member ID: ' . $notes['members'][$id]['number'] . "\n"; }
 function pg_order_access_waiting($order_id) { return array('reason' => state::$case['waits'] ? 'unproven' : ''); }
 function pg_order_rights_user_id($order) { return (int) $order['user_id']; }
-function db($sql) { return true; }
+function db($sql) { if (strpos($sql, 'UPDATE forms') !== false) { state::$record = state::$made; } return true; }
 function db_item($sql) { return array('id' => 7, 'user_id' => 9, 'contact_id' => 0, 'type' => ''); }
 
 function db_value($sql)
@@ -115,6 +117,8 @@ function db_q($sql, $values = array())
 function mysqli_fetch_assoc($rows) { return $rows->valid() ? $rows->current() : null; }
 
 // Counted here; what it sends is tests/form_account_test.php's.
+function pg_form_record_link_keep($user_id, $email, $url, $records) { state::$kept[] = $records; return true; }
+function pg_order_made_forms_unnamed($order_id) { return array(4 => 0); }
 function pg_form_account_known_mail($user_id, $email, $form) { state::$told_known++; }
 
 // --- the product's lines -----------------------------------------------------
@@ -248,4 +252,6 @@ echo json_encode(array(
 	'made' => state::$made,
 	'mails' => state::$mails,
 	'told_known' => state::$told_known,
+	'kept' => state::$kept,
+	'record' => state::$record,
 ));

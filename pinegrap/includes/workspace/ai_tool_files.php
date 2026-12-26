@@ -3,7 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - the tools of an assistant's step (ws_ai_step()) and the kinds
- * of change it proposes. Loaded by what runs an assistant: 75 files and
+ * of change it proposes. Loaded by what runs an assistant: 76 files and
  * 7 MB without OPcache.
  *
  * @author      Erdal Güral (Kodpen)
@@ -24,6 +24,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_module_reads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_reads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_drawn_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_job_recipes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');

@@ -21,3 +21,4 @@ description: External API POST /calendars/events/{id}: what moving an event (sta
 ## Are the people who reserved told?
 - Only with `notify_reserved` true, false when not sent (#18720): `commerce/event-changed-notice.md`. A dry run tells nobody.
 - Sent with it, the change and both deletes answer `reserved_told`: `people`, `email`, `text`, `waiting` (e-mails no scheduled job sends) and `not_told`. Counts alone, no name or number: `commerce/event-changed-notice-sms.md`.
+- How many places are reserved is answered without it too: `reserved_places` (`api-calendar-reserved-places.md`).

@@ -358,12 +358,13 @@ function mp_repricing_listings($account, $product_ids = null)
         $only = " AND (map.product_id IN (" . implode(', ', $product_ids) . "))";
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_cost.php');
     $cost = pg_schema_has('erp_product_costs', 'avg_cost');
     $commission = pg_schema_has('marketplace_product_map', 'commission');
 
     $rows = (array) db_items("SELECT products.id, products.name, products.short_description, products.title,
             products.price, products.taxable, products.tax_rate, products.brand, map.remote_code" . pg_shop_tax_class_sql('products.') . ",
-            " . ($cost ? "COALESCE(costs.avg_cost, 0)" : "0") . " AS cost,
+            " . ($cost ? "COALESCE(" . pg_stock_cost_sql('avg_cost', 'costs') . ", 0)" : "0") . " AS cost,
             " . ($commission ? "map.commission" : "NULL") . " AS commission,
             COALESCE(state.own_floor, 0) AS own_floor, COALESCE(state.own_price, 0) AS own_price,
             COALESCE(state.strategy, 0) AS strategy, COALESCE(state.robot_price, 0) AS robot_price,
@@ -394,7 +395,7 @@ function mp_repricing_listings($account, $product_ids = null)
         $vat_rate = mp_product_vat_rate($row);
         $vat_rate = ($vat_rate === null) ? mp_pricing_tax_off_rate($row) : $vat_rate;
         $figures = array(
-            'cost' => (int) $row['cost'],
+            'cost' => pg_stock_cost_number($row['cost']),
             'commission' => ($row['commission'] !== null) ? (float) $row['commission'] : null,
             'own_floor' => (int) $row['own_floor'],
             'own_price' => (int) $row['own_price'],

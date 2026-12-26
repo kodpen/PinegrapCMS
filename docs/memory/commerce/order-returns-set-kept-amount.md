@@ -16,7 +16,7 @@ module: returns_kept
 ## Who reads it?
 - `pg_return_refund_plan()`: the suggestion is `pg_return_refund_figures()` of the lines that came back less their amounts. `kept` of the plan names the parts; View Return says "less 1 × Mug kept: 32.40" under it. Staff may type another amount.
 - The API (`refund_suggested`, `kept_amount` per part) and the Workspace assistant's reading of a return.
-- The return invoice (`includes/erp/return_kept.php`): one line at its full quantity and price, the amount taken off as discount with its share of the tax, the kept parts named in the paper's language. Its moves leave the kept units and their cost out.
+- The return invoice (`includes/erp/return_kept.php`): one line at its full quantity and price, the amount taken off as discount with its share of the tax, the kept parts named as they were sold (`pg_return_kept_names()`). Its moves leave the kept units and their cost out.
 - Reward points (`pg_credit_points_lines_refunded()`): the taken back points fall by the same share.
 - An order's profit (`erp_order_profit_returned_share()`): the kept part's price and cost stay sold. It is no goods lost.
 

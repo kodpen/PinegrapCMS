@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/erp_fine_price_test.php');
 require_once(__DIR__ . '/erp_account_reprice_test.php');
+require_once(__DIR__ . '/list_table_js_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/price_lists.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/storefront.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
@@ -75,17 +76,13 @@ function test_erp_fine_account_price_reads_back_on_both_sites()
 	}
 }
 
-// The one rule of the shop, ERP_SHOP_FINE_PRICE.
+// The shop charges the nearest hundredth.
 function test_erp_fine_account_price_in_the_shop()
 {
-	pg_assert_same('nearest', ERP_SHOP_FINE_PRICE);
 	pg_assert_same(array('price' => 9, 'source' => 'account'), erp_storefront_price(50, erp_fine_account_price_terms('0.085')));
 
-	foreach (array('nearest' => array(9, 8), 'down' => array(8, 8), 'none' => array(null, null)) as $rule => $wanted) {
-		pg_assert_same($wanted[0], erp_storefront_own_price(erp_fine_account_price_terms('0.085'), $rule), $rule);
-		pg_assert_same($wanted[1], erp_storefront_own_price(erp_fine_account_price_terms('0.0849'), $rule), $rule);
-		pg_assert_same(1250, erp_storefront_own_price(erp_fine_account_price_terms('12.5'), $rule), 'whole hundredths, ' . $rule);
-		pg_assert_same(null, erp_storefront_own_price(erp_fine_account_price_terms('0'), $rule), 'no price, ' . $rule);
+	foreach (array('0.085' => 9, '0.0849' => 8, '0.0085' => 1, '12.5' => 1250, '0' => null) as $price => $wanted) {
+		pg_assert_same($wanted, erp_storefront_own_price(erp_fine_account_price_terms((string) $price)), (string) $price);
 	}
 }
 
@@ -94,8 +91,7 @@ function test_erp_fine_account_price_that_rounds_to_zero_is_a_price()
 	$terms = erp_fine_account_price_terms('0.004', 10.0);
 	pg_assert_same(0, $terms['price']);
 	pg_assert_same($terms, erp_account_price_terms_pick(array('entries' => array(7 => $terms), 'discount_rate' => 25.0), 7), 'not the discount on everything else');
-	pg_assert_same(1, erp_storefront_own_price($terms, 'nearest'), 'never free');
-	pg_assert_same(1, erp_storefront_own_price($terms, 'down'), 'never free');
+	pg_assert_same(1, erp_storefront_own_price($terms), 'never free');
 
 	$figures = erp_storefront_line_figures(erp_storefront_line_product(array('price' => 50, 'account_terms' => $terms, 'offer' => null)));
 	pg_assert_same(array(0, 4000, 0.0), array($figures['unit_price'], $figures['unit_price_fine'], $figures['discount_rate']));
@@ -170,4 +166,85 @@ function test_erp_fine_account_price_in_the_picker()
 	$source = erp_account_reprice_test_source();
 	pg_assert_contains('terms.price_exact ? priceInput(terms.price_exact)', $source);
 	pg_assert_contains('comparedPrice(priceText)', $source);
+}
+
+// The cell of the list: what is typed is written out as it is read before it
+// is sent, a figure that can be meant two ways says so and is saved all the
+// same, and the line stays until the box holds another figure.
+function test_erp_fine_account_price_cell_says_what_it_read()
+{
+	$told = 'Read as {var:1}. For the smaller price write {var:2}.';
+	$line = function ($first, $second) {
+		return 'Read as ' . $first . '. For the smaller price write ' . $second . '.';
+	};
+	$sites = array(
+		array(array('decimal' => ',', 'thousands' => '.', 'places' => 4, 'told' => $told), array(
+			array('1.085', '1.085,00', $line('1.085,00', '1,085')), array('1.08', '1,08', ''),
+			array('1.250', '1.250,00', $line('1.250,00', '1,25')), array('0,085', '0,085', ''),
+		)),
+		array(array('decimal' => '.', 'thousands' => ',', 'places' => 4, 'told' => $told), array(
+			array('1.085', '1.085', ''), array('1,085', '1,085.00', $line('1,085.00', '1.085')), array('1,08', '1.08', ''),
+		)),
+	);
+
+	foreach ($sites as $site) {
+		$result = list_table_js_test_node('var document = { addEventListener: function () {}, createElement: function () { return element(); } };'
+			. 'window.setTimeout = function (run) { run(); };'
+			. pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_typed_amount.js') . "\n" . pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_price_box.js')
+			. "\nvar marks = " . json_encode($site[0]) . ', cases = ' . json_encode(array_column($site[1], 0)) . ";\n" . <<<'JS'
+window.CustomEvent = globalThis.CustomEvent = function () {};
+function element(had) {
+	had = had || {};
+	return { had: had, textContent: '', classList: { toggle: function () {}, remove: function () {}, add: function () {}, contains: function () { return false; } },
+		setAttribute: function (n, v) { had[n] = String(v); }, getAttribute: function (n) { return n in had ? had[n] : null; },
+		hasAttribute: function (n) { return n in had; }, removeAttribute: function (n) { delete had[n]; } };
+}
+function run(typed, person) {
+	var box = element(), told = null, sent = [];
+	var row = element({ 'data-pg-id': '7' });
+	var cell = element({ 'data-pg-edit': 'price', 'data-pg-edit-id': '7', 'data-pg-edit-value': marks.decimal === ',' ? '5,00' : '5.00' });
+	var parent = { insertBefore: function (one) { told = one; one.parentNode = parent; box.nextElementSibling = one; }, removeChild: function () { told = null; box.nextElementSibling = null; } };
+	box.id = 'pg-quick-1-box'; box.value = typed; box.parentNode = parent; box.nextElementSibling = null;
+	cell.closest = function () { return row; };
+	cell.pgQuick = { control: box, note: element(), def: { type: 'money', label: 'Account price', price_box: marks } };
+	cell.pgQuickTyped = person;
+	var driver = Object.create(T.Driver.prototype);
+	driver.model = []; driver.texts = {}; driver.edits = new T.QuickEdits(); driver.root = { dispatchEvent: function () {} };
+	driver.say = driver.drawApply = function () {};
+	driver.post = function (field, id, value) { sent.push(value); return { then: function (done) { done({ ok: true, value: value }); } }; };
+	driver.quickSave(cell);
+	var out = [sent, box.value, told ? told.textContent : ''];
+	// Left again without a change: nothing is sent and the line stays.
+	driver.quickSave(cell);
+	out.push(sent.length, told ? told.textContent : '');
+	// The next answer holds another price: the line is not about it.
+	driver.paintCell(cell, { value: '9' });
+	out.push(told === null);
+	return out;
+}
+console.log(JSON.stringify([cases.map(function (typed) { return run(typed, true); }), run('1.085', false), run('0,08501', true)[0]]));
+JS
+		);
+
+		if ($result === null) {
+			return;
+		}
+
+		foreach ($site[1] as $key => $case) {
+			pg_assert_same(array(array($case[1]), $case[1], $case[2], 1, $case[2], true), $result[0][$key], $site[0]['decimal'] . ': ' . $case[0]);
+		}
+
+		pg_assert_same(array(), $result[1][0], 'a box the browser filled is not read');
+		pg_assert_same(array('0,08501'), $result[2], 'a fifth decimal goes as typed, for the server to refuse');
+	}
+}
+
+function test_erp_fine_account_price_cell_gets_the_box()
+{
+	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_account_prices.php');
+	pg_assert_contains("\$quick_edit['price']['price_box'] = erp_price_box_marks_told();", $screen);
+	pg_assert_true(strpos($screen, 'erp_price_box_scripts()') < strpos($screen, 'pg_list_table.min.js'));
+
+	$marks = array('decimal' => ',', 'thousands' => '.', 'places' => 4, 'told' => 'x');
+	pg_assert_contains(h('"price_box":' . json_encode($marks)), pg_list_edit_table('a.php', array('price' => array('type' => 'money', 'label' => 'Price', 'price_box' => $marks))));
 }

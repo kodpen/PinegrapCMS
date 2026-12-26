@@ -26,7 +26,7 @@ description: How a registry agent shows (A4b2): the line under its waking messag
 - `ws_assistants()` lists active app and model agents with an application (keys `agent:<id>`, `model:<id>`) for their name and picture, `delegate` false: the task drawer's list leaves them out (`ws_assistant_takes_tasks()`). `ws_task_delegate()` takes one for a task of a channel that allows it: [[agent-tasks]]. Its key counts as an assistant's (`ws_api_is_assistant()`), so it hands no task over.
 
 ## May it change its own messages?
-- Own messages: `workspace.messages.update` and `.delete` take an active app agent's own key (no device, `ws_api_agent_own_app()`) for messages its application wrote (`ws_message_is_own()`, `$as_app` on `ws_message_edit*()` / `ws_message_delete*()`); the edit sets `edited_at`, so the edited mark shows. Any other application key stays refused.
+- Own messages: `workspace.messages.update` and `.delete` take an active app agent's own key (no device, `ws_api_agent_own_app()`) for messages its application wrote (`ws_message_is_own()`, `$as_app` on `ws_message_edit*()` / `ws_message_delete*()`); the edit sets `edited_at`, so the edited mark shows. Any other application's key does the same for its own (`api/api-assistant-tool-routes.md`).
 
 ## What is not done?
 - Seen live on dev (2026-11-10): the waiting line, the tag as `@mimar`, the @ list's entry. Typed `@mimar` wakes too, drawn as plain text. The marks its claim and answer leave on the message: `agent-key-trial.md`. An own-message edit with a real agent key: `agent-key-trial-2.md`.

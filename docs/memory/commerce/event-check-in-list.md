@@ -22,6 +22,7 @@ module: event_check_in, event_check_in_list
 - Check in, scan and Undo check-in redraw the row where it stands, also under a filter it no longer fits, and "2 of 4 checked in" on the reservation's other rows. A second press on a guest already in says "Already checked in", when and by whom. A double tap is one press.
 - The text lines are `.pg-text-2`, not `.pg-list-row-text`: that one is cut after two lines, and on a phone the name of who let the guest in was cut off. The button is 45 px high for a thumb.
 - Undo: role 2 (Manager) or above.
+- "Move to another date" while nobody of the reservation came: `event-ticket-move.md`.
 
 ## What does it say for the unusual guest?
 - Cancelled order or returned ticket: not a line of the list and in no filter; a search under All finds it as "Voided" with the reason, and no button.

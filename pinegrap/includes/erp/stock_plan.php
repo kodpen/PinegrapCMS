@@ -1391,7 +1391,8 @@ function erp_stock_plan_forecast(array $in, array $settings)
  * @param string $history_from
  * @param string $today
  * @param int $dead_days
- * @param int|null $avg_cost Minor units; null or 0 = not known.
+ * @param int|float|null $avg_cost Minor units, with decimals for a cost finer
+ *                       than one (pg_stock_cost_number()); null or 0 = not known.
  * @param array $record first: the product's first day in erp_stock_days,
  *                      out: its days at stock 0 since the start, began: the
  *                      day the record began, added: the day the product was
@@ -1424,9 +1425,9 @@ function erp_stock_plan_dead($stock, $last_sale, $history_from, $today, $dead_da
         return array('dead' => false, 'value' => null);
     }
 
-    $known = ($avg_cost !== null) && ((int) $avg_cost > 0);
+    $known = ($avg_cost !== null) && ($avg_cost > 0);
 
-    return array('dead' => true, 'value' => $known ? (int) round($stock * (int) $avg_cost) : null);
+    return array('dead' => true, 'value' => $known ? pg_stock_cost_total($avg_cost, $stock) : null);
 }
 
 /**
@@ -2217,7 +2218,7 @@ function erp_stock_plan_screen_sql($live_sql, $bundles)
     return "SELECT sp.product_id, sp.units_day, sp.season, sp.supplier_id, sp.lead_days, sp.lead_source,
             sp.days_left, sp.runout_day, sp.order_by_day, sp.quantity, sp.state, sp.last_sale,
             p.name AS product_sku, p.short_description AS product_name, p.inventory_quantity, p.enabled,
-            COALESCE(a.title, '') AS supplier_name, COALESCE(c.avg_cost, 0) AS avg_cost
+            COALESCE(a.title, '') AS supplier_name, COALESCE(" . pg_stock_cost_sql('avg_cost', 'c') . ", 0) AS avg_cost
         FROM erp_stock_plan sp
         INNER JOIN products p ON p.id = sp.product_id AND p.inventory = '1'" . ($bundles ? " AND p.bundle = '0'" : '') . (string) $live_sql . "
         LEFT JOIN erp_accounts a ON a.id = sp.supplier_id
@@ -2261,7 +2262,7 @@ function erp_stock_plan_screen_rows($today, $history_from, $dead_days, $began = 
 
     foreach ($rows as $i => $row) {
         // A supplier's units lie on no shelf of the shop.
-        $dead = erp_stock_plan_dead(isset($held[(int) $row['product_id']]) ? 0 : (int) $row['inventory_quantity'], $row['last_sale'], $history_from, $today, $dead_days, (int) $row['avg_cost'],
+        $dead = erp_stock_plan_dead(isset($held[(int) $row['product_id']]) ? 0 : (int) $row['inventory_quantity'], $row['last_sale'], $history_from, $today, $dead_days, pg_stock_cost_number($row['avg_cost']),
             $records[(int) $row['product_id']] ?? array());
         $rows[$i]['dead'] = $dead['dead'];
         $rows[$i]['dead_value'] = $dead['value'];

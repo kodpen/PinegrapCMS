@@ -283,6 +283,16 @@ function list_view_export_rows_short_links()
 	return array('columns' => pg_short_link_list_columns(true, true), 'cells' => pg_short_link_list_cells($link, array()));
 }
 
+function list_view_export_rows_withdrawals()
+{
+	$statement = array(
+		'id' => '4', 'order_id' => '5', 'order_number' => '1005', 'name' => 'Ada', 'email' => 'ada@example.com', 'whole' => '0', 'status' => 'received',
+		'submitted_at' => (string) list_view_export_rows_time(), 'receipt_sent_at' => '0',
+	);
+
+	return array('columns' => pg_withdrawal_list_columns(), 'cells' => pg_withdrawal_list_cells($statement, array(11 => 2), array(11 => 'Mug'), '2026-11-05'));
+}
+
 function list_view_export_rows_stock_moves()
 {
 	$record = array(
@@ -351,6 +361,16 @@ function list_view_export_rows_erp_accounts()
 	);
 
 	return array('columns' => pg_erp_account_list_columns(false, 'Tax number'), 'cells' => pg_erp_account_list_rows(array($account), array('role' => 0), true, '/erp_accounts.php')[0]['cells']);
+}
+
+function list_view_export_rows_erp_stock()
+{
+	$product = array(
+		'product_id' => '12', 'product_name' => 'Mug', 'product_sku' => 'MUG-1', 'inventory' => '1', 'inventory_quantity' => '4', 'closed_quantity' => 1,
+		'avg_cost' => '1250', 'last_cost' => '1300', 'last_cost_date' => '2026-11-05', 'supplier_held' => false,
+	);
+
+	return array('columns' => pg_erp_stock_list_columns(pg_erp_stock_list_worth_sql('c.avg_cost', '(0 = 1)', '0', 1), array('avg_cost' => 'c.avg_cost', 'last_cost' => 'c.last_cost'), true), 'cells' => pg_erp_stock_list_rows(array($product), true, 1)[0]['cells']);
 }
 
 function list_view_export_rows_erp_orders_to_invoice()
@@ -429,6 +449,7 @@ function list_view_export_rows_builders()
 		'view_key_codes' => 'list_view_export_rows_key_codes',
 		'view_verified_shipping_addresses' => 'list_view_export_rows_verified_addresses',
 		'view_short_links' => 'list_view_export_rows_short_links',
+		'view_withdrawals' => 'list_view_export_rows_withdrawals',
 		'view_log' => 'list_view_export_rows_site_log',
 		'view_audit_log' => 'list_view_export_rows_audit',
 		'view_not_found_log' => 'list_view_export_rows_not_found',
@@ -443,6 +464,7 @@ function list_view_export_rows_builders()
 		'erp_accounts' => 'list_view_export_rows_erp_accounts',
 		'erp_waybills' => 'list_view_export_rows_erp_waybills',
 		'erp_orders_to_invoice' => 'list_view_export_rows_erp_orders_to_invoice',
+		'erp_stock' => 'list_view_export_rows_erp_stock',
 		'customer_rhythm' => 'list_view_export_rows_customer_rhythm',
 	);
 }

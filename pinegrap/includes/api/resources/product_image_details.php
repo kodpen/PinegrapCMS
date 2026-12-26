@@ -118,6 +118,8 @@ function api_products_image_details($params) {
 		'vars'   => array($product['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
+	pg_tr_owner_auto_saved('product', $id, (int)$app['owner']['id']);
+
 	pg_announce('product.updated', array('id' => $id, 'name' => $product['name']), array('listeners' => false));
 
 	$row = api_row(api_product_select() . " WHERE products.id = '" . $id . "' LIMIT 1");

@@ -33,7 +33,7 @@ Read in code on 2026-12-26, not tried: findings, not rules. Paths are under `pin
 
 ## Received: the return invoice?
 - "Create the Return" in `add_erp_return.php`: `erp_invoice_return()` (`includes/erp/returns.php`) with the invoice and its lines' quantities. Issued at once; refuses a draft, a cancelled invoice, more than is left, a locked period. No mail. It moves stock only where the invoice did.
-- `erp_order_flow_run()` has no return action: its card links to that screen. CHN4's `return_inv` must call `erp_invoice_return()` itself.
+- From an order: the `return_inv` action, everything left on the invoice of a cancelled or fully refunded order (`assistant-chain-order-documents.md`).
 - Right: the ERP's (`validate_erp_access()`), not the shop's.
 - Way back: Cancel on `edit_erp_invoice.php`, first `erp_edoc_invoice_provider_cancel()`, then `erp_invoice_cancel()`; the second alone leaves the document at the provider.
 

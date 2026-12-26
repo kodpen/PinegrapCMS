@@ -416,6 +416,8 @@ function pg_import_write_product($item, $import)
         // A variation switched off in the shop stays off.
         if (empty($variants[$index]['enabled']) && !empty($data['enabled'])) {
             db("UPDATE products SET enabled = '0' WHERE id = '" . (int) $product_id . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+            pg_tag_cloud_follow_products($product_id);
         }
 
         // The framework lists the first product; the others are listed here,

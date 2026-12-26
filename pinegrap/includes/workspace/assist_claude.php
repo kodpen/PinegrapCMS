@@ -272,7 +272,8 @@ function ws_assist_claude_brief($row, $as = null)
             return $fail(lang('Site Settings do not let this record be sent to an outside assistant.'));
         }
 
-        $record = ws_assist_record_brief($item, ws_assist_fields_text((array) ($fields['fields'] ?? array())));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+        $record = ws_assist_record_brief($item, ws_assist_fields_text(ws_ai_money_record((string) $item['record_type'], $fields)['fields'] ?? array()));
     }
 
     $areas = ws_assist_site_outside_areas($settings['areas'], $site, $assistant);

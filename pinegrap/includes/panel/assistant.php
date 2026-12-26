@@ -6,12 +6,17 @@
  *
  *   pg_panel_assistant_panel_state  the column open or shut for the session
  *   pg_panel_assistant_talk_plans   "Read my plans" on or off for the session
+ *   pg_panel_assistant_leaves       what the person allowed the assistant for
+ *                                   good, and one of them taken back
  *   pg_panel_assistant_talk_open    the talk as the column first draws it
  *   pg_panel_assistant_talk_send    a line into the talk
  *   pg_panel_assistant_talk_attach  a file into the talk ("+")
  *   pg_panel_assistant_talk_sync    the lines after the last one drawn
  *   pg_panel_assistant_talk_stop    the talk's open requests stopped
  *   pg_panel_assistant_talk_command a command typed with "/", run for the talk
+ *   pg_panel_assistant_conversations the person's conversations, a page of the list
+ *   pg_panel_assistant_conversation one of them opened to read
+ *   pg_panel_assistant_conversation_rename its name
  *   pg_panel_assistant_talk_decide  Apply, Dismiss or Undo on a proposal's card
  *   pg_panel_assistant_permission_give  "Give the permission" on the card
  *                                   "Permission needed", confirmed
@@ -20,6 +25,7 @@
  *                                   answered, its waiting fill drawn or decided
  *   pg_panel_assistant_talk_leave   a button of a job's leave card
  *   pg_panel_assistant_talk_piece   a piece drawn in the background by this tab
+ *   pg_panel_assistant_talk_canvas  an assistant's operations taken and answered by the open canvas
  *   pg_panel_assistant_channel_sync  the reader's pieces waiting in a channel or on a task
  *   pg_panel_assistant_channel_again "Draw again" under an answer in a channel or a run on a task
  *   pg_panel_assistant_setup        the assistants an @ list names that are not set up
@@ -111,6 +117,13 @@ function pg_panel_assistant_talk_plans($request, $action)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
     respond(array('status' => 'success', 'data' => array('on' => ws_ai_own_plans_keep_switch(!empty($request['on']), (int) $user['id']))));
+}
+
+function pg_panel_assistant_leaves($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_panel_leaves(pg_panel_assistant_gate(), $request));
 }
 
 function pg_panel_assistant_talk_open($request, $action)
@@ -229,6 +242,13 @@ function pg_panel_assistant_talk_piece($request, $action)
     respond(pg_assistant_talk_piece(pg_panel_assistant_gate(), $request));
 }
 
+function pg_panel_assistant_talk_canvas($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    respond(pg_assistant_talk_canvas_live(pg_panel_assistant_gate(), $request));
+}
+
 function pg_panel_assistant_channel_sync($request, $action)
 {
     pg_panel_assistant_session();
@@ -263,6 +283,33 @@ function pg_panel_assistant_talk_command($request, $action)
     pg_panel_assistant_session();
     validate_token();
     respond(pg_assistant_talk_command(pg_panel_assistant_gate(), $request));
+}
+
+function pg_panel_assistant_conversations($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations_view.php');
+    respond(ws_conversations_answer(ws_viewer($user), $request));
+}
+
+function pg_panel_assistant_conversation($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations_view.php');
+    respond(ws_conversation_answer(ws_viewer($user), $request));
+}
+
+function pg_panel_assistant_conversation_rename($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations_view.php');
+    respond(ws_conversation_rename(ws_viewer($user), $request));
 }
 
 /**

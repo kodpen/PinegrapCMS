@@ -74,6 +74,6 @@ function test_plain_text_receipt_converts_every_html_through_it()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_order_receipt_in_plain_text.php');
 
 	pg_assert_same(1, substr_count($source, 'convert_html_to_text('), 'only the conversion itself calls it');
-	pg_assert_same(7, substr_count($source, '$plain_text('), 'texts');
+	pg_assert_same(8, substr_count($source, '$plain_text('), 'texts');
 	pg_assert_contains('$plain_text($row[\'order_receipt_message\'])', $source);
 }

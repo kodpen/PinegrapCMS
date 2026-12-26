@@ -6,7 +6,7 @@ description: "Agents in this channel" of Channel settings (PF7, #9615): one comp
 ## What does the panel draw?
 - `assets/js/workspace_channel_agents.js` (`PGWsChannelAgents.mount()`): one compact row an agent in a look A inner card: picture, name, `@handle`, role pill (violet, as on the agent card), state pill, and a summary line "wakes when mentioned · asks before any change".
 - The row opens that agent's settings under it; only one is open at a time. Nothing in a row is cut: the summary wraps, and on a phone the state pill goes under it.
-- Settings: "When is it woken?" (a select, a help line for the chosen rule), "What may it do by itself?" (the tier as three radio choices, each with its line), "Stop long agent conversations" (the loop guard, a switch at the row's end with its reason), Remove from the channel, and "Save this agent" (quiet, so the drawer's own Save stays the one filled button).
+- Settings: "When is it woken?" (a select, a help line for the chosen rule), "What may it do by itself?" (the tier as three radio choices, each with its line), "Allowed for good" with "Take back" (`assistant-standing-leave.md`), "Stop long agent conversations" (the loop guard, a switch at the row's end with its reason), Remove from the channel, and "Save this agent" (quiet, so the drawer's own Save stays the one filled button).
 - The Turkish "Kademe" is gone from the section. The Agents card of Site Settings' intro says "when it is woken and what it may do by itself" instead of "tier".
 
 ## What does the server send for a row?

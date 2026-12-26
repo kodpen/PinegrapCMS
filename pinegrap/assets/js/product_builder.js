@@ -5218,6 +5218,46 @@
         pbSnapshot = pbState();
     });
 
+    /* An assistant changed the product while it is open (pg_record_follow.js):
+       the pictures are this script's own to draw, and the new values are what
+       the screen now stands at. */
+    $form[0].pgRecordOwn = {
+        'selected_images[]': function (fresh) {
+
+            footReset();
+            takeKeptPictures($(fresh).find('#software_image_picker_container').children('.item').map(function () {
+
+                var $item = $(this);
+
+                return {
+                    value: tileStoredName($item),
+                    src:   $item.find('.pg-pic-img').attr('data-pg-full') || '',
+                    small: false,
+                    alt:   $item.attr('data-pg-alt'),
+                    facts: {
+                        id:        $item.attr('data-pg-id'),
+                        folder:    $item.attr('data-pg-folder'),
+                        width:     $item.attr('data-pg-w'),
+                        height:    $item.attr('data-pg-h'),
+                        size:      $item.attr('data-pg-bytes'),
+                        type:      $item.attr('data-pg-type'),
+                        optimized: $item.attr('data-pg-opt'),
+                        edit:      $item.attr('data-pg-edit') === '1'
+                    }
+                };
+            }).get());
+        }
+    };
+
+    $form[0].pgRecordTyped = function () {
+        return (pbSnapshot !== null) && (pbChanged(pbSnapshot) || pbRichDirty());
+    };
+
+    $form.on('pg-record-followed', function () {
+        updatePreview();
+        pbSnapshot = pbState();
+    });
+
     /* The browser fills the fields after the scripts have run, before this
        event. A page it kept whole (persisted) still has its rows; only the
        submit it left with is over, so leaving asks again. */

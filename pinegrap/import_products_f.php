@@ -426,13 +426,6 @@ function pg_products_import_side_state($product_id)
     return serialize($state);
 }
 
-// Whether an update row puts a product back on sale: its enabled cell is yes
-// ($cell, '' when the row has none) and the product was off sale ($stored).
-function pg_products_import_enables($cell, $stored)
-{
-    return (trim((string) $cell) !== '') && !pg_products_import_disables($cell) && ((int) $stored === 0);
-}
-
 // Writes the submit form values of a row (the sfc_ and sfu_ columns, $fields
 // as pg_products_import_headings() lists them). Only a field whose cell holds a
 // value is written; a field without a column and an empty cell, one emptied

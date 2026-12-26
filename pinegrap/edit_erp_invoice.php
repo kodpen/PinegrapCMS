@@ -641,7 +641,7 @@ foreach ($lines as $line) {
 }
 
 if ($output_lines === '') {
-    $output_lines = '<tr data-pg-sort-fixed><td colspan="' . $output_line_columns . '" class="text-center fg-secondary py-7">' . lang('This invoice has no lines.') . '</td></tr>';
+    $output_lines = pg_table_empty_row($output_line_columns, lang('This invoice has no lines.'));
 }
 
 // What the document did to stock and cost (includes/erp/stock.php). A move
@@ -666,7 +666,7 @@ if (function_exists('erp_stock_ready') && erp_stock_ready() && ((string) $invoic
                             <td class="align-middle text-break" style="min-width:10rem">' . h($product_name) . ((trim((string) $move['product_sku']) !== '') ? '<div class="small fg-secondary font-monospace">' . h($move['product_sku']) . '</div>' : '') . '</td>
                             <td class="align-middle">' . h($stock_kinds[(string) $move['kind']] ?? (string) $move['kind']) . '</td>
                             <td class="align-middle">' . h(erp_stock_effect_text($move)) . '</td>
-                            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['unit_cost'] . '">' . h($cost_texts['unit']) . '</td>
+                            <td class="align-middle text-end text-nowrap" data-sort="' . erp_stock_cost_millionths($move, 'unit_cost') . '">' . h($cost_texts['unit']) . '</td>
                             <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['cost_total'] . '">' . h($cost_texts['total']) . '</td>
                         </tr>';
     }

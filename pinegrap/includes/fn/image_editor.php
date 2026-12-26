@@ -35,7 +35,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_things.php');
  */
 function pg_image_editor_parts()
 {
-    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dloop', 'drawing3dturning', 'light', 'style', 'menu');
+    return array('core', 'crop', 'adjust', 'layers', 'draw', 'fill', 'text', 'sticker', 'redact', 'area', 'versions', 'artboard', 'texture', 'glass', 'langview', 'export', 'vector', 'svg', 'svgpictures', 'motion', 'tracks', 'sound', 'keyframes', 'render', 'scenes', 'present', 'access', 'record', 'follow', 'fonts', 'textstyles', 'glyph', 'elements', 'tabler', 'starts', 'resize', 'looks', 'frames', 'unsplash', 'openverse', 'layercrop', 'layeradjust', 'data', 'warp', 'puppet', 'outline', 'builder', 'video', 'clip', 'mix', 'upload', 'phone', 'colors', 'actions', 'assistant', 'notes', 'assistlive', 'shadow', 'drawing3d', 'drawing3dhand', 'drawing3dloop', 'drawing3dturning', 'light', 'style', 'menu');
 }
 
 /**
@@ -4907,16 +4907,20 @@ function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', 
  * The canvas document a file was drawn from, while the file still holds
  * those pixels (not changed outside since); null for any other picture.
  *
- * @param int $file_id
+ * @param int         $file_id
+ * @param string|null $stored  the file's name as stored, '' when it is gone; null reads it
  * @return object|null decoded as objects
  */
-function pg_image_editor_canvas_open_doc($file_id)
+function pg_image_editor_canvas_open_doc($file_id, $stored = null)
 {
     if (!pg_file_versions_ready()) {
         return null;
     }
 
-    $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'");
+    if ($stored === null) {
+        $stored = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'");
+    }
+
     $newest = ($stored !== '') ? pg_file_versions_newest((int) $file_id) : null;
 
     if (!$newest || ((string) $newest['doc_json'] === '') || !pg_file_versions_matches_file($newest, FILE_DIRECTORY_PATH . '/' . basename($stored))) {
@@ -8955,9 +8959,7 @@ function pg_image_editor_action_folders($request, $user, $grants = null)
         $closed[] = (int) pg_recycle_bin_folder_id();
     }
 
-    if (function_exists('ws_library_workspace_folder')) {
-        $closed[] = (int) ws_library_workspace_folder();
-    }
+    $closed[] = (int) pg_workspace_folder_id();
 
     return array(array('status' => 'success', 'folders' => pg_image_editor_folder_choices($folders, function ($id) {
         return check_edit_access($id) && !pg_folder_binned($id);
@@ -10051,6 +10053,17 @@ function pg_image_editor_assistant_config($user)
 }
 
 // -- The notes pinned for the assistant (pg_image_editor_notes.js) --
+
+/**
+ * The labels of the part that runs an assistant's operations while it works
+ * (pg_image_editor_assistlive.js): none, its rows are the Assistant tab's.
+ *
+ * @return array key => translated text
+ */
+function pg_image_editor_strings_assistlive()
+{
+    return array();
+}
 
 /**
  * The labels of the notes pinned on the canvas for the assistant. The

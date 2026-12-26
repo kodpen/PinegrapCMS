@@ -502,7 +502,7 @@ function _render_system_widget_photo_gallery($tree_json, $widget_id, $cfg = arra
     $tree = json_decode($tree_json, true);
     if (!is_array($tree)) return '';
     // The albums a visitor sees depend on the folders they may view.
-    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('access');
+    pg_page_cache_personal('access');
 
     $page_id = _pg_sa_page_id();
     $page_folder = ($page_id > 0) ? (int)db_value("SELECT page_folder FROM page WHERE page_id = '" . $page_id . "'") : 0;

@@ -459,6 +459,21 @@
             }
         });
 
+        // The whole reservation goes (pg_ticket_move.js): also from a date
+        // that was taken off the calendar, whose guests need another one.
+        if (row.move) {
+            var mover = make('button', 'pg-button pg-button-ghost pg-button-sm mt-2 pg-print-none', '');
+            var icon = make('span', 'bi bi-calendar-event', '');
+
+            icon.setAttribute('aria-hidden', 'true');
+            mover.type = 'button';
+            mover.setAttribute('data-pg-ticket-move', row.line);
+            mover.setAttribute('aria-label', texts.move + ': ' + row.name + ', ' + row.of);
+            mover.appendChild(icon);
+            mover.appendChild(make('span', '', texts.move));
+            main.appendChild(mover);
+        }
+
         drawn.el.textContent = '';
         drawn.el.appendChild(main);
 
@@ -494,6 +509,7 @@
 
             if ((other.id !== row.id) && (other.line === row.line) && (other.came !== row.came)) {
                 other.came = row.came;
+                other.move = row.move && (other.state === 'valid');
                 drawRow(other);
             }
         });
@@ -796,6 +812,13 @@
 
     // What the other doors did meanwhile.
     reloadButton.addEventListener('click', function () {
+        readCounts();
+        loadList(false);
+    });
+
+    // A reservation went to another date: its guests leave this list.
+    document.addEventListener('pg:ticket-moved', function (event) {
+        event.preventDefault();
         readCounts();
         loadList(false);
     });

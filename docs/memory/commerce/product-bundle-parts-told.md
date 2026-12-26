@@ -27,7 +27,7 @@ module: bundle_parts, bundles, preorder
 
 ## Where does the buyer read the contents? (#19843)
 - "Contents: 2 × …" under the line: receipt page and e-mail (HTML and plain text), My Account's order page, Order summary. Token `__item_contents` in the Order View widget and its items list; a design without it, or a page's own layout without `member_line`, gets one block above the order.
-- The sale keeps product and pieces, no name (`order_item_components`): a part reads by its product's name of today in the page's language, as the line itself does; a deleted one is "A removed product". An older order without kept contents says nothing.
+- A part reads by the name it was sold under (`order-line-product-title.md`); one sold before that name was kept reads by its product's name of today, a deleted one is "A removed product". An older order without kept contents says nothing.
 - `pg_bundle_order_contents()` alone reads it. In the receipt e-mail it takes the bundle's contents of that moment, which the sale keeps right after.
 - There is no switch to hide it. The cart line keeps no contents.
 

@@ -266,3 +266,16 @@ function test_ws_poll_withdraw_reports_a_write_that_changed_nothing()
 	pg_assert_true((bool) preg_match('/if\s*\(\s*!\s*ws_poll_withdraw_write\(/', $source), 'the write\'s answer is read');
 	pg_assert_contains("lang('The poll is closed.')", $source);
 }
+
+function test_ws_question_taken_back_is_no_poll_in_what_it_leaves()
+{
+	$write = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/poll_vote_write.php');
+	pg_assert_contains("'error' => ws_poll_withdrawn_text(\$poll)", $write, 'an answer that came late');
+	pg_assert_false(strpos($write, 'The poll was taken back.') !== false);
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	$start = strpos($js, 'agentQuestionNode: function (message)');
+	$box = substr($js, (int) $start, strpos($js, "t('poll_asked_again')", (int) $start) - (int) $start);
+	pg_assert_contains("t('aq_earlier')", $box, 'the link to the question asked before');
+	pg_assert_false(strpos($box, "t('poll_earlier')") !== false);
+}

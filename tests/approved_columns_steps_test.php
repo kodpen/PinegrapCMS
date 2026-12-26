@@ -120,6 +120,9 @@ function db_value($sql)
 	if ($sql === 'SELECT 1 FROM ws_channel_members LIMIT 1') {
 		return null;
 	}
+	if ($sql === 'SELECT ROW_COUNT()') {
+		return 0;
+	}
 	if (preg_match("/TABLE_NAME = '(\w+)'/", $sql, $m)) {
 		return isset($GLOBALS['fake_tables'][$m[1]]) ? 1 : 0;
 	}
@@ -159,6 +162,11 @@ function db($sql)
 		return true;
 	}
 	if (preg_match('/^UPDATE order_items\s.*preorder_date IS NOT NULL.*access_from IS NULL/s', $sql)) {
+		return true;
+	}
+	// The fills of the packs, tried on a database: nothing earlier to complete.
+	if (preg_match('/^UPDATE (?:order_packs|shipment_labels)\s/', $sql)) {
+		array_pop($GLOBALS['fake_writes']);
 		return true;
 	}
 	throw new Exception('unexpected db: ' . $sql);
@@ -577,6 +585,14 @@ function test_approved_columns_steps_with_a_key_or_a_place()
 			"ALTER TABLE `erp_settlements` ADD `changed_on` DATE NOT NULL DEFAULT '0000-00-00' AFTER doc_date",
 			'ALTER TABLE `erp_settlements` ADD UNIQUE KEY uniq_pair_day (invoice_id, account_txn_id, changed_on)',
 			'ALTER TABLE `erp_settlements` DROP INDEX `uniq_pair`',
+		)),
+		'order_pack_parcels' => array(array('order_packs' => array('id', 'ship_to_id', 'wave_id', 'uniq_ship_to'), 'shipment_labels' => array('id')), array(
+			'ALTER TABLE `order_packs` ADD `parcel_no` SMALLINT UNSIGNED NOT NULL DEFAULT 1 AFTER ship_to_id',
+			'ALTER TABLE `order_packs` ADD `location_id` INT UNSIGNED NOT NULL DEFAULT 0 AFTER wave_id',
+			'ALTER TABLE `order_packs` ADD UNIQUE KEY uniq_ship_to_parcel (ship_to_id, parcel_no)',
+			'ALTER TABLE `order_packs` DROP INDEX `uniq_ship_to`',
+			'ALTER TABLE `shipment_labels` ADD `pack_id` INT UNSIGNED NOT NULL DEFAULT 0',
+			'ALTER TABLE `shipment_labels` ADD INDEX idx_shipment_label_pack (pack_id)',
 		)),
 		'till_bank_codes' => array(array('erp_cash_accounts' => array('id')), array(
 			"ALTER TABLE `erp_cash_accounts` ADD `swift_code` VARCHAR(11) NOT NULL DEFAULT '' AFTER bank_name",

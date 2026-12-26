@@ -887,7 +887,8 @@ function pg_local_order_cash_short_text($amount, $can_split)
  *                         billing_account_id (the account the sale is billed to), credit_seen (the key of the
  *                         credit warning the screen showed; true where the caller hands it on itself),
  *                         credit_figures (bool: the warning may give figures; the operator's ERP right when left out)
- * @return array  local_sale_ok() with split (the parts, or null) and credit (the warning, ''), or a refusal
+ *                         contact_id (the buyer's), limit_seen (as credit_seen, for a customer's maximum quantity)
+ * @return array  local_sale_ok() with split (the parts, or null), credit and limit (the warnings, ''), or a refusal
  */
 function pg_local_order_check($user, $order_id, $lines, $input)
 {
@@ -980,7 +981,16 @@ function pg_local_order_check($user, $order_id, $lines, $input)
         return local_sale_fail($credit['text'] . ' ' . lang('Complete the sale again to go on.'), array('code' => 'credit', 'level' => 'warning', 'credit_key' => $credit['key']));
     }
 
-    return local_sale_ok('', array('split' => $split, 'credit' => $credit['text']));
+    // A product's maximum for one customer: staff may go past it, once they
+    // have read it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    $limit = pg_customer_quantity_staff($order_id, (int) ($input['contact_id'] ?? 0));
+
+    if (($limit['text'] !== '') && !in_array($input['limit_seen'] ?? '', array(true, $limit['key']), true)) {
+        return local_sale_fail($limit['text'] . ' ' . lang('Complete the sale again to go on.'), array('code' => 'customer_quantity', 'level' => 'warning', 'limit_key' => $limit['key']));
+    }
+
+    return local_sale_ok('', array('split' => $split, 'credit' => $credit['text'], 'limit' => $limit['text']));
 }
 
 /**
@@ -1098,6 +1108,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     $tax_exempt = pg_local_order_tax_exempt(is_array($customer) ? (int) ($customer['contact_id'] ?? 0) : 0, $input['tax_exempt'] ?? null);
     $lines = local_sale_lines($order_id, (int) ($input['price_account_id'] ?? 0), $tax_exempt);
     $input['billing_account_id'] = is_array($customer) ? (int) ($customer['account_id'] ?? 0) : 0;
+    $input['contact_id'] = is_array($customer) ? (int) ($customer['contact_id'] ?? 0) : 0;
     $account_open = pg_local_order_account_open($user, $input['billing_account_id']);
     $input['credit_figures'] = $account_open && ($input['credit_figures'] ?? local_sale_can_erp($user));
 
@@ -1264,6 +1275,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     )));
     db_value("SELECT RELEASE_LOCK(" . $lock . ")");
     $contact_groups = $collected['contact_groups'];
+
+    // Who sold past a product's maximum for one customer, on the order.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+    pg_customer_quantity_passed_log($order_id, $order_number, $checked['limit']);
 
     // It waits when it opens what a line keeps until the invoice is paid.
     if (!pg_order_paid_access_store_folder_waits(pg_order_paid_access_held_lines($site_lines, $collected['access_waits']))) {

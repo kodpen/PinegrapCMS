@@ -213,7 +213,8 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/workspace/steps.php' => 2,
 		'includes/workspace/wtable_screen.php' => 4,
 		'includes/workspace/commands.php' => 4,
-		'includes/fn/widgets.php' => 3,
+		'includes/fn/widgets.php' => 2,
+		'includes/fn/widget_helpers.php' => 1,
 		'includes/fn/maintenance_mode.php' => 2,
 		// A default no caller leaves: the callers hand the site's clock over.
 		'includes/fn/booking_messages.php' => 1,

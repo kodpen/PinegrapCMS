@@ -115,7 +115,7 @@ function erp_return_build_kept(array $parent, array $parent_lines, array $quanti
     }
 
     $first = reset($parent_lines);
-    $names = pg_return_kept_names(array_merge(...array_map('array_keys', array_column($kept, 'parts'))));
+    $names = pg_return_kept_names(array_merge(...array_map('array_keys', array_column($kept, 'parts'))), $parent['order_id']);
     $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $parent['order_id'] . "'");
     $texts = (array) pg_order_mail_lang($order, function () use ($kept, $names) {
         return array_map(function ($of_line) use ($names) {

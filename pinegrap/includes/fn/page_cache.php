@@ -111,26 +111,40 @@ function pg_page_cache_ttl_from_form($enabled, $posted, $current)
 
 /**
  * Marks this answer as drawn for this visitor, or, without an argument,
- * returns the first reason given ('' when none was). Called by the renderers
- * whose output depends on who asks: the first-visit language redirect and the
- * PHP a designer wrote into a page.
+ * returns the first reason given ('' when none was), which the header names.
+ * Called by the renderers whose output depends on who asks: the first-visit
+ * language redirect and the PHP a designer wrote into a page.
  *
  * @param string|null $reason
  * @return string
  */
 function pg_page_cache_personal($reason = null)
 {
-    static $first = '';
+    $reasons = &pg_page_cache_personal_reasons();
 
-    if (($reason !== null) && ($first === '')) {
-        $first = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $reason));
+    if ($reason !== null) {
+        $reason = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $reason));
+        $reason = ($reason === '') ? 'personal' : $reason;
 
-        if ($first === '') {
-            $first = 'personal';
+        if (!in_array($reason, $reasons, true)) {
+            $reasons[] = $reason;
         }
     }
 
-    return $first;
+    return $reasons[0] ?? '';
+}
+
+/**
+ * Every reason this answer was marked with, in the order they came: a value
+ * that is taken out of the copy ends its own reason, never another one.
+ *
+ * @return string[] by reference
+ */
+function &pg_page_cache_personal_reasons()
+{
+    static $reasons = array();
+
+    return $reasons;
 }
 
 /**
@@ -197,7 +211,8 @@ function pg_page_cache_session_anonymous(array $session)
  * get_captcha_fields(), get_captcha_info()): the questions, and in each form
  * the question's key, the fake answer and an empty answer box, or nothing
  * when the renderer emptied the form it had just drawn (a pending question
- * names it). A field the visitor filled in, a typed answer, an error, a
+ * names it), and no form at all when the question was handed out by
+ * form_values.php. A field the visitor filled in, a typed answer, an error, a
  * notice or any other attribute is somebody's own, and so is an emptied form
  * no question was drawn for. A form that was sent also leaves
  * software.form_sent (validate_captcha_answer()), which the caller refuses.
@@ -210,7 +225,13 @@ function pg_page_cache_session_captcha_drawn(array $software)
     $pending = $software['form_captcha'] ?? null;
     $forms = $software['liveforms'] ?? null;
 
-    if (!is_array($pending) || ($pending === array()) || !is_array($forms) || ($forms === array())) {
+    if (!array_key_exists('liveforms', $software)) {
+        $forms = array();
+    } elseif (!is_array($forms) || ($forms === array())) {
+        return false;
+    }
+
+    if (!is_array($pending) || ($pending === array())) {
         return false;
     }
 
@@ -759,7 +780,8 @@ function pg_page_cache_marker_cookie($value, $expires)
 /**
  * get_page.php, just before the page is printed: decides whether the answer
  * may be kept by a shared cache and, when it may, sends the headers that say
- * so and returns the page without the session's token. With the cache off the
+ * so and returns the page without the session's token, its marked forms
+ * included (includes/fn/page_cache_forms.php). With the cache off the
  * page comes back untouched and no header changes.
  *
  * @param string $content
@@ -777,7 +799,16 @@ function pg_page_cache_apply($content, array $context)
 
     $token = (isset($_SESSION['software']['token']) && is_string($_SESSION['software']['token'])) ? $_SESSION['software']['token'] : '';
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
     list($stripped, $token_left) = pg_page_cache_strip_token($content, $token);
+
+    // The token of the forms whose values the page can fetch goes too. One
+    // left anywhere keeps the page out, and a page kept out is sent as drawn.
+    if ($token_left > 0) {
+        $stripped = pg_page_cache_forms_taken($stripped, $token);
+        $token_left = substr_count($stripped, $token);
+    }
 
     $session_name = (string) session_name();
     $record = pg_page_cache_record_shown($context);
@@ -2286,6 +2317,8 @@ function pg_page_cache_referer($raw)
  * page and product changes are announced (pg_page_cache_announce_dirties()).
  * An API client's POST /batch only reads (pg_page_cache_api_path_reads()),
  * and its rehearsal writes nothing (pg_page_cache_api_rehearsal()).
+ * Nor do the cart and the checkout of a customer count
+ * (pg_page_cache_customer_scripts()).
  *
  * @param string $method
  * @param string $script SCRIPT_NAME
@@ -2293,9 +2326,11 @@ function pg_page_cache_referer($raw)
  * @param bool   $api_client    integration.php
  * @param string $api_path      the API path as the server gave it (PATH_INFO)
  * @param bool   $api_rehearsal the API request asked for a dry run
+ * @param bool   $staff         the signed-in user has work in the control
+ *                              panel (pg_user_has_panel_access())
  * @return bool
  */
-function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client, $api_path = '', $api_rehearsal = false)
+function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client, $api_path = '', $api_rehearsal = false, $staff = true)
 {
     $method = strtoupper((string) $method);
 
@@ -2304,6 +2339,11 @@ function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client
     }
 
     $script = strtolower(basename(str_replace('\\', '/', (string) $script)));
+
+    // A person signed in may still have a kept page open.
+    if ($script === 'form_values.php') {
+        return false;
+    }
 
     if (in_array($script, array('page_view.php', 'api.php', 'chat.php', 'software_update_check.php', 'wishlist.php', 'stock_notify.php', 'address_suggest.php', 'sms_code.php', 'consent_answer.php', 'track_shipment.php', 'withdraw.php', 'proof.php', 'course_action.php', 'privacy_request.php', 'comment_like.php'), true)
         || (strpos($script, 'workspace') === 0)) {
@@ -2318,7 +2358,37 @@ function pg_page_cache_request_dirties($method, $script, $signed_in, $api_client
         return false;
     }
 
+    if ($signed_in && !$staff && in_array($script, pg_page_cache_customer_scripts(), true)) {
+        return false;
+    }
+
     return (bool) $signed_in || (bool) $api_client;
+}
+
+/**
+ * The scripts a signed-in customer shops with: a POST to one of them by
+ * somebody without work in the control panel leaves the stored pages alone.
+ * They write the customer's own cart, order and addresses. What an order
+ * changes on a public page (sold out, back on sale, a date that is full, an
+ * offer used up) marks the pages where it is written, so it does for a guest
+ * and for a payment service's message too. A script that is not here makes
+ * the pages old, whoever posts to it; tests/page_cache_customer_posts_test.php
+ * says for every script a customer reaches what it changes.
+ *
+ * @return string[]
+ */
+function pg_page_cache_customer_scripts()
+{
+    return array(
+        // The cart.
+        'catalog_detail.php', 'order_form.php', 'shopping_cart.php', 'cart_action.php', 'cart_quote.php', 'reorder.php',
+        'reserve_calendar_event.php', 'remove_item_from_cart.php', 'remove_gift_card_from_order.php',
+        'order_history_reorder.php', 'order_history_retrieve_order.php', 'order_history_delete_order.php',
+        // The checkout.
+        'express_order.php', 'shipping_address_and_arrival.php', 'shipping_method.php', 'billing_information.php', 'order_preview.php',
+        // The order, and what only its buyer sees.
+        'cancel_order.php', 'update_address_book.php', 'remove_recipient.php', 'update_currency.php', 'update_market.php',
+    );
 }
 
 /**

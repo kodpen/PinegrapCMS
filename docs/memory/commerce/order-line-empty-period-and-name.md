@@ -10,7 +10,7 @@ module: order_view, widgets_catalog, order_page_facts
 - The cart (`get_shopping_cart.php`) and Express Order (`get_express_order.php`) name an empty period "Unknown" before they add, and their list starts with an "Unknown" entry: no warning there, although #18943 names their lines too (read in the code).
 
 ## What names a product where its SKU and its name stand side by side?
-- `pg_product_pair_name($name, $short_description)` (`fn/widgets_catalog.php`): it leaves the dash out when one of the two is empty. Symptom: `ONLYNAME - ` as the title of a sold out notice, `- ONLYNAME - , 25.00` in the plain text receipt.
+- `pg_product_pair_name($name, $short_description)` (`fn/widget_helpers.php`): it leaves the dash out when one of the two is empty. Symptom: `ONLYNAME - ` as the title of a sold out notice, `- ONLYNAME - , 25.00` in the plain text receipt.
 - Callers of an order's texts: the plain text receipt, the sold out notices (`order_completion.php`, `bundles.php`), All Commissions, All Commission Profiles and Edit Recurring Commission Profile (`commission_list.php`).
 
 ## What joins the parts of a line in the plain text receipt?

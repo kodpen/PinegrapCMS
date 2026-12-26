@@ -99,7 +99,8 @@ function ws_scheduled_chains_ready() { return true; }
 function ws_mail_on() { return false; }
 function ws_task_live_sql() { return 'deleted_at = 0'; }
 function ws_leave_kinds() { return array('leave_asked'); }
-function ws_inbox_flow_missed($id) { return false; }
+function ws_inbox_flow_missed($id) { $ahead = ws_row_ahead('notice', $id); return ($ahead !== false) ? (is_array($ahead) && ((int) $ahead['action_id'] === 0)) : (bool) db_value("SELECT inbox_id FROM ws_scheduled_notices WHERE inbox_id = '" . (int) $id . "' AND action_id = 0"); }
+function ws_inbox_flow_missed_line($base) { return array('title' => 'Did not start', 'url' => ''); }
 function ws_inbox_flow_run($id) { return null; }
 function ws_inbox_flow_run_line($run, $base) { return array('title' => 'Ended', 'url' => ''); }
 function ws_team_ids() { return array(1, 2); }
@@ -155,6 +156,8 @@ function ws_mcp_agent_answer_split($body) { return array('text' => $body); }
 function ws_mcp_agent_identity($server, $id) { return array('icon' => ''); }
 function ws_approval_of_message($id) { return array('id' => 1, 'title' => 'Approve the change: Contact', 'created_by' => 1, 'closed_at' => 0); }
 function ws_approval_answers($id) { return array(); }
+// The titles have a test of their own (workspace_change_title_person_test.php).
+function ws_titles_as_read($viewer, $rows, $field = 'title') { return $rows; }
 define('WS_FLOW_APPROVAL_WAIT', 'approval');
 function ws_flow_approval_key($id) { return 'a' . (int) $id; }
 function ws_flow_run($id) { return array('id' => 1, 'flow_id' => 1); }

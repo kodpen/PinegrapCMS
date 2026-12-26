@@ -363,6 +363,20 @@ PHP
 	pg_assert_same(array(array(4, '6:0', '6:0'), array(4, '6:0', '6:1')), $run, 'the same questions for one event and for sixty');
 }
 
+// A product is an event's ticket as its own product and as any of its kinds.
+function test_event_ticket_kinds_product_of_an_event()
+{
+	$run = event_ticket_kinds_test_run('echo json_encode(pg_event_ticket_product_sql());');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_contains('calendar_events.product_id = products.id', $run);
+	pg_assert_contains(' OR EXISTS (SELECT 1 FROM calendar_event_products WHERE calendar_event_products.product_id = products.id)', $run, 'a second kind counts');
+	pg_assert_contains('pg_event_ticket_product_sql()', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php'), 'its page tells no figure without a date');
+}
+
 // One request may sell and cancel many orders: each reads the count anew.
 function test_event_ticket_kinds_places_given_back_are_counted_anew()
 {

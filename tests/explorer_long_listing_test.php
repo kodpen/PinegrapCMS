@@ -66,6 +66,7 @@ function explorer_long_listing_rows()
 			'size' => ($id % 2) ? 0 : '0',
 			'design' => ($id % 5 === 0),
 			'nothing' => null,
+			'rare' => ($id === 1) ? 'video' : (($id === 30) ? 0 : ''),
 			'impact' => ($id % 3) ? null : $id,
 			'label' => ($id % 2) ? 'odd' : 'even',
 			'seo' => ($id % 4) ? array('scored' => true, 'labels' => array('a', $id % 3)) : array('scored' => false),
@@ -87,6 +88,7 @@ function test_explorer_rows_packed_loses_nothing()
 
 	pg_assert_same(array('all' => 'file'), $packed['columns']['kind'], 'what all rows hold is sent once');
 	pg_assert_same(array('all' => null), $packed['columns']['nothing'], 'null too');
+	pg_assert_same(array('all' => '', 'but' => array(array(0, 'video'), array(29, 0))), $packed['columns']['rare'], 'a value nearly every row holds, once, and the few others');
 	pg_assert_same(array('set' => array('odd', 'even'), 'at' => array_slice(array_merge(...array_fill(0, 20, array(0, 1))), 0, 40)), $packed['columns']['label'], 'few values once each');
 	pg_assert_same(array('id'), $packed['columns']['edit_url']['of'], 'an address is written around the id');
 	pg_assert_same(1, count($packed['columns']['edit_url']['set']), 'once for all rows');

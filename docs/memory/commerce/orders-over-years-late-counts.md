@@ -5,9 +5,9 @@ module: order_list_late_counts, order_list_figures
 ---
 
 ## When do the quick filters' counts come after the page?
-- When the list's period holds more than 50,000 orders (`pg_order_list_late_limit()`) and the quick filter is All or Awaiting payment. Below it the page is drawn whole, with the same HTML as before.
+- When the list's period holds more than 50,000 orders (`pg_order_list_late_limit()`). Below it the page is drawn whole, with the same HTML as before.
 - The number of orders decides, not the length of the period: a small shop's ten years open whole.
-- A list of To ship, Shipped, Delivered or proofs has walked every order's lines for its own total already; late counts save nothing there, so it stays whole.
+- With To ship, Shipped, Delivered or a proof filter on, the list's own figures come late as well (`orders-over-years-late-figures.md`).
 
 ## How is the number of orders asked?
 - `pg_order_list_late_probes()`: `SELECT 1 … LIMIT 1 OFFSET 50000` on the order date's index, 15 ms at most. For ship and delivery dates it first asks whether the shop has that many orders at all; the period itself takes 0.2 to 0.5 s on a million.

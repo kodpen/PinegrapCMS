@@ -107,6 +107,10 @@ function test_units_left_recorded_when_the_parcel_leaves()
 	pg_assert_same(array(10 => 0), $out['mixed next label'], 'the 24 that came in go with the next label, a typed 0 stands');
 	pg_assert_same(array(7 => 36), $out['mixed after the day'], 'a pre-order whose day has come is a back order');
 
+	pg_assert_same(false, $out['alone']['pre-order'][0], 'nothing of the address can have left: no mark');
+	pg_assert_same(array(true, array(array('id' => 11, 'shipped_quantity' => 4))), $out['alone']['back order'], 'goes whole');
+	pg_assert_same(array(true, array(array('id' => 10, 'shipped_quantity' => 10))), $out['alone']['after the day'], 'goes whole');
+
 	foreach ($out['none'] as $name => $answers) {
 		pg_assert_same(array(array(), array()), $answers, $name . ': as the order says');
 	}

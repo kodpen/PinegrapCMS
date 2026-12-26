@@ -106,6 +106,9 @@ function encode_url_path($path) { return str_replace('%2F', '/', rawurlencode((s
 function get_price_info($properties) { return ''; }
 // Staff: no page is closed to them, so the pages are not asked for.
 function pg_session_view_person() { return array('signed_in' => true, 'id' => 1, 'role' => 0, 'member' => false, 'guest' => false); }
+// The orders have their columns; no other table is asked for more.
+function pg_schema_has($table, $column = '') { return $table === 'orders'; }
+function pg_tr_active() { return false; }
 function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
 
 // The products have no picture, so no file is asked for.

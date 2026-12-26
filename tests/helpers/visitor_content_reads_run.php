@@ -35,6 +35,7 @@ $fold = function ($name) { return mb_strtolower(rtrim((string) $name), 'UTF-8');
 $pdo = pg_test_sqlite(array(
 	'WEIGHT_STRING' => $fold,
 	'CRC32' => function ($text) { return crc32((string) $text); },
+	'CONCAT' => function (...$parts) { return implode('', $parts); },
 	'REVERSE' => function ($text) { return strrev((string) $text); },
 ));
 $pdo->exec('CREATE TABLE visitor_content_hourly (id INTEGER PRIMARY KEY, stat_date TEXT, stat_hour INTEGER, page_id INTEGER, page_name TEXT COLLATE NOCASE, item_type TEXT, item_id INTEGER, views INTEGER)');
@@ -80,7 +81,7 @@ function db_q($sql, array $params = array())
 	global $pdo, $queries;
 
 	$queries[] = $sql;
-	$query = $pdo->prepare($sql);
+	$query = $pdo->prepare(str_replace('USE INDEX (PRIMARY)', '', $sql));
 
 	foreach (array_values($params) as $at => $value) {
 		$query->bindValue($at + 1, $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
@@ -95,9 +96,9 @@ function db_items($sql) { return db_q($sql)->fetchAll(PDO::FETCH_ASSOC); }
 
 // The product's own functions, their rows read from SQLite.
 foreach (array(
-	'includes/fn/seo.php' => array('pg_visitor_name_group_sql', 'pg_visitor_top_content'),
+	'includes/fn/seo.php' => array('pg_visitor_name_group_sql', 'pg_visitor_content_parts_sql', 'pg_visitor_top_content'),
 	'includes/fn/visitor_pages.php' => array('pg_visitor_pages_views'),
-	'includes/visitors/content.php' => array('pg_visitors_content_read', 'pg_visitors_content_rank', 'pg_visitors_content_names'),
+	'includes/visitors/content.php' => array('pg_visitors_content_dates', 'pg_visitors_content_read', 'pg_visitors_content_lists', 'pg_visitors_content_sums', 'pg_visitors_content_rank', 'pg_visitors_content_in_order', 'pg_visitors_content_names'),
 ) as $file => $functions) {
 	$code = str_replace('@mysqli_fetch_assoc($result)', '$result->fetch(PDO::FETCH_ASSOC)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
 
@@ -134,10 +135,20 @@ $answer['pages_queries'] = $queries;
 $queries = array();
 $answer['top'] = pg_visitors_content_read('page', $window, 10);
 $answer['bare'] = pg_visitors_content_read('page', $window, 500, false);
+$answer['together'] = pg_visitors_content_lists(array('page' => 500, 'product' => 500), $window);
 $answer['products'] = pg_visitors_content_read('product', $window, 500);
 $answer['names'] = pg_visitor_pages_views('2026-12-20', '2026-12-21');
 $answer['content'] = pg_visitor_top_content('2026-12-20', '2026-12-21', 500);
 $answer['queries'] = $queries;
+
+// The same lists with the buckets far apart: each type by its own index.
+$pdo->exec('UPDATE visitor_content_hourly SET id = -id');
+$pdo->exec('UPDATE visitor_content_hourly SET id = -id * 1000');
+$queries = array();
+$answer['apart'] = pg_visitors_content_lists(array('page' => 500, 'product' => 500), $window);
+$answer['apart_queries'] = $queries;
+
+$answer['in_order'] = array(pg_visitors_content_in_order(1, 20, 1), pg_visitors_content_in_order(1, 21, 1), pg_visitors_content_in_order(5000001, 5010000, 1000));
 
 $answer['expected'] = array(
 	'pages' => $sum(function ($row) use ($fold) { return ($row[4] === 'form') ? 'form:' . $row[5] : (($row[2] > 0) ? 'page:' . $row[2] : 'name:' . $fold($row[3])); },

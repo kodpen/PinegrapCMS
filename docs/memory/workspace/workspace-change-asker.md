@@ -22,6 +22,9 @@ description: What the person who asked for a change reads on its card once there
 - In a talk with an assistant: the told block and `read_card` ask `ws_change_values_read()` with the asker's access now, and give the title and state alone where it says no.
 - The API's answer is the card's (`hidden`, no fields, no reason).
 
+## And a flow draft?
+- The same rule by `ws_flow_draft_sees()` (`flow_draft.php`): the flow it was opened as, else the one it changes (`ws_flow_draft_about()`), asked with `ws_flow_for()`; a flow not made yet stays with who asked (`workspace-flow-draft-readers.md`).
+
 ## How is it tested?
 - `tests/workspace_change_readers_test.php`, `tests/workspace_change_open_test.php` (who asked beside every other reader, kind by kind), `tests/workspace_request_steps_test.php` (a manager and a note taken back: card, API, `read_card`).
 

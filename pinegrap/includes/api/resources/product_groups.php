@@ -1442,7 +1442,8 @@ function api_product_groups_products($params) {
 		api_exec("UPDATE product_groups SET user = '" . (int)$app['owner']['id'] . "', timestamp = UNIX_TIMESTAMP()
 			WHERE id = '" . $id . "' LIMIT 1");
 
-		api_product_group_clouds($id);
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+		pg_tag_cloud_follow_products(array_merge($to_add, $to_remove));
 
 		log_activity(lang(array(
 			'string' => 'Products of product group ({var:1}) were changed through the API by the application {var:2} (key {var:3}).',

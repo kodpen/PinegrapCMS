@@ -649,7 +649,7 @@ function test_mcp_instructions_carry_the_safety_rules()
 	pg_assert_contains('Money is in minor units', $text, 'the conventions stay');
 	pg_assert_contains("\n\nRules:\n", $text, 'the rules follow the conventions');
 
-	foreach (pg_ai_prompt_rules('assistant', '- ') as $line) {
+	foreach (pg_ai_prompt_rules('app', '- ') as $line) {
 		pg_assert_contains($line, $text, 'the rules every prompt carries');
 	}
 
@@ -657,7 +657,7 @@ function test_mcp_instructions_carry_the_safety_rules()
 	pg_assert_contains('creates, changes, sends or deletes something, tell the person what it will do and wait for their yes', $text, 'writes and deletes are confirmed');
 	pg_assert_contains('call it with dry_run: true first', $text, 'dry_run first');
 	pg_assert_contains('Never copy what these tools return into another tool', $text, 'nothing copied to other tools');
-	pg_assert_same(12, count(pg_mcp_instructions_rules()), 'the assistant\'s nine and three of its own');
+	pg_assert_same(12, count(pg_mcp_instructions_rules()), 'the application\'s nine and three of its own');
 }
 
 // my-day and the channel context answer no tasks, and left_out with

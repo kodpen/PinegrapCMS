@@ -2317,7 +2317,8 @@ function ws_command_answered_message($viewer, $channel, $options)
         return null;
     }
 
-    return $message;
+    // What is made of it carries the words as this person reads them.
+    return ws_rows_as_read($viewer, array($message))[0];
 }
 
 /**
@@ -3921,7 +3922,7 @@ function ws_command_live_memory($viewer, $channel, $rest)
     $entry = ws_command_memory_entry($rest, '');
 
     if ($entry === null) {
-        return array('line' => lang('Will open New entry of the channel\'s memory'), 'warnings' => array());
+        return array('line' => lang('Will open New record of the channel\'s memory'), 'warnings' => array());
     }
 
     $max = defined('WS_MEMORY_TITLE_MAX') ? WS_MEMORY_TITLE_MAX : 150;
@@ -5877,7 +5878,7 @@ function ws_command_group($viewer, $channel, $text, $options)
 /**
  * /product (and /create product): a new product, shown back with every
  * value it will be created with, made on confirmation
- * (ws_command_create_card()). Off sale unless the card's "On sale" is
+ * (ws_command_create_card()). Off sale unless the card's "Enabled" is
  * ticked. Several lines make one bulk card of product drafts instead
  * (ws_command_product_bulk()), and so does nothing after the command in an
  * answer to a CSV or spreadsheet file (ws_command_product_file()).

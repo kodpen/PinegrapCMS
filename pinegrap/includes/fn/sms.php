@@ -1250,7 +1250,8 @@ function pg_phone_search_shown($row, array $keys, $text = '')
  * the order whose billing phone a checkout SMS answer was about. An open
  * basket (status 'incomplete') carries the contact of a logged-in visitor
  * from its creation, mostly with no billing phone, so it is passed over. So
- * is a counter sale, whose phone no checkout asked about.
+ * is a counter sale, whose phone no checkout asked about, and an order that
+ * follows another, which has the phone of the older one.
  * pg_sms_marketing_permission(), pg_iys_push_rows() and
  * pg_iys_apply_sms_changes() read the same order through it.
  *
@@ -1259,8 +1260,10 @@ function pg_phone_search_shown($row, array $keys, $text = '')
  */
 function pg_sms_checkout_order_sql($alias)
 {
-    return "(" . $alias . ".status <> 'incomplete')" . pg_counter_sale_left_out_sql($alias) . "
-            AND (" . $alias . ".id = (SELECT MAX(latest.id) FROM orders AS latest WHERE (latest.contact_id = " . $alias . ".contact_id) AND (latest.status <> 'incomplete')" . pg_counter_sale_left_out_sql('latest') . "))";
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    return "(" . $alias . ".status <> 'incomplete')" . pg_counter_sale_left_out_sql($alias) . pg_order_own_sale_sql($alias) . "
+            AND (" . $alias . ".id = (SELECT MAX(latest.id) FROM orders AS latest WHERE (latest.contact_id = " . $alias . ".contact_id) AND (latest.status <> 'incomplete')" . pg_counter_sale_left_out_sql('latest') . pg_order_own_sale_sql('latest') . "))";
 }
 
 /**

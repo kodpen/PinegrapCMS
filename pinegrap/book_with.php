@@ -192,6 +192,7 @@ if (is_array($bw_made_row) && ((int) $bw_made_row['staff_id'] === (int) $bw_memb
     $bw_facts = array(
         lang('Service')      => pg_tr_data_text((string) $bw_made_row['service_name']),
         lang('Staff member') => (string) $bw_member['name'],
+        lang('Room or device') => pg_booking_resources_told($bw_made_row),
         lang('Date')         => $bw_times['date'],
         lang('Time')         => $bw_times['time'],
     );
@@ -200,7 +201,7 @@ if (is_array($bw_made_row) && ((int) $bw_made_row['staff_id'] === (int) $bw_memb
 
     foreach ($bw_facts as $bw_label => $bw_value) {
         if ($bw_value !== '') {
-            $bw_content .= '<dt class="small fg-secondary">' . h($bw_label) . '</dt><dd class="mb-5">' . h($bw_value) . '</dd>';
+            $bw_content .= '<dt class="small fg-secondary">' . h($bw_label) . '</dt><dd class="mb-5' . (($bw_label === lang('Room or device')) ? ' text-break' : '') . '">' . h($bw_value) . '</dd>';
         }
     }
 

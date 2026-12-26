@@ -1478,6 +1478,8 @@
                 error.field = json ? json.field : '';
                 error.code = (json && json.code) ? json.code : '';
                 error.stale = !!(json && json.stale);
+                // A memory record as it stands now, changed meanwhile.
+                error.entry = (json && json.entry) ? json.entry : null;
                 // The notes lock's refusals: the note behind it, the shares
                 // a lock takes back, the pause left, the lock's state.
                 error.note = (json && json.note) ? json.note : null;
@@ -1485,6 +1487,12 @@
                 error.wait = (json && json.wait) ? json.wait : 0;
                 error.lock = (json && json.lock) ? json.lock : null;
                 throw error;
+            }
+
+            // The records a decision wrote: the lists and forms of the
+            // person's other tabs read them again (pg_record_follow.js).
+            if (json.data && json.data.changed && json.data.changed.length && window.pgRecordsChanged) {
+                window.pgRecordsChanged(json.data.changed);
             }
 
             return json.data || {};
@@ -1632,6 +1640,97 @@
 
         return Math.max(0, Math.round(whole - view.offsetTop - view.height));
     }
+
+    // What a keyboard leaves to be seen of the window. under: what it hides at
+    // the foot; over: how far the browser moved the window's head out of
+    // sight to show the field; low: so little is left that a drawer's head
+    // and foot would take it all. tablet: a strip under 120 px there is a
+    // plugged-in keyboard's bar of shortcuts, not a keyboard; touch: a finger
+    // is the pointer. Pure.
+    function keyboardRoom(view, whole, tablet, touch) {
+        var under = toastHidden(view, whole);
+
+        if (tablet && (under < 120)) {
+            under = 0;
+        }
+
+        var over = under ? Math.max(0, Math.round(view.offsetTop)) : 0;
+
+        return { under: under, over: over, low: !!touch && ((whole - under - over) < 240) };
+    }
+
+    var keyboard = { under: 0, over: 0, low: false };
+
+    // The part of the window that can be seen, for a box placed by a script.
+    function seenWindow() {
+        return { top: keyboard.over, bottom: window.innerHeight - keyboard.under };
+    }
+
+    // The field being written in, brought into the sight of the drawer,
+    // dialog or sheet that has just become shorter. A formatted box is taller
+    // than its words: there the line with the caret counts.
+    function seeField() {
+        var field = document.activeElement;
+
+        if (!field || !typingField(field) || !field.closest('.drawer, .dialog, .ws-cb-sheet, .ws-fl-box')) {
+            return;
+        }
+
+        if (field.isContentEditable) {
+            var caret = window.getSelection().focusNode;
+
+            caret = (caret && (caret.nodeType === 3)) ? caret.parentNode : caret;
+            field = (caret && field.contains(caret)) ? caret : field;
+        }
+
+        field.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    // Tells the stylesheet of the keyboard: --ws-kb and --ws-kb-top (under
+    // and over) with .ws-kb-up while it hides a part of the window, .ws-kb-low
+    // while little is left. Where the browser shortens the window itself,
+    // what stands at its foot moves by itself and only the last two matter.
+    (function () {
+        var root = document.documentElement;
+        var tablet = window.matchMedia('(min-width: 768px) and (min-height: 501px)');
+        var view = window.visualViewport;
+        var seen = 0;
+
+        function tell() {
+            var whole = root.clientHeight;
+            var height = view ? view.height : whole;
+
+            keyboard = keyboardRoom(view, whole, tablet.matches, touchScreen());
+
+            if (keyboard.under) {
+                root.style.setProperty('--ws-kb', keyboard.under + 'px');
+                root.style.setProperty('--ws-kb-top', keyboard.over + 'px');
+            } else {
+                root.style.removeProperty('--ws-kb');
+                root.style.removeProperty('--ws-kb-top');
+            }
+
+            root.classList.toggle('ws-kb-up', keyboard.under > 0);
+            root.classList.toggle('ws-kb-low', keyboard.low);
+
+            // Only a shorter window hides the field: a finger moving the
+            // page keeps what it moved to.
+            if (touchScreen() && (height < seen)) {
+                seeField();
+            }
+
+            seen = height;
+        }
+
+        window.addEventListener('resize', tell);
+
+        if (view) {
+            view.addEventListener('resize', tell);
+            view.addEventListener('scroll', tell);
+        }
+
+        tell();
+    }());
 
     // Puts the corner over the feet of what it stands in: the open drawer or
     // dialog, or the page, and over the keyboard. An element observed anew is
@@ -3260,35 +3359,45 @@
             box = ctxAnchor.getBoundingClientRect();
         }
 
-        ctxAt = box ? { dx: x - box.left, dy: y - box.top, above: !!above } : null;
+        ctxAt = box ? { dx: x - box.left, dy: y - box.top, above: !!above } : { dx: x, dy: y, above: !!above };
     }
 
-    // Puts the open menu at the same offset from its button, kept in the
-    // window. Its height is read again: a taller window lets it grow.
+    // An open box with a field of its own (the emoji list's search): on a
+    // touch screen the keyboard that field opens moves the box, where any
+    // other change of the window closes it.
+    function ctxOwnField() {
+        return !!ctxNode && !ctxAnchor && touchScreen()
+            && !!ctxNode.querySelector('input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable="true"]');
+    }
+
+    // Puts the open menu at the same offset from its button, or at the point
+    // it was asked for, kept in the part of the window that is seen. Its
+    // height is read again: a taller window lets it grow.
     function ctxPlace() {
         ctxPlaceTimer = 0;
 
-        if (!ctxNode || !ctxAnchor || !ctxAt) {
+        if (!ctxNode || !ctxAt || (!ctxAnchor && !ctxOwnField())) {
             return;
         }
 
         // A submenu does not follow the menu: it closes.
         closeSub(false);
 
-        var now = ctxAnchor.getBoundingClientRect();
+        var now = ctxAnchor ? ctxAnchor.getBoundingClientRect() : { left: 0, top: 0 };
 
         // The button left the page or is no longer drawn: nothing to stand by.
-        if (!ctxAnchor.isConnected || (!now.width && !now.height)) {
+        if (ctxAnchor && (!ctxAnchor.isConnected || (!now.width && !now.height))) {
             closeCtx();
             return;
         }
 
         var height = ctxNode.offsetHeight;
-        var x = now.left + ctxAt.dx;
+        var seen = seenWindow();
+        var x = ctxAnchor ? (now.left + ctxAt.dx) : (parseFloat(ctxNode.style.left) || 0);
         var y = now.top + ctxAt.dy - (ctxAt.above ? height : 0);
 
         ctxNode.style.left = Math.max(8, Math.min(x, window.innerWidth - ctxNode.offsetWidth - 8)) + 'px';
-        ctxNode.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + 'px';
+        ctxNode.style.top = Math.max(seen.top + 8, Math.min(y, seen.bottom - height - 8)) + 'px';
     }
 
     // After the box has settled: bindFit() lays it out a frame later.
@@ -3637,7 +3746,9 @@
         function keepInside() {
             var top = parseFloat(menu.style.top) || 0;
 
-            menu.style.top = Math.max(8, Math.min(top, window.innerHeight - menu.offsetHeight - 8)) + 'px';
+            var seen = seenWindow();
+
+            menu.style.top = Math.max(seen.top + 8, Math.min(top, seen.bottom - menu.offsetHeight - 8)) + 'px';
         }
 
         // A pointer resting on a row of the first list: a submenu row opens
@@ -3829,6 +3940,7 @@
 
         var width = menu.offsetWidth;
         var height = menu.offsetHeight;
+        var seen = seenWindow();
         var asked = y;
 
         if (above) {
@@ -3836,7 +3948,7 @@
         }
 
         menu.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + 'px';
-        menu.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + 'px';
+        menu.style.top = Math.max(seen.top + 8, Math.min(y, seen.bottom - height - 8)) + 'px';
 
         ctxNode = menu;
         ctxOpenedAt = Date.now();
@@ -4026,7 +4138,7 @@
 
         ctxChangedAt = Date.now();
 
-        if (ctxAfterChange(ctxWidth, window.innerWidth, !!ctxAnchor) === 'close') {
+        if (ctxAfterChange(ctxWidth, window.innerWidth, !!ctxAnchor || ctxOwnField()) === 'close') {
             closeCtx();
         } else {
             ctxPlaceSoon();
@@ -4034,11 +4146,12 @@
     });
 
     // A phone's keyboard may change only the visual viewport (iOS): a menu
-    // of the writing box follows it; any other menu is left as it was.
+    // of the writing box follows it, and so does a box with a field of its
+    // own; any other menu is left as it was.
     if (window.visualViewport) {
         ['resize', 'scroll'].forEach(function (name) {
             window.visualViewport.addEventListener(name, function () {
-                if (ctxNode && ctxAnchor) {
+                if (ctxNode && (ctxAnchor || ctxOwnField())) {
                     ctxChangedAt = Date.now();
                     ctxPlaceSoon();
                 }
@@ -4056,7 +4169,8 @@
         }
 
         var now = Date.now();
-        var after = ctxAfterScroll(!!ctxAnchor, ctxUntilSettled, now - ctxOpenedAt, now - ctxChangedAt);
+        var own = ctxOwnField();
+        var after = ctxAfterScroll(!!ctxAnchor || own, ctxUntilSettled || own, now - ctxOpenedAt, now - ctxChangedAt);
 
         if (after === 'place') {
             ctxPlaceSoon();
@@ -4912,7 +5026,8 @@
 
     // A box that floats like a context menu and closes like one: a click
     // elsewhere, Escape, a scroll or a resize (one of the writing box moves
-    // with its button instead, ctxFollow()). "above" places it over the
+    // with its button instead, ctxFollow(), and one with a field of its own
+    // stays above the keyboard, ctxOwnField()). "above" places it over the
     // point instead of under it (for the composer, at the bottom).
     function floatBox(x, y, content, className, above) {
         closeCtx();
@@ -4929,6 +5044,7 @@
 
         var width = box.offsetWidth;
         var height = box.offsetHeight;
+        var seen = seenWindow();
         var asked = y;
 
         if (above) {
@@ -4936,7 +5052,9 @@
         }
 
         box.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + 'px';
-        box.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + 'px';
+        box.style.top = Math.max(seen.top + 8, Math.min(y, seen.bottom - height - 8)) + 'px';
+        // Its own field opens the keyboard: a scroll from now on is that one's.
+        box.addEventListener('focusin', function () { ctxChangedAt = Date.now(); });
 
         ctxNode = box;
         ctxOpenedAt = Date.now();
@@ -7453,6 +7571,18 @@
         return head;
     }
 
+    // How many voted in a poll; where agents did too, they and the people
+    // are told apart.
+    function pollVotersText(poll) {
+        var voters = poll.voters || 0;
+
+        if (poll.agent_voters) {
+            return t('poll_voters_split', voters - poll.agent_voters, poll.agent_voters);
+        }
+
+        return (voters === 1) ? t('poll_voters_one') : t('poll_voters', voters);
+    }
+
     // A poll's options with their counts, as the channel shows them.
     function messageRefPoll(poll) {
         var box = el('div', 'ws-msgref-poll');
@@ -7461,7 +7591,7 @@
 
         top.appendChild(icon('bi-bar-chart-line'));
         top.appendChild(el('span', 'fw-semibold', t('poll_title')));
-        top.appendChild(el('span', 'pg-text-meta', (voters === 1) ? t('poll_voters_one') : t('poll_voters', voters)));
+        top.appendChild(el('span', 'pg-text-meta', pollVotersText(poll)));
         box.appendChild(top);
 
         (poll.options || []).forEach(function (option) {
@@ -16443,20 +16573,20 @@
             }).catch(fail);
         },
 
-        // The general memory the agent channels share, read outside a
-        // channel (assets/js/workspace_memory.js); ws_memory_list refuses
-        // whoever keeps none.
+        // The Memory screen outside a channel, on its General tab
+        // (assets/js/workspace_memory.js); ws_memory_list refuses whoever
+        // may not read it.
         showMemory: function () {
             if (!window.PGWsMemory) {
                 return;
             }
 
-            var node = offcanvas('ws-memory-general', t('mem_general'));
+            var node = offcanvas('ws-memory-general', t('tab_memory'));
             var body = clear(node.querySelector('.drawer-body'));
             // Wide enough for a row's tags and date beside its name.
             node.style.setProperty('--pg-drawer-width', '48rem');
             node.querySelector('.drawer-footer').classList.add('d-none');
-            window.PGWsMemory.mount(body, { general: true });
+            window.PGWsMemory.mount(body, null);
             showOffcanvas(node);
         },
 
@@ -24019,8 +24149,9 @@
                     // A change asked every time has its own two answers.
                     var allow = (change.words && change.words.apply) || t('change_apply');
                     var apply = button('pg-button pg-button-fill pg-button-sm', allow, 'bi-check2');
-
-                    apply.addEventListener('click', function () {
+                    // Applied, and not asked again.
+                    var forGood = change.for_good ? button('pg-button pg-button-quiet pg-button-sm', change.for_good.text, 'bi-check2-all') : null;
+                    var applying = function (always) {
                         var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
                         var missing = choices ? choices.querySelector('[data-ws-choice][required]:not(:checked)') : null;
 
@@ -24047,13 +24178,13 @@
                                 return;
                             }
 
-                            apply.disabled = true;
+                            [apply, forGood, dismiss].forEach(function (one) {
+                                if (one) {
+                                    one.disabled = true;
+                                }
+                            });
 
-                            if (dismiss) {
-                                dismiss.disabled = true;
-                            }
-
-                            api('ws_ai_change_apply', { change_id: change.id, choices: set }).then(function (answer) {
+                            api('ws_ai_change_apply', { change_id: change.id, choices: set, for_good: always ? 1 : 0 }).then(function (answer) {
                                 // A leave over bookings already made says so.
                                 if (answer && answer.bookings) {
                                     planItemSaved(answer);
@@ -24069,9 +24200,16 @@
                                 self.sync();
                             });
                         });
-                    });
+                    };
 
+                    apply.addEventListener('click', function () { applying(false); });
                     actions.appendChild(apply);
+
+                    if (forGood) {
+                        card.appendChild(el('div', 'pg-text-meta', change.for_good.help));
+                        forGood.addEventListener('click', function () { applying(true); });
+                        actions.appendChild(forGood);
+                    }
                 }
 
                 // A drafted scheduled action opens as a new flow of the one
@@ -24179,6 +24317,8 @@
                         card.appendChild(el('div', 'ws-draft-done', line));
                     });
 
+                    self.foundNode(card, done, change.found);
+
                     // Applied at once within the agent's tier: a member who
                     // may change the record puts it back for 7 days.
                     if (change.can_undo) {
@@ -24207,7 +24347,7 @@
                 } else if (change.status === 'undone') {
                     card.appendChild(el('div', 'ws-draft-done', t('change_undone', change.undone_by, change.undone) + ((change.bulk && change.bulk.said) ? ' ' + change.bulk.said : '')));
                 } else if (change.status === 'dismissed') {
-                    card.appendChild(el('div', 'ws-draft-done', t('change_dismissed', change.decided_by)));
+                    card.appendChild(el('div', 'ws-draft-done', (change.error && !change.decided_by) ? change.error : t('change_dismissed', change.decided_by)));
                 } else if (change.status === 'stale') {
                     card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', change.proposer ? t('proposal_change_stale', change.proposer) : t((message.sender && message.sender.ai) ? 'ai_change_stale' : 'change_stale')));
                 } else if (change.status === 'failed') {
@@ -24220,6 +24360,43 @@
             return box;
         },
 
+        // What was found on an applied card: how many on its line, each in a
+        // list under it, and the asker's button that has them mended.
+        foundNode: function (card, line, found) {
+            var self = this;
+
+            if (!found) {
+                return;
+            }
+
+            line.appendChild(el('span', '', ' · ' + found.line));
+
+            var list = el('ul', 'pg-text-meta mt-1 mb-0');
+
+            found.lines.forEach(function (one) {
+                list.appendChild(el('li', '', one));
+            });
+            card.appendChild(list);
+
+            if (!found.fix) {
+                return;
+            }
+
+            var fix = button('pg-button pg-button-quiet pg-button-sm mt-2', t('change_found_fix'), 'bi-magic');
+
+            fix.addEventListener('click', function () {
+                fix.disabled = true;
+
+                api('ws_ai_found_fix', { request_id: found.request }).then(function () {
+                    self.sync();
+                }).catch(function (error) {
+                    fix.disabled = false;
+                    fail(error);
+                });
+            });
+            card.appendChild(fix);
+        },
+
         // Page changes an answer proposes (includes/designer_ai.php): what they
         // do in a line or two, a preview in the editor, and - for the person
         // who asked - applying it to the saved page or taking it back.
@@ -24227,7 +24404,12 @@
             var self = this;
             var box = el('div', 'ws-drafts ws-changes ws-design');
 
-            box.appendChild(el('div', 'ws-drafts-title', t((message.sender && message.sender.ai) ? 'design_title_ai' : 'design_title_claude')));
+            var sender = message.sender || {};
+            var marks = messageAgentMarks(message, self.channel);
+            var name = marks ? marks.name : ((sender.agent && !sender.claude) ? sender.name : '');
+            var title = sender.ai ? t('design_title_ai') : (name ? t('design_title_agent', name) : t('design_title_claude'));
+
+            box.appendChild(el('div', 'ws-drafts-title', title));
 
             message.design.forEach(function (proposal) {
                 var card = el('div', 'ws-draft ws-change ws-change-' + proposal.status);
@@ -24241,6 +24423,30 @@
                 if (proposal.summary) {
                     card.appendChild(el('div', 'ws-draft-text', proposal.summary));
                 }
+
+                // The rules of the page's CSS that go, change and are
+                // added; a long list is folded.
+                (proposal.css || []).forEach(function (css) {
+                    var line = el('div', css.kind === 'lost' ? 'ws-change-warning' : 'ws-draft-meta');
+
+                    var fold = (css.rules.length > 6) ? el('details', '') : null;
+                    var first = fold ? el('summary', '') : line;
+
+                    if (css.kind === 'lost') {
+                        first.appendChild(icon('bi-exclamation-triangle', 'me-1'));
+                    }
+
+                    if (fold) {
+                        first.appendChild(document.createTextNode(css.line));
+                        fold.appendChild(first);
+                        fold.appendChild(document.createTextNode(css.rules.join(' · ')));
+                        line.appendChild(fold);
+                    } else {
+                        line.appendChild(document.createTextNode(css.line + ': ' + css.rules.join(' · ')));
+                    }
+
+                    card.appendChild(line);
+                });
 
                 if (proposal.removed && proposal.removed.length) {
                     var removed = el('div', 'ws-change-warning');
@@ -24329,7 +24535,10 @@
                 } else if (proposal.status === 'pending' && !proposal.can_apply) {
                     card.appendChild(el('div', 'ws-draft-done', t('design_waiting', proposal.asker)));
                 } else if (proposal.status === 'applied') {
-                    card.appendChild(el('div', 'ws-draft-done', t(proposal.applied_to === 'page' ? 'design_applied_page' : 'design_applied_editor', proposal.decider)));
+                    var applied = el('div', 'ws-draft-done', t(proposal.applied_to === 'page' ? 'design_applied_page' : 'design_applied_editor', proposal.decider));
+
+                    card.appendChild(applied);
+                    self.foundNode(card, applied, proposal.found);
                 } else if (proposal.status === 'reverted') {
                     card.appendChild(el('div', 'ws-draft-done', t('design_reverted', proposal.decider)));
                 } else if (proposal.status === 'dismissed') {
@@ -24414,7 +24623,7 @@
                     });
                     card.appendChild(opened);
                 } else if (draft.status === 'dismissed') {
-                    card.appendChild(el('div', 'ws-draft-done', t('claude_draft_dismissed', draft.decided_by)));
+                    card.appendChild(el('div', 'ws-draft-done', draft.closed || t('claude_draft_dismissed', draft.decided_by)));
                 }
 
                 box.appendChild(card);
@@ -24981,6 +25190,11 @@
                     meta.appendChild(faces);
                 }
 
+                // Agents among this option's votes, in an anonymous poll too.
+                if (option.agents) {
+                    meta.appendChild(el('span', 'text-nowrap', t('poll_voters_split', option.count - option.agents, option.agents)));
+                }
+
                 meta.appendChild(el('span', 'ws-poll-count', voters ? t('poll_share', option.count, share) : '0'));
                 // Beside the count alone the row keeps one line on a phone;
                 // a pill or faces take the row's last line.
@@ -25030,7 +25244,7 @@
                 return node;
             }
 
-            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : ((poll.voters === 1) ? t('poll_voters_one') : t('poll_voters', poll.voters))));
+            foot.appendChild(el('span', 'ws-card-count', poll.withdrawn ? t('poll_taken_back_note') : pollVotersText(poll)));
 
             if (poll.voted && poll.can_vote) {
                 var undo = footButton(t('poll_withdraw'), 'bi-arrow-counterclockwise');
@@ -25121,7 +25335,7 @@
 
             function finish() {
                 if (poll.again_of_message) {
-                    var earlier = button('pg-button pg-button-ghost pg-button-sm', t('poll_earlier'), 'bi-arrow-up');
+                    var earlier = button('pg-button pg-button-ghost pg-button-sm', t('aq_earlier'), 'bi-arrow-up');
                     earlier.addEventListener('click', function () { self.jumpTo(poll.again_of_message); });
                     foot.appendChild(earlier);
                 }
@@ -30797,6 +31011,14 @@
                         }
                     });
                 }
+
+                // The flows a mention by name starts here (flow_mention.php),
+                // as the text the server reads.
+                ((self.channel && self.channel.mention_flows) || []).forEach(function (name) {
+                    if (!needle || nameHolds(name, query)) {
+                        items.push({ label: name, meta: t('mention_flow_meta'), icon: 'bi-diagram-3', insert: '@' + name + ' ' });
+                    }
+                });
 
                 BOOT.people.forEach(function (member) {
                     if (!needle || nameHolds(member.name, query) || nameHolds(member.username, query)) {

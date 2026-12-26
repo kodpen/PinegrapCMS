@@ -424,8 +424,9 @@ function pg_refund_elsewhere_cancel($order_id)
         return pg_refund_elsewhere_nothing();
     }
 
-    $plan = pg_order_cancel_payment_plan($order['total'], $order['refunded_amount'] ?? 0, $order['payment_method'], (string) ($order['transaction_id'] ?? ''),
-        pg_payment_cancel_driver($order), true, isset($order['paid_at']) ? (int) $order['paid_at'] : null, pg_order_card_uncharged($order));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $plan = pg_order_cancel_plan_kept(pg_order_cancel_payment_plan(pg_order_money_asked($order), $order['refunded_amount'] ?? 0, $order['payment_method'], (string) ($order['transaction_id'] ?? ''),
+        pg_payment_cancel_driver($order), true, isset($order['paid_at']) ? (int) $order['paid_at'] : null, pg_order_card_uncharged($order)), pg_order_exchanged_away($order));
 
     return pg_refund_elsewhere($order_id, ($plan['action'] === 'void') ? $plan['remaining'] : 0);
 }

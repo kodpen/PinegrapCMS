@@ -1318,7 +1318,8 @@ function pg_sw_list_order_item_gift_card_rows($item, $cards, $amount, $fmt_date)
 
 // Reads the product form answers and gift cards of the order view's
 // $items when the layout lists them ($wanted: pg_sw_list_wanted('order')),
-// one query each, and returns pg_sw_list_order_item_parts_rows().
+// one query each, and returns pg_sw_list_order_item_parts_rows(). An answer
+// about a product inside a bundle comes under the line's own forms.
 function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_date)
 {
     $forms = isset($wanted['order.item_forms']) || isset($wanted['order.item_form_fields']);
@@ -1336,6 +1337,7 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
 
     $fields = array();
     $data   = array();
+    $part_data = array();
     if ($form_items) {
         if ($products) foreach ((array)db_items(
             "SELECT id, product_id, name, label, type, information, wysiwyg
@@ -1346,14 +1348,19 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
             $fields[(int)$f['product_id']][] = $f;
         }
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
         foreach ((array)db_items(
-            "SELECT order_item_id, form_field_id, data, type, " . pg_form_data_name_sql() . " AS name, quantity_number, " . pg_pfu_order_file_name_sql() . " AS file_name
+            "SELECT order_item_id, " . pg_form_data_part_column_sql() . ", form_field_id, data, type, " . pg_form_data_name_sql() . " AS name, quantity_number, " . pg_pfu_order_file_name_sql() . " AS file_name
              FROM form_data
              WHERE order_item_id IN (" . implode(',', array_keys($form_items)) . ")
              ORDER BY quantity_number ASC, id ASC"
         ) as $d) {
             // A File Upload answer: a link, or its name in an e-mailed receipt.
             $d['file_html'] = pg_pfu_order_answer_html($d['file_name'], 'frontend');
+            if ((int)$d['part_product_id'] > 0) {
+                $part_data[(int)$d['order_item_id']][(int)$d['part_product_id']][] = $d;
+                continue;
+            }
             $data[(int)$d['order_item_id']][] = $d;
         }
     }
@@ -1369,7 +1376,41 @@ function pg_sw_list_order_item_parts_read(&$items, $wanted, $fmt_money, $fmt_dat
             $gift_cards[(int)$c['order_item_id']][] = $c;
         }
     }
-    return pg_sw_list_order_item_parts_rows($items, $forms ? $fields : array(), $data, $cards ? $gift_cards : array(), $fmt_money, $fmt_date);
+    $rows = pg_sw_list_order_item_parts_rows($items, $forms ? $fields : array(), $data, $cards ? $gift_cards : array(), $fmt_money, $fmt_date);
+    if ($part_data) {
+        $order_forms = pg_order_form_parts(db_value("SELECT order_id FROM order_items WHERE id = '" . (int)key($part_data) . "'"));
+        $rows = pg_sw_list_order_item_bundle_rows($items, $rows, $part_data, $order_forms);
+    }
+    return $rows;
+}
+
+// Adds the forms of the products inside a bundle to the rows of its line
+// ($rows: pg_sw_list_order_item_parts_rows()), each headed by the product's
+// name and numbered on its own. $part_data: item id => part product id =>
+// form_data rows; $order_forms: pg_order_form_parts(). A block's key is the
+// item, the product and the piece, joined with dashes.
+function pg_sw_list_order_item_bundle_rows(&$items, $rows, $part_data, $order_forms)
+{
+    foreach ($items as $i => $item) {
+        $id = (int)$item['id'];
+        foreach ($order_forms[$id]['parts'] ?? array() as $part) {
+            $pid = $part['product_id'];
+            $name = pg_order_part_legend(array('pieces' => 1) + $part, 1, false);
+            $of_part = pg_sw_list_order_item_form_rows(
+                array('id' => $id, 'qty' => $part['units'], 'form_quantity_type' => $part['type'], 'form_name' => $name),
+                pg_order_part_form($pid)['fields'], $part_data[$id][$pid] ?? array());
+            foreach ($of_part['order.item_forms'][$id] ?? array() as $block) {
+                $key = $block['__form_key'];
+                $block['__form_key'] = $id . '-' . $pid . '-' . $block['__form_number'];
+                $rows['order.item_forms'][$id][] = $block;
+                if (isset($of_part['order.item_form_fields'][$key])) {
+                    $rows['order.item_form_fields'][$block['__form_key']] = $of_part['order.item_form_fields'][$key];
+                }
+                $items[$i]['has_form_data'] = true;
+            }
+        }
+    }
+    return $rows;
 }
 
 // The rows of the three item lists for the order view's $items:

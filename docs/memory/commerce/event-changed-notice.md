@@ -6,7 +6,7 @@ module: calendar_event_notice
 
 ## How are the people who reserved told that an event changed?
 - By a switch, "Notify the people who reserved", off at the start (#18720): Edit Event (for the save), the Delete question and the question of a date's Remove. It is shown only while places are reserved on dates to come (`pg_calendar_event_places_reserved()`). Without it nobody is mailed.
-- API: `notify_reserved`, false when not sent, on `POST /calendars/events/{id}` (body), its `DELETE` (query) and `POST …/delete` (body). Alone it is not a change (422).
+- API: `notify_reserved`, false when not sent, on `POST /calendars/events/{id}` (body), its `DELETE` (query) and `POST …/delete` (body). Alone it is not a change (422). Without it the answer still says how many places are reserved (`api/api-calendar-reserved-places.md`).
 - A change card in the Workspace: the same switch, set by the person who applies it, never by an assistant (`workspace/workspace-change-event-reserved.md`).
 
 ## Who gets the e-mail?

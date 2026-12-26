@@ -114,6 +114,23 @@ function pg_feedback_filter_takes($touchpoint, $filter, $subject_id)
 }
 
 /**
+ * The sending hours as the survey's form says them, on the site's clock:
+ * "09:00" and "20:00", or "9:00 AM" and "8:00 PM". Pure but for lang().
+ *
+ * @param string|null $time_format 'twenty_four_hours' or 'twelve_hours'; TIME_FORMAT when null
+ * @return string
+ */
+function pg_feedback_hours_text($time_format = null)
+{
+    $clock = pg_time_format_code($time_format);
+
+    return lang(array('string' => 'Sent between {var:1} and {var:2}, site time.', 'vars' => array(
+        date($clock, mktime(PG_FEEDBACK_HOUR_FROM, 0, 0, 1, 1, 2026)),
+        date($clock, mktime(PG_FEEDBACK_HOUR_TO, 0, 0, 1, 1, 2026)),
+    )));
+}
+
+/**
  * The first moment at or after $at inside the sending hours of the zone:
  * the time itself between 09:00 and 20:00, else the next 09:00. Pure.
  *

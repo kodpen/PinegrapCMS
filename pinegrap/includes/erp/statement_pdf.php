@@ -11,6 +11,9 @@
  * (erp_account_statement(), erp_reconciliation_balance()) and the PDF is
  * drawn by the invoice's renderer. Nothing is written and nothing is kept.
  *
+ * A deposit that is to be given back stands apart from what is owed, in the
+ * rows the account's screen shows (erp_held_deposit_statement()).
+ *
  * Loaded by its own doors, not by the ERP's bootstrap.
  *
  * @author      Erdal Güral (Kodpen)
@@ -101,9 +104,12 @@ function erp_statement_pdf_words(array $row)
     $number = ($number !== '') ? $number : ('#' . (int) ($row['doc_id'] ?? 0));
     $word = ($type === 'collection') ? lang('Receipt') : lang('Payment');
 
-    // The words may hold the number already: "Receipt #12".
+    // The words may hold the number already: "Receipt #12", and a deposit's
+    // "Receipt #12 (deposit, to be given back)".
     if ($text === ($word . ' ' . $number)) {
         $text = '';
+    } elseif (((int) ($row['held_deposit'] ?? 0) === 1) && (strpos($text, $word . ' ' . $number . ' (') === 0)) {
+        $text = $word . substr($text, strlen($word . ' ' . $number));
     } elseif (strpos($text, $number . ' · ') === 0) {
         $text = substr($text, strlen($number . ' · '));
     }
@@ -112,21 +118,72 @@ function erp_statement_pdf_words(array $row)
 }
 
 /**
+ * The account, and whether it has, or had, a deposit that is to be given back
+ * (has_deposit). Both are one read: an account without a deposit asks nothing
+ * more for its statement.
+ *
+ * @param int $account_id
+ * @return array|null
+ */
+function erp_statement_pdf_account($account_id)
+{
+    $row = db_item("SELECT erp_accounts.*, " . (erp_held_deposit_ready()
+            ? "EXISTS (SELECT 1 FROM erp_account_transactions d WHERE d.account_id = erp_accounts.id AND d.held_deposit > 0)" : '0') . " AS has_deposit
+        FROM erp_accounts WHERE erp_accounts.id = '" . (int) $account_id . "' LIMIT 1");
+
+    return is_array($row) ? $row : null;
+}
+
+/**
+ * A line of words and a balance alone, as erp_held_deposit_statement() writes
+ * the total owed.
+ *
+ * @param string $text
+ * @param int    $balance
+ * @return array
+ */
+function erp_statement_pdf_heading($text, $balance)
+{
+    return array('heading' => true, 'description' => $text, 'doc_type' => '', 'doc_id' => 0, 'direction' => '', 'currency' => '',
+        'running' => (int) $balance, 'running_balance' => (int) $balance);
+}
+
+/**
  * A statement in the account's own currency: the movements made in it with
  * their running balance. A movement in another currency stays in the list
  * and adds nothing, as in the account's own-currency balance
- * (erp_account_refresh_balance()). Pure.
+ * (erp_account_refresh_balance()). The line of the deposits held before the
+ * period is written from $held, not taken over: a deposit may be there in one
+ * currency and not in the other. Pure but for lang().
  *
- * @param array  $rows      erp_account_statement()['rows']
- * @param int    $opening   in $currency
+ * @param array  $rows      erp_account_statement()['rows'], or those of
+ *                          erp_held_deposit_statement()
+ * @param int    $opening   in $currency, without the deposits where they stand apart
  * @param string $currency
+ * @param int    $held      the deposits' position before the first day, in $currency
  * @return array  the rows with figure, figure_currency, running and counted
  */
-function erp_statement_pdf_own_rows(array $rows, $opening, $currency)
+function erp_statement_pdf_own_rows(array $rows, $opening, $currency, $held = 0)
 {
     $running = (int) $opening;
+    $own = array();
+    $apart = false;
 
-    foreach ($rows as $index => $row) {
+    foreach ($rows as $row) {
+        if (!empty($row['heading'])) {
+            if (!$apart) {
+                $own[] = erp_statement_pdf_heading(($running >= 0) ? lang('Total owed, without the deposits') : lang('Balance without the deposits'), $running);
+
+                if ((int) $held !== 0) {
+                    $running += (int) $held;
+                    $own[] = erp_statement_pdf_heading(lang('Deposits held before this period'), $running);
+                }
+            }
+
+            $apart = true;
+            continue;
+        }
+
         $row_currency = strtoupper(trim((string) $row['currency']));
         $counted = ($row_currency === $currency);
 
@@ -134,13 +191,56 @@ function erp_statement_pdf_own_rows(array $rows, $opening, $currency)
             $running += ((string) $row['direction'] === 'debit') ? (int) $row['amount'] : -((int) $row['amount']);
         }
 
-        $rows[$index]['figure'] = (int) $row['amount'];
-        $rows[$index]['figure_currency'] = $row_currency;
-        $rows[$index]['running'] = $running;
-        $rows[$index]['counted'] = $counted;
+        $own[] = array('figure' => (int) $row['amount'], 'figure_currency' => $row_currency, 'running' => $running, 'counted' => $counted) + $row;
     }
 
-    return $rows;
+    return $own;
+}
+
+/**
+ * The movements a sheet has room for. The earliest ones are left out: those
+ * before the total owed are in the opening balance, and those of the deposits
+ * in a line under it, so that neither the total nor the deposits are lost. The
+ * deposits take at most half of the room while the others need it. Pure but
+ * for lang().
+ *
+ * @param array  $rows   the statement's, with or without headings
+ * @param int    $max    how many movements are listed
+ * @param string $key    the running balance's: 'running' or 'running_balance'
+ * @return array  rows; folded and folded_deposits, how many were left out of
+ *                each part; opening, the balance the list begins with, null
+ *                when nothing was left out before the total owed
+ */
+function erp_statement_pdf_fold(array $rows, $max, $key)
+{
+    $before = array();
+    $headings = array();
+    $deposits = array();
+
+    foreach ($rows as $row) {
+        if (!empty($row['heading'])) {
+            $headings[] = $row;
+        } elseif ($headings) {
+            $deposits[] = $row;
+        } else {
+            $before[] = $row;
+        }
+    }
+
+    $room = min(count($deposits), max(intdiv((int) $max, 2), (int) $max - count($before)));
+    $folded = max(0, count($before) - ((int) $max - $room));
+    $folded_deposits = count($deposits) - $room;
+
+    if ($folded_deposits > 0) {
+        $headings = array($headings[0], erp_statement_pdf_heading(lang('Deposits held before the movements below'), $deposits[$folded_deposits - 1][$key]));
+    }
+
+    return array(
+        'rows' => array_merge(array_slice($before, $folded), $headings, array_slice($deposits, $folded_deposits)),
+        'folded' => $folded,
+        'folded_deposits' => $folded_deposits,
+        'opening' => ($folded > 0) ? (int) $before[$folded - 1][$key] : null,
+    );
 }
 
 /**
@@ -167,6 +267,32 @@ function erp_statement_pdf_sentence($balance, $currency, $day)
 }
 
 /**
+ * What the sheet says of the deposits after the sentence on what is owed
+ * without them: each deposit in its own currency, then that the closing
+ * balance is the two together.
+ *
+ * @param int    $account_id
+ * @param string $as_of     Y-m-d
+ * @param int    $owed      without the deposits
+ * @param int    $closing   the balance the sheet ends on
+ * @param string $currency  of both
+ * @return string  '' when nothing is held any more
+ */
+function erp_statement_pdf_deposit_sentence($account_id, $as_of, $owed, $closing, $currency)
+{
+    $texts = array_merge(
+        erp_held_deposit_texts(erp_held_deposit_amounts($account_id, 'sales', $as_of), 'sales'),
+        erp_held_deposit_texts(erp_held_deposit_amounts($account_id, 'purchase', $as_of), 'purchase')
+    );
+
+    if ((int) $owed !== (int) $closing) {
+        $texts[] = lang(array('string' => 'The closing balance of {var:1} is what is left when the deposits are counted too.', 'vars' => erp_money_out_currency((int) $closing, $currency)));
+    }
+
+    return implode(' ', $texts);
+}
+
+/**
  * Everything the sheet says of one account for a period. Called while the
  * account's language is held (erp_statement_pdf_html()).
  *
@@ -181,7 +307,7 @@ function erp_statement_pdf_sentence($balance, $currency, $day)
  */
 function erp_statement_pdf_data($account_id, $from = '', $to = '')
 {
-    $account = erp_account((int) $account_id);
+    $account = erp_statement_pdf_account($account_id);
 
     if (!is_array($account)) {
         return false;
@@ -192,6 +318,15 @@ function erp_statement_pdf_data($account_id, $from = '', $to = '')
     $statement = erp_account_statement($account_id, $period['from'], $period['to']);
     $rows = $statement['rows'];
     $last = $rows ? (string) $rows[count($rows) - 1]['doc_date'] : '';
+    $first = ($period['from'] !== '') ? $period['from'] : ($rows ? (string) $rows[0]['doc_date'] : '');
+
+    if (!empty($account['has_deposit'])) {
+        $statement = erp_held_deposit_statement($statement, $account_id, $period['from'], $period['to']);
+        $rows = $statement['rows'];
+    }
+
+    // Set only where the deposits stand apart.
+    $apart = isset($statement['owed']);
 
     // An end that has not come yet tells the balance of today, or of a later
     // movement that is in the books already.
@@ -207,27 +342,53 @@ function erp_statement_pdf_data($account_id, $from = '', $to = '')
 
     if ($own) {
         $end = erp_reconciliation_balance($account_id, ($period['to'] !== '') ? $period['to'] : '9999-12-31');
-        $opening = ($period['from'] !== '')
-            ? (int) erp_reconciliation_balance($account_id, date_create($period['from'])->modify('-1 day')->format('Y-m-d'))['fc'] : 0;
-        $rows = erp_statement_pdf_own_rows($rows, $opening, $currency);
+        $before = ($period['from'] !== '') ? date_create($period['from'])->modify('-1 day')->format('Y-m-d') : '';
+        $held = ($apart && ($before !== '')) ? erp_held_deposit_position($account_id, $currency, $before) : 0;
+        $opening = (($before !== '') ? (int) erp_reconciliation_balance($account_id, $before)['fc'] : 0) - $held;
+        $rows = erp_statement_pdf_own_rows($rows, $opening, $currency, $held);
         $closing = (int) $end['fc'];
     } else {
         $closing = (int) $statement['closing'];
     }
 
-    $folded = max(0, count($rows) - (int) ERP_STATEMENT_PDF_MAX_ROWS);
+    $balance = $own ? 'running' : 'running_balance';
+    $owed = $closing;
 
-    if ($folded > 0) {
-        $opening = (int) $rows[$folded - 1][$own ? 'running' : 'running_balance'];
-        $rows = array_slice($rows, $folded);
+    foreach ($apart ? $rows : array() as $row) {
+        if (!empty($row['heading'])) {
+            $owed = (int) $row[$balance];
+            break;
+        }
+    }
+
+    $fold = erp_statement_pdf_fold($rows, (int) ERP_STATEMENT_PDF_MAX_ROWS, $balance);
+    $rows = $fold['rows'];
+    $opening = $fold['opening'] ?? $opening;
+    $folded_sentences = array();
+
+    if ($fold['folded'] > 0) {
+        $folded_sentences[] = lang(array('string' => 'The opening balance includes {var:1} earlier movement(s) in this period that are not listed.', 'vars' => $fold['folded']));
+    }
+
+    if ($fold['folded_deposits'] > 0) {
+        $folded_sentences[] = lang(array('string' => 'The line of the deposits includes {var:1} earlier movement(s) in this period that are not listed.', 'vars' => $fold['folded_deposits']));
     }
 
     // The sheet leaves the store: a reason staff typed stays in the books.
     $movements = array();
+    $listed = false;
     $others = false;
     $fx = erp_fx_enabled();
 
     foreach (erp_outsider_statement_rows($rows) as $row) {
+        // The total owed, between the payments and the deposits.
+        if (!empty($row['heading'])) {
+            $movements[] = array('heading' => true, 'date' => '', 'number' => '', 'description' => (string) $row['description'], 'debit' => '', 'credit' => '',
+                'balance' => erp_money_out_currency((int) $row[$balance], $currency));
+            continue;
+        }
+
+        $listed = true;
         $words = erp_statement_pdf_words($row);
         $row_currency = strtoupper(trim((string) $row['currency']));
 
@@ -250,21 +411,26 @@ function erp_statement_pdf_data($account_id, $from = '', $to = '')
             'description' => $words['text'],
             'debit' => $debit ? $figure : '',
             'credit' => $debit ? '' : $figure,
-            'balance' => erp_money_out_currency((int) ($own ? $row['running'] : $row['running_balance']), $currency),
+            'balance' => erp_money_out_currency((int) $row[$balance], $currency),
         );
     }
 
     $day = erp_document_date($as_of);
-    $sentence = erp_statement_pdf_sentence($closing, $currency, $day);
+    $sentence = erp_statement_pdf_sentence($owed, $currency, $day);
 
     // Money of another currency is on the account too: its own-currency
     // figure is a part of the position, so the whole is told first.
     if ($own && ((int) $end['other'] !== 0)) {
-        $sentence = trim(erp_statement_pdf_sentence((int) $end['base'], $base, $day)
-            . ' ' . erp_reconciliation_fc_sentence($closing, (int) $end['base'], $currency, (int) $end['other']));
+        $owed_base = $apart ? (int) $statement['owed'] : (int) $end['base'];
+        $sentence = trim(erp_statement_pdf_sentence($owed_base, $base, $day)
+            . ' ' . erp_reconciliation_fc_sentence($owed, $owed_base, $currency, (int) $end['other']));
     }
 
-    $first = ($period['from'] !== '') ? $period['from'] : ($statement['rows'] ? (string) $statement['rows'][0]['doc_date'] : '');
+    // What is owed and what is held are two sums, each named by itself.
+    if ($apart && (($deposit_sentence = erp_statement_pdf_deposit_sentence($account_id, $as_of, $owed, $closing, $currency)) !== '')) {
+        $sentence = lang('Without the deposits:') . ' ' . $sentence . ' ' . $deposit_sentence;
+    }
+
     $constant = function ($name) {
         return defined($name) ? trim((string) constant($name)) : '';
     };
@@ -305,8 +471,8 @@ function erp_statement_pdf_data($account_id, $from = '', $to = '')
             'opening_balance' => erp_money_out_currency($opening, $currency),
             'closing_balance' => erp_money_out_currency($closing, $currency),
             'sentence' => $sentence,
-            'has_movements' => (count($movements) > 0),
-            'folded_sentence' => ($folded > 0) ? lang(array('string' => 'The opening balance includes {var:1} earlier movement(s) in this period that are not listed.', 'vars' => $folded)) : '',
+            'has_movements' => $listed,
+            'folded_sentence' => implode(' ', $folded_sentences),
             'others_sentence' => $others ? lang('A figure in brackets is in another currency than your account\'s and is not added to this balance.') : '',
         ),
         'movements' => $movements,
@@ -324,7 +490,7 @@ function erp_statement_pdf_data($account_id, $from = '', $to = '')
             'debit' => lang('Debit'),
             'credit' => lang('Credit'),
             'balance' => lang('Balance'),
-            'opening_balance' => lang('Opening Balance'),
+            'opening_balance' => $apart ? lang('Opening balance, without the deposits') : lang('Opening Balance'),
             'closing_balance' => lang('Closing Balance'),
             'no_movements' => lang('There were no movements in this period.'),
             'generated_at' => lang('Generated at'),

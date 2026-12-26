@@ -406,7 +406,8 @@ function pg_pfu_place($upload, $folder_id, $user_id = 0)
  * @param int   $order_id
  * @param int   $order_item_id
  * @param int   $quantity_number the unit, from 1
- * @param array $field           form_fields id and name
+ * @param array $field           form_fields id and name; part_product_id when
+ *                               the field is one of a bundle's part
  * @param array $file            pg_pfu_place()
  * @return bool false when the answer could not be written (the placed file is gone)
  */
@@ -434,7 +435,13 @@ function pg_pfu_keep($order_id, $order_item_id, $quantity_number, $field, $file)
         return false;
     }
 
-    $old = $where . " AND (form_data.id != '" . (int) mysqli_insert_id(db::$con) . "')";
+    $answer_id = (int) mysqli_insert_id(db::$con);
+
+    if (((int) ($field['part_product_id'] ?? 0) > 0) && pg_schema_has('form_data', 'part_product_id')) {
+        db("UPDATE form_data SET part_product_id = '" . (int) $field['part_product_id'] . "' WHERE id = '" . $answer_id . "'");
+    }
+
+    $old = $where . " AND (form_data.id != '" . $answer_id . "')";
 
     pg_pfu_remove_files_where($old, array((int) $file['id']));
     db("DELETE FROM form_data WHERE " . $old);
@@ -583,7 +590,37 @@ function pg_pfu_remove_unit_files($order_item_id, $quantity)
         return 0;
     }
 
-    return pg_pfu_remove_files_where("(form_data.order_item_id = '" . $order_item_id . "') AND (form_data.quantity_number > '" . max(0, (int) $quantity) . "')");
+    return pg_pfu_remove_files_where(pg_pfu_units_above_where($order_item_id, $quantity, pg_schema_has('form_data', 'part_product_id')));
+}
+
+/**
+ * The form_data condition of a line's answers above its new quantity. The
+ * answers of a bundle's part count by the part's own pieces: the quantity
+ * times the pieces one bundle holds, so two of a cup in each of three
+ * bundles keep the pieces 1 to 6. A part the bundle holds no more has no
+ * piece left. Pure.
+ *
+ * @param int  $order_item_id
+ * @param int  $quantity the line's new quantity
+ * @param bool $parts    form_data.part_product_id is there
+ * @return string values cast, ready for SQL
+ */
+function pg_pfu_units_above_where($order_item_id, $quantity, $parts = false)
+{
+    $quantity = max(0, (int) $quantity);
+    $line = "(form_data.order_item_id = '" . (int) $order_item_id . "')";
+    $own = "(form_data.quantity_number > '" . $quantity . "')";
+
+    if (!$parts) {
+        return $line . ' AND ' . $own;
+    }
+
+    return $line . " AND (((form_data.part_product_id = '0') AND " . $own . ")
+        OR ((form_data.part_product_id != '0') AND (form_data.quantity_number > ('" . $quantity . "' * COALESCE((
+            SELECT SUM(product_bundle_items.quantity)
+            FROM order_items
+            INNER JOIN product_bundle_items ON product_bundle_items.bundle_id = order_items.product_id
+            WHERE (order_items.id = '" . (int) $order_item_id . "') AND (product_bundle_items.product_id = form_data.part_product_id)), 0)))))";
 }
 
 /**
@@ -1073,12 +1110,16 @@ function pg_pfu_cart_file_step($upload, $remove, $refusal)
  *
  * @param int    $quantity_number
  * @param int    $quantity           order_items.quantity
- * @param string $form_quantity_type products.form_quantity_type
+ * @param string $form_quantity_type products.form_quantity_type, the part's
+ *                                   own for a bundle's part
+ * @param int    $each               the pieces of the part in one unit of the
+ *                                   line, 1 for the line's own form
  * @return bool
  */
-function pg_pfu_unit_in_line($quantity_number, $quantity, $form_quantity_type)
+function pg_pfu_unit_in_line($quantity_number, $quantity, $form_quantity_type, $each = 1)
 {
     $quantity_number = (int) $quantity_number;
+    $quantity = (int) $quantity * max(1, (int) $each);
     $units = ((string) $form_quantity_type === 'One Form per Quantity') ? (int) $quantity : min(1, (int) $quantity);
 
     return ($quantity_number >= 1) && ($quantity_number <= $units);
@@ -1181,8 +1222,8 @@ function pg_pfu_drop_units_above($order_item_id, $quantity)
     }
 
     pg_pfu_remove_unit_files($order_item_id, $quantity);
-    db("DELETE FROM form_data WHERE (order_item_id = '" . $order_item_id . "') AND (form_id = '0')"
-        . " AND (quantity_number > '" . max(0, (int) $quantity) . "')");
+    db("DELETE FROM form_data WHERE (form_data.form_id = '0') AND "
+        . pg_pfu_units_above_where($order_item_id, $quantity, pg_schema_has('form_data', 'part_product_id')));
 }
 
 /**
@@ -1506,6 +1547,8 @@ function pg_pfu_copy_to_submission($form_id, $field, $value, $order_item_id, $qu
         return false;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
     $answers = db_items(
         "SELECT " . pg_form_data_name_sql() . " AS name, form_data.file_id
         FROM form_data
@@ -1513,7 +1556,7 @@ function pg_pfu_copy_to_submission($form_id, $field, $value, $order_item_id, $qu
             (form_data.order_item_id = '" . (int) $order_item_id . "')
             AND (form_data.form_id = '0')
             AND (form_data.quantity_number = '" . (int) $quantity_number . "')
-            AND (form_data.file_id > 0)
+            AND (form_data.file_id > 0)" . pg_form_data_part_sql(0) . "
         ORDER BY form_data.id ASC");
 
     $file_id = pg_pfu_submit_form_file_id($value, (array) $answers);
@@ -1619,11 +1662,18 @@ function pg_pfu_holds_file($action, $has_stored)
  * @param array $file_field_ids the product form's File Upload field ids
  * @param int   $number_of_forms the forms the line now has
  * @param bool  $keep_above the line has more pieces than forms
+ * @param bool  $parts form_data.part_product_id is there: the answers of a
+ *                     bundle's parts stay, only the line's own form is written
  * @return string values cast, ready for SQL
  */
-function pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms, $keep_above = false)
+function pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms, $keep_above = false, $parts = false)
 {
     $line = "(form_data.order_item_id = '" . (int) $order_item_id . "') AND (form_data.order_item_id != '0')";
+
+    if ($parts) {
+        $line .= " AND (form_data.part_product_id = '0')";
+    }
+
     $ids = array();
 
     if ($keep_above) {
@@ -1738,7 +1788,7 @@ function pg_pfu_stored_file($order_item_id, $quantity_number, $form_field_id)
  */
 function pg_pfu_cart_reset($order_item_id, $file_field_ids, $number_of_forms, $keep_above = false)
 {
-    $where = pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms, $keep_above);
+    $where = pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms, $keep_above, pg_schema_has('form_data', 'part_product_id'));
 
     pg_pfu_remove_files_where($where);
     db("DELETE FROM form_data WHERE " . $where);

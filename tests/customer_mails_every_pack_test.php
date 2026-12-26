@@ -44,7 +44,7 @@ function customer_mails_every_pack_builders()
 		'includes/fn/store_credit_points.php'      => array('pg_credit_points_convert'),
 		'includes/fn/referral.php'                 => array('pg_referral_issue_credit'),
 		'includes/workspace/flow_templates_ways.php' => array('ws_flow_ways_winback_words', 'ws_flow_ways_return_words', 'ws_flow_ways_application_words',
-			'ws_flow_ways_event_words', 'ws_flow_ways_credit_words', 'ws_flow_ways_course_words'),
+			'ws_flow_ways_event_words', 'ws_flow_ways_credit_words', 'ws_flow_ways_course_words', 'ws_flow_ways_quote_words'),
 		'includes/erp/quotes.php'                  => array('erp_quote_mail_text'),
 		'includes/erp/notify.php'                  => array('erp_overdue_customer_mail_html'),
 	);

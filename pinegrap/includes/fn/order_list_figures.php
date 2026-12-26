@@ -31,7 +31,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * outer one, where the walk over an order's lines would run once for each
  * column that names it.
  *
- * @param array  $filter        pg_order_page_list_filter()
+ * @param array  $filter        pg_order_page_list_filter(); 'from_lines' true
+ *                              reads To ship alone from the lines of the
+ *                              whole shop (pg_order_list_from_lines());
+ *                              'preorder_known' as for pg_order_list_quick_sql()
  * @param string $quick         the quick filter in use, '' for All
  * @param string $bucket        SQL of the day or month of orders.order_date
  * @param bool   $previous      the period before: only the orders Status and
@@ -39,7 +42,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param bool|null $refunds_known as for pg_order_list_quick_sql()
  * @param bool   $counts        false: only what $quick asks is asked of an
  *                              order, and of the quick filters' counts only
- *                              All and $quick are answered
+ *                              All and $quick are answered (for To ship its
+ *                              own alone: no other order is read)
  * @return string
  */
 function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = false, $refunds_known = null, $counts = true)
@@ -58,7 +62,7 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     }
 
     $condition = function ($code) use ($filter, $refunds_known) {
-        return pg_order_list_quick_sql($code, $filter['today'], $filter['paid_known'], $filter['status_ready'], null, null, null, $refunds_known);
+        return pg_order_list_quick_sql($code, $filter['today'], $filter['paid_known'], $filter['status_ready'], null, null, null, $refunds_known, $filter['preorder_known'] ?? null);
     };
 
     // A quick filter's question is put to the orders the list shows, and to
@@ -66,6 +70,18 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     // not asked. The period before, and a list whose counts come later, ask
     // what $quick needs and no more.
     $only_quick = $previous || !$counts;
+    // To ship alone: its rule picks the orders, one at a time, and none is
+    // walked for a state first. Nearly every order of a long period was sent,
+    // which the rule sees from its first questions.
+    $to_ship_only = $only_quick && ($quick === 'to_ship');
+    $joins = trim(implode(' ', array_filter($filter['joins'])));
+    $from_lines = $to_ship_only && !$previous && ($joins === '') && !empty($filter['from_lines']);
+
+    if ($to_ship_only && !$from_lines) {
+        $to_ship = $condition('to_ship');
+        $where .= ' AND ' . pg_order_list_each_order_sql($to_ship, array($to_ship));
+    }
+
     $stages = array('to_ship', 'shipped', 'delivered');
     $asked = function (array $codes, $sql) use ($quick, $only_quick, $status, $type) {
         if (in_array($quick, $codes, true)) {
@@ -86,14 +102,18 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     $proof = ($only_quick && ($quick !== 'proof')) ? '0' : $one($condition('proof'));
     $state = ($only_quick && !in_array($quick, $stages, true)) ? '0' : $condition('state');
     $settled = pg_order_list_settled_sql((bool) $filter['status_ready']);
-    $facts = (($settled === '') ? '' : $settled . ", ") . $state . " + 10 * " . $proof . ", 10 * " . $proof;
+    $facts = $to_ship_only ? 'NULL, 4' : (($settled === '') ? '' : $settled . ", ") . $state . " + 10 * " . $proof . ", 10 * " . $proof;
 
     $refunded = pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'));
     $foreign = pg_order_charged_ready()
         ? $one("UPPER(TRIM(orders.charged_currency)) NOT IN ('', '" . escape(pg_order_currency_code(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')) . "')")
         : '0';
-    $joins = trim(implode(' ', array_filter($filter['joins'])));
-    $from = 'orders';
+    // From the lines: few of a shop are unsent, and only their orders are
+    // read, as pg_order_to_ship_menu_sql() does. The dates stay out of it:
+    // with them inside, the server started at the orders again.
+    $from = $from_lines
+        ? '(SELECT DISTINCT a.order_id AS id FROM order_items AS a LEFT JOIN orders ON orders.id = a.order_id WHERE ' . $condition('to_ship_line') . ') AS found JOIN orders ON orders.id = found.id'
+        : 'orders';
 
     // One user and one contact stand behind an order: they add nothing here
     // unless the condition names them.
@@ -113,7 +133,7 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     // are out: a question for the few orders at that stage.
     return "SELECT quick.bucket, quick.in_status, quick.in_type, quick.awaiting,
             (CASE WHEN quick.facts >= 10 THEN 1 ELSE 0 END) AS proof,
-            CASE WHEN quick.facts % 10 = 3 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = quick.id AND " . $condition('to_ship') . ") THEN 4 ELSE quick.facts % 10 END AS stage,
+            " . ($to_ship_only ? 'quick.facts' : "CASE WHEN quick.facts % 10 = 3 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = quick.id AND " . $condition('to_ship') . ") THEN 4 ELSE quick.facts % 10 END") . " AS stage,
             COUNT(*) AS n, SUM(quick.total) AS total, SUM(quick.refunded) AS refunded, SUM(quick.other_currency) AS other_currency
         FROM (SELECT orders.id, " . $bucket . " AS bucket,
                 " . $one($status) . " AS in_status,
@@ -126,6 +146,23 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
             FROM " . $orders . "
             LIMIT 9223372036854775807) AS quick
         GROUP BY quick.bucket, quick.in_status, quick.in_type, quick.awaiting, proof, stage";
+}
+
+/**
+ * Whether To ship alone is read from the lines of the whole shop instead of
+ * from the period's orders one at a time: that reading takes the same time
+ * whatever the period, and is the shorter one when the period holds more
+ * than half of the shop's orders.
+ *
+ * @param array $filter pg_order_page_list_filter()
+ * @return bool
+ */
+function pg_order_list_from_lines(array $filter)
+{
+    $period = (string) $filter['where_period'];
+    $ship_tos = (strpos($period, 'ship_tos.') !== false) ? 'LEFT JOIN ship_tos ON orders.id = ship_tos.order_id ' : '';
+
+    return 2 * (int) db_value('SELECT COUNT(DISTINCT orders.id) FROM orders ' . $ship_tos . $period) > (int) db_value('SELECT COUNT(*) FROM orders');
 }
 
 /**
@@ -240,6 +277,71 @@ function pg_order_list_figures_read(array $filter, $quick, $bucket, $previous = 
 }
 
 /**
+ * The days of the list's sparklines, or the months of a range longer than a
+ * year: 'keys', each with its label, and 'bucket', the SQL that gives an
+ * order's key. Each order's day is read with the zone's offset of that day
+ * (pg_site_time_sql()), as date() reads it: the connection has the offset of
+ * today, an hour off for the orders before a clock change.
+ *
+ * @param array $state the screen's session state
+ * @return array keys, bucket
+ */
+function pg_order_list_spark_days(array $state)
+{
+    $start = mktime(0, 0, 0, (int) ($state['start_month'] ?? 1), (int) ($state['start_day'] ?? 1), (int) ($state['start_year'] ?? date('Y')));
+    $stop = mktime(0, 0, 0, (int) ($state['stop_month'] ?? 1), (int) ($state['stop_day'] ?? 1), (int) ($state['stop_year'] ?? date('Y')));
+    $days = (int) round(($stop - $start) / 86400) + 1;
+    $monthly = ($days > 366);
+    $keys = array();
+
+    if ($monthly) {
+        for ($i = 0; ($i < 240) && (($time = mktime(0, 0, 0, (int) date('n', $start) + $i, 1, (int) date('Y', $start))) <= $stop); $i++) {
+            $keys[date('Y-m', $time)] = date('m.Y', $time);
+        }
+    } else {
+        for ($i = 0; $i < max(1, $days); $i++) {
+            $time = mktime(0, 0, 0, (int) date('n', $start), (int) date('j', $start) + $i, (int) date('Y', $start));
+            $keys[date('Y-m-d', $time)] = pg_short_time_text($time, 'day');
+        }
+    }
+
+    $end = mktime(23, 59, 59, (int) date('n', $stop), (int) date('j', $stop), (int) date('Y', $stop));
+
+    return array('keys' => $keys, 'bucket' => pg_site_time_sql('orders.order_date', $monthly ? '%Y-%m' : '%Y-%m-%d', $start, $end));
+}
+
+/**
+ * What the sparklines are drawn from: the figures' days in their order, an
+ * empty one as 0.
+ *
+ * @param array $keys    of pg_order_list_spark_days()
+ * @param array $buckets of pg_order_list_figures()
+ * @return array
+ */
+function pg_order_list_spark_data(array $keys, array $buckets)
+{
+    $counts = array_fill_keys(array_keys($keys), 0);
+    $totals = $counts;
+
+    foreach ($buckets as $bucket => $figures) {
+        if (isset($counts[$bucket])) {
+            $counts[$bucket] = $figures['n'];
+            $totals[$bucket] = round($figures['total'] / 100, 2);
+        }
+    }
+
+    return array(
+        'labels'   => array_values($keys),
+        'counts'   => array_values($counts),
+        'totals'   => array_values($totals),
+        // The tooltip draws on the canvas, which shows an entity as it is.
+        'currency' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+        'sign'     => pg_money_sign_pattern(),
+        'decimals' => pg_currency_written_decimals(BASE_CURRENCY_CODE),
+    );
+}
+
+/**
  * The conditions of the list's filter that walk over an order's lines, as
  * pg_order_page_list_filter() writes them: the quick filter and the Shipping
  * Status of the advanced filters.
@@ -287,13 +389,40 @@ function pg_order_list_each_order_sql($where, array $conditions)
 }
 
 /**
- * The first batch of the list whose count is already known:
+ * The list's source as the rows after the first batch and an export read it:
+ * pg_order_page_list_source() with its filters over an order's lines asked of
+ * one order at a time while it reads on from a cursor.
+ *
+ * @param array $user
+ * @param mixed $params the screen's filters (pg_order_page_list_state())
+ * @return array|null null for a user who may not read it
+ */
+function pg_order_list_paged_source($user, $params)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
+    $source = pg_order_page_list_source($user, $params);
+
+    if (!is_array($source)) {
+        return null;
+    }
+
+    $source['next_where'] = function ($where) use ($user, $params) {
+        $state = pg_order_page_list_state($params);
+
+        return pg_order_list_each_order_sql($where, pg_order_list_line_conditions(pg_order_page_list_filter($state, $user), $state['quick'] ?? '', $state));
+    };
+
+    return $source;
+}
+
+/**
+ * The first batch of the list whose count is already known, or comes later:
  * pg_list_table_page() without its count. The ids are read first, so that
  * the columns are worked out for the rows shown and not for every order that
  * is sorted.
  *
  * @param array    $source     pg_order_page_list_source()
- * @param int      $total      the orders of the list
+ * @param int|null $total      the orders of the list, null while not counted
  * @param int      $counted    when they were counted (Unix time)
  * @param string[] $conditions as for pg_order_list_each_order_sql()
  * @return array|false as pg_list_table_page() answers
@@ -307,7 +436,7 @@ function pg_order_list_first_page(array $source, $total, $counted, array $condit
     $order = ' ORDER BY ' . pg_list_table_order_sql($source);
     $ids = array();
 
-    if ((int) $total > 0) {
+    if (($total === null) || ((int) $total > 0)) {
         $result = db_q('SELECT ' . $source['id'] . ' AS id FROM ' . $source['from'] . $where . $group . $order . ' LIMIT ' . ($batch + 1), $params);
 
         if (!$result) {
@@ -329,7 +458,7 @@ function pg_order_list_first_page(array $source, $total, $counted, array $condit
         return false;
     }
 
-    $page = pg_list_table_page_answer($source, $result, $batch, (int) $total, false);
+    $page = pg_list_table_page_answer($source, $result, $batch, ($total === null) ? null : (int) $total, false);
 
     return ($page === false) ? false : $page + array('counted' => (int) $counted, 'newest' => null);
 }

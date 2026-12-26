@@ -64,8 +64,10 @@ function pg_order_part_payment(array $order, $received)
         return $marked ? null : array('state' => 'waiting', 'received' => $received, 'left' => 0);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    // What a return paid of an exchange order leaves no receipt.
     $left = $marked
-        ? ((int) ($order['total'] ?? 0) - max(0, (int) ($order['refunded_amount'] ?? 0), (int) ($order['returned'] ?? 0)) - $received)
+        ? (pg_order_money_asked($order) - max(0, (int) ($order['refunded_amount'] ?? 0), (int) ($order['returned'] ?? 0)) - $received)
         : pg_order_cod_remainder(array('received' => $received) + $order);
 
     return ($left > 0) ? array('state' => $marked ? 'marked' : 'waiting', 'received' => $received, 'left' => $left) : null;
@@ -135,7 +137,8 @@ function pg_order_cancel_received_sql()
  */
 function pg_order_cancel_asked_sql()
 {
-    return '(CAST(orders.total AS SIGNED) + CASE WHEN orders.paid_at = 0 THEN CAST(orders.gift_card_short AS SIGNED) ELSE 0 END)';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    return '(CAST(' . pg_order_money_asked_sql() . ' AS SIGNED) + CASE WHEN orders.paid_at = 0 THEN CAST(orders.gift_card_short AS SIGNED) ELSE 0 END)';
 }
 
 /**

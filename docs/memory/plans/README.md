@@ -22,6 +22,7 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 - `canvas-3d-*`: 12 files.
 - `canvas-drawing-*`: 7 files.
 - `integrations-census-*`: 12 files; start at `integrations-census.md`.
+- `page-cache-*`: 8 files.
 - `pinegrap-ai-*`: 15 files.
 - `product-attribute-*`: 6 files.
 - `storefront-api-*`: 9 files.

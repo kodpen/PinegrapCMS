@@ -591,7 +591,7 @@ function pg_tr_visitor_scripts()
         'index.php', 'registration_entrance.php', 'registration_confirmation.php', 'membership_entrance.php',
         'forgot_password.php', 'set_password.php', 'change_password.php', 'mfa.php', 'device_limit.php', 'logout.php',
         'my_account.php', 'my_account_profile.php', 'account_security.php', 'email_preferences.php', 'update_address_book.php',
-        'confirm_email_address.php', 'confirm_membership.php', 'confirm_sign_up.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
+        'confirm_account_address.php', 'confirm_email_address.php', 'confirm_membership.php', 'confirm_sign_up.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
         'open_paid_form.php',
         'track_shipment.php', 'withdraw.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php', 'proof.php',
         'remove_item_from_cart.php', 'remove_gift_card_from_order.php', 'remove_recipient.php',
@@ -1631,7 +1631,10 @@ function pg_tr_finalize($content)
     // The language switchers last: the language pass has run, so their
     // names and addresses stay as drawn (widgets_language.php). A site with
     // one language loses them.
-    $content = function_exists('pg_language_switcher_expand') ? pg_language_switcher_expand($content) : $content;
+    if (strpos($content, 'data-pg-language-switcher=') !== false) {
+        pg_widget_load('language');
+        $content = pg_language_switcher_expand($content);
+    }
 
     // The script a page showing a text with marks needs (editor.php).
     return function_exists('pg_rich_text_marks_inject') ? pg_rich_text_marks_inject($content) : $content;

@@ -61,7 +61,7 @@ function ws_pr_field_names()
  */
 function ws_pr_guide($kind, $fields)
 {
-    $names = 'name is the Product ID / SKU, the shop\'s own short code, which no two products share; short_description is the Product Name, which customers see: a name, never a sentence (that goes into full_description)';
+    $names = 'name is the Product ID / SKU, the shop\'s own short code, which no two products share; product_name is the Product Name, which customers see: a name, never a sentence (that goes into full_description); a product has no short description';
 
     $ids = 'option ids are the shop\'s attributes under variant_set, market ids those read_record gives'
         . (isset($fields['compare_at_price']) ? '; compare_at_price is the "was" price beside price, 0 takes it off' : '');
@@ -70,7 +70,7 @@ function ws_pr_guide($kind, $fields)
         return $names . (isset($fields['options']) ? '. ' . $ids : '');
     }
 
-    return $names . (isset($fields['zone_ids']) ? '. zone_ids: a new product without it ships to every zone' : '') . '. Asked to rename a product, change name and short_description both where both hold the old name'
+    return $names . (isset($fields['zone_ids']) ? '. zone_ids: a new product without it ships to every zone' : '') . '. Asked to rename a product, change name and product_name both where both hold the old name'
         . '. images are files already on the site, by file name (search_records, type file), a picture drawn in the person\'s talk by the name it was given, or an Artifact Canvas drawing once it is saved into Files (type file, action create); nothing is fetched from another site'
         . '. Asked for products with no picture named, offer the choice in your answer (no pictures, files already on the site, or placeholders, which only a row of propose_bulk_change takes, one row for one product too) and add none on your own'
         . '. ' . $ids
@@ -584,9 +584,10 @@ function ws_pr_show($field, $value, $limit = 300)
             break;
 
         case 'options':
-            // An attribute once, with each of its options.
+            // An attribute once, by its title, with each of its options.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attributes.php');
             $ids = array_map('intval', array_column((array) $value, 'option_id'));
-            $rows = $ids ? array_column((array) db_items("SELECT o.id, a.name, o.label FROM product_attribute_options o
+            $rows = $ids ? array_column((array) db_items("SELECT o.id, a.name, a.label AS title, o.label FROM product_attribute_options o
                 JOIN product_attributes a ON a.id = o.product_attribute_id
                 WHERE o.id IN (" . implode(', ', $ids) . ")"), null, 'id') : array();
             $labels = array();
@@ -595,7 +596,7 @@ function ws_pr_show($field, $value, $limit = 300)
             foreach ((array) $value as $pair) {
                 $row = $rows[(int) ($pair['option_id'] ?? 0)] ?? null;
                 $labels[(int) ($pair['attribute_id'] ?? 0)][] = $row ? $row['label'] : '#' . (int) ($pair['option_id'] ?? 0);
-                $names[(int) ($pair['attribute_id'] ?? 0)] = $row ? $row['name'] : ($names[(int) ($pair['attribute_id'] ?? 0)] ?? '');
+                $names[(int) ($pair['attribute_id'] ?? 0)] = $row ? rtrim(pg_product_attribute_title($row['title'], $row['name']), ': ') : ($names[(int) ($pair['attribute_id'] ?? 0)] ?? '');
             }
 
             foreach ($labels as $attribute_id => $options) {

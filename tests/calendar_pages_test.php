@@ -65,7 +65,7 @@ function calendar_pages_load()
 		'pg_sitemap_event_view_calendars', 'pg_sitemap_event_query', 'pg_calendar_view_pages', 'pg_calendar_off_site_folders',
 		'pg_calendar_views_of', 'pg_calendar_event_address', 'pg_calendar_event_address_better', 'pg_calendar_event_page',
 		'pg_calendar_event_other_pages', 'pg_calendar_page_link_html', 'pg_calendar_pages_html', 'pg_calendar_pages_how',
-		'pg_calendar_event_address_html') as $function) {
+		'pg_calendar_event_page_how', 'pg_calendar_event_address_html') as $function) {
 		$source .= "\n" . pg_test_function_source($function);
 	}
 
@@ -88,7 +88,7 @@ function calendar_pages_site($change = '', array $widgets = array())
 		CREATE TABLE calendar_views_calendars_xref (page_id INTEGER, calendar_id INTEGER);
 		CREATE TABLE calendar_event_views_calendars_xref (page_id INTEGER, calendar_id INTEGER);
 		CREATE TABLE calendar_view_pages (page_id INTEGER, calendar_event_view_page_id INTEGER);
-		CREATE TABLE calendar_events (id INTEGER, published INTEGER, recurrence INTEGER DEFAULT 0, recurrence_number INTEGER DEFAULT 0, recurrence_type TEXT DEFAULT '');
+		CREATE TABLE calendar_events (id INTEGER, published INTEGER, reservations INTEGER DEFAULT 0, recurrence INTEGER DEFAULT 0, recurrence_number INTEGER DEFAULT 0, recurrence_type TEXT DEFAULT '');
 		INSERT INTO calendar_events (id, published) VALUES (1, 1);
 		CREATE TABLE calendar_events_calendars_xref (calendar_event_id INTEGER, calendar_id INTEGER);
 		INSERT INTO calendar_events_calendars_xref VALUES (1, 1);
@@ -217,6 +217,31 @@ function test_an_event_page_that_refuses_the_calendar_gives_no_address()
 	calendar_pages_site(calendar_pages_classic_sql() . "DELETE FROM calendar_views_calendars_xref");
 	$place = calendar_pages_address();
 	pg_assert_same(array('/calendar-event?id=1', false), array($place['url'], $place['listed']), 'an address no calendar leads to');
+}
+
+function test_an_event_without_a_page_of_its_own_says_how_to_get_one()
+{
+	$html = function () {
+		return \PgTestCalendarPagesRun\pg_calendar_event_address_html(calendar_pages_address());
+	};
+	$page = "INSERT INTO page VALUES (10, 'whats-on', 1, 'standard'), (11, 'event', 1, 'standard');";
+	$calendar = array(10 => array(array('regionType' => 'calendar_view', 'calendar_ids' => array(1))));
+
+	calendar_pages_site($page, $calendar);
+	pg_assert_contains('opens no page of its own for it. To give the event a page, put the Calendar Event widget on a page', $html(), 'a designed calendar');
+	pg_assert_same(false, strpos($html(), 'cannot reserve') !== false, 'an event without reservations');
+
+	calendar_pages_site($page . 'UPDATE calendar_events SET reservations = 1', $calendar);
+	pg_assert_contains('choose the calendar there. Visitors cannot reserve a place until then.', $html(), 'an event that accepts them');
+
+	// A classic calendar links only the event page chosen in its settings.
+	calendar_pages_site(calendar_pages_classic_sql() . 'UPDATE calendar_view_pages SET calendar_event_view_page_id = 0; UPDATE calendar_events SET reservations = 1');
+	pg_assert_contains('then choose that page under Calendar Event View', $html(), 'a classic calendar');
+	pg_assert_contains('Visitors cannot reserve a place until then.', $html(), 'with reservations');
+
+	calendar_pages_site($page . 'UPDATE calendar_events SET reservations = 1', $calendar + array(11 => array(array('regionType' => 'calendar_event_view', 'calendar_ids' => array()))));
+	pg_assert_contains('href="/event?id=1"', $html(), 'with an event page the address stands');
+	pg_assert_same(false, strpos($html(), 'To give the event a page') !== false || strpos($html(), 'cannot reserve') !== false, 'and nothing is missing');
 }
 
 function test_a_long_list_of_calendars_costs_one_read()

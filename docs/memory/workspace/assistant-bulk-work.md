@@ -4,7 +4,7 @@ description: Work given out or changed as one bulk card (AA5): task and plan_ite
 ---
 
 ## What is one card of work?
-- A bulk change of the kinds `task` and `plan_item`, in `includes/workspace/bulk_work.php` (`ws_bulk_work_is()`), called from `bulk.php`: `action` `create` with `rows`, or `update` of many. At most 200 rows (`WS_BULK_CREATE_MAX`), all kept on the card.
+- A bulk change of the kinds `task` and `plan_item`, in `includes/workspace/bulk_work.php` (`ws_bulk_work_is()`), called from `bulk.php`: `action` `create` with `rows`, or `update` of many. At most 200 rows (`WS_BULK_CREATE_MAX`), all kept on the card. One row alone is refused to an assistant (`assistant-one-job-one-card.md`).
 - Pinegrap AI: `propose_bulk_change` (in the tool groups `change` and `task`). Claude and applications: `workspace.changes.propose` with `action` `bulk`, in a person's own talk too. A week's plan or a team's work is one card.
 
 ## Who checks and writes a row?

@@ -722,8 +722,9 @@ if (!empty($_POST['orders'])) {
                 if (is_array($outcome) && (($outcome['status'] ?? '') === 'success')) {
                     $bulk_marked++;
 
-                    foreach ($request as $marked_address) {
-                        $bulk_waiting += pg_units_waiting($marked_address['items']);
+                    // Those of an address that was passed over too.
+                    foreach ($recipients as $recipient) {
+                        $bulk_waiting += pg_units_waiting(pg_shipping_mark_items($items[$recipient['id']], $recipient['pack']));
                     }
                 } else {
                     $bulk_left[(($outcome['code'] ?? '') === 'proof_waits') ? 'proof' : 'failed'][] = pg_order_log_number($bulk_order);

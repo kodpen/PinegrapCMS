@@ -75,10 +75,18 @@ function test_api_order_documents_accepted_copy()
 	pg_assert_same(1760000000, $document['accepted_at_unix']);
 	pg_assert_same('203.0.113.9', $document['ip']);
 	pg_assert_same('Mozilla/5.0', $document['user_agent']);
+	pg_assert_same('', $document['source'], 'the buyer, also for a row read before the column is there');
 	pg_assert_same(1760000000, $document['created_at_unix']);
 	pg_assert_same('<h1>Mesafeli Satış Sözleşmesi</h1><p>Madde 1</p>', $document['html'], 'the stored copy, untouched');
 
 	pg_assert_same(array_keys(api_order_document_schema()), array_keys($document), 'every field declared, in order');
+}
+
+function test_api_order_documents_accepted_by_staff()
+{
+	$document = api_order_document_present(api_order_documents_test_row(array('ip' => '', 'user_agent' => '', 'source' => 'panel')), api_order_documents_test_types());
+
+	pg_assert_same(array(true, 'panel', '', ''), array($document['accepted'], $document['source'], $document['ip'], $document['user_agent']));
 }
 
 function test_api_order_documents_copy_kept_without_acceptance()

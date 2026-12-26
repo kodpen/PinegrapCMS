@@ -1385,6 +1385,7 @@ function ws_file_usage($viewer, $file_id, $limit = 40)
         WHERE file_id = '" . $file_id . "' AND deleted_at = 0
         ORDER BY id DESC
         LIMIT 200");
+    $rows = ws_rows_as_read($viewer, $rows);
 
     $senders = ws_record_ref_senders($rows);
 

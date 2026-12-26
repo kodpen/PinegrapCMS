@@ -96,8 +96,7 @@ function test_offer_product_search_asks_for_the_screens_right()
 	$branch = substr($screen, strpos($screen, "if ((\$_GET['request'] ?? '') === 'products') {"));
 	$branch = substr($branch, 0, strpos($branch, '$user = validate_user();'));
 
-	pg_assert_contains("(USER_MANAGE_ECOMMERCE !== true)", $branch, 'the right of validate_ecommerce_access()');
-	pg_assert_true(strpos($branch, 'http_response_code(403);') < strpos($branch, '_pg_offer_product_search('), 'refused before anything is searched');
+	pg_assert_contains("pg_product_choice_answer(defined('USER_MANAGE_ECOMMERCE') && (USER_MANAGE_ECOMMERCE === true), '_pg_offer_product_search');", $branch, 'the right of validate_ecommerce_access(), refused before anything is searched');
 	pg_assert_contains('_pg_offer_products(array_merge(_pg_offer_named_product_ids($state)', $screen, 'the page carries the named products');
 
 	$editor = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/offer_editor.js');

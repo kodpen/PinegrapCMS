@@ -577,17 +577,15 @@ function pg_explorer_handle_catalog_membership_remove($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
     }
 
-    // The search pages covering the group offer the product's keywords; read
-    // before the listing goes and rebuilt after, as a paste does.
-    $tag_cloud_pages = pg_catalog_search_pages_for_groups(array($group_id));
-
     db(
         "DELETE FROM products_groups_xref
         WHERE (product = '" . e($product_id) . "')
             AND (product_group = '" . e($group_id) . "')");
 
     if (mysqli_affected_rows(db::$con) > 0) {
-        pg_catalog_rebuild_search_tag_clouds($tag_cloud_pages);
+        // The search pages covering the group offer the product's keywords.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+        pg_tag_cloud_follow_products($product_id);
 
         // A category's price rule may no longer reach the product.
         pg_marketplace_products_changed(array($product_id));
@@ -1202,27 +1200,6 @@ function pg_explorer_catalog_announce_restored($item_type, $rows)
     }
 }
 
-// Gives the products a restore took out of the bin their Tag Cloud keywords
-// back: saving a product group while they were in the bin rebuilt its cloud
-// without them. Only missing rows are written, and none for a product that
-// was off sale when it was deleted.
-function pg_explorer_catalog_restore_keywords($product_ids)
-{
-    $product_ids = pg_catalog_keep_ids($product_ids);
-
-    if (count($product_ids) == 0) {
-        return;
-    }
-
-    if (!function_exists('pg_pb_sync_tag_cloud_keywords')) {
-        require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
-    }
-
-    foreach ((array) db_items("SELECT id, keywords, enabled FROM products WHERE id IN (" . implode(',', $product_ids) . ")") as $product) {
-        pg_pb_sync_tag_cloud_keywords((int) $product['id'], $product['keywords'], ((int) $product['enabled'] === 1));
-    }
-}
-
 // ── Put one back ────────────────────────────────────────────────
 function pg_explorer_handle_catalog_restore($type, $request, $user)
 {
@@ -1338,7 +1315,10 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
 
                 db("DELETE FROM recycle_bin WHERE (item_type = 'product') AND (item_id IN (" . $sql_variant_ids . "))");
 
-                pg_explorer_catalog_restore_keywords($variant_ids);
+                // Back in the tag clouds; one that was off sale when it was
+                // deleted offers no keywords.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+                pg_tag_cloud_follow_products($variant_ids);
 
                 pg_explorer_catalog_announce_restored('product', $restored_variants);
 
@@ -1375,7 +1355,10 @@ function pg_explorer_handle_catalog_restore($type, $request, $user)
 
             db("DELETE FROM recycle_bin WHERE (item_type = 'product') AND (item_id = '" . e($item_id) . "')");
 
-            pg_explorer_catalog_restore_keywords($item_id);
+            // Back in the tag clouds; one that was off sale when it was
+            // deleted offers no keywords.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+            pg_tag_cloud_follow_products($item_id);
 
             pg_explorer_catalog_announce_restored('product', db_items("SELECT id, name FROM products WHERE id = '" . e($item_id) . "'"));
 
@@ -1633,7 +1616,7 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
                 continue;
             }
 
-            $product = db_item("SELECT id, name, short_description, enabled, keywords FROM products WHERE (id = '" . e($item_id) . "')" . pg_catalog_live_filter('products'));
+            $product = db_item("SELECT id, name, short_description, enabled FROM products WHERE (id = '" . e($item_id) . "')" . pg_catalog_live_filter('products'));
 
             if (is_array($product) == false) {
                 continue;
@@ -1654,11 +1637,8 @@ function pg_explorer_handle_catalog_enable($type, $request, $user)
             // (update_product_group_status()).
             if ((string) $product['enabled'] !== $enabled) {
 
-                if (!function_exists('pg_pb_sync_tag_cloud_keywords')) {
-                    require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
-                }
-
-                pg_pb_sync_tag_cloud_keywords($item_id, $product['keywords'], ($enabled == '1'));
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+                pg_tag_cloud_follow_products($item_id);
             }
 
             // A disabled product is listed with quantity 0, so the

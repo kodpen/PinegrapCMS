@@ -204,6 +204,33 @@ function test_change_form_incomplete()
 	pg_assert_same('', $back['written']['notice'], 'and says nothing of a completion');
 }
 
+// The writer as it stands, with its own loads: nothing beside it has loaded
+// the file that keeps the change of status.
+function test_change_form_incomplete_loads_what_keeps_the_status()
+{
+	$back = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+$log = array();
+function said($what) { $GLOBALS['log'][] = $what; }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function e($text) { return (string) $text; }
+function db($sql) { said(strtok(trim($sql), ' ')); return true; }
+function pg_record_revision_before($id) { return array(); }
+function pg_record_revision_after($id, $before, $source, $user_id) { said('revision'); }
+function pg_audit($action, $type, $id, $before, $after, $label) { said($label . ' ' . $before['complete'] . ' ' . $after['complete']); return true; }
+function ws_change_log($text) { said('log'); }
+PHP
+		. "\n" . pg_test_function_source('ws_change_write_form') . "\n"
+		. 'echo json_encode(array("written" => ws_change_write_form(array("id" => 3), "update", array("id" => 4, "reference_code" => "ABC", "complete" => 1), array("complete" => false)), "log" => $log));');
+
+	if ($back === null) {
+		return pg_assert_true(true, 'no second PHP here');
+	}
+
+	pg_assert_same(array('UPDATE', 'revision', 'ABC 1 0', 'log'), $back['log'] ?? $back, 'written, kept in the audit trail, and brought to its end');
+	pg_assert_same(true, $back['written']['ok'] ?? null, 'the change is applied');
+}
+
 function test_change_form_complete_card_line()
 {
 	$got = workspace_change_form_complete_test_run('

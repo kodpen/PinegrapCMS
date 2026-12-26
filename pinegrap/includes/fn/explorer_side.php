@@ -89,10 +89,11 @@ function pg_explorer_side_ids($raw, $limit = 25)
  * @param string $area files or catalog
  * @param int    $role 0-3
  * @param bool   $erp  the ERP section of the file manager is drawn
- * @return array of key, label (lang() source), icon, url, section (top,
- *               shared or erp)
+ * @param bool   $artifacts the files made in the Artifact Canvas can be told
+ * @return array of key, label (lang() source), icon (a Bootstrap icon, or a
+ *               name of pg_menu_icon()), url, section (top, shared or erp)
  */
-function pg_explorer_side_quick($area, $role, $erp)
+function pg_explorer_side_quick($area, $role, $erp, $artifacts = false)
 {
     $role = (int) $role;
 
@@ -106,8 +107,13 @@ function pg_explorer_side_quick($area, $role, $erp)
     $quick = array(
         array('key' => 'files', 'label' => 'Files', 'icon' => 'bi-file-earmark-image', 'url' => 'view_folders.php?view=files', 'section' => 'top'),
         array('key' => 'images', 'label' => 'Pictures', 'icon' => 'bi-images', 'url' => 'view_folders.php?view=images', 'section' => 'top'),
+        array('key' => 'artifacts', 'label' => 'Artifacts', 'icon' => 'design_canvas', 'url' => 'view_folders.php?view=artifacts', 'section' => 'top'),
         array('key' => 'pages', 'label' => 'Pages', 'icon' => 'bi-window-stack', 'url' => 'view_folders.php?view=pages', 'section' => 'top'),
     );
+
+    if (!$artifacts) {
+        array_splice($quick, 2, 1);
+    }
 
     if ($role <= 2) {
         $quick[] = array('key' => 'short_links', 'label' => 'Short Links', 'icon' => 'bi-link-45deg', 'url' => 'view_folders.php?view=short_links', 'section' => 'top');
@@ -180,7 +186,11 @@ function pg_explorer_side_markup($args)
     $target = (isset($args['target']) && ($args['target'] !== '')) ? ' target="' . h($args['target']) . '"' : '';
 
     $row = function ($item) use ($base, $target) {
-        return '<a class="tree-row" href="' . h($base . $item['url']) . '"' . $target . ' data-pg-menu-skip><span class="tree-toggle"></span><span class="bi ' . h($item['icon']) . ' fg-primary" aria-hidden="true"></span><span class="tree-label">' . h(lang($item['label'])) . '</span></a>';
+        $icon = (strpos($item['icon'], 'bi-') === 0)
+            ? '<span class="bi ' . h($item['icon']) . ' fg-primary" aria-hidden="true"></span>'
+            : '<span class="d-inline-flex fg-primary">' . pg_menu_icon($item['icon'], 'pg-dc-icon pg-dc-mono', '') . '</span>';
+
+        return '<a class="tree-row" href="' . h($base . $item['url']) . '"' . $target . ' data-pg-menu-skip><span class="tree-toggle"></span>' . $icon . '<span class="tree-label">' . h(lang($item['label'])) . '</span></a>';
     };
 
     $sections = array('top' => '', 'shared' => '', 'erp' => '');

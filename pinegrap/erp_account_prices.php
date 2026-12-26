@@ -43,6 +43,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/list_export.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/price_box.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_account_prices');
 
@@ -188,6 +189,10 @@ if ($shared) {
 // are typed.
 $quick_edit = (!$readonly && $ready) ? erp_account_price_edit_columns() : array();
 
+if ($quick_edit) {
+    $quick_edit['price']['price_box'] = erp_price_box_marks_told();
+}
+
 // Every product of the account's list is printed: the list table driver
 // sorts and searches them in the browser (browser mode). The product and
 // the terms are drawn by the function that draws them again in the answer
@@ -332,7 +337,7 @@ pg_page_shell([
         </div>
     </div>
 </main>
-' . pg_js_bundle_tags('assets/js/pg_list_table.min.js') . pg_fields_script() .
+' . ($quick_edit ? erp_price_box_scripts() : '') . pg_js_bundle_tags('assets/js/pg_list_table.min.js') . pg_fields_script() .
 output_footer();
 
 $liveform->remove_form();

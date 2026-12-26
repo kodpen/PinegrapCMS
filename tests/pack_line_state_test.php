@@ -128,9 +128,9 @@ function test_pack_line_state_every_screen_asks_it()
 
 	pg_assert_contains('pg_pack_line_states(', pg_test_function_source('pg_pick_wave_lines_here'));
 
-	foreach (array('pack.php', 'print_packing_slip.php') as $file) {
-		pg_assert_contains('pg_pack_line_states(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), $file);
-	}
+	pg_assert_contains('pg_pack_line_states(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/pack.php'), 'pack.php');
+	pg_assert_contains('pg_pack_slip_read(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/print_packing_slip.php'), 'print_packing_slip.php');
+	pg_assert_contains('pg_pack_line_states(', pg_test_function_source('pg_pack_slip_read'));
 
 	pg_assert_contains('pg_pack_order_view_states(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php'), 'view_order.php');
 	pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/functions.php'), 'pack_line_state') !== false, 'not a file every page loads');

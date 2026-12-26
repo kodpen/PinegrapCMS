@@ -8,9 +8,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// A module of functions.php: the markup of the calendar widgets' sections
-// that depend on the request, built from plain values so the designer's
-// canvas can draw the same markup (its twins in style_designer.src.js):
+// Loaded by pg_widget_load('calendar') (includes/fn/widget_load.php): the
+// markup of the calendar widgets' sections that depend on the request, built
+// from plain values so the designer's canvas can draw the same markup (its
+// twins in style_designer.src.js):
 //
 //   calendar_picker  the calendar view's calendar and view choice
 //                    (_render_system_widget_calendar_view());

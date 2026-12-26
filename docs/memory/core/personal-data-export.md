@@ -24,6 +24,7 @@ module: privacy_export
 - SMS and WhatsApp: `personal-data-export-messages.md`.
 - Passkeys (`passkeys`, after `identities`, PR #1384): name, aaguid, transports, backup flags, dates; never the credential (tested).
 - Privacy requests (`privacy_requests`, last): `personal-data-export-privacy-requests.md`.
+- A person's own assistant memory: `person-assistant-memory-privacy.md`.
 - References only: ERP documents (number, date, totals, status) and Workspace customer channels. Not read, by the owner's decision (#2434): site log, `audit_log`, `visitors`; nor Workspace guest rooms (a guest has only a name).
 
 ## What is masked?
@@ -34,6 +35,5 @@ module: privacy_export
 
 ## What does the audit trail keep?
 - Each download: `pg_audit('export', 'person', 0, [], after, label)`; label = first address, after = format, `person` (the person token, not masked), user and contact ids, Fediverse `actors`, counts of non-empty sections. The preview writes nothing.
-- Sandbox (2026-10-20): found by id and upper-case address, no secret in JSON, manager refused.
 
 Related: [[consent-log-and-audit-trail]], [[audit-trail-writers]], [[dompdf-embedding]], [[personal-data-export-privacy-requests]]

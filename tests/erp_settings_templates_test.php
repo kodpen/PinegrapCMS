@@ -52,3 +52,17 @@ function test_erp_settings_template_actions_in_the_screen_toolbar()
 	pg_assert_true(strpos($screen, '<form name="form" id="erp_template"') !== false, 'the buttons reach the form by its id');
 	pg_assert_true(strpos($screen, '<nav id="button_bar" class="navigation') === false, 'no bar inside the card');
 }
+
+function test_erp_settings_placeholders_name_the_on_behalf_tokens()
+{
+	$screen = erp_settings_templates_test_source('erp_settings.php');
+	$template = erp_settings_templates_test_source('includes/erp/templates/invoice_default.html');
+	preg_match_all('/\{\{[#\/^]?((?:is_)?on_behalf[a-z_.]*|keep_next)\}\}/', $template, $found);
+	$names = array_unique(array_merge($found[1], array('is_on_behalf', 'on_behalf.count')));
+
+	pg_assert_true(count($names) >= 8, 'the built-in template prints the group');
+
+	foreach ($names as $name) {
+		pg_assert_true(strpos($screen, "'" . $name . "' => lang('") !== false, $name . ' is in the Placeholder Reference');
+	}
+}

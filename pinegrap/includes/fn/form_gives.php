@@ -115,6 +115,7 @@ function pg_form_gives_waiting(array $form, array $sender, array $answers, $offe
     return $wait + array_filter(array(
         'double_opt_in' => (int) $form['double_opt_in'],
         'known_address' => !empty($sender['existing_user_found']) ? 1 : 0,
+        'account'       => (int) ($sender['gives_account'] ?? 0),
         'someone_else'  => !empty($sender['for_someone_else']) ? 1 : 0,
         'own_contact'   => !empty($sender['own_contact']) ? 1 : 0,
         'opt_in_asked'  => !empty($answers['opt_in_asked']) ? 1 : 0,
@@ -218,8 +219,10 @@ function pg_form_gives_paid(array $record)
         return $contact_id;
     }
 
-    // An account or a contact deleted since is not written again.
-    $user = db_item("SELECT user_id, user_contact FROM user WHERE user_id = '" . (int) $record['user_id'] . "'");
+    // An account or a contact deleted since is not written again. What the
+    // form opened an account for is that account's, also while the record does
+    // not name it (form_record_account.php).
+    $user = db_item("SELECT user_id, user_contact FROM user WHERE user_id = '" . (((int) ($wait['account'] ?? 0) > 0) ? (int) $wait['account'] : (int) $record['user_id']) . "'");
     $user_id = $user ? (int) $user['user_id'] : 0;
 
     if (($contact_id <= 0) && $user && empty($wait['someone_else'])) {

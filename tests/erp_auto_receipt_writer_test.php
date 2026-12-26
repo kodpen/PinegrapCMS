@@ -123,7 +123,7 @@ define('PG_FUNCTIONS_DIR', $pg_dir);
 define('PG_ERP_ENTRY', true);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-$pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, status TEXT, type TEXT, payment_method TEXT, transaction_id TEXT, paid_at INTEGER, order_date INTEGER, total INTEGER, gift_card_discount INTEGER DEFAULT 0, gift_card_short INTEGER DEFAULT 0, contact_id INTEGER, erp_account_id INTEGER DEFAULT 0, erp_on_account INTEGER DEFAULT 0, charged_currency TEXT DEFAULT '', charged_rate TEXT DEFAULT '')");
+$pdo->exec("CREATE TABLE orders (id INTEGER, order_number TEXT, status TEXT, type TEXT, payment_method TEXT, transaction_id TEXT, paid_at INTEGER, order_date INTEGER, total INTEGER, gift_card_discount INTEGER DEFAULT 0, gift_card_short INTEGER DEFAULT 0, return_paid INTEGER DEFAULT 0, follows_kind TEXT DEFAULT '', contact_id INTEGER, erp_account_id INTEGER DEFAULT 0, erp_on_account INTEGER DEFAULT 0, charged_currency TEXT DEFAULT '', charged_rate TEXT DEFAULT '')");
 $pdo->exec("CREATE TABLE applied_gift_cards (order_id INTEGER, amount INTEGER)");
 $pdo->exec("CREATE TABLE erp_accounts (id INTEGER, contact_id INTEGER)");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER, direction TEXT DEFAULT 'sales', doc_type TEXT DEFAULT 'invoice', status TEXT DEFAULT 'issued', grand_total INTEGER)");
@@ -179,6 +179,7 @@ function erp_post_receipt($d) {
 	if ($d['invoice_id'] > 0) { erp_settlement_allocate(array('invoice_id' => $d['invoice_id'], 'account_txn_id' => (int) $pdo->lastInsertId(), 'amount' => min($d['amount'], erp_invoice_open_amount($d['invoice_id'])))); }
 	return array('success' => true, 'cash_id' => $id, 'error' => '');
 }
+require $pg_dir . '/includes/fn/order_return_paid.php';
 $bridge = file_get_contents($pg_dir . '/includes/erp/order_bridge.php');
 foreach (array('erp_order_billable_statuses', 'erp_invoice_for_order', 'erp_order_invoice_currency', 'erp_order_invoice_account_id') as $name) {
 	preg_match('/^function ' . $name . '\(.*?^\}/ms', $bridge, $m);

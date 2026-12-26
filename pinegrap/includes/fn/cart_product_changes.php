@@ -202,6 +202,13 @@ function pg_required_product_error($name)
         return h(pg_base_move_sale_text());
     }
 
+    // The required product is a ticket that needs its date first.
+    $refusal = pg_line_quantity_refusal_take();
+
+    if ($refusal !== '') {
+        return lang(array('string' => '{var:1} requires another product.', 'vars' => array(h($name)))) . ' ' . pg_line_quantity_refusal_html($refusal);
+    }
+
     return lang(array('string' => 'Sorry, {var:1} cannot be ordered now, because it requires a product that is not currently available. Please remove it from your order to continue.', 'vars' => array(h($name))));
 }
 

@@ -87,18 +87,23 @@ function pg_account_opening_one_answer($entry)
  * Mails the set password link of an account that was opened, once the visitor
  * has the answer.
  *
- * @param array $entry email_address and user_id; without them nothing is sent
+ * @param array $entry   email_address and user_id; without them nothing is sent
+ * @param int[] $records the records the link gives to the account
+ *                       (pg_form_record_link_keep())
  * @return array the note the session keeps
  */
-function pg_account_opening_hand_over(array $entry)
+function pg_account_opening_hand_over(array $entry, array $records = array())
 {
     $url = !empty($entry['user_id']) ? pg_set_password_link((int) $entry['user_id']) : '';
 
     if ($url !== '') {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_record_account.php');
         $email_address = (string) $entry['email_address'];
+        $user_id = (int) $entry['user_id'];
 
-        pg_form_account_after_answer(function () use ($email_address, $url) {
+        pg_form_account_after_answer(function () use ($email_address, $url, $user_id, $records) {
+            pg_form_record_link_keep($user_id, $email_address, $url, $records);
             pg_form_account_link_mail($email_address, $url);
         });
     }
@@ -327,8 +332,15 @@ function pg_account_opening_order_mail($order_id, $order_number, $email_address,
         'queue' => true);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_record_account.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+    $user_id = (int) ($entry['user_id'] ?? 0);
 
-    pg_form_account_after_answer(function () use ($mail) {
+    pg_form_account_after_answer(function () use ($mail, $order_id, $user_id, $url) {
+        if ($url !== '') {
+            pg_form_record_link_keep($user_id, $mail['to'], $url, pg_order_made_forms_unnamed($order_id));
+        }
+
         email($mail);
     });
 }

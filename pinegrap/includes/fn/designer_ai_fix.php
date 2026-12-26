@@ -388,6 +388,10 @@ function pg_design_ai_fix_size_refusal($ops, $size, $css_then)
             return 'This request is for the ' . strtoupper($size) . ' size alone: a style attribute changes every size. Write the value in the page CSS inside @media ' . $media . '.';
         }
 
+        if ((strtolower((string) ($op['op'] ?? '')) === 'css_add') && (pg_design_ai_fix_css_outside((string) ($op['css'] ?? ''), $media) !== '')) {
+            return 'This request is for the ' . strtoupper($size) . ' size alone: write the added rules inside @media ' . $media . '.';
+        }
+
         if ((strtolower((string) ($op['op'] ?? '')) === 'css') && (pg_design_ai_fix_css_outside((string) ($op['css'] ?? ''), $media) !== pg_design_ai_fix_css_outside((string) $css_then, $media))) {
             return 'This request is for the ' . strtoupper($size) . ' size alone: keep the page CSS outside @media ' . $media . ' as it is and write the change inside that rule.';
         }
