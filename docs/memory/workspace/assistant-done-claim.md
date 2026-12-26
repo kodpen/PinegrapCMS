@@ -9,7 +9,7 @@ description: When Pinegrap AI's answer is refused as a claim of a change it neve
 - `change`, or a proposal made or refused in this request: every word of the list refuses, but a state told as one ("Durumu tamamlandı") when the request did not ask for that state.
 - `open`: the same, and a sentence with a day or an hour, or a record's number beside its state, tells a record.
 - The assistant's own act ("güncelledim", "I have changed") is never read as a record's.
-- A state's name comes from the language files (`ws_ai_done_states()`), by its stem: the panel says "Tamamlanmış", a model writes "tamamlandı".
+- A state's name comes from the language files (`ws_ai_done_states()`), once a request (the whole Turkish file is read, about 60 ms without opcache), by its stem: the panel says "Tamamlanmış", a model writes "tamamlandı".
 
 ## Why is the request read, and not more words of the answer?
 - "Sipariş oluşturuldu" is true of a record and false of the assistant's work in the same words; only what was asked tells them apart. The request's own list may be short: a sentence that is neither a question nor a read stays `open`, which still refuses.
