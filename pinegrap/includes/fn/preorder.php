@@ -50,6 +50,9 @@ define('PG_PREORDER_END_ROWS', 500);
 /** Days before its product's day an advance order may have been placed. */
 define('PG_PREORDER_ORDER_DAYS', 365);
 
+/** Seconds pg_preorder_out_lately() gives a request the answer it had. */
+define('PG_PREORDER_OUT_SECONDS', 60);
+
 /**
  * Whether the upgrade has added both columns.
  *
@@ -721,7 +724,10 @@ function pg_preorder_line_store($order_item_id, $product_id, $today)
         return '';
     }
 
+    // The day before the line: a reader that sees the line knows of its day.
+    pg_preorder_day_sold_note($date);
     db_q("UPDATE order_items SET preorder_date = ? WHERE id = ?", array($date, (string) $order_item_id));
+    pg_preorder_out_forget();
 
     return $date;
 }
@@ -890,7 +896,8 @@ function pg_preorder_line_recent_sql($days, $now, $order = 'orders', $line = 'or
 /**
  * The read that finds one order placed before the last $days, but within
  * PG_PREORDER_ORDER_DAYS, with a line whose own pre-order day falls in the
- * last $ready_days or is still ahead.
+ * last $ready_days or is still ahead. It starts at the lines: few have a
+ * day, while a year of orders has to be looked up line by line.
  *
  * @param  int $days
  * @param  int $ready_days
@@ -900,20 +907,71 @@ function pg_preorder_line_recent_sql($days, $now, $order = 'orders', $line = 'or
 function pg_preorder_lines_out_sql($days, $ready_days, $now)
 {
     return "SELECT 1
-        FROM orders
-        INNER JOIN order_items ON order_items.order_id = orders.id
-        WHERE orders.order_date >= '" . ((int) $now - (PG_PREORDER_ORDER_DAYS * 86400)) . "'
+        FROM order_items
+        STRAIGHT_JOIN orders ON orders.id = order_items.order_id
+        WHERE order_items.preorder_date >= '" . date('Y-m-d', (int) $now - ((int) $ready_days * 86400)) . "'
+            AND orders.order_date >= '" . ((int) $now - (PG_PREORDER_ORDER_DAYS * 86400)) . "'
             AND orders.order_date < '" . ((int) $now - ((int) $days * 86400)) . "'
             AND orders.status IN ('complete', 'exported')
-            AND order_items.preorder_date >= '" . date('Y-m-d', (int) $now - ((int) $ready_days * 86400)) . "'
         LIMIT 1";
+}
+
+/**
+ * The latest pre-order day any order line was ever sold with, or a later one:
+ * no line has a day after it. Two rows of config_text hold it for the whole
+ * site: preorder_day_found is what the lines had when they were read, once;
+ * preorder_day_sold is raised by every sale (pg_preorder_day_sold_note()).
+ * They are two, so that a sale made while the lines are read is not lost. A
+ * line deleted since leaves the day too late, which only costs the reader
+ * its question to the lines.
+ *
+ * @return string|null Y-m-d, 1970-01-01 when no line had a day; null before
+ *                     the upgrade adds the table
+ */
+function pg_preorder_day_sold_last()
+{
+    if (!pg_schema_has('config_text')) {
+        return null;
+    }
+
+    $days = array_column((array) db_items("SELECT name, value FROM config_text WHERE name IN ('preorder_day_found', 'preorder_day_sold')"), 'value', 'name');
+
+    if (!isset($days['preorder_day_found'])) {
+        $days['preorder_day_found'] = (string) db_value("SELECT IFNULL(MAX(preorder_date), '1970-01-01') FROM order_items");
+
+        db_q("INSERT IGNORE INTO config_text (name, value) VALUES ('preorder_day_found', ?)", array($days['preorder_day_found']));
+    }
+
+    return max($days);
+}
+
+/**
+ * Raises the day pg_preorder_day_sold_last() answers, before a line is given
+ * a later one. The row is written only then: checkouts do not wait for each
+ * other at it.
+ *
+ * @param  string $date Y-m-d
+ * @return void
+ */
+function pg_preorder_day_sold_note($date)
+{
+    if (!pg_schema_has('config_text') || ((string) db_value("SELECT value FROM config_text WHERE name = 'preorder_day_sold'") >= (string) $date)) {
+        return;
+    }
+
+    db_q("INSERT INTO config_text (name, value) VALUES ('preorder_day_sold', ?) ON DUPLICATE KEY UPDATE value = GREATEST(value, VALUES(value))", array((string) $date));
 }
 
 /**
  * Whether a pre-order day falls in the last $ready_days or is still ahead.
  * A pre-order taken off by hand leaves the product no day, so the lines sold
  * on it are asked too: without them its older orders left the pick waves the
- * moment the goods were there.
+ * moment the goods were there. A shop none of whose lines had such a day is
+ * answered without reading them.
+ *
+ * A screen asks the same several times while its clock goes on, so an answer
+ * serves the request for PG_PREORDER_OUT_SECONDS; a job that runs longer
+ * asks again.
  *
  * @param  int $days       how far back the reader looks by itself
  * @param  int $ready_days
@@ -922,10 +980,43 @@ function pg_preorder_lines_out_sql($days, $ready_days, $now)
  */
 function pg_preorder_out_lately($days, $ready_days, $now)
 {
+    $kept = &pg_preorder_out_kept();
     $since = date('Y-m-d', (int) $now - ((int) $ready_days * 86400));
+    $key = (int) $days . ' ' . $since;
 
-    return db_value("SELECT 1 FROM products WHERE preorder_date >= '" . e($since) . "' LIMIT 1")
-        || db_value(pg_preorder_lines_out_sql($days, $ready_days, $now));
+    if (isset($kept[$key]) && (abs((int) $now - $kept[$key]['now']) <= PG_PREORDER_OUT_SECONDS)) {
+        return $kept[$key]['out'];
+    }
+
+    $out = (bool) db_value("SELECT 1 FROM products WHERE preorder_date >= '" . e($since) . "' LIMIT 1");
+
+    if (!$out) {
+        $last = pg_preorder_day_sold_last();
+        $out = (($last === null) || ($last >= $since)) && db_value(pg_preorder_lines_out_sql($days, $ready_days, $now));
+    }
+
+    $kept[$key] = array('now' => (int) $now, 'out' => $out);
+
+    return $out;
+}
+
+/**
+ * The answers pg_preorder_out_lately() gave in this request.
+ *
+ * @return array "days since" => now, out; by reference
+ */
+function &pg_preorder_out_kept()
+{
+    static $kept = array();
+
+    return $kept;
+}
+
+/** Forgets them: a line was sold on pre-order. */
+function pg_preorder_out_forget()
+{
+    $kept = &pg_preorder_out_kept();
+    $kept = array();
 }
 
 /**
