@@ -36,6 +36,7 @@ function workspace_note_lock_readers()
 		'includes/workspace/api_resources.php'      => 'ws_api_note_locked_stop(',
 		'includes/workspace/api_note_groups.php'    => 'ws_api_note_locked_stop(',
 		'includes/workspace/api_channel_notes.php'  => 'ws_api_note_locked_stop(',
+		'includes/workspace/ai_drawn_page.php'      => 'none: asks who reads the note a request was asked in, no text',
 		'includes/workspace/assistant_task_note.php' => 'ws_note_locked_by_owner(',
 		'includes/workspace/assistant_note_cards.php' => 'ws_note_locked_by_owner(',
 		'includes/workspace/assistant_page_proposals.php' => 'ws_note_locked_by_owner(',

@@ -47,6 +47,7 @@ function ws_ai_parity_tools()
         'add_task_note'            => 'workspace.tasks.notes.create',
         'send_voice_message'       => 'workspace.messages.voice',
         'read_page'                => 'design.pages.get',
+        'read_page_as_visitor'     => 'workspace.claude.requests.page_as_visitor',
         'page_set'                 => 'design.proposals.create',
         'page_replace'             => 'design.proposals.create',
         'page_insert'              => 'design.proposals.create',

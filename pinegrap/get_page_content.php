@@ -2529,6 +2529,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // data further down read it.
     $catalog_product_group_id = 0;
 
+    // Read as text, each region is named where it stands (page_as_visitor.php).
+    $content = pg_sw_drawn_regions($content, $page_type);
+
     // replace system region tags with system region content
     preg_match_all('/<system>.*?<\/system>/i', $content, $regions);
     foreach ($regions[0] as $region) {

@@ -2754,7 +2754,7 @@ function ws_ai_tool_names()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 
-    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names());
+    return array_merge(array('answer', 'fail', 'load_tools', 'read_channel', 'read_task', 'search_records', 'read_record', 'propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow', 'read_flow', 'add_task_note', 'send_voice_message', 'read_page', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'read_live_page', 'edit_live_page', 'list_mail', 'read_mail_conversation', 'read_report', 'read_site', 'read_page_as_visitor', 'read_module', 'search_messages', 'read_flow_runs', 'list_waiting', 'read_talk', 'read_card', 'read_file', 'ask_page_design', 'change_canvas', 'find_photos', 'find_screen', 'find_post_homes', 'read_posts', 'draft_post', 'view_image', 'ask_person'), ws_ai_channel_tool_names(), ws_ai_screen_tool_names(), ws_ai_own_plans_tool_names(), ws_ai_feedback_tool_names(), ws_ai_allowance_tool_names(), ws_ai_pp_tool_names());
 }
 
 /**
@@ -5513,6 +5513,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
 
     $text = array_merge(ws_ai_briefing_head($asker, $agent, '', !$moment_told), array(''), $parts);
 
+    // Pinegrap AI's read_page_as_visitor is a tool; Claude's is a route.
+    if ($claude && !ws_claude_is_summary_request($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_drawn_page.php');
+        array_splice($text, -count($parts), 0, array(ws_ai_drawn_page_claude_told((int) $row['id']), ''));
+    }
+
     return array('ok' => true, 'error' => '', 'parts' => $parts, 'request' => $request_text, 'message' => $message, 'text' => ws_ai_briefing_text($text, ws_ai_request_language($request_text)));
 }
 
@@ -5913,6 +5919,11 @@ function ws_ai_tools($row)
 
     // Store and content records, read through the API's GET routes (ai_reads.php).
     $tools = array_merge($tools, ws_ai_reads_tools($tool, ws_ai_reads_offered($row, $asker)));
+    // A page as a visitor meets it, as text (ai_drawn_page.php).
+    if ($asker) {
+        $tools[] = ws_ai_drawn_page_tool($tool);
+    }
+
     // A look at the person's screen again, while "Watch my screen" is on (ai_screen.php).
     $tools = array_merge($tools, ws_ai_screen_tools($tool, $row, $asker));
     // The asker's own plans, in their own talk while they let it (ai_own_plans.php).
@@ -6189,6 +6200,7 @@ function ws_ai_tool_groups()
             'words' => array('rapor', 'report', 'ziyaret', 'visit', 'trafik', 'traffic', 'satış', 'satis', 'sales', 'sold', 'sattı', 'ciro', 'revenue', 'gelir', 'kazan', 'kaç', 'how many', 'how much', 'toplam', 'total', 'ortalama', 'average', 'dönüşüm', 'donusum', 'conversion', 'kaynak', 'source', 'istatistik', 'statistic', 'analiz', 'analy', 'performans', 'performance', 'en çok', 'most', 'alacak', 'borç', 'aging', 'tıkla', 'click', 'arama', 'search term', 'hız', 'speed', 'vitals', 'sepet', 'cart'),
         ),
         'site' => ws_ai_reads_group(),
+        'visitor_page' => ws_ai_drawn_page_group(),
         'allowance' => ws_ai_allowance_group(),
         'screen' => array(
             'tools' => array('find_screen'),
@@ -6849,6 +6861,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
 
         case 'read_site':
             return ws_ai_reads_read($row, $asker, (array) $args);
+
+        case 'read_page_as_visitor':
+            return ws_ai_drawn_page_tool_run($row, $asker, (array) $args);
 
         case 'find_screen':
             return ws_talk_find_screen_run($asker, (array) $args);
