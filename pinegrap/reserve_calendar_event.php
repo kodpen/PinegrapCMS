@@ -26,7 +26,7 @@ require_cookies();
 // Each of these fields holds one value. One posted as a list counts as not
 // given: calendar_event_id[] became the form's session key and stopped the
 // request with a TypeError, page_id[] logged "Array to string conversion".
-pg_request_single_values(array('calendar_event_id', 'page_id', 'recurrence_number', 'waiting_list', 'email_address'));
+pg_request_single_values(array('calendar_event_id', 'page_id', 'recurrence_number', 'waiting_list', 'email_address', 'waiting_kind'));
 
 include_once('liveform.class.php');
 $liveform = new liveform('reserve_calendar_event', $_POST['calendar_event_id'] ?? 0);
@@ -189,6 +189,7 @@ if (check_view_access($folder_id) == false) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_form.php');
 
 // The sale of the date closed before its start: neither a reservation nor a
 // waiting list request is taken.
@@ -204,7 +205,7 @@ if (!empty($calendar_event['sale_closed'])) {
 if ((string) $liveform->get_field_value('waiting_list') === '1') {
     $waiting_status = pg_stock_notify_throttled()
         ? 'throttled'
-        : pg_stock_notify_event_request($calendar_event_id, $recurrence_number, (string) $liveform->get_field_value('email_address'), (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID')) ? (int) USER_ID : 0);
+        : pg_stock_notify_event_request($calendar_event_id, $recurrence_number, (string) $liveform->get_field_value('email_address'), (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID')) ? (int) USER_ID : 0, (int) $liveform->get_field_value('waiting_kind'));
 
     $waiting_message = ($waiting_status === 'throttled')
         ? lang('Too many requests from your address. Please wait a moment and try again.')
@@ -243,6 +244,26 @@ if (
 // Nothing is sold while the shop's prices are carried over to another base currency.
 if (pg_base_move_sale_refuse($liveform)) {
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('send_to')));
+    exit();
+}
+
+// An event with several kinds of ticket: the kinds asked for go into the cart
+// together, a line each, or none of them does.
+if (pg_event_ticket_form_on($calendar_event_id)) {
+    $tickets_problem = pg_event_ticket_form_add($calendar_event, $recurrence_number, $liveform->get_field_value('ticket_quantity'));
+
+    if ($tickets_problem !== '') {
+        $liveform->mark_error('', h($tickets_problem));
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('send_to')));
+        exit();
+    }
+
+    update_order_item_prices();
+    apply_offers_to_cart();
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_cart_next_page_path($calendar_event['next_page_id']));
+
+    $liveform->remove_form();
     exit();
 }
 

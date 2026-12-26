@@ -2508,9 +2508,8 @@ function get_calendar_event($event_id, $recurrence_number)
     if (mysqli_num_rows($result) == 0) {
         return false;
     }
-    // The product fields are those of the ticket kind the event's page offers.
-    $row = pg_event_ticket_offer_row(mysqli_fetch_assoc($result));
-    $kind = $row['kind'];
+    $row = mysqli_fetch_assoc($result);
+    $offered = $row;
     $close_minutes = (int) $row['reservations_close_minutes'];
     $id = $row['id'];
     $name = $row['name'];
@@ -2556,12 +2555,6 @@ function get_calendar_event($event_id, $recurrence_number)
     $no_remaining_spots_message = $row['no_remaining_spots_message'];
     $reserve_button_label = $row['reserve_button_label'];
     $next_page_id = $row['next_page_id'];
-    $product_id = $row['product_id'];
-    $product_enabled = $row['product_enabled'];
-    $inventory = $row['inventory'];
-    $inventory_quantity = $row['inventory_quantity'];
-    $backorder = $row['backorder'];
-    $out_of_stock_message = $row['out_of_stock_message'];
     $created_timestamp = $row['created_timestamp'];
     $last_modified_timestamp = $row['last_modified_timestamp'];
     $number_of_remaining_spots = 0;
@@ -2595,8 +2588,12 @@ function get_calendar_event($event_id, $recurrence_number)
             $number_of_remaining_spots = $number_of_initial_spots;
         }
     }
-    // The kind's own limit on the date the places are counted on.
-    $kind_left = $kind ? pg_event_kind_left($kind, $event_id, (($recurrence == 1) && ($separate_reservations == 1)) ? (int) $recurrence_number : 0) : null;
+    // The product fields are those of the ticket kind that can still be bought
+    // on the date the places are counted on.
+    $counted = (($recurrence == 1) && ($separate_reservations == 1)) ? (int) $recurrence_number : 0;
+    $offered = pg_event_ticket_offer_row($offered, (($reservations == 1) && ($limit_reservations == 1)) ? (int) $number_of_remaining_spots : null, $counted);
+    $kind = $offered['kind'];
+    $kind_left = $kind ? pg_event_kind_left($kind, $event_id, $counted) : null;
     // Get the locations that this event will use in alphabetical order.
     $query = "SELECT
 
@@ -2670,12 +2667,12 @@ function get_calendar_event($event_id, $recurrence_number)
         'no_remaining_spots_message' => $no_remaining_spots_message,
         'reserve_button_label' => $reserve_button_label,
         'next_page_id' => $next_page_id,
-        'product_id' => $product_id,
-        'product_enabled' => $product_enabled,
-        'inventory' => $inventory,
-        'inventory_quantity' => $inventory_quantity,
-        'backorder' => $backorder,
-        'out_of_stock_message' => $out_of_stock_message,
+        'product_id' => $offered['product_id'],
+        'product_enabled' => $offered['product_enabled'],
+        'inventory' => $offered['inventory'],
+        'inventory_quantity' => $offered['inventory_quantity'],
+        'backorder' => $offered['backorder'],
+        'out_of_stock_message' => $offered['out_of_stock_message'],
         'created_timestamp' => $created_timestamp,
         'last_modified_timestamp' => $last_modified_timestamp
     );

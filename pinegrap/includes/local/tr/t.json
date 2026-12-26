@@ -284,6 +284,7 @@
     "Takes sign-ups (yes/no)": "Kayıt alır (evet/hayır)",
     "Takes the contact of the run's record out of the contact group {var:1}.": "Çalışmanın kaydındaki kişiyi {var:1} rehber grubundan çıkarır.",
     "Takes the texts the engine could not translate when an update ends. A browser engine takes them only from \"Try again with the failed ones\".": "Bir güncelleme bittiğinde motorun çeviremediği metinleri alır. Tarayıcı motoru bunları yalnızca \"Başarısız olanlarla yeniden dene\" ile alır.",
+    "Takes {var:1} places": "{var:1} yer tutar",
     "Taking a number": "Numara alma",
     "Taking away the old fittings": "Eski parçaların götürülmesi",
     "Taking on two new projects a month": "Ayda iki yeni proje alıyorum",
