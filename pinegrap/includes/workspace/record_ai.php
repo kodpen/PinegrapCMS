@@ -131,7 +131,7 @@ function ws_record_ai_kinds($row, $asker)
 function ws_record_ai_channel_passes($asker, $channel)
 {
     return is_array($channel) && $channel
-        && ws_ai_loop_channel_told($channel)
+        && ws_ai_loop_channel_told($channel, $asker)
         && ws_can_read_channel($asker, $channel);
 }
 
@@ -164,6 +164,14 @@ function ws_record_ai_note_reached($asker, $note)
 {
     $shares = (ws_note_channel_of($note) > 0) ? array()
         : (array) db_items("SELECT user_id, channel_id FROM ws_note_shares WHERE note_id = '" . (int) $note['id'] . "'");
+
+    // Others read the answer: only what a channel it may draw on is given.
+    if (ws_viewer_answers_others($asker)) {
+        $note['access'] = 'view';
+        $shares = array_filter($shares, function ($share) {
+            return (int) $share['channel_id'] > 0;
+        });
+    }
 
     return ws_note_claude_reach_of((int) $asker['id'], $note, $shares, ws_record_ai_channel_test($asker));
 }
@@ -292,7 +300,10 @@ function ws_record_ai_note_read($asker, &$state, $id)
  */
 function ws_record_ai_table_reached($asker, $table)
 {
-    return ws_wtable_reach_through($asker, $table, ws_record_ai_channel_test($asker));
+    // Others read the answer: a person's own reach of the table is no
+    // reason, only a channel's the answer may draw on.
+    return ws_wtable_reach_through(ws_viewer_answers_others($asker) ? array('id' => 0) + $asker : $asker,
+        ws_viewer_answers_others($asker) ? array('access' => 'view') + $table : $table, ws_record_ai_channel_test($asker));
 }
 
 /**

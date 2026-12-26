@@ -540,10 +540,9 @@ function ws_ai_files_answer_note($row, &$state)
  *
  * @param array      $asker
  * @param array|null $channel
- * @param int        $asked_in the request's channel (ws_ai_loop_channel_told())
  * @return bool
  */
-function ws_ai_file_channel_reached($asker, $channel, $asked_in = 0)
+function ws_ai_file_channel_reached($asker, $channel)
 {
     if (!is_array($channel) || !$channel) {
         return false;
@@ -555,7 +554,7 @@ function ws_ai_file_channel_reached($asker, $channel, $asked_in = 0)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 
-    return ws_search_ai_channel_reached($asker, $channel, $asked_in);
+    return ws_search_ai_channel_reached($asker, $channel);
 }
 
 /**
@@ -589,13 +588,11 @@ function ws_ai_file_tool_run($row, &$state, $asker, $args)
         return array('error' => 'Pinegrap AI\'s application lacks the workspace:read permission. Ask an administrator to grant it on the application\'s row in Site Settings > Assistants and agents.');
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
-
     $id = (int) ($args['message'] ?? 0);
     $message = ($id > 0) ? ws_message($id) : null;
 
     if (!$message || ((int) $message['deleted_at'] > 0) || ((int) $message['file_id'] <= 0)
-        || !ws_ai_file_channel_reached($asker, ws_channel((int) $message['channel_id']), (int) (ws_report_ai_request_channel($row)['id'] ?? 0))) {
+        || !ws_ai_file_channel_reached($asker, ws_channel((int) $message['channel_id']))) {
         return array('error' => 'No file you may read is carried by message ' . $id . '.');
     }
 

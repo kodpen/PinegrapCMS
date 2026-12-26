@@ -307,8 +307,9 @@ function ws_digest_ai_queue_for($digest, $now)
     // The sheet, gathered without the assistant: nothing on it asks
     // nothing and spends no token, and the day is marked so it is gathered
     // once (ws_digest_sheet_asks()).
-    $asker = ws_ai_viewer($asker_id);
-    $shape = array('channel_id' => (int) $digest['channel_id'], 'message_id' => 0, 'agent' => $writer, 'mcp_server_id' => 0, 'assist_job_id' => 0);
+    $shape = array('channel_id' => (int) $digest['channel_id'], 'message_id' => 0, 'agent' => $writer, 'mcp_server_id' => 0, 'assist_job_id' => 0, 'requested_by' => $asker_id);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    $asker = ws_ai_asker($shape);
     $topics = ws_digest_sheet_topics($shape, $asker, $digest['topics']);
 
     if (!ws_digest_sheet_asks($topics, $topics ? ws_digest_sheet($asker, $topics, (int) $now) : array())) {

@@ -681,7 +681,49 @@ function ws_can_audit_channel($rights, $channel)
 }
 
 /**
- * May this person read the channel?
+ * May an answer written in this place draw on what the channel holds? All of
+ * it where only the person who asked reads the answer. Else the place
+ * itself, the channel whose readers read it with its discussions, and the
+ * public channels, which everybody in the team reads; with somebody from
+ * outside the team among the readers, the place alone.
+ *
+ * @param array $place   ws_ai_answer_place()
+ * @param array $channel
+ * @return bool
+ */
+function ws_answer_draws_on($place, $channel)
+{
+    $id = (int) ($channel['id'] ?? 0);
+
+    if (!empty($place['alone']) || (($id > 0) && ($id === (int) $place['channel']))) {
+        return true;
+    }
+
+    if (!empty($place['outsider'])) {
+        return ($id > 0) && ($id === (int) $place['told']);
+    }
+
+    $read = (($channel['kind'] ?? '') === 'thread') ? ws_thread_parent_channel($channel) : $channel;
+
+    return is_array($read) && ((($read['kind'] ?? '') === 'public')
+        || (((int) $place['told'] > 0) && ((int) ($read['id'] ?? 0) === (int) $place['told'])));
+}
+
+/**
+ * Is this the reader of a request whose answer others read as well
+ * (ws_ai_asker())? Pure.
+ *
+ * @param array $rights
+ * @return bool
+ */
+function ws_viewer_answers_others($rights)
+{
+    return isset($rights['answers_in']) && empty($rights['answers_in']['alone']);
+}
+
+/**
+ * May this person read the channel? For the reader of a request
+ * (ws_ai_asker()): and may the answer draw on it.
  *
  * @param array $rights
  * @param array $channel
@@ -690,6 +732,10 @@ function ws_can_audit_channel($rights, $channel)
 function ws_can_read_channel($rights, $channel)
 {
     if (!$rights['member'] || !is_array($channel)) {
+        return false;
+    }
+
+    if (isset($rights['answers_in']) && !ws_answer_draws_on($rights['answers_in'], $channel)) {
         return false;
     }
 
@@ -900,7 +946,8 @@ function ws_task_assignee_ids($task_id)
  *
  * A task posted in a channel is as visible as the channel; one with no
  * channel belongs to the people on it, the department's leads and whoever
- * holds the board.
+ * holds the board. An answer others read (ws_ai_asker()) draws on the task
+ * it is written on and on those of the channels it may draw on.
  *
  * @param array $rights
  * @param array $task
@@ -910,6 +957,11 @@ function ws_task_assignee_ids($task_id)
 function ws_can_see_task($rights, $task, $assignees = null)
 {
     if (!$rights['member'] || !is_array($task)) {
+        return false;
+    }
+
+    if (isset($rights['answers_in']) && ws_viewer_answers_others($rights) && ((int) $task['id'] !== (int) $rights['answers_in']['task'])
+        && (((int) $task['channel_id'] <= 0) || !ws_answer_draws_on($rights['answers_in'], (array) ws_channel($task['channel_id'])))) {
         return false;
     }
 

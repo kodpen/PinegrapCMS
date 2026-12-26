@@ -1243,7 +1243,7 @@ function ws_ai_bk_read($row, $asker, $key, $args)
     $here = ws_report_ai_request_channel($row);
     $channel = ($named > 0) ? ws_channel($named) : $here;
 
-    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, (int) ($here['id'] ?? 0)) || !ws_channel_board_available($channel)) {
+    if (!$channel || !ws_can_read_channel($asker, $channel) || !ws_ai_loop_channel_told($channel, $asker) || !ws_channel_board_available($channel)) {
         return array('error' => 'Name a channel with a board the person who asked may read, with id.');
     }
 

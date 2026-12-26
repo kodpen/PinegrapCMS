@@ -86,7 +86,7 @@ function test_workspace_ai_record_tools_channel_gate()
 {
 	$gate = workspace_ai_record_tools_source('includes/workspace/record_ai.php', 'ws_record_ai_channel_passes');
 
-	pg_assert_contains('ws_ai_loop_channel_told($channel)', $gate);
+	pg_assert_contains('ws_ai_loop_channel_told($channel, $asker)', $gate);
 	pg_assert_contains('ws_can_read_channel($asker, $channel)', $gate);
 	pg_assert_false(ws_record_ai_channel_passes(array('id' => 1), null), 'no channel');
 
