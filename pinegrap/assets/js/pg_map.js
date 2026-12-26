@@ -329,7 +329,12 @@
         item.appendChild(el('h3', 'h6 mb-1', place.name || place.address));
 
         if (typeof km === 'number') {
-            item.appendChild(el('p', 'mb-1 small fw-semibold', t('{km} km').replace('{km}', formatKm(km, root.document.documentElement.lang))));
+            var far = el('p', 'mb-1 small fw-semibold');
+            var length = el('span', '', t('{km} km').replace('{km}', formatKm(km, root.document.documentElement.lang)));
+            // The number stays before its unit on a right-to-left page.
+            length.dir = 'auto';
+            far.appendChild(length);
+            item.appendChild(far);
         }
 
         if (place.name && place.address) {
@@ -350,6 +355,8 @@
 
                 if (part.tel) {
                     piece.href = 'tel:' + part.tel;
+                    // A number reads left to right on every page.
+                    piece.dir = 'ltr';
                 }
 
                 phone.appendChild(piece);

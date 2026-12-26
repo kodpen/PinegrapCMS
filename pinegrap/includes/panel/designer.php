@@ -178,6 +178,8 @@ function pg_panel_update_toolbar_properties($request, $action)
  */
 function pg_designer_revision_page_ok($page_id, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $page_id = (int)$page_id;
     if ($page_id <= 0 || !db_value("SELECT COUNT(*) FROM page WHERE page_id = '$page_id'")) {
         return false;
@@ -347,10 +349,21 @@ function pg_panel_designer($request, $action)
                     'since'   => (int)$co_lock['holder']['acquired_at'],
                 );
             }
+            // `since`: when this tab's lock was taken. It differs from the one
+            // the tab knows after the lock was away (lapsed, taken over, handed
+            // back), and only then is the stored page compared with the one the
+            // tab holds: `changed`, the page was written meanwhile.
+            $co_since   = ($co_lock['held'] && is_array($co_lock['holder'])) ? (int)$co_lock['holder']['acquired_at'] : 0;
+            $co_changed = false;
+            if ($co_since > 0 && isset($request['base_hash']) && $co_since !== (int)(isset($request['since']) ? $request['since'] : 0)) {
+                $co_changed = pg_page_base_is_stale($co_page, (string)$request['base_hash'], pg_page_tree_json($co_page));
+            }
             respond(array(
                 'status'   => 'success',
                 'ready'    => true,
                 'may_edit' => (bool)$co_lock['held'],
+                'since'    => $co_since,
+                'changed'  => $co_changed,
                 'holder'   => $co_holder,
                 'peers'    => pg_collab_peers($co_key, $co_style),
                 'beat'     => PG_COLLAB_BEAT,

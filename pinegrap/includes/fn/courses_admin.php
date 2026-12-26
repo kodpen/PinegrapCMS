@@ -662,10 +662,73 @@ function pg_course_read_problems(array $course, array $lessons, $reads = null)
 }
 
 /**
+ * The course folders a product gives access to, itself or a folder above
+ * it, in one read for all of them. A course without one still works: access
+ * can be given by hand.
+ *
+ * @param array $folder_ids the courses' folders
+ * @return array folder id => true
+ */
+function pg_course_folders_with_product(array $folder_ids)
+{
+    $chains = array();
+    $all = array();
+
+    foreach ($folder_ids as $folder_id) {
+        $chains[(int) $folder_id] = pg_course_folder_ids($folder_id);
+        $all = array_merge($all, $chains[(int) $folder_id]);
+    }
+
+    if (!$all) {
+        return array();
+    }
+
+    $granted = array_map('intval', (array) db_values(
+        "SELECT DISTINCT products.private_folder FROM products
+        WHERE (products.grant_private_access = '1') AND " . pg_course_grant_folder_sql(array_unique($all))));
+
+    return pg_course_folders_granted($chains, $granted);
+}
+
+/**
+ * The folders whose chain holds a granted folder. Pure.
+ *
+ * @param array $chains  folder id => itself and the folders above it
+ * @param array $granted folder ids products give access to
+ * @return array folder id => true
+ */
+function pg_course_folders_granted(array $chains, array $granted)
+{
+    $out = array();
+
+    foreach ($chains as $folder_id => $chain) {
+        if (array_intersect($chain, $granted)) {
+            $out[$folder_id] = true;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The gray line under a course no product opens, '' for none: a hint, no
+ * problem, so the course's state stays as it is. Not said of a folder that
+ * closes nothing, whose problem comes first. Pure but for lang().
+ *
+ * @param bool  $has_product from pg_course_folders_with_product()
+ * @param array $problems    pg_course_problems()
+ * @return string plain text
+ */
+function pg_course_no_product_hint($has_product, array $problems)
+{
+    return ($has_product || array_filter($problems, 'pg_course_problem_blocks')) ? '' : lang('No product opens this folder.');
+}
+
+/**
  * Every course with its figures and problems, for the Courses list.
  *
  * @return array rows: the course's columns, folder_name, lessons, learners,
- *               completions, problems
+ *               completions, problems, hint (pg_course_no_product_hint())
  */
 function pg_course_list()
 {
@@ -698,6 +761,7 @@ function pg_course_list()
     $lessons_of = pg_course_lessons_of(array_column($courses, 'id'));
     $learners = pg_course_member_counts($courses);
     $reads = pg_course_problem_reads($courses, $lessons_of);
+    $with_product = pg_course_folders_with_product(array_column($courses, 'folder_id'));
     $out = array();
 
     foreach ($courses as $course) {
@@ -707,6 +771,7 @@ function pg_course_list()
         $course['learners'] = $learners[$course_id];
         $course['completions'] = $completions[$course_id] ?? 0;
         $course['problems'] = pg_course_read_problems($course, $lessons, $reads);
+        $course['hint'] = pg_course_no_product_hint(isset($with_product[(int) $course['folder_id']]), $course['problems']);
         $out[] = $course;
     }
 

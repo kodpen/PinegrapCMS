@@ -9,7 +9,7 @@ description: Claude draws in 3D on the open Artifact Canvas and on a talk's desi
 
 ## Which routes are there? (`includes/workspace/api_claude_drawing3d.php`)
 - `GET /workspace/claude/requests/{id}/3d-guide`: `text`, the guide with the two nearest examples; `part=movement`; `layer` (a layer or d1): its `scene` and places.
-- `POST …/3d-drafts`: `as` with `scene`, or `from` with `change`; `turning` as in `draw_3d` (every field of the tool is a field of the route, held by a test); `scene` and `change` are JSON written as a text, since an empty `{}` read as JSON becomes `[]` and is refused. One call answers the name (d1), `n`, the things' places, free sides, `room`, `notes` and the picture's address. `state` running: sent again with `from` alone.
+- `POST …/3d-drafts`: `as` with `scene`, or `from` with `change`; `turning` and `seconds` as in `draw_3d` (every field of the tool is a field of the route, held by a test); `scene` and `change` are JSON written as a text, since an empty `{}` read as JSON becomes `[]` and is refused. One call answers the name (d1), `n`, the things' places, free sides, `room`, `notes` and the picture's address. `state` running: sent again with `from` alone.
 - `GET …/3d-drafts/{n}/picture`: the draft's look, a JPEG of at most 1024 px, `Cache-Control: private, no-store`.
 - Placed with `POST …/canvas-steps`: an add of type `drawing3d`, a text or picture with `on`.
 - Gated as `canvas-photos` is (`assistant-claude-canvas-routes.md`): `mcp` false, the asker's own session too, 409 `closed`, `held`, `not_talk`.
@@ -17,7 +17,7 @@ description: Claude draws in 3D on the open Artifact Canvas and on a talk's desi
 ## What does its brief say?
 - `ws_canvas_ai_drawing_brief()` gives the two tools' own descriptions (`ws_canvas_ai_drawing_tools()`), with the routes in place of the tools' names (`ws_canvas_ai_drawing_routed()`): a change of `draw_3d`'s text reaches Claude by itself. The same function names the routes in every refusal, of canvas-steps too.
 - Without an open canvas the brief is one line and the guide's `note` tells the rest (`ws_canvas_design3d_how()`).
-- 3D not offered: no word of it. The day's drafts used up: that sentence and when they start again, no route. Never in the routine's general text.
+- No drawing can be made (3D off, the day's drafts used up): no route, no guide. A request that names 3D gets the one sentence with the reason, from `ws_talk_canvas_no_drawing()`, the same for both assistants. Before, Claude was told nothing and drew vectors without saying why. Never in the routine's general text.
 
 ## Which refusals are there?
 - `ws_canvas_ai_drawing_answer()` gives each a `code`; Pinegrap AI's model is told the sentence alone.

@@ -4503,6 +4503,7 @@ CREATE TABLE `order_items` (
   `places_taken` int(10) unsigned DEFAULT NULL,
   `access_from` date DEFAULT NULL,
   `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `product_title` varchar(255) NOT NULL DEFAULT '',
   `tax_reason` varchar(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
   PRIMARY KEY (`id`),
   KEY `order_id` (`order_id`),

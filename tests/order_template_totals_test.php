@@ -29,8 +29,8 @@ function _test_order_tpl_totals($file)
 function test_order_templates_print_every_total_component()
 {
 	// Each figure get_order_receipt.php / get_view_order_screen_content.php
-	// passes and folds into $total.
-	$parts = array('$discount_info', '$tax_info', '$shipping_info', '$gift_card_discount_info', '$surcharge_info', '$installment_charges_info');
+	// passes and folds into $total; the gift card discount in its two parts.
+	$parts = array('$discount_info', '$tax_info', '$shipping_info', '$store_credit_info', '$plain_gift_card_info', '$surcharge_info', '$installment_charges_info');
 	foreach (array('order_receipt.php', 'view_order.php') as $file) {
 		$totals = _test_order_tpl_totals($file);
 		pg_assert_true($totals !== '', $file . ': totals table found');

@@ -268,22 +268,61 @@ function pg_orders_tax_parts_sales(array $order_ids, array $figures = array())
         // Read off the row in a list, where asking for each order costs a query.
         $step = (count($order_ids) === 1) ? pg_order_money_step($order_id)
             : pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''));
-        $include = $order['prices_include_tax'] ?? 0;
-        $discount = max(0, (int) $figure['discount']);
-        $held = pg_order_discount_order_lines($lines[$order_id] ?? array(), $order_id);
-        $taxes = pg_order_line_charged_taxes($held, $discount, (int) $figure['tax'], $step, $include);
-        $shares = pg_order_discount_shares($discount, $held);
-
-        foreach ($held as $id => $line) {
-            $held[$id]['parts'] = pg_tax_parts_share($line['parts'], $taxes[$id], $step);
-            $held[$id]['tax'] = $taxes[$id];
-            $held[$id]['amount'] = pg_line_amount_without_tax($include, $line['amount'] - $shares[$id], $taxes[$id]);
-        }
+        $held = pg_order_tax_lines_settled(
+            array('discount' => $figure['discount'], 'tax' => $figure['tax']) + $order,
+            pg_order_discount_order_lines($lines[$order_id] ?? array(), $order_id),
+            $step
+        );
 
         $sales[$order_id] = array('order' => $order, 'step' => $step, 'lines' => $held, 'charges' => $sale['charges'] ?? array(), 'sold' => $sale['sold']);
     }
 
     return $sales;
+}
+
+/**
+ * The lines charged with an order as its discount left them. Pure.
+ *
+ * @param array $order  discount, tax, prices_include_tax
+ * @param array $lines  order_items id => ['amount' => price by quantity, 'rate', 'tax', 'donation' (settled by
+ *                      pg_order_discount_order_lines()), 'parts' => as sold]
+ * @param int   $step   the order currency's smallest unit in hundredths
+ * @return array  $lines with 'amount' without tax, 'tax' and 'parts' after the discount
+ */
+function pg_order_tax_lines_settled(array $order, array $lines, $step = 1)
+{
+    $include = $order['prices_include_tax'] ?? 0;
+    $discount = max(0, (int) ($order['discount'] ?? 0));
+    $taxes = pg_order_line_charged_taxes($lines, $discount, (int) ($order['tax'] ?? 0), $step, $include);
+    $shares = pg_order_discount_shares($discount, $lines);
+
+    foreach ($lines as $id => $line) {
+        $lines[$id]['parts'] = pg_tax_parts_share($line['parts'], $taxes[$id], $step);
+        $lines[$id]['tax'] = $taxes[$id];
+        $lines[$id]['amount'] = pg_line_amount_without_tax($include, $line['amount'] - $shares[$id], $taxes[$id]);
+    }
+
+    return $lines;
+}
+
+/**
+ * The charges of an order that hold tax, tax inside, in the order they are
+ * settled. None where nothing was charged, the shop's charges hold no tax
+ * (pg_order_charges_taxed()) or a line without its rate cannot say how much.
+ *
+ * @param array $order  orders row
+ * @param array $lines  of ['rate']
+ * @return array  name => int minor units, as pg_order_charge_taxes() takes them
+ */
+function pg_order_charges_with_tax(array $order, array $lines)
+{
+    $charges = array(
+        'shipping' => (int) ($order['shipping'] ?? 0),
+        'surcharge' => (int) ($order['surcharge'] ?? 0),
+        'installment' => (int) ($order['installment_charges'] ?? 0),
+    );
+
+    return ((max($charges) > 0) && !in_array(null, array_column($lines, 'rate'), true) && pg_order_charges_taxed()) ? $charges : array();
 }
 
 /**
@@ -303,15 +342,10 @@ function pg_order_charge_tax_parts_save($order_id)
         return true;
     }
 
-    $charges = array(
-        'shipping' => (int) $sale['order']['shipping'],
-        'surcharge' => (int) $sale['order']['surcharge'],
-        'installment' => (int) ($sale['order']['installment_charges'] ?? 0),
-    );
+    $charges = pg_order_charges_with_tax($sale['order'], $sale['lines']);
     $parts = array();
 
-    // A line without its rate cannot say what the charges' tax is.
-    if ((max($charges) > 0) && !in_array(null, array_column($sale['lines'], 'rate'), true) && pg_order_charges_taxed()) {
+    if ($charges) {
         $lines = ($charges['shipping'] > 0) ? pg_order_shipping_apart($order_id, $sale['lines']) : $sale['lines'];
         $parts = pg_order_charge_tax_parts(pg_order_charge_taxes($lines, $charges, $sale['step']), $lines, $sale['step']);
     }
@@ -367,7 +401,22 @@ function pg_order_tax_parts_back($order_id)
     $tax = array_sum(array_column($charged, 'amount'));
     $step = pg_money_step_kept(pg_order_money_step($order_id), array_column($charged, 'amount'));
 
-    return pg_tax_parts_share($charged, ($paid > 0) ? (int) pg_round_to_step((int) round($tax * min($back, $paid) / $paid), $step) : 0, $step);
+    return pg_tax_parts_share($charged, pg_order_tax_of_money_back($tax, $back, $paid, $step), $step);
+}
+
+/**
+ * The tax in money given back without saying for which goods: its part of what
+ * was paid. Pure.
+ *
+ * @param int $tax   what the order charged
+ * @param int $back  the money given back so far
+ * @param int $paid  what the order was paid with
+ * @param int $step  the smallest unit in hundredths
+ * @return int
+ */
+function pg_order_tax_of_money_back($tax, $back, $paid, $step = 1)
+{
+    return ($paid > 0) ? (int) pg_round_to_step((int) round($tax * min($back, $paid) / $paid), $step) : 0;
 }
 
 /**

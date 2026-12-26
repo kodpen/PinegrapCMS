@@ -100,7 +100,7 @@ function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null;
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
 
-$modules = array('returns', 'return_pieces', 'units_to_send', 'store_credit_points', 'return_sent');
+$modules = array('order_line_title', 'returns', 'return_pieces', 'units_to_send', 'store_credit_points', 'return_sent');
 
 foreach ($modules as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
@@ -125,7 +125,7 @@ function shop(array $sent = array(), array $parcels = array(), $days = 3, $refun
 		"CREATE TABLE products (id INT, short_description TEXT, gift_card INT DEFAULT 0, shippable INT DEFAULT 1, selection_type TEXT DEFAULT '', membership_renewal INT DEFAULT 0, grant_private_access INT DEFAULT 0, recurring INT DEFAULT 0)",
 		"CREATE TABLE gift_cards (id INT, order_item_id INT)",
 		"CREATE TABLE calendar_events (id INT, reservations INT)",
-		"CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, quantity INT, price INT DEFAULT 100, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, saved_for_later INT DEFAULT 0, calendar_event_id INT DEFAULT 0)",
+		"CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT, price INT DEFAULT 100, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, saved_for_later INT DEFAULT 0, calendar_event_id INT DEFAULT 0)",
 		"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, created_at INT DEFAULT 0, shipped_at INT DEFAULT 0, delivered_at INT DEFAULT 0)",
 		"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT, created_at INT)",
 		"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT)",

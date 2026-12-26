@@ -288,7 +288,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $status = (string) $item['status'];
         $type = (string) $item['record_type'];
         // A record of a kind the reader sees, and one they could open.
-        $seen = !empty($sees[$type]) && !in_array((int) $item['record_id'], (array) ($reader['closed'][$type] ?? array()), true);
+        $seen = ws_assist_record_open($reader, $type, (int) $item['record_id']);
         $title = $seen ? (string) $item['title'] : lang('A record');
         $done += in_array($status, array('queued', 'running'), true) ? 0 : 1;
 
@@ -460,7 +460,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
     }
 
     if ($state === 'empty') {
-        $summary = $list ? '' : ws_assist_two_sentences((string) ($job['summary'] ?? ''));
+        $summary = ($list || !ws_assist_records_open($reader, $items)) ? '' : ws_assist_two_sentences((string) ($job['summary'] ?? ''));
         $card['line'] = ($summary !== '') ? $summary : lang('There was nothing to look at in this run.');
         $card['foot']['run_url'] = (string) ($reader['run_url'] ?? '');
 
@@ -471,7 +471,7 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
         $card['line'] = ((string) ($job['error'] ?? '') !== '') ? (string) $job['error'] : lang('The assistant could not do the job.');
     } elseif ($state === 'unfinished') {
         $card['line'] = ws_assist_card_stop_reason(ws_assist_log_lines((string) ($job['log'] ?? '')), (string) ($reader['stopped_by'] ?? ''));
-    } elseif (!$list) {
+    } elseif (!$list && ws_assist_records_open($reader, $items)) {
         $card['line'] = ws_assist_two_sentences((string) ($job['summary'] ?? ''));
     }
 
@@ -876,6 +876,39 @@ function ws_assist_cards_map($viewer, $ids, $changes)
 }
 
 /**
+ * Whether a job tells its reader the name and the words of a record: they
+ * hold the kind's right and open the record. Pure.
+ *
+ * @param array  $reader sees (record type => bool), closed (record type => ids)
+ * @param string $type
+ * @param int    $id
+ * @return bool
+ */
+function ws_assist_record_open($reader, $type, $id)
+{
+    return !empty($reader['sees'][(string) $type]) && !in_array((int) $id, (array) ($reader['closed'][(string) $type] ?? array()), true);
+}
+
+/**
+ * Whether a job's reader opens every record it worked on: what the assistant
+ * wrote of the job as a whole may speak of any of them. Pure.
+ *
+ * @param array   $reader
+ * @param array[] $rows   rows with record_type and record_id
+ * @return bool
+ */
+function ws_assist_records_open($reader, $rows)
+{
+    foreach ((array) $rows as $row) {
+        if (!ws_assist_record_open($reader, (string) $row['record_type'], (int) $row['record_id'])) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * The records of a job a reader could not open: its card names them by their
  * kind alone, without what was asked and noted of them. The person the job
  * asks for reads them all.
@@ -955,7 +988,7 @@ function ws_assist_card_post($job, $channel, $config)
     }
 
     $name = trim((string) ($config['flow_name'] ?? ''));
-    $sent = ws_message_send($writer['writer'], $channel, ($name !== '') ? $name : lang('Complete with an assistant'), array('app_id' => (int) $writer['app_id']));
+    $sent = ws_message_send($writer['writer'], $channel, ($name !== '') ? $name : lang('Complete with an assistant'), array('app_id' => (int) $writer['app_id'], 'flow_id' => (int) ($job['flow_id'] ?? 0)));
 
     if (!$sent['ok']) {
         return 0;

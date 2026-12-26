@@ -493,14 +493,15 @@ function ws_assist_api_run_jobs($run_id)
 
 /**
  * The questions a job's assistant asked, one for each record it asked
- * about, with the answer given on the card. A record of a kind the reader
- * may not read is named "A record". Pure but for lang().
+ * about, with the answer given on the card. A record the reader may not open
+ * is named "A record", and what was asked and answered of it is left out. Pure
+ * but for lang().
  *
  * @param array[] $items ws_assist_items of the job
- * @param array   $sees  record type => the reader may read it
+ * @param array   $reader sees (record type => bool), closed (record type => ids)
  * @return array[]
  */
-function ws_assist_api_job_questions($items, $sees)
+function ws_assist_api_job_questions($items, $reader)
 {
     $out = array();
 
@@ -513,15 +514,15 @@ function ws_assist_api_job_questions($items, $sees)
         }
 
         $type = (string) $item['record_type'];
-        $seen = !empty($sees[$type]);
+        $seen = ws_assist_record_open($reader, $type, (int) $item['record_id']);
 
         $out[] = array(
             'item_id'  => (int) $item['id'],
             'position' => (int) $item['position'],
             'record'   => array('type' => $type, 'id' => (int) $item['record_id'], 'name' => $seen ? (string) $item['title'] : lang('A record')),
-            'question' => $text,
-            'choices'  => array_values(array_map('strval', (array) ($question['choices'] ?? array()))),
-            'answer'   => (string) ($item['answer'] ?? ''),
+            'question' => $seen ? $text : '',
+            'choices'  => $seen ? array_values(array_map('strval', (array) ($question['choices'] ?? array()))) : array(),
+            'answer'   => $seen ? (string) ($item['answer'] ?? '') : '',
             'open'     => ((string) $item['status'] === 'question'),
         );
     }
@@ -591,10 +592,10 @@ function ws_assist_api_job_present($job, $items, $changes, $reader, $now, $time)
         ),
         // An open job's sum is its requests' as they stand (reader tokens).
         'tokens'          => array('input' => $tokens_in, 'output' => $tokens_out, 'total' => isset($reader['tokens']) ? (int) $reader['tokens'] : $tokens_in + $tokens_out),
-        'questions'       => ws_assist_api_job_questions($items, (array) ($reader['sees'] ?? array())),
+        'questions'       => ws_assist_api_job_questions($items, $reader),
         'log'             => $log,
         'log_empty'       => (string) $record['empty'],
-        'summary'         => (string) ($job['summary'] ?? ''),
+        'summary'         => ws_assist_records_open($reader, array_merge($items, (array) $changes)) ? (string) ($job['summary'] ?? '') : '',
         'error'           => !empty($reader['errors']) ? (string) ($job['error'] ?? '') : '',
         'decide_until'    => $stamp($job['decide_until'] ?? 0),
         'created_at'      => $stamp($job['created_at'] ?? 0),
@@ -684,17 +685,13 @@ function ws_assist_api_job_answer($viewer, $id)
 
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position, id");
     $changes = (array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
-    $sees = array();
     $own = ws_assist_api_job();
     $names = ($own && ((int) $own['id'] === (int) $job['id'])) ? ws_ai_viewer((int) $job['actor_id']) : $viewer;
     $items = ws_assist_api_items_as_read($names, $items);
-
-    foreach (ws_change_types() as $type => $info) {
-        $sees[$type] = ((string) $info['right'] === '') || !empty($names[$info['right']]);
-    }
-
     $reader = ws_assist_record_reader($viewer, $job, $access === 'edit');
-    $reader['sees'] = $sees;
+    // Nobody to read for: no kind is open, so nothing of a record is told.
+    $reader['sees'] = $names ? ws_assist_record_kinds($names) : array();
+    $reader['closed'] = $names ? ws_assist_card_closed($names, $job, array_merge($items, $changes)) : array();
     $reader['tokens'] = null;
 
     // An open job's tokens are its requests' as they stand.

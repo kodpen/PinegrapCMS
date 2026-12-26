@@ -1,13 +1,16 @@
 ---
 name: legacy-types-step
-description: The move run's types step (LE5b): a moved page's own System region becomes its page type's widget from a starter built in the browser at Convert; the "Page types" dry run row
+description: The move run's types step (LE5b): it converts no page type in 2026.11.0, the list of kinds measured to look the same is empty; the dry run row that says so; how the step works for a listed kind
 module: legacy_to_designer_run, legacy_to_designer_plan
 ---
 
+## Which page types does it convert?
+- None in 2026.11.0 ([[legacy-types-measured]]). Below: what the step does with a listed kind.
+
 ## What does the types step do?
 - Last step of every style, alone and in a set (`pg_ltd_steps()`): `pg_ltd_run_types()` reads each moved page whose tree still holds its own System region (`pg_ltd_tree_has_own_system()`), a set's pages by their `origins`.
-- Only a `convert` target (`pg_ltd_type_target()`: stock layout or a file dropping nothing, every setting held) is converted; `held` and `file` pages stay System regions (`legacy-stock-types.md`). A file target's tree comes from `pg_ltd_type_file_widget()` ([[layout-type-converter]])
-- The run reads what a layout file drops (`pg_ltd_type_file_dropped()`) before deciding, as the dry run does. Before #13817 it never did, so every file page stayed a System region with no report line although the dry run listed it under Page types.
+- Only a `convert` target (`pg_ltd_type_target()`: a listed kind, stock layout or a file dropping nothing, every setting held) is converted; `look`, `held` and `file` pages stay System regions (`legacy-stock-types.md`). A file target's tree comes from `pg_ltd_type_file_widget()` ([[layout-type-converter]])
+- The run and both dry runs read their targets in one function, `pg_ltd_type_targets()` (what a layout file drops first), so they cannot decide differently.
 - The widget (`pg_ltd_type_widget()`, pure): settings `regionType` plus `pg_layout_widget_seed()`; layout the kind's kept starter through `pg_layout_widget_tree_apply()`. It takes the region's place (`pg_ltd_type_splice()`, the region's `_id` kept) and the page is saved through `pg_ltd_save_page()`.
 - One widget a page, named `<page-slug>-<kind-slug>-widget` (`pg_ltd_widget_name($page_name, $kind)`); a resumed step finds it again by name, settings and layout (`pg_ltd_widget_row_where()`, the layout as `MD5(tree_json)`), so two pages whose names give one slug never share a widget. A region widget is found by name and settings only.
 
@@ -19,10 +22,11 @@ module: legacy_to_designer_run, legacy_to_designer_plan
 
 ## What if a kind has no starter?
 - The page keeps its System region and the report says so ("… keeps its System region: its widget's layout did not come with Convert."). Never an empty widget.
+- A posted starter the editor's tree check refuses has a report line with the check's reason (`pg_ltd_starters_refused_lines()`). The check refuses every starter with a list: it takes a widget's own `loop_area` for one outside a widget. Mend it before a kind with a list goes on the measured list.
 - If the editor script cannot load, the screen says so; the next Convert press moves without starters.
 
 ## What does the dry run show?
-- "Page types" under Becomes editable: the `convert` pages by name (`pg_ltd_plan_groups()`, key `types`).
+- The pages by name in "Page types": `convert` under Becomes editable, `look` under Stays code. The run's report counts the `look` pages in one line; both counts come from `pg_ltd_type_names()`.
 
 ## Tests?
 - `tests/legacy_editable_types_test.php`: kinds, posted trees dropped, settings put in, a missing kind, the splice, the row, the wiring. `tests/legacy_to_designer_run_test.php`: the steps with `types`.

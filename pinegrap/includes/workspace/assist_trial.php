@@ -836,11 +836,8 @@ function ws_assist_trial_read($viewer, $flow, $job_id)
 
     // The record names the kinds the reader may read, as the run view does.
     $reader = ws_assist_record_reader($viewer, $job, true);
-    $reader['sees'] = array();
-
-    foreach (ws_change_types() as $type => $info) {
-        $reader['sees'][$type] = ((string) $info['right'] === '') || !empty($viewer[$info['right']]);
-    }
+    $reader['sees'] = ws_assist_record_kinds($viewer);
+    $reader['closed'] = ws_assist_card_closed($viewer, $job, array_merge($items, $changes));
 
     $record = ws_assist_record_data($job, $items, $changes, $reader, time());
 

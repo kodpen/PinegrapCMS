@@ -51,6 +51,7 @@ function pg_list_table_definitions()
         'view_pages' => array('file' => 'includes/fn/page_list.php', 'source' => 'pg_page_list_source'),
         'view_users' => array('file' => 'includes/fn/user_list.php', 'source' => 'pg_user_list_source'),
         'view_contacts' => array('file' => 'includes/fn/contact_list.php', 'source' => 'pg_contact_list_source'),
+        'view_comments' => array('file' => 'includes/fn/comment_list.php', 'source' => 'pg_comment_list_source'),
         'view_submitted_forms' => array('file' => 'includes/fn/submitted_form_list.php', 'source' => 'pg_submitted_form_list_source'),
         'view_products' => array('file' => 'includes/fn/product_list.php', 'source' => 'pg_product_list_source'),
         'view_orders' => array('file' => 'includes/fn/order_page_list.php', 'source' => 'pg_order_page_list_source'),
@@ -1126,9 +1127,11 @@ function pg_list_table_joined_page(array $source, $where, array $params, $after,
     $records = array();
 
     if ($places) {
+        // The sort values are read; a join only the order named is left out.
+        $select = pg_list_table_select_sql(array('levels' => array()) + $source);
         $result = db_q(
-            'SELECT ' . pg_list_table_select_sql($source)
-            . ' FROM ' . $source['from']
+            'SELECT ' . $select
+            . ' FROM ' . pg_list_table_joined($source['tables'], $source['joins'], $select)
             . ' WHERE ' . $source['id'] . ' IN (' . implode(', ', array_fill(0, count($places), '?')) . ')'
             . ($source['group'] ? ' GROUP BY ' . $source['id'] : ''),
             array_column($places, 'pg_lt_id'));
@@ -1838,7 +1841,7 @@ function pg_list_table_printed_lists()
     return array(
         'view_menus',
         'view_shipping_methods',
-        'view_styles', 'view_themes', 'view_design_files', 'view_containers', 'view_comments',
+        'view_styles', 'view_themes', 'view_design_files', 'view_containers',
         'view_regions_all_ad_regions', 'view_regions_all_login_regions', 'view_regions_all_dynamic_regions',
         'view_regions_all_designer_regions', 'view_regions_all_common_regions', 'view_ads', 'view_fields',
         'view_product_attributes', 'view_cart_quotes', 'view_returns', 'view_subscriptions', 'view_orders_for_contact',

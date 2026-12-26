@@ -99,7 +99,8 @@ function pg_booking_mail_field_meanings()
 
 /**
  * The day, the time range and the zone of a booking in the site's zone and
- * formats (pure).
+ * formats (pure). A time in the hour the clocks repeat names its zone
+ * (pg_booking_range_zones()).
  *
  * @param int    $start
  * @param int    $end
@@ -126,7 +127,11 @@ function pg_booking_message_times($start, $end, $zone, $date_code, $time_code)
     // A whole day (23 to 25 hours) ends at the hour it starts: its end names
     // its day, or the range reads as no time at all.
     if ((int) $end > (int) $start) {
-        $time .= ' – ' . (((int) $end - (int) $start >= 82800) ? $until->format($date_code) . ' ' : '') . $until->format($time_code);
+        $zones = pg_booking_range_zones($start, $end, $tz->getName());
+        $time .= $zones[0] . ' – ' . (((int) $end - (int) $start >= 82800) ? $until->format($date_code) . ' ' : '') . $until->format($time_code) . $zones[1];
+    } else {
+        $repeated = pg_booking_repeated_zone($start, $tz->getName());
+        $time .= ($repeated !== '') ? ' ' . $repeated : '';
     }
 
     return array(

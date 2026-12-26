@@ -705,6 +705,17 @@ function pg_image_draw_known($layer, $own)
 }
 
 /**
+ * The fields of a picture layer beside those every layer has: alt is what
+ * the picture shows in words, no part of what is drawn. Pure.
+ *
+ * @return string[]
+ */
+function pg_image_draw_picture_fields()
+{
+    return array('src', 'fileId', 'fileName', 'alt');
+}
+
+/**
  * The Bootstrap Icons code points.
  *
  * @return array code => true
@@ -928,7 +939,7 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
             $item['path'] = $path;
 
             if (!in_array($item['format'], (array) ($can['pictures'] ?? array()), true) || ($size[0] * $size[1] > $limits['picture'])
-                || !pg_image_draw_known($layer, array('src', 'fileId', 'fileName'))) {
+                || !pg_image_draw_known($layer, pg_image_draw_picture_fields())) {
                 return $fail('picture');
             }
 

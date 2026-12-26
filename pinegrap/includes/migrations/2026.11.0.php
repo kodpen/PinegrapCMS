@@ -379,6 +379,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
 	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
 	upgrade_2026_11_0_exact_columns_put_back(); // 11.0.392
+	upgrade_2026_11_0_order_line_title();       // 11.0.393
 	upgrade_2026_11_0_held_deposit();           // 11.0.394
 	upgrade_2026_11_0_settlement_change_day();  // 11.0.395
 	upgrade_2026_11_0_erp_receipt_numbers();    // 11.0.396
@@ -13813,6 +13814,31 @@ function upgrade_2026_11_0_text_columns_as_new() {
 		install_modify_column($table, $name, strtoupper($type) . " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
 
 	}
+
+}
+
+// 11.0.393 - The product's name as the buyer saw it on an order line:
+// order_items.product_title (includes/fn/order_line_title.php), written when
+// an order is placed. A line already there stays empty and shows the
+// product's name of today, so nothing is filled. The column goes in place
+// where the server can, else it copies the table, as 11.0.380 does.
+function upgrade_2026_11_0_order_line_title() {
+
+	$definition = "VARCHAR(255) NOT NULL DEFAULT ''";
+
+	if (!install_add_columns_instant('order_items', array('product_title' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('order_items', 'product_title')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'order_items.product_title')));
+
+		}
+
+		install_add_column('order_items', 'product_title', $definition);
+
+	}
+
+	install_note(lang('Orders: an order placed from now on keeps the name each product had when it was sold. Earlier orders show the name of today, as before.'));
 
 }
 

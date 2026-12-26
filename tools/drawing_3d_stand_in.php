@@ -534,9 +534,13 @@ function drawing_3d_stand_in_serve($port, array $options)
 		$path = (string) ($first[1] ?? '');
 		$path = (strncmp($path, '/v1/', 4) === 0) ? substr($path, 3) : '/none';
 
+		// The end of the wait is the first answer's: each later one counts anew.
+		$until = null;
+
 		do {
 			$answer = drawing_3d_stand_in_answer($server, (string) $first[0], $path, $headers, $body, time());
-			$again = (($answer['until'] ?? 0) > time());
+			$until = $until ?? ($answer['until'] ?? 0);
+			$again = isset($answer['until']) && ($until > time());
 
 			if ($again) {
 				usleep(200000);

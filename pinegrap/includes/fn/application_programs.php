@@ -454,7 +454,7 @@ function pg_application_round_ranking_input(array $round)
 
 /**
  * Keeps each round's shortlist cut across a Set-up save: the cut is set on
- * the Entries tab, so the Set-up form does not post it.
+ * the Applications tab, so the Set-up form does not post it.
  *
  * @param array $stored the stored rounds
  * @param array $posted the rounds read from the Set-up form
@@ -503,7 +503,7 @@ function pg_application_program_missing(array $program)
 }
 
 /**
- * What keeps "Open for entries" from opening a programme now: what
+ * What keeps "Open for applications" from opening a programme now: what
  * pg_application_program_missing() lists, else 'ended' for a closing time
  * already passed (the form would take no entry at all).
  *
@@ -868,7 +868,7 @@ function pg_application_submit_refusal($page_id)
 
     $text = trim((string) ($program['texts']['outside'] ?? ''));
 
-    return ($text !== '') ? $text : lang('This form does not take entries at the moment.');
+    return ($text !== '') ? $text : lang('This form does not take applications at the moment.');
 }
 
 /**
@@ -1040,7 +1040,7 @@ function pg_application_entry_for_form($form_id)
  * given on it in every round, as the personal data erasure does: reviewers
  * no longer get answers that are gone, and no blank entry is ranked,
  * decided or mailed. The entry's audit_log lines stay. The round's stored
- * means are combined again when its Entries tab opens or the next review
+ * means are combined again when its Applications tab opens or the next review
  * is sent.
  *
  * @param int $form_id forms.id of the deleted submission
@@ -1170,7 +1170,7 @@ function pg_application_entry_card($form_id)
     } elseif ((int) $entry['eligible'] === 2) {
         $body .= '<div class="mt-4"><label class="pg-field-label" for="application_note">' . h(lang('Why it is let in')) . '</label>'
             . '<textarea class="pg-input" id="application_note" name="application_note" form="pg_application_override" rows="2" maxlength="1000" aria-describedby="application_note_help"></textarea>'
-            . '<div class="pg-field-help" id="application_note_help">' . h(lang('The entry then gets reviewers as an eligible one; the reasons stay beside your note.')) . '</div>'
+            . '<div class="pg-field-help" id="application_note_help">' . h(lang('The application then gets reviewers as an eligible one; the reasons stay beside your note.')) . '</div>'
             . '<button type="submit" form="pg_application_override" name="application_override" value="1" class="pg-button pg-button-quiet pg-button-sm mt-3">' . h(lang('Let it in')) . '</button></div>';
 
         // The correction link (application_fix.php) while the programme
@@ -1178,13 +1178,13 @@ function pg_application_entry_card($form_id)
         if ((int) $application['program']['status'] === 1) {
             $body .= '<div class="mt-4 pt-4 border-top"><div class="pg-field-help mb-3">' . h(((string) $entry['fix_token_hash'] !== '')
                     ? lang('A correction link was sent. Sending it again replaces it.')
-                    : lang('The submitter gets a link to correct the answers named above until the programme closes; the entry is then checked again.')) . '</div>'
+                    : lang('The submitter gets a link to correct the answers named above until the programme closes; the application is then checked again.')) . '</div>'
                 . '<button type="submit" form="pg_application_override" name="application_fix_send" value="1" class="pg-button pg-button-quiet pg-button-sm">' . h(((string) $entry['fix_token_hash'] !== '') ? lang('Send the correction link again') : lang('Send a correction link')) . '</button></div>';
         }
         $form = '<form id="pg_application_override" action="edit_submitted_form.php?id=' . (int) $form_id . '" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . (int) $form_id . '"></form>';
     }
 
-    return array('card' => pg_submitted_form_status_card(lang('Application'), $body), 'form' => $form);
+    return array('card' => pg_submitted_form_status_card((lang(array('string' => 'Application (to a programme)', 'if_known' => true)) ?? lang('Application')), $body), 'form' => $form);
 }
 
 /**

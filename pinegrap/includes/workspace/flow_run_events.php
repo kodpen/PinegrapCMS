@@ -199,6 +199,11 @@ function ws_flow_run_result_step($state, $rows, $graph)
 
     foreach ((array) $rows as $row) {
         if ((string) $state === 'failed') {
+            // The box the run stopped at gives the reason, whenever others failed.
+            if (((string) $row['status'] === 'failed') && ((string) ($row['effect'] ?? '') === WS_FLOW_STOPPED)) {
+                return $row;
+            }
+
             if (((string) $row['status'] === 'failed') && (($best === null) || ws_flow_run_step_later($best, $row))) {
                 $best = $row;
             }

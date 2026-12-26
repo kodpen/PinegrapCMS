@@ -147,10 +147,24 @@ function test_lte_plan_reads_layout_file_drops()
 	// kind gets no starter layout, so the run skips it.
 	$facts = array('kind' => 'catalog_listing', 'modified' => true, 'held' => array());
 	pg_assert_same('file', pg_ltd_type_target('Shop', $facts, false)['state'], 'drops not read');
-	pg_assert_same('convert', pg_ltd_type_target('Shop', array('dropped' => array()) + $facts, false)['state'], 'nothing dropped');
+	pg_assert_same('convert', pg_ltd_type_target('Shop', array('dropped' => array()) + $facts, false, array('catalog_listing'))['state'], 'nothing dropped');
 	$module = (string)file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/legacy_earlier_designs.php');
 	$plan = substr($module, strpos($module, 'function pg_lte_plan('), 2000);
-	pg_assert_true(strpos($plan, 'pg_ltd_type_file_dropped(') !== false && strpos($plan, 'pg_ltd_type_file_dropped(') < strpos($plan, 'pg_ltd_type_target('), 'the dry run reads a layout file\'s drops before its target');
+	pg_assert_true(strpos($plan, 'pg_ltd_type_targets(') !== false, 'the dry run reads its targets where the run does');
+}
+
+// A page its own layout file draws, the file dropping nothing, is one of
+// the page types that stay; it takes no place among the layouts with pieces
+// that have no element.
+function test_lte_layout_file_that_drops_nothing_has_its_own_row()
+{
+	$row = array('id' => 9, 'name' => 'home set', 'pages' => 2, 'editable' => 0, 'left' => 2, 'before_split' => false, 'back' => true);
+	$types = array(
+		array('page_name' => 'Shop', 'kind' => 'catalog_listing', 'state' => 'look', 'held' => array(), 'file' => true),
+		array('page_name' => 'Item', 'kind' => 'catalog_item_view', 'state' => 'file', 'held' => array()),
+	);
+	$code = array_column(pg_ltd_plan_groups(pg_lte_plan_entry($row, array(), $types, array()))['code'], 'count', 'label');
+	pg_assert_same(array(lang('Page types') => 1, lang('Pages with a custom layout') => 1), $code);
 }
 
 function test_lte_running_ids_leave_out_a_design_being_made()

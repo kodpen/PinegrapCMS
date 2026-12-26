@@ -59,7 +59,7 @@ function pg_acct_newest_note($kind, $listed, $total)
         case 'orders':
             return lang(array('string' => 'Showing the newest {var:1} of {var:2} orders. An older one opens from the link in its e-mail; if you no longer have it, please contact us.', 'vars' => $vars));
         case 'subscriptions':
-            return lang(array('string' => 'Showing the newest {var:1} of {var:2} subscriptions. For an older one, please contact us.', 'vars' => $vars));
+            return lang(array('string' => 'Every subscription that can still charge you is listed. Of the cancelled and ended ones, the newest {var:1} of {var:2} are shown; for an older one, please contact us.', 'vars' => $vars));
         case 'tickets':
             return lang(array('string' => 'Showing the newest {var:1} of {var:2} orders with tickets. Older tickets open from the link in their e-mail; if you no longer have it, please contact us.', 'vars' => $vars));
     }
