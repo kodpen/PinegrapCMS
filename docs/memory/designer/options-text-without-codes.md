@@ -1,6 +1,6 @@
 ---
 name: options-text-without-codes
-description: Options "Text" for a content editor shows a text as people read it, no entity codes, and stores what is typed as text (_sdWordsOpen()); one icon per element in the Overview and Options; Compare's sentences (#21685)
+description: Options "Text" of a content editor: shown without codes, typed words stored as text (_sdWordsOpen()); one icon per element (_sdIdIcon()); Compare's sentences (#21685)
 ---
 
 ## What does somebody who edits content only see in the Text field of Options?
