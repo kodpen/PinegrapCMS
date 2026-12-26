@@ -159,8 +159,8 @@ function test_api_order_returns_present_a_refunded_return()
 	pg_assert_same('123456', $return['carrier_code']);
 	pg_assert_same('YK9876', $return['tracking_number']);
 	pg_assert_same(array(
-		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'pieces' => null),
-		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null, 'pieces' => null),
+		array('order_item_id' => 9009, 'quantity' => 2, 'fit_quantity' => 1, 'fit_location_id' => 4, 'pieces' => null, 'exchange_product_id' => null),
+		array('order_item_id' => 9010, 'quantity' => 1, 'fit_quantity' => null, 'fit_location_id' => null, 'pieces' => null, 'exchange_product_id' => null),
 	), $return['items'], 'ids and quantities, and where nobody said what is fit for sale, null');
 	pg_assert_same(array(), $return['stock_moves'], 'a read moves nothing');
 	pg_assert_same('2026-10-23T05:00:00Z', $return['requested_at']);
@@ -390,7 +390,7 @@ function test_api_order_returns_create_route()
 	$items = api_order_returns_test_param($route, 'items');
 
 	pg_assert_same('list', $items['type']);
-	pg_assert_same(array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?'), $items['of']);
+	pg_assert_same(array('order_item_id' => 'integer', 'quantity' => 'integer', 'pieces' => 'integer[]?', 'exchange_product_id' => 'integer?'), $items['of']);
 	pg_assert_same(PG_RETURN_MAX_LINES, $items['max_items'], 'as many lines as one return may list');
 	pg_assert_true(!empty($items['required']));
 

@@ -675,14 +675,10 @@ function pg_dashboard_v2_ai_talk($viewer)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_view.php');
 
-    // The card asks one of the product's own two: a model assistant is asked
-    // in the column and the Workspace.
-    $own = ws_talk_assistants_own();
-    $assistants = pg_assistant_panel_assistants(array_intersect_key(ws_assistants(), array_flip($own)));
-    // The one chosen in the column's picker this session, else Pinegrap AI,
-    // else Claude.
-    $chosen = pg_assistant_panel_chosen();
-    $key = pg_assistant_panel_pick($assistants, in_array($chosen, $own, true) ? $chosen : '');
+    // The one chosen in the column's picker this session, else the first
+    // that is switched on. A chosen model assistant that can be asked no
+    // more leaves the field out: its question goes to no other one.
+    $key = pg_assistant_panel_pick(pg_assistant_panel_assistants(ws_assistants()), pg_assistant_panel_chosen());
 
     if (($key === '') || (ws_talk_open_refusal(true, $key, !empty($viewer['member']), ws_user_may_use_assistants((int) $viewer['id']), ws_talk_assistant_on($key)) !== '')) {
         return null;

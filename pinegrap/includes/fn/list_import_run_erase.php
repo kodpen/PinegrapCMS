@@ -28,19 +28,19 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run.php');
  */
 function pg_list_run_erase(array $emails, $apply)
 {
-    $tokens = pg_list_run_tokens();
     $emails = array_values(array_filter(array_map(function ($email) {
         return mb_strtolower(trim((string) $email), 'UTF-8');
     }, $emails), 'strlen'));
     $held = 0;
 
     // Before the first file is touched: a run in progress stops at its next
-    // row and lets go of its files.
-    if ($apply && $tokens) {
+    // row and lets go of its files. And before they are listed: one that
+    // begins meanwhile has read the mark before it took its place.
+    if ($apply && is_dir(PG_FUNCTIONS_DIR . '/data/list_imports')) {
         pg_file_write_whole(PG_FUNCTIONS_DIR . '/data/list_imports/erased', bin2hex(random_bytes(8)));
     }
 
-    foreach ($tokens as $token) {
+    foreach (pg_list_run_tokens() as $token) {
         foreach (pg_list_run_kept_rows($token) as $cells) {
             if (pg_list_run_row_of((array) $cells, $emails)) {
                 $held++;

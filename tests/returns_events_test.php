@@ -83,8 +83,8 @@ function test_returns_events_payload_shape()
 		'reason'       => 'damaged',
 		'without_goods' => false,
 		'items'        => array(
-			array('order_item_id' => 9201, 'quantity' => 2, 'pieces' => null),
-			array('order_item_id' => 9202, 'quantity' => 1, 'pieces' => null),
+			array('order_item_id' => 9201, 'quantity' => 2, 'pieces' => null, 'exchange_product_id' => null),
+			array('order_item_id' => 9202, 'quantity' => 1, 'pieces' => null, 'exchange_product_id' => null),
 		),
 	), $payload);
 }
@@ -101,9 +101,13 @@ function test_returns_events_payload_names_the_pieces()
 	pg_assert_same(array(1, 3), $payload['items'][0]['pieces']);
 	pg_assert_same(null, $payload['items'][1]['pieces']);
 
+	// The variant wished for instead, by its id.
+	$row['items'][0]['exchange_product_id'] = 31;
+	pg_assert_same(array(31, null), array_column(pg_return_event_payload($row, '99001')['items'], 'exchange_product_id'));
+
 	// Nothing the form of a piece says goes out.
 	$row['items'][0]['texts'] = array(1 => array('Name: Ada'));
-	pg_assert_same(array('order_item_id', 'quantity', 'pieces'), array_keys(pg_return_event_payload($row, '99001')['items'][0]));
+	pg_assert_same(array('order_item_id', 'quantity', 'pieces', 'exchange_product_id'), array_keys(pg_return_event_payload($row, '99001')['items'][0]));
 }
 
 // The catalogue tells the same: the text of items, and the sample.
@@ -115,7 +119,7 @@ function test_returns_events_catalogue_names_the_pieces()
 		$entry = api_webhook_event_payloads()['order.return.' . $status];
 
 		pg_assert_true(strpos($entry['fields']['items'][1], 'pieces') !== false, $status);
-		pg_assert_same(array('order_item_id', 'quantity', 'pieces'), array_keys($entry['sample']['items'][0]), $status);
+		pg_assert_same(array('order_item_id', 'quantity', 'pieces', 'exchange_product_id'), array_keys($entry['sample']['items'][0]), $status);
 	}
 }
 
@@ -224,14 +228,15 @@ function test_returns_events_announce_points()
 	pg_assert_true($announce !== false, 'pg_return_move() keeps the announce for a caller that does not announce itself');
 	pg_assert_true(($announce !== false) && ($guard !== false) && ($announce > $guard), 'after the conditional UPDATE took the row: the losing side of two moves announces nothing');
 
-	$refund = returns_events_test_body($source, 'pg_return_refund');
+	$sent = returns_events_test_body($source, 'pg_return_refund');
+	$refund = returns_events_test_body($source, 'pg_return_refund_book');
 	$announce = strpos($refund, "pg_return_announce('order.return.refunded'");
 
-	pg_assert_true($announce !== false, 'pg_return_refund() announces the refund');
+	pg_assert_true($announce !== false, 'the booking of a refund announces it');
+	pg_assert_same(false, strpos($sent, 'pg_return_announce('), 'a refusal and an answer that is not clear announce nothing');
 	pg_assert_same(1, substr_count($refund, 'pg_return_announce('), 'once');
 	pg_assert_true(($announce !== false) && ($announce > strrpos($refund, '$release();')), 'after the lock is let go');
-	pg_assert_true(($announce !== false) && ($announce > strpos($refund, "status = 'received', refunded_at = 0")), 'after the refusal has gone back');
-	pg_assert_contains("'unclear'       => (\$unclear !== null)", $refund, 'an unclear answer is announced as such');
+	pg_assert_contains("'unclear'       => (\$unclear !== null)", $refund, 'a site without refund attempts books an unclear answer and says so');
 }
 
 // The check reads the repeat and the held lines one after the other, outside

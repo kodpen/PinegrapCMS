@@ -380,6 +380,93 @@ function ws_agent_undo_always()
 }
 
 /**
+ * Whether the person in the change's contact or ERP account was erased: it says who, when and which
+ * fields, and holds no value any more (_pg_privacy_erase_apply_ws_ai_changes()).
+ * Pure.
+ *
+ * @param array $row ws_ai_changes
+ * @return bool
+ */
+function ws_change_erased($row)
+{
+    return in_array((string) ($row['record_type'] ?? ''), array('contact', 'erp_account'), true) && ((string) ($row['snapshot'] ?? '') === '{"erased":true}');
+}
+
+/**
+ * The card of a change whose person was erased: what was asked and which
+ * fields, nobody's values, and nothing to press.
+ *
+ * @param array  $viewer
+ * @param array  $row      ws_ai_changes
+ * @param array  $kind     its entry of ws_change_types()
+ * @param array  $people   ws_people()
+ * @param string $proposer the application that proposed it, '' for none
+ * @param array  $refs     ws_refs_resolve()
+ * @return array as ws_changes_map() draws it
+ */
+function ws_change_erased_entry($viewer, $row, $kind, $people, $proposer, $refs)
+{
+    $type = (string) $row['record_type'];
+    $action = (string) ($row['action'] ?? 'update');
+    $bulk = ($action === 'bulk');
+    $kept = json_decode((string) $row['fields'], true);
+    $kept = is_array($kept) ? $kept : array();
+    $sees = ws_change_sees($viewer, $type, $kind['right'], $row);
+    $names = $bulk ? array((string) ($kept['field'] ?? '')) : array_map(function ($item) {
+        return is_array($item) ? (string) ($item['name'] ?? '') : '';
+    }, $kept);
+    $items = array();
+
+    foreach ($sees ? $names : array() as $name) {
+        $field = ws_change_field($kind, $name);
+
+        if ($field !== null) {
+            $items[] = array('name' => $name, 'label' => $field[2], 'from' => '', 'to' => '', 'html' => '');
+        }
+    }
+
+    $labels = array('create' => lang('New record'), 'delete' => lang('To be deleted'), 'bulk' => lang('Bulk change'));
+    $status = (string) $row['status'];
+
+    return array(
+        'id'           => (int) $row['id'],
+        'type'         => $type,
+        'type_label'   => $kind['label'],
+        'icon'         => '',
+        'note'         => ($type === 'erp_account')
+            ? lang('The person was erased from this account. The values of this change are no longer kept.')
+            : lang('The contact was erased. The values of this change are no longer kept.'),
+        'alone'        => false,
+        'action'       => $action,
+        'action_label' => $labels[$action] ?? '',
+        'record_html'  => ($sees && !$bulk && ((int) $row['record_id'] > 0)) ? ws_render_inline('<#' . $type . ':' . (int) $row['record_id'] . '>', $refs) : '',
+        'record_label' => '',
+        'fields'       => $items,
+        'count'        => count($names),
+        'hidden'       => !$sees,
+        'reason'       => '',
+        'warning'      => '',
+        'picture'      => null,
+        'off_sale'     => null,
+        'ways_in'      => null,
+        'status'       => $status,
+        'error'        => ($status === 'failed') ? lang('It could not be applied.') : '',
+        'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
+        'decided_by'   => (string) ($people[(int) $row['decided_by']]['name'] ?? ''),
+        'decided'      => ((int) $row['decided_at'] > 0) ? ws_time_label($row['decided_at']) : '',
+        'decision_id'  => (int) $row['decision_message_id'],
+        'can_apply'    => false,
+        'no_right'     => false,
+        'can_dismiss'  => false,
+        'proposer'     => $proposer,
+        'by_agent'     => in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true),
+        'can_undo'     => false,
+        'undone_by'    => (string) ($people[(int) ($row['undone_by'] ?? 0)]['name'] ?? ''),
+        'undone'       => ((int) ($row['undone_at'] ?? 0) > 0) ? ws_time_label($row['undone_at']) : '',
+    );
+}
+
+/**
  * Whether an applied change can still be undone: an agent's tier or an
  * assistant's job applied it, or its kind is always undone
  * (ws_agent_undo_always()) as a card of many tasks or plan items is, it is applied and not undone, and it is less
@@ -393,7 +480,7 @@ function ws_agent_undo_open($row, $now)
 {
     return (in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true)
             || in_array((string) ($row['record_type'] ?? ''), ws_agent_undo_always(), true) || ws_bulk_work_row_is($row))
-        && ((string) ($row['status'] ?? '') === 'applied')
+        && ((string) ($row['status'] ?? '') === 'applied') && !ws_change_erased($row)
         && ((int) ($row['decided_at'] ?? 0) > 0)
         && (((int) $now - (int) $row['decided_at']) <= WS_AGENT_UNDO_SECONDS);
 }

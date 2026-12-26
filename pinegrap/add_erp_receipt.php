@@ -784,9 +784,9 @@ if ($preset_refusal !== '') {
 
     // A confirmed refund's money comes off the other invoice in the same
     // transaction as the payment.
-    if (!empty($refund_elsewhere['takes']) && (pg_refund_elsewhere_open($refund_elsewhere) !== array()) && pg_refund_elsewhere_chosen($_POST) && pg_refund_elsewhere_may_free()) {
+    if (!empty($refund_elsewhere['takes']) && pg_refund_elsewhere_chosen($_POST) && pg_refund_elsewhere_may_free()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_elsewhere.php');
-        $result = erp_refund_elsewhere_pay(pg_refund_elsewhere_open($refund_elsewhere), (string) db_value("SELECT order_number FROM orders WHERE id = '" . $back_order_id . "'"), $receipt, $_SESSION['sessionusername']);
+        $result = erp_refund_elsewhere_pay($refund_elsewhere['takes'], (string) db_value("SELECT order_number FROM orders WHERE id = '" . $back_order_id . "'"), $receipt, $_SESSION['sessionusername']);
     } else {
         $result = erp_post_receipt($receipt);
     }

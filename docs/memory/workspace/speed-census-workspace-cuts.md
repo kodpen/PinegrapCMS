@@ -9,7 +9,7 @@ Figures: [[speed-census-workspace]]. Sizes after a cut are estimates; PRs as on 
 - **A. Bell.** `pg_notification_ws_line_open()` (`includes/notifications.php`) reads each line's `ws_inbox` row, the reader's own `user` row again, then its channel, message, note or task (`ws_inbox_row_visible()`, `notify.php`, #20853). The list does it for every row kept, no page, and again in `ws_bell_describe()`. Cut: user row once, records by id list, a page of rows: count 731 → ~40, list → ~130, `ws_inbox` → ~60.
 - **B. Workspace list.** `ws_threads_for()` (`threads.php`, #20839): parent channel and unread count a discussion (90). `ws_directs_for()` (`direct.php`): `ws_rights_for_id()` a person (120). Cut: `ws_channels_by_ids()`, one grouped count, rights by list: look 270 → ~65, pages 305 → ~100. First to do: every page and look gains.
 - **C. Discussions.** `ws_thread_present()` asks about 20 a discussion, most in `ws_thread_follow_last()` and `ws_agent_reach_rows()` (`agent_queue.php`); the API builds `ws_threads_map()` twice. Cut: by list, map once: 1,082 → ~170, 1,894 → ~130, 982 → ~60. One discussion opened: `ws_thread_about()` draws the parent message whole, 51.
-- **D. Tasks.** `ws_task_brief()` (`tasks.php`, #20853) calls `ws_people()` a task; `ws_task_card_html()` asks five a card, without `ws_tasks_with_parts()`; `ws_api_task_present()` (#20874) four a task. Cut: 366 → ~150, 218 → ~50, 88 → ~45.
+- **D. Tasks.** Cut: figures and what is left in [[tasks-read-together]].
 - **E. Files, mails.** Cut (#21053, `channel-messages-read-together.md`): files 262 → 162, mails 261 → 131. Left: the versions and tables of a live page card.
 - **F. One read a row.** Cut in the panel (#21053): polls, approvals, receipts, agent requests, questions 653 → 277. The API's agent requests: 340 → 140 (`api-agent-requests-read-together.md`); left there: the task of each request.
 - **G. Whole counts.** `ws_channels_for()` counts every unread message: with 100,000 unread a look takes 192 ms, not 65; cap it as `WS_SIDE_UNREAD_CAP` does. `ws_flow_task_field_lists()` (#20584) runs it for ids alone, half of the Flows page's time. "Has more" in `ws_channel_open` and `ws_messages_before` (`actions.php`, #20843, #20864) counts all older messages, 22 ms: `LIMIT 1`. Search is a `LIKE` over all messages, 86 ms or more.
@@ -23,6 +23,8 @@ Figures: [[speed-census-workspace]]. Sizes after a cut are estimates; PRs as on 
 - `ws_messages (created_at)` for `ws_calendar()`: `WHERE created_at BETWEEN … GROUP BY channel_id, quarter`. EXPLAIN: type ALL, 100,642 rows, 29 ms; with it range, 3,490 rows, 6.5 ms.
 - `ws_messages (channel_id, sender_kind, sender_id)` for the count in `ws_channel_briefing()`: ALL, 24.7 ms → 0.3 ms; only a member's first seven days, weak.
 - Decisions needs none: `ws_timeline_left_people()` scans twice, 34 ms each; `FORCE INDEX (idx_kind)` 0.6 ms.
+- `ws_ai_requests (channel_id, id)`: not asked. The newest request of 50 discussions (`threads.php`) over 100,000 rows: 23 ms, 0.5 ms with it (2026-12-26).
+- With 1 KB of `ai_state` in each row 294 ms: measure again if finished requests ever keep it.
 
 ## What was not measured?
 - Calls, voice, canvases, assistant talks, the API's direct messages, a user-role reader, MySQL; the state after #20813.

@@ -352,7 +352,7 @@ function pg_design_ai_console_tool_run($row, $name, $args = array(), $state = ar
 
 /**
  * A console_run call checked: the wait it starts, or an error. Only
- * Pinegrap AI asks (Claude works over the API, where there is no Studio),
+ * Pinegrap AI or a model assistant asks (Claude works over the API, where there is no Studio),
  * one line at a time. Pure.
  *
  * @param array $row   the request
@@ -362,8 +362,8 @@ function pg_design_ai_console_tool_run($row, $name, $args = array(), $state = ar
  */
 function pg_design_ai_console_run_call($row, $args, $state)
 {
-    if ((string) ($row['agent'] ?? '') !== 'ai') {
-        return array('error' => 'The Console runs lines only for Pinegrap AI in the Studio.');
+    if (!pg_design_ai_in_steps($row['agent'] ?? '')) {
+        return array('error' => 'The Console runs lines only for an assistant asked in the Studio.');
     }
 
     if (pg_design_ai_wait_of($state)) {
@@ -631,7 +631,7 @@ function pg_design_ai_work_console($row, $wait, $outcome, $rows)
  */
 function pg_design_ai_console_answer_check($row, $user, $call_id, $now)
 {
-    if (!is_array($row) || !pg_design_ai_is_design_request($row) || ((string) ($row['agent'] ?? '') !== 'ai')) {
+    if (!is_array($row) || !pg_design_ai_is_design_request($row) || !pg_design_ai_in_steps($row['agent'] ?? '')) {
         return 'gone';
     }
 

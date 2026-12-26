@@ -3649,9 +3649,10 @@ function pg_design_ai_workspace()
  * when it cannot, why.
  *
  * An assistant is only offered once it is set up in the Workspace (switched
- * on, application chosen, routine or license in place): until then it is
- * left out of the list, and with neither set up the editor shows nothing of
- * the assistant at all. One that is set up but whose application lacks the
+ * on, application chosen, routine or license in place; a model assistant:
+ * one a person can talk with, ws_talk_model_rows()): until then it is left
+ * out of the list, and with none set up the editor shows nothing of the
+ * assistant at all. One that is set up but whose application lacks the
  * design permissions stays in the list, not ready, with the reason.
  *
  * @param bool       $all    also list the assistants that are not set up
@@ -3705,7 +3706,7 @@ function pg_design_ai_agents($all = false, $viewer = null)
         }
     }
 
-    return $out;
+    return $workspace ? $out + pg_design_ai_model_agents() : $out;
 }
 
 /**
@@ -3888,6 +3889,22 @@ function pg_design_ai_ask_scope($scope, $node_id)
 }
 
 /**
+ * A request's words without the assistant's name in front of them: Claude's,
+ * Pinegrap AI's or the chosen model assistant's own handle, as a whole word
+ * ("@ai-helper" is not "@ai"). Pure.
+ *
+ * @param string $prompt
+ * @param string $handle the chosen model assistant's; '' for the two others
+ * @return string
+ */
+function pg_design_ai_prompt_bare($prompt, $handle = '')
+{
+    $names = 'claude|ai' . (((string) $handle !== '') ? '|' . preg_quote((string) $handle, '/') : '');
+
+    return trim(preg_replace('/^\s*[@\/](?:' . $names . ')(?![\w-])[\s,:]*/iu', '', (string) $prompt));
+}
+
+/**
  * Asks an assistant to change a page, from the editor.
  *
  * @param array $user validate_user()
@@ -3897,7 +3914,7 @@ function pg_design_ai_ask_scope($scope, $node_id)
  *
  * @param array $user validate_user()
  * @param array $args page_id, node_id, scope (pg_design_ai_ask_scope()),
- *                    agent (claude | ai), prompt, tree_json (the tab's tree
+ *                    agent (claude | ai | model:<id>), prompt, tree_json (the tab's tree
  *                    right now); continues (a stopped request taken up) with
  *                    mode go_on (its list and transcript go along, its words
  *                    are asked again) or again (asked afresh);
@@ -3932,11 +3949,26 @@ function pg_design_ai_ask($user, $args, $line = null)
     $agents = pg_design_ai_agents();
 
     if (!isset($agents[$agent])) {
-        return $fail(empty($agents) ? lang('Neither Claude nor Pinegrap AI is set up in the Workspace.') : lang('Choose Claude or Pinegrap AI.'));
+        // A model assistant that was closed says so itself.
+        $closed = pg_design_ai_workspace() ? ws_talk_closed_reason($agent) : '';
+
+        return $fail(($closed !== '') ? $closed : (empty($agents) ? lang('No assistant is switched on.') : lang('Choose an assistant.')));
     }
 
     if (!$agents[$agent]['ready']) {
         return $fail($agents[$agent]['problem']);
+    }
+
+    // The rest a model assistant needs to answer (its service, key and
+    // address) is asked of the one chosen alone.
+    if (ws_talk_model_id($agent) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');
+        $model = ws_model_agent_row(ws_talk_model_id($agent));
+        $missing = $model ? ws_model_agent_missing($model) : ws_talk_closed_sentence(null);
+
+        if ($missing !== '') {
+            return $fail($missing);
+        }
     }
 
     // The licence's day is used up: the gateway would refuse every call.
@@ -3992,7 +4024,7 @@ function pg_design_ai_ask($user, $args, $line = null)
 
     // The name of the assistant written in front of the words is how it was
     // chosen, not part of what is asked.
-    $prompt = trim(preg_replace('/^\s*[@\/](claude|ai)\b[\s,:]*/iu', '', $prompt));
+    $prompt = pg_design_ai_prompt_bare($prompt, (string) ($agents[$agent]['handle'] ?? ''));
 
     if ($prompt === '') {
         return $fail(lang('Write what should change.'));
@@ -4206,7 +4238,7 @@ function pg_design_ai_status($user, $id)
     }
 
     if (in_array($row['status'], array('queued', 'sent', 'running'), true) && pg_design_ai_workspace()) {
-        if ($row['agent'] === 'ai') {
+        if (pg_design_ai_in_steps($row['agent'])) {
             // The model may take a while: the person's other screens are not
             // held up by this one.
             if (session_status() === PHP_SESSION_ACTIVE) {
@@ -4247,7 +4279,8 @@ function pg_design_ai_fault_sentence($record_id)
 }
 
 /**
- * An uncaught fault while Pinegrap AI's request was being carried on
+ * An uncaught fault while a request of Pinegrap AI or of a model assistant
+ * was being carried on
  * (ws_ai_kick() from the status call): recorded in the error log, the
  * run's lock let go, and the request whose step it was ended with the
  * fault's sentence. Without this the call died, the next status call took
@@ -4273,7 +4306,26 @@ function pg_design_ai_site_fault($thrown)
     $row = ($request_id > 0) ? ws_ai_request_row($request_id) : null;
 
     if ($row && in_array($row['status'], array('sent', 'running'), true)) {
-        ws_ai_finish_fail($row, pg_design_ai_fault_sentence(pg_error_request_id()));
+        $fail = function () use ($row) {
+            ws_ai_finish_fail($row, pg_design_ai_fault_sentence(pg_error_request_id()));
+        };
+        $model_id = ws_talk_model_id($row['agent']);
+
+        // A model assistant's failure is written by itself, through its own
+        // application, never Pinegrap AI's.
+        if ($model_id > 0) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_agents.php');
+            $model = ws_model_agent_row($model_id);
+
+            if ($model) {
+                ws_model_run_as($model, $fail);
+            } else {
+                db("UPDATE ws_ai_requests SET status = 'cancelled', answered_at = '" . time() . "', ai_state = NULL
+                    WHERE id = '" . (int) $row['id'] . "' AND status IN ('sent', 'running')");
+            }
+        } else {
+            $fail();
+        }
     }
 }
 
@@ -8389,7 +8441,8 @@ function pg_design_ai_store_proposals($row, $pages, $agent, $app_id, $channel_id
 
         $component_id = $site ? (int) ($page['component_id'] ?? 0) : 0;
 
-        if ($agent === 'ai') {
+        // Both write their operations as Pinegrap AI's tools take them.
+        if (pg_design_ai_in_steps($agent)) {
             $target = ($component_id > 0) ? pg_design_ai_component_target($component_id) : pg_design_ai_page((int) $page['page_id']);
             $tree = $target ? pg_design_ai_base_tree($row, $target) : null;
 
@@ -8433,8 +8486,9 @@ function pg_design_ai_store_proposals($row, $pages, $agent, $app_id, $channel_id
 }
 
 /**
- * Closes a request from the editor for Pinegrap AI: the proposals are kept,
- * the words go on the request.
+ * Closes a request from the editor for Pinegrap AI or a model assistant,
+ * which runs the same loop: the proposals are kept, the words go on the
+ * request.
  *
  * @param array  $row
  * @param string $text
@@ -8464,7 +8518,7 @@ function pg_design_ai_deliver($row, $text, $proposals)
         return array('ok' => false, 'error' => $records['error']);
     }
 
-    $stored = pg_design_ai_store_proposals($row, $pages, 'ai', function_exists('ws_ai_config') ? (int) ws_ai_config()['app_id'] : 0);
+    $stored = pg_design_ai_store_proposals($row, $pages, (string) $row['agent'], function_exists('ws_ai_config') ? (int) ws_ai_config()['app_id'] : 0);
 
     if (!$stored['ok']) {
         return array('ok' => false, 'error' => 'page change: ' . $stored['error']);
@@ -8505,8 +8559,8 @@ function pg_design_ai_editor_config($user)
         return array('enabled' => false);
     }
 
-    // Nothing of the assistant is shown until Claude or Pinegrap AI is set
-    // up in the Workspace.
+    // Nothing of the assistant is shown until an assistant is set up
+    // in the Workspace.
     if (!pg_design_ai_ready() || !pg_design_ai_agents()) {
         return array('enabled' => false);
     }
@@ -8726,7 +8780,7 @@ function pg_design_ai_editor_config($user)
             'view_only'      => lang('This page is open in view mode here. Take it over first, then apply the change.'),
             'other_page'     => lang('This proposal is for another page. Open that page\'s tab first.'),
             'from_workspace' => lang('The proposal from the workspace is on the canvas. Publish to put it on the site; Ctrl+Z takes it back.'),
-            'agent_hint'     => lang('Start with @claude or @ai to choose who answers.'),
+            'agent_hint'     => lang('Start with @ and the assistant’s name to choose who answers.'),
             // An answer the panel could not read, or none at all: the
             // browser's own words never reach the person.
             'unreadable'       => lang('The server answered with an error, so this was not done. Try again.'),

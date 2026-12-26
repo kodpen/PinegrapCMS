@@ -225,8 +225,9 @@ function ws_mail_notice_read($user_id, $conversation_id)
  */
 function ws_mail_notice_phone_body($conversation_id)
 {
-    $message_id = (int) db_value("SELECT message_id FROM ws_mail_items
-        WHERE conversation_id = '" . (int) $conversation_id . "' AND direction = 'in' ORDER BY id DESC LIMIT 1");
+    $message_id = ws_row_ahead('mail_phone_last', $conversation_id);
+    $message_id = (int) (($message_id !== false) ? $message_id : db_value("SELECT message_id FROM ws_mail_items
+        WHERE conversation_id = '" . (int) $conversation_id . "' AND direction = 'in' ORDER BY id DESC LIMIT 1"));
     $message = ($message_id > 0) ? ws_message($message_id) : null;
 
     return (is_array($message) && ((int) $message['deleted_at'] === 0)) ? ws_inbox_guest_body((string) $message['body'], 1) : '';

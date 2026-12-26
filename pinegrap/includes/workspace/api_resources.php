@@ -6014,42 +6014,27 @@ function ws_api_approvals_agent_decide($viewer, $agent, $approval, $params)
  * @param array      $viewer
  * @param array      $task
  * @param string[]   $warnings
- * @param array|null $known what a list read for all its tasks at once: links
- *                          (ws_task_links_map()), time (ws_task_time_totals()),
- *                          waiting (ws_task_delegation_waiting_map()),
- *                          working (ws_task_delegation_open_map()) and
- *                          field_lines (ws_task_field_lines()); null reads
- *                          them for this task
+ * @param array|null $known ws_api_tasks_known() of a list the task is in; null
+ *                          reads it for this task
  * @return array
  */
 function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
 {
     $id = (int) $task['id'];
     $assignees = ws_task_assignee_ids($task['id']);
-    $minutes = isset($known['time']) ? $known['time'] : ws_task_time_totals(array($task['id']));
-    $waiting = isset($known['waiting']) ? $known['waiting'] : ws_task_delegation_waiting_map(array($id));
-    $working = isset($known['working']) ? $known['working'] : ws_task_delegation_open_map(array($id));
-    $links = isset($known['links'][$id]) ? $known['links'][$id] : ws_task_links_map(array($id))[$id];
+    $known = ($known === null) ? ws_api_tasks_known($viewer, array($task)) : $known;
+    $links = $known['links'][$id];
     $delegate = (string) ($task['delegate'] ?? '');
     $bin = ws_api_task_bin_moments($task, ((int) ($task['deleted_at'] ?? 0) > 0) ? ws_task_bin_days() : 30);
-    $refs = array();
-
-    foreach ((array) db_items("SELECT ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id = '" . (int) $task['id'] . "'") as $ref) {
-        if (!in_array($ref['ref_type'], array('user', 'dept'), true)) {
-            $refs[] = array('type' => (string) $ref['ref_type'], 'id' => (int) $ref['ref_id']);
-        }
-    }
 
     // The files it tags and the cover its Board card shows (ws_task_files.php,
-    // api_task_files.php), read only for a task that tags a file or a product.
+    // api_task_files.php).
     $files = array();
     $cover = null;
-    $types = array_column($refs, 'type');
 
-    if (in_array('file', $types, true) || in_array('product', $types, true)) {
-        $detail = ws_task_files_detail($viewer, $task);
-        $files = ws_api_task_files($detail['files'], ws_task_files_messages($viewer, array_column($detail['files'], 'id')));
-        $shown = $detail['cover'];
+    if (isset($known['files'][$id])) {
+        $files = ws_api_task_files($known['files'][$id]['files'], $known['file_messages']);
+        $shown = $known['files'][$id]['cover'];
         $cover = $shown ? array('file_id' => ($shown['file_id'] > 0) ? $shown['file_id'] : null, 'url' => $shown['url'], 'chosen' => $shown['chosen']) : null;
     }
 
@@ -6074,7 +6059,7 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         // task before the upgrade); name is null for a deleted application.
         'created_by_app'    => ws_task_app_present((int) ($task['app_id'] ?? 0), ws_task_app_names(array((int) ($task['app_id'] ?? 0)))),
         'assignees'         => $assignees,
-        'refs'              => $refs,
+        'refs'              => $known['refs'][$id] ?? array(),
         'completed_at'      => ((int) $task['completed_at'] > 0) ? api_time($task['completed_at']) : null,
         'recurrence_id'     => ((int) ($task['recurrence_id'] ?? 0) > 0) ? (int) $task['recurrence_id'] : null,
         'checklist_done'    => (int) ($task['items_done'] ?? 0),
@@ -6086,20 +6071,20 @@ function ws_api_task_present($viewer, $task, $warnings = array(), $known = null)
         // (task_links.php); the minutes spent on it (task_time.php).
         'blocked_by'        => $links['blocked_by'],
         'blocks'            => $links['blocks'],
-        'time_minutes'      => (int) ($minutes[$id] ?? 0),
+        'time_minutes'      => (int) ($known['time'][$id] ?? 0),
         // The assistant the task was handed to, the one on a run on it now,
         // and what they proposed that waits to be applied (delegation.php).
         'delegate'          => ($delegate !== '') ? $delegate : null,
         'delegated_by'      => (($delegate !== '') && ((int) ($task['delegated_by'] ?? 0) > 0)) ? (int) $task['delegated_by'] : null,
         'delegated_at'      => ($delegate !== '') ? api_time((int) ($task['delegated_at'] ?? 0)) : null,
-        'assistant_working' => isset($working[$id]) ? (string) $working[$id] : null,
-        'waiting_changes'   => (int) ($waiting[$id] ?? 0),
+        'assistant_working' => isset($known['working'][$id]) ? (string) $known['working'][$id] : null,
+        'waiting_changes'   => (int) ($known['waiting'][$id] ?? 0),
         // The labels it carries, the team's first (labels.php).
-        'labels'            => isset($known['labels'][$id]) ? $known['labels'][$id] : (ws_task_labels_map(array($id))[$id] ?? array()),
+        'labels'            => $known['labels'][$id] ?? array(),
         // Its values of its channel's own fields, by field id (task_fields.php).
         'fields'            => (object) ws_task_field_values($task),
         // The ones "On the card", as the board read's cards have them.
-        'field_line'        => ws_api_task_field_line(isset($known['field_lines']) ? ($known['field_lines'][$id] ?? array()) : (ws_task_field_lines(array($task))[$id] ?? array())),
+        'field_line'        => ws_api_task_field_line($known['field_lines'][$id] ?? array()),
         // The column of its channel's board it stands in, null when the
         // channel made no column of its own (channel_stages.php).
         'stage'             => ws_api_task_stage_present(ws_task_stage($task)),
@@ -6176,21 +6161,83 @@ function ws_api_task_or_404($viewer, $id)
 }
 
 /**
- * What ws_api_task_present() reads for a whole list of tasks at once.
+ * What ws_api_task_present() reads beside the row, for a whole list of tasks
+ * at once.
  *
- * @param int[] $ids
- * @return array
+ * @param array   $viewer
+ * @param array[] $tasks ws_tasks rows
+ * @return array links, time, waiting, working, labels and field_lines, each
+ *               by task id as its own function gives it; refs, the records a
+ *               task tags; files (ws_task_files_details()) of the tasks that
+ *               tag a file or a product, and file_messages
+ *               (ws_task_files_messages()) of them all
  */
-function ws_api_tasks_known($ids)
+function ws_api_tasks_known($viewer, $tasks)
 {
+    $ids = array_map('intval', array_column($tasks, 'id'));
+    $refs = array();
+    $tagging = array();
+
+    foreach ($ids ? (array) db_items("SELECT source_id, ref_type, ref_id FROM ws_refs WHERE source_type = 'task' AND source_id IN (" . implode(',', $ids) . ") ORDER BY id") : array() as $ref) {
+        if (!in_array($ref['ref_type'], array('user', 'dept'), true)) {
+            $refs[(int) $ref['source_id']][] = array('type' => (string) $ref['ref_type'], 'id' => (int) $ref['ref_id']);
+        }
+
+        if (in_array($ref['ref_type'], array('file', 'product'), true)) {
+            $tagging[(int) $ref['source_id']] = true;
+        }
+    }
+
+    $files = $tagging ? ws_task_files_details($viewer, array_filter($tasks, function ($task) use ($tagging) {
+        return isset($tagging[(int) $task['id']]);
+    })) : array();
+    $file_ids = array();
+
+    foreach ($files as $detail) {
+        $file_ids = array_merge($file_ids, array_column($detail['files'], 'id'));
+    }
+
+    // Kept by the function itself: each task's own application is then known.
+    ws_task_app_names(array_column($tasks, 'app_id'));
+
     return array(
+        'refs'    => $refs,
+        'files'   => $files,
+        'file_messages' => ws_task_files_messages($viewer, $file_ids),
         'links'   => ws_task_links_map($ids),
         'time'    => ws_task_time_totals($ids),
         'waiting' => ws_task_delegation_waiting_map($ids),
         'working' => ws_task_delegation_open_map($ids),
         'labels'  => ws_task_labels_map($ids),
-        'field_lines' => empty($ids) ? array() : ws_task_field_lines((array) db_items("SELECT id, channel_id, fields FROM ws_tasks WHERE fields IS NOT NULL AND id IN (" . implode(',', array_map('intval', $ids)) . ")")),
+        'field_lines' => ws_task_field_lines($tasks),
     );
+}
+
+/**
+ * Live tasks as the API shows them, in the order given, read together. One
+ * deleted since its number was read is left out.
+ *
+ * @param array $viewer
+ * @param int[] $ids tasks the viewer may see
+ * @return array[]
+ */
+function ws_api_tasks_present($viewer, $ids)
+{
+    $ids = array_map('intval', $ids);
+    $rows = $ids ? array_column((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', $ids) . ") AND " . ws_task_live_sql()), null, 'id') : array();
+    $before = ws_tasks_ahead($viewer, $rows, ws_task_assignees_map($ids));
+    $known = ws_api_tasks_known($viewer, $rows);
+    $out = array();
+
+    foreach ($ids as $id) {
+        if (isset($rows[$id])) {
+            $out[] = ws_api_task_present($viewer, $rows[$id], array(), $known);
+        }
+    }
+
+    ws_tasks_ahead_end($before);
+
+    return $out;
 }
 
 function ws_api_tasks_list($params)
@@ -6255,21 +6302,7 @@ function ws_api_tasks_list($params)
     }
 
     $more = null;
-    $briefs = ws_tasks_list($viewer, $filters, $more);
-    $ids = array();
-
-    foreach ($briefs as $brief) {
-        $ids[] = (int) $brief['id'];
-    }
-
-    // The links, the minutes and the assistants of the whole page, one read
-    // each.
-    $known = ws_api_tasks_known($ids);
-    $out = array();
-
-    foreach ($briefs as $brief) {
-        $out[] = ws_api_task_present($viewer, ws_task($brief['id']), array(), $known);
-    }
+    $out = ws_api_tasks_present($viewer, array_column(ws_tasks_list($viewer, $filters, $more), 'id'));
 
     api_ok_list($out, $filters['limit'], (($cursor !== '') && ($more !== null)) ? ws_tasks_cursor_encode($more) : null);
 }

@@ -119,6 +119,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 			'to_record'        => isset($row['payment_to_record']) ? ((int)$row['payment_to_record'] === 1) : null
 		),
 		'offer_code' => $row['special_offer_code'],
+		// The key code the order was placed with, also when offer_code holds
+		// the offer's own code ('' for none; 2026.11.0).
+		'key_code'   => array_key_exists('key_code', $row) ? (string)$row['key_code'] : null,
 		// The number of instalments the card was charged in: 1 (or 0 on an
 		// order saved before a payment was taken) for a single payment.
 		'payment_installment' => isset($row['payment_installment']) ? (int)$row['payment_installment'] : 0,
@@ -414,7 +417,7 @@ function api_order_shipment_answers_present($rows, $base_url = '/') {
 // awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes');
+	return array('type', 'prices_include_tax', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes', 'key_code');
 
 }
 
@@ -1341,6 +1344,15 @@ function api_orders_update($params) {
 
 		}
 
+		if ($restore_refusal === 'refund_unclear') {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_attempts.php');
+			$attempt = pg_refund_attempt_open($id);
+
+			api_fail(409, 'refund_unclear', pg_order_restore_unclear_message(), 'status', null, ($attempt !== null) ? (int)$attempt['id'] : null);
+
+		}
+
 		if ($restore_refusal === 'busy') {
 
 			api_fail(409, 'order_busy', pg_order_cancel_busy_message(), 'status');
@@ -1382,7 +1394,11 @@ function api_orders_update($params) {
 
 	}
 
-	api_ok(api_order_present($row) + api_order_stock_put_back_notes($id) + ($cancelling ? api_orders_cancel_booking_answer(isset($outcome['booking']) ? $outcome['booking'] : null) : array()));
+	// A restored order whose one-use key code another order used meanwhile.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_key_code.php');
+	$key_code_note = $restoring ? pg_order_key_code_elsewhere_text($id) : '';
+
+	api_ok(api_order_present($row) + api_order_stock_put_back_notes($id) + (($key_code_note !== '') ? array('key_code_note' => $key_code_note) : array()) + ($cancelling ? api_orders_cancel_booking_answer(isset($outcome['booking']) ? $outcome['booking'] : null) : array()));
 
 }
 
@@ -2177,7 +2193,9 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 			'fit_quantity'    => isset($item['fit_quantity']) ? (int)$item['fit_quantity'] : null,
 			'fit_location_id' => !empty($item['fit_location_id']) ? (int)$item['fit_location_id'] : null,
 			// Which pieces of the line, null while it was not said.
-			'pieces'          => !empty($item['pieces']) ? $item['pieces'] : null
+			'pieces'          => !empty($item['pieces']) ? $item['pieces'] : null,
+			// The variant the customer wants instead, null for money back.
+			'exchange_product_id' => !empty($item['exchange_product_id']) ? (int)$item['exchange_product_id'] : null
 		);
 
 	}
@@ -2399,18 +2417,24 @@ function api_orders_returns($params) {
 // pieces, when given, is a list of the line's unit numbers; which of them may
 // come back is the model's too (pg_return_pieces_check()).
 //
-// Returns ok, error, quantities and pieces (order item id => numbers).
+// exchange_product_id, when given, is the variant wanted instead; whether it
+// may be asked for is the model's (pg_return_exchange_check()).
+//
+// Returns ok, error, quantities, pieces (order item id => numbers) and exchange
+// (order item id => product id).
 function api_order_returns_lines($items) {
 
 	$refuse = function ($error) {
 
-		return array('ok' => false, 'error' => $error, 'quantities' => array(), 'pieces' => array());
+		return array('ok' => false, 'error' => $error, 'quantities' => array(), 'pieces' => array(), 'exchange' => array());
 
 	};
 
 	$quantities = array();
 
 	$pieces = array();
+
+	$exchange = array();
 
 	foreach ((array)$items as $item) {
 
@@ -2451,9 +2475,23 @@ function api_order_returns_lines($items) {
 
 		}
 
+		if (isset($item['exchange_product_id'])) {
+
+			$wish = $item['exchange_product_id'];
+
+			if (!(is_int($wish) || (is_string($wish) && ctype_digit($wish))) || ((int)$wish < 1)) {
+
+				return $refuse(lang('exchange_product_id is the id of the product wanted instead, or null for money back.'));
+
+			}
+
+			$exchange[(int)$line] = (int)$wish;
+
+		}
+
 	}
 
-	return array('ok' => true, 'error' => '', 'quantities' => $quantities, 'pieces' => $pieces);
+	return array('ok' => true, 'error' => '', 'quantities' => $quantities, 'pieces' => $pieces, 'exchange' => $exchange);
 
 }
 
@@ -2623,6 +2661,7 @@ function api_orders_returns_create($params) {
 		'source'         => 'api',
 		'user_id'        => (int)$app['owner']['id'],
 		'pieces'         => $lines['pieces'],
+		'exchange'       => $lines['exchange'],
 		'customer_rules' => (isset($params['customer_rules']) && $params['customer_rules']),
 		'no_delivery'    => $no_delivery
 	);
@@ -2658,7 +2697,7 @@ function api_orders_returns_create($params) {
 
 	foreach ($checked['lines'] as $item_id => $quantity) {
 
-		$detail['items'][] = array('order_item_id' => (int)$item_id, 'quantity' => (int)$quantity, 'pieces' => !empty($checked['pieces'][$item_id]) ? $checked['pieces'][$item_id] : null);
+		$detail['items'][] = array('order_item_id' => (int)$item_id, 'quantity' => (int)$quantity, 'pieces' => !empty($checked['pieces'][$item_id]) ? $checked['pieces'][$item_id] : null, 'exchange_product_id' => !empty($checked['exchange'][$item_id]) ? (int)$checked['exchange'][$item_id] : null);
 
 	}
 
@@ -2730,7 +2769,8 @@ function api_order_return_schema() {
 			'quantity'        => 'integer',
 			'fit_quantity'    => 'integer?',
 			'fit_location_id' => 'integer?',
-			'pieces'          => 'integer[]?'
+			'pieces'          => 'integer[]?',
+			'exchange_product_id' => 'integer?'
 		)),
 		'stock_moves'     => array(array(
 			'order_item_id' => 'integer',
@@ -2850,6 +2890,7 @@ function api_order_schema() {
 			'to_record'        => 'boolean?'
 		),
 		'offer_code' => 'string',
+		'key_code'   => 'string?',
 		'payment_installment' => 'integer',
 		'type'                => 'string?',
 		'cancelled_at'        => 'datetime?',
@@ -2949,6 +2990,8 @@ function api_order_schema() {
 		'booking' => 'OrderBooking?',
 		// The answer of a cancel of a booking's deposit order only, with booking.
 		'booking_note' => 'string',
+		// The answer of a restore only, when another order has its key code.
+		'key_code_note' => 'string',
 		// GET /orders/{id} of a marketplace order only.
 		'marketplace_notes' => array(array(
 			'note'   => 'string',

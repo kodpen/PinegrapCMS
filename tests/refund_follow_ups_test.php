@@ -68,12 +68,16 @@ function pg_order_refund_cancel_mails() { return true; }
 function pg_order_refund_mail_due($asked, $status, $mails) { return $status === null; }
 function pg_order_refund_mail_lines($lines, $quantities) { return $quantities; }
 function pg_order_refund_mail_send($order, $cents, $lines, $message) { $GLOBALS['followed']['mail'] = $lines; return array('mailed' => true); }
-// Without the modules it loads, which have a stand-in above.
+// Without the modules it loads, which have a stand-in above; the table of
+// refund attempts is not there.
+function pg_refund_attempts_ready() { return false; }
+function pg_refund_attempt_order($order, $attempt) { return $order; }
+class db { public static $con = null; }
 eval(preg_replace(array('/^<\?php/', '/^\s*require_once\(.*$/m'), '', file_get_contents($pg_dir . '/includes/fn/order_refund.php')));
 function pg_refund_elsewhere_log($number, $elsewhere, $user) {}
-$plan = array('ok' => true, 'code' => '', 'field' => '', 'error' => '', 'order' => array('id' => 5, 'order_number' => '1042', 'total' => 5000), 'cents' => $cents, 'remaining' => 5000,
-	'driver' => 'bank', 'elsewhere' => array('amount' => 0), 'by_lines' => array('quantities' => array(1 => 2)), 'cards' => array(array('id' => 31)), 'source' => array('source' => 'invoice', 'invoice_id' => 21, 'lines' => array()));
-$done = pg_order_refund_send_locked($plan, '');
+$plan = array('ok' => true, 'code' => '', 'field' => '', 'error' => '', 'order' => array('id' => 5, 'order_number' => '1042', 'status' => 'complete', 'total' => 5000), 'cents' => $cents, 'remaining' => 5000,
+	'driver' => 'bank', 'elsewhere' => array('amount' => 0), 'by_lines' => array('quantities' => array(1 => 2)), 'cards' => array(array('id' => 31, 'expiration_date' => '')), 'units' => pg_credit_points_erp_quantities(5, array(), array(1 => 2)), 'attempt' => null, 'source' => array('source' => 'invoice', 'invoice_id' => 21, 'lines' => array()));
+$done = pg_order_refund_send_locked($plan, array(), '');
 pg_order_refund_follow($done, array('send' => true, 'message' => ''), 3, array());
 echo json_encode($followed);
 PHP
