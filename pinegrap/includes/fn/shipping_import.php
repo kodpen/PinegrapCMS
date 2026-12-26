@@ -1470,7 +1470,7 @@ function pg_shipping_import_order_write($order, $recipient, $rows, $notify, $lab
 
     foreach ($rows as $row) {
         if ($out[$row['line']][0] === 'success' && !isset($out[$row['line']][2]) && isset($warned[mb_strtolower($row['number'])])) {
-            $out[$row['line']] = array('warning', lang('Added to the order') . ' ' . pg_shipment_warning_text(''));
+            $out[$row['line']] = array('warning', lang('Added to the order') . '. ' . pg_shipment_warning_text(''));
         }
     }
 
