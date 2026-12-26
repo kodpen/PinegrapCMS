@@ -22,9 +22,9 @@ description: A failed box of a flow run tried again on its own (3d, PR #2275, re
 ## Where is it offered?
 - Who may: `ws_flow_run_mend_refusal()`; the bell asks it too.
 - Engine `ws_flow_step_mend_check()` / `ws_flow_step_mend($viewer, $run, $node_id, 'retry'|'skip')` in `flow_runs.php`.
-- API `POST /workspace/flow-runs/{id}/steps/{node}/retry` and `/skip` (`workspace.flow_runs.step_retry`, `step_skip`; `workspace:write`, dry run answers `boxes_walked`, `'mcp' => false`, `ws_api_is_assistant()` refused first, `ws_api_flow_run_or_404()`), answer WorkspaceFlowRun.
+- API `POST /workspace/flow-runs/{id}/steps/{node}/retry` and `/skip` (`workspace.flow_runs.step_retry`, `step_skip`; `workspace:write`, dry run answers `boxes_walked`, `'mcp' => false`, `ws_api_is_assistant()` refused first, `ws_api_flow_run_or_404()`).
 - Panel action `ws_flow_step_mend` (`run_id`, `node_id`, `how`), listed in `includes/panel/actions.php`.
-- Canvas: `stepDetail()` in `workspace_flow.js` shows "Try again" and "Skip" on a failed box while `state.flow.manage`; `mendStep()` asks, disables both, applies the run and polls again. Not in the outline view.
+- Canvas: `stepDetail()` in `workspace_flow.js` shows "Try again" and "Skip" on a failed box while `state.flow.manage`; `mendStep()` asks, disables both, applies the run and polls again.
 - Tests: `tests/workspace_flow_mend_test.php`.
 
 ## Does a box try again on its own?
