@@ -43,6 +43,9 @@
  *             then tools/build_js.php, tools/build_css.php and
  *             tools/build_design_index.php as "Rebuild the bundles" (Node with npx needed): a PR carries no
  *             generated memory list and no bundle (tools/check_pr.php).
+ *             Then measures the loads of an ordinary request on PHP 7.1
+ *             against their memory ceilings (tools/train_memory.php) and
+ *             stops before the push when one is over.
  *             Then pushes the branch and opens or retitles its draft PR,
  *             unless --no-push.
  *         php tools/merge_train.php --indexes
@@ -1512,6 +1515,21 @@ function merge_train_regenerate_all()
 	merge_train_regenerate(array('script', 'style', 'template'), MERGE_TRAIN_BUNDLE_COMMIT);
 }
 
+// The room the train leaves of the memory ceilings on PHP 7.1
+// (tools/train_memory.php): a train over one is not pushed, as CI would be red
+// on it. Without a PHP 7.1 here the tool says that nothing was measured and
+// the build goes on.
+function merge_train_require_memory($branch)
+{
+	$base = merge_train_git(array('config', 'branch.' . $branch . '.mergeTrainBase'));
+	$code = merge_train_run(array(PHP_BINARY, 'tools/train_memory.php', '--base=' . ($base ? $base : 'origin/development')), $out);
+	fwrite(STDOUT, $out);
+
+	if (!in_array($code, array(0, 3), true)) {
+		merge_train_fail("$branch is not pushed: " . (($code === 1) && (strpos($out, 'RED:') !== false) ? 'a load is over its memory ceiling' : 'the memory of its loads could not be read') . ' (above). Every merge is kept on the branch.');
+	}
+}
+
 // The PRs a train branch carries since its start, from its merge commits'
 // "(#n)" subjects.
 function merge_train_carried($branch)
@@ -1710,6 +1728,10 @@ function merge_train_build(array $numbers, array $options)
 
 	if ($carried) {
 		merge_train_regenerate_all();
+	}
+
+	if ($carried) {
+		merge_train_require_memory($branch);
 	}
 
 	if (in_array('--no-push', $options, true) || !$carried) {
