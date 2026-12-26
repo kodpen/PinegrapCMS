@@ -372,7 +372,37 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
 	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
 	upgrade_2026_11_0_consent_from_trail();     // 11.0.385
-	upgrade_2026_11_0_till_bank_codes();        // 11.0.387
+	upgrade_2026_11_0_named_taxes();            // 11.0.386
+	upgrade_2026_11_0_order_item_proofs();      // 11.0.387
+	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
+	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
+	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
+	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
+	upgrade_2026_11_0_exact_columns_put_back(); // 11.0.392
+	upgrade_2026_11_0_order_line_title();       // 11.0.393
+	upgrade_2026_11_0_held_deposit();           // 11.0.394
+	upgrade_2026_11_0_settlement_change_day();  // 11.0.395
+	upgrade_2026_11_0_erp_receipt_numbers();    // 11.0.396
+	upgrade_2026_11_0_erp_fine_prices();        // 11.0.397
+	upgrade_2026_11_0_till_bank_codes();        // 11.0.398
+	upgrade_2026_11_0_on_behalf();              // 11.0.399
+	upgrade_2026_11_0_product_quantity_scope(); // 11.0.400
+	upgrade_2026_11_0_event_ticket_kinds();     // 11.0.401
+	upgrade_2026_11_0_order_withdrawals();      // 11.0.402
+	upgrade_2026_11_0_email_confirmations();    // 11.0.403
+	upgrade_2026_11_0_order_exchanges();        // 11.0.404
+	upgrade_2026_11_0_order_key_code();         // 11.0.405
+	upgrade_2026_11_0_forms_made_by_order();    // 11.0.406
+	upgrade_2026_11_0_order_own_tax_number();   // 11.0.407
+	upgrade_2026_11_0_invoice_tax_parts();      // 11.0.408
+	upgrade_2026_11_0_ws_agent_hourly_max();    // 11.0.409
+	upgrade_2026_11_0_order_line_tax_reason();  // 11.0.410
+	upgrade_2026_11_0_refund_attempts();        // 11.0.411
+	upgrade_2026_11_0_attribute_option_meaning(); // 11.0.412
+	upgrade_2026_11_0_component_unit_price();   // 11.0.413
+	upgrade_2026_11_0_return_item_parts();      // 11.0.414
+	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
+	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
 
 }
 
@@ -846,7 +876,9 @@ function upgrade_2026_11_0_order_returns() {
 	// reminder was given, 0 not yet. refund_amount (minor units), refund_method
 	// (driver, manual, '' while nothing is known), refund_reference and
 	// refund_unclear (1: the payment service gave no clear answer) keep the
-	// refund. updated_at: the return's last change.
+	// refund. updated_at: the return's last change. withdrawal_id: the
+	// statement of withdrawal the return was opened from, 0 for none.
+	// exchange_order_id: the order that sends another variant instead, 0 none.
 	install_create_table('order_returns', "CREATE TABLE order_returns (
 		id                         INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id                   INT UNSIGNED NOT NULL DEFAULT 0,
@@ -874,6 +906,8 @@ function upgrade_2026_11_0_order_returns() {
 		refund_reference           VARCHAR(255) NOT NULL DEFAULT '',
 		refund_unclear             TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at                 INT UNSIGNED NOT NULL DEFAULT 0,
+		withdrawal_id              INT UNSIGNED NOT NULL DEFAULT 0,
+		exchange_order_id          INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order (order_id),
 		KEY idx_status (status, requested_at),
@@ -883,7 +917,8 @@ function upgrade_2026_11_0_order_returns() {
 	// fit_quantity: the units found fit for sale when the goods came back, NULL
 	// while nobody has said; fit_location_id: the stock location that took them,
 	// 0 none. pieces: which pieces of a line with a form a piece come back, as
-	// their numbers ("1,3"), NULL while it was not said.
+	// their numbers ("1,3"), NULL while it was not said. exchange_product_id: the
+	// variant wished for instead, 0 money back.
 	install_create_table('order_return_items', "CREATE TABLE order_return_items (
 		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		return_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -892,6 +927,7 @@ function upgrade_2026_11_0_order_returns() {
 		fit_quantity    INT(10) UNSIGNED NULL DEFAULT NULL,
 		fit_location_id INT(10) UNSIGNED NOT NULL DEFAULT 0,
 		pieces          TEXT NULL,
+		exchange_product_id INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uq_return_item (return_id, order_item_id),
 		KEY idx_order_item (order_item_id)
@@ -1857,7 +1893,10 @@ function upgrade_2026_11_0_page_cache_generation() {
 //     the palette files (their unquoted `[data-bs-theme=light]` is not the
 //     panel's block, and they set every colour again in their dark block).
 // A row that is not a JSON list, has no User Styles entry or holds no old
-// block is left as it is, so a second run changes nothing.
+// block is left as it is, so a second run changes nothing: the rows alone say
+// what is done. Every pass reads them from the first one, after a pause, a cut
+// or on a database restored from a backup, and no place is kept outside the
+// database.
 function upgrade_2026_11_0_theme_light_selector() {
 
 	if (!function_exists('pg_theme_vars_upgrade_assets_json')) {
@@ -1876,8 +1915,6 @@ function upgrade_2026_11_0_theme_light_selector() {
 
 	$files = upgrade_2026_11_0_theme_light_selector_files();
 
-	@unlink(upgrade_2026_11_0_theme_light_selector_progress_file());
-
 	if (($designs + $pages + $templates + $files) === 0) {
 
 		install_skipped('Visual designer: no design keeps its Themes panel light colours in the old block that also applied to a dark page.');
@@ -1890,75 +1927,16 @@ function upgrade_2026_11_0_theme_light_selector() {
 
 }
 
-// How far the step got, per table and column: the last id read and how many
-// rows were rewritten. The next pass goes on from there: in the same request
-// from memory, in a new one (the upgrade screen runs a paused version again
-// in the next request) from a file in data/temp written before every pause.
-// The file only saves reading the rows done before again and keeps the
-// counts of the final note; without it the step starts from the first row
-// and finds nothing more to split in the rows it already rewrote. The file
-// is deleted when the step has gone through every row; a file older than
-// ten minutes belongs to a run that was given up on and is not read,
-// because the rows may have been restored from a backup since.
-function upgrade_2026_11_0_theme_light_selector_progress_file() {
-
-	return dirname(__FILE__) . '/../../data/temp/upgrade_theme_light_selector.json';
-
-}
-
-function &upgrade_2026_11_0_theme_light_selector_progress() {
-
-	static $progress = null;
-
-	if ($progress === null) {
-
-		$progress = array();
-
-		$saved = @json_decode((string) @file_get_contents(upgrade_2026_11_0_theme_light_selector_progress_file()), true);
-
-		if (is_array($saved) && isset($saved['time'], $saved['rows']) && is_array($saved['rows']) && ((time() - (int) $saved['time']) < 600)) {
-
-			foreach ($saved['rows'] as $key => $row) {
-
-				if (is_array($row) && isset($row['last'], $row['changed'])) {
-
-					$progress[(string) $key] = array('last' => (int) $row['last'], 'changed' => (int) $row['changed']);
-
-				}
-
-			}
-
-		}
-
-	}
-
-	return $progress;
-
-}
-
-function upgrade_2026_11_0_theme_light_selector_progress_save() {
-
-	$file = upgrade_2026_11_0_theme_light_selector_progress_file();
-
-	if (!is_dir(dirname($file))) {
-
-		@mkdir(dirname($file), 0755, true);
-
-	}
-
-	@file_put_contents($file, json_encode(array('time' => time(), 'rows' => upgrade_2026_11_0_theme_light_selector_progress())), LOCK_EX);
-
-}
-
 // The rows of one table whose column holds a User Styles entry, one at a
 // time in id order (a design's assets can be megabytes), each rewritten
 // with $rewrite when it gives a new text. Returns how many were rewritten,
-// in this pass and the ones before it. When the pass has used its time
-// budget the version pauses and the next pass goes on after the last id
-// it reached.
+// in this pass and the ones before it in the same request. Once the pass has
+// used its time budget the version pauses, but only after a row was
+// rewritten: such a row is never rewritten again, so the passes come to an
+// end, and rows that only had to be read never cause another pass.
 function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column, $rewrite) {
 
-	$progress = &upgrade_2026_11_0_theme_light_selector_progress();
+	static $changed = array();
 
 	if (!install_table_exists($table) || !install_column_exists($table, $column)) {
 
@@ -1968,17 +1946,19 @@ function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column
 
 	$key = $table . '.' . $column;
 
-	if (!isset($progress[$key])) {
+	if (!isset($changed[$key])) {
 
-		$progress[$key] = array('last' => 0, 'changed' => 0);
+		$changed[$key] = 0;
 
 	}
+
+	$last = 0;
 
 	while (true) {
 
 		$row = db_item(
 			"SELECT `$id_column` AS id, `$column` AS value FROM `$table`
-			WHERE (`$id_column` > '" . (int) $progress[$key]['last'] . "') AND (`$column` LIKE '%user-styles%')
+			WHERE (`$id_column` > '" . $last . "') AND (`$column` LIKE '%user-styles%')
 			ORDER BY `$id_column`
 			LIMIT 1");
 
@@ -1988,31 +1968,31 @@ function upgrade_2026_11_0_theme_light_selector_rows($table, $id_column, $column
 
 		}
 
-		$progress[$key]['last'] = (int) $row['id'];
+		$last = (int) $row['id'];
 
 		$value = (string) $row['value'];
 
 		$new = $rewrite($value);
 
-		if (is_string($new) && ($new !== $value)) {
+		if (!is_string($new) || ($new === $value)) {
 
-			db("UPDATE `$table` SET `$column` = '" . e($new) . "' WHERE `$id_column` = '" . (int) $row['id'] . "'");
-
-			$progress[$key]['changed']++;
+			continue;
 
 		}
 
+		db("UPDATE `$table` SET `$column` = '" . e($new) . "' WHERE `$id_column` = '" . $last . "'");
+
+		$changed[$key]++;
+
 		if (install_pass_seconds() >= install_pause_budget()) {
 
-			upgrade_2026_11_0_theme_light_selector_progress_save();
-
-			install_pause('Visual designer: splitting the old Themes panel light colours, ' . $table . ' up to id ' . (int) $row['id'] . '.');
+			install_pause('Visual designer: splitting the old Themes panel light colours, ' . $table . ' up to id ' . $last . '.');
 
 		}
 
 	}
 
-	return $progress[$key]['changed'];
+	return $changed[$key];
 
 }
 
@@ -2639,13 +2619,13 @@ function upgrade_2026_11_0_comment_author_index() {
 //   - every counter row of such a page that still counts comments the record
 //     no longer has there (its last comment there was deleted), which the
 //     first walk never meets.
-// Each rebuild reads the comments again, so the step can run any number of
-// times. Once the pass has used its time budget it pauses and goes on where
-// it stopped: in the same request from memory, in a new one from a file in
-// data/temp written before every pause. The file also keeps a done marker,
-// so when a later step of this version pauses and the version runs again,
-// the recount is not started over. A file older than ten minutes belongs to
-// a run that was given up on and is not read.
+// What is done is read from the database: a pair is written only when its
+// counter row says something else than the comments do, and a run that finds
+// no such pair is done. So the step can run any number of times, after a cut,
+// when a later step of this version pauses and the version runs again, or on
+// a database restored from a backup, and no marker outside the database says
+// what may be skipped. Once a pass has used its time budget it pauses; the
+// next one reads from the start again and goes on with what is still wrong.
 
 function upgrade_2026_11_0_comment_record_counts() {
 
@@ -2659,37 +2639,25 @@ function upgrade_2026_11_0_comment_record_counts() {
 
 	$progress = &upgrade_2026_11_0_comment_record_counts_progress();
 
-	if (empty($progress['done'])) {
+	$progress['pass'] = 0;
+	$progress['failed'] = 0;
+	$progress['started'] = install_pass_seconds();
 
-		if ($progress['phase'] === 'comments') {
-
-			upgrade_2026_11_0_comment_record_counts_commented();
-
-			$progress['phase'] = 'stale';
-			$progress['page_id'] = 0;
-			$progress['item_id'] = 0;
-
-		}
+	if (upgrade_2026_11_0_comment_record_counts_commented()) {
 
 		upgrade_2026_11_0_comment_record_counts_stale();
 
-		$progress['done'] = true;
+	}
 
-		if ($progress['failed'] > 0) {
+	if ($progress['failed'] > 0) {
 
-			install_log('2026.11.0 comment record counts: ' . $progress['failed'] . ' (page, record) pair(s) could not be counted again');
-
-		}
+		install_log('2026.11.0 comment record counts: ' . $progress['failed'] . ' (page, record) pair(s) could not be counted again');
 
 	}
 
-	// Kept, not deleted: a later step of the version that pauses runs the
-	// version again from its first step, and the marker skips this one.
-	upgrade_2026_11_0_comment_record_counts_progress_save();
-
 	if (($progress['rebuilt'] + $progress['failed']) === 0) {
 
-		install_note('Comments: no form record shown on a page built in the visual designer has comments to count again.');
+		install_note('Comments: the comment counts of the form records shown on pages built in the visual designer are right, none had to be counted again.');
 
 		return;
 
@@ -2701,13 +2669,15 @@ function upgrade_2026_11_0_comment_record_counts() {
 }
 
 // Walk 1: the pairs with record comments on a page that is not a classic
-// form item view page, page by page and record by record, from where the
-// last pass stopped. The records of one page are read in batches through
-// idx_thread's (page_id, item_type, item_id) prefix, so a big comments table
-// is not read whole again for every batch.
+// form item view page, page by page and record by record. The records of one
+// page are read in batches through idx_thread's (page_id, item_type, item_id)
+// prefix, so a big comments table is not read whole again for every batch.
+// What a batch's comments say (the rule of pg_comment_refresh_record_info())
+// and what its counter rows say are read with one grouped query each: asked
+// record by record, the newest comment makes the server read all comments of
+// the page. False when the step has to stop
+// (upgrade_2026_11_0_comment_record_counts_one()).
 function upgrade_2026_11_0_comment_record_counts_commented() {
-
-	$progress = &upgrade_2026_11_0_comment_record_counts_progress();
 
 	$pages = db_values(
 		"SELECT DISTINCT comments.page_id
@@ -2717,14 +2687,13 @@ function upgrade_2026_11_0_comment_record_counts_commented() {
 			(comments.item_type = 'submitted_form')
 			AND (comments.item_id > 0)
 			AND (page.page_type <> 'form item view')
-			AND (comments.page_id >= '" . (int) $progress['page_id'] . "')
 		ORDER BY comments.page_id");
 
 	foreach ($pages as $page) {
 
 		$page = (int) $page;
 
-		$after = ($page === (int) $progress['page_id']) ? (int) $progress['item_id'] : 0;
+		$after = 0;
 
 		do {
 
@@ -2738,11 +2707,74 @@ function upgrade_2026_11_0_comment_record_counts_commented() {
 				ORDER BY item_id
 				LIMIT 500");
 
+			if (!$items) {
+
+				break;
+
+			}
+
+			$last = (int) end($items);
+
+			$comments = array();
+
+			// The newest comment is the one with the latest time, the higher
+			// id where two share it: both padded to one text, its last ten
+			// digits are the id.
+			foreach (db_items(
+				"SELECT
+					item_id,
+					COUNT(*) AS total,
+					MAX(CONCAT(LPAD(created_timestamp, 10, '0'), LPAD(id, 10, '0'))) AS newest
+				FROM comments
+				WHERE
+					(page_id = '" . $page . "')
+					AND (item_type = 'submitted_form')
+					AND (item_id > '" . $after . "')
+					AND (item_id <= '" . $last . "')
+					AND (published = '1')
+				GROUP BY item_id") as $row) {
+
+				$comments[(int) $row['item_id']] = array((int) $row['total'], (int) substr($row['newest'], 10));
+
+			}
+
+			$stored = array();
+
+			foreach (db_items(
+				"SELECT
+					submitted_form_id AS item_id,
+					COUNT(*) AS total,
+					MAX(number_of_comments) AS comments,
+					MAX(newest_comment_id) AS newest
+				FROM submitted_form_info
+				WHERE
+					(page_id = '" . $page . "')
+					AND (submitted_form_id > '" . $after . "')
+					AND (submitted_form_id <= '" . $last . "')
+				GROUP BY submitted_form_id") as $row) {
+
+				// Several rows for one record are never right as they are.
+				$stored[(int) $row['item_id']] = ((int) $row['total'] === 1) ? array((int) $row['comments'], (int) $row['newest']) : null;
+
+			}
+
 			foreach ($items as $item) {
 
 				$after = (int) $item;
 
-				upgrade_2026_11_0_comment_record_counts_one($page, $after);
+				$right = isset($comments[$after]) ? $comments[$after] : array(0, 0);
+
+				if (isset($stored[$after]) && ($stored[$after] === $right)) {
+
+					continue;
+
+				}
+
+				if (!upgrade_2026_11_0_comment_record_counts_one($page, $after)) {
+
+					return false;
+
+				}
 
 			}
 
@@ -2750,19 +2782,20 @@ function upgrade_2026_11_0_comment_record_counts_commented() {
 
 	}
 
+	return true;
+
 }
 
 // Walk 2: the counter rows of such pages that still count comments the record
 // no longer has there. Its last comment there was deleted, so walk 1 never
-// meets the pair. In batches, each after the last pair the walk reached.
+// meets the pair. In batches, each after the last pair the walk reached, so a
+// pair that cannot be rebuilt is met once a pass.
 function upgrade_2026_11_0_comment_record_counts_stale() {
 
-	$progress = &upgrade_2026_11_0_comment_record_counts_progress();
+	$page = 0;
+	$item = 0;
 
 	do {
-
-		$page = (int) $progress['page_id'];
-		$item = (int) $progress['item_id'];
 
 		$rows = db_items(
 			"SELECT DISTINCT
@@ -2791,18 +2824,29 @@ function upgrade_2026_11_0_comment_record_counts_stale() {
 
 		foreach ($rows as $row) {
 
-			upgrade_2026_11_0_comment_record_counts_one((int) $row['page_id'], (int) $row['item_id']);
+			$page = (int) $row['page_id'];
+			$item = (int) $row['item_id'];
+
+			if (!upgrade_2026_11_0_comment_record_counts_one($page, $item)) {
+
+				return false;
+
+			}
 
 		}
 
 	} while (count($rows) === 500);
 
+	return true;
+
 }
 
-// Rebuilds one pair and moves the place on to it. The time is asked after
-// the work, so every pass rebuilds at least one pair. The rebuild's queries
-// do not raise the runner's statement count, so the clock is asked rather
-// than install_pass_spent().
+// Rebuilds one pair. The time is asked after the work, and only a pass that
+// put at least one pair right pauses, so the passes come to an end. When this
+// step itself has used a whole budget without a single success it answers
+// false and the step gives up; the time earlier steps took does not count.
+// The rebuild's queries do not raise the runner's statement count, so the
+// clock is asked rather than install_pass_spent().
 function upgrade_2026_11_0_comment_record_counts_one($page_id, $item_id) {
 
 	$progress = &upgrade_2026_11_0_comment_record_counts_progress();
@@ -2810,6 +2854,7 @@ function upgrade_2026_11_0_comment_record_counts_one($page_id, $item_id) {
 	if (pg_comment_refresh_record_info($page_id, 'submitted_form', $item_id)) {
 
 		$progress['rebuilt']++;
+		$progress['pass']++;
 
 	} else {
 
@@ -2817,86 +2862,30 @@ function upgrade_2026_11_0_comment_record_counts_one($page_id, $item_id) {
 
 	}
 
-	$progress['page_id'] = (int) $page_id;
-	$progress['item_id'] = (int) $item_id;
+	if (install_pass_seconds() < install_pause_budget()) {
 
-	if (install_pass_seconds() >= install_pause_budget()) {
-
-		upgrade_2026_11_0_comment_record_counts_progress_save();
-
-		install_pause('Comments: counting the comments of form records on designed pages again, up to page ' . (int) $page_id . ', record ' . (int) $item_id . '.');
+		return true;
 
 	}
 
-}
+	if ($progress['pass'] === 0) {
 
-// Where the recount got to: the walk (phase), the last pair it reached, the
-// counts of the final note and whether it is done. In the same request it
-// lives in memory; across requests in the file below, written before every
-// pause and at the end. The file is read only while it is under ten minutes
-// old: an older one belongs to a run that was given up on, and the counters
-// may have been restored from a backup since. Sites that share one software
-// directory (a custom CONFIG_FILE_PATH) share its data/temp, so the file is
-// named after the database, as the upgrade lock is (install_lock_name()):
-// one site's place or done marker is never read by another's upgrade.
-function upgrade_2026_11_0_comment_record_counts_progress_file() {
-
-	static $file = null;
-
-	if ($file === null) {
-
-		$database = defined('DB_DATABASE') ? DB_DATABASE . '@' . (defined('DB_HOST') ? DB_HOST : '') : (string) db_value("SELECT DATABASE()");
-
-		$file = PG_FUNCTIONS_DIR . '/data/temp/upgrade_comment_record_counts_' . md5($database) . '.json';
+		return (install_pass_seconds() - $progress['started']) < install_pause_budget();
 
 	}
 
-	return $file;
+	install_pause('Comments: ' . $progress['pass'] . ' form record(s) on designed pages counted again in this pass, up to page ' . (int) $page_id . ', record ' . (int) $item_id . '.');
 
 }
 
+// The counts of the notes: rebuilt in this request, and rebuilt and failed in
+// this pass, and the second of the pass the step began at. They never decide
+// which records are left to do.
 function &upgrade_2026_11_0_comment_record_counts_progress() {
 
-	static $progress = null;
-
-	if ($progress === null) {
-
-		$progress = array('done' => false, 'phase' => 'comments', 'page_id' => 0, 'item_id' => 0, 'rebuilt' => 0, 'failed' => 0);
-
-		$saved = @json_decode((string) @file_get_contents(upgrade_2026_11_0_comment_record_counts_progress_file()), true);
-
-		if (is_array($saved) && isset($saved['time'], $saved['progress']) && is_array($saved['progress']) && ((time() - (int) $saved['time']) < 600)) {
-
-			$stored = $saved['progress'];
-
-			$progress['done'] = !empty($stored['done']);
-			$progress['phase'] = (isset($stored['phase']) && ($stored['phase'] === 'stale')) ? 'stale' : 'comments';
-
-			foreach (array('page_id', 'item_id', 'rebuilt', 'failed') as $key) {
-
-				$progress[$key] = (isset($stored[$key]) && is_scalar($stored[$key])) ? max(0, (int) $stored[$key]) : 0;
-
-			}
-
-		}
-
-	}
+	static $progress = array('rebuilt' => 0, 'pass' => 0, 'failed' => 0, 'started' => 0);
 
 	return $progress;
-
-}
-
-function upgrade_2026_11_0_comment_record_counts_progress_save() {
-
-	$file = upgrade_2026_11_0_comment_record_counts_progress_file();
-
-	if (!is_dir(dirname($file))) {
-
-		@mkdir(dirname($file), 0755, true);
-
-	}
-
-	@file_put_contents($file, json_encode(array('time' => time(), 'progress' => upgrade_2026_11_0_comment_record_counts_progress())), LOCK_EX);
 
 }
 
@@ -3516,7 +3505,8 @@ function upgrade_2026_11_0_workspace_mail() {
 		KEY idx_message (message_id),
 		KEY idx_contact (contact_id),
 		KEY idx_assignee (assignee_id, status),
-		KEY idx_box_phone (box_id, customer_phone)
+		KEY idx_box_phone (box_id, customer_phone),
+		KEY idx_user (user_id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	// send_state: '' for incoming mail, else queued, sent, failed or later, with
@@ -3631,7 +3621,8 @@ function upgrade_2026_11_0_product_bundles() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	// stock_taken: the units the sale took from the stock; stock_returned: those
-	// a cancel put back. NULL is not recorded.
+	// a cancel put back. NULL is not recorded. unit_price: the price of the part
+	// itself at the sale, 0 not kept.
 	install_create_table('order_item_components', "CREATE TABLE order_item_components (
 		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -3641,6 +3632,7 @@ function upgrade_2026_11_0_product_bundles() {
 		unit_cost      BIGINT NOT NULL DEFAULT 0,
 		stock_taken    INT UNSIGNED NULL DEFAULT NULL,
 		stock_returned INT UNSIGNED NULL DEFAULT NULL,
+		unit_price     BIGINT NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order_item (order_item_id),
 		KEY idx_order (order_id)
@@ -4961,7 +4953,7 @@ function upgrade_2026_11_0_mail_bounces() {
 
 	install_create_table('mail_bounces', "CREATE TABLE mail_bounces (
 		id          INT UNSIGNED NOT NULL AUTO_INCREMENT,
-		address     VARCHAR(191) NOT NULL DEFAULT '',
+		address     VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		kind        ENUM('hard','soft','complaint','manual') NOT NULL DEFAULT 'hard',
 		source      VARCHAR(40) NOT NULL DEFAULT '',
 		soft_count  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
@@ -6061,7 +6053,8 @@ function upgrade_2026_11_0_ws_agents() {
 	// token_limit: a model assistant's monthly tokens, 0 no limit; seen_at: its
 	// last call with its own key; role: a key of ws_agent_roles(); duty: what it
 	// is there for; report_model, report_usage (JSON) and report_at: its last
-	// report; context_size: its context window in tokens, 0 not entered.
+	// report; context_size: its context window in tokens, 0 not entered;
+	// hourly_max: how many times it may be woken in an hour, 1 to 999.
 	install_create_table('ws_agents', "CREATE TABLE ws_agents (
 		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		kind               VARCHAR(16) NOT NULL DEFAULT '',
@@ -6093,6 +6086,7 @@ function upgrade_2026_11_0_ws_agents() {
 		report_at          INT UNSIGNED NOT NULL DEFAULT 0,
 		duty               TEXT NULL,
 		context_size       INT UNSIGNED NOT NULL DEFAULT 0,
+		hourly_max         SMALLINT UNSIGNED NOT NULL DEFAULT 30,
 		PRIMARY KEY (id),
 		UNIQUE KEY uniq_handle (handle),
 		KEY idx_app (app_id),
@@ -7343,7 +7337,7 @@ function upgrade_2026_11_0_ws_mail_blocks() {
 		id                INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		box_id            INT UNSIGNED NOT NULL DEFAULT 0,
 		kind              ENUM('address','domain') NOT NULL DEFAULT 'address',
-		value             VARCHAR(255) NOT NULL DEFAULT '',
+		value             VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		created_by        INT UNSIGNED NOT NULL DEFAULT 0,
 		created_at        INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
@@ -8971,7 +8965,7 @@ function upgrade_2026_11_0_application_review() {
 		program_id    INT UNSIGNED NOT NULL DEFAULT 0,
 		user_id       INT UNSIGNED NOT NULL DEFAULT 0,
 		name          VARCHAR(150) NOT NULL DEFAULT '',
-		email         VARCHAR(190) NOT NULL DEFAULT '',
+		email         VARCHAR(190) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
 		token_hash    CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
 		categories    TEXT NULL,
 		revoked_at    INT UNSIGNED NOT NULL DEFAULT 0,
@@ -13371,7 +13365,596 @@ function upgrade_2026_11_0_consent_from_trail() {
 
 }
 
-// 11.0.387 - What a bank account of a country without the IBAN is paid to with:
+// 11.0.386 - The named taxes of a tax zone and what an order was charged under
+// each name (includes/fn/tax_parts.php).
+// tax_zone_taxes: the taxes of one zone in the order they print;
+// tax_zones.tax_rate stays their sum. order_tax_parts: a line's tax, or with
+// order_item_id NULL that of the order's charges, by name, as it was named the
+// day it was sold; amount in hundredths, below zero where tax is given back.
+// No row is written: a zone and an order without one are a single tax without
+// a name, as they were.
+function upgrade_2026_11_0_named_taxes() {
+
+	install_create_table('tax_zone_taxes', "CREATE TABLE tax_zone_taxes (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		tax_zone_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		name         VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		rate         DECIMAL(6,3) UNSIGNED NOT NULL DEFAULT 0.000,
+		position     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_tax_zone (tax_zone_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('order_tax_parts', "CREATE TABLE order_tax_parts (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id  INT UNSIGNED DEFAULT NULL,
+		name           VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		rate           DECIMAL(6,3) NOT NULL DEFAULT 0.000,
+		amount         INT NOT NULL DEFAULT 0,
+		position       INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_order (order_id),
+		KEY idx_order_item (order_item_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('Tax zones: a zone can hold several taxes, each with its own name and rate. A zone and an order you already have stay as they are.'));
+
+}
+
+// 11.0.387 - The proofs of order lines (includes/fn/order_proofs.php).
+// order_item_proofs: one row a version of one line's proof, kept as evidence.
+// status is sent, approved, changes or replaced; sent_by and answered_by are
+// user ids, answered_by 0 for the buyer; the times are Unix seconds, 0 for
+// not yet. products.proof_required marks a product made to order;
+// order_items.proof_required is the mark the line was sold with, written when
+// its order completes, and what makes it wait for an approved proof. Every
+// product and line there is stays at 0, so no order already placed waits.
+function upgrade_2026_11_0_order_item_proofs() {
+
+	install_create_table('order_item_proofs', "CREATE TABLE order_item_proofs (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		version        INT UNSIGNED NOT NULL DEFAULT 0,
+		file_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		note           TEXT COLLATE utf8mb4_unicode_ci NULL,
+		status         VARCHAR(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'sent',
+		sent_by        INT UNSIGNED NOT NULL DEFAULT 0,
+		sent_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		answered_by    INT UNSIGNED NOT NULL DEFAULT 0,
+		answer_name    VARCHAR(100) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		answer_note    TEXT COLLATE utf8mb4_unicode_ci NULL,
+		answered_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		reminded_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		reminders      INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_line_version (order_item_id, version),
+		KEY idx_order (order_id),
+		KEY idx_updated (updated_at, id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	foreach (array('products', 'order_items') as $table) {
+
+		if (!install_add_columns_instant($table, array('proof_required' => "TINYINT UNSIGNED NOT NULL DEFAULT 0"))) {
+
+			if (install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.proof_required')));
+
+			}
+
+			install_add_column($table, 'proof_required', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+
+		}
+
+	}
+
+	install_note(lang('Products: a product can be marked as needing a proof before it is made. No product is marked yet.'));
+
+}
+
+// 11.0.388 - The site search's index is written again once, from the next
+// scheduled run (pg_search_index_rebuild_soon()).  No schema change.
+function upgrade_2026_11_0_index_of_shown_fields() {
+
+	foreach (array('search_items', 'cron_runs', 'config_text') as $table) {
+
+		if (!install_table_exists($table)) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table)));
+
+			return;
+
+		}
+
+	}
+
+	if ((string) db_value("SELECT value FROM config_text WHERE name = 'index_of_shown_fields'") === 'done') {
+
+		install_skipped(lang('Site search: the index has already been set to be built again'));
+
+		return;
+
+	}
+
+	if (!pg_search_index_rebuild_soon()) {
+
+		return;
+
+	}
+
+	db_q("INSERT INTO config_text (name, value) VALUES ('index_of_shown_fields', 'done') ON DUPLICATE KEY UPDATE value = VALUES(value)", array());
+
+	install_ran(lang('Site search: the index is built again at the next scheduled run'));
+
+}
+
+// The address columns of returned mail, of application reviewers and of the
+// Workspace's blocked senders (an address or a domain) compare exactly
+// (2026.11.0, 11.0.389; includes/fn/mail_bounces.php,
+// application_reviewers.php, includes/workspace/mail_blocks.php).
+//
+// Under the tables' accent-blind collation "josé@" and "jose@" were one
+// address: a bounce of one stopped the mail to the other, a juror invited
+// under one took the other's row, and the second could not be blocked. Letter
+// case is folded in the code. The steps that create the tables have the same
+// columns; this one is for a database that ran them before. idx_address,
+// uniq_program_person and uq_block (191 characters of the value) are rebuilt
+// by the MODIFY; two rows that differed under the looser collation differ
+// under the exact one, so no key can refuse a row.
+function upgrade_2026_11_0_address_columns_exact() {
+
+	foreach (array('mail_bounces' => array('address', 191), 'application_reviewers' => array('email', 190), 'ws_mail_blocks' => array('value', 255)) as $table => $address) {
+
+		list($name, $length) = $address;
+
+		if (!install_table_exists($table)) {
+
+			continue;
+
+		}
+
+		$column = db_item("SHOW FULL COLUMNS FROM " . $table . " WHERE Field = '" . $name . "'");
+
+		if (is_array($column) && isset($column['Collation']) && ($column['Collation'] === 'utf8mb4_bin')) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (utf8mb4_bin)')));
+
+		} else {
+
+			install_modify_column($table, $name, "VARCHAR(" . $length . ") CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''");
+
+		}
+
+	}
+
+	install_note(lang('E-mail addresses that differ only in an accent are now told apart in the returned mail record, among application reviewers and among the blocked senders of the Workspace.'));
+
+}
+
+// 11.0.390 - What a form with a fee gives waits for its payment on the record:
+// forms.gives_waiting, JSON of setting ids, days and flags as they stood at
+// the send, NULL while nothing waits (includes/fn/form_gives.php). It is
+// written at the send and emptied by the payment. The records there are keep
+// NULL: they gave at the send. The column goes in place where the server can,
+// else it copies the table, as 11.0.158 does.
+function upgrade_2026_11_0_form_gives_waiting() {
+
+	if (!install_add_columns_instant('forms', array('gives_waiting' => "TEXT DEFAULT NULL"))) {
+
+		if (install_pass_spent() && !install_column_exists('forms', 'gives_waiting')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'forms.gives_waiting')));
+
+		}
+
+		install_add_column('forms', 'gives_waiting', "TEXT DEFAULT NULL");
+
+	}
+
+	install_note(lang('Forms: what a form with a fee gives is given when its payment is recorded. The submissions you already have keep what they were given.'));
+
+}
+
+// 11.0.391 - What a product attribute is (includes/fn/product_attribute_kinds.php):
+// how its options are drawn (kind, unit), what it is for (role: a shopper's
+// choice, a quality of the product or a way to look at it; view_list and
+// view_product say where a view is offered) and what its options are
+// (meaning). An option gets two colors as six hex digits, a picture and the
+// number its label says; a product's option the picture of the product that
+// shows it. The product_attributes columns come last, view_product at the
+// end: it is the one the readers ask for. An attribute marked "A product can
+// have several of these" is a quality; every other one stays the shopper's
+// choice it was. The rows are asked, so a second run changes none.
+function upgrade_2026_11_0_attribute_kinds() {
+
+	install_add_column('products_attributes_xref', 'image_name', "VARCHAR(255) NOT NULL DEFAULT ''");
+
+	install_add_column('product_attribute_options', 'color', "CHAR(6) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''");
+	install_add_column('product_attribute_options', 'color2', "CHAR(6) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''");
+	install_add_column('product_attribute_options', 'image_name', "VARCHAR(255) NOT NULL DEFAULT ''");
+	install_add_column('product_attribute_options', 'amount', "DECIMAL(15,4) NOT NULL DEFAULT 0");
+
+	install_add_column('product_attributes', 'kind', "VARCHAR(16) NOT NULL DEFAULT 'text'");
+	install_add_column('product_attributes', 'role', "VARCHAR(16) NOT NULL DEFAULT 'choice'");
+	install_add_column('product_attributes', 'meaning', "VARCHAR(24) NOT NULL DEFAULT ''");
+	install_add_column('product_attributes', 'unit', "VARCHAR(16) NOT NULL DEFAULT ''");
+	install_add_column('product_attributes', 'view_list', "VARCHAR(8) NOT NULL DEFAULT 'switch'");
+	install_add_column('product_attributes', 'view_product', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 1");
+
+	db("UPDATE product_attributes SET role = 'quality' WHERE several = 1 AND role = 'choice'");
+
+	install_note(lang('A product attribute has room for a kind, a use and a meaning, and its options for a color, a picture and a number. The attributes already there work as before.'));
+
+}
+
+// 11.0.392 - The columns with a character set or comparison of their own have
+// it on a site that was installed, restored or moved before the installer kept
+// it (pg_exact_columns(), includes/fn/exact_columns.php).
+//
+// A table that is right already is not altered; another gets one ALTER for all
+// its columns. A column to become ASCII is looked through first, and one that
+// holds another character stays as it is, with a line in the Site Log. The
+// statement runs in strict mode: a value written between the look and the
+// ALTER stops it (error 1366) instead of becoming "?". Changing a character
+// set copies the table, so a pass that has used its time ends before the next
+// table; the tables done by then are right and are passed over.
+function upgrade_2026_11_0_exact_columns_put_back() {
+
+	upgrade_2026_11_0_iyzipay_state_time();
+	upgrade_2026_11_0_text_columns_as_new();
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/exact_columns.php');
+
+	$now = pg_exact_columns_now();
+	$types = pg_exact_columns_text_types();
+	$left = array();
+	$changed = false;
+
+	foreach (pg_exact_columns() as $table => $wanted) {
+
+		if (!isset($now[$table])) {
+
+			continue;
+
+		}
+
+		$plan = pg_exact_columns_put_back_plan(
+			$wanted,
+			isset($types[$table]) ? $types[$table] : array(),
+			$now[$table],
+			function ($column) use ($table) { return pg_exact_columns_is_ascii($table, $column); },
+			function ($column, $bytes) use ($table) { return pg_exact_columns_fits($table, $column, $bytes); }
+		);
+
+		foreach ($plan['left'] as $column) {
+
+			$left[] = $table . '.' . $column;
+
+		}
+
+		if (!$plan['changes']) {
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The upgrade goes on with {var:1} in the next pass', 'vars' => $table)));
+
+		}
+
+		$create = db_item("SHOW CREATE TABLE " . install_quote_name($table));
+		$statement = pg_exact_columns_put_back_statement($table, $plan['changes'], (is_array($create) && isset($create['Create Table'])) ? (string) $create['Create Table'] : '');
+
+		if ($statement === null) {
+
+			throw new InstallUpgradeException(lang(array('string' => 'The columns of the table {var:1} could not be read, so their character set was left as it is.', 'vars' => $table)));
+
+		}
+
+		$sql_mode = (string) db_value("SELECT @@SESSION.sql_mode");
+
+		db("SET SESSION sql_mode = '" . e(ltrim($sql_mode . ',STRICT_ALL_TABLES', ',')) . "'");
+
+		try {
+
+			db($statement);
+
+		} finally {
+
+			db("SET SESSION sql_mode = '" . e($sql_mode) . "'");
+
+		}
+
+		install_ran(lang(array('string' => '{var:1} changed', 'vars' => $table . ' (' . implode(', ', array_keys($plan['changes'])) . ')')));
+
+		$changed = true;
+
+	}
+
+	// Written once: a version that is run again finds its line.
+	foreach ($left as $column) {
+
+		$line = lang(array('string' => 'The update left the column {var:1} as it is, because it holds characters outside ASCII.', 'vars' => $column));
+
+		install_note($line);
+
+		if (!db_value("SELECT 1 FROM log WHERE log_description = '" . e($line) . "' LIMIT 1")) {
+
+			log_activity($line);
+
+		}
+
+	}
+
+	if (!$changed && !$left) {
+
+		install_skipped(lang('The character sets of the columns are already right'));
+
+	}
+
+}
+
+// iyzipay_3ds_state.created_at (part of 11.0.392). "TIMESTAMP DEFAULT
+// CURRENT_TIMESTAMP" takes NULL or not by the server's
+// explicit_defaults_for_timestamp, so sites had either shape. It is NOT NULL
+// everywhere, with the time of the insert and no ON UPDATE: the default is
+// named, so no server adds one.
+//
+// Rows without a time are deleted first. No reader and no clean-up finds them,
+// and the MODIFY would give them the time of the update, which reads as a
+// payment started this minute. They are asked for only while the column takes
+// NULL: on a NOT NULL column "IS NULL" can match a zero date.
+function upgrade_2026_11_0_iyzipay_state_time() {
+
+	$column = install_column_info('iyzipay_3ds_state', 'created_at');
+
+	if (!$column) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'iyzipay_3ds_state.created_at')));
+
+		return;
+
+	}
+
+	$takes_null = (strtoupper((string) $column['Null']) === 'YES');
+
+	if (!$takes_null
+		&& (stripos((string) $column['Type'], 'timestamp') === 0)
+		&& (stripos((string) $column['Default'], 'current_timestamp') === 0)
+		&& (stripos((string) $column['Extra'], 'on update') === false)) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'iyzipay_3ds_state.created_at (NOT NULL)')));
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause(lang(array('string' => 'The upgrade goes on with {var:1} in the next pass', 'vars' => 'iyzipay_3ds_state')));
+
+	}
+
+	if ($takes_null) {
+
+		db("DELETE FROM iyzipay_3ds_state WHERE created_at IS NULL");
+
+		$deleted = (int) mysqli_affected_rows(db::$con);
+
+		if ($deleted > 0) {
+
+			install_ran(lang(array('string' => 'iyzico: {var:1} payment records without a time were deleted', 'vars' => $deleted)));
+
+		}
+
+	}
+
+	install_modify_column('iyzipay_3ds_state', 'created_at', "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP");
+
+}
+
+// Two text columns that an older site has in another shape than a new one
+// (part of 11.0.392): key_codes.notes as MEDIUMTEXT, and
+// config.product_image_code_template as TEXT that takes NULL or, on MariaDB,
+// has a literal default. MySQL keeps no literal default on a TEXT column and
+// refuses one in strict mode, so NOT NULL without a default is the one shape
+// every server holds. The type is only ever widened.
+function upgrade_2026_11_0_text_columns_as_new() {
+
+	foreach (array('key_codes' => array('notes', 'longtext'), 'config' => array('product_image_code_template', 'text')) as $table => $shape) {
+
+		list($name, $type) = $shape;
+
+		$column = install_column_info($table, $name);
+
+		if (!$column) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $name)));
+
+			continue;
+
+		}
+
+		$type_now = strtolower((string) $column['Type']);
+
+		// a site's own larger type stays
+		if (in_array($type_now, array('mediumtext', 'longtext'), true)) {
+
+			$type = (($type_now === 'longtext') || ($type === 'longtext')) ? 'longtext' : 'mediumtext';
+
+		}
+
+		$takes_null = (strtoupper((string) $column['Null']) === 'YES');
+
+		if (!$takes_null && ($type_now === $type) && ($column['Default'] === null)) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (' . $type . ')')));
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The upgrade goes on with {var:1} in the next pass', 'vars' => $table)));
+
+		}
+
+		if ($takes_null) {
+
+			db("UPDATE " . install_quote_name($table) . " SET " . install_quote_name($name) . " = '' WHERE " . install_quote_name($name) . " IS NULL");
+
+		}
+
+		install_modify_column($table, $name, strtoupper($type) . " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
+
+	}
+
+}
+
+// 11.0.393 - The product's name as the buyer saw it on an order line:
+// order_items.product_title (includes/fn/order_line_title.php), written when
+// an order is placed. A line already there stays empty and shows the
+// product's name of today, so nothing is filled. The column goes in place
+// where the server can, else it copies the table, as 11.0.380 does.
+function upgrade_2026_11_0_order_line_title() {
+
+	$definition = "VARCHAR(255) NOT NULL DEFAULT ''";
+
+	if (!install_add_columns_instant('order_items', array('product_title' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('order_items', 'product_title')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'order_items.product_title')));
+
+		}
+
+		install_add_column('order_items', 'product_title', $definition);
+
+	}
+
+	install_note(lang('Orders: an order placed from now on keeps the name each product had when it was sold. Earlier orders show the name of today, as before.'));
+
+}
+
+// 11.0.394 - Money held as a deposit: erp_account_transactions.held_deposit.
+// 0 is ordinary money, as every movement there is reads until somebody marks
+// it; 1 is a receipt or a payment that is to be given back, 2 the movement
+// that closes one (includes/erp/held_deposit.php). Nothing guesses which older
+// receipts were deposits.
+function upgrade_2026_11_0_held_deposit() {
+
+	install_add_column('erp_account_transactions', 'held_deposit', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0");
+
+}
+
+// 11.0.395 - The day an allocation of a closed period was changed:
+// erp_settlements.changed_on, DATE, the zero date on the allocation itself.
+// What is taken back or added after the period closed is a row of its own on
+// the first open day, so the unique key takes the day in. The new key is
+// there before the old one goes: at no moment can a pair be written twice.
+// No row is changed. The key is built over the whole table, so a spent pass
+// leaves it to the next one.
+function upgrade_2026_11_0_settlement_change_day() {
+
+	if (!install_table_exists('erp_settlements')) {
+
+		return;
+
+	}
+
+	install_add_column('erp_settlements', 'changed_on', "DATE NOT NULL DEFAULT '0000-00-00' AFTER doc_date");
+
+	if (!install_index_exists('erp_settlements', 'uniq_pair_day') && install_pass_spent()) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'erp_settlements.uniq_pair_day')));
+
+	}
+
+	install_add_index('erp_settlements', 'uniq_pair_day', 'UNIQUE KEY uniq_pair_day (invoice_id, account_txn_id, changed_on)');
+
+	install_drop_index('erp_settlements', 'uniq_pair');
+
+}
+
+// 11.0.396 - The number a receipt and a payment take from the document series:
+// series, issue_year and full_number on erp_cash_transactions, typed as
+// erp_invoices has them. The count stays in erp_document_series, whose
+// doc_kind knows collection and payment since the table was made. A movement
+// written before the step keeps no number; nothing is filled in.
+function upgrade_2026_11_0_erp_receipt_numbers() {
+
+	$columns = array(
+		'series'      => "VARCHAR(10) NOT NULL DEFAULT ''",
+		'issue_year'  => "SMALLINT(5) UNSIGNED NOT NULL DEFAULT 0",
+		'full_number' => "VARCHAR(32) NOT NULL DEFAULT ''",
+	);
+
+	if (!install_add_columns_instant('erp_cash_transactions', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('erp_cash_transactions', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'erp_cash_transactions.' . $column)));
+
+			}
+
+			install_add_column('erp_cash_transactions', $column, $definition);
+
+		}
+
+	}
+
+}
+
+// 11.0.397 - ERP unit prices and stock costs finer than a hundredth:
+// erp_invoice_items.unit_price_fine, erp_account_prices.price_fine,
+// erp_product_costs.avg_cost_fine and last_cost_fine and
+// erp_stock_moves.unit_cost_fine. Each holds the whole price in millionths
+// when it is finer than a hundredth, else 0; the column beside it keeps the
+// price rounded to hundredths (erp_price_pair(), includes/erp/money.php). No
+// row is filled: 0 reads as the price there was. The columns go in place
+// where the server can, else each copies its table, as 11.0.380 does.
+function upgrade_2026_11_0_erp_fine_prices() {
+
+	$tables = array(
+		'erp_invoice_items' => array('unit_price_fine' => "BIGINT NOT NULL DEFAULT 0"),
+		'erp_account_prices' => array('price_fine' => "BIGINT NOT NULL DEFAULT 0"),
+		'erp_product_costs' => array('avg_cost_fine' => "BIGINT NOT NULL DEFAULT 0", 'last_cost_fine' => "BIGINT NOT NULL DEFAULT 0"),
+		'erp_stock_moves' => array('unit_cost_fine' => "BIGINT NOT NULL DEFAULT 0"),
+	);
+
+	foreach ($tables as $table => $columns) {
+
+		if (install_add_columns_instant($table, $columns)) {
+
+			continue;
+
+		}
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists($table, $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.' . $column)));
+
+			}
+
+			install_add_column($table, $column, $definition);
+
+		}
+
+	}
+
+}
+
+// 11.0.398 - What a bank account of a country without the IBAN is paid to with:
 // erp_cash_accounts.swift_code (the BIC, 8 or 11 letters and digits) and
 // erp_cash_accounts.routing_code (the bank's local code as written: routing
 // number, BSB, IFSC). The account number itself stands in the column iban.
@@ -13381,6 +13964,503 @@ function upgrade_2026_11_0_till_bank_codes() {
 	install_add_column('erp_cash_accounts', 'swift_code', "VARCHAR(11) NOT NULL DEFAULT '' AFTER bank_name");
 	install_add_column('erp_cash_accounts', 'routing_code', "VARCHAR(34) NOT NULL DEFAULT '' AFTER swift_code");
 
-	install_note(lang('Cash and Bank: a bank account can hold an account number in place of an IBAN, the bank\'s local code and its SWIFT code. A buyer who pays by transfer reads those that are filled in.'));
+}
+
+// 11.0.399 - What the store pays for its customer and passes on without
+// earning on it (a fee, a duty, a charge): on_behalf on an invoice line, a
+// product, an expense and an expense category, whose value a new expense
+// takes (includes/erp/on_behalf.php). Nothing already there is marked. The
+// columns go in place where the server can, else each copies its table.
+function upgrade_2026_11_0_on_behalf() {
+
+	foreach (array('erp_invoice_items', 'products', 'erp_expenses', 'erp_expense_categories') as $table) {
+
+		if (install_add_columns_instant($table, array('on_behalf' => "TINYINT(1) NOT NULL DEFAULT 0"))) {
+
+			continue;
+
+		}
+
+		if (install_pass_spent() && !install_column_exists($table, 'on_behalf')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.on_behalf')));
+
+		}
+
+		install_add_column($table, 'on_behalf', "TINYINT(1) NOT NULL DEFAULT 0");
+
+	}
+
+}
+
+// 11.0.400 - What a product's maximum quantity counts:
+// products.maximum_quantity_scope, 0 one order as before, 1 the customer's
+// earlier orders too, and products.maximum_quantity_days, the days they are
+// counted over, 0 for all time.
+function upgrade_2026_11_0_product_quantity_scope() {
+
+	$columns = array(
+		'maximum_quantity_scope' => "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0",
+		'maximum_quantity_days'  => "SMALLINT(5) UNSIGNED NOT NULL DEFAULT 0"
+	);
+
+	if (!install_add_columns_instant('products', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.' . $column)));
+
+			}
+
+			install_add_column('products', $column, $definition);
+
+		}
+
+	}
+
+}
+
+// 11.0.401 - The ticket kinds of a calendar event
+// (includes/fn/event_ticket_kinds.php). calendar_event_products: the products
+// an event sells, in sort_order; places is how many places of the date one
+// piece takes (0 for a child in arms), max_per_date the most pieces of the
+// kind on one date, 0 for no limit. calendar_events.product_id stays the first
+// of them. calendar_events.reservations_close_minutes: how long before a
+// date's start its sale closes, 0 sells until the date ends. No row is
+// written: an event without one sells its own product, one place a piece.
+function upgrade_2026_11_0_event_ticket_kinds() {
+
+	install_create_table('calendar_event_products', "CREATE TABLE calendar_event_products (
+		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		calendar_event_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		product_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		places             SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+		sort_order         INT UNSIGNED NOT NULL DEFAULT 0,
+		max_per_date       INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_event_product (calendar_event_id, product_id),
+		KEY idx_product (product_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_add_column('calendar_events', 'reservations_close_minutes', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+}
+
+// 11.0.402 - The online right of withdrawal (includes/fn/withdrawals.php).
+// order_withdrawals holds one row a statement a buyer made, kept unchanged as
+// evidence: whole says that it is about the whole order, status is received,
+// handled or refused, source where it came from, language the one the buyer
+// read, receipt_sent_at when the confirmation went out, 0 not yet.
+// order_withdrawal_items holds the pieces of each order line it names, for the
+// whole order too. order_returns.withdrawal_id ties a return to the statement
+// it was opened from. products.withdrawal_exempt is the code of the reason a
+// product has no right of withdrawal, '' for one that has it: no product
+// changes with the update.
+function upgrade_2026_11_0_order_withdrawals() {
+
+	install_create_table('order_withdrawals', "CREATE TABLE order_withdrawals (
+		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		user_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		name            VARCHAR(150) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		email           VARCHAR(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		whole           TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		note            TEXT COLLATE utf8mb4_unicode_ci NULL,
+		source          VARCHAR(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		language        VARCHAR(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		status          VARCHAR(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'received',
+		submitted_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		receipt_sent_at INT UNSIGNED NOT NULL DEFAULT 0,
+		handled_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		handled_by      INT UNSIGNED NOT NULL DEFAULT 0,
+		staff_note      TEXT COLLATE utf8mb4_unicode_ci NULL,
+		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_order (order_id),
+		KEY idx_status (status, submitted_at),
+		KEY idx_updated (updated_at, id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('order_withdrawal_items', "CREATE TABLE order_withdrawal_items (
+		id            INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		withdrawal_id INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id INT UNSIGNED NOT NULL DEFAULT 0,
+		quantity      INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uq_withdrawal_item (withdrawal_id, order_item_id),
+		KEY idx_order_item (order_item_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_add_column('order_returns', 'withdrawal_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	if (!install_add_columns_instant('products', array('withdrawal_exempt' => "VARCHAR(16) NOT NULL DEFAULT ''"))) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.withdrawal_exempt')));
+
+		}
+
+		install_add_column('products', 'withdrawal_exempt', "VARCHAR(16) NOT NULL DEFAULT ''");
+
+	}
+
+}
+
+// 11.0.403 - A request that waits until its e-mail address is confirmed
+// (email_confirmations; includes/fn/email_confirmation.php), at most 24
+// hours: a sign-up on a site that does not say whether an address has an
+// account. kind says what waits, user_id the account that asks, 0 for a
+// sign-up. email is the address folded as the sign-in compares it, so its
+// letters are compared exactly. data is what the form asked, as JSON, without
+// a password. token_hash and refuse_hash are the SHA-256 of the tokens in the
+// e-mail's two links, NULL once spent.
+function upgrade_2026_11_0_email_confirmations() {
+
+	install_create_table('email_confirmations', "CREATE TABLE email_confirmations (
+		id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		kind         VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT '',
+		user_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		email        VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
+		data         TEXT NULL,
+		token_hash   CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+		refuse_hash  CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
+		created_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		expires_at   INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_request (kind, email, user_id),
+		UNIQUE KEY uniq_token (token_hash),
+		UNIQUE KEY uniq_refuse (refuse_hash),
+		KEY idx_expires (expires_at)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+}
+
+// 11.0.404 - What a buyer wants for a returned line, and which order an order
+// follows. order_return_items.exchange_product_id is the variant wished for
+// instead (0 = money back; includes/fn/return_exchange.php),
+// order_returns.exchange_order_id the order that sends it.
+// orders.follows_order_id is the order this one comes after and follows_kind
+// why (exchange, resend_broken, resend_lost, resend_wrong, resend_other; the
+// code checks it). Every column comes empty: nothing recorded changes.
+function upgrade_2026_11_0_order_exchanges() {
+
+	install_add_column('order_return_items', 'exchange_product_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_add_column('order_returns', 'exchange_order_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	$columns = array(
+		'follows_order_id' => "INT UNSIGNED NOT NULL DEFAULT 0",
+		'follows_kind'     => "VARCHAR(16) NOT NULL DEFAULT ''",
+	);
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('orders', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+	if (install_pass_spent() && !install_index_exists('orders', 'idx_follows_order')) {
+
+		install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => 'orders.idx_follows_order')));
+
+	}
+
+	install_add_index('orders', 'idx_follows_order', 'INDEX idx_follows_order (follows_order_id)');
+
+}
+
+// 11.0.405 - The key code an order was placed with: orders.key_code, as wide
+// as key_codes.code and compared like it, without regard to case. Orders placed
+// before the step keep '', and nothing is guessed for them.
+function upgrade_2026_11_0_order_key_code() {
+
+	$definition = "VARCHAR(50) NOT NULL DEFAULT ''";
+
+	if (!install_add_columns_instant('orders', array('key_code' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('orders', 'key_code')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.key_code')));
+
+		}
+
+		install_add_column('orders', 'key_code', $definition);
+
+	}
+
+}
+
+// 11.0.406 - The order line that made a form record
+// (includes/fn/order_made_forms.php): order_items.id, written when the order
+// completes. 0 for a record no order made and for every record there is: the
+// line of an older one is not known, and none is guessed. forms.order_id is
+// the order that pays the form's own fee.
+function upgrade_2026_11_0_forms_made_by_order() {
+
+	install_add_column('forms', 'made_by_order_item_id', "INT UNSIGNED NOT NULL DEFAULT 0");
+	install_add_index('forms', 'idx_made_by_order_item', "INDEX idx_made_by_order_item (made_by_order_item_id)");
+
+}
+
+// 11.0.407 - An order keeps the tax number and the tax office it was placed
+// with: orders.tax_number and tax_office, as wide as the contact card's.
+// orders.vat_id, the id VIES confirmed, is another thing and stays. No row is
+// written here: '' reads the contact card, as before.
+function upgrade_2026_11_0_order_own_tax_number() {
+
+	$columns = array(
+		'tax_number' => "VARCHAR(20) NOT NULL DEFAULT ''",
+		'tax_office' => "VARCHAR(100) NOT NULL DEFAULT ''",
+	);
+
+	if (!install_add_columns_instant('orders', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (!install_column_exists('orders', $column) && install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
+
+			}
+
+			install_add_column('orders', $column, $definition);
+
+		}
+
+	}
+
+}
+
+// 11.0.408 - The named taxes of an ERP document's lines
+// (includes/erp/document_taxes.php): a line's tax by name, as the order it was
+// made from was charged; amount in hundredths, as the document's own figures.
+// An order's shipping and other charges are lines of the invoice, so every row
+// has one. No row is written: a document without one has a single tax without
+// a name, as it had.
+function upgrade_2026_11_0_invoice_tax_parts() {
+
+	install_create_table('erp_invoice_tax_parts', "CREATE TABLE erp_invoice_tax_parts (
+		id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		invoice_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		invoice_item_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		name             VARCHAR(50) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		rate             DECIMAL(6,3) NOT NULL DEFAULT 0.000,
+		amount           BIGINT NOT NULL DEFAULT 0,
+		position         INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_invoice (invoice_id),
+		KEY idx_invoice_item (invoice_item_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+}
+
+// 11.0.409 - How many times an agent may be woken in an hour
+// (includes/workspace/agents.php, ws_agent_hourly_max()): typed on the
+// agent's form, 1 to 999. Every agent there keeps the 30 that held for all.
+function upgrade_2026_11_0_ws_agent_hourly_max() {
+
+	if (!install_table_exists('ws_agents')) {
+
+		install_skipped('ws_agents does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('ws_agents', 'hourly_max', "SMALLINT UNSIGNED NOT NULL DEFAULT 30");
+
+}
+
+// 11.0.410 - Why an order line was sold without tax: order_items.tax_reason, a
+// short code of pg_order_tax_reasons() (includes/fn/order_tax_reason.php)
+// written with the line's tax and rate. '' says nothing: the line is taxed, or
+// older than this step; no stored line is filled, because an order does not
+// tell a zone of 0 % from no zone. A code and not an ENUM, so that a further
+// reason needs no change of a table this large. The column goes in place where
+// the server can, else it copies the table, as 11.0.287 does.
+function upgrade_2026_11_0_order_line_tax_reason() {
+
+	$definition = "VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT ''";
+
+	if (!install_add_columns_instant('order_items', array('tax_reason' => $definition))) {
+
+		if (install_pass_spent() && !install_column_exists('order_items', 'tax_reason')) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'order_items.tax_reason')));
+
+		}
+
+		install_add_column('order_items', 'tax_reason', $definition);
+
+	}
+
+}
+
+// 11.0.411 - The attempts to refund an order through its payment service
+// (includes/fn/order_refund_attempts.php). order_refund_attempts: one row a
+// request, committed before the service is asked. status is asked, done,
+// refused, unclear or checked; amount is in minor units of the order's
+// currency; attempt_key is the refund's own name at the service; details, JSON
+// of the lines and what the buyer is told, is NULL once the attempt is
+// settled; order_refund_id ties it to the row that booked the money. The
+// times are Unix seconds, 0 for not yet. Nothing is written for the refunds
+// there are.
+function upgrade_2026_11_0_refund_attempts() {
+
+	install_create_table('order_refund_attempts', "CREATE TABLE order_refund_attempts (
+		id               INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		return_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		order_refund_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		user_id          INT UNSIGNED NOT NULL DEFAULT 0,
+		checked_user_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		created_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		settled_at       INT UNSIGNED NOT NULL DEFAULT 0,
+		amount           INT NOT NULL DEFAULT 0,
+		payment_service  VARCHAR(40) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		status           VARCHAR(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'asked',
+		reference        VARCHAR(190) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		message          VARCHAR(255) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		source           VARCHAR(20) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		attempt_key      CHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+		details          TEXT COLLATE utf8mb4_unicode_ci NULL,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_attempt_key (attempt_key),
+		KEY idx_order_status (order_id, status)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+}
+
+// 11.0.412 - Which of the values a shopping feed knows an attribute's option is:
+// product_attribute_options.meaning_value, for an attribute whose meaning is
+// gender or age group. '' falls back to the option's label, as before.
+function upgrade_2026_11_0_attribute_option_meaning() {
+
+	install_add_column('product_attribute_options', 'meaning_value', "VARCHAR(24) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT ''");
+
+}
+
+// 11.0.413 - What a part of a set cost by itself when the set was sold:
+// order_item_components.unit_price, typed as unit_cost beside it. 0 says it was
+// not kept, as for every set sold before the step; none is filled.
+function upgrade_2026_11_0_component_unit_price() {
+
+	if (install_pass_spent() && install_table_exists('order_item_components') && !install_column_exists('order_item_components', 'unit_price')) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'order_item_components.unit_price')));
+
+	}
+
+	install_add_column('order_item_components', 'unit_price', "BIGINT NOT NULL DEFAULT 0");
+
+}
+
+// 11.0.414 - The parts of a set that came back on a return:
+// order_return_item_parts, one row a part of a returned line. quantity is the
+// part's units that the returned sets held when they were sold, kept_quantity
+// those the buyer keeps, kept_amount what is held back for them, in minor units
+// as order_items.price, fit_quantity those fit for sale, NULL while it was not
+// said. A return recorded before the step has no row.
+function upgrade_2026_11_0_return_item_parts() {
+
+	install_create_table('order_return_item_parts', "CREATE TABLE order_return_item_parts (
+		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		return_item_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		product_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		quantity        INT UNSIGNED NOT NULL DEFAULT 0,
+		kept_quantity   INT UNSIGNED NOT NULL DEFAULT 0,
+		fit_quantity    INT UNSIGNED NULL DEFAULT NULL,
+		kept_amount     INT NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uq_return_item_part (return_item_id, product_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+}
+
+// 11.0.415 - What an hour of tracked time costs: ws_time_rates. user_id 0 is
+// everyone, erp_account_id 0 any customer, channel_id 0 any channel. rate is in
+// minor units of the currency for one hour; 0 is a rate, not charged, so the
+// column has no default and a row always names it. No row is written.
+function upgrade_2026_11_0_ws_time_rates() {
+
+	install_create_table('ws_time_rates', "CREATE TABLE ws_time_rates (
+		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		user_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		erp_account_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		channel_id      INT UNSIGNED NOT NULL DEFAULT 0,
+		rate            BIGINT NOT NULL,
+		currency        CHAR(3) NOT NULL DEFAULT '',
+		updated_at      INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_by      INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_rate (user_id, erp_account_id, channel_id, currency),
+		KEY idx_channel (channel_id),
+		KEY idx_account (erp_account_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+}
+
+// 11.0.416 - Seven indexes for lists and counts that read a whole table.
+// visitor_content_hourly.idx_item_date_views answers the views of one kind of
+// content over some days from the index alone; idx_item is its first two
+// columns, so it goes, and only once the longer index is there: a run cut off
+// between the two leaves both, and the next one drops it. No other index is
+// replaced: email_recipients.email_campaign_id also hands out the recipients
+// of a campaign in the order of their id, which idx_campaign_complete cannot.
+// No column and no row is changed. An ALTER cannot be cut in two, so each is
+// one statement and one that is missing waits for the next pass once this
+// one's budget is spent.
+function upgrade_2026_11_0_list_reader_indexes() {
+
+	$indexes = array(
+		array('visitor_content_hourly', 'idx_item_date_views', 'INDEX idx_item_date_views (item_type, item_id, stat_date, views)'),
+		array('products', 'idx_seo_stale', 'INDEX idx_seo_stale (seo_analysis_current, timestamp)'),
+		array('email_recipients', 'idx_campaign_complete', 'INDEX idx_campaign_complete (email_campaign_id, complete)'),
+		array('ws_mail_conversations', 'idx_user', 'INDEX idx_user (user_id)'),
+		array('ws_messages', 'idx_created', 'INDEX idx_created (created_at)'),
+		array('files', 'idx_folder', 'INDEX idx_folder (folder)'),
+		array('page', 'idx_page_style', 'INDEX idx_page_style (page_style)'),
+	);
+
+	foreach ($indexes as $index) {
+
+		if (!install_table_exists($index[0])) {
+
+			install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => $index[0])));
+
+			continue;
+
+		}
+
+		if (install_pass_spent() && !install_index_exists($index[0], $index[1])) {
+
+			install_pause(lang(array('string' => 'The index {var:1} follows in the next pass', 'vars' => $index[0] . '.' . $index[1])));
+
+		}
+
+		install_add_index($index[0], $index[1], $index[2]);
+
+	}
+
+	if (install_table_exists('visitor_content_hourly') && install_index_exists('visitor_content_hourly', 'idx_item_date_views')) {
+
+		install_drop_index('visitor_content_hourly', 'idx_item');
+
+	}
+
+	install_note(lang('Seven lists and counts are read through indexes of their own, among them the page views of a product and the files of a folder. No record is changed.'));
 
 }

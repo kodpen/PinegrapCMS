@@ -20,6 +20,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/orders.php');
+
 // The ways of paying the route takes; the counter's local_sale_methods().
 function api_local_sale_methods() {
 
@@ -169,13 +171,14 @@ function api_local_sale_price_account($customer) {
 
 // The rows about to be written, each at the price the counter would charge
 // (local_sale_line_price()). price comes in as the product's list price;
-// terms is product id => erp_account_price_terms(), empty without an account
-// (pure).
-function api_local_sale_priced_rows($rows, $terms) {
+// terms is product id => erp_account_price_terms(), empty without an account.
+// exempt and include are the sale's: without tax, and prices that hold it.
+function api_local_sale_priced_rows($rows, $terms, $exempt = false, $include = 0) {
 
 	foreach ($rows as $index => $row) {
 
-		$pick = local_sale_line_price(array_merge($row, array('list_price' => $row['price'])), $terms[$row['product_id']] ?? null);
+		$pick = local_sale_line_price(array_merge($row, array('list_price' => $row['price'])), $terms[$row['product_id']] ?? null,
+			pg_local_order_untaxed_rate($row, $exempt, $include));
 
 		$rows[$index]['price'] = $pick['price'];
 
@@ -229,7 +232,7 @@ function api_orders_create($params) {
 	$found = array();
 
 	foreach (api_rows("SELECT id, name, short_description, price, selection_type, enabled,
-			inventory, inventory_quantity, backorder, taxable, tax_rate, gift_card
+			inventory, inventory_quantity, backorder, taxable, tax_rate, gift_card" . pg_shop_tax_class_sql() . "
 		FROM products
 		WHERE id IN ('" . implode("', '", array_map('intval', $ids)) . "')") as $row) {
 
@@ -314,6 +317,17 @@ function api_orders_create($params) {
 
 	}
 
+	$exempt = pg_local_order_tax_exempt(($customer === null) ? 0 : (int)$customer['contact_id'], $tax_exempt);
+
+	// The shop may keep such sales to customers with a certificate.
+	if ($tax_exempt && !$exempt) {
+
+		api_fail_validation(pg_local_order_exempt_refusal(($customer === null) ? 0 : (int)$customer['contact_id']), 'tax_exempt');
+
+	}
+
+	$include = pg_prices_include_tax() ? 1 : 0;
+
 	// 3. The price of each line, for that customer.
 	$price_account_id = api_local_sale_price_account($customer);
 	$terms = array();
@@ -328,12 +342,13 @@ function api_orders_create($params) {
 
 	}
 
-	$rows = api_local_sale_priced_rows($rows, $terms);
+	$rows = api_local_sale_priced_rows($rows, $terms, $exempt, $include);
 	$items = array();
 
 	foreach ($rows as $row) {
 
-		$items[$row['product_id']] = array('quantity' => $row['quantity'], 'name' => (string)$row['name'], 'price' => $row['price']);
+		$items[$row['product_id']] = array('quantity' => $row['quantity'], 'name' => (string)$row['name'], 'price' => $row['price'],
+			'title' => isset($read['titles'][$row['product_id']]) ? $read['titles'][$row['product_id']] : '');
 
 	}
 
@@ -373,7 +388,7 @@ function api_orders_create($params) {
 		'credit_figures'   => $reads_accounts && pg_local_order_account_open($user, ($customer === null) ? 0 : (int)$customer['account_id'])
 	);
 
-	$lines = pg_local_order_lines($rows, pg_local_order_tax_exempt(($customer === null) ? 0 : (int)$customer['contact_id'], $tax_exempt));
+	$lines = pg_local_order_lines($rows, $exempt, $include);
 	$checked = pg_local_order_check($user, 0, $lines, $input);
 
 	if (!$checked['ok']) {

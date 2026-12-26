@@ -229,7 +229,7 @@ function erp_api_account_present($row)
         'is_person' => ((int) $row['is_person'] === 1),
         'tax_number' => (string) $row['tax_number'],
         'tax_office' => (string) $row['tax_office'],
-        'email' => (string) $row['email'],
+        'email' => pg_privacy_shown_address($row['email'], 'api'),
         'phone' => (string) $row['phone'],
         'address' => array(
             'line_1' => (string) $row['address'],
@@ -288,7 +288,7 @@ function erp_api_account_schema()
         'is_person' => 'boolean',
         'tax_number' => 'string',
         'tax_office' => 'string',
-        'email' => 'string',
+        'email' => 'string?',
         'phone' => 'string',
         'address' => array(
             'line_1' => 'string',
@@ -811,7 +811,7 @@ function erp_api_accounts_update($params)
         }
     }
 
-    if (($data['email'] !== '') && function_exists('validate_email_address') && !validate_email_address($data['email'])) {
+    if (($data['email'] !== '') && ($data['email'] !== (string) $account['email']) && function_exists('validate_email_address') && !validate_email_address($data['email'])) {
         api_fail_validation(lang('That is not an e-mail address.'), 'email');
     }
 
@@ -1736,6 +1736,8 @@ function erp_api_receipts_cancel($params)
 // $country is the store's: it names the bank's local code.
 function erp_api_cash_account_present($row, $country)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
+
     return array(
         'id' => (int) $row['id'],
         'name' => (string) $row['name'],
@@ -2125,6 +2127,7 @@ function erp_api_expense_present($row)
         'tax_rate' => (float) $row['tax_rate'],
         'tax_amount' => api_money($row['tax_amount']),
         'total_amount' => api_money($row['total_amount']),
+        'tax_only' => erp_expense_tax_only($row),
         'net_base' => api_money($row['net_base']),
         'tax_base' => api_money($row['tax_base']),
         'total_base' => api_money($row['total_base']),
@@ -2170,6 +2173,7 @@ function erp_api_expense_schema()
         'tax_rate' => 'number',
         'tax_amount' => 'integer',
         'total_amount' => 'integer',
+        'tax_only' => 'boolean',
         'net_base' => 'integer',
         'tax_base' => 'integer',
         'total_base' => 'integer',
@@ -2433,6 +2437,7 @@ function erp_api_expenses_create($params)
         'includes_tax' => array_key_exists('includes_tax', $params) ? !empty($params['includes_tax']) : true,
         'tax_rate' => (float) ($params['tax_rate'] ?? 0),
         'tax_amount' => isset($params['tax_amount']) ? (int) $params['tax_amount'] : null,
+        'tax_only' => !empty($params['tax_only']),
         'tax_deductible' => array_key_exists('tax_deductible', $params) ? !empty($params['tax_deductible']) : erp_expense_category_deductible((int) ($params['category_id'] ?? 0)),
         'due_date' => isset($params['due_date']) ? erp_api_day($params['due_date']) : '',
     );
@@ -2459,6 +2464,7 @@ function erp_api_expenses_create($params)
         'net_amount' => (int) $checked['columns']['net_amount'],
         'tax_amount' => (int) $checked['columns']['tax_amount'],
         'total_amount' => (int) $checked['columns']['total_amount'],
+        'tax_only' => erp_expense_tax_only($checked['columns']),
         'paid' => $checked['pay'],
         'cash_account_id' => $checked['pay'] ? (int) $data['cash_account_id'] : null,
         'receipt' => ($bytes !== null),
@@ -2497,7 +2503,7 @@ function erp_api_expenses_update($params)
         api_fail_not_found(lang('Expense'));
     }
 
-    $figure_fields = array('date', 'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'due_date', 'exchange_rate');
+    $figure_fields = array('date', 'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_only', 'due_date', 'exchange_rate');
 
     // What left the till is not rewritten; said, rather than dropped.
     if ((string) $existing['status'] === 'paid') {
@@ -2530,8 +2536,11 @@ function erp_api_expenses_update($params)
             : (($due > '0000-00-00') ? $due : ''),
     );
 
-    if ($sent('amount') || $sent('includes_tax') || $sent('tax_rate') || $sent('tax_amount')) {
-        $includes_tax = $sent('includes_tax') ? !empty($params['includes_tax']) : true;
+    $data['tax_only'] = $sent('tax_only') ? !empty($params['tax_only']) : erp_expense_tax_only($existing);
+
+    if ($sent('amount') || $sent('includes_tax') || $sent('tax_rate') || $sent('tax_amount') || $sent('tax_only')) {
+        // One that is all tax keeps no net to work from.
+        $includes_tax = ($sent('includes_tax') && !$data['tax_only']) ? !empty($params['includes_tax']) : true;
 
         // Without a new amount the one kept is used, as a total or as a net
         // to match what includes_tax now says.
@@ -2558,7 +2567,7 @@ function erp_api_expenses_update($params)
 
     api_dry_run_stop('updated', 'erp_expense', array(
         'id' => (int) $existing['id'],
-        'changed' => array_values(array_filter(array('date', 'category_id', 'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_deductible', 'supplier', 'supplier_tax_number', 'document_no', 'description', 'due_date', 'exchange_rate'), $sent)),
+        'changed' => array_values(array_filter(array('date', 'category_id', 'amount', 'includes_tax', 'tax_rate', 'tax_amount', 'tax_only', 'tax_deductible', 'supplier', 'supplier_tax_number', 'document_no', 'description', 'due_date', 'exchange_rate'), $sent)),
     ));
 
     $saved = erp_expense_save($data, $owner['id'], (int) $existing['id']);
@@ -2928,12 +2937,45 @@ function erp_api_quote_signature_schema()
 }
 
 /**
+ * The customer's last answer through the guest link, or null. waiting turns
+ * false once anything else happened to the quote.
+ *
+ * @param array $answers  From erp_quote_answers_of(), newest first
+ * @return array|null
+ */
+function erp_api_quote_customer_answer_present(array $answers)
+{
+    if (empty($answers)) {
+        return null;
+    }
+
+    return array(
+        'kind' => $answers[0]['kind'],
+        'note' => $answers[0]['note'],
+        'answered_at' => api_time($answers[0]['at']),
+        'waiting' => $answers[0]['waiting'],
+    );
+}
+
+// What erp_api_quote_customer_answer_present() returns, declared for the OpenAPI document.
+function erp_api_quote_customer_answer_schema()
+{
+    return array(
+        'kind' => 'string',
+        'note' => 'string',
+        'answered_at' => 'datetime',
+        'waiting' => 'boolean',
+    );
+}
+
+/**
  * @param array      $row
  * @param array      $lines      From erp_api_quote_lines()
  * @param array|null $signature  erp_signatures row, null for an unsigned quote
+ * @param array      $answers    From erp_quote_answers(), of this quote
  * @return array
  */
-function erp_api_quote_present($row, $lines, $signature = null)
+function erp_api_quote_present($row, $lines, $signature = null, array $answers = array())
 {
     // An invoiced quote whose draft was deleted names no invoice any more;
     // erp_quote_state() reads it as accepted again.
@@ -2965,6 +3007,7 @@ function erp_api_quote_present($row, $lines, $signature = null)
         'notes' => (string) $row['notes'],
         'lines' => $lines,
         'signature' => erp_api_quote_signature_present($row, $signature),
+        'customer_answer' => erp_api_quote_customer_answer_present($answers),
         'decided_at' => api_time($row['decided_at']),
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
@@ -3021,6 +3064,7 @@ function erp_api_quote_schema()
         )),
         // A nested object cannot be nullable inline; a nullable reference can.
         'signature' => 'ErpQuoteSignature?',
+        'customer_answer' => 'ErpQuoteCustomerAnswer?',
         'decided_at' => 'datetime?',
         'created_at' => 'datetime?',
         'updated_at' => 'datetime?',
@@ -3091,11 +3135,12 @@ function erp_api_quotes_list($params)
 
     $lines = erp_api_quote_lines($page['rows']);
     $signatures = erp_api_quote_signatures(array_column($page['rows'], 'id'));
+    $answers = erp_quote_answers(array_column($page['rows'], 'id'));
 
     $out = array();
 
     foreach ($page['rows'] as $row) {
-        $out[] = erp_api_quote_present($row, $lines[(int) $row['id']] ?? array(), $signatures[(int) $row['id']] ?? null);
+        $out[] = erp_api_quote_present($row, $lines[(int) $row['id']] ?? array(), $signatures[(int) $row['id']] ?? null, $answers[(int) $row['id']] ?? array());
     }
 
     api_ok_list($out, $page['limit'], $page['next_cursor'], $page['total']);
@@ -3112,8 +3157,9 @@ function erp_api_quotes_get($params)
     }
 
     $lines = erp_api_quote_lines(array($quote));
+    $answers = erp_quote_answers(array((int) $quote['id']));
 
-    api_ok(erp_api_quote_present($quote, $lines[(int) $quote['id']] ?? array(), erp_signature('quote', (int) $quote['id'])));
+    api_ok(erp_api_quote_present($quote, $lines[(int) $quote['id']] ?? array(), erp_signature('quote', (int) $quote['id']), $answers[(int) $quote['id']] ?? array()));
 }
 
 /* ---------------------------------------------------------------------------
@@ -3316,6 +3362,9 @@ function erp_api_stock_level_present($row)
         // Units at locations closed to sale: in neither quantity nor low.
         'closed_quantity' => (int) ($row['closed_quantity'] ?? 0),
         'minimum' => $minimum,
+        // A set's minimum is bought as its parts; a part says what they need.
+        'bundle' => ((string) ($row['bundle'] ?? '0') === '1'),
+        'minimum_for_bundles' => (int) ($row['set_minimum'] ?? 0),
         // The Minimum stock screen's rule: on sale and at or under a minimum.
         'low' => erp_stock_level_low($row),
     );
@@ -3332,6 +3381,8 @@ function erp_api_stock_level_schema()
         'quantity' => 'integer',
         'closed_quantity' => 'integer',
         'minimum' => 'integer',
+        'bundle' => 'boolean',
+        'minimum_for_bundles' => 'integer',
         'low' => 'boolean',
     );
 }
@@ -3355,7 +3406,7 @@ function erp_api_stock_levels($params)
     $from = "FROM products p LEFT JOIN erp_stock_minimums m ON m.product_id = p.id";
 
     $page = erp_api_page("SELECT p.id, p.name AS product_sku, p.short_description AS product_name,
-            p.inventory_quantity, p.enabled, COALESCE(m.min_quantity, 0) AS min_quantity " . $from,
+            p.inventory_quantity, p.enabled, " . erp_stock_minimum_columns_sql() . " " . $from,
         $where, '', 'p.id', $params, $from);
 
     $out = array();
@@ -3407,7 +3458,7 @@ function erp_api_stock_move_present($row)
         'direction' => (string) $row['direction'],
         'quantity' => (float) $row['quantity'],
         'unit_cost' => api_money($row['unit_cost']),
-        'cost_total' => api_money($row['cost_total']),
+        'cost_total' => api_money(pg_round_to_step((int) $row['cost_total'], erp_home_unit())),
         'stock_effect' => $effect,
         'stock_after' => ($effect === 'applied') ? (int) $row['stock_after'] : null,
         'invoice_id' => (int) $row['invoice_id'],
@@ -3834,6 +3885,7 @@ function erp_api_vat_rate_present($item)
         'net' => api_money($item['net']),
         'tax_amount' => api_money($item['tax_amount']),
         'documents' => (int) $item['documents'],
+        'at_import' => !empty($item['import']),
     );
 }
 
@@ -3962,6 +4014,7 @@ function erp_api_vat_report_schema()
             'net' => 'integer',
             'tax_amount' => 'integer',
             'documents' => 'integer',
+            'at_import' => 'boolean',
         )),
         'withholding' => array(array(
             'kind' => 'string',

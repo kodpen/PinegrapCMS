@@ -6,7 +6,8 @@
  * country that has none, with the bank's local code and the SWIFT code
  * beside it. What an entry is, what is refused, and what each country calls
  * its local code. Read by the till's form, the buyer's payment box, the API
- * and the search for an old account in the site's texts.
+ * and the search for an old account in the site's texts; each loads this file
+ * itself, since few requests name an account.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

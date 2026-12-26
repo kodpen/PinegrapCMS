@@ -33,6 +33,11 @@ body.pg-cart-quote {
   box-shadow: 0 .25rem 1rem rgba(0, 0, 0, .05);
 }
 
+/* An ERP quote: six columns, whose amounts may run into millions. */
+.pg-cart-quote-wide {
+  max-width: 60rem;
+}
+
 .pg-cart-quote-site {
   margin-bottom: 1rem;
   color: var(--pg-fg-2);
@@ -74,10 +79,11 @@ body.pg-cart-quote {
   unicode-bidi: plaintext;
 }
 
-/* On a phone the six columns of an ERP quote (erp_quote.php) do not fit side
-   by side: each line stands as its name and its figures under it, so the
-   line totals are read before the signature without scrolling sideways. */
-@media screen and (max-width: 575.98px) {
+/* On a phone or a small tablet the six columns of an ERP quote (erp_quote.php)
+   do not fit side by side: each line stands as its name and its figures under
+   it, so the line totals are read before the signature without scrolling
+   sideways. */
+@media screen and (max-width: 819.98px) {
   .pg-cart-quote-stack thead {
     display: none;
   }
@@ -137,6 +143,7 @@ body.pg-cart-quote {
   }
 
   .pg-cart-quote .btn,
+  .pg-cart-quote-answers,
   .pg-cart-quote [data-pg-signature-status] {
     display: none !important;
   }

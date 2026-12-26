@@ -10,6 +10,7 @@ description: What the Workspace's searches find by words: every word in any orde
 
 ## What does it find?
 - Every word, in any order, punctuation around a word left out. Words in quotes ("…", “…”, „…“, «…», 「…」) stay a phrase; one still open runs to the end. `%` and `_` are letters.
+- ß and ss are one spelling (`pg_list_search_spellings()`, #20680): LIKE compares letter by letter, so the collation's ß = ss does not hold in it. The panel lists' search (`pg_list_search_where()`) asks the same. "oe" for "ö" is not read.
 - A member's name: it begins a word of their name ("dem" is Demir), or stands anywhere in it in a script without blanks. Read from `ws_refs` for messages, from the text for notes; disabled accounts count, as their name still stands in the text.
 - The whole phrase first, also over a mention ("Ayşe Demir approved") and a line end. My Tasks, My Notes and the Decision Timeline keep their own order.
 

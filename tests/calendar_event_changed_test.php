@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 
 function calendar_event_changed_test_event($overrides = array())
@@ -211,7 +212,8 @@ function test_calendar_event_changed_tells_staff_who_has_reserved()
 	$remove = file_get_contents(PG_FUNCTIONS_DIR . '/update_calendar_event_exception.php');
 
 	pg_assert_same(2, substr_count($screen, 'pg_calendar_event_places_reserved('), 'Edit Event says it before Delete and after a move');
-	pg_assert_true(strpos($remove, 'pg_calendar_event_places_reserved(') < strpos($remove, 'INSERT INTO calendar_event_exceptions'), 'Remove counts before the date is gone');
+	$takes = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_remove.php');
+	pg_assert_true(strpos($takes, 'pg_calendar_event_places_reserved(') < strpos($takes, 'INSERT INTO calendar_event_exceptions'), 'Remove counts before the date is gone');
 	pg_assert_contains('pg_calendar_event_notice_words(', $remove, 'and says so');
 }
 
@@ -282,6 +284,24 @@ function test_calendar_event_changed_flow_wait_moves_with_the_event()
 	pg_assert_same(null, pg_calendar_event_flow_wait_moved($box, array('end_at' => $start), $now), 'only the end moved: a wait for the start stays');
 }
 
+// A wait "a day after the end": the event made longer, shorter or moved.
+function test_calendar_event_changed_flow_wait_after_the_end()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
+
+	$box = array('mode' => 'until', 'side' => 'after', 'at' => '{{trigger.end_at}}', 'amount' => 1, 'unit' => 'days', 'time' => '', 'passed' => 'end');
+	$now = mktime(12, 0, 0, 5, 4, 2026);
+	$moved = function ($end, $change = array()) use ($box, $now) {
+		return pg_calendar_event_flow_wait_moved($change + $box, array('end_at' => $end), $now);
+	};
+
+	pg_assert_same(mktime(19, 0, 0, 5, 16, 2026), $moved(mktime(19, 0, 0, 5, 15, 2026)), 'a day after the new end');
+	pg_assert_same(mktime(10, 0, 0, 5, 17, 2026), $moved(mktime(19, 0, 0, 5, 15, 2026), array('time' => '10:00')), 'on to its time of day');
+	pg_assert_same(mktime(18, 0, 0, 5, 4, 2026), $moved(mktime(18, 0, 0, 5, 3, 2026)), 'over since yesterday evening: the rest of the day');
+	pg_assert_same($now, $moved(mktime(9, 0, 0, 5, 3, 2026)), 'made shorter, its moment has passed: at once');
+	pg_assert_same(null, $moved(mktime(9, 0, 0, 5, 3, 2026), array('amount' => 0)), 'at the end itself: left alone, as on the other side');
+}
+
 function test_calendar_event_changed_flow_boxes_ask_whether_the_reservation_stands()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_mail_person.php');
@@ -312,4 +332,32 @@ function test_calendar_event_longer_series_moved_nobody()
 	pg_assert_true(pg_calendar_event_moved($stored(), $stored(array('location' => 'West wing'))), 'another place');
 	pg_assert_true(pg_calendar_event_moved($stored(), $stored(array(), array(4))), 'another room');
 	pg_assert_contains('pg_calendar_event_moved($when_and_where, ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_calendar_event.php'));
+}
+
+function test_calendar_event_changed_one_waiting_message_a_person()
+{
+	$profile = array('id' => '7', 'schedule_base' => 'calendar_event_start_time');
+	$sql = pg_calendar_event_message_waits_sql($profile, 3, 2, 11, 'parent@example.test');
+
+	foreach (array("email_campaign_profile_id = '7'", "action_item_id = '3'", "calendar_event_recurrence_number = '2'", "contact_id = '11'", "status IN ('ready', 'paused')") as $part) {
+		pg_assert_contains($part, $sql);
+	}
+
+	pg_assert_contains(pg_email_address_sql('email_recipients.email_address', 'parent@example.test'), $sql, 'an accent in the address counts');
+
+	$end = pg_calendar_event_message_waits_sql(array('schedule_base' => 'calendar_event_end_time') + $profile, 3, 0, 11, 'parent@example.test');
+	pg_assert_contains("calendar_event_recurrence_number = '0'", $end, 'a single event, timed from its end');
+
+	pg_assert_same('', pg_calendar_event_message_waits_sql(array('schedule_base' => 'action') + $profile, 3, 2, 11, 'parent@example.test'), 'a message about the reservation itself goes for each');
+}
+
+function test_calendar_event_changed_one_waiting_message_is_asked_before_the_write()
+{
+	$source = pg_test_function_source('pg_auto_campaigns_write');
+	$asked = strpos($source, 'pg_calendar_event_message_waits(');
+
+	pg_assert_true($asked !== false, 'asked');
+	pg_assert_true($asked < strpos($source, 'INSERT INTO email_campaigns'), 'before the campaign is written');
+	$loaded = strpos($source, '/includes/fn/calendar_event_changed.php');
+	pg_assert_true(($loaded !== false) && ($loaded < $asked), 'its file is loaded on demand');
 }

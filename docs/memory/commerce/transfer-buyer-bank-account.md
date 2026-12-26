@@ -12,7 +12,7 @@ module: transfer_buyer_account
 
 ## What does the buyer read, and where?
 - Bank, IBAN in groups of four (the Copy button copies it without spaces) or the account number as written (copied as written), the bank's code and the SWIFT code where filled in, the order number as "Payment reference", "Amount to pay" in the order's own currency, and "Please pay within N day(s) of your order." while the setting that cancels unpaid transfer orders is on and those days are not over.
-- Payment step (Order Preview, and classic Express Order since #20607): the box shows while the method is chosen. There is no order number yet, so it says the order number will be the reference, and no amount. Where the form disables the method (the designed checkout at a total of 0) the box goes.
+- Payment step (Order Preview, the designed one-page checkout #20559, classic Express Order #20607): the box shows while the method is chosen. There is no order number yet, so it says the order number will be the reference, and no amount. Where the form disables the method (the designed checkout at a total of 0) the box goes.
 - Order page (My Account's and the receipt page, classic and designed) and order e-mail (HTML and plain text): above the order. The page draws it and not the layout, so a custom layout saved earlier has it.
 
 ## What on a page read from right to left?
@@ -28,9 +28,6 @@ module: transfer_buyer_account
 ## Why does the box's script listen for a captured click?
 - The classic sample site's theme checks the radio itself and clicks it with jQuery: no `change` comes, and jQuery stops the click before it reaches the form. A listener for `change` alone never showed the box there.
 - In a custom layout the box comes with the system part at the end of the form; the script moves it under the method's radio, or above the last purchase button when the method is the only one.
-
-## Which doors do not say it yet?
-- The designed one-page checkout (`includes/fn/widgets_express_order.php`) and the classic Express Order page (`get_express_order.php`), whose files other work held: each needs `pg_transfer_checkout_label()` for the name and `pg_transfer_checkout_html()` for the box. Their orders' pages and e-mails say it.
 
 Tests: `tests/transfer_buyer_account_test.php`.
 

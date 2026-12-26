@@ -322,7 +322,8 @@ function pg_page_copy_form_fields($drawn, $fields, $beside)
                 $dropped++;
             }
 
-            $field = $beside ? $own[$name] : array_merge($field, array('id' => (int) $own[$name]['id']));
+            // Drawn again, so asked again.
+            $field = $beside ? array_merge($own[$name], array('retired' => false)) : array_merge($field, array('id' => (int) $own[$name]['id']));
         } else {
             $field['id'] = 0;
             $new++;
@@ -392,7 +393,7 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
             $stored = json_decode((string) ($rules[$field['id']] ?? ''), true);
             // Not the values its options had, which are no rule and which the
             // writer keeps by itself.
-            $own[$i]['rules'] = is_array($stored) ? array_diff_key($stored, array('earlier' => true, 'option_keys' => true)) : array();
+            $own[$i]['rules'] = is_array($stored) ? array_diff_key($stored, array('earlier' => true, 'option_keys' => true, 'retired' => true)) : array();
         }
     }
 
@@ -513,6 +514,17 @@ function pg_page_copy_type_settings($from_page_id, $to_page_id, $page_type, $use
     }
 
     if (!check_for_page_type_properties($page_type)) {
+        // A designed checkout page keeps its settings in a row of its own, which
+        // the copy would otherwise start anew: its Terms Page and whether it
+        // offers offline payment on every order.
+        if (pg_checkout_page_widget($to, 'express_order') !== null) {
+            $checkout = db_item("SELECT * FROM express_order_pages WHERE page_id = '" . $from . "'");
+
+            if ($checkout) {
+                pg_cf_insert_copied_row('express_order_pages', pg_cf_copy_row($checkout, array('page_id' => $to)));
+            }
+        }
+
         return;
     }
 

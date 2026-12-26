@@ -583,7 +583,7 @@ function ws_mail_list_channels($viewer)
 {
     static $cache = array();
 
-    $key = (int) ($viewer['id'] ?? 0);
+    $key = ws_person_key($viewer['id'] ?? 0);
 
     if (isset($cache[$key])) {
         return $cache[$key];
@@ -691,7 +691,19 @@ function ws_mail_box_settings($box)
  */
 function ws_viewer($user)
 {
-    $viewer = ws_rights($user);
+    return ws_viewer_rights(ws_rights($user), $user);
+}
+
+/**
+ * The rights on the site's modules beside the workspace's own, from an
+ * account's row read already.
+ *
+ * @param array $viewer ws_rights(), or at least id, role and member
+ * @param array $user   pg_load_user_row(), or its manage_* columns
+ * @return array
+ */
+function ws_viewer_rights($viewer, $user)
+{
     $staff = ($viewer['role'] < 3);
 
     $yes = function ($value) {
@@ -770,7 +782,7 @@ function ws_channel_is_thread($channel)
  */
 function ws_thread($channel_id)
 {
-    static $cache = array();
+    $cache = &ws_thread_rows();
 
     $channel_id = (int) $channel_id;
 
@@ -778,10 +790,13 @@ function ws_thread($channel_id)
         return null;
     }
 
-    // The generation moves whenever the request writes ws_threads
-    // (ws_thread_forget()), so a discussion concluded, followed or purged a
-    // moment ago is never answered as it was before.
-    $key = (int) ($GLOBALS['ws_thread_generation'] ?? 0) . ':' . $channel_id;
+    $ahead = ws_row_ahead('thread', $channel_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
+    $key = ws_thread_row_key($channel_id);
 
     if (!array_key_exists($key, $cache)) {
         $row = db_item("SELECT * FROM ws_threads WHERE channel_id = '" . $channel_id . "'");
@@ -789,6 +804,47 @@ function ws_thread($channel_id)
     }
 
     return $cache[$key];
+}
+
+/**
+ * The key a ws_threads row is kept under in this request. The generation
+ * moves whenever the request writes ws_threads (ws_thread_forget()), so a
+ * discussion concluded, followed or purged a moment ago is never answered as
+ * it was before; the same after ws_person_ask_again().
+ *
+ * @param int $channel_id
+ * @return string
+ */
+function ws_thread_row_key($channel_id)
+{
+    return (int) ($GLOBALS['ws_thread_generation'] ?? 0) . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0) . ':' . (int) $channel_id;
+}
+
+/**
+ * The ws_threads rows read in this request.
+ *
+ * @return array ws_thread_row_key() => row or null, by reference
+ */
+function &ws_thread_rows()
+{
+    static $rows = array();
+
+    return $rows;
+}
+
+/**
+ * Lets ws_thread() answer from rows a list has just read, until the request
+ * writes ws_threads.
+ *
+ * @param array[] $threads whole ws_threads rows
+ */
+function ws_threads_hold($threads)
+{
+    $rows = &ws_thread_rows();
+
+    foreach ((array) $threads as $thread) {
+        $rows[ws_thread_row_key($thread['channel_id'])] = $thread;
+    }
 }
 
 /**
@@ -1006,6 +1062,31 @@ function ws_mail_remind_read($user_id, $conversation_id)
         . (((int) $conversation_id > 0) ? " AND conversation_id = '" . (int) $conversation_id . "'" : ''));
 }
 
+/**
+ * ws_mail_remind_read() for several conversations. Most often none of them
+ * has such a reminder, and then nothing is written.
+ *
+ * @param int   $user_id
+ * @param int[] $conversation_ids
+ * @return void
+ */
+function ws_mail_reminds_read($user_id, $conversation_ids)
+{
+    $conversation_ids = array_filter(array_map('intval', (array) $conversation_ids));
+
+    if (((int) $user_id <= 0) || !$conversation_ids || !ws_mail_remind_ready()) {
+        return;
+    }
+
+    $ids = array_map('intval', (array) db_values("SELECT id FROM ws_mail_reminders WHERE user_id = '" . (int) $user_id . "' AND kind = '" . WS_MAIL_REMIND_LATER . "' AND woken_at > 0
+        AND conversation_id IN (" . implode(',', $conversation_ids) . ")"));
+
+    // woken_at is asked again: one set anew meanwhile is waiting, not done.
+    if ($ids) {
+        db("DELETE FROM ws_mail_reminders WHERE id IN (" . implode(',', $ids) . ") AND woken_at > 0");
+    }
+}
+
 // ── From mail_drafts.php ───────────────────────────────────────────
 
 /** The send_state of a draft. */
@@ -1082,6 +1163,32 @@ function ws_mail_plain_box_ids()
 }
 
 // ── From mail_send.php ─────────────────────────────────────────────
+
+/**
+ * Days back ws_mail_send_orphans_run() looks for a waiting mail whose queue
+ * row is gone; under the seven days the queue keeps a sent row.
+ */
+define('WS_MAIL_SEND_ORPHAN_DAYS', 6);
+
+/**
+ * The outgoing mails that wait on a queue row that is gone: what the general
+ * job's look (ws_mail_send_orphans_due()) and its pass
+ * (ws_mail_send_orphans_run()) read. Pure.
+ *
+ * @param int $now
+ * @return string SQL from FROM on, the items as i
+ */
+function ws_mail_send_orphans_from($now)
+{
+    return "FROM ws_mail_items AS i
+        LEFT JOIN mail_outbox AS o ON o.id = i.outbox_id
+        WHERE
+            i.created_at > '" . ((int) $now - WS_MAIL_SEND_ORPHAN_DAYS * 86400) . "'
+            AND i.direction = 'out'
+            AND i.send_state = 'queued'
+            AND i.outbox_id > 0
+            AND o.id IS NULL";
+}
 
 /**
  * Whether the send state is kept: the columns of 11.0.185. Before that

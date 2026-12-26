@@ -142,6 +142,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
             last_modified_user_id = '" . USER_ID . "',
             last_modified_timestamp = UNIX_TIMESTAMP()");
 
+    // A form drawn before the box existed posts none, and the number stays.
+    if (isset($_POST['organization_phone'])) {
+        pg_config_text_save('organization_phone', pg_settings_field_value('organization_phone', post_value('organization_phone')));
+    }
+
     // A new name, address or e-mail address: what the software stored with
     // the old ones takes the new, and the save says where they still stand.
     $company_said = pg_company_renamed($company_before);
@@ -201,16 +206,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
 
     if (post_value('site_copy_seen') === '1') {
         pg_site_copy_seen();
-    }
-
-    // The site's purpose and whether the set-up card shows: only from an
-    // administrator's form, which alone carries the fields.
-    if (defined('USER_ROLE') && ((int) USER_ROLE === 0) && (post_value('launch_form') === '1')) {
-        $launch_changes = array('closed' => (post_value('launch_show') !== '1'));
-        if (in_array(post_value('launch_purpose'), pg_launch_journey_purposes(), true)) {
-            $launch_changes['purpose'] = post_value('launch_purpose');
-        }
-        pg_launch_journey_store($launch_changes);
     }
 
     // Pinegrap AI sends this key to its gateway (includes/workspace/ai.php).

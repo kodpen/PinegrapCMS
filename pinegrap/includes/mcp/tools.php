@@ -26,6 +26,7 @@ if (!defined('PG_MCP_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/agent_guide.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/missing_permission.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/route_files.php');
 
 // Whether a route is offered as a tool at all, whoever asks.
 //
@@ -237,6 +238,14 @@ function pg_mcp_tool_from_route($route) {
 	$required = array();
 
 	foreach ((isset($route['params']) ? $route['params'] : array()) as $param) {
+
+		// A field only the API takes: what it names is had by routes that are
+		// no tools.
+		if (isset($param['mcp']) && ($param['mcp'] === false)) {
+
+			continue;
+
+		}
 
 		$properties[$param['name']] = pg_mcp_param_schema($param);
 
@@ -520,7 +529,7 @@ function pg_mcp_routes_for($schema, $scopes, $agent = false, $money = true) {
 
 		}
 
-		if (!$money && pg_mcp_route_closed_to_sign_in($route)) {
+		if ((!$money && pg_mcp_route_closed_to_sign_in($route)) || api_route_shop_shut($route)) {
 
 			continue;
 
@@ -934,7 +943,7 @@ function pg_mcp_route_run($route, $arguments, $answer) {
 	// pg_mcp_routes() holds only the routes the caller's scopes cover; the
 	// check is the router's own and stays, so no caller of this function
 	// can run a route past it.
-	api_require_scope($route['scope']);
+	api_require_route($route);
 
 	if ($split['dry_run'] === null) {
 
@@ -951,6 +960,8 @@ function pg_mcp_route_run($route, $arguments, $answer) {
 	$values = api_validate_input($route, $split['input']);
 
 	api_job_scope($route, $values);
+
+	api_route_load($route);
 
 	call_user_func($route['handler'], $values);
 

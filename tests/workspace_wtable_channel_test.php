@@ -329,3 +329,44 @@ function test_ws_wtable_channel_api()
 	pg_assert_contains('ws_can_read_channel($viewer, $channel) && ws_claude_channel_allowed($channel)', ws_wtable_channel_test_code('ws_api_wtable_claude_channel_test'));
 	pg_assert_contains('$allowed((int) $home[\'id\'])', ws_wtable_channel_test_code('ws_wtable_reach_through'), 'the table\'s channel through the same test');
 }
+
+// A list of tables reads the messages of its cards in one query, and names a
+// card only while its message stands in the table's channel, as one table's
+// read does.
+function test_ws_wtables_cards_read_in_one_query()
+{
+	require_once(__DIR__ . '/helpers/php_run.php');
+
+	$out = pg_test_php_run(<<<'PHP'
+$asked = array();
+function db_items($sql) {
+	$GLOBALS['asked'][] = $sql;
+	return array(
+		array('id' => '25', 'channel_id' => '4', 'deleted_at' => '0'),
+		array('id' => '26', 'channel_id' => '4', 'deleted_at' => '1700000000'),
+		array('id' => '27', 'channel_id' => '9', 'deleted_at' => '0'),
+	);
+}
+function ws_wtable_card_ready() { return true; }
+$source = str_replace("\r\n", "\n", file_get_contents($pg_dir . '/includes/workspace/wtable_card.php'));
+foreach (array('ws_wtables_cards_live', 'ws_wtable_card_in_home') as $name) {
+	preg_match('/^function ' . $name . '\(.*?^\}/ms', $source, $found);
+	eval($found[0]);
+}
+$table = function ($id, $card) { return array('id' => (string) $id, 'channel_id' => '4', 'card_message_id' => (string) $card); };
+$live = ws_wtables_cards_live(array($table(1, 25), $table(2, 26), $table(3, 27), $table(4, 28), $table(5, 0), array('id' => '6')));
+$none = ws_wtables_cards_live(array($table(5, 0)));
+echo json_encode(array('live' => array_keys($live), 'none' => $none, 'asked' => count($asked)));
+PHP
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('live' => array(1), 'none' => array(), 'asked' => 1), $out, 'standing; deleted, in another channel, gone and none left out');
+
+	$list = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_wtables.php');
+	pg_assert_contains('ws_api_wtable_present($table, null, $cards)', $list, 'the list hands its cards over');
+	pg_assert_contains('card_message_id, ', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/wtables.php'), 'the list reads the column');
+}

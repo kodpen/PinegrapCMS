@@ -10,7 +10,7 @@ description: Flows quick setup's lasting rules (owner 2026-11-12, #8950; built Q
 ## Which rules does it keep?
 - It only creates: a normal draft through the store (`ws_flow_save()`, `ws_flow_publish()`), same graph check and problems; nothing at run time knows the flow came from it, and it is edited on the canvas afterwards.
 - Every start and step shown is a box kind or start event that exists. A drawn step with no box stays hidden; a new box is general (`workspace-flows-adding.md`), never for the quick setup alone, and gets its line in `ws_flow_quick_groups()`.
-- An area groups the event catalogue in one server list; "Only when" becomes condition boxes after the start; a recipe is data (`ws_flow_quick_recipes()`), not code.
+- An area groups the event catalogue in one server list; "Only when" becomes condition boxes after the start; a recipe is data ([[workspace-flows-recipe-format]]), not code.
 - A step's setting is drawn by the canvas's own field code (`PGWsFlow.boxForm()`), so a field is described once. Rights as for making a flow on the canvas. No schema.
 
 ## What did the architect decide? (2026-11-13, #9082)
@@ -21,4 +21,4 @@ description: Flows quick setup's lasting rules (owner 2026-11-12, #8950; built Q
 ## Where does it open?
 - The Flows list: "Quick setup" beside "New flow" in the bar, once (the empty list no longer repeats it, #12611), for whoever builds flows (`FL.quick` served, not a single-flow layer): `quickOffered()` in `workspace_flow.js` (#9333).
 - The made flow opens on the canvas (`quickMade()`: `keepEntry()`, `show()`), with a toast that it works or why it stayed a draft (`publish_error`).
-- The address `workspace_flows.php?quick=1` opens it over the list, `?quick=<recipe key>` on that recipe's steps (`recipe` option of `PGWsFlowQuick.open()`); Communication › Automatic sends links there (`ui/messages-area-automatic-tab.md`, MA8).
+- The address `workspace_flows.php?quick=1` opens it over the list, `?quick=<recipe key>` on that recipe's steps (`recipe` option of `PGWsFlowQuick.open()`), on "Ready setups" when the site cannot run it; Communication › Automatic sends links there (`ui/messages-area-automatic-tab.md`, MA8).

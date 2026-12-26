@@ -22,7 +22,7 @@ description: Guest link Sign and accept under the quote's row lock (#11860): one
 - The claim and the signature were written, then the move was asked and its answer ignored. A Cancel or Turn into an invoice on Edit Sales Quote landing between the check and the move: the guarded move (#11858) was refused, yet the signature stayed on the cancelled or invoiced quote, the link read "used", and the page said "This quote has been accepted. Thank you."
 
 ## What does a used link show now?
-- `erp_quote_link_state()` answers `used` only while `erp_quote_state()` is `accepted` or `invoiced` (accepted, then invoiced). A used link of a quote cancelled, rejected or opened again reads `closed`: "This quote can no longer be accepted through this link." This also covers rows left by the old race.
+- `erp_quote_link_state()` answers `used` only while `erp_quote_state()` is `accepted` or `invoiced` (accepted, then invoiced). A used link of a quote cancelled, opened again, or signed and then rejected reads `closed`: "This quote can no longer be accepted through this link." This also covers rows left by the old race.
 
 ## Does a retry write a second file?
 - A rolled-back attempt deletes its drawing; a new attempt writes a new file anyway (`erp_archive_store(…, true)`).

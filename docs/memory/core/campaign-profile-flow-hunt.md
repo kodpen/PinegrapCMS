@@ -20,6 +20,6 @@ module: campaign_profile_flow
 - The dry run and the writer share `pg_profile_flow_dry_run()`, so they count alike; ws_flow start outputs are all scalars the box fills.
 
 ## What was left?
-- A wait in days is 1,440 minutes a day in the Wait box, while the profile adds calendar days: across a summer-time change a wait with no send time ends an hour off. Small; the Wait box's own rule.
+- A wait in days is 1,440 minutes a day in the Wait box, while the profile adds calendar days: across a summer-time change a wait with no send time ends an hour off. Small; the Wait box's own rule. A time after a date counts calendar days, as the profile does ([[workspace/workspace-flows-delay-after]]).
 - A profile counted from a calendar event's start on another action (old rows) or a follower: the profile reads a wrong event; its flow's Wait fails each run on a missing `start_at`. Neither sends; not seen in a real row.
 - The owner's reason in a flow's report line is written in the language of whoever ran the conversion, not the reader's.

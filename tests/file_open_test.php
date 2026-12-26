@@ -58,6 +58,7 @@ function file_open_test_answers()
 		require(PG_FUNCTIONS_DIR . "/includes/authentication.php");
 		require(PG_FUNCTIONS_DIR . "/includes/fn/file_open.php");
 		require(PG_FUNCTIONS_DIR . "/includes/fn/product_form_uploads.php");
+		require(PG_FUNCTIONS_DIR . "/includes/fn/order_proofs_buyer.php");
 		$files = array(
 			"plain" => array("id" => 10, "name" => "a.pdf", "folder" => 5, "attachment" => 0),
 			"closed" => array("id" => 11, "name" => "b.pdf", "folder_id" => 6, "attachment" => 0),
@@ -67,7 +68,8 @@ function file_open_test_answers()
 			"chat" => array("id" => 15, "name" => "e.pdf", "folder" => 5, "attachment" => 0),
 			"channel" => array("id" => 16, "name" => "f.pdf", "folder" => 60, "attachment" => 0),
 			"erp" => array("id" => 17, "name" => "erp-1.pdf", "folder" => 0, "attachment" => 0),
-			"key" => array("id" => 18, "name" => "DKIM.key", "folder" => 5, "attachment" => 0));
+			"key" => array("id" => 18, "name" => "DKIM.key", "folder" => 5, "attachment" => 0),
+			"proof" => array("id" => 19, "name" => "g.pdf", "folder" => 5, "attachment" => 1));
 		$people = array(
 			"nobody" => array(0, 3, array(), false), "editor" => array(7, 3, array(5, 6), false), "orders" => array(8, 3, array(5, 6), true),
 			"viewer" => array(9, 3, array(), false), "manager" => array(2, 2, array(5, 6, 60), false), "administrator" => array(1, 0, array(5, 6, 60), false));
@@ -87,6 +89,7 @@ function file_open_test_answers()
 				"erp" => array(17 => true), "channels" => array(60 => array("channel_id" => 3, "kind" => "private")), "channel_names" => array(), "notes" => array(), "note_locks" => array(),
 				"chat" => array(15 => array(array("initiator_user_id" => "9", "target_user_id" => "8"))),
 				"product_form" => array(12 => array(array("order_id" => 4, "order_user_id" => 9))),
+				"order_proof" => array(19 => array(array("id" => 31, "order_id" => 4, "order_user_id" => 9, "order_status" => "complete", "reference_code" => "R"))),
 				"volunteer" => array(14 => array(array("volunteer_id" => 1, "contact_id" => 33, "link_issued_at" => 0, "link_hash" => "", "state" => "active", "coordinators" => "[\"8\"]"))));
 			foreach ($files as $what => $file) {
 				$answer = pg_file_open_answer($file, $ask);
@@ -105,6 +108,7 @@ function test_file_open_folder_right_without_the_other_right()
 	pg_assert_same('open', $editor['closed']);
 	pg_assert_same('open', $editor['form'], 'a submitted form\'s upload opens to who may edit its folder');
 	pg_assert_same('product_form', $editor['product_form'], 'a product form\'s asks for the right to orders');
+	pg_assert_same('order_proof', $editor['proof'], 'a proof\'s as well, though its folder is public');
 	pg_assert_same('volunteer', $editor['volunteer']);
 	pg_assert_same('chat', $editor['chat']);
 	pg_assert_same('erp', $editor['erp']);
@@ -114,11 +118,12 @@ function test_file_open_who_may_keeps_everything()
 {
 	$answers = file_open_test_answers();
 
-	foreach (array('plain', 'closed', 'product_form', 'form', 'volunteer', 'chat') as $what) {
+	foreach (array('plain', 'closed', 'product_form', 'proof', 'form', 'volunteer', 'chat') as $what) {
 		pg_assert_same('open', $answers['orders'][$what], 'the right to orders, a coordinator, a side of the talk: ' . $what);
 	}
 
 	pg_assert_same('open', $answers['viewer']['product_form'], 'the buyer of the order');
+	pg_assert_same('open', $answers['viewer']['proof'], 'the buyer of the order');
 	pg_assert_same('open', $answers['viewer']['closed'], 'a view right on a private folder');
 	pg_assert_same('attachment', $answers['viewer']['form'], 'a form\'s upload no page shows');
 
@@ -143,7 +148,7 @@ function test_file_open_rank_is_no_key_to_conversations()
 function test_file_open_nobody_signed_in()
 {
 	pg_assert_same(array('plain' => 'open', 'closed' => 'private', 'product_form' => 'product_form', 'form' => 'attachment', 'volunteer' => 'volunteer',
-		'chat' => 'chat', 'channel' => '', 'erp' => 'erp', 'key' => 'withheld'),
+		'chat' => 'chat', 'channel' => '', 'erp' => 'erp', 'key' => 'withheld', 'proof' => 'order_proof'),
 		array_merge(file_open_test_answers()['nobody'], array('channel' => '')), 'a visitor');
 }
 

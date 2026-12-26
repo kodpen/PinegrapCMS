@@ -207,6 +207,12 @@ function pg_cf_form_mails_send_for_record(array $record, array $own = array())
             AND form_data.data != ''
         LIMIT 1");
 
+    // Typed in by staff for a customer: theirs, not the account's.
+    if ($contact_field_value === '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
+        $contact_field_value = pg_submission_customer_address($form_id);
+    }
+
     $user_email_address = ((int) ($record['user_id'] ?? 0) > 0)
         ? (string) db_value("SELECT user_email FROM user WHERE user_id = '" . e((int) $record['user_id']) . "'")
         : '';
@@ -256,15 +262,21 @@ function pg_cf_form_mails_send_for_record(array $record, array $own = array())
 /**
  * The contact group whose confirmation link the mail of a record paid later
  * carries: the form's group while the form asks for double opt-in and the
- * contact is not subscribed to it yet (pg_fs_hold_group()), else 0. Pure.
+ * contact is not subscribed to it yet (pg_fs_hold_group()), else 0. A quiz
+ * that was not passed gives no group. Pure.
  *
- * @param array $form_row  custom_form_pages: contact_group_id, double_opt_in
+ * @param array $form_row  custom_form_pages: contact_group_id, double_opt_in,
+ *                         quiz, quiz_pass_percentage; forms: quiz_score
  * @param bool  $is_member pg_fs_is_member() for the contact and the group
  * @return int
  */
 function pg_cf_paid_mail_confirm_group($form_row, $is_member)
 {
     $group_id = (int) ($form_row['contact_group_id'] ?? 0);
+
+    if (!pg_cf_quiz_passed($form_row['quiz_score'] ?? null, ((int) ($form_row['quiz'] ?? 0) === 1) ? (int) $form_row['quiz_pass_percentage'] : 0)) {
+        return 0;
+    }
 
     return pg_fs_hold_group($form_row['double_opt_in'] ?? 0, $group_id, (bool) $is_member) ? $group_id : 0;
 }
@@ -287,7 +299,12 @@ function pg_cf_form_mails_confirm_link($form_id, $page_id, $contact_id)
         return;
     }
 
-    $row = db_item("SELECT contact_group_id, double_opt_in FROM custom_form_pages WHERE page_id = '" . e((int) $page_id) . "' LIMIT 1");
+    $row = db_item(
+        "SELECT contact_group_id, double_opt_in, quiz, quiz_pass_percentage,
+            (SELECT quiz_score FROM forms WHERE id = '" . e((int) $form_id) . "') AS quiz_score
+        FROM custom_form_pages
+        WHERE page_id = '" . e((int) $page_id) . "'
+        LIMIT 1");
     $group_id = (is_array($row) && ((int) $row['contact_group_id'] > 0))
         ? pg_cf_paid_mail_confirm_group($row, pg_fs_is_member((int) $contact_id, (int) $row['contact_group_id'])) : 0;
 
@@ -507,7 +524,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
                 // and this is the email for the submitter (i.e. not the email for the watcher)
                 // then name the account and give the link to set its password.
                 if ($to_email_address == $submitter_email_address) {
-                    $body .= pg_cf_new_account_plain_text(pg_cf_new_account_email($form_id), pg_cf_new_account_link($form_id), true);
+                    $body .= pg_cf_new_account_plain_text(pg_cf_new_account_email($form_id), pg_cf_new_account_link($form_id), true, pg_cf_new_account_link_mailed($form_id));
                 }
 
             // else the format of the e-mail should be HTML, so prepare that
@@ -579,7 +596,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
     if ($plan['administrator_send']) {
         // The administrator's e-mail in the site's own language, whatever
         // language the form was sent from.
-        list($administrator_email_subject, $body) = pg_staff_lang(function () use ($administrator_email_subject, $administrator_email_format, $administrator_email_page_id, $administrator_email_body, $page_id, $form_id, $offer, $key_code) {
+        list($administrator_email_subject, $body) = pg_staff_lang(function () use ($administrator_email_subject, $administrator_email_format, $administrator_email_page_id, $administrator_email_body, $page_id, $form_id, $offer, $key_code, $mail) {
             // The signed links belong to the sender alone: empty in the administrator's
             // e-mail, filled into the template before the submitted values go in.
             $administrator_email_subject = pg_cf_fill_mail_links($administrator_email_subject, array(), 'plain_text');
@@ -642,6 +659,12 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
 
                 $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
 
+            }
+
+            // A paid form whose gift waits for staff.
+            if (isset($mail['order'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
+                $body = pg_form_account_staff_line_in($body, ($administrator_email_format == 'plain_text') ? 'plain_text' : 'html', pg_form_account_staff_line($form_id));
             }
 
             return array($administrator_email_subject, $body);

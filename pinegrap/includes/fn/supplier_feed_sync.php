@@ -51,12 +51,16 @@ define('PG_SUPPLIER_FEED_FAILED_LINES', 500);
 /**
  * A record's values for the sync, by the mapping's fields.
  *
- * @param array $record a flat record
- * @param array $fields product field => the feed's field
- * @return array key, barcode, buy (minor units, null for none or 0), stock, vat (percent
- *               or null), name, category, brand, model, description, images
+ * @param array  $record   a flat record
+ * @param array  $fields   product field => the feed's field
+ * @param string $currency the feed's
+ * @param string $mark     pg_supplier_feed_price_mark() of the whole feed
+ * @return array key, barcode, buy (minor units, null for none, 0 or a refused
+ *               one), refused (why the buy price cannot be kept, '' when it
+ *               can), stock, vat (percent or null), name, category, brand,
+ *               model, description, images
  */
-function pg_supplier_feed_record_values($record, $fields)
+function pg_supplier_feed_record_values($record, $fields, $currency = '', $mark = '')
 {
     $get = function ($name) use ($record, $fields) {
         $key = isset($fields[$name]) ? (string) $fields[$name] : '';
@@ -73,12 +77,14 @@ function pg_supplier_feed_record_values($record, $fields)
 
     // A price of 0 is a supplier's placeholder, not a buy price: it would
     // replace the last one, or count as a held price when there was one.
-    $buy = ($get('buy_price') === '') ? null : pg_supplier_feed_parse_amount($get('buy_price'), 2);
+    $buy = ($get('buy_price') === '') ? null : pg_supplier_feed_parse_amount($get('buy_price'), 2, $mark);
+    $refused = pg_supplier_feed_price_refusal($get('buy_price'), $currency, $mark);
 
     return array(
         'key'      => $get('supplier_key'),
         'barcode'  => $get('barcode'),
-        'buy'      => ($buy === 0) ? null : $buy,
+        'buy'      => (($buy === 0) || ($refused !== '')) ? null : $buy,
+        'refused'  => $refused,
         'stock'    => pg_supplier_feed_parse_stock($get('stock')),
         'vat'      => $vat,
         'name'     => $get('name'),
@@ -386,7 +392,7 @@ function pg_supplier_feed_pull_locked($feed_id, $deadline, $kind, $drop_ok)
     }
 
     if (!is_array($state)) {
-        $state = pg_supplier_feed_pull_start($feed, $kind, $drop_ok);
+        $state = pg_supplier_feed_pull_start($feed, $mapping, $kind, $drop_ok);
 
         if ($state === null) {
             return 'braked';
@@ -468,15 +474,17 @@ function pg_supplier_feed_pull_locked($feed_id, $deadline, $kind, $drop_ok)
 }
 
 /**
- * Starts a pull: a run row, the download into the pull's own file.
- * A failed download is a brake.
+ * Starts a pull: a run row, the download into the pull's own file, made
+ * UTF-8 there for every step that reads on from it.
+ * A failed download, or a "Character set" it cannot be in, is a brake.
  *
  * @param array $feed
+ * @param array $mapping
  * @param int   $kind
  * @param bool  $drop_ok
  * @return array|null the state, null after a brake
  */
-function pg_supplier_feed_pull_start($feed, $kind, $drop_ok)
+function pg_supplier_feed_pull_start($feed, $mapping, $kind, $drop_ok)
 {
     $now = time();
 
@@ -503,6 +511,14 @@ function pg_supplier_feed_pull_start($feed, $kind, $drop_ok)
 
     if (!$download['ok']) {
         pg_supplier_feed_brake($feed, $state, $download['error'], array());
+
+        return null;
+    }
+
+    $error = pg_supplier_feed_text_ready($state['file'], $mapping['format'], $mapping['encoding'], $download['charset'], $set);
+
+    if ($error !== '') {
+        pg_supplier_feed_brake($feed, $state, pg_supplier_feed_error_text($error, $set), array());
 
         return null;
     }
@@ -613,9 +629,18 @@ function pg_supplier_feed_scan_chunk($feed, $mapping, &$state, $records)
     }
 
     $stock = array();
+    $price_field = (string) ($mapping['fields']['buy_price'] ?? '');
+    $currency = ((string) ($feed['currency'] ?? '') !== '') ? (string) $feed['currency'] : pg_shop_currency_code();
+    $marks = ($price_field !== '') && pg_currency_thousandths($currency);
 
     foreach ($records as $record) {
         $state['count']['records']++;
+
+        // How every price is written, asked before the first one is read.
+        if ($marks) {
+            $state['price_seen'] = pg_supplier_feed_price_seen($state['price_seen'] ?? array(), $record[$price_field] ?? '');
+        }
+
         $values = pg_supplier_feed_record_values($record, $mapping['fields']);
         $key = pg_supplier_feed_item_key($values['key']);
 
@@ -832,9 +857,10 @@ function pg_supplier_feed_apply_chunk($feed, $mapping, &$state, &$context, $reco
 {
     $values = array();
     $now = time();
+    $mark = pg_supplier_feed_price_mark($state['price_seen'] ?? array(), $context['currency']);
 
     foreach ($records as $record) {
-        $value = pg_supplier_feed_record_values($record, $mapping['fields']);
+        $value = pg_supplier_feed_record_values($record, $mapping['fields'], $context['currency'], $mark);
         $value['key'] = pg_supplier_feed_item_key($value['key']);
 
         if ($value['key'] === '') {
@@ -898,7 +924,7 @@ function pg_supplier_feed_apply_chunk($feed, $mapping, &$state, &$context, $reco
         }
 
         if (($value['buy'] === null) && ((string) $mapping['fields']['buy_price'] !== '')) {
-            $lines[] = array('line' => $value['key'], 'reason' => lang('No buy price'));
+            $lines[] = array('line' => $value['key'], 'reason' => ($value['refused'] !== '') ? $value['refused'] : lang('No buy price'));
             $state['count']['failed']++;
         }
 
@@ -1266,7 +1292,7 @@ function pg_supplier_feed_pull_drop($feed, $reason)
  */
 function pg_supplier_feed_writers()
 {
-    if (!function_exists('api_inventory_apply')) {
+    if (!function_exists('api_inventory_apply') || !function_exists('api_products_set_price')) {
         if (!defined('PG_API_PANEL')) {
             define('PG_API_PANEL', true);
         }

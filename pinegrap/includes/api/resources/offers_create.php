@@ -23,6 +23,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/offers.php');
+
 // The API's condition and result type names and the editor's stored ones.
 function api_offer_condition_type_map() {
 

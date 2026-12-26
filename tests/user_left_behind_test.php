@@ -98,9 +98,9 @@ function test_user_disable_question()
 {
 	$none = array('subscriptions' => array(), 'credit' => '', 'points' => 0);
 
-	pg_assert_same('', pg_user_disable_question(array('tasks' => 3, 'notes' => 1, 'tables' => 1, 'keys' => 0), $none), 'tasks, notes and tables stay: nothing to ask');
+	pg_assert_same('', pg_user_disable_question(array('notes' => 1, 'tables' => 1, 'keys' => 0), $none), 'notes and tables stay: nothing to ask');
 	pg_assert_same(
-		'Disable this account? What stops while it is disabled: running flows: 1; scheduled messages and actions: 2; the person\'s applications (Site API): 4. They go on when it is enabled again.',
+		'Disable this account? What stops while it is disabled: running flows: 1; scheduled messages and actions: 2; the person\'s applications (Site API): 4. They go on when it is enabled again. Open tasks given to this person, which stay as they are: 3.',
 		pg_user_disable_question(array('flows' => 1, 'waiting' => 2, 'keys' => 4, 'tasks' => 3), $none)
 	);
 	pg_assert_same(
@@ -112,7 +112,7 @@ function test_user_disable_question()
 // The save that disabled the account: one text, '' when nothing is left.
 function test_user_disabled_text()
 {
-	pg_assert_same('', pg_user_disabled_text(array('tasks' => 3, 'notes' => 1, 'tables' => 1, 'flows' => 0), array()), 'the plain notice');
+	pg_assert_same('', pg_user_disabled_text(array('notes' => 1, 'tables' => 1, 'flows' => 0), array()), 'the plain notice');
 	pg_assert_same(
 		'What stops while it is disabled: running flows: 1; the person\'s applications (Site API): 4. They go on when it is enabled again.'
 		. ' Bookings ahead with this person, which stay as they are: 1,200.'
@@ -141,13 +141,13 @@ function test_user_disabled_text_and_recipients_on_edit_user()
 	pg_assert_contains("lang('The user has been saved.') . ((\$disabled_text !== '') ? ' ' . h(\$disabled_text) : '') . ((\$disabled_link !== '') ? ' ' . \$disabled_link : '')", $edit, 'in the one notice, escaped');
 
 	pg_assert_contains("pg_mail_recipients_left(array(\$row['user_email'] ?? ''))", $edit, 'the Delete question names the recipients');
-	pg_assert_contains('pg_user_delete_question_button($output_delete_button, $left_text, $still_has)', $edit);
+	pg_assert_contains('pg_user_delete_question_button($output_delete_button, $left_text, $still_has,', $edit);
 }
 
 function test_user_questions_are_wired()
 {
 	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
-	pg_assert_contains('pg_user_disable_question($left_behind, $still_has)', $edit);
+	pg_assert_contains('pg_user_disable_question($left_behind, $still_has, $held[\'hidden\'])', $edit);
 
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_users.php');
 	$answer = strpos($list, 'pg_user_delete_selected_question($user, $selected ?: array())');

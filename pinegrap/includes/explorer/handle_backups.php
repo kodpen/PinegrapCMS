@@ -702,10 +702,10 @@ function pg_explorer_handle_backup_zip($type, $request, $user)
     // leaves that one out, or this archive held the backup twice.
     $zip_path = $path . '.zip';
 
-    $added = pg_backup_folder_zip_write($path, $zip_path);
+    $added = pg_backup_folder_zip_write($path, $zip_path, $disk_message);
 
     if (($added === false) || (file_exists($zip_path) == false) || (filesize($zip_path) == 0)) {
-        respond(array('status' => 'error', 'message' => lang('The zip archive could not be created.')));
+        respond(array('status' => 'error', 'message' => (($disk_message !== '') ? $disk_message : lang('The zip archive could not be created.'))));
     }
 
     log_activity(lang(array('string' => '{var:1} was compressed', 'vars' => basename($path))), $_SESSION['sessionusername']);

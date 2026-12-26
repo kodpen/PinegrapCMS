@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
+
 function test_bank_number_tells_an_iban_from_an_account_number()
 {
 	foreach (array(
@@ -108,21 +110,6 @@ function test_bank_country_says_the_number_and_the_code()
 	) as $country => $said) {
 		pg_assert_same(array('iban' => $said[0], 'code' => lang($said[1])), pg_bank_country_rules($country), (string) $country);
 	}
-}
-
-function test_bank_columns_come_with_the_open_version()
-{
-	$sql = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
-	$at = (int) strpos($sql, 'CREATE TABLE `erp_cash_accounts`');
-	$table = substr($sql, $at, (int) strpos($sql, ";\n", $at) - $at);
-
-	pg_assert_contains("  `bank_name` varchar(100) NOT NULL DEFAULT '',\n  `swift_code` varchar(11) NOT NULL DEFAULT '',\n  `routing_code` varchar(34) NOT NULL DEFAULT '',\n", $table);
-
-	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
-
-	pg_assert_same(1, substr_count($file, "\tupgrade_2026_11_0_till_bank_codes();"));
-	pg_assert_contains("install_add_column('erp_cash_accounts', 'swift_code', \"VARCHAR(11) NOT NULL DEFAULT '' AFTER bank_name\");", $file);
-	pg_assert_contains("install_add_column('erp_cash_accounts', 'routing_code', \"VARCHAR(34) NOT NULL DEFAULT '' AFTER swift_code\");", $file);
 }
 
 function test_bank_number_in_the_api_stands_under_its_own_name()

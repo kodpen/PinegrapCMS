@@ -373,7 +373,7 @@ function pg_user_create($fields, $editor_id)
         db("UPDATE user SET user_password_changed_at = UNIX_TIMESTAMP() WHERE user_id = '" . e($user_id) . "'");
     }
 
-    pg_user_form_save_access($user_id, $fields['role'] ?? 3, $fields, false);
+    pg_user_form_save_access($user_id, $fields['role'] ?? 3, $fields, false, array('id' => (int) $editor_id));
 
     pg_audit_record('create', 'user', $user_id);
 
@@ -463,7 +463,8 @@ function pg_user_new_account_mail($user_id, $fields)
  * left as stored. The "Account enabled" switch is written only when
  * account_enabled_drawn is set and pg_user_form_may_disable() allows it;
  * an account switched off loses its remembered devices. A new e-mail address
- * goes to the account's coming bookings as well. The access records
+ * goes to the account's coming bookings as well, the old one is told and the
+ * account's sessions end (pg_account_address_changed()). The access records
  * are replaced unless $save_access is false (the API, whose fields carry no
  * folder or item boxes). The caller has checked that the editor reaches the account,
  * the role (pg_user_role_writable()) and the username and e-mail address
@@ -479,8 +480,8 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
 {
     $user_id = (int) $user_id;
 
-    $result = db_q("SELECT user_role, user_email FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
-    $stored = mysqli_fetch_assoc($result) ?: array('user_role' => null, 'user_email' => '');
+    $result = db_q("SELECT user_role, user_username, user_email FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
+    $stored = mysqli_fetch_assoc($result) ?: array('user_role' => null, 'user_username' => null, 'user_email' => null);
     $role = $stored['user_role'];
 
     // The last administrator keeps the role. The screen's role cards are
@@ -552,21 +553,36 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     }
 
     // The only write to the user row in this save; the rest go to the
-    // access lists. A new address ends a pending reset link that went to the
-    // old one (pg_user_reset_link_clear_sql()).
+    // access lists.
     $audit_before = pg_audit_fetch('user', $user_id);
+
+    // Read before the write, which takes the proof away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
+    $address_proven = pg_email_account_proven($user_id);
 
     // In the team before the save: an account the save takes out of it
     // (disabled, or a role without the Workspace) passes on the channels it
     // owns afterwards.
     $was_in_team = pg_user_ws_in_team($user_id);
 
+    // A save that does not touch the name or address leaves them and what
+    // hangs on them as they are: one written again would take today's spelling
+    // and count as new. A new address ends a pending reset link that went to
+    // the old one (pg_user_reset_link_clear_sql()).
+    $sql_names = '';
+
+    if (($stored['user_username'] === null) || ((string) ($fields['username'] ?? '') !== (string) $stored['user_username'])) {
+        $sql_names .= "user_username = '" . escape(pg_email_one_spelling($fields['username'] ?? '')) . "', ";
+    }
+
+    if (($stored['user_email'] === null) || ((string) ($fields['email'] ?? '') !== (string) $stored['user_email'])) {
+        $sql_names .= pg_user_reset_link_clear_sql($fields['email'] ?? '') . " user_email = '" . escape(pg_email_one_spelling($fields['email'] ?? '')) . "',";
+    }
+
     $query =
         "UPDATE user
         SET
-            user_username = '" . escape(pg_email_one_spelling($fields['username'] ?? '')) . "',
-            " . pg_user_reset_link_clear_sql($fields['email'] ?? '') . "
-            user_email = '" . escape(pg_email_one_spelling($fields['email'] ?? '')) . "',
+            $sql_names
             $sql_role
             $sql_disabled
             user_home = '" . (int) ($fields['home_page'] ?? 0) . "',
@@ -592,8 +608,8 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     pg_audit_record('update', 'user', $user_id, $audit_before);
 
     // The account's coming bookings are mailed at its new address.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
     pg_email_move_bookings($user_id, $stored['user_email'], $fields['email'] ?? '');
+    pg_account_address_changed($user_id, $stored['user_email'], $fields['email'] ?? '', $address_proven);
 
     if ($was_in_team && !pg_user_ws_in_team($user_id)) {
         ws_channels_user_left_team($user_id, (int) $editor['id']);
@@ -606,7 +622,7 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     }
 
     if ($save_access) {
-        pg_user_form_save_access($user_id, $saved_role, $fields, true);
+        pg_user_form_save_access($user_id, $saved_role, $fields, true, array('id' => (int) $editor['id']));
     }
 
     return $saved_role;

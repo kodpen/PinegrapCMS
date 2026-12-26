@@ -361,6 +361,9 @@ function pg_event_workspace_events()
         'order.return.approved',
         'order.return.received',
         'order.return.refunded',
+        'order.proof.sent',
+        'order.proof.approved',
+        'order.proof.changes_requested',
         'cart_quote.created',
         'cart_quote.ordered',
         'marketplace.order.imported',
@@ -412,6 +415,7 @@ function pg_event_workspace_events()
         'erp.edoc.received',
         'erp.quote.accepted',
         'erp.quote.rejected',
+        'erp.quote.change_requested',
     );
 }
 

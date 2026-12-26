@@ -28,6 +28,6 @@ module: page_cache, auth
 
 ## Which pages of the templates gain, and which wait?
 - News Portal: the article (131 queries to 10) while a comment needs a sign-in. Magazine: not its article, which carries the newsletter form. Both: the other pages, after a page with a form was looked at.
-- Still drawn each time, since a form token is on them: both front pages' and News sections' newsletter form, contact, newsletter, an article with comments open to guests. Keeping those is option C of #19354 (the token and the CAPTCHA fetched by script), not built.
+- Still drawn each time, since a form token is on them: both front pages' and News sections' newsletter form, contact, newsletter, an article with comments open to guests. Keeping those is option C of #19354 (the token and the CAPTCHA fetched by script): decided for after the release (`page-cache-starter-sites.md`).
 
 Tests: `tests/page_cache_news_site_test.php`. Related: docs/memory/platform/page-cache-gate.md, docs/memory/platform/page-file-cache.md, docs/memory/platform/page-cache-own-address.md

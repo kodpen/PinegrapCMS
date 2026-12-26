@@ -245,13 +245,15 @@ function erp_alert_low_stock()
     db("UPDATE erp_stock_minimums m
         INNER JOIN products p ON p.id = m.product_id
         SET m.notified_at = 0
-        WHERE m.notified_at > 0 AND (p.inventory <> '1' OR p.enabled <> '1' OR p.inventory_quantity > m.min_quantity)");
+        WHERE m.notified_at > 0 AND (p.inventory <> '1' OR NOT (" . erp_stock_low_sql() . "))");
 
-    $rows = (array) db_items("SELECT p.id AS product_id, p.name AS product_sku, p.short_description AS product_name, p.inventory_quantity, m.min_quantity
-        FROM erp_stock_minimums m
-        INNER JOIN products p ON p.id = m.product_id
+    // A part without a minimum of its own has a row only to hold its stamp.
+    db("DELETE FROM erp_stock_minimums WHERE min_quantity = 0 AND notified_at = 0");
+
+    $rows = (array) db_items("SELECT p.id AS product_id, p.name AS product_sku, p.short_description AS product_name, p.inventory_quantity, " . erp_stock_need_sql() . " AS min_quantity
+        " . erp_stock_low_from_sql() . "
         WHERE " . implode(' AND ', erp_alert_low_stock_minimum_where($plan)) . pg_catalog_bin_live_sql('p') . "
-        ORDER BY (m.min_quantity - p.inventory_quantity) DESC, p.id ASC
+        ORDER BY (" . erp_stock_need_sql() . " - p.inventory_quantity) DESC, p.id ASC
         LIMIT 500");
 
     if (empty($rows)) {
@@ -274,7 +276,8 @@ function erp_alert_low_stock()
         'user' => 'system',
     ), false);
 
-    db("UPDATE erp_stock_minimums SET notified_at = UNIX_TIMESTAMP() WHERE product_id IN (" . implode(', ', $ids) . ")");
+    db("INSERT INTO erp_stock_minimums (product_id, min_quantity, notified_at) VALUES (" . implode(', 0, UNIX_TIMESTAMP()), (', $ids) . ", 0, UNIX_TIMESTAMP())
+        ON DUPLICATE KEY UPDATE notified_at = VALUES(notified_at)");
 
     return $result;
 }
@@ -293,23 +296,25 @@ function erp_alert_stock_plan_ready()
 
 /**
  * The conditions of the minimum notice. With the stock plan in place a
- * product whose plan has enough history is left to the plan's notice. Pure.
+ * product whose plan has enough history is left to the plan's notice, but for
+ * a part switched off that a set still needs: the plan tells of products on
+ * sale alone. Pure.
  *
- * @param bool $plan The stock plan table is in place.
+ * @param bool      $plan The stock plan table is in place.
+ * @param bool|null $sets null asks pg_product_stock_set_minimums_used()
  * @return array
  */
-function erp_alert_low_stock_minimum_where($plan)
+function erp_alert_low_stock_minimum_where($plan, $sets = null)
 {
+    $sets = ($sets === null) ? pg_product_stock_set_minimums_used() : $sets;
     $where = array(
-        "m.min_quantity > 0",
-        "m.notified_at = 0",
+        $sets ? "COALESCE(m.notified_at, 0) = 0" : "m.notified_at = 0",
         "p.inventory = '1'",
-        "p.enabled = '1'",
-        "p.inventory_quantity <= m.min_quantity",
+        erp_stock_low_sql($sets),
     );
 
     if ($plan) {
-        $where[] = "NOT EXISTS (SELECT 1 FROM erp_stock_plan sp WHERE sp.product_id = p.id AND sp.state <> 'no_history')";
+        $where[] = "NOT EXISTS (SELECT 1 FROM erp_stock_plan sp WHERE sp.product_id = p.id AND sp.state <> 'no_history'" . ($sets ? " AND p.enabled = '1'" : '') . ")";
     }
 
     return $where;
@@ -374,7 +379,7 @@ function erp_alert_low_stock_plan()
     $rows = (array) db_items("SELECT sp.product_id, sp.days_left, sp.order_by_day
         FROM erp_stock_plan sp
         INNER JOIN products p ON p.id = sp.product_id" . pg_catalog_bin_live_sql('p') . "
-        WHERE sp.notice_at = 0 AND sp.state IN (" . $states . ") AND p.inventory = '1' AND p.enabled = '1'
+        WHERE sp.notice_at = 0 AND sp.state IN (" . $states . ") AND p.inventory = '1' AND p.enabled = '1'" . (pg_bundles_ready() ? " AND p.bundle = '0'" : '') . "
         ORDER BY sp.days_left ASC, sp.product_id ASC
         LIMIT 500");
 
@@ -730,7 +735,7 @@ function erp_quote_expiry_followups($quotes, $ended = false)
             continue;
         }
 
-        $made = ws_followup_task_open($viewer, $input, true);
+        $made = ws_followup_task_open($viewer, $input, true, false, true);
 
         if ($made['ok'] && !$made['existing']) {
             $opened++;
@@ -1023,6 +1028,29 @@ function erp_alert_invoice_repeat($recurrence_id, $kind, $date)
 }
 
 /**
+ * The notice of a repeating expense left out because the books are locked for
+ * its day. The run moves the repeat past the date before it tells, so each
+ * date is told once. No switch of its own: it comes with the repeat.
+ *
+ * @param int    $recurrence_id
+ * @param string $date  Y-m-d, the date left out
+ * @return int  The notification's id, 0 when none was written
+ */
+function erp_alert_expense_repeat($recurrence_id, $date)
+{
+    // As erp_alert_invoice_repeat(): title is the kind, form_id the repeat
+    // and order_total the date; the expense is read when the bell is drawn.
+    return erp_alert_create(array(
+        'action' => 'erp_expense_repeat',
+        'type' => 'warning',
+        'title' => 'skipped',
+        'form_id' => (int) $recurrence_id,
+        'order_total' => (string) $date,
+        'user' => 'system',
+    ), false);
+}
+
+/**
  * What one run's unsent invoice e-mails make of the bell: a notice of their
  * own, or a higher count on the one before it. Pure.
  *
@@ -1119,6 +1147,20 @@ function erp_alert_invoice_mail_failed($invoice_ids)
  */
 function erp_alert_quote_signed($quote_id)
 {
+    return erp_alert_quote_answered($quote_id, 'erp_quote_signed', 'success');
+}
+
+/**
+ * The notice of what a customer did with a sales quote through its guest
+ * link: signed it, declined it or asked for a change.
+ *
+ * @param int    $quote_id
+ * @param string $action  erp_quote_signed | erp_quote_declined | erp_quote_change
+ * @param string $type
+ * @return int  The notification's id, 0 when none was written
+ */
+function erp_alert_quote_answered($quote_id, $action, $type)
+{
     $quote = db_item("SELECT q.full_number, q.grand_total, q.currency, a.title
         FROM erp_quotes q
         LEFT JOIN erp_accounts a ON a.id = q.account_id
@@ -1129,8 +1171,8 @@ function erp_alert_quote_signed($quote_id)
     }
 
     return erp_alert_create(array(
-        'action' => 'erp_quote_signed',
-        'type' => 'success',
+        'action' => $action,
+        'type' => $type,
         'title' => mb_substr(((string) $quote['title'] !== '') ? (string) $quote['title'] : (string) $quote['full_number'], 0, 200),
         'form_id' => (int) $quote_id,
         'order_total' => erp_money_out_currency((int) $quote['grand_total'], (string) $quote['currency']),

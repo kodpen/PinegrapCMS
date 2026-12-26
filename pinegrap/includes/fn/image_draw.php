@@ -683,8 +683,9 @@ function pg_image_draw_known($layer, $own)
     // and Animate's keys (pg_image_draw_group_opacity(); keys move only
     // in an animation, never at rest): a group draws as its layers do
     // ungrouped, faded by its opacity. drawing3d is the recipe a 3D
-    // drawing's pixels were made from; the picture is drawn as any other.
-    $known = array_merge(array('id', 'type', 'name', 'locked', 'hidden', 'x', 'y', 'w', 'h', 'rot', 'opacity', 'grp', 'gfx', 'att', 'drawing3d'), $own);
+    // drawing's pixels were made from; the picture is drawn as any other. on
+    // ties a layer to a thing of one: it is drawn where it stands.
+    $known = array_merge(array('id', 'type', 'name', 'locked', 'hidden', 'x', 'y', 'w', 'h', 'rot', 'opacity', 'grp', 'gfx', 'att', 'drawing3d', 'on'), $own);
 
     foreach ($layer as $key => $value) {
         if (!in_array((string) $key, $known, true) && !empty($value)) {
@@ -701,6 +702,17 @@ function pg_image_draw_known($layer, $own)
     }
 
     return true;
+}
+
+/**
+ * The fields of a picture layer beside those every layer has: alt is what
+ * the picture shows in words, no part of what is drawn. Pure.
+ *
+ * @return string[]
+ */
+function pg_image_draw_picture_fields()
+{
+    return array('src', 'fileId', 'fileName', 'alt');
 }
 
 /**
@@ -792,6 +804,12 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
         }
 
         $type = (string) ($layer['type'] ?? '');
+
+        // A 3D drawing's loop plays over the drawing, which is the still.
+        if (($type === 'video') && !empty($layer['loop3d'])) {
+            continue;
+        }
+
         $item = array(
             'kind'    => $type,
             'x'       => pg_image_draw_number($layer, 'x', -100000, 100000),
@@ -921,7 +939,7 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
             $item['path'] = $path;
 
             if (!in_array($item['format'], (array) ($can['pictures'] ?? array()), true) || ($size[0] * $size[1] > $limits['picture'])
-                || !pg_image_draw_known($layer, array('src', 'fileId', 'fileName'))) {
+                || !pg_image_draw_known($layer, pg_image_draw_picture_fields())) {
                 return $fail('picture');
             }
 
@@ -2328,7 +2346,7 @@ function pg_image_draw_film_release(&$tiles)
  */
 function pg_image_draw_film_clip_box($layer)
 {
-    $own = array('fileId', 'src', 'length', 'width', 'height', 'sound', 'from', 'to', 'start', 'speed', 'volume', 'muted', 'row', 'fx', 'transition', 'radius', 'border');
+    $own = array('fileId', 'src', 'length', 'width', 'height', 'sound', 'from', 'to', 'start', 'speed', 'volume', 'muted', 'row', 'fx', 'transition', 'radius', 'border', 'loop3d');
     $box = array();
 
     foreach (array('x', 'y', 'w', 'h') as $key) {

@@ -49,9 +49,10 @@ function _pof_deliveries()
 
 // $tree given its parts as the widget door does, its forms wired and drawn
 // with the return form's rows published, as the order view draws it.
-function _pof_render($tree, $flags = array('cancel_needs_refund' => true))
+function _pof_render($tree, $flags = array('cancel_needs_refund' => true), $cards = '')
 {
 	$tree = json_decode(pg_sw_default_parts_apply(json_encode($tree), 'order_view'), true);
+	pg_sw_order_cancel_cards_say($tree, $cards);
 	_eo_apply_visibility_bindings($tree, $flags);
 	$f = _pof_form();
 	pg_sw_order_cancel_wire($tree, array('action' => '/software/cancel_order.php', 'token' => $f['token'], 'order_id' => 9, 'send_to' => $f['send_to']));
@@ -124,15 +125,65 @@ function test_widget_parts_order_forms_cancel_matches_the_old_form()
 {
 	$_SERVER['REQUEST_URI'] = '/order?id=9&x=1';
 	$tree = _pof_node('root', array(), array(_pof_node('semantic', array('tag' => 'div', '_bindings' => array('text' => '__cancel_form')))));
-	foreach (array('paid through a provider' => array('Stripe', true), 'offline' => array('Offline Payment', false)) as $case => $c) {
-		$old = '<div>' . _eo_render_cancel_order_form(9, $c[0], 1000) . '</div>';
-		$new = _pof_render($tree, array('cancel_needs_refund' => $c[1]));
+	$payment = lang('Payment refunds are processed manually. Please contact us for refund status.');
+	$said = lang('What was paid by gift card or store credit is returned separately, by hand. Please contact us about it.');
+	foreach (array(
+		'staff refund the payment' => array(true, ''),
+		'nothing for staff to refund' => array(false, ''),
+		'card money alone' => array(false, $said),
+		'both kinds of money' => array(true, $said),
+	) as $case => $c) {
+		list($refund, $cards) = $c;
+		$old = '<div>' . _eo_render_cancel_order_form(9, $refund, $cards) . '</div>';
+		$new = _pof_render($tree, array('cancel_needs_refund' => $refund), $cards);
+		pg_assert_same($refund ? 1 : 0, substr_count(_pof_visible($old), $payment), $case . ': the payment sentence');
+		pg_assert_same($cards !== '' ? 1 : 0, substr_count(_pof_visible($old), $said), $case . ': the card sentence');
 		pg_assert_same(_pof_visible($old), _pof_visible($new), $case . ': same words');
 		pg_assert_same(_pof_classes($old), _pof_classes($new), $case . ': same classes in the same order');
 		pg_assert_same(_pof_controls($old), _pof_controls($new), $case . ': same form and controls');
 		pg_assert_contains('placeholder="' . h(lang('Tell us why you\'re cancelling — helps us improve.')) . '"', $new, $case);
 	}
 	unset($_SERVER['REQUEST_URI']);
+}
+
+// A page saved with its own warning says the card sentence in that warning's
+// look; one that took the warning out says neither.
+function test_widget_parts_order_forms_cancel_cards_in_a_saved_design()
+{
+	$when = array('_bindings' => array('eo_visible_if' => 'cancel_needs_refund'));
+	$own = _pof_node('semantic', array('tag' => 'p', 'cssClass' => 'my-note', 'id' => 'note', 'text' => 'Own words') + $when, array(
+		_pof_node('semantic', array('tag' => 'i', 'cssClass' => 'bi bi-info-circle')),
+		_pof_node('semantic', array('tag' => 'strong', 'text' => 'Refunds take a week')),
+	));
+	$form = function ($children) {
+		return _pof_node('root', array(), array(_pof_node('semantic', array('tag' => 'form', '_bindings' => array('action' => 'order_cancel_form')), $children)));
+	};
+
+	$tree = $form(array($own, _pof_node('semantic', array('tag' => 'hr') + $when)));
+	pg_sw_order_cancel_cards_say($tree, 'Cards <by hand>');
+	$said = $tree['children'][0]['children'];
+	pg_assert_same(3, count($said), 'said once, whatever else follows the condition');
+	pg_assert_same($own, $said[0], 'the design\'s own warning stays as it is');
+	pg_assert_same(array('p', 'my-note'), array($said[1]['props']['tag'], $said[1]['props']['cssClass']), 'in its look');
+	pg_assert_true(!isset($said[1]['props']['_bindings']) && !isset($said[1]['props']['id']) && !isset($said[1]['props']['text']), 'no condition, no second id, not its words');
+	pg_assert_same(array('i', 'span'), array($said[1]['children'][0]['props']['tag'], $said[1]['children'][1]['props']['tag']), 'its icon and the sentence');
+
+	$html = _pof_render($form(array($own)), array('cancel_needs_refund' => false), 'Cards <by hand>');
+	pg_assert_contains('Cards &lt;by hand&gt;', $html, 'escaped');
+	pg_assert_true(strpos($html, 'Refunds take a week') === false, 'the payment warning is dropped, the card sentence stays');
+
+	$two = _pof_node('root', array(), array($form(array($own))['children'][0], $form(array($own))['children'][0]));
+	pg_sw_order_cancel_cards_say($two, 'Cards');
+	pg_assert_same(array(2, 2), array_map('count', array_column($two['children'], 'children')), 'each form of its own');
+
+	$component = $form(array(_pof_node('component', array('componentType' => 'alert') + $when)));
+	pg_sw_order_cancel_cards_say($component, 'Cards');
+	pg_assert_same('alert alert-warning small mb-3', $component['children'][0]['children'][1]['props']['cssClass'], 'a component\'s warning: the default look');
+
+	$bare = $form(array());
+	$kept = $bare;
+	pg_sw_order_cancel_cards_say($bare, 'Cards');
+	pg_assert_same($kept, $bare, 'no warning in the design, no sentence');
 }
 
 function test_widget_parts_order_forms_return_matches_the_old_form()
@@ -169,7 +220,7 @@ function test_widget_parts_order_forms_controls_are_the_systems()
 	$form['children'] = array_values(array_filter($form['children'], function ($c) {
 		return !isset($c['props']['customName']) || ($c['props']['customName'] !== 'Reason' && $c['props']['customName'] !== 'Request button');
 	}));
-	$row = &$form['children'][2]['children'][0]['children'][1]['children'][0]['children'][0];
+	$row = &$form['children'][3]['children'][0]['children'][1]['children'][0]['children'][0];
 	array_pop($row['children']);
 	unset($row, $form);
 	$new = _pof_render($tree);
@@ -215,7 +266,7 @@ function test_widget_parts_order_forms_editor_twin()
 		return substr($js, $a, $b + strlen($to) - $a);
 	};
 	$src = '';
-	foreach (array('_sdPartEl', '_sdPartWhen', '_sdPartOrderCancelSubmit', '_sdPartOrderCancelForm', '_sdPartOrderReturnQtyCell', '_sdPartSentence',
+	foreach (array('_sdPartEl', '_sdPartWhen', '_sdPartValue', '_sdPartOrderCancelSubmit', '_sdPartOrderCancelForm', '_sdPartOrderReturnQtyCell', '_sdPartSentence',
 		'_sdPartOrderReturnForm', '_sdPartOrderReturnReason', '_sdPartOrderReturnSubmit', '_sdPartOrderReturnMoveSubmit', '_sdPartOrderReturnMoves') as $fn) {
 		$src .= $cut("\n    function " . $fn . '(', "\n    }\n");
 	}

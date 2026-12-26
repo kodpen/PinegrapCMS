@@ -111,6 +111,7 @@ function ws_change_types() { return array('contact' => array('fields' => array()
 function pg_contact_delete_refusals(array $ids) { return $GLOBALS['holder'] ? array($ids[0] => $GLOBALS['holder']) : array(); }
 function pg_audit_fetch_many($table, $ids) { return array(); }
 function pg_contact_left_behind($before) {}
+function pg_tax_exemptions_contact_deleted(array $ids) {}
 PHP
 		, '$blocked = ws_change_delete_blocked("contact", array("id" => 5));
 $done = ws_change_write_contact(array("id" => 1), "delete", array("id" => 5), array());

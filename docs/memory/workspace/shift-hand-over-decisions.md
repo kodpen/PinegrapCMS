@@ -5,7 +5,7 @@ description: Shift hand-over in the Workspace: who is told a task was taken over
 
 ## Who is told when somebody else takes a person off a task?
 - Architect (2026-12-24): the person taken off, in the bell only, with who took it over, or with who did it when nobody new was put on; no e-mail and no push. The people who stay on are not told. They heard it from nobody before, and a second shift worked on the same task.
-- Not somebody who took themselves off; a bulk change tells each person once, at its end.
+- Not somebody who took themselves off; a bulk change tells each person once, at its end; "Hand over the work" tells with a line of its own (`core/user-hand-over.md`).
 - One rule for every way (window, table, API, workflow, assistant): `ws_task_set_assignees()` calls `ws_task_taken_note()` (`includes/workspace/task_taken.php`).
 
 ## How is the line kept?

@@ -25,6 +25,7 @@ if (!defined('PG_TEST_RUNNER')) {
 function workspace_task_bin_census_allowed()
 {
 	return array(
+		'includes/erp/hours_list.php::erp_hours_list_may_read'           => 'an invoice bills the hours of a binned task too, and only the people of its channel may read them',
 		'includes/fn/ws_task_bin.php::ws_task_binned'                    => 'reads the bin itself: restore and the purge',
 		'includes/fn/ws_task_bin.php::ws_task_bin_purge'                 => 'the sweep reads the binned tasks whose days are over',
 		'includes/fn/ws_task_bin.php::ws_task_bin_list'                  => 'the "Deleted tasks" view reads the bin itself',
@@ -36,6 +37,7 @@ function workspace_task_bin_census_allowed()
 		'includes/workspace/flow_runs.php::ws_flow_step_task_find'       => 'a retried flow step finds the task it made, binned or not, so it is never made twice',
 		'includes/workspace/guests.php::ws_guest_check'                  => 'a checklist made into a task stays the task\'s while it is in the bin, so a restore finds it as it was',
 		'includes/workspace/ai_board_kinds.php::ws_ai_bk_choice_tasks'   => 'a binned task\'s field values count, as a restore brings them back',
+		'includes/workspace/change_open.php::ws_change_task_channels'     => 'a task a change put into the bin is told by the channel it stood in',
 		'includes/workspace/guests.php::ws_guest_earlier_changed'        => 'a task put into the bin or taken out of it changes its card, so the guest\'s open page reads the card again',
 		'includes/workspace/guests.php::ws_guest_messages'               => 'a checklist made into a task stays the task\'s while it is in the bin, so a restore finds it as it was',
 		'includes/workspace/notify.php::ws_inbox_reach_lost'             => 'a lost channel takes the inbox lines of its binned tasks too, so a restore never shows them to who lost it',

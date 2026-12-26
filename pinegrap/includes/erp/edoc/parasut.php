@@ -54,6 +54,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+
 // A trackable job answers for fifteen minutes (API documentation); after
 // that the document itself is asked.
 if (!defined('ERP_EDOC_PARASUT_JOB_LIFETIME')) {
@@ -1249,6 +1251,92 @@ function erp_edoc_parasut_total_refusal($lines, $currency)
 }
 
 /**
+ * The lines as they go to Paraşüt for an order whose prices hold their tax.
+ * The buyer paid the price as it stands, so nothing on such an order moves to
+ * where Paraşüt's VAT can follow: a rate whose total no amount reaches there
+ * (57.93 at 20%) goes the fewest kurus lower that one does (57.92). They come
+ * off the rate's largest line, the first of equals, as discount. Only what is
+ * sent is lowered: the invoice's own rows keep what was paid. Pure.
+ *
+ * @param array $lines  erp_invoice_items rows or erp_order_lines() lines
+ * @return array ['lines' => array, 'left' => int kurus lower in all]
+ */
+function erp_edoc_parasut_lowered_lines($lines)
+{
+    $lines = array_values((array) $lines);
+    $left = 0;
+
+    // One rate a turn: a lowered rate is reached and not named again.
+    for ($turn = count($lines); $turn > 0; $turn--) {
+        $refusal = erp_edoc_parasut_vat_shift($lines)['refusal'];
+
+        if ($refusal === array()) {
+            break;
+        }
+
+        $less = $refusal['total'] - $refusal['below'];
+        $largest = null;
+        $largest_base = 0;
+
+        foreach ($lines as $index => $line) {
+            $base = (int) ($line['line_total'] ?? 0) - (int) ($line['discount_amount'] ?? 0);
+
+            if ((round((float) ($line['tax_rate'] ?? 0), 3) === $refusal['rate']) && ($base > $largest_base)) {
+                $largest = $index;
+                $largest_base = $base;
+            }
+        }
+
+        if (($largest === null) || ($largest_base < $less)) {
+            break;
+        }
+
+        $lines[$largest]['discount_amount'] = (int) ($lines[$largest]['discount_amount'] ?? 0) + $less;
+        $left += $less;
+    }
+
+    return array('lines' => $lines, 'left' => $left);
+}
+
+/**
+ * How many kurus lower than the ERP an order's invoice goes to Paraşüt
+ * (erp_edoc_parasut_lowered_lines()): 0 for a typed invoice and for an order
+ * whose prices do not hold their tax.
+ *
+ * @param array      $invoice  An erp_invoices row (id, order_id)
+ * @param array|null $lines    Its lines; null reads them
+ * @return int
+ */
+function erp_edoc_parasut_invoice_left($invoice, $lines = null)
+{
+    if (!pg_order_include_tax((int) ($invoice['order_id'] ?? 0))) {
+        return 0;
+    }
+
+    if ($lines === null) {
+        $lines = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
+    }
+
+    return erp_edoc_parasut_lowered_lines($lines)['left'];
+}
+
+/**
+ * The words that name the kurus a document is lower at Paraşüt.
+ *
+ * @param int    $total     Kurus, what was paid
+ * @param int    $left      Kurus the document is lower
+ * @param string $currency
+ * @return string  '' when it is not lower
+ */
+function erp_edoc_parasut_left_text($total, $left, $currency)
+{
+    return ((int) $left <= 0) ? '' : lang(array(
+        'string' => 'The document at Paraşüt comes to {var:1}, {var:2} below the total here: Paraşüt takes the VAT on the whole amount of a rate, and no amount comes to this total with it.',
+        'vars' => array(erp_money_out_currency((int) $total - (int) $left, $currency), erp_money_out_currency((int) $left, $currency)),
+    ));
+}
+
+/**
  * The outgoing shipment document an order's sales invoice names: the one the
  * order screen's E-Shipment wrote at Paraşüt (orders.parasut_shipment_id),
  * typically for an order shipped before the store switched the ERP's
@@ -1441,6 +1529,9 @@ function erp_edoc_parasut_line_text($text, $sku = '')
  * The sales_invoices body for an invoice, field for field from the
  * documentation. Unit prices are VAT-exclusive; the discount travels as the
  * line's rate when that rate is its only discount, as its amount otherwise.
+ * Paraşüt multiplies the quantity and the unit price, so a line whose own
+ * total is not their product goes at a price and a discount that come to it
+ * (erp_line_at_its_price()).
  * Where Paraşüt's VAT on a rate's whole amount is not the ERP's line VAT, the
  * rate's amount moves by a kurus or so to keep the ERP's total
  * (erp_edoc_parasut_vat_shift()); a total it cannot keep is refused.
@@ -1462,7 +1553,7 @@ function erp_edoc_parasut_line_text($text, $sku = '')
 function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
 {
     $details = array();
-    $lines = array_values((array) $lines);
+    $lines = array_map('erp_line_at_its_price', array_values((array) $lines));
     $shift = erp_edoc_parasut_vat_shift($lines);
 
     if ($shift['refusal'] !== array()) {
@@ -1627,14 +1718,16 @@ function erp_edoc_parasut_invoice_description($invoice)
  * discounts plus VAT less the VAT withheld - the invoice's grand_total.
  * Paraşüt's net_total is read after the withholding (live: 79.95 net, 15.99
  * VAT, 6.40 withheld, net_total 89.54), so a total that still holds the
- * withheld VAT means the withholding was not applied there.
+ * withheld VAT means the withholding was not applied there. An order's
+ * invoice that goes there lower (erp_edoc_parasut_lowered_lines()) carries
+ * the kurus as parasut_left.
  *
  * @param array $invoice
  * @return array  Kurus; one reading
  */
 function erp_edoc_parasut_expected_totals($invoice)
 {
-    return array((int) $invoice['grand_total']);
+    return array((int) $invoice['grand_total'] - (int) ($invoice['parasut_left'] ?? 0));
 }
 
 /**
@@ -1991,7 +2084,8 @@ function erp_edoc_parasut_find_written($payload, $contact_id, $context, $skip_id
  * @param array $options  'party' (erp_edoc_invoice_party() output) when the caller has it
  * @return array ['success' => bool, 'external_id' => string, 'gib_uuid' => string,
  *                'gib_number' => string, 'status' => 'created', 'error' => string,
- *                'message' => string (on success: what was forgotten on the way, else '')]
+ *                'message' => string (on success: what was forgotten on the way and the
+ *                kurus the document is lower, else '')]
  */
 function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
 {
@@ -2041,6 +2135,14 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
         if (!isset($invoice['order_shipment_id'])) {
             $invoice['order_shipment_id'] = is_array($order) ? trim((string) $order['parasut_shipment_id']) : '';
         }
+    }
+
+    // An order whose prices hold their tax goes the kurus lower that Paraşüt's
+    // VAT can reach; what is sent and what comes back are held to that.
+    if (pg_order_include_tax((int) ($invoice['order_id'] ?? 0))) {
+        $lowered = erp_edoc_parasut_lowered_lines($lines);
+        $lines = $lowered['lines'];
+        $invoice['parasut_left'] = $lowered['left'];
     }
 
     // An order the order screen's Create Invoice already invoiced at Paraşüt
@@ -2342,6 +2444,8 @@ function erp_edoc_parasut_send_invoice($invoice, $lines, $options = array())
     if ($legacy_notice !== '') {
         $told = trim($legacy_notice . ' ' . $told);
     }
+
+    $told = trim($told . ' ' . erp_edoc_parasut_left_text((int) $invoice['grand_total'], (int) ($invoice['parasut_left'] ?? 0), (string) $invoice['currency']));
 
     return array(
         'success' => true,
@@ -3217,6 +3321,7 @@ function erp_edoc_parasut_poll($invoice, $job_id, $free_gone = true)
 
     if (($document_id === '') || !in_array($document_type, array('e_archives', 'e_invoices'), true)) {
         $totals = erp_edoc_parasut_totals($attributes);
+        $invoice['parasut_left'] = erp_edoc_parasut_invoice_left($invoice);
         $check = erp_edoc_parasut_total_check($attributes, $invoice);
 
         // A record whose total is not the ERP's (one Paraşüt would not

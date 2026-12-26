@@ -52,6 +52,7 @@ function ws_flow_versions_test_routes()
 function test_workspace_flow_resume_refusal()
 {
 	pg_assert_same('', ws_flow_resume_refusal('paused', 4));
+	pg_assert_same('not_own', ws_flow_resume_refusal('paused', 4, 7, 9), 'a version an earlier owner published');
 	pg_assert_same('no_version', ws_flow_resume_refusal('paused', 0));
 
 	foreach (array('draft', 'live', 'binned', '') as $status) {

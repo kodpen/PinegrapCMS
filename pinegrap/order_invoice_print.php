@@ -19,8 +19,8 @@
  *   (no CSRF — pure read endpoint, no state changes)
  *
  * Security:
- *   1. ECOMMERCE must be enabled (defensive — order_view widget itself
- *      only renders under ECOMMERCE === true).
+ *   1. The shop's placed orders must be open (pg_shop_part_open()): the
+ *      shop is on, or it is off and still holds some.
  *   2. Ownership — the order's account (pg_order_rights_user_id()) must
  *      be the logged-in USER_ID, OR
  *      visitor is admin (USER_ROLE === 0). Guest orders cannot print
@@ -37,10 +37,9 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
-if (!defined('ECOMMERCE') || ECOMMERCE !== true) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('orders');
 
 $order_id = isset($_GET['order_id']) ? (int)$_GET['order_id'] : 0;
 if ($order_id <= 0) {
@@ -102,7 +101,7 @@ $tracking_rows = db_items("SELECT ship_to_id, number FROM shipping_tracking_numb
 $items = db_items(
     "SELECT oi.id AS item_id, oi.ship_to_id, oi.product_name,
             oi.quantity, oi.price, oi.recurring_start_date,
-            p.short_description, p.recurring, p.start
+            " . pg_order_line_title_sql('oi', 'p') . " AS short_description, " . pg_order_line_recurring_sql('oi') . " AS recurring, p.start
      FROM order_items oi
      LEFT JOIN products p ON oi.product_id = p.id
      WHERE oi.order_id = '" . e($order_id) . "'
@@ -161,30 +160,31 @@ $site_name = $company['name'];
 if ($site_name === '' && defined('TITLE')) $site_name = trim((string)TITLE);
 if ($site_name === '' && defined('HOSTNAME')) $site_name = (string)HOSTNAME;
 
-// Currency + money formatter — mirror the widget so totals match exactly.
-$currency_symbol = defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '$';
-$currency_symbol = html_entity_decode((string)$currency_symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
-// An order kept in another currency than the base, a market's order, and any
-// order a visitor in a market reads, prints as charged (pg_order_money()); any other in the
-// visitor's currency.
+// Every amount in the currency the order is kept in, whatever currency the
+// visitor picked: a sheet printed years later shows what was charged and not
+// today's rate of it.
 $order_charged = pg_order_kept_in($order_id);
-$order_own_currency = pg_order_prints_as_kept($order_charged, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', pg_market_pricing());
-$fmt = function ($cents) use ($currency_symbol, $order_charged, $order_own_currency) {
-    if ($order_own_currency) {
-        return pg_order_money($order_charged, (int)$cents);
-    }
-    return pg_visitor_money((int)$cents / 100, $currency_symbol);
+$fmt = function ($cents) use ($order_charged) {
+    return pg_order_money($order_charged, (int)$cents);
 };
 
 // Order date — int unix timestamp, same as widget.
 $order_date_ts = (int)$order['order_date'];
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
-$order_date_str = $order_date_ts > 0 ? pg_short_time_text($order_date_ts) : '';
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+// The month as a word where the paper's language and the site differ on the
+// order of day and month.
+$paper_date = function ($time, $parts) {
+    $worded = pg_paper_date(date('Y-m-d H:i:s', $time), ($parts === 'date') ? 'date' : 'date and time');
+
+    return ($worded !== '') ? $worded : pg_short_time_text($time, $parts);
+};
+$order_date_str = $order_date_ts > 0 ? $paper_date($order_date_ts, 'date_and_time') : '';
 
 // Billing one-liner blocks
 $billing_lines = array_merge(
     pg_address_lines(array('salutation' => '', 'country_label' => pg_order_view_country($order['billing_country'])) + pg_address_of($order, 'billing_')),
-    array_filter(array((string)$order['billing_phone_number'], (string)$order['billing_email_address']), 'strlen')
+    array_filter(array((string)$order['billing_phone_number'], pg_privacy_shown_address($order['billing_email_address'])), 'strlen')
 );
 
 // The state the order page shows: an unpaid order awaits its payment.
@@ -193,14 +193,22 @@ $order_state = pg_order_customer_state_of($order);
 // The seller's address, under its name.
 $seller_lines = pg_order_summary_seller_lines($company);
 
-// The captions of the totals rows (pg_order_print_totals()).
+// Whether the order's prices hold their tax: it is then said, not added.
+$include_tax = pg_order_include_tax($order_id);
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_lines.php');
+$tax_amount = function ($cents) use ($fmt, $include_tax) {
+    return pg_order_tax_words($include_tax, $cents, '<bdi dir="ltr">' . h($fmt($cents)) . '</bdi>');
+};
+
+// The captions of the totals rows (pg_order_print_totals()); a gift card row
+// brings its own.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
 $total_labels = array(
     'subtotal'            => lang('Subtotal'),
     'discount'            => lang('Discount'),
     'tax'                 => lang('Tax'),
     'shipping'            => lang('Shipping'),
     'surcharge'           => lang('Surcharge'),
-    'gift_card'           => lang('Gift Card'),
     'installment_charges' => lang('Installment Charge'),
     'total'               => lang('Total'),
 );
@@ -274,7 +282,7 @@ header('Content-Type: text/html; charset=utf-8');
             <?php endif; ?>
             <?php foreach ($seller_lines as $seller_line): ?>
                 <div class="to"><?= pg_rtl_isolate(h($seller_line)) ?></div>
-            <?php endforeach; ?>
+            <?php endforeach; ?><?= ($company['phone'] !== '') ? '<div class="to">' . pg_organization_phone_html($company['phone'], false) . "</div>\n" : '' ?>
         </div>
         <div class="meta">
             <strong><?= pg_rtl_isolate(h('#' . (string)$order['order_number'])) ?></strong>
@@ -344,8 +352,16 @@ header('Content-Type: text/html; charset=utf-8');
     </table>
 
     <div class="totals">
-        <?php foreach (pg_order_print_totals($order) as $total_row): ?>
-            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_labels[$total_row['key']]) ?></span><span><bdi dir="ltr"><?= $total_row['negative'] ? '-' : '' ?><?= h($fmt($total_row['amount'])) ?></bdi></span></div>
+        <?php foreach (pg_order_print_totals($order, pg_credit_order_totals_lines((int) $order['id'], (int) $order['gift_card_discount'])) as $total_row):
+            $total_amount = '<bdi dir="ltr">' . ($total_row['negative'] ? '-' : '') . h($fmt($total_row['amount'])) . '</bdi>';
+        ?>
+            <?php if ($total_row['key'] === 'tax'):
+                foreach (pg_tax_rows(pg_order_tax_lines($order_id, $total_row['amount']), $total_labels['tax'], $tax_amount($total_row['amount']), $tax_amount) as $tax_row): ?>
+            <div class="row"><span><?= $tax_row['label_html'] ?></span><span><?= $tax_row['amount'] ?></span></div>
+            <?php endforeach;
+                continue;
+            endif; ?>
+            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_row['label'] ?? $total_labels[$total_row['key']]) ?></span><span><?= $total_amount ?></span></div>
         <?php endforeach; ?>
         <?php if ((int)$order['payment_installment'] > 1): ?>
             <div class="row" style="font-size:.85rem;color:#6c757d">
@@ -371,7 +387,7 @@ header('Content-Type: text/html; charset=utf-8');
                 <?php foreach ($print_lines['later'] as $it): ?>
                     <tr>
                         <td><?= pg_rtl_isolate(h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name'])) ?><?= $line_contents($it) ?><?= $line_address($it) ?></td>
-                        <td><?= h(pg_short_time_text(strtotime((string)$it['starts']), 'date')) ?></td>
+                        <td><?= h($paper_date(strtotime((string)$it['starts']), 'date')) ?></td>
                         <td class="num"><?= h((string)(int)$it['quantity']) ?></td>
                         <td class="num"><?= pg_rtl_isolate(h($fmt((int)$it['price']))) ?></td>
                         <td class="num"><?= pg_rtl_isolate(h($fmt((int)$it['line_total']))) ?></td>

@@ -397,7 +397,7 @@ function pg_feedback_followup_start(array $row, array $survey, array $received, 
         });
 
         if (is_array($viewer) && !empty($viewer['member']) && $input) {
-            $opened = ws_followup_task_open($viewer, $input);
+            $opened = ws_followup_task_open($viewer, $input, false, false, true);
             $task_id = $opened['ok'] ? (int) $opened['task_id'] : 0;
         }
 
@@ -425,11 +425,16 @@ function pg_feedback_followup_start(array $row, array $survey, array $received, 
  */
 function pg_feedback_escalation_run($now)
 {
-    if (!pg_feedback_workspace()) {
+    if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED || !pg_schema_has('ws_tasks')) {
         return;
     }
 
     $rows = (array) db_items(pg_feedback_escalation_query($now, pg_user_enabled_sql('u')));
+
+    // The whole module is loaded only for a row: this runs on every tick.
+    if (empty($rows) || !pg_feedback_workspace()) {
+        return;
+    }
 
     foreach ($rows as $row) {
         if (!pg_feedback_escalation_due($row, $row['task_status'], $row['task_created_at'], $row['escalation_user_id'], $now)) {
@@ -510,7 +515,8 @@ function pg_feedback_followup_where(array $tags)
 
 /**
  * The survey answer a follow-up task is about, for its drawer: the survey,
- * the score, the comment and the outcome with its choices. Null for any
+ * the score, the comment, the extra answers and the outcome with its
+ * choices. Null for any
  * other task.
  *
  * @param int     $task_id
@@ -526,17 +532,24 @@ function pg_feedback_followup_part($task_id, array $tags)
     }
 
     $row = db_item(
-        "SELECT r.score, r.comment, r.outcome, s.name, s.kind
+        "SELECT r.score, r.comment, r.answers, r.outcome, s.name, s.kind
         FROM feedback_responses r
         JOIN feedback_surveys s ON s.id = r.survey_id
         WHERE (r.task_id = '" . (int) $task_id . "') AND (" . implode(' OR ', $where) . ")
         ORDER BY r.id DESC
         LIMIT 1");
 
-    if (!is_array($row)) {
-        return null;
-    }
+    return is_array($row) ? pg_feedback_followup_part_present($row) : null;
+}
 
+/**
+ * The drawer's part from its row. Pure but for lang().
+ *
+ * @param array $row score, comment, answers, outcome, name, kind
+ * @return array
+ */
+function pg_feedback_followup_part_present(array $row)
+{
     $range = pg_feedback_range($row['kind']);
     $outcomes = array();
 
@@ -548,6 +561,7 @@ function pg_feedback_followup_part($task_id, array $tags)
         'title'    => lang('Survey answer'),
         'score'    => lang(array('string' => 'Score in {var:1}: {var:2} of {var:3}', 'vars' => array((string) $row['name'], (int) $row['score'], (int) ($range[1] ?? 0)))),
         'comment'  => (string) ($row['comment'] ?? ''),
+        'answers'  => pg_feedback_answers_read($row['answers'] ?? null),
         'outcome'  => pg_feedback_outcome_valid((string) $row['outcome']),
         'outcomes' => $outcomes,
         'label'    => lang('How did it end?'),

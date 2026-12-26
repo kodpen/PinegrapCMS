@@ -63,6 +63,8 @@ function lang($text) {
 function waf_table_has_column($table, $column) { return true; }
 function pg_schema_has($table, $column = null) { return true; }
 function pg_tax_exempt_offered() { return true; }
+function pg_contact_tax_exempt($contact_id, $country, $state, $day, $switched = null, $offered = null) { return (bool) $switched; }
+function pg_erp_store_country() { return 'DE'; }
 function get_absolute_time($with) { return date('Y-m-d', $with['timestamp']); }
 function pg_contact_heading_name($contact) { return $contact['first_name']; }
 function pg_contact_owner_sql($user_id, $column) { return $column . ' IN (group of ' . (int) $user_id . ')'; }

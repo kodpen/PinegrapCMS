@@ -28,9 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
-if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('subscriptions');
 
 $liveform = new liveform('view_subscriptions');
 $subscription_id = is_scalar($_GET['id'] ?? null) ? max(0, (int) $_GET['id']) : 0;
@@ -118,7 +116,7 @@ $output_customer = function ($row) {
         $name = '#' . (int) $row['user_id'];
     }
 
-    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h((string) $row['customer_email']) . '</div>' : '')
+    return h($name) . (((string) $row['customer_email'] !== '') ? '<div class="small fg-secondary">' . h(pg_privacy_shown_address($row['customer_email'], 'words')) . '</div>' : '')
         . (!empty($row['account_deleted']) ? '<div class="small fg-secondary">' . h(lang('Account deleted')) . '</div>' : '');
 };
 
@@ -128,6 +126,10 @@ $output_status = function ($status) use ($badges) {
 
 $output_not_ready = $ready ? '' : '
             <div class="alert theme-warning" role="status">' . h(lang('Subscriptions are not installed yet: the database has to be updated first.')) . '</div>';
+
+$shop_off_line = pg_shop_off_subscriptions_line();
+$output_shop_off = ($shop_off_line !== '') ? '
+            <div class="alert theme-warning" role="status">' . h($shop_off_line) . '</div>' : '';
 
 $breadcrumb = array(array('label' => lang('All Orders'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_orders.php'));
 $cancel_url = 'view_orders.php';
@@ -349,11 +351,17 @@ if ($subscription_id > 0) {
         $one_currency = $one_currency && (($currency === '') || ($currency === $base));
     }
 
-    foreach ($rows as $row) {
+    $unmailed = false;
+
+    foreach (pg_subscription_rows_price_pending($rows) as $row) {
         $id = (int) $row['id'];
         $status = (string) $row['status'];
+        $pending = in_array($status, array('active', 'past_due', 'paused'), true) ? $row['price_pending'] : null;
+        $unmailed = $unmailed || ($pending !== null);
         $next = in_array($status, array('active', 'past_due', 'paused'), true) ? pg_subscription_operator_next_charge($row) : 0;
-        $amount = pg_list_cell($output_amount($row['amount'], $row['currency']), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['amount']));
+        $amount = pg_list_cell($output_amount($row['amount'], $row['currency']) . (($pending === null) ? '' : '<div class="small fg-secondary">'
+            . h(lang(array('string' => 'New amount from {var:1}: {var:2}', 'vars' => array(get_absolute_time(array('timestamp' => (int) strtotime($pending['date']), 'type' => 'date', 'format' => 'plain_text')),
+                trim(pg_money_figure($pending['amount'] / 100, (string) $row['currency']) . ' ' . (string) $row['currency']))))) . '</div>'), 'align-middle text-nowrap', array('data-pg-sort-value' => (int) $row['amount']));
         $amount = $one_currency ? pg_list_cell_export($amount, 'money', (int) $row['amount']) : $amount;
         $list_rows[] = array(
             'id' => $id,
@@ -442,6 +450,10 @@ if ($subscription_id > 0) {
     $output_deleted_accounts = ($deleted_accounts > 0) ? '
             <div class="alert theme-warning" role="status">' . h(lang(array('string' => 'Running subscriptions whose account was deleted: {var:1}. They go on being charged until they are cancelled here.', 'vars' => pg_format_number($deleted_accounts, 0)))) . '</div>' : '';
 
+    // New amounts wait for their date and nothing tells the customers.
+    $output_unmailed = ($unmailed && !pg_subscription_price_mail_on()) ? '
+            <div class="alert theme-warning" role="status">' . pg_subscription_price_unmailed_html(pg_user_email_access($user)) . '</div>' : '';
+
     $output_content = '
             ' . pg_screen_toolbar(array(
                 // Below 768 px the search field is the head row and the
@@ -463,7 +475,7 @@ if ($subscription_id > 0) {
                 </form>',
                 ),
             ), array('class' => 'navigation')) . '
-            ' . $output_deleted_accounts . '
+            ' . $output_deleted_accounts . $output_unmailed . '
             ' . $output_renews . $output_limit . '
             ' . pg_list_table_html($list['source'], $list['page'], $title) . '
 ';
@@ -485,7 +497,7 @@ echo
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
-            ' . $output_not_ready . '
+            ' . $output_not_ready . $output_shop_off . '
             ' . $output_content . '
         </div>
     </div>

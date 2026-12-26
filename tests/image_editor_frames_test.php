@@ -577,3 +577,113 @@ function test_image_editor_frames_choose_without_files()
 	pg_assert_same('image', $r['tool'], 'a double press opens the Image tool');
 	pg_assert_same('f1', $r['target'], 'for that frame');
 }
+
+// The empty frames a save would draw: not a filled, a hidden or an outside
+// one; by scene, the open scene alone for a download. A photo's frames are
+// held to its crop. Taking them out tidies their groups and lets what is
+// attached to them go, and leaves the filled ones.
+function test_image_editor_frames_empty_model()
+{
+	$r = image_editor_frames_node(
+		'var f = function (id, more) { return Object.assign({ id: id, type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 100, y: 100, w: 100, h: 100, rot: 0, opacity: 1 }, more); };'
+		. 'var full = { src: "/p.jpg", pw: 200, ph: 100 }, flat = function (a) { return a.map(function (s) { return s.id + ":" + s.ids.join(","); }).join(" "); };'
+		. 'var doc = M.newDocument({ blank: { width: 1000, height: 500 } }), out = {};'
+		. 'doc.layers = [f("a"), f("b", full), f("c", { hidden: true }), f("d", { x: 1000 }), f("e", { locked: true })]; out.one = flat(M.framesEmpty(doc));'
+		. 'var photo = M.newDocument({ fileId: 1, width: 1000, height: 500 }); photo.geometry.crop = { x: 400, y: 0, w: 300, h: 300 }; photo.layers = [f("in", { x: 450 }), f("cut")]; out.crop = flat(M.framesEmpty(photo));'
+		. 'doc.scenes = [{ id: "s1", name: "Front", layers: [f("g1", { grp: ["g"], layout: { g: "g" } }), f("g2", Object.assign({ grp: ["g"], layout: { g: "g" } }, full)), { id: "t", type: "text", text: "x", x: 0, y: 0, w: 10, h: 10, att: "g1" }] }, { id: "s2", layers: [f("stale")] }]; doc.scene = "s2";'
+		. 'out.two = flat(M.framesEmpty(doc)); out.open = flat(M.framesEmpty(doc, true)); out.none = M.framesEmpty(null).length;'
+		. 'M.framesDrop(doc, M.framesEmpty(doc)); out.left = doc.layers.map(function (l) { return l.id; }).join(); out.first = doc.scenes[0].layers; out.after = M.framesEmpty(doc).length;'
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(':a,e', $r['one'], 'filled, hidden and outside frames do not count');
+	pg_assert_same(':in', $r['crop'], 'a photo\'s frame outside its crop does not count');
+	pg_assert_same(array('s1:g1 s2:a,e', 's2:a,e', 0), array($r['two'], $r['open'], $r['none']), 'by scene, the open one from the document');
+	pg_assert_same(array('b,c,d', 0), array($r['left'], $r['after']), 'only the empty ones went');
+	pg_assert_same(array('g2', 't'), array_column($r['first'], 'id'), 'the other scene\'s too');
+	pg_assert_false(isset($r['first'][0]['grp']) || isset($r['first'][0]['layout']), 'a group of one is no group');
+	pg_assert_false(isset($r['first'][1]['att']), 'what was attached to a removed frame lets go');
+}
+
+// The question before an output: asked once, by every way out; the three
+// answers, a save over a newer version, Escape, and the help line.
+function test_image_editor_frames_empty_asks_before_output()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.navigator = { platform: "Linux" };' . "\n"
+		. 'var node = function (tag) { return { tag: tag, childNodes: [], attrs: {}, style: {}, dataset: {}, classList: { add: function () {}, toggle: function () {} },'
+		. ' setAttribute: function (k, v) { this.attrs[k] = v; }, addEventListener: function (k, fn) { this["on" + k] = fn; },'
+		. ' appendChild: function (c) { this.childNodes.push(c); c.parentNode = this; return c; }, removeChild: function (c) { this.childNodes.splice(this.childNodes.indexOf(c), 1); }, focus: function () { document.activeElement = this; } }; };' . "\n"
+		. 'global.document = { activeElement: null, addEventListener: function () {}, createElement: node, createElementNS: function (ns, n) { return node(n); }, createTextNode: function (s) { return { textContent: s, childNodes: [] }; } };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n" . 'require(' . json_encode($js . 'pg_image_editor.js') . ');' . "\n"
+		// Every way out, counted; the frames part wraps these.
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, ran = [];' . "\n"
+		. '["writeSave", "saveToFiles", "sendTo", "downloadCanvas", "startAnimation", "resizeMake"].forEach(function (n) { Editor.prototype[n] = function (a) { ran.push(n + (a ? ":" + a : "")); }; });' . "\n";
+
+	foreach (array('_layers', '_sticker', '_svg', '_glyph', '_elements', '_frames') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_frames_node($head
+		. 'var none = function () {}, words = ' . json_encode(pg_image_editor_strings_frames() + array('sceneName' => 'Scene {n}')) . '; X.t = function (k) { return words[k] || k; };' . "\n"
+		. 'var f = function (id, more) { return Object.assign({ id: id, type: "frame", shape: "circle", d: "M0 0 Z", vw: 100, vh: 100, x: 100, y: 100, w: 100, h: 100, rot: 0, opacity: 1 }, more); };' . "\n"
+		. 'var make = function () { var e = Object.create(Editor.prototype); ran.length = 0; e.opts = { fileId: 1 }; e.tools = { list: [] }; e.ready = true; e.saving = false; e.dirty = true; e.time = null; e.saveMode = "replace";' . "\n"
+		. ' Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} }); e.root = node("div"); e.stage = node("div"); e.dialog = { contains: function () { return false; } }; e.confirmBox = null; e.steps = 0;' . "\n"
+		. ' e.sel = ["a", "b"]; e.tool = "select"; e.render = e.fit = e.renderPanel = none; e.cropping = function () { return false; };' . "\n"
+		. ' e.change = function (fn) { this.steps++; fn(this.doc); }; e.openScene = function (id) { this.opened = id; M.sceneOpen(this.doc, id); };' . "\n"
+		. ' e.doc = M.newDocument({ blank: { width: 1000, height: 500 } }); e.doc.layers = [f("a"), f("b", { src: "/p.jpg", pw: 200, ph: 100 }), f("c"), f("d")]; return e; };' . "\n"
+		. 'var text = function (n) { return (n.textContent || "") + n.childNodes.map(text).join("|"); };' . "\n"
+		. 'var find = function (n, tag) { return (n.tag === tag ? [n] : []).concat.apply(n.tag === tag ? [n] : [], n.childNodes.map(function (c) { return find(c, tag); })); };' . "\n"
+		. 'var press = function (e, i) { var b = find(e.confirmBox, "button")[i]; b.onclick(); };' . "\n"
+		. 'var out = {}, e = make();' . "\n"
+		. 'e.save(); out.asked = [ran.length, !!e.confirmBox]; out.title = text(find(e.confirmBox, "h2")[0]); out.lines = find(e.confirmBox, "p").map(text); out.buttons = find(e.confirmBox, "button").map(text); out.focus = text(document.activeElement);' . "\n"
+		. 'press(e, 2); out.keep = [ran.join(), e.steps, e.doc.layers.length, !!e.confirmBox];' . "\n"
+		. 'e = make(); e.save("replace", true); out.again = [ran.join(), !!e.confirmBox];' . "\n"
+		. 'e = make(); e.dirty = false; e.exportRequest = null; e.save(); out.unchanged = [ran.length, !!e.confirmBox];' . "\n"
+		. 'e = make(); e.save(); press(e, 1); out.drop = [ran.join(), e.steps, e.doc.layers.map(function (l) { return l.id; }).join(), e.sel.join()];' . "\n"
+		. 'e = make(); e.asPresentation = true; e.save("copy"); e.closeConfirm(); out.escape = [ran.length, e.asPresentation, e.steps];' . "\n"
+		. 'e = make(); e.asPresentation = true; e.save("copy"); press(e, 2); out.slides = [ran.join(), e.asPresentation];' . "\n"
+		. 'out.ways = ["saveToFiles", "sendTo", "downloadCanvas", "startAnimation", "resizeMake"].map(function (n) { e = make(); e[n]("x"); var asked = !ran.length && !!e.confirmBox; press(e, 2); return n + (asked ? " asked " : " not asked ") + ran.join(); });' . "\n"
+		. 'e = make(); e.doc.scenes = [{ id: "s1", name: "$& Front", layers: [f("p"), f("q")] }, { id: "s2", layers: [] }]; e.doc.scene = "s2"; out.help = text(e.framesEmptyLine());' . "\n"
+		. 'e.save(); out.where = find(e.confirmBox, "p").map(text)[1]; press(e, 0); out.go = [ran.length, e.opened, e.sel.join(), e.steps];' . "\n"
+		. 'e = make(); e.doc.scenes = [{ id: "s1", layers: [f("p")] }, { id: "s2", layers: [] }]; e.doc.scene = "s2"; e.doc.layers = []; e.downloadCanvas(); out.still = ran.join();' . "\n"
+		. 'e.save(); out.single = [text(find(e.confirmBox, "h2")[0]), find(e.confirmBox, "button").map(text)];' . "\n"
+		. 'e = make(); e.doc.layers = [f("b", { src: "/p.jpg", pw: 200, ph: 100 })]; e.save(); out.full = [ran.join(), e.framesEmptyLine()];' . "\n"
+		. 'e = make(); e.saving = true; e.saveToFiles("x"); out.busy = !!e.confirmBox;' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(0, true), $r['asked'], 'a save waits for the answer');
+	pg_assert_same('3 picture frames are still empty', $r['title']);
+	pg_assert_same(array('An empty frame comes out as a grey shape with the words “Your picture”.'), $r['lines'], 'no place named on a canvas without scenes');
+	pg_assert_same(array('Go to the first one', 'Take the empty ones out', 'Go on as it is'), $r['buttons']);
+	pg_assert_same('Go to the first one', $r['focus'], 'Enter leaves the output undone');
+	pg_assert_same(array('writeSave:replace', 0, 4, false), $r['keep'], 'Go on as it is saves, once, and changes nothing');
+	pg_assert_same(array('writeSave:replace', false), $r['again'], 'a save over a newer version was answered for');
+	pg_assert_same(array(0, false), $r['unchanged'], 'nothing to save asks nothing');
+	pg_assert_same(array('writeSave:replace', 1, 'b', 'b'), $r['drop'], 'the empty ones go in one undo step, then the save');
+	pg_assert_same(array(0, false, 0), $r['escape'], 'Escape saves nothing and forgets the presentation');
+	pg_assert_same(array('writeSave:copy', true), $r['slides'], 'a presentation goes on as one');
+	pg_assert_same(array('saveToFiles asked saveToFiles:x', 'sendTo asked sendTo:x', 'downloadCanvas asked downloadCanvas:x', 'startAnimation asked startAnimation:x', 'resizeMake asked resizeMake:x'), $r['ways'], 'every way out');
+	pg_assert_same('5 picture frames are still empty. An empty frame comes out as a grey shape with the words “Your picture”.', $r['help'], 'the help line');
+	pg_assert_same('On: $& Front (2), Scene 2 (3)', $r['where'], 'the scenes by name, or by number');
+	pg_assert_same(array(0, 's1', 'p', 0), $r['go'], 'the first one, in its own scene, chosen; nothing saved');
+	pg_assert_same('downloadCanvas', $r['still'], 'a download draws the open scene alone');
+	pg_assert_same(array('One picture frame is still empty', array('Go to the frame', 'Take it out', 'Go on as it is')), $r['single']);
+	pg_assert_same(array('writeSave:replace', null), $r['full'], 'filled frames ask nothing');
+	pg_assert_false($r['busy'], 'nothing asked while a save runs');
+}

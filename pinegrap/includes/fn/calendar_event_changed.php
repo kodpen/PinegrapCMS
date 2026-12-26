@@ -173,6 +173,53 @@ function pg_calendar_event_message_moved_start($stored, $was, $now_start, array 
 }
 
 /**
+ * What finds the message a person already waits for about a reserved date,
+ * made of the same profile: a second place taken on that date, by another
+ * line or another order, brings no second "your event is tomorrow". Only a
+ * message timed from the event is one for the date; one timed from the
+ * reservation goes for each. The contact is part of it, as the message is
+ * closed by the contact's own orders. Pure.
+ *
+ * @param array  $profile    id, schedule_base
+ * @param int    $event_id
+ * @param int    $number     the recurrence number
+ * @param int    $contact_id 0 for none
+ * @param string $email_address
+ * @return string '' when the message is not timed from the event
+ */
+function pg_calendar_event_message_waits_sql(array $profile, $event_id, $number, $contact_id, $email_address)
+{
+    if (!in_array($profile['schedule_base'] ?? '', array('calendar_event_start_time', 'calendar_event_end_time'), true)) {
+        return '';
+    }
+
+    return "SELECT email_campaigns.id
+        FROM email_campaigns
+        INNER JOIN email_recipients ON email_recipients.email_campaign_id = email_campaigns.id
+        WHERE
+            (email_campaigns.action = 'calendar_event_reserved')
+            AND (email_campaigns.email_campaign_profile_id = '" . (int) $profile['id'] . "')
+            AND (email_campaigns.action_item_id = '" . (int) $event_id . "')
+            AND (email_campaigns.calendar_event_recurrence_number = '" . (int) $number . "')
+            AND (email_campaigns.status IN ('ready', 'paused'))
+            AND (email_recipients.contact_id = '" . (int) $contact_id . "')
+            AND (" . pg_email_address_sql('email_recipients.email_address', $email_address) . ")
+        LIMIT 1";
+}
+
+/**
+ * Whether the person already waits for this message about the date.
+ *
+ * @return bool
+ */
+function pg_calendar_event_message_waits(array $profile, $event_id, $number, $contact_id, $email_address)
+{
+    $sql = pg_calendar_event_message_waits_sql($profile, $event_id, $number, $contact_id, $email_address);
+
+    return ($sql !== '') && ((int) db_value($sql) > 0);
+}
+
+/**
  * The messages that wait for an event and are timed from its start or its
  * end, each with that moment of its date as it is now. Read before the event is saved and
  * handed to pg_calendar_event_messages_follow() after.
@@ -209,7 +256,8 @@ function pg_calendar_event_messages_waiting($event_id)
 
 /**
  * The start or the end of one date of an event as stored now, read once for each of
- * the messages of a date.
+ * the messages of a date. A whole series starts with its first date that
+ * takes place.
  *
  * @param int    $event_id
  * @param int    $number
@@ -228,7 +276,7 @@ function pg_calendar_event_date_moment($event_id, $number, $base, $forget = fals
     $key = (int) $event_id . ':' . (int) $number;
 
     if (!isset($events[$key])) {
-        $events[$key] = get_calendar_event((int) $event_id, (int) $number);
+        $events[$key] = pg_calendar_event_reserved((int) $event_id, (int) $number, $forget);
     }
 
     return pg_calendar_event_base_time($events[$key], $base);
@@ -274,11 +322,11 @@ function pg_calendar_event_messages_follow($event_id, array $waiting)
 
 /**
  * When a flow's Wait box that counts from the reserved start or end waits
- * until once its event has moved: its time before the new moment, on to its
- * time of day. A moment that has passed while the event is still to come is now, as
- * a waiting campaign goes at once; it leaves a wait alone whose new moment
- * has passed too. Null for a box that waits on anything else. Pure but for
- * the site's zone.
+ * until once its event has moved: its time before or after the new moment, on
+ * to its time of day. A moment that has passed is now, as a waiting campaign
+ * goes at once: for a time before, while the event is still to come (a wait
+ * whose start or end has passed too is left alone), for a time after, always.
+ * Null for a box that waits on anything else. Pure but for the site's zone.
  *
  * @param array $config the box's settings
  * @param int[] $moments the moments that moved: start_at, end_at => unix time now
@@ -295,13 +343,15 @@ function pg_calendar_event_flow_wait_moved($config, array $moments, $now)
 
     $moment = (int) $moments[$match[1]];
 
-    $until = ws_flow_delay_at_time($moment - ws_flow_delay_minutes($config) * 60, $config['time']);
+    $until = ws_flow_delay_side_moment($config, $moment);
 
     if ($until > (int) $now) {
         return $until;
     }
 
-    return ($moment > (int) $now) ? (int) $now : null;
+    $after = ($config['side'] === 'after') && (ws_flow_delay_minutes($config) > 0);
+
+    return ($after || ($moment > (int) $now)) ? (int) $now : null;
 }
 
 /**
@@ -707,14 +757,17 @@ function pg_calendar_event_places_to_come(array $groups, $to_come)
  * of the series, so they count for any date of it. Places given back by a
  * refunded return or a refund by lines are nobody's.
  *
- * @param int      $event_id
- * @param int|null $number one date only
+ * @param int       $event_id
+ * @param int|null  $number one date only
+ * @param bool|null $shares given by a caller that has read the event and
+ *                          knows the date is on the calendar and to come:
+ *                          whether the series shares its places
  * @return int
  */
-function pg_calendar_event_places_reserved($event_id, $number = null)
+function pg_calendar_event_places_reserved($event_id, $number = null, $shares = null)
 {
     $event_id = (int) $event_id;
-    $event = get_calendar_event($event_id, 0);
+    $event = ($shares === null) ? get_calendar_event($event_id, 0) : array('recurrence' => 1, 'separate_reservations' => $shares ? 0 : 1);
 
     if (!is_array($event) || (defined('ECOMMERCE') && (ECOMMERCE != true))) {
         return 0;
@@ -736,7 +789,11 @@ function pg_calendar_event_places_reserved($event_id, $number = null)
             AND (orders.status NOT IN ('incomplete', 'cancelled'))" . pg_order_item_active_sql() . $where . "
         GROUP BY order_items.recurrence_number");
 
-    return pg_calendar_event_places_to_come($groups, function ($date) use ($event_id, $event, $shared, $number) {
+    return pg_calendar_event_places_to_come($groups, function ($date) use ($event_id, $event, $shared, $number, $shares) {
+        if ($shares !== null) {
+            return true;
+        }
+
         if (pg_calendar_event_date_gone_now($event_id, $date)) {
             return false;
         }

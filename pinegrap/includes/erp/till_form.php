@@ -14,6 +14,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
+
 /**
  * The fields a till or bank account is described by.
  *

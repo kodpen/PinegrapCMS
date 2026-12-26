@@ -526,9 +526,11 @@ function pg_email_campaign_held_bells_prune()
  * @param array  $held    late or reason, sent, waiting
  * @param bool   $may_send whether the reader may send it
  * @param string $channel  'email' or 'sms'
+ * @param string $fields   hidden fields posted with the answer
+ *                         (pg_campaign_unfilled_field())
  * @return string
  */
-function pg_campaign_held_card($action, $id, $held, $may_send = true, $channel = 'email')
+function pg_campaign_held_card($action, $id, $held, $may_send = true, $channel = 'email', $fields = '')
 {
     $text = isset($held['reason'])
         ? lang('This campaign is on hold and does not go out by itself.') . ' ' . pg_email_campaign_held_text($held['reason'])
@@ -537,7 +539,7 @@ function pg_campaign_held_card($action, $id, $held, $may_send = true, $channel =
 
     return '<form class="alert theme-warning d-flex gap-3 align-items-start my-5 disable_shortcut" action="' . h($action) . '" method="post">
             ' . get_token_field() . '
-            <input type="hidden" name="id" value="' . (int) $id . '">
+            <input type="hidden" name="id" value="' . (int) $id . '">' . $fields . '
             <i class="bi bi-clock-history" aria-hidden="true"></i>
             <div class="flex-grow-1">
                 <p>' . h($text) . '</p>' . ($may_send ? '' : '
@@ -578,7 +580,7 @@ function pg_email_campaign_close_begun($campaign, $now, $log_user)
     $key = (int) $campaign['action_item_id'] . ':' . (int) $campaign['calendar_event_recurrence_number'];
 
     if (!array_key_exists($key, $events)) {
-        $events[$key] = get_calendar_event((int) $campaign['action_item_id'], (int) $campaign['calendar_event_recurrence_number']);
+        $events[$key] = pg_calendar_event_reserved((int) $campaign['action_item_id'], (int) $campaign['calendar_event_recurrence_number']);
     }
 
     $event = $events[$key];

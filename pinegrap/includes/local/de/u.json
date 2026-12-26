@@ -138,6 +138,7 @@
     "Undone: {var:1} is marked as it was before.": "Rückgängig gemacht: {var:1} ist wieder wie zuvor markiert.",
     "Undone: {var:1}, which {var:2} added, was taken away.": "Rückgängig gemacht: {var:1}, von {var:2} hinzugefügt, wurde entfernt.",
     "Undyed Wool Tote": "Tragetasche aus ungefärbter Wolle",
+    "Unfinished erasures": "Nicht abgeschlossene Löschungen",
     "Unfold": "Aufklappen",
     "Unfold all": "Alle aufklappen",
     "Unfold line": "Zeile aufklappen",

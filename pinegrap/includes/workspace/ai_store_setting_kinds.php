@@ -44,7 +44,7 @@ function ws_ai_setting_scopes()
  * The settings by kind, as ws_change_types() holds a kind. A field is named
  * as its route names it; a column starting with "__" is read by
  * ws_ai_setting_record_of(). Lists are lines: a zone's states "TR:34", a
- * cut-off "12: 2026-12-20T14:00", a base rate tier "0: 1500".
+ * cut-off "12: 2026-12-20T14:00", a zone's tax "GST: 5", a base rate tier "0: 1500".
  *
  * @return array[]
  */
@@ -108,7 +108,7 @@ function ws_ai_setting_kinds()
                 'adjust_transit_for_country' => $bool(lang('Adjust Transit for Country'), 'adjust_transit'),
                 'end_of_day'                 => $text(lang('End of day'), '__end_of_day', 5),
                 'carrier_title'              => $text(lang('Carrier title'), 'carrier_title', 255),
-                'carrier_tax_number'         => $text(lang('Carrier tax number'), 'carrier_vkn', 11),
+                'carrier_tax_number'         => $text(lang('Carrier tax number'), 'carrier_vkn', 32),
                 'zone_ids'                   => $lines(lang('Shipping zones'), '__zone_ids', 500, 10),
                 'excluded_transit_dates'     => $lines(lang('Days with no transit'), '__excluded_transit_dates', 1000, 10),
             ),
@@ -140,9 +140,10 @@ function ws_ai_setting_kinds()
             'fields'     => array(
                 'name' => $text(lang('Name'), 'name'),
                 'rate' => array('decimal', array(0, 100, 3, false), lang('Tax rate'), 'tax_rate'),
+                'taxes' => $lines(lang('Taxes'), '__taxes', 100, 70),
             ) + $areas,
             'ask_always' => true,
-            'guide'      => 'rate is a percentage and needed for a new one. ' . $areas_guide,
+            'guide'      => 'rate is a percentage, needed for a new one without taxes. taxes: the named taxes it is the sum of, one a line, "name: rate" ("GST: 5", "QST: 9.975"), a whole list; a zone that has them is changed with taxes, not with rate. ' . $areas_guide,
         ),
         'country' => array(
             'label'    => lang('Country'),
@@ -340,6 +341,20 @@ function ws_ai_setting_call($call)
 }
 
 /**
+ * Loads the functions of the store.* routes this file calls.
+ *
+ * @return void
+ */
+function ws_ai_setting_load()
+{
+    ws_report_ai_api_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store_regions.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store_lookups.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store_currencies.php');
+}
+
+/**
  * A list line "left<separator>right" as its two parts, the right one ''
  * when there is none. Pure.
  *
@@ -372,6 +387,15 @@ function ws_ai_setting_params($values)
             list($country, $code) = ws_ai_setting_pair($line, ':');
 
             return array('country_code' => $country, 'code' => $code);
+        },
+        // The rate stands after the last colon; a line without one is a rate.
+        'taxes' => function ($line) {
+            $at = strrpos((string) $line, ':');
+
+            return array(
+                'name' => ($at === false) ? '' : trim(substr((string) $line, 0, $at)),
+                'rate' => trim(($at === false) ? (string) $line : substr((string) $line, $at + 1)),
+            );
         },
         'shipping_cutoffs' => function ($line) {
             list($method, $moment) = ws_ai_setting_pair($line, ':');
@@ -473,6 +497,8 @@ function ws_ai_setting_prepare($type, $record, $values, $user_id)
     $params = ws_ai_setting_params($values);
 
     return ws_ai_setting_call(function () use ($type, $record, $params, $user_id) {
+        ws_ai_setting_load();
+
         switch ($type) {
             case 'shipping_method':
                 return api_store_shipping_method_write_prepare($params, $record);
@@ -523,6 +549,8 @@ function ws_ai_setting_check($viewer, $type, $action, $record, $values)
         }
 
         $done = ws_ai_setting_call(function () use ($record) {
+            ws_ai_setting_load();
+
             return api_store_currency_delete_refusal($record)[1];
         });
 
@@ -552,7 +580,7 @@ function ws_ai_setting_save($type, $prepared, $user_id)
         case 'shipping_zone':
             return (int) pg_store_zone_save($id, $prepared['data'], $prepared['country_ids'], $prepared['state_ids'], $user_id);
         case 'tax_zone':
-            return (int) pg_store_tax_zone_save($id, $prepared['data']['name'], $prepared['data']['tax_rate'], $prepared['country_ids'], $prepared['state_ids'], $user_id);
+            return (int) pg_store_tax_zone_save($id, $prepared['data']['name'], $prepared['data']['tax_rate'], $prepared['country_ids'], $prepared['state_ids'], $user_id, $prepared['data']['taxes']);
         case 'country':
             return (int) pg_store_country_save($id, $values, $user_id);
         case 'state':
@@ -629,6 +657,7 @@ function ws_ai_setting_write($viewer, $type, $action, $record, $values)
 {
     $id = is_array($record) ? (int) $record['id'] : 0;
     $user_id = (int) $viewer['id'];
+    $renamed = '';
 
     if (($action !== 'create') && ($id <= 0)) {
         return array('ok' => false, 'error' => lang('That record could not be found.'), 'id' => 0);
@@ -653,6 +682,10 @@ function ws_ai_setting_write($viewer, $type, $action, $record, $values)
             return ws_ai_setting_rates_write($user_id);
         }
 
+        if ($action === 'update') {
+            $renamed = ws_ai_setting_renamed($type, $id, (string) ($record['name'] ?? ''), array('name' => $prepared['value']['columns']['name'] ?? null));
+        }
+
         $id = ws_ai_setting_save($type, (array) $prepared['value'], $user_id);
 
         if ($id <= 0) {
@@ -666,7 +699,30 @@ function ws_ai_setting_write($viewer, $type, $action, $record, $values)
     ws_change_log(lang(array('string' => $sentence, 'vars' => array(ws_change_types()[$type]['label'], ($name !== '') ? $name : '#' . $id))));
     ws_ai_setting_pages_old();
 
-    return array('ok' => true, 'error' => '', 'id' => $id);
+    return array('ok' => true, 'error' => '', 'id' => $id, 'notice' => $renamed);
+}
+
+/**
+ * What a shipping method's change of name does to the orders that already
+ * used it (pg_shipping_method_renamed_text()): on the card while the change
+ * waits, and beside it once it is written. '' for every other kind, and for
+ * a change that leaves the name out or as it is, which reads nothing.
+ *
+ * @param string $type
+ * @param int    $id
+ * @param string $stored the name the record has
+ * @param array  $values field => the value the change writes
+ * @return string plain text
+ */
+function ws_ai_setting_renamed($type, $id, $stored, $values)
+{
+    if (($type !== 'shipping_method') || !isset($values['name'])) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_rename.php');
+
+    return pg_shipping_method_renamed_text($id, $stored, (string) $values['name']);
 }
 
 /**
@@ -735,6 +791,8 @@ function ws_ai_setting_record_of($type, $row)
  */
 function ws_ai_setting_extras($type, $row)
 {
+    ws_ai_setting_load();
+
     $id = (int) $row['id'];
 
     if (($type === 'shipping_zone') || ($type === 'tax_zone')) {
@@ -745,7 +803,11 @@ function ws_ai_setting_extras($type, $row)
             '__states'        => array_map(function ($state) {
                 return $state['country_code'] . ':' . $state['code'];
             }, $areas['states'] ?? array()),
-        );
+        ) + (($type === 'tax_zone') ? array(
+            '__taxes'         => array_map(function ($tax) {
+                return $tax['name'] . ': ' . format_tax_rate($tax['rate']);
+            }, pg_zone_taxes($id)),
+        ) : array());
     }
 
     if ($type === 'arrival_date') {
@@ -760,6 +822,7 @@ function ws_ai_setting_extras($type, $row)
     }
 
     if ($type === 'ship_date_adjustment') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/forms/ship_date_adjustment_form.php');
         $fields = pg_ship_date_adjustment_form_fields((int) $row['adjustment']);
 
         return array('__days' => (int) $fields['adjustment_days'], '__direction' => (string) $fields['adjustment_type']);
@@ -784,6 +847,8 @@ function ws_ai_setting_extras($type, $row)
  */
 function ws_ai_setting_method_extras($row, $zone_ids, $dates)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/store.php');
+
     $shown = api_store_shipping_method_present($row, $zone_ids, $dates);
     $moment = function ($column, $always) use ($shown, $row) {
         return ($shown[$always] === null) ? '' : substr((string) $row[$column], 0, 16);

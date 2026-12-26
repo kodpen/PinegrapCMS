@@ -35,6 +35,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_transfer_account_pick(array $accounts, $currency, $base)
 {
+    // Read here and not with every request: few of them name an account.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
+
     $currency = pg_order_currency_code($currency);
     $numbered = null;
 
@@ -133,6 +136,8 @@ function pg_transfer_pay_days($days, $order_date, $now)
  */
 function pg_transfer_words(array $account, $reference, $amount, $days, $country = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bank_number.php');
+
     $rows = array();
 
     if ($account['bank'] !== '') {

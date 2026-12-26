@@ -23,7 +23,7 @@ description: How the visual designer's speed is measured (the ?sd_perf=1 probe, 
 | `JSON.parse` of the tree | undo, redo, revert | 0.98 |
 | `findNodeById()` last node | each lookup | 0.08 |
 
-- So the serialising is a few ms per edit; the cost an operator feels is the DOM (`renderCanvas()`, the panels). The probe's browser numbers on the fixture are not taken yet: `edit` after D2 (#8048, `designer-incremental-canvas.md`), `open` after D5 (`designer-parts-on-demand.md`).
+- So the serialising is a few ms per edit; the cost an operator feels is the DOM (`renderCanvas()`, the panels). The browser's figures on a page of 4,128 blocks (opening, a duplicate, undo, a selection, typing): `designer-big-page-draw.md`.
 
 ## What does selecting an element cost in the browser?
 - After #9498 a click on a Store home page text took 182-187 ms on the sandbox (the Options panel's naming pass, `designer-options-panel-names.md`). The `?sd_perf=1` probe counts no selection (no `render()`).

@@ -9,8 +9,8 @@ description: Bug hunt of outbound webhook delivery: expired application keys and
 - Test: `tests/webhook_delivery_test.php`.
 
 ## What read clean?
-- Claim: the dispatcher's conditional `UPDATE … next_attempt_at = now + 120` with `mysqli_affected_rows() === 1`; two overlapping runs do not send one row twice.
-- Retries: only network failure, 408, 429 and 5xx retry (`api_http_should_retry()`); the ladder of `api-webhook-events.md`, then `next_attempt_at = 0`; given-up and held rows are swept after a week. Nothing retries forever.
+- Claim: the dispatcher's conditional `UPDATE … next_attempt_at = now + 120` with `mysqli_affected_rows() === 1`, which counts the attempt too; two overlapping runs do not send one row twice.
+- Retries: only network failure, 408, 429 and 5xx retry (`api_http_should_retry()`); the ladder of `api-webhook-events.md`, then `next_attempt_at = 0`; given-up and held rows are swept after a week. A row whose outcome could not be written did retry forever until #21078 (`platform/queue-attempt-counted-in-claim.md`).
 - Signature: computed at send time over the exact queued bytes sent (`api_webhook_delivery_headers()`); the site never verifies its own signatures, so there is no compare to time.
 - Address guard (`includes/api/outbound/http.php`): resolved once, checked against private, loopback, link-local and reserved ranges, curl pinned to that address with `CURLOPT_RESOLVE`, no redirects. PHP's `parse_url()` and curl agreed on the host for the userinfo, backslash, fragment and query tricks tried; bracketed IPv6 literals are refused.
 - A failed query is fatal through `pg_db_run()` (`output_error()`), so it is never read as an empty queue or a missing subscription.

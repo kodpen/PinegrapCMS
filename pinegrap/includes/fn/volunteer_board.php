@@ -156,6 +156,47 @@ function pg_volunteer_series_spans($start, $end, $weeks)
 }
 
 /**
+ * How many shifts of a weekly series are on a day before today. Pure.
+ *
+ * @param string $start the first shift's start
+ * @param int    $weeks at least one
+ * @param string $today Y-m-d
+ * @return int
+ */
+function pg_volunteer_shifts_past($start, $weeks, $today)
+{
+    $past = 0;
+
+    foreach (pg_volunteer_series_spans($start, $start, $weeks) as $span) {
+        if (substr($span[0], 0, 10) < (string) $today) {
+            $past++;
+        }
+    }
+
+    return $past;
+}
+
+/**
+ * What the screen says of added shifts whose day is past; '' for none.
+ *
+ * @param int $past  pg_volunteer_shifts_past()
+ * @param int $added the shifts added together
+ * @return string plain text
+ */
+function pg_volunteer_shifts_past_text($past, $added)
+{
+    if ((int) $past < 1) {
+        return '';
+    }
+
+    if ((int) $past === 1) {
+        return ((int) $added === 1) ? lang('This shift is on a day already past.') : lang('1 of these shifts is on a day already past.');
+    }
+
+    return lang(array('string' => '{var:1} of these shifts are on days already past.', 'vars' => array((int) $past)));
+}
+
+/**
  * "Copy last week": last week's shifts a week later, with their roles and
  * note, outside any series; a shift this week with the same place, start
  * and end is not copied again, so a second press adds nothing. Pure.
@@ -262,9 +303,9 @@ function pg_volunteer_board_places(array $shifts)
 
 /**
  * Who is told when a shift is removed: the volunteers signed up or on its
- * waitlist, each once. Pure.
+ * waitlist whom an e-mail reaches, each once. Pure.
  *
- * @param array $signups volunteer_id, state
+ * @param array $signups volunteer_id, state, email_address
  * @return array volunteer ids
  */
 function pg_volunteer_shift_people_told(array $signups)
@@ -272,12 +313,32 @@ function pg_volunteer_shift_people_told(array $signups)
     $ids = array();
 
     foreach ($signups as $signup) {
-        if (in_array($signup['state'], array('signed', 'waiting'), true)) {
+        if (in_array($signup['state'], array('signed', 'waiting'), true) && validate_email_address((string) ($signup['email_address'] ?? ''))) {
             $ids[] = (int) $signup['volunteer_id'];
         }
     }
 
     return array_values(array_unique($ids));
+}
+
+/**
+ * The names of those signed up or waiting whom no e-mail reaches: a shift's
+ * sign-ups go with it, so they are named while they are still known. Pure.
+ *
+ * @param array $signups volunteer_id, state, email_address, name
+ * @return array names, each volunteer once
+ */
+function pg_volunteer_shift_people_missed(array $signups)
+{
+    $names = array();
+
+    foreach ($signups as $signup) {
+        if (in_array($signup['state'], array('signed', 'waiting'), true) && !validate_email_address((string) ($signup['email_address'] ?? ''))) {
+            $names[(int) $signup['volunteer_id']] = (string) $signup['name'];
+        }
+    }
+
+    return array_values($names);
 }
 
 /**
@@ -524,7 +585,7 @@ function pg_volunteer_shift_remove(array $programme, array $shift)
     $told = pg_volunteer_shift_people_told($shift['signups']);
 
     foreach ($shift['signups'] as $signup) {
-        if (in_array((int) $signup['volunteer_id'], $told, true) && validate_email_address((string) $signup['email_address'])) {
+        if (in_array((int) $signup['volunteer_id'], $told, true)) {
             $told = array_diff($told, array((int) $signup['volunteer_id']));
             _pg_volunteer_mail((string) $signup['email_address'], function () use ($programme, $shift, $signup) {
                 return array(
@@ -605,15 +666,18 @@ function pg_volunteer_call_people(array $programme, array $shift)
 /**
  * Whom "Call volunteers" asks for a shift: for each short role the
  * programme still has, the volunteers pg_volunteer_call_pick() gives, each
- * once; nobody while the programme is paused.
+ * once; nobody while the programme is paused, and nobody whom none of its
+ * call channels reaches.
  *
  * @param array  $programme
  * @param array  $shift pg_volunteer_shift_get()
  * @param array  $people pg_volunteer_call_people()
  * @param string $now
+ * @param array|null $site channels (pg_volunteer_calls_sendable()) and
+ *                       provider (pg_volunteer_sms_provider()), null to ask
  * @return array volunteer ids
  */
-function pg_volunteer_shift_call_ids(array $programme, array $shift, array $people, $now)
+function pg_volunteer_shift_call_ids(array $programme, array $shift, array $people, $now, $site = null)
 {
     // A paused programme takes no sign-ups: nobody is asked for a place
     // their page does not offer.
@@ -621,6 +685,13 @@ function pg_volunteer_shift_call_ids(array $programme, array $shift, array $peop
         return array();
     }
 
+    // Someone no channel reaches would be counted as asked, hear nothing,
+    // and be left out once their address or number is filled in.
+    $channels = $site['channels'] ?? pg_volunteer_calls_sendable($programme['call_channels']);
+    $provider = $site['provider'] ?? pg_volunteer_sms_provider($channels);
+    $people = array_filter($people, function ($person) use ($channels, $provider) {
+        return (bool) pg_volunteer_person_channels($person, $channels, $provider);
+    });
     $taken = array_column($shift['signups'], 'volunteer_id');
     $ids = array();
 

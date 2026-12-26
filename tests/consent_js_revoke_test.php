@@ -29,8 +29,9 @@ if (!defined('PG_TEST_RUNNER')) {
 // $line tests the record of the answer: array(stored values, JavaScript run
 // after the press), on a page that is offline and has an address for the
 // record; 'posted' and 'stored' in the result hold what went out and what
-// the browser keeps.
-function consent_js_revoke_test_run($cookies, $button, $held = array(), $players = array(), $line = null)
+// the browser keeps. $staff draws the notice as for staff who act as a
+// customer; 'signals' in the result are the Consent Mode updates sent.
+function consent_js_revoke_test_run($cookies, $button, $held = array(), $players = array(), $line = null, $staff = false)
 {
 	if (!function_exists('exec')) {
 		return null;
@@ -80,6 +81,7 @@ function consent_js_revoke_test_run($cookies, $button, $held = array(), $players
 		. 'var fab = el(), card = el(), intro = el(), prefs = el(), onclick = null;' . "\n"
 		. 'var x = el({ "aria-label": "ask", title: "ask", "data-pg-cc-label-ask": "ask", "data-pg-cc-label-answered": "answered" });' . "\n"
 		. 'var root = el({ "data-path": "/", "data-categories": "analytics,marketing" });' . "\n"
+		. ($staff ? 'root.attrs["data-staff"] = "1";' . "\n" : '')
 		. 'root.querySelector = function (s) { return s === ".pg-cc-fab" ? fab : s === ".pg-cc-card" ? card : s === ".pg-cc-x" ? x : s.indexOf("intro") !== -1 ? intro : s.indexOf("prefs") !== -1 ? prefs : null; };' . "\n"
 		. 'root.querySelectorAll = function (s) { return s === ".pg-cc-switch" ? switches : []; };' . "\n"
 		. 'root.addEventListener = function (type, fn) { if (type === "click") { onclick = fn; } };' . "\n"
@@ -107,7 +109,7 @@ function consent_js_revoke_test_run($cookies, $button, $held = array(), $players
 		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_consent.js') . "\n"
 		. (($button === null) ? '' : (($button === 'fab') ? 'onclick({ target: fab });' : 'onclick({ target: el({ "data-pg-cc": ' . json_encode($button) . ' }) });') . "\n")
 		. (($line === null) ? '' : $line[1] . "\n")
-		. 'console.log(JSON.stringify({ posted: posted, stored: stored, cookies: jar, reloaded: reloaded, started: started, types: types, players: players.map(function (n) { return { attrs: n.attrs, writes: n.writes }; }), close: [x.attrs["aria-label"], x.attrs.title] }));';
+		. 'console.log(JSON.stringify({ posted: posted, stored: stored, cookies: jar, reloaded: reloaded, signals: (window.dataLayer || []).map(function (a) { return a[2]; }), started: started, types: types, players: players.map(function (n) { return { attrs: n.attrs, writes: n.writes }; }), close: [x.attrs["aria-label"], x.attrs.title] }));';
 
 	$file = @tempnam(sys_get_temp_dir(), 'pgcc');
 
@@ -332,4 +334,30 @@ function test_consent_js_offline_answers_are_one_change()
 	$undone = consent_js_revoke_test_run(array('pg_consent' => '1.a1.m1'), 'reject', array(), array(), array(array(), "onclick({ target: el({ 'data-pg-cc': 'accept' }) }); back();"));
 	pg_assert_same(array(), $undone['posted'], 'taken back');
 	pg_assert_same(array(), $undone['stored'], 'nothing kept');
+}
+
+// Staff who act as a customer: the page's Google tags hear "denied" whatever
+// this browser stored, the stored answer stands, and the next page without
+// the mark sends it again.
+function test_consent_js_staff_session_sends_denied_and_keeps_the_answer()
+{
+	$jar = array('pg_consent' => '1.a1.m1');
+	$staff = consent_js_revoke_test_run($jar, null, array(), array(), null, true);
+
+	if ($staff === null) {
+		return;
+	}
+
+	$states = function ($value) {
+		return array(array('ad_storage' => $value, 'ad_user_data' => $value, 'ad_personalization' => $value, 'analytics_storage' => $value));
+	};
+
+	pg_assert_same($states('denied'), $staff['signals'], 'denied in the staff session');
+	pg_assert_same($jar, $staff['cookies'], 'the stored answer is unchanged');
+	pg_assert_same(false, $staff['reloaded'], 'no reload');
+
+	$after = consent_js_revoke_test_run($staff['cookies'], null);
+
+	pg_assert_same($states('granted'), $after['signals'], 'after the session the answer is sent as before');
+	pg_assert_same($jar, $after['cookies'], 'and still stands');
 }

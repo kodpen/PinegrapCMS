@@ -10,7 +10,7 @@ module: sms_messages, whatsapp_messages, order_completion, form_mails
 
 ## Where does an order's language come from?
 - `orders.legal_acceptance` (`pg_lang`). It was written only on the way to a payment service, so a bank transfer, a card charged at once or an order with nothing to pay kept none, and every later message was in the source language.
-- `pg_order_complete_keep_language()` writes it at completion, from the visitor's own request, before the webhook, the texts and the receipt. On an order that already has the JSON only `pg_lang` moves; the evidence (types, address, time) stays. An order in the source language gets nothing written.
+- `pg_order_complete_keep_language()` writes it at completion, from the visitor's own request, before the webhook, the texts and the receipt. On an order that already has the JSON only `pg_lang` moves; the evidence (types, address, time) stays, unless it says no document was shown (`order-legal-documents-writers.md`). An order in the source language gets `pg_lang` null.
 - A renewal order takes its first order's (`subscriptions-renewal-keeps.md`); a payment message's completion is left as it is.
 
 ## What did the hunt fix?

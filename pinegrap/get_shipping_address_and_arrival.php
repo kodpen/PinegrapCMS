@@ -455,7 +455,7 @@ function get_shipping_address_and_arrival($properties) {
                 ' . $output_address_type_row . '
                 <tr>
                     <td>' . h(lang('Phone')) . '</td>
-                    <td>' . $form->output_field(array('type'=>'tel', 'name'=>'phone_number', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
+                    <td>' . $form->output_field(array('type'=>'tel', 'name'=>'phone_number', 'autocomplete'=>'tel', 'maxlength'=>'50', 'class'=>'software_input_text')) . '</td>
                 </tr>
             </table>
             ' . $output_shipping_same_as_billing_option;
@@ -825,6 +825,7 @@ function get_shipping_address_and_arrival($properties) {
         }
 
         $form->set('phone_number', 'maxlength', 50);
+        $form->set('phone_number', 'autocomplete', 'tel');
 
         $custom_shipping_form = false;
         $custom_shipping_form_title = '';

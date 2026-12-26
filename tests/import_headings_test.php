@@ -65,8 +65,8 @@ function test_import_screens_use_heading_and_blank_row_helpers()
 	pg_assert_true(strpos($profiles, 'pg_import_heading($name)') !== false, 'campaign profile headings');
 	pg_assert_true(strpos($profiles, "if (!isset(\$columns['name']))") !== false, 'campaign profile name guard');
 
-	$forms = file_get_contents(PG_FUNCTIONS_DIR . '/import_submitted_forms.php');
-	$blank = strpos($forms, 'pg_import_row_is_blank($row)');
-	$insert = strpos($forms, 'INSERT INTO forms');
-	pg_assert_true(($blank !== false) && ($insert !== false) && ($blank < $insert), 'blank row passed over before the insert');
+	// Its rows are read before the first one is written.
+	$rows = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_records.php');
+	pg_assert_contains('if (!pg_import_row_is_blank($row)) {', $rows, 'blank row passed over');
+	pg_assert_contains('pg_list_run_form_rows($handle, $separator, $columns)', file_get_contents(PG_FUNCTIONS_DIR . '/import_submitted_forms.php'));
 }

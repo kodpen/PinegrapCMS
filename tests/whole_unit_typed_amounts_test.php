@@ -111,10 +111,10 @@ function test_whole_typed_box_and_mask()
 	pg_assert_same(pg_format_input_amount(1999), pg_money_box(199900, 'EUR'), 'two decimals as before');
 	// The mask still takes a fraction: with no decimals "12.50" would be
 	// read as 1250 and saved without a word.
-	pg_assert_same('2', pg_money_box_mask('JPY')['data-inputmask-digits']);
+	pg_assert_same('6', pg_money_box_mask('JPY')['data-inputmask-digits']);
 	pg_assert_same('true', pg_money_box_mask('JPY')['data-inputmask-digitsOptional']);
-	pg_assert_same(pg_money_mask_attributes(), pg_money_box_mask('EUR'), 'unchanged elsewhere');
-	pg_assert_same(pg_money_mask_html(), pg_money_box_mask_html('EUR'));
+	pg_assert_same(array('6', 'true', '2'), array(pg_money_box_mask('EUR')['data-inputmask-digits'], pg_money_box_mask('EUR')['data-inputmask-digitsOptional'], pg_money_box_mask('EUR')['data-inputmask-pgDecimals']), 'a third decimal can be typed, and the box is left with two');
+	pg_assert_contains('data-inputmask-pgDecimals="2"', pg_money_box_mask_html('EUR'));
 	pg_assert_contains('data-inputmask-digitsOptional="true"', pg_money_box_mask_html('KRW'));
 	pg_assert_same('500', erp_money_input(50000, 'JPY'), 'the accounting boxes');
 	pg_assert_same(erp_money_input(1999), erp_money_input(1999, 'JPY'), 'their stored fraction');
@@ -309,9 +309,10 @@ function test_whole_typed_refund_screens_ask_in_the_order_currency()
 	$return = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php');
 	$receipt = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_receipt.php');
 
-	pg_assert_contains("pg_money_fraction_refusal(lang('Refund Amount'), \$plan['cents'], pg_order_amount_currency(\$order, BASE_CURRENCY_CODE), \$plan['remaining'])", $order);
+	pg_assert_contains("pg_money_fraction_refusal(lang('Refund Amount'), \$plan['cents'], pg_order_amount_currency(\$order, BASE_CURRENCY_CODE), \$plan['remaining'], ", $order);
 	pg_assert_same(false, strpos($order, "'vars' => array(pg_format_number(\$done['cents'] / 100, 2)"), 'the log line has the currency\'s decimals');
-	pg_assert_contains("pg_money_fraction_refusal(lang('Amount to refund'), \$cents, pg_order_amount_currency(", $return);
+	pg_assert_contains("pg_money_fraction_refusal(lang('Amount to refund'), \$cents, \$refund_currency, ", $return);
+	pg_assert_contains("pg_order_amount_currency(\$refund_asked['order'], BASE_CURRENCY_CODE)", $return);
 	pg_assert_contains("pg_money_fraction_refusal(lang('Amount'), erp_kurus(", $receipt);
 }
 
@@ -388,14 +389,14 @@ function test_whole_typed_bulk_and_minimum_order_screens()
 {
 	$read = function ($file) { return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file); };
 
-	pg_assert_contains('pg_products_mass_price_refusal($edit_change_price_method, $price_value)', $read('edit_products.php'));
+	pg_assert_contains('pg_products_mass_price_refusal($edit_change_price_method, $price_value, ', $read('edit_products.php'));
 	pg_assert_contains("pg_bulk_price_change(\$row['price'], \$edit_change_price_method, \$price_value, pg_shop_money_step())", $read('edit_products.php'));
 	pg_assert_contains('name="edit_price_value" inputmode="decimal" class="form-control"<?=pg_money_box_mask_html(pg_shop_currency_code())?>', $read('includes/templates/edit_products.php'));
 	pg_assert_contains('$bulk_price_method, $bulk_price_value, pg_shop_money_step())', $read('includes/explorer/handle_products_bulk.php'));
-	pg_assert_contains("pg_money_fraction_refusal(lang('Price'), \$quick_number, pg_shop_currency_code(), \$quick_row['price'])", $read('includes/explorer/handle_catalog_edit.php'));
+	pg_assert_contains("pg_money_fraction_refusal(lang('Price'), \$quick_number, pg_shop_currency_code(), \$quick_row['price'], \$quick_value)", $read('includes/explorer/handle_catalog_edit.php'));
 	pg_assert_contains('pg_variant_price_compute($base_cents, $rules, $selection, pg_shop_money_step())', $read('includes/fn/ecommerce.php'));
 	pg_assert_contains('(applied && (cfg.moneyDecimals === 0)) ? 100 : 1', $read('assets/js/product_builder.js'), 'the preview of a variant rule');
-	pg_assert_contains('pg_minimum_order_refusal($minimum_order_posted, pg_minimum_order_of_group($id))', $read('edit_contact_group.php'));
+	pg_assert_contains('pg_minimum_order_refusal($minimum_order_posted, pg_minimum_order_of_group($id), ', $read('edit_contact_group.php'));
 	pg_assert_contains('pg_money_box($minimum_order_stored, pg_shop_currency_code())', $read('edit_contact_group.php'));
 	pg_assert_contains('pg_money_box_mask(pg_shop_currency_code())', $read('includes/fn/minimum_order.php'));
 }

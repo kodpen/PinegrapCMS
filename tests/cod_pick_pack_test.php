@@ -57,7 +57,7 @@ function _cod_pick_pack_kept($cod_on, $on_account_known = true)
 	$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, erp_on_account INT, gift_card_short INT, total INT, order_date INT)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT)');
 	$db->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, ship_date TEXT, delivery_date TEXT)');
-	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT, status_at INT DEFAULT 0, shipped_at INT DEFAULT 0)');
 
 	foreach (_cod_pick_pack_orders() as $id => $order) {
 		$db->prepare("INSERT INTO orders VALUES (?, 'complete', ?, ?, ?, ?, ?, 1000, 1764000000)")->execute(array($id, $order[0], $order[1], $order[2], $order[3], $order[4]));
@@ -89,7 +89,7 @@ function test_cod_order_is_in_the_lane_the_wave_pack_and_the_list()
 		return;
 	}
 
-	foreach (array('on' => array($on, array(1, 3, 4, 5)), 'off' => array(_cod_pick_pack_kept(false), array(3, 4, 5))) as $event => $case) {
+	foreach (array('on' => array($on, array(1, 2, 3, 4, 5)), 'off' => array(_cod_pick_pack_kept(false), array(2, 3, 4, 5))) as $event => $case) {
 		list($kept, $expected) = $case;
 		pg_assert_same($expected, $kept['pick'], 'event ' . $event . ': the waves and Pack');
 		pg_assert_same($expected, $kept['list'], 'event ' . $event . ': the orders list and the dashboard\'s lane');
@@ -101,16 +101,17 @@ function test_cod_order_is_in_the_lane_the_wave_pack_and_the_list()
 	pg_assert_same($before['pick'], $before['list']);
 }
 
-// With the event off the SQL asks nothing about cash on delivery.
-function test_cod_event_off_asks_the_payment_alone()
+// With the event off the SQL asks nothing about cash on delivery; an order on
+// the ERP account is sent unpaid whatever the event says.
+function test_cod_event_off_asks_the_payment_and_the_account()
 {
-	pg_assert_same('NOT ((orders.paid_at = 0) AND (orders.total > 0)) AND (orders.gift_card_short = 0)', pg_pick_payment_ready_sql(false, true, true));
-	pg_assert_same('NOT ((orders.paid_at = 0) AND (orders.total > 0))', pg_pick_payment_ready_sql(false, true, false));
-	pg_assert_same('(orders.paid_at = 0) AND (orders.total > 0)', pg_order_payment_waits_sql(false, true));
+	pg_assert_same('NOT ((orders.paid_at = 0) AND (orders.total > 0) AND NOT (orders.erp_on_account = 1)) AND (orders.gift_card_short = 0)', pg_pick_payment_ready_sql(false, true, true));
+	pg_assert_same('NOT ((orders.paid_at = 0) AND (orders.total > 0) AND NOT (orders.erp_on_account = 1))', pg_pick_payment_ready_sql(false, true, false));
+	pg_assert_same('(orders.paid_at = 0) AND (orders.total > 0) AND NOT (orders.erp_on_account = 1)', pg_order_payment_waits_sql(false, true));
 
 	$off = pg_order_list_quick_sql('to_ship', '2026-12-22', true, true, false, false, true);
-	pg_assert_contains(") AND (orders.paid_at = 0) AND (orders.total > 0) AND (orders.status IN ('complete', 'exported')) AND (orders.total > 0)) AND EXISTS", $off);
-	pg_assert_false(strpos($off, 'erp_on_account') !== false);
+	pg_assert_contains(") AND (orders.paid_at = 0) AND (orders.total > 0) AND NOT (orders.erp_on_account = 1) AND (orders.status IN ('complete', 'exported')) AND (orders.total > 0)) AND EXISTS", $off);
+	pg_assert_same('(orders.paid_at = 0) AND (orders.total > 0)', pg_order_payment_waits_sql(false, false), 'unpaid, whoever waits for it');
 	pg_assert_same(
 		pg_order_list_quick_sql('awaiting_payment', '2026-12-22', true, true, false, false, true),
 		pg_order_list_quick_sql('awaiting_payment', '2026-12-22', true, true, false, true, true),

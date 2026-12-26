@@ -61,8 +61,9 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // A dark band: the palette's dark colours apply inside it.
     var dark = [{ name: 'data-bs-theme', value: 'dark' }];
     // Price and period are two nodes, so neither is written into the other's key.
-    var price = function (amount, after, cls) {
-        return kit.div('d-flex flex-wrap align-items-baseline gap-1', _sdT('Price'), [
+    // boxCls places the lines of a price that wraps.
+    var price = function (amount, after, cls, boxCls) {
+        return kit.div('d-flex flex-wrap align-items-baseline gap-1' + (boxCls ? ' ' + boxCls : ''), _sdT('Price'), [
             kit.h('span', amount, 'fw-semibold pg-launch-figure' + (cls ? ' ' + cls : '')),
             kit.h('span', after, 'small text-body-secondary')
         ]);
@@ -98,8 +99,8 @@ StyleDesigner.registerBlockFamily(function (kit) {
                                     kit.h('span', _sdT('New'), 'd-inline-block mb-3 small fw-semibold text-uppercase text-body-secondary'),
                                     kit.h('h1', _sdT('ACME One'), 'display-3 fw-bold mb-3'),
                                     kit.p(_sdT('Thinner, brighter, and built to last all day.'), 'lead text-body-secondary mb-4'),
-                                    price(_sdT('From $799'), _sdT('or $33.29/mo. for 24 mo.'), 'fs-5'),
-                                    kit.div('d-flex flex-wrap gap-3 mt-4', _sdT('Hero Buttons'), [
+                                    price(_sdT('From $799'), _sdT('or $33.29/mo. for 24 mo.'), 'fs-5', 'justify-content-center justify-content-lg-start'),
+                                    kit.div('d-flex flex-wrap gap-3 mt-4 justify-content-center justify-content-lg-start', _sdT('Hero Buttons'), [
                                         kit.btn(_sdT('Buy'), 'primary', 'lg'),
                                         kit.btn(_sdT('Learn more'), 'secondary', 'lg')
                                     ])
@@ -257,7 +258,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.img(seed, 500, 500, name, 'img-fluid w-100 mb-4 object-fit-cover pg-ratio-1x1'),
                             kit.h('h3', name, 'h4 fw-bold mb-1'),
                             kit.p(line, 'text-body-secondary mb-3'),
-                            kit.div('d-flex justify-content-center', _sdT('Price Wrap'), [ price(from, monthly, 'fs-5') ]),
+                            kit.div('d-flex justify-content-center', _sdT('Price Wrap'), [ price(from, monthly, 'fs-5', 'justify-content-center') ]),
                             kit.div('d-flex justify-content-center flex-wrap gap-2 mt-4', _sdT('Card Buttons'), [
                                 kit.btn(_sdT('Buy'), 'primary'),
                                 kit.btn(_sdT('Learn more'), 'secondary')
@@ -266,7 +267,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     ], '4', '', '', '');
                 };
                 return kit.section('py-5 bg-body-tertiary', _sdT('Launch Buy'), [
-                    kit.intro(_sdT('Get yours'), _sdT('Free delivery, and free returns within 14 days.')),
+                    kit.intro(_sdT('Get yours'), _sdT('Free delivery, and free returns if you change your mind.')),
                     fx(kit.row(_sdT('Models Row'), [
                         _lbCard(1, 'launch-buy-mini', _sdT('One mini'), _sdT('Small enough for any pocket.'), _sdT('From $699'), _sdT('or $29.13/mo.'), false),
                         _lbCard(2, 'launch-buy-one', _sdT('ACME One'), _sdT('The one most people choose.'), _sdT('From $799'), _sdT('or $33.29/mo.'), true),

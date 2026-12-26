@@ -23,17 +23,22 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The calendar view's picker: a form that reloads the page with the chosen
- * calendar (only when the widget shows more than one) and view.
+ * calendar (only when the widget shows more than one) and view. The daily
+ * view is fixed: its picker offers the calendars alone, and is '' for one.
  *
  * @param string $action      the page's path
  * @param string $hidden      the visitor's other query parameters as hidden inputs
  * @param array  $calendars   rows with id and name
  * @param int    $calendar_id the calendar chosen, 0 for all
- * @param string $view        monthly or weekly
+ * @param string $view        monthly, weekly or daily
  * @return string
  */
 function pg_sw_calendar_picker_html($action, $hidden, $calendars, $calendar_id, $view)
 {
+    if ($view === 'daily' && count($calendars) < 2) {
+        return '';
+    }
+
     $opts = '';
     if (count($calendars) > 1) {
         $opts .= '<select name="calendar_id" class="form-select form-select-sm w-auto" aria-label="' . h(lang('Calendar')) . '">'
@@ -43,7 +48,7 @@ function pg_sw_calendar_picker_html($action, $hidden, $calendars, $calendar_id, 
         }
         $opts .= '</select>';
     }
-    $opts .= '<select name="view" class="form-select form-select-sm w-auto" aria-label="' . h(lang('View')) . '">'
+    $opts .= ($view === 'daily') ? '' : '<select name="view" class="form-select form-select-sm w-auto" aria-label="' . h(lang('View')) . '">'
            . '<option value="monthly"' . ($view === 'monthly' ? ' selected' : '') . '>' . h(lang('Monthly')) . '</option>'
            . '<option value="weekly"' . ($view === 'weekly' ? ' selected' : '') . '>' . h(lang('Weekly')) . '</option>'
            . '</select>';

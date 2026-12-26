@@ -618,7 +618,15 @@ if (!$_POST) {
             'autoselect' => lang('Auto-Select'),
         );
 
+        $rows = array();
+
         while ($row = mysqli_fetch_assoc($result)) {
+            $rows[] = $row;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+
+        foreach (pg_product_rows_pictures_shown($rows) as $row) {
             $product_id = $row['id'];
 
             // An enabled product's name and short description are green, a
@@ -1479,6 +1487,7 @@ if (!$_POST) {
     
                     '" . escape($submit_form_field['value']) . "')");
         }
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
         // Get product attributes in order to duplicate them.
         $attributes = db_items("SELECT
     
@@ -1486,7 +1495,7 @@ if (!$_POST) {
     
                 option_id,
     
-                sort_order
+                sort_order" . (pg_product_attribute_kinds_ready() ? ", image_name" : "") . "
     
             FROM products_attributes_xref
     
@@ -1528,6 +1537,11 @@ if (!$_POST) {
                     '" . (int) $attribute_option_id . "',
     
                     '" . (int) $attribute['sort_order'] . "')");
+
+            // The picture is of the original's option, not of the chosen one.
+            if ((int) $attribute_option_id === (int) $attribute['option_id']) {
+                pg_product_option_picture_copy($new_product_id, $attribute);
+            }
         }
     
         // Get product groups in order to duplicate them.

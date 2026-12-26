@@ -33,6 +33,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/idempotency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/route_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/storefront_session.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 
 const PG_STOREFRONT_TEST_SCOPES = array('storefront:read', 'storefront:cart', 'storefront:checkout', 'storefront:customer');
@@ -150,11 +152,13 @@ function test_no_stored_answer_holds_a_token()
 	$seen = 0;
 
 	foreach (_storefront_session_routes() as $key => $route) {
-		if ($route['returns'] !== 'StorefrontSession') {
+		// A file's bytes declare no shape.
+		if (($route['returns'] ?? '') !== 'StorefrontSession') {
 			continue;
 		}
 
 		$seen++;
+		api_route_load($route);
 		$answer = array('customer_token' => 'cu1.a.b.c', 'refresh_token' => 'a:b', 'session_id' => 'a');
 		pg_assert_same(array('customer_token' => null, 'refresh_token' => null, 'session_id' => 'a'),
 			api_idempotency_redacted($answer, $route['idempotency_redact']), $key);

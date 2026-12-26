@@ -392,11 +392,39 @@ function pg_order_receipt_charged_no_renewal($order_id, array $order, array $lin
 }
 
 /**
+ * Who pays if the buyer sends the goods back, for the order's e-mail: the
+ * buyer keeps it there. Told of an order that sends goods, gift cards aside.
+ *
+ * @param int $order_id
+ * @return string plain text, '' for none
+ */
+function pg_order_receipt_return_shipping($order_id)
+{
+    $text = (pg_order_receipt_audience() !== 'screen') ? pg_return_shipping_terms() : '';
+
+    if ($text === '') {
+        return '';
+    }
+
+    $goods = db_value(
+        "SELECT COUNT(*)
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE
+            (order_items.order_id = '" . (int) $order_id . "')
+            AND (order_items.ship_to_id > 0)
+            AND (COALESCE(products.gift_card, 0) = 0)" . pg_order_item_active_sql());
+
+    return ((int) $goods > 0) ? $text : '';
+}
+
+/**
  * What an order's receipt adds to its lines.
  *
  * @param int $order_id
  * @return array members (pg_order_receipt_member_lines()), no_renewal (bool),
  *               card_saved (pg_order_receipt_card_saved_text()),
+ *               return_shipping (pg_order_receipt_return_shipping()),
  *               booking (pg_booking_deposit_of_order(), null for none),
  *               contents (pg_bundle_order_contents())
  */
@@ -404,7 +432,7 @@ function pg_order_receipt_notes($order_id)
 {
     $order_id = (int) $order_id;
     $lines = pg_order_receipt_note_lines($order_id);
-    $notes = array('members' => array(), 'no_renewal' => false, 'card_saved' => '', 'booking' => pg_booking_deposit_of_order($order_id), 'contents' => pg_bundle_order_contents($order_id));
+    $notes = array('members' => array(), 'no_renewal' => false, 'card_saved' => '', 'return_shipping' => pg_order_receipt_return_shipping($order_id), 'booking' => pg_booking_deposit_of_order($order_id), 'contents' => pg_bundle_order_contents($order_id));
 
     if ($lines === array()) {
         return $notes;
@@ -438,7 +466,6 @@ function pg_order_receipt_notes($order_id)
     $number = is_array($contact) ? (string) $contact['member_id'] : '';
     $viewer = (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID')) ? (int) USER_ID : 0;
     $opened = pg_order_new_account_entry();
-    $url = (string) get_page_type_url('membership entrance');
 
     $notes['members'] = pg_order_receipt_member_lines($lines, array(
         'completed'    => in_array((string) $order['status'], array('complete', 'exported'), true),
@@ -455,7 +482,7 @@ function pg_order_receipt_notes($order_id)
             'reference_code' => $order['reference_code'],
         )),
         'account'      => ($account_contact_id > 0),
-        'url'          => ($url !== '') ? URL_SCHEME . HOSTNAME_SETTING . $url : '',
+        'url'          => URL_SCHEME . HOSTNAME_SETTING . pg_membership_entrance_url(),
     ));
 
     return $notes;
@@ -577,6 +604,7 @@ function pg_order_receipt_member_words(array $note)
 
 /**
  * What a custom layout prints above the order: the subscription's sentence,
+ * who pays for sending goods back,
  * and the member, booking and contents lines when the page's own layout file
  * does not print them under the item ($item['member_line']). Pure.
  *
@@ -592,6 +620,10 @@ function pg_order_receipt_layout_messages(array $notes, $own_code)
 
     if ($text !== '') {
         $messages['no_renewal'] = '<p>' . h($text) . '</p>';
+    }
+
+    if ((string) ($notes['return_shipping'] ?? '') !== '') {
+        $messages['return_shipping'] = '<p>' . h($notes['return_shipping']) . '</p>';
     }
 
     // Every line of an order carries the same number and place.

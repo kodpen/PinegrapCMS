@@ -56,6 +56,8 @@ $currency = 'USD';
 $amount = 123450;
 $notice = array('amount' => 234500, 'detail' => '2027-05-04 vat_confirmed');
 
+function pg_privacy_is_person_token($token) { return false; }
+function pg_privacy_shown_address($email, $as = '') { return (string) $email; }
 function e($text) { return addslashes((string) $text); }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function pg_schema_has($table, $column) { return true; }
@@ -124,7 +126,7 @@ function pg_subscription_renewal_first_order($row) { return array('order' => arr
 function pg_subscription_announce() {}
 function pg_subscription_account_email($row) { return ''; }
 
-foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widgets', 'email_campaign_profiles', 'mail', 'subscriptions', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_renewal') as $module) {
+foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'core', 'ecommerce', 'order_currency', 'order_completion', 'forms', 'widgets', 'email_campaign_profiles', 'mail', 'subscriptions', 'subscriptions_operator', 'subscriptions_account', 'subscription_vat', 'subscription_own_currency', 'subscription_customer_price', 'subscription_renewal') as $module) {
 	$defined = array_flip(get_defined_functions()['user']);
 	eval('?>' . preg_replace_callback('/^function (\w+)\(/m', function ($found) use ($defined) {
 		return 'function ' . (isset($defined[strtolower($found[1])]) ? 'module_' : '') . $found[1] . '(';

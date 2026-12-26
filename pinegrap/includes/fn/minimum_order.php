@@ -245,14 +245,15 @@ function pg_minimum_order_posted($value)
 
 /**
  * Why a minimum typed on the edit screen is refused, '' when it is taken: an
- * amount the setting cannot hold, or a fraction in a shop whose currency has
- * no decimals. A fraction stored before may be saved again. Plain text.
+ * amount the setting cannot hold, a fraction in a shop whose currency has no
+ * decimals, or a third decimal in one counted in thousandths. A fraction stored before may be saved again. Plain text.
  *
  * @param int|null $minor  pg_minimum_order_posted()
  * @param int      $stored the group's minimum now, minor units
+ * @param mixed    $typed  the text of the box
  * @return string
  */
-function pg_minimum_order_refusal($minor, $stored = 0)
+function pg_minimum_order_refusal($minor, $stored = 0, $typed = null)
 {
     $code = pg_shop_currency_code();
 
@@ -263,7 +264,7 @@ function pg_minimum_order_refusal($minor, $stored = 0)
         ));
     }
 
-    return pg_money_fraction_refusal(lang('Minimum order value'), $minor, $code, $stored);
+    return pg_money_fraction_refusal(lang('Minimum order value'), $minor, $code, $stored, $typed);
 }
 
 /**

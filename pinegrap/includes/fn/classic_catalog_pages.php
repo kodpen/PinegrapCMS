@@ -51,17 +51,22 @@ function pg_catalog_browse_page($requested, $total)
  */
 function pg_catalog_browse_sources($group_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
     $group_id = (int) $group_id;
+    $open = array_map(function ($sql) {
+        return ($sql !== '') ? "
+                AND $sql" : '';
+    }, pg_catalog_open_below_sql($group_id));
 
     return array(
         'product group' => "FROM product_groups
             WHERE (product_groups.parent_id = '$group_id')
                 AND (product_groups.enabled = '1')
-                AND " . pg_catalog_set_on_sale_sql(),
+                AND " . pg_catalog_set_on_sale_sql() . $open['groups'],
         'product' => "FROM products_groups_xref
             INNER JOIN products ON products.id = products_groups_xref.product
             WHERE (products_groups_xref.product_group = '$group_id')
-                AND (products.enabled = '1')",
+                AND (products.enabled = '1')" . $open['products'],
     );
 }
 

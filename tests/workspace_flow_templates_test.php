@@ -117,7 +117,7 @@ function ws_flow_templates_test_flow_only()
 
 function ws_flow_templates_test_source()
 {
-	$function = new ReflectionFunction('ws_flow_templates');
+	$function = new ReflectionFunction('ws_flow_templates_specs');
 	$lines = file($function->getFileName());
 
 	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
@@ -606,9 +606,9 @@ function test_workspace_flow_templates_flow_only_use_their_boxes()
 	}
 }
 
-// Forms and orders as a flow counts them: once a day, the last day, and
+// Forms and orders as a flow counts them: once a day, since its last run, and
 // their texts say so; told only when there is something to count.
-function test_workspace_flow_templates_count_the_last_day()
+function test_workspace_flow_templates_count_since_the_last_run()
 {
 	$by_key = array_column(ws_flow_templates(ws_flow_templates_test_fill()), null, 'key');
 
@@ -626,13 +626,13 @@ function test_workspace_flow_templates_count_the_last_day()
 
 	$forms = array_column($by_key['forms']['graph']['nodes'], null, 'id');
 	pg_assert_same('notify', $forms['tell']['kind'], 'forms tell the person');
-	pg_assert_true(strpos($forms['tell']['config']['text'], 'in the last day') !== false, 'forms say the last day');
+	pg_assert_true(strpos($forms['tell']['config']['text'], 'since the last run') !== false, 'forms say since when');
 
 	$orders = array_column($by_key['orders']['graph']['nodes'], null, 'id');
 	pg_assert_same('webhook', $orders['tell']['kind'], 'orders to a chat service');
 	pg_assert_same('', $orders['tell']['config']['url'], 'the address is asked');
 	pg_assert_true(in_array('url', array_column($by_key['orders']['settings'], 'type'), true), 'orders ask for the address');
-	pg_assert_true(strpos($orders['tell']['config']['text'], 'in the last day') !== false, 'orders say the last day');
+	pg_assert_true(strpos($orders['tell']['config']['text'], 'since the last run') !== false, 'orders say since when');
 
 	// In a channel the forms are written there.
 	$in = array_column(ws_flow_templates(ws_flow_templates_test_fill(array('channel' => 3))), null, 'key');

@@ -31,6 +31,21 @@ function record_import_test_cell($cell, $field, $stored, $empty = false)
 	return ($read['state'] === 'new') ? $read['values'] : $read['state'];
 }
 
+// A code in another letter case is the stored one, or is written as its
+// record has it.
+function test_record_import_reads_a_code_as_its_record_has_it()
+{
+	$field = record_import_test_field('text box', array('kind' => 'reference'));
+	$code_of = function ($code) {
+		return in_array(strtoupper($code), array('AB12', 'CD34'), true) ? strtoupper($code) : $code;
+	};
+
+	pg_assert_same('same', pg_record_import_cell('ab12', $field, array('AB12'), false, $code_of)['state'], 'the stored one');
+	pg_assert_same(array('CD34'), pg_record_import_cell('cd34', $field, array('AB12'), false, $code_of)['values'], 'another one');
+	pg_assert_same(array('AB12'), pg_record_import_cell('AB12', $field, array('ab12'), false, $code_of)['values'], 'one stored in the wrong case is put right');
+	pg_assert_same(array('zz'), pg_record_import_cell('zz', $field, array('AB12'), false, $code_of)['values'], 'one that names nothing goes on to the check');
+}
+
 // The body of one function of the module.
 function record_import_test_source($name)
 {
@@ -177,6 +192,26 @@ function test_record_import_restore_file_reads_back()
 	}
 }
 
+// A new line is the record the file names: the value that names it is one of
+// its answers, for a record that is there it is not.
+function test_record_import_new_line_keeps_the_value_that_names_it()
+{
+	$fields = array(
+		5 => record_import_test_field('text box', array('id' => 5, 'name' => 'title', 'label' => 'Title', 'rss_field' => 'title')),
+		6 => record_import_test_field('text box', array('id' => 6, 'name' => 'summary', 'label' => 'Summary', 'rss_field' => '')),
+	);
+	$context = array('form' => array('page_id' => 1, 'pretty' => false), 'fields' => $fields, 'mapped' => array(6 => 'summary'), 'named_by' => array(5 => 'title'), 'status_key' => false, 'empty' => false, 'add_new' => true);
+	$item = array('id' => 0, 'reason' => '', 'row' => array('title' => 'Lentil Soup', 'summary' => 'Warm'));
+
+	pg_assert_same(array('new', array('values' => array(5 => array('Lentil Soup'), 6 => array('Warm')), 'complete' => 1)), pg_record_import_plan_line($context, $item, null));
+
+	$record = array('id' => 9, 'page_id' => 1, 'complete' => 1, 'reference_code' => 'ABC', 'hash' => 'h', 'values' => array(5 => array(array('LENTIL SOUP', 'standard', 0)), 6 => array(array('Cold', 'standard', 0))));
+	list($kind, $entry) = pg_record_import_plan_line($context, array('id' => 9) + $item, $record);
+
+	pg_assert_same('change', $kind);
+	pg_assert_same(array(6), array_keys($entry['fields']), 'the value that names a record is not corrected');
+}
+
 function test_record_import_token_never_leaves_its_folder()
 {
 	pg_assert_same('', pg_record_import_path('../../config', 'php'));
@@ -216,7 +251,7 @@ function test_record_import_write_does_what_the_edit_screen_does()
 	$write = record_import_test_source('pg_record_import_write_locked');
 	$last = 0;
 
-	foreach (array('pg_record_import_may(', "\$record['hash'] !== \$entry['hash']", 'pg_record_import_holds(', 'pg_record_import_check(', 'pg_record_revision_before(', 'pg_submitted_form_save_value(', 'last_modified_user_id', 'update_submitted_form_address_name(', 'pg_page_cache_mark_dirty(', 'pg_record_revision_after(', 'log_activity(', 'pg_tr_records_saved(') as $step) {
+	foreach (array('pg_record_import_may(', "\$record['hash'] !== \$entry['hash']", 'pg_record_import_written(', 'pg_record_import_check(', 'pg_record_revision_before(', 'pg_submitted_form_save_value(', 'last_modified_user_id', 'update_submitted_form_address_name(', 'pg_page_cache_mark_dirty(', 'pg_record_revision_after(', 'log_activity(', 'pg_tr_records_saved(') as $step) {
 		$at = strpos($write, $step);
 		pg_assert_true(($at !== false) && ($at > $last), $step);
 		$last = (int) $at;
@@ -226,4 +261,29 @@ function test_record_import_write_does_what_the_edit_screen_does()
 	pg_assert_true(strpos($source, 'DELETE FROM forms') === false, 'no record is deleted');
 	pg_assert_true(strpos($source, 'pg_send_custom_form_notifications') === false, 'no e-mail is sent');
 	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'), 'pg_record_import_sweep()') !== false, 'the kept files end');
+}
+
+// A line that adds a record, cut off at any place: its reference code is kept
+// before the record is made, so the record is found again.
+function test_record_import_new_line_is_added_once_and_whole()
+{
+	$part = record_import_test_source('pg_record_import_write_part');
+	$kept = strpos($part, "array('offset' => \$before) + \$state");
+	$made = strpos($part, "pg_record_import_write_new(\$user, \$form, \$fields, \$entry, \$state['adding'])");
+	pg_assert_true(($kept !== false) && ($made !== false) && ($kept < $made), 'the code is kept with the line still to come');
+
+	$create = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+	pg_assert_true(strpos($create, "WHERE reference_code = '\" . e(\$begun_code)") < strpos($create, 'DELETE FROM form_data WHERE form_id = ?'), 'one cut off in its write is written to its end');
+}
+
+// A correction given up keeps a restore file of the lines that are done.
+function test_record_import_given_up_restores_what_was_done()
+{
+	pg_assert_contains("ftell(\$plan) < \$state['offset']", record_import_test_source('pg_record_import_restore_make'));
+	pg_assert_contains("\$state['given_up'] && !pg_record_import_begun(\$state, \$fields, \$entry)", record_import_test_source('pg_record_import_write_part'), 'only a line cut off in its write is finished');
+
+	$fields = array(5 => array('id' => 5, 'type' => 'text box', 'kind' => '', 'multiple' => 0, 'wysiwyg' => 0));
+	$entry = array('kind' => 'change', 'id' => 9, 'fields' => array(5 => array('was' => array(array('old', 'standard', 0)), 'now' => array('new'))));
+	pg_assert_true(pg_record_import_written(array('values' => array(5 => array(array('new', 'standard', 0)))), $fields, $entry, false));
+	pg_assert_false(pg_record_import_written(array('values' => array(5 => array(array('old', 'standard', 0)))), $fields, $entry, false));
 }
