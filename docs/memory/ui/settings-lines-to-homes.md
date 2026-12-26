@@ -1,7 +1,6 @@
 ---
 name: settings-lines-to-homes
-description: The one-line links that lead from a settings card to where a setting lives: Fiscal year to the Period lock, Web orders to the cost rates, Application API to Allowed browser origins, five day-off lists to the Working calendar
-module: settings_home_lines
+description: The one-line links from a settings card to a setting's home: the Period lock, the cost rates, Allowed browser origins, and from five lists of days off to the Working calendar
 ---
 
 ## What are these lines?
