@@ -21,6 +21,7 @@ module: erp_waybill_list, verified_shipping_address_list, duplicate_product_list
 
 ## How are they sorted and searched?
 - A text column sorts by `pg_commerce_list_text_sort_sql()` (`commerce_list.php`): a number at the front as a number, the Turkish alphabet on a Turkish panel, as the browser sorted. Left: a number inside a text sorts by its digits ("SKU-100" before "SKU-25"). Rows alike come newest first.
+- A label sort of a joined column wraps it, `pg_list_label_order("COALESCE(countries.code, '')", …)`: MariaDB takes `FIELD(NULL, …)` compared in WHERE to be false, reads the LEFT JOIN as an inner one, and the rows without a match are missing from the second batch on.
 - The search finds what the cells show, hidden columns too, except relative times ("3 hours ago") and "No Image".
 - No index: at these sizes a batch takes at most 135 ms and a search 200 ms (MariaDB 10.11, sandbox).
 

@@ -92,7 +92,10 @@ function pg_verified_address_list_sort_sql(array $country_labels)
         'city' => pg_commerce_list_text_sort_sql($table . '.city'),
         'state' => pg_commerce_list_text_sort_sql('states.name'),
         'zip_code' => pg_commerce_list_text_sort_sql($table . '.zip_code'),
-        'country' => pg_list_label_order('countries.code', $country_labels),
+        // Never NULL: MariaDB takes a FIELD() compared in WHERE to be false for
+        // a NULL, reads the outer join as an inner one, and the addresses
+        // without a country were left out of every batch but the first.
+        'country' => pg_list_label_order("COALESCE(countries.code, '')", $country_labels),
         'created' => $table . '.created_timestamp',
         'last_modified' => $table . '.last_modified_timestamp',
     );

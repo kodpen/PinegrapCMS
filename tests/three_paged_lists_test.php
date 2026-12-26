@@ -124,6 +124,7 @@ function test_three_paged_lists_texts_sort_as_the_browser_sorted_them()
 
 	pg_assert_same($plain, pg_commerce_list_text_sort_sql('t.a', ''), 'a number at the front as a number');
 	pg_assert_same('CONVERT(' . $plain . ' USING utf8mb4) COLLATE utf8mb4_turkish_ci', pg_commerce_list_text_sort_sql('t.a', 'utf8mb4'), 'the Turkish alphabet on a Turkish panel');
+	pg_assert_contains("FIELD(COALESCE(countries.code, ''), ", pg_verified_address_list_sort_sql(array('US' => 'United States'))['country'], 'an address without a country is in every batch');
 	pg_assert_contains('LPAD(CAST(verified_shipping_addresses.address_1', pg_verified_address_list_sort_sql(array())['address_1']);
 }
 
