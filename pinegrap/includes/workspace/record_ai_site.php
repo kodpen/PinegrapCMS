@@ -565,7 +565,7 @@ function ws_record_site_return_search(&$state, $try)
     }, $rows));
     $out = array();
 
-    foreach ($rows as $row) {
+    foreach (api_order_returns_with_parts($rows) as $row) {
         $row['items'] = $items[(int) $row['id']] ?? array();
         $line = ws_record_site_return_line($row, WS_RECORD_SITE_SHORT);
         $out[] = array_intersect_key($line, array_flip(array('type', 'id', 'order', 'status', 'status_label', 'reason_label', 'without_goods', 'customer_note', 'requested_at', 'modified_at')));
