@@ -24,6 +24,6 @@ module: campaign_profile_switch
 - With a flow there but neither row nor file nothing is marked: nobody can say whether the conversion had ended.
 
 ## Does another step of 2026.11.0 keep its mark in a file?
-- No (2026-12-26, every one of the 378 steps followed through its calls, and the files a real update writes listed). 11.0.388 only deletes the search index job's place in `data/temp`, its own mark is in `config_text`; 11.0.32 writes theme files, which are content; 11.0.301 reads the installer's restore state.
+- No (2026-12-26, every one of the 381 steps followed through its calls, and the files a real update writes listed). 11.0.388 only deletes the search index job's place in `data/temp`, its own mark is in `config_text`; 11.0.32 writes theme files, which are content; 11.0.301 reads the installer's restore state.
 
 Related: docs/memory/core/campaign-profile-switch-writer.md, docs/memory/release/long-steps-place-in-database.md
