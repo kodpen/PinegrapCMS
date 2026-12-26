@@ -186,6 +186,9 @@ function test_erp_hours_list_card_says_who_opens_it()
 $card = function ($user) use ($invoice) { return erp_hours_list_card(erp_hours_list_state($user, $invoice()), $invoice()); };
 $out['member'] = $card($member);
 $out['outsider'] = $card($outsider);
+erp_hours_list_let_go(1);
+define('USER_ERP_READONLY', true);
+$out['reader'] = $card($member);
 PHP
 	);
 
@@ -200,6 +203,8 @@ PHP
 	pg_assert_contains('Only people who read the channel of these hours can make or replace the list.', $out['outsider']);
 	pg_assert_true(strpos($out['outsider'], 'name="hours_list"') === false);
 	pg_assert_true(strpos($out['outsider'], 'preview=1') === false);
+	pg_assert_contains('No list of hours goes with this invoice.', $out['reader'], 'a card that offers nothing says so');
+	pg_assert_true(strpos($out['reader'], 'hours=1') === false);
 }
 
 // The copy is that good because tied time stands still: the statements that
