@@ -1,5 +1,74 @@
 <?php
 /**
+ * The keys of a PHP source that stand behind a condition in lang():
+ * 'string' => $one ? 'Makes a record.' : 'Makes {var:1} records.', and
+ * lang($on ? 'On' : 'Off'). A key written straight in the call is not
+ * among them, nor is a string the condition itself compares with. Pure.
+ *
+ * @param string $php
+ * @return array list of array(key, line)
+ */
+function pg_lang_conditional_keys($php)
+{
+    // Read token by token only where one of the two forms can be.
+    if (!preg_match('/\'string\'\s*=>\s*[^\'"\s]|\blang\(\s*[^\'"\s)]/', (string) $php)) {
+        return array();
+    }
+
+    $tokens = array_values(array_filter(token_get_all((string) $php), function ($token) {
+        return !is_array($token) || !in_array($token[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true);
+    }));
+    $text = function ($i) use ($tokens) {
+        return is_array($tokens[$i] ?? null) ? $tokens[$i][1] : (string) ($tokens[$i] ?? '');
+    };
+    $keys = array();
+
+    for ($i = 0, $count = count($tokens); $i < $count; $i++) {
+        if (($text($i) === "'string'") && ($text($i + 1) === '=>')) {
+            $from = $i + 2;
+        } elseif (($text($i) === 'lang') && ($text($i + 1) === '(') && !in_array($i ? $text($i - 1) : '', array('function', '->', '::'), true)) {
+            $from = $i + 2;
+        } else {
+            continue;
+        }
+
+        // To the comma or the bracket that ends the value.
+        for ($j = $from, $depth = 0, $inside = 0; $j < $count; $j++) {
+            $now = $text($j);
+
+            // $inside: how deep a call's, an array's or an index's bracket
+            // lies; a bracket that only groups does not count.
+            if (in_array($now, array('(', '['), true)) {
+                $groups = ($now === '(') && (($j === $from) || in_array($text($j - 1), array('(', '?', ':', '??', '!', '&&', '||'), true));
+                $depth++;
+                $inside += ($inside || !$groups) ? 1 : 0;
+            } elseif (in_array($now, array(')', ']'), true)) {
+                $depth--;
+                $inside -= $inside ? 1 : 0;
+            }
+
+            if (($depth < 0) || (($depth === 0) && in_array($now, array(',', ';'), true))) {
+                break;
+            }
+
+            if ($inside || !is_array($tokens[$j]) || ($tokens[$j][0] !== T_CONSTANT_ENCAPSED_STRING)) {
+                continue;
+            }
+
+            // A branch: behind ?, : or ??, with nothing joined to it.
+            for ($before = $j - 1; ($before > $from) && ($text($before) === '('); $before--);
+
+            if ((strlen($now) > 2) && in_array($text($before), array('?', ':', '??'), true) && in_array($text($j + 1), array(':', ')', ',', ']'), true)) {
+                $quoted = substr($now, 1, -1);
+                $keys[$j] = array(($now[0] === '"') ? stripcslashes($quoted) : strtr($quoted, array('\\\\' => '\\', "\\'" => "'")), (int) $tokens[$j][2]);
+            }
+        }
+    }
+
+    return array_values($keys);
+}
+
+/**
  * Pinegrap - Enterprise Website Platform
  *
  * Language files kept as shards: which shard a key belongs to, the exact

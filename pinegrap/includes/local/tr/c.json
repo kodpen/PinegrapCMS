@@ -1437,6 +1437,7 @@
     "Changes the price of a product. Shown to you, old and new, before it is written.": "Bir ürünün fiyatını değiştirir. Yazılmadan önce eskisi ve yenisi size gösterilir.",
     "Changes the record a value of the run names: choose a run to see which.": "Çalışmanın bir değerinin belirttiği kaydı değiştirir: hangisi olduğunu görmek için bir çalışma seçin.",
     "Changes the whole site.": "Tüm siteyi değiştirir.",
+    "Changes these {var:1} records at once.": "Bu {var:1} kaydı birden değiştirir.",
     "Changes to another sailing on the same day, where there is room": "Yer olduğunda aynı gün başka bir sefere geçiş",
     "Changes to published pages wait for approval": "Yayımlanmış sayfalardaki değişiklikler onay bekler",
     "Changes to the record": "Kayıttaki değişiklikler",
