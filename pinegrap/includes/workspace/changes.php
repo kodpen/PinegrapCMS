@@ -206,6 +206,8 @@ function ws_change_types()
                 'out_of_stock_message'    => array('long', 2000, lang('Out of stock message'), 'out_of_stock_message'),
                 'minimum_quantity'        => array('int', array(0, 1000000), lang('Minimum quantity'), 'minimum_quantity'),
                 'maximum_quantity'        => array('int', array(0, 1000000), lang('Maximum quantity'), 'maximum_quantity'),
+                'maximum_quantity_scope'  => array('int', array(0, 1), lang("Count the customer's earlier orders too"), 'maximum_quantity_scope'),
+                'maximum_quantity_days'   => array('int', array(0, 65535), lang('Days counted'), 'maximum_quantity_days'),
                 'reward_points'           => array('int', array(0, 1000000), lang('Reward points'), 'reward_points'),
                 'order_receipt_message'   => array('long', 5000, lang('Order Receipt Message'), 'order_receipt_message'),
                 'custom_field_1'          => array('text', 255, lang('Custom field 1'), 'custom_field_1'),
@@ -318,6 +320,10 @@ function ws_change_types()
             'tag'     => 'order',
             'table'   => 'orders',
             'actions' => array('update', 'ship'),
+            // What an update of these fields ends: the refusal of a later
+            // step of a chain, by its key (ws_change_refusal_key()).
+            'lifts'   => array('update' => array('order_cancelled' => array('status', array('complete', 'exported')))),
+            'hangs'   => array('contact' => 'contact_id'),
             'names'   => array('order_number'),
             'fields'  => array(
                 'status' => array('enum', array('incomplete', 'complete', 'exported', 'cancelled'), lang('Status'), 'status'),
@@ -3864,7 +3870,8 @@ function ws_change_delete_blocked($type, $record)
  *
  * A new record may carry a name (new), and a later change of the list may
  * name it as "new:<name>" where a field takes ids (change_new.php). Each new
- * record of the list is one of its own, named or not.
+ * record of the list is one of its own, named or not. An item {chain: [...]} is several
+ * changes checked and stored as the steps of one chain (change_chain_steps.php).
  *
  * On a task handed to an assistant (delegation.php) the changes wait on the
  * task: a note proposed for it goes on that task unless it names another,
@@ -3882,10 +3889,13 @@ function ws_change_delete_blocked($type, $record)
  *                            as a proposal may
  * @param array $named        name => kind of the new records proposed beside
  *                            these changes, which they may name
+ * @param string[]|null $lifted for the step of a chain, the refusals an
+ *                            earlier step lifts (ws_change_refusal_key())
  * @return array ok, error, rows (type, action, record_id, fields, reason,
- *               snapshot; new and replaces where given)
+ *               snapshot; new and replaces where given; waits, the refusal a
+ *               step waits to see lifted; chain, of a chain's step)
  */
-function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $for_proposal = false, $drafts = false, $named = array())
+function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $for_proposal = false, $drafts = false, $named = array(), $lifted = null)
 {
     $out = array('ok' => true, 'error' => '', 'rows' => array());
 
@@ -3912,6 +3922,28 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
         if (!is_array($change)) {
             return $refuse(lang('each change is an object of {type, action, id, fields, reason}.'));
+        }
+
+        // A chain in a chain is none.
+        if (isset($change['chain']) && ($lifted === null)) {
+            if (array_filter($out['rows'], 'ws_change_row_of_chain')) {
+                return $refuse(lang('Propose one chain at a time.'));
+            }
+
+            if (count($changes) - 1 + count((array) $change['chain']) > WS_CHANGES_PER_ANSWER) {
+                return $refuse(lang(array('string' => 'At most {var:1} changes at once, each step of a chain counted.', 'vars' => WS_CHANGES_PER_ANSWER)));
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
+            $chain = ws_change_chain_input($change['chain'], $asker, $channel_id, $task_id, $for_proposal);
+
+            if (!$chain['ok']) {
+                return $chain;
+            }
+
+            $out['rows'] = array_merge($out['rows'], $chain['rows']);
+
+            continue;
         }
 
         $type = (string) ($change['type'] ?? '');
@@ -4338,6 +4370,14 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // The kind's own check reads the records it names, so a change that
         // names one not made yet meets it when it is applied.
         $check = $waits ? '' : ws_change_check($asker, $type, $action, $record, $proposed);
+        $lifts = '';
+
+        // Refused now only by what an earlier step of its chain lifts.
+        if (($check !== '') && $lifted) {
+            $key = ws_change_refusal_key($asker, $type, $action, $record, $proposed);
+            $lifts = in_array($key, $lifted, true) ? $key : '';
+            $check = ($lifts !== '') ? '' : $check;
+        }
 
         // Said as a refusal of the person's, not of how it was sent: a card of
         // many rows keeps the others (bulk_work.php).
@@ -4373,6 +4413,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             'reason'    => trim(mb_substr(preg_replace('/\s+/u', ' ', ws_answer_tags_said((string) ($change['reason'] ?? ''))), 0, 500)),
             'snapshot'  => $snapshot,
         ) + (($new !== '') ? array('new' => $new) : array())
+            + (($lifts !== '') ? array('waits' => $lifts) : array())
             // An application never sets a card aside (proposals.php).
             + ((!$for_proposal && ws_change_new_replaces($change['replaces'] ?? '')) ? array('replaces' => (string) $change['replaces']) : array());
 
@@ -4483,34 +4524,25 @@ function ws_change_create_check($type, $list)
  * @param array $rows from ws_changes_input()
  * @param array $made name => "draft:<id>" of the tasks proposed beside them,
  *                    which they may name (change_new.php)
+ * @return int[] the rows written, 0 for one that was not
  */
 function ws_changes_store($request, $message_id, $rows, $made = array())
 {
-    $now = time();
-    $task_id = (int) ($request['task_id'] ?? 0);
-    $on_task = function_exists('ws_delegation_ready') && ws_delegation_ready();
-    // A proposal of an assistant's job is marked with it (assist_jobs.php).
-    $job_id = (int) ($request['assist_job_id'] ?? 0);
+    $ids = array();
+    $chain = array_filter($rows, 'ws_change_row_of_chain');
 
-    foreach ($rows as $row) {
-        $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
+    foreach ($rows as $index => $row) {
+        // The steps of a chain are written together or not at all.
+        if (isset($chain[$index])) {
+            if ($index === key($chain)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
+                $ids = array_merge($ids, ws_change_chain_store($request, $message_id, array_values($chain), $made));
+            }
 
-        db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at" . (($job_id > 0) ? ', assist_job_id' : '') . ")
-            VALUES (
-                '" . (int) $request['id'] . "',
-                '" . (int) $request['channel_id'] . "',
-                '" . (int) $message_id . "',
-                " . ($on_task ? "'" . $task_id . "'," : '') . "
-                '" . (int) $request['requested_by'] . "',
-                '" . e($row['type']) . "',
-                '" . e($row['action']) . "',
-                '" . (int) $row['record_id'] . "',
-                '" . e(json_encode(ws_change_new_bound($row['fields'], $made), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
-                '" . e($row['reason']) . "',
-                " . (($snapshot !== null) ? "'" . e($snapshot) . "'" : 'NULL') . ",
-                '" . $now . "'" . (($job_id > 0) ? ", '" . $job_id . "'" : '') . ")");
+            continue;
+        }
 
-        $change_id = (int) mysqli_insert_id(db::$con);
+        $change_id = ws_change_store_row($request, $message_id, $row, $made);
 
         if ((string) ($row['new'] ?? '') !== '') {
             $made[(string) $row['new']] = 'change:' . $change_id;
@@ -4519,7 +4551,57 @@ function ws_changes_store($request, $message_id, $rows, $made = array())
         if (isset($row['replaces']) && ($change_id > 0)) {
             ws_change_new_replace($request, $row['replaces']);
         }
+
+        $ids[] = $change_id;
     }
+
+    return $ids;
+}
+
+/**
+ * Writes one checked change as a proposal.
+ *
+ * @param array $request    ws_ai_requests row
+ * @param int   $message_id
+ * @param array $row        from ws_changes_input()
+ * @param array $made       as for ws_changes_store()
+ * @return int its id, 0 when it was not written
+ */
+function ws_change_store_row($request, $message_id, $row, $made)
+{
+    $task_id = (int) ($request['task_id'] ?? 0);
+    $on_task = function_exists('ws_delegation_ready') && ws_delegation_ready();
+    // A proposal of an assistant's job is marked with it (assist_jobs.php).
+    $job_id = (int) ($request['assist_job_id'] ?? 0);
+    $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
+
+    $written = db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at" . (($job_id > 0) ? ', assist_job_id' : '') . ")
+        VALUES (
+            '" . (int) $request['id'] . "',
+            '" . (int) $request['channel_id'] . "',
+            '" . (int) $message_id . "',
+            " . ($on_task ? "'" . $task_id . "'," : '') . "
+            '" . (int) $request['requested_by'] . "',
+            '" . e($row['type']) . "',
+            '" . e($row['action']) . "',
+            '" . (int) $row['record_id'] . "',
+            '" . e(json_encode(ws_change_new_bound($row['fields'], $made), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "',
+            '" . e($row['reason']) . "',
+            " . (($snapshot !== null) ? "'" . e($snapshot) . "'" : 'NULL') . ",
+            '" . time() . "'" . (($job_id > 0) ? ", '" . $job_id . "'" : '') . ")");
+
+    return ($written === false) ? 0 : (int) mysqli_insert_id(db::$con);
+}
+
+/**
+ * Whether a checked row is a step of a chain that is not kept yet. Pure.
+ *
+ * @param array $row from ws_changes_input()
+ * @return bool
+ */
+function ws_change_row_of_chain($row)
+{
+    return is_array($row['chain'] ?? null);
 }
 
 /**
@@ -5466,6 +5548,12 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
     $out = ws_after_look_told((int) $viewer['id'], $rows, $out);
 
+    // The steps of a chain: no card of one change decides about them.
+    if (array_filter(array_column($rows, 'chain_id'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
+        $out = ws_change_chain_entries($rows, $out);
+    }
+
     return ws_change_cards_told($rows, $out);
 }
 
@@ -5479,11 +5567,14 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
  * @param int      $change_id
  * @param string[] $choices   what the person set as they pressed
  *                            (change_choices.php)
+ * @param int      $chain     the chain whose next step this is, given by
+ *                            ws_change_chain_run() alone
  * @return array ok, error, stale, change (the row), mcp (a call of an MCP
  *               server's tool), channel (where the decision is written, null
- *               for a change proposed on a task), choices (those it offers)
+ *               for a change proposed on a task), choices (those it offers),
+ *               tick (refused only for a tick not set)
  */
-function ws_change_apply_check($viewer, $change_id, $choices = array())
+function ws_change_apply_check($viewer, $change_id, $choices = array(), $chain = 0)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'stale' => false, 'change' => null, 'mcp' => false, 'channel' => null);
@@ -5497,6 +5588,12 @@ function ws_change_apply_check($viewer, $change_id, $choices = array())
 
     if (!is_array($change)) {
         return $fail(lang('That proposal could not be found.'));
+    }
+
+    // A step of a chain is applied in its place by the chain alone
+    // (change_chain_apply.php), so every other path is refused here.
+    if ((int) ($change['chain_id'] ?? 0) !== (int) $chain) {
+        return $fail(lang('This is one step of several proposed together. They are applied in order, by the person who asked.'));
     }
 
     // A trial's proposal is never written, on any path (assist_trial.php).
@@ -5614,7 +5711,7 @@ function ws_change_apply_check($viewer, $change_id, $choices = array())
     $missing = $shown ? ws_change_choices_missing($shown, ws_change_choices_set($shown, $choices)) : '';
 
     if ($missing !== '') {
-        return $fail($missing);
+        return array('tick' => true) + $fail($missing);
     }
 
     return array('ok' => true, 'error' => '', 'stale' => false, 'change' => $change, 'mcp' => $mcp, 'channel' => $channel, 'choices' => $shown);
@@ -5784,13 +5881,19 @@ function ws_change_apply_record_check($viewer, $change)
  * @param string[]    $choices the keys of the choices the person set on the
  *                             card as they pressed (change_choices.php);
  *                             only a person's own press gives them
+ * @param int         $chain   the chain whose next step this is, given by
+ *                             ws_change_chain_run() alone: no decision is
+ *                             posted for the step, the chain posts one
  * @return array ok, error, stale, decision_id, warnings (once written: what
- *               the writer has to say beside the change, plain sentences)
+ *               the writer has to say beside the change, plain sentences);
+ *               done (the writer's answer, for a step of a chain)
  */
-function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array())
+function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(), $chain = 0)
 {
     $by_kind = ($by_app === 'assist') ? 'assist' : ($by_app ? 'app' : '');
     $choices = ($by_kind === '') ? $choices : array();
+    // Nothing that applies by itself applies a step of a chain.
+    $chain = ($by_kind === '') ? (int) $chain : 0;
 
     $fail = function ($error, $stale = false) {
         return array('ok' => false, 'error' => $error, 'stale' => $stale, 'decision_id' => 0);
@@ -5798,13 +5901,13 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     // A person's approval of an assistant's job whose box names who decides
     // (assist_deciders.php): counted there, written once it is complete.
-    $assist = (($by_kind === '') && function_exists('ws_assist_decide')) ? ws_assist_decide($viewer, $change_id, 'apply') : null;
+    $assist = (($by_kind === '') && ($chain === 0) && function_exists('ws_assist_decide')) ? ws_assist_decide($viewer, $change_id, 'apply') : null;
 
     if (is_array($assist)) {
         return $assist;
     }
 
-    $check = ws_change_apply_check($viewer, $change_id, $choices);
+    $check = ws_change_apply_check($viewer, $change_id, $choices, $chain);
 
     if (!$check['ok']) {
         return $fail($check['error']);
@@ -5991,7 +6094,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
 
-    if ($channel === null) {
+    if (($channel === null) || ($chain > 0)) {
         db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "',
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
             WHERE id = '" . (int) $change['id'] . "'");
@@ -5999,7 +6102,8 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         ws_change_told_job($change);
         ws_change_new_decided('change:' . (int) $change['id'], 0);
 
-        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0, 'warnings' => $warnings, 'bookings' => $bookings);
+        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0, 'warnings' => $warnings, 'bookings' => $bookings)
+            + (($chain > 0) ? array('done' => $done) : array());
     }
 
     $label = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
@@ -6576,6 +6680,12 @@ function ws_change_dismiss_check($viewer, $change_id)
         return $fail(lang('That proposal could not be found.'));
     }
 
+    // A step of a chain is left aside with the rest of it
+    // (change_chain_apply.php).
+    if ((int) ($change['chain_id'] ?? 0) > 0) {
+        return $fail(lang('This is one step of several proposed together. They are applied in order, by the person who asked.'));
+    }
+
     if ($change['status'] !== 'pending') {
         return $fail(lang('Somebody has already decided about this proposal.'));
     }
@@ -7012,12 +7122,11 @@ function ws_change_write_product($viewer, $action, $record, $values)
         $refused = ws_pf_write_stock((int) $record['id'], $values);
     }
 
-    // Site search keeps its own index of the promoted keywords.
-    $indexed = db_item("SELECT name, keywords, enabled FROM products WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
+    // The search pages' tag clouds follow the row as stored.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+    pg_tag_cloud_follow_products((int) $record['id']);
 
-    if (is_array($indexed) && function_exists('pg_pb_sync_tag_cloud_keywords')) {
-        pg_pb_sync_tag_cloud_keywords((int) $record['id'], $indexed['keywords'], ((int) $indexed['enabled'] === 1));
-    }
+    $indexed = db_item("SELECT name FROM products WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
 
     ws_change_log(lang(array('string' => 'Product ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['name'])));
 
@@ -8030,7 +8139,8 @@ function ws_change_write_product_group($viewer, $action, $record, $values)
             }
         }
 
-        ws_change_group_clouds($id);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+        pg_tag_cloud_follow_products((array) ($values['product_ids'] ?? array()));
         ws_change_log(lang(array('string' => 'Products of product group ({var:1}) were changed in the Workspace, on Claude\'s proposal.', 'vars' => $record['name'])));
         pg_announce('product_group.updated', array('id' => $id, 'name' => (string) $record['name']));
 
@@ -8330,6 +8440,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
 
     $id = (int) $record['id'];
     $notice = '';

@@ -26,6 +26,7 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/change_chain_scene.php');
 
 function change_after_look_test_field($name, $more = array())
 {
@@ -155,8 +156,8 @@ function test_change_after_look_rounds()
 	pg_assert_true(ws_after_look_within(array('mends' => array('round' => 1)), true), 'the second');
 	pg_assert_false(ws_after_look_within(array('mends' => array('round' => 2)), true), 'then the job stops by itself');
 	pg_assert_true(ws_after_look_within(array('mends' => array('round' => 2)), false), 'a person may press any time');
-	pg_assert_same(array('more' => true), ws_after_look_more(array('more' => true), true), 'a job with more to do is as it was');
-	pg_assert_same(array(), ws_after_look_more(array(), true), 'and one with nothing found');
+	pg_assert_same(array('more' => true), ws_after_look_more(1, array('more' => true), true), 'a job with more to do is as it was');
+	pg_assert_same(array(), ws_after_look_more(1, array(), true), 'and one with nothing found');
 }
 
 function test_change_after_look_own_cards()
@@ -201,4 +202,83 @@ function test_change_after_look_fix_is_the_askers()
 	pg_assert_false(ws_after_look_may_fix(3, null), 'no request');
 	pg_assert_false(ws_after_look_may_fix(3, array('id' => 1, 'requested_by' => 4, 'status' => 'answered')), 'another person\'s');
 	pg_assert_false(ws_after_look_may_fix(3, array('id' => 1, 'requested_by' => 3, 'status' => 'running')), 'one still running');
+}
+
+// The order 7 renamed, a visit made for it without a place, a second visit
+// with one. The cards are the entries of ws_changes_map().
+function change_after_look_test_chain($scene)
+{
+	return pg_test_change_chain('
+$GLOBALS["cards"] = function ($ids) {
+	$rows = db_items("SELECT * FROM ws_ai_changes ORDER BY id");
+	$map = array($ids[0] => array_map(function ($row) {
+		return array("id" => (int) $row["id"], "status" => $row["status"], "type" => $row["record_type"], "type_label" => $row["record_type"], "action" => $row["action"], "asker" => "A", "proposer" => "B", "can_apply" => false,
+			"hidden" => !empty($GLOBALS["hide"])) + array_fill_keys(array("action_label", "record_html", "record_label", "reason", "warning", "error"), "") + array("fields" => array());
+	}, $rows));
+
+	return ws_change_chain_entries($rows, ws_after_look_told((int) ($GLOBALS["reader"] ?? 1), $rows, $map));
+};
+$found = function () { return array_column(ws_change_chain_card(array("id" => (int) ($GLOBALS["reader"] ?? 1), "role" => 0), 1)["steps"], "found", "position"); };
+$fix = function () { return ws_after_look_may_fix(1, db_item("SELECT * FROM ws_ai_requests WHERE id = 1")); };
+$goes_on = function () { return !empty(ws_after_look_more(1, ws_talk_work_file(1), true)["more"]); };
+$chain = array(
+	array("type" => "order", "id" => 7, "fields" => array("title" => "B")),
+	array("type" => "visit", "action" => "create", "fields" => array("title" => "V", "order" => 7)),
+	array("type" => "visit", "action" => "create", "fields" => array("title" => "W", "order" => 7, "place" => "Hall")),
+);
+propose($chain);
+' . $scene);
+}
+
+function test_change_after_look_a_step_of_a_chain()
+{
+	$ran = change_after_look_test_chain('
+$out = array(press(1, "step", 1), $found(), press(1, "step", 2), $found(), $fix(), $goes_on(), press(1, "step", 3), $found(), $fix(), $goes_on());
+$GLOBALS["reader"] = 2;
+$out[] = $found()[2];
+$GLOBALS["hide"] = true;
+$out[] = $found()[2];
+return $out;');
+
+	if ($ran === null) {
+		return;
+	}
+
+	$out = $ran['out'];
+	$card = array('request' => 1, 'message' => 9, 'line' => '1 thing to look at', 'lines' => array('place'), 'fix' => false);
+
+	pg_assert_same(array('ok', 'waiting', 1), $out[0]);
+	pg_assert_same(array(1 => null, 2 => null, 3 => null), $out[1], 'a step nothing checks says nothing');
+	pg_assert_same(array('ok', 'waiting', 2), $out[2], 'what is found stops no chain');
+	pg_assert_same(array(1 => null, 2 => $card, 3 => null), $out[3], 'the step that ran says what was found, without the button');
+	pg_assert_same(array(false, false), array_slice($out, 4, 2), 'nothing is mended while a step still waits');
+	pg_assert_same(array('ok', 'done', 3), $out[6]);
+	pg_assert_same(array(1 => null, 2 => array_replace($card, array('fix' => true)), 3 => null), $out[7], 'at its end the step offers to mend it, and a clean step says nothing');
+	pg_assert_same(array(true, true), array_slice($out, 8, 2), 'the server takes the press then, and a job goes on');
+	pg_assert_same($card, $out[10], 'another reader has no button');
+	pg_assert_same(null, $out[11], 'one without the right to the record is told nothing');
+}
+
+function test_change_after_look_a_chain_that_stopped()
+{
+	$ran = change_after_look_test_chain('
+press(1, "step", 1);
+press(1, "step", 2);
+db("UPDATE ws_ai_changes SET status = \'failed\' WHERE chain_position = 3");
+return array($fix(), press(1, "leave", 3), $fix(), $found()[2]["fix"]);');
+
+	if ($ran !== null) {
+		pg_assert_same(array(false, array('ok', 'done', 2), true, true), $ran['out'], 'the stopped step may be tried again; once the rest is left, what was found is mended');
+	}
+}
+
+function test_change_after_look_own_cards_of_a_chain()
+{
+	$row = array('type' => 'group_members', 'action' => 'update', 'record_id' => 0, 'reason' => '', 'fields' => array(array('name' => 'add', 'from' => null, 'to' => array(), 'new' => array('step1'))));
+
+	pg_assert_same(array('update group_members step:2', 'add: new:step1'), ws_own_card_lines($row + array('chain' => array('on' => 2))), 'a step on a record still to be made');
+	pg_assert_same('update group_members', ws_own_card_lines($row)[0]);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+	pg_assert_contains("'card' => array_map('ws_own_card_lines'", pg_test_function_source('ws_ai_propose_chain'), 'the steps are read before the answer');
 }

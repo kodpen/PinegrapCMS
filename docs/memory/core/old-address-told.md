@@ -11,6 +11,7 @@ module: account_address_changed
 - The same address in another letter case, or its domain in another spelling, is no change: no mail, no session ends, and the address stays proven.
 
 ## Which doors call it?
+- `pg_account_address_confirm()`, the link's button while accounts are not disclosed ([[account-address-by-link]]).
 - `email_preferences.php` (signed in), `affiliate_sign_up_form.php`, `pg_user_update()` (Edit User and `POST /users/{id}`), `pg_user_quick_update()` (the users list) and `ws_change_write_user()` (the Workspace).
 - A new write of `user.user_email` calls it too: `tests/account_address_changed_test.php` looks for the writers in the code and fails for one that does not.
 - Silent: an import (it changes no account's address) and the erasure of personal data (`includes/fn/privacy.php`).

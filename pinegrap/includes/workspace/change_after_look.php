@@ -462,7 +462,8 @@ function ws_after_look_lines($entry)
 /**
  * What applied cards show of what was found on them: how many things, the
  * things, and whether the reader may press "Fix what is found": the person
- * who asked, while nothing has taken the answer up.
+ * who asked, while nothing has taken the answer up and no step of a chain in
+ * it is still to be applied.
  *
  * @param int   $viewer_id
  * @param array $cards     card (change:<id>, design:<id>) => its request
@@ -513,7 +514,8 @@ function ws_after_look_found($viewer_id, $cards)
         if ($row) {
             $out[$card]['message'] = (int) $row['reply_message_id'];
             $out[$card]['fix'] = ((int) $row['requested_by'] === (int) $viewer_id) && ((string) $row['status'] === 'answered')
-                && in_array(ws_ai_made_window($row), array('talk', 'channel'), true) && !ws_talk_job_taken($files[$found['request']]);
+                && in_array(ws_ai_made_window($row), array('talk', 'channel'), true) && !ws_talk_job_taken($files[$found['request']])
+                && !ws_after_look_chain_waits($found['request']);
         }
     }
 
@@ -589,20 +591,35 @@ function ws_after_look_open($file)
 }
 
 /**
+ * Whether a chain of changes a request proposed is not at its end: what is
+ * found on its steps is mended once they are all applied or left, for an
+ * answer is taken up only once.
+ *
+ * @param int $request_id
+ * @return bool
+ */
+function ws_after_look_chain_waits($request_id)
+{
+    return pg_schema_has('ws_ai_changes', 'chain_id')
+        && ((int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE request_id = '" . (int) $request_id . "' AND chain_id > 0 AND status NOT IN ('applied', 'dismissed', 'undone')") > 0);
+}
+
+/**
  * A request's work file as "Go on" reads it: more follows while something
  * found on its cards stands.
  *
+ * @param int   $request_id
  * @param array $file
  * @param bool  $alone the job would go on by itself: only within its rounds
  * @return array
  */
-function ws_after_look_more($file, $alone)
+function ws_after_look_more($request_id, $file, $alone)
 {
     if (!empty($file['more']) || empty($file['after'])) {
         return $file;
     }
 
-    if (ws_after_look_within($file, $alone) && ws_after_look_open($file)) {
+    if (ws_after_look_within($file, $alone) && ws_after_look_open($file) && !ws_after_look_chain_waits($request_id)) {
         $file['more'] = true;
     }
 
@@ -662,7 +679,7 @@ function ws_after_look_may_fix($user_id, $row)
 
     $file = ws_talk_work_file((int) $row['id']);
 
-    return !ws_talk_job_taken($file) && (count(ws_after_look_open($file)) > 0);
+    return !ws_talk_job_taken($file) && (count(ws_after_look_open($file)) > 0) && !ws_after_look_chain_waits((int) $row['id']);
 }
 
 /**
@@ -799,7 +816,9 @@ function ws_own_card_lines($row)
     $said = function ($text) {
         return trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $text), 0, WS_OWN_CARD_VALUE));
     };
-    $lines = array(trim($row['action'] . ' ' . $type . ' ' . (($record_id > 0) ? $record_id : '')));
+    // A step made on the record an earlier step of its chain makes.
+    $on = (int) ($row['chain']['on'] ?? 0);
+    $lines = array(trim($row['action'] . ' ' . $type . ' ' . (($record_id > 0) ? $record_id : (($on > 0) ? 'step:' . $on : ''))));
 
     // Many records: the rule and how many it reaches.
     if ($row['action'] === 'bulk') {
@@ -815,8 +834,16 @@ function ws_own_card_lines($row)
     }));
 
     foreach (array_slice($fields, 0, WS_OWN_CARD_FIELDS) as $item) {
-        $from = ($row['action'] === 'update') ? $said(ws_change_show($type, $item['name'], $item['from'] ?? '', WS_OWN_CARD_VALUE, $record_id)) : '';
+        $from = (($row['action'] === 'update') && isset($item['from'])) ? $said(ws_change_show($type, $item['name'], $item['from'], WS_OWN_CARD_VALUE, $record_id)) : '';
         $to = $said(ws_change_item_show($type, $item, WS_OWN_CARD_VALUE, $record_id));
+
+        // Records that are still to be made, by the name they were given.
+        if (!empty($item['new'])) {
+            $to = implode(', ', array_merge(empty($item['to']) ? array() : array($to), array_map(function ($name) {
+                return 'new:' . $name;
+            }, (array) $item['new'])));
+        }
+
         $lines[] = $item['name'] . ': ' . (($from !== '') ? $from . ' -> ' : '') . (($to !== '') ? $to : '(empty)');
     }
 

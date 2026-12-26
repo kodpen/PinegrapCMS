@@ -1232,6 +1232,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // get_error_screen() renders the page that carries it.
             if ($region_type === 'error_page') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('error');
                 return _render_system_widget_error_page($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1239,6 +1240,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // page in that language (widgets_language.php).
             if ($region_type === 'language_switcher') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('language');
                 return _render_system_widget_language_switcher($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1281,6 +1283,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // (widgets_folder_view.php).
             if ($region_type === 'folder_view') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('folder_view');
                 return _render_system_widget_folder_view($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1288,6 +1291,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // photos of the page's folder (widgets_photo_gallery.php).
             if ($region_type === 'photo_gallery') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('photo_gallery');
                 return _render_system_widget_photo_gallery($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1302,6 +1306,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // the menu screen (widgets_menu.php).
             if ($region_type === 'menu_region') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('menu');
                 return _render_system_widget_menu_region($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1309,24 +1314,28 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // in a menu (widgets_menu.php).
             if ($region_type === 'menu_sequence_region') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('menu');
                 return _render_system_widget_menu_sequence_region($tree_json, $sid, $cfg, $mode);
             }
 
             // 'ad_region' — the ads of an ad region (widgets_ad_region.php).
             if ($region_type === 'ad_region') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('ad_region');
                 return _render_system_widget_ad_region($tree_json, $sid, $cfg, $mode);
             }
 
             // 'tag_cloud_region' — the keywords of a search results page (widgets_tag_cloud.php).
             if ($region_type === 'tag_cloud_region') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('tag_cloud');
                 return _render_system_widget_tag_cloud_region($tree_json, $sid, $cfg, $mode);
             }
 
             // 'google_reviews' — the business's Google rating and reviews (widgets_google_reviews.php).
             if ($region_type === 'google_reviews') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('google_reviews');
                 return _render_system_widget_google_reviews($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1341,6 +1350,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // the nightly accessibility report (widgets_accessibility.php).
             if ($region_type === 'accessibility_statement') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
+                pg_widget_load('accessibility');
                 return _render_system_widget_accessibility_statement($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1348,6 +1358,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // site access (widgets_data_view.php). No layout is needed: the
             // view follows it when no part is bound.
             if ($region_type === 'data_view') {
+                pg_widget_load('data_view');
                 return _render_system_widget_data_view($tree_json, $sid, $cfg, $mode);
             }
 
@@ -1389,8 +1400,8 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             } finally {
                 pg_sw_finish_close();
             }
-            $out = $email ? pg_sw_finish_widget_html($out, $scope)
-                : pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias(pg_sw_finish_widget_html($out, $scope))));
+            $out = pg_shop_html_with_texts(pg_sw_finish_widget_html($out, $scope));
+            if (!$email) $out = pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias($out)));
             if (isset($away[$sid])) $away_spans += pg_sw_away_take($out, array_keys($away[$sid]));
             return pg_sw_drawn_mark($out, pg_sw_drawn_name(isset($configs[$sid]['_name']) ? $configs[$sid]['_name'] : '', $kind));
         },
@@ -6825,6 +6836,7 @@ function _render_component_html($props, $pad, $kids = '')
             // The languages and the addresses are the request's, not the
             // saved page's: a placeholder the page's last pass draws the
             // switcher into (pg_language_switcher_expand()).
+            pg_widget_load('language');
             $html .= $pad . pg_language_switcher_placeholder($props) . "\n";
             break;
 
@@ -7947,26 +7959,21 @@ function get_style_designer_regions_as_json()
 
     // Pages built with the Search Results widget: the Tag Cloud widget links
     // to them too (the classic tag cloud region does not).
-    if (function_exists('pg_sw_widget_pages')) {
-        foreach (pg_sw_widget_pages('search_results') as $row) {
-            $data['tag_cloud_widget_pages'][] = (string)$row['page_name'];
-        }
-        $data['tag_cloud_widget_pages'] = array_values(array_unique($data['tag_cloud_widget_pages']));
-        sort($data['tag_cloud_widget_pages']);
+    foreach (pg_sw_widget_pages('search_results') as $row) {
+        $data['tag_cloud_widget_pages'][] = (string)$row['page_name'];
     }
+    $data['tag_cloud_widget_pages'] = array_values(array_unique($data['tag_cloud_widget_pages']));
+    sort($data['tag_cloud_widget_pages']);
 
     // The design and the audience of each of those pages, so the picker
     // can mark another design's page or a draft, and a new widget takes an
     // open page of the design being edited.
-    if (function_exists('pg_tcw_page_info')) {
-        $styles = array();
-        $result = mysqli_query(db::$con, "SELECT style_id, style_name FROM style") or output_error(lang('Query failed.'));
-        while ($row = mysqli_fetch_assoc($result)) { $styles[(int)$row['style_id']] = (string)$row['style_name']; }
-        if (function_exists('pg_sw_widget_pages')) {
-            $tag_cloud_pages = array_merge($tag_cloud_pages, pg_sw_widget_pages('search_results'));
-        }
-        $data['tag_cloud_page_info'] = (object)pg_tcw_page_info($tag_cloud_pages, $styles, 'get_access_control_type');
-    }
+    pg_widget_load('tag_cloud');
+    $styles = array();
+    $result = mysqli_query(db::$con, "SELECT style_id, style_name FROM style") or output_error(lang('Query failed.'));
+    while ($row = mysqli_fetch_assoc($result)) { $styles[(int)$row['style_id']] = (string)$row['style_name']; }
+    $tag_cloud_pages = array_merge($tag_cloud_pages, pg_sw_widget_pages('search_results'));
+    $data['tag_cloud_page_info'] = (object)pg_tcw_page_info($tag_cloud_pages, $styles, 'get_access_control_type');
 
     $result = mysqli_query(db::$con, "SELECT page_name as name FROM page WHERE (
             (page_type = 'folder view') OR (page_type = 'photo gallery') OR (page_type = 'custom form') OR
@@ -9254,9 +9261,11 @@ function pg_design_template_today()
 }
 
 // Runs a template file in a scope of its own: the variables it sets while
-// building its pages (an $id in a loop) cannot overwrite the list above.
+// building its pages (an $id in a loop) cannot overwrite the list above. The
+// one place a template is read: what the templates name is loaded here.
 function _pg_tpl_include($file)
 {
+    pg_widget_load('template');
     return include $file;
 }
 
@@ -9886,6 +9895,8 @@ function _pg_tpl_catalog($tpl, $user_id, $root_group_id, $folders, $shop)
             db("INSERT INTO products_groups_xref (product, product_group, sort_order, featured, featured_sort_order, new_date)
                 VALUES ('$pid', '$gid', '$n', '" . (!empty($p['featured']) ? 1 : 0) . "', '" . (!empty($p['featured']) ? $n : 0) . "',
                         '" . (!empty($p['new']) ? $today : '0000-00-00') . "')");
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/tag_cloud_products.php');
+            pg_tag_cloud_follow_products($pid);
         }
     };
 
@@ -12398,8 +12409,9 @@ function pg_designer_preview_widgets($page_id, $widgets, $comment_settings = arr
             );
             // A Data view of a table for members or named people offers
             // "Visitor" ("Signed out" / "Signed in").
-            if ($type === 'data_view' && pg_data_view_widget_offers_visitor($cfg)) {
-                $setups[(int)$sid]['visitor'] = true;
+            if ($type === 'data_view') {
+                pg_widget_load('data_view');
+                if (pg_data_view_widget_offers_visitor($cfg)) $setups[(int)$sid]['visitor'] = true;
             }
 
             $html = pg_preview_as_while($setup, function () use ($sid) {

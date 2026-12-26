@@ -241,6 +241,11 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
  */
 function ws_talk_leave_row_may($row, $types = null)
 {
+    // A chain always asks the person, step by step.
+    if ((int) ($row['chain_id'] ?? 0) > 0) {
+        return false;
+    }
+
     // Many tasks or plan items: undone together, so held to what one is.
     if (ws_bulk_work_row_is($row)) {
         return ws_bulk_work_leave_may($row, $types);
@@ -847,7 +852,7 @@ function ws_talk_job_go_on_check($viewer, $talk, $request_id)
     $job = count(ws_talk_job_ids($first, ws_talk_work_file($first))) - 1;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
 
-    return ws_talk_job_can_go_on($row, ws_after_look_more(ws_talk_work_file((int) $row['id']), false), $job) ? $first : 0;
+    return ws_talk_job_can_go_on($row, ws_after_look_more((int) $row['id'], ws_talk_work_file((int) $row['id']), false), $job) ? $first : 0;
 }
 
 /**
@@ -1108,7 +1113,7 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
 
         if ($entry['stands']) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
-            $follows = ws_after_look_more($file, true);
+            $follows = ws_after_look_more((int) $row['id'], $file, true);
         }
 
         if (ws_talk_job_can_go_on($row, $follows, count($ids) - 1)) {

@@ -53,7 +53,7 @@ function ws_pf_all_names()
     return array_merge(array('barcode', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
         'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets', 'access_when_paid', 'proof_required', 'withdrawal_exempt',
         'primary_weight_points', 'secondary_weight_points', 'container_required', 'preparation_time',
-        'selection_type', 'default_quantity', 'tax_class', 'on_behalf'), ws_ps_names());
+        'selection_type', 'default_quantity', 'tax_class', 'on_behalf', 'maximum_quantity_scope', 'maximum_quantity_days'), ws_ps_names());
 }
 
 /**
@@ -75,6 +75,8 @@ function ws_pf_field_names()
  */
 function ws_pf_not_ready()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_limit.php');
+
     $ready = array(
         'hs_code'           => pg_product_customs_ready(),
         'origin_country'    => pg_product_customs_ready(),
@@ -87,6 +89,8 @@ function ws_pf_not_ready()
         'on_behalf'         => pg_schema_has('products', 'on_behalf'),
         'stock_by_location' => pg_stock_has_locations(),
         'shelf'             => pg_bins_ready(),
+        'maximum_quantity_scope' => pg_customer_quantity_ready(),
+        'maximum_quantity_days'  => pg_customer_quantity_ready(),
     ) + array_fill_keys(array('bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items'), pg_bundles_ready());
 
     return array_keys(array_filter($ready, function ($is) {
@@ -492,6 +496,7 @@ function ws_pf_choices($name)
         'bundle_pricing' => array('fixed' => lang('The price of this product'), 'sum' => lang('The sum of the products in it')),
         'selection_type' => array('checkbox' => lang('Checkbox'), 'quantity' => lang('Quantity'), 'donation' => lang('Donation'), 'autoselect' => lang('Auto-Select')),
         'tax_class'      => pg_product_tax_classes(),
+        'maximum_quantity_scope' => array('0' => lang('No'), '1' => lang('Yes')),
     );
 
     return $choices[$name] ?? array();
@@ -542,12 +547,16 @@ function ws_pf_show($type, $name, $value, $limit = 300)
         case 'bundle_pricing':
         case 'selection_type':
         case 'tax_class':
+        case 'maximum_quantity_scope':
         case 'withdrawal_exempt':
             $parts[] = ws_pf_choices($name)[(string) $value] ?? (string) $value;
             break;
 
         case 'preparation_time':
             return (int) $value . ' ' . lang('day(s)');
+
+        case 'maximum_quantity_days':
+            return ((int) $value > 0) ? (int) $value . ' ' . lang('day(s)') : lang('Every earlier order');
 
         case 'preorder_date':
             // A pre-order takes back orders too, which stay on when it ends.

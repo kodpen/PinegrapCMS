@@ -46,7 +46,7 @@ function pg_tr_owner_groups()
         'catalog' => array(
             'label' => lang('Products, product groups and offers'),
             'icon'  => 'bi-bag',
-            'types' => array('product', 'product_group', 'attribute', 'offer'),
+            'types' => array('product', 'product_picture', 'product_group', 'attribute', 'offer'),
         ),
         // The rows a visitor reads by name and description
         // (pg_tr_named_row_specs()): the services of the booking widget, the
@@ -1370,6 +1370,9 @@ function pg_tr_extract_catalog()
         $summary['segments'] += pg_tr_store_owner_type($owner_type, $by_owner, 'content', $seo);
     }
 
+    // The alt texts of the products' pictures; the products are counted.
+    $summary['segments'] += pg_tr_store_owner_type('product_picture', pg_tr_product_picture_segments());
+
     // Attributes: the label (or the name, when there is no label) and every
     // option.
     if (pg_tr_has_column('product_attributes', 'id')) {
@@ -1544,6 +1547,65 @@ function pg_tr_catalog_owner_segments($owner_type, $owner_id = 0)
 }
 
 /**
+ * The alt texts of the enabled products' pictures, or of the one with
+ * $owner_id (none when it is disabled or gone): an owner type of their own,
+ * so that the shop's search, which reads a product's translated texts, finds
+ * no product by its pictures.
+ *
+ * @param int $owner_id 0 for all of them
+ * @return array product id => segments, the main picture first
+ */
+function pg_tr_product_picture_segments($owner_id = 0)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_text.php');
+
+    $by_owner = array();
+
+    if (!pg_product_pictures_ready()) {
+        return $by_owner;
+    }
+
+    $ids = (array) db_values("SELECT id FROM products WHERE enabled = '1'" . (((int) $owner_id > 0) ? " AND id = '" . (int) $owner_id . "'" : '') . " ORDER BY id");
+
+    foreach (array_chunk($ids, 1000) as $chunk) {
+        $alts = pg_product_image_alts($chunk);
+
+        if (!$alts) {
+            continue;
+        }
+
+        $more_images = pg_product_more_images(array_keys($alts));
+
+        foreach ((array) db_items("SELECT id, image_name FROM products WHERE id IN (" . implode(',', array_keys($alts)) . ") ORDER BY id") as $row) {
+            $id = (int) $row['id'];
+            $position = 0;
+
+            foreach (array_merge(array($row['image_name']), $more_images[$id] ?? array()) as $name) {
+                $key = pg_product_picture_key($name);
+
+                // By the picture, so another order of the pictures changes no text.
+                foreach (pg_tr_plain_segments('image_alt:' . substr(md5($key), 0, 16), $alts[$id][$key] ?? '', $position) as $segment) {
+                    $by_owner[$id][] = $segment;
+                }
+            }
+        }
+    }
+
+    return $by_owner;
+}
+
+/**
+ * Lets go of the picture texts of products deleted since they were read.
+ *
+ * @return int uses removed
+ */
+function pg_tr_product_pictures_prune()
+{
+    return db("DELETE FROM translation_uses WHERE owner_type = 'product_picture' AND owner_id NOT IN (SELECT id FROM products)")
+        ? (int) mysqli_affected_rows(db::$con) : 0;
+}
+
+/**
  * The owner types whose rows a visitor reads by a name and a description,
  * with the table and the rows a visitor is offered: a service open to
  * booking (as pg_booking_widget_data() reads them), an enabled shipping
@@ -1714,8 +1776,10 @@ function pg_tr_extract_owner($owner_type, $owner_id)
     }
 
     $kinds = ($owner_type === 'offer') ? array() : pg_tr_catalog_seo_kinds();
+    $pictures = ($owner_type === 'product')
+        ? pg_tr_store_owner_type('product_picture', pg_tr_product_picture_segments($owner_id), 'content', array(), array($owner_id)) : 0;
 
-    return pg_tr_store_owner_type($owner_type, pg_tr_catalog_owner_segments($owner_type, $owner_id), 'content', $kinds, array($owner_id));
+    return $pictures + pg_tr_store_owner_type($owner_type, pg_tr_catalog_owner_segments($owner_type, $owner_id), 'content', $kinds, array($owner_id));
 }
 
 /**

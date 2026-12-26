@@ -417,6 +417,7 @@
 - erp-link-rights.md: ERP order, receipt, contact and user links and the Record buttons show only when the target screen admits the clerk; plain text otherwise [decision: decisions-made-product-280.md]
 - erp-settings-intros-ease-round.md: Ease round ES9 of ERP Settings and Site Settings › Accounting (#15033): the ERP cards' intros and the providers' lines behind "How does this work?", Use Paraşüt, the screen's Save buttons in look A [decision: here]
 - event-form-without-calendar.md: Create and Edit Calendar Event when the person has no calendar to post to: the empty state in place of the form, who is offered Create Calendar, what a refused save keeps
+- event-without-a-page.md: A calendar on the site with no page for a single event: the event's name is text on every calendar, and Edit Calendar Event says how to give it a page and that nobody can reserve until then (#21529)
 - experiments-screen.md: The Experiments results screen (experiments.php, PX5 #6255): list, per-variant figures, lift, the z-test as a sentence, the daily-rate SVG, buttons posted to the sheet
 - explorer-access-drawers.md: File Manager access drawers (folder and commerce) list only rights holders, add users by search, save changed rows, None deletes the row; end date layout, inherit note
 - explorer-answers-told.md: What the File Manager and Catalog Manager say about a refused Undo step, a request refused for a stale token and an upload whose answer was lost; Undo of a drag out of the Recycle Bin

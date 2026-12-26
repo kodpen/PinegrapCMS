@@ -1868,7 +1868,7 @@ function pg_privacy_erase_labels()
         'volunteers'                   => lang('Volunteer profiles'),
         'waiting_tickets'              => lang('Queue numbers'),
         'course_progress'              => lang('Course progress'),
-        'email_confirmations'          => lang('Sign-ups waiting for confirmation'),
+        'email_confirmations'          => lang('Requests waiting for the link of their e-mail'),
         'lead_visits'                  => lang('Visits tied to the contact'),
         'contact_journey'              => lang('Journey'),
         'contact_scores'               => lang('Interest score'),

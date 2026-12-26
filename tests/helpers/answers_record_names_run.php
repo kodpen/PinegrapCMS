@@ -333,6 +333,7 @@ foreach (array(
 	'ws_agent_everyone_wakes_no_agent_line' => 'workspace/agent_queue',
 	'ws_flow_kinds' => 'workspace/flows',
 	'ws_flow_run' => 'workspace/flow_runs',
+	'ws_flow_run_context' => 'workspace/flow_runs',
 	'ws_flows_ready' => 'workspace/flows',
 	'ws_flow' => 'workspace/flows',
 	'ws_flow_text' => 'workspace/flows',

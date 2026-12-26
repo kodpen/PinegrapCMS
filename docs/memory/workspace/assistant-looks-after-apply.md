@@ -19,6 +19,11 @@ description: After an assistant's card is applied its kind's check runs on what 
 - The button starts nothing by itself: pressed, it writes the person's line "Fix what is found" into the same talk and the findings go with that request in a `findings` block. It works once a card; the server refuses a second press.
 - It stands in the panel's column, the Studio's Assistant tab and a channel (`ws_ai_found_fix`). A redraw of a card must pass `mend` on, or the button is lost until a reload.
 
+## What about a card that is a step of a chain?
+- Each step is looked at as it is applied and says what was found on it (`found` in `ws_change_chain_card()` and on the older cards); a finding never stops the chain.
+- "Fix what is found" and a job's own mending wait until no step is left to apply (`ws_after_look_chain_waits()`), a stopped one too: an answer is taken up once, so an early press would lose what later steps show.
+- An assistant reads a chain's steps before it answers, as it reads single cards.
+
 ## When does an assistant go on by itself?
 - Only in a job that holds "For this job": it mends inside the job's own limit (`WS_TALK_JOB_MOST`) and at most two rounds a card (`WS_AFTER_LOOK_ROUNDS`).
 
@@ -29,3 +34,5 @@ description: After an assistant's card is applied its kind's check runs on what 
 - Page details, the CSS of the whole page, shared components, bulk changes, deletes, changes made through MCP tools and a flow's job.
 - A task's cards show the list without the button. An answer taken up before its card was applied shows the findings without the button.
 - "Apply in the editor" in the Studio keeps the Studio's own check.
+
+Related: docs/memory/workspace/assistant-chain-card.md

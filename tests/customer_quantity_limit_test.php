@@ -143,24 +143,26 @@ function customer_quantity_limit_test_loads($source)
 		$texts[] = is_array($token) ? $token[1] : $token;
 	}
 
-	$load = array('require_once', '(', 'PG_FUNCTIONS_DIR', '.', "'/includes/fn/customer_quantity_limit.php'", ')', ';');
+	// The screens' file loads the limit's own, so its load serves both.
+	preg_match_all('/^function (pg_customer_quantity_\w+)/m', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php'), $screens);
 	$function = '';
-	$loaded = false;
+	$loaded = array();
 	$calls = array();
 
 	foreach ($texts as $index => $text) {
 		if ((strtolower($text) === 'function') && isset($texts[$index + 2]) && ($texts[$index + 2] === '(') && preg_match('/^\w+$/', $texts[$index + 1])) {
 			$function = $texts[$index + 1];
-			$loaded = false;
+			$loaded = array();
 		}
 
 		// A load that hangs on a condition without braces starts after its ')'.
-		if (($text === 'require_once') && (array_slice($texts, $index, count($load)) === $load) && in_array($texts[$index - 1], array(';', '{', '}'), true)) {
-			$loaded = true;
+		if (($text === 'require_once') && in_array($texts[$index - 1], array(';', '{', '}'), true)
+			&& preg_match('~^require_once\(PG_FUNCTIONS_DIR\.\'/includes/fn/customer_quantity_(limit|screens)\.php\'\);$~', implode('', array_slice($texts, $index, 7)), $load)) {
+			$loaded[] = $load[1];
 		}
 
 		if ((strpos($text, 'pg_customer_quantity_') === 0) && isset($texts[$index + 1]) && ($texts[$index + 1] === '(')) {
-			$calls[$function] = ($calls[$function] ?? true) && $loaded;
+			$calls[$function] = ($calls[$function] ?? true) && (in_array($text, $screens[1], true) ? in_array('screens', $loaded, true) : ($loaded !== array()));
 		}
 	}
 
@@ -175,7 +177,7 @@ function test_customer_quantity_limit_every_door_loads_the_file()
 	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
 		$path = substr(str_replace('\\', '/', $file->getPathname()), strlen($root) + 1);
 
-		if ((substr($path, -4) !== '.php') || (strpos($path, 'data/') === 0) || ($path === 'includes/fn/customer_quantity_limit.php')) {
+		if ((substr($path, -4) !== '.php') || (strpos($path, 'data/') === 0) || in_array($path, array('includes/fn/customer_quantity_limit.php', 'includes/fn/customer_quantity_screens.php'), true)) {
 			continue;
 		}
 
@@ -207,4 +209,21 @@ function test_customer_quantity_limit_the_load_check_sees_a_door_without_it()
 	pg_assert_same(array('a' => true), customer_quantity_limit_test_loads('<?php function a() { ' . $load . ' pg_customer_quantity_ready(); }'));
 	pg_assert_same(array('b' => false), customer_quantity_limit_test_loads('<?php function a() { ' . $load . ' } function b() { pg_customer_quantity_ready(); }'), 'another function\'s load does not count');
 	pg_assert_same(array('a' => false), customer_quantity_limit_test_loads('<?php function a() { if (is_file("x")) ' . $load . ' pg_customer_quantity_ready(); }'), 'nor one that depends on something');
+	pg_assert_same(array('a' => false), customer_quantity_limit_test_loads('<?php function a() { ' . $load . ' pg_customer_quantity_labels(array(1)); }'), 'a sentence of the screens needs their file');
+	pg_assert_same(array('a' => true), customer_quantity_limit_test_loads('<?php function a() { ' . str_replace('_limit', '_screens', $load) . ' pg_customer_quantity_labels(array(1)); pg_customer_quantity_ready(); }'));
+}
+
+function test_customer_quantity_limit_is_not_part_of_every_request()
+{
+	require_once(dirname(__DIR__) . '/tools/load_peaks.php');
+
+	list($exit, $output) = pg_load_run('define("ECOMMERCE", true); require_once(PG_FUNCTIONS_DIR . "/functions.php"); echo "loaded:" . implode(",", array_map("basename", get_included_files()));', '256M');
+
+	pg_assert_true(($exit === 0) && (strpos($output, 'loaded:') !== false), 'functions.php is read: ' . substr($output, 0, 300));
+
+	$loaded = explode(',', substr($output, (int) strpos($output, 'loaded:') + 7));
+
+	pg_assert_true(in_array('ecommerce.php', $loaded, true), 'the list holds what every request loads');
+	pg_assert_false(in_array('customer_quantity_limit.php', $loaded, true), 'the file is loaded where it is asked');
+	pg_assert_false(in_array('customer_quantity_screens.php', $loaded, true), 'and so is the file of the screens');
 }

@@ -1081,7 +1081,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // A designed page drawn as the error screen (pg_sw_error_context()) is one too: the
     // language pass builds the language links and the alternates from this address.
     } else if (($page_type == 'error')
-        || (function_exists('pg_sw_error_context') && (pg_sw_error_context() !== null))) {
+        || (pg_sw_error_context() !== null)) {
         
         $path = pg_market_link_strip(REQUEST_URL);
 
@@ -2112,6 +2112,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // replace tag cloud region with a tag cloud
     preg_match_all('/<tcloud>.*?<\/tcloud>/i', $content, $regions);
     foreach ($regions[0] as $region) {
+        pg_widget_load('tag_cloud');
         $search_results_page_name = strip_tags($region);
         
         // A page in the Drafts folder or the recycle bin is not on the site:
@@ -2415,6 +2416,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                         // picture and og:type=product, like its legacy twin,
                         // a product without a picture too.
                         if (!$_pg_sw_detail_only) {
+                            $pg_og_sw_product_id = (int) ($_pg_sw_product['id'] ?? 0);
                             $pg_og_sw_product_image_name = pg_shop_picture($_pg_sw_product['image_name'] ?? '', $_pg_sw_product['id'] ?? 0);
                             $pg_og_sw_product = true;
                         }
@@ -6000,6 +6002,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         }
 
         if (($pg_sw_item['type'] == 'product') && empty($pg_og_sw_product_image_name) && ($pg_sw_item['image_name'] != '')) {
+            $pg_og_sw_product_id = (int) ($pg_sw_item['id'] ?? 0);
             $pg_og_sw_product_image_name = pg_shop_picture($pg_sw_item['image_name'], $pg_sw_item['id'] ?? 0);
         }
 
@@ -6164,7 +6167,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
     // The page is drawn as the site's error screen (output_error()): the
     // error may call for a title of its own (maintenance mode).
-    if (function_exists('pg_sw_error_context') && (($pg_error_screen = pg_sw_error_context()) !== null)) {
+    if (($pg_error_screen = pg_sw_error_context()) !== null) {
+        pg_widget_load('error');
         $page_title = pg_sw_error_title($pg_error_screen['code'], $page_title);
     }
 
@@ -6214,7 +6218,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
     if (($page_type == 'catalog') || ($page_type == 'catalog detail')) {
         if (isset($image_name) && ($image_name != '')) {
-            $og_image = pg_og_image_from_file_name($image_name);
+            $og_image = pg_shop_share_image(pg_og_image_from_file_name($image_name), ($sql_table == 'products') ? $item['id'] : 0, $image_name);
         }
 
         if (($page_type == 'catalog detail') && !pg_shop_off_page_feed($page_type) && !$pg_item_gone) {
@@ -6249,7 +6253,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $og_type = 'product';
 
         if (!empty($pg_og_sw_product_image_name)) {
-            $og_image = pg_og_image_from_file_name($pg_og_sw_product_image_name);
+            $og_image = pg_shop_share_image(pg_og_image_from_file_name($pg_og_sw_product_image_name), $pg_og_sw_product_id, $pg_og_sw_product_image_name);
         }
     }
 

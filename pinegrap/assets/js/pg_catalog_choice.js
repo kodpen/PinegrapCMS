@@ -91,6 +91,12 @@
         return (box && box.nodeName === 'PICTURE') ? Array.prototype.slice.call(box.querySelectorAll('source')) : [];
     }
 
+    // A picture's alt text, set as a value; null is no alt at all.
+    function say(img, text) {
+        if (text === null) img.removeAttribute('alt');
+        else img.setAttribute('alt', text);
+    }
+
     function restore(dots) {
         var kept = dots.pgPicture;
         var img = kept ? kept.img : pictureOf(dots);
@@ -102,6 +108,7 @@
             if (kept.sizes !== null) img.setAttribute('sizes', kept.sizes);
             if (kept.srcset !== null) img.setAttribute('srcset', kept.srcset);
             img.setAttribute('src', kept.src);
+            say(img, kept.alt);
         }
         if (img && img.pgHeld) {
             img.pgHeld = false;
@@ -109,11 +116,12 @@
         }
     }
 
-    function put(dots, img, address) {
+    function put(dots, img, address, text) {
         if (!dots.pgPicture) {
             dots.pgPicture = {
                 img: img,
                 src: img.getAttribute('src'),
+                alt: img.getAttribute('alt'),
                 srcset: img.getAttribute('srcset'),
                 sizes: img.getAttribute('sizes'),
                 sources: sources(img).map(function (node) { return { node: node, srcset: node.getAttribute('srcset') || '' }; })
@@ -124,6 +132,9 @@
             img.removeAttribute('sizes');
         }
         img.setAttribute('src', address);
+        // A picture without a text has what the card says of any: not the
+        // text of the picture before it.
+        say(img, text || (img.hasAttribute('data-pg-alt') ? img.getAttribute('data-pg-alt') : dots.pgPicture.alt));
     }
 
     function show(option) {
@@ -144,7 +155,7 @@
 
         next.onload = function () {
             if (dots.pgWanted !== address) return;
-            put(dots, img, address);
+            put(dots, img, address, option.getAttribute('data-pg-picture-text') || '');
             dots.pgPicture.shown = shown;
         };
         next.onerror = function () { if (dots.pgWanted === address) restore(dots); };

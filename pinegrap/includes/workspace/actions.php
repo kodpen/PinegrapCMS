@@ -525,7 +525,7 @@ function ws_handle_action($action, $request)
         } elseif (in_array($action, array('ws_poll_edit', 'ws_poll_vote', 'ws_poll_close', 'ws_poll_withdraw', 'ws_poll_again'), true)) {
             $poll = db_item("SELECT message_id FROM ws_polls WHERE id = '" . (int) ($request['poll_id'] ?? 0) . "'");
             $touched = is_array($poll) ? ws_message((int) $poll['message_id']) : null;
-        } elseif (in_array($action, array('ws_approval_decide', 'ws_approval_close', 'ws_approval_guest_resend'), true)) {
+        } elseif (in_array($action, array('ws_approval_decide', 'ws_approval_close', 'ws_approval_guest_resend', 'ws_approval_guests_send'), true)) {
             $approval = function_exists('ws_approval') ? ws_approval((int) ($request['approval_id'] ?? 0)) : null;
             $touched = $approval ? ws_message((int) $approval['message_id']) : null;
         }
@@ -3895,6 +3895,30 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('message' => $payload[0]));
 
+        // The waiting e-mails of an application's request, sent by a person.
+        // A card that no longer says what would go comes back drawn anew.
+        case 'ws_approval_guests_send':
+            $approval = ws_approval((int) ($request['approval_id'] ?? 0));
+
+            if (!$approval || !ws_can_read_channel($viewer, ws_channel($approval['channel_id']))) {
+                return ws_action_error(lang('That approval request could not be found.'));
+            }
+
+            $result = ws_approval_guests_send($viewer, $approval, (string) ($request['seal'] ?? ''));
+
+            if (!$result['ok'] && !$result['stale']) {
+                return ws_action_error($result['error']);
+            }
+
+            $payload = ws_message_payloads($viewer, array(ws_message($approval['message_id'])));
+
+            return ws_action_ok(array(
+                'message' => $payload[0] ?? null,
+                'problem' => $result['unsent']
+                    ? lang(array('string' => 'The e-mail to {var:1} could not be sent. Send the link again from the card.', 'vars' => implode(', ', $result['unsent'])))
+                    : $result['error'],
+            ));
+
         case 'ws_approval_decide':
         case 'ws_approval_close':
             $approval = ws_approval((int) ($request['approval_id'] ?? 0));
@@ -5470,6 +5494,17 @@ function ws_handle_action($action, $request)
             }
 
             return ws_action_ok(array('decision_id' => $result['decision_id'], 'warnings' => $result['warnings'] ?? array(), 'bookings' => $result['bookings'] ?? null));
+
+        // One press on a chain of changes (change_chain_apply.php): the next
+        // step, the stopped one once more, the one left out, or the rest
+        // left. The answer carries the chain as it stands after it, also
+        // when the step was refused.
+        case 'ws_ai_chain_step':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_apply.php');
+            $result = ws_change_chain_act($viewer, (int) ($request['chain_id'] ?? 0), (string) ($request['do'] ?? ''), (int) ($request['position'] ?? 0), $request['choices'] ?? array());
+            $said = array('chain' => $result['chain'], 'warnings' => $result['warnings']);
+
+            return $result['ok'] ? ws_action_ok($said) : ws_action_error($result['error']) + $said;
 
         // The next slice of a bulk change being applied (bulk.php): the
         // screen of the person who applied it carries it on.

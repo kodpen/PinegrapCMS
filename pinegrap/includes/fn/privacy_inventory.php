@@ -118,7 +118,7 @@ function pg_privacy_inventory_retentions()
         'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',
         'guest_sessions'   => 'Sessions of Workspace guests: 30 days after they end',
         'list_imports'     => 'Cut-off imports: 7 days after the last row',
-        'link_request'     => 'Waiting sign-ups: 24 hours',
+        'link_request'     => 'Requests that wait for a link: 24 hours',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
     );
 }
@@ -314,7 +314,7 @@ function pg_privacy_inventory()
         'membership_activations' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer'),
             'purpose' => 'Requests to open an account for a membership', 'ground' => 'contract', 'retention' => 'until_erased'),
         'email_confirmations' => array('categories' => array('identity', 'contact'), 'subjects' => array('customer', 'visitor'),
-            'purpose' => 'Sign-ups that wait for the link of their e-mail', 'ground' => 'contract', 'retention' => 'link_request'),
+            'purpose' => 'Sign-ups, new addresses and form records that wait for the link of their e-mail', 'ground' => 'contract', 'retention' => 'link_request'),
         'application_reviews' => array('categories' => array('messages'), 'subjects' => array('applicant', 'staff'),
             'purpose' => 'Reviewers\' scores and notes on applications', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
         'application_reviewers' => array('categories' => array('identity', 'contact'), 'subjects' => array('staff'),

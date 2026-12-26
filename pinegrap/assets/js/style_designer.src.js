@@ -19311,7 +19311,7 @@ const StyleDesigner = (function () {
                     eo_billing_country_select: _sdT('Country List — <select> (filled by the backend — 240 countries)'),
                     eo_payment:                _sdT('Payment Block — the whole block (filled by the backend)'),
                     eo_payment_methods:        _sdT('Payment Methods (radios — site Settings → E-Commerce)'),
-                    eo_installment:            _sdT('Instalment Picker (Iyzipay BIN lookup — filled once the card number is entered)'),
+                    eo_installment:            _sdT('Instalment Picker (iyzico BIN lookup — filled once the card number is entered)'),
                     eo_terms:                  _sdT('Terms Acceptance (LEGACY — the new tree uses a real checkbox + a Bootstrap modal)'),
                     eo_saved_cart_link:        _sdT('Saved Cart Link (the visitor can return to the cart with the order #)'),
                     eo_address_book:           _sdT('Saved Addresses for billing (address book and past orders — hidden when empty)'),
@@ -20329,6 +20329,8 @@ const StyleDesigner = (function () {
         '__item_out_of_stock_message': _sdT('This product is out of stock right now.'),
         '__item_preorder_label': _sdT('Pre-order, ships from {var:1}', _sdDateSample(false)),
         '__preorder_label': _sdT('Pre-order, ships from {var:1}', _sdDateSample(false)),
+        '__item_customer_quantity_label': _sdT('At most 3 for one customer, earlier orders included.'),
+        '__customer_quantity_label': _sdT('At most 3 for one customer, earlier orders included.'),
         '__preorder_date': _sdDateSample(false),
         // A product page's sentence about a subscription.
         '__renewal_words': _sdT('Subscription: charged when you order, then again {var:1} until it is cancelled.', _sdT('every month')),
@@ -49290,7 +49292,7 @@ const StyleDesigner = (function () {
                     eo_billing_country_select: _sdT('Country List (240 countries)'),
                     eo_payment:                _sdT('Payment Block (old monolithic)'),
                     eo_payment_methods:        _sdT('Payment Methods (radios)'),
-                    eo_installment:            _sdT('Instalment Picker (Iyzipay)'),
+                    eo_installment:            _sdT('Instalment Picker (iyzico)'),
                     eo_terms:                  _sdT('Terms Acceptance (LEGACY)'),
                     eo_saved_cart_link:        _sdT('Saved Cart Link (return with the order #)'),
                     eo_address_book:           _sdT('Saved Addresses (billing)'),
@@ -54025,6 +54027,7 @@ const StyleDesigner = (function () {
             ['__preorder',           _sdT('On pre-order (0/1)')],
             ['__preorder_date',      _sdT('Pre-order ships from (date)')],
             ['__preorder_label',     _sdT('Pre-order note')],
+            ['__customer_quantity_label', _sdT('Maximum for one customer')],
             ['__renewal_words',      _sdT('How often a subscription is charged (empty for a product sold once; stands above Add to Cart when left out)')]
         ]},
         { label: _sdT('Identification'), tokens: [
@@ -55076,7 +55079,8 @@ const StyleDesigner = (function () {
             ['__item_inventory_quantity', _sdT('Remaining stock quantity')],
             ['__item_out_of_stock',       _sdT('Whether it is out of stock (1 / empty)')],
             ['__item_out_of_stock_message', _sdT('The product\'s own out-of-stock message')],
-            ['__item_preorder_label',     _sdT('Pre-order note')]
+            ['__item_preorder_label',     _sdT('Pre-order note')],
+            ['__item_customer_quantity_label', _sdT('Maximum for one customer')]
         ]},
         { label: _sdT('Product row — Row Type'), tokens: [
             ['__item_is_donation',       _sdT('Whether it is a donation row (1 / empty) — an amount is entered instead of a quantity')],
@@ -55391,6 +55395,7 @@ const StyleDesigner = (function () {
             ['__item_recurring_period',           _sdT('Payment period of a recurring product')],
             ['__item_out_of_stock_message',       _sdT('Out of stock message')],
             ['__item_preorder_label',             _sdT('Pre-order note')],
+            ['__item_customer_quantity_label',    _sdT('Maximum for one customer')],
             ['__item_calendar_event_name',        _sdT('Reserved calendar event')],
             ['__item_calendar_event_dates',       _sdT('Reserved event date and time')]
         ]},
@@ -55467,7 +55472,7 @@ const StyleDesigner = (function () {
             ['custom_field_1',  _sdT('Custom field 1 (defined in express_order_pages)')],
             ['custom_field_2',  _sdT('Custom field 2')],
             ['po_number',       _sdT('PO number (corporate)')],
-            ['identitynumber',  _sdT('National ID number (Iyzipay)')],
+            ['identitynumber',  _sdT('National ID number (iyzico)')],
             ['referral_source', _sdT('Referral source')],
             // Order note — optional textarea. submit_order.php keeps it in
             // orders.notes (pg_order_note_save()).
@@ -57599,6 +57604,7 @@ const StyleDesigner = (function () {
             ]),
             bound('div', 'small text-danger', _sdT('Out of stock message (HTML)'), '__line_stock_html', when('__line_has_stock_note', 'not_empty')),
             bound('div', 'small fw-semibold', _sdT('Pre-order note'), '__line_preorder_label', when('__line_preorder_label', 'not_empty')),
+            bound('div', 'small', _sdT('Maximum for one customer'), '__line_customer_quantity_label', when('__line_customer_quantity_label', 'not_empty')),
             _sdPartEl('div', 'small', _sdT('Event'), when('__line_event', 'not_empty'), [
                 sentence('span', '', _sdT('Event'), '{var:1} — {var:2}', ['__line_event', '__line_event_dates'], when('__line_event_dates', 'not_empty')),
                 bound('span', '', _sdT('Event'), '__line_event', when('__line_event_dates', 'empty'))
@@ -79903,6 +79909,7 @@ const StyleDesigner = (function () {
                 ['__line_stock_html',     _sdT('Out of stock message (HTML)')],
                 ['__line_has_stock_note', _sdT('Out of stock (1 or empty)')],
                 ['__line_preorder_label', _sdT('Pre-order note')],
+                ['__line_customer_quantity_label', _sdT('Maximum for one customer')],
                 ['__line_event',          _sdT('Event')],
                 ['__line_event_dates',    _sdT('Event dates')],
                 ['__line_recurring',      _sdT('Payment schedule')],
@@ -80025,6 +80032,7 @@ const StyleDesigner = (function () {
         __line_stock_html:     '',
         __line_has_stock_note: '',
         __line_preorder_label: '',
+        __line_customer_quantity_label: '',
         __line_event:          '',
         __line_event_dates:    '',
         __line_recurring:      '',
@@ -82324,7 +82332,8 @@ const StyleDesigner = (function () {
                                                         sem('div', 'flex-grow-1 min-width-0', [
                                                             sem('p', 'fw-semibold mb-1', _sdT('Sample Product Name'), { bindings: { text: '__item_short_description' } }),
                                                             sem('p', 'small text-muted mb-0', _sdT('A sample product description — short and clear.'), { bindings: { text: '__item_summary' } }),
-                                                            sem('p', 'pg-hide-if-empty small fw-semibold mb-0', _sdT('Pre-order'), { bindings: { text: '__item_preorder_label' } })
+                                                            sem('p', 'pg-hide-if-empty small fw-semibold mb-0', _sdT('Pre-order'), { bindings: { text: '__item_preorder_label' } }),
+                                                            sem('p', 'pg-hide-if-empty small text-muted mb-0', _sdT('Maximum for one customer'), { bindings: { text: '__item_customer_quantity_label' } })
                                                         ])
                                                     ])
                                                 ]),
@@ -83388,6 +83397,8 @@ const StyleDesigner = (function () {
                             _bindings: { text: '__out_of_stock_message' } }),
                         createNode('content', { contentType: 'paragraph', text: _sdT('Pre-order'), cssClass: 'fw-semibold mb-2',
                             _bindings: { text: '__preorder_label' } }),
+                        createNode('content', { contentType: 'paragraph', text: _sdT('Maximum for one customer'), cssClass: 'small text-body-secondary mb-2',
+                            _bindings: { text: '__customer_quantity_label' } }),
                         // Variant attribute template — ONE block that backend
                         // duplicates per shared attribute (Color, Size, …)
                         // when the URL's product belongs to a select-type
@@ -84113,6 +84124,8 @@ const StyleDesigner = (function () {
                                 _bindings: { text: '__item_out_of_stock_message' } }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('Pre-order'), cssClass: 'pg-hide-if-empty small fw-semibold mb-0',
                                 _bindings: { text: '__item_preorder_label' } }),
+                            createNode('content', { contentType: 'paragraph', text: _sdT('Maximum for one customer'), cssClass: 'pg-hide-if-empty small text-body-secondary mb-0',
+                                _bindings: { text: '__item_customer_quantity_label' } }),
                             // Event name + date range on calendar reservation rows.
                             // Empty on a normal product → hidden.
                             createNode('semantic', { tag: 'div', cssClass: '',
@@ -90627,7 +90640,7 @@ const StyleDesigner = (function () {
                 'st.textContent="html.pg-pv-hot a[data-pg-pv]{outline:2px solid rgba(13,110,253,.8)!important;outline-offset:2px!important}' +
                     'html.pg-pv-hot a[data-pg-pv=site]{outline-style:dashed!important;outline-color:rgba(108,117,125,.9)!important}";' +
                 'document.head.appendChild(st);var b=document.createElement("button");b.type="button";b.id="pg-pv-hotspots";' +
-                'b.textContent=L;b.title=T;b.style.cssText="position:fixed;left:12px;bottom:12px;z-index:2147483647;' +
+                'b.textContent=L;b.title=T;b.style.cssText="position:fixed;left:12px;bottom:12px;z-index:2147483645;' +
                     'font:13px/1.2 system-ui,sans-serif;padding:6px 10px;border:1px solid #adb5bd;border-radius:6px;' +
                     'box-shadow:0 2px 6px rgba(0,0,0,.2);cursor:pointer";' +
                 'b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();var v=!on();' +
