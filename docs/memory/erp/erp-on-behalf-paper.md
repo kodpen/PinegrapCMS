@@ -14,7 +14,7 @@ description: The printed invoice and quote (PDF, e-mail) group lines marked "Pai
 - E-documents read the stored rows, not this list: their payload is the same as before.
 
 ## Which tokens does a template have?
-- On a line: `is_on_behalf`, `on_behalf_first`, `on_behalf_last`, `keep_next`. On the document: `on_behalf.count`, `.base`, `.tax`, `.total`, and `label.on_behalf`.
+- On a line: `is_on_behalf`, `on_behalf_first`, `on_behalf_last`, `keep_next`. On the document: `on_behalf.count`, `.base`, `.tax`, `.total`, and `label.on_behalf`. ERP Settings lists them in the template's "Placeholder Reference".
 - They sit on `lines` itself, never in a second list: a site's own template that knows only `lines` prints every line, without the label and the subtotal.
 
 ## Why is the note on these tokens in a block of its own in the built-in template?
