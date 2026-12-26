@@ -1704,10 +1704,11 @@
     // task, waits for a piece: the server is asked every four seconds until
     // nothing waits there, and pg_assistant_pieces.js draws what it offers.
     // In a channel the finished card comes with the conversation's own poll;
-    // a task's holder is told by done(), the newest one that asked.
+    // a task's holder is told by done(), the newest one that asked. The
+    // Studio's tab is told by came(), too, when one is in and another waits.
     var watched = {};
 
-    function watch(place, done) {
+    function watch(place, done, came) {
         var pieces = window.pgAssistantPieces;
         var key = place.task_id ? "task:" + place.task_id : "channel:" + place.channel_id;
 
@@ -1718,7 +1719,7 @@
             watched[key].done = done;
             return;
         }
-        watched[key] = {done: done};
+        watched[key] = {done: done, rows: 0};
 
         (function ask() {
             var request = {action: "assistant_channel_sync", drawing: pieces.drawing()};
@@ -1741,6 +1742,10 @@
                 }
 
                 pieces.take(data.offered);
+                if (came && ((data.rows || []).length < watched[key].rows)) {
+                    came();
+                }
+                watched[key].rows = (data.rows || []).length;
                 window.setTimeout(ask, 4000);
             }, function () {
                 window.setTimeout(ask, 15000);
@@ -1812,5 +1817,5 @@
         return box;
     }
 
-    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker, post: post};
+    window.pgAssistantCards = {steps: steps, card: card, leave: leave, goOn: goOn, marks: marks, links: links, pictures: pictures, results: results, made: made, under: under, picker: picker, post: post, watch: watch};
 })();
