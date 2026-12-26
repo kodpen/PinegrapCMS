@@ -31,3 +31,54 @@ function pg_test_starter_path($site, $path = '')
 		: PG_FUNCTIONS_DIR . '/data/backups/' . $site;
 	return ($path === '') ? $dir : $dir . '/' . ltrim($path, '/');
 }
+
+/**
+ * The rows a dump holds for a table, by column name, values as written in
+ * the dump (escapes kept).
+ */
+function pg_test_starter_rows($sql, $table)
+{
+	$create = strpos($sql, 'CREATE TABLE `' . $table . '` (');
+	pg_assert_true($create !== false, 'the dump makes ' . $table);
+	preg_match_all('/^  `(\w+)`/m', substr($sql, $create, strpos($sql, "\n)", $create) - $create), $columns);
+
+	$start = 'INSERT INTO `' . $table . '` VALUES ';
+	$rows = array();
+	$at = 0;
+
+	while (($at = strpos($sql, $start, $at)) !== false) {
+		$at += strlen($start);
+
+		do {
+			$at++;
+			$values = array();
+
+			do {
+				if ($sql[$at] === "'") {
+					$from = $at + 1;
+					$at = $from;
+					while ($sql[$at] !== "'") {
+						$at += strcspn($sql, "'\\", $at);
+						if ($sql[$at] === '\\') {
+							$at += 2;
+						}
+					}
+					$values[] = substr($sql, $from, $at - $from);
+					$at++;
+				} else {
+					$length = strcspn($sql, ',)', $at);
+					$values[] = substr($sql, $at, $length);
+					$at += $length;
+				}
+				$end = $sql[$at];
+				$at++;
+			} while ($end === ',');
+
+			$rows[] = array_combine($columns[1], $values);
+			$next = $sql[$at];
+			$at++;
+		} while ($next === ',');
+	}
+
+	return $rows;
+}
