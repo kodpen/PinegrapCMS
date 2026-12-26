@@ -68,6 +68,11 @@ function pg_units_parcel_carries($to_send, $sent, array $parts, $packed = null)
  * next parcel carries. None for a counter sale, a marketplace's order or one
  * paid at the door: their parcels go as the order says.
  *
+ * Of a line that took nothing the figure says nothing about the parcel: back
+ * orders are sent from goods the stock never counted. Such a line goes whole,
+ * unless it was sold on pre-order and its product is not out yet
+ * (pg_preorder_line_waits_sql()), which has not left, or its pack counted it.
+ *
  * @param int  $ship_to_id
  * @param bool $left the parcel left already: a line with a shipped quantity
  *                   is not asked, any other is read as it stood before
@@ -93,9 +98,10 @@ function pg_units_parcel_short($ship_to_id, $left = false)
     }
 
     $lines = array();
+    $advance = pg_preorder_address_ready() ? pg_preorder_line_waits_sql(pg_preorder_today()) : '0';
 
     foreach ((array) db_items("SELECT order_items.id, order_items.quantity, order_items.shipped_quantity, order_items.show_shipped_quantity,
-            order_items.stock_taken AS taken, products.inventory AS tracked
+            order_items.stock_taken AS taken, products.inventory AS tracked, " . $advance . " AS advance
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         WHERE (order_items.ship_to_id = '" . $ship_to_id . "')" . pg_order_item_active_sql() . "
@@ -123,6 +129,7 @@ function pg_units_parcel_short($ship_to_id, $left = false)
     $units = pg_orders_units_to_send(array($order_id))[$order_id] ?? array();
     $asked = array();
     $short = array();
+    $whole = array();
 
     foreach ($lines as $id => $line) {
         $state = $units[$id] ?? array('ordered' => 0, 'refunded' => 0, 'sent' => 0, 'to_send' => 0);
@@ -139,6 +146,10 @@ function pg_units_parcel_short($ship_to_id, $left = false)
 
         if ($carries !== null) {
             $short[$id] = $carries;
+
+            if (($carries === 0) && !$typed && empty($line['advance'])) {
+                $whole[$id] = true;
+            }
         }
     }
 
@@ -149,7 +160,7 @@ function pg_units_parcel_short($ship_to_id, $left = false)
         $short[$id] = pg_units_parcel_carries($asked[$id][0], $asked[$id][1], $lines[$id]['parts'], $in_box);
     }
 
-    return array_filter($short, 'is_int');
+    return array_filter(array_diff_key($short, array_diff_key($whole, $packed)), 'is_int');
 }
 
 /**

@@ -41,6 +41,9 @@ function pg_dashboard_v2_order_row($order, $shipping, $symbols = array())
     } elseif (!empty($order['shipped'])) {
         $note = lang('Shipped');
         $tone = 'good';
+    } elseif (!empty($order['part_shipped'])) {
+        $note = lang('Partially shipped');
+        $tone = 'warn';
     } else {
         $note = lang('Not shipped yet');
         $tone = 'warn';
