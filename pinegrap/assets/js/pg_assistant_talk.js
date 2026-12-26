@@ -2595,6 +2595,13 @@
             guiding = draft.guide || null;
         }
 
+        // Something is put into the box from outside: the list makes room.
+        function toTalk() {
+            if (conversations) {
+                conversations.close();
+            }
+        }
+
         drawAbout();
         draw(false);
         takeQuestions(data, true);
@@ -2602,10 +2609,11 @@
 
         return {
             focus: function () {
-                field.focus();
+                (holder.querySelector(".pg-assistant-past-title") || field).focus();
             },
             // An empty field begun with words the person finishes.
             begin: function (text) {
+                toTalk();
                 if (!field.value.trim()) {
                     field.value = text;
                     field.dispatchEvent(new Event("input"));
@@ -2616,6 +2624,7 @@
             // {text, examples}: a sentence and examples under the talk, each
             // of which only fills the field.
             guide: function (guide) {
+                toTalk();
                 guiding = guide ? {text: String(guide.text || ""), examples: guide.examples || []} : null;
                 draw(false);
             },

@@ -19,10 +19,10 @@ description: The readers of a person's conversations with their assistants over 
 
 ## Whose is a conversation?
 - Its person's alone. `ws_conversation_talks()` is the one door: the person's own talks, each through `ws_talk_can_read()`. A key handed in is looked up only inside them; an administrator, an application's key and a person without "May use assistants" read nothing. A talk whose assistant is switched off is closed as the talk is; a removed model assistant's stays readable.
-- While an assistant works on a request the person's name opens nothing. The caller hands in the `ws_ai_requests` row as the database holds it: it opens only while it is open and asked by this person in their own talk, never one asked in a channel.
+- While an assistant works on a request the person's name opens nothing. The caller hands in the `ws_ai_requests` row as the database holds it: it opens only while open and asked by this person in their own talk, never in a channel.
 
 ## How are the parts linked?
-- `continues_id` counts only to a lower id, so no chain can turn round. A part that is gone or not in the person's talks ends the walk.
+- `continues_id` counts only to a lower id, so no chain can turn round. A part gone or not of their talks ends the walk.
 - A part that another continues, or that a talk's `ws_channels.era_continues` names, is no row of its own.
 - Whoever writes the link: `pinned_at` is read from the newest part, so the new row takes it over from the one it continues; a key may name a part already continued (an old tab), and continuing it again would give two rows that share it.
 

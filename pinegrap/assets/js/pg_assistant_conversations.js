@@ -9,7 +9,7 @@
  *
  * attach(opts) puts the button in its place (opts.button, else before the
  * head's More with an entry in its menu, else at the end of the Context
- * row) and returns {open(from, assistant)}. opts: holder, before (the child
+ * row) and returns {open(from, assistant), close()}. opts: holder, before (the child
  * the view is put before, or null), assistant (the key of the talk shown),
  * title ("Conversations"), post(request) as a Promise of the action's data
  * that is refused with the server's sentence, closed() (the talk stands
@@ -671,7 +671,15 @@
             row.insertBefore(button, row.querySelector(".pg-assistant-context-open"));
         }
 
-        return {open: open};
+        return {
+            open: open,
+            // The talk is wanted: the list goes, wherever it stands.
+            close: function () {
+                if (view) {
+                    close();
+                }
+            }
+        };
     }
 
     window.pgAssistantConversations = {attach: attach, detach: detach, headed: headed};
