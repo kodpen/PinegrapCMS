@@ -3676,6 +3676,7 @@
     "A row of fixed desks with a second screen, a lockable drawer and a shelf of your own.": "İkinci ekranı, kilitli çekmecesi ve size ait rafı olan bir sıra sabit masa.",
     "A row of linked topic tags under a Trending label.": "Gündemde etiketi altında bağlantılı konu etiketlerinden bir sıra.",
     "A row of story cards that scrolls sideways and stops on each card, with arrow buttons.": "Yana kayan ve her kartta duran hikâye kartları sırası; ok düğmeleriyle.",
+    "A row of the table {var:1} is too long for this database server: the backup sends {var:2} at once, and the server takes {var:3} at most. Raise max_allowed_packet in the settings of the database server above {var:2}, or ask your hosting provider to do it, then restore the backup again.": "{var:1} tablosunun bir satırı bu veritabanı sunucusu için çok uzun: yedek tek seferde {var:2} gönderiyor, sunucu ise en fazla {var:3} kabul ediyor. Veritabanı sunucusunun ayarlarında max_allowed_packet değerini {var:2} üzerine çıkarın ya da bunu barındırma sağlayıcınızdan isteyin, ardından yedeği yeniden geri yükleyin.",
     "A row of three figures, each with its change, over a bar chart.": "Bir sütun grafiğinin üstünde, her biri değişimiyle üç rakamlık bir sıra.",
     "A row opens its case.": "Bir satır kendi durumunu açar.",
     "A row takes pictures or a placeholder picture, not both.": "Bir satır ya görsel ya da yer tutucu görsel alır, ikisini birden almaz.",
