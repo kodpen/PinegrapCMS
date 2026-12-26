@@ -369,16 +369,14 @@ function ws_flow_quick_recipe_usable($recipe, $starts, $fill)
         // Which list, group, form or table such a box takes is asked in the
         // step's own setting.
         + array('records_mail' => true, 'form_rows' => true, 'posts' => true);
+    // The templates' reader asks why there is no place for a post.
+    $site += array('posts_why' => !empty($site['posts']) ? '' : ws_flow_quick_unusable_reason('posts'));
     $extra = $lacks;
 
     foreach (array('email' => 'mail', 'sms' => 'sms', 'whatsapp' => 'whatsapp', 'write_post' => 'recap_ai') as $kind => $need) {
         if (($extra === '') && in_array($kind, $kinds, true) && empty($site[$need])) {
             $extra = ($need === 'recap_ai') ? 'ai' : $need;
         }
-    }
-
-    if (($extra === '') && in_array('write_post', $kinds, true) && empty($site['posts'])) {
-        $extra = 'posts';
     }
 
     $first_off = null;
