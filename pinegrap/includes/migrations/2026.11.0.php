@@ -415,6 +415,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_file_version_artifact();  // 11.0.426
 	upgrade_2026_11_0_ai_change_chains();       // 11.0.427
 	upgrade_2026_11_0_delivered_told();         // 11.0.428
+	upgrade_2026_11_0_order_document_source();  // 11.0.433
 
 }
 
@@ -436,6 +437,7 @@ function upgrade_2026_11_0_legal_documents() {
 		accepted_at         INT UNSIGNED NULL DEFAULT NULL,
 		ip                  VARCHAR(45) NOT NULL DEFAULT '',
 		user_agent          VARCHAR(255) NOT NULL DEFAULT '',
+		source              VARCHAR(16) NOT NULL DEFAULT '',
 		created_at          INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order_type (order_id, type)
@@ -15433,5 +15435,16 @@ function upgrade_2026_11_0_delivered_told() {
 	install_ran('ship_tos.delivered_told_at: ' . $filled . ' older delivered address(es) filled with the time of their last arrival');
 
 	install_note(lang('Orders: an order sent in parts is announced as delivered once, when its last goods arrive, and the return period runs from that day. Orders delivered before the upgrade are not announced again.'));
+
+}
+
+// 11.0.433 - order_documents.source: who accepted the documents kept with an
+// order. '' is the buyer, 'panel' staff who acted as the customer to take an
+// order on the phone (pg_legal_documents_store()). A fresh table is made with
+// the column (11.0.1); a row already there stays as it is and reads as the
+// buyer's.
+function upgrade_2026_11_0_order_document_source() {
+
+	install_add_column('order_documents', 'source', "VARCHAR(16) NOT NULL DEFAULT '' AFTER user_agent");
 
 }

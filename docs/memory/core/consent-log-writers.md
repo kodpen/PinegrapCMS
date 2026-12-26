@@ -20,8 +20,8 @@ description: Who writes consent_log rows: own e-mail and SMS marketing answers (
 - `custom_form.php`, `form`: a choice field (`pg_cf_type_has_options()`) bound to `opt_in`, not office use only, not hidden by `?show_<id>=false` in `send_to`, not named in `opt_in_not_drawn`, not a contact filled in for somebody else; answer = the stored `contacts.opt_in`. `opt_in_sms`: same call.
 
 ## Who writes contract rows?
-- `pg_legal_documents_store()` (`includes/fn/legal_documents.php`, PR #2000), after the order's `order_documents` rows: one `granted` row per type both stored and accepted (`preinfo`, `contract`), source `checkout`, purpose = the type. Person from the order (`billing_email_address` as the token, `user_id`, `contact_id`); ip, user agent and `created_at` are the documents' own (`accepted_at`). Built by `pg_legal_documents_consent_events()` (`tests/legal_documents_test.php`).
-- An unaccepted type writes nothing (not ticking a box is no answer), nor does a repeat call the store ignores. `kvkk` when the optional KVKK consent box was ticked (commerce/checkout-kvkk-notice.md).
+- `pg_legal_documents_store()` (`includes/fn/legal_documents.php`, PR #2000), after the order's `order_documents` rows: one `granted` row per type both stored and accepted (`preinfo`, `contract`), source `checkout`, or `panel` without ip and agent when staff accepted (commerce/order-documents-given-by-staff.md), purpose = the type. Person from the order (`billing_email_address` as the token, `user_id`, `contact_id`); ip, user agent and `created_at` are the documents' own (`accepted_at`).
+- An unaccepted type writes nothing, nor does a repeat call. `kvkk` when the optional KVKK consent box was ticked (commerce/checkout-kvkk-notice.md).
 
 The cookie notice's answers (channel `cookie`, source `banner`): `consent-log-cookie-notice.md`.
 

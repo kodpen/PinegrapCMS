@@ -26,7 +26,7 @@ module: order_completion
 - Switch on and a guest order: `pg_order_auto_register()` links the account with the billing e-mail or opens one; nobody is signed in, and the customer's receipt carries the set password link (`order-completion-account.md`, #3035).
 
 ## Legal documents? (#3001)
-- `pg_order_legal_acceptance_read()` (pure) decodes `orders.legal_acceptance`; NULL or unreadable: preinfo and contract accepted, kvkk not, the order's IPv4 (`INET_NTOA`), no browser, now. The types are `pg_order_complete()`'s documents; ip, user_agent, at go in `$context['legal_acceptance']` to `pg_legal_documents_store($order_id, $types, $ip, $agent, $at)` (`accepted_at` and the consent rows take `at`; `created_at` stays the store moment).
+- `pg_order_legal_acceptance_read()` (pure) decodes `orders.legal_acceptance`; NULL or unreadable: preinfo and contract accepted, kvkk not, the order's IPv4 (`INET_NTOA`), no browser, now. The types are `pg_order_complete()`'s documents; ip, user_agent, at, source (order-documents-given-by-staff.md) go in `$context['legal_acceptance']` to `pg_legal_documents_store()` (`accepted_at` and the consent rows take `at`; `created_at` stays the store moment).
 - Drawn in the checkout's language (`pg_lang` key, #15973; order-legal-documents-language.md).
 
 ## After it?

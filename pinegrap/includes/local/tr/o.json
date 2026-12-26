@@ -2949,6 +2949,7 @@
     "Order type": "Sipariş türü",
     "Order was already cancelled.": "Sipariş zaten iptal edilmiş.",
     "Order was completed": "Sipariş tamamlandı",
+    "Order was sent to the payment page (reference code: {var:1}).": "Sipariş ödeme sayfasına gönderildi (referans kodu: {var:1}).",
     "Order your interval drinks before the show and they wait for you at the bar.": "Ara içeceklerinizi gösteriden önce sipariş edin, barda sizi beklesin.",
     "Order your shopping before you arrive and it waits on board when you step aboard.": "Gelmeden alışverişinizi sipariş edin, tekneye adım attığınızda sizi beklesin.",
     "Order {var:1}": "Sipariş {var:1}",

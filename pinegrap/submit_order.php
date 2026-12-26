@@ -2418,7 +2418,8 @@ function submit_order($type) {
                             $_SERVER['HTTP_USER_AGENT'] ?? '',
                             time(),
                             pg_tr_active() ? pg_tr_language() : '',
-                            pg_legal_documents_enabled() || pg_legal_kvkk_enabled()),
+                            pg_legal_documents_enabled() || pg_legal_kvkk_enabled(),
+                            pg_legal_acceptance_source()),
                             $_SESSION['ecommerce']['sealed_rate'] ?? null,
                             (int) ($_SESSION['ecommerce']['order_id'] ?? 0)),
                     ),
@@ -2430,6 +2431,8 @@ function submit_order($type) {
                     db_q($payment_started_query['sql'], $payment_started_query['params']) or output_error('Query failed.');
                 }
             }
+
+            pg_order_sent_to_pay_log($reference_code);
 
             if ($payment_answer['html'] !== '') {
                 echo $payment_answer['html'];

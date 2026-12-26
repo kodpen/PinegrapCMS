@@ -1411,7 +1411,7 @@ function api_schema() {
 			'returns' => array('list' => 'OrderDocument'),
 			'summary' => 'The legal documents kept with an order',
 			'description' => 'The pre-information form and the distance sales contract the customer accepted at checkout, each as the HTML shown and stored with the order, with when and from which address it was accepted. The copy never changes after the order is placed. One page, at most one document per type; an order without them has an empty list. A kvkk copy is there only when the customer ticked the optional explicit consent box. Use ?fields=type,accepted,accepted_at to skip the HTML.',
-			'details' => 'The stored copy is the record of what was agreed to even after the templates are edited. An order placed before the documents were switched on, or on a store that never switched them on, has an empty list. A kvkk copy names the KVKK notice page the checkout linked and the explicit consent sentence.',
+			'details' => 'The stored copy is the record of what was agreed to even after the templates are edited. An order placed before the documents were switched on, or on a store that never switched them on, has an empty list. source is panel when staff accepted for the customer in a "Log in as User" session (an order taken on the phone), with ip and user_agent empty; it is empty when the buyer accepted. A kvkk copy names the KVKK notice page the checkout linked and the explicit consent sentence.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)

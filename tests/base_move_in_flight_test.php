@@ -343,7 +343,7 @@ function test_base_move_in_flight_sealed_note()
 	}
 
 	// The proof of acceptance the documents are stored with never has it.
-	pg_assert_same(array('types', 'ip', 'user_agent', 'at', 'language', 'shown'), array_keys(pg_order_legal_acceptance_read($kept, '', 900, array('tr'))));
+	pg_assert_same(array('types', 'ip', 'user_agent', 'at', 'language', 'shown', 'source'), array_keys(pg_order_legal_acceptance_read($kept, '', 900, array('tr'))));
 
 	pg_assert_same($json, pg_base_move_sealed_strip($kept), 'the data export prints the acceptance as it was given');
 	pg_assert_same($json, pg_base_move_sealed_strip($json));

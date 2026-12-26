@@ -5057,6 +5057,8 @@
     "Accepted": "Accepté",
     "Accepted Cards": "Cartes acceptées",
     "Accepted by GİB": "Accepté par GİB",
+    "Accepted by staff for the customer, by telephone, on {var:1}.": "Accepté par le personnel pour le client, par téléphone, le {var:1}.",
+    "Accepted by staff for the customer, by telephone.": "Accepté par le personnel pour le client, par téléphone.",
     "Accepted by the customer on {var:1}.": "Accepté par le client le {var:1}.",
     "Accepted cards": "Cartes acceptées",
     "Accepted documents": "Documents acceptés",

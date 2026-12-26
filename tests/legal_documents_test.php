@@ -910,7 +910,7 @@ function test_legal_documents_kvkk_switch_on()
 	$store = legal_documents_test_function_source($source, 'pg_legal_documents_store');
 	pg_assert_contains('(!$documents_on && !pg_legal_kvkk_enabled())', $store, 'the KVKK copy kept alone');
 	pg_assert_contains("type IN ('preinfo', 'contract', 'kvkk')", $store, 'kept once');
-	pg_assert_contains("pg_legal_documents_enabled() || pg_legal_kvkk_enabled()),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php'), 'a payment service\'s completion keeps the answer');
+	pg_assert_contains("pg_legal_documents_enabled() || pg_legal_kvkk_enabled(),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php'), 'a payment service\'s completion keeps the answer');
 }
 
 // The update starts the switch as the documents' switch is, and never
