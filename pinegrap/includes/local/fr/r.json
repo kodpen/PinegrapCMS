@@ -3026,6 +3026,7 @@
     "Run the steps again from": "Réexécuter les étapes à partir de",
     "Run the store and the books": "Gérer la boutique et la comptabilité",
     "Run the tool {var:1} of @{var:2}": "Exécuter l’outil {var:1} de @{var:2}",
+    "Run the update again: in the control panel open Settings, Jobs, Repair Software and choose \"Run the database upgrade steps again\". The next update runs them too.": "Relancez la mise à jour : dans le panneau de contrôle, ouvrez Paramètres, Tâches, Réparer le logiciel et choisissez « Réexécuter les étapes de mise à niveau de la base de données ». La prochaine mise à jour les exécute aussi.",
     "Run the upgrade to use this setting.": "Exécutez la mise à niveau pour utiliser ce paramètre.",
     "Run these in a terminal. The second opens the sign-in in your browser.": "Exécutez-les dans un terminal. La seconde ouvre la connexion dans votre navigateur.",
     "Run this flow now, without waiting for its time": "Exécuter ce scénario maintenant, sans attendre son heure",

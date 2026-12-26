@@ -484,6 +484,7 @@
     "Parasut credentials are not set. Enter them in Settings, E-commerce, Invoicing.": "Les identifiants Parasut ne sont pas définis. Saisissez-les dans Paramètres, E-commerce, Facturation.",
     "Parasut credentials are not set. Enter them on Paraşüt's page of Connections.": "Les identifiants Parasut ne sont pas définis. Saisissez-les sur la page Paraşüt des Connexions.",
     "Parasut credentials are not set. Enter them on the E-Invoice card of the Ecommerce settings (Enable Parasut Configuration).": "Les identifiants Parasut ne sont pas définis. Saisissez-les sur la carte Facture électronique des paramètres E-commerce (Activer la configuration Parasut).",
+    "Parasut credentials: the values were left as they are, the site has no encryption key yet": "Identifiants Parasut : les valeurs ont été laissées telles quelles, le site n'a pas encore de clé de chiffrement",
     "Parasut field: {var:1}": "Champ Parasut : {var:1}",
     "Parasut integration is not enabled. Please configure it in Settings.": "L’intégration Parasut n’est pas activée. Configurez-la dans les Paramètres.",
     "Parasut product/service ID used for all invoice line items. Create a generic product in Parasut and enter its ID here.": "ID du produit ou service Parasut utilisé pour toutes les lignes de facture. Créez un produit générique dans Parasut et saisissez son ID ici.",
