@@ -20,6 +20,7 @@ description: A failed box of a flow run tried again on its own (3d, PR #2275, re
 - The flow's owner only (`ws_flow_share_manager()`, 403 before the boxes are read): the box runs in their name and rights, as publish and box try. An edit share or the run's starter may cancel a run but not retry or skip a box.
 
 ## Where is it offered?
+- Who may: `ws_flow_run_mend_refusal()`; the bell asks it too.
 - Engine `ws_flow_step_mend_check()` / `ws_flow_step_mend($viewer, $run, $node_id, 'retry'|'skip')` in `flow_runs.php`.
 - API `POST /workspace/flow-runs/{id}/steps/{node}/retry` and `/skip` (`workspace.flow_runs.step_retry`, `step_skip`; `workspace:write`, dry run answers `boxes_walked`, `'mcp' => false`, `ws_api_is_assistant()` refused first, `ws_api_flow_run_or_404()`), answer WorkspaceFlowRun.
 - Panel action `ws_flow_step_mend` (`run_id`, `node_id`, `how`), listed in `includes/panel/actions.php`.

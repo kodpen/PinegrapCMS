@@ -21052,6 +21052,20 @@ textarea.pg-input.ws-words {
 .ws-qs-host:empty {
   display: none;
 }
+/* In a talk with an assistant, and in the sheet at the end of the page, the
+   Workspace's own names are not set (body.workspace, .ws-app). */
+.pg-assistant-foot .ws-qs-host,
+.pg-assistant-log .ws-answered,
+.ws-qs-sheet {
+  --ws-accent: var(--workspace-color);
+  --ws-accent-rgb: 94, 53, 177;
+  --ws-radius-xs: .45rem;
+  --ws-radius-sm: .65rem;
+}
+html[data-bs-theme="dark"] :is(.pg-assistant-foot .ws-qs-host, .pg-assistant-log .ws-answered, .ws-qs-sheet) {
+  --ws-accent: var(--workspace-color-highlight);
+  --ws-accent-rgb: 179, 157, 219;
+}
 .ws-qs {
   --ws-card-tone: var(--pg-tone-amber);
   container: ws-qs / inline-size;

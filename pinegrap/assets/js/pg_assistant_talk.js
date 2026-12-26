@@ -21,7 +21,9 @@
  * (data.library), "+" is a menu of two, "From this device" and "From the
  * file manager", the latter a copy of a file the picker gave (kind
  * channel_file). Under an answer
- * stand its work list, its proposals' cards and its link buttons, and the
+ * stand its work list, its proposals' cards and its link buttons (the
+ * questions it asks before a job stand over the box as a stack of cards,
+ * pg_assistant_questions.js), and the
  * assistant's name is the picker (pg_assistant_cards.js); choosing another
  * assistant calls opts.onPick(key).
  *
@@ -233,6 +235,29 @@
         return out.sort(function (a, b) {
             return a.id - b.id;
         });
+    }
+
+    // The scripts that draw a talk's questions, one after the other and once
+    // a page; a file that did not come is asked for again.
+    var questionScripts = null;
+
+    function questionFiles(urls) {
+        questionScripts = questionScripts || urls.reduce(function (before, url) {
+            return before.then(function () {
+                return new Promise(function (resolve, reject) {
+                    var script = document.createElement("script");
+                    script.src = url;
+                    script.onload = resolve;
+                    script.onerror = reject;
+                    document.head.appendChild(script);
+                });
+            });
+        }, Promise.resolve());
+        questionScripts.catch(function () {
+            questionScripts = null;
+        });
+
+        return questionScripts;
     }
 
     function mount(holder, data, opts) {
@@ -460,7 +485,76 @@
             stay();
         });
 
+        // The questions asked before a job stand over the box as a stack, and
+        // an answered one is a line that opens (pg_assistant_questions.js,
+        // fetched with the first of either). got: an answer of the server;
+        // opened: the talk was opened with it, so nothing is said.
+        var stack = null;
+        var asked = null;
+
+        function takeQuestions(got, opened) {
+            asked = got.questions || asked;
+            if (stack) {
+                stack.take(closed ? null : got.questions);
+                return;
+            }
+            if (!got.questions_kit) {
+                return;
+            }
+            questionFiles(got.questions_kit.scripts).then(function () {
+                if (stack || !holder.isConnected) {
+                    return;
+                }
+                stack = pgAssistantQuestions({
+                    words: got.questions_kit.words,
+                    key: "talk:" + assistant.key,
+                    log: talkBox,
+                    foot: foot,
+                    field: field,
+                    plain: function (html) {
+                        return plainText({html: html}).replace(/\s+/g, " ");
+                    },
+                    send: function (request) {
+                        return send($.extend({action: "assistant_talk_answers", assistant: assistant.key}, request));
+                    },
+                    sent: function (data) {
+                        asked = data.questions || asked;
+                        lines = merge(lines, data.lines || []);
+                        running = running || !!data.running;
+                        draw(false);
+                        later();
+                        tellTabs();
+                    },
+                    look: function () {
+                        refresh(true);
+                    }
+                });
+                draw(true);
+                stack.take(closed ? null : asked, opened);
+            }, function () {
+                note(el("p", "pg-text-meta pg-assistant-quiet", words.failed));
+            });
+        }
+
+        // A question is read in its card, and once answered in its line; one
+        // passed over stays as it was asked.
+        function withoutAsked(list) {
+            var drawn = stack ? ((asked && !closed) ? asked.items : []).concat(list.map(function (item) {
+                return item.answer || {};
+            })).map(function (one) {
+                return one.message_id;
+            }) : [];
+
+            return list.filter(function (item) {
+                return drawn.indexOf(item.id) === -1;
+            });
+        }
+
         function line(item) {
+            if (item.answer && stack) {
+                return stack.line(item);
+            }
+
             var node = el("div", item.quiet ? "pg-text-meta pg-assistant-quiet" : (item.mine ? "pg-assistant-me" : "pg-assistant-answer"));
             // The server's markup of the line (ws_render_body()).
             node.innerHTML = item.html;
@@ -1511,7 +1605,7 @@
                         more.addEventListener("click", readPast);
                         box.appendChild(more);
                     }
-                    past.forEach(function (item) {
+                    withoutAsked(past).forEach(function (item) {
                         box.appendChild(lineRow(item));
                     });
                     log.appendChild(box);
@@ -1535,6 +1629,7 @@
                     past = merge(got.lines || [], past);
                     pastEarlier = !!got.earlier;
                     draw(true);
+                    takeQuestions(got, true);
                 }
             });
         }
@@ -1604,7 +1699,7 @@
             var place = "";
             var marked = false;
 
-            rows(lines, here).forEach(function (item) {
+            rows(withoutAsked(lines), here).forEach(function (item) {
                 // The line that marks a New conversation is drawn as its
                 // row, with the conversations before it folded above.
                 if (previous && !item.fold && (item.id === previous.mark_id)) {
@@ -1933,6 +2028,7 @@
                 if (context) {
                     context.set(got.context);
                 }
+                takeQuestions(got);
                 draw(false);
                 later();
             });
@@ -2078,7 +2174,7 @@
             // A piece this tab draws in the background says how far it is
             // (pg_assistant_pieces.js).
             var pieces = window.pgAssistantPieces || null;
-            var syncing = {action: "assistant_talk_sync", assistant: assistant.key, after_id: newest()};
+            var syncing = {action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), questions: stack ? stack.stamp() : ""};
             var drawing = pieces ? pieces.drawing() : null;
             if (drawing) {
                 syncing.drawing = drawing;
@@ -2123,6 +2219,7 @@
                 if (fresh.length) {
                     say.textContent = plainText(fresh[fresh.length - 1]).replace(/\s+/g, " ");
                 }
+                takeQuestions(got);
                 draw(false);
 
                 // An answer whose changes were applied under the leave as
@@ -2166,13 +2263,13 @@
                 refreshNext = always ? "always" : (refreshNext || "open");
                 return;
             }
-            if (!live || !holder.isConnected || busy() || (!open.length && !always) || !cards) {
+            if (!live || !holder.isConnected || busy() || (!open.length && !always && !(asked && asked.items.length)) || !cards) {
                 return;
             }
 
             refreshing = true;
             var before = JSON.stringify(lines);
-            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.join(",")}).done(function (answer) {
+            send({action: "assistant_talk_sync", assistant: assistant.key, after_id: newest(), again: open.join(","), questions: stack ? stack.stamp() : ""}).done(function (answer) {
                 var got = (answer && answer.status === "success" && answer.data) ? answer.data : null;
 
                 // A line was sent, or a card decided, while this was read.
@@ -2186,8 +2283,9 @@
                 work = got.work || [];
                 held = got.held || "";
 
+                takeQuestions(got);
                 // Nothing new: the drawn cards keep the lines they hold.
-                if (running || (JSON.stringify(after) !== before)) {
+                if (running || got.questions || (JSON.stringify(after) !== before)) {
                     lines = after;
                     draw(false);
                 }
@@ -2249,6 +2347,7 @@
                     lines = merge(got.lines || [], lines);
                     earlier = !!got.earlier;
                     draw(true);
+                    takeQuestions(got, true);
                 }
             });
         }
@@ -2491,6 +2590,7 @@
 
         drawAbout();
         draw(false);
+        takeQuestions(data, true);
         later();
 
         return {
