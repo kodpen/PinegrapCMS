@@ -471,3 +471,26 @@ function test_privacy_erase_every_caller_loads_it()
 		pg_assert_true(isset($callers[$caller]), $caller . ' is among them');
 	}
 }
+
+function test_privacy_erase_kept_text_drops_the_lone_lists_last()
+{
+	$kept = array('names_left' => array(), 'gifts' => array(), 'fediverse' => 'listed', 'ids' => array('order_ids' => array(1, 2), 'remote_comment_ids' => array(7), 'request_ids' => array(9)));
+	$read = function (array $kept) {
+		$json = pg_privacy_erase_kept_json($kept);
+		pg_assert_true(strlen($json) <= 60000, 'it fits');
+
+		return json_decode($json, true);
+	};
+	pg_assert_same($kept, $read($kept), 'a small state is kept whole');
+
+	$many = $kept;
+	$many['ids']['order_ids'] = range(100000, 110000);
+	$got = $read($many);
+	pg_assert_same(array('remote_comment_ids' => array(7), 'request_ids' => array(9)), $got['ids'], 'the orders are read again, these are not');
+	pg_assert_same('listed', $got['fediverse']);
+
+	$many['ids']['remote_comment_ids'] = range(100000, 110000);
+	$got = $read($many);
+	pg_assert_same(array(array(), ''), array($got['ids'], $got['fediverse']), 'without its list the account is not known');
+	pg_assert_same('none', $read(array('fediverse' => 'none') + $many)['fediverse'], 'no account was given');
+}

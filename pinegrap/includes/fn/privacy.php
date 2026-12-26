@@ -2049,6 +2049,21 @@ function pg_privacy_erase_order_ids(array $scope)
 }
 
 /**
+ * The lists of ids a Fediverse account's address gives: list => (table, the
+ * column that holds the address).
+ *
+ * @return array[]
+ */
+function pg_privacy_fediverse_lists()
+{
+    return array(
+        'remote_comment_ids' => array('comments', 'remote_actor'),
+        'ap_follower_ids' => array('ap_followers', 'actor_id'),
+        'ap_reaction_ids' => array('ap_reactions', 'actor_id'),
+    );
+}
+
+/**
  * The records of Fediverse accounts, by their ids: a finished erasure finds
  * them without the accounts' addresses.
  *
@@ -2059,7 +2074,7 @@ function pg_privacy_fediverse_ids(array $actors)
 {
     $ids = array();
 
-    foreach (array('remote_comment_ids' => array('comments', 'remote_actor'), 'ap_follower_ids' => array('ap_followers', 'actor_id'), 'ap_reaction_ids' => array('ap_reactions', 'actor_id')) as $key => $of) {
+    foreach (pg_privacy_fediverse_lists() as $key => $of) {
         $where = $actors ? _pg_privacy_export_in($of[1], $actors) : '';
         $ids[$key] = (($where !== '') && pg_schema_has($of[0], $of[1])) ? _pg_privacy_export_ids(db_values("SELECT id FROM " . $of[0] . " WHERE " . $where)) : array();
     }

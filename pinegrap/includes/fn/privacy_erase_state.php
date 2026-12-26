@@ -477,6 +477,20 @@ function pg_privacy_erase_keep($work)
         $kept[$key] = $work->$key;
     }
 
+    pg_config_text_save('privacy_erase_' . $work->id, pg_privacy_erase_kept_json($kept));
+}
+
+/**
+ * What an erasure keeps, as text of at most 60,000 bytes. What is too large
+ * goes in this order: the names left and the gifts, the lists of ids another
+ * reading finds again, every list; a Fediverse account whose list went counts
+ * as not known.
+ *
+ * @param  array $kept
+ * @return string
+ */
+function pg_privacy_erase_kept_json(array $kept)
+{
     $json = (string) json_encode($kept);
 
     foreach (array(100, 0) as $links) {
@@ -497,10 +511,10 @@ function pg_privacy_erase_keep($work)
     }
 
     if (strlen($json) > 60000) {
-        $json = (string) json_encode(array('ids' => array(), 'fediverse' => ($work->fediverse === 'none') ? 'none' : '') + $kept);
+        $json = (string) json_encode(array('ids' => array(), 'fediverse' => ($kept['fediverse'] === 'none') ? 'none' : '') + $kept);
     }
 
-    pg_config_text_save('privacy_erase_' . $work->id, $json);
+    return $json;
 }
 
 /**
