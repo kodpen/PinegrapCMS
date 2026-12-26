@@ -476,7 +476,7 @@ $commerce_parts['giftcards'] = array('html' => '
                         <label for="ecommerce_gift_card_validity_days" class="form-label">' . lang('Validity length') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
-                            <input type="text" name="ecommerce_gift_card_validity_days" id="ecommerce_gift_card_validity_days" class="form-ghost text-end" value="' . $ecommerce_gift_card_validity_days . '" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="decimal" aria-describedby="ecommerce_gift_card_validity_days_help"/>
+                            <input type="text" name="ecommerce_gift_card_validity_days" id="ecommerce_gift_card_validity_days" class="form-ghost text-end" value="' . $ecommerce_gift_card_validity_days . '" size="7" maxlength="7" inputmode="numeric" data-inputmask-alias="integer" aria-describedby="ecommerce_gift_card_validity_days_help"/>
                         </label>
                         <div class="form-text" id="ecommerce_gift_card_validity_days_help">' . lang('Leave blank for no expiry.') . '</div>
                     </div>'
@@ -511,7 +511,7 @@ $commerce_parts['rewards'] = array('html' => '
                         <label for="ecommerce_reward_program_points" class="form-label">' . lang('Goal') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
                             <span class="form-adorn-text" aria-hidden="true">' . lang('point(s)') . '</span>
-                            <input value="' . $ecommerce_reward_program_points . '" type="text" name="ecommerce_reward_program_points" id="ecommerce_reward_program_points" class="form-ghost text-end" size="6" maxlength="6" inputmode="numeric" data-inputmask-alias="decimal" data-inputmask-placeholder="0" />
+                            <input value="' . $ecommerce_reward_program_points . '" type="text" name="ecommerce_reward_program_points" id="ecommerce_reward_program_points" class="form-ghost text-end" size="6" maxlength="6" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-placeholder="0" />
                         </label>
                     </div>
                     <div class="pg-f-xs">
@@ -534,7 +534,7 @@ $commerce_parts['rewards'] = array('html' => '
                         <label for="ecommerce_reward_program_membership_days" class="form-label">' . lang('Membership length') . '</label>
                         <label class="form-control form-adorn form-adorn-end">
                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
-                            <input value="' . $ecommerce_reward_program_membership_days . '" type="text" name="ecommerce_reward_program_membership_days" id="ecommerce_reward_program_membership_days" class="form-ghost text-end" size="5" maxlength="5" inputmode="numeric" data-inputmask-alias="decimal" data-inputmask-placeholder="0" aria-describedby="ecommerce_reward_program_membership_days_help"/>
+                            <input value="' . $ecommerce_reward_program_membership_days . '" type="text" name="ecommerce_reward_program_membership_days" id="ecommerce_reward_program_membership_days" class="form-ghost text-end" size="5" maxlength="5" inputmode="numeric" data-inputmask-alias="integer" data-inputmask-placeholder="0" aria-describedby="ecommerce_reward_program_membership_days_help"/>
                         </label>
                         <div class="form-text" id="ecommerce_reward_program_membership_days_help">' . lang('Leave blank for lifetime membership.') . '</div>
                     </div>'
