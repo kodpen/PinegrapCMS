@@ -25038,6 +25038,17 @@
                 text.appendChild(list);
             }
 
+            // An anonymous poll's words stand alone, nobody's name with them.
+            if (option.other && option.words && option.words.length) {
+                var alone = el('span', 'ws-poll-words');
+
+                option.words.forEach(function (line) {
+                    alone.appendChild(el('span', 'ws-poll-word ws-poll-word-alone', line));
+                });
+
+                text.appendChild(alone);
+            }
+
             return text;
         },
 
@@ -25267,6 +25278,15 @@
                     post.addEventListener('click', send);
                     otherBox.appendChild(otherInput);
                     otherBox.appendChild(post);
+
+                    if (poll.anonymous) {
+                        var shown = el('div', 'form-text ws-poll-other-shown', t('poll_other_shown'));
+
+                        shown.id = nextId('ws-poll-shown-');
+                        otherInput.setAttribute('aria-describedby', shown.id);
+                        otherBox.appendChild(shown);
+                    }
+
                     list.appendChild(otherBox);
                 }
             });
@@ -26903,7 +26923,8 @@
                 return parseInt(input.value, 10);
             });
 
-            api('ws_poll_vote', { poll_id: message.poll.id, option_ids: ids, other_text: words || '' }).then(function (data) {
+            // other_shown: the field stood over the sentence that says so.
+            api('ws_poll_vote', { poll_id: message.poll.id, option_ids: ids, other_text: words || '', other_shown: message.poll.anonymous ? 1 : 0 }).then(function (data) {
                 self.replaceMessage(data.message);
             }).catch(function (error) {
                 fail(error);

@@ -674,6 +674,7 @@
 - poll-agent-question-dry-run.md: A dry run of POST /workspace/channels/{id}/polls reports the settings an agent question keeps (anonymous false, closes_at null) and agent_question (#9812)
 - poll-agent-question-reach.md: Where an agent question reaches the person it asks: the ring, Today, the Assistant card, the channel export, and tools/ws_poll.php ask (option pictures by message number), again, withdraw
 - poll-agent-question.md: The agent question on the server (agent_question.php, step 11.0.214): the flag, who answers, first answer settles, wake and brief, memory index, map and API fields [decision: decisions-made-workspace-34.md, decisions-made-workspace-93.md]
+- poll-anonymous-voters.md: An anonymous poll keeps no link between a vote and its voter once it takes no more votes; the words of "Other" are shown without names; the replaced voter's numbers, the job, old words [decision: here]
 - poll-box.md: The poll box (pollNode(), AQ3 #9647): three shapes and their rule, option parts, "Other" words, taken back, asked again, the asker's actions; the New poll form's parts and channel pictures
 - poll-message-arrival.md: A poll's or agent question's message reaches an open panel with its options box: ws_poll_create() stamps the message after the poll rows, the next ws_sync sends it again (#14664)
 - poll-option-parts.md: A poll option's description, picture, links, Recommended mark and the "Other" row with the voter's own words (poll_parts.php, step 11.0.213); create, change and vote rules, API fields, older polls

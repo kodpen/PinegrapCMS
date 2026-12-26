@@ -88,6 +88,7 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/calls.php::ws_call_rings_for'                  => array('id'),
 		'includes/workspace/calendar.php::ws_calendar'                     => array('hidden'),
 		'includes/workspace/channel_memory.php::ws_memory_sweep'           => array('id'),
+		'includes/workspace/poll_anonymous.php::ws_polls_anonymous_sweep'  => array('id'),
 		// A gone person's channels: the deleted one's by their memberships
 		// (the room's membership goes too, with no line); the owned ones
 		// that pass on leave the room, direct messages and talks out.
@@ -128,6 +129,8 @@ function workspace_mail_room_hidden_test_readers()
 		// The Workspace list's group "Assistants": the person's own talks,
 		// by the kind.
 		'includes/workspace/assistant_talk_side.php::ws_talk_side_talks'   => array('talk'),
+		// The person's conversations with their assistants, by the kind.
+		'includes/workspace/assistant_conversations.php::ws_conversation_talks' => array('talk'),
 		// The Assistant column's picker: when each of the person's own talks
 		// had its last line, by the kind.
 		'includes/fn/assistant_panel.php::pg_assistant_panel_lasts'        => array('talk'),
