@@ -1125,9 +1125,11 @@ function pg_list_table_joined_page(array $source, $where, array $params, $after,
     $records = array();
 
     if ($places) {
+        // The sort values are read; a join only the order named is left out.
+        $select = pg_list_table_select_sql(array('levels' => array()) + $source);
         $result = db_q(
-            'SELECT ' . pg_list_table_select_sql($source)
-            . ' FROM ' . $source['from']
+            'SELECT ' . $select
+            . ' FROM ' . pg_list_table_joined($source['tables'], $source['joins'], $select)
             . ' WHERE ' . $source['id'] . ' IN (' . implode(', ', array_fill(0, count($places), '?')) . ')'
             . ($source['group'] ? ' GROUP BY ' . $source['id'] : ''),
             array_column($places, 'pg_lt_id'));
