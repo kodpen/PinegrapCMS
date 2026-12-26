@@ -553,8 +553,13 @@ function pg_my_account_screen()
         $list .= '<a class="list-group-item list-group-item-action" href="' . h($l[2]) . '"><i class="bi ' . h($l[0]) . ' me-3" aria-hidden="true"></i>' . h($l[1]) . '</a>';
     }
     $who = is_array($user) ? (string)(!empty($user['email_address']) ? $user['email_address'] : (isset($user['username']) ? $user['username'] : '')) : '';
-    $body = ($who !== '' ? '<p class="fg-secondary mb-5">' . h(lang(array('string' => 'Signed in as {var:1}', 'vars' => array($who)))) . '</p>' : '')
-        . (is_array($user) ? pg_membership_account_note((int)$user['id'], 'theme-warning') : '')
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+    $form = new liveform('my_account');
+    $messages = $form->get_messages();
+    $form->remove();
+    $body = $messages . ($who !== '' ? '<p class="fg-secondary mb-5">' . h(lang(array('string' => 'Signed in as {var:1}', 'vars' => array($who)))) . '</p>' : '')
+        . (is_array($user) ? pg_confirm_address_block((int)$user['id'], 'address', '', 'panel')
+            . pg_membership_account_note((int)$user['id'], 'theme-warning') : '')
         . '<div class="list-group">' . $list . '</div>';
     return output_header_secure(array('title' => lang('My Account'), 'icon' => 'account'))
         . pg_secure_card('bi-person-circle', lang('My Account'), $body)

@@ -6,7 +6,8 @@
  * which of them cannot be applied, and whether the list is closed for it.
  * Every path that turns those rows into SQL asks here first: the page, the
  * form view directory, the feed, the sitemap and the search index. Also the
- * fields the page's search, browse and advanced search read.
+ * fields the page's search, browse, advanced search and script, the feed and
+ * the search index read.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -160,6 +161,78 @@ function pg_form_list_view_search_fields($custom_fields, $edits)
     return array_values(array_filter($custom_fields, function ($custom_field) {
         return empty($custom_field['office_use_only']);
     }));
+}
+
+/**
+ * The fields of a form with one RSS element that everybody may read, in the
+ * order given. The feed of a list and the site search's index are one text
+ * for all, so they take the fields a visitor searches. Pure.
+ *
+ * @param array  $fields    the form's fields or a record's values, each with
+ *                          `rss_field` and `office_use_only`
+ * @param string $rss_field the RSS element
+ * @return array
+ */
+function pg_form_list_view_rss_fields($fields, $rss_field)
+{
+    return array_values(array_filter(pg_form_list_view_search_fields($fields, false), function ($field) use ($rss_field) {
+        return (string) $field['rss_field'] === (string) $rss_field;
+    }));
+}
+
+/**
+ * The dynamic fields of an advanced search as its script needs them
+ * (init_form_list_view(), frontend.src.js): each field's name and pick list,
+ * and for each choice the records that hold it. The script only compares the
+ * records with each other, so they are numbered within the page. Pure.
+ *
+ * @param array $dynamic_fields the page's dynamic fields with their filters
+ * @return array
+ */
+function pg_form_list_view_script_fields($dynamic_fields)
+{
+    $numbers = array();
+    $out = array();
+
+    foreach ($dynamic_fields as $field) {
+        $filters = array();
+
+        foreach ($field['filters'] ?? array() as $filter) {
+            $forms = array();
+
+            foreach ($filter['forms'] as $form_id) {
+                if (!isset($numbers[$form_id])) {
+                    $numbers[$form_id] = count($numbers) + 1;
+                }
+
+                $forms[] = $numbers[$form_id];
+            }
+
+            $filters[] = array('name' => $filter['name'], 'forms' => $forms);
+        }
+
+        $out[] = array(
+            'name' => $field['name'],
+            'html_field_name' => $field['html_field_name'] ?? '',
+            'filters' => $filters,
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * Whether a saved field was readable by everybody and now is for office use
+ * only: the site search's index then holds text to be written again
+ * (pg_search_index_rebuild_soon()). Pure.
+ *
+ * @param mixed $was the field's stored `office_use_only`
+ * @param mixed $is  the saved one
+ * @return bool
+ */
+function pg_form_field_leaves_index($was, $is)
+{
+    return empty($was) && !empty($is);
 }
 
 /**

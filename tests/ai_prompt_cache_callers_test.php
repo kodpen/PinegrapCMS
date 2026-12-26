@@ -33,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel_context.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
 
 // The Studio's system text is the same for every person, page and element
 // of one kind of request; who asked and where go into the first message.

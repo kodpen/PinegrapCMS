@@ -24,7 +24,7 @@ description: Satisfaction surveys as a whole (built 2026.11.0, #10808 to #11235)
 - Touchpoints, queue, hours, reminder, cancels, periodic NPS (Q3, Q4, Q5): `feedback_sends.php`, #10999, `feedback-sends.md`, `feedback-send-pass.md`.
 - E-mail, SMS, answer page `feedback.php`, review invitation (Q7, Q8, Q9): `feedback_answer.php`, #11016, `feedback-answer.md`; WhatsApp (Q8): `feedback_whatsapp.php`, #11111, `feedback-whatsapp.md`.
 - Follow-up task, channel line, `feedback.received`, `feedback.detractor`, 48-hour escalation, outcome (Q10, Q11, Q15): `feedback_followup.php`, #11127, `feedback-followup.md`.
-- Results, Excel, Frequent words, contact card Scores, group rules (Q12, Q13, Q14): `messages_survey_results.php`, `feedback_report.php`, #11113, `feedback-report.md`.
+- Results, Excel, Frequent words, contact card Scores, group rules (Q12, Q13, Q14): `messages_survey_results.php`, `feedback_report.php`, #11113, `feedback-report.md`, `feedback-extra-answers.md`.
 - `GET /feedback/responses`, `GET /feedback/summary`, MCP tools (Q15): `includes/api/resources/feedback.php`, #11235, `api/api-feedback.md`.
 
 ## What was left out?

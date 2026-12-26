@@ -71,7 +71,7 @@ function test_stock_web_asks_by_who_orders()
 {
 	PgTestOneLocation::load();
 	PgTestOneLocation::start(array(1 => array(7 => 2, 9 => 4)));
-	PgTestOneLocation::$db->exec("INSERT INTO stock_locations (id, name) VALUES (11, 'Staff')");
+	PgTestOneLocation::place("INSERT INTO stock_locations (id, name) VALUES (11, 'Staff')");
 	PgTestOneLocation::$db->exec("INSERT INTO shipping_methods (id, name, stock_location_id, protected) VALUES (4, 'Staff', 11, 1)");
 	$asked = function ($asker) {
 		return PgTestOneLocationRun\pg_stock_web_asked($asker);
@@ -103,7 +103,7 @@ function test_stock_web_one_location_reads_the_total()
 
 	foreach (array('DELETE FROM stock_locations WHERE id = 9', 'UPDATE stock_locations SET closed_to_sale = 1 WHERE id = 9') as $alone) {
 		PgTestOneLocation::start(array(1 => array(7 => 2)));
-		PgTestOneLocation::$db->exec($alone);
+		PgTestOneLocation::place($alone);
 		PgTestOneLocationRun\pg_stock_web_asked('', true);
 		PgTestOneLocation::$reads = 0;
 
@@ -243,7 +243,7 @@ function test_stock_web_source_pin_of_the_readers()
 	$readers = array(
 		'includes/fn/widgets_catalog.php' => 10, 'includes/fn/widgets_cart.php' => 3, 'includes/fn/widgets_order_form.php' => 1,
 		'includes/fn/widgets_wishlist.php' => 1, 'includes/fn/content.php' => 2, 'includes/fn/calendar.php' => 1, 'includes/fn/order_reorder.php' => 1,
-		'includes/fn/cart_product_changes.php' => 1, 'includes/fn/cart_quotes.php' => 2, 'includes/fn/product_form_pieces.php' => 1, 'includes/fn/order_access_sale.php' => 1,
+		'includes/fn/cart_product_changes.php' => 1, 'includes/fn/cart_quotes.php' => 2, 'includes/fn/product_form_pieces.php' => 1,
 		'get_catalog.php' => 1, 'includes/fn/classic_catalog_pages.php' => 1, 'get_catalog_detail.php' => 2, 'get_catalog_item.php' => 1, 'catalog_detail.php' => 1, 'get_order_form.php' => 1, 'order_form.php' => 2,
 		'get_shopping_cart.php' => 4, 'get_express_order.php' => 4, 'get_order_preview.php' => 2, 'get_shipping_method.php' => 2, 'shopping_cart.php' => 1,
 		'express_order.php' => 1, 'add_to_cart.php' => 1, 'cart_action.php' => 1, 'shipping.php' => 1,
@@ -262,7 +262,7 @@ function test_stock_web_source_pin_of_the_readers()
 		pg_assert_contains("(\$reader === 'staff') ? 'products.inventory_quantity' : pg_stock_web_sql('products')", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative), $relative);
 	}
 
-	foreach (array('includes/fn/product_feeds.php', 'includes/fn/stock_notify.php', 'includes/fn/preorder.php', 'includes/fn/preorder_access.php', 'includes/fn/access_ending_mails.php', 'includes/fn/cart_recovery.php',
+	foreach (array('includes/fn/product_feeds.php', 'includes/fn/stock_notify.php', 'includes/fn/preorder.php', 'includes/fn/preorder_access.php', 'includes/fn/access_ending_mails.php', 'includes/fn/order_access_sale.php', 'includes/fn/cart_recovery.php',
 		'includes/fn/cart_recovery_weak.php', 'includes/fn/customer_rhythm_pass.php', 'mailchimp.php', 'get_page.php', 'includes/fn/widgets_catalog.php',
 		'includes/api/outbound/connectors/merchant_center.php', 'includes/api/resources/products.php') as $relative) {
 		pg_assert_contains(", 'public')", pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative), $relative . ' for nobody in particular');

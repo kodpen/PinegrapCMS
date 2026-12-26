@@ -499,7 +499,7 @@ function ws_agent_waiting_hand_over()
 
     $made = array();
 
-    foreach ((array) db_values("SELECT DISTINCT agent FROM ws_ai_requests WHERE (agent LIKE 'await:%' OR agent LIKE 'mwait:%') AND status = 'queued' LIMIT 50") as $wait) {
+    foreach ((array) db_values("SELECT DISTINCT agent FROM ws_ai_requests WHERE " . ws_agent_waiting_where() . " LIMIT 50") as $wait) {
         if (!empty(ws_agent_waiting_turn((string) $wait))) {
             $made[] = ws_agent_wait_target((string) $wait);
         }
@@ -581,6 +581,7 @@ function ws_agent_waited_row($row)
  */
 function ws_agent_waited_messages($row, $asker)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     $entries = array();
 
     foreach (ws_agent_waited_of($row) as $waited) {
@@ -597,7 +598,7 @@ function ws_agent_waited_messages($row, $asker)
             'writer'     => $app ? ws_agent_brief_asker_name($app) : ws_ai_author($message),
             'time'       => date('Y-m-d H:i', (int) $message['created_at']),
             'text'       => ws_ai_heard_text($asker, $message, 4000),
-            'item'       => $waited['item'],
+            'item'       => ws_request_item_open($waited['item'], $asker),
         );
     }
 
@@ -641,13 +642,16 @@ function ws_agent_waited_brief_lines($entries)
  * @param array $viewer
  * @param array $row     ws_ai_requests
  * @param array $present ws_api_claude_request_present()
+ * @param bool|null $open whether its place is open to the person who asked
+ *                        (request_place.php), read here when not given
  * @return array
  */
-function ws_agent_waited_present($viewer, $row, $present)
+function ws_agent_waited_present($viewer, $row, $present, $open = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
     $entries = ws_agent_waited_messages($row, $viewer);
 
-    if (!empty($entries)) {
+    if (!empty($entries) && ($open ?? ws_request_place($row)['ok'])) {
         $present['message']['text'] = implode("\n\n", array_map(function ($entry) {
             return $entry['writer'] . ' (message ' . $entry['message_id'] . '): ' . $entry['text'];
         }, $entries));

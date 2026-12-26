@@ -2522,6 +2522,10 @@
                 <?php endif ?>
             <?php endif ?>
 
+            <?php foreach ($payment_driver_methods as $payment_driver_method => $payment_driver_label): ?>
+                <?=pg_payment_checkout_row_html($payment_driver_method, $payment_driver_label, $number_of_payment_methods, true)?>
+            <?php endforeach ?>
+
             <?php if ($offline_payment): ?>
                 
                 <?php

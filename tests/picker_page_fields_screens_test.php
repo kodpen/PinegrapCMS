@@ -72,12 +72,12 @@ function test_page_selects_became_page_fields()
 	$builder = picker_page_fields_screens_test_source('product_builder.php');
 
 	foreach (array('recurring_profile_disabled_email_page_id', 'send_to_page', 'gift_card_email_page_id', 'email_page', 'add_comment_page_id') as $name) {
-		pg_assert_contains("pg_picker_field('page', '" . $name . "', \$v('" . $name . "'))", $builder, 'product builder: ' . $name);
+		pg_assert_contains("pg_picker_field('page', '" . $name . "', \$v('" . $name . "')", $builder, 'product builder: ' . $name);
 	}
 
 	pg_assert_contains("' . pg_editor_bridge_script() . '\n</main>", $builder, 'product builder prints the picker script once, with the bridge');
 	pg_assert_false(strpos($builder, 'select_page($v(') !== false, 'product builder: no page select is left');
-	pg_assert_contains("pg_picker_field('page_custom_form', 'submit_form_custom_form_page_id', \$v('submit_form_custom_form_page_id'), array('value_attributes' => array('class' => 'collapse-if-selected', 'data-bs-target' => '#submit_form_custom_form_page_row', 'onchange' => 'product_submit_form_update_custom_form_fields()')))", $builder, 'product builder: the custom form field opens its fields and reads them on a pick');
+	pg_assert_contains("pg_picker_field('page_custom_form', 'submit_form_custom_form_page_id', \$v('submit_form_custom_form_page_id'), array('value_attributes' => array('class' => 'collapse-if-selected', 'data-bs-target' => '#submit_form_custom_form_page_row', 'onchange' => 'product_submit_form_update_custom_form_fields()')", $builder, 'product builder: the custom form field opens its fields and reads them on a pick');
 
 	$offer = picker_page_fields_screens_test_source('includes/templates/edit_offer.php');
 
@@ -91,7 +91,7 @@ function test_page_selects_became_page_fields()
 
 	$calendar = picker_page_fields_screens_test_source('includes/forms/calendar_event_form.php');
 
-	pg_assert_contains("pg_picker_field('page', 'next_page_id', \$liveform->get_field_value('next_page_id')) . pg_picker_script()", $calendar, 'calendar event: Next Page');
+	pg_assert_contains("pg_picker_field('page', 'next_page_id', \$liveform->get_field_value('next_page_id'), array('aria_required' => true, 'describedby' => 'next_page_id_help')) . pg_picker_script()", $calendar, 'calendar event: Next Page');
 	pg_assert_false(strpos($calendar, 'get_page_options(') !== false, 'calendar event: no list of every page');
 
 	$short_link = picker_page_fields_screens_test_source('includes/forms/short_link_form.php');

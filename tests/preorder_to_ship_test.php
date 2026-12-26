@@ -25,7 +25,7 @@ function _preorder_to_ship_kept($code, $today, $preorder_known = true)
 	$db->exec('CREATE TABLE products (id INT, inventory INT, inventory_quantity INT, preorder INT, preorder_date TEXT)');
 	$db->exec('CREATE TABLE orders (id INT, status TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, order_date INT)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, product_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT, preorder_date TEXT)');
-	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT DEFAULT 0)');
+	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT, delivered_at INT DEFAULT 0, status_at INT DEFAULT 0, shipped_at INT DEFAULT 0)');
 	// 1 comes out on 1 March, 2 ships from stock, 3's stock came early.
 	$db->exec("INSERT INTO products VALUES (1, 1, 0, 1, '2027-03-01'), (2, 1, 9, 0, NULL), (3, 1, 5, 1, '2027-03-01')");
 
@@ -55,9 +55,17 @@ function _preorder_to_ship_kept($code, $today, $preorder_known = true)
 
 	$sql = pg_order_list_quick_sql($code, $today, true, true, false, false, false, false, $preorder_known);
 
+	$kept = $db->query('SELECT id FROM orders WHERE ' . $sql . ' ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+
+	// The menu asks the same of each line.
+	if ($code === 'to_ship') {
+		$by_line = pg_order_list_quick_sql('to_ship_line', $today, true, true, false, false, false, false, $preorder_known);
+		pg_assert_same($kept, $db->query('SELECT DISTINCT orders.id FROM order_items AS a LEFT JOIN orders ON orders.id = a.order_id WHERE ' . $by_line . ' ORDER BY orders.id')->fetchAll(PDO::FETCH_COLUMN), 'by its lines');
+	}
+
 	return array_map(function ($id) use ($names) {
 		return $names[$id - 1];
-	}, $db->query('SELECT id FROM orders WHERE ' . $sql . ' ORDER BY id')->fetchAll(PDO::FETCH_COLUMN));
+	}, $kept);
 }
 
 function test_preorder_to_ship_leaves_advance_orders_out()

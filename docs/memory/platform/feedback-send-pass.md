@@ -10,7 +10,7 @@ module: feedback_sends
 - First, a queued row due more than 30 days ago is cancelled: its link can no longer be answered.
 
 ## What is checked before a send?
-- `pg_feedback_send_due()`: survey switched off or archived; `pg_feedback_record_verdict()` 'cancel' (booking not `done`, ticket `void`, order `cancelled` or its review request made in the last 30 days, conversation not `closed`: a customer's new mail reopens it; record gone); `pg_feedback_fatigue()` (any survey in 30 days, "Don't ask me again", a staff address); `pg_feedback_consent_refusal()`; a disabled account (`pg_feedback_person_disabled()`). Any of these: status 3.
+- `pg_feedback_send_due()`: survey switched off or archived; `pg_feedback_record_verdict()` 'cancel' (booking not `done`, ticket `void`, order `cancelled`, refunded in whole or its review request made in the last 30 days, conversation not `closed`: a customer's new mail reopens it; record gone); `pg_feedback_fatigue()` (any survey in 30 days, "Don't ask me again", a staff address); `pg_feedback_consent_refusal()`; a disabled account (`pg_feedback_person_disabled()`). Any of these: status 3.
 - A form survey with a field waits ('wait') until the field holds the chosen value, looked at every 6 hours, at most 90 days after the submission, then cancelled.
 - Then claimed (status 1, `sent_at`) by a conditional UPDATE; a failed send sets 3. Sends, reminders run under the cron_runs lock `job_feedback_send`, so two ticks never ask anyone twice.
 - The listed test addresses have no setting yet: the `test` list is empty.

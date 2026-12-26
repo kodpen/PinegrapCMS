@@ -272,6 +272,8 @@ function ws_agent_undo_reverse($row, $types = null)
 
     // Many e-mail conversations: what each had is kept with the change.
     if ($kind && ($action === 'bulk') && ($type === 'mail_state')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return (ws_ai_mk_undo_of($row) !== array()) ? array('action' => 'bulk', 'fields' => array()) : null;
     }
 
@@ -545,6 +547,7 @@ function ws_agent_change_undo_check($viewer, $change_id)
         return $refuse(lang('This change can no longer be undone.'), 422);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $may = ((string) $change['record_type'] === 'mail_state') ? ws_ai_mk_undo_allowed($viewer, $change)
         : (ws_bulk_work_row_is($change) ? ws_bulk_work_undo_allowed($viewer, $change) : ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id']));
 
@@ -598,6 +601,8 @@ function ws_agent_change_undo($viewer, $change_id)
     $release = function () use ($change) {
         db("UPDATE ws_ai_changes SET status = 'applied', undone_by = 0, undone_at = 0 WHERE id = '" . (int) $change['id'] . "' AND status = 'undone'");
     };
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     // E-mail conversations, one or many: each by what was kept of it.
     if ($type === 'mail_state') {
@@ -721,7 +726,9 @@ function ws_agent_change_undo($viewer, $change_id)
 
     // Named by the rule of the decision it undoes: the whole channel reads both.
     $label = (($types[$type]['tag'] === '') && ($reverse['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $change['record_id']) : '';
-    $tag = ws_change_undo_name($types[$type], $type, $reverse['action'], $values, $laid['record'], (int) $change['record_id'], $label, ws_change_decision_named($viewer, $type, $laid['record'], $channel));
+    $named = ws_change_decision_named($viewer, $type, $laid['record'], $channel, array('action' => $reverse['action'], 'id' => (int) $change['record_id'],
+        'values' => $values + array_column((array) json_decode((string) $change['fields'], true), 'to', 'name')));
+    $tag = ws_change_undo_name($types[$type], $type, $reverse['action'], $values, $laid['record'], (int) $change['record_id'], $label, $named);
 
     if ($reverse['action'] === 'delete') {
         $body = lang(array('string' => 'Undone: {var:1}, which {var:2} added, was taken away.', 'vars' => array($tag, $proposer)));
@@ -732,10 +739,10 @@ function ws_agent_change_undo($viewer, $change_id)
             : lang(array('string' => 'Undone: {var:1} is back as it was before {var:2} changed it.', 'vars' => array($tag, $proposer)));
     }
 
-    $body = implode("\n", array_merge(array($body), ws_change_notice_lines($done)));
+    $body = implode("\n", array_merge(array($body), $named ? ws_change_notice_lines($done) : array()));
 
     // The undo took a product off sale: where it goes on being sold.
-    $off_sale = ws_off_sale_said(ws_off_sale_facts_after($type, $reverse['action'], $laid['record'], $values, $done));
+    $off_sale = $named ? ws_off_sale_said(ws_off_sale_facts_after($type, $reverse['action'], $laid['record'], $values, $done)) : '';
 
     return ws_agent_undo_said($viewer, $change, $channel, $body . (($off_sale !== '') ? "\n" . $off_sale : ''));
 }

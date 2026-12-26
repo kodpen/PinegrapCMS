@@ -35,6 +35,7 @@
 - ai-connections-feature-cards.md: The feature cards without a key (CX9b): the Provider select and the chosen provider's connection on the assistants' form and the Voice message transcripts card, own keys, the 11.0.241 voice data step
 - ai-connections-hunt.md: Bug hunt of the AI provider connections (2026-12-19): OpenRouter's Save and try, invisible spaces around a pasted key, the Disconnect warning; what read clean
 - ai-connections.md: One connection per AI provider (CX9a): where its key is kept, the key an assistant calls with, the 11.0.240 data step that moved the keys, its page on Connections and who may change it [decision: here]
+- api-3d-drawings.md: 3D drawings over the external API: the four routes, a draft's id that is one application's alone, its limits and refusals, the draft under a picture's words, why no route is an MCP tool yet
 - api-affiliate-approve.md: POST /affiliates/{id}/approve (customers:write) through pg_affiliate_approve(), its 409 answers, the Affiliate object
 - api-affiliate-events.md: affiliate.applied and affiliate.approved: which moments announce them, which of the two the affiliate sign-up form gives, their fields, who receives them, what is open
 - api-announce-door.md: The one door for announced moments: pg_announce() is the only caller of api_webhook_enqueue(); the listeners option keeps the quiet callers as they were; erp_event() goes through it
@@ -59,6 +60,7 @@
 - api-connected-accounts-own-endpoints.md: Connect providers whose authorize page or token address is not OAuth's: the authorize_builder and token_request hooks of a provider file, and auth_denied
 - api-connected-accounts-pasted.md: Connected accounts made from a pasted refresh token ('connect_by' => 'refresh_token', Amazon): the form in the provider's drawer, pg_connect_paste(), paste_identity, what the redirect path refuses
 - api-connected-accounts-redirect-issuer.md: Connected accounts and the redirect's iss parameter (RFC 9207): the issuers and iss_required keys of a provider, the activity log line of a refused issuer, which providers name themselves
+- api-connected-accounts-renewal-refused.md: Connected accounts, "Renewal refused" (TikTok Shop, #19426): a refusal with the provider's own number once the access token's time is over; the row stays active, how it is kept, shown and cleared [decision: here]
 - api-connected-accounts-renewal.md: Connected accounts: renewal only under the connection's lock (a waiter that timed out gets busy), a refused application shown without reauth, Google not revoked while another row holds the account
 - api-connected-accounts-stopped.md: Who is told that a connected account stopped (reauth, connect it again): the operations alert connection_stopped, a person's own bell row, which other warnings stay silent [decision: here]
 - api-connected-accounts-usage.md: Connected accounts at work: mail through Gmail or Microsoft 365, cloud backups to Drive, OneDrive or Dropbox, a Connect button inside a settings form, response headers, what api_http_request() refuses
@@ -108,7 +110,7 @@
 - api-feedback.md: GET /feedback/responses and GET /feedback/summary (FD7, customers:read, MCP tools): the sent surveys with their answers, the Results screen's figures, staff and contact rules for the user role
 - api-field-errors.md: External API 422 lists every wrong field in error.errors (field, code, message; at most 20); a JSON list as body is 400 invalid_json, [] an empty body (#10156)
 - api-fields-parameter.md: External API ?fields= on reads: which answers are trimmed row by row (paged listings and GET /webhooks, api_route_returns_listing()) and which as one record
-- api-file-drawings.md: POST /files/drawings (files:write, MCP tool): a picture with words into Files from an svg or layers, over a site picture or a colour; its words stay text layers
+- api-file-drawings.md: POST /files/drawings (files:write, MCP tool): a picture with words into Files from an svg or layers, over a site picture, a 3D draft or a colour; its words stay text layers
 - api-file-endpoints.md: External API routes that send or take a file: api_send_file() and binary routes, Range/If-Range, multipart form_file uploads, $_FILES outside MCP, the Idempotency-Key fingerprint, picture copies
 - api-folder-access-widening.md: External API page and folder moves keep or narrow access: access type rank, then the accounts that open a private (reader list) or membership (members and editors) folder; 409 access_widening_refused
 - api-folder-readers-ended-access.md: The API's list of who reads a private folder counts an ended access row as no row and keeps the latest end date on the way up; what the old nearest-row rule let through and refused (PR #17968)
@@ -133,6 +135,7 @@
 - api-item-ids-whole.md: An id inside a batch item or a list of the site API is read whole or refused, never by the digits at its front ("500-BLK" is not product 500): the shared helper, the router's rule, what is left
 - api-launch-journey.md: GET /launch (launch.read, MCP launch_read): the launch journey's steps, blockers and warnings as data, scope system:read, the LaunchJourney object, the start topic's line
 - api-lead-journey.md: The visitor journey's API (LJ6): GET /customers/hot (the MCP read tool, followed_by), /customers/{id}/journey, /customers/{id}/score, /reports/lead-sources, interest_score and topics on Customer
+- api-line-answers-write.md: "POST /orders/{id}/answers (MCP orders_answers_update): corrects the product form answers of one piece of an order line; what GET /orders/{id} gives for it, answers_was, the refusal codes"
 - api-list-newest-device-lists.md: Which cursor-paged lists a team device reads take sort=newest (M8a), which are newest first already, and which cannot take it
 - api-list-newest-first.md: sort=newest on cursor-paged lists (the automation samples, and the team device lists in api-list-newest-device-lists.md): the walk, the marked cursor, list_order.php
 - api-makes-media.md: The 'makes_media' route mark (the voice message): no tool that makes a picture, video or sound with an AI model for an OAuth connection over MCP, refused by name with makes_media_closed [decision: here]
@@ -188,8 +191,9 @@
 - api-response-json-encoding.md: API and MCP answers as JSON (pg_json_encode_answer()): broken UTF-8 bytes, keys too, become U+FFFD on every PHP version; INF or NAN becomes a 500 or -32603, never an empty body
 - api-returns-carrier-refusals.md: POST /returns/{id}: a carrier sent by its name is kept as the site's key and finds its return code; a driver refund above the payment money names the most the service can give back
 - api-returns-goods.md: POST /returns/{id} with items (receive, stock): fit units, locations, parts of a set, stock_moves in the answer and the rehearsal, 409 stock_refused; the Workspace assistant's goods field
-- api-returns.md: GET /returns, GET /returns/{id}, POST /returns/{id} (approve, reject, ship, receive, close, give_back, refund) through the return screen's write functions, the action check, codes, events [decision: decisions-made-schema-9.md]
+- api-returns.md: GET /returns, GET /returns/{id} and POST /returns/{id}, the moves and the refund of a return through the return screen's write functions: the action check, codes, events [decision: decisions-made-schema-9.md]
 - api-reviews-and-wishlist.md: Reviews and favourites in the external API: verified and store_reply on Comment, GET /products/{id}/reviews, rating on Product, GET /customers/{id}/wishlist, product.review.created [decision: here]
+- api-route-files-load.md: Which files a Site API call loads: every route's rows, a handler's file only when its route is called; how a caller gets a handler, how a route is added, what it saved
 - api-sale-credit-hunt.md: Bug hunt of POST /orders (counter sale) and the customer store credit routes: a completion refusal named an order_items row id as the product, an order number not taken answered 422; what read clean
 - api-sales-report-group-by.md: GET /reports/sales with group_by: sales by offer, payment method, country, currency, status or source on the Order Report's levels; one row a currency, the rest row, read_report's by [decision: here]
 - api-sales-report-periods.md: GET /reports/sales: periods are site days and months by site.timezone's rules across clock changes; only periods with orders come back, at most 400; more is refused with 422 instead of being cut
@@ -211,7 +215,9 @@
 - api-store-shipping-method-writes.md: Shipping method writes (store:write): write path shared with the screens, typed fields to columns, base rate tiers, days and times, zones, excluded dates, events
 - api-store-zone-writes.md: Shipping zone and tax zone writes (store:write): shared write functions the zone screens call too, partial updates, country and state input, zone.* and tax_zone.* events
 - api-storefront-customer-account.md: A signed-in shopper's profile and orders over the storefront API (GET/PATCH /storefront/customer, /orders, /orders/{number}): whose orders, what an answer leaves out, the shared profile writer
+- api-storefront-customer-addresses-returns.md: A signed-in shopper's address book and return requests over the storefront API (/storefront/customer/addresses, /orders/{number}/returns): whose rows, the website's writers, the shared limit
 - api-storefront-customer-token.md: The storefront:* scopes and the shopper's customer token (SF2): sign-in, sign-up, refresh, sign-out, password reset, who the shopper is, limits by account and address, what stays out of every log
+- api-submission-for-the-customer.md: contact_id of POST /forms/{id}/submissions and of an assistant's new submission: the customer it is made for, as the box "For the customer"; refusals, scope, what follows, a merged contact [decision: here]
 - api-subscriptions-list.md: GET /subscriptions and /subscriptions/{id} (customers:read): every store-run subscription with its customer, the filters, updated_since on subscriptions.updated_at, the user-role row rule
 - api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows [decision: decisions-made-product-53.md]
 - api-text-field-limits.md: External API text limits must fit their varchar column (the non-strict session cuts in silence): product and group limits, and the test against the setup SQL [decision: decisions-made-schema-80.md]
@@ -239,6 +245,7 @@
 - app-key-mail-hunt.md: Bug hunt of Application Access's Advanced e-mail row (2026-12-02): two faults fixed, a finding left to #12896, what read clean, the screens on a sandbox
 - app-mail-send-screen.md: Application Access, the Advanced section under the permission picker, "Send e-mail without approval": the confirm, what the save writes, the Site Log lines, a removed mailbox [decision: decisions-made-product-130.md]
 - application-access-agent-tab.md: Application Access's AI agent tab and the Agent in a channel starting point: an agent and its channel rows made through the Agents card's functions; who, refusals, a second save
+- application-access-assistant-apps.md: Steps per assistant app in the MCP with sign-in guide (ChatGPT, Claude, Gemini, Grok, Mistral Vibe, Perplexity): who can add the site, the help page read, why Copilot is absent
 - application-access-automation.md: Application Access for automation platforms: the "Automation platform" starting point, its note in step 3, New subscription and Send a sample, one create check with POST /webhooks [decision: here]
 - application-access-connect-step.md: Step 3, Connect, of New application and of a new secret: the one token first, what each starting point shows, an agent's set-up with its sketch and start text, the tick that frees Close
 - application-access-console-guide.md: The Claude Console guide of api_app_guides() (#11203): a Claude Managed Agents agent working its channel requests over MCP as the application; its intro, steps and notes [decision: decisions-made-workspace-43.md]
@@ -287,7 +294,7 @@
 - connect-google-client-refused.md: Google's invalid_client / unauthorized_client read as the place on Connections › Google to correct the application: the helper, the connect message, the screen (#14788)
 - connected-apps-hunt.md: Bug hunt of the Connected applications screen (connected_apps.php, 2026-12-19): the turned-off card, End all connections and unexchanged codes, what read clean
 - connections-registry-rows.md: Every row of the registry of outside services by group: the place of its setting (Site Settings card or screen) and how its state is read, and the services that show no state, with why
-- connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (93 + 12 MCP connectors), the difference from the census's 79, adding a service [decision: here]
+- connections-registry.md: Registry of outside services (pg_connections_registry()): a row, the count rule, the figure (96 + 12 MCP connectors), the difference from the census's 79, adding a service [decision: here]
 - design-proposal-apply.md: POST /design/proposals/{id}/apply: an application applies its own words-only proposal; which ones, the 409 codes, the dry run, the activity line, taking it back
 - design-replace-text.md: The proposal operation replace_text: an agent changes a page's words without the element's whole text; what it reads, letter case, whole word, the refusal design_text_not_found, the dry run's steps [decision: here]
 - event-subscription-permissions-in-force.md: An application's event subscriptions are never sent more than its own calls may read: asked at queueing and at sending, the Events tab line, the bell line [decision: here]
@@ -309,6 +316,7 @@
 - github-link-disabled-maker.md: A GitHub repository link whose maker's account is disabled writes nothing in the channel: the delivery answers 500, the card says to link the repository again, enabling the account brings it back
 - google-analytics-card.md: GA4 dashboard card (widget 32, #3275): purpose google_analytics, property pick on its Connections page, batchRunReports cached by an hourly job, state in a sealed service entry [decision: decisions-made-product-5.md]
 - google-analytics-hunt.md: Google Analytics bug hunt (PR #16928): receipt purchase currency, a disconnected account, retry after a failed reading, tag ID case; what read clean
+- http-failure-words.md: How a call to an outside address that got no answer is said (api_http_failure_text(), #21089): time-out, no connection, unknown name, certificate; where it is used and where curl's text stays
 - mail-account-token-hosts.md: A connected Google or Microsoft account's mail token goes only to its provider's own IMAP and SMTP hosts: fixed lists, the save's refusal, a stored box that stops, the filtered select [decision: here]
 - mail-one-account-hunt.md: Bug hunt of the one Google or Microsoft mail account (mail_accounts.php): a box refuses an account of another provider; what read clean
 - mail-one-account.md: One Google or Microsoft account sends the site's e-mail and reads mailboxes (EM4): "Connected for a mailbox", Allow reading mail, Disconnect naming both uses [decision: here]

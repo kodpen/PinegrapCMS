@@ -66,6 +66,8 @@ function pg_agent_guide_recipe_variant_product() {
 				'Look whether the article is there already: {tool:product_groups.list} and {tool:products.list}.',
 				'Read what the shop tells variants apart by: {tool:product_attributes.list}. Use its own words where one fits; an attribute or option it lacks is named by its word and made with the set. One marked several is never a variant\'s.',
 				array('module' => 'workspace', 'text' => 'As a card the person applies: {tool:workspace.changes.propose} in a channel they name, with {type variant_set, action create, fields}: name, short_description (what customers see), parent_name or parent_id, price (minor units), axes [{name, options}] and variants, a row each: name (its SKU), attributes [{attribute, option}], and its own price, quantity, barcode or images where it has them. price_rules in place of a price a row. Weight and sizes take their unit: "300 g".'),
+				// The fallback is for a door that does not load the Workspace.
+				array('module' => 'workspace', 'text' => 'Several new articles, each with its variants, are one card, never a card each: one change {type variant_set, action bulk, bulk {action create, rows}}, a row a set with the fields above. At most ' . (defined('WS_BULK_SETS_MAX') ? WS_BULK_SETS_MAX : 20) . ' sets a card; more go as further bulk changes in the same call. No name, SKU or barcode twice among them.'),
 				'Or written at once, after a dry run and the person\'s yes: {tool:product_groups.variant_sets_create}, the same rows with inventory and inventory_quantity for the stock, and weight_unit and dimension_unit beside the figures.',
 				'A set that is there: {type variant_set, action update, id} on a card, or {tool:product_groups.variant_sets_update}: variants to add, axes with new options, remove with product ids.'
 			)
@@ -76,7 +78,8 @@ function pg_agent_guide_recipe_variant_product() {
 			'heading' => 'What the person sees',
 			'lines'   => array(
 				'One card for the whole set: under Compare each variant with its options, code, price and stock, and what is made beside the products (a new attribute, option or category).',
-				'It is written whole or not at all. A refusal names the variant (a code in use, a picture the site does not have): correct that row and send the set again.'
+				'A set is written whole or not at all. A refusal names the variant (a code in use, a picture the site does not have): correct that row and send the set again.',
+				array('module' => 'workspace', 'text' => 'Many sets: a row a set with its number of variants and its prices, every variant under Compare. One faulty row refuses the whole proposal and is named. Once applied, a set that cannot be made is named with its reason and the others are made.')
 			)
 		),
 
@@ -85,7 +88,7 @@ function pg_agent_guide_recipe_variant_product() {
 			'heading' => 'What cannot be done',
 			'lines'   => array(
 				'Never make the variants as separate products: they would have no picker.',
-				'A card takes at most 100 variants, and one set is one change, not a row of a bulk change.',
+				array('module' => 'workspace', 'text' => 'On a card a set takes at most 100 variants. Sets that are there are not changed in bulk: a change each.'),
 				'A set that is there takes no new attribute: that is done on the product screen.',
 				'A variant taken out leaves the set only. Its product stays on sale at its own address until it is switched off.'
 			)

@@ -202,17 +202,12 @@ function test_designer_audit_rules_empty_button_or_link()
 
 // An image is flagged only when it carries no alt decision: alt="" is the
 // decorative one, and role="presentation" / "none", aria-hidden on it or an
-// ancestor and a bound alt are decisions too. No alt prop at all is none,
-// and neither is the palette image's placeholder alt, in English or in the
-// editor's language.
+// ancestor and a bound alt are decisions too. No alt prop at all, as a new
+// picture has, is none, and neither is the word earlier versions placed a
+// picture with, in English or in the editor's language.
 function test_designer_audit_rules_image_alt_decision()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	pg_assert_true(
-		(bool) preg_match("/\n        image: \\{\n(?:.*\n){0,12}?\\s*defaultProps: \\{ src: '', alt: 'Image',/", $source),
-		'the palette image starts with the alt the rule reads as a placeholder'
-	);
-
 	$result = designer_audit_rules_test_run(
 		'sdTMap.Image = "Görsel";'
 		. 'function img(name, extra) { var p = { contentType: "image", src: "/a.jpg", customName: name }; for (var k in extra) p[k] = extra[k]; return N("content", p); }'

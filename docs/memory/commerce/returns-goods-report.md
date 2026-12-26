@@ -16,7 +16,7 @@ module: returns_goods_report
 - Shown to who may open the ERP (`pg_return_goods_costs_shown()`; on the product card, who sees the margin).
 
 ## What is counted?
-- Returns received, refunded or closed with `received_at` set; never goods given back to the customer.
+- Returns received, refunded or closed with `received_at` set; never goods given back to the customer. Units refunded without the goods have a cell of their own (`pg_return_goods_not_back()`), and their money is in Money given back.
 - Units are pieces, a set by its parts: only the stock moves say which part was fit. A set said without locations left no moves, so its complete sets count.
 - "Not said" counts only what the return's screen asks: not an untracked, deleted or binned product, nor a line whose cancel put its goods back.
 - A return received before that question existed counts as not said.

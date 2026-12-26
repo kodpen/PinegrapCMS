@@ -39,6 +39,8 @@ set_error_handler(function ($no, $text, $file, $line) { throw new ErrorException
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function e($text) { return addslashes($text); }
 function db_value($sql) { return (strpos($sql, "'logo.png'") !== false) ? 1 : 0; }
+function db_values($sql) { return db_value($sql) ? array('logo.png') : array(); }
+function db_item($sql) { return null; }
 function db_items($sql) {
 	return array(
 		array('page_id' => 1, 'page_name' => 'home', 'page_home' => 'yes'),

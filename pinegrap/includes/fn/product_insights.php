@@ -443,7 +443,7 @@ function pg_product_insights_revenue_sql($expr, $base, $has_type, $charged_ready
 
 /**
  * Units, revenue and orders of the period, the earlier period and the chart.
- * Revenue sums every line in base units
+ * Revenue sums every line without its tax in base units
  * (pg_product_insights_revenue_sql()); units and orders count every order;
  * web_orders, for the conversion, counts only orders placed on the site
  * (pg_product_insights_web_order_sql()).
@@ -458,7 +458,8 @@ function pg_product_insights_sales($product_id, $window)
     $slot = "INTERVAL(orders.order_date, " . implode(', ', array_map('intval', $bounds)) . ")";
     $from = ((int) $window['prev_start'] > 0) ? (int) $window['prev_start'] : 0;
     $has_type = pg_schema_has('orders', 'type');
-    $revenue = pg_product_insights_revenue_sql(pg_order_line_charged_sql('CAST(order_items.price AS SIGNED) * CAST(order_items.quantity AS SIGNED)', $from),
+    $revenue = pg_product_insights_revenue_sql(pg_order_line_charged_sql(
+            pg_line_amount_without_tax_sql('CAST(order_items.price AS SIGNED) * CAST(order_items.quantity AS SIGNED)', 'order_items.tax_total'), $from),
         defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $has_type, pg_order_charged_ready());
 
     $result = db_q("SELECT " . $slot . " AS slot, SUM(order_items.quantity) AS units,
@@ -622,7 +623,8 @@ function pg_product_insights_returns($product_id, $window)
 
 /**
  * What the returns pg_product_insights_returns() counts brought back, of the
- * ones whose goods were received.
+ * ones whose goods were received, and the units refunded without them
+ * (not_back).
  *
  * @param int   $product_id
  * @param array $window
@@ -637,7 +639,9 @@ function pg_product_insights_goods($product_id, $window, $costs)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php');
 
-    return pg_return_goods_figures(0, $costs, pg_product_insights_sales_where($product_id, (int) $window['start']));
+    $where = pg_product_insights_sales_where($product_id, (int) $window['start']);
+
+    return pg_return_goods_figures(0, $costs, $where) + array('not_back' => pg_return_goods_not_back(0, $costs, $where));
 }
 
 /**
@@ -773,13 +777,13 @@ function pg_product_insights_margin($product_id, $window)
 
         $items = array();
 
-        foreach (erp_profit_mark_gift_cards(db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
+        foreach (erp_profit_mark_costless(erp_profit_mark_gift_cards(db_items("SELECT order_items.id, order_items.order_id, order_items.product_id, order_items.quantity,
                 order_items.price, order_items.tax_total, order_items.recurring_payment_period,
-                order_items.recurring_start_date, products.start AS product_start
+                order_items.recurring_start_date, products.start AS product_start" . pg_line_include_tax_select_sql() . "
             FROM order_items
             LEFT JOIN products ON products.id = order_items.product_id
             WHERE order_items.order_id IN (" . $in . ")" . pg_order_item_active_sql('order_items') . "
-            ORDER BY order_items.id ASC")) as $item) {
+            ORDER BY order_items.id ASC"))) as $item) {
             $items[(int) $item['order_id']][] = $item;
         }
 
@@ -791,6 +795,7 @@ function pg_product_insights_margin($product_id, $window)
         }
 
         $item_costs = erp_profitability_item_costs($orders, $lines);
+        $lines = erp_profitability_orders_sold_lines($lines);
 
         foreach ($orders as $order_id => $profit) {
             foreach (erp_profitability_split(erp_order_profit_in_base($profit), $lines[$order_id], $item_costs[$order_id] ?? array()) as $row) {
@@ -829,7 +834,8 @@ function pg_product_insights_margin_fold($rows)
         }
     }
 
-    if (($revenue === 0) || ($cost === 0)) {
+    // A cost of 0 is known on a service without one.
+    if (($revenue === 0) || (($cost === 0) && ($state === 'incomplete'))) {
         return null;
     }
 
@@ -1060,6 +1066,17 @@ function pg_product_insights_bucket_name($start, $unit)
 }
 
 /**
+ * Units as the Performance card writes them: "1 unit", "3 units". Pure.
+ *
+ * @param int $units
+ * @return string
+ */
+function pg_product_insights_units_text($units)
+{
+    return lang(array('string' => ((int) $units === 1) ? '{var:1} unit' : '{var:1} units', 'vars' => array(pg_format_number((int) $units, 0))));
+}
+
+/**
  * The figure cells of the Performance card, in the board's order; a figure
  * the read left out has no cell. Pure.
  *
@@ -1094,7 +1111,7 @@ function pg_product_insights_figure_cells($data, $symbol, $now)
     }
 
     if ($figures['returns'] !== null) {
-        $cells .= pg_figure_grid_cell(lang('Returns'), h(lang(array('string' => '{var:1} units', 'vars' => array(pg_format_number((int) $figures['returns'], 0))))),
+        $cells .= pg_figure_grid_cell(lang('Returns'), h(pg_product_insights_units_text($figures['returns'])),
             ($figures['returns_share'] !== null) ? lang(array('string' => '{var:1}% of units sold', 'vars' => array(pg_format_number($figures['returns_share'], 1)))) : '');
     }
 
@@ -1149,7 +1166,7 @@ function pg_product_insights_chart_html($data)
 
     foreach ($chart as $bucket) {
         $units = (int) $bucket['units'];
-        $name = pg_product_insights_bucket_name($bucket['start'], $unit) . ': ' . lang(array('string' => '{var:1} units', 'vars' => array(pg_format_number($units, 0))));
+        $name = pg_product_insights_bucket_name($bucket['start'], $unit) . ': ' . pg_product_insights_units_text($units);
         $bars .= '<i' . (($units === 0) ? ' class="is-zero"' : '') . ' style="height:' . max(4, (int) round($units * 100 / $top)) . '%" title="' . h($name) . '"></i>';
     }
 
@@ -1176,30 +1193,30 @@ function pg_product_insights_interest_html($data, $carts_url)
         return '<div class="pg-figure-grid-row' . ($wide ? ' is-wide' : '') . '"><i class="bi ' . $icon . '" aria-hidden="true"></i>'
             . '<span>' . h($text) . '</span> <b class="pg-tabular">' . h($value) . '</b>' . $extra . '</div>';
     };
-    $count = function ($string, $value) {
-        return lang(array('string' => $string, 'vars' => array(pg_format_number((int) $value, 0))));
+    $count = function ($one, $many, $value) {
+        return lang(array('string' => ((int) $value === 1) ? $one : $many, 'vars' => array(pg_format_number((int) $value, 0))));
     };
 
-    $rows = $row('bi-cart-x', lang('Left in carts'), $count('{var:1} carts', $carts['left_carts']),
-            ' <span class="pg-text-meta">· ' . h($count('{var:1} units', $carts['left_units'])) . '</span>'
+    $rows = $row('bi-cart-x', lang('Left in carts'), $count('{var:1} cart', '{var:1} carts', $carts['left_carts']),
+            ' <span class="pg-text-meta">· ' . h(pg_product_insights_units_text($carts['left_units'])) . '</span>'
             . (((int) $carts['left_carts'] > 0) ? '<a class="pg-figure-grid-row-link" href="' . h($carts_url) . '">' . h(lang('View carts')) . '</a>' : ''), true)
-        . $row('bi-cart', lang('In open carts'), $count('{var:1} carts', $carts['open_carts']), ' <span class="pg-text-meta">· ' . h(lang('last 6 hours')) . '</span>');
+        . $row('bi-cart', lang('In open carts'), $count('{var:1} cart', '{var:1} carts', $carts['open_carts']), ' <span class="pg-text-meta">· ' . h(lang('last 6 hours')) . '</span>');
 
     if ($interest['favourites'] !== null) {
-        $rows .= $row('bi-heart', lang('Favourites'), $count('{var:1} people', $interest['favourites']));
+        $rows .= $row('bi-heart', lang('Favourites'), $count('{var:1} person', '{var:1} people', $interest['favourites']));
     }
 
     if ($interest['waiting'] !== null) {
-        $rows .= $row('bi-bell', lang('Waiting for stock'), $count('{var:1} people', $interest['waiting']));
+        $rows .= $row('bi-bell', lang('Waiting for stock'), $count('{var:1} person', '{var:1} people', $interest['waiting']));
     }
 
     if ($carts['saved_carts'] !== null) {
-        $rows .= $row('bi-bookmark', lang('Saved for later'), $count('{var:1} carts', $carts['saved_carts']));
+        $rows .= $row('bi-bookmark', lang('Saved for later'), $count('{var:1} cart', '{var:1} carts', $carts['saved_carts']));
     }
 
     if ($interest['rating_count'] !== null) {
         $rows .= ($interest['rating_avg'] !== null)
-            ? $row('bi-star', lang('Rating'), pg_format_number($interest['rating_avg'], 1), ' <span class="pg-text-meta">· ' . h($count('{var:1} reviews', $interest['rating_count'])) . '</span>')
+            ? $row('bi-star', lang('Rating'), pg_format_number($interest['rating_avg'], 1), ' <span class="pg-text-meta">· ' . h($count('{var:1} review', '{var:1} reviews', $interest['rating_count'])) . '</span>')
             : $row('bi-star', lang('Rating'), '—', ' <span class="pg-text-meta">· ' . h(lang('No reviews yet')) . '</span>');
     }
 

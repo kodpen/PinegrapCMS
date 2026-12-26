@@ -114,7 +114,9 @@ function pg_privacy_rule_record_cutoff($now)
  * The DELETE of one batch of audit lines past the cutoff, the destruction
  * records (an erasure: action erase on a person; a rule run: privacy_rule)
  * and the marks of a shared address or number (action leave on a person) only
- * once they are past their own keep as well. Pure.
+ * once they are past their own keep as well. What staff did about a ticked
+ * consent box (ticked_consent) is half of a consent's proof: it stays, however
+ * old, while its submission or the consent line read back from it stands. Pure.
  *
  * @param int $cutoff  from the Security screen's years
  * @param int $keep    pg_privacy_rule_record_cutoff()
@@ -125,6 +127,10 @@ function pg_audit_retention_delete_query($cutoff, $keep, $batch)
 {
     return "DELETE FROM audit_log
         WHERE (created_at < '" . (int) $cutoff . "')
+        AND NOT ((entity_type = 'ticked_consent') AND (
+            EXISTS (SELECT 1 FROM forms WHERE forms.id = audit_log.entity_id)
+            OR EXISTS (SELECT 1 FROM consent_log WHERE consent_log.source = CONCAT('form:', audit_log.entity_id))
+        ))
         AND (
             (created_at < '" . (int) $keep . "')
             OR NOT ((entity_type = 'privacy_rule') OR ((entity_type = 'person') AND (action IN ('erase', 'leave'))))
@@ -166,7 +172,8 @@ function pg_privacy_retention_due()
  * channel and purpose. Newer is the order pg_consent_log_current() reads
  * the answer in force by: time, then id, since a line may be written with
  * an earlier time than one already stored (an IYS pull stamps IYS's own
- * time). The newest line of each stays. Pure.
+ * time). The newest line of each stays, and a request that waits for its
+ * confirmation ends no answer. Pure.
  *
  * @param int $cutoff
  * @param int $batch
@@ -185,6 +192,7 @@ function pg_consent_log_trim_query($cutoff, $batch)
                 AND (n.contact_id = c.contact_id)
                 AND (n.channel = c.channel)
                 AND (n.purpose = c.purpose)
+                AND ((n.status <> 'pending') OR (c.status = 'pending'))
                 AND ((n.created_at > c.created_at) OR ((n.created_at = c.created_at) AND (n.id > c.id)))
             )
         )
@@ -265,7 +273,7 @@ function pg_privacy_retention_run($seconds = 5)
  */
 function pg_privacy_rules_catalogue()
 {
-    return array(
+    $rules = array(
         'contacts' => array('unit' => 'years', 'default' => 3, 'min' => 1, 'max' => 20, 'table' => 'contacts', 'entries' => null),
         // A submission goes with its answers, files, revisions and the SEO
         // audit of its record page, as when it is deleted, with its entry in
@@ -290,6 +298,15 @@ function pg_privacy_rules_catalogue()
         // protection policy keeps buyer data at most 30 days after delivery.
         'tiktok_shop_orders' => array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders'), 'needs' => array('marketplace' => 'tiktok_shop')),
     );
+
+    // The proofs of an order's lines go where its shipping labels go.
+    foreach ($rules as $key => $rule) {
+        if (in_array('shipment_labels', (array) $rule['entries'], true)) {
+            array_splice($rules[$key]['entries'], -1, 0, array('order_item_proofs'));
+        }
+    }
+
+    return $rules;
 }
 
 /**
@@ -377,7 +394,8 @@ function pg_privacy_rules_interval_limits()
  */
 function pg_privacy_rules_never_entries()
 {
-    return array('erp_audit_log', 'erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_cash_transactions', 'erp_cheques', 'erp_document_mails', 'order_documents');
+    return array('erp_audit_log', 'erp_accounts', 'erp_invoices', 'erp_quotes', 'erp_waybills', 'erp_cash_transactions', 'erp_cheques', 'erp_document_mails', 'order_documents',
+        'site_log', 'product_audit', 'import_reports', 'import_items', 'import_files', 'key_code_notes', 'erp_reconciliation_log', 'order_vat_ids', 'subscription_vat_checks', 'invoice_vat_notes', 'order_line_watchers', 'webhook_queue', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash');
 }
 
 /**
@@ -1186,7 +1204,16 @@ function _pg_privacy_rule_orders_pending()
         return pg_schema_has('orders', $column);
     }, ARRAY_FILTER_USE_KEY);
 
-    return pg_privacy_rule_pending_where($fields);
+    $where = pg_privacy_rule_pending_where(array_diff_key($fields, array('cancellation_reason' => '')));
+
+    if (!isset($fields['cancellation_reason'])) {
+        return $where;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_texts.php');
+
+    // A reason that stays is no sign, or its order would be taken every night.
+    return _pg_privacy_export_any(array($where, pg_privacy_reason_goes()));
 }
 
 /**

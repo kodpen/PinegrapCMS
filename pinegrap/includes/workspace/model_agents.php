@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Workspace - model assistants: agents of kind 'model' in the registry
- * (ws_agents), each an OpenAI-compatible chat API (OpenAI, Gemini, Mistral,
- * DeepSeek, OpenRouter, Azure OpenAI, or a custom address such as Ollama)
- * with its own handle, sealed key and model. The site answers their
+ * (ws_agents), each the chat API of a provider (a row of
+ * ws_model_providers(), or a custom address such as Ollama) with its own
+ * handle, sealed key and model. The site answers their
  * requests (ws_ai_requests.agent = 'model:<id>') with Pinegrap AI's loop,
  * ws_ai_step(): the same briefing, tools, proposals and approvals, only the
  * address, the key, the model and the application it writes through are the
@@ -51,8 +51,13 @@ define('WS_MODEL_ANTHROPIC_CACHE_MIN', 512);
 define('WS_MODEL_ANTHROPIC_CACHE_CHARS', 4);
 
 /**
- * The chat APIs a model assistant can use. Each: name, base (the address
- * before /chat/completions; '' when the person gives it), api (absent for an
+ * The chat APIs a model assistant can use, in the order they are listed: by
+ * name, letters compared without case, "Custom address" last. A provider is
+ * a row; whatever differs between two of them is a field of the row, read by
+ * ws_model_marks() and the functions below, never a brand asked for in code.
+ *
+ * The call: name, base (the address before /chat/completions; '' when the
+ * person gives it, then base_example shows one), api (absent for an
  * OpenAI-shaped chat API; anthropic for Anthropic's Messages API, whose
  * request and answer ws_model_payload() and ws_model_http() translate),
  * key (required), header (bearer; api-key for Azure, which also takes the
@@ -60,63 +65,210 @@ define('WS_MODEL_ANTHROPIC_CACHE_CHARS', 4);
  * (a plain http address allowed: only a custom server on the local network),
  * tokens (max_completion_tokens where the API wants it instead of
  * max_tokens), model_hint (hint_lang when it is a sentence to translate,
- * not a model name), terms (what the provider does with what is sent,
- * rechecked 2026-11-08; Anthropic's checked 2026-11-12) and terms_url. Pure.
+ * not a model name).
+ *
+ * The marks: tools (its models call tools), pictures (url: by an address,
+ * data: the picture itself as a data URL), tools_api (responses where the
+ * provider sends tool calls of its newest models to its Responses API;
+ * absent: the API the row is called by), forced (false where
+ * tool_choice "required" is refused), parallel (it takes
+ * parallel_tool_calls; false also where its pages do not name it).
+ *
+ * The names people type for it (names), a sentence for a name that is no
+ * provider of its own (name_notes), and terms (what the provider does with
+ * what is sent) with terms_url. Pure.
  *
  * @return array[] by provider id
  */
 function ws_model_providers()
 {
     return array(
-        'openai' => array(
-            'name' => 'OpenAI', 'base' => 'https://api.openai.com/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
-            'tokens' => 'max_completion_tokens', 'model_hint' => 'gpt-4.1-mini',
-            'terms' => 'OpenAI does not train on what is sent through its API unless you opt in, and keeps it up to 30 days for abuse monitoring.',
-            'terms_url' => 'https://openai.com/enterprise-privacy/',
+        'alibaba' => array(
+            // The address holds the customer's workspace and region, and the
+            // key belongs to that region.
+            'name' => 'Alibaba Cloud (Qwen)', 'base' => '', 'base_example' => 'https://your-workspace.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
+            'tokens' => 'max_tokens', 'model_hint' => 'qwen4-max',
+            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => false, 'parallel' => true,
+            'names' => array('Qwen', 'Alibaba', 'Alibaba Cloud', 'Model Studio'),
+            'terms' => 'Alibaba Cloud does not train on what is sent, and stores what the model calls produce; it is processed in the region of the address you give.',
+            'terms_url' => 'https://www.alibabacloud.com/help/en/model-studio/privacy-notice',
         ),
         'anthropic' => array(
             'name' => 'Anthropic', 'base' => 'https://api.anthropic.com/v1', 'api' => 'anthropic', 'key' => true, 'header' => 'x-api-key', 'http' => false,
             'tokens' => 'max_tokens', 'model_hint' => 'a model name from Anthropic\'s model list', 'hint_lang' => true,
+            // The newest models refuse a forced choice.
+            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => false, 'parallel' => true,
+            'names' => array('Anthropic'),
             'terms' => 'Anthropic does not train on what is sent through its API unless you allow it, and deletes it within 30 days, keeping it longer only to enforce its usage policy or where the law requires it.',
             'terms_url' => 'https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data',
         ),
+        'azure' => array(
+            'name' => 'Azure OpenAI', 'base' => '', 'base_example' => 'https://your-resource.openai.azure.com/openai/v1', 'key' => true, 'header' => 'api-key', 'http' => false,
+            'tokens' => 'max_completion_tokens', 'model_hint' => 'your deployment name', 'hint_lang' => true,
+            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
+            'names' => array('Azure', 'Azure OpenAI', 'Copilot', 'Microsoft Copilot', 'Microsoft 365 Copilot'),
+            'name_notes' => array('copilot' => 'Microsoft Copilot has no model API of its own: its models are reached through Azure OpenAI.'),
+            'terms' => 'Azure OpenAI does not use what is sent to train models; it is processed in the region of your resource.',
+            'terms_url' => 'https://learn.microsoft.com/legal/cognitive-services/openai/data-privacy',
+        ),
+        'deepseek' => array(
+            'name' => 'DeepSeek', 'base' => 'https://api.deepseek.com/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
+            'tokens' => 'max_tokens', 'model_hint' => 'deepseek-flash',
+            // Its models think unless told not to, and refuse a forced
+            // choice while they do.
+            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => false, 'parallel' => false,
+            'names' => array('DeepSeek'),
+            'terms' => 'DeepSeek keeps and processes what is sent on servers in the People\'s Republic of China and may use it to improve its services.',
+            'terms_url' => 'https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html',
+        ),
         'gemini' => array(
             'name' => 'Google Gemini', 'base' => 'https://generativelanguage.googleapis.com/v1beta/openai', 'key' => true, 'header' => 'bearer', 'http' => false,
-            'tokens' => 'max_tokens', 'model_hint' => 'gemini-2.5-flash',
+            'tokens' => 'max_tokens', 'model_hint' => 'gemini-3.8-flash',
+            'tools' => true, 'pictures' => array('data'), 'forced' => true, 'parallel' => false,
+            'names' => array('Gemini', 'Google Gemini', 'Google AI'),
             'terms' => 'On the free tier Google may use what is sent to improve its products and people may read it; with billing turned on it does not.',
-            'terms_url' => 'https://ai.google.dev/gemini-api/terms',
+            'terms_url' => 'https://aistudio.google.com/docs/terms',
         ),
         'mistral' => array(
             'name' => 'Mistral', 'base' => 'https://api.mistral.ai/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
             'tokens' => 'max_tokens', 'model_hint' => 'mistral-medium-latest',
-            'terms' => 'On the free Experiment plan Mistral may use what is sent to train its models; on a paid plan it does not unless you allow it.',
-            'terms_url' => 'https://mistral.ai/terms',
+            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
+            'names' => array('Mistral', 'Mistral AI', 'Le Chat', 'Mistral Vibe'),
+            'terms' => 'In its free mode Mistral may use what is sent to train its models; you can opt out there and on pay-as-you-go.',
+            'terms_url' => 'https://help.mistral.ai/en/articles/347617-do-you-use-my-user-data-to-train-your-artificial-intelligence-models',
         ),
-        'deepseek' => array(
-            'name' => 'DeepSeek', 'base' => 'https://api.deepseek.com/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
-            'tokens' => 'max_tokens', 'model_hint' => 'deepseek-chat',
-            'terms' => 'DeepSeek keeps and processes what is sent on servers in the People\'s Republic of China and may use it to improve its services.',
-            'terms_url' => 'https://platform.deepseek.com/downloads/DeepSeek%20Open%20Platform%20Terms%20of%20Service.html',
+        'openai' => array(
+            'name' => 'OpenAI', 'base' => 'https://api.openai.com/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
+            // The hint is a model that calls tools through the chat API as it
+            // is called here, with no reasoning effort named.
+            'tokens' => 'max_completion_tokens', 'model_hint' => 'gpt-5.4-mini',
+            'tools' => true, 'pictures' => array('url', 'data'), 'tools_api' => 'responses', 'forced' => true, 'parallel' => true,
+            'names' => array('OpenAI', 'ChatGPT', 'GPT'),
+            'terms' => 'OpenAI does not train on what is sent through its API unless you opt in, and keeps it up to 30 days for abuse monitoring.',
+            'terms_url' => 'https://openai.com/enterprise-privacy/',
         ),
         'openrouter' => array(
             'name' => 'OpenRouter', 'base' => 'https://openrouter.ai/api/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
-            'tokens' => 'max_tokens', 'model_hint' => 'openai/gpt-4.1-mini',
+            'tokens' => 'max_tokens', 'model_hint' => 'openai/gpt-5.4-mini',
+            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
+            'names' => array('OpenRouter'),
             'terms' => 'OpenRouter keeps no prompts unless you opt in, but passes them to the model\'s provider, whose own policy applies; its privacy settings can leave out providers that train on them.',
             'terms_url' => 'https://openrouter.ai/docs/features/privacy-and-logging',
         ),
-        'azure' => array(
-            'name' => 'Azure OpenAI', 'base' => '', 'key' => true, 'header' => 'api-key', 'http' => false,
-            'tokens' => 'max_completion_tokens', 'model_hint' => 'your deployment name', 'hint_lang' => true,
-            'terms' => 'Azure OpenAI does not use what is sent to train models; it is processed in the region of your resource.',
-            'terms_url' => 'https://learn.microsoft.com/legal/cognitive-services/openai/data-privacy',
+        'perplexity' => array(
+            'name' => 'Perplexity', 'base' => 'https://api.perplexity.ai/orchestrator/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
+            'tokens' => 'max_completion_tokens', 'model_hint' => 'google/gemini-3.8-flash',
+            'tools' => true, 'pictures' => array('url', 'data'), 'forced' => true, 'parallel' => true,
+            'names' => array('Perplexity', 'Sonar'),
+            'terms' => 'Perplexity does not train on what is sent through its API, but passes it to the model\'s provider, whose own terms apply too; both may keep it for a while.',
+            'terms_url' => 'https://docs.perplexity.ai/docs/resources/privacy-security',
+        ),
+        'xai' => array(
+            'name' => 'xAI (Grok)', 'base' => 'https://api.grok.com/v1', 'key' => true, 'header' => 'bearer', 'http' => false,
+            // Its chat API still calls tools, but is marked deprecated in
+            // favour of the Responses API.
+            'tokens' => 'max_completion_tokens', 'model_hint' => 'grok-4.7',
+            'tools' => true, 'pictures' => array('url', 'data'), 'tools_api' => 'responses', 'forced' => true, 'parallel' => true,
+            'names' => array('Grok', 'xAI'),
+            'terms' => 'xAI does not train on what is sent through its API unless you allow it, and deletes it after 30 days; it does not promise the region it is processed in.',
+            'terms_url' => 'https://docs.grok.com/developers/faq/security',
         ),
         'custom' => array(
-            'name' => 'Custom address', 'base' => '', 'key' => false, 'header' => 'bearer', 'http' => true,
+            'name' => 'Custom address', 'base' => '', 'base_example' => 'http://localhost:11434/v1', 'key' => false, 'header' => 'bearer', 'http' => true,
             'tokens' => 'max_tokens', 'model_hint' => 'llama3.1',
+            // Nothing is known of the server: it is called as any chat API,
+            // and gets a picture in the one form a local server takes.
+            'tools' => true, 'pictures' => array('data'), 'forced' => true, 'parallel' => false,
+            'names' => array('Ollama', 'LM Studio', 'vLLM'),
             'terms' => 'What is sent goes to the address given here: its own terms apply, the site knows nothing more of them.',
             'terms_url' => '',
         ),
     );
+}
+
+/**
+ * What a provider's API can do, for every feature that asks. Pure.
+ *
+ * tools: its models call tools. pictures: the forms it takes a picture in,
+ * url (an address) and data (the picture itself, as a data URL).
+ * typed_address: each assistant gives the address. api: the API it is
+ * called by now, chat or anthropic (ws_model_api()). tools_api: the API its
+ * newest models call tools through, responses or the same as api. forced:
+ * tool_choice "required" may be sent. parallel: parallel_tool_calls may be
+ * sent.
+ *
+ * @param string $provider
+ * @return array of the marks; an unknown provider can do nothing
+ */
+function ws_model_marks($provider)
+{
+    $providers = ws_model_providers();
+    $row = $providers[(string) $provider] ?? null;
+    $api = ws_model_api($provider);
+
+    return array(
+        'tools'         => $row ? $row['tools'] : false,
+        'pictures'      => $row ? $row['pictures'] : array(),
+        'typed_address' => $row ? ($row['base'] === '') : false,
+        'api'           => $api,
+        'tools_api'     => $row['tools_api'] ?? $api,
+        'forced'        => $row ? $row['forced'] : false,
+        'parallel'      => $row ? $row['parallel'] : false,
+    );
+}
+
+/**
+ * A name as two spellings of it are compared: small letters and digits
+ * alone, so "Le Chat", "le-chat" and "@LeChat" are one. Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function ws_model_name_plain($name)
+{
+    // The dotless i of a Turkish keyboard's "GEMINI" written small.
+    $name = str_replace("\u{0131}", 'i', mb_strtolower((string) $name, 'UTF-8'));
+
+    return (string) preg_replace('/[^a-z0-9]+/', '', $name);
+}
+
+/**
+ * The provider a person means by the name they typed (ChatGPT, Le Chat,
+ * Grok), read from the rows' names. "Claude" is none: it is an assistant of
+ * its own. Pure.
+ *
+ * @param string $typed
+ * @return array|null provider, name (as the list writes it), note (an
+ *                    English sentence to translate when the name is no
+ *                    provider of its own, else ''); null for any other name
+ */
+function ws_model_provider_named($typed)
+{
+    $plain = ws_model_name_plain($typed);
+
+    if ($plain === '') {
+        return null;
+    }
+
+    foreach (ws_model_providers() as $id => $provider) {
+        foreach ($provider['names'] as $name) {
+            if (ws_model_name_plain($name) !== $plain) {
+                continue;
+            }
+
+            $note = '';
+
+            foreach ($provider['name_notes'] ?? array() as $part => $sentence) {
+                if (strpos($plain, $part) !== false) {
+                    $note = $sentence;
+                }
+            }
+
+            return array('provider' => $id, 'name' => $name, 'note' => $note);
+        }
+    }
+
+    return null;
 }
 
 /**
@@ -247,7 +399,8 @@ function ws_model_headers($provider, $key)
 /**
  * Pinegrap AI's call body made fit for another API: the model is the
  * assistant's, reasoning_effort goes (a model that does not reason refuses
- * it), and the token limit takes the name the API reads. For Anthropic the
+ * it), the token limit takes the name the API reads, and a forced tool
+ * choice becomes auto where the API refuses it. For Anthropic the
  * whole body is written as a Messages API request. Pure.
  *
  * @param string $provider
@@ -269,6 +422,10 @@ function ws_model_payload($provider, $model, $payload)
     if (isset($payload['max_tokens']) && isset($providers[$provider]) && ($providers[$provider]['tokens'] === 'max_completion_tokens')) {
         $payload['max_completion_tokens'] = $payload['max_tokens'];
         unset($payload['max_tokens']);
+    }
+
+    if ((($payload['tool_choice'] ?? '') === 'required') && !ws_model_marks($provider)['forced']) {
+        $payload['tool_choice'] = 'auto';
     }
 
     return $payload;
@@ -711,8 +868,8 @@ function ws_model_base_problem($provider, $base)
     if (!is_array($parts) || ((string) ($parts['host'] ?? '') === '') || (strlen($base) > 500)
         || !(($scheme === 'https') || ($providers[$provider]['http'] && ($scheme === 'http')))) {
         return $providers[$provider]['http']
-            ? lang('Write the address of the chat API, such as http://localhost:11434/v1.')
-            : lang('Write the https address of the chat API, such as https://your-resource.openai.azure.com/openai/v1.');
+            ? lang(array('string' => 'Write the address of the chat API, such as {var:1}.', 'vars' => $providers[$provider]['base_example']))
+            : lang(array('string' => 'Write the https address of the chat API, such as {var:1}.', 'vars' => $providers[$provider]['base_example']));
     }
 
     return '';
@@ -1095,6 +1252,14 @@ function ws_model_channel_allowed($agent, $channel)
         return false;
     }
 
+    // A person's talk needs no row: it asks its own assistant while that one
+    // can be asked, and never another (assistant_talk_ask.php).
+    if (($channel['kind'] ?? '') === 'assistant') {
+        $value = 'model:' . (int) $agent['id'];
+
+        return ((string) ($channel['assistant'] ?? '') === $value) && ws_talk_assistant_on($value);
+    }
+
     // A discussion follows its channel (threads.php) in what closes it; the
     // assistant's row is the discussion's own, else its channel's
     // (ws_agent_reach_row()).
@@ -1191,8 +1356,14 @@ function ws_model_agent_missing($agent)
         return lang('Its key is missing or cannot be read on this server any more: paste it again.');
     }
 
-    if (((int) $agent['app_id'] <= 0) || !ws_claude_app((int) $agent['app_id'])) {
+    $app = ((int) $agent['app_id'] > 0) ? ws_claude_app((int) $agent['app_id']) : null;
+
+    if (!$app) {
         return lang('It has no application to write through: choose one on its card.');
+    }
+
+    if ((string) ($app['status'] ?? '') !== 'active') {
+        return lang('The application it writes through is not active.');
     }
 
     return '';
@@ -1400,7 +1571,7 @@ function ws_model_agent_steps($agent, $budget)
         $row = db_item("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' AND status IN ('sent', 'running')" . $free . " ORDER BY id LIMIT 1");
 
         if (!is_array($row)) {
-            $row = db_item("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' AND status = 'queued'" . $free . " ORDER BY id LIMIT 1");
+            $row = db_item("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' AND status = 'queued'" . $free . ws_talk_queue_free_sql() . " ORDER BY id LIMIT 1");
 
             if (!is_array($row)) {
                 $status = 'idle';
@@ -1425,7 +1596,9 @@ function ws_model_agent_steps($agent, $budget)
 
         // The answers of this step add their tokens to the request.
         ws_ai_usage_request((int) $row['id']);
-        $step = ws_ai_step(ws_agent_waited_start($row));
+        $step = ws_request_carry(function () use ($row) {
+            return ws_ai_step(ws_agent_waited_start($row));
+        });
         ws_ai_usage_request(0);
 
         if ($step === 'held') {

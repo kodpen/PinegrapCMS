@@ -249,7 +249,7 @@ function ws_assist_fn_read_fields($rows)
     $out = array();
 
     foreach ((array) $rows as $row) {
-        if (in_array((string) ($row['type'] ?? ''), array('information', 'signature'), true)) {
+        if (in_array((string) ($row['type'] ?? ''), array('information', 'signature'), true) || !empty($row['retired'])) {
             continue;
         }
 

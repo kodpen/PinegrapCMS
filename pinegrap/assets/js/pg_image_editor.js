@@ -2660,6 +2660,7 @@
                 select,
                 note,
                 this.dataStillLine ? this.dataStillLine() : null,
+                this.framesEmptyLine ? this.framesEmptyLine() : null,
                 el('div', { class: 'pgie-confirm-actions' }, [cancel, go])
             ])
         ]);
@@ -2871,9 +2872,9 @@
 
     // mode: the editor's own (saveMode) or 'copy' from the menu. The server
     // makes the pixels from the original and answers with the saved file.
-    Editor.prototype.save = function (mode) {
-        var self = this, body;
-
+    // again: the second go of a save already answered for (over a newer
+    // version), which asks nothing twice.
+    Editor.prototype.save = function (mode, again) {
         if (!this.ready || this.saving) {
             return;
         }
@@ -2891,6 +2892,33 @@
             return;
         }
 
+        // Nothing changed is nothing to write over; export settings are a
+        // change (the export part). Save over a file leaves the canvas open
+        // as it is; a canvas posted elsewhere (url) closes, and a new one
+        // with nothing on it says so. One whose last save lost its layers is
+        // written again.
+        if ((mode !== 'callback') && !this.dirty && !this.unkept && !(this.exportRequest && this.exportRequest())) {
+            var unchanged = M.saveUnchanged({ mode: mode, blank: !!this.opts.blank, reopened: !!this.reopened, doc: this.doc });
+
+            if (unchanged !== 'save') {
+                if (unchanged === 'close') {
+                    this.finish(null);
+                } else if (unchanged === 'empty') {
+                    this.showMessage(t('canvasEmpty'), true);
+                }
+
+                return;
+            }
+        }
+
+        this.writeSave(mode, again);
+    };
+
+    // The save itself, once save() knows there is something to write and
+    // where; a part that asks before a save asks here (the frames part).
+    Editor.prototype.writeSave = function (mode) {
+        var self = this;
+
         if (mode === 'callback') {
             var result = { doc: M.clone(this.doc), fileId: this.doc.source ? this.doc.source.fileId : 0 };
 
@@ -2899,18 +2927,6 @@
             }
 
             this.finish(result);
-            return;
-        }
-
-        // Nothing changed is nothing to write over; export settings are a
-        // change (the export part). Save over a file leaves the canvas open
-        // as it is; a canvas posted elsewhere (url) closes. One whose last
-        // save lost its layers is written again.
-        if (((mode === 'replace') || (mode === 'url')) && !this.dirty && !this.unkept && !(this.exportRequest && this.exportRequest())) {
-            if (mode === 'url') {
-                this.finish(null);
-            }
-
             return;
         }
 
@@ -3086,7 +3102,7 @@
 
         // Pictures the save kept as files: their layers point at them.
         if (this.takePictures) {
-            this.takePictures(r.pictures);
+            this.takePictures(r.pictures, r.turns);
         }
 
         // "Save as a presentation" wrote a .pptx beside a .png canvas: the

@@ -24,12 +24,12 @@ module: core, office, unspaced_text
 - `pg_csv_open_message($error, $read)` has the sentence for each refusal; `$read['line']` is the first line of the file that fails, counted by LF, CRLF or a lone CR.
 
 ## What does the reader say it read?
-- `$read` (`pg_csv_read_state()`): `encoding` (`windows-1252`), `source` (`mark`, `pick`, `utf-8`, `guess`), `error` and `line`.
+- `$read` (`pg_csv_read_state()`): `encoding` (`windows-1252`), `source` (`mark`, `pick`, `utf-8`, `guess`; `answer` for a feed whose server named it), `error` and `line`.
 - `pg_csv_read_text($read)` is the sentence for a screen, "Read as Windows-1252"; '' for a file read as UTF-8 or by its mark, and for a refused one.
 
 ## Who passes a pick, and who shows the sentence?
 - "Save as data" in a channel's preview window, for a .csv or .tsv: `encoding` with `import_read` (`workspace_wtables.php`), sent when the set the sheet is drawn in is not the one the file opened in. `ws_wtable_import_file_table()` hands `set` on.
-- The confirmation keeps the rows already read, so its write needs no set; it shows the sentence, for a file chosen in the Data tables' own import form too. Nothing is kept for the next file.
-- The other import forms, the feeds and the API pass none.
+- The confirmation keeps the rows already read, so its write needs no set; it shows the sentence. Nothing is kept for the next file.
+- The import forms with a "Character set" choice ([[csv-set-on-import-forms]]) and the importers that hold bytes ([[csv-set-byte-readers]]). A supplier feed's own choice (`commerce/supplier-feed-character-set.md`), and `encoding` of the API's `workspace.tables.import` (`workspace/workflow-tables-import.md`) and `workspace.messages.file.office` (`api/workspace-office-file-api.md`).
 
 Tests: `tests/csv_picked_set_test.php`

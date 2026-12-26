@@ -146,30 +146,29 @@ function test_erp_order_profit_unknown_cost_is_incomplete()
 // no row and leaves the order complete; goods without a cost beside it do not.
 function test_erp_order_profit_donation_without_cost_is_not_incomplete()
 {
-	$gift = array('id' => 701, 'product_id' => 40, 'quantity' => 1, 'price' => 5000, 'tax_total' => 0, 'selection_type' => 'donation');
-	$goods = array('id' => 702, 'product_id' => 41, 'quantity' => 1, 'price' => 3000, 'tax_total' => 0, 'selection_type' => 'quantity');
+	$gift = array('id' => 701, 'product_id' => 40, 'quantity' => 1, 'price' => 5000, 'tax_total' => 0);
+	$goods = array('id' => 702, 'product_id' => 41, 'quantity' => 1, 'price' => 3000, 'tax_total' => 0);
 
-	$incomplete = function ($items) {
-		return erp_order_profit_product_rows(erp_order_profit_test_input(array('items' => $items, 'averages' => array())));
+	$incomplete = function ($items, $costless = array(40 => 'donation')) {
+		return erp_order_profit_product_rows(erp_order_profit_test_input(array('items' => $items, 'averages' => array(), 'costless' => $costless)));
 	};
 
 	pg_assert_same(array('rows' => array(), 'incomplete' => false), $incomplete(array($gift)), 'a donation');
 	pg_assert_same(array('rows' => array(), 'incomplete' => true), $incomplete(array($goods)), 'goods');
 	pg_assert_same(array('rows' => array(), 'incomplete' => true), $incomplete(array($gift, $goods)), 'goods beside a donation');
 
-	unset($gift['selection_type']);
-	pg_assert_same(true, $incomplete(array($gift))['incomplete'], 'a deleted product tells no type');
+	pg_assert_same(true, $incomplete(array($gift), array())['incomplete'], 'a deleted product tells no type');
 }
 
 // A donation that does carry a cost is costed as any other line.
 function test_erp_order_profit_donation_with_cost_keeps_it()
 {
-	$gift = array('id' => 701, 'product_id' => 40, 'quantity' => 2, 'price' => 5000, 'tax_total' => 0, 'selection_type' => 'donation');
+	$gift = array('id' => 701, 'product_id' => 40, 'quantity' => 2, 'price' => 5000, 'tax_total' => 0);
 
-	$average = erp_order_profit_compute(erp_order_profit_test_input(array('items' => array($gift), 'averages' => array(40 => 300))));
+	$average = erp_order_profit_compute(erp_order_profit_test_input(array('items' => array($gift), 'costless' => array(40 => 'donation'), 'averages' => array(40 => 300))));
 	pg_assert_same(array('item:701' => array('average', 600)), erp_order_profit_test_rows($average, 'product'));
 
-	$kept = erp_order_profit_compute(erp_order_profit_test_input(array('items' => array($gift), 'averages' => array(), 'kept' => array('item:701' => 450))));
+	$kept = erp_order_profit_compute(erp_order_profit_test_input(array('items' => array($gift), 'costless' => array(40 => 'donation'), 'averages' => array(), 'kept' => array('item:701' => 450))));
 	pg_assert_same(array('item:701' => array('average', 450)), erp_order_profit_test_rows($kept, 'product'));
 }
 
@@ -181,14 +180,15 @@ function test_erp_order_profit_invoiced_donation_leaves_the_goods_their_row()
 	$result = erp_order_profit_compute(erp_order_profit_test_input(array(
 		'order' => array_merge(erp_order_profit_test_input()['order'], array('erp_invoice_id' => 88)),
 		'items' => array(
-			array('id' => 501, 'product_id' => 7, 'quantity' => 2, 'price' => 3000, 'tax_total' => 1200, 'selection_type' => 'quantity'),
-			array('id' => 701, 'product_id' => 40, 'quantity' => 1, 'price' => 5000, 'tax_total' => 0, 'selection_type' => 'donation'),
+			array('id' => 501, 'product_id' => 7, 'quantity' => 2, 'price' => 3000, 'tax_total' => 1200),
+			array('id' => 701, 'product_id' => 40, 'quantity' => 1, 'price' => 5000, 'tax_total' => 0),
 		),
 		'invoice_moves' => array(
 			array('product_id' => 7, 'quantity' => 2, 'cost_total' => 1800),
 			array('product_id' => 40, 'quantity' => 1, 'cost_total' => 0),
 		),
 		'averages' => array(7 => 1500),
+		'costless' => array(40 => 'donation'),
 	)));
 
 	pg_assert_same(array('item:501' => array('average', 3000)), erp_order_profit_test_rows($result, 'product'));
@@ -200,8 +200,9 @@ function test_erp_order_profit_invoiced_donation_leaves_the_goods_their_row()
 function test_erp_order_profit_goods_turned_into_a_donation_keep_the_spent_cost()
 {
 	$result = erp_order_profit_compute(erp_order_profit_test_input(array(
-		'items' => array(array('id' => 501, 'product_id' => 7, 'quantity' => 2, 'price' => 3000, 'tax_total' => 0, 'selection_type' => 'donation')),
+		'items' => array(array('id' => 501, 'product_id' => 7, 'quantity' => 2, 'price' => 3000, 'tax_total' => 0)),
 		'averages' => array(),
+		'costless' => array(7 => 'donation'),
 		'kept' => array('item:501' => 2000),
 		'kept_sources' => array('item:501' => 'supplier'),
 	)));
@@ -234,15 +235,15 @@ function test_erp_order_profit_run_asks_for_donations_per_batch()
 {
 	$source = pg_test_function_source('erp_order_profit_run');
 
-	pg_assert_same(2, substr_count($source, 'erp_order_profit_with_donations(db_items('));
+	pg_assert_same(2, substr_count($source, 'erp_order_profit_with_costless(db_items('));
 	pg_assert_same(2, substr_count($source, 'db_items('));
-	pg_assert_same(1, substr_count(pg_test_function_source('erp_order_profit_with_donations'), 'db_values('));
+	pg_assert_same(1, substr_count(pg_test_function_source('erp_order_profit_with_costless'), 'db_items('));
 }
 
-// Without the type in the read every donation would pass for goods.
-function test_erp_order_profit_reads_the_selection_type()
+// Without the rule in the read every donation and service would pass for goods.
+function test_erp_order_profit_reads_what_costs_nothing()
 {
-	pg_assert_contains('products.selection_type', pg_test_function_source('erp_order_profit_input'));
+	pg_assert_contains("'costless' => erp_profit_costless_products(", pg_test_function_source('erp_order_profit_input'));
 }
 
 // A plain line with no average takes the supplier feed's buy price (base

@@ -41,6 +41,7 @@ $queries = 0;
 $settled = array();
 $lines = array();
 $bell = array();
+$anonymised = array();
 class db { public static $con = null; }
 function affected() { global $affected; return $affected; }
 function inserted() { global $pdo; return (int) $pdo->lastInsertId(); }
@@ -76,6 +77,7 @@ function ws_poll_again_ready() { return true; }
 function ws_agent_question_ready() { return true; }
 function ws_approvals_ready() { return true; }
 function ws_acks_ready() { return true; }
+function ws_poll_anonymise($poll_id) { $GLOBALS['anonymised'][] = (int) $poll_id; }
 function ws_team_ids() { return array(4, 5, 6, 7); }
 function ws_bell_sync_read($user_id) { $GLOBALS['bell'][] = (int) $user_id; }
 function ws_channel_is_assistant_talk($channel) { return $channel['kind'] === 'assistant'; }
@@ -97,7 +99,7 @@ CREATE TABLE ws_channel_eras (id INTEGER PRIMARY KEY, channel_id INT, number INT
 CREATE TABLE ws_channel_members (channel_id INT, user_id INT, last_read_id INT DEFAULT 0);
 CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, channel_id INT, sender_kind TEXT DEFAULT 'user', sender_id INT DEFAULT 5, body TEXT DEFAULT '', created_at INT DEFAULT 1, deleted_at INT DEFAULT 0, touched_at INT DEFAULT 0);
 CREATE TABLE ws_approvals (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, created_by INT DEFAULT 5, closed_at INT DEFAULT 0, closes_at INT DEFAULT 0, outcome TEXT DEFAULT '');
-CREATE TABLE ws_polls (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, agent_question INT DEFAULT 0, closed_at INT DEFAULT 0, closed_by INT DEFAULT 0, closes_at INT DEFAULT 0, withdrawn_at INT DEFAULT 0, withdrawn_by INT DEFAULT 0, result_message_id INT DEFAULT 0);
+CREATE TABLE ws_polls (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, anonymous INT DEFAULT 0, agent_question INT DEFAULT 0, closed_at INT DEFAULT 0, closed_by INT DEFAULT 0, closes_at INT DEFAULT 0, withdrawn_at INT DEFAULT 0, withdrawn_by INT DEFAULT 0, result_message_id INT DEFAULT 0);
 CREATE TABLE ws_ack_requests (message_id INT, requested_by INT, reminded_at INT DEFAULT 0);
 CREATE TABLE ws_acks (message_id INT, user_id INT);
 CREATE TABLE ws_ai_requests (id INTEGER PRIMARY KEY, channel_id INT, message_id INT, status TEXT);
@@ -108,6 +110,7 @@ INSERT INTO ws_channel_members (channel_id, user_id) VALUES (3, 5), (3, 6), (3, 
 INSERT INTO ws_messages (id, channel_id) VALUES (5, 3), (11, 3), (12, 3), (13, 3), (14, 3), (15, 3), (16, 3), (17, 3), (18, 3), (19, 3), (20, 8), (21, 8);
 INSERT INTO ws_approvals (id, channel_id, message_id, closed_at) VALUES (1, 3, 5, 0), (2, 3, 11, 0), (3, 3, 12, 0), (4, 3, 13, 7), (9, 8, 20, 0);
 INSERT INTO ws_polls (id, channel_id, message_id, agent_question, closed_at, closes_at) VALUES (1, 3, 14, 0, 0, 0), (2, 3, 15, 0, 0, 2), (3, 3, 16, 0, 7, 0), (4, 3, 17, 1, 0, 0), (9, 8, 21, 0, 0, 0);
+UPDATE ws_polls SET anonymous = 1 WHERE id IN (1, 3, 4);
 INSERT INTO ws_ack_requests (message_id, requested_by) VALUES (18, 5), (19, 5);
 INSERT INTO ws_acks VALUES (18, 6), (19, 6), (19, 7);
 INSERT INTO ws_inbox (user_id, channel_id, message_id, kind) VALUES (6, 3, 17, 'question_asked'), (7, 3, 11, 'mention'), (6, 8, 21, 'question_asked');");
@@ -137,7 +140,7 @@ echo json_encode(array(
 	'polls' => db_items('SELECT id, closed_at > 0 AS closed, closed_by, withdrawn_at > 0 AS withdrawn, withdrawn_by, result_message_id FROM ws_polls ORDER BY id'),
 	'touched' => db_values('SELECT id FROM ws_messages WHERE touched_at > 0 ORDER BY id'),
 	'unread' => db_items("SELECT user_id, channel_id, kind FROM ws_inbox WHERE read_at = 0 ORDER BY id"),
-	'bell' => $bell, 'lines' => count($lines)));
+	'bell' => $bell, 'anonymised' => $anonymised, 'lines' => count($lines)));
 PHP
 	);
 
@@ -166,6 +169,7 @@ PHP
 		return array((int) $row['user_id'], (int) $row['channel_id'], $row['kind']);
 	}, $run['unread']), 'the question asks nobody any more; a mention stays');
 	pg_assert_same(array(6), $run['bell']);
+	pg_assert_same(array(1), $run['anonymised'], 'an anonymous poll lets its voters go with the closing; never an agent question');
 	pg_assert_same(1, $run['lines'], 'no line for a poll');
 	pg_assert_same(7, $run['closes'], 'three approvals, two polls, a question and a receipt');
 }

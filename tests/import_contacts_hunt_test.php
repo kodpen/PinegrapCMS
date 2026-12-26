@@ -107,7 +107,8 @@ function test_import_contacts_reads_a_backslash_as_text()
 		pg_assert_same($cells, str_getcsv($line, ',', '"', $escape), 'the export line reads back unchanged');
 	}
 
-	pg_assert_same(2, substr_count(import_contacts_hunt_source(), "\$separator, '\"', \$csv_escape)"), 'the header and the rows are read with it');
+	pg_assert_contains("\$separator, '\"', \$csv_escape)", import_contacts_hunt_source(), 'the header is read with it');
+	pg_assert_contains('pg_list_run_csv_rows($handle, $separator, $csv_escape,', import_contacts_hunt_source(), 'and the rows');
 }
 
 // 250 was stored as 250.00, -7.5 as 7.50 and "ten" as 0.00 without a word;
@@ -167,9 +168,9 @@ function test_import_contacts_refuses_a_file_without_rows()
 	$source = import_contacts_hunt_source();
 	$refusal = strpos($source, "lang('The file has no rows under its headings, so nothing was imported.')");
 	pg_assert_true($refusal !== false, 'the file is refused with its reason');
-	pg_assert_true($refusal > strpos($source, 'fclose($handle);'), 'once every row was read');
-	pg_assert_true($refusal < strpos($source, "new liveform('view_contacts')"), 'before the result is written');
-	pg_assert_contains('$rows_with_values++;', $source, 'a row with a value counts, imported or not');
+	pg_assert_true($refusal > strpos($source, 'while ($entry = pg_list_run_next($run))'), 'once every row was read');
+	pg_assert_true($refusal < strpos($source, 'pg_contact_import_result($import_mode'), 'before the result is written');
+	pg_assert_contains("if (\$run['head']['total'] === 0) {", $source, 'a row with a value counts, imported or not');
 }
 
 // "yes" in the file is stored as no when the address opted out earlier; the
@@ -178,8 +179,8 @@ function test_import_contacts_says_how_many_were_kept_opted_out()
 {
 	$source = import_contacts_hunt_source();
 	pg_assert_contains('UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE (id = ?) AND (opt_in = 1)', $source, 'only a contact the file made opted in is changed');
-	pg_assert_contains('$kept_opted_out += max(0, (int) mysqli_affected_rows(db::$con));', $source, 'and counted');
-	pg_assert_contains('$opted_out_on_file, $kept_opted_out, $updates_members, $moved_opted_out, $silent_opt_in)', $source, 'the number goes to the result');
+	pg_assert_contains('$row_kept = mysqli_affected_rows(db::$con) > 0;', $source, 'and counted');
+	pg_assert_contains('$totals[\'opted_out_on_file\'], $totals[\'kept_opted_out\'], $updates_members, $totals[\'moved_opted_out\'], $totals[\'silent\'])', $source, 'the number goes to the result');
 	pg_assert_contains('7', pg_contact_import_opt_in_result(9, 1, 0, 7)['warnings'][0] ?? '', 'which names it');
 }
 
@@ -187,7 +188,7 @@ function test_import_contacts_says_how_many_were_kept_opted_out()
 // line number in the result one too low, and the heading was not known.
 function test_import_contacts_counts_the_lines_of_the_headings()
 {
-	pg_assert_contains('$next_line = 1 + pg_csv_row_lines($columns);', import_contacts_hunt_source(), 'the first row starts after the last line of the headings');
+	pg_assert_contains('$csv_escape, 1 + pg_csv_row_lines($columns))', import_contacts_hunt_source(), 'the first row starts after the last line of the headings');
 	pg_assert_same(2, 1 + pg_csv_row_lines(array('Email', 'First Name')), 'line 2 after plain headings');
 	pg_assert_same(3, 1 + pg_csv_row_lines(array('Email', "First\nName")), 'line 3 after a broken one');
 

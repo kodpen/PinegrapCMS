@@ -10,7 +10,7 @@ description: Start file for a classic page made editable in the visual designer 
 ## Which rules bind it?
 - Nothing classic is removed and nothing converts by itself: a designer (role 0-1) starts the run after the dry run (`legacy-to-designer-report.md`). No schema. Back to classic keeps working (`legacy-to-classic.md`).
 - A converted common region's component is its one source, on classic pages too; the dry run says so before Convert (owner 2026-10-27, `classic-regions-in-designer.md`).
-- A layout becomes design elements, never a PHP area; a piece with no element is dropped and reported (owner 2026-10-27, `layout-form-converter.md`). A run converts a file page only when nothing drops; otherwise the designer confirms in the Region panel.
+- A layout becomes design elements, never a PHP area; a piece with no element is dropped and reported (owner 2026-10-27, `layout-form-converter.md`). The designer confirms in the Region panel; a run converts only kinds measured to look the same (`legacy-types-measured.md`).
 - The nine page types with no widget stay System regions (`canvas-closed-blocks-regions.md`). Who may write PHP does not widen.
 - Ask the architect before a change that drops a piece a visitor sees without the designer's confirm, a setting a widget cannot hold on more than a few pages, a column or table, or retiring the Mobile Switch or PDF region.
 
@@ -21,12 +21,13 @@ description: Start file for a classic page made editable in the visual designer 
 - A layout file into its widget, one file a type family: `layout-type-overview.md`. The offer beside a layout: `layout-widget-offer.md`.
 
 ## What stays code?
-- Dynamic regions (PHP), Mobile Switch and PDF; the nine types with no widget (order receipt among them); a custom form page in a run (it converts from the Layout tab); a file page that drops pieces, until the designer converts it; a page holding a setting its widget cannot keep.
+- Dynamic regions (PHP), Mobile Switch and PDF; the nine types with no widget (order receipt among them); a custom form page in a run (it converts from the Layout tab); every other page type in a run, until the designer converts the page in the editor.
 
 ## What are the last figures?
-- File pages over both starting sites that convert in a run with nothing dropped, from each step's PR: order form 20 (#11335), photo gallery 12 (#11362), catalog 10 (#11393), catalog detail 6 (#11436), shopping cart 3 (#11466), express order 5 (#11486), billing, shipping address and shipping method 8 (#11628), order preview 4 (#11667), login, password pages, profile and e-mail preferences 12 (#11710), address book 2 (#11748), search results 2 (#11764): 84.
+- The run converts no page type in 2026.11.0. On the home-1 set 71 pages could have converted and 53 of them changed their look: `legacy-types-measured.md`, also for what was not measured.
+- What the editor's Convert takes with nothing dropped, file pages over both starting sites, read by the tests and not compared by eye: order form 20, photo gallery 12, catalog 10, catalog detail 6, shopping cart 3, express order 5, billing and shipping steps 8, order preview 4, sign-in and profile pages 12, address book 2, search results 2: 84.
 - Form list view (52 pages): those with browse and search off and no header or footer, on the English site 437, 439, 508 and 1074; the rest stay (search or browse drops "Found N results", a header is held) (#11308).
-- Stay System regions in a run: registration entrance 126 on both sites (the login form drops, #11730), my account 971 on both (14 pieces, #11748), custom form 26, order receipt 6. No starting page has a view order, form item view or membership entrance file. Stock-template pages convert unless a setting is held.
-- The one sandbox run (#11227): Auto Dialogs' set went from 0 / 0 to 0 / 2 fully editable before the types step existed. "N of M fully editable" after the whole run was never taken on a running starting site: no step reached one.
+- Drop pieces, so the designer confirms in the editor: registration entrance 126 on both sites (the login form drops, #11730), my account 971 on both (14 pieces, #11748), custom form 26, order receipt 6. No starting page has a view order, form item view or membership entrance file.
+- "N of M fully editable" after the whole run, home-1 set (English site, 2026-12-26): 0 of 148. The footer most pages place holds other pages' System regions (mailing list, blog, calendar), which stay. The Turkish site was not run.
 
 Related: docs/memory/designer/legacy-overview.md

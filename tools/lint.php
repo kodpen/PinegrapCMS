@@ -12,8 +12,12 @@
  * Usage:  php tools/lint.php [--vendored] [directory]   (default: pinegrap/)
  *         php tools/lint.php --files=<list>   checks the files named in the
  *         list, one a line from the repository root, wherever they are: what
- *         CI does on a pull request (tools/ci_changed_files.php)
- * Exit:   0 when every file parses, 1 otherwise.
+ *         CI does on a pull request (tools/ci_changed_files.php) and
+ *         tools/pre_push.sh before a push. Pinegrap's own code among them
+ *         is read for what PHP 8.1 to 8.6 deprecates too, whatever version
+ *         runs this (tools/deprecated_calls.php): a container's older PHP
+ *         says nothing of a call that fails a test on CI
+ * Exit:   0 when every file parses and calls nothing deprecated, 1 otherwise.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -92,7 +96,10 @@ if ($files_list !== null) {
 		exit(1);
 	}
 
+	require_once(__DIR__ . '/deprecated_calls.php');
+
 	$failures = array();
+	$deprecated = array();
 
 	foreach ($names as $name) {
 
@@ -101,15 +108,29 @@ if ($files_list !== null) {
 
 		if ($message !== '') {
 			$failures[$path] = $message;
+		} elseif (deprecated_calls_is_own('/' . $name)) {
+			foreach (deprecated_calls_file($name) as $use) {
+				$instead = deprecated_calls_instead($use);
+				$deprecated[] = $name . ':' . $use . (($instead !== '') ? "\n      Write instead: " . $instead : '');
+			}
 		}
 
 	}
 
 	$passed = lint_report($failures, dirname(__DIR__) . '/');
 
+	foreach ($deprecated as $use) {
+		echo 'DEPRECATED  ' . $use . "\n";
+	}
+
 	echo 'Checked ' . count($names) . " named file(s).\n";
 	echo $passed ? "OK: every file parses.\n" : 'FAILED: ' . count($failures) . " file(s) did not parse.\n";
-	exit($passed ? 0 : 1);
+
+	if ($deprecated) {
+		echo 'FAILED: ' . count($deprecated) . " call(s) a newer PHP deprecates (the version stands behind each); a test that makes one is an error on CI (docs/memory/core/deprecated-resource-free-calls.md).\n";
+	}
+
+	exit(($passed && !$deprecated) ? 0 : 1);
 
 }
 

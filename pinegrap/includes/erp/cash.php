@@ -89,6 +89,69 @@ function erp_no_till_hint($usable_count, $kind = 'till')
 }
 
 /**
+ * The tills a receipt or payment may go into when its form fixes the currency
+ * (the invoice it closes, an order's refund): the ones erp_post_receipt_check()
+ * lets through, in the order given. With foreign currencies off home money is
+ * compared with no till, as there. Pure.
+ *
+ * @param array  $tills     erp_cash_accounts rows: currency
+ * @param string $currency  the money's currency
+ * @param string $base      erp_base_currency()
+ * @param bool   $fx_on     erp_fx_enabled()
+ * @param bool   $allowed   erp_fx_currency_allowed($currency): with the switch
+ *                          on, money in another currency goes into no till
+ * @return array
+ */
+function erp_receipt_tills_offered($tills, $currency, $base, $fx_on, $allowed = true)
+{
+    $currency = strtoupper(trim((string) $currency));
+    $currency = ($currency !== '') ? $currency : (string) $base;
+
+    if (!$fx_on && ($currency === $base)) {
+        return $tills;
+    }
+
+    if ($fx_on && !$allowed) {
+        return array();
+    }
+
+    return array_values(array_filter($tills, function ($till) use ($currency, $base, $fx_on) {
+        return erp_receipt_till_currency_refusal($till['currency'] ?? '', $currency, $base, $fx_on) === '';
+    }));
+}
+
+/**
+ * What stands in place of the till list when no till takes the money's
+ * currency: one sentence and the way on. A till in it can be opened only
+ * while the ERP uses that currency, so otherwise the way is the settings.
+ *
+ * @param string $currency      the money's currency
+ * @param bool   $fx_on         erp_fx_enabled()
+ * @param bool   $allowed       erp_fx_currency_allowed($currency)
+ * @param string $settings_url  '' for a person the settings are closed to
+ * @return string  HTML
+ */
+function erp_receipt_no_till_hint($currency, $fx_on, $allowed, $settings_url = '')
+{
+    $link = '';
+
+    if ($allowed) {
+        $text = lang(array('string' => 'No till or bank account is kept in {var:1} yet.', 'vars' => (string) $currency));
+        $link = ' <a href="' . h('add_erp_till.php?currency=' . rawurlencode((string) $currency)) . '" class="pg-link-body-emphasis">' . h(lang('Open a Till')) . '</a>';
+    } else {
+        $text = $fx_on
+            ? lang(array('string' => '{var:1} is not among the ERP\'s foreign currencies. Choose it in the ERP settings to record money in it.', 'vars' => (string) $currency))
+            : lang(array('string' => 'No till or bank account is kept in {var:1}. Switch foreign currencies on in the ERP settings to open one.', 'vars' => (string) $currency));
+
+        if ($settings_url !== '') {
+            $link = ' <a href="' . h($settings_url) . '" class="pg-link-body-emphasis">' . h(lang('Settings')) . '</a>';
+        }
+    }
+
+    return '<div class="form-text" id="erp_receipt_no_till"><i class="bi bi-exclamation-circle fg-warning me-1" aria-hidden="true"></i>' . h($text) . $link . '</div>';
+}
+
+/**
  * Append one movement to a till or bank account.
  *
  * Runs inside the caller's transaction, like its counterpart in the ledger.

@@ -33,6 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_merge_fields.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
 
 // The scheduler (CLI or the job.php dispatcher) has no session. A web request
@@ -117,6 +118,10 @@ pg_calendar_event_messages_cancel_gone($email_campaign_job_log_user);
 pg_calendar_event_messages_cancel_unreserved($email_campaign_job_log_user);
 pg_email_campaigns_close_begun(time(), $email_campaign_job_log_user);
 
+// A review request whose customer reviewed everything while it waited is
+// cancelled; the present text below lists only what is left of the others.
+pg_review_requests_close_reviewed((int) $number_of_emails);
+
 // The automatic campaigns this run is about to send say what their profile
 // says now, not what it said when the person signed up or ordered.
 pg_campaign_present_refresh_due((int) $number_of_emails);
@@ -176,49 +181,9 @@ function email_campaign_job_prepare($email_recipient)
         $row = mysqli_fetch_assoc($result);
     }
 
-    // ^^name^^, ^^first_name^^ and ^^last_name^^ (pg_mail_merge_contact_fields()).
-    $fields = pg_mail_merge_contact_fields($row ? $row : null);
+    // What this kind of campaign fills (pg_campaign_merge_field_names()).
+    $fields = pg_campaign_merge_fields($email_recipient, $row ? $row : null);
     $mail_merge_dynamic_data = $fields[0]['data'];
-
-    // If this is an auto email campaign, then add fields for that type of campaign.
-    if ($email_recipient['type'] == 'automatic') {
-        // Add field for action date and time.
-        $fields[] = array(
-            'name' => 'action_date_and_time',
-            'data' => date('Y-m-d H:i:s', $email_recipient['created_timestamp']),
-            'type' => 'date and time');
-
-        // If this email campaign was created due to a calendar event being reserved, then add fields for that.
-        if ($email_recipient['action'] == 'calendar_event_reserved') {
-            $calendar_event = pg_calendar_event_reserved($email_recipient['action_item_id'], $email_recipient['calendar_event_recurrence_number']);
-
-            // Add field for calendar event date and time range.
-            $fields[] = array(
-                'name' => 'calendar_event_date_and_time_range',
-                'data' => $calendar_event['date_and_time_range'],
-                'type' => '');
-
-            // Add field for calendar event start date and time.
-            $fields[] = array(
-                'name' => 'calendar_event_start_date_and_time',
-                'data' => $calendar_event['start_date_and_time'],
-                'type' => 'date and time');
-
-            // Add field for calendar event end date and time.
-            $fields[] = array(
-                'name' => 'calendar_event_end_date_and_time',
-                'data' => $calendar_event['end_date_and_time'],
-                'type' => 'date and time');
-
-        // Otherwise if this email campaign was created due to an order being
-        // abandoned, then add order reference code field.
-        } else if ($email_recipient['action'] == 'order_abandoned') {
-            $fields[] = array(
-                'name' => 'order_reference_code',
-                'data' => $email_recipient['order_reference_code'],
-                'type' => '');
-        }
-    }
 
     // Replace variables in subject (e.g. ^^name^^).
     $email_recipient['subject'] = replace_variables(array(
@@ -480,6 +445,12 @@ if (!pg_email_retry_ready()) {
         }
 
         $email_recipient_id = (int) $email_recipient['id'];
+
+        // Taken by another run meanwhile, or the campaign was stopped: this
+        // recipient is no longer this run's to send.
+        if (!pg_email_campaign_claim_renew($email_recipient_id, $run)) {
+            continue;
+        }
 
         // An address that bounced or complained gets nothing, whatever the
         // purpose (includes/fn/mail_bounces.php); the campaign counts it.

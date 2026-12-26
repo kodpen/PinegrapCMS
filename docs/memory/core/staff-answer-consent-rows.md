@@ -9,12 +9,12 @@ module: consent_staff, consent_trail
 
 ## What does staff's or an application's answer write?
 - `pg_consent_log_staff()` / `pg_consent_log_staff_many()` (`includes/fn/consent_staff.php`): one `email`/`marketing` row an address, source `panel` or `api` as `pg_audit_actor()` names who acts, with the token and the contact's id, no IP or browser. A job and a visitor write none here.
-- Only when the answer changes (`pg_consent_staff_due()`): it differs from the address's last row, or from the contact's own last one (it had another address). A no is also new over a file's no.
+- Only when the answer changes (`pg_consent_staff_due()`): it differs from the address's last row, or from the contact's own last one (it had another address). A no is also new over a file's no, and after an unanswered confirmation mail.
 - After the save; for a new contact after `customer.created`. None for a contact without an address or one nobody asked (`opt_in_unasked`).
 - It lifts no bounce block, unlike `pg_consent_log_answers()` with source `panel`: the contact screen's "Allow again" does.
 
 ## Which writers call it?
-- `pg_contact_form_sync_opt_in()` (Create Contact, Edit Contact with the switch moved, the list's quick edit, a Workspace change), `pg_contact_bulk_set_opt_in()` (Opt-In/Opt-Out Selected, in groups of 200), `POST /customers` and its update, `pg_email_keep_opt_out()` when staff give a contact an address that refused.
+- `pg_contact_form_sync_opt_in()` (Create Contact where an answer was chosen, Edit Contact with the switch moved, the list's quick edit, a Workspace change), `pg_contact_bulk_set_opt_in()` (Opt-In/Opt-Out Selected, in groups of 200), `POST /customers` and its update, `pg_email_keep_opt_out()` when staff give a contact an address that refused.
 - Import Contacts, Import Users and the shop import: a file's no for a contact on file, source `panel`, without an event (`pg_contact_import_refuse_address()`).
 - Undo of a Workspace change: `workspace-contact-opt-in-undo.md`.
 - Not: contact group lists (`opt_in` table), merges, İYS and MailChimp.

@@ -116,8 +116,8 @@ function pg_explorer_bulk_price_value($method, $value)
 // taken. $value is what the reader made of it (pg_explorer_bulk_price_value(),
 // pg_products_mass_price_value()); $method is the word or the number of either
 // screen, $typed the text of the box. An amount in a currency without decimals
-// must be whole, one in a currency counted in thousandths has no third
-// decimal; a percentage may have a fraction. Plain text.
+// must be whole, one in any other has no third decimal; a percentage may have
+// a fraction. Plain text.
 function pg_products_mass_price_refusal($method, $value, $typed = null)
 {
     if ($value === null) {
@@ -448,6 +448,11 @@ function pg_explorer_handle_bulk_product_options($type, $request, $user)
 
     $bulk_groups = pg_explorer_bulk_product_group_options(pg_catalog_group_map());
 
+    // How many subscriptions follow a price changed for the products the
+    // panel was opened on.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+    $bulk_items = (isset($request['items']) && is_array($request['items'])) ? array_filter($request['items'], 'is_scalar') : array();
+
     respond(array(
         'status' => 'success',
         'request' => $type,
@@ -461,6 +466,7 @@ function pg_explorer_handle_bulk_product_options($type, $request, $user)
         // The locations a quantity change can go to, default first; empty
         // on a site without stock locations, which keeps the one total.
         'stock_locations' => pg_explorer_bulk_stock_location_options(),
+        'price_subscriptions_html' => pg_product_price_ahead_html($bulk_items, $user),
         'groups' => $bulk_groups));
 }
 
@@ -683,6 +689,15 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     // where they go on being sold.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
     $on_sale_before = ($bulk_enabled === '0') ? pg_products_on_sale_among(array_keys($product_ids)) : array();
+
+    // And those whose price it changes: how many subscriptions follow the
+    // new one.
+    $price_renewed = array();
+
+    if ($bulk_price_method !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+        $price_renewed = pg_product_price_renewed(array_keys($product_ids));
+    }
 
     foreach ($product_ids as $product_id => $product_row) {
 
@@ -1085,6 +1100,13 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     if ($off_sale_text !== '') {
         $message_html = h($message) . ' ' . pg_product_off_sale_sentence($off_sale_facts);
         $message .= ' ' . $off_sale_text;
+    }
+
+    $price_told = $price_renewed ? pg_product_price_told($price_renewed, $user) : array('text' => '', 'html' => '');
+
+    if ($price_told['text'] !== '') {
+        $message_html = (($message_html !== '') ? $message_html : h($message)) . ' ' . $price_told['html'];
+        $message .= ' ' . $price_told['text'];
     }
 
     respond(array(

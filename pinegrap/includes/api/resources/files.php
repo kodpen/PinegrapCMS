@@ -397,6 +397,8 @@ function api_files_extension_from_bytes($bytes) {
 
 function api_files_create($params) {
 
+	require_once(dirname(__FILE__) . '/forms.php');
+
 	$app = api_current_app();
 
 	$has_content = (isset($params['content_base64']) && $params['content_base64'] !== '');

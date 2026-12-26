@@ -163,7 +163,7 @@ function pg_panel_eo_get_installments($request, $action)
     // }
     // Errors return {"status":"error","message":"..."}.
     if (ECOMMERCE_PAYMENT_GATEWAY !== 'Iyzipay') {
-        echo encode_json(array('status'=>'error','message'=>'Iyzipay gateway is not active.'));
+        echo encode_json(array('status'=>'error','message'=>'iyzico gateway is not active.'));
         exit();
     }
     $eo_inst_card  = (isset($request['card']) && is_scalar($request['card']))   ? trim((string)$request['card'])  : '';
@@ -287,7 +287,7 @@ function pg_panel_eo_required_sections($request, $action)
         'eo_billing_country_select' => lang('Country list (filled by backend, 240 countries)'),
         'eo_payment'                => lang('Payment block, whole block (filled by backend)'),
         'eo_payment_methods'        => lang('Payment methods (radio buttons, per site setting)'),
-        'eo_installment'            => lang('Installment picker (Iyzipay BIN lookup)'),
+        'eo_installment'            => lang('Installment picker (iyzico BIN lookup)'),
         'eo_terms'                  => lang('Terms consent (legacy; the new tree uses a real checkbox + modal)'),
         'eo_saved_cart_link'        => lang('Saved cart link (the visitor can return to the cart with the order #)'),
         'eo_upsell_offers'          => lang('Upsell offers (view_offers.php alert strip)'),
@@ -336,7 +336,9 @@ function pg_panel_delete_order($request, $action)
  * out with (erp_order_refund_amount()). The order screen's refund dialog
  * asks as its quantities change: the taxes of lines given back in part are
  * taken per group of the return, so the whole is not the sum of the lines
- * priced one by one. Read only; open to whoever the dialog is shown to.
+ * priced one by one. With them what the lines take back from the buyer
+ * (pg_order_refund_back_texts()); with recordable, for a box that also records a
+ * refund that went out, a used gift card is told beside them. Read only; open to whoever the dialog is shown to.
  */
 function pg_panel_erp_refund_preview($request, $action)
 {
@@ -372,7 +374,15 @@ function pg_panel_erp_refund_preview($request, $action)
         respond(array('status' => 'error', 'message' => $refund['error']));
     }
 
-    respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'])));
+    // What the chosen lines take back from the buyer besides the money.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+    $back = pg_order_refund_back_texts((int) $request['order_id'], $source, (array) $refund['quantities'], !empty($request['recordable']));
+
+    if (($back['refusal'] !== '') && empty($request['recordable'])) {
+        respond(array('status' => 'error', 'message' => $back['refusal']));
+    }
+
+    respond(array('status' => 'success', 'data' => array('amount' => $refund['amount'], 'lines' => $refund['lines'], 'back' => $back['texts'], 'refusal' => $back['refusal'])));
 }
 
 function pg_panel_get_cross_sell_items($request, $action)
@@ -475,6 +485,7 @@ function pg_panel_get_product($request, $action)
     $product_id = $request['product']['id'] ?? '';
     $product_id = is_scalar($product_id) ? (int) $product_id : 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
     $product_raw = ($product_id > 0) ? db_item(
         "SELECT
                 id,
@@ -506,7 +517,7 @@ function pg_panel_get_product($request, $action)
                 custom_field_3,
                 custom_field_4,
                 timestamp,
-                enabled" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
+                enabled" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_renewal_product_select_sql('products') . "
             FROM products
             WHERE id = '" . $product_id . "'"
     ) : false;
@@ -514,8 +525,10 @@ function pg_panel_get_product($request, $action)
     // A missing or unknown id answers in JSON before any field is read. So
     // does a product that is switched off or in the Recycle Bin (binning
     // switches it off): it is not on the site, every variant chooser lists
-    // enabled products only, and its texts, price and stock stay unread.
-    if (!$product_raw || ((int) ($product_raw['enabled'] ?? 0) !== 1)) {
+    // enabled products only, and its texts, price and stock stay unread. So is
+    // one that only pages closed to the visitor list.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    if (!$product_raw || ((int) ($product_raw['enabled'] ?? 0) !== 1) || pg_catalog_product_closed($product_id)) {
         echo encode_json(array('status' => 'error', 'message' => lang('Product not found.')));
         exit();
     }
@@ -524,68 +537,21 @@ function pg_panel_get_product($request, $action)
 
 
 
-    //if code has ^^image_loop_start^^ and ^^image_url^^ and ^^image_loop_end^^. with these we can make an ease loop
-    if (
-        (strpos($product_raw['code'], '^^image_url^^') !== false) &&
-        (strpos($product_raw['code'], '^^image_loop_start^^') !== false) &&
-        (strpos($product_raw['code'], '^^image_loop_end^^') !== false)
-    ) {
-        //check for image list from products_images_xref
-        $item_images = "SELECT product,file_name FROM products_images_xref WHERE product = ?";
-        $image_results = db_q($item_images, array((string) $product_id)) or output_error('Query failed');
+    // The pictures of the answer: none whose file was deleted. The first of
+    // the gallery that is there stands in for the main one.
+    $_pg_pictures = pg_shop_item_pictures($product_raw['image_name'], pg_shop_gallery($product_id));
+    $product_raw['image_name'] = $_pg_pictures['image_name'];
 
-        $code_header_position = strpos($product_raw['code'], '^^image_loop_start^');//number
-        $code_content_position = strpos($product_raw['code'], '^^image_url^^');
-        $code_footer_position = strpos($product_raw['code'], '^^image_loop_end^');//number
-        $code_header = substr($product_raw['code'], 0, strpos($product_raw['code'], '^^image_loop_start^'));
-        $code_content_raw = substr($product_raw['code'], (strpos($product_raw['code'], '^^image_loop_start^') + 20), (strpos($product_raw['code'], '^^image_loop_end^') - strpos($product_raw['code'], '^^image_loop_start^') - 20));
-        $code_footer = substr($product_raw['code'], strpos($product_raw['code'], '^^image_loop_end^') + 18);
-        $code_image_alt = false;
-        if (strpos($product_raw['code'], '^^image_alt^^') !== false) {
-            $code_image_alt = true;
-        }
+    // The code with its picture loop (^^image_loop_start^^ ... ^^image_url^^
+    // ... ^^image_loop_end^^), once for each picture, or as it is without one.
+    $_pg_addresses = array();
 
-        //if product image xref or product group  xref exist. this mean this selected multiple product image
-        if (mysqli_num_rows($image_results) != 0) {
-
-            //if there is image alt tag
-            if ($code_image_alt !== false) {
-                $code_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), str_replace("^^image_alt^^", pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $code_content_raw));
-                //if there is no image alt tag
-            } else {
-                $code_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), $code_content_raw);
-
-            }
-            while ($image = mysqli_fetch_assoc($image_results)) {
-                //if there is image alt tag
-                if ($code_image_alt !== false) {
-                    $code_content .= str_replace("^^image_url^^", pg_file_page_address($image['file_name']), str_replace("^^image_alt^^", pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $code_content_raw));
-                    //if there is no image alt tag
-                } else {
-                    $code_content .= str_replace("^^image_url^^", pg_file_page_address($image['file_name']), $code_content_raw);
-                }
-            }
-            $product_replace = ['code' => $code_header . $code_content . $code_footer];
-            $product = array_replace($product_raw, $product_replace);
-        } else {
-            //else if less an image selected and only one image selected, but there is code for action we output single image
-            if ($product_raw['image_name']) {
-                //if there is image alt tag
-                if ($code_image_alt !== false) {
-                    $code_single_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), str_replace("^^image_alt^^", pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''), $code_content_raw));
-                    //if there is no image alt tag
-                } else {
-                    $code_single_content = str_replace("^^image_url^^", pg_file_page_address($product_raw['image_name']), $code_content_raw);
-                }
-                $product_replace = ['code' => $code_header . $code_single_content . $code_footer];
-                $product = array_replace($product_raw, $product_replace);
-            } else {
-                $product = $product_raw;
-            }
-        }
-    } else {
-        $product = $product_raw;
+    foreach (array_merge(array($_pg_pictures['image_name']), $_pg_pictures['gallery']) as $_pg_picture) {
+        $_pg_addresses[] = pg_file_page_address($_pg_picture);
     }
+
+    $product_raw['code'] = pg_shop_code_with_pictures($product_raw['code'], $_pg_addresses, pg_product_store_name($product_raw['short_description'], $product_raw['name'] ?? ''));
+    $product = $product_raw;
 
     // If a product was not found then respond with an error.
     if (!$product) {
@@ -634,18 +600,12 @@ function pg_panel_get_product($request, $action)
             'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
         );
     }
-    $_pg_xref = db_q(
-        "SELECT file_name FROM products_images_xref WHERE product = ?",
-        array((string) $_pg_pid)
-    );
-    if ($_pg_xref) {
-        while ($_pg_row = mysqli_fetch_assoc($_pg_xref)) {
-            if (!empty($_pg_row['file_name'])) {
-                $_pg_gallery[] = array(
-                    'url' => pg_file_page_address($_pg_row['file_name']),
-                    'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
-                );
-            }
+    foreach ($_pg_pictures['gallery'] as $_pg_picture) {
+        if ((string) $_pg_picture !== '') {
+            $_pg_gallery[] = array(
+                'url' => pg_file_page_address($_pg_picture),
+                'alt' => pg_product_store_name($product['short_description'], $product['name'] ?? ''),
+            );
         }
     }
     // Pricing — effective vs. sticker.
@@ -719,6 +679,8 @@ function pg_panel_get_product($request, $action)
     // ('1' while it runs), preorder_date (as the site prints it) and
     // preorder_label, empty while it ships now (includes/fn/preorder.php).
     $product = array_merge($product, pg_preorder_variant_fields($product, pg_preorder_today()));
+    // The variant's payment schedule in words, '' for a product sold once.
+    $product['renewal_words'] = pg_renewal_product_words($product);
 
     // The page's script writes these in: their pictures get their versions
     // here, as the page's own output gives them.
@@ -803,11 +765,14 @@ function pg_panel_eo_tax_totals($request, $action)
         }
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
 
     respond(pg_express_order_live_tax_answer(
         pg_express_order_live_totals($order_id, pg_express_order_total_lines($items), $needs_shipping)
-    ) + array('card_saved' => pg_subscription_checkout_card_text($order_id, 'widget')));
+    ) + array(
+        'card_saved' => pg_subscription_checkout_card_text($order_id, 'widget'),
+        'renewals'   => array_filter(array_column($items, 'recurring')) ? pg_renewal_notice_html(pg_renewal_order_lines($order_id)) : '',
+    ));
 }
 
 function pg_panel_update_order($request, $action)

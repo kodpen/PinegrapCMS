@@ -359,7 +359,7 @@ function ws_flow_actions_without_workspace()
     return array(
         'ws_bootstrap', 'ws_tick', 'ws_ref_search',
         'ws_flow_list', 'ws_flow_get', 'ws_flow_create', 'ws_flow_save',
-        'ws_flow_publish', 'ws_flow_pause', 'ws_flow_resume', 'ws_flow_bin',
+        'ws_flow_publish', 'ws_flow_pause', 'ws_flow_resume', 'ws_flow_bin', 'ws_flow_take',
         'ws_flow_template_setup', 'ws_flow_quick_setup', 'ws_flow_quick_check',
         'ws_flow_template_save', 'ws_flow_template_update', 'ws_flow_template_bin',
         'ws_flow_run_start', 'ws_flow_run_now', 'ws_flow_runs_list', 'ws_flow_run_get',
@@ -599,7 +599,8 @@ function ws_handle_action($action, $request)
             }
 
             // A board import a press began (ai_board_kinds.php).
-            if (function_exists('ws_ai_bk_import_continue')) {
+            if (ws_ai_bk_import_waiting()) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
                 ws_ai_bk_import_continue(1);
             }
 
@@ -662,7 +663,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That scheduled action could not be found.'));
             }
 
-            $ran = ws_scheduled_execute($scheduled['id'], true);
+            $ran = ws_scheduled_execute($scheduled['id'], true, array('by_user' => (int) $viewer['id']));
 
             if ($ran === '') {
                 return ws_action_error(lang('It is running already, or it cannot run any more.'));
@@ -826,8 +827,8 @@ function ws_handle_action($action, $request)
             // lists to staff the converted flows somebody else owns.
             $runnable = ((int) ($request['runnable_in'] ?? 0) > 0);
             $rows = $runnable ? ws_flows_runnable_in($viewer, (int) $request['runnable_in']) : ws_flows_with_converted($viewer, ws_flows_list($viewer));
-            // A manager also gets the paused flows of deleted accounts, those
-            // they do not reach as a row that does not open (gone_flows.php).
+            // A manager also gets the flows whose owner is gone, those they
+            // do not reach as a row that does not open (gone_flows.php).
             $closed = $runnable ? array() : array_column(ws_flows_gone_rows($viewer), null, 'id');
             $all = ws_flows_rows_merge($rows, $closed);
             $closed = array_diff_key($closed, array_column($rows, null, 'id'));
@@ -847,8 +848,8 @@ function ws_handle_action($action, $request)
             $no_run = ws_flows_no_run_texts($rows, $last);
             // The flows that start on a record that is not there any more.
             $start_gone = ws_flows_start_gone_texts($rows);
-            // The rows whose owner's account was deleted say so.
-            $gone = ws_flow_owners_gone($rows);
+            // The rows whose owner is gone say so.
+            $gone = ws_flow_owners_gone($all);
 
             // The flow list opened: what the Flows cell counts for it alone
             // is read (notice_places.php), and the cell's count comes back.
@@ -868,7 +869,7 @@ function ws_handle_action($action, $request)
             // Workspace's: with it off the list does not end with them.
             return ws_action_ok(array('cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell), 'scheduled' =>($runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows($viewer), 'flows' => ws_notice_mark_rows(array_map(function ($row) use ($viewer, $numbers, $starts, $channels, $next, $last, $run_numbers, $no_run, $start_gone, $gone, $closed) {
                 if (isset($closed[(int) $row['id']])) {
-                    return ws_flow_gone_brief($row, $numbers[(int) $row['version_id']] ?? 0);
+                    return ws_flow_gone_brief($viewer, $row, $numbers[(int) $row['version_id']] ?? 0, $gone[(int) $row['owner_id']] ?? '');
                 }
 
                 $run = $last[(int) $row['id']] ?? null;
@@ -878,12 +879,10 @@ function ws_handle_action($action, $request)
                 return ws_flow_brief($viewer, $row, $numbers[(int) $row['version_id']] ?? 0, $start['kind']) + array(
                     'start_text'   => ws_flow_start_with_next($start['text'], $moment),
                     'channel_name' => $channels[(int) $row['channel_id']] ?? '',
-                    'owner_gone'   => isset($gone[(int) $row['owner_id']]),
-                    'gone_bin'     => ws_flow_gone_row($viewer, $row, isset($gone[(int) $row['owner_id']])),
                     'last_run'     => $run ? ws_action_flow_run_present($viewer, $run, $run_numbers[(int) $run['version_id']] ?? 0) : null,
                     'no_run'       => $no_run[(int) $row['id']] ?? '',
                     'start_gone'   => $start_gone[(int) $row['id']] ?? '',
-                );
+                ) + ws_flow_gone_words($viewer, $row, $gone[(int) $row['owner_id']] ?? '');
             }, $all), $noticed)));
 
         case 'ws_flow_get':
@@ -899,7 +898,25 @@ function ws_handle_action($action, $request)
 
             $cell = ws_enabled() ? ws_notice_cell_count($viewer, 'flows') : null;
 
-            return ws_action_ok(array('flow' => ws_flow_detail($viewer, $flow), 'cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell)));
+            // Whether its owner is gone, as its row in the list says it.
+            $detail = ws_flow_detail($viewer, $flow) + ws_flow_gone_words($viewer, $flow, ws_flow_owners_gone(array($flow))[(int) $flow['owner_id']] ?? '');
+
+            return ws_action_ok(array('flow' => $detail, 'cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell)));
+
+        // Take over on the row of a flow whose owner is gone
+        // (flow_takeover.php): the flow, now the person's own and paused.
+        case 'ws_flow_take':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_takeover.php');
+
+            $result = ws_flow_take($viewer, (int) ($request['flow_id'] ?? 0));
+
+            if (!$result['ok']) {
+                return ws_action_flow_refused($result);
+            }
+
+            $flow = ws_flow_for($viewer, $result['flow_id'], 'edit');
+
+            return ws_action_ok(array('flow' => ws_flow_detail($viewer, $flow) + ws_flow_gone_words($viewer, $flow, '')));
 
         // A flow an application proposed (flow_draft.php) or a scheduled
         // action drafted on a card (scheduled_draft.php) opened as a new flow
@@ -2533,7 +2550,7 @@ function ws_handle_action($action, $request)
             $workspace = ws_enabled();
             $lean = !empty($request['lean']);
             $places = ($workspace && !$lean)
-                ? ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer))
+                ? ws_notice_apply($viewer, ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP), ws_threads_for($viewer))
                 : array('channels' => array(), 'threads' => array(), 'tool_notices' => array(), 'sum' => 0);
 
             return ws_action_ok(array(
@@ -2572,6 +2589,7 @@ function ws_handle_action($action, $request)
                 'reactions'   => ws_reaction_quick(),
                 'claude'      => function_exists('ws_claude_boot') ? ws_claude_boot() : null,
                 'ai'          => function_exists('ws_ai_boot') ? ws_ai_boot() : null,
+                'models'      => ws_talk_models_boot($viewer),
                 'mcp'         => function_exists('ws_mcp_boot') ? ws_mcp_boot() : array(),
                 'now'         => time(),
             ));
@@ -2618,10 +2636,10 @@ function ws_handle_action($action, $request)
 
         case 'ws_channels':
             return ws_action_ok(array(
-                'channels' => ws_channels_for($viewer),
+                'channels' => ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP),
                 'groups'   => ws_groups_for($viewer),
                 'threads'  => ws_threads_for($viewer),
-                'archived' => !empty($request['archived']) ? ws_channels_for($viewer, true) : array(),
+                'archived' => !empty($request['archived']) ? ws_channels_for($viewer, true, WS_SIDE_UNREAD_CAP) : array(),
             ));
 
         // A channel's settings, asked for from the sidebar without opening
@@ -2679,6 +2697,10 @@ function ws_handle_action($action, $request)
 
             ws_polls_autoclose($channel['id']);
             ws_approvals_autoclose($channel['id']);
+
+            // Nothing below changes the channel's row, or a settings text.
+            ws_channel_hold($channel['id']);
+            pg_config_text_ahead(array('ws_voice_url', 'ws_voice_key', 'ws_voice_model', 'ws_voice_error', 'ws_calls', 'ws_calls_turn_secret', 'ws_delete_trace_from', 'ws_link_preview_off'));
 
             $around = (int) ($request['message_id'] ?? 0);
 
@@ -2765,7 +2787,7 @@ function ws_handle_action($action, $request)
                 'flows_here' => !empty($flows_here),
                 'flows'      => $flows_here,
                 'messages'   => ws_message_payloads($viewer, $rows),
-                'has_more'   => !empty($rows) && ((int) db_value("SELECT COUNT(*) FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "' AND id < '" . (int) $rows[0]['id'] . "' AND id > '" . ws_channel_floor($channel['id']) . "'") > 0),
+                'has_more'   => !empty($rows) && ws_messages_has_older($channel['id'], (int) $rows[0]['id']),
                 // Messages are left between the last one read and the newest.
                 'has_newer'  => $window['has_newer'],
                 'era'        => null,
@@ -2951,7 +2973,7 @@ function ws_handle_action($action, $request)
             if (empty($request['panel'])) {
                 // With the Workspace off the list holds talks only: no
                 // channel, discussion, group or count of the Workspace.
-                $places = ws_enabled() ? ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer))
+                $places = ws_enabled() ? ws_notice_apply($viewer, ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP), ws_threads_for($viewer))
                     : array('channels' => array(), 'threads' => array(), 'tool_notices' => array(), 'sum' => 0);
                 $out['channels'] = $places['channels'];
                 $out['groups'] = ws_enabled() ? ws_groups_for($viewer) : array();
@@ -3010,10 +3032,11 @@ function ws_handle_action($action, $request)
             }
 
             $rows = ws_messages_page($channel['id'], (int) ($request['before_id'] ?? 0), 50);
+            ws_channel_hold($channel['id']);
 
             return ws_action_ok(array(
                 'messages' => ws_message_payloads($viewer, $rows),
-                'has_more' => !empty($rows) && ((int) db_value("SELECT COUNT(*) FROM ws_messages WHERE channel_id = '" . (int) $channel['id'] . "' AND id < '" . (int) $rows[0]['id'] . "' AND id > '" . ws_channel_floor($channel['id']) . "'") > 0),
+                'has_more' => !empty($rows) && ws_messages_has_older($channel['id'], (int) $rows[0]['id']),
             ));
 
         // The messages after the last one a screen holds, for a screen opened
@@ -3750,6 +3773,13 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That poll could not be found.'));
             }
 
+            // A form of before the sentence stood under its field.
+            $untold = ($action === 'ws_poll_vote') ? ws_poll_words_untold($poll, ws_poll_other_text($request['other_text'] ?? ''), !empty($request['other_shown'])) : '';
+
+            if ($untold !== '') {
+                return ws_action_error($untold);
+            }
+
             $result = ($action === 'ws_poll_vote')
                 ? ws_poll_vote($viewer, $poll, (array) ($request['option_ids'] ?? array()), $request['other_text'] ?? '')
                 : ws_poll_close($viewer, $poll);
@@ -3918,7 +3948,7 @@ function ws_handle_action($action, $request)
                 $form = ws_mail_answer_form($viewer, $conversation_id);
 
                 return $form['ok']
-                    ? ws_action_ok(array('to' => $form['to'], 'name' => $form['name'], 'others' => $form['others'], 'seen' => $form['seen'], 'file_field' => ws_mail_file_field('ws-mail-reply-file'),
+                    ? ws_action_ok(array('to' => $form['to'], 'name' => $form['name'], 'others' => $form['others'], 'notice' => $form['notice'], 'seen' => $form['seen'], 'sender_note' => $form['sender_note'], 'file_field' => ws_mail_file_field('ws-mail-reply-file'),
                         'box' => $form['box'], 'writer' => ws_person_name((int) $viewer['id']), 'own_signature' => ws_mail_own_signature((int) $viewer['id'])))
                     : ws_action_error(ws_mail_reply_error_text($form['error']));
             }
@@ -4756,6 +4786,7 @@ function ws_handle_action($action, $request)
             if ($template) {
                 $applied = ws_template_apply($viewer, ws_channel($result['channel_id']), $template, array('new_channel' => true));
                 $made[($applied['ok'] && !$applied['warning']) ? 'notice' : 'warning'] = $applied['ok'] ? $applied['message'] : $applied['error'];
+                $made['clashes_url'] = $applied['away_url'];
             }
 
             return ws_action_ok($made);
@@ -4791,6 +4822,7 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array(
                 'message'    => $result['message'],
                 'warning'    => $result['warning'],
+                'clashes_url' => $result['away_url'],
                 'tasks'      => $result['tasks'],
                 'notes'      => $result['notes'],
                 'unassigned' => $result['unassigned'],
@@ -4955,7 +4987,14 @@ function ws_handle_action($action, $request)
 
             $result = ws_channel_leave($viewer, $channel, (int) ($request['user_id'] ?? 0));
 
-            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_channel.php');
+
+            // The open tasks of a private channel they stay assigned to.
+            return ws_action_ok(array('stays_on' => ws_channel_left_tasks($viewer, $channel, (int) ($request['user_id'] ?? 0) ?: (int) $viewer['id'])));
 
         // "Make the owner" in Channel settings' People and agents: the
         // channel handed to one of its members (ws_channel_make_owner()).
@@ -4990,7 +5029,13 @@ function ws_handle_action($action, $request)
 
             $result = ws_channel_leave($viewer, $channel);
 
-            return $result['ok'] ? ws_action_ok() : ws_action_error($result['error']);
+            if (!$result['ok']) {
+                return ws_action_error($result['error']);
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_channel.php');
+
+            return ws_action_ok(array('stays_on' => ws_channel_left_tasks($viewer, $channel, (int) $viewer['id'])));
 
         case 'ws_channel_make_public':
             $channel = ws_action_channel($viewer, $request);
@@ -5174,6 +5219,8 @@ function ws_handle_action($action, $request)
         // A document card's "Save as a draft post": the document written in
         // one of the reader's homes as a draft, never live (ai_posts.php).
         case 'ws_talk_post_draft':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
             if (!function_exists('ws_ai_posts_document_draft')) {
                 return ws_action_error(lang('Posts cannot be written here.'));
             }
@@ -5238,12 +5285,12 @@ function ws_handle_action($action, $request)
         case 'ws_group_move':
             $result = ws_group_move($viewer, (int) ($request['group_id'] ?? 0), (int) ($request['parent_id'] ?? 0), (int) ($request['before_id'] ?? 0));
 
-            return $result['ok'] ? ws_action_ok(array('groups' => ws_groups_for($viewer), 'channels' => ws_channels_for($viewer))) : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('groups' => ws_groups_for($viewer), 'channels' => ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP))) : ws_action_error($result['error']);
 
         case 'ws_group_remove':
             $result = ws_group_remove($viewer, (int) ($request['group_id'] ?? 0));
 
-            return $result['ok'] ? ws_action_ok(array('groups' => ws_groups_for($viewer), 'channels' => ws_channels_for($viewer))) : ws_action_error($result['error']);
+            return $result['ok'] ? ws_action_ok(array('groups' => ws_groups_for($viewer), 'channels' => ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP))) : ws_action_error($result['error']);
 
         case 'ws_group_access':
             if (!ws_can_manage_groups($viewer)) {
@@ -5889,7 +5936,7 @@ function ws_handle_action($action, $request)
             // The channels this person could share the record in.
             $refs['post_channels'] = array();
 
-            foreach (ws_channels_for($viewer) as $channel) {
+            foreach (ws_channels_for($viewer, false, WS_SIDE_UNREAD_CAP) as $channel) {
                 if ($channel['joined'] || ($channel['kind'] === 'public')) {
                     $refs['post_channels'][] = array('id' => $channel['id'], 'name' => $channel['name'], 'kind' => $channel['kind']);
                 }
@@ -6129,6 +6176,11 @@ function ws_handle_action($action, $request)
                 'title'            => (string) ($fields['title'] ?? ''),
             );
 
+            // A repeat gives a task with no date its day.
+            if (isset($request['recurrence']) && function_exists('ws_recurrence_task_after')) {
+                $task = ws_recurrence_task_after($task, $request['recurrence'], ($task['id'] > 0) ? ws_task($task['id']) : null);
+            }
+
             return ws_action_ok(array('check' => ws_task_handover($viewer, $task, $fields['assignees'] ?? array())));
 
         case 'ws_task_save':
@@ -6196,6 +6248,12 @@ function ws_handle_action($action, $request)
                 'title'            => (string) ($fields['title'] ?? ($current['title'] ?? '')),
                 'status'           => (string) ($fields['status'] ?? ($current['status'] ?? 'todo')),
             );
+
+            // A repeat gives a task with no date its day.
+            if ($recurrence !== null) {
+                $after = ws_recurrence_task_after($after, $recurrence, $current);
+            }
+
             $people = array_key_exists('assignees', $fields) ? $fields['assignees'] : ($current ? ws_task_assignee_ids($task_id) : array());
             $check = ws_task_handover($viewer, $after, $people);
 
@@ -6513,6 +6571,7 @@ function ws_handle_action($action, $request)
                     'from'     => (string) ($request['from'] ?? ''),
                     'to'       => (string) ($request['to'] ?? ''),
                     'rate'     => (string) ($request['rate'] ?? ''),
+                    'rates'    => is_array($request['rates'] ?? null) ? $request['rates'] : (array) json_decode((string) ($request['rates'] ?? ''), true),
                     'tax_rate' => (string) ($request['tax_rate'] ?? ''),
                 ));
 
@@ -6534,6 +6593,14 @@ function ws_handle_action($action, $request)
                 if (!$result['ok']) {
                     return ws_action_error($result['error']);
                 }
+            }
+
+            // The draft form asks whose time its days hold.
+            if (($action === 'ws_task_time_channel') && !empty($request['people'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_time_rates.php');
+
+                return ws_action_ok(array('people' => ws_task_time_can_invoice($viewer, $user, $channel)
+                    ? ws_task_time_invoice_people($channel, (string) ($request['from'] ?? ''), (string) ($request['to'] ?? '')) : array()));
             }
 
             return ws_action_ok(array('card' => ws_task_time_channel($viewer, $user, $channel)));
@@ -6664,6 +6731,8 @@ function ws_handle_action($action, $request)
                 'made_by'        => ws_task_made_by_mode($request['made_by'] ?? ''),
                 // The "Label" of Filter: one of the team's labels, or -1 for none.
                 'label'          => (int) ($request['label'] ?? 0),
+                // The "Team member" of Filter: whose tasks, 0 for anybody's.
+                'people'         => array(max(0, (int) ($request['person'] ?? 0))),
                 // As many as a channel's Board reads, the most a list gives
                 // at once; the rest follow it (my_tasks_over_limit.php).
                 'limit'          => WS_CHANNEL_BOARD_READ_LIMIT,
@@ -6878,6 +6947,7 @@ function ws_handle_action($action, $request)
             }
 
             $event['people'] = array_map('intval', (array) db_values("SELECT user_id FROM ws_event_people WHERE event_id = '" . (int) $event['id'] . "'"));
+            $event['left'] = ws_people_left($event['people']);
             $event['start'] = date('Y-m-d', (int) $event['starts_at']);
             $event['end'] = date('Y-m-d', (int) $event['ends_at']);
             $event['start_time'] = date('H:i', (int) $event['starts_at']);

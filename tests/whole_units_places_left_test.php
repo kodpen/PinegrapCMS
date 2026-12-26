@@ -101,7 +101,7 @@ function test_whole_units_left_installment_charge()
 {
 	$one = array(array('amount' => 480000, 'rate' => 20, 'tax' => 96000));
 	pg_assert_same(3700, pg_order_installment_charge($one, 0, array(), 3700, 100));
-	pg_assert_contains("\$installment_charge,\n                                pg_currency_minor_step(\$settings['currency']))",
+	pg_assert_contains("\$installment_charge,\n                                pg_currency_minor_step(\$settings['currency']),",
 		str_replace("\r", '', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/payments/iyzico.php')), 'the driver names the order\'s currency');
 
 	$lines = array(array('amount' => 3995, 'rate' => 20, 'tax' => 799));

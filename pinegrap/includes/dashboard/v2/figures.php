@@ -172,8 +172,9 @@ function pg_dashboard_v2_tile_value($value)
 
 /**
  * A figure's list address: the Orders today tile opens the orders of today
- * (pg_dashboard_v2_counted_list_url()); the other figures keep the address
- * of their list. Pure.
+ * (pg_dashboard_v2_counted_list_url()), the Pending forms tile what visitors
+ * sent in the last 24 hours (pg_form_visitor_list_url()); the other figures
+ * keep the address of their list. Pure.
  *
  * @param string $key
  * @param string $url      the figure's list from pg_dashboard_v2_figures()
@@ -187,6 +188,11 @@ function pg_dashboard_v2_figure_url($key, $url, $midnight, $now)
         return pg_dashboard_v2_counted_list_url($url, $midnight, $now);
     }
 
+    if ((string) $key === 'forms') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+        return pg_form_visitor_list_url((int) $now - 86400, $now, true);
+    }
+
     return (string) $url;
 }
 
@@ -196,9 +202,8 @@ function pg_dashboard_v2_figure_url($key, $url, $midnight, $now)
  * orders and forms lists keep their filters in the session and one left by
  * an earlier visit (the Next up card's Ship or Reply row, a form or type
  * chosen by hand) would hide counted rows. Orders: every type and the
- * list's default statuses. Forms: every form, dates by submission, no
- * search, Unread, Not answered, payment or last-24-hours filter. Other
- * lists are returned as they are. Pure.
+ * list's default statuses. Forms: what visitors sent on every form
+ * (pg_form_visitor_list_url()). Other lists are returned as they are. Pure.
  *
  * @param string $url   view_orders.php, view_submitted_forms.php or another
  * @param int    $start unix time the count starts at
@@ -207,27 +212,19 @@ function pg_dashboard_v2_figure_url($key, $url, $midnight, $now)
  */
 function pg_dashboard_v2_counted_list_url($url, $start, $now)
 {
-    $filters = array(
-        'view_orders.php' => array('reset' => 'true', 'type' => 'any'),
-        'view_submitted_forms.php' => array(
-            'advanced_filters' => 'false',
-            'custom_form'      => '[All]',
-            'query'            => '',
-            'date_type'        => 'submitted',
-            'unread'           => '0',
-            'payment'          => 'any',
-            'answered'         => 'any',
-            'recent'           => '0',
-        ),
-    );
+    if ($url === 'view_submitted_forms.php') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
 
-    if (!isset($filters[$url])) {
+        return pg_form_visitor_list_url($start, $now);
+    }
+
+    if ($url !== 'view_orders.php') {
         return (string) $url;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
 
-    return pg_dashboard_list_url($url, $filters[$url], (int) $start, (int) $now);
+    return pg_dashboard_list_url($url, array('reset' => 'true', 'type' => 'any'), (int) $start, (int) $now);
 }
 
 /**
@@ -439,8 +436,10 @@ function pg_dashboard_v2_figure_raw($key, $user)
             );
 
         case 'forms':
-            $row = db_item("SELECT COUNT(*) AS pending, MIN(submitted_timestamp) AS oldest FROM forms WHERE complete = '1' AND submitted_timestamp >= " . (int) ($now - 86400));
-            return array('pending' => (int) ($row['pending'] ?? 0), 'oldest' => (int) ($row['oldest'] ?? 0));
+            // What visitors sent, as the greeting beside it counts them.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+            $forms = pg_form_visitor_count($now - 86400);
+            return array('pending' => $forms['count'], 'oldest' => $forms['oldest']);
 
         case 'orders':
             // status != 'incomplete': a basket somebody left is not an order.
@@ -588,7 +587,9 @@ function pg_dashboard_v2_chip_count($key, $user, $since)
         case 'orders':
             return (int) db_value("SELECT COUNT(*) FROM orders WHERE status != 'incomplete' AND order_date >= " . $since);
         case 'forms':
-            return (int) db_value("SELECT COUNT(*) FROM forms WHERE complete = '1' AND submitted_timestamp >= " . $since);
+            // What visitors sent, as the greeting counts them.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+            return pg_form_visitor_count($since)['count'];
         case 'comments':
             // A reply to a form submission is not a comment of the site.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');

@@ -25,6 +25,7 @@ include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
 
 // A personal answer: never kept by a cache, never indexed, and the signed
 // address is not handed to another site as a referrer.
@@ -116,7 +117,9 @@ if (!$pr_post && isset($_GET['sent'])) {
         $pr_text = lang(array('string' => 'Thank you. We sent a link to {var:1}, the address of your account: open it within 48 hours to send your request.', 'vars' => array($pr_person['email'])));
     }
 
-    $pr_content = '<p class="text-break">' . h($pr_text) . '</p>';
+    $pr_content = '<p class="text-break">' . h($pr_text) . '</p>'
+        . pg_confirm_address_block($pr_person['user_id'], 'privacy', $pr_self . '?sent=1', 'panel',
+            lang('Once the address of your account is confirmed, your next requests are sent at once.'));
 
     print output_header_secure(array('title' => $pr_title))
         . pg_secure_card('bi-shield-check', $pr_title, $pr_content)
@@ -220,7 +223,9 @@ $pr_content = $pr_form->prepare(
     . '<input type="hidden" name="action" value="send">'
     . $pr_fields
     . '<button type="submit" class="pg-button pg-button-fill w-100">' . h(lang('Send the request')) . '</button>'
-    . '</form>');
+    . '</form>')
+    . pg_confirm_address_block($pr_person['user_id'], 'privacy', $pr_self, 'panel',
+        lang('Once the address of your account is confirmed, your requests are sent at once.'));
 
 $pr_form->remove();
 

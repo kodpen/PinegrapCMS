@@ -19,6 +19,7 @@ description: Flow list filters start, status, channel_id, updated_since and the 
 - `WorkspaceFlow` fields, null in the listing (like draft and graph), set by `ws_api_flow_answer()` for GET and the write answers.
 - `start_text` = `ws_flow_start_text()`: manual says "By hand"; an anchor kind builds its scheduled-action rule (`ws_flow_start_rule()`, pure, tested) and says it with `ws_scheduled_rule_text()`, the same words the scheduled actions use; an unfilled time box says its label ("At a time").
 - A channel in the start box the caller does not read is not named: join says "When somebody joins a channel", event drops the channel from its rule. The API's readable check is `ws_api_flow_claude_channel()` for the Claude app, `ws_flow_channel_readable()` otherwise.
+- The form or the contact group an event start waits for is named to an application with forms:read or contact_groups:read, else "When a form is submitted: A record" (in `ws_scheduled_rule_text()`, by the reader's `record_scopes`; `workspace-app-record-names.md`).
 - The event catalogue reads tables (`ws_approvals_ready()`), so tests check the event rule, not its words.
 
 ## How does the Flows screen filter by start? (C4, PR #2391)

@@ -651,6 +651,11 @@ $standard_widgets = array(
                                 $el('div', 'p-4 rounded-4 bg-body-tertiary', lang('First Message'), array(
                                     $el('p', 'd-flex align-items-center gap-2 fw-semibold mb-2', lang('Sender'), array_merge(
                                         array($icon('bi-person-circle', 'fs-5 text-primary')), $person_name())),
+                                    $el('div', 'small mb-3', lang('Contact Details'), array(
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Answer by'), array($span(lang('Answer by') . ': ', 'text-body-secondary', lang('Label')), $span($contact_choices[0][1], 'pg-field-value', lang('Answer by'), $bind('answer_by')))),
+                                    )),
                                     $el('div', 'lh-lg', lang('Message'), array(), array_merge(array('text' => $msg_sample_text), $bind('message'))),
                                 )),
                             )

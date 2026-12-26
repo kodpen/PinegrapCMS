@@ -65,6 +65,12 @@ function get_catalog_item($request) {
         $item['url'] = $request['catalog_detail_url'] . encode_url_path($item['address_name']);
     }
 
+    // A list of items asks for the files of all of them at once and says so
+    // with 'pictures_read' (get_cross_sell_items()).
+    if (empty($request['pictures_read'])) {
+        $item['image_name'] = pg_shop_picture($item['image_name'], ($item['type'] == 'product group') ? 0 : $item['id']);
+    }
+
     $item['image_url'] = '';
 
     if ($item['image_name'] != '') {

@@ -75,8 +75,8 @@ function pg_form_fee_settings_clean($raw)
  * null: the form asks for no payment (no fee product, or a product priced
  * 0). Otherwise array('ok', 'amount', 'product_id', 'offline', 'error'),
  * where a refused amount has ok false and error 'no_amount' (nothing
- * positive could be read), 'fraction' (a third decimal in a currency counted
- * in thousandths), 'below_min' or 'above_max' (also a figure past
+ * positive could be read), 'fraction' (a third decimal other than 0, or no
+ * one amount; 'typed' then has the text), 'below_min' or 'above_max' (also a figure past
  * PG_FORM_FEE_MAX, which no order can hold). A figure outside the
  * bounds is refused, never moved to the bound: the visitor sees what is
  * charged.
@@ -138,8 +138,9 @@ function pg_form_fee($settings, $values)
         $fee['error'] = 'above_max';
     } elseif ($amount <= 0) {
         $fee['error'] = 'no_amount';
-    } elseif (pg_money_thousandth_refusal('', $raw, pg_shop_currency_code()) !== '') {
+    } elseif (pg_money_decimals_refusal('', $raw, pg_shop_currency_code()) !== '') {
         $fee['error'] = 'fraction';
+        $fee['typed'] = $raw;
     } elseif ($clean['amount_min'] > 0 && $amount < $clean['amount_min']) {
         $fee['error'] = 'below_min';
     } elseif ($clean['amount_max'] > 0 && $amount > $clean['amount_max']) {
@@ -311,6 +312,8 @@ function pg_form_payment_order_columns($fee, $contact, $product_name, $currency,
         'subtotal'                => $amount,
         'total'                   => $amount,
         'offline_payment_allowed' => ($offline_on && !empty($fee['offline'])) ? 1 : 0,
+        // No box asks about mailings on this path, and the column starts at 1.
+        'opt_in'                  => 0,
     );
 
     $item = array(
@@ -374,15 +377,16 @@ function pg_form_payment_order_write($record_id, $fee, $contact)
  * the visitor sent the form or the booking from. The payment completes the
  * order from its row (pg_order_complete_from_payment()), and the e-mails that
  * waited for it are written in that language (pg_order_mail_lang()). No legal
- * document is shown on such a page, so none is noted as accepted. Pure.
+ * document is shown on such a page, in any language of the site, so the order
+ * says so and none is kept or mailed as accepted. Pure.
  *
  * @param string $language pg_tr_language(), '' for the site's own
  * @param int    $at
- * @return string|null JSON, null when there is nothing to keep
+ * @return string JSON
  */
 function pg_form_payment_order_language($language, $at)
 {
-    return pg_order_legal_acceptance_in_language(null, array(), (int) $at, $language);
+    return pg_order_no_document_shown_json($at, $language);
 }
 
 /**
@@ -407,11 +411,8 @@ function pg_form_payment_order_insert($columns)
         $order['type'] = 'online';
     }
 
-    $language = pg_schema_has('orders', 'legal_acceptance')
-        ? pg_form_payment_order_language(pg_tr_active() ? pg_tr_language() : '', time()) : null;
-
-    if ($language !== null) {
-        $order['legal_acceptance'] = $language;
+    if (pg_schema_has('orders', 'legal_acceptance')) {
+        $order['legal_acceptance'] = pg_form_payment_order_language(pg_tr_active() ? pg_tr_language() : '', time());
     }
 
     if (!db_q("INSERT INTO orders (" . implode(', ', array_keys($order)) . ")
@@ -498,9 +499,15 @@ function pg_form_payment_mark_paid($order_id, $now = null)
     );
 
     if ($row) {
+        // What the form gives, before the event and the e-mails tell of it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
+        $row['contact_id'] = pg_form_gives_paid($row);
+
         pg_announce('form.paid', pg_form_paid_event_payload($row));
 
         pg_cf_form_mails_send_for_record($row);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
+        pg_form_account_tell_paid($row);
     }
 
     return true;
@@ -546,6 +553,20 @@ function pg_form_payment_ended_sql($table = 'forms')
         . " WHEN " . pg_order_refund_state_sql(array('refunded_amount' => true, 'refund_status' => true, 'paid_at' => true, 'order_refunds' => true)) . " = 'refunded' THEN 'refunded'"
         . " WHEN orders.status = 'cancelled' THEN 'cancelled'"
         . " ELSE '' END FROM orders WHERE orders.id = " . $table . ".order_id), '')";
+}
+
+/**
+ * The condition that is true while the payment of a record's fee order is
+ * taken back (pg_order_unmark_paid()). forms.paid_at stays then, so whatever
+ * is still to be given for the payment asks the order too. Pure; the caller
+ * checks pg_form_payment_ready() first.
+ *
+ * @param  string $table the forms table's name or alias in the query
+ * @return string SQL
+ */
+function pg_form_payment_taken_back_sql($table = 'forms')
+{
+    return "EXISTS (SELECT 1 FROM orders WHERE (orders.id = " . $table . ".order_id) AND (orders.paid_at = 0))";
 }
 
 /**

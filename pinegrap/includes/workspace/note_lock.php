@@ -259,7 +259,9 @@ function ws_note_lock_row($user_id)
 
 /**
  * Whether the person set a PIN, read once a request (the list asks it for
- * every note). ws_note_lock_setup() and ws_note_lock_turn_off() change it.
+ * every note), and again after any ws_person_ask_again(): a note is closed
+ * by the PIN of its owner, whoever is asked about. ws_note_lock_setup() and
+ * ws_note_lock_turn_off() change it.
  *
  * @param int       $user_id
  * @param bool|null $set     to keep a known answer
@@ -270,16 +272,17 @@ function ws_note_lock_has($user_id, $set = null)
     static $known = array();
 
     $user_id = (int) $user_id;
+    $key = $user_id . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0);
 
     if ($set !== null) {
-        $known[$user_id] = (bool) $set;
+        $known[$key] = (bool) $set;
     }
 
-    if (!array_key_exists($user_id, $known)) {
-        $known[$user_id] = (bool) ws_note_lock_row($user_id);
+    if (!array_key_exists($key, $known)) {
+        $known[$key] = (bool) ws_note_lock_row($user_id);
     }
 
-    return $known[$user_id];
+    return $known[$key];
 }
 
 /**

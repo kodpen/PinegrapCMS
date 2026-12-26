@@ -321,6 +321,8 @@ function pg_privacy_link_discard(array $prepared)
  */
 function pg_privacy_link_prepare(array $request, array $operator, array $choice = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+
     $out = array('status' => 'file', 'url' => '', 'expires_at' => 0, 'document' => null, 'name' => '');
     $built = pg_privacy_export_build(
         pg_privacy_request_input($request, $choice),
@@ -399,6 +401,8 @@ function pg_privacy_link_applies(array $request)
  */
 function pg_privacy_link_resend(array $request, array $operator, array $choice = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+
     if (!pg_privacy_link_applies($request)) {
         return 'closed';
     }
@@ -499,6 +503,8 @@ function pg_privacy_link_sweep($now = null)
  */
 function pg_privacy_link_card(array $request, array $history, $now, array $people = array())
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     if (!pg_privacy_link_applies($request)) {
         return '';
     }

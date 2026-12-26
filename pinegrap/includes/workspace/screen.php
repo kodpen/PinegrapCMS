@@ -434,7 +434,7 @@ function ws_js_strings()
         'planning_board'         => lang('Planning Board'),
         'poll_add_option'        => lang('Add an option'),
         'poll_anonymous'         => lang('Anonymous'),
-        'poll_anonymous_help'    => lang('Everyone sees the counts; nobody sees who voted for what.'),
+        'poll_anonymous_help'    => lang('Everyone sees the counts; nobody sees who voted for what. That is kept until the poll closes, and then no longer.'),
         'poll_anonymous_label'   => lang('Anonymous voting'),
         'poll_close'             => lang('Close the poll'),
         'poll_close_short'       => lang('Close'),
@@ -488,6 +488,7 @@ function ws_js_strings()
         'poll_other_help'        => lang('People who choose it write their own answer.'),
         'poll_other_label'       => lang('Add an "Other" option'),
         'poll_other_placeholder' => lang('Write your own answer'),
+        'poll_other_shown'       => lang('Your words are shown to everyone without your name.'),
         'poll_picture_open'      => ws_js_template('Open the picture of {var:1}', 1),
         'poll_question_picture_open' => lang('Open the question\'s picture'),
         'poll_pictures_count'    => ws_js_template('{var:1} pictures', 1),
@@ -751,6 +752,7 @@ function ws_js_strings()
         'pp_search'              => lang('Search people'),
         'pp_selected'            => ws_js_template('{var:1} selected', 1),
         'pp_take_out'            => ws_js_template('Take out {var:1}', 1),
+        'person_left'            => lang('Not in the team'),
         'person_figures'         => ws_js_template('{var:1} done · {var:2} open · {var:3} late · {var:4}', 4),
         'pin'                    => lang('Pin to the top'),
         'pinned'                 => lang('Pinned'),
@@ -1090,6 +1092,11 @@ function ws_screen_ai_rewrite($mode, $viewer)
  */
 function ws_screen_config($viewer, $mode, $extra = array())
 {
+    // Whether a note can be brought in from Notion or OneNote: two files that
+    // bootstrap.php leaves to the screens that ask.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_notion.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_onenote.php');
+
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
 
     // The estimate hint quotes the default the board counts for a task
@@ -1356,6 +1363,8 @@ function ws_screen_config($viewer, $mode, $extra = array())
             'files' => ws_note_import_files_max(),
             'types' => ws_note_import_extensions(),
             'limit' => WS_NOTE_LIMIT,
+            // The "Character set" choice of every import form, as HTML.
+            'set_field' => pg_csv_set_field('', false, true, lang('For a text file or web page whose letters come out wrong: choose the set it was saved in. A file in UTF-8 is read as it is.')),
         ) : null,
         // "From a Trello board" in the New channel window
         // (workspace_board_import.php): a member's, once columns and labels
@@ -1421,15 +1430,30 @@ function ws_screen_config($viewer, $mode, $extra = array())
 }
 
 /**
+ * Whether the page has the Workspace script, or the loader that fetches it
+ * at a record's button, already: false the first time it is asked.
+ *
+ * @return bool
+ */
+function ws_screen_printed()
+{
+    static $printed = false;
+
+    $was = $printed;
+    $printed = true;
+
+    return $was;
+}
+
+/**
  * The settings block and the script, once per page.
  *
  * The scripts come from pg_js_bundles() (includes/fn/output.php): one
  * minified file for what every screen runs, plus the search box on the
  * workspace's own screens, the channel board and tour on the channel screen
- * and the canvas on the flows screen. A record's drawer (ws_record_button()) loads nothing up front: the
- * order, product and contact screens it sits on are opened far more often
- * than the drawer is, so the script waits until the Workspace button is
- * first clicked.
+ * and the canvas on the flows screen. A record's screen prints none of it:
+ * its drawer reads settings and script when it is first opened
+ * (ws_record_loader()).
  *
  * @param array  $viewer
  * @param string $mode
@@ -1438,13 +1462,9 @@ function ws_screen_config($viewer, $mode, $extra = array())
  */
 function ws_screen_assets($viewer, $mode, $extra = array())
 {
-    static $printed = false;
-
-    if ($printed) {
+    if (ws_screen_printed()) {
         return '';
     }
-
-    $printed = true;
 
     $json = json_encode(ws_screen_config($viewer, $mode, $extra), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
@@ -1469,17 +1489,7 @@ function ws_screen_assets($viewer, $mode, $extra = array())
 <script type="application/json" id="ws-config">' . $json . '</script>';
 
     // The date-and-time control (assets/js/pg_fields.js) of the fields the
-    // script builds. A record's screen fetches it with the script, unless the
-    // screen has its own.
-    if ($mode === 'record') {
-        $output .= ws_ai_made_script();
-
-        // "Convert to text" under a voice message (pg_voice_text.js), small
-        // enough to come with the page rather than with the loader.
-        return $output . pg_js_bundle_tags('assets/js/pg_voice_text.min.js')
-            . ws_record_loader(pg_js_bundle_urls('assets/js/workspace.min.js'), get_date_picker_format() . pg_fields_script_tags());
-    }
-
+    // script builds.
     $fields = pg_fields_script();
 
     if ($fields !== '') {
@@ -1499,6 +1509,7 @@ function ws_screen_assets($viewer, $mode, $extra = array())
 
     // The cards under an assistant's answer, for every reader: in a channel
     // and on a task, whose drawer opens on every screen.
+    ws_ai_cards_load();
     $output .= ws_ai_made_script();
 
     // "Convert to text" under a voice message (pg_voice_text.js), which the
@@ -1536,96 +1547,119 @@ function ws_screen_assets($viewer, $mode, $extra = array())
 }
 
 /**
- * What a record's screen carries in place of the workspace script: a click
- * on a Workspace button (data-ws-record) is held, the script is fetched,
- * file after file in order, and once it has started it opens the drawer of
- * the button that was clicked (window.PGWsPendingRecord, read by
- * assets/js/workspace.js). Clicks that come while the files are on their way
- * replace the held one; once the script has taken over (PGWsRecordReady)
- * its own listener answers and this one stands aside. A file that fails to
- * load lets the next click try again.
+ * What a record's screen carries in place of the workspace script, once per
+ * page: assets/js/workspace_record.js with its words. The first click on a
+ * Workspace button (data-ws-record) opens the drawer with loading rows and
+ * reads the rest from workspace_record_drawer.php (ws_record_drawer_parts()).
+ * No query: record screens are opened far more often than the drawer is.
  *
- * The date-and-time control's tags ($fields) wait in a template and go
- * first when the screen has no control of its own (window.pgFields): each
- * script is made again with its attributes, which carry the calendar's
- * settings and labels, as a template's own scripts never run.
- *
- * @param array  $urls   pg_js_bundle_urls() of the workspace script
- * @param string $fields get_date_picker_format() . pg_fields_script_tags()
  * @return string
  */
-function ws_record_loader($urls, $fields = '')
+function ws_record_loader()
 {
-    $files = json_encode(array_values($urls), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+    if (ws_screen_printed()) {
+        return '';
+    }
 
-    return (($fields !== '') ? '
-<template id="ws-fields-assets">' . $fields . '</template>' : '') . '
-<script>
-(function () {
-    var files = ' . $files . ';
-    var loading = false;
+    $words = array(
+        'read'    => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_record_drawer.php',
+        'title'   => lang('Workspace'),
+        'close'   => lang('Close'),
+        'loading' => lang('Loading…'),
+        'failed'  => lang('This part could not be loaded.'),
+        'again'   => lang('Try again'),
+    );
 
-    document.addEventListener("click", function (event) {
-        var trigger = event.target.closest ? event.target.closest("[data-ws-record]") : null;
+    return '
+<script type="application/json" id="ws-record-words">' . json_encode($words, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>'
+        . pg_js_bundle_tags('assets/js/workspace_record.min.js');
+}
 
-        if (!trigger || window.PGWsRecordReady) {
-            return;
-        }
+/**
+ * The reader of a kind of record's Workspace drawer: the module on, in the
+ * team, and the right on the kind (ws_ref_types()).
+ *
+ * @param array  $user validate_user()
+ * @param string $type one of ws_record_type_keys()
+ * @return array|null the viewer; null for whoever gets no drawer
+ */
+function ws_record_viewer($user, $type)
+{
+    if (!ws_ready() || !ws_enabled()) {
+        return null;
+    }
 
-        event.preventDefault();
-        window.PGWsPendingRecord = trigger;
+    $viewer = ws_viewer($user);
 
-        if (loading) {
-            return;
-        }
+    return ($viewer['member'] && isset(ws_ref_types($viewer)[$type])) ? $viewer : null;
+}
 
-        loading = true;
+/**
+ * The reader of one record's drawer as it is opened: ws_record_viewer()
+ * again, and the right on the record itself, which its screen asked when it
+ * was drawn (a contact's groups, a form's folder, a booking's agenda). A
+ * record that is gone is nobody's to refuse: its drawer lists where it was
+ * talked about. A page is opened from the visual designer, which asks its
+ * own right on each page and offers the drawer on the kind's alone.
+ *
+ * @param array  $user validate_user()
+ * @param string $type
+ * @param int    $id
+ * @return array|null the viewer; null when a right is missing
+ */
+function ws_record_drawer_viewer($user, $type, $id)
+{
+    if (((int) $id <= 0) || !in_array($type, ws_record_type_keys(), true)) {
+        return null;
+    }
 
-        var steps = [];
-        var held = document.getElementById("ws-fields-assets");
+    $viewer = ws_record_viewer($user, $type);
 
-        if (held && held.content && !window.pgFields) {
-            Array.prototype.forEach.call(held.content.children, function (node) { steps.push(node); });
-        }
+    if (($viewer === null) || ($type === 'page')) {
+        return $viewer;
+    }
 
-        files.forEach(function (src) { steps.push(src); });
+    $refs = ws_refs_resolve($viewer, array(array('type' => $type, 'id' => (int) $id)));
 
-        (function next(index) {
-            if (index >= steps.length) {
-                return;
-            }
+    return ws_record_ref_refused($refs[$type . ':' . (int) $id] ?? null) ? null : $viewer;
+}
 
-            var step = steps[index];
-            var node;
+/**
+ * Whether a resolved record (a row of ws_refs_resolve()) is there and not
+ * this reader's to see. Pure.
+ *
+ * @param array|null $ref
+ * @return bool
+ */
+function ws_record_ref_refused($ref)
+{
+    return !is_array($ref) || (empty($ref['known']) && empty($ref['gone']));
+}
 
-            if (typeof step === "string") {
-                node = document.createElement("script");
-                node.src = step;
-            } else if (step.tagName === "SCRIPT") {
-                node = document.createElement("script");
-                Array.prototype.forEach.call(step.attributes, function (attr) {
-                    node.setAttribute(attr.name, attr.value);
-                });
-                node.text = step.text;
-            } else {
-                document.head.appendChild(document.importNode(step, true));
-                next(index + 1);
-                return;
-            }
+/**
+ * What a record's drawer needs beside the record, read when it is first
+ * opened: the script's settings, and the files as tags, which
+ * workspace_record.js puts in the page in this order. fields, the
+ * date-and-time control (assets/js/pg_fields.js), is for a screen without
+ * one of its own.
+ *
+ * @param array $viewer ws_record_drawer_viewer()
+ * @return array config, tags, fields, scripts
+ */
+function ws_record_drawer_parts($viewer)
+{
+    ws_ai_cards_load();
 
-            if (!node.src) {
-                document.head.appendChild(node);
-                next(index + 1);
-                return;
-            }
-
-            node.onload = function () { next(index + 1); };
-            node.onerror = function () { loading = false; };
-            document.head.appendChild(node);
-        })(0);
-    });
-})();
-</script>';
+    return array(
+        'config'  => ws_screen_config($viewer, 'record'),
+        // The panel's picture viewer, for the pictures in a conversation, and
+        // the cards under an assistant's answer.
+        'tags'    => _pg_lightbox_assets_once() . ws_ai_made_script(),
+        'fields'  => get_date_picker_format() . pg_fields_script_tags(),
+        // "Convert to text" under a voice message (pg_voice_text.js) comes
+        // before the player that asks for it.
+        'scripts' => pg_js_bundle_tags('assets/js/pg_voice_text.min.js', false) . pg_js_bundle_tags('assets/js/workspace.min.js', false),
+    );
 }
 
 /**
@@ -1680,13 +1714,9 @@ function ws_screen_gate($user, $flows = false, $mail = false, $talks = false, $d
  */
 function ws_record_button($user, $type, $id, $label = '', $class = 'pg-button pg-button-quiet pg-button-sm')
 {
-    if (((int) $id <= 0) || !ws_ready() || !ws_enabled()) {
-        return '';
-    }
+    $viewer = ((int) $id > 0) ? ws_record_viewer($user, $type) : null;
 
-    $viewer = ws_viewer($user);
-
-    if (!$viewer['member'] || !isset(ws_ref_types($viewer)[$type])) {
+    if ($viewer === null) {
         return '';
     }
 
@@ -1695,7 +1725,7 @@ function ws_record_button($user, $type, $id, $label = '', $class = 'pg-button pg
     return '<a href="#" class="' . h($class) . '" data-ws-record="' . h($type . ':' . (int) $id) . '" data-ws-label="' . h($label) . '" title="' . h(lang('Conversations and tasks about this record')) . '">'
         . '<i class="bi bi-clipboard2-check me-1" aria-hidden="true"></i>' . h(lang('Workspace'))
         . (($count > 0) ? ' <span class="badge rounded-pill theme-secondary ms-1">' . (int) $count . '</span>' : '')
-        . '</a>' . ws_screen_assets($viewer, 'record');
+        . '</a>' . ws_record_loader();
 }
 
 /**
@@ -1710,17 +1740,7 @@ function ws_record_button($user, $type, $id, $label = '', $class = 'pg-button pg
  */
 function ws_record_drawer_assets($user, $type)
 {
-    if (!ws_ready() || !ws_enabled()) {
-        return '';
-    }
-
-    $viewer = ws_viewer($user);
-
-    if (!$viewer['member'] || !isset(ws_ref_types($viewer)[$type])) {
-        return '';
-    }
-
-    return ws_screen_assets($viewer, 'record');
+    return (ws_record_viewer($user, $type) === null) ? '' : ws_record_loader();
 }
 
 /**

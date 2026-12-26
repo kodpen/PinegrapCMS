@@ -310,7 +310,10 @@ function pg_panel_backend_search($request, $action)
                 $score_fn($r['code'], $r['description'])
             );
         }
+    }
 
+    // ── Orders (the same people; a shop switched off keeps those it has) ─
+    if ($gate['orders']) {
         // Orders: the customer is the contact, else who was billed (an
         // order placed without an account).
         $rows = $find(
@@ -361,6 +364,7 @@ function pg_panel_backend_search($request, $action)
     // ── Bookings (the agenda's viewers: roles 0-2, a role-3 staff member
     //    their own) by the customer, the service or the number ───────────
     if (pg_booking_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
         $rows = $find('booking', 'bookings.name, bookings.email, bookings.start_at', '', 'bookings.start_at DESC, bookings.id');
 
         foreach ($rows as $r) {

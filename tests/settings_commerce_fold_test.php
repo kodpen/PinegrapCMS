@@ -56,7 +56,7 @@ function settings_commerce_fold_test_card($id)
 function test_settings_commerce_fold_order_and_names()
 {
 	pg_assert_same(
-		array('store', 'payments', 'shipping', 'address-autocomplete', 'stock-locations', 'giftcards', 'rewards', 'reference-price', 'affiliate', 'referral', 'feeds'),
+		array('store', 'payments', 'shipping', 'address-autocomplete', 'stock-locations', 'giftcards', 'rewards', 'reference-price', 'proofs', 'affiliate', 'referral', 'feeds'),
 		pg_commerce_fold_order(),
 		'a shop\'s set-up first, its programmes after'
 	);
@@ -72,7 +72,7 @@ function test_settings_commerce_fold_order_and_names()
 	}
 
 	pg_assert_same(
-		array(lang('Store'), lang('Payment methods'), lang('Shipping'), lang('Address autocomplete'), lang('Stock locations'), lang('Gift cards'), lang('Rewards'), lang('Reference price'), lang('Affiliate programme'), lang('Referral programme'), lang('Product feeds')),
+		array(lang('Store'), lang('Payment methods'), lang('Shipping'), lang('Address autocomplete'), lang('Stock locations'), lang('Gift cards'), lang('Rewards'), lang('Reference price'), lang('Proofs'), lang('Affiliate programme'), lang('Referral programme'), lang('Product feeds')),
 		$names,
 		'the rows\' names in sentence case'
 	);
@@ -213,7 +213,7 @@ function test_settings_commerce_fold_pane_is_rows()
 	pg_assert_true(strpos($pane, 'name="ecommerce"') < strpos($pane, '<div id="pgset-store" class="pg-set-card">'), 'Enable Commerce stands above the rows');
 	pg_assert_false(strpos(settings_commerce_fold_test_card('pgset-store'), 'name="ecommerce"') !== false, 'and not inside Store');
 
-	foreach (array('pgset-store', 'pgset-payments', 'pgset-shipping', 'pgset-address-autocomplete', 'pgset-stock-locations', 'pgset-giftcards', 'pgset-rewards', 'pgset-reference-price', 'pgset-affiliate', 'pgset-referral', 'pgset-feeds') as $id) {
+	foreach (array('pgset-store', 'pgset-payments', 'pgset-shipping', 'pgset-address-autocomplete', 'pgset-stock-locations', 'pgset-giftcards', 'pgset-rewards', 'pgset-reference-price', 'pgset-proofs', 'pgset-affiliate', 'pgset-referral', 'pgset-feeds') as $id) {
 		pg_assert_same(1, substr_count($pane, '<div id="' . $id . '" class="pg-set-card">'), $id . ' is drawn once, inside its row');
 	}
 }
@@ -262,7 +262,7 @@ function test_settings_commerce_fold_registry()
 
 	preg_match_all("/'(pgset-[a-z-]+)'\s*=> lang\(/", substr($commerce, 0, strpos($commerce, "'keywords'")), $matches);
 	pg_assert_same(
-		array('pgset-store', 'pgset-payments', 'pgset-shipping', 'pgset-address-autocomplete', 'pgset-stock-locations', 'pgset-giftcards', 'pgset-rewards', 'pgset-reference-price', 'pgset-affiliate', 'pgset-referral', 'pgset-feeds'),
+		array('pgset-store', 'pgset-payments', 'pgset-shipping', 'pgset-address-autocomplete', 'pgset-stock-locations', 'pgset-giftcards', 'pgset-rewards', 'pgset-reference-price', 'pgset-proofs', 'pgset-affiliate', 'pgset-referral', 'pgset-feeds'),
 		$matches[1],
 		'the sections in the rows\' order'
 	);

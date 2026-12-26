@@ -50,6 +50,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/withholding.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/rules.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/source_line.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/on_behalf.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/zero_price.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/open_deposits.php');

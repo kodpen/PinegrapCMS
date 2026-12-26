@@ -118,6 +118,11 @@ function test_tax_note_places()
 
 	pg_assert_contains('p.price_tax_note', (string) file_get_contents($root . 'assets/js/pg_civ_variants.js'), 'a variant picked keeps the note');
 
+	$widgets = str_replace("\r\n", "\n", (string) file_get_contents($root . 'includes/fn/widgets.php'));
+	$group = substr($widgets, strpos($widgets, 'function _pg_sw_search_group_price('), 1200);
+	pg_assert_true(strpos($group, 'pg_tax_note_range_html($range)') < strpos($group, 'pg_price_range_shown($range)'), 'a group in the Search widget, read before the range is drawn');
+	pg_assert_same(2, substr_count($group, '. $tax_note;'), 'on a reduced price and on any other');
+
 	foreach (array('includes/fn/product_feeds.php', 'includes/fn/seo.php') as $file) {
 		pg_assert_same(false, strpos((string) file_get_contents($root . $file), 'tax_note'), $file);
 	}

@@ -1135,7 +1135,8 @@ function pg_booking_release_session_hold($now)
 }
 
 /**
- * A time as the site's clock writes it, in the site's zone.
+ * A time as the site's clock writes it, in the site's zone; one in the hour
+ * the clocks repeat names which of the two it is (2:00 AM CEST).
  *
  * @param int    $time
  * @param string $zone
@@ -1150,14 +1151,13 @@ function pg_booking_time_label($time, $zone)
         return '';
     }
 
-    return $moment->format(function_exists('pg_time_format_code') ? pg_time_format_code() : 'H:i');
+    $repeated = pg_booking_repeated_zone($time, $zone);
+
+    return $moment->format(function_exists('pg_time_format_code') ? pg_time_format_code() : 'H:i') . (($repeated !== '') ? ' ' . $repeated : '');
 }
 
 /**
- * The labels of a day's times, start => label: pg_booking_time_label(),
- * with the zone's name for the hour (EDT, EST, +03) added to the times of
- * a label that comes more than once. On the night the clock goes back an
- * hour comes twice, and its two times would read the same. Pure.
+ * The labels of a day's times, start => label (pg_booking_time_label()). Pure.
  *
  * @param int[]  $starts
  * @param string $zone
@@ -1169,14 +1169,6 @@ function pg_booking_time_labels($starts, $zone)
 
     foreach ((array) $starts as $start) {
         $labels[(int) $start] = pg_booking_time_label((int) $start, $zone);
-    }
-
-    $counts = array_count_values($labels);
-
-    foreach ($labels as $start => $label) {
-        if (($counts[$label] > 1) && ($label !== '')) {
-            $labels[$start] = $label . ' ' . (new DateTime('@' . $start))->setTimezone(new DateTimeZone($zone))->format('T');
-        }
     }
 
     return $labels;

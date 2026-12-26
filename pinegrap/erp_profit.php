@@ -116,6 +116,7 @@ if ($has_lost) {
     $store = pg_stock_moves_user_may($user);
     $lost_screens = array(
         'returns' => $store ? array('view_returns.php?status=all', lang('Returns')) : null,
+        'not_back' => $store ? array('view_returns.php?status=all', lang('Returns')) : null,
         'counts' => array(($report['goods_lost']['counts']['id'] > 0) ? 'erp_stock_count.php?id=' . $report['goods_lost']['counts']['id'] : 'erp_stock_counts.php', lang('Stock counts')),
         'picks' => $store ? array('view_stock_moves.php?' . http_build_query(array('reason' => 'count', 'from' => $period['from'], 'to' => $period['to'])), lang('Stock history')) : null,
     );
@@ -221,7 +222,7 @@ foreach (array_slice($report['products'], 0, $list_limit) as $product) {
         </tr>';
 }
 if ($output_products === '') {
-    $output_products = '<tr data-pg-sort-fixed><td colspan="6" class="text-center fg-secondary py-7">' . lang('Nothing was sold in this period.') . '</td></tr>';
+    $output_products = pg_table_empty_row(6, lang('Nothing was sold in this period.'));
 }
 
 $output_accounts = '';
@@ -237,7 +238,7 @@ foreach (array_slice($report['accounts'], 0, $list_limit) as $account) {
         </tr>';
 }
 if ($output_accounts === '') {
-    $output_accounts = '<tr data-pg-sort-fixed><td colspan="6" class="text-center fg-secondary py-7">' . lang('Nothing was sold in this period.') . '</td></tr>';
+    $output_accounts = pg_table_empty_row(6, lang('Nothing was sold in this period.'));
 }
 
 // What the reader should know about the figures.
@@ -253,6 +254,12 @@ if ((int) $report['uncosted_lines'] > 0) {
         'string' => '{var:1} line(s) are of products no purchase invoice has given a cost yet, so their cost counts as nothing and their profit is overstated.',
         'vars' => (int) $report['uncosted_lines'],
     ))) . ' <a href="erp_stock.php">' . lang('Stock and cost') . '</a>';
+}
+if ((int) $report['zero_cost_lines'] > 0) {
+    $notes[] = h(lang(array(
+        'string' => 'Services and digital products without a cost count as costing 0: {var:1} line(s) in this period.',
+        'vars' => (int) $report['zero_cost_lines'],
+    )));
 }
 if ($report['orders']['included'] && ((int) $report['orders']['count'] > 0)) {
     $notes[] = h(lang(array(

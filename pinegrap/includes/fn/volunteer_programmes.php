@@ -750,25 +750,54 @@ function pg_volunteer_programme_set_state($id, $state)
 }
 
 /**
+ * The programmes that take an application from a form page now.
+ *
+ * @param int $page_id
+ * @return array ids
+ */
+function pg_volunteer_open_programme_ids($page_id)
+{
+    if (!pg_volunteer_ready()) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values("SELECT id FROM volunteer_programmes WHERE page_id = '" . (int) $page_id . "' AND state = 'open' ORDER BY id"));
+}
+
+/**
  * A completed submission of an open programme's form becomes an
  * application: a profile in state applied with the skills and free days its
  * answers give. A contact keeps one profile in a programme: a second
  * submission, or one from a volunteer who left, changes nothing here.
  *
- * @param int $page_id
- * @param int $form_id
- * @param int $contact_id
+ * @param int        $page_id
+ * @param int        $form_id
+ * @param int        $contact_id
+ * @param array|null $programmes the programmes open when a form with a fee was
+ *                               sent (pg_volunteer_open_programme_ids()), one
+ *                               paused since included; null for those open now
  * @return int profiles made
  */
-function pg_volunteer_application_record($page_id, $form_id, $contact_id)
+function pg_volunteer_application_record($page_id, $form_id, $contact_id, $programmes = null)
 {
     if (((int) $contact_id <= 0) || ((int) $form_id <= 0) || !pg_volunteer_ready()) {
         return 0;
     }
 
+    if ($programmes !== null) {
+        $programmes = array_filter(array_map('intval', $programmes));
+
+        if (!$programmes) {
+            return 0;
+        }
+    }
+
+    $where = ($programmes === null)
+        ? "page_id = '" . (int) $page_id . "' AND state = 'open'"
+        : "id IN (" . implode(', ', $programmes) . ")";
     $made = 0;
 
-    foreach ((array) db_items("SELECT * FROM volunteer_programmes WHERE page_id = '" . (int) $page_id . "' AND state = 'open'") as $row) {
+    foreach ((array) db_items("SELECT * FROM volunteer_programmes WHERE " . $where) as $row) {
         $programme = pg_volunteer_programme_decode($row);
 
         if ((int) db_value("SELECT COUNT(*) FROM volunteers WHERE programme_id = '" . $programme['id'] . "' AND contact_id = '" . (int) $contact_id . "'") > 0) {
@@ -787,6 +816,19 @@ function pg_volunteer_application_record($page_id, $form_id, $contact_id)
     }
 
     return $made;
+}
+
+/**
+ * The volunteer's name on a list row.
+ *
+ * @param array $row first_name, last_name, business_country, email_address
+ * @return string
+ */
+function _pg_volunteer_row_name(array $row)
+{
+    $name = pg_person_name($row['first_name'], $row['last_name'], $row['business_country']);
+
+    return ($name !== '') ? $name : (string) $row['email_address'];
 }
 
 /**
@@ -842,7 +884,7 @@ function pg_volunteer_people(array $programme, array $states, $volunteer_id = 0)
 
         foreach ($person['signups'] as $signup) {
             $shift = ($signup['shift_start'] !== null) ? array('start' => $signup['shift_start'], 'end' => $signup['shift_end']) : null;
-            $rows[] = $signup + array('minutes_worked' => pg_volunteer_signup_minutes($signup, $shift), 'day' => substr((string) ($signup['shift_start'] ?? $signup['worked_on']), 0, 10));
+            $rows[] = $signup + array('minutes_worked' => pg_volunteer_signup_minutes_shown($signup, $shift), 'day' => substr((string) ($signup['shift_start'] ?? $signup['worked_on']), 0, 10));
         }
 
         $people[$id]['year_minutes'] = pg_volunteer_hours_total(array_map(function ($row) {

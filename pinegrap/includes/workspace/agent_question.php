@@ -178,7 +178,8 @@ function ws_agent_question_answer($options, $votes)
 }
 
 /**
- * The answer in one line: the labels chosen, then the "Other" words. Pure.
+ * The answer in words: the labels chosen, then the "Other" words with their
+ * line breaks. Pure.
  *
  * @param array $answer ws_agent_question_answer()
  * @return string
@@ -196,7 +197,7 @@ function ws_agent_question_answer_text($answer)
 
 /**
  * The decision line an answered agent question gives the memory index:
- * question — answer (who). Pure.
+ * question — answer (who), the answer on one line. Pure.
  *
  * @param string $question as plain text
  * @param string $answer   ws_agent_question_answer_text()
@@ -205,7 +206,7 @@ function ws_agent_question_answer_text($answer)
  */
 function ws_agent_question_decision_line($question, $answer, $who)
 {
-    $line = trim((string) $question) . ' — ' . trim((string) $answer);
+    $line = trim((string) $question) . ' — ' . trim((string) preg_replace('/\s+/u', ' ', (string) $answer));
 
     return (trim((string) $who) !== '') ? $line . ' (' . trim((string) $who) . ')' : $line;
 }
@@ -418,7 +419,8 @@ function ws_agent_question_wake($viewer, $poll)
     $state = ws_agent_question_request_state(array(
         'poll_id'    => (int) $poll['id'],
         'message_id' => (int) $poll['message_id'],
-        'question'   => ws_plain_text($viewer, $body),
+        // Read by the application that asked: records by its scopes.
+        'question'   => ws_plain_text(ws_viewer_of_app($viewer, (array) db_item("SELECT scopes FROM api_apps WHERE id = '" . $app_id . "'")), $body),
         'answer'     => ws_agent_question_answer_text(ws_agent_question_answer_of((int) $poll['id'])),
         'by'         => ws_person_name($viewer['id']),
     ));
@@ -720,7 +722,8 @@ function ws_agent_questions_for($viewer, $limit = 5)
         // refuses it elsewhere (ws_agent_question_answerable()).
         if (!array_key_exists($channel_id, $channels)) {
             $channel = ws_channel($channel_id);
-            $channels[$channel_id] = ($channel && ws_can_post_channel($viewer, $channel)) ? $channel : null;
+            // A talk's questions stand in the talk, which has no screen here.
+            $channels[$channel_id] = ($channel && !ws_channel_is_assistant_talk($channel) && ws_can_post_channel($viewer, $channel)) ? $channel : null;
         }
 
         return ($channels[$channel_id] !== null) && !ws_poll_in_past($row)

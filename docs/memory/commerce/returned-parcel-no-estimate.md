@@ -13,7 +13,7 @@ module: shipping, widgets_lists_order
 
 ## What if only one parcel of an address comes back?
 - `pg_shipment_address_progress()` is the one rule: what is still on its way, or left to ship, speaks. With a parcel on its way the estimate stays; with one returned and the other delivered there is no estimate, and Delivered stands on the day the other arrived ("1 of 2 parcels delivered").
-- There is no "Returned to sender" step then, as View Order's pill reads "Shipped".
+- There is no "Returned to sender" step then, as View Order's pill reads "Shipped". Was the second one sent after the first came back, it made that good: no "1 of 2" and the pill reads Delivered (`parcel-not-collected-hunt.md`).
 - An address whose parcels have all arrived gives the order no estimate: Estimated delivery is the earliest day of the addresses still waiting.
 
 ## Why is the step of the kind "delivered", marked as an estimate?

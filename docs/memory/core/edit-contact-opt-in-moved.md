@@ -20,7 +20,7 @@ module: email_address_moved
 
 ## What about the other doors?
 - The Contacts list's quick edit passes the status on only when the opt-in cell itself is changed.
-- Opt-In Selected / Opt-Out Selected and Create Contact give it to the whole address: there it is always the answer.
+- Opt-In Selected / Opt-Out Selected give it to the whole address: there it is always the answer. Create Contact does so only for "Has agreed" and "Has refused" (`create-contact-opt-in.md`).
 
 Test: `tests/two_people_one_record_test.php`, `tests/email_address_moved_test.php`.
 

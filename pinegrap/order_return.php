@@ -27,6 +27,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_customer.php');
 
 // GET action=label, order_id, return_id: the owner downloads the carrier
 // return label of a request (pg_returns_list_html() links it). The returns
@@ -34,9 +35,7 @@ include('init.php');
 // customer to print; it counts on the same hourly allowance as the moves.
 if ((($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') && (($_GET['action'] ?? '') === 'label')) {
 
-    if (!defined('ECOMMERCE') || ECOMMERCE !== true) {
-        output_error(lang('E-commerce is not enabled on this site.'));
-    }
+    pg_shop_part_refuse('orders');
 
     $order_id = is_scalar($_GET['order_id'] ?? null) ? (int) $_GET['order_id'] : 0;
     $return_id = is_scalar($_GET['return_id'] ?? null) ? (int) $_GET['return_id'] : 0;
@@ -49,7 +48,7 @@ if ((($_SERVER['REQUEST_METHOD'] ?? '') === 'GET') && (($_GET['action'] ?? '') =
     }
 
     $owner = ($user_id > 0) && $order && ((int) $order['user_id'] === $user_id);
-    $rate_hit = $owner && function_exists('waf_rate_exceeded') && waf_rate_exceeded('return|' . $user_id, 'order_return', 10, 3600);
+    $rate_hit = $owner && pg_return_customer_limited($user_id);
     $return = null;
     $label = null;
 
@@ -98,9 +97,7 @@ if (pg_post_body_discarded()) {
 
 validate_token_field();
 
-if (!defined('ECOMMERCE') || ECOMMERCE !== true) {
-    output_error(lang('E-commerce is not enabled on this site.'));
-}
+pg_shop_part_refuse('orders');
 
 if (!pg_returns_customer_enabled()) {
     output_error(lang('Return requests are not enabled on this site.'));
@@ -122,7 +119,6 @@ if (($user_id <= 0) || !$order || ((int) $order['user_id'] !== $user_id)) {
     output_error(lang('You are not allowed to return items from this order.'));
 }
 
-$order_number = ((string) $order['order_number'] !== '') ? (string) $order['order_number'] : (string) $order_id;
 $back = pg_safe_redirect_path(isset($_POST['send_to']) ? $_POST['send_to'] : '', PATH);
 $messages = new liveform('order_receipt');
 $action = isset($_POST['action']) ? (string) $_POST['action'] : '';
@@ -140,10 +136,7 @@ $keep_request = function () use ($messages, $order_id) {
     ));
 };
 
-// A request mails the customer and rings the staff's bell, and a withdrawn
-// request can be made again: a signed-in customer gets ten actions an hour,
-// more than any real return takes.
-if (function_exists('waf_rate_exceeded') && waf_rate_exceeded('return|' . $user_id, 'order_return', 10, 3600)) {
+if (pg_return_customer_limited($user_id)) {
     $messages->mark_error('_error', h(lang('Too many return requests in a short time. Please try again later.')));
 
     if ($action === 'request') {
@@ -160,13 +153,14 @@ switch ($action) {
 
     case 'request':
 
-        $created = pg_return_create(
-            $order_id,
+        $created = pg_return_customer_request(
+            $order,
+            $user_id,
             isset($_POST['ship_to_id']) ? (int) $_POST['ship_to_id'] : 0,
             pg_return_posted_quantities(isset($_POST['qty']) ? $_POST['qty'] : array()),
             isset($_POST['reason']) ? $_POST['reason'] : '',
             isset($_POST['note']) ? $_POST['note'] : '',
-            array('source' => 'customer', 'user_id' => $user_id, 'pieces' => $_POST['pieces'] ?? array()));
+            $_POST['pieces'] ?? array());
 
         if (!$created['ok']) {
             $messages->mark_error('_error', h($created['error']));
@@ -174,63 +168,27 @@ switch ($action) {
             break;
         }
 
-        // The same form sent twice: the first one has mailed and rung already,
-        // so this answer only says it was received.
-        if (!empty($created['repeat'])) {
-            $messages->add_notice(h(lang('Your return request was received. We will let you know what happens next.')));
-            break;
-        }
-
-        // The request is kept whatever happens to the mail and the bell.
-        pg_return_send_request_mail($created['id']);
-        pg_return_notify_staff($created['id'], 'requested');
-
-        log_activity(pg_log_lang(array('string' => 'Return request {var:1} was made for order {var:2}.', 'vars' => array($created['id'], $order_number))));
-
         $messages->add_notice(h(lang('Your return request was received. We will let you know what happens next.')));
         break;
 
     case 'withdraw':
     case 'shipped':
 
-        $return_id = isset($_POST['return_id']) ? (int) $_POST['return_id'] : 0;
-        $target = ($action === 'shipped') ? 'shipped' : 'closed';
-        $current = ($return_id > 0) ? db_item("SELECT order_id, status FROM order_returns WHERE id = '" . $return_id . "'") : null;
-
-        // A return of another order is not one of this customer's.
-        if (!$current || ((int) $current['order_id'] !== $order_id)) {
-            $messages->mark_error('_error', h(lang('The return could not be found.')));
-            break;
-        }
-
-        // A page left open while the shop answered: said in the customer's
-        // words rather than as the two statuses.
-        if (!pg_return_can_move((string) $current['status'], $target, 'customer')) {
-            $messages->mark_error('_error', h(lang('This return request can no longer be changed here.')));
-            break;
-        }
-
-        $options = array('by' => 'customer', 'user_id' => $user_id);
-
-        if ($action === 'shipped') {
-            $options['tracking_number'] = isset($_POST['tracking_number']) ? $_POST['tracking_number'] : '';
-        }
-
-        $moved = pg_return_move($return_id, $target, $options);
+        $moved = pg_return_customer_move(
+            $order,
+            $user_id,
+            isset($_POST['return_id']) ? (int) $_POST['return_id'] : 0,
+            ($action === 'shipped') ? 'shipped' : 'closed',
+            isset($_POST['tracking_number']) ? $_POST['tracking_number'] : '');
 
         if (!$moved['ok']) {
             $messages->mark_error('_error', h($moved['error']));
             break;
         }
 
-        if ($action === 'shipped') {
-            pg_return_notify_staff($return_id, 'shipped');
-            log_activity(pg_log_lang(array('string' => 'Return request {var:1} of order {var:2} was sent back by the customer.', 'vars' => array($return_id, $order_number))));
-            $messages->add_notice(h(lang('Thank you. We will let you know when the goods arrive.')));
-        } else {
-            log_activity(pg_log_lang(array('string' => 'Return request {var:1} of order {var:2} was withdrawn by the customer.', 'vars' => array($return_id, $order_number))));
-            $messages->add_notice(h(lang('Your return request was withdrawn.')));
-        }
+        $messages->add_notice(h(($action === 'shipped')
+            ? lang('Thank you. We will let you know when the goods arrive.')
+            : lang('Your return request was withdrawn.')));
         break;
 
     default:

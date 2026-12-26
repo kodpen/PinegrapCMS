@@ -481,6 +481,9 @@ $client_widgets = array(
                                         $sel_detail(lang('Frames'), '', lang('Frames'), $sel_bound($sel_sample_frames, 'frames')),
                                         $sel_detail(lang('Prints'), '', lang('Prints'), $sel_bound($print_choices[0], 'prints')),
                                         $sel_detail(lang('Client'), '', lang('Client'), $sel_person(), true),
+                                        $sel_detail(lang('Reach me by'), '', lang('Reach me by'), $sel_bound($contact_choices[0][1], 'reach_by')),
+                                        $sel_detail(lang('Email'), 'text-break', lang('Email'), $sel_bound('jane.cooper@example.com', 'email')),
+                                        $sel_detail(lang('Phone'), '', lang('Phone'), $sel_bound('+90 555 000 00 00', 'phone')),
                                         $sel_detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $sel_bound('ABC123', 'reference_code'))
                                     )),
                                 )),

@@ -18,11 +18,11 @@ description: Plan (issue #20583): money a firm pays for its customer and passes 
 8. Global first: no country's rule is built in and no account code is assumed.
 
 ## Which steps? (claim as `[plan:paid-on-behalf] PO1 — …`)
-- **PO1** (M) The four columns, the module `includes/erp/on_behalf.php` and every writer of a line, the API, MCP and Workspace kinds: rules 1, 3, 5 (server side, input tax included) and 7.
+- **PO1** (M) The four columns (they came with the schema batch, #21213), the module `includes/erp/on_behalf.php` and every writer of a line, the API, MCP and Workspace kinds: rules 1, 3, 5 (server side, input tax included) and 7.
 
 - **PO2** (M) after PO1: the entry screens. Files: `includes/erp/invoice_form.php`, `assets/js/erp_invoice_editor.js`, `add_erp_expense.php`, `edit_erp_expense.php`, `erp_expense_categories.php`, `add_product.php`, `edit_product.php`.
 
-- **PO3** (M) after PO1: the reports, rule 4 and what rule 5 shows (`on_behalf` of `erp_vat_bucket()`, `on_behalf_tax` of a kind). Files: `includes/erp/profit.php`, `profitability.php`, `order_profit.php`, `order_profit_view.php`, `vat_report.php`, `accountant.php`, `api_reports.php`, `erp_profit.php`, `erp_profitability.php`, `erp_vat_report.php`.
+- **PO3** (M) after PO1: the reports, rule 4 and what rule 5 shows (`on_behalf` of `erp_vat_bucket()`, `on_behalf_tax` of a kind). Files: `includes/erp/profit.php`, `profitability.php`, `profit_costless.php`, `order_profit.php`, `order_profit_returns.php`, `order_profit_view.php`, `vat_report.php`, `accountant.php`, `api_reports.php`, `erp_profit.php`, `erp_profitability.php`, `erp_vat_report.php`.
 
 - **PO4** (S) after PO1: the paper, rule 6. Files: `includes/erp/document.php`, `includes/erp/templates/invoice_default.html`, `includes/erp/mail.php` and the document functions of `includes/erp/quotes.php` (`erp_quote_document_source()`, `erp_quote_mail_html()`).
 

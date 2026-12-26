@@ -103,6 +103,10 @@ function erp_receipt_open_invoices_sql()
  * written before that link existed carry 0 and are matched on product instead,
  * which is exact as long as the parent has one line per product.
  *
+ * tax_inside marks the lines of an order whose prices held their tax
+ * (orders.prices_include_tax): a part of one gives back its share of what was
+ * paid (erp_return_build()).
+ *
  * money_step is the smallest unit of the invoice's currency in hundredths
  * (pg_currency_minor_step()), which erp_return_build() works in.
  *
@@ -137,9 +141,15 @@ function erp_returnable_lines($invoice_id)
         FROM erp_invoice_items i
         WHERE i.invoice_id = '" . $invoice_id . "' ORDER BY i.line_no ASC, i.id ASC");
 
-    $step = pg_currency_minor_step((string) db_value("SELECT currency FROM erp_invoices WHERE id = '" . $invoice_id . "'"));
+    $invoice = (array) db_item("SELECT currency, order_id FROM erp_invoices WHERE id = '" . $invoice_id . "'");
+    $step = pg_currency_minor_step((string) ($invoice['currency'] ?? ''));
+    $inside = pg_order_include_tax((int) ($invoice['order_id'] ?? 0));
 
     foreach ($lines as $index => $line) {
+        if ($inside) {
+            $lines[$index]['tax_inside'] = 1;
+        }
+
         $lines[$index]['remaining_qty'] = (float) $line['quantity'] - (float) $line['returned_qty'];
         $lines[$index]['money_step'] = $step;
     }
@@ -195,6 +205,12 @@ function erp_return_lines_left(array $lines)
  * a credit quantity typed by hand out of step with the goods at its VAT rate
  * (erp_return_credit_refusal()).
  *
+ * A line of an order whose prices held their tax (tax_inside) is shared out by
+ * what was paid for it, tax included, and the tax is taken out of the share:
+ * a third of a line of 30.00 gives back 10.00, whatever its unit price
+ * without tax was rounded to. The pieces so far and this one together are
+ * what so many pieces of the line come to, so they add up to the line.
+ *
  * A sale in a currency without decimals ($step 100) whose lines are whole is
  * worked out in whole units, every rounding and what is left over included.
  * The unit price alone may have a fraction there (19.99 typed): it stays as
@@ -247,6 +263,9 @@ function erp_return_build($parent_lines, $quantities, $step = null)
 
     $quantities = erp_return_credit_quantities($parent_lines, $quantities);
     $lines = array();
+    // The amounts paid, tax included, for the pieces of tax_inside lines, and
+    // what is left of the line without its tax.
+    $paid = array();
     // What erp_rate_vat() takes for the lines given back in part, and what is
     // left on each line, under the line's key in $lines.
     $taxed = array();
@@ -276,6 +295,11 @@ function erp_return_build($parent_lines, $quantities, $step = null)
         }
 
         $share = ($sold > 0) ? ($wanted / $sold) : 0;
+        $inside = !empty($parent['tax_inside']) && ($sold > 0) && ((float) ($parent['withholding_rate'] ?? 0) <= 0) && ((float) ($parent['tax2_rate'] ?? 0) <= 0);
+
+        if ($inside) {
+            $parent = erp_return_inside_given($parent);
+        }
 
         // price_step: the amounts are in whole units, the price in hundredths.
         $line_total = erp_multiply_units((int) $parent['unit_price'], erp_decimal_units($wanted, 4), 10000 * (int) ($parent['price_step'] ?? 1));
@@ -327,6 +351,20 @@ function erp_return_build($parent_lines, $quantities, $step = null)
             );
         }
 
+        if ($inside && !$empties) {
+            $line_paid = (int) $parent['line_total'] - (int) $parent['discount_amount'] + (int) $parent['tax_total'];
+            $given = (int) $parent['returned_line_total'] - (int) $parent['returned_discount'] + (int) $parent['returned_tax'];
+            $upto = (int) erp_multiply_units($line_paid, (int) erp_decimal_units((float) $parent['returned_qty'] + $wanted, 4), (int) erp_decimal_units($sold, 4));
+
+            $paid[count($lines)] = array(
+                'amount' => erp_return_within($upto - $given, $line_paid - $given),
+                'rate' => (float) $parent['tax_rate'],
+                'net_left' => $line_left - $discount_left,
+                'discount' => erp_return_within((int) round((int) $parent['discount_amount'] * $share), $discount_left),
+            );
+            unset($taxed[count($lines)]);
+        }
+
         $lines[] = array(
             'parent_line_id' => $line_id,
             'product_id' => (int) $parent['product_id'],
@@ -341,6 +379,7 @@ function erp_return_build($parent_lines, $quantities, $step = null)
             'tax2_amount' => 0,
             'withholding_code' => (string) ($parent['withholding_code'] ?? ''),
             'vat_exemption_code' => (string) ($parent['vat_exemption_code'] ?? ''),
+            'gtip' => (string) ($parent['gtip'] ?? ''),
             'withholding_rate' => $withholding_rate,
             'withholding_amount' => 0,
             'line_total' => $line_total,
@@ -354,9 +393,21 @@ function erp_return_build($parent_lines, $quantities, $step = null)
     }
 
     $taxes = erp_rate_vat($taxed);
+    $inside = pg_tax_inside_by_rate($paid);
 
     foreach ($lines as $index => $line) {
         $cap = $left[$index];
+
+        if (isset($paid[$index])) {
+            // Never more tax than the line still holds, nor more of the
+            // amount without it.
+            $tax = erp_return_within($inside[$index], $cap['tax']);
+            $net = erp_return_within($paid[$index]['amount'] - $tax, $paid[$index]['net_left']);
+            $lines[$index]['tax_total'] = $paid[$index]['amount'] - $net;
+            $lines[$index]['discount_amount'] = $paid[$index]['discount'];
+            $lines[$index]['line_total'] = $net + $paid[$index]['discount'];
+            continue;
+        }
 
         if ($cap['empties']) {
             $tax2 = ($cap['tax2'] !== null) ? $cap['tax2'] : 0;
@@ -413,6 +464,37 @@ function erp_return_build($parent_lines, $quantities, $step = null)
         'is_full' => $is_full,
         'error' => erp_return_credit_refusal($parent_lines, $lines, $typed_credits),
     );
+}
+
+/**
+ * A tax_inside line with what its earlier pieces gave back in figures. A
+ * refund by lines notes only how many pieces went back: their figures are
+ * then those of one return of that many. Pure.
+ *
+ * @param array $parent  a line of erp_returnable_lines() or erp_order_refund_order_lines()
+ * @return array  the line with returned_line_total, returned_discount and returned_tax
+ */
+function erp_return_inside_given($parent)
+{
+    if (isset($parent['returned_line_total'], $parent['returned_discount'], $parent['returned_tax'])) {
+        return $parent;
+    }
+
+    $none = array('returned_line_total' => 0, 'returned_discount' => 0, 'returned_tax' => 0);
+    $given = (float) $parent['returned_qty'];
+
+    if ($given <= 0.00001) {
+        return $none + $parent;
+    }
+
+    $whole = array('returned_qty' => 0, 'remaining_qty' => (float) $parent['quantity']) + $none + $parent;
+    $piece = erp_return_build(array($whole), array((int) $parent['id'] => $given), 1)['lines'][0] ?? null;
+
+    return array(
+        'returned_line_total' => (int) ($piece['line_total'] ?? 0),
+        'returned_discount' => (int) ($piece['discount_amount'] ?? 0),
+        'returned_tax' => (int) ($piece['tax_total'] ?? 0),
+    ) + $parent;
 }
 
 /**
@@ -904,6 +986,8 @@ function erp_invoice_return($data)
 
     $return_id = (int) mysqli_insert_id(db::$con);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+
     // The customer as the card reads on the day of the return, kept on the
     // document as an invoice keeps it: the card is edited afterwards.
     if (!erp_invoice_snapshot_account($return_id, $account_id)) {
@@ -932,7 +1016,7 @@ function erp_invoice_return($data)
                 discount_amount = '" . (int) $line['discount_amount'] . "',
                 tax_rate = '" . escape((string) $line['tax_rate']) . "',
                 tax_total = '" . (int) $line['tax_total'] . "'," . erp_tax2_line_sql($line) . "
-                vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
+                " . erp_india_line_hs_code_sql($line) . "vat_exemption_code = '" . escape(erp_vat_line_exemption_code($line)) . "',
                 withholding_code = '" . escape($line['withholding_code']) . "',
                 withholding_rate = '" . escape(number_format($line['withholding_rate'], 3, '.', '')) . "',"
                 . (erp_invoice_lines_have_withholding() ? "
