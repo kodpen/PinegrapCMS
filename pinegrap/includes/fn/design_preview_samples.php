@@ -385,6 +385,7 @@ function _pg_tpl_preview_bind($node, $tpl, $context)
         if (!$on) return null;
     }
     // Parts the site draws by its own settings (pg_design_template_visitor_pages()).
+    if (isset($bindings['section']) && $bindings['section'] === 'captcha' && $context && pg_sw_widget_kind($context['config']) === 'custom_form') return null;
     if (isset($bindings['section']) && in_array($bindings['section'], array('guest', 'captcha', 'google_signin', 'google_signup', 'password_rules'), true)
         && $context && in_array(pg_sw_widget_kind($context['config']), array('login_form', 'registration', 'forgot_password'), true)) {
         return null;
@@ -473,31 +474,6 @@ function pg_design_template_cart_page($tpl)
     $page = _pg_tpl_preview_page($tpl, _pg_tpl_preview_widget_page($tpl, 'shopping_cart'));
     if (!$page || empty($page['tree']) || !_pg_tpl_requirement_met(isset($page['requires']) ? $page['requires'] : '')) return '';
     return _pg_tpl_preview_drawable($page['tree'], $tpl, array()) ? (string)$page['key'] : '';
-}
-
-// What a preview prints before </body> beside the page's own scripts:
-// nothing on it is submitted, and a press on Add to Cart opens the
-// template's cart page or says that no order is taken. The line is a live
-// region, there from the start, so it is read out when it is filled. In the
-// tour's frame (by its name) a link to another page of the template is asked
-// of the tour (pg_design_tour_html()); elsewhere it opens as any link.
-function _pg_tpl_preview_foot($html)
-{
-    $foot = '<script>document.addEventListener("submit",function(e){e.preventDefault();},true);'
-        . 'function pgPreviewOpen(a){if(window.name!=="pg-design-tour"||parent===window)return false;var q;try{q=new URL(a,location.href).searchParams;}catch(x){return false;}'
-        . 'if(!q.get("template")||!q.get("page"))return false;parent.postMessage({pgDesignPreviewOpen:q.get("page")},"*");return true;}'
-        . 'document.addEventListener("click",function(e){var a=e.target.closest?e.target.closest("a[href]"):null;'
-        . 'if(!a||a.getAttribute("href").charAt(0)==="#"||e.button||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;if(pgPreviewOpen(a.href))e.preventDefault();});</script>';
-    if (strpos($html, 'data-pg-preview-cart') === false) return $foot;
-    return $foot . '<style>form [data-pg-preview-cart]{pointer-events:auto}'
-        . '#pg-preview-note{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%);z-index:2000;width:max-content;max-width:calc(100% - 2rem);'
-        . 'padding:.75rem 1.25rem;border:1px solid #6b7280;border-radius:.5rem;background:#1f2937;color:#fff;font-size:1rem;line-height:1.4;text-align:center}'
-        . '#pg-preview-note:empty{visibility:hidden}</style>'
-        . '<div id="pg-preview-note" role="status" data-text="' . h(lang('This is a preview of the template: it takes no order.')) . '"></div>'
-        . '<script>(function(){var n=document.getElementById("pg-preview-note"),t=0;document.addEventListener("click",function(e){'
-        . 'var b=e.target.closest?e.target.closest("[data-pg-preview-cart]"):null;if(!b)return;e.preventDefault();e.stopPropagation();'
-        . 'var a=b.getAttribute("data-pg-preview-cart");if(a&&a!=="#"){if(!pgPreviewOpen(a))location.href=a;return;}'
-        . 'n.textContent=n.getAttribute("data-text");clearTimeout(t);t=setTimeout(function(){n.textContent="";},6000);},true);})();</script>';
 }
 
 /**

@@ -3767,33 +3767,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
                 'html' => ($rows_kind && $shown) ? pg_coll_rows_site_editor($map[$ck], $lf, $staff) : '');
         }
         if (!empty($drop_ids)) {
-            $labels_for = array();
-            foreach ($drop_ids as $d) if ($d['id'] !== '') $labels_for[$d['id']] = true;
-            $kept = array();
-            foreach ($tree['children'] as $child) {
-                if (!is_array($child)) { $kept[] = $child; continue; }
-                $skip = false;
-                foreach ($drop_ids as $d) {
-                    if ($child !== $d['node']) continue;
-                    $skip = true;
-                    if ($d['html'] !== '') {
-                        $kept[] = array('type' => 'content', 'children' => array(),
-                            'props' => array('contentType' => 'custom_html', 'html' => $d['html']));
-                    }
-                    break;
-                }
-                if (!$skip && isset($child['props']['tag'])
-                    && strtolower((string)$child['props']['tag']) === 'label') {
-                    $la = _pg_cf_node_attrs($child);
-                    if (isset($la['for']) && isset($labels_for[(string)$la['for']])) $skip = true;
-                }
-                if (!$skip) $kept[] = $child;
-            }
-            // Its help text goes too; a rows editor drawn in the control's place
-            // keeps the one written for it.
-            $tree['children'] = pg_cf_drop_field_hints($kept, array_filter($drop_ids, function ($d) {
-                return $d['html'] === '';
-            }));
+            $tree['children'] = pg_cf_drop_control_nodes($tree['children'], $drop_ids);
             if (empty($tree['children']) && isset($tree['type']) && $tree['type'] === 'semantic') {
                 $tree['props']['_pg_cf_empty'] = true;   // parent prunes it below
             }
@@ -3816,6 +3790,48 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             return !(is_array($c) && !empty($c['props']['_pg_cf_empty']));
         }));
     }
+}
+
+/**
+ * The children of an element without the controls a visitor does not get:
+ * each goes with the label naming it and its help text
+ * (pg_cf_drop_field_hints()); one with `html` has that in its place. The site
+ * and a template's preview (_pg_tpl_preview_form_tree()) leave a field out
+ * by this one rule. Pure.
+ *
+ * @param array $children the element's children
+ * @param array $dropped  the controls taken out: rows with `node`, `id` and `html`
+ * @return array an empty list when nothing is left
+ */
+function pg_cf_drop_control_nodes($children, $dropped)
+{
+    $labels_for = array();
+    foreach ($dropped as $d) if ($d['id'] !== '') $labels_for[$d['id']] = true;
+    $kept = array();
+    foreach ($children as $child) {
+        if (!is_array($child)) { $kept[] = $child; continue; }
+        $skip = false;
+        foreach ($dropped as $d) {
+            if ($child !== $d['node']) continue;
+            $skip = true;
+            if ($d['html'] !== '') {
+                $kept[] = array('type' => 'content', 'children' => array(),
+                    'props' => array('contentType' => 'custom_html', 'html' => $d['html']));
+            }
+            break;
+        }
+        if (!$skip && isset($child['props']['tag'])
+            && strtolower((string)$child['props']['tag']) === 'label') {
+            $la = _pg_cf_node_attrs($child);
+            if (isset($la['for']) && isset($labels_for[(string)$la['for']])) $skip = true;
+        }
+        if (!$skip) $kept[] = $child;
+    }
+    // Its help text goes too; a rows editor drawn in the control's place
+    // keeps the one written for it.
+    return pg_cf_drop_field_hints($kept, array_filter($dropped, function ($d) {
+        return $d['html'] === '';
+    }));
 }
 
 /**
