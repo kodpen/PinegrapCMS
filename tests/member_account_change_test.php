@@ -23,7 +23,7 @@ function test_member_address_change_leaves_a_line_on_the_account()
 	foreach (array('email_preferences.php', 'affiliate_sign_up_form.php') as $file) {
 		$source = _member_account_source($file);
 		$before = strpos($source, "\$user_before = pg_audit_fetch('user', (int) \$user_id);");
-		$update = strpos($source, 'user_email = ?,');
+		$update = strpos($source, '"UPDATE user');
 		$line = strpos($source, "pg_audit_site_record('update', 'user', (int) \$user_id, \$user_before);");
 
 		pg_assert_true(($before !== false) && ($line !== false), $file . ' writes it');

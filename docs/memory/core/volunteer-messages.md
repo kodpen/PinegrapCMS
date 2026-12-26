@@ -19,7 +19,7 @@ module: volunteer_messages
 - In maintenance mode calls and reminders wait (#17082).
 
 ## By which channel?
-- `pg_volunteer_message_channels()`: the volunteer's `call_channel` first when the programme's `call_channels` offers it and it reaches them (a mobile number for SMS and WhatsApp, an e-mail address), then the programme's other channels in the order e-mail, SMS, WhatsApp; the first that takes the message ends it. A reminder with no programme channel goes by e-mail (`pg_volunteer_reminder_allowed()`).
+- `pg_volunteer_message_channels()`: the volunteer's `call_channel` first when the programme's `call_channels` offers it and it reaches them (`core/volunteer-message-reach.md`), then the programme's other channels in the order e-mail, SMS, WhatsApp; the first that takes the message ends it. A reminder with no programme channel goes by e-mail (`pg_volunteer_reminder_allowed()`).
 - SMS: kind `volunteer` (not commercial in `pg_sms_kinds()`, no consent asked, poll 207), reference `volunteer:<shift>:<volunteer>:<call|reminder>`, two hours to expire. WhatsApp: events `volunteer_call`, `volunteer_reminder` on the WhatsApp Messages card, `service` (a marketing template is refused), fields name, programme, shift, page.
 - The volunteer's page link is added when their sent link is still live: the token is rebuilt from `link_issued_at` and checked against `link_hash` (`pg_volunteer_live_token()`); no new link is issued.
 
@@ -28,9 +28,9 @@ module: volunteer_messages
 - A document whose kind has a newer one valid longer is told about no more (#11338; before, the old one's notices went on after the volunteer brought the new one).
 
 ## Where is the Shift calls switch?
-- On the volunteer's page (signed link and My Account's section): "Shift calls", a switch "Ask me when a shift still needs volunteers" and the channel among the programme's (a list only with two or more); action `calls` posted to `volunteer.php`, saved by `pg_volunteer_calls_save()`. Shown only when the programme has a call channel. Off stops calls, never the reminder.
+- On the volunteer's page (signed link and My Account's section): "Shift calls", a switch "Ask me when a shift still needs volunteers" and the channel among the programme's (a list only with two or more); action `calls` posted to `volunteer.php`, saved by `pg_volunteer_calls_save()`. Shown only when a call can reach them. Off stops calls, never the reminder.
 
 ## What was not verified?
-- No database, SMS provider or Meta account in the cloud session: no pass was run against real rows and nothing was sent.
+- No SMS provider or Meta account: calls and reminders ran on a sandbox up to the queues (#21249), the document notices on no real rows.
 
 Related: docs/memory/core/volunteer-board.md, docs/memory/core/volunteer-shift-rules.md, docs/memory/core/volunteer-signup.md, docs/memory/commerce/walk-in-queue-notices.md

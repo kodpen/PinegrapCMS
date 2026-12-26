@@ -171,7 +171,15 @@ $fmt = function ($cents) use ($order_charged) {
 // Order date — int unix timestamp, same as widget.
 $order_date_ts = (int)$order['order_date'];
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
-$order_date_str = $order_date_ts > 0 ? pg_short_time_text($order_date_ts) : '';
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+// The month as a word where the paper's language and the site differ on the
+// order of day and month.
+$paper_date = function ($time, $parts) {
+    $worded = pg_paper_date(date('Y-m-d H:i:s', $time), ($parts === 'date') ? 'date' : 'date and time');
+
+    return ($worded !== '') ? $worded : pg_short_time_text($time, $parts);
+};
+$order_date_str = $order_date_ts > 0 ? $paper_date($order_date_ts, 'date_and_time') : '';
 
 // Billing one-liner blocks
 $billing_lines = array_merge(
@@ -379,7 +387,7 @@ header('Content-Type: text/html; charset=utf-8');
                 <?php foreach ($print_lines['later'] as $it): ?>
                     <tr>
                         <td><?= pg_rtl_isolate(h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name'])) ?><?= $line_contents($it) ?><?= $line_address($it) ?></td>
-                        <td><?= h(pg_short_time_text(strtotime((string)$it['starts']), 'date')) ?></td>
+                        <td><?= h($paper_date(strtotime((string)$it['starts']), 'date')) ?></td>
                         <td class="num"><?= h((string)(int)$it['quantity']) ?></td>
                         <td class="num"><?= pg_rtl_isolate(h($fmt((int)$it['price']))) ?></td>
                         <td class="num"><?= pg_rtl_isolate(h($fmt((int)$it['line_total']))) ?></td>

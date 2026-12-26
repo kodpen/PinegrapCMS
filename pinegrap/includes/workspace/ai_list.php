@@ -98,8 +98,8 @@ function ws_ai_mk_is($spec)
 }
 
 /**
- * Is a ws_ai_requests row Pinegrap AI's daily digest? Claude's summary
- * request without the agent column. Pure.
+ * Is a ws_ai_requests row a daily digest the loop writes: Pinegrap AI's or a
+ * model assistant's? Claude's summary request, with another agent. Pure.
  *
  * @param array $row
  * @return bool
@@ -107,7 +107,7 @@ function ws_ai_mk_is($spec)
 function ws_digest_ai_is_request($row)
 {
     return is_array($row)
-        && (($row['agent'] ?? '') === 'ai')
+        && ((($row['agent'] ?? '') === 'ai') || (ws_talk_model_id((string) ($row['agent'] ?? '')) > 0))
         && ws_claude_is_summary_request($row);
 }
 
@@ -162,7 +162,7 @@ function ws_claude_fill_types_text($but = array())
 }
 
 /**
- * Is today's digest due for Pinegrap AI? On, written by Pinegrap AI, a
+ * Is today's digest due? On, written by Pinegrap AI or a model assistant, a
  * channel, its hour reached in the site's zone, and none asked for yet
  * today. Pure.
  *
@@ -176,7 +176,7 @@ function ws_digest_ai_due($digest, $now_hour, $asked)
     $hour = (int) ($digest['hour'] ?? -1);
 
     return !empty($digest['on'])
-        && (($digest['writer'] ?? '') === 'ai')
+        && ((($digest['writer'] ?? '') === 'ai') || (ws_talk_model_id((string) ($digest['writer'] ?? '')) > 0))
         && ((int) ($digest['channel_id'] ?? 0) > 0)
         && !empty($digest['topics'])
         && ($hour >= 0) && ($hour <= 23)
