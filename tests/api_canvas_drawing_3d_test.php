@@ -90,6 +90,12 @@ function test_mcp_picture_in_an_answer()
 	@unlink($path);
 	pg_assert_same(null, pg_mcp_picture_block($path));
 
+	// A refusal reaches the model with every field it carries, such as when
+	// the day's number starts again.
+	$error = array('error' => array('code' => 'quota_exceeded', 'message' => 'Used up.', 'limit' => 100, 'resets_at' => '2026-12-27T00:00:00Z'));
+	$refused = pg_mcp_tool_answer(429, $error)['result'];
+	pg_assert_same(array(true, $error, $error), array($refused['isError'], $refused['structuredContent'], json_decode($refused['content'][0]['text'], true)));
+
 	// Only the routes of a draft have a look.
 	$with = array();
 
