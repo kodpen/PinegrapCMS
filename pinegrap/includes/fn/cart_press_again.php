@@ -160,7 +160,8 @@ function pg_cart_press_fields_html(array $fields, $list = '')
 }
 
 /**
- * What the small page says. Pure but for lang().
+ * What the small page says. The button has the classes of both frames: the
+ * site's Bootstrap 5 and the plain frame's Bootstrap 6. Pure but for lang().
  *
  * @param string $action   the form's script
  * @param array  $post     the posted fields
@@ -184,7 +185,7 @@ function pg_cart_press_html($action, array $post, $product, array $options, $qua
         <dl style="overflow-wrap: anywhere">' . $list . '</dl>'
         . ($file ? '<p>' . h(lang('A chosen file does not come along; it has to be chosen again.')) . '</p>' : '') . '
         <form method="post" action="' . h($action) . '">' . $token . pg_cart_press_fields_html($post)
-            . '<button type="submit" class="btn btn-primary btn-lg">' . h(lang('Add to Cart')) . '</button></form>';
+            . '<button type="submit" class="btn btn-primary btn-lg btn-solid theme-primary">' . h(lang('Add to Cart')) . '</button></form>';
 }
 
 /**
