@@ -1080,7 +1080,7 @@ function erp_purchase_order_rows_for_products($product_ids, array $quantities = 
             'tax_rate' => (float) $product['tax_rate'],
             'source_line' => '',
             'picked' => $product,
-        );
+        ) + (($in_base && isset($product['cost']['last_exact'])) ? array('unit_price_fine' => erp_price_pair($product['cost']['last_exact'])['fine']) : array());
     }
 
     return $rows;
