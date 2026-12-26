@@ -24,6 +24,7 @@ module: designer, core, forms
 - Sandbox (PHP 8.6, MariaDB), 49,004 pages, 58,805 files, 1.5 M rows of visits in 30 days, before and after. Open in the browser at 1440 px: Pages 8.9 and 2.0 s, Files 4.9 and 2.1 s; at 390 px 8.8 and 1.8 s, 4.9 and 2.0 s.
 - The answer: Pages 7.2 and 1.2 s, 44.1 and 7.5 MB, 49,048 and 45 queries; Files 3.8 and 1.3 s, 47.8 and 9.4 MB, 9,607 and 41 queries (9,566 presentations).
 - Visits of 200 pages 0.2 s, of every page 1.0 s.
+- MySQL 8.0.46 with the same data, before and after: the answer of Pages 39 and 1.2 s, of a folder with 83 pages 36 and 0.1 s, of Files 4.4 and 1.6 s.
 
 Tests: `tests/explorer_long_listing_test.php`.
 
