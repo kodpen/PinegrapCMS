@@ -59,8 +59,9 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     };
 
     // A quick filter's question is put to the orders the list shows, and to
-    // the hidden ones too while that filter is on. Each is a walk over the
-    // order's lines: an order nobody counts is not asked.
+    // the hidden ones too while that filter is on: an order nobody counts is
+    // not asked. The period before asks what $quick needs and no more.
+    $stages = array('to_ship', 'shipped', 'delivered');
     $asked = function (array $codes, $sql) use ($quick, $previous, $status, $type) {
         if (in_array($quick, $codes, true)) {
             return $sql;
@@ -71,6 +72,15 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
     $one = function ($sql) {
         return "(CASE WHEN " . $sql . " THEN 1 ELSE 0 END)";
     };
+
+    // Two walks over an order's lines in one number: the proof as tens, the
+    // state (0 to 3) as units. Most orders of a long period are settled by
+    // one light walk before either (pg_order_list_settled_sql()).
+    $proof = ($previous && ($quick !== 'proof')) ? '0' : $one($condition('proof'));
+    $state = ($previous && !in_array($quick, $stages, true)) ? '0' : "COALESCE(" . $condition('state') . ", 0)";
+    $settled = pg_order_list_settled_sql((bool) $filter['status_ready']);
+    $facts = $state . " + 10 * " . $proof;
+    $facts = ($settled === '') ? "(" . $facts . ")" : "COALESCE(" . $settled . ", " . $facts . ")";
 
     $refunded = pg_customer_value_order_refunded_sql('orders', pg_schema_has('orders', 'refunded_amount'));
     $foreign = pg_order_charged_ready()
@@ -95,8 +105,9 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
 
     // An order still to send is To ship only once it is paid and its goods
     // are out: a question for the few orders at that stage.
-    return "SELECT quick.bucket, quick.in_status, quick.in_type, quick.awaiting, quick.proof,
-            CASE WHEN quick.state = 3 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = quick.id AND " . $condition('to_ship') . ") THEN 4 ELSE quick.state END AS stage,
+    return "SELECT quick.bucket, quick.in_status, quick.in_type, quick.awaiting,
+            (CASE WHEN quick.facts >= 10 THEN 1 ELSE 0 END) AS proof,
+            CASE WHEN quick.facts % 10 = 3 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = quick.id AND " . $condition('to_ship') . ") THEN 4 ELSE quick.facts % 10 END AS stage,
             COUNT(*) AS n, SUM(quick.total) AS total, SUM(quick.refunded) AS refunded, SUM(quick.other_currency) AS other_currency
         FROM (SELECT orders.id, " . $bucket . " AS bucket,
                 " . $one($status) . " AS in_status,
@@ -105,11 +116,41 @@ function pg_order_list_figures_sql(array $filter, $quick, $bucket, $previous = f
                 " . pg_order_base_sql($refunded) . " AS refunded,
                 " . $foreign . " AS other_currency,
                 " . $asked(array('awaiting_payment'), $one($condition('awaiting_payment'))) . " AS awaiting,
-                " . $asked(array('proof'), $one($condition('proof'))) . " AS proof,
-                COALESCE(" . $asked(array('to_ship', 'shipped', 'delivered'), $condition('state')) . ", 0) AS state
+                " . $asked(array('proof', 'to_ship', 'shipped', 'delivered'), $facts) . " AS facts
             FROM " . $orders . "
             LIMIT 9223372036854775807) AS quick
-        GROUP BY quick.bucket, quick.in_status, quick.in_type, quick.awaiting, quick.proof, stage";
+        GROUP BY quick.bucket, quick.in_status, quick.in_type, quick.awaiting, proof, stage";
+}
+
+/**
+ * What the quick filters say of an order whose lines leave no question, by
+ * one walk over them: 1 when a delivered parcel, and no other, went to every
+ * address and no line has a quantity typed as shipped; 0 when no line goes to
+ * an address; NULL for every other order and for one with a line that asks
+ * for a proof or has one open. The answers are those of the 'state' and
+ * 'proof' conditions of pg_order_list_quick_sql(), whose rules this never
+ * widens: what it does not know it leaves to them.
+ *
+ * @param bool $status_ready whether a parcel's status is known
+ * @return string SQL over orders, '' where nothing can be settled this way
+ */
+function pg_order_list_settled_sql($status_ready)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+    if (!$status_ready) {
+        return '';
+    }
+
+    $proof = pg_order_proofs_ready()
+        ? "WHEN MAX(CASE WHEN w.proof_required = 1 OR w.id IN (SELECT proof_open.order_item_id FROM order_item_proofs AS proof_open WHERE proof_open.status IN ('sent', 'changes')) THEN 1 ELSE 0 END) = 1 THEN NULL "
+        : '';
+
+    return "(SELECT CASE " . $proof
+        . "WHEN MAX(CASE WHEN w.ship_to_id > 0 THEN 1 ELSE 0 END) = 0 THEN 0"
+        . " WHEN MIN(CASE WHEN w.ship_to_id > 0 THEN (CASE WHEN w.show_shipped_quantity = 0 AND w.shipped_quantity = 0 AND p.status = 'delivered' THEN 1 ELSE 0 END) ELSE 1 END) = 1 THEN 1 END"
+        . " FROM order_items AS w LEFT JOIN shipping_tracking_numbers AS p ON p.order_id = w.order_id AND p.ship_to_id = w.ship_to_id AND TRIM(p.number) <> ''"
+        . " WHERE w.order_id = orders.id)";
 }
 
 /**
