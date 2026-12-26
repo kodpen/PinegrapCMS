@@ -60,7 +60,9 @@ function pg_refund_attempts_ready()
  *                       'invoice': whose line ids they are), invoice (its id),
  *                       units (order item id => units), cards (gift card id =>
  *                       the date it had), tell (bool), message,
- *                       cancel_booking (bool or null)
+ *                       cancel_booking (bool or null), freed
+ *                       (pg_return_refund_stood() of a return that was
+ *                       refunded before, empty for any other)
  * @return string|null JSON; null when there is nothing to keep
  */
 function pg_refund_attempt_details_text(array $details)
@@ -95,6 +97,7 @@ function pg_refund_attempt_details(array $attempt)
         'tell'           => !empty($read['tell']),
         'message'        => is_string($read['message'] ?? null) ? $read['message'] : '',
         'cancel_booking' => isset($read['cancel_booking']) ? (bool) $read['cancel_booking'] : null,
+        'freed'          => $list('freed'),
     );
 }
 
@@ -464,7 +467,7 @@ function pg_refund_attempt_not_paid(array $attempt, array $order, $kind, array $
     }
 
     if ($kind === 'return') {
-        pg_return_refund_undone((int) $attempt['return_id']);
+        pg_return_refund_undone((int) $attempt['return_id'], pg_refund_attempt_details($attempt)['freed']);
     }
 
     pg_refund_attempt_log_settled($attempt, $order, false, $how);
@@ -792,7 +795,16 @@ function pg_refund_attempt_to_send_again(array $order)
         WHERE (order_refund_attempts.order_id = '" . (int) $order['id'] . "') AND (order_refund_attempts.status = 'refused')
         ORDER BY order_refund_attempts.id DESC LIMIT 1");
 
-    return (is_array($attempt) && $attempt && ((int) $attempt['amount'] <= (int) $order['total'] - (int) ($order['refunded_amount'] ?? 0))) ? $attempt : null;
+    if (!is_array($attempt) || !$attempt) {
+        return null;
+    }
+
+    // What a return paid, and what this order's returns paid others with, is
+    // not the payment service's to give back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+    $left = pg_order_money_asked($order) - (int) ($order['refunded_amount'] ?? 0) - pg_order_exchanged_away($order);
+
+    return ((int) $attempt['amount'] <= $left) ? $attempt : null;
 }
 
 /**
@@ -928,6 +940,7 @@ function pg_return_refund_attempt_paid(array $attempt, array $how, $release)
     }
 
     $amount = (int) $attempt['amount'];
+    $freed = pg_refund_attempt_details($attempt)['freed'];
 
     // What was left when the service was asked: nothing else was given back
     // since, as the attempt held it.
@@ -940,6 +953,8 @@ function pg_return_refund_attempt_paid(array $attempt, array $how, $release)
         'plan'      => $plan,
         'split'     => $split,
         'amount'    => $amount,
+        'freed'     => ($freed !== array()),
+        'given'     => (int) ($freed['given'] ?? 0),
         'method'    => 'driver',
         'reference' => pg_return_text((string) $how['reference'], 255),
         'credit'    => 0,
@@ -959,13 +974,24 @@ function pg_return_refund_attempt_paid(array $attempt, array $how, $release)
 /**
  * Puts a return back whose refund had no clear answer and did not go out:
  * received again, or approved when its goods were never wanted, also when
- * somebody closed it meanwhile.
+ * somebody closed it meanwhile. One that was refunded before stays refunded,
+ * with what that refund wrote.
  *
- * @param int $return_id
+ * @param int   $return_id
+ * @param array $freed     pg_return_refund_stood(), empty for a first refund
  * @return void
  */
-function pg_return_refund_undone($return_id)
+function pg_return_refund_undone($return_id, array $freed = array())
 {
+    if ($freed) {
+        db("UPDATE order_returns
+            SET status = 'refunded', closed_at = 0, refund_amount = '" . (int) ($freed['given'] ?? 0) . "', refund_method = '" . e($freed['method'] ?? '') . "',
+                refund_reference = '" . e($freed['reference'] ?? '') . "', refund_unclear = 0" . pg_return_touch_sql() . "
+            WHERE (id = '" . (int) $return_id . "') AND (status IN ('refunded', 'closed')) AND (refunded_at > 0)");
+
+        return;
+    }
+
     db("UPDATE order_returns
         SET status = CASE WHEN received_at > 0 THEN 'received' ELSE 'approved' END, refunded_at = 0, closed_at = 0" . (pg_schema_has('order_returns', 'refund_method')
             ? ", refund_amount = 0, refund_method = '', refund_reference = '', refund_unclear = 0" : '') . pg_return_touch_sql() . "
