@@ -251,9 +251,15 @@ function ws_ai_card_change_whole($change, $asker = null)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
-    $fields = ws_change_fields_by_name(json_decode((string) ($change['fields'] ?? ''), true));
+    $fields = json_decode((string) ($change['fields'] ?? ''), true);
 
-    foreach (is_array($fields) ? $fields : array() as $field => $value) {
+    // An amount is told with its currency, a field by its label (ai_money.php,
+    // change_fields.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+
+    foreach (is_array($fields) ? ws_ai_money_card($type, $fields) : array() as $field => $value) {
+        $field = (is_array($value) && is_scalar($value['name'] ?? null)) ? (string) $value['name'] : $field;
+
         if (is_array($value) && array_key_exists('to', $value) && is_scalar($value['to'])) {
             $value = $value['to'];
         }

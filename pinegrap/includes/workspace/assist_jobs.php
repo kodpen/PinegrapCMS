@@ -166,11 +166,36 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
             || ws_change_form_waits($type, $action, array_map('strval', (array) $fields))),
     );
 
-    // So does every field asked every time (agent_tiers.php).
-    $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types));
+    // So does every field asked every time (agent_tiers.php), unless the
+    // person the job runs for, or the site, allowed it for good. as_allowed
+    // is no column: standing_leave.php asks what is left to stand in the way.
+    $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types)
+        && empty($job['as_allowed']) && !ws_assist_gate_standing($job, $type, $action, $id, (array) $fields));
 
     // An app agent's job: no more than the lower of its tier and this.
     return function_exists('ws_assist_agents_cap') ? ws_assist_agents_cap($job, ws_assist_gate_answer($facts), (int) $facts['tier']) : ws_assist_gate_answer($facts);
+}
+
+/**
+ * Whether a change a job is about to make is allowed for good
+ * (standing_leave.php).
+ *
+ * @param array    $job
+ * @param string   $type
+ * @param string   $action
+ * @param int      $record_id
+ * @param string[] $fields
+ * @return bool
+ */
+function ws_assist_gate_standing($job, $type, $action, $record_id, $fields)
+{
+    if (!isset(ws_change_standing_kinds()[(string) $type])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+
+    return ws_standing_of_job($job, $type, $action, $record_id, array_map('strval', $fields)) !== null;
 }
 
 /**
@@ -1656,7 +1681,8 @@ function ws_assist_start($row, $asker)
             return array('ok' => false, 'error' => lang('Site Settings do not let this record be sent to an outside assistant.'), 'state' => null);
         }
 
-        $brief .= "\n\n" . ws_assist_record_brief($item, ws_assist_fields_text((array) ($fields['fields'] ?? array())));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+        $brief .= "\n\n" . ws_assist_record_brief($item, ws_assist_fields_text(ws_ai_money_record((string) $item['record_type'], $fields)['fields'] ?? array()));
         $changes_max = max(0, $changes_max - $proposed);
         ws_assist_log((int) $job['id'], 'record_read', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'title' => (string) $item['title']), (int) $item['id']);
     }
@@ -1742,7 +1768,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             }
 
             // A page's or a record's texts, where translations are not off.
-            $present = ws_assist_tr_read(ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id), $job, $type, $id);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+            $present = ws_assist_tr_read(ws_ai_money_record($type, ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id)), $job, $type, $id);
 
             if ($type === 'order') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');

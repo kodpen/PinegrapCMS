@@ -1188,11 +1188,12 @@ function ws_task_note_add($viewer, $task, $body, $app_id = 0, $ask = true)
  * @param array  $viewer
  * @param array  $note
  * @param string $body
+ * @param int    $as_app an application changing its own note
  * @return array ok, error, mine (false: the note is not the person's), body
  */
-function ws_task_note_edit_check($viewer, $note, $body)
+function ws_task_note_edit_check($viewer, $note, $body, $as_app = 0)
 {
-    if (($note['sender_kind'] !== 'user') || ((int) $note['sender_id'] !== (int) $viewer['id']) || ((int) $note['deleted_at'] > 0)) {
+    if (!ws_message_is_own($note, $viewer['id'], $as_app) || ((int) $note['deleted_at'] > 0)) {
         return array('ok' => false, 'error' => lang('You can only change your own notes.'), 'mine' => false, 'body' => '');
     }
 
@@ -1207,11 +1208,12 @@ function ws_task_note_edit_check($viewer, $note, $body)
  * @param array  $task
  * @param array  $note
  * @param string $body
+ * @param int    $as_app an application changing its own note
  * @return array ok, error
  */
-function ws_task_note_edit($viewer, $task, $note, $body)
+function ws_task_note_edit($viewer, $task, $note, $body, $as_app = 0)
 {
-    $clean = ws_task_note_edit_check($viewer, $note, $body);
+    $clean = ws_task_note_edit_check($viewer, $note, $body, $as_app);
 
     if (!$clean['ok']) {
         return array('ok' => false, 'error' => $clean['error']);
@@ -1233,7 +1235,7 @@ function ws_task_note_edit($viewer, $task, $note, $body)
     ws_task_notes_recount($task['id']);
     ws_task_refs_add($task, $tokens);
     ws_task_note_notify($viewer, $task, $new);
-    ws_task_ask_tags($viewer, $task, (string) $note['body'], $clean['body'], false, false);
+    ws_task_ask_tags($viewer, $task, (string) $note['body'], $clean['body'], (int) $as_app > 0, false);
 
     return array('ok' => true, 'error' => '');
 }
@@ -1244,13 +1246,15 @@ function ws_task_note_edit($viewer, $task, $note, $body)
  *
  * @param array $viewer
  * @param array $note
+ * @param int   $as_app an application deleting its own note
  * @return array ok, error
  */
-function ws_task_note_delete_check($viewer, $note)
+function ws_task_note_delete_check($viewer, $note, $as_app = 0)
 {
-    $mine = ($note['sender_kind'] === 'user') && ((int) $note['sender_id'] === (int) $viewer['id']);
+    $mine = ws_message_is_own($note, $viewer['id'], $as_app);
 
-    if (!$mine && ((int) $viewer['role'] >= 3)) {
+    // An application deletes only its own, whatever its owner may.
+    if (!$mine && (((int) $as_app > 0) || ((int) $viewer['role'] >= 3))) {
         return array('ok' => false, 'error' => lang('You can only change your own notes.'));
     }
 
@@ -1263,11 +1267,12 @@ function ws_task_note_delete_check($viewer, $note)
  * @param array $viewer
  * @param array $task
  * @param array $note
+ * @param int   $as_app an application deleting its own note
  * @return array ok, error
  */
-function ws_task_note_delete($viewer, $task, $note)
+function ws_task_note_delete($viewer, $task, $note, $as_app = 0)
 {
-    $checked = ws_task_note_delete_check($viewer, $note);
+    $checked = ws_task_note_delete_check($viewer, $note, $as_app);
 
     if (!$checked['ok']) {
         return $checked;

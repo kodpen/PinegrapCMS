@@ -205,10 +205,16 @@ function ws_talk_card($change)
 {
     $id = (int) ($change['record_id'] ?? 0);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
-    $fields = ws_change_fields_by_name(json_decode((string) ($change['fields'] ?? ''), true));
+    $fields = json_decode((string) ($change['fields'] ?? ''), true);
     $rows = array();
 
-    foreach (is_array($fields) ? $fields : array() as $field => $value) {
+    // An amount is told with its currency, a field by its label (ai_money.php,
+    // change_fields.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+
+    foreach (is_array($fields) ? ws_ai_money_card((string) ($change['record_type'] ?? ''), $fields) : array() as $field => $value) {
+        $field = (is_array($value) && is_scalar($value['name'] ?? null)) ? (string) $value['name'] : $field;
+
         if (is_array($value) && array_key_exists('to', $value) && is_scalar($value['to'])) {
             $value = $value['to'];
         }

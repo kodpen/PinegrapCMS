@@ -487,7 +487,7 @@ function ws_report_ai_channel_passes($channel)
  */
 function ws_report_ai_scopes($owner)
 {
-    $app = ws_ai_app();
+    $app = ws_ai_tool_app();
 
     return api_effective_scopes((array) ($app['scopes'] ?? array()), $owner);
 }
@@ -840,7 +840,8 @@ function ws_report_ai_read($row, $asker, &$state, $args)
         return array('error' => ws_report_ai_refusal($done['status'], $done['body'], $key));
     }
 
-    $figures = ws_report_ai_figures($key, (array) $done['body']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    $figures = ws_ai_money_tell(ws_report_ai_figures($key, (array) $done['body']), 'report:' . $key);
 
     if ($key === 'seo_issues') {
         ws_ai_seen_add($state, ws_report_ai_seen_tags($figures));
@@ -853,7 +854,7 @@ function ws_report_ai_read($row, $asker, &$state, $args)
     return array(
         'report'  => $key,
         'period'  => ws_report_ai_period_read($key, $period, $query),
-        'note'    => 'Money is in minor units (cents) of the currency given.',
+        'note'    => 'Money is written as the site shows it, with its currency: tell it as it is written.',
         'figures' => $figures,
     );
 }

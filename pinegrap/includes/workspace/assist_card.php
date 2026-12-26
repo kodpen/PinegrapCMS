@@ -624,6 +624,12 @@ function ws_assist_card_change_row($state, $title, $type, $change, $entry, $sees
         // Asked every time: the two answers in words, on this row alone.
         if (!empty($entry['asks'])) {
             $row['words'] = $entry['words'];
+
+            // "Allow for good" beside the yes (standing_leave.php).
+            if (in_array('apply', $row['buttons'], true) && is_array($entry['for_good'] ?? null)) {
+                $row['buttons'][] = 'for_good';
+                $row['for_good'] = $entry['for_good'];
+            }
         }
 
         if (($status === 'pending') && !empty($entry['can_dismiss'])) {
@@ -842,6 +848,12 @@ function ws_assist_card_row_html($row, $pill)
             continue;
         }
 
+        if ($button === 'for_good') {
+            $side .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-assist="for-good" data-change="' . (int) $row['change'] . '" title="' . h($row['for_good']['help']) . '">'
+                . h($row['for_good']['text']) . '</button>';
+            continue;
+        }
+
         $label = ($button === 'apply')
             ? lang(array('string' => 'Approve the change to {var:1}', 'vars' => $row['title']))
             : lang(array('string' => 'Dismiss the change to {var:1}', 'vars' => $row['title']));
@@ -856,10 +868,11 @@ function ws_assist_card_row_html($row, $pill)
             . '<i class="bi ' . (($button === 'apply') ? 'bi-check2' : 'bi-x-lg') . '" aria-hidden="true"></i></button>';
     }
 
-    return '<div class="pg-card-inner-row ws-assist-row" role="listitem">'
+    return '<div class="pg-card-inner-row ws-assist-row' . (!empty($row['for_good']) ? ' ws-assist-row-long' : '') . '" role="listitem">'
         . '<span class="pg-icon-tile pg-tone-' . h($row['tile']['tone']) . '" aria-hidden="true"><i class="bi ' . h($row['tile']['icon']) . '"></i></span>'
         . '<div class="ws-assist-row-text"><strong class="ws-assist-row-title" title="' . h($row['title']) . '">' . h($row['title']) . '</strong>'
-        . (((string) $row['line'] !== '') ? '<span class="pg-text-meta ws-assist-row-line">' . h($row['line']) . '</span>' : '') . ($row['choices_html'] ?? '') . '</div>'
+        . (((string) $row['line'] !== '') ? '<span class="pg-text-meta ws-assist-row-line">' . h($row['line']) . '</span>' : '') . ($row['choices_html'] ?? '')
+        . (!empty($row['for_good']) ? '<span class="pg-text-meta">' . h($row['for_good']['help']) . '</span>' : '') . '</div>'
         . (($side !== '') ? '<div class="ws-assist-row-side">' . $side . '</div>' : '')
         . '</div>';
 }

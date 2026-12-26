@@ -102,7 +102,7 @@ function test_workspace_ai_cards_whole_card_of_each_kind()
 	$change = ws_ai_card_change_whole(array('id' => 12, 'record_type' => 'product', 'action' => 'update', 'record_id' => 3, 'status' => 'pending', 'reason' => 'Cheaper',
 		'fields' => json_encode(array('price' => array('from' => 1000, 'to' => 900), 'description' => $long))));
 	pg_assert_same('change', $change['kind']);
-	pg_assert_same('Unit Price: 900', $change['rows'][0]);
+	pg_assert_same('Unit Price: ' . ws_money_out(900), $change['rows'][0], 'the label, and an amount as the site writes it');
 	pg_assert_same('description: ' . $long, $change['rows'][1], 'a value is given whole, not cut as the told block cuts it');
 	pg_assert_same('Cheaper', $change['text']);
 

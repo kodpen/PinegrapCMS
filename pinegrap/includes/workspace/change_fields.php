@@ -473,26 +473,6 @@ function ws_change_cards_fields_told($rows)
 }
 
 /**
- * The fields of a stored change by their names, from the list it is kept as;
- * one kept by name already, or a rule for many records, is given back as it
- * is. Pure.
- *
- * @param mixed $fields
- * @return array name => {name, from, to}, or as given
- */
-function ws_change_fields_by_name($fields)
-{
-    $out = array();
-
-    foreach (is_array($fields) ? $fields : array() as $key => $item) {
-        $name = (is_int($key) && is_array($item) && is_scalar($item['name'] ?? null)) ? (string) $item['name'] : '';
-        $out[(($name === '') || isset($out[$name])) ? $key : $name] = $item;
-    }
-
-    return $out;
-}
-
-/**
  * A row of a card as it is told in a later turn or read back: the field by
  * its label, as the card names it, and so are the fields a rule for many
  * records names.

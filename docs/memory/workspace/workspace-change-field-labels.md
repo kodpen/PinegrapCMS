@@ -22,7 +22,7 @@ description: Which words name a field of a proposed change: the edit screen's la
 
 ## What does a proposal answer?
 - `card`: per field its name, label, old and new value as the card shows them (`ws_change_card_told()`); a bulk change its labels and first three records (`ws_change_bulk_told()`). Over the API the same list is `cards` in a dry run, and `label`, `from_shown`, `to_shown` in the answer. A chain is answered with one entry a step (`ws_change_cards_fields_told()`); a step on a record not made yet has no old value.
-- A card told in a later turn or read back with `read_card` names each field by its label: "Product Name: Shirt" (`ws_change_card_row_told()`). It printed the row's place ("0: Shirt").
+- A card told in a later turn or read back with `read_card` names each field by its label: "Product Name: Shirt" (`ws_change_card_row_told()`).
 
 ## And the open form?
 - `fill_screen` follows the same rule by the screen's own labels: `ws_ai_fill_called()` names the box, a name the screen has not is refused with the nearest, and `written` gives label, old and new value (`assistant-screen-fill.md`).

@@ -2252,6 +2252,8 @@ function ws_threads_purge($limit = WS_THREAD_PURGE_BATCH)
         // gone.
         if (function_exists('ws_agents_ready') && ws_agents_ready()) {
             db("DELETE FROM ws_channel_agents WHERE channel_id = '" . $thread_id . "'");
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+            ws_standing_forget('', (int) $thread_id);
         }
 
         // Applications' answers to commands typed in it (app_answers.php).
