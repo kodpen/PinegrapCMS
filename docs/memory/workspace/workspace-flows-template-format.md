@@ -9,10 +9,10 @@ description: Flow templates (G1 #2161, flow_templates.php): format, the schedule
 
 ## What is a template?
 - key (the scheduled template's, or its own), category, title, help (one line), icon, start (kind of the first box), graph (`ws_flow_graph_normalize()` shape, boxes in columns of 256, follow-ups stacked 112 apart), boxes, threads (count of `{{node.ID.FIELD}}` in its configs), settings `[{type, targets: [[node, key], …]}]` (a box spec gives `setting` [type, key] or `settings`, a list, as the approval box: channel and people).
-- Setting types: channel (id), person (id list), time (HH:MM), url, address, table, form, cells, text (the words of `channel_message`'s post box, `workspace-scheduling-one-place.md`); the setup panel asks them (`workspace-flows-template-setup.md`). Each template also carries `motion`.
+- Setting types: channel (id), person (id list), time (HH:MM), url, address, table, form, cells, roles (a column or status choice per role, `workspace-flows-template-roles.md`), text (the words of `channel_message`'s post box, `workspace-scheduling-one-place.md`); the setup panel asks them (`workspace-flows-template-setup.md`). Each template also carries `motion`.
 
 ## Which came over, and how?
-- From the form's ready ones (`saTemplates()`, removed in R3a): task_mail, morning, digest, uptime, ssl, overdue, stock, invoices, monthly. Titles and texts are the same `sa_tpl_*` sentences (a test compares them with `ws_scheduled_js_strings()`).
+- From the form's ready ones (`saTemplates()`, removed in R3a): task_mail, morning, digest, uptime, ssl, overdue, stock, invoices, monthly. Titles and texts are the same `sa_tpl_*` sentences.
 - "when" → a schedule box, each condition → a condition box (yes arrow), the step → its step box (task → `task_open`), a follow-up → a box on the failed arrow. Text sent to the channel open, else a notify to the person (the gallery has no channel: notify).
 - A follow-up's `{{result}}` becomes `{{node.check.text}}`: a flow fills no `{{result}}`, the box's sentence is the same text.
 - A template needing a count the person cannot read is left out (digest one of its counts, the rest theirs); one the site lacks is listed dimmed (`workspace-flows-template-unusable.md`).
@@ -26,7 +26,7 @@ description: Flow templates (G1 #2161, flow_templates.php): format, the schedule
 - Staff-saved ones, category `saved`, key `site_<id>`: `workspace-flows-template-saved.md`.
 
 ## What is left of the templates?
-- API export/import with dry run (G4; #2416: Save as template first, #3146, #3242). AI start: `workspace-flow-ai-start.md`.
+- API export/import (G4: #2416, #3146, #3242); AI start: `workspace-flow-ai-start.md`.
 
 ## Which are a flow's own?
 - new_customer, quote_approval, text_review (G3): `workspace-flows-template-flow-only.md`.

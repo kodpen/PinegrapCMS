@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-template-complex
-description: Complex flow templates, with branches, a wait and a follow-up: Message triage with a follow-up (form_triage), the language a template writes in, what the other two of the first three still lack
+description: Complex flow templates, with branches, a wait and a follow-up: Message triage with a follow-up (form_triage), Content calendar from a table (content_calendar), the language a template writes in
 ---
 
 ## What does "Message triage with a follow-up" do?
@@ -16,10 +16,16 @@ description: Complex flow templates, with branches, a wait and a follow-up: Mess
 
 ## In which language does a template write?
 - Architect (2026-12-25): what a template sends to somebody outside the shop (a buyer, a subscriber, a visitor who wrote) is written in the site's own language, never in the panel language of the person who presses "Use"; what it writes for the shop's own people stays in that person's language.
-- In code: the mail's subject and body are built inside `pg_site_lang()`, the rest by plain `lang()`. The words of the mail stand in every shipped language pack (`core/customer-mails-every-pack.md`).
+- In code: the mail's subject and body are built inside `pg_site_lang()`, the rest by plain `lang()`; what the model is told of a post visitors read also in the site's language. The words of the mail stand in every shipped language pack (`core/customer-mails-every-pack.md`).
 
-## What do the other two of the first three lack?
-- "Content calendar from a table" needs a setting type that matches roles (date, status, channel) to the columns and choices of the table picked in the setup; the panel has none.
-- "The shop's weekly round" needs a box that lists overdue invoices, products low in stock and unanswered messages; the boxes only count them.
+## What does "Content calendar from a table" do?
+- `content_calendar` (category Site, PR #21171): Monday 08:00 → Read rows (at most 5 with the status planned and a topic) → For each: Write a post (a draft, never live) → the row gets the drafted status and the draft's link → an approval in the channel → approved: the row's status and a message with the link; rejected, expired, taken back or not asked: a task for the person, with the link.
+- A row that fails stops alone; after the loop the person is told how many could not be finished. One whose draft was not written stays planned for the next week.
+- A row waits for the one before it: 5 × (6 hours to write + 24 to answer) stays under a week, so the next Monday reads no row of a run still open. Keep it so when a limit changes; a test counts it.
+- The columns are asked by the roles setting (`workspace-flows-template-roles.md`). On a site with several places for posts, publishing asks for the place on the Write a post box.
+- The reason of a rejection is not in the task: an approval gives it as a value only with a written answer, which approving would then need too. The task says where it stands.
 
-Related: docs/memory/workspace/workspace-flows-template-adding.md, docs/memory/workspace/workspace-flows-template-setup.md, docs/memory/workspace/workspace-flows-template-form-sort.md
+## What does the third of them wait for?
+- "The shop's weekly round": architect (2026-12-25): it waits for a box "Find records", a step of its own after the release; today's boxes only count overdue invoices, low stock and unanswered messages.
+
+Related: docs/memory/workspace/workspace-flows-template-adding.md, docs/memory/workspace/workspace-flows-template-roles.md, docs/memory/workspace/workspace-flows-template-form-sort.md

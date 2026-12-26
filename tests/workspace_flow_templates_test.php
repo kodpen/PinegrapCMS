@@ -48,6 +48,13 @@ function ws_flow_templates_test_fill($overrides = array())
 		'join'     => true,
 		'records_mail' => true,
 		'form_rows' => true,
+		'posts_why' => '',
+		'tables'   => array(array('id' => 6, 'name' => 'Calendar', 'edit' => true, 'columns' => array(
+			array('id' => 31, 'name' => 'Topic', 'type' => 'text', 'options' => (object) array()),
+			array('id' => 32, 'name' => 'Link', 'type' => 'text', 'options' => (object) array()),
+			array('id' => 33, 'name' => 'Status', 'type' => 'status', 'options' => (object) array('choices' => array(
+				array('key' => 'plan', 'label' => 'Planned'), array('key' => 'draft', 'label' => 'Drafted'), array('key' => 'ok', 'label' => 'Approved')))),
+		))),
 		'events'   => array('order.created', 'form.submitted', 'stock.low', 'workspace.task.overdue', 'workspace.approval.decided',
 			'order.delivered', 'order.return.requested', 'booking.cancelled', 'order.cancelled', 'booking.confirmed', 'workspace.flow.run.failed',
 			'erp.invoice.overdue', 'product.review.created', 'subscription.failed', 'cart_quote.created', 'content.review_due'),
@@ -86,6 +93,8 @@ function ws_flow_templates_test_value($type)
 			return 6;
 		case 'cells':
 			return '{"31":"{{node.read.reference_code}}"}';
+		case 'roles':
+			return array('topic' => 31, 'link' => 32, 'status' => 33, 'planned' => 'plan', 'drafted' => 'draft', 'approved' => 'ok');
 	}
 
 	return null;
@@ -100,7 +109,8 @@ function ws_flow_templates_test_filled($template)
 		foreach ($setting['targets'] as $target) {
 			foreach ($graph['nodes'] as $n => $node) {
 				if ($node['id'] === $target[0]) {
-					$graph['nodes'][$n]['config'][$target[1]] = ws_flow_templates_test_value($setting['type']);
+					$value = ws_flow_templates_test_value($setting['type']);
+					$graph['nodes'][$n]['config'][$target[1]] = isset($target[2]) ? ws_flow_template_roles_text($target[2], $value) : $value;
 				}
 			}
 		}
@@ -187,7 +197,7 @@ function test_workspace_flow_templates_settings_point_at_fields()
 					}
 				}
 
-				pg_assert_true($found, $template['key'] . ': ' . implode('.', $target));
+				pg_assert_true($found, $template['key'] . ': ' . $target[0] . '.' . $target[1]);
 			}
 		}
 	}

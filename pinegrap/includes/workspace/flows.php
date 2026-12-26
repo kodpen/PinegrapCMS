@@ -4583,6 +4583,11 @@ function ws_flow_js_strings()
         'fl_tpl_cells_first'  => lang('Choose the form and the table first.'),
         'fl_tpl_cells_none'   => lang('Leave empty'),
         'fl_tpl_cells_help'   => lang('A column left empty can be filled in later on the canvas.'),
+        'fl_tpl_set_roles'    => lang('Which column is which'),
+        'fl_tpl_roles_first'  => lang('Choose the table first.'),
+        'fl_tpl_roles_column' => lang('Choose a column'),
+        'fl_tpl_roles_choice' => lang('Choose a status'),
+        'fl_tpl_table_roles_help' => lang('Only tables that have a column for each of the choices below are listed.'),
         'fl_tpl_table_link_help' => lang('Only tables with a record link column that takes submitted forms are listed: each row keeps the link to its submission there.'),
         'fl_tpl_save'         => lang('Save as template'),
         'fl_tpl_save_help'    => lang('The boxes and arrows of the draft are kept, without a webhook\'s address. Everyone who builds flows on this site finds it among the templates.'),
@@ -5259,7 +5264,8 @@ function ws_flow_js_config($viewer, $mode)
     $templates = array();
 
     if ($staff_build && is_array($scheduled ?? null) && function_exists('ws_flow_templates_for')) {
-        $templates = ws_flow_templates_for($viewer, $scheduled, array('reads' => $steps['reads'], 'tables' => $steps['tables']));
+        $templates = ws_flow_templates_for($viewer, $scheduled, array('reads' => $steps['reads'], 'tables' => $steps['tables'],
+            'posts_why' => (string) ($steps['posts_why']['text'] ?? '')));
     }
 
     // What the quick setup offers the person (flow_quick.php), a role-3

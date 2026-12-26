@@ -250,6 +250,7 @@
     "EUR/TRY": "Euro/TL",
     "Each ERP stock move has room for the units it really changed. The moves already there are not changed.": "Her ERP stok hareketinde, gerçekten değiştirdiği adet için yer açıldı. Mevcut hareketler değiştirilmedi.",
     "Each Google feature calls its API in the Google Cloud project of the application; Google refuses the call until the API is turned on there.": "Her Google özelliği, uygulamanın Google Cloud projesindeki kendi API'sini çağırır; API orada açılana kadar Google çağrıyı reddeder.",
+    "Each Monday Pinegrap AI drafts a post for up to five planned rows of a Data table. The row keeps the link, you approve the draft in the channel, and a draft that is not approved becomes a task.": "Her pazartesi Pinegrap AI, bir veri tablosunun en çok beş planlanmış satırı için yazı taslağı hazırlar. Bağlantı satırda durur, taslağı kanalda onaylarsınız, onaylanmayan taslak görev olur.",
     "Each Period": "Her Periyotta",
     "Each additional driver's licence": "Her ek sürücünün ehliyeti",
     "Each address takes a note of its own, with its goods and the carrier recorded for it. Next: {var:1}.": "Her adrese kendi ürünleri ve kayıtlı taşıyıcısıyla ayrı bir irsaliye yazılır. Sıradaki: {var:1}.",
