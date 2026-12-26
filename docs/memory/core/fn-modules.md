@@ -944,6 +944,7 @@ description: Generated from the module field of the memory files: each includes/
 - `session_payment_bridge`: [[session-per-install]]
 - `session_release`: [[session-release-file]], [[settings-pane-session-release]]
 - `settings_fields`: [[workspace-setting-change]]
+- `settings_home_lines`: [[settings-lines-to-homes]]
 - `share_card`: [[share-card]], [[share-card-draw-cost]], [[share-card-hunt]], [[share-card-order]]
 - `sheet_import`: [[csv-set-on-import-forms]], [[product-file-every-week-hunt]], [[product-import-keywords-form-values]], [[product-import-saved-numbers]], [[sheet-import-door-safety]], [[sheet-import-upload]], [[spreadsheet-round-trip]]
 - `sheet_read`: [[city-run-hunt]], [[ods-cell-ceiling]], [[sheet-read-dates-numbers]], [[sheet-reader]], [[sheet-reader-differences]], [[sheet-reader-html]], [[sheet-reader-html-table]], [[sheet-reader-hunt]], [[sheet-reader-leading-zeros]], [[xlsx-workbook-part]]
