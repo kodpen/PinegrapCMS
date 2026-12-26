@@ -332,6 +332,8 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     $task = ((int) ($row['task_id'] ?? 0) > 0);
+    // Claude's own turns are not made here: no picture reaches them.
+    $sees = ($by === null) && ws_ai_vision();
     ws_ai_cards_load();
 
     if ($task) {
@@ -437,7 +439,7 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
             return array('error' => 'The canvas was posted as an empty picture. ' . pg_image_editor_canvas_layers_why_text($why));
         }
 
-        ws_canvas_draw_now($message);
+        $drawn = ws_canvas_draw_now($message);
 
         // A talk's design: its card under the answer (assistant_talk_design.php).
         if (function_exists('ws_talk_design_kept')) {
@@ -449,13 +451,15 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         }
 
         $state['canvas_done'] = 1;
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look.php');
 
         if (empty($sent['ok'])) {
             return array('error' => 'The canvas stands in the task\'s channel (message ' . (int) $message['id'] . '), but it was not attached to the task: ' . $sent['error'] . ' Say so in your answer and do not draw it again.');
         }
 
         return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => 1,
-            'note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.') . (($loops['told'] !== '') ? ' ' . $loops['told'] : '') . ' Do not draw it again.') + ($made['words'] ?? array());
+            'note' => ($task ? 'The canvas is attached to this task and shown under your answer: say so.' : 'The canvas is posted under the request; the server or members\' browsers draw its picture.') . (($loops['told'] !== '') ? ' ' . $loops['told'] : '') . ' Do not draw it again.')
+            + ws_canvas_look($row, $state, $message, $doc, 1, $drawn, $asker, $sees) + ($made['words'] ?? array());
     }
 
     $target = ws_canvas_ai_target($channel, (int) ($args['message_id'] ?? 0));
@@ -597,7 +601,7 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     pg_file_versions_prune((int) $message['file_id']);
-    ws_canvas_draw_now($message);
+    $drawn = ws_canvas_draw_now($message);
 
     if ($loops['ids']) {
         ws_canvas_loop3d_wait($row, $message, (int) $asker['id'], $loops['ids']);
@@ -630,6 +634,8 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
     }
 
     $state['canvas_done'] = 1;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_look.php');
 
-    return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => $target['version'] + 1) + (($loops['told'] !== '') ? array('note' => $loops['told']) : array()) + ($edited['words'] ?? array());
+    return array('ok' => true, 'message_id' => (int) $message['id'], 'version' => $target['version'] + 1) + (($loops['told'] !== '') ? array('note' => $loops['told']) : array())
+        + ws_canvas_look($row, $state, $message, $doc, $target['version'] + 1, $drawn, $asker, $sees, $target['doc']) + ($edited['words'] ?? array());
 }

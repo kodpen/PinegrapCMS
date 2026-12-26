@@ -156,7 +156,7 @@
                 spin.setAttribute("aria-hidden", "true");
                 item.appendChild(spin);
             } else {
-                item.appendChild(icon(row.wait ? "bi-hourglass-split" : (row.ok ? "bi-check2" : "bi-x-lg")));
+                item.appendChild(icon(row.wait ? "bi-hourglass-split" : (row.warn ? "bi-exclamation-triangle" : (row.ok ? "bi-check2" : "bi-x-lg"))));
             }
             item.appendChild(el("span", "", row.text));
             list.appendChild(item);
@@ -1282,6 +1282,10 @@
         node.appendChild(frame);
         node.appendChild(el("div", "pg-assistant-card-title", data.name));
         node.appendChild(el("p", "pg-text-meta", data.pending ? (data.said || words.drawing) : data.size));
+        // What the assistant's own look left open.
+        if (data.left) {
+            node.appendChild(el("p", "pg-text-meta pg-assistant-card-warning", data.left));
+        }
 
         var foot = el("div", "pg-assistant-card-foot");
         var open = el("a", "pg-button pg-button-sm pg-button-fill", words.open);
@@ -1834,6 +1838,9 @@
         (data.lines || []).forEach(function (line) {
             box.appendChild(el("p", "pg-text-meta", line));
         });
+        if ((data.looks || []).length) {
+            box.appendChild(stepRows(data.looks));
+        }
         state.setAttribute("role", "status");
         box.appendChild(state);
         show();

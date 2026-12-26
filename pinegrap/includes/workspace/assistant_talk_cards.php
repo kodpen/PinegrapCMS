@@ -227,8 +227,18 @@ function ws_talk_work_tool($row, $name, $args, $result)
         return;
     }
 
-    ws_talk_work_file_change((int) $row['id'], function ($file) use ($line) {
-        $file['lines'] = ws_talk_work_append((array) ($file['lines'] ?? array()), $line);
+    $lines = array($line);
+
+    // The look the call took at what it made (ai_look_rounds.php).
+    if (is_array($result) && isset($result['looked'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+        $lines = array_merge($lines, ws_look_lines_after((int) $row['id'], $result, time()));
+    }
+
+    ws_talk_work_file_change((int) $row['id'], function ($file) use ($lines) {
+        foreach ($lines as $line) {
+            $file['lines'] = ws_talk_work_append((array) ($file['lines'] ?? array()), $line);
+        }
 
         return $file;
     });
@@ -374,13 +384,19 @@ function ws_talk_work_label($tool)
  * done or refused. Pure but for lang().
  *
  * @param array[] $lines ws_talk_work_read()
- * @return array[] text, ok
+ * @return array[] text, ok; note and warn for a look (ws_look_row())
  */
 function ws_talk_work_rows($lines)
 {
     $out = array();
 
     foreach ((array) $lines as $line) {
+        if (in_array($line['tool'] ?? '', array('look', 'mend'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
+            $out[] = ws_look_row($line);
+            continue;
+        }
+
         $out[] = array('text' => ws_talk_work_label((string) ($line['tool'] ?? '')), 'ok' => !empty($line['ok']));
     }
 

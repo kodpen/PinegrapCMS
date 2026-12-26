@@ -331,7 +331,7 @@ function ws_claude_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceClaudeCanvas',
             'summary'     => 'Draw, read or edit a design in a talk, on a task or for a note',
-            'description' => 'For a request asked in the person\'s talk with Claude, on a task or in a note: draws a design on the Artifact Canvas (action draw: svg, or chart, as POST /workspace/channels/{id}/canvases takes them), reads one (action read, message_id) or changes it in place (action edit: message_id, version as read gave it, operations as POST /workspace/messages/{id}/canvas/edit takes them; an add of type photo with source and id places a free photo of GET /workspace/claude/requests/{id}/canvas-photos with its credit, at most six an answer). In a talk a 3D draft of POST /workspace/claude/requests/{id}/3d-drafts goes under a new design (drawing) or on one there (an add of type drawing3d, a text or picture with on, and redraw), at most three an answer. A drawing is kept in the talk\'s own folder, which only that person opens, and stands as a card under the answer: Open, Download (PNG, PDF, .pptx with two scenes or more) and Send to channel; an edit draws the same card again. On a task it is attached to the task as a file, with the asker\'s right to add files, for whoever may see the task. Asked in a note, it is kept in the asker\'s own talk and shown there under a line that names the note; the site ends the note\'s answer with the link. Read and edit reach only a canvas of this talk, on a task one of the task\'s channel, for a note one made from it. The same checks and limits as Pinegrap AI\'s draw_canvas, read_canvas and edit_canvas: a refusal is 422 with the sentence to act on; 409 conflict when the canvas changed since it was read; 409 when the request is closed or of neither (in a channel, draw with POST /workspace/channels/{id}/canvases under the request\'s message). To change the canvas the person has open, use POST /workspace/claude/requests/{id}/canvas-steps instead.',
+            'description' => 'For a request asked in the person\'s talk with Claude, on a task or in a note: draws a design on the Artifact Canvas (action draw: svg, or chart, as POST /workspace/channels/{id}/canvases takes them), reads one (action read, message_id) or changes it in place (action edit: message_id, version as read gave it, operations as POST /workspace/messages/{id}/canvas/edit takes them; an add of type photo with source and id places a free photo of GET /workspace/claude/requests/{id}/canvas-photos with its credit, at most six an answer). In a talk a 3D draft of POST /workspace/claude/requests/{id}/3d-drafts goes under a new design (drawing) or on one there (an add of type drawing3d, a text or picture with on, and redraw), at most three an answer. A drawing is kept in the talk\'s own folder, which only that person opens, and stands as a card under the answer: Open, Download (PNG, PDF, .pptx with two scenes or more) and Send to channel; an edit draws the same card again. After a draw or an edit look says in a sentence what to do next and warnings lists what the check of the drawing found, each with its layer\'s id (a layer outside the artboard, words wider or taller than their box, a layer another covers whole, an empty layer): mend what was not meant with action edit; a request has two rounds of looking and mending, after them say in the answer what is left. On a task it is attached to the task as a file, with the asker\'s right to add files, for whoever may see the task. Asked in a note, it is kept in the asker\'s own talk and shown there under a line that names the note; the site ends the note\'s answer with the link. Read and edit reach only a canvas of this talk, on a task one of the task\'s channel, for a note one made from it. The same checks and limits as Pinegrap AI\'s draw_canvas, read_canvas and edit_canvas: a refusal is 422 with the sentence to act on; 409 conflict when the canvas changed since it was read; 409 when the request is closed or of neither (in a channel, draw with POST /workspace/channels/{id}/canvases under the request\'s message). To change the canvas the person has open, use POST /workspace/claude/requests/{id}/canvas-steps instead.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'action', 'in' => 'body', 'type' => 'enum', 'values' => array('draw', 'read', 'edit'), 'required' => true),
@@ -2122,7 +2122,22 @@ function ws_api_claude_canvas($params)
         'version'    => (int) ($read ? ($read['version'] ?? 0) : ($result['version'] ?? 0)),
         'note'       => (string) ($result['note'] ?? ''),
         'canvas'     => $read,
+        // Its layers checked, and the rounds of mending the request has.
+        'look'       => ws_api_claude_canvas_look_text((string) ($result['look'] ?? '')),
+        'warnings'   => array_values((array) ($result['faults'] ?? array())),
     ) + array_intersect_key($result, array('texts' => 0, 'texts_left' => 0, 'pictures_left' => 0)));
+}
+
+/**
+ * What a look says, for Claude: this route's names for the runner's tool
+ * and field. Pure.
+ *
+ * @param string $look
+ * @return string
+ */
+function ws_api_claude_canvas_look_text($look)
+{
+    return strtr($look, array('edit_canvas' => 'the action edit', '"faults"' => '"warnings"'));
 }
 
 /**
@@ -2154,7 +2169,7 @@ function ws_api_claude_canvas_error_text($error, $request_id)
  */
 function ws_api_claude_canvas_schema()
 {
-    return array('message_id' => 'integer', 'version' => 'integer', 'note' => 'string', 'canvas' => 'object') + ws_api_canvas_words_returns();
+    return array('message_id' => 'integer', 'version' => 'integer', 'note' => 'string', 'canvas' => 'object', 'look' => 'string', 'warnings' => 'string[]') + ws_api_canvas_words_returns();
 }
 
 /**
