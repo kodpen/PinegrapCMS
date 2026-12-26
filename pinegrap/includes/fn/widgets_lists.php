@@ -789,6 +789,25 @@ function pg_sw_lists_guard_addresses($html, $map)
     return $out . substr($html, $pos);
 }
 
+// $html (a list row's template) with every link to $token as plain text:
+// the <a> becomes a <span> with its classes and its content, without the
+// attributes that belong to a link. A link drawn as a button keeps its look,
+// switched off. For a row whose record has no page open to the visitor; any
+// other link of the row, and the same token elsewhere, stay.
+function pg_sw_lists_unlink($html, $token)
+{
+    if (strpos($html, $token) === false) return $html;
+    $attrs = '(?:[^<>"\']|"[^"]*"|\'[^\']*\')*';
+    $out = preg_replace_callback('/<a\b(' . $attrs . ')>(.*?)<\/a\s*>/is', function ($m) use ($token) {
+        if (!preg_match('/\shref\s*=\s*(?:"[^"]*' . preg_quote($token, '/') . '|\'[^\']*' . preg_quote($token, '/') . '|' . preg_quote($token, '/') . ')/i', $m[1])) return $m[0];
+        $button = preg_match('/\sclass\s*=\s*["\'](?:[^"\']*\s)?btn(?=[\s"\'])/i', $m[1]) === 1;
+        $left = (string)preg_replace('/\s(?:href|target|rel|download|hreflang|ping|type|role|data-pg-bind)(?:\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+))?(?=\s|\/|$)/i', '', $m[1]);
+        if ($button) $left = preg_replace('/(\sclass\s*=\s*["\'])/i', '$1disabled ', $left, 1) . ' aria-disabled="true"';
+        return '<span' . rtrim($left, " /\n\t") . '>' . $m[2] . '</span>';
+    }, $html);
+    return ($out === null) ? $html : $out;
+}
+
 // $html (a list row's template) with $token written as $drawn where it
 // stands as text: not inside a tag, not before a format, and not in an
 // element that holds text alone. Those keep the plain value.
@@ -885,6 +904,10 @@ function pg_sw_lists_expand($html, $nonce, $scope, $published, &$cut)
                 unset($row['attr_value_drawn']);
                 $template = ($drawn === '') ? $t['html'] : pg_sw_lists_draw_values($t['html'], '^^__attr_value^^', '^^attr_value_drawn^^');
                 if ($drawn !== '') $map['^^attr_value_drawn^^'] = $drawn;
+                // A row whose record has no page open to the visitor names the
+                // address that is not to be a link.
+                if (isset($row['unlinked'])) $template = pg_sw_lists_unlink($template, '^^' . $row['unlinked'] . '^^');
+                unset($row['unlinked']);
                 foreach (pg_sw_escape_token_values($row) + pg_sw_finish_position_values($i, $count) as $name => $value) {
                     $map['^^' . $name . '^^'] = (string)$value;
                 }

@@ -244,22 +244,29 @@ function pg_sw_list_product_related_rows($items)
 // (pg_bundle_contents_of()), in the bundle's order: name, short
 // description, how many of it the bundle holds, its address on the detail
 // page ($url_prefix ending in '/', '' for none: '#') and its main image.
-// A component switched off is not shown, as nowhere else in the catalog.
+// A component switched off is sold inside the bundle all the same, so it is
+// listed by its name and quantity alone: its page is not open to the
+// visitor, so its address is not drawn as a link ('unlinked',
+// pg_sw_lists_unlink()), it has no image, and its name stands for its code.
 function pg_sw_list_product_bundle_rows($items, $url_prefix)
 {
     $base = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
     $out  = array();
     foreach (is_array($items) ? $items : array() as $it) {
-        if (!is_array($it) || empty($it['product_id']) || (isset($it['enabled']) && (string)$it['enabled'] !== '1')) continue;
+        if (!is_array($it) || empty($it['product_id'])) continue;
+        $off     = isset($it['enabled']) && (string)$it['enabled'] !== '1';
+        $name    = pg_product_store_name($it['short_description'] ?? '', $it['name'] ?? '');
         $address = isset($it['address_name']) ? (string)$it['address_name'] : '';
         $image   = isset($it['image_name']) ? (string)$it['image_name'] : '';
-        $out[] = array(
-            '__bundle_item_name'              => isset($it['name']) ? (string)$it['name'] : '',
-            '__bundle_item_short_description' => pg_product_store_name($it['short_description'] ?? '', $it['name'] ?? ''),
+        $row = array(
+            '__bundle_item_name'              => $off ? $name : (isset($it['name']) ? (string)$it['name'] : ''),
+            '__bundle_item_short_description' => $name,
             '__bundle_item_quantity'          => (string)max(1, (int)(isset($it['quantity']) ? $it['quantity'] : 1)),
-            '__bundle_item_url'               => ((string)$url_prefix !== '' && $address !== '') ? $url_prefix . encode_url_path($address) : '#',
-            '__bundle_item_image_url'         => pg_product_picture_url($image, $base),
+            '__bundle_item_url'               => $off ? '' : (((string)$url_prefix !== '' && $address !== '') ? $url_prefix . encode_url_path($address) : '#'),
+            '__bundle_item_image_url'         => $off ? '' : pg_product_picture_url($image, $base),
         );
+        if ($off) $row['unlinked'] = '__bundle_item_url';
+        $out[] = $row;
     }
     return $out;
 }
