@@ -138,6 +138,7 @@ function test_api_feedback_summary_present()
 		'ready' => true, 'kind' => PG_FEEDBACK_NPS, 'survey_id' => 0, 'touchpoint' => '', 'period' => 'year',
 		'months' => array('2025-12', '2026-01', '2026-11'), 'group' => 'staff', 'fold' => $fold,
 		'labels' => array('8' => 'ayse'), 'open' => 2, 'words' => array('slow' => 4, 'kind' => 2),
+		'hold' => array('staff' => array(7, 8), 'staff_total' => false, 'total' => false),
 	));
 
 	pg_assert_same(array_keys(api_feedback_summary_schema()), array_keys($out), 'the declared fields in order');
@@ -161,10 +162,32 @@ function test_api_feedback_summary_present()
 
 	pg_assert_same('ayse', $out['rows'][0]['name']);
 	pg_assert_same(false, $out['rows'][0]['few']);
-	pg_assert_same(100, $out['rows'][0]['score']);
-	pg_assert_same(75, $out['rows'][0]['rate']);
+	pg_assert_same(true, $out['rows'][0]['held'], 'the only other person is held back too');
+	pg_assert_same(array(8, 6, null, null), array($out['rows'][0]['sent'], $out['rows'][0]['answered'], $out['rows'][0]['score'], $out['rows'][0]['rate']));
+	pg_assert_same(false, $out['total_held'], 'and the totals show');
 
 	pg_assert_same(array(array('word' => 'slow', 'comments' => 4), array('word' => 'kind', 'comments' => 2)), $out['words']);
+}
+
+function test_api_feedback_summary_total_held()
+{
+	$out = api_feedback_summary_present(array(
+		'ready' => true, 'kind' => PG_FEEDBACK_NPS, 'survey_id' => 0, 'touchpoint' => '', 'period' => 'month',
+		'months' => array('2026-11'), 'group' => 'touchpoint', 'labels' => array(), 'open' => 2, 'words' => array(),
+		'fold' => pg_feedback_report_fold(PG_FEEDBACK_NPS, array(array('k' => 'booking', 's' => 3, 'a' => 1, 'n' => 3))),
+		'hold' => array('staff' => array(7), 'staff_total' => true, 'total' => true),
+	));
+
+	pg_assert_same(array_keys(api_feedback_summary_schema()), array_keys($out), 'the declared fields in order');
+	pg_assert_same(true, $out['total_held']);
+	pg_assert_same(null, $out['open_followups'], 'they count low answers');
+
+	foreach (array($out['total'], $out['rows'][0]) as $figures) {
+		pg_assert_same(3, $figures['answered'], 'the counts stay');
+		pg_assert_same(array(null, null, null, null), array($figures['score'], $figures['low'], $figures['rate'], $figures['detractors']), 'the figures do not');
+	}
+
+	pg_assert_same(array(false, true), array($out['rows'][0]['few'], $out['rows'][0]['held']), 'a row that adds up to the total');
 }
 
 function test_api_feedback_summary_present_csat_has_average()
@@ -174,6 +197,7 @@ function test_api_feedback_summary_present_csat_has_average()
 	$out = api_feedback_summary_present(array(
 		'ready' => true, 'kind' => PG_FEEDBACK_CSAT, 'survey_id' => 3, 'touchpoint' => 'booking', 'period' => 'month',
 		'months' => array('2026-11'), 'group' => 'touchpoint', 'fold' => $fold, 'labels' => array(), 'open' => 0, 'words' => array(),
+		'hold' => array('staff' => array(), 'staff_total' => false, 'total' => false),
 	));
 
 	pg_assert_same('csat', $out['kind']);
@@ -232,6 +256,7 @@ function test_api_feedback_summary_rows_order()
 			'ready' => true, 'kind' => PG_FEEDBACK_NPS, 'survey_id' => 0, 'touchpoint' => '', 'period' => 'year',
 			'months' => array('2025-12', '2026-11'), 'group' => $group, 'fold' => pg_feedback_report_fold(PG_FEEDBACK_NPS, $cells),
 			'labels' => $labels, 'open' => 0, 'words' => array(),
+			'hold' => array('staff' => array(), 'staff_total' => false, 'total' => false),
 		));
 
 		return array_column($out['rows'], 'key');

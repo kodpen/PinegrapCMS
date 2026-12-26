@@ -120,6 +120,60 @@ function test_feedback_report_staff_under_five()
 	pg_assert_false(pg_feedback_report_few('service', array('answered' => 1)), 'a service always shows');
 }
 
+// The totals tell nobody's score with fewer than five answers: each case is
+// the answers by staff member (0: of no staff member), who is held back,
+// and whether the staff's Total row and the report's totals are.
+function test_feedback_report_total_least_answers()
+{
+	$cases = array(
+		array(array(7 => 40, 8 => 3), array(8, 7), false, false, 'two people, one under five: both are held back'),
+		array(array(7 => 40, 8 => 3, 9 => 6), array(8, 9), false, false, 'the next smallest is held back, not the largest'),
+		array(array(7 => 40, 8 => 6, 9 => 6, 6 => 3), array(6, 8), false, false, 'one further person is enough, a tie by the id'),
+		array(array(7 => 40, 8 => 2, 9 => 1), array(9, 8, 7), false, false, 'two people with three answers together need a further one'),
+		array(array(7 => 40, 8 => 3, 9 => 2), array(9, 8), false, false, 'two people with five answers together need nobody'),
+		array(array(7 => 5, 8 => 40), array(), false, false, 'everybody has five'),
+		array(array(7 => 5), array(), false, false, 'one person with five shows'),
+		array(array(7 => 40, 8 => 0), array(), false, false, 'a person with no answer has no score to tell'),
+		array(array(7 => 4), array(7), true, true, 'one person alone'),
+		array(array(7 => 1, 8 => 2), array(7, 8), true, true, 'two people with three answers and nobody else'),
+		array(array(7 => 3, 8 => 3), array(7, 8), false, false, 'two people with six answers and nobody else'),
+		array(array(7 => 3, 0 => 40), array(7), true, false, 'answers of no staff member stand in the report\'s totals only'),
+		array(array(7 => 3, 0 => 1), array(7), true, true, 'too few of them do not'),
+		array(array(0 => 3), array(), false, false, 'no staff member answered for'),
+		array(array(), array(), false, false, 'nothing sent'),
+	);
+
+	foreach ($cases as $case) {
+		$cells = array();
+
+		foreach ($case[0] as $id => $answers) {
+			if ($id > 0) {
+				$cells[] = array('k' => (string) $id, 's' => '0', 'a' => '0', 'n' => '6');
+				$cells[] = array('k' => (string) $id, 's' => '9', 'a' => '1', 'n' => (string) $answers);
+			}
+		}
+
+		pg_assert_same(
+			array('staff' => $case[1], 'staff_total' => $case[2], 'total' => $case[3]),
+			pg_feedback_report_hold(PG_FEEDBACK_NPS, $cells, array_sum($case[0])),
+			$case[4]
+		);
+	}
+}
+
+function test_feedback_report_row_held()
+{
+	$hold = array('staff' => array(8, 7), 'staff_total' => false, 'total' => false);
+	$row = array('answered' => 40);
+
+	pg_assert_true(pg_feedback_report_row_held($hold, 'staff', '7', $row), 'the further person');
+	pg_assert_false(pg_feedback_report_row_held($hold, 'staff', '9', $row), 'another one shows');
+	pg_assert_true(pg_feedback_report_row_held($hold, 'staff', '9', array('answered' => 0)), 'one with no answer reads as few');
+	pg_assert_false(pg_feedback_report_row_held($hold, 'service', '7', array('answered' => 1)), 'a service shows from one answer on');
+	pg_assert_true(pg_feedback_report_row_held(array('total' => true) + $hold, 'service', '7', $row), 'but not while the totals are held back');
+	pg_assert_true(pg_feedback_report_row_held(array('staff' => null) + $hold, 'staff', '9', $row), 'a read that failed holds everybody back');
+}
+
 function test_feedback_report_band_key()
 {
 	pg_assert_same(PG_FEEDBACK_BAND_LOW, pg_feedback_band_key('low'), 'low');
@@ -312,5 +366,6 @@ function test_feedback_report_figures_count_every_send()
 		}));
 		pg_assert_same(1, count($whole), $grouping . ': one count reads every send');
 		pg_assert_same($second ? array() : null, $run['report']['whole'], $grouping . ': the whole cells');
+		pg_assert_same(array('staff' => null, 'staff_total' => true, 'total' => true), $run['report']['hold'], $grouping . ': figures that were not read are held back');
 	}
 }

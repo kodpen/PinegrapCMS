@@ -9,7 +9,8 @@
  * kind's score and the answer rate, the frequent words of the comments with
  * no AI (counted, stop words per language), the workbook rows, and the
  * contact card's scores. A report counts the surveys sent in its months;
- * a staff member's figures need 5 answers and a manager.
+ * a staff member's figures need 5 answers and a manager, and no total
+ * tells the score of a staff member with fewer.
  *
  * Loaded by messages_survey_results.php, messages_surveys.php (the
  * Surveys / Results segments) and edit_contact.php.
@@ -288,6 +289,81 @@ function pg_feedback_report_few($grouping, array $row)
 }
 
 /**
+ * What a report holds back so that no total tells the score of a staff
+ * member with fewer than PG_FEEDBACK_STAFF_MIN answers: the total less the
+ * figures shown is what the hidden people answered. So the next smallest
+ * staff members are hidden with them, until at least two people with
+ * PG_FEEDBACK_STAFF_MIN answers together are. Where the staff members do
+ * not suffice, their Total row is held back; and the report's own totals
+ * as well, unless answers of no staff member stand among them. Pure.
+ *
+ * @param int   $kind
+ * @param array $cells    the report's cells by staff member (pg_feedback_report_fold())
+ * @param int   $answered every answer of the report
+ * @return array staff (int[], the staff members held back), staff_total,
+ *               total (bool, whether each is held back)
+ */
+function pg_feedback_report_hold($kind, array $cells, $answered)
+{
+    $answers = array();
+
+    foreach (pg_feedback_report_fold($kind, $cells)['rows'] as $id => $row) {
+        if (((int) $id > 0) && ($row['answered'] > 0)) {
+            $answers[(int) $id] = $row['answered'];
+        }
+    }
+
+    $ids = array_keys($answers);
+    usort($ids, function ($a, $b) use ($answers) {
+        return ($answers[$a] - $answers[$b]) ?: ($a - $b);
+    });
+    $staff = array();
+    $sum = 0;
+
+    foreach ($ids as $id) {
+        $few = ($answers[$id] < PG_FEEDBACK_STAFF_MIN);
+
+        // The fewest answers come first: without one under the least
+        // number nobody is hidden.
+        if (!$few && (!$staff || ((count($staff) > 1) && ($sum >= PG_FEEDBACK_STAFF_MIN)))) {
+            break;
+        }
+
+        $staff[] = $id;
+        $sum += $answers[$id];
+    }
+
+    $alone = $staff && ((count($staff) < 2) || ($sum < PG_FEEDBACK_STAFF_MIN));
+    $others = max(0, (int) $answered - array_sum($answers));
+
+    return array(
+        'staff'       => $staff,
+        'staff_total' => $alone,
+        'total'       => $alone && (($others === 0) || (($sum + $others) < PG_FEEDBACK_STAFF_MIN)),
+    );
+}
+
+/**
+ * Whether a row's figures are held back: a staff member with few answers or
+ * one hidden with them; a row of another grouping only with the report's
+ * totals, since the rows add up to them. Pure.
+ *
+ * @param array  $hold     pg_feedback_report_hold(), its staff null for everybody
+ * @param string $grouping
+ * @param string $key
+ * @param array  $row
+ * @return bool
+ */
+function pg_feedback_report_row_held(array $hold, $grouping, $key, array $row)
+{
+    if ($grouping !== 'staff') {
+        return $hold['total'];
+    }
+
+    return pg_feedback_report_few($grouping, $row) || !isset($hold['staff']) || in_array((int) $key, $hold['staff'], true);
+}
+
+/**
  * The bands with their filter words and names. English; callers translate.
  *
  * @return array word => array(band, name, tone)
@@ -554,7 +630,8 @@ function pg_feedback_report_where(array $scope, $touchpoint, array $bounds)
  * @param string   $grouping
  * @param string[] $months
  * @return array cells (pg_feedback_report_fold()), whole (every send's
- *               cells, null when the grouping keeps every send), open,
+ *               cells, null when the grouping keeps every send), open, hold
+ *               (pg_feedback_report_hold(), everything when a query failed),
  *               read (false when a query failed and the figures are not whole)
  */
 function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $months)
@@ -584,9 +661,26 @@ function pg_feedback_report_read(array $scope, $touchpoint, $grouping, array $mo
         }
     }
 
+    // The same totals stand over every grouping, so what they would tell is
+    // asked whatever the grouping.
+    $staff = $cells;
+
+    if ($grouping !== 'staff') {
+        $staff = array();
+        $result = db_q('SELECT r.staff_user_id AS k, r.score AS s, 1 AS a, COUNT(*) AS n' . $from . ' AND r.staff_user_id <> 0 AND r.status = ' . PG_FEEDBACK_ANSWERED . ' GROUP BY k, s', $where['params']);
+        $read = $read && $result;
+
+        while ($result && ($row = mysqli_fetch_assoc($result))) {
+            $staff[] = $row;
+        }
+    }
+
+    $hold = $read
+        ? pg_feedback_report_hold($scope['kind'], $staff, pg_feedback_report_total($scope['kind'], array('cells' => $cells, 'whole' => $whole))['answered'])
+        : array('staff' => null, 'staff_total' => true, 'total' => true);
     $open = db_q('SELECT COUNT(*)' . $from . ' AND r.band = ' . PG_FEEDBACK_BAND_LOW . ' AND r.task_id <> 0 AND r.outcome = 0', $where['params']);
 
-    return array('cells' => $cells, 'whole' => $whole, 'open' => $open ? (int) mysqli_fetch_row($open)[0] : 0, 'read' => $read && $open);
+    return array('cells' => $cells, 'whole' => $whole, 'open' => $open ? (int) mysqli_fetch_row($open)[0] : 0, 'hold' => $hold, 'read' => $read && $open);
 }
 
 /**
