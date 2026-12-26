@@ -1,6 +1,7 @@
 ---
 name: payment-refund-result
 description: A refund's own name at the payment service (refund_key) and refund_result(), which asks a service what became of a refund whose answer was lost: what each driver sends and reads, what stays unclear
+module: payment_refund_result
 ---
 
 ## How does a service know one refund from another?

@@ -58,6 +58,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_refund_result.php');
+
 function pg_payment_stripe_capabilities()
 {
     // Stripe charges a kept card off-session for any account: no switch.

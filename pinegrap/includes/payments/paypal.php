@@ -31,6 +31,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_refund_result.php');
+
 function pg_payment_paypal_capabilities()
 {
     return array('partial_refund', 'order_currency');
