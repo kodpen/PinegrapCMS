@@ -19,6 +19,7 @@ if (!validate_erp_access($user, 'cash')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/bank_guess.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_bank_statement');
 
@@ -33,13 +34,60 @@ if ($statement === null) {
 $self = PATH . SOFTWARE_DIRECTORY . '/erp_bank_statement.php?id=' . $statement_id;
 $readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 
+// The columns the form holds, as erp_bank_statement_build() takes them. A
+// date order or a decimal mark not chosen stays '' (erp_bank_mapping_check()).
+$posted_mapping = function () use ($statement) {
+    return array(
+        'header' => !empty($_POST['header']),
+        'date_order' => in_array($_POST['date_order'] ?? '', array('dmy', 'mdy'), true) ? $_POST['date_order'] : '',
+        'decimal' => in_array($_POST['decimal'] ?? '', array('comma', 'point'), true) ? $_POST['decimal'] : '',
+        'date' => (int) ($_POST['col_date'] ?? -1),
+        'description' => (int) ($_POST['col_description'] ?? -1),
+        'amount' => (int) ($_POST['col_amount'] ?? -1),
+        'debit' => (int) ($_POST['col_debit'] ?? -1),
+        'credit' => (int) ($_POST['col_credit'] ?? -1),
+        // The split shown on the screen, not one posted with the columns.
+        'separator' => erp_bank_csv_separator_key(erp_bank_statement_mapping($statement)['separator'] ?? 'auto'),
+    );
+};
+
+// The first lines as the choices read them, for the column card.
+$preview_html = function ($mapping, $rows) use ($statement) {
+    $html = '<div data-erp-bank-preview><h3 class="pg-title-section mb-3">' . lang('How the first lines will be read') . '</h3>';
+    $check = erp_bank_mapping_check($mapping, $rows);
+
+    if (($mapping['date'] < 0) || (($mapping['amount'] < 0) && ($mapping['debit'] < 0) && ($mapping['credit'] < 0))) {
+        return $html . '<p class="pg-text-2 mb-0">' . h(lang('Choose the date column and the amount column (or the debit and credit columns).')) . '</p></div>';
+    }
+
+    if ($check['errors']) {
+        return $html . '<p class="pg-text-2 mb-0">' . implode('<br>', array_map('h', $check['errors'])) . '</p></div>';
+    }
+
+    $preview = erp_bank_preview($rows, $check['mapping']);
+    $lines = '';
+
+    foreach ($preview['lines'] as $line) {
+        $sum = '<td class="text-end text-nowrap">' . h(erp_money_out_currency(abs($line['amount']), (string) $statement['till_currency'])) . '</td>';
+        $lines .= '<tr><td class="text-nowrap">' . h(prepare_form_data_for_output($line['date'], 'date', false)) . '</td><td class="text-break">' . h(mb_substr($line['description'], 0, 120)) . '</td>'
+            . (($line['amount'] < 0) ? $sum . '<td></td>' : '<td></td>' . $sum) . '</tr>';
+    }
+
+    if ($lines === '') {
+        $lines = '<tr><td colspan="4" class="pg-text-2">' . lang('These columns read no line of the file.') . '</td></tr>';
+    }
+
+    return $html . '<div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>' . lang('Date') . '</th><th>' . lang('Description') . '</th><th class="text-end">' . lang('Money out') . '</th><th class="text-end">' . lang('Money in') . '</th></tr></thead><tbody>' . $lines . '</tbody></table></div>'
+        . '<p class="pg-text-2 mt-3 mb-0">' . h(lang(array('string' => 'In the whole file: {var:1} line(s) read, {var:2} left out.', 'vars' => array($preview['read'], $preview['left'])))) . '</p></div>';
+};
+
 if ($_POST) {
     validate_token_field();
 
     // Every field of the forms is one value. One posted as an array counts as
     // not given: (int) read an array line, account, invoice or category as
     // record 1 and recorded the line there, an array column as column 1.
-    pg_request_single_values(array('erp_action', 'header', 'date_order', 'col_date', 'col_description', 'col_amount', 'col_debit', 'col_credit',
+    pg_request_single_values(array('erp_action', 'header', 'date_order', 'decimal', 'col_date', 'col_description', 'col_amount', 'col_debit', 'col_credit',
         'separator', 'line_id', 'account_id', 'invoice_id', 'category_id'));
 
     $action = (string) ($_POST['erp_action'] ?? '');
@@ -72,6 +120,21 @@ if ($_POST) {
         go($self);
     }
 
+    // The preview under the column choices, asked for again when one changes.
+    // It reads the kept lines and writes nothing.
+    if ($action === 'preview') {
+        header('Content-Type: text/html; charset=utf-8');
+
+        // Another tab may have taken the lines in meanwhile.
+        if ((string) $statement['status'] !== 'mapping') {
+            exit();
+        }
+
+        $mapping = $posted_mapping();
+        echo $preview_html($mapping, erp_bank_statement_rows($statement['raw_rows'], $mapping['separator']));
+        exit();
+    }
+
     if ($action === 'map') {
         // The same rule the build checks, checked here so that a refusal
         // keeps the columns just chosen and marks the one missing; the page
@@ -94,17 +157,21 @@ if ($_POST) {
             go($self);
         }
 
-        $built = erp_bank_statement_build($statement_id, array(
-            'header' => !empty($_POST['header']),
-            'date_order' => ((string) ($_POST['date_order'] ?? 'dmy') === 'mdy') ? 'mdy' : 'dmy',
-            'date' => (int) ($_POST['col_date'] ?? -1),
-            'description' => (int) ($_POST['col_description'] ?? -1),
-            'amount' => (int) ($_POST['col_amount'] ?? -1),
-            'debit' => (int) ($_POST['col_debit'] ?? -1),
-            'credit' => (int) ($_POST['col_credit'] ?? -1),
-            // The split shown on the screen, not one posted with the columns.
-            'separator' => erp_bank_statement_mapping($statement)['separator'] ?? 'auto',
-        ));
+        // What the file leaves open is asked, not assumed.
+        $mapping = $posted_mapping();
+        $check = erp_bank_mapping_check($mapping, erp_bank_statement_rows($statement['raw_rows'], $mapping['separator']));
+
+        if ($check['errors']) {
+            $liveform->add_fields_to_session();
+
+            foreach ($check['errors'] as $field => $message) {
+                $liveform->mark_error($field, h($message));
+            }
+
+            go($self);
+        }
+
+        $built = erp_bank_statement_build($statement_id, $check['mapping']);
 
         if (!$built['success']) {
             $liveform->mark_error('_error', h($built['error']));
@@ -227,6 +294,9 @@ if ((string) $statement['status'] === 'mapping') {
     $mapping = erp_bank_statement_mapping($statement);
     $separator_key = erp_bank_csv_separator_key($mapping['separator'] ?? 'auto');
     $rows = erp_bank_statement_rows($statement['raw_rows'], $separator_key);
+    // The columns come chosen: the bank account's remembered ones, or a guess
+    // from the headings and the values. Nothing of it is stored here.
+    $mapping = erp_bank_screen_mapping($mapping, $rows, (string) $statement['till_kind'] === 'credit_card');
     $width = 0;
     foreach (array_slice($rows, 0, 12) as $cells) {
         $width = max($width, count((array) $cells));
@@ -261,15 +331,90 @@ if ((string) $statement['status'] === 'mapping') {
         return $posted ? $liveform->get_field_value($field) : ($mapping[$key] ?? null);
     };
 
-    $select = function ($name, $key, $label, $optional) use ($width, $chosen, $liveform) {
+    // A choice is marked as guessed while it is the guess that is shown.
+    $guessed = function ($key, $field) use ($chosen, $mapping) {
+        return in_array($key, $mapping['guessed'], true) && ((string) $chosen($key, $field) === (string) $mapping[$key]);
+    };
+    $mark = function ($field, $guessed) {
+        return $guessed ? ' <span data-erp-bank-guessed="' . $field . '" id="' . $field . '_guessed">' . pg_pill(lang('Guessed'), 'info') . '</span>' : '';
+    };
+    $describe = function ($field, $guessed, $hint) {
+        $ids = trim(($guessed ? $field . '_guessed' : '') . (($hint !== '') ? ' ' . $field . '_hint' : ''));
+
+        return ($ids !== '') ? ' aria-describedby="' . $ids . '"' : '';
+    };
+    // Each column by its number and, where the file has them, its heading.
+    $columns = array();
+    for ($i = 0; $i < $width; $i++) {
+        $heading = $mapping['header'] ? trim((string) (((array) $rows[0])[$i] ?? '')) : '';
+        $columns[$i] = lang(array('string' => 'Column {var:1}', 'vars' => $i + 1)) . (($heading !== '') ? ' · ' . mb_substr($heading, 0, 40) : '');
+    }
+
+    $select = function ($name, $key, $label, $optional, $hint = '') use ($columns, $chosen, $liveform, $guessed, $mark, $describe) {
         $value = $chosen($key, $name);
+        $is_guess = $guessed($key, $name);
         $options = $optional ? '<option value="-1">—</option>' : '<option value="-1">' . lang('Choose') . '</option>';
-        for ($i = 0; $i < $width; $i++) {
-            $options .= '<option value="' . $i . '"' . ((is_scalar($value) && ((string) $value !== '') && ((int) $value === $i)) ? ' selected' : '') . '>' . h(lang(array('string' => 'Column {var:1}', 'vars' => $i + 1))) . '</option>';
+        foreach ($columns as $i => $column) {
+            $options .= '<option value="' . $i . '"' . ((is_scalar($value) && ((string) $value !== '') && ((int) $value === $i)) ? ' selected' : '') . '>' . h($column) . '</option>';
         }
 
-        return '<div class="col-6 md:col-2"><label class="form-label small" for="' . $name . '">' . $label . '</label><select class="form-control form-control-sm' . ($liveform->check_field_error($name) ? ' is-invalid' : '') . '" name="' . $name . '" id="' . $name . '">' . $options . '</select></div>';
+        return '<div class="col-12 sm:col-6 lg:col-4"><label class="form-label small" for="' . $name . '">' . $label . '</label>' . $mark($name, $is_guess) . '<select class="form-control form-control-sm' . ($liveform->check_field_error($name) ? ' is-invalid' : '') . '" name="' . $name . '" id="' . $name . '"' . $describe($name, $is_guess, $hint) . '>' . $options . '</select>'
+            . (($hint !== '') ? '<div class="form-text" id="' . $name . '_hint">' . h($hint) . '</div>' : '') . '</div>';
     };
+
+    // A format the file settles, or one only the person can: '' is offered
+    // as long as nothing is chosen.
+    $format_select = function ($name, $label, $choices, $open, $hint) use ($chosen, $liveform, $guessed, $mark, $describe) {
+        $value = (string) $chosen($name, $name);
+        $is_guess = $guessed($name, $name);
+        $hint = $open ? $hint : '';
+        $options = isset($choices[$value]) ? '' : '<option value="">' . ($open ? lang('Choose') : lang('As the file shows')) . '</option>';
+        foreach ($choices as $key => $choice) {
+            $options .= '<option value="' . $key . '"' . (($key === $value) ? ' selected' : '') . '>' . $choice . '</option>';
+        }
+
+        return '<div class="col-12 sm:col-6 lg:col-4"><label class="form-label small" for="' . $name . '">' . $label . '</label>' . $mark($name, $is_guess) . '<select class="form-control form-control-sm' . ($liveform->check_field_error($name) ? ' is-invalid' : '') . '" id="' . $name . '" name="' . $name . '"' . $describe($name, $is_guess, $hint) . '>' . $options . '</select>'
+            . (($hint !== '') ? '<div class="form-text" id="' . $name . '_hint">' . h($hint) . '</div>' : '') . '</div>';
+    };
+
+    // Why the amounts were left to the person.
+    $amount_hints = array(
+        'no_minus' => lang('No amount has a minus, so the file does not say which lines are money out.'),
+        'two_ways' => lang('Two columns hold the amounts, and the file does not say which one is money out.'),
+        'card' => lang('One bank writes a purchase on a card with a minus, another without. Compare a line you know: money out needs the minus.'),
+    );
+    $amount_unsure = !$mapping['remembered'] && ($mapping['amount'] < 0) && ($mapping['debit'] < 0) && ($mapping['credit'] < 0);
+    $amount_hint = $amount_unsure ? ($amount_hints[$mapping['why']] ?? lang('Not certain from the file, so it is left to you.')) : '';
+    $unsure_hint = function ($key) use ($mapping) {
+        return (!$mapping['remembered'] && ($mapping[$key] < 0)) ? lang('Not certain from the file, so it is left to you.') : '';
+    };
+
+    if ($mapping['remembered']) {
+        $intro = lang('These are the columns the last statement of this bank account was taken in with. Look at the lines below before you take them in.');
+    } elseif ($mapping['guessed']) {
+        $intro = lang('The choices marked "Guessed" were read from the headings and the values of the file. Look at them, correct what is wrong, then take the lines in.');
+    } else {
+        $intro = lang('The file does not say which column is which. Choose them once; they are remembered for this bank account.');
+    }
+
+    if (($mapping['balance'] >= 0) && isset($columns[$mapping['balance']])) {
+        $intro .= ' ' . lang(array('string' => 'The running balance ({var:1}) is not taken in.', 'vars' => $columns[$mapping['balance']]));
+    }
+
+    // Asked only where an amount of the file reads both ways.
+    $decimal_select = '';
+    if ($mapping['decimal_open'] || ($mapping['decimal'] !== '') || $liveform->check_field_error('decimal') || ($posted && ((string) $chosen('decimal', 'decimal') !== ''))) {
+        $decimal_select = $format_select('decimal', lang('Decimals are written'), array('comma' => lang('with a comma (1.234,56)'), 'point' => lang('with a point (1,234.56)')),
+            $mapping['decimal_open'] || $liveform->check_field_error('decimal'), lang('An amount such as 1,234 can be read two ways in this file.'));
+    }
+
+    // The preview starts from what the selects show.
+    $shown = array('separator' => $separator_key, 'header' => $posted ? !empty($liveform->get_field_value('header')) : !empty($mapping['header']));
+    foreach (array('date' => 'col_date', 'description' => 'col_description', 'amount' => 'col_amount', 'debit' => 'col_debit', 'credit' => 'col_credit') as $key => $field) {
+        $shown[$key] = (int) $chosen($key, $field);
+    }
+    $shown['date_order'] = (string) $chosen('date_order', 'date_order');
+    $shown['decimal'] = (string) $chosen('decimal', 'decimal');
 
     $head = '<tr>';
     for ($i = 0; $i < $width; $i++) {
@@ -309,15 +454,18 @@ if ((string) $statement['status'] === 'mapping') {
                 <input type="hidden" name="erp_action" value="map" />
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Which column is which') . '</h2>
                 <div class="card-body">
-                    <div class="row g-3 align-items-end">
-                    ' . $select('col_date', 'date', lang('Date'), false) . '
-                    ' . $select('col_description', 'description', lang('Description'), true) . '
-                    ' . $select('col_amount', 'amount', lang('Amount (+/−)'), true) . '
+                    <p class="pg-text-2" data-erp-bank-intro>' . h($intro) . '</p>
+                    <div class="row g-3">
+                    ' . $select('col_date', 'date', lang('Date'), false, $unsure_hint('date')) . '
+                    ' . $format_select('date_order', lang('Dates are written'), array('dmy' => lang('day first'), 'mdy' => lang('month first')), $mapping['date_open'] || $liveform->check_field_error('date_order'), lang('Every date in this file can be read two ways.')) . '
+                    ' . $select('col_description', 'description', lang('Description'), true, $unsure_hint('description')) . '
+                    ' . $select('col_amount', 'amount', lang('Amount (+/−)'), true, $amount_hint) . '
                     ' . $select('col_debit', 'debit', lang('Money out'), true) . '
                     ' . $select('col_credit', 'credit', lang('Money in'), true) . '
-                    <div class="col-6 md:col-2"><label class="form-label small" for="date_order">' . lang('Dates are written') . '</label><select class="form-control form-control-sm" id="date_order" name="date_order"><option value="dmy">' . lang('day first') . '</option><option value="mdy"' . (((string) $chosen('date_order', 'date_order') === 'mdy') ? ' selected' : '') . '>' . lang('month first') . '</option></select></div>
+                    ' . $decimal_select . '
                     <div class="col-12"><div class="form-field"><input class="check" type="checkbox" id="header_row" name="header" value="1"' . (($posted ? !empty($liveform->get_field_value('header')) : !empty($mapping['header'])) ? ' checked' : '') . ' /><label class="" for="header_row">' . lang('The first line is the column names') . '</label></div></div>
                     <div class="col-12 form-text">' . lang('Either one amount column, with money out as a minus, or a money-out and a money-in column. Lines without a date or an amount (totals, balances, headings) are left out.') . '</div>
+                    <div class="col-12" data-erp-bank-preview-box aria-live="polite">' . $preview_html($shown, $rows) . '</div>
                     <div class="col-12 d-flex flex-wrap gap-3 align-items-center"><button type="submit" class="pg-button pg-button-fill">' . lang('Take the lines in') . '</button><span class="pg-text-2" role="status" aria-live="polite" data-erp-send-once-status></span></div>
                     </div>
                 </div>
@@ -569,6 +717,32 @@ pg_page_shell([
             if (status) { status.textContent = ""; }
         });
         sent = [];
+    });
+
+    // The preview follows the column choices: the server reads the kept
+    // lines again with them, so there is one reader. An answer that comes
+    // after a newer question is dropped. A choice changed by hand is no
+    // longer marked as guessed.
+    var box = document.querySelector("[data-erp-bank-preview-box]");
+    if (!box || !window.fetch || !window.FormData) { return; }
+    var form = box.closest("form");
+    var asked = 0;
+    form.addEventListener("change", function (event) {
+        var mark = form.querySelector("[data-erp-bank-guessed=\"" + event.target.name + "\"]");
+        if (mark) { mark.remove(); }
+        var turn = ++asked;
+        var data = new FormData(form);
+        data.set("erp_action", "preview");
+        fetch(form.getAttribute("action"), {method: "POST", body: data, credentials: "same-origin"}).then(function (answer) {
+            return answer.ok ? answer.text() : "";
+        }).catch(function () { return ""; }).then(function (html) {
+            if (turn !== asked) { return; }
+            if (html.indexOf("<div data-erp-bank-preview>") === 0) {
+                box.innerHTML = html;
+            } else {
+                box.textContent = "' . escape_javascript(lang('The preview could not be read. Reload the page.')) . '";
+            }
+        });
     });
 })();
 </script>
