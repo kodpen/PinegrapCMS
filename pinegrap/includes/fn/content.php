@@ -1992,24 +1992,41 @@ function pg_product_form_answers_matched($fields, $answers)
  *
  * @param int $order_item_id
  * @param int $quantity_number
+ * @param int $part a product of the line's bundle, 0 for the line's own form
  * @return array
  */
-function pg_product_form_answers_read($order_item_id, $quantity_number)
+function pg_product_form_answers_read($order_item_id, $quantity_number, $part = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
+    if ((int) $part > 0) {
+        $answers = pg_order_part_answers($order_item_id, $part, $quantity_number);
+        array_multisort(array_map('intval', array_column($answers, 'id')), $answers);
+
+        return $answers;
+    }
 
     return (array) db_items(
         "SELECT form_field_id, data, type, " . pg_form_data_name_sql() . " AS name, " . pg_pfu_order_file_name_sql() . " AS file_name
         FROM form_data
         WHERE (order_item_id = '" . (int) $order_item_id . "')
             AND (order_item_id != '0')
-            AND (quantity_number = '" . (int) $quantity_number . "')
+            AND (quantity_number = '" . (int) $quantity_number . "')" . pg_form_data_part_sql(0) . "
         ORDER BY id");
 }
 
-// get the table rows of content for a submitted product form and use data from form fields (e.g. label)
-function get_submitted_product_form_content_with_form_fields($order_item_id, $quantity_number)
+// get the table rows of content for a submitted product form and use data from form fields (e.g. label);
+// $part: a product of the line's bundle, whose own form is drawn
+function get_submitted_product_form_content_with_form_fields($order_item_id, $quantity_number, $part = 0)
 {
+    if ((int) $part > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        $form = pg_order_part_form($part);
+
+        return pg_product_form_content_rows($form['fields'], $form['label_column_width'], pg_product_form_answers_read($order_item_id, $quantity_number, $part));
+    }
+
     // get product info
     $query = "SELECT
 
@@ -2063,7 +2080,22 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     while ($row = mysqli_fetch_assoc($result)) {
         $form_fields[] = $row;
     }
-    $matched = pg_product_form_answers_matched($form_fields, pg_product_form_answers_read($order_item_id, $quantity_number));
+
+    return pg_product_form_content_rows($form_fields, $label_column_width, pg_product_form_answers_read($order_item_id, $quantity_number));
+}
+
+/**
+ * The table rows of a product form as it is now with the answers given to it.
+ *
+ * @param array           $form_fields        form_fields rows in order
+ * @param int|string|null $label_column_width products.form_label_column_width
+ * @param array           $answers            pg_product_form_answers_read()
+ * @return string HTML
+ */
+function pg_product_form_content_rows(array $form_fields, $label_column_width, array $answers)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+    $matched = pg_product_form_answers_matched($form_fields, $answers);
     $form_fields = $matched['fields'];
     $content = '';
     $label_column_width_added = false;
@@ -2135,9 +2167,10 @@ function get_submitted_product_form_content_with_form_fields($order_item_id, $qu
     return $content;
 }
 // get the table rows of content for a submitted product form from its answers alone, because the form fields might not exist; the label is read where it does
-function get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, $interface)
+function get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, $interface, $part = 0)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
     // get form data items for order item
     $query = "SELECT
 
@@ -2163,23 +2196,28 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
 
             (order_item_id = ?)
 
-            AND (quantity_number = ?)
+            AND (quantity_number = ?)" . pg_form_data_part_sql(0) . "
 
         GROUP BY form_field_id
 
         ORDER BY " . pg_pfu_answer_order_sql();
-    $result = db_q($query, array((string) $order_item_id, (string) $quantity_number)) or output_error(lang('Query failed.'));
     $form_data_items = array();
-    // loop through form data items in order to add them to array
-    while ($row = mysqli_fetch_assoc($result)) {
-        $form_data_items[] = $row;
+    // a product of the line's bundle: its answers are read for the whole order at once
+    if ((int) $part > 0) {
+        $form_data_items = pg_order_part_answers_by_field(pg_order_part_answers($order_item_id, $part, $quantity_number));
+    } else {
+        $result = db_q($query, array((string) $order_item_id, (string) $quantity_number)) or output_error(lang('Query failed.'));
+        // loop through form data items in order to add them to array
+        while ($row = mysqli_fetch_assoc($result)) {
+            $form_data_items[] = $row;
+        }
     }
     $output_form_data_rows = '';
     // loop through form data items in order to prepare rows of data
     foreach ($form_data_items as $form_data_item) {
         $data = '';
         // if there is more than one value, then get all values so data can be set to all values
-        if ($form_data_item['number_of_values'] > 1) {
+        if (($form_data_item['number_of_values'] > 1) && ((int) $part === 0)) {
             $query = "SELECT data
 
                 FROM form_data
@@ -2188,7 +2226,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
 
                     (order_item_id = ?)
 
-                    AND (quantity_number = ?)
+                    AND (quantity_number = ?)" . pg_form_data_part_sql(0) . "
 
                     AND (form_field_id = ?)
 
@@ -2201,7 +2239,7 @@ function get_submitted_product_form_content_without_form_fields($order_item_id, 
                 }
                 $data .= $row['data'];
             }
-            // else there is just one value, so set data
+            // else there is just one value, or a part's are joined already, so set data
         } else {
             $data = $form_data_item['data'];
         }
@@ -2484,7 +2522,9 @@ function get_form_review_info($properties)
         'ship_to_id'      => '',
         'order_item_id'   => '',
         'quantity_number' => '',
-        'product_id'      => '');
+        'product_id'      => '',
+        // A product of the line's bundle whose form it is; 0 for the line's own.
+        'part'            => 0);
 
     $type = $properties['type'];
     $order_id = $properties['order_id'];
@@ -2507,9 +2547,10 @@ function get_form_review_info($properties)
             $sql_where = "(ship_to_id = '" . e($ship_to_id) . "')";
             break;
         case 'product_form':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
             $sql_where = "(order_item_id = '" . e($order_item_id) . "')
 
-                AND (quantity_number = '" . e($quantity_number) . "')";
+                AND (quantity_number = '" . e($quantity_number) . "')" . pg_form_data_part_sql($properties['part']);
             break;
     }
     // Get a field id for any submitted form data,
@@ -2623,7 +2664,7 @@ function get_form_review_info($properties)
     // A product form's answers are matched to the form as it is now.
     $product_answers = null;
     if ($type == 'product_form') {
-        $matched = pg_product_form_answers_matched($fields, pg_product_form_answers_read($order_item_id, $quantity_number));
+        $matched = pg_product_form_answers_matched($fields, pg_product_form_answers_read($order_item_id, $quantity_number, $properties['part']));
         $fields = $matched['fields'];
         $product_answers = $matched['answers'];
     }

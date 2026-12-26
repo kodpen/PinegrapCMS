@@ -107,12 +107,14 @@ function pg_order_files_named(array $rows, $order_number)
 
 /**
  * The files the product form answers of an order hold, by line, piece and
- * answer. An answer whose file was deleted from Files since is among them
+ * answer: the line's own form, then those of the products inside a bundle in
+ * its order. An answer whose file was deleted from Files since is among them
  * with stored = false and the name its answer keeps.
  *
  * @param int $order_id
  * @return array file_id, file_name, stored, attachment, folder_id,
- *               field_name, product_name, line_number
+ *               field_name (after its product's code inside a bundle),
+ *               product_name, line_number
  */
 function pg_order_file_rows($order_id)
 {
@@ -129,9 +131,14 @@ function pg_order_file_rows($order_id)
         $active = ((string) db_value("SHOW COLUMNS FROM order_items LIKE 'saved_for_later'") !== '') ? ' AND (order_items.saved_for_later = 0)' : '';
     }
 
+    // Asked here too: get_file.php has no pg_schema_has().
+    $parts = ((string) db_value("SHOW COLUMNS FROM form_data LIKE 'part_product_id'") !== '');
+
     $answers = (array) db_items(
         "SELECT
             form_data.order_item_id,
+            " . ($parts ? 'form_data.part_product_id' : '0') . " AS part_product_id,
+            part.name AS part_code,
             form_data.file_id,
             form_data.data,
             form_data.name AS answer_name,
@@ -144,11 +151,14 @@ function pg_order_file_rows($order_id)
         INNER JOIN order_items ON order_items.id = form_data.order_item_id
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
         LEFT JOIN files ON files.id = form_data.file_id
+        LEFT JOIN products AS part ON part.id = " . ($parts ? 'form_data.part_product_id' : '0') . "
         WHERE
             (order_items.order_id = '" . $order_id . "')
             AND (form_data.form_id = '0')
             AND (form_data.file_id > 0)" . $active . "
-        ORDER BY order_items.ship_to_id, order_items.id, form_data.quantity_number, form_data.id");
+        ORDER BY order_items.ship_to_id, order_items.id, " . ($parts ? "IF(form_data.part_product_id = 0, 0, COALESCE((SELECT MIN(order_item_components.id) FROM order_item_components
+            WHERE (order_item_components.order_item_id = form_data.order_item_id) AND (order_item_components.product_id = form_data.part_product_id)), 4294967295)),
+            form_data.part_product_id, " : '') . "form_data.quantity_number, form_data.id");
 
     if (!$answers) {
         return array();
@@ -158,7 +168,7 @@ function pg_order_file_rows($order_id)
     $lines = array();
 
     foreach ((array) db_items(
-        "SELECT order_items.id, order_items.product_name, " . pg_order_line_title_sql() . " AS short_description
+        "SELECT order_items.id, order_items.product_name, " . pg_order_line_title_sql('order_items', 'products', ((string) db_value("SHOW COLUMNS FROM order_items LIKE 'product_title'") !== '')) . " AS short_description
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . $order_id . "')" . $active . "
@@ -173,6 +183,11 @@ function pg_order_file_rows($order_id)
     foreach ($answers as $answer) {
         $line = $lines[(int) $answer['order_item_id']];
         $stored = ((int) $answer['stored_id'] > 0);
+        $field = ((string) $answer['answer_name'] !== '') ? (string) $answer['answer_name'] : (string) $answer['field_name'];
+
+        if ((int) $answer['part_product_id'] > 0) {
+            $field = (((string) $answer['part_code'] !== '') ? $answer['part_code'] : lang('A removed product')) . ' – ' . $field;
+        }
 
         $rows[] = array(
             'file_id' => (int) $answer['file_id'],
@@ -180,7 +195,7 @@ function pg_order_file_rows($order_id)
             'stored' => $stored,
             'attachment' => (int) $answer['attachment'],
             'folder_id' => (int) $answer['folder_id'],
-            'field_name' => ((string) $answer['answer_name'] !== '') ? (string) $answer['answer_name'] : (string) $answer['field_name'],
+            'field_name' => $field,
             'product_name' => $line['name'],
             'line_number' => $line['number'],
         );

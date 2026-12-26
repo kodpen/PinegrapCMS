@@ -10,7 +10,7 @@ module: order_line_title
 - Symptom before (#20468): a renamed product (a new vintage) changed what an old order said was sold.
 
 ## What does a query read?
-- `pg_order_line_title_sql($line, $product)` takes the place of `products.short_description`, for a reader that prints the code itself. `pg_order_line_name_sql()` falls back to the code too. Both answer as before on a site without the column. A file that calls them requires `includes/fn/order_line_title.php` itself; `functions.php` does not load it.
+- `pg_order_line_title_sql($line, $product)` takes the place of `products.short_description`, for a reader that prints the code itself. `pg_order_line_name_sql()` falls back to the code too. Both answer as before on a site without the column. A file that calls them requires `includes/fn/order_line_title.php` itself; `functions.php` does not load it. A page without `core.php` (`get_file.php`) says itself whether the column is there (`$ready`).
 - `tests/order_line_title_test.php` fails when a new query over `order_items` reads `short_description` itself. Its list names the places that may: a cart, and what is about a product, not a line (best sellers, View Shipping Report, Google Analytics, Mailchimp's product records).
 
 ## When is the title written?

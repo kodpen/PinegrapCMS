@@ -415,6 +415,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_file_version_artifact();  // 11.0.426
 	upgrade_2026_11_0_ai_change_chains();       // 11.0.427
 	upgrade_2026_11_0_delivered_told();         // 11.0.428
+	upgrade_2026_11_0_form_data_part();         // 11.0.STEPNO
 
 }
 
@@ -15433,5 +15434,41 @@ function upgrade_2026_11_0_delivered_told() {
 	install_ran('ship_tos.delivered_told_at: ' . $filled . ' older delivered address(es) filled with the time of their last arrival');
 
 	install_note(lang('Orders: an order sent in parts is announced as delivered once, when its last goods arrive, and the return period runs from that day. Orders delivered before the upgrade are not announced again.'));
+
+}
+
+// 11.0.STEPNO - The answers of a bundle's parts. A part with a product form of
+// its own (a cup with a text engraved on it) is asked on the bundle's order
+// line, and part_product_id says which of the line's products an answer
+// belongs to; 0 is the line's own form, which every row so far is. Not read
+// from form_fields.product_id: a product form made again from its template
+// has new fields, and the answers given before point to none.
+//
+// Added last and in place where the server can, else the table is copied
+// (install_heavy_tables()). No index: a line's answers are found by
+// order_item_id. A second run finds the column and does nothing.
+function upgrade_2026_11_0_form_data_part() {
+
+	$columns = array(
+		'part_product_id' => "INT UNSIGNED NOT NULL DEFAULT 0",
+	);
+
+	if (!install_add_columns_instant('form_data', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('form_data', $column)) {
+
+				install_pause(lang(array('string' => 'form_data: a large table; {var:1} follows in the next pass', 'vars' => $column)));
+
+			}
+
+			install_add_column('form_data', $column, $definition);
+
+		}
+
+	}
+
+	install_note(lang('Orders: an answer to a product form can belong to a product inside a bundle, and every page and print of the order shows it under that product. Orders so far stay as they are.'));
 
 }

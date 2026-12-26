@@ -602,7 +602,9 @@ function pg_order_export_tracking(array $filter, array $ids)
 }
 
 /**
- * The answers of several lines' product forms, as rows of the single file.
+ * The answers of several lines' product forms, as rows of the single file:
+ * the line's own form, then under its name that of each product inside a
+ * bundle.
  *
  * @param array  $lines  pg_order_export_lines()
  * @param string $indent the empty cells before the answers
@@ -614,11 +616,15 @@ function pg_order_export_product_forms(array $lines, $indent)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
     $answers = array();
+    $parts = array();
 
     foreach (db_items(
         "SELECT
             form_data.order_item_id,
+            " . pg_form_data_part_column_sql() . ",
             form_data.quantity_number,
             form_data.form_field_id,
             " . pg_form_data_name_sql() . " AS name,
@@ -629,12 +635,20 @@ function pg_order_export_product_forms(array $lines, $indent)
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
         LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
         WHERE form_data.order_item_id IN (" . implode(',', array_map('intval', array_column($lines, 'id'))) . ")
-        ORDER BY form_data.quantity_number, (form_fields.id IS NULL), form_fields.sort_order, form_data.id") as $row) {
-        $answers[$row['order_item_id']][] = $row;
+        ORDER BY " . pg_form_data_part_order_sql() . "form_data.quantity_number, (form_fields.id IS NULL), form_fields.sort_order, form_data.id") as $row) {
+        $answers[$row['order_item_id']][(int) $row['part_product_id']][] = $row;
+        $parts[(int) $row['part_product_id']] = (int) $row['part_product_id'];
     }
 
-    foreach ($answers as $id => $rows) {
-        $answers[$id] = pg_product_form_pieces_csv($rows, $indent);
+    $names = pg_order_part_names($parts);
+
+    foreach ($answers as $id => $forms) {
+        $answers[$id] = '';
+
+        foreach ($forms as $part => $rows) {
+            $answers[$id] .= (($part > 0) ? pg_order_export_row(array(csv_cell($names[$part])), $indent) : '')
+                . pg_product_form_pieces_csv($rows, $indent);
+        }
     }
 
     return $answers;

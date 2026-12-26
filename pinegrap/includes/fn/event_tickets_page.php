@@ -274,11 +274,13 @@ function pg_event_tickets_page_guests(array $order_item_ids)
         return array();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
     return pg_event_tickets_guest_names_from_rows((array) db_items(
         "SELECT form_data.order_item_id, form_data.quantity_number, form_data.name, form_data.data, form_fields.contact_field
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
-        WHERE form_data.order_item_id IN (" . implode(',', $ids) . ")
+        WHERE form_data.order_item_id IN (" . implode(',', $ids) . ")" . pg_form_data_part_sql(0) . "
         ORDER BY form_data.id"));
 }
 

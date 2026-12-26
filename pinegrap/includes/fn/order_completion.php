@@ -4041,13 +4041,16 @@ function pg_order_product_form_fields(array $items)
 }
 
 /**
- * Reads an order line's product form answers (pg_order_product_form_fields()).
+ * Reads the answers of an order line's own product form
+ * (pg_order_product_form_fields()), not those of a bundle's products.
  *
  * @param int $order_item_id
  * @return array quantity number => list of variable fields
  */
 function pg_order_line_product_form_fields($order_item_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
     return pg_order_product_form_fields(db_items(
         "SELECT
             quantity_number,
@@ -4058,7 +4061,7 @@ function pg_order_line_product_form_fields($order_item_id)
         FROM form_data
         WHERE
             (order_item_id = '" . (int) $order_item_id . "')
-            AND (name != '')
+            AND (name != '')" . pg_form_data_part_sql(0) . "
         ORDER BY id ASC"));
 }
 

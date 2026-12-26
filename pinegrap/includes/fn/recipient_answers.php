@@ -139,8 +139,10 @@ function pg_recipient_city_line($district, $city)
  * @param int|string $ship_to_id
  * @return array order_item_id, product_name, quantity_number, form_field_id,
  *               data, name, type, label and field_type ('' for a deleted
- *               field), file_name (NULL when the answer holds no file), and
- *               those of pg_form_answer_text_sql()
+ *               field), file_name (NULL when the answer holds no file),
+ *               part_product_id (the bundle's product the answer is about, 0
+ *               for the line's own form) and part_code, and those of
+ *               pg_form_answer_text_sql()
  */
 function pg_recipient_line_rows($ship_to_id)
 {
@@ -150,6 +152,7 @@ function pg_recipient_line_rows($ship_to_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
 
     $rows = db_items(
         "SELECT
@@ -163,12 +166,15 @@ function pg_recipient_line_rows($ship_to_id)
             COALESCE(form_fields.label, '') AS label,
             COALESCE(form_fields.type, '') AS field_type,
             " . pg_form_answer_text_sql() . ",
-            " . pg_pfu_order_file_name_sql() . " AS file_name
+            " . pg_pfu_order_file_name_sql() . " AS file_name,
+            " . pg_form_data_part_column_sql() . ",
+            COALESCE(part.name, '') AS part_code
         FROM order_items
         INNER JOIN form_data ON form_data.order_item_id = order_items.id
         LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
+        LEFT JOIN products AS part ON part.id = " . (pg_form_data_part_ready() ? 'form_data.part_product_id' : '0') . "
         WHERE order_items.ship_to_id = '" . (int) $ship_to_id . "'
-        ORDER BY order_items.id ASC, form_data.quantity_number ASC, " . pg_pfu_answer_order_sql());
+        ORDER BY order_items.id ASC, " . pg_form_data_part_order_sql() . "form_data.quantity_number ASC, " . pg_pfu_answer_order_sql());
 
     return is_array($rows) ? $rows : array();
 }
@@ -176,7 +182,8 @@ function pg_recipient_line_rows($ship_to_id)
 /**
  * The product form answers as plain notes, "SKU (2): Label: answer", a rich
  * text answer as text. The number of the piece is written only for a line
- * answered more than once.
+ * answered more than once; an answer about a product inside a bundle has that
+ * product's code after the line's, "SET / CUP (2): Label: answer".
  *
  * @param array $rows as pg_recipient_line_rows() returns them
  * @return string[]
@@ -191,14 +198,17 @@ function pg_recipient_line_notes($rows)
         // An html answer is markup; a note is plain text.
         $row['data'] = pg_form_answer_text($row + array('data_type' => $row['type'] ?? ''));
         $row['type'] = ((string) ($row['type'] ?? '') === 'html') ? 'standard' : ($row['type'] ?? '');
-        $pieces[(int) $row['order_item_id']][(int) $row['quantity_number']][] = $row;
+        $pieces[(int) $row['order_item_id'] . ':' . (int) ($row['part_product_id'] ?? 0)][(int) $row['quantity_number']][] = $row;
     }
 
     $notes = array();
 
     foreach ($pieces as $forms) {
         foreach ($forms as $number => $form_rows) {
-            $line = (string) $form_rows[0]['product_name'] . ((count($forms) > 1) ? ' (' . $number . ')' : '');
+            $part = ((int) ($form_rows[0]['part_product_id'] ?? 0) > 0)
+                ? ' / ' . (((string) $form_rows[0]['part_code'] !== '') ? $form_rows[0]['part_code'] : lang('A removed product'))
+                : '';
+            $line = (string) $form_rows[0]['product_name'] . $part . ((count($forms) > 1) ? ' (' . $number . ')' : '');
 
             foreach (pg_recipient_answers_join($form_rows) as $answer) {
                 $text = (string) prepare_form_data_for_output($answer['data'], $answer['type'], false);
@@ -222,31 +232,42 @@ function pg_recipient_line_notes($rows)
  * @param array $rows as pg_recipient_line_rows() returns them
  * @return array order_item_id => 'count' (the highest piece answered) and
  *               'forms' (piece => pg_recipient_answers_join() rows, a piece
- *               left empty is not there); a line with no answer is not there
+ *               left empty is not there); 'parts' with a bundle's product
+ *               answered (product id => 'count' and 'forms' of the same
+ *               shape); a line with no answer is not there
  */
 function pg_recipient_line_forms($rows)
 {
     $pieces = array();
 
     foreach ((array) $rows as $row) {
-        $pieces[(int) $row['order_item_id']][max(1, (int) $row['quantity_number'])][] = $row;
+        $pieces[(int) $row['order_item_id']][(int) ($row['part_product_id'] ?? 0)][max(1, (int) $row['quantity_number'])][] = $row;
     }
 
     $lines = array();
 
-    foreach ($pieces as $item_id => $forms) {
-        $line = array('count' => max(array_keys($forms)), 'forms' => array());
+    foreach ($pieces as $item_id => $parts) {
+        foreach ($parts as $part => $forms) {
+            $line = array('count' => max(array_keys($forms)), 'forms' => array());
 
-        foreach ($forms as $number => $form_rows) {
-            $answers = pg_recipient_answers_join($form_rows);
+            foreach ($forms as $number => $form_rows) {
+                $answers = pg_recipient_answers_join($form_rows);
 
-            if ($answers) {
-                $line['forms'][$number] = $answers;
+                if ($answers) {
+                    $line['forms'][$number] = $answers;
+                }
             }
-        }
 
-        if ($line['forms']) {
-            $lines[$item_id] = $line;
+            if (!$line['forms']) {
+                continue;
+            }
+
+            if ($part === 0) {
+                $lines[$item_id] = $line;
+            } else {
+                $lines[$item_id] = $lines[$item_id] ?? array('count' => 0, 'forms' => array());
+                $lines[$item_id]['parts'][$part] = $line;
+            }
         }
     }
 

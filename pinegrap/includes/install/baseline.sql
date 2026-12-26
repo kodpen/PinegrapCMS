@@ -3536,6 +3536,7 @@ CREATE TABLE `form_data` (
   `name` varchar(100) NOT NULL DEFAULT '',
   `type` enum('standard','date','date and time','html','time') NOT NULL DEFAULT 'standard',
   `ship_to_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `part_product_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `form_id` (`form_id`),
   KEY `form_field_id` (`form_field_id`),

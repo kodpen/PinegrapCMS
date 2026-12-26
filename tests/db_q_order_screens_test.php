@@ -132,9 +132,9 @@ function db_q_order_screens_test_files()
 	return array(
 		// Its product form queries moved to includes/fn/order_export.php.
 		'view_orders.php' => 0,
-		'view_order.php' => 12,
+		'view_order.php' => 10,
 		// Its parcel query moved to pg_shipment_rows() with the shipping card.
-		'print_order.php' => 11,
+		'print_order.php' => 9,
 		'view_order_report.php' => 10,
 		// Its row queries moved to includes/fn/product_list.php with the
 		// server paging; the screen keeps only value-free counts.

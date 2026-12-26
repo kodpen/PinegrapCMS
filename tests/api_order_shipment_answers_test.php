@@ -45,7 +45,8 @@ function test_api_order_shipment_answers_note_has_the_shape_of_a_lines_answer()
 		'name'     => 'gift_note',
 		'label'    => 'Gift note',
 		'value'    => "Happy birthday,\nAyşe",
-		'file'     => null
+		'file'     => null,
+		'part'     => null
 	)), $answers, 'the note was not answered as a line\'s answer is');
 }
 

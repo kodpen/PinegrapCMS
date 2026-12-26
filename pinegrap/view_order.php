@@ -53,6 +53,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 
 // The pieces of a line nobody was asked about.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
 
 // The files the customer sent, all at once.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
@@ -946,6 +947,9 @@ if (!$_POST) {
     // hand it over. Nothing to hand over for a cancelled order.
     $bundle_gift_lines = pg_bundle_order_gift_lines($id);
 
+    // What was answered on each line, its own form's and its parts'.
+    $order_forms = pg_order_form_parts($id);
+
     // The shipment cards (board O1, marks 2 and 3), one per address with
     // lines, in the order the addresses are read: their parts are gathered
     // here and drawn once the head's pills are known, each card with its
@@ -1758,10 +1762,7 @@ if (!$_POST) {
                 $output_forms = '';
                 
                 // get maximum quantity number, so we can determine how many product forms there are for this order item
-                $query = "SELECT MAX(quantity_number) as number_of_forms FROM form_data WHERE order_item_id = ?";
-                $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
-                $number_of_forms = $row['number_of_forms'];
+                $number_of_forms = $order_forms[(int) $order_item_id]['own'] ?? 0;
                 
                 // if there is a form for this order item, then prepare to output form
                 if ($number_of_forms > 0) {
@@ -1780,6 +1781,12 @@ if (!$_POST) {
                     }
 
                     $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
+                }
+
+                // The forms of a bundle's products, after the line's own.
+                foreach (pg_order_line_part_forms($order_forms, $order_item_id, true) as $part_form) {
+                    $output_forms .= pg_order_view_line_part(h($part_form['legend']), '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $part_form['piece'], 'backend', $part_form['part'])) . '</table>')
+                        . pg_order_part_without_html($part_form);
                 }
                 
                 // The line's row: quantity × price, the shipped quantity over
@@ -2063,10 +2070,7 @@ if (!$_POST) {
             $output_forms = '';
             
             // get maximum quantity number, so we can determine how many product forms there are for this order item
-            $query = "SELECT MAX(quantity_number) as number_of_forms FROM form_data WHERE order_item_id = ?";
-            $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $number_of_forms = $row['number_of_forms'];
+            $number_of_forms = $order_forms[(int) $order_item_id]['own'] ?? 0;
             
             // if there is a form for this order item, then prepare to output form
             if ($number_of_forms > 0) {
@@ -2085,6 +2089,12 @@ if (!$_POST) {
                 }
 
                 $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
+            }
+
+            // The forms of a bundle's products, after the line's own.
+            foreach (pg_order_line_part_forms($order_forms, $order_item_id, true) as $part_form) {
+                $output_forms .= pg_order_view_line_part(h($part_form['legend']), '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $part_form['piece'], 'backend', $part_form['part'])) . '</table>')
+                    . pg_order_part_without_html($part_form);
             }
             
             // A line of an order with no address (a download, a
@@ -3288,7 +3298,7 @@ if (!$_POST) {
                 ' . $output_account_attention . '
                 ' . $output_marketplace_banner . '
                 ' . $output_refund_attempt . $output_refund_banner . '
-                ' . pg_order_access_waiting_html(pg_order_access_waiting($id)) . '
+                ' . pg_order_access_waiting_html(pg_order_access_waiting($id)) . pg_order_parts_unasked_html($id, $status) . '
                 ' . $output_head . '
                 <form method="post">
                     ' . get_token_field() . '

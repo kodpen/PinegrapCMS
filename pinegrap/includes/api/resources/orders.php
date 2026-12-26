@@ -404,7 +404,8 @@ function api_order_shipment_answers_present($rows, $base_url = '/') {
 			'name'     => (string)$row['name'],
 			'label'    => ((string)$row['label'] !== '') ? (string)$row['label'] : null,
 			'value'    => $value,
-			'file'     => null
+			'file'     => null,
+			'part'     => null
 		);
 
 	}
@@ -1029,13 +1030,17 @@ function api_order_item_components_present($rows, $units) {
 }
 
 // The product form answers of an order's lines, by line id
-// (api_order_item_answers_present()), in one query. A file's row is joined
+// (api_order_item_answers_present()), in one query: the line's own first, then
+// those about the products inside a bundle, in the bundle's order. A file's row is joined
 // for its name, size and type; a file deleted from Files since leaves the
 // answer's text and no file. Empty on a site whose files table lacks a column
 // the query names, as api_rows() answers a failed query with no rows.
 function api_order_item_answers($order_id) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+
 	$rows = api_rows("SELECT form_data.order_item_id, form_data.quantity_number,
+			" . pg_form_data_part_column_sql() . ", part.name AS part_code,
 			form_data.form_field_id, form_data.data, form_data.file_id,
 			IF(form_data.name = '', COALESCE(form_fields.name, ''), form_data.name) AS name,
 			form_fields.label,
@@ -1043,10 +1048,11 @@ function api_order_item_answers($order_id) {
 		FROM form_data
 		LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
 		LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
+		LEFT JOIN products AS part ON part.id = " . (pg_form_data_part_ready() ? 'form_data.part_product_id' : '0') . "
 		WHERE (form_data.order_id = '" . (int)$order_id . "')
 			AND (form_data.order_item_id > 0)
 			AND (form_data.form_id = '0')
-		ORDER BY form_data.id ASC");
+		ORDER BY " . pg_form_data_part_order_sql() . "form_data.id ASC");
 
 	return api_order_item_answers_present($rows, api_order_answers_base());
 
@@ -1078,7 +1084,8 @@ function api_order_answer_out($data, $base_url) {
 // as the order screen and the CSV show them. A file is its id, name, size,
 // type and its address on the site, the one get_file.php serves; that address
 // opens for order staff and the buyer, not for the API key, which reads the
-// file's bytes nowhere else. Pure.
+// file's bytes nowhere else. part names the product inside a bundle the answer
+// is about, null for the line's own form. Pure.
 function api_order_item_answers_present($rows, $base_url) {
 
 	$lines = array();
@@ -1086,7 +1093,8 @@ function api_order_item_answers_present($rows, $base_url) {
 	foreach ((array)$rows as $row) {
 
 		$line_id = (int)$row['order_item_id'];
-		$key = (int)$row['quantity_number'] . ':' . (int)$row['form_field_id'];
+		$part_id = (int)($row['part_product_id'] ?? 0);
+		$key = $part_id . ':' . (int)$row['quantity_number'] . ':' . (int)$row['form_field_id'];
 
 		if (isset($lines[$line_id][$key])) {
 
@@ -1116,7 +1124,11 @@ function api_order_item_answers_present($rows, $base_url) {
 			'name'     => (string)$row['name'],
 			'label'    => (isset($row['label']) && ($row['label'] !== null)) ? (string)$row['label'] : null,
 			'value'    => ($file !== null) ? $file['name'] : api_order_answer_out($row['data'], $base_url),
-			'file'     => $file
+			'file'     => $file,
+			'part'     => ($part_id > 0) ? array(
+				'product_id' => $part_id,
+				'name'       => isset($row['part_code']) ? (string)$row['part_code'] : null
+			) : null
 		);
 
 	}
@@ -1141,7 +1153,19 @@ function api_order_answer_schema() {
 		'name'     => 'string',
 		'label'    => 'string?',
 		'value'    => 'string',
-		'file'     => 'OrderItemFile?'
+		'file'     => 'OrderItemFile?',
+		'part'     => 'OrderAnswerPart?'
+	);
+
+}
+
+// The product inside a bundle an answer is about: name as in the line's
+// components, null once the product is deleted.
+function api_order_answer_part_schema() {
+
+	return array(
+		'product_id' => 'integer',
+		'name'       => 'string?'
 	);
 
 }

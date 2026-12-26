@@ -45,13 +45,15 @@ function pg_order_line_title_ready()
  * For a reader that prints the code itself or falls back to it; it takes the
  * place of products.short_description in such a query.
  *
- * @param string $line    the alias of order_items
- * @param string $product the alias of products
+ * @param string    $line    the alias of order_items
+ * @param string    $product the alias of products
+ * @param bool|null $ready   whether the column is there; null asks, which
+ *                           get_file.php cannot (it has no pg_schema_has())
  * @return string
  */
-function pg_order_line_title_sql($line = 'order_items', $product = 'products')
+function pg_order_line_title_sql($line = 'order_items', $product = 'products', $ready = null)
 {
-    return pg_order_line_title_ready()
+    return (($ready === null) ? pg_order_line_title_ready() : $ready)
         ? "COALESCE(NULLIF(" . $line . ".product_title, ''), " . $product . ".short_description)"
         : $product . ".short_description";
 }

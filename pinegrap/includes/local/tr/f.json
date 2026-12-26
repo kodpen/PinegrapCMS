@@ -3115,6 +3115,7 @@
     "form item view page": "form öğesi görünümü sayfası",
     "form-detail": "form-detay",
     "form-list": "form-listesi",
+    "form_data: a large table; {var:1} follows in the next pass": "form_data: büyük bir tablo; {var:1} bir sonraki geçişte gelir",
     "form_fields.rss_field already knows about content": "form_fields.rss_field content değerini zaten biliyor",
     "form_fields.rss_field does not exist, skipped": "form_fields.rss_field yok, atlandı",
     "form_fields.rss_field is not an ENUM, skipped": "form_fields.rss_field bir ENUM değil, atlandı",
