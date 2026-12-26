@@ -19,6 +19,7 @@
 function get_email_preferences($properties = array()) {
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
 
     // No page id when the site has no email preferences page: the screen is
     // then drawn without page properties (get_email_preferences_screen()).
@@ -94,6 +95,11 @@ function get_email_preferences($properties = array()) {
     // mobile number. Its answer lives in the consent log, so it starts from
     // the person's last SMS answer, ticked when there is none.
     $sms_opt_in = pg_consent_sms_offered(pg_consent_sms_contact_known($contact_id));
+
+    // The boxes a member cannot use before the address is confirmed.
+    $locked = array();
+    $held = ($answers_where === '');
+    $user_id = pg_session_signed_in() ? (int) pg_session_user_id($_SESSION) : 0;
 
     $attributes =
         'action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/email_preferences.php" ' .
@@ -179,7 +185,7 @@ function get_email_preferences($properties = array()) {
     // email_preferences.php reads and prepare() fills.
     if (!$page_id) {
         $output = pg_secure_card('bi-envelope', lang('Email Preferences'), pg_email_preferences_default_form(array(
-            'messages' => $form->get_messages(),
+            'messages' => $form->get_messages() . '<!--pg-confirm-address-->',
             'attributes' => $attributes,
             'contact_groups' => $contact_groups,
             'sms_opt_in' => $sms_opt_in,
@@ -197,6 +203,9 @@ function get_email_preferences($properties = array()) {
             'sms_opt_in' => $sms_opt_in,
             'my_account_url' => $my_account_url,
             'system' => $system));
+
+        // Beside the layout, not inside its form.
+        $output = '<!--pg-confirm-address-->' . $output;
     }
 
     $output = $form->prepare($output);
@@ -208,6 +217,13 @@ function get_email_preferences($properties = array()) {
         $boxes[(int) $contact_group['id']] = !empty($lists_shown[(int) $contact_group['id']]);
     }
 
+    if (!$address_proven) {
+        $locked = pg_email_boxes_locked($held, $opt_in, $boxes);
+        $output = pg_email_boxes_lock($output, $locked);
+    }
+
+    // In both places after prepare(), which fills the forms it finds.
+    $output = str_replace('<!--pg-confirm-address-->', pg_email_boxes_locked_note($user_id, $locked, $held, $page_id ? 'classic' : 'panel'), $output);
     $output = str_replace('<!--pg-preferences-drawn-->', pg_email_preferences_drawn_field(pg_email_preferences_drawn_in($output, $opt_in, $boxes)), $output);
         
     $form->remove_form();

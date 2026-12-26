@@ -419,10 +419,13 @@ function pg_email_preferences_script()
         .     'l=[].slice.call(f.querySelectorAll("input[type=checkbox][name^=contact_group_]")),off=false,auto=false,own=false;'
         // A site's own layout may still hide the lists until the first box is ticked.
         .   'f.querySelectorAll(".contact_groups").forEach(function(b){b.style.removeProperty("display");b.classList.remove("d-none");});'
-        .   'if(!o||!l.length)return;'
         .   'function lab(b){return b.closest("label")||(b.id&&f.querySelector("label[for=\""+b.id+"\"]"));}'
-        .   'function grey(){l.forEach(function(b){b.disabled=off;var t=lab(b);'
-        .     '[t,t&&t.contains(b)?null:b].forEach(function(e){if(e)e.style.opacity=off?".5":"";});});}'
+        .   'function fade(b,on){var t=lab(b);[t,t&&t.contains(b)?null:b].forEach(function(e){if(e)e.style.opacity=on?".5":"";});}'
+        // A box drawn locked (pg_email_boxes_lock()) stays so.
+        .   'function lock(b){return b.hasAttribute("data-pg-locked");}'
+        .   'f.querySelectorAll("input[data-pg-locked]").forEach(function(b){fade(b,true);});'
+        .   'if(!o||!l.length)return;'
+        .   'function grey(){l.forEach(function(b){b.disabled=off||lock(b);fade(b,b.disabled);});}'
         // The label is pressed as a person would: a theme may draw the tick
         // from its own click handler, not from the box.
         .   'function put(v){own=true;(lab(o)||o).click();own=false;if(o.checked!==v)o.checked=v;auto=v;}'

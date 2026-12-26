@@ -719,8 +719,9 @@ function pg_iys_state_save($state)
 
 /**
  * The rows of a person's consent log an e-mail change of İYS is weighed
- * against: without what staff or an application set, which İYS is not told,
- * and an erasure's refusal. Pure.
+ * against: without what staff or an application set, or an account answered
+ * before it proved its address, which İYS is not told, and an erasure's
+ * refusal. Pure.
  *
  * @param array[] $rows consent_log rows
  * @return array[]
@@ -728,7 +729,7 @@ function pg_iys_state_save($state)
 function pg_iys_own_answers(array $rows)
 {
     return array_values(array_filter($rows, function ($row) {
-        return !in_array($row['source'] ?? '', array('panel', 'api', 'erasure'), true);
+        return !in_array($row['source'] ?? '', array('panel', 'api', 'erasure', 'account_unproven'), true);
     }));
 }
 
@@ -737,7 +738,8 @@ function pg_iys_own_answers(array $rows)
  * contacts carry iys_sms_status, oldest first. The person's own answers: a
  * push says the recipient gave it on the site (HS_WEB), so an e-mail answer
  * staff or an application set is not sent, nor an erasure's refusal, whose
- * address is not known any more. A contact opted in by a default has no row.
+ * address is not known any more, nor what an account answered before it proved
+ * its address. A contact opted in by a default has no row.
  * Rows pulled from İYS are not sent back. An SMS row carries the contact's mobile number and, for
  * a checkout answer, or a refusal of a contact who answered at a checkout,
  * the billing phone of the contact's latest order (pg_iys_push_numbers()).
@@ -786,7 +788,7 @@ function pg_iys_push_rows($after_id, $limit, $sms = false)
             AND (consent_log.purpose = 'marketing')
             AND (consent_log.status IN ('granted', 'refused'))
             AND (consent_log.source NOT IN ('iys', 'erasure'))
-            AND ((consent_log.channel <> 'email') OR (consent_log.source NOT IN ('panel', 'api')))
+            AND ((consent_log.channel <> 'email') OR (consent_log.source NOT IN ('panel', 'api', 'account_unproven')))
         ORDER BY consent_log.id
         LIMIT " . (int) $limit);
 

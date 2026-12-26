@@ -81,7 +81,7 @@ function test_opt_in_not_asked_member_sign_ups_use_the_rule()
 		$body = opt_in_not_asked_test_function_source('includes/fn/auth.php', $name);
 
 		pg_assert_true($body !== '', $name . ': found');
-		pg_assert_same(1, preg_match("/pg_contact_opt_in_(?:sql|columns)\\(\\s*!empty\\(\\\$opts\\['opt_in_asked'\\]\\)/", $body), $name . ': uses the rule with opt_in_asked');
+		pg_assert_same(1, preg_match("/(?:pg_contact_opt_in_(?:sql|columns)|\\\$opt_in_written = pg_email_unproven_opt_in)\\(\\s*!empty\\(\\\$opts\\['opt_in_asked'\\]\\)/", $body), $name . ': uses the rule with opt_in_asked');
 		pg_assert_same(0, preg_match("/opt_in\\s*=\\s*'\"\\s*\\.\\s*e\\(\\\$opt_in\\)/", $body), $name . ': no write of the posted value');
 		pg_assert_same(0, preg_match("/'opt_in'\\s*=>\\s*\\\$opt_in\\b/", $body), $name . ': the new row does not take the posted value');
 	}

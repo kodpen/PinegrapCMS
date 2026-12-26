@@ -60,6 +60,26 @@ function pg_marketing_answers_refuse(array $answers, $file_yes)
 }
 
 /**
+ * Whether an address refused marketing e-mail before: a contact on file opted
+ * out of it, or its last recorded answer is a refusal, also one whose contact
+ * is gone. Ask it before a new contact of the address is written.
+ *
+ * @param string $address
+ * @return bool
+ */
+function pg_marketing_address_refused($address)
+{
+    if (trim((string) $address) === '') {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
+
+    return ((int) db_value("SELECT COUNT(*) FROM contacts WHERE (" . pg_email_address_sql('email_address', $address) . ") AND " . pg_contact_refused_sql()) > 0)
+        || pg_marketing_refused_before($address, 'email', false);
+}
+
+/**
  * Whether an import has to leave an address opted out for an answer given
  * before. The log is read by its index on the token.
  *

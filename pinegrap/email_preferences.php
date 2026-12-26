@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
 
 // if user has not yet completed form
 if (!$_POST) {
@@ -488,7 +489,7 @@ if (!$_POST) {
             }
         }
     }
-    
+
     // contacts.user is the account that changed the contact last (the Contacts
     // list and Approve Affiliate show it). It is written only from the signed-in
     // path; a visitor arriving from a campaign link has no user to record.
@@ -496,6 +497,25 @@ if (!$_POST) {
         $sql_update_user = "user = '" . (int) $user_id . "',";
     } else {
         $sql_update_user = '';
+    }
+
+    // An address the member has not proven, a new one included, changes the
+    // member's own contact only: a no is written, a yes waits for the proof.
+    $given_address = (string) $liveform->get_field_value('email_address');
+    $answers_unproven = ($user_id > 0) && !$answers_held && (!$address_proven || pg_email_given($current_email_address, $given_address));
+    $answers_kept = array();
+
+    if ($answers_unproven) {
+        $own_on = pg_email_opt_in_shown(pg_email_contacts_where((int) $contact_id, '', false));
+        $first_shown = ($boxes_drawn === null) ? (bool) $opt_in_shown : !empty($boxes_drawn['opt_in']);
+        $unproven = pg_email_unproven_answer($answer, !$address_proven, $own_on, $first_shown, $lists_shown);
+        $answer = $unproven['answer'];
+        $answers_kept = $unproven['kept'];
+        $opt_in_shown = $own_on;
+
+        $contact_groups = array_filter($contact_groups, function ($contact_group) use ($answer) {
+            return isset($answer['lists'][(int) $contact_group['id']]);
+        });
     }
     
     // The opt-in column is written only when the boxes answer it; its value
@@ -620,7 +640,7 @@ if (!$_POST) {
         && pg_email_given($current_email_address, $liveform->get_field_value('email_address'))
         && !(($opt_in_saved === '1') && ($answer['ticked_now'] || pg_email_opt_in_answered($stored_opt_in, $opt_in_saved)))
     ) {
-        $address_opted_out = pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true, !$contact_unasked);
+        $address_opted_out = pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('email_address'), true, !$contact_unasked && !in_array('marketing', $answers_kept, true));
     }
 
     // The answers of this post for the consent log, as they were written
@@ -668,6 +688,15 @@ if (!$_POST) {
         ($signed_in_user_id <= 0) ? 'unsubscribe' : (
             ($address_proven && !pg_email_given($current_email_address, $liveform->get_field_value('email_address'))) ? 'account' : 'account_unproven'));
 
+    if ($answers_unproven && ($opt_in_saved === '0')) {
+        pg_email_answer_keep((int) $user_id, (int) $contact_id, $given_address, 'marketing', false);
+    }
+
+    foreach ($answers_kept as $purpose) {
+        pg_email_answer_keep((int) $user_id, (int) $contact_id, $given_address, $purpose, true);
+        $liveform->assign_field_value(str_replace('group:', 'contact_group_', $purpose), '');
+    }
+
     // The page shows what was saved, not what was typed.
     $mail_on = $address_opted_out ? false : (($opt_in_saved === null) ? (bool) $opt_in_shown : ($opt_in_saved === '1'));
     $liveform->assign_field_value('opt_in', $mail_on ? '1' : '');
@@ -691,6 +720,10 @@ if (!$_POST) {
             'vars' => array(h(implode(', ', $lists_turned_on))))));
     } elseif (!$answers_held) {
         $liveform->add_notice(lang('Your email preferences have been updated.'));
+    }
+
+    if ($answers_kept) {
+        $liveform->add_notice(lang('What you switched on starts once you confirm your e-mail address.'));
     }
 
     if ($address_proof_notice !== '') {

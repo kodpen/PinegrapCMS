@@ -1165,6 +1165,14 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     }
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, trim(_render_tree_node($split['static_tree'], 0, 0)));
     $lf->remove();
+    // The boxes a member cannot use before the address is confirmed.
+    $locked_note = '';
+    if ($signed_in && !$viewer['sample'] && !$proven && $mode !== 'edit') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_answers_unproven.php');
+        $locked = pg_email_boxes_locked($answers_where === '', $opt_in === 1, array_column($groups, 'on', 'id'));
+        $rendered = pg_email_boxes_lock($rendered, $locked);
+        $locked_note = pg_email_boxes_locked_note($viewer['id'], $locked, $answers_where === '');
+    }
     $rendered .= pg_email_preferences_drawn_field($drawn) . pg_email_preferences_script();
     $rendered = _pg_member_form_wrap($rendered, _pg_acct_software_path() . '/email_preferences.php', array(
         'id'          => $signed_in ? '' : $link_id,
@@ -1172,6 +1180,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
         'return_to'   => function_exists('get_request_uri') ? (string)get_request_uri() : '',
         'pg_controls' => $controls,
     ), 'pg-email-preferences-form');
+    $rendered = $locked_note . $rendered;
 
     return _pg_member_apply_tokens($rendered, array(
         '__site_name'      => h(_pg_member_site_name()),
