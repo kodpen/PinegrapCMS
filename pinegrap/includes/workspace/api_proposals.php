@@ -463,7 +463,7 @@ function ws_api_proposal_rows($changes, $viewer, $channel_id, $task_id, $agent =
     $misread = ((ws_proposal_agent_parse($agent)['kind'] ?? '') === 'oauth') ? ws_change_fields_misread($changes) : '';
 
     if ($misread !== '') {
-        api_fail_validation($misread, 'changes');
+        api_fail_validation($misread, (strpos($misread, 'chain') === 0) ? 'chain' : 'changes');
     }
 
     $checked = ws_changes_input($changes, (int) $viewer['id'], (int) $channel_id, (int) $task_id, true);

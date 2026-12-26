@@ -22,7 +22,7 @@ description: Counter sale (add_order.php): own session cart, a local order; what
 - Only a raise is held against the stock (`local_sale_set_qty()`): a line above what the shelf holds now (sold elsewhere since) is lowered with the minus button or a smaller figure; completing the sale still refuses it while it is above. Before PR #10384 the minus answered "Only N in stock; no more can be added." and kept the line.
 
 ## Which stock does the till count with stock locations?
-- The units at the default location, where completion takes the sale (a till has no shipping method): `local_sale_stock_error()` and the line's "In stock" read `local_sale_product_stock()` (`pg_stock_quantity_at()`), never the total of every location (decision #5042). Without locations, the total. Before PR #10848 the cart allowed the total and completion took only the default's units, leaving the stock too high (#10815).
+- The units at the default location, where completion takes the sale (a till has no shipping method): `local_sale_stock_error()` and the lines' "In stock" read `local_sale_products_stock()`, never the total of every location (decision #5042). Without locations, the total. Before PR #10848 the cart allowed the total and completion took only the default's units, leaving the stock too high (#10815).
 - The product search's "In stock" under the product box reads the same (`add_order.php` `search_products`); before PR #12615 it showed the total, so a product with none at the default location was listed in stock and then refused. Test: `tests/local_sale_location_stock_test.php`.
 
 ## What does a line show once its product is deleted?
