@@ -6,7 +6,7 @@ module: designer_ai_css
 
 ## How does an assistant change a page's own CSS?
 - It adds rules: the operation `css_add` (`page_css` of the page tools). What stood there stays byte for byte, but for a rule with the same selector in the same @media, which takes the new values; an animation of the same name takes its new steps.
-- Where a later rule sets the same property, the changed value goes to the end and leaves the older rule, so the change shows and no value stands twice after ten proposals (`pg_design_ai_css_add()`, pure). The selector's own rule in another @media is left to win there.
+- Only values that differ are written; where, when a later rule would win, is `studio-assistant-page-css-cascade.md` (`pg_design_ai_css_add()`, pure).
 - Before, `page_css` replaced the whole block, and a proposal took away CSS nobody had read (PR #21686).
 
 ## When may all of it be replaced or removed?
@@ -19,7 +19,7 @@ module: designer_ai_css
 - An application: `css_hash` of `GET /design/pages/{id}`, which gives the CSS whole however the HTML is cut. The `hash` of the whole page sent with the proposal does as well. Claude reads `css_hash` in the brief of a Studio request.
 
 ## What does the card show?
-- `steps.css`: the rules that go, change and are added, by selector (`pg_design_ai_css_diff()`, a selector list counted one by one, at most 100 names kept of each). A replacement that keeps every rule says only what is added.
+- `steps.css`: the rules that go, change, are added and are written elsewhere (`moved`), by selector (`pg_design_ai_css_diff()`, a selector list counted one by one, at most 100 names kept of each). A replacement that keeps every rule says only what is added.
 - The Studio's card (`drawCss()`), the talk's (`pg_design_ai_talk_card()`, its rows fold) and a channel's (`designNode`) draw it; a long list is folded.
 
 ## What happens at Apply when the CSS changed meanwhile?
@@ -32,4 +32,4 @@ module: designer_ai_css
 ## Tests?
 - `tests/designer_ai_css_test.php`.
 
-Related: docs/memory/designer/studio-assistant-looks-back.md, docs/memory/designer/designer-assistant-site-component.md, docs/memory/workspace/assistant-asking-cards.md
+Related: docs/memory/designer/studio-assistant-page-css-cascade.md, docs/memory/designer/studio-assistant-looks-back.md, docs/memory/designer/designer-assistant-site-component.md, docs/memory/workspace/assistant-asking-cards.md
