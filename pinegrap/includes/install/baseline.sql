@@ -535,6 +535,30 @@ CREATE TABLE `billing_information_pages` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `page_id` (`page_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `booking_resource_uses` (
+  `booking_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `resource_id` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`booking_id`,`resource_id`),
+  KEY `idx_resource` (`resource_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `booking_resources` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(100) NOT NULL DEFAULT '',
+  `enabled` tinyint(3) unsigned NOT NULL DEFAULT 1,
+  `customer_sees` tinyint(3) unsigned NOT NULL DEFAULT 1,
+  `sort_order` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `exceptions` text DEFAULT NULL,
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `booking_service_resources` (
+  `service_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `resource_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `need_group` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`service_id`,`resource_id`),
+  KEY `idx_resource` (`resource_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `booking_services` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(100) NOT NULL DEFAULT '',

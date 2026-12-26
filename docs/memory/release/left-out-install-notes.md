@@ -20,6 +20,7 @@ description: Update screen notes the schema batch of 2026.11.0 (#21213) left out
 - #21106: "Workspace: how often an agent may be woken in an hour is typed on its form. The agents already there keep 30."
 - #21157: "Orders: each order line keeps why it was sold without tax. The lines of earlier orders stay as they are."
 - #21172: "Orders: a refund is written down before the payment service is asked, so none is sent twice after a lost answer. The refunds you already have stay as they are."
+- #21360 (rooms and devices of bookings): "Bookings: a service can need a room or a device, and a time is offered only when one is free. The services already there need none."
 
 ## Who brings them back?
 - One last step before the version is cut writes the notes of the features that are in. A job keeps no step for its note alone.

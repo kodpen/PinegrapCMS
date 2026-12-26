@@ -403,6 +403,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_return_item_parts();      // 11.0.414
 	upgrade_2026_11_0_ws_time_rates();          // 11.0.415
 	upgrade_2026_11_0_list_reader_indexes();    // 11.0.416
+	upgrade_2026_11_0_booking_resources();      // 11.0.901
 
 }
 
@@ -14462,5 +14463,44 @@ function upgrade_2026_11_0_list_reader_indexes() {
 	}
 
 	install_note(lang('Seven lists and counts are read through indexes of their own, among them the page views of a product and the files of a folder. No record is changed.'));
+
+}
+
+// 11.0.901 - The rooms and devices of bookings
+// (includes/fn/booking_resources.php). booking_resources: one row a room or
+// device; customer_sees 1 names it in the messages to the customer, exceptions
+// are its days out of use in the shape of booking_staff.exceptions.
+// booking_service_resources: what a service needs, one of each need_group; the
+// key keeps a resource in one group of a service. booking_resource_uses: what
+// a booking took, kept after it ends or is cancelled. New tables only, no row
+// is written, and a site without a resource books as before.
+function upgrade_2026_11_0_booking_resources() {
+
+	install_create_table('booking_resources', "CREATE TABLE booking_resources (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		name           VARCHAR(100) NOT NULL DEFAULT '',
+		enabled        TINYINT UNSIGNED NOT NULL DEFAULT 1,
+		customer_sees  TINYINT UNSIGNED NOT NULL DEFAULT 1,
+		sort_order     SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+		exceptions     TEXT NULL,
+		created_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('booking_service_resources', "CREATE TABLE booking_service_resources (
+		service_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		resource_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		need_group   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (service_id, resource_id),
+		KEY idx_resource (resource_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_create_table('booking_resource_uses', "CREATE TABLE booking_resource_uses (
+		booking_id   INT UNSIGNED NOT NULL DEFAULT 0,
+		resource_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (booking_id, resource_id),
+		KEY idx_resource (resource_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 }
