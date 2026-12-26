@@ -89,9 +89,9 @@ foreach ($products as $row) {
             'product' => pg_list_cell('<a href="erp_stock.php?product_id=' . (int) $row['product_id'] . '#erp_stock_moves" data-pg-open>' . h($name) . '</a>'
                 . ((trim((string) $row['product_sku']) !== '') ? '<div class="pg-text-meta font-monospace">' . h($row['product_sku']) . '</div>' : ''), 'align-middle text-wrap text-break', array('data-pg-sort-value' => $name)),
             'stock' => pg_list_cell($tracked ? h(erp_quantity_text($row['inventory_quantity'])) . (!empty($row['supplier_held']) ? '<div class="pg-text-meta">' . h(lang('At the supplier')) . '</div>' : '') : '<span class="fg-secondary">' . lang('Stock not tracked') . '</span>', 'align-middle', array('data-pg-sort-value' => (string) ($tracked ? (int) $row['inventory_quantity'] : -1))),
-            'avg_cost' => pg_list_cell(h(erp_money_out((int) $row['avg_cost'])), 'align-middle', array('data-pg-sort-value' => (string) (int) $row['avg_cost'])),
-            'last_cost' => pg_list_cell((((int) $row['last_cost'] === 0) && ((string) $row['last_cost_date'] <= '0000-00-00')) ? '<span class="fg-secondary">—</span>' : h(erp_money_out((int) $row['last_cost']))
-                . (((string) $row['last_cost_date'] > '0000-00-00') ? '<div class="pg-text-meta">' . h(prepare_form_data_for_output((string) $row['last_cost_date'], 'date')) . '</div>' : ''), 'align-middle', array('data-pg-sort-value' => (string) (int) $row['last_cost'])),
+            'avg_cost' => pg_list_cell(h(erp_stock_cost_text($row, 'avg_cost')), 'align-middle', array('data-pg-sort-value' => (string) erp_stock_cost_millionths($row, 'avg_cost'))),
+            'last_cost' => pg_list_cell((((int) $row['last_cost'] === 0) && ((string) $row['last_cost_date'] <= '0000-00-00')) ? '<span class="fg-secondary">—</span>' : h(erp_stock_cost_text($row, 'last_cost'))
+                . (((string) $row['last_cost_date'] > '0000-00-00') ? '<div class="pg-text-meta">' . h(prepare_form_data_for_output((string) $row['last_cost_date'], 'date')) . '</div>' : ''), 'align-middle', array('data-pg-sort-value' => (string) erp_stock_cost_millionths($row, 'last_cost'))),
             'value' => pg_list_cell($tracked ? h(erp_money_out($value)) : '<span class="fg-secondary">—</span>', 'align-middle fw-bold', array('data-pg-sort-value' => (string) $value)),
         ) + (($closed_units > 0) ? array(
             'closed' => pg_list_cell($tracked ? h(erp_quantity_text($worth['closed_units'])) : $dash, 'align-middle', array('data-pg-sort-value' => (string) $worth['closed_units'])),
@@ -157,7 +157,7 @@ foreach ($moves as $move) {
             <td class="align-middle">' . h($kinds[(string) $move['kind']] ?? (string) $move['kind']) . '</td>
             <td class="align-middle"><a class="pg-link-body-emphasis" href="erp_stock.php?product_id=' . (int) $move['product_id'] . '#erp_stock_moves">' . h($name) . '</a></td>
             <td class="align-middle" data-sort="' . sprintf('%.4F', (((string) $move['direction'] === 'in') ? 1 : -1) * (float) $move['quantity']) . '">' . h(erp_stock_effect_text($move)) . '</td>
-            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['unit_cost'] . '">' . h($cost_texts['unit']) . '</td>
+            <td class="align-middle text-end text-nowrap" data-sort="' . erp_stock_cost_millionths($move, 'unit_cost') . '">' . h($cost_texts['unit']) . '</td>
             <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['cost_total'] . '">' . h($cost_texts['total']) . '</td>
         </tr>';
 }

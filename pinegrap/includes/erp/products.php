@@ -695,13 +695,35 @@ function erp_product_for_line($row, $account_id = 0)
         // Ready to put in a src: the editor draws it without knowing
         // where the store keeps its files.
         'image_url' => (trim((string) ($row['image_name'] ?? '')) !== '') ? pg_image_panel_thumb_url(pg_file_page_address(trim((string) $row['image_name']))) : '',
-        'cost' => is_array($cost) ? array(
-            'avg' => (int) $cost['avg_cost'],
-            'avg_text' => erp_money_out((int) $cost['avg_cost']),
-            'last' => (int) $cost['last_cost'],
-            'last_text' => erp_money_out((int) $cost['last_cost']),
-            'last_date' => ((string) $cost['last_cost_date'] > '0000-00-00') ? (string) prepare_form_data_for_output((string) $cost['last_cost_date'], 'date') : '',
-        ) : null,
+        'cost' => is_array($cost) ? erp_product_line_cost($cost) : null,
+    );
+}
+
+/**
+ * What a product has cost, for a line's hint and for the price a purchase
+ * starts with. avg and last are hundredths; a cost with more decimals has
+ * its exact price beside them (avg_exact, last_exact), as many as a price box
+ * takes.
+ *
+ * @param array $cost  erp_stock_price_hint()
+ * @return array  avg, avg_text, last, last_text, last_date
+ */
+function erp_product_line_cost($cost)
+{
+    $out = array();
+
+    foreach (array('avg' => 'avg_cost', 'last' => 'last_cost') as $key => $column) {
+        $shown = erp_stock_cost_shown($cost, $column);
+        $out[$key] = (int) $cost[$column];
+        $out[$key . '_text'] = erp_stock_cost_text($cost, $column);
+
+        if (erp_price_is_fine($shown)) {
+            $out[$key . '_exact'] = $shown;
+        }
+    }
+
+    return $out + array(
+        'last_date' => ((string) $cost['last_cost_date'] > '0000-00-00') ? (string) prepare_form_data_for_output((string) $cost['last_cost_date'], 'date') : '',
     );
 }
 

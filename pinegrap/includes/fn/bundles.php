@@ -1258,6 +1258,8 @@ function pg_bundle_take_stock($order_item_id, $bundle_id, $quantity, $source, $l
     // While the shop moves to another base currency the averages are still in
     // the old one: a part kept without a cost is worked out at its average
     // later.
+    // The row keeps hundredths; order_profit.php takes the decimals of a finer
+    // cost from the average that still rounds to them.
     $costs = pg_schema_has('erp_product_costs') && !pg_base_move_waits('erp');
     $prices = pg_schema_has('order_item_components', 'unit_price');
     // The same for the prices of the catalogue, which nothing works out

@@ -50,6 +50,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_cost.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/address_order.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
@@ -559,7 +561,7 @@ function erp_profit_bundle_unit($components, $unit_of)
             return null;
         }
 
-        $unit += (int) round((int) $part * max(1, (int) $component['quantity']));
+        $unit += $part * max(1, (int) $component['quantity']);
     }
 
     return $unit;
@@ -573,8 +575,8 @@ function erp_profit_bundle_unit($components, $unit_of)
  *
  * @param int      $product_id
  * @param array    $contents   the line's component rows: product_id, quantity
- * @param callable $unit_of    product id => unit cost in minor units, or null
- * @return int|null
+ * @param callable $unit_of    product id => unit cost, or null
+ * @return int|null  in the unit $unit_of answers in
  */
 function erp_profit_line_unit($product_id, $contents, $unit_of)
 {
@@ -584,13 +586,13 @@ function erp_profit_line_unit($product_id, $contents, $unit_of)
 /**
  * The cost each line's stock moves recorded, keyed kind:line_id ('sale:12',
  * 'sales_return:15'). A bundle line has one move per component, added up. A
- * move of cost 0 was written while its product had no cost yet
- * (erp_stock_record()): the cost was unknown, not nothing, so a line with
+ * move without a cost was written while its product had none yet
+ * (pg_stock_move_costed()): the cost was unknown, not nothing, so a line with
  * such a move is left out and costed the way a line without a move is. Added
  * up with the other components, the part without a cost was dropped and the
  * line's cost understated with no note. Pure.
  *
- * @param array $moves  erp_stock_moves rows: line_id, kind, cost_total
+ * @param array $moves  erp_stock_moves rows: line_id, kind, cost_total, unit_cost
  * @return array  key => kurus, only for lines whose every move has a cost
  */
 function erp_profit_move_costs($moves)
@@ -600,13 +602,12 @@ function erp_profit_move_costs($moves)
 
     foreach ((array) $moves as $move) {
         $key = (string) $move['kind'] . ':' . (int) $move['line_id'];
-        $cost = (int) $move['cost_total'];
 
-        if ($cost <= 0) {
+        if (!pg_stock_move_costed($move)) {
             $unknown[$key] = true;
         }
 
-        $costs[$key] = ($costs[$key] ?? 0) + $cost;
+        $costs[$key] = ($costs[$key] ?? 0) + (int) $move['cost_total'];
     }
 
     return array_diff_key($costs, $unknown);
@@ -874,7 +875,7 @@ function erp_profit_report($from, $to, $options = array())
 
     if ($stock) {
         foreach (array_chunk(array_values(array_unique(array_merge($line_ids, array_values($parent_ids)))), 500) as $chunk) {
-            foreach ((array) db_items("SELECT line_id, product_id, kind, cost_total FROM erp_stock_moves
+            foreach ((array) db_items("SELECT line_id, product_id, kind, cost_total, " . pg_stock_cost_columns('unit_cost') . " FROM erp_stock_moves
                 WHERE kind IN ('sale', 'sales_return') AND line_id IN (" . implode(',', $chunk) . ")") as $move) {
                 $move_rows[] = $move;
             }
@@ -900,7 +901,7 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
-    // A product's average cost today, for a line whose move is missing. A
+    // A product's average cost today in millionths, for a line whose move is missing. A
     // bundle has no cost of its own: its components' costs add up to it. A
     // product that costs nothing without a cost has 0, and the services among
     // them, with the bundles that hold one, are kept for the report's note.
@@ -912,7 +913,7 @@ function erp_profit_report($from, $to, $options = array())
         if (!array_key_exists($product_id, $averages)) {
             $averages[$product_id] = null;
             $cost = $stock ? erp_stock_cost($product_id) : null;
-            $unit = is_array($cost) ? (int) $cost['avg_cost'] : 0;
+            $unit = is_array($cost) ? erp_price_millionths(erp_price_exact($cost, 'avg_cost')) : 0;
 
             // The last purchase price is a hint for the next purchase, not a cost.
             $unit = ($unit > 0) ? $unit : null;
@@ -941,10 +942,22 @@ function erp_profit_report($from, $to, $options = array())
         return $averages[$product_id];
     };
 
+    // A line's cost at that average, in hundredths. What rounding it leaves
+    // open goes to the product's next line, so a thousand lines of one screw
+    // at 0.0085 come to 8.50 and not to 10.00.
+    $rests = array();
+    $estimate = function ($product_id, $unit, $quantity) use (&$rests) {
+        $exact = $unit * $quantity / 10000 + ($rests[$product_id] ?? 0);
+        $cost = (int) round(round($exact, 6));
+        $rests[$product_id] = $exact - $cost;
+
+        return $cost;
+    };
+
     // The move of a product that costs nothing says nothing: the other parts
     // of its bundle keep the cost their own moves recorded.
     $moves = erp_profit_move_costs(array_filter($move_rows, function ($move) use ($average) {
-        return ((int) $move['cost_total'] > 0) || ($average($move['product_id']) !== 0);
+        return pg_stock_move_costed($move) || ($average($move['product_id']) !== 0);
     }));
 
     $product_ids = array();
@@ -992,12 +1005,12 @@ function erp_profit_report($from, $to, $options = array())
 
             // A line with a move of no cost is not in $moves
             // (erp_profit_move_costs()): its cost was unknown, not nothing.
-            if (!empty($moves[$key])) {
+            if (isset($moves[$key])) {
                 $cost = $moves[$key];
-            } elseif ($return && isset($parent) && !empty($moves['sale:' . (int) $parent['id']]) && ((float) $parent['quantity'] > 0)) {
+            } elseif ($return && isset($parent) && isset($moves['sale:' . (int) $parent['id']]) && ((float) $parent['quantity'] > 0)) {
                 $cost = (int) round($moves['sale:' . (int) $parent['id']] * $quantity / (float) $parent['quantity']);
             } elseif (($unit = erp_profit_line_unit($product_id, $contents[(int) $line['id']] ?? $contents[(int) $line['parent_line_id']] ?? array(), $average)) !== null) {
-                $cost = (int) round($unit * $quantity);
+                $cost = $return ? -$estimate($product_id, $unit, -$quantity) : $estimate($product_id, $unit, $quantity);
                 $estimated = ($unit > 0);
             } else {
                 $costed = false;
@@ -1128,7 +1141,7 @@ function erp_profit_report($from, $to, $options = array())
                 $unit = $average($product_id);
 
                 if ($unit !== null) {
-                    $cost = (int) round($unit * $quantity);
+                    $cost = $estimate($product_id, $unit, $quantity);
                 } else {
                     $costed = false;
                 }

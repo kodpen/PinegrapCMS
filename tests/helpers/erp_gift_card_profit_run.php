@@ -71,8 +71,8 @@ $tables = array(
     'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER DEFAULT 0, description DEFAULT \'\', quantity REAL DEFAULT 1,'
         . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0,'
         . ' tax_rate REAL DEFAULT 0, tax_total INTEGER DEFAULT 0, withholding_code DEFAULT \'\', withholding_rate REAL DEFAULT 0',
-    'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER',
-    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
+    'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER, unit_cost INTEGER DEFAULT 0, unit_cost_fine INTEGER DEFAULT 0',
+    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, avg_cost_fine INTEGER DEFAULT 0, last_cost INTEGER DEFAULT 0, updated_at INTEGER DEFAULT 0',
     'order_returns' => 'id INTEGER PRIMARY KEY, order_id INTEGER, status DEFAULT \'received\', received_at INTEGER, refunded_at INTEGER DEFAULT 0, closed_at INTEGER DEFAULT 0',
     'order_return_items' => 'id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER, fit_quantity INTEGER DEFAULT NULL, fit_location_id INTEGER DEFAULT 0',
     'erp_stock_counts' => 'id INTEGER PRIMARY KEY, title DEFAULT \'\', status DEFAULT \'applied\', applied_at INTEGER',
@@ -131,7 +131,7 @@ if (!isset($shop['lost'])) {
     function pg_orders_units_to_send(array $order_ids, $now = null) { return array(); }
 }
 function erp_stock_ready() { return true; }
-function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
+function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, avg_cost_fine, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
 function pg_returns_ready() { return pg_schema_has('order_returns'); }
 function api_money($amount) { return (int) $amount; }
 function erp_tax_label($key = '') { return 'Tax'; }

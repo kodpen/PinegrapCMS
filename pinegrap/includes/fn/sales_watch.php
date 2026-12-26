@@ -1263,7 +1263,7 @@ function pg_sales_watch_price_usual(array $rows, $start, $end)
  *
  * @param int      $price the price it sells at now, minor units
  * @param int|null $usual pg_sales_watch_price_usual()
- * @param int|null $cost  erp_product_costs.avg_cost with Accounting on, else null
+ * @param int|float|null $cost the average cost with Accounting on (pg_stock_cost_number()), else null
  * @param float    $units units sold in the hours looked back over
  * @param float    $norm  units usually sold in as many hours
  * @param float    $share the share of the usual price under which a price is wrong
@@ -1281,7 +1281,7 @@ function pg_sales_watch_price_reason($price, $usual, $cost, $units, $norm, $shar
         return 'half';
     }
 
-    if (($cost !== null) && ((int) $cost > 0) && ($price < (int) $cost)) {
+    if (($cost !== null) && ($cost > 0) && ($price < $cost)) {
         return 'cost';
     }
 
@@ -1654,7 +1654,7 @@ function pg_sales_watch_price_products_sql(array $ids)
  *                        pg_sales_watch_price_history_sql()
  * @param int      $start
  * @param int      $now
- * @param int|null $cost  erp_product_costs.avg_cost, null without Accounting
+ * @param int|float|null $cost the average cost (pg_stock_cost_number()), null without Accounting
  * @param float    $units units sold in the hours looked back over
  * @param float    $norm
  * @param float    $share
@@ -1769,8 +1769,10 @@ function pg_sales_watch_price_flagged($now, $share)
     $costs = array();
 
     if (defined('ERP_ENABLED') && ERP_ENABLED && pg_schema_has('erp_product_costs', 'avg_cost')) {
-        foreach ((array) db_items("SELECT product_id, avg_cost FROM erp_product_costs WHERE product_id IN (" . $ids . ")") as $row) {
-            $costs[(int) $row['product_id']] = (int) $row['avg_cost'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_cost.php');
+
+        foreach ((array) db_items("SELECT product_id, " . pg_stock_cost_sql('avg_cost') . " AS avg_cost FROM erp_product_costs WHERE product_id IN (" . $ids . ")") as $row) {
+            $costs[(int) $row['product_id']] = pg_stock_cost_number($row['avg_cost']);
         }
     }
 

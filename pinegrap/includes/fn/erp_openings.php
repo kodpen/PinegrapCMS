@@ -438,7 +438,7 @@ function erp_openings_page($liveform, array $page)
         </div>
         ' . $page['side'] . '
     </div>
-</main>' . get_date_picker_format() . pg_fields_script() . output_footer();
+</main>' . get_date_picker_format() . pg_fields_script() . ($page['scripts'] ?? '') . output_footer();
 }
 
 /**
@@ -564,16 +564,18 @@ function erp_openings_costs_sql($search = '')
     return "FROM products p
         LEFT JOIN erp_product_costs c ON c.product_id = p.id
         WHERE p.inventory = '1' AND COALESCE(c.last_move_id, 0) = 0" . pg_catalog_bin_live_sql('p')
-        . (pg_bundles_ready() ? ' AND (p.bundle = 0 OR COALESCE(c.avg_cost, 0) > 0)' : '')
+        . (pg_bundles_ready() ? ' AND (p.bundle = 0 OR COALESCE(' . pg_stock_cost_sql('avg_cost', 'c') . ', 0) > 0)' : '')
         . (((string) $search !== '') ? ' AND ' . pg_product_search_sql($search, 'p') : '');
 }
 
 /**
- * What the typed costs change, and what is wrong with them. Pure.
+ * What the typed costs change, and what is wrong with them. A cost has as many
+ * decimals as a unit price (ERP_PRICE_DECIMALS), two until the site's update
+ * has added the column for more. A box left as it was drawn changes nothing.
  *
  * @param mixed $posted    product id => the typed unit cost
- * @param array $products  product id => row (avg_cost), the ones no purchase has costed
- * @return array  ['costs' => product id => kurus (0 takes the cost away), 'errors' => product id => message]
+ * @param array $products  product id => row (the columns of avg_cost), the ones no purchase has costed
+ * @return array  ['costs' => product id => exact price ('0' takes the cost away), 'errors' => product id => message]
  */
 function erp_openings_costs_read($posted, array $products)
 {
@@ -588,28 +590,40 @@ function erp_openings_costs_read($posted, array $products)
         }
 
         $typed = trim((string) $typed);
-        $cost = 0;
+        $stored = erp_stock_cost_shown($products[$product_id], 'avg_cost');
+        $cost = '0';
 
         if ($typed !== '') {
-            $cost = erp_amount_text_valid($typed) ? erp_kurus($typed) : -1;
+            if (($refusal = erp_price_decimals_refusal(lang('Unit cost'), $typed, erp_base_currency(), false, ERP_PRICE_DECIMALS)) !== '') {
+                $errors[$product_id] = $refusal;
+                continue;
+            }
 
-            if ($cost < 0) {
+            $cost = erp_amount_text_valid($typed) ? erp_price_typed($typed) : null;
+
+            if (($cost === null) || ($cost[0] === '-')) {
                 $errors[$product_id] = lang('Please enter a valid amount.');
                 continue;
             }
 
-            if (($refusal = erp_account_opening_refusal($cost)) !== '') {
-                $errors[$product_id] = $refusal;
+            if ($cost === $stored) {
                 continue;
             }
 
-            if (($refusal = pg_money_thousandth_refusal(lang('Unit cost'), $typed, erp_base_currency())) !== '') {
-                $errors[$product_id] = $refusal;
+            $pair = erp_price_pair($cost);
+
+            if (!erp_price_fits($cost, 1) || (($refusal = erp_account_opening_refusal($pair['price'])) !== '')) {
+                $errors[$product_id] = ($refusal !== '') ? $refusal : lang('The amount is too large.');
+                continue;
+            }
+
+            if (($pair['fine'] !== 0) && !pg_stock_cost_fine()) {
+                $errors[$product_id] = lang(array('string' => '{var:1}: {var:2} has more than two decimals.', 'vars' => array(lang('Unit cost'), erp_price_text($cost, ''))));
                 continue;
             }
         }
 
-        if ($cost !== (int) $products[$product_id]['avg_cost']) {
+        if ($cost !== $stored) {
             $costs[$product_id] = $cost;
         }
     }
@@ -622,7 +636,7 @@ function erp_openings_costs_read($posted, array $products)
  * by a purchase since the form was opened and is left as it is; the first
  * purchase after an opening cost is averaged with it (erp_stock_record()).
  *
- * @param array $costs  product id => kurus
+ * @param array $costs  product id => exact price
  * @return bool
  */
 function erp_openings_costs_save(array $costs)
@@ -631,11 +645,15 @@ function erp_openings_costs_save(array $costs)
         return false;
     }
 
+    $fine = pg_stock_cost_fine();
+
     foreach ($costs as $product_id => $cost) {
-        $saved = ($cost > 0)
-            ? erp_query("INSERT INTO erp_product_costs (product_id, avg_cost, updated_at)
-                VALUES ('" . (int) $product_id . "', '" . (int) $cost . "', '" . time() . "')
-                ON DUPLICATE KEY UPDATE avg_cost = IF(last_move_id = 0, VALUES(avg_cost), avg_cost), updated_at = VALUES(updated_at)")
+        $pair = erp_price_pair($cost);
+        $saved = ((string) $cost !== '0')
+            ? erp_query("INSERT INTO erp_product_costs (product_id, avg_cost, " . ($fine ? 'avg_cost_fine, ' : '') . "updated_at)
+                VALUES ('" . (int) $product_id . "', '" . $pair['price'] . "', " . ($fine ? "'" . $pair['fine'] . "', " : '') . "'" . time() . "')
+                ON DUPLICATE KEY UPDATE avg_cost = IF(last_move_id = 0, VALUES(avg_cost), avg_cost)," . ($fine ? "
+                    avg_cost_fine = IF(last_move_id = 0, VALUES(avg_cost_fine), avg_cost_fine)," : '') . " updated_at = VALUES(updated_at)")
             : erp_query("DELETE FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "' AND last_move_id = 0");
 
         if ($saved === false) {
@@ -658,7 +676,7 @@ function erp_openings_costs_save(array $costs)
  * One product's row: its name and code, the stock on hand (what lies closed to
  * sale too: it cost as much) and the cost box.
  *
- * @param array       $product  product_id, product_name, product_sku, inventory_quantity, avg_cost
+ * @param array       $product  product_id, product_name, product_sku, inventory_quantity, the columns of avg_cost
  * @param string|null $typed    What was posted, null for the stored cost
  * @param string      $error
  * @return string  HTML
@@ -668,6 +686,12 @@ function erp_openings_cost_row($product, $typed, $error)
     $id = (int) $product['product_id'];
     $title = erp_stock_product_label($product);
     $wrong = erp_openings_box_error('cost_' . $id, $error);
+    $shown = erp_stock_cost_shown($product, 'avg_cost');
+    $box = '';
+
+    foreach (erp_price_box_attributes() as $name => $value) {
+        $box .= ' ' . $name . '="' . h($value) . '"';
+    }
 
     return '
                         <li class="list-group-item px-5">
@@ -678,7 +702,7 @@ function erp_openings_cost_row($product, $typed, $error)
                                 <div class="col-7 md:col-3">
                                     <label class="form-control form-adorn form-adorn-end' . $wrong['class'] . '">
                                         <span class="form-adorn-text" aria-hidden="true">' . h(erp_base_currency()) . '</span>
-                                        <input type="text" class="form-ghost text-end" name="costs[' . $id . ']" value="' . h(($typed !== null) ? $typed : (((int) $product['avg_cost'] > 0) ? erp_money_input((int) $product['avg_cost']) : '')) . '" maxlength="20" inputmode="decimal" autocomplete="off" aria-label="' . h(lang(array('string' => 'Unit cost: {var:1}', 'vars' => $title))) . '"' . $wrong['attributes'] . ' />
+                                        <input type="text" class="form-ghost text-end" name="costs[' . $id . ']" value="' . h(($typed !== null) ? $typed : (($shown !== '0') ? erp_price_box_text($shown) : '')) . '" maxlength="24" inputmode="decimal" autocomplete="off"' . $box . ' aria-label="' . h(lang(array('string' => 'Unit cost: {var:1}', 'vars' => $title))) . '"' . $wrong['attributes'] . ' />
                                     </label>
                                 </div>
                                 ' . $wrong['line'] . '
@@ -695,6 +719,7 @@ function erp_openings_cost_row($product, $typed, $error)
  */
 function erp_openings_costs_screen($user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/price_box.php');
     $liveform = new liveform('erp_opening_costs');
     $source = $_POST ?: $_GET;
     $search = mb_substr(trim(is_string($source['search'] ?? null) ? $source['search'] : ''), 0, 100);
@@ -708,7 +733,7 @@ function erp_openings_costs_screen($user)
         $ids = array_filter(array_map('intval', array_keys($posted)));
         $products = array();
 
-        foreach (empty($ids) ? array() : (array) db_items("SELECT p.id AS product_id, c.avg_cost " . erp_openings_costs_sql() . " AND p.id IN (" . implode(',', $ids) . ")") as $row) {
+        foreach (empty($ids) ? array() : (array) db_items("SELECT p.id AS product_id, " . pg_stock_cost_columns('avg_cost', 'c') . " " . erp_openings_costs_sql() . " AND p.id IN (" . implode(',', $ids) . ")") as $row) {
             $products[(int) $row['product_id']] = $row;
         }
 
@@ -731,9 +756,9 @@ function erp_openings_costs_screen($user)
 
     $total = (int) db_value("SELECT COUNT(*) " . erp_openings_costs_sql($search));
     // The ones without a cost first, so each save brings the next ones up.
-    $products = (array) db_items("SELECT p.id AS product_id, p.name AS product_sku, p.short_description AS product_name, p.inventory_quantity, c.avg_cost
+    $products = (array) db_items("SELECT p.id AS product_id, p.name AS product_sku, p.short_description AS product_name, p.inventory_quantity, " . pg_stock_cost_columns('avg_cost', 'c') . "
         " . erp_openings_costs_sql($search) . "
-        ORDER BY COALESCE(c.avg_cost, 0) > 0, COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC
+        ORDER BY COALESCE(" . pg_stock_cost_sql('avg_cost', 'c') . ", 0) > 0, COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC
         LIMIT " . erp_openings_limit());
     $rows = '';
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
@@ -759,6 +784,7 @@ function erp_openings_costs_screen($user)
             lang('The first purchase invoice is averaged with it; from then on the product leaves this list.'),
             lang('Sales already invoiced without a cost take it too in Profit and loss.'),
         )),
+        'scripts' => erp_price_box_scripts(),
     ));
 
     $liveform->remove_form();

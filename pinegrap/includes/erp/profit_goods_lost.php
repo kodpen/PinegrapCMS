@@ -91,7 +91,7 @@ function erp_profit_goods_lost($from, $to, $orders)
         }
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
-        $picks = !pg_stock_ready() ? array() : (array) db_items("SELECT m.delta, m.created_at, c.avg_cost
+        $picks = !pg_stock_ready() ? array() : (array) db_items("SELECT m.delta, m.created_at, " . pg_stock_cost_columns('avg_cost', 'c') . "
             FROM stock_moves m
             LEFT JOIN erp_product_costs c ON c.product_id = m.product_id
             WHERE m.created_at BETWEEN '" . $start . "' AND '" . $end . "' AND m.reason = 'count' AND m.delta <> 0
@@ -293,7 +293,7 @@ function erp_profit_goods_lost_fold(array $lines, array $counts, array $picks, $
 
     foreach ($lines as $line) {
         $held = ($line['held'] >= $line['units']) ? $line['lost']
-            : (int) pg_round_to_step($line['held'] * $line['cost'], pg_currency_minor_step($currency));
+            : (int) pg_round_to_step(pg_stock_cost_total($line['cost'], $line['held']), pg_currency_minor_step($currency));
         $part = empty($line['without_goods']) ? 'returns' : 'not_back';
         $returns[$part][$line['return_id']] = true;
         $lost[$part]['rows'] = count($returns[$part]);

@@ -861,7 +861,7 @@ function erp_accountant_collect($from, $to, $options = array())
             // Not the shop's goods: on a sheet of their own, in no value.
             if (!empty($product['supplier_held'])) {
                 $supplier_rows[] = array(erp_stock_product_label($product), (string) $product['product_sku'],
-                    $tracked ? (int) $product['inventory_quantity'] : '', (int) $product['avg_cost']);
+                    $tracked ? (int) $product['inventory_quantity'] : '', erp_accountant_cost($product, 'avg_cost'));
                 continue;
             }
 
@@ -869,8 +869,8 @@ function erp_accountant_collect($from, $to, $options = array())
                 (trim((string) $product['product_name']) !== '') ? (string) $product['product_name'] : (string) $product['product_sku'],
                 (string) $product['product_sku'],
                 $tracked ? (int) $product['inventory_quantity'] : '',
-                (int) $product['avg_cost'],
-                (int) $product['last_cost'],
+                erp_accountant_cost($product, 'avg_cost'),
+                erp_accountant_cost($product, 'last_cost'),
                 ((string) $product['last_cost_date'] > '0000-00-00') ? (string) $product['last_cost_date'] : '',
                 $tracked ? $worth['total'] : '',
             );
@@ -1251,6 +1251,21 @@ function erp_accountant_cell($reference, $value, $type)
     }
 
     return '<c r="' . $reference . '"' . (($type === 'bold') ? ' s="6"' : '') . ' t="inlineStr"><is><t xml:space="preserve">' . erp_export_xml((string) $value) . '</t></is></c>';
+}
+
+/**
+ * A unit cost as a cell of a money column: a plain number where it has more
+ * decimals than money keeps, those the screen shows (erp_stock_cost_shown()).
+ *
+ * @param array  $row
+ * @param string $column  avg_cost or last_cost
+ * @return int|array
+ */
+function erp_accountant_cost($row, $column)
+{
+    $shown = erp_stock_cost_shown($row, $column);
+
+    return erp_price_is_fine($shown) ? array('v' => $shown, 't' => 'number') : (int) erp_price_pair($shown)['price'];
 }
 
 /**
