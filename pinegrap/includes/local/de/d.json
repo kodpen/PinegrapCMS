@@ -1639,6 +1639,7 @@
     "Downloaded": "Heruntergeladen",
     "Downloaded a file": "Hat eine Datei heruntergeladen",
     "Downloaded {var:1}": "Hat {var:1} heruntergeladen",
+    "Downloaded {var:1} of {var:2} MB ({var:3}%).": "{var:1} von {var:2} MB heruntergeladen ({var:3} %).",
     "Downloading": "Wird heruntergeladen",
     "Downloading the AI model: {var:1}%": "KI-Modell wird heruntergeladen: {var:1} %",
     "Downloading the browser's speech model…": "Das Sprachmodell des Browsers wird heruntergeladen…",

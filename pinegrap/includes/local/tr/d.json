@@ -1671,6 +1671,7 @@
     "Downloaded": "İndirildi",
     "Downloaded a file": "Bir dosya indirdi",
     "Downloaded {var:1}": "{var:1} dosyasını indirdi",
+    "Downloaded {var:1} of {var:2} MB ({var:3}%).": "İnen: {var:1} / {var:2} MB (%{var:3}).",
     "Downloading": "İndiriliyor",
     "Downloading the AI model: {var:1}%": "Yapay zekâ modeli indiriliyor: %{var:1}",
     "Downloading the browser's speech model…": "Tarayıcının konuşma modeli indiriliyor…",

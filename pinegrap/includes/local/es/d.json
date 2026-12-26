@@ -1639,6 +1639,7 @@
     "Downloaded": "Descargado",
     "Downloaded a file": "Descargó un archivo",
     "Downloaded {var:1}": "Descargó {var:1}",
+    "Downloaded {var:1} of {var:2} MB ({var:3}%).": "Descargados {var:1} de {var:2} MB ({var:3} %).",
     "Downloading": "Descargando",
     "Downloading the AI model: {var:1}%": "Descargando el modelo de IA: {var:1}%",
     "Downloading the browser's speech model…": "Descargando el modelo de voz del navegador…",
