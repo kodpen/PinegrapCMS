@@ -100,7 +100,8 @@ namespace PgChangeOpen {
 			'calendar_event' => 'calendars', 'calendar' => 'calendars', 'event_location' => 'calendars', 'contact' => 'contacts', 'contact_group' => 'contacts',
 			'group_members' => 'contacts', 'campaign' => 'emails', 'common_region' => 'designs', 'record_review_date' => 'forms', 'page' => '', 'file' => '');
 		$tables = array('page' => array('table' => 'page', 'key' => 'page_id', 'names' => array('page_name')), 'file' => array('table' => 'files', 'names' => array('name')),
-			'calendar_event' => array('table' => 'calendar_events', 'names' => array('name')));
+			'calendar_event' => array('table' => 'calendar_events', 'names' => array('name')),
+			'product' => array('label' => 'Product', 'fields' => array('price' => array('money', 0, 'Price', 'price'))));
 
 		return array_replace_recursive(array_map(function ($right) {
 			return array('right' => $right);
@@ -111,6 +112,28 @@ namespace PgChangeOpen {
 	function ws_change_allowed($viewer, $type, $id = 0)
 	{
 		return ($viewer['role'] < 3) || (($type === 'booking') && ((int) $id === 1));
+	}
+
+	/** What the site shows now, as includes/fn/site_records.php answers. */
+	class Shown
+	{
+		public static $products = array();
+		public static $events = array();
+		public static $asked = 0;
+	}
+
+	function pg_site_products_shown($ids)
+	{
+		Shown::$asked++;
+
+		return array_intersect_key(Shown::$products, array_flip($ids));
+	}
+
+	function pg_site_events_shown($ids)
+	{
+		Shown::$asked++;
+
+		return array_intersect_key(Shown::$events, array_flip($ids));
 	}
 }
 
@@ -821,5 +844,182 @@ namespace {
 		foreach (array('ws_change_apply', 'ws_agent_change_undo', 'ws_quick_edit_save') as $function) {
 			pg_assert_true(preg_match('/\$(?:all_)?named \? ws_off_sale_said\(/', pg_test_function_source($function)) === 1, $function . ' says what goes beside it by the same answer');
 		}
+	}
+
+	/** The product and the event of the tests as the kinds describe them. */
+	function _workspace_change_open_kind($type)
+	{
+		return ($type === 'product')
+			? array('label' => 'Product', 'right' => 'ecommerce', 'tag' => 'product', 'fields' => array(
+				'name' => array('text', 100, 'Product ID', 'name'), 'short_description' => array('long', 100, 'Product Name', 'short_description'),
+				'price' => array('money', 0, 'Price', 'price'), 'cost' => array('money', 0, 'Cost', 'cost'), 'inventory_quantity' => array('int', 0, 'Stock', 'inventory_quantity'),
+				'enabled' => array('bool', 0, 'Enabled', 'enabled')))
+			: array('label' => 'Calendar Event', 'right' => 'calendars', 'tag' => 'calendar_event', 'fields' => array(
+				'name' => array('text', 100, 'Name', 'name'), 'location' => array('text', 100, 'Location', 'location'),
+				'start_time' => array('datetime', 0, 'Start', 'start_time'), 'end_time' => array('datetime', 0, 'End', 'end_time'), 'published' => array('bool', 0, 'Published', 'published')));
+	}
+
+	/** The lines a decision gives of an update: what was shown, what is, the fields changed. */
+	function _workspace_change_open_said($type, $before, $after, $fields, $action = 'update')
+	{
+		$facts = \PgChangeOpen\ws_change_site_facts($type, $action, $before, $after);
+
+		return $facts ? \PgChangeOpen\ws_change_site_said(_workspace_change_open_kind($type), $type, $action, array_map(function ($name) {
+			return array('name' => $name, 'from' => 7777, 'to' => 8888);
+		}, $fields), $facts) : array();
+	}
+
+	// A product on sale: its name and the price the site prints; of the rest
+	// that the panel alone shows, which fields changed.
+	function test_workspace_change_open_site_side_of_a_product()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$was = array('short_description' => 'City bike', 'price' => 1000);
+		$is = array('price' => 1200) + $was;
+
+		pg_assert_same(array('Product Name: “City bike”', 'Price: “' . ws_money_out(1000) . '” → “' . ws_money_out(1200) . '”', 'Cost', 'Stock'),
+			_workspace_change_open_said('product', $was, $is, array('price', 'cost', 'inventory_quantity')));
+		pg_assert_same(array('Product Name: “City bike”', 'Cost'), _workspace_change_open_said('product', $was, $was, array('cost')), 'the price is not told where it did not change');
+		pg_assert_same(array('Product Name: “City bike” → “Road bike”'), _workspace_change_open_said('product', $was, array('short_description' => 'Road bike') + $was, array('short_description')));
+		pg_assert_same(array('Product Name: “City bike”', 'Price'), _workspace_change_open_said('product', array('price' => null) + $was, $is, array('price')), 'a price the site does not print');
+		pg_assert_same(array('Product Name: “City bike”', 'Price: “' . ws_money_out(1200) . '”'), _workspace_change_open_said('product', null, $is, array('price', 'cost'), 'create'));
+		pg_assert_same(array('Product Name: “City bike”', 'Price: “' . ws_money_out(1000) . '”'), _workspace_change_open_said('product', $was, null, array(), 'delete'));
+	}
+
+	// What was not on the site is not told because it is now, nor the other
+	// way round.
+	function test_workspace_change_open_site_side_needs_both_ends()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$shown = array('short_description' => 'City bike', 'price' => 1000);
+
+		pg_assert_same(array(), _workspace_change_open_said('product', null, $shown, array('enabled')), 'enabled by the change');
+		pg_assert_same(array(), _workspace_change_open_said('product', $shown, null, array('enabled')), 'disabled by the change');
+		pg_assert_same(array(), _workspace_change_open_said('product', null, null, array(), 'create'), 'added, not on sale');
+		pg_assert_same(array(), _workspace_change_open_said('product', null, null, array(), 'delete'), 'deleted, was not on sale');
+	}
+
+	function test_workspace_change_open_site_side_of_an_event()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$was = array('name' => 'Fair', 'location' => 'Hall', 'start_time' => '2030-05-01', 'end_time' => null);
+		$said = _workspace_change_open_said('calendar_event', $was, array('location' => 'Park', 'start_time' => '2030-05-02') + $was, array('location', 'start_time', 'end_time', 'published'));
+
+		pg_assert_same(5, count($said));
+		pg_assert_same(array('Name: “Fair”', 'Location: “Hall” → “Park”'), array_slice($said, 0, 2));
+		pg_assert_same(0, preg_match('/\d\d:\d\d/', $said[2]), 'the day alone, as the page prints it');
+		pg_assert_same(array('End', 'Published'), array_slice($said, 3), 'a time the page does not print');
+	}
+
+	// Asked before the write and once after it; a kind without a public side
+	// and a record that was not on the site cost nothing more.
+	function test_workspace_change_open_site_side_is_asked_around_the_write()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		\PgChangeOpen\Shown::$products = array(1 => array('name' => 'City bike', 'price' => 1000));
+		\PgChangeOpen\Shown::$asked = 0;
+
+		pg_assert_same(null, \PgChangeOpen\ws_change_site_before('product', 'create', 0));
+
+		foreach (array('contact', 'erp_current', 'campaign', 'gift_card', 'order', 'user', 'page') as $type) {
+			pg_assert_same(null, \PgChangeOpen\ws_change_site_before($type, 'update', 1), $type);
+			pg_assert_same(array(), \PgChangeOpen\ws_change_site_after($type, 'update', 1, null), $type);
+		}
+
+		pg_assert_same(0, \PgChangeOpen\Shown::$asked);
+		$before = \PgChangeOpen\ws_change_site_before('product', 'update', 1);
+		\PgChangeOpen\Shown::$products[1]['price'] = 1200;
+		pg_assert_same(array(array('name' => 'short_description', 'to' => 'City bike'), array('name' => 'price', 'from' => 1000, 'to' => 1200)), \PgChangeOpen\ws_change_site_after('product', 'update', 1, $before));
+		pg_assert_same(2, \PgChangeOpen\Shown::$asked);
+
+		pg_assert_same(null, \PgChangeOpen\ws_change_site_before('product', 'update', 2));
+		pg_assert_same(array(), \PgChangeOpen\ws_change_site_after('product', 'update', 2, null));
+		pg_assert_same(3, \PgChangeOpen\Shown::$asked);
+	}
+
+	// A change of many: only where every record is on the site, in as many
+	// questions for a thousand as for one.
+	function test_workspace_change_open_site_side_of_many()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$spec = array('type' => 'product', 'action' => 'update');
+		$kind = _workspace_change_open_kind('product');
+
+		foreach (array(1, 1000) as $count) {
+			$ids = range(1, $count);
+			\PgChangeOpen\Shown::$products = array_fill(1, $count, array('name' => 'Bike', 'price' => 1000));
+			\PgChangeOpen\Shown::$asked = 0;
+			$before = \PgChangeOpen\ws_change_site_bulk_before($spec, $ids);
+			\PgChangeOpen\Shown::$products = array_fill(1, $count, array('name' => 'Bike', 'price' => 1100));
+			$after = \PgChangeOpen\ws_change_site_bulk_after($spec, $ids, $before);
+			pg_assert_same(2, \PgChangeOpen\Shown::$asked, $count . ' records');
+			$said = \PgChangeOpen\ws_change_site_bulk_said($kind, 'product', $after, $count);
+			$one = '“Bike” (Price: “' . ws_money_out(1000) . '” → “' . ws_money_out(1100) . '”)';
+			pg_assert_same(($count === 1) ? $one : implode(', ', array_fill(0, 5, $one)) . ' …', $said);
+		}
+
+		unset(\PgChangeOpen\Shown::$products[1000]);
+		pg_assert_same(array(), \PgChangeOpen\ws_change_site_bulk_before($spec, $ids), 'one of them is not on the site');
+		pg_assert_same(array(), \PgChangeOpen\ws_change_site_bulk_after($spec, $ids, $before), 'one of them left the site');
+		pg_assert_same(5, count(\PgChangeOpen\ws_change_site_bulk_after(array('action' => 'delete') + $spec, $ids, $before)), 'deleted ones as they were');
+		pg_assert_same(array(), \PgChangeOpen\ws_change_site_bulk_before(array('action' => 'create') + $spec, $ids));
+	}
+
+	// The cards a reader may not read: what was kept with the change made, the
+	// name alone of one still to be made, asked once for all of them.
+	function test_workspace_change_open_site_side_on_the_cards()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		\PgChangeOpen\Shown::$products = array(1 => array('name' => 'City bike', 'price' => 1000), 2 => array('name' => 'Road bike', 'price' => 2000));
+		\PgChangeOpen\Shown::$asked = 0;
+		$facts = array(array('name' => 'short_description', 'to' => 'City bike'), array('name' => 'price', 'from' => 900, 'to' => 1000));
+		$row = array('record_type' => 'product', 'action' => 'update', 'record_id' => 1, 'status' => 'pending', 'snapshot' => null);
+		$rows = array(
+			array('id' => 1, 'status' => 'applied', 'snapshot' => json_encode(array('site' => $facts))) + $row,
+			array('id' => 2, 'status' => 'applied') + $row,
+			array('id' => 3, 'record_id' => 2) + $row,
+			array('id' => 4, 'record_id' => 9) + $row,
+			array('id' => 5, 'action' => 'create', 'record_id' => 0) + $row,
+			array('id' => 6, 'action' => 'bulk', 'status' => 'applied', 'snapshot' => json_encode(array('site' => array($facts)))) + $row,
+			array('id' => 7) + $row,
+			array('id' => 8, 'record_type' => 'contact') + $row,
+		);
+
+		for ($more = 9; $more <= 48; $more++) {
+			$rows[] = array('id' => $more) + $row;
+		}
+
+		$cards = array_map(function ($row) {
+			return array('id' => $row['id'], 'hidden' => ($row['id'] !== 7), 'record_label' => 'plain', 'count' => 3);
+		}, $rows);
+		$label = array_column(\PgChangeOpen\ws_change_site_cards($rows, array(5 => $cards))[5], 'record_label', 'id');
+
+		pg_assert_contains('“City bike” (', $label[1]);
+		pg_assert_contains('Price: “' . ws_money_out(900) . '” → “' . ws_money_out(1000) . '”', $label[1]);
+		pg_assert_same('plain', $label[2], 'nothing was kept');
+		pg_assert_contains('“Road bike” (', $label[3]);
+		pg_assert_false(strpos($label[3], '20.00') !== false, 'a proposal gives no price');
+		pg_assert_same(array('plain', 'plain'), array($label[4], $label[5]), 'not on the site; not there yet');
+		pg_assert_same('“City bike” (Price: “' . ws_money_out(900) . '” → “' . ws_money_out(1000) . '”) …', $label[6]);
+		pg_assert_same(array('plain', 'plain'), array($label[7], $label[8]), 'a card that is read, and a kind without a public side');
+		pg_assert_same(1, \PgChangeOpen\Shown::$asked, '48 cards');
 	}
 }
