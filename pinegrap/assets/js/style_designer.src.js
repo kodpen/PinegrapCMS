@@ -9851,6 +9851,9 @@ const StyleDesigner = (function () {
         // member's view; the canvas draws it as it will look (its status
         // line, Continue and empty line stay hidden).
         '[data-pg-course][hidden] { display:block !important; }',
+        // Its bar without a height class, on a theme that sets the bar's
+        // height to auto: open here as pg_course.js opens it on the site.
+        '.progress[data-pg-course-bar] .progress-bar { min-height:.75rem; }',
         // A star rating's row (board N1): the same text as the site's
         // pg_cf_rating_css() (includes/fn/custom_form_kind.php).
         '.pg-rating{display:flex;flex-wrap:wrap;gap:.25rem;clear:left}.pg-rating .btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}.pg-rating[data-pg-rating=number] .btn-check:checked+.btn,.pg-rating[data-pg-rating=number] .btn:has(~.btn-check:checked){color:#000;background-color:var(--bs-warning);border-color:var(--bs-warning)}.pg-rating[data-pg-rating=star] .btn,.pg-rating[data-pg-rating=heart] .btn{padding:0;font-size:0;border-color:transparent!important;background:none!important;color:var(--bs-warning)!important}.pg-rating[data-pg-rating=star] .btn::before{content:"\\2606";font-size:28px;line-height:1}.pg-rating[data-pg-rating=star] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=star] .btn:has(~.btn-check:checked)::before{content:"\\2605"}.pg-rating[data-pg-rating=heart] .btn::before{content:"\\2661";font-size:28px;line-height:1}.pg-rating[data-pg-rating=heart] .btn-check:checked+.btn::before,.pg-rating[data-pg-rating=heart] .btn:has(~.btn-check:checked)::before{content:"\\2665"}',
@@ -108182,6 +108185,9 @@ const StyleDesigner = (function () {
         'pg-circle-60':    '.pg-circle-60 { width: 60px; height: 60px; }',
         'pg-spacer-40':    '.pg-spacer-40 { width: 40px; }',
         'pg-progress-8':   '.pg-progress-8 { height: 8px; }',
+        // A bar with no text inside: its fill holds it open where the theme
+        // sets the bar's height to auto (the older starter themes).
+        'pg-progress-12':  '.pg-progress-12 { height: .75rem; } .pg-progress-12 .progress-bar { min-height: .75rem; }',
         'pg-progress-18':  '.pg-progress-18 { height: 18px; }',
         'pg-sticky-1':     '.pg-sticky-1 { top: 1rem; }',
         'pg-tracking':     '.pg-tracking { letter-spacing: .1em; }',

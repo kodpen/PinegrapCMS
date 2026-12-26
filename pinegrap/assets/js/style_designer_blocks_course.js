@@ -26,6 +26,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
 
     var _SD_BLOCK_CSS_NEEDS = {
+        'course-progress': ['pg-progress-12']
     };
 
     var hidden = { name: 'hidden', value: '' };
@@ -75,7 +76,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var buildProgress = function () {
         return root('progress', _sdT('Course Progress'), [
             marked(kit.h('h2', _sdT('Course name'), 'h5 fw-bold mb-3'), [mark('name')]),
-            kit.div('progress mb-2', _sdT('Bar'), [
+            kit.div('progress pg-progress-12 mb-2', _sdT('Bar'), [
                 kit.div('progress-bar', _sdT('Fill'), [], [mark('fill')])
             ], [
                 { name: 'role', value: 'progressbar' }, { name: 'aria-label', value: _sdT('Course progress') },
