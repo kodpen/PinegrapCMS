@@ -252,6 +252,7 @@ function ws_change_site_before($type, $action, $id) { return array(); }
 function ws_change_site_after($type, $action, $id, $site) { return array(); }
 function ws_change_site_keep($id, $site) { }
 function ws_change_told_job($change) { }
+function ws_assist_trial_refusal($change) { return ''; }
 function ws_change_decision_named($viewer, $type, $record, $channel, $about = array()) { return true; }
 function ws_ways_in_after($viewer, $type, $action, $record, $values) { return ''; }
 function ws_ai_tw_undone() { return array(); }
