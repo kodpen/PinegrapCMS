@@ -11,6 +11,7 @@ module: order_view, calendar_event_changed, calendar_event_orders
 
 ## And Print Order, the receipts and the customer's order page? (#20278)
 - The same sentence: `pg_calendar_event_order_line()` (`calendar_event_changed.php`) gives these pages the event with it, in place of a deleted event's name or after the time of a removed date. The layouts read `calendar_event` as before, a site's own copy too.
+- A designed order page and its receipt e-mail say it as well: `pg_order_view_told_events()` and `pg_sw_entity_order_line_event()` read the event through that function (#20674).
 - Before, they read the name of an event that was not there: a blank line, "Tour - -," in the plain text receipt, two PHP warnings a line.
 
 ## How does staff find the orders of a deleted event? (#20278)

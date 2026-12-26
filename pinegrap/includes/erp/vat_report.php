@@ -368,11 +368,13 @@ function erp_vat_line_bases($document, $lines, $figure, $name = 'net')
 }
 
 /**
- * Adds an expense's tax to the deductible tax when it is taken back.
+ * Adds an expense's tax to the deductible tax when it is taken back. One that
+ * is all tax, paid at customs, goes on a line of its own beside the rate's
+ * expenses ('import'): most returns ask for it in a box of its own.
  *
  * @param array $bucket   erp_vat_bucket(), changed in place
  * @param array $expense  erp_expenses row (id, status, tax_deductible,
- *                        tax_rate, net_base, tax_base)
+ *                        tax_rate, net_amount, tax_amount, net_base, tax_base)
  * @return int  The tax added, in the base currency (0 when none)
  */
 function erp_vat_add_expense(&$bucket, $expense)
@@ -382,10 +384,11 @@ function erp_vat_add_expense(&$bucket, $expense)
     }
 
     $rate = number_format((float) $expense['tax_rate'], 3, '.', '');
-    $vat_key = 'expense|vat|' . $rate;
+    $import = erp_expense_tax_only($expense);
+    $vat_key = 'expense|' . ($import ? 'import' : 'vat') . '|' . $rate;
 
     if (!isset($bucket['vat'][$vat_key])) {
-        $bucket['vat'][$vat_key] = array('key' => 'expense', 'tax' => 'vat', 'rate' => (float) $expense['tax_rate'], 'net' => 0, 'tax_amount' => 0, 'documents' => array());
+        $bucket['vat'][$vat_key] = array('key' => 'expense', 'tax' => 'vat', 'rate' => (float) $expense['tax_rate'], 'net' => 0, 'tax_amount' => 0, 'documents' => array(), 'import' => $import);
     }
 
     $bucket['vat'][$vat_key]['net'] += (int) $expense['net_base'];
@@ -397,8 +400,8 @@ function erp_vat_add_expense(&$bucket, $expense)
 
 /**
  * The tax by rate in reading order: sales, sales returns, purchases, returns
- * to suppliers, expenses; within each the tax before the second tax, and the
- * lower rate first.
+ * to suppliers, expenses; within each the tax before the second tax, the
+ * lower rate first, and the tax paid at import after its rate's expenses.
  *
  * @param array $vat  erp_vat_bucket()['vat']
  * @return array
@@ -415,10 +418,39 @@ function erp_vat_sorted($vat)
         if ($a['tax'] !== $b['tax']) {
             return strcmp($a['tax'], $b['tax']);
         }
-        return ($a['rate'] < $b['rate']) ? -1 : (($a['rate'] > $b['rate']) ? 1 : 0);
+        if ((float) $a['rate'] !== (float) $b['rate']) {
+            return ($a['rate'] < $b['rate']) ? -1 : 1;
+        }
+        return (int) !empty($a['import']) - (int) !empty($b['import']);
     });
 
     return $vat;
+}
+
+/**
+ * The tax a line of erp_vat_sorted() is about: the store's tax, that tax paid
+ * at import, or the second tax.
+ *
+ * @param array $item
+ * @return string
+ */
+function erp_vat_tax_name($item)
+{
+    if ($item['tax'] === 'tax2') {
+        return erp_vat_tax2_label();
+    }
+
+    return empty($item['import']) ? erp_tax_label('tax') : erp_vat_import_label();
+}
+
+/**
+ * The words for the tax of an expense that is all tax, paid at customs.
+ *
+ * @return string
+ */
+function erp_vat_import_label()
+{
+    return lang(array('string' => '{var:1} paid at import', 'vars' => erp_tax_label('tax')));
 }
 
 /**
@@ -606,6 +638,7 @@ function erp_vat_report($from, $to)
                 'withholding' => 0,
                 'total' => (int) $expense['total_base'],
                 'deductible' => $deductible,
+                'import' => erp_expense_tax_only($expense),
                 'cancelled' => $cancelled,
             );
 
@@ -800,7 +833,7 @@ function erp_vat_workbook($report, $path)
     foreach ($report['rates'] as $item) {
         $rate_rows[] = array(
             $labels[$item['key']],
-            ($item['tax'] === 'tax2') ? $tax2_label : $tax_label,
+            erp_vat_tax_name($item),
             $item['rate'],
             (int) $item['documents'],
             $item['net'],
@@ -810,7 +843,7 @@ function erp_vat_workbook($report, $path)
 
     $sheets['rates'] = array('title' => lang('By rate'), 'columns' => array(
         array('label' => lang('Document type'), 'type' => 'text', 'width' => 26),
-        array('label' => lang('Tax'), 'type' => 'text', 'width' => 12),
+        array('label' => lang('Tax'), 'type' => 'text', 'width' => 24),
         array('label' => lang('Rate (%)'), 'type' => 'number', 'width' => 9),
         array('label' => lang('Number of documents'), 'type' => 'int', 'width' => 12),
         $money(lang('Taxable Amount'), 18),
@@ -887,7 +920,15 @@ function erp_vat_workbook($report, $path)
         $row[] = $item['withholding'];
         $row[] = $item['total'];
         $row[] = $item['currency'];
-        $row[] = $item['cancelled'] ? lang('Cancelled') : ((($item['type'] === 'expense') && !$item['deductible']) ? lang('Not deductible') : '');
+        $notes = empty($item['import']) ? array() : array(erp_vat_import_label());
+
+        if ($item['cancelled']) {
+            $notes[] = lang('Cancelled');
+        } elseif (($item['type'] === 'expense') && !$item['deductible']) {
+            $notes[] = lang('Not deductible');
+        }
+
+        $row[] = implode(', ', $notes);
         $document_rows[] = $row;
     }
 
@@ -909,7 +950,7 @@ function erp_vat_workbook($report, $path)
     $document_columns[] = $money(lang('Withholding'), 14);
     $document_columns[] = $money(lang('Total'), 16);
     $document_columns[] = array('label' => lang('Currency'), 'type' => 'text', 'width' => 8);
-    $document_columns[] = array('label' => lang('Note'), 'type' => 'text', 'width' => 16);
+    $document_columns[] = array('label' => lang('Note'), 'type' => 'text', 'width' => 24);
 
     $sheets['documents'] = array('title' => lang('Documents of the period'), 'columns' => $document_columns, 'rows' => $document_rows);
 

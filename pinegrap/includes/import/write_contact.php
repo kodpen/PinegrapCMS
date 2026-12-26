@@ -225,7 +225,7 @@ function pg_import_contact_sms_record($answer, $values, $contact_id)
         return 'no_number';
     }
 
-    if ($answer && pg_marketing_refused_before($values['email_address'], 'sms', true)) {
+    if ($answer && pg_marketing_refused_before($values['email_address'], 'sms', true, pg_sms_number($phone, $values['business_country']))) {
         return 'refused';
     }
 
@@ -482,6 +482,145 @@ function pg_import_skipped_contact_email($item, $import)
     ));
 
     return $changed ? lang('The file says no to marketing e-mail, so the contact was opted out.') : '';
+}
+
+/**
+ * The answer of a row the file marks tax exempt with the contact that stands
+ * for it here (tax_exempt), so that the report can name them: the one just
+ * made, the one an earlier import made of the same row, or the one that holds
+ * the address. A row without any says so in its reason.
+ *
+ * @param array $answer
+ * @param array $item
+ * @param int[] $related
+ * @return array
+ */
+function pg_import_contact_tax_exempt($answer, $item, $related)
+{
+    $answer['tax_exempt'] = ($answer['result'] === 'made') ? (int) $answer['id'] : 0;
+
+    if ($answer['tax_exempt'] > 0) {
+        return $answer;
+    }
+
+    $key = trim((string) ($item['source_key'] ?? ''));
+    $values = pg_import_contact_values((array) ($item['data'] ?? array()), pg_import_contact_lengths());
+    $made = pg_import_item_id($related, 'contact', $key);
+    $contact = ($made > 0) ? db_item("SELECT first_name, last_name FROM contacts WHERE id = '" . (int) $made . "'") : null;
+
+    // A row known by its line alone can be somebody else's in another file.
+    if ((strpos($key, ':line:') !== false)
+        && (!$contact || ((string) $contact['first_name'] !== $values['first_name']) || ((string) $contact['last_name'] !== $values['last_name']))) {
+        $made = 0;
+    }
+
+    // One made earlier and gone since still counts: a merge may lead on.
+    $answer['tax_exempt'] = ($contact && ($made > 0)) ? $made : (pg_contact_of_address($values['email_address']) ?: $made);
+
+    if ($answer['tax_exempt'] === 0) {
+        $answer['reason'] = trim($answer['reason'] . ' ' . lang('The file marks this customer tax exempt.'));
+    }
+
+    return $answer;
+}
+
+/**
+ * The contacts that stand for these ids today: an id merged away since $from
+ * is followed to the contact it was merged into (the audit trail names it).
+ *
+ * @param int[] $ids
+ * @param int   $from the time the ids were noted from
+ * @return int[]
+ */
+function pg_import_contacts_followed($ids, $from)
+{
+    $ids = array_map('intval', array_values((array) $ids));
+
+    if (!$ids || !pg_audit_ready()) {
+        return $ids;
+    }
+
+    foreach ((array) db_items("SELECT entity_id, after_json FROM audit_log
+        WHERE entity_type = 'contact' AND action = 'merge' AND created_at >= '" . (int) $from . "' ORDER BY id") as $merge) {
+        $after = json_decode((string) $merge['after_json'], true);
+        $merged = array_map('intval', explode(',', (string) ($after['merged_ids'] ?? '')));
+
+        foreach (array_intersect($ids, $merged) as $index => $id) {
+            $ids[$index] = (int) $merge['entity_id'];
+        }
+    }
+
+    return array_values(array_unique($ids));
+}
+
+/**
+ * The customers a finished import's file marks tax exempt, as their contacts
+ * read now: one deleted or erased since is only counted.
+ *
+ * @param array $import
+ * @param int   $limit how many to read, 0 for all
+ * @return array{contacts:array,total:int,gone:int,no_contact:int}
+ */
+function pg_import_tax_exempt_contacts($import, $limit = 0)
+{
+    $report = (array) ($import['report'] ?? array());
+    $ids = array_keys((array) ($report['tax_exempt'] ?? array()));
+    $found = array();
+
+    // Only an id that is no longer on file can have been merged away.
+    $live = pg_import_contacts_on_file($ids);
+
+    if (count($live) < count($ids)) {
+        $ids = pg_import_contacts_followed($ids, (int) ($import['started_at'] ?? 0));
+        $live = pg_import_contacts_on_file($ids);
+    }
+
+    foreach (array_chunk(($limit > 0) ? array_slice($live, 0, $limit) : $live, 1000) as $chunk) {
+        foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address, business_country, business_phone, mobile_phone
+            FROM contacts WHERE id IN (" . implode(',', $chunk) . ")") as $row) {
+            $found[(int) $row['id']] = $row;
+        }
+    }
+
+    return array(
+        'contacts'   => array_values(array_filter(array_map(function ($id) use ($found) {
+            return $found[$id] ?? null;
+        }, $live))),
+        'total'      => count($live),
+        'gone'       => count($ids) - count($live),
+        'no_contact' => (int) ($report['counted']['tax_exempt_no_contact'] ?? 0),
+    );
+}
+
+/**
+ * Those of the ids that are contacts, in the order given.
+ *
+ * @param int[] $ids
+ * @return int[]
+ */
+function pg_import_contacts_on_file($ids)
+{
+    $there = array();
+
+    foreach (array_chunk(array_map('intval', (array) $ids), 1000) as $chunk) {
+        $there = array_merge($there, array_map('intval', (array) db_values("SELECT id FROM contacts WHERE id IN (" . implode(',', $chunk) . ")")));
+    }
+
+    return array_values(array_intersect(array_map('intval', (array) $ids), $there));
+}
+
+/**
+ * How a contact of the list is named: by its name, else its company or its
+ * address, else its number.
+ *
+ * @param array $contact
+ * @return string
+ */
+function pg_import_tax_exempt_name($contact)
+{
+    $name = pg_contact_heading_name($contact);
+
+    return ($name !== '') ? $name : trim((string) ($contact['mobile_phone'] ?? ''));
 }
 
 /**

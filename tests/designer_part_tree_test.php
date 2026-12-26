@@ -208,6 +208,7 @@ function _sdNodeClassHas(node, cls) { return String(node.props.cssClass || '').s
 function _sdAnyParent() { return null; }
 function _sdListRowFlags() { return []; }
 function _sdFormFieldIsDate() { return false; }
+function _sdNumberFieldOf() { return null; }
 function _propsDataBindingCore() { return ''; }
 function _sdConditionRows() { return ''; }
 function _sdBindingTextNote() { return ''; }

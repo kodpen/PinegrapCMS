@@ -52,9 +52,14 @@ function db_item($sql)
 	return (strpos($sql, 'FROM orders') !== false) ? $shop['order'] : array();
 }
 
+function db_values($sql) { return array(); }
 function db_items($sql)
 {
 	global $shop;
+
+	if (strpos($sql, 'FROM orders') !== false) {
+		return array($shop['order'] + array('id' => 1, 'type' => 'online'));
+	}
 
 	if (strpos($sql, 'FROM ship_tos') !== false) {
 		return $shop['ship_tos'];
@@ -67,7 +72,7 @@ function db_items($sql)
 	}, $shop['lines']);
 }
 
-foreach (array('ecommerce', 'tax_eu_rates', 'order_currency', 'order_discount_donation', 'vat_check', 'vat_checkout', 'charges_untaxed') as $module) {
+foreach (array('ecommerce', 'tax_eu_rates', 'order_currency', 'order_discount_donation', 'vat_check', 'vat_checkout', 'tax_exemption', 'charges_untaxed') as $module) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 }
 

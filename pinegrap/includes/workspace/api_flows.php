@@ -137,6 +137,7 @@ function ws_api_flow_present($flow, $version, $full)
         'status'     => (string) $flow['status'],
         'access'     => (string) $flow['access'],
         'owner_id'   => (int) $flow['owner_id'],
+        'owner_gone' => false,
         'channel_id' => ((int) $flow['channel_id'] > 0) ? (int) $flow['channel_id'] : null,
         'draft_rev'  => (int) $flow['draft_rev'],
         'version'    => is_array($version) ? ws_api_flow_version_present($version) : null,
@@ -163,6 +164,7 @@ function ws_api_flow_schema()
         'status'     => 'string',
         'access'     => 'string',
         'owner_id'   => 'integer',
+        'owner_gone' => 'boolean',
         'channel_id' => 'integer?',
         'draft_rev'  => 'integer',
         'version'    => 'WorkspaceFlowVersion?',
@@ -303,7 +305,7 @@ function ws_api_flow_reachable($viewer, $flow)
  */
 function ws_api_flow_run_reachable($viewer, $flow, $run)
 {
-    if (!ws_api_is_claude() || ((int) $flow['owner_id'] === (int) $viewer['id'])) {
+    if (!ws_api_is_claude() || (((int) $flow['owner_id'] === (int) $viewer['id']) && !ws_flow_run_before_owner($flow, $run))) {
         return true;
     }
 
@@ -439,11 +441,12 @@ function ws_api_flow_answer($viewer, $id, $full = true)
  * shows no older one: ws_flow_last_runs()); next_run, when a live flow that
  * starts at a time runs next (ws_flows_next_runs()); changed, whether its
  * draft holds something its live version does not, for whoever may change
- * it, null for anybody else.
+ * it, null for anybody else; owner_gone, whether its owner is no longer on
+ * the team (ws_flow_owners_gone()), as the panel's list says it.
  *
  * @param array   $viewer
  * @param array[] $rows ws_flows rows with access
- * @return array flow id => last_run, next_run, changed
+ * @return array flow id => last_run, next_run, changed, owner_gone
  */
 function ws_api_flows_supervision($viewer, $rows)
 {
@@ -469,6 +472,7 @@ function ws_api_flows_supervision($viewer, $rows)
     $numbers = ws_api_flow_version_numbers($last);
     $next = ws_flows_next_runs(ws_flows_next_run_ids($rows, $starts));
     $changed = ws_api_flows_changed($rows);
+    $gone = ws_flow_owners_gone($rows);
     $out = array();
 
     foreach ($by_id as $id => $row) {
@@ -478,6 +482,7 @@ function ws_api_flows_supervision($viewer, $rows)
             'last_run' => ($run !== null) ? ws_api_flow_run_present($viewer, $run, $numbers[(int) $run['version_id']] ?? 0, null, null, $run['result']) : null,
             'next_run' => isset($next[$id]) ? ws_flow_time($next[$id]) : null,
             'changed'  => ((string) $row['access'] === 'edit') ? !empty($changed[$id]) : null,
+            'owner_gone' => isset($gone[(int) $row['owner_id']]),
         );
     }
 
@@ -736,8 +741,10 @@ function ws_api_flows_create($params)
             $table = function_exists('ws_wtable') ? ws_wtable($table_id) : null;
 
             return $table ? ws_wtable_access($viewer, $table) : '';
-        }, function ($values) use ($viewer) {
-            return ws_flow_template_form_refusal($viewer, $values);
+        }, function ($values, $template) use ($viewer) {
+            $refused = ws_flow_template_form_refusal($viewer, $values);
+
+            return ($refused['error'] !== '') ? $refused : ws_flow_template_roles_refusal($template, $values);
         });
 
         if (!$made['ok']) {
@@ -1171,8 +1178,9 @@ function ws_api_flow_variables_update($params)
  * A table answered must be one the person reaches as far as the template's
  * boxes need (ws_flow_template_table_refusal()), as the panel's setup
  * refuses it, and a form answered one whose submissions they read, with
- * the fields and columns answered (ws_flow_template_form_refusal()); a
- * template kept without answers keeps its own table. A
+ * the fields and columns answered (ws_flow_template_form_refusal()), and a
+ * table with the columns and choices given for the roles
+ * (ws_flow_template_roles_refusal()); a template kept without answers keeps its own table. A
  * template this site cannot run (usable false) is refused with its
  * unusable_reason. Pure apart from $reach and $form.
  *
@@ -1182,7 +1190,8 @@ function ws_api_flow_variables_update($params)
  * @param array         $data      ws_api_flow_input() of the same call
  * @param callable|null $reach     table id => the person's access to it
  *                                 (ws_wtable_access()), '' for none
- * @param callable|null $form      the answers' values => error, status, field
+ * @param callable|null $form      the answers' values, template => error,
+ *                                 status, field
  * @return array ok, error, status, field, data
  */
 function ws_api_flow_from_template($templates, $params, $data, $reach = null, $form = null)
@@ -1231,7 +1240,7 @@ function ws_api_flow_from_template($templates, $params, $data, $reach = null, $f
             }
         }
 
-        $refusal = is_callable($form) ? $form($values) : array('error' => '');
+        $refusal = is_callable($form) ? $form($values, $template) : array('error' => '');
 
         if ($refusal['error'] !== '') {
             return $refused($refusal['error'], $refusal['status'], 'answers.' . $refusal['field']);
@@ -1261,6 +1270,11 @@ function ws_api_flow_template_present($template)
         'settings' => array_values(array_map(function ($setting) {
             return (string) $setting['type'];
         }, (array) $template['settings'])),
+        // What the answer "roles" names: a column of the table, or a choice
+        // of the status column given for the role in "of".
+        'roles'    => array_map(function ($role) {
+            return array('key' => (string) $role['key'], 'label' => (string) $role['label'], 'types' => array_values((array) ($role['types'] ?? array())), 'of' => isset($role['of']) ? (string) $role['of'] : null);
+        }, ws_flow_template_roles_of($template)),
         'graph'    => ws_api_flow_graph_present($template['graph'], true),
         // A template saved on the site: its own group and who may rename it.
         'saved'          => isset($template['saved']),
@@ -1287,6 +1301,7 @@ function ws_api_flow_template_schema()
         'boxes'    => 'integer',
         'threads'  => 'integer',
         'settings' => 'string[]',
+        'roles'    => array(array('key' => 'string', 'label' => 'string', 'types' => 'string[]', 'of' => 'string?')),
         'graph'    => 'WorkspaceFlowGraph',
         'saved'          => 'boolean',
         'saved_category' => 'string?',
@@ -1565,6 +1580,7 @@ function ws_api_flow_choices_schema()
 
 // The lists of the owner's canvas, cut to their rights as the panel cuts
 // them: the channels, forms and counts they read, the records they change.
+// The forms and contact groups are named by the application's scopes.
 function ws_api_flow_choices_get($params)
 {
     $viewer = ws_api_viewer();
@@ -1575,7 +1591,7 @@ function ws_api_flow_choices_get($params)
         return ws_flow_js_config($viewer, 'flows');
     });
 
-    api_ok(ws_flow_choices_part(ws_flow_choices($config, array_keys(ws_flow_kinds())),
+    api_ok(ws_flow_choices_part(ws_flow_choices($config, array_keys(ws_flow_kinds()), ws_change_reader_scopes()),
         (string) ($params['part'] ?? ''), (string) ($params['event'] ?? ''), (string) ($params['type'] ?? '')));
 }
 
@@ -1931,6 +1947,71 @@ function ws_api_flow_step_outputs($kind, $stored, $edit)
 }
 
 /**
+ * The tasks whose own titles stand on the boxes of a run: box id => task id
+ * for each box whose title is written with values ({{record_title}},
+ * {{node.<id>.<field>}}) and which opened one task. A box carried out
+ * several times in a loop opened one a pass and keeps its written title.
+ * Pure.
+ *
+ * @param array[] $steps ws_flow_run_steps rows
+ * @param array   $graph the version the run follows
+ * @return array node id => task id
+ */
+function ws_api_flow_run_titled_tasks($steps, $graph)
+{
+    $tasks = array();
+    $passes = array();
+
+    foreach ((array) $steps as $step) {
+        $node_id = (string) $step['node_id'];
+        $task_id = ws_flow_effect_task_id((string) $step['effect']);
+        $node = ($task_id > 0) ? ws_flow_graph_node($graph, $node_id) : null;
+        $passes[$node_id] = ($passes[$node_id] ?? 0) + 1;
+
+        if ($node && (strpos(ws_flow_box_raw_title($node), '{{') !== false)) {
+            $tasks[$node_id] = $task_id;
+        }
+    }
+
+    return array_filter($tasks, function ($node_id) use ($passes) {
+        return $passes[$node_id] === 1;
+    }, ARRAY_FILTER_USE_KEY);
+}
+
+/**
+ * The filled titles of a run's boxes: the title of the task each opened,
+ * where the reader may see that task (ws_api_flow_run_titled_tasks()).
+ *
+ * @param array   $viewer
+ * @param array[] $steps ws_flow_run_steps rows
+ * @param array   $graph the version the run follows
+ * @return array node id => title
+ */
+function ws_api_flow_run_titles($viewer, $steps, $graph)
+{
+    $wanted = ws_api_flow_run_titled_tasks($steps, $graph);
+
+    if (empty($wanted)) {
+        return array();
+    }
+
+    $tasks = array();
+    $people = ws_task_assignees_map(array_values($wanted));
+
+    foreach ((array) db_items("SELECT * FROM ws_tasks WHERE id IN (" . implode(',', array_map('intval', $wanted)) . ") AND " . ws_task_live_sql()) as $task) {
+        if (ws_can_see_task($viewer, $task, $people[(int) $task['id']] ?? array())) {
+            $tasks[(int) $task['id']] = (string) $task['title'];
+        }
+    }
+
+    return array_intersect_key(array_map(function ($task_id) use ($tasks) {
+        return $tasks[$task_id] ?? '';
+    }, $wanted), array_filter($wanted, function ($task_id) use ($tasks) {
+        return ($tasks[$task_id] ?? '') !== '';
+    }));
+}
+
+/**
  * One box of a run as the API hands it out: which box and its pass (the
  * item of a For each loop, from 1; 0 outside the loops), how it stands, the
  * task it opened, its times, the arrows into it as the run took them, the
@@ -1944,9 +2025,10 @@ function ws_api_flow_step_outputs($kind, $stored, $edit)
  *                           threads_in (none: every arrow untaken)
  * @param array      $jobs   ws_assist_api_run_jobs() of the run, for the
  *                           job of an assist box
+ * @param array      $titles ws_api_flow_run_titles() of the run
  * @return array
  */
-function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = null, $jobs = array())
+function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = null, $jobs = array(), $titles = array())
 {
     $node = ws_flow_graph_node($graph, $step['node_id']);
     $kind = $node ? (string) $node['kind'] : '';
@@ -1957,6 +2039,7 @@ function ws_api_flow_run_step_present($step, $graph, $edit = false, $states = nu
         'pass'        => (int) ($step['pass'] ?? 0),
         'kind'        => $kind,
         'name'        => $node ? ws_flow_graph_box_name($graph, $node) : (string) $step['node_id'],
+        'title'       => $titles[(string) $step['node_id']] ?? null,
         'status'      => (string) $step['status'],
         'outcome'     => ((string) $step['outcome'] !== '') ? (string) $step['outcome'] : null,
         'task_id'     => ($task_id > 0) ? $task_id : null,
@@ -1982,6 +2065,7 @@ function ws_api_flow_run_step_schema()
         'pass'        => 'integer',
         'kind'        => 'string',
         'name'        => 'string',
+        'title'       => 'string?',
         'status'      => 'string',
         'outcome'     => 'string?',
         'task_id'     => 'integer?',
@@ -2035,6 +2119,7 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
     $full = ($steps !== null) && ($graph !== null);
     $edit = ((string) $run['access'] === 'edit');
     $states = $full ? ws_flow_step_states($steps) : array();
+    $titles = $full ? ws_api_flow_run_titles($viewer, $steps, $graph) : array();
     $jobs = ($full && function_exists('ws_assist_api_run_jobs')) ? ws_assist_api_run_jobs((int) $run['id']) : array();
 
     if ($result === null) {
@@ -2049,7 +2134,8 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
         'status'      => (string) $run['status'],
         'access'      => (string) $run['access'],
         'can_cancel'  => ws_flow_run_open($run['status']) && ws_flow_run_cancel_allowed((string) $run['access'], $starter),
-        'started_by'  => (int) $run['started_by'],
+        // 0 for a run nobody pressed; the column keeps the owner there.
+        'started_by'  => ws_flow_run_starter($run),
         'actor_id'    => (int) $run['actor_id'],
         'channel_id'  => (ws_flow_run_channel_id($run) > 0) ? ws_flow_run_channel_id($run) : null,
         'contact_id'  => ws_api_flow_run_contact_id($run),
@@ -2058,8 +2144,8 @@ function ws_api_flow_run_present($viewer, $run, $n, $steps = null, $graph = null
         'updated_at'  => ws_flow_time($run['updated_at']),
         'finished_at' => ws_flow_time($run['finished_at']),
         'result'      => (string) $result,
-        'steps'       => $full ? array_map(function ($step) use ($graph, $edit, $states, $jobs) {
-            return ws_api_flow_run_step_present($step, $graph, $edit, $states, $jobs);
+        'steps'       => $full ? array_map(function ($step) use ($graph, $edit, $states, $jobs, $titles) {
+            return ws_api_flow_run_step_present($step, $graph, $edit, $states, $jobs, $titles);
         }, $steps) : null,
         'graph'       => $full ? ws_api_flow_graph_present($graph, $edit) : null,
     );

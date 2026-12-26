@@ -27,13 +27,17 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * its latest notice was made with; without a notice, the one of the line
  * whose total is the amount charged: the first order's, else the last
  * renewal's (its price moved while the store was still in this currency),
- * else taken out of the amount at the first line's rate. Pure.
+ * else taken out of the amount at the first line's rate. Where the first
+ * order's prices hold their tax, the price kept in place of the net is the
+ * one with it: a line sold without tax gets the shop's own rate back on.
+ * Pure.
  *
  * @param array      $row     the subscriptions row (amount, currency)
  * @param array      $today   pg_subscription_price_today()'s answer: rate,
- *                            vat with free_rate and taxed_rate
+ *                            include_tax and own_rate, vat with free_rate
+ *                            and taxed_rate
  * @param array      $line    the first order's line (price, quantity,
- *                            tax_total, tax_rate when stored)
+ *                            tax_total, tax_rate when stored, include_tax)
  * @param array|null $last    pg_subscription_renewal_last_line()
  * @param array      $notices pg_subscription_price_notices(), latest first
  * @return array $today with price (net, minor units of the subscription's
@@ -55,10 +59,11 @@ function pg_subscription_own_today($row, array $today, $line, $last, array $noti
     }
 
     $amount = (int) ($row['amount'] ?? 0);
+    $include = $today['include_tax'] ?? 0;
     $held = null;
 
     foreach (array($line, $last) as $found) {
-        if (is_array($found) && ((int) round((float) $found['price']) * max(1, (int) $found['quantity']) + (int) round((float) $found['tax_total']) === $amount)) {
+        if (is_array($found) && ((int) round((float) $found['price']) * max(1, (int) $found['quantity']) + pg_order_tax_added($include, round((float) $found['tax_total'])) === $amount)) {
             $held = $found;
             break;
         }
@@ -67,11 +72,17 @@ function pg_subscription_own_today($row, array $today, $line, $last, array $noti
     if ($held === null) {
         $quantity = max(1, (int) $line['quantity']);
         $rate = pg_subscription_renewal_line_rate($line, array('subtotal' => (int) round((float) $line['price']) * $quantity, 'tax' => (int) round((float) $line['tax_total'])));
-        $price = min((int) round($amount / (1 + $rate / 100) / $quantity), intdiv($amount, $quantity));
-        $held = array('price' => $price, 'quantity' => $quantity, 'tax_total' => $amount - $price * $quantity, 'tax_rate' => $rate);
+        $price = $include ? intdiv($amount, $quantity) : min((int) round($amount / (1 + $rate / 100) / $quantity), intdiv($amount, $quantity));
+        $held = array('price' => $price, 'quantity' => $quantity, 'tax_total' => $include ? pg_tax_inside($amount, $rate, $own['step']) : $amount - $price * $quantity, 'tax_rate' => $rate, 'include_tax' => $include);
     }
 
-    return array('price' => (string) $held['price'], 'held' => $held) + $own;
+    $price = $held['price'];
+
+    if ($include && ((int) round((float) $held['tax_total']) === 0) && (($today['own_rate'] ?? 0) > 0)) {
+        $price = (int) $price + (int) pg_round_to_step(pg_tax_apply_rate((int) $price, $today['own_rate']), $own['step']);
+    }
+
+    return array('price' => (string) $price, 'held' => $held) + $own;
 }
 
 /**

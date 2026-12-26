@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests of the Entries and Decisions tabs of an application programme read
+ * Tests of the Applications and Decisions tabs of an application programme read
  * one page at a time (includes/fn/application_lists.php): the page of a
  * ranked category with its ranks and its cut-off row, the address a save
  * goes back to, the search, the counts over all entries, the marks of the
@@ -188,7 +188,7 @@ function test_application_lists_scores_are_written_many_at_a_time()
 function test_application_lists_screen_reads_and_draws_one_page()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_application_program.php');
-	$entries = strpos($source, '// The Entries tab');
+	$entries = strpos($source, '// The Applications tab');
 	$decisions = strpos($source, '// The Decisions tab');
 	$entries_tab = substr($source, $entries, $decisions - $entries);
 	$decisions_tab = substr($source, $decisions, strpos($source, 'echo pg_page_shell(') - $decisions);

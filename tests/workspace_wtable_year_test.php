@@ -53,6 +53,7 @@ function pg_schema_has($table) { return true; }
 function pg_transliterate_to_ascii($text) { return $text; }
 function ws_fold($text) { return mb_strtolower((string) $text); }
 function ws_members_among($user_ids) { return array_fill_keys($user_ids, true); }
+function ws_request_sharer_off($user_id) { return false; }
 
 $GLOBALS['cells_read'] = 0;
 $GLOBALS['rows'] = $GLOBALS['bin'] = $GLOBALS['columns'] = array();

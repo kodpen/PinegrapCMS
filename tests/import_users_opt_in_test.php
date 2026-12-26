@@ -90,8 +90,8 @@ function test_import_users_writes_the_answer()
 	pg_assert_true(($rule !== false) && ($rule < $insert), 'the rule is read before the contact is written');
 	pg_assert_true(($kept !== false) && ($kept > $insert), 'a yes does not undo a refusal');
 	pg_assert_true(($consent !== false) && ($consent > $kept), 'the switch writes a consent record, after that check');
-	pg_assert_true(strpos($source, '$refuse_address($email_address, 0)') > $skipped, 'a no counts also on a row that is skipped');
-	pg_assert_contains("pg_audit_record_many('create', 'contacts'", $source, 'the audit trail names who made the contacts');
+	pg_assert_true(strpos($source, 'pg_list_run_refuse($run, $email_address, 0)') > $skipped, 'a no counts also on a row that is skipped');
+	pg_assert_contains('pg_list_run_audit($run);', $source, 'the audit trail names who made the contacts');
 }
 
 // One rule, one switch, one script and one result on both screens.
@@ -100,7 +100,7 @@ function test_import_screens_share_the_opt_in_question()
 	foreach (array('import_contacts.php', 'import_users.php') as $file) {
 		$source = import_users_opt_in_source($file);
 
-		foreach (array('pg_contact_import_opt_in_switch()', 'pg_contact_import_opt_in_script(', 'pg_contact_import_answer_headings(', 'pg_contact_import_refuse_address(', 'pg_contact_import_opt_in_result(') as $call) {
+		foreach (array('pg_contact_import_opt_in_switch()', 'pg_contact_import_opt_in_script(', 'pg_contact_import_answer_headings(', 'pg_list_run_refuse(', 'pg_contact_import_opt_in_result(') as $call) {
 			pg_assert_contains($call, $source, $file . ' calls ' . $call);
 		}
 

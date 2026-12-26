@@ -57,7 +57,7 @@ function test_workspace_flow_record_get_kinds()
 {
 	$fields = ws_flow_record_get_fields();
 
-	pg_assert_same(array('order', 'product', 'contact', 'booking', 'task', 'form', 'cart_quote'), array_keys($fields));
+	pg_assert_same(array('order', 'product', 'contact', 'booking', 'task', 'form', 'cart_quote', 'erp_invoice'), array_keys($fields));
 
 	foreach ($fields as $kind => $info) {
 		pg_assert_true($info['label'] !== '', $kind);

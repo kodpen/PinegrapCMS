@@ -103,7 +103,8 @@ function pg_stock_pickup_place(array $location)
 }
 
 /**
- * A shipping method's description with the pickup place added after it.
+ * A shipping method's description with the pickup place added after it: "; "
+ * between the two, a space alone after a description that ends its sentence.
  *
  * @param string $description the method's description (HTML when $html)
  * @param string $place       pg_stock_pickup_place(), '' for no pickup
@@ -125,7 +126,15 @@ function pg_stock_pickup_description($description, $place, $html = false)
         $text = h($text);
     }
 
-    return ($description === '') ? $text : $description . '; ' . $text;
+    if ($description === '') {
+        return $text;
+    }
+
+    // What the buyer reads last, past a closing tag or an entity of a blank.
+    $read = html_entity_decode(strip_tags($description), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    $ended = preg_match('/[.!?:;…。！？]["\'”’»)]*[\s\x{00A0}]*$/u', $read) === 1;
+
+    return $description . ($ended ? ' ' : '; ') . $text;
 }
 
 /**
@@ -234,6 +243,47 @@ function pg_stock_pickup_charged_rates(array $rates, $location_id)
     }
 
     return array_fill_keys(array_keys($rates), 0);
+}
+
+/**
+ * Whether lines that cost nothing may be alone in a recipient. The checkout
+ * asks for a paid line beside them because somebody has to pay the carriage;
+ * goods the customer collects have none. While no method is chosen yet a
+ * place that is open is enough, and the submit asks again with the method.
+ * Pure.
+ *
+ * @param int|null $location_id the location the recipient's method names, 0
+ *                              for a delivery, null when no method is chosen
+ * @param array    $open_places pg_stock_pickup_open_places()
+ * @return bool
+ */
+function pg_stock_pickup_free_line_alone($location_id, array $open_places)
+{
+    return ($location_id === null) ? (bool) $open_places : ((int) $location_id > 0);
+}
+
+/**
+ * pg_stock_pickup_free_line_alone() for a recipient of the cart. The cart
+ * page passes false for $chosen: the method can still be changed after it.
+ *
+ * @param int  $ship_to_id
+ * @param bool $chosen whether the recipient's method is final
+ * @return bool false on a site without locations
+ */
+function pg_stock_pickup_free_lines_alone($ship_to_id, $chosen = true)
+{
+    if (!pg_stock_has_locations()) {
+        return false;
+    }
+
+    if (!$chosen) {
+        return pg_stock_pickup_free_line_alone(null, pg_stock_pickup_open_places());
+    }
+
+    $method_id = (int) db_value("SELECT shipping_method_id FROM ship_tos WHERE id = '" . (int) $ship_to_id . "'");
+    $locations = pg_stock_pickup_method_locations(array($method_id));
+
+    return pg_stock_pickup_free_line_alone($locations[$method_id] ?? 0, array());
 }
 
 /**

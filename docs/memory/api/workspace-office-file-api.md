@@ -20,6 +20,8 @@ description: GET /workspace/messages/{id}/file/office (PR #14287): an Office fil
 - `cells` holds only cells with a value or a formula waiting for its result (`waiting`), row by row: `ref`, `value` as stored (the reader's dates and numbers), `shown` as the sheet formats it (the reader's `show`, else the value). At most `WS_API_OFFICE_CELLS_MAX` (5000) an answer; past it, or past the reader's limits (`platform/office-files.md`), `truncated` is true.
 - A document pages with `offset` and `limit` (default 200, at most 1000); slides are not paged (the reader's own limits hold).
 
+- `encoding` (#20802): the set a .csv is read in, the names of the "Character set" choice (`ws_api_file_set_param()`); a set the file cannot be in is 422 on `encoding` with the line, where the preview draws marks. The answer names the set used, null for other kinds.
+
 ## What is never in the answer?
 - No bytes: a picture of a document or slide is listed by its description, the reader's `data:` source left out.
 - Refusals: no file or no read rights 404; a file of another kind, too large or damaged 422 on `id` with the reader's error.

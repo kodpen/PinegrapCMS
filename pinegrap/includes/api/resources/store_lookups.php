@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/arrival_date_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/ship_date_adjustment_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/verified_shipping_address_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/referral_source_form.php');
+require_once(dirname(__FILE__) . '/store_regions.php');
 
 /* ---------------------------------------------------------------------------
    Dates

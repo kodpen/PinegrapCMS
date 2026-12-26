@@ -248,7 +248,8 @@ function pg_submitted_form_rule_hidden($page_id, $form_id, $given = array())
         ? (array) db_items("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . (int) $form_id . "' ORDER BY id")
         : array();
 
-    return pg_submitted_form_rule_hidden_in($fields, $rows, $given);
+    // A rule that names a question no longer asked is skipped, as on the site.
+    return pg_submitted_form_rule_hidden_in(pg_cf_asked_fields($fields, $page_id), $rows, $given);
 }
 
 /**
@@ -484,27 +485,106 @@ function pg_submitted_form_untouched_by_hook($liveform, $ids, $values)
 
 /**
  * Whether a form item view page offers a field for editing: a layout text
- * names it (^^name^^, also inside a condition), or a form drawn in that text
- * prints it by its id. Pure.
+ * names it (^^name^^, also inside a condition), as the page's own edit form
+ * asks, or a hand-written edit form of the page prints it by its id. Pure.
  *
- * @param array $field    form_fields row: id, name
- * @param array $layouts  the page's layout texts, one a collection
+ * @param array $field       form_fields row: id, name
+ * @param array $layouts     the page's layout texts, one a collection
+ * @param array $own_fields  pg_own_form_page_fields()
  * @return bool
  */
-function pg_submitted_form_page_offers($field, $layouts)
+function pg_submitted_form_page_offers($field, $layouts, $own_fields = array())
 {
-    $printed = '/\bname\s*=\s*["\']?(?:rows_)?' . (int) $field['id'] . '(?:\[[^\]]*\])?(?=["\'\s>\/])/i';
+    if (isset($own_fields[(int) $field['id']])) {
+        return true;
+    }
 
     foreach ($layouts as $layout) {
-        if (
-            preg_match('/\^\^' . escape_regex($field['name']) . '\^\^/i', (string) $layout)
-            || preg_match($printed, (string) $layout)
-        ) {
+        if (preg_match('/\^\^' . escape_regex($field['name']) . '\^\^/i', (string) $layout)) {
             return true;
         }
     }
 
     return false;
+}
+
+/**
+ * Whether a post sends another answer than the stored one for a field the
+ * save refuses.
+ *
+ * @param liveform $liveform  before the stored answer is put back
+ * @param array $field        form_fields row: id, type, wysiwyg
+ * @param array $stored       the stored values, as they are written
+ * @param int|string $page_id  the custom form's page
+ * @param int|string $form_id
+ * @return bool
+ */
+function pg_submitted_form_sends_change($liveform, $field, $stored, $page_id, $form_id)
+{
+    $id = $field['id'];
+
+    if (!pg_submitted_form_edit_writes_field($field)) {
+        return false;
+    }
+
+    if ($field['type'] == 'file upload') {
+        if (($_FILES[$id]['name'] ?? '') != '') {
+            return true;
+        }
+
+        return ($liveform->get_field_value($id . '_delete_file') == 1)
+            && !empty(pg_submitted_form_stored_file($form_id, $id)['file_id']);
+    }
+
+    $rows = pg_coll_rows_posted($liveform->get_field_value('rows_' . $id));
+
+    if ($rows !== null) {
+        $spec = pg_coll_rows_fields($page_id)[(int) $id]['spec'] ?? array('ok' => false);
+
+        return $spec['ok'] && !pg_coll_rows_same_lists($rows, pg_coll_rows_stored_list($spec, $form_id, $id));
+    }
+
+    if (!isset($_POST[$id])) {
+        return false;
+    }
+
+    $sent = pg_submitted_form_comparable_answer($field, $liveform->get_field_value($id));
+    $shown = pg_submitted_form_shown_answer($field, (count($stored) > 1) ? $stored : ($stored[0] ?? ''));
+
+    return ($sent !== pg_submitted_form_comparable_answer($field, $shown))
+        && ($sent !== pg_submitted_form_comparable_answer($field, $stored));
+}
+
+/**
+ * The Site Log line of a save that refused changed fields: the page and the
+ * fields by name, never a value. Long names and a long list are cut. Pure.
+ *
+ * @param array $fields       form_fields rows: label, name
+ * @param string $page_name
+ * @param string $form_name
+ * @param string $reference_code
+ * @return string
+ */
+function pg_submitted_form_refused_line($fields, $page_name, $form_name, $reference_code)
+{
+    $cut = function ($name) {
+        $name = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $name)));
+
+        return (mb_strlen($name) > 60) ? mb_substr($name, 0, 59) . '…' : $name;
+    };
+    $names = array_map(function ($field) use ($cut) {
+        // A label often ends with a colon.
+        return $cut(rtrim(pg_submitted_form_field_caption($field), " :"));
+    }, array_slice($fields, 0, 10));
+
+    if (count($fields) > 10) {
+        $names[] = '…';
+    }
+
+    return pg_log_lang(array(
+        'string' => 'fields ({var:1}) were not saved because the page ({var:2}) does not offer them for editing (form name: {var:3}, reference code: {var:4})',
+        'vars' => array(implode(', ', $names), $cut($page_name), $cut($form_name), $reference_code),
+    ));
 }
 
 /**
@@ -785,7 +865,8 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 spacing_above,
                 spacing_below,
                 contact_field,
-                office_use_only" . (pg_schema_has('form_fields', 'rules') ? ', rules' : '') . "
+                office_use_only,
+                name" . (pg_schema_has('form_fields', 'rules') ? ', rules' : '') . "
              FROM form_fields
              WHERE page_id = ?
              ORDER BY sort_order";
@@ -795,6 +876,26 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
 
     while ($row = mysqli_fetch_assoc($result)) {
         $fields[] = $row;
+    }
+
+    // A question no longer asked is shown where it was answered, and says so;
+    // a submission without an answer, and a new one, leave it out.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+    $retired_fields = pg_form_answers_retired($fields, (int) $page_id);
+
+    if ($retired_fields) {
+        $answered_fields = $existing ? array_flip(array_map('intval', (array) db_values(
+            "SELECT DISTINCT form_field_id FROM form_data WHERE (form_id = '" . (int) $form_id . "') AND (data <> '' OR file_id > 0)"))) : array();
+
+        foreach ($fields as $i => $field) {
+            if (isset($retired_fields[(int) $field['id']])) {
+                if (isset($answered_fields[(int) $field['id']])) {
+                    $fields[$i]['label'] = pg_form_answers_label($field['label'], true);
+                } else {
+                    unset($fields[$i]);
+                }
+            }
+        }
     }
 
     $wysiwyg_fields = array();
@@ -1318,18 +1419,24 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
  * its folder: a page in a private folder or the Recycle Bin gives nobody
  * outside it a way in). Then any signed-in user may when the page says so,
  * else the submitter of an incomplete record, the submitter when the page
- * lets submitters edit, and the record's form editor. Pure.
+ * lets submitters edit, and the record's form editor. A form that is switched
+ * off keeps its sent answers from them (pg_form_answers_closed()). Pure.
  *
  * @param array|null $view  The form item view page: custom_form_page_id,
  *                          submitted_form_editable_by_registered_user,
  *                          submitted_form_editable_by_submitter, can_view;
  *                          null when the posted page is none
- * @param array $record     forms row: page_id, user_id, complete, form_editor_user_id
+ * @param array $record     forms row: page_id, user_id, complete, form_editor_user_id,
+ *                          and enabled of its form (custom_form_pages)
  * @param int|string $user_id  The person asking
- * @return string  '', 'mismatch' (not a page of this form) or 'denied'
+ * @param bool $deleting    The record is deleted, not edited
+ * @return string  '', 'mismatch' (not a page of this form), 'denied' or
+ *                 'closed' (they could, were the form switched on)
  */
-function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id)
+function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id, $deleting = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers_closed.php');
+
     if (!is_array($view) || ((string) ($view['custom_form_page_id'] ?? '') === '') || ((string) $view['custom_form_page_id'] !== (string) ($record['page_id'] ?? ''))) {
         return 'mismatch';
     }
@@ -1343,8 +1450,10 @@ function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id)
         return 'denied';
     }
 
+    $given = pg_form_answers_closed($record['enabled'] ?? null, $record, $user_id, $deleting) ? 'closed' : '';
+
     if ((string) ($view['submitted_form_editable_by_registered_user'] ?? '') === '1') {
-        return '';
+        return $given;
     }
 
     $user_id = (int) $user_id;
@@ -1360,7 +1469,7 @@ function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id)
         || ($submitter && ((string) ($view['submitted_form_editable_by_submitter'] ?? '') === '1'))
         || ((int) ($record['form_editor_user_id'] ?? 0) === $user_id)
     ) {
-        return '';
+        return $given;
     }
 
     return 'denied';
@@ -1688,8 +1797,11 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
         && ($liveform->check_field_error($field['id']) == false)
         && ($liveform->get_field_value($field['id']) != '')
         && ($pretty_urls == true)
-        && ($source = pg_coll_address_field(pg_submitted_form_address_rows($liveform, $page_id, $kinds)))
+        && ($address_rows = pg_submitted_form_address_rows($liveform, $page_id, $kinds))
+        && ($source = pg_coll_address_field($address_rows))
         && ((string) $source['id'] === (string) $field['id'])
+        && (((string) $form_id === '')
+            || !pg_coll_address_stays((string) db_value("SELECT address_name FROM forms WHERE id = '" . (int) $form_id . "'"), $address_rows))
     ) {
         // If that address name is already in use, then output error. A new
         // submitted form has no id yet, so every other one counts.
@@ -1698,8 +1810,8 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
         }
     }
 
-    // A number, an image or a reference of a collection's field.
-    pg_coll_check_field($liveform, $field, $kinds);
+    // A number, an image, a reference or the rows of a collection's field.
+    pg_coll_check_field($liveform, $field, $kinds, null, $form_id);
 }
 
 /**
@@ -1918,7 +2030,7 @@ function pg_submitted_form_column_values($result)
  * @param object $liveform
  * @param int|string $page_id  The custom form's page
  * @param array $kinds  pg_coll_field_kinds() of that page
- * @return array  Each row: id, data, kind, rss
+ * @return array  Each row: id, data, kind, rss, office_use_only
  */
 function pg_submitted_form_address_rows($liveform, $page_id, $kinds)
 {
@@ -1935,7 +2047,7 @@ function pg_submitted_form_address_rows($liveform, $page_id, $kinds)
     $rows = array();
 
     foreach ((array) db_items(
-        "SELECT id, rss_field FROM form_fields
+        "SELECT id, rss_field, office_use_only FROM form_fields
         WHERE (page_id = '" . escape($page_id) . "') AND ((rss_field = 'title')" . $sql_slugs . ")
         ORDER BY sort_order ASC") as $row
     ) {
@@ -1944,7 +2056,8 @@ function pg_submitted_form_address_rows($liveform, $page_id, $kinds)
             'id' => $id,
             'data' => (string) $liveform->get_field_value($id),
             'kind' => isset($kinds[$id]) ? $kinds[$id]['kind'] : '',
-            'rss' => $row['rss_field']);
+            'rss' => $row['rss_field'],
+            'office_use_only' => $row['office_use_only']);
     }
 
     return $rows;

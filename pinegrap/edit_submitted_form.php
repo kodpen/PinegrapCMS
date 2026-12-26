@@ -44,6 +44,7 @@ $query =
         forms.page_id,
         forms.form_editor_user_id,
         custom_form_pages.form_name,
+        custom_form_pages.enabled AS form_enabled,
         forms.reference_code,
         forms.complete,
         forms.address_name,
@@ -67,6 +68,7 @@ $custom_form_page_id = $row['page_id'];
 $submitter_id = $row['user_id'];
 $form_editor_user_id = $row['form_editor_user_id'];
 $form_name = $row['form_name'];
+$form_enabled = $row['form_enabled'];
 $reference_code = $row['reference_code'];
 $complete = $row['complete'];
 $old_address_name = $row['address_name'];
@@ -143,13 +145,20 @@ if (
                 'user_id'             => $submitter_id,
                 'complete'            => $complete,
                 'form_editor_user_id' => $form_editor_user_id,
+                'enabled'             => $form_enabled,
             ),
-            $user['id']);
+            $user['id'],
+            isset($_POST['delete_button']));
 
         // If the form_item_view page does not belong to the custom form being submitted, output error
         if ($item_view_refusal === 'mismatch') {
             log_activity(lang('access denied to edit form submission'), $_SESSION['sessionusername']);
             output_error(lang('Access denied. The submitted form item view page does not match the custom form id.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+
+        // The form is switched off: its sent answers stay as they are.
+        if ($item_view_refusal === 'closed') {
+            output_error(h(pg_form_answers_closed_sentence()) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
         if ($item_view_refusal !== '') {
@@ -486,6 +495,14 @@ if (!$_POST) {
 
         $output_payment = pg_submitted_form_status_row(lang('Payment'), $payment_value);
 
+        // Paid, sent signed out, and the typed address has an account.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_account_mails.php');
+        $waits_line = pg_form_account_staff_line((int) $id);
+
+        if ($waits_line !== '') {
+            $output_payment .= pg_submitted_form_status_row(lang('Access'), h($waits_line));
+        }
+
         // The button sits under the Summary's lines, inside the screen's form, so
         // it posts this separate form through its form attribute: a form
         // inside a form is dropped by the browser.
@@ -514,7 +531,7 @@ if (!$_POST) {
     // The question before the delete, with what goes with the record and its
     // unpaid fee order, whose cancel may e-mail the customer.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
-    $rows_held = (array) pg_coll_rows_held_ids(array($id));
+    $rows_held = (array) pg_coll_rows_held_ids(array($id), true);
     $delete_fee = pg_form_fee_delete_question(pg_form_fee_delete_read(array($id)), false, ($user['role'] < 3) || $user['manage_ecommerce']);
     $delete_confirm = pg_form_fee_delete_confirm(trim(pg_coll_rows_delete_question(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form')))), count($rows_held), false, pg_coll_reference_named_count(array_merge(array($id), $rows_held)))
         . ' ' . $delete_fee['text']), $delete_fee['check']);
@@ -1010,12 +1027,23 @@ if (!$_POST) {
         // A visitor's save writes the fields the page offers. Any other one
         // reads as it is stored, for the checks and the page's hook code.
         $not_offered = array();
+        $refused_changes = array();
         $page_layouts = $submitted_forms_manager ? null : pg_submitted_form_page_layouts($_POST['form_item_view_page_id']);
 
         if ($page_layouts !== null) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_page_own_form.php');
+            $own_form_fields = pg_own_form_page_fields($_POST['form_item_view_page_id']);
+
             foreach ($fields as $field) {
-                if (pg_submitted_form_page_offers($field, $page_layouts)) {
+                if (pg_submitted_form_page_offers($field, $page_layouts, $own_form_fields)) {
                     continue;
+                }
+
+                if (
+                    (($field['office_use_only'] == 0) || $office_use_only_access)
+                    && pg_submitted_form_sends_change($liveform, $field, $stored_answers[(int) $field['id']] ?? array(), $page_id, $id)
+                ) {
+                    $refused_changes[] = $field;
                 }
 
                 $not_offered[] = $field['id'];
@@ -1027,6 +1055,30 @@ if (!$_POST) {
                     $liveform->assign_field_value($field['id'], pg_submitted_form_shown_answer($field, (count($stored_answer) > 1) ? $stored_answer : $stored_answer[0]));
                 }
             }
+        }
+
+        // A visitor's rows are written from the posted list alone: a rows
+        // field drawn as a text box of its codes stays as it is stored.
+        if (!$submitted_forms_manager) {
+            $rows_kinds = pg_coll_field_kinds((int) $page_id);
+
+            foreach ($fields as $field) {
+                if (!pg_coll_is_rows_field($field['id'], $rows_kinds) || in_array($field['id'], $not_offered, true)) {
+                    continue;
+                }
+
+                if (
+                    (($field['office_use_only'] == 0) || $office_use_only_access)
+                    && (pg_coll_rows_posted($liveform->get_field_value('rows_' . $field['id'])) === null)
+                    && pg_submitted_form_sends_change($liveform, $field, $stored_answers[(int) $field['id']] ?? array(), $page_id, $id)
+                ) {
+                    $refused_changes[] = $field;
+                }
+
+                $untouched_answers[] = $field['id'];
+            }
+
+            pg_coll_rows_visitor_values($liveform, $page_id, (string) $id);
         }
 
         // Before the checks: the address name's reads the slug and the title.
@@ -1051,12 +1103,26 @@ if (!$_POST) {
         }
 
         // The questions the form's own rules hide for these answers: their
-        // sender never saw them, so none of them is a missing answer.
-        $posted_answers = pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager, $not_offered);
+        // sender never saw them, so none of them is a missing answer. An
+        // answer this save does not write counts as it is stored, whatever
+        // was posted for it.
+        $not_written = array();
+
+        foreach ($fields as $field) {
+            if ((($field['office_use_only'] != 0) && !$office_use_only_access) || !pg_submitted_form_edit_writes_field($field)) {
+                $not_written[] = $field['id'];
+            }
+        }
+
+        $posted_answers = pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager, array_merge($not_offered, $not_written));
         $rule_hidden = pg_submitted_form_rule_hidden($page_id, $id, $posted_answers);
 
         // What the form's visitor rules compare an edit from a record page with.
         $rule_stored = $office_use_only_access ? array() : pg_submitted_form_rule_stored($id, $fields);
+
+        // The fields this save does not ask for, id => whether nobody was
+        // ever asked: the rows fields' own check below reads them.
+        $spared_fields = array();
 
         // Loop through fields in order to validate them.
         foreach ($fields as $field) {
@@ -1073,6 +1139,15 @@ if (!$_POST) {
                 if ($not_asked || pg_submitted_form_answer_untouched($field, $liveform->get_field_value($field['id']), $stored_answer)) {
                     $untouched_answers[] = $field['id'];
                 }
+            } else if ($field['type'] == 'file upload') {
+                // A field the sender left empty has a row without a file.
+                $not_asked = !isset($stored_answers[(int) $field['id']]);
+            }
+
+            $spared = isset($rule_hidden[(string) $field['id']]) || ($not_asked && $complete && $submitted_forms_manager);
+
+            if ($spared) {
+                $spared_fields[(int) $field['id']] = $not_asked;
             }
 
             // If field is required and the visitor clicked complete button
@@ -1083,8 +1158,7 @@ if (!$_POST) {
             // answer to a question its sender never saw.
             if (
                 $field['required']
-                and !isset($rule_hidden[(string) $field['id']])
-                and !($not_asked and $complete and $submitted_forms_manager)
+                and !$spared
                 and
                 (
                     $liveform->field_in_session('complete_button')
@@ -1173,7 +1247,7 @@ if (!$_POST) {
         $replaced_rows = pg_coll_rows_screen_keep($liveform, $page_id, $id, $office_use_only_access);
         pg_coll_rows_screen_check($liveform, $page_id, (string) $id,
             ($new_complete == 1) || ($pressed_button === 'save_button'),
-            $office_use_only_access, !$submitted_forms_manager);
+            $office_use_only_access, !$submitted_forms_manager, $not_offered, $spared_fields);
 
         // If hooks are enabled and visitor is editing this form from a form item view page,
         // and there is hook code, then run it.
@@ -1200,6 +1274,17 @@ if (!$_POST) {
 
             if ($application_refusal !== '') {
                 $liveform->add_error(h($application_refusal));
+            }
+        }
+
+        // Nor is a draft completed into a form switched off since it was saved,
+        // or into a second answer to a form that takes one of each member.
+        if (!$office_use_only_access && !$complete && $new_complete) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_one_answer.php');
+            $draft_refusal = pg_form_draft_refusal($custom_form_page_id, $id, $reference_code, $submitter_id);
+
+            if ($draft_refusal !== '') {
+                $liveform->add_error(h($draft_refusal));
             }
         }
 
@@ -1460,6 +1545,18 @@ if (!$_POST) {
 
             log_activity(lang(array('string'=>'submitted form (form name: {var:1}, reference code: {var:2}) was modified','vars'=>array($form_name,$reference_code))), $_SESSION['sessionusername']);
 
+            if ($refused_changes) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_refused_answers.php');
+                $save_warnings[] = pg_form_refused_sentence();
+                $refused_to_log = pg_form_refused_to_log((int) $_POST['form_item_view_page_id'], $refused_changes);
+
+                if ($refused_to_log) {
+                    log_activity(
+                        pg_submitted_form_refused_line($refused_to_log, get_page_name((int) $_POST['form_item_view_page_id']), $form_name, $reference_code),
+                        $_SESSION['sessionusername']);
+                }
+            }
+
             // Saved complete by someone who may edit the form's records: its
             // texts go to the languages that translate on save. A submitter
             // or form editor editing their own record does not spend the
@@ -1518,6 +1615,13 @@ if (!$_POST) {
                     WHERE forms.id = '" . e($id) . "'"));
             }
 
+            // A visitor whose form names no page to go to (a script's post, for
+            // one) reads the answer on the record's page: the panel's list
+            // would refuse them.
+            if (!$submitted_forms_manager && (($_POST['send_to'] ?? '') == '')) {
+                $_POST['send_to'] = PATH . encode_url_path(get_page_name((int) $_POST['form_item_view_page_id'])) . '?r=' . urlencode($reference_code);
+            }
+
             // if there is a send to, then forward user to send to
             if ((isset($_POST['send_to']) == TRUE) && ($_POST['send_to'] != '')) {
                 $liveform->remove_form();
@@ -1532,31 +1636,24 @@ if (!$_POST) {
 
                 $send_to = $_POST['send_to'];
 
-                // If the visitor is not at an ugly URL and pretty URLs are enabled,
-                // and the address name has changed, then replace old address name in send to,
-                // with new address name, so that we don't forward the visitor to an invalid address.
+                // If pretty URLs are enabled and the address name has changed, then the record's
+                // own address follows the new name, so that we don't forward the visitor to an
+                // invalid address. Any other page to go to stays as it was given.
                 // A record without a name now keeps the old address, which leads on to it.
                 if (
-                    (mb_strpos(mb_strtolower($send_to), 'r=') === false)
-                    && ($pretty_urls == true)
+                    ($pretty_urls == true)
                     && ($new_address_name != '')
                     && ($new_address_name != $old_address_name)
                 ) {
-                    $send_to_parts = parse_url($send_to);
-
-                    // A send-to address without a query string has no 'query' part.
-                    $path_without_address_name = mb_substr($send_to_parts['path'] ?? '', 0, mb_strrpos($send_to_parts['path'] ?? '', '/') + 1);
-
-                    $send_to = $path_without_address_name . $new_address_name;
-
-                    if (($send_to_parts['query'] ?? '') != '') {
-                        $send_to .= '?' . $send_to_parts['query'];
-                    }
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_destination.php');
+                    $send_to = pg_submitted_form_renamed_send_to($send_to, $old_address_name, $new_address_name, PATH, null, function ($page_name) use ($custom_form_page_id) {
+                        return pg_submitted_form_page_names_records($page_name, $custom_form_page_id);
+                    });
                 }
                 
                 // remove edit submitted form name and value from send to query string, because we don't want to send the user to edit the submitted form
-                $send_to = str_replace('&edit_submitted_form=true', '', $send_to);
-                $send_to = str_replace('?edit_submitted_form=true', '', $send_to);
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_destination.php');
+                $send_to = pg_submitted_form_send_to_without_edit($send_to);
                 
                 header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to));
                 

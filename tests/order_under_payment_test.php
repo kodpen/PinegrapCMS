@@ -365,6 +365,8 @@ function test_order_under_payment_billing_of_a_drawn_page()
 			'look'   => function () use ($look) { return pg_payment_answer('look', $look); },
 			'kept'   => function () { return ''; },
 			'keep'   => function () { return true; },
+			'let_go' => function () { return true; },
+			'mine'   => function () { return pg_order_payment_is_ours(42, $_SESSION['ecommerce'] ?? array()); },
 		));
 
 		return array($wrote, $did);
@@ -394,7 +396,7 @@ function test_order_under_payment_every_door_asks()
 		array('includes/fn/widgets_express_order.php', 'function _eo_restore_cart_from_reference_code(', 'pg_order_under_payment_door(', "['order_id'] = \$new_oid"),
 		array('order_history_retrieve_order.php', '', 'pg_order_under_payment_door(', 'UPDATE ship_tos'),
 		array('connect_user_to_order.php', '', 'pg_order_under_payment_may_bind(', '"UPDATE orders'),
-		array('includes/fn/ecommerce.php', 'function initialize_order()', 'pg_order_under_payment_may_bind(', 'UPDATE orders SET user_id'),
+		array('includes/fn/ecommerce.php', 'function initialize_order(', 'pg_order_under_payment_may_bind(', 'UPDATE orders SET user_id'),
 		array('includes/fn/widgets_cart.php', 'function pg_express_order_tax_pass(', 'pg_order_under_payment_bill(', 'UPDATE orders SET billing_country'),
 		array('includes/fn/vat_checkout.php', 'function pg_vat_order_recheck(', 'pg_order_under_payment_bill(', 'pg_vat_order_write('),
 		array('includes/workspace/changes.php', 'function ws_change_write_order(', 'pg_order_under_payment(', "'po_number', 'custom_field_1', 'custom_field_2') as"),

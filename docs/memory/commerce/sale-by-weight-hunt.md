@@ -11,7 +11,7 @@ module: ecommerce
 
 ## What did the hunt fix?
 - A typed `0,385` was 385 on a store whose country writes a decimal point (three digits behind one comma were always a group): 0.385 kg was invoiced as 385 kg. The comma groups only behind one to three digits that do not start with a zero, in `erp_quantity_in()`, `parseQuantity()` (`erp_invoice_editor.js`) and `rate()` (`add_erp_expense.php`), which stay alike.
-- A document with a part of a unit left the stock as it was and nobody was told why. The Stock card now gives the reason, and issuing an invoice or a return warns by product with the way to a stock count (`erp_stock_fraction_warnings()`). Not said for an order's documents (the order moved the stock) or a product without stock tracking.
+- A document with a part of a unit left the stock as it was and nobody was told why. The Stock card now gives the reason, and issuing an invoice or a return warns by product with the way to a stock count (`erp_stock_fraction_warnings()`). Not said for an order's documents (the order moved the stock) or a product without stock tracking. A whole figure (240 m²) does move it, and is named too (`erp/erp-stock-measure-notice.md`).
 - The card refund by lines cut what was left on a line to whole pieces: after a return of 0.38 of 2, 1.62 could be refunded as 1 only, 0.62 not at all. Such a line gets a text box, its rest as the maximum and a price for it (`erp_order_refund_fraction()`); a line of whole pieces is as before.
 - The panel's quote, the invoice drawer and the return screen print the unit beside the quantity (`erp_quantity_unit_html()`); the invoice screen, the papers and the customer's quote page followed (#19488, `erp/erp-line-unit-shown.md`).
 

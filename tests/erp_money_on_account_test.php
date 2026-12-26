@@ -69,6 +69,22 @@ function test_erp_money_on_account_keeps_currencies_apart()
 	pg_assert_same(array(7 => array('EUR' => array('amount' => 10000, 'amount_base' => 8450))), $result, 'euros only, at the rate they came in at');
 }
 
+// The average rate gives a part of a yen: 5,135.94 TRY booked as 20,544 yen
+// less a payment back at another rate. The dinar, printed with a third
+// decimal, is kept in hundredths like any other currency.
+function test_erp_money_on_account_is_whole_in_the_smallest_unit_of_the_base()
+{
+	$in = function ($base, $amount, $money, $money_base) {
+		return erp_aging_unallocated_fold(array(), 'sales',
+			array(erp_money_on_account_move(-$amount, $money, $money_base, 'TRY', 0)), $base, true)[7]['TRY'];
+	};
+
+	pg_assert_same(array('amount' => 513594, 'amount_base' => 2054400), $in('JPY', 513594, 538594, 2154400), 'whole yen');
+	pg_assert_same(array('amount' => 10010, 'amount_base' => 40000), $in('JPY', 10010, 20000, 80000), 'rounded down too');
+	pg_assert_same(array('amount' => 10010, 'amount_base' => 77), $in('KWD', 10010, 20000, 153), 'a dinar to the hundredth');
+	pg_assert_same(array('amount' => 10010, 'amount_base' => 303), $in('USD', 10010, 20000, 605), 'a dollar to the cent');
+}
+
 // A return of an invoice paid in full leaves credit and no receipt unmatched.
 function test_erp_money_on_account_takes_the_sides_rate_when_no_receipt_is_there()
 {
@@ -185,4 +201,18 @@ function test_erp_money_on_account_reads_a_rows_currency_as_the_invoice_screen()
 			}
 		}
 	}
+}
+
+// The dashboard's overdue list: an account that paid everything without the
+// receipt being matched stands there with the money it holds.
+function test_erp_money_on_account_is_named_on_the_dashboard_overdue_list()
+{
+	$docs = array(erp_money_on_account_doc(20000), erp_money_on_account_doc(7000, 'GBP', 'purchase'));
+	$held = array(7 => array('GBP' => array('amount' => 15000, 'amount_base' => 15000)));
+	$summary = erp_aging_summary_fold($docs, $held, 'sales', 5);
+
+	pg_assert_same(20000, $summary['overdue_base'], 'the total is not lowered');
+	pg_assert_same(1, $summary['count'], 'the other direction is left out');
+	pg_assert_same(20000, $summary['top'][7]['total'], 'the account line keeps what is overdue');
+	pg_assert_same(15000, $summary['top'][7]['unallocated'], 'and names the money it holds');
 }

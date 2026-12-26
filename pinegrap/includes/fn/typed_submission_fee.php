@@ -82,10 +82,18 @@ function pg_typed_fee_check($liveform, $page_id, $fields)
 
     $values = array();
     $ids = array();
+    $answers = array();
 
     foreach ((array) $fields as $field) {
-        $values[$field['name']] = $liveform->get_field_value($field['id']);
+        $answers[$field['id']] = $liveform->get_field_value($field['id']);
+        $values[$field['name']] = $answers[$field['id']];
         $ids[$field['name']] = $field['id'];
+    }
+
+    // A question the form's rules hide for these answers is not asked here
+    // either (pg_submitted_form_create_check()), so its fee is not owed.
+    if (pg_form_fee_unasked($settings, $fields, $answers, pg_submitted_form_rule_hidden($page_id, 0, $answers))) {
+        return null;
     }
 
     $fee = pg_typed_fee_owed($settings, $values);
@@ -95,11 +103,7 @@ function pg_typed_fee_check($liveform, $page_id, $fields)
     }
 
     if (!$fee['ok']) {
-        $messages = array(
-            'below_min' => lang('The amount is below the minimum.'),
-            'above_max' => lang('The amount is above the maximum.'),
-        );
-        $liveform->mark_error($ids[$settings['amount_field']] ?? '_error', $messages[$fee['error']] ?? lang('Please enter an amount.'));
+        $liveform->mark_error($ids[$settings['amount_field']] ?? '_error', h(pg_form_payment_amount_message($fee['error'], $fee['typed'] ?? null)));
 
         return $fee;
     }

@@ -97,16 +97,18 @@ function _widget_ord_finished($tree, $kind, $family, $rows, $static)
 function test_widget_lists_order_sources()
 {
 	$sources = pg_sw_list_order_sources();
-	$order = array('order.shipments', 'order.items', 'order.parcels', 'order.steps', 'order.offers', 'order.item_forms', 'order.item_form_fields', 'order.item_gift_cards', 'order.returns', 'order.return_lines', 'order.return_deliveries', 'order.return_delivery_lines');
+	$order = array('order.shipments', 'order.items', 'order.parcels', 'order.steps', 'order.offers', 'order.proofs', 'order.item_forms', 'order.item_form_fields', 'order.item_gift_cards', 'order.returns', 'order.return_lines', 'order.return_deliveries', 'order.return_delivery_lines');
 	pg_assert_same(array_merge($order, array('account.orders', 'account.upcoming_bookings', 'account.past_bookings', 'account.subscriptions',
-		'account.store_credit', 'account.store_credit_uses', 'account.tickets', 'account.requests', 'account.referrals', 'account.volunteering')), array_keys($sources));
+		'account.store_credit', 'account.store_credit_uses', 'account.tickets', 'account.requests', 'account.referrals', 'account.volunteering',
+		'account.volunteer_programmes', 'account.volunteer_shifts', 'account.volunteer_offers', 'account.volunteer_documents')), array_keys($sources));
 	foreach ($sources as $source => $d) {
 		pg_assert_same(array('family', 'key', 'label', 'arg', 'arg_required', 'tokens'), array_keys($d), $source . ' shape');
 		pg_assert_true(isset(pg_sw_list_sources()[$source]), $source . ' is a list source');
 	}
 	pg_assert_same($order, array_keys(pg_sw_kind_lists('order_view')));
 	pg_assert_same(array('account.orders', 'account.upcoming_bookings', 'account.past_bookings', 'account.subscriptions',
-		'account.store_credit', 'account.store_credit_uses', 'account.tickets', 'account.requests', 'account.referrals', 'account.volunteering'), array_keys(pg_sw_kind_lists('my_account')));
+		'account.store_credit', 'account.store_credit_uses', 'account.tickets', 'account.requests', 'account.referrals', 'account.volunteering',
+		'account.volunteer_programmes', 'account.volunteer_shifts', 'account.volunteer_offers', 'account.volunteer_documents'), array_keys(pg_sw_kind_lists('my_account')));
 	pg_assert_same(array(), pg_sw_kind_lists('address_book'));
 	pg_assert_true(!isset(pg_sw_kind_lists('calendar_view')['order.items']), 'no order list in a calendar');
 
@@ -283,4 +285,41 @@ function test_widget_lists_order_cancelled_drops_estimates()
 	pg_assert_same(array('created', 'paid', 'shipped', 'cancelled'), array_column(pg_sw_order_steps_settled($events), 'kind'), 'a real shipment stays');
 	array_pop($events);
 	pg_assert_same(array('created', 'paid', 'shipped', 'delivered'), array_column(pg_sw_order_steps_settled($events), 'kind'), 'an open order keeps its estimate');
+}
+
+// The money that went back is a step of its own: each refund recorded with
+// its amount, before a day still to come and after everything else.
+function test_widget_lists_order_refund_steps()
+{
+	$date = function ($ts) { return 'd' . $ts; };
+	$money = function ($minor) { return 'EUR ' . $minor; };
+	$rows = array(
+		array('amount_cents' => '12900', 'refund_type' => 'return_manual', 'at' => '500'),
+		array('amount_cents' => '0', 'refund_type' => 'points', 'at' => '600'),
+	);
+	$steps = pg_sw_order_refund_steps($rows, array('refund_status' => null, 'refunded_at' => null), $date, $money);
+
+	pg_assert_same(1, count($steps), 'reward points taken back are no refund');
+	pg_assert_same(array(lang('Refunded'), 'd500', 'EUR 12900', 'paid'), array($steps[0]['label'], $steps[0]['ts'], $steps[0]['note'], $steps[0]['kind']));
+
+	// A cancellation's refund leaves its time on the order and no row.
+	$steps = pg_sw_order_refund_steps(array(), array('refund_status' => 'refunded', 'refunded_at' => '700'), $date, $money);
+	pg_assert_same(array('d700', ''), array($steps[0]['ts'], $steps[0]['note']));
+	pg_assert_same(array(), pg_sw_order_refund_steps(array(), array('refund_status' => 'pending', 'refunded_at' => '0'), $date, $money), 'not refunded yet');
+
+	$events = array(
+		array('ts' => 'a', 'kind' => 'created'),
+		array('ts' => 'b', 'kind' => 'shipped'),
+		array('ts' => 'c', 'kind' => 'delivered', 'estimate' => true, 'returned' => true),
+		array('ts' => 'e', 'kind' => 'delivered', 'estimate' => true),
+	);
+	pg_assert_same(array('a', 'b', 'c', 'R', 'e'), array_column(pg_sw_order_steps_with_refunds($events, array(array('ts' => 'R'))), 'ts'));
+	pg_assert_same(array('a', 'R'), array_column(pg_sw_order_steps_with_refunds(array($events[0]), array(array('ts' => 'R'))), 'ts'));
+}
+
+function test_widget_lists_order_view_draws_the_refunds()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
+
+	pg_assert_same(1, substr_count($source, 'pg_sw_order_steps_with_refunds($timeline_events, pg_sw_order_refund_steps('), 'the timeline');
 }

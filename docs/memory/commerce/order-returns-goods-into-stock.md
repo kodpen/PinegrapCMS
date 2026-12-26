@@ -14,14 +14,16 @@ module: returns_stock, returns_stock_form
 
 ## Where is it kept?
 - `pg_stock_change()` alone, reason `return`, ref `return:<return>:<line>` or `return_unfit:<return>:<line>`. Where the units stand is read back from there; nowhere = said, and no unfit move. `stock_moves.ref` has no index: ask with `product_id`.
+- A set's part can also be "Kept by the buyer": those units go nowhere ([[product-set-shown-whole]]).
 - `fit_quantity` of a set counts complete sets fit; the pieces of each part are in the moves only.
+- The reason is written beside the units that are not fit ("Lamp: 1 not for sale at Damaged goods (Glass cracked); Mug: 1 for sale at Main warehouse"), on the card and in the audit trail (`pg_return_stock_line_text()`). Before, it ended the line and stood beside a set's part that was fit (bug #20978).
 - The reason of units that went nowhere stands in the audit trail and the site log alone.
 
 ## What of a site without stock locations?
 - The figure is added to the total. A plain line can be put right; a set cannot, as no history says how many of each part came in: the screen says so (state `final`).
 
 ## Who is not asked?
-- A product that is not tracked, deleted or in the Recycle Bin. A set whose contents the order does not hold says so in one sentence. A line whose cancel put its goods back (`stock_returned` above 0).
+- A product that is not tracked, deleted or in the Recycle Bin. A set whose contents the order does not hold says so in one sentence. A line whose cancel put these units back (`pg_return_stock_cancelled()`: `stock_returned` above 0 and fewer still out than the return names); the sent units of an order cancelled in part are asked (#21063).
 
 ## Why are units never put back twice?
 - The status and the stock are written in one transaction under the order's return lock, then its cancel lock (`pg_return_stock_lock()`; never the other way round).

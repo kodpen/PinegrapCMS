@@ -12,9 +12,11 @@ module: transfer_cancel_wait
 - `pg_transfer_cancel_may_touch()` is the rule for one order; `pg_offline_payment_cancel_sql()` takes the same limit as `$facts['limit']` (0 = not known = no order). The wait's count and the System Status tile use it too.
 
 ## What is the limit?
-- The smallest `orders.paid_at` above 0, marketplace orders left out (their import writes the order date as `paid_at`); with no recorded payment, the moment it is looked for, so a new store works as set.
+- On a site of a new installation: the moment it was installed (`config_text` row `new_installation`, `pg_transfer_cancel_installed()`). It recorded payments from its first day; the first transfer marked, or the first run of a scheduled task set up late, left the orders placed before it without "awaiting" and Payment Received.
+- Elsewhere (an upgraded site, a restored backup) the smallest `orders.paid_at` above 0, marketplace orders left out (their import writes the order date as `paid_at`); with no recorded payment, the moment it is looked for.
 - Found once, by the first run of the general job while commerce is on, whatever the setting says; kept in the `config_text` row `transfer_cancel_limit` and never moved (`pg_transfer_cancel_limit_find()`). `paid_at` has no index, so it is not worked out on every run.
 - Nothing else writes a `paid_at` of the past: checkout writes the order's own moment, Payment Received, an ERP receipt and a subscription renewal write now, and the Site API only reads it.
+- A new site's first run of all counts the time since the installation as its gap (`pg_transfer_cancel_run_before()`): set up more than a day late, it waits 24 hours before it cancels.
 - A limit that cannot be read or stored cancels nobody in that run.
 
 ## What does a store hear whose old orders were cancelled already?

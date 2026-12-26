@@ -103,7 +103,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 _attrs: [{ name: 'aria-label', value: _sdT('Enquire about {var}', title) }] }));
         }
         return kit.tag('li', 'pg-ag-work' + (size ? ' pg-ag-' + size : ''), title, [
-            kit.tag('figure', 'm-0', _sdT('Work'), [
+            kit.tag('figure', 'm-0', _sdT('Work (of art)', null, 'Work'), [
                 kit.div('pg-ag-canvas', _sdT('Frame'), [
                     sized(kit.img(seed, w, h, alt, 'w-100'), w, h)
                 ]),
@@ -111,7 +111,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     kit.h('span', artist, 'd-block fw-semibold'),
                     kit.h('span', title, 'd-block fst-italic'),
                     kit.h('span', medium, 'd-block text-body-secondary'),
-                    kit.div('d-flex align-items-center gap-2 mt-2', _sdT('Availability'), status)
+                    kit.div('d-flex align-items-center gap-2 mt-2', _sdT('Availability (of a work)', null, 'Availability'), status)
                 ])
             ])
         ]);
@@ -171,15 +171,15 @@ StyleDesigner.registerBlockFamily(function (kit) {
                         ]), { effect: 'fade', trigger: 'view', duration: 700 }),
                         fx(kit.tag('ul', 'pg-ag-wall', _sdT('Works'), [
                             work('large', 'artgallery-table', 1200, 960, _sdT('A large painting of a café table after closing time'),
-                                _sdT('Lena Varga'), _sdT('The Last Table'), _sdT('Oil on linen') + ', 120 × 150 cm', 'available', _sdT('Available')),
+                                _sdT('Lena Varga'), _sdT('The Last Table'), _sdT('Oil on linen') + ', 120 × 150 cm', 'available', _sdT('Available (work for sale)', null, 'Available')),
                             work('', 'artgallery-window', 800, 1000, _sdT('A painting of an empty chair turned to a window'),
                                 _sdT('Lena Varga'), _sdT('Window Seat'), _sdT('Oil on linen') + ', 90 × 70 cm', 'reserved', _sdT('Reserved')),
                             work('small', 'artgallery-gate', 600, 800, _sdT('A small forged steel sculpture shaped like a gate'),
-                                _sdT('Tomás Reyes'), _sdT('Small Gate'), _sdT('Forged steel') + ', 48 × 30 × 12 cm', 'sold', _sdT('Sold')),
+                                _sdT('Tomás Reyes'), _sdT('Small Gate'), _sdT('Forged steel') + ', 48 × 30 × 12 cm', 'sold', _sdT('Sold (work)', null, 'Sold')),
                             work('', 'artgallery-vessel', 900, 900, _sdT('A wood-fired stoneware vessel with an ash glaze'),
-                                _sdT('Mira Novak'), _sdT('Ash Vessel'), _sdT('Wood-fired stoneware') + ', 38 × 26 cm', 'available', _sdT('Available')),
+                                _sdT('Mira Novak'), _sdT('Ash Vessel'), _sdT('Wood-fired stoneware') + ', 38 × 26 cm', 'available', _sdT('Available (work for sale)', null, 'Available')),
                             work('', 'artgallery-river', 1000, 800, _sdT('An ink drawing of a river layered with cut paper'),
-                                _sdT('Deniz Aksoy'), _sdT('River Map'), _sdT('Ink and cut paper on handmade paper') + ', 70 × 100 cm', 'available', _sdT('Available'))
+                                _sdT('Deniz Aksoy'), _sdT('River Map'), _sdT('Ink and cut paper on handmade paper') + ', 70 × 100 cm', 'available', _sdT('Available (work for sale)', null, 'Available'))
                         ], kit.region(_sdT('Works on the walls'))), { effect: 'slide-up', trigger: 'view', stagger: 120 })
                     ])
                 ]);
@@ -223,7 +223,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                             kit.p(_sdT('You are invited to the opening of'), 'mb-2'),
                             kit.h('h2', _sdT('Night Lines'), 'display-4 mb-2'),
                             kit.p(_sdT('New photographs by Aiko Tanabe'), 'lead mb-0'),
-                            kit.div('border-top w-25 mx-auto my-4', _sdT('Rule'), [], hidden),
+                            kit.div('border-top w-25 mx-auto my-4', _sdT('Rule (a drawn line)', null, 'Rule'), [], hidden),
                             kit.tag('dl', 'row row-cols-1 row-cols-md-3 g-3 mb-4', _sdT('The Evening'), [
                                 fact(_sdT('Opening night'), _sdT('Thursday, 6 to 9 pm')),
                                 fact(_sdT('On view'), _sdT('Seven weeks, Tuesday to Saturday')),

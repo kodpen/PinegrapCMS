@@ -545,6 +545,14 @@ function pg_privacy_centre_dry_run_effects(array $dry, array $skips, array $entr
         );
     }
 
+    foreach ((array) ($dry['cannot'] ?? array()) as $entry) {
+        $effects[] = array(
+            'kind' => 'info',
+            'text' => lang(array('string' => '{var:1}: cannot be erased now', 'vars' => array(isset($entries[$entry]) ? $entries[$entry] : $entry))),
+            'line' => lang('These records would wait for the next pass.'),
+        );
+    }
+
     if (($checked > 0) && ((int) ($counts['changed'] ?? 0) === 0) && empty($counts['skipped'])) {
         $effects[] = array('kind' => 'info', 'text' => lang('None of them would change.'), 'line' => '');
     }

@@ -75,6 +75,31 @@ function pg_email_campaign_stale_claim_query($campaign_id = 0)
 }
 
 /**
+ * Whether a run still holds a recipient it claimed, asked right before the
+ * message is sent; the claim then counts from now. A run whose messages took
+ * more than fifteen minutes together (a slow mail server, many e-mails a run)
+ * had its last recipients freed and taken by the next run, and both sent to
+ * them. False too once the campaign is no longer ready: a long run stops
+ * where the campaign was paused or cancelled.
+ *
+ * @param int    $id    email_recipients.id
+ * @param string $token the run's claim token
+ * @return bool
+ */
+function pg_email_campaign_claim_renew($id, $token)
+{
+    $held = "(id = '" . (int) $id . "')
+            AND (claim_token = '" . e((string) $token) . "')
+            AND (complete = '0')
+            AND EXISTS (SELECT 1 FROM email_campaigns WHERE (email_campaigns.id = email_recipients.email_campaign_id) AND (email_campaigns.status = 'ready'))";
+
+    db("UPDATE email_recipients SET claimed_at = UNIX_TIMESTAMP() WHERE " . $held);
+
+    // Read back: an UPDATE in the second of the claim changes no row.
+    return (int) db_value("SELECT COUNT(*) FROM email_recipients WHERE " . $held) === 1;
+}
+
+/**
  * The bulk campaigns that are due with nobody waiting any more. The run that
  * marks the last recipient closes its campaign; when that run was killed
  * before the close, or the last one waiting was erased, no later run had a
@@ -296,6 +321,28 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
     }
 
     return false;
+}
+
+/**
+ * Whether an automatic campaign that asks the customer to come back (a review
+ * request, an abandoned cart reminder, store credit about to end) is for an
+ * address whose accounts are all disabled, so it is dropped rather than sent:
+ * the campaign may have been made before the account was disabled, and none
+ * of the review form, the account's cart and its credit opens for it. News of an order still goes. An address
+ * without an account is not refused (pg_comment_address_disabled()).
+ *
+ * @param string|null $action        the campaign's action
+ * @param string      $email_address
+ * @param callable    $accounts      as pg_comment_mail_accounts()
+ * @return bool
+ */
+function pg_email_campaign_account_disabled($action, $email_address, $accounts = 'pg_comment_mail_accounts')
+{
+    if (!in_array((string) $action, array('order_abandoned', 'order_review_request', 'credit_expiring'), true)) {
+        return false;
+    }
+
+    return pg_comment_address_disabled($email_address, call_user_func($accounts, array(), array((string) $email_address)));
 }
 
 /**

@@ -104,8 +104,12 @@ if (pg_sign_in_step_account_refused($pending)) {
 // owed: device limit (told the second step is done), device token, session,
 // order. send_user_to_login_home() reads send_to from the request; every form
 // on this screen carries it as a hidden field.
-function pg_mfa_screen_complete($user_id, $username, $send_to, $remember)
+function pg_mfa_screen_complete($user_id, $username, $send_to, $remember, $step, $step_detail = '')
 {
+    global $pending;
+
+    $first = pg_mfa_first_step($pending);
+
     pg_mfa_pending_clear();
 
     // The account was disabled while its second step waited: refused with
@@ -128,13 +132,11 @@ function pg_mfa_screen_complete($user_id, $username, $send_to, $remember)
         setcookie('software[remember_me]', $remember ? 'true' : 'false', time() + 315360000, '/');
     }
 
-    pg_session_sign_in($user_id, $username);
+    pg_session_sign_in($user_id, $username, 'two_step', array($first, $step, $step_detail));
     pg_signin_opened_notice($user_id);
 
     require_once(dirname(__FILE__) . '/connect_user_to_order.php');
     connect_user_to_order();
-
-    log_activity(pg_log_lang(array('string' => 'user signed in with two-step verification')), $username);
 
     send_user_to_login_home();
     exit();
@@ -198,12 +200,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 pg_mfa_attempt_clear($user_id);
 
                 if ($result === 'recovery') {
-                    log_activity(pg_log_lang(array(
-                        'string' => 'user signed in with a recovery code ({var:1} left)',
-                        'vars'   => array((string) pg_mfa_recovery_remaining($user_id)))), $username);
+                    pg_mfa_screen_complete($user_id, $username, $send_to, $remember, 'recovery', (string) pg_mfa_recovery_remaining($user_id));
                 }
 
-                pg_mfa_screen_complete($user_id, $username, $send_to, $remember);
+                pg_mfa_screen_complete($user_id, $username, $send_to, $remember, 'app');
             }
         }
 
@@ -226,11 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 pg_mfa_attempt_clear($user_id);
 
-                log_activity(pg_log_lang(array(
-                    'string' => 'user signed in with a passkey ({var:1})',
-                    'vars'   => array($result['name']))), $username);
-
-                pg_mfa_screen_complete($user_id, $username, $send_to, $remember);
+                pg_mfa_screen_complete($user_id, $username, $send_to, $remember, 'passkey', (string) $result['name']);
             }
         }
 
@@ -273,9 +269,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 pg_mfa_attempt_clear($user_id);
 
-                log_activity(pg_log_lang(array('string' => 'user signed in with a code sent by SMS')), $username);
-
-                pg_mfa_screen_complete($user_id, $username, $send_to, $remember);
+                pg_mfa_screen_complete($user_id, $username, $send_to, $remember, 'sms');
             }
         }
 
@@ -294,7 +288,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // The account kept the codes it had (pg_mfa_setup_keeps_codes()):
                 // nothing to show, the sign-in completes.
                 if ($codes === array()) {
-                    pg_mfa_screen_complete($user_id, $username, $send_to, $remember);
+                    pg_mfa_screen_complete($user_id, $username, $send_to, $remember, 'setup');
                 }
 
                 // The codes are shown once, from the session, so a reload of
@@ -310,7 +304,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } elseif (($mode === 'setup') && ($action === 'setup_done') && !empty($pending['codes'])) {
 
-        pg_mfa_screen_complete($user_id, $username, $send_to, $remember);
+        pg_mfa_screen_complete($user_id, $username, $send_to, $remember, 'setup');
     }
 }
 

@@ -99,6 +99,15 @@ function test_calendar_event_text_words()
 		pg_calendar_event_text_back('My Shop', 'Choir', '4/3/2030', pg_calendar_event_back_lines(array(3 => array('number' => '7', 'state' => 'refunded', 'places' => 0)))));
 }
 
+function test_calendar_event_text_names_what_stands_there_now()
+{
+	$was = calendar_event_text_test_side('2030-03-11 10:00');
+
+	pg_assert_contains('has changed. Hall B. It is now called Tide & Time.', calendar_event_text_test_words($was, calendar_event_text_test_side('2030-03-11 10:00', array('name' => "Tide &\nTime", 'place' => 'Hall B'))), 'another name in the same save');
+	pg_assert_false(strpos(calendar_event_text_test_words($was, calendar_event_text_test_side('2030-03-11 10:00', array('place' => 'Hall B'))), 'now called'), 'the same name');
+	pg_assert_false(strpos(calendar_event_text_test_words($was, calendar_event_text_test_side('', array('name' => ''))), 'now called'), 'a deleted event');
+}
+
 function test_calendar_event_text_stays_short()
 {
 	$windows = array();

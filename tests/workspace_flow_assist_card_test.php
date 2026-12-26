@@ -105,6 +105,42 @@ function test_workspace_flow_assist_card_states()
 	pg_assert_same(array('label' => 'Failed', 'tone' => 'rose'), ws_assist_card_pill('failed', 'failed', array()));
 }
 
+// A record the reader could not open goes by "A record", without what was
+// asked, noted, proposed and checked of it; the others stay as they are.
+function test_workspace_flow_assist_card_records_not_the_readers()
+{
+	$items = workspace_flow_assist_card_test_items(array(array('proposed'), array('question'), array('proposed')));
+	$changes = array();
+	$entries = array();
+
+	foreach ($items as $n => $item) {
+		$items[$n] = array('title' => 'Title-' . $n, 'question' => json_encode(array('text' => 'Ask-' . $n, 'choices' => array('Pick-' . $n))), 'note' => 'Note-' . $n) + $item;
+
+		if ((string) $item['status'] === 'proposed') {
+			$changes[] = array('id' => 40 + $n, 'record_type' => $item['record_type'], 'record_id' => $item['record_id'], 'status' => 'pending', 'error' => '');
+			$entries[40 + $n] = array('id' => 40 + $n, 'type_label' => 'Kind', 'reason' => 'Why-' . $n);
+		}
+	}
+
+	$job = workspace_flow_assist_card_test_job(array('status' => 'waiting'));
+	$closed = array((string) $items[0]['record_type'] => array((int) $items[0]['record_id'], (int) $items[1]['record_id']));
+	$html = function ($reader) use ($job, $items, $changes, $entries) {
+		return ws_assist_card_html(ws_assist_card_data($job, $items, $changes, $entries, workspace_flow_assist_card_test_reader($reader), 2000));
+	};
+
+	$all = $html(array());
+	$some = $html(array('closed' => $closed));
+
+	foreach (array('Title-0', 'Why-0', 'Title-1', 'Ask-1', 'Pick-1') as $words) {
+		pg_assert_contains($words, $all);
+		pg_assert_false(strpos($some, $words) !== false, $words);
+	}
+
+	pg_assert_contains(lang('A record'), $some);
+	pg_assert_contains('Title-2', $some);
+	pg_assert_contains('Why-2', $some);
+}
+
 // Working: the progress, the record in hand, a row for each record
 // touched, the unchanged ones folded, Stop for who may stop it.
 function test_workspace_flow_assist_card_working()

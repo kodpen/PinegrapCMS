@@ -193,9 +193,9 @@ if (!pg_experiment_sheet_ready()) {
             if (in_array('publish_winner', $actions, true) && ($is_live || $variant['control'])) {
                 $ask = pg_experiment_sheet_winner_question($experiment, $variant['control'] ? 0 : (int) $variant['draft_page_id']);
                 $changed_note = ($ask['changed'] !== '') ? $ask['changed'] : $changed_note;
-                $publish = '<form method="post" action="' . h($sheet) . '" class="d-inline" onsubmit="return confirm(' . h(json_encode($ask['question'])) . ');">'
+                $publish = '<form method="post" action="' . h($sheet) . '" class="d-inline">'
                     . $hidden . $ask['replace'] . '<input type="hidden" name="action" value="publish_winner"><input type="hidden" name="variant_key" value="' . h($key) . '">'
-                    . '<button type="submit" class="btn btn-sm btn-outline theme-success"><i class="bi bi-trophy me-1" aria-hidden="true"></i>' . h(lang('Publish the winner')) . '</button></form>';
+                    . '<button type="submit" class="btn btn-sm btn-outline theme-success" data-confirm-content="' . h($ask['question']) . '"><i class="bi bi-trophy me-1" aria-hidden="true"></i>' . h(lang('Publish the winner')) . '</button></form>';
             }
 
             $rows .= '<tr>
@@ -232,9 +232,9 @@ if (!pg_experiment_sheet_ready()) {
                 continue;
             }
 
-            $confirm = ($action === 'end') ? ' onsubmit="return confirm(' . h(json_encode(lang('End the experiment without publishing a winner?'))) . ');"' : '';
-            $buttons .= '<form method="post" action="' . h($sheet) . '" class="d-inline"' . $confirm . '>' . $hidden . '<input type="hidden" name="action" value="' . h($action) . '">'
-                . '<button type="submit" class="btn btn-sm btn-text ' . $labels[$action][2] . '"><i class="bi bi-' . $labels[$action][1] . ' me-1" aria-hidden="true"></i>' . h($labels[$action][0]) . '</button></form>';
+            $confirm = ($action === 'end') ? ' data-confirm-content="' . h(lang('End the experiment without publishing a winner?')) . '"' : '';
+            $buttons .= '<form method="post" action="' . h($sheet) . '" class="d-inline">' . $hidden . '<input type="hidden" name="action" value="' . h($action) . '">'
+                . '<button type="submit" class="btn btn-sm btn-text ' . $labels[$action][2] . '"' . $confirm . '><i class="bi bi-' . $labels[$action][1] . ' me-1" aria-hidden="true"></i>' . h($labels[$action][0]) . '</button></form>';
         }
 
         // The daily rates: a picture and the same figures as a table.

@@ -7,7 +7,7 @@ module: file_open
 ## Who opens a file in the Recycle Bin?
 - Architect (2026-12-25): it keeps the rule of the place it came from. Whoever could open it there opens it. Neither the bin nor deleting the file gives anybody a right, an administrator included.
 - `pg_file_open()` answers it (`platform/file-copy-chat-attachments.md`), so every door that asks that function follows. A note's, a channel's and a direct message's file open for their readers; an ordinary folder's for staff and for who may edit that folder.
-- What a file belongs to beside its folder (ERP document, team chat, product form, volunteer) and a closed notes lock ask their own question too. Names are judged unparked, without `pgbin_<id>_`.
+- What a file belongs to beside its folder (ERP document, chat, product form, volunteer) and a closed notes lock ask their own question too. Names are judged unparked, without `pgbin_<id>_`.
 - The bin stays offline for visitors: a view right on an ordinary folder opens nothing while the file is there (`core/recycle-bin-offline.md`).
 
 ## How is the place found?

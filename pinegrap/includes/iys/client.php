@@ -718,11 +718,27 @@ function pg_iys_state_save($state)
 }
 
 /**
+ * The rows of a person's consent log an e-mail change of İYS is weighed
+ * against: without what staff or an application set, which İYS is not told,
+ * and an erasure's refusal. Pure.
+ *
+ * @param array[] $rows consent_log rows
+ * @return array[]
+ */
+function pg_iys_own_answers(array $rows)
+{
+    return array_values(array_filter($rows, function ($row) {
+        return !in_array($row['source'] ?? '', array('panel', 'api', 'erasure'), true);
+    }));
+}
+
+/**
  * The e-mail marketing answers not pushed yet, and the SMS ones while the
- * contacts carry iys_sms_status, oldest first. Only a person's own answer
- * (pg_consent_log_answers()) is in the log: a contact opted in by a default,
- * an import or the API has no row and is never pushed. Rows pulled from İYS
- * are not sent back. An SMS row carries the contact's mobile number and, for
+ * contacts carry iys_sms_status, oldest first. The person's own answers: a
+ * push says the recipient gave it on the site (HS_WEB), so an e-mail answer
+ * staff or an application set is not sent, nor an erasure's refusal, whose
+ * address is not known any more. A contact opted in by a default has no row.
+ * Rows pulled from İYS are not sent back. An SMS row carries the contact's mobile number and, for
  * a checkout answer, or a refusal of a contact who answered at a checkout,
  * the billing phone of the contact's latest order (pg_iys_push_numbers()).
  *
@@ -769,7 +785,8 @@ function pg_iys_push_rows($after_id, $limit, $sms = false)
             AND " . ($sms ? "(consent_log.channel IN ('email', 'sms'))" : "(consent_log.channel = 'email')") . "
             AND (consent_log.purpose = 'marketing')
             AND (consent_log.status IN ('granted', 'refused'))
-            AND (consent_log.source <> 'iys')
+            AND (consent_log.source NOT IN ('iys', 'erasure'))
+            AND ((consent_log.channel <> 'email') OR (consent_log.source NOT IN ('panel', 'api')))
         ORDER BY consent_log.id
         LIMIT " . (int) $limit);
 
@@ -795,7 +812,9 @@ function pg_iys_push_row_read($row)
 
 /**
  * Pushes the answers given since the last run. A row İYS refuses is logged
- * and passed over; a stop keeps the cursor before it for the next run.
+ * and passed over; a stop keeps the cursor before it for the next run. The
+ * cursor is saved after each answered row, so a run that is cut goes on from
+ * the row it was at.
  *
  * @param array $app   pg_iys_app()
  * @param int   $limit rows per run
@@ -851,9 +870,8 @@ function pg_iys_push($app, $limit = 500, $sms = false)
         foreach ($consents as $consent) {
             $answer = pg_iys_call(pg_iys_consent_request($app, $token['token'], $consent));
 
-            // The cursor is saved after the last row: a database restarted
-            // while İYS answered would end the run before it, and every consent
-            // of the run would be pushed again.
+            // A database restarted while İYS answered would end the run before
+            // the cursor is saved, and the row would be pushed again.
             if (function_exists('pg_db_guard_wait_back')) {
                 pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
             }
@@ -883,6 +901,14 @@ function pg_iys_push($app, $limit = 500, $sms = false)
             } else {
                 $result['rejected']++;
 
+                // Staff recorded this one from a submission and were told that
+                // İYS may turn it down: its answer is said for each.
+                if (pg_consent_log_submission($row['source']) > 0) {
+                    log_activity(pg_log_lang(array(
+                        'string' => 'İYS turned down the consent of form submission {var:1}: {var:2}',
+                        'vars'   => array((string) pg_consent_log_submission($row['source']), (string) $answer['error']))));
+                }
+
                 if ($result['error'] === '') {
                     $result['error'] = $answer['error'];
                 }
@@ -890,6 +916,11 @@ function pg_iys_push($app, $limit = 500, $sms = false)
         }
 
         $result['last_id'] = (int) $row['id'];
+
+        if ($consents) {
+            pg_iys_state_save(array('push_id' => $result['last_id']));
+            $app['push_id'] = $result['last_id'];
+        }
     }
 
     if ($result['last_id'] !== $app['push_id']) {
@@ -979,7 +1010,7 @@ function pg_iys_apply_change($change)
     $logged = false;
 
     foreach ((array) db_items("SELECT id, opt_in FROM contacts WHERE " . pg_email_address_sql('email_address', $change['email']) . " ORDER BY id") as $contact) {
-        $current = pg_consent_log_current(pg_consent_log_rows(array('contact_id' => (int) $contact['id'], 'email' => $change['email'])));
+        $current = pg_consent_log_current(pg_iys_own_answers(pg_consent_log_rows(array('contact_id' => (int) $contact['id'], 'email' => $change['email']))));
 
         if (pg_iys_change_outdated($current, 'email:marketing', $change['at'])) {
             continue;

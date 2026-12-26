@@ -93,7 +93,7 @@ function pg_sw_list_cart_sources()
             'arg_required' => false,
             'tokens'       => array(
                 array('__schedule_item', lang('Number of the cart line')),
-                array('__schedule_period', lang('Frequency')),
+                array('__schedule_period', (lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency'))),
                 array('__schedule_payments', lang('Number of Payments')),
                 array('__schedule_start', lang('Start Date')),
                 array('__schedule_payments_required', lang('Whether the number of payments is required (1 / empty)')),
@@ -229,7 +229,7 @@ function pg_sw_list_cart_rows($items, $offers = array(), $periods = array())
             '__item_name'              => $g('name'),
             '__item_short_description' => pg_product_store_name($g('short_description'), $g('name')),
             '__item_qty'               => (string)(int)$g('qty'),
-            '__item_price'             => $text($g('unit_price')),
+            '__item_price'             => $text($g('unit_price')) . (($g('unit_tax_note') === '') ? '' : ' ' . lang('Tax included')),
             '__item_total'             => $text($g('line_total')),
             '__item_image'             => $g('image'),
             '__item_image_alt'         => pg_product_store_name($g('short_description'), $g('name')),
@@ -421,7 +421,7 @@ function pg_sw_list_cart_read($order_id, $fmt_money)
     $order_id = (int)$order_id;
     if ($order_id <= 0) return array();
     $rows = db_items(
-        "SELECT oi.id AS item_id, oi.product_name, oi.quantity, oi.price, oi.ship_to_id,
+        "SELECT oi.id AS item_id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.ship_to_id,
                 p.address_name, p.image_name, p.short_description, p.enabled AS product_enabled
          FROM order_items oi
          LEFT JOIN products p ON oi.product_id = p.id
@@ -429,7 +429,8 @@ function pg_sw_list_cart_read($order_id, $fmt_money)
          ORDER BY oi.ship_to_id ASC, oi.id ASC"
     );
     if (!$rows) return array();
-    return pg_sw_list_cart_read_items($rows, $fmt_money,
+    // No picture whose file was deleted, asked once for the cart.
+    return pg_sw_list_cart_read_items(pg_shop_rows_pictures($rows, 'product_id'), $fmt_money,
         pg_sw_catalog_detail_page_name(0),
         defined('OUTPUT_PATH') ? OUTPUT_PATH : '/',
         defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software',

@@ -10,6 +10,7 @@
  *   pg_prices_include_tax()       whether the shop's prices hold their tax now
  *   pg_order_tax_added()          what an order's tax adds to its total
  *   pg_line_amount_without_tax()  a line's amount without its tax
+ *   pg_line_amount_without_tax_sql()  the same in a query that adds lines up
  *   pg_tax_lines_by_rule()        the taxes of an order's lines, either rule
  *   pg_price_without_tax()        the unit price of a buyer who pays no tax
  *
@@ -83,6 +84,39 @@ function pg_order_tax_added($include, $tax)
 function pg_line_amount_without_tax($include, $amount, $tax)
 {
     return (int) $amount - (empty($include) ? 0 : (int) $tax);
+}
+
+/**
+ * pg_line_amount_without_tax() for a query that adds amounts up: each order in
+ * it is read by its own mark. Pure when $ready is given.
+ *
+ * @param string    $amount  SQL of the amount
+ * @param string    $tax     SQL of the tax, of the amount's kind
+ * @param string    $orders  the orders table's name or alias
+ * @param bool|null $ready   orders.prices_include_tax exists; null asks the schema
+ * @return string  SQL
+ */
+function pg_line_amount_without_tax_sql($amount, $tax, $orders = 'orders', $ready = null)
+{
+    if (!(($ready === null) ? pg_schema_has('orders', 'prices_include_tax') : $ready)) {
+        return $amount;
+    }
+
+    // Signed: an unsigned column less another is refused below zero.
+    return '(' . $amount . ' - (CASE WHEN ' . $orders . '.prices_include_tax = 1 THEN CAST(COALESCE(' . $tax . ', 0) AS SIGNED) ELSE 0 END))';
+}
+
+/**
+ * The order's mark on each row of an order_items query, as a select list tail:
+ * ", (…) AS prices_include_tax", '' while the column is not there.
+ *
+ * @param string $items  the order_items table's name or alias
+ * @return string  SQL
+ */
+function pg_line_include_tax_select_sql($items = 'order_items')
+{
+    return pg_schema_has('orders', 'prices_include_tax')
+        ? ', (SELECT marked.prices_include_tax FROM orders AS marked WHERE marked.id = ' . $items . '.order_id) AS prices_include_tax' : '';
 }
 
 /**

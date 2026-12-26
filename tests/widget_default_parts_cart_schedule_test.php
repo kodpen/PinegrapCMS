@@ -267,7 +267,7 @@ function test_widget_parts_cart_schedule_editor_twin()
 		$src .= $cut("\n    function " . $fn . '(', "\n    }\n");
 	}
 	$tree = _pcsc_tree(array(_pcsc_node('content', array('contentType' => 'paragraph', 'text' => '^^__item_recurring_schedule_html^^'))));
-	$stubs = "var _n = 0; function gid() { return 'n' + (++_n); }\nfunction _sdT(s) { return s; }\n"
+	$stubs = "var _n = 0; function gid() { return 'n' + (++_n); }\nfunction _sdT(s, v, plain) { return plain || s; }\n"
 		. "function _sdListIsSourced(n) { return !!(n && n.type === 'loop_area' && n.props && typeof n.props.source === 'string' && n.props.source !== ''); }\n"
 		. "function createNode(type, props, children) { return { _id: gid(), type: type, props: props || {}, children: children || [] }; }\n";
 	$script = 'var tree = ' . json_encode($tree) . ', bare = ' . json_encode(_pcsc_tree()) . ";\n"

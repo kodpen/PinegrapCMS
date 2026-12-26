@@ -23,7 +23,9 @@ if (!defined('PG_TEST_RUNNER')) {
 // rate (the address's tax rate from that day on), vat ('ended', 'valid').
 // Gives the notices (amount@detail), the new amounts the mails name, the
 // charges (what the card is asked, the order's net, tax and rate) and what
-// the screens and the API show as the next change.
+// the screens and the API show as the next change. include_tax and own_rate in
+// $over: the first order's prices hold their tax, and the shop's own rate.
+// price in a day: the product's from that day on.
 function subscriptions_own_currency_days(array $over, array $days, $base = 'EUR', array $order = array(), array $notices = array(), $last = null)
 {
 	$row = array_merge(array(
@@ -40,7 +42,8 @@ function subscriptions_own_currency_days(array $over, array $days, $base = 'EUR'
 	$now = 0;
 
 	$today = function ($row) use (&$rate, &$order, &$detail, &$notices, &$last, $base) {
-		$answer = array('price' => $row['product_price'], 'rate' => $rate, 'step' => pg_currency_minor_step($row['currency']));
+		$answer = array('price' => $row['product_price'], 'rate' => $rate, 'step' => pg_currency_minor_step($row['currency']))
+			+ (empty($row['include_tax']) ? array() : array('include_tax' => 1, 'own_rate' => $row['own_rate']));
 		$vat = pg_subscription_vat_state($order, $detail);
 
 		if ($vat !== null) {
@@ -48,7 +51,7 @@ function subscriptions_own_currency_days(array $over, array $days, $base = 'EUR'
 		}
 
 		return pg_subscription_price_comparable($row, $base) ? $answer
-			: pg_subscription_own_today($row, $answer, array_intersect_key($row, array_flip(array('price', 'quantity', 'tax_total', 'tax_rate'))), $last, $notices);
+			: pg_subscription_own_today($row, $answer, array_intersect_key($row, array_flip(array('price', 'quantity', 'tax_total', 'tax_rate', 'include_tax'))), $last, $notices);
 	};
 	$io = array(
 		'lock' => function ($id, $wait = 0) { return true; },
@@ -80,7 +83,10 @@ function subscriptions_own_currency_days(array $over, array $days, $base = 'EUR'
 			$written = pg_subscription_renewal_tax_columns(pg_subscription_renewal_tax_order($first['order'], $first['vat'], $first['item']['today']['rate'] ?? null, $line_rate));
 			$last = array('price' => $figures['price'], 'quantity' => $figures['quantity'], 'tax_total' => $figures['tax'], 'tax_rate' => $line_rate);
 			$row['renewed_count']++;
-			pg_assert_same($figures['total'], $figures['subtotal'] + $figures['tax'], 'the order adds up');
+			$include = $first['item']['include_tax'] ?? 0;
+			$last += array('include_tax' => $include);
+			pg_assert_same($figures['total'], $figures['subtotal'] + pg_order_tax_added($include, $figures['tax']), 'the order adds up');
+			pg_assert_same($figures['subtotal'], $figures['price'] * $figures['quantity'], 'and its line');
 			$out['charged'][] = date('m-d', $now) . ' ' . $figures['price'] . 'x' . $figures['quantity'] . '+' . $figures['tax'] . '=' . $figures['total'] . ' at ' . (float) $line_rate
 				. ($written['tax_exempt'] ? ' ' . $written['vat_id'] : '');
 			return 880;
@@ -105,6 +111,8 @@ function subscriptions_own_currency_days(array $over, array $days, $base = 'EUR'
 	foreach ($days as $day => $change) {
 		$now = strtotime($day . ' 03:00:00');
 		$rate = isset($change['rate']) ? (float) $change['rate'] : $rate;
+
+		$row['product_price'] = isset($change['price']) ? (string) $change['price'] : $row['product_price'];
 
 		if (isset($change['vat'])) {
 			$detail = $change['vat'] . ' ' . $order['vat_id'] . ' ' . $now . ' 1';
@@ -364,4 +372,87 @@ function test_own_currency_net_stays_beside_a_split_renewal()
 
 	pg_assert_same('10000', pg_subscription_own_today($row, $today, $line, $split, array())['price']);
 	pg_assert_same('10000', pg_subscription_own_today($row, $today, $line, $split, array(array('amount' => '12000', 'detail' => '2027-03-01 USD 10000')))['price']);
+}
+
+// 119.00 EUR with its 19 % inside: another rate moves the tax, not what the
+// subscriber pays, so nothing is told; a changed price is told as before, and
+// the setting of the shop is asked nowhere.
+function test_subscription_prices_with_tax_keep_the_amount()
+{
+	$euro = array('currency' => 'EUR', 'price' => '11900', 'product_price' => '11900', 'include_tax' => 1, 'own_rate' => 19.0);
+	$run = subscriptions_own_currency_days($euro, array('2027-01-10' => array('rate' => 20), '2027-02-01' => array(), '2027-03-01' => array('rate' => 7)));
+
+	pg_assert_same(array(), $run['told'], 'no notice for a rate');
+	pg_assert_same(array('02-01 11900x1+1983=11900 at 20', '03-01 11900x1+779=11900 at 7'), $run['charged'], 'the tax inside is the day\'s');
+
+	$run = subscriptions_own_currency_days($euro, array('2027-01-25' => array('price' => 12900, 'rate' => 20), '2027-02-01' => array(), '2027-03-01' => array()));
+	pg_assert_same(array('12900@2027-03-01'), $run['told'], 'a price is told');
+	pg_assert_same(array('02-01 11900x1+1983=11900 at 20', '03-01 12900x1+2150=12900 at 20'), $run['charged'], 'the old price until its date, today\'s tax inside it');
+
+	$run = subscriptions_own_currency_days(array('quantity' => '3', 'amount' => '35700', 'tax_total' => '5700') + $euro, array('2027-02-01' => array()));
+	pg_assert_same(array('02-01 11900x3+5700=35700 at 19'), $run['charged'], 'three pieces');
+}
+
+// The same subscription sold with the tax on top goes on as it was, although
+// the figures typed are read with their tax by now.
+function test_subscription_of_before_the_setting_keeps_its_rule()
+{
+	$run = subscriptions_own_currency_days(array('currency' => 'EUR', 'product_price' => '10000'), array('2027-01-10' => array(), '2027-02-01' => array(), '2027-02-10' => array('rate' => 20), '2027-03-01' => array()));
+
+	pg_assert_same(array('12000@2027-03-01'), $run['told']);
+	pg_assert_same(array('02-01 10000x1+1900=11900 at 19', '03-01 10000x1+2000=12000 at 20'), $run['charged']);
+}
+
+// A company without VAT pays 100.00 for 119.00; its VAT id ends: the full
+// price, told ahead, and back again once the id holds.
+function test_subscription_prices_with_tax_vat_id_ended()
+{
+	$free = array('currency' => 'EUR', 'price' => '10000', 'product_price' => '11900', 'include_tax' => 1, 'own_rate' => 19.0, 'tax_total' => '0', 'tax_rate' => '0.000', 'amount' => '10000');
+	$run = subscriptions_own_currency_days($free, array('2027-01-10' => array(), '2027-02-01' => array(), '2027-02-10' => array('rate' => 20, 'vat' => 'ended'), '2027-03-01' => array(), '2027-04-01' => array()),
+		'EUR', subscriptions_own_currency_company());
+
+	pg_assert_same(array('11900@2027-03-01 vat_ended'), $run['told']);
+	pg_assert_same(array('02-01 10000x1+0=10000 at 0 FR40303265045', '03-01 11900x1+1983=11900 at 20', '04-01 11900x1+1983=11900 at 20'), $run['charged']);
+
+	// Found late: one more charge without tax.
+	$run = subscriptions_own_currency_days($free, array('2027-01-27' => array('rate' => 20, 'vat' => 'ended'), '2027-02-01' => array(), '2027-03-01' => array()), 'EUR', subscriptions_own_currency_company());
+	pg_assert_same(array('02-01 10000x1+0=10000 at 0 FR40303265045', '03-01 11900x1+1983=11900 at 20'), $run['charged']);
+}
+
+// In its own currency the price kept is the one with its tax.
+function test_own_currency_prices_with_tax()
+{
+	$dollars = array('price' => '11900', 'include_tax' => 1, 'own_rate' => 19.0);
+	$run = subscriptions_own_currency_days($dollars, array('2027-01-10' => array('rate' => 20), '2027-02-01' => array()));
+	pg_assert_same(array(), $run['told']);
+	pg_assert_same(array('02-01 11900x1+1983=11900 at 20'), $run['charged'], 'the euro price is never read');
+
+	$free = array('price' => '10000', 'tax_total' => '0', 'tax_rate' => '0.000', 'amount' => '10000') + $dollars;
+	$run = subscriptions_own_currency_days($free, array('2027-01-16' => array('rate' => 20, 'vat' => 'ended'), '2027-02-01' => array(), '2027-02-10' => array('vat' => 'valid'), '2027-03-01' => array()),
+		'EUR', subscriptions_own_currency_company());
+	pg_assert_same(array('11900@2027-02-01 vat_ended USD 11900', '10000@2027-03-01 vat_confirmed USD 11900'), $run['told']);
+	pg_assert_same(array('02-01 11900x1+1983=11900 at 20', '03-01 10000x1+0=10000 at 0 FR40303265045'), $run['charged']);
+
+	// 1,999 yen with 10 % inside, in whole yen.
+	$yen = array('currency' => 'JPY', 'price' => '199900', 'tax_total' => '18200', 'tax_rate' => '10.000', 'amount' => '199900', 'own_rate' => 10.0) + $dollars;
+	$run = subscriptions_own_currency_days($yen, array('2027-01-10' => array('rate' => 8), '2027-02-01' => array()));
+	pg_assert_same(array('02-01 199900x1+14800=199900 at 8'), $run['charged']);
+}
+
+function test_subscription_prices_with_tax_amounts()
+{
+	$item = array('price' => '11900', 'quantity' => '2', 'tax_total' => '3800', 'include_tax' => 1);
+
+	pg_assert_same(23800, pg_subscription_first_charge($item, 'monthly', 1767225600)['amount'], 'the first charge adds no tax');
+	pg_assert_same(27600, pg_subscription_first_charge(array('include_tax' => 0) + $item, 'monthly', 1767225600)['amount'], 'the tax on top');
+	pg_assert_same(25800, pg_subscription_price_amount($item, 12900), 'today\'s rate is not known: the price alone');
+	pg_assert_same(0, pg_subscription_price_amount(array('tax_total' => '0') + $item, 12900), 'a line without tax then makes no amount');
+
+	// The product or the recipient is gone.
+	$figures = pg_subscription_renewal_figures(array('amount' => '23800', 'currency' => 'EUR'), $item);
+	pg_assert_same(array(11900, 2, 23800, 3800, 23800), array($figures['price'], $figures['quantity'], $figures['subtotal'], $figures['tax'], $figures['total']));
+	pg_assert_same(19.0, (float) $figures['rate'], 'read from the line');
+
+	pg_assert_same(array('tax_exempt' => 0, 'prices_include_tax' => 1), pg_subscription_renewal_tax_columns(array('tax_exempt' => '0', 'prices_include_tax' => '1')), 'the renewal keeps the mark');
+	pg_assert_same(array('tax_exempt' => 0, 'prices_include_tax' => 0), pg_subscription_renewal_tax_columns(array('tax_exempt' => '0', 'prices_include_tax' => '0')));
 }

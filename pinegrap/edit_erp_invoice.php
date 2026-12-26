@@ -26,6 +26,7 @@ if (!validate_erp_access($user)) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_invoice');
 
@@ -66,7 +67,7 @@ if ($_POST) {
     // took that one off or stopped it, (string) wrote "Array" into the note,
     // the buyer's card and the e-mail.
     pg_request_single_values(array('erp_action', 'notes', 'snooze_until', 'settlement_id', 'remainder', 'over_allocated', 'fix_title', 'fix_tax_number', 'fix_tax_office', 'fix_address', 'fix_postcode',
-        'fix_city', 'fix_district', 'fix_carrier_title', 'fix_carrier_vkn', 'recur_every', 'recur_first', 'recur_end', 'recur_mode', 'recurrence_id',
+        'fix_city', 'fix_district', 'fix_carrier_title', 'fix_carrier_vkn', 'recur_every', 'recur_first', 'recur_end', 'recur_mode', 'zero_price_ok', 'zero_price_question', 'recurrence_id',
         'mail_to', 'mail_subject', 'mail_message', 'contact_address'));
 
     // Taking the invoice's public PDF address back (erp_invoice.php): the
@@ -82,6 +83,22 @@ if ($_POST) {
         }
 
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+    }
+
+    // The list of hours that goes with the invoice, attached or taken off.
+    if (in_array($_POST['erp_action'] ?? '', array('hours_list', 'hours_list_off'), true)) {
+
+        pg_request_single_values(array('hours_names', 'hours_rates'));
+        $hours_on = ($_POST['erp_action'] === 'hours_list');
+        $hours_error = erp_hours_list_choose($user, $invoice, array('on' => $hours_on, 'names' => !empty($_POST['hours_names']), 'rates' => !empty($_POST['hours_rates'])));
+
+        if ($hours_error !== '') {
+            $liveform->mark_error('_error', h($hours_error));
+        } else {
+            $liveform->add_notice($hours_on ? lang('The list of hours goes with the invoice.') : lang('The list of hours no longer goes with the invoice.'));
+        }
+
+        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query . '#erp-hours-list');
     }
 
     if (($_POST['erp_action'] ?? '') === 'notes') {
@@ -375,6 +392,12 @@ if ($_POST) {
             foreach (erp_stock_shortage_warnings($invoice_id) as $stock_warning) {
                 $liveform->add_warning($stock_warning);
             }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+
+            if (($measure_notice = erp_stock_measure_notice($invoice_id)) !== '') {
+                $liveform->add_notice($measure_notice);
+            }
         } else {
             $liveform->mark_error('_error', h($result['error']));
         }
@@ -391,6 +414,7 @@ if ($_POST) {
             'first_date' => (string) ($_POST['recur_first'] ?? ''),
             'end_date' => trim((string) ($_POST['recur_end'] ?? '')),
             'mode' => (string) ($_POST['recur_mode'] ?? 'draft'),
+            'zero_price_ok' => ((string) ($_POST['zero_price_ok'] ?? '') === '1'),
         ), (int) $user['id']);
 
         if ($started['success']) {
@@ -403,6 +427,7 @@ if ($_POST) {
             foreach (array('recur_every', 'recur_first', 'recur_end', 'recur_mode') as $recur_field) {
                 $liveform->assign_field_value($recur_field, trim((string) ($_POST[$recur_field] ?? '')));
             }
+            $liveform->assign_field_value('zero_price_question', !empty($started['zero_price']) ? $started['error'] : '');
             $liveform->mark_error((string) ($started['field'] ?? '_error'), h($started['error']));
         }
 
@@ -480,6 +505,11 @@ $lines = (array) db_items("SELECT i.*, p.image_name, p.name AS product_code
 $output_line_thumbs = erp_product_thumbs_on();
 $output_line_columns = $output_line_thumbs ? 9 : 8;
 
+if ($output_line_thumbs) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+    $lines = pg_product_rows_pictures_shown($lines);
+}
+
 $settlements = erp_invoice_settlements($invoice_id);
 $returns = erp_invoice_returns($invoice_id);
 $returned_total = erp_invoice_returned_total($invoice_id);
@@ -503,26 +533,13 @@ $money = function ($kurus, $show_sign = true) use ($currency) {
 // Cancelling is for a document nothing has been hung on yet. Once money has
 // been allocated to it or goods have come back against it, the way out is a
 // return, not a quiet withdrawal. The gift card allocation the invoice posted
-// for itself is not somebody's money and is reversed with the document.
-$can_cancel = (!$is_cancelled && (erp_invoice_receipt_count($invoice_id) === 0) && empty($returns));
-
-// A document dated inside the locked period stays as it was filed: the
-// button is shown disabled with the reason, and a return takes it back.
-$cancel_locked = ($can_cancel && (erp_lock_refusal((string) $invoice['issue_date']) !== ''))
-    ? lang(array('string' => 'The invoice is dated inside the books locked up to {var:1}, so it cannot be cancelled; a return invoice takes it back.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false)))
-    : '';
-$can_cancel = $can_cancel && ($cancel_locked === '');
-
-// What the provider allows decides the button's words and whether it is
-// there at all: an e-Invoice that has gone is answered with a return.
-$provider_cancellable = $can_cancel ? erp_edoc_invoice_cancellable($invoice) : array('ok' => true, 'manual' => false, 'reason' => '', 'url' => '');
-$can_cancel = $can_cancel && !empty($provider_cancellable['ok']);
-
-// The reason is printed under the buttons: a title on a disabled button is a
-// hover popover that keyboard and touch users never see. A provider's
-// refusal (an e-Invoice that has gone, a send in flight) is printed too,
-// beside the disabled button: it says what takes the document back instead.
-$cancel_note = ($cancel_locked !== '') ? $cancel_locked : (string) $provider_cancellable['reason'];
+// for itself is not somebody's money and is reversed with the document. A
+// document dated inside the locked period stays as it was filed, and what the
+// provider allows decides the button's words and whether it is offered.
+$cancel_locked = (!$is_cancelled && (erp_lock_refusal((string) $invoice['issue_date']) !== ''));
+$provider_cancellable = !$is_cancelled ? erp_edoc_invoice_cancellable($invoice) : array('ok' => true, 'manual' => false, 'reason' => '', 'url' => '');
+$can_cancel = !$is_cancelled && !$cancel_locked && !empty($provider_cancellable['ok'])
+    && (erp_invoice_receipt_count($invoice_id) === 0) && empty($returns);
 
 // The cancel button's ask names the document and what happens at the
 // provider: a document the provider has is taken back there first
@@ -549,6 +566,26 @@ if ($can_return && !erp_return_lines_left(erp_returnable_lines($invoice_id))) {
     $returned_in_full = true;
 }
 
+// The reason is printed under the buttons, beside the disabled Cancel: a
+// title on a disabled button is a hover popover that keyboard and touch users
+// never see. An offered Cancel prints what happens at the provider.
+$cancel_note = '';
+
+if ($can_cancel) {
+    $cancel_note = (string) $provider_cancellable['reason'];
+} elseif (!$is_cancelled) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_cancel_reason.php');
+    $cancel_note = erp_invoice_cancel_reason(erp_invoice_cancel_facts($settlements) + array(
+        'locked'           => $cancel_locked,
+        'lock_date'        => prepare_form_data_for_output(erp_lock_date(), 'date', false),
+        'provider_reason'  => empty($provider_cancellable['ok']) ? (string) $provider_cancellable['reason'] : '',
+        'returned'         => !empty($returns),
+        'returned_in_full' => $returned_in_full,
+        'can_return'       => $can_return,
+        'can_cash'         => defined('USER_MANAGE_ERP_CASH') && USER_MANAGE_ERP_CASH,
+    ));
+}
+
 // The read-only accountant sees the document but no control that changes
 // it: the gate would refuse every one of them only after the press.
 $erp_readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
@@ -556,7 +593,6 @@ $erp_readonly = defined('USER_ERP_READONLY') && USER_ERP_READONLY;
 if ($erp_readonly) {
     $can_cancel = false;
     $can_return = false;
-    $cancel_locked = '';
     $cancel_note = '';
 }
 
@@ -597,7 +633,7 @@ foreach ($lines as $line) {
                     : '') . '</td>
             <td class="align-middle text-end" data-sort="' . (float) $line['quantity'] . '">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
             <td class="align-middle text-end" data-sort="' . (int) $line['unit_price'] . '">' . $money((int) $line['unit_price']) . '</td>
-            <td class="align-middle text-end" data-sort="' . (int) $discount . '">' . (($discount > 0) ? '&minus;' . $money($discount) : '') . $output_discount_note . '</td>
+            <td class="align-middle text-end" data-sort="' . (int) $discount . '">' . (($discount > 0) ? '<span class="text-nowrap">&minus;' . $money($discount) . '</span>' : '') . $output_discount_note . '</td>
             <td class="align-middle text-end" data-sort="' . ((int) $line['line_total'] - $discount) . '">' . $money((int) $line['line_total'] - $discount) . '</td>
             <td class="align-middle text-end text-nowrap" data-sort="' . ((float) $line['tax_rate'] + (float) ($line['tax2_rate'] ?? 0)) . '">' . h(erp_percent_text($line['tax_rate']) . (((float) ($line['tax2_rate'] ?? 0) > 0) ? (' + ' . erp_percent_text($line['tax2_rate'])) : '')) . '</td>
             <td class="align-middle text-end" data-sort="' . (int) $line['tax_total'] . '">' . $money((int) $line['tax_total']) . '</td>
@@ -618,18 +654,20 @@ if (function_exists('erp_stock_ready') && erp_stock_ready() && ((string) $invoic
 
     $stock_moves = erp_stock_document_moves($invoice_id);
     $stock_kinds = erp_stock_kinds();
+    $costless = erp_profit_costless_products(array_column($stock_moves, 'product_id'));
     $stock_rows = '';
 
     foreach ($stock_moves as $move) {
         $product_name = (trim((string) $move['product_name']) !== '') ? (string) $move['product_name'] : (string) $move['product_sku'];
+        $cost_texts = erp_stock_move_cost_texts($move, $costless);
 
         $stock_rows .= '
                         <tr>
                             <td class="align-middle text-break" style="min-width:10rem">' . h($product_name) . ((trim((string) $move['product_sku']) !== '') ? '<div class="small fg-secondary font-monospace">' . h($move['product_sku']) . '</div>' : '') . '</td>
                             <td class="align-middle">' . h($stock_kinds[(string) $move['kind']] ?? (string) $move['kind']) . '</td>
                             <td class="align-middle">' . h(erp_stock_effect_text($move)) . '</td>
-                            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['unit_cost'] . '">' . h(erp_money_out((int) $move['unit_cost'])) . '</td>
-                            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['cost_total'] . '">' . h(erp_money_out((int) $move['cost_total'])) . '</td>
+                            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['unit_cost'] . '">' . h($cost_texts['unit']) . '</td>
+                            <td class="align-middle text-end text-nowrap" data-sort="' . (int) $move['cost_total'] . '">' . h($cost_texts['total']) . '</td>
                         </tr>';
     }
 
@@ -1150,6 +1188,9 @@ if (((string) $invoice['direction'] === 'sales')
         ? ' <span class="badge theme-warning">' . h((string) $edoc_environment['label']) . '</span>'
         : '';
     $empty = '<span class="fg-secondary">&mdash;</span>';
+    $edoc_left_text = ($edoc_carrier === 'parasut')
+        ? erp_edoc_parasut_left_text((int) $invoice['grand_total'], erp_edoc_parasut_invoice_left($invoice, $lines), (string) $invoice['currency'])
+        : '';
 
     $output_edoc_buttons = '';
 
@@ -1176,7 +1217,7 @@ if (((string) $invoice['direction'] === 'sales')
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $invoice_id . '" />
                         <input type="hidden" name="erp_action" value="edoc_send" />
-                        <button type="submit" class="btn btn-sm btn-solid theme-primary m-1"><i class="bi bi-send me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang(array('string' => 'Send to {var:1}', 'vars' => $edoc_carrier_label))) . '</span></button>
+                        <button type="submit" class="pg-button pg-button-sm pg-button-fill m-1"><i class="bi bi-send" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang(array('string' => 'Send to {var:1}', 'vars' => $edoc_carrier_label))) . '</span></button>
                     </form>';
     }
 
@@ -1187,7 +1228,7 @@ if (((string) $invoice['direction'] === 'sales')
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $invoice_id . '" />
                         <input type="hidden" name="erp_action" value="edoc_submit" />
-                        <button type="submit" class="btn btn-sm btn-solid theme-primary m-1"><i class="bi bi-bank me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Hand to GİB') . '</span></button>
+                        <button type="submit" class="pg-button pg-button-sm pg-button-fill m-1"><i class="bi bi-bank" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Hand to GİB') . '</span></button>
                     </form>';
     }
 
@@ -1248,13 +1289,13 @@ if (((string) $invoice['direction'] === 'sales')
                             ' . get_token_field() . '
                             <input type="hidden" name="id" value="' . $invoice_id . '" />
                             <input type="hidden" name="erp_action" value="edoc_redate_send" />
-                            <button type="submit" class="btn btn-sm btn-solid theme-primary" data-confirm-content="' . h(lang(array('string' => 'Date the invoice {var:1} instead of {var:2} and send it to {var:3}?', 'vars' => array(prepare_form_data_for_output(date('Y-m-d'), 'date', false), prepare_form_data_for_output((string) $invoice['issue_date'], 'date', false), $edoc_carrier_label)))) . '"><i class="bi bi-send-check me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang(array('string' => 'Move to today ({var:1}) and send', 'vars' => prepare_form_data_for_output(date('Y-m-d'), 'date', false)))) . '</span></button>
+                            <button type="submit" class="pg-button pg-button-sm pg-button-fill" data-confirm-content="' . h(lang(array('string' => 'Date the invoice {var:1} instead of {var:2} and send it to {var:3}?', 'vars' => array(prepare_form_data_for_output(date('Y-m-d'), 'date', false), prepare_form_data_for_output((string) $invoice['issue_date'], 'date', false), $edoc_carrier_label)))) . '"><i class="bi bi-send-check me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang(array('string' => 'Move to today ({var:1}) and send', 'vars' => prepare_form_data_for_output(date('Y-m-d'), 'date', false)))) . '</span></button>
                         </form>' : '') . '
                         <form method="post" action="' . $self_action . '">
                             ' . get_token_field() . '
                             <input type="hidden" name="id" value="' . $invoice_id . '" />
                             <input type="hidden" name="erp_action" value="edoc_redate" />
-                            <button type="submit" class="btn btn-sm ' . ($edoc_gate['ok'] && empty($edoc_send_gaps) ? 'btn-outline theme-secondary' : 'btn-solid theme-primary') . '" data-confirm-content="' . h(lang(array('string' => 'Date the invoice {var:1} instead of {var:2}?', 'vars' => array(prepare_form_data_for_output(date('Y-m-d'), 'date', false), prepare_form_data_for_output((string) $invoice['issue_date'], 'date', false))))) . '"><i class="bi bi-calendar-check me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang(array('string' => 'Move to today ({var:1})', 'vars' => prepare_form_data_for_output(date('Y-m-d'), 'date', false)))) . '</span></button>
+                            <button type="submit" class="pg-button pg-button-sm ' . ($edoc_gate['ok'] && empty($edoc_send_gaps) ? 'pg-button-quiet' : 'pg-button-fill') . '" data-confirm-content="' . h(lang(array('string' => 'Date the invoice {var:1} instead of {var:2}?', 'vars' => array(prepare_form_data_for_output(date('Y-m-d'), 'date', false), prepare_form_data_for_output((string) $invoice['issue_date'], 'date', false))))) . '"><i class="bi bi-calendar-check me-3" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang(array('string' => 'Move to today ({var:1})', 'vars' => prepare_form_data_for_output(date('Y-m-d'), 'date', false)))) . '</span></button>
                         </form>
                         </div>' : '') . '
                     </div>';
@@ -1390,7 +1431,7 @@ if (((string) $invoice['direction'] === 'sales')
                             <input type="hidden" name="erp_action" value="edoc_fix" />
                             <div class="row">' . $output_edoc_fix_fields . '
                                 <div class="col-12 mt-3">
-                                    <button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Complete and save') . '</span></button>
+                                    <button type="submit" class="pg-button pg-button-sm pg-button-fill"><i class="bi bi-check-circle" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Complete and save') . '</span></button>
                                 </div>
                             </div>
                         </form>
@@ -1446,6 +1487,7 @@ if (((string) $invoice['direction'] === 'sales')
                             <div class="' . (in_array($edoc_status, array('error', 'rejected'), true) ? 'fg-danger' : '') . '">' . h($invoice['edoc_error']) . '</div>
                         </div>'
                             : '') . '
+                        ' . (($edoc_left_text !== '') ? '<div class="col-12 my-3"><div class="form-text">' . h($edoc_left_text) . '</div></div>' : '') . '
                         ' . ((!$edoc_gate['ok'] && in_array($edoc_status, array('none', 'error'), true))
                             ? '<div class="col-12 my-3"><div class="form-text">' . h($edoc_gate['reason']) . '</div></div>'
                             : '') . '
@@ -1544,7 +1586,7 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
         $mail_rows .= '
             <tr>
                 <td class="text-nowrap" data-sort="' . (int) $mail['created_at'] . '">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $mail['created_at']), 'date and time')) . '</td>
-                <td class="text-break" style="min-width:14rem">' . h((string) $mail['to_address']) . '
+                <td class="text-break" style="min-width:14rem">' . h(pg_privacy_shown_address($mail['to_address'], 'words')) . '
                     ' . (((string) $mail['attachments'] !== '') ? '<div class="small fg-secondary"><i class="bi bi-paperclip" aria-hidden="true"></i> ' . h((string) $mail['attachments']) . '</div>' : '') . '
                     ' . (((string) $mail['error'] !== '') ? '<div class="small fg-danger">' . h((string) $mail['error']) . '</div>' : '') . '</td>
                 <td>' . (((string) $mail['mode'] === 'auto') ? lang('On its own') : h(((string) $mail['created_by_name'] !== '') ? (string) $mail['created_by_name'] : '—')) . '</td>
@@ -1593,7 +1635,7 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
                     ' . ($mail_official ? '' : erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url)) . '
                 </div>
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
-                    <button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-envelope me-3" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
+                    <button type="submit" class="pg-button pg-button-sm pg-button-quiet"><i class="bi bi-envelope" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
                     <span class="small fg-secondary" role="status" aria-live="polite" data-erp-send-once-status></span>
                 </div>
             </form>';
@@ -1619,6 +1661,10 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
                 </div>
             </div>';
 }
+
+// The list of hours, on an invoice made from a channel's time.
+$hours_list = erp_hours_list_state($user, $invoice);
+$output_hours_list = ($hours_list !== null) ? erp_hours_list_card($hours_list, $invoice, $self_action) : '';
 
 // Repeating: what is running from this invoice, or the form to start it.
 $output_recurring = '';
@@ -1691,7 +1737,8 @@ if (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_read
                         </div>
                         <div class="col-12">
                             <div class="form-text mb-3">' . lang('The same account, lines and prices, dated on the day. Issued straight away, each takes the next number, and the e-document and e-mail settings apply to it.') . '</div>
-                            <button type="submit" class="btn btn-sm btn-outline theme-primary"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>' . lang('Repeat this invoice') . '</button>
+                            ' . erp_zero_price_ask((string) $liveform->get_field_value('zero_price_question'), '#erp-recurring form button[type="submit"]', lang('Repeat the invoice with a line at 0?'), lang('Repeat It Like This')) . '
+                            <button type="submit" class="pg-button pg-button-sm pg-button-quiet"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('Repeat this invoice') . '</button>
                         </div>
                     </form>';
     }
@@ -1816,6 +1863,7 @@ pg_page_shell([
             ' . $output_stock . '
             ' . $output_waybill_card . '
             ' . $output_edoc . '
+            ' . $output_hours_list . '
             ' . $output_mail . '
             ' . $output_recurring . '
             ' . (((string) ($invoice['public_token_hash'] ?? '') !== '')
@@ -1859,7 +1907,7 @@ pg_page_shell([
                 <div class="card-header bg-reset border-0 pg-title-section d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <span>' . lang('Settlement') . '</span>
                     ' . (($can_record_receipt && $open_amount > 0 && (string) $invoice['status'] !== 'cancelled')
-                        ? '<a class="btn btn-sm btn-solid theme-primary" href="add_erp_receipt.php?direction=' . (((string) $invoice['direction'] === 'sales') ? 'collection' : 'payment') . '&amp;invoice_id=' . $invoice_id . '"><i class="bi bi-cash-coin me-3" aria-hidden="true"></i>' . h(erp_record_receipt_label((string) $invoice['direction'])) . '</a>'
+                        ? '<a class="pg-button pg-button-sm pg-button-fill" href="add_erp_receipt.php?direction=' . (((string) $invoice['direction'] === 'sales') ? 'collection' : 'payment') . '&amp;invoice_id=' . $invoice_id . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . h(erp_record_receipt_label((string) $invoice['direction'])) . '</a>'
                         : '') . '
                 </div>
                 <div class="card-body">

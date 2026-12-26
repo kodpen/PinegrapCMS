@@ -200,7 +200,7 @@ function test_workspace_flow_steps_types()
 	$steps = array_keys(ws_scheduled_outcomes()) ? ws_step_kinds() : array();
 
 	foreach ($steps as $kind => $info) {
-		pg_assert_true(in_array($info['type'], array('post', 'email', 'notify', 'task', 'webhook', 'web_check', 'task_digest', 'report', 'checkin', 'trigger', 'change', 'lead', 'approval', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'list_records', 'contact_group', 'ai', 'write_post', 'agent', 'assist', 'sms', 'whatsapp'), true), $kind);
+		pg_assert_true(in_array($info['type'], array('post', 'email', 'notify', 'task', 'webhook', 'web_check', 'task_digest', 'report', 'checkin', 'trigger', 'change', 'lead', 'approval', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'records_find', 'list_records', 'contact_group', 'ai', 'write_post', 'agent', 'assist', 'sms', 'whatsapp'), true), $kind);
 		pg_assert_same(array(), array_diff($info['lines'], $info['texts']), $kind . ': one-line texts are texts');
 	}
 
@@ -400,16 +400,17 @@ function test_workspace_flow_steps_change_config()
 	// ws_scheduled_change() reads the channel of the action that runs it: a
 	// box has none, so no decision is posted under a scheduled action's name;
 	// a converted action's run is that action, its card and channel.
-	$run = array('id' => 7);
+	$run = array('id' => 7, 'flow_id' => 2, 'version_id' => 4, 'started_at' => 900);
+	$of = array('run' => 7, 'flow_id' => 2, 'version_id' => 4, 'started_at' => 900, 'sched_run' => 0, 'event' => false);
 	$plain = ws_step_action_row($run, array('flow_name' => 'F'), null);
 
-	pg_assert_same(array('id' => 0, 'message_id' => 0, 'channel_id' => 0, 'name' => 'F', 'run_count' => 6, 'last_run_at' => 0), $plain);
+	pg_assert_same(array('id' => 0, 'message_id' => 0, 'channel_id' => 0, 'name' => 'F', 'run_count' => 6, 'count_of' => $of), $plain);
 	pg_assert_same($plain, ws_step_action_row($run, array('flow_name' => 'F', 'anchor_id' => 5), array('id' => 5, 'flow_id' => 2, 'anchor' => 'hidden', 'name' => 'A')));
 	pg_assert_same($plain, ws_step_action_row($run, array('flow_name' => 'F', 'anchor_id' => 6), array('id' => 5, 'flow_id' => 2, 'anchor' => 'converted', 'name' => 'A')));
 
-	$anchor = array('id' => 5, 'flow_id' => 2, 'anchor' => 'converted', 'name' => 'A', 'message_id' => 40, 'channel_id' => 3, 'run_count' => 4, 'last_run_at' => 99);
+	$anchor = array('id' => 5, 'flow_id' => 2, 'anchor' => 'converted', 'name' => 'A', 'message_id' => 40, 'channel_id' => 3, 'run_count' => 4);
 
-	pg_assert_same(array('id' => 5, 'message_id' => 40, 'channel_id' => 3, 'name' => 'A', 'run_count' => 3, 'last_run_at' => 99),
+	pg_assert_same(array('id' => 5, 'message_id' => 40, 'channel_id' => 3, 'name' => 'A', 'run_count' => 3, 'count_of' => $of),
 		ws_step_action_row($run, array('flow_name' => 'F', 'anchor_id' => 5), $anchor));
 	pg_assert_contains('ws_step_action_row($run, $context, $anchor)', ws_flow_steps_test_source('ws_step_run'));
 }
@@ -485,7 +486,7 @@ function test_workspace_flow_steps_change_is_kept_back()
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
 
 	pg_assert_contains('ws_step_result_shown(', ws_flow_steps_test_source('ws_api_flow_run_step_present'));
-	pg_assert_contains("ws_api_flow_run_step_present(\$step, \$graph, \$edit, \$states, \$jobs)", ws_flow_steps_test_source('ws_api_flow_run_present'));
+	pg_assert_contains("ws_api_flow_run_step_present(\$step, \$graph, \$edit, \$states, \$jobs, \$titles)", ws_flow_steps_test_source('ws_api_flow_run_present'));
 }
 
 // A box tried on its own: its texts filled with the values of a run chosen,
@@ -702,7 +703,7 @@ function test_workspace_flow_steps_scheduled_texts()
 		// to the assistant, in no scheduled action's step; a
 		// change box's record is read before its step (ws_step_change_id()),
 		// and a contact group box's contact by the box itself.
-		if (($info['texts'] !== array()) && !in_array($kind, array('checkin', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'contact_group', 'ai', 'write_post', 'agent', 'assist', 'change'), true)) {
+		if (($info['texts'] !== array()) && !in_array($kind, array('checkin', 'mcp', 'row_add', 'row_set', 'row_get', 'rows_get', 'record_get', 'records_find', 'contact_group', 'ai', 'write_post', 'agent', 'assist', 'change'), true)) {
 			pg_assert_true(isset($map[$kind]), $kind . ' has its line');
 		}
 	}

@@ -4,7 +4,7 @@ description: The order.return.* webhooks (requested, approved, received, refunde
 ---
 
 ## What does an order.return.* event carry?
-- `pg_return_announce()` → `pg_announce()` with `pg_return_event_payload()` (pure): `id` is the ORDER id (every `order.*` event; `ws_events_record_of()` tags and links the order by it), `order_number`, `return_id`, `ship_to_id`, `status` after the move, `source`, `reason`, `items` [{order_item_id, quantity}]. Extras come after and never replace these.
+- `pg_return_announce()` → `pg_announce()` with `pg_return_event_payload()` (pure): `id` is the ORDER id (every `order.*` event; `ws_events_record_of()` tags and links the order by it), `order_number`, `return_id`, `ship_to_id`, `status` after the move, `source`, `reason`, `items` [{order_item_id, quantity, pieces}] (`pieces`: the numbers of the pieces named, null while not said). Extras come after and never replace these.
 - `tests/returns_events_test.php` gives the order, the delivery, the person and the lines different ids, so a field read from the wrong column fails.
 
 ## Where is each one announced?

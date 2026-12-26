@@ -610,7 +610,9 @@ function pg_submitted_form_list_field_rows($page_ids)
         $fields[$index]['options'] = $options[(string) $field['id']] ?? array();
     }
 
-    return $fields;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+
+    return pg_form_answers_flagged($fields);
 }
 
 /**
@@ -626,7 +628,8 @@ function pg_submitted_form_list_field_rows($page_ids)
  *               'fields' => page id => field id, 'choices' => page id =>
  *               array('type', 'rules', 'options') of that field), and
  *               'reference' => true for a field that points at a
- *               collection's records
+ *               collection's records, 'retired' => true for a question
+ *               no page of the box asks any more
  */
 function pg_submitted_form_list_field_boxes($page_ids, $fields)
 {
@@ -657,6 +660,12 @@ function pg_submitted_form_list_field_boxes($page_ids, $fields)
                 if (($field['collection_kind'] ?? '') === 'reference') {
                     $boxes[$index[$key]]['reference'] = true;
                 }
+
+                if (!empty($field['retired'])) {
+                    $boxes[$index[$key]]['retired'] = true;
+                }
+            } elseif (empty($field['retired'])) {
+                unset($boxes[$index[$key]]['retired']);
             }
 
             if (!isset($boxes[$index[$key]]['fields'][$page_id])) {
@@ -1019,6 +1028,12 @@ function pg_submitted_form_list_filter($user)
 
         $conditions = array_merge($conditions, pg_submitted_form_list_reply_conditions(
             $state, pg_submitted_form_list_none_waits($state), time(), pg_form_content_context()));
+    }
+
+    // What visitors sent, a filter only the dashboard's greeting sets.
+    if (pg_submitted_form_list_value($state, 'sender') === 'visitors') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+        $conditions[] = pg_form_visitor_sql();
     }
 
     $access = pg_submitted_form_list_access($user);
@@ -2088,7 +2103,9 @@ function pg_submitted_form_export_fields($page_id)
         $rows[] = $row;
     }
 
-    return pg_submitted_form_export_merge($page_ids, $rows);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+
+    return pg_submitted_form_export_merge($page_ids, pg_form_answers_flagged($rows));
 }
 
 /**
@@ -2103,7 +2120,8 @@ function pg_submitted_form_export_fields($page_id)
  * @return array list of array('id' => the first field's id, 'name', 'ids',
  *               'label' and 'type' of the first field, 'excel' => what the
  *               column holds: pg_submitted_form_export_type(), 'text' where
- *               the pages' fields differ)
+ *               the pages' fields differ), and 'retired' => true when no
+ *               page asks the question any more
  */
 function pg_submitted_form_export_merge($page_ids, $rows)
 {
@@ -2120,9 +2138,14 @@ function pg_submitted_form_export_merge($page_ids, $rows)
 
             if (!isset($index[$name])) {
                 $index[$name] = count($fields);
-                $fields[] = array('id' => (string) $row['id'], 'name' => $name, 'ids' => array(), 'label' => (string) ($row['label'] ?? ''), 'type' => (string) ($row['type'] ?? ''), 'excel' => pg_submitted_form_export_type($row));
+                $fields[] = array('id' => (string) $row['id'], 'name' => $name, 'ids' => array(), 'label' => (string) ($row['label'] ?? ''), 'type' => (string) ($row['type'] ?? ''), 'excel' => pg_submitted_form_export_type($row))
+                    + (!empty($row['retired']) ? array('retired' => true) : array());
             } elseif ($fields[$index[$name]]['excel'] !== pg_submitted_form_export_type($row)) {
                 $fields[$index[$name]]['excel'] = 'text';
+            }
+
+            if (empty($row['retired'])) {
+                unset($fields[$index[$name]]['retired']);
             }
 
             $fields[$index[$name]]['ids'][] = (string) $row['id'];
@@ -2286,7 +2309,7 @@ function pg_submitted_form_answer_columns($columns, $fields)
     foreach ($fields as $key => $field) {
         $twin = ($used[mb_strtolower($headings[$key], 'UTF-8')] > 1) && ($headings[$key] !== $field['name']);
         $answers[$key] = array(
-            'heading' => $headings[$key] . ($twin ? ' (' . $field['name'] . ')' : ''),
+            'heading' => pg_form_answers_label($headings[$key] . ($twin ? ' (' . $field['name'] . ')' : ''), !empty($field['retired'])),
             'width' => ($field['type'] === 'text area') ? '16rem' : '12rem',
             'lazy' => true,
         );

@@ -163,7 +163,7 @@ function _test_coal_conditions($file, $comment, $account)
 		$recurring_transaction = false;
 		$total = $grand_total = 1000;
 		$payment_driver_methods = array();
-		$offline_payment_allowed = $offline_payment_always_allowed = $order_offline_payment_allowed = '0';
+		$offline_payment_offered = false;
 		$on_account = $on_account_option = $account;
 		$condition = str_replace('pg_payment_checkout_driver_methods($recurring_transaction == TRUE)', 'array()', $condition);
 

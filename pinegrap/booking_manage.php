@@ -134,7 +134,7 @@ $bm_reach = pg_booking_contact_html($bm_context['contact'], pg_tr_data_text((str
 $bm_done = is_string($_GET['done'] ?? null) ? $_GET['done'] : '';
 
 if (!$bm_post && ($bm_done === 'cancelled') && ($bm_status === 'cancelled')) {
-    $bm_content .= '<div class="alert theme-success" role="status">' . h(lang('Your booking has been cancelled.')) . '</div>' . (($bm_paid_deposit !== '') ? $bm_paid_deposit . $bm_reach : '');
+    $bm_content .= '<div class="alert theme-success" role="status">' . h(pg_booking_manage_cancelled_text(pg_booking_message_mailed($bm_id, 'cancelled', (int) $bm_row['updated_at']))) . '</div>' . (($bm_paid_deposit !== '') ? $bm_paid_deposit . $bm_reach : '');
 } elseif (!$bm_post && ($bm_done === 'moved')) {
     $bm_content .= '<div class="alert theme-success" role="status">' . h(pg_booking_manage_moved_text(pg_booking_message_mailed($bm_id, 'rescheduled', (int) $bm_row['updated_at']))) . '</div>';
 }

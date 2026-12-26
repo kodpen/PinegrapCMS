@@ -13,11 +13,11 @@ module: subscription_renewal
 
 ## Which language does a renewal order speak?
 - Architect (2026-12-24): the first order's, so its receipt, invoice, tickets and shipping mail go out in the language the customer ordered in. A language the site has removed since falls back to the site's own.
-- `pg_subscription_renewal_language()`; the order keeps it in `legal_acceptance` (`pg_lang` alone), where `pg_order_mail_lang()` reads it. Before, a renewal kept none.
+- `pg_subscription_renewal_language()`; the order keeps it in `legal_acceptance` (`pg_lang`, null for the site's own, and no document shown), where `pg_order_mail_lang()` reads it. Before, a renewal kept none.
 - No legal documents are copied to it: the customer accepted them on the first order (`decisions-made-product-83.md`).
 
 ## Which tax details does it take over?
-- The ticked tax-exempt box, and the VAT id with its latest check while VIES confirms it (`subscriptions-renewal-vat-id.md`), and the member state on the line (`order_items.tax_country`). Before, the amount was free of tax but the receipt and the invoice carried no reverse charge note, and the OSS report did not know the sale.
+- The ticked tax-exempt box while the exemption holds, and the VAT id with its latest check while VIES confirms it (`subscriptions-renewal-vat-id.md`), and the member state on the line (`order_items.tax_country`). Before, the amount was free of tax but the receipt and the invoice carried no reverse charge note, and the OSS report did not know the sale.
 
 ## What does it not keep?
 - The card's type and last digits, the campaign and affiliate codes and the newsletter tick: they belong to the visit of the first order.

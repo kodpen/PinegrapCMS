@@ -130,6 +130,9 @@ function test_settings_commerce_programmes_feeds_card()
 	pg_assert_contains("pg_commerce_settings_group_ticks('product_feed_excluded_groups'", $html, 'the groups left out are a ticked list');
 	pg_assert_false(strpos($html, '<select multiple') !== false, 'no Ctrl multi-select');
 	pg_assert_contains("pg_commerce_settings_group(lang('Seller'))", $html, 'the seller fields are a group');
+	pg_assert_contains("value=\"' . h(\$product_feeds_settings['seller_name']) . '\" placeholder=\"' . h(\$product_feeds_fallback['seller_name'])", $html, 'the name box holds what was typed and shows what the build takes');
+	pg_assert_contains("value=\"' . h(\$product_feeds_settings['seller_url']) . '\" placeholder=\"' . h((\$product_feeds_fallback['seller_url'] !== '')", $html, 'so does the website box');
+	pg_assert_contains("lang('Left empty, the name is your organization\\'s and the website is this site\\'s address, as shown in the boxes.')", $html, 'one line says so');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/commerce.php');
 	pg_assert_contains("pg_commerce_settings_switch('product_feed_' . \$product_feeds_format", $source, 'each format is a pg-switch');

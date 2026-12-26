@@ -656,11 +656,12 @@ function erp_invoice_form_cards($liveform, $options = array())
     $account_options = array();
     $account_options[lang('Choose an account')] = '';
     // liveform prints option labels as-is; account titles come from contact names typed at checkout.
-    // Keyed by id with the title as the label, so two accounts of the same name stay two options.
+    // Keyed by id, so two accounts of the same name stay two options.
     // A purchase order goes to a supplier: accounts kept as customers only
     // are left out (erp_purchase_order_account_refusal()).
-    foreach ($account_picker ? array() : erp_accounts(array('status' => 'active', 'kind' => $is_order ? 'supplier' : '')) as $account) {
-        $account_options['account_' . (int) $account['id']] = array('label' => h($account['title']), 'value' => (string) (int) $account['id']);
+    $listed_accounts = $account_picker ? array() : erp_accounts(array('status' => 'active', 'kind' => $is_order ? 'supplier' : ''));
+    foreach (erp_account_list_labels($listed_accounts) as $listed_id => $listed_label) {
+        $account_options['account_' . $listed_id] = array('label' => h($listed_label), 'value' => (string) $listed_id);
     }
 
     $keep_account_id = isset($options['keep_account_id']) ? (int) $options['keep_account_id'] : 0;
@@ -684,7 +685,7 @@ function erp_invoice_form_cards($liveform, $options = array())
         foreach (erp_fx_currencies() as $code) {
             $known = erp_fx_rate_for($code, date('Y-m-d'));
             $rate_hints[] = $code . ': ' . (is_array($known)
-                ? (erp_fx_rate_out($known['rate']) . ' (' . prepare_form_data_for_output($known['rate_date'], 'date') . ')')
+                ? (erp_fx_rate_text($known['rate']) . ' (' . prepare_form_data_for_output($known['rate_date'], 'date') . ')')
                 : lang('no rate recorded'));
         }
 

@@ -19,6 +19,7 @@ module: ad_click_ids
 
 ## How does it reach a row?
 - At the payment step, only on the keep (consent) branch: `pg_ad_conversion_ids_for(...) + pg_ad_click_ids_held_for($service)`. Meta gets `fbc` = `fb.1.<click time ms>.<fbclid>`, GA4 `gclid`, TikTok `ttclid`. A browser's own `_fbc` cookie wins over the built one.
+- Never while staff act as the customer: `commerce/staff-filled-cart.md`.
 - Senders read the id from the row's `ids`, never from this module.
 
 ## When is it removed?

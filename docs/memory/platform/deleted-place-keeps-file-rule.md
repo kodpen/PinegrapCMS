@@ -20,11 +20,11 @@ module: file_open
 - Administrator alone: a note deleted before 2026.11.0, a channel, a direct message, a talk with an assistant.
 
 ## Which records leave nothing behind?
-- A team chat, an order, a submitted form, a comment and an erased volunteer delete their own files. A discussion's file lies in its channel's folder and keeps the channel's rule. An ERP document carries its rule itself. An attachment from before the channel folders opens to nobody without its message.
+- A team chat, an order, a submitted form, a comment, an erased volunteer and an erased person's own notes (`core/erasure-own-notes-profile.md`) delete their own files. A discussion's file lies in its channel's folder and keeps the channel's rule. An ERP document carries its rule itself. An attachment from before the channel folders opens to nobody without its message.
 
 ## What do the lists show?
 - The File Manager lists the file by name, with no picture, player, description, Open, Download or Edit for who may not open it (`pg_explorer_left_files_closed()`). The site search, the public list of the API and MCP (`pg_files_public_sql()`) and og:image leave it out.
 
 Tests: `tests/file_open_left_test.php`.
 
-Related: platform/binned-file-keeps-its-rule.md, workspace/workspace-file-address-gate.md, workspace/workspace-folders-kept-from-bin.md
+Related: platform/left-folder-rights.md, platform/binned-file-keeps-its-rule.md, workspace/workspace-file-address-gate.md, workspace/workspace-folders-kept-from-bin.md

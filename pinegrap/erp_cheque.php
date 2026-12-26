@@ -83,9 +83,9 @@ foreach ((array) db_items("SELECT id, name, currency, kind FROM erp_cash_account
 }
 
 $accounts = '';
-foreach (erp_accounts(array('status' => 'active')) as $account) {
-    if ((int) $account['id'] !== (int) $cheque['account_id']) {
-        $accounts .= '<option value="' . (int) $account['id'] . '">' . h($account['title']) . '</option>';
+foreach (erp_account_list_labels(erp_accounts(array('status' => 'active'))) as $listed_id => $listed_label) {
+    if ($listed_id !== (int) $cheque['account_id']) {
+        $accounts .= '<option value="' . $listed_id . '">' . h($listed_label) . '</option>';
     }
 }
 
@@ -100,7 +100,7 @@ $step_form = function ($step, $title, $button, $class, $fields, $note) use ($che
                 ' . (($note !== '') ? '<p class="fg-secondary mb-4">' . $note . '</p>' : '') . '
                 <div class="row g-3 align-items-start">
                 ' . $fields . '
-                <div class="col-12 md:col-auto md:ms-auto"><div class="form-label small d-none md:d-block" aria-hidden="true">&nbsp;</div><button type="submit" class="btn btn-sm ' . $class . ' w-100">' . $button . '</button></div>
+                <div class="col-12 md:col-auto md:ms-auto"><div class="form-label small d-none md:d-block" aria-hidden="true">&nbsp;</div><button type="submit" class="pg-button ' . $class . ' w-100">' . $button . '</button></div>
                 </div>
             </div>
         </form>';
@@ -119,18 +119,18 @@ $bank_field = function ($step) use ($tills, $till_count) {
 $output_steps = '';
 if (!$readonly) {
     if ($received && ($status === 'portfolio')) {
-        $output_steps .= $step_form('deposit', lang('Handed to the bank for collection'), lang('Hand to the bank'), 'btn-outline theme-info', $bank_field('deposit'), lang('Only its place changes; the money moves when the bank collects it.'));
+        $output_steps .= $step_form('deposit', lang('Handed to the bank for collection'), lang('Hand to the bank'), 'pg-button-quiet', $bank_field('deposit'), lang('Only its place changes; the money moves when the bank collects it.'));
     }
     if ($received && in_array($status, array('portfolio', 'deposited'), true)) {
-        $output_steps .= $step_form('collect', lang('Collected'), lang('Mark as collected'), 'btn-solid theme-success', $date_field('collect') . $bank_field('collect'), lang('The amount moves from the portfolio to the bank account.'));
-        $output_steps .= $step_form('bounce', lang('Bounced'), lang('Mark as bounced'), 'btn-outline theme-danger', $date_field('bounce') . '<div class="col-12 md:col-6"><label class="form-label small" for="erp_bounce_reason">' . lang('Reason') . '</label><input type="text" class="form-control form-control-sm" id="erp_bounce_reason" name="reason" maxlength="150" aria-describedby="erp_bounce_reason_help" /><div class="form-text" id="erp_bounce_reason_help">' . lang('The reason is for the books and is not shown to the customer or supplier.') . '</div></div>', lang('The amount leaves the portfolio and goes back on the customer\'s account: they owe it again.'));
+        $output_steps .= $step_form('collect', lang('Collected'), lang('Mark as collected'), 'pg-button-fill', $date_field('collect') . $bank_field('collect'), lang('The amount moves from the portfolio to the bank account.'));
+        $output_steps .= $step_form('bounce', lang('Bounced'), lang('Mark as bounced'), 'pg-button-danger', $date_field('bounce') . '<div class="col-12 md:col-6"><label class="form-label small" for="erp_bounce_reason">' . lang('Reason') . '</label><input type="text" class="form-control form-control-sm" id="erp_bounce_reason" name="reason" maxlength="150" aria-describedby="erp_bounce_reason_help" /><div class="form-text" id="erp_bounce_reason_help">' . lang('The reason is for the books and is not shown to the customer or supplier.') . '</div></div>', lang('The amount leaves the portfolio and goes back on the customer\'s account: they owe it again.'));
     }
     if ($received && ($status === 'portfolio')) {
-        $output_steps .= $step_form('endorse', lang('Passed on to a supplier'), lang('Pass on'), 'btn-outline theme-secondary', $date_field('endorse') . '<div class="col-12 md:col-6"><label class="form-label small" for="erp_endorse_account_id">' . lang('Account') . '</label><select class="form-control form-control-sm" data-pg-combobox id="erp_endorse_account_id" name="account_id"><option value="">' . lang('Choose an account') . '</option>' . $accounts . '</select>' . erp_account_quick_link('#erp_endorse_account_id', 'supplier') . '</div>', lang('A payment to that account out of the portfolio: what the store owes it comes down.'));
+        $output_steps .= $step_form('endorse', lang('Passed on to a supplier'), lang('Pass on'), 'pg-button-quiet', $date_field('endorse') . '<div class="col-12 md:col-6"><label class="form-label small" for="erp_endorse_account_id">' . lang('Account') . '</label><select class="form-control form-control-sm" data-pg-combobox id="erp_endorse_account_id" name="account_id"><option value="">' . lang('Choose an account') . '</option>' . $accounts . '</select>' . erp_account_quick_link('#erp_endorse_account_id', 'supplier') . '</div>', lang('A payment to that account out of the portfolio: what the store owes it comes down.'));
         $output_steps .= erp_account_quick_modal();
     }
     if (!$received && ($status === 'given')) {
-        $output_steps .= $step_form('pay', lang('Paid by the bank'), lang('Mark as paid'), 'btn-solid theme-success', $date_field('pay') . $bank_field('pay'), lang('The amount moves from the bank account to the till the given ones are kept in.'));
+        $output_steps .= $step_form('pay', lang('Paid by the bank'), lang('Mark as paid'), 'pg-button-fill', $date_field('pay') . $bank_field('pay'), lang('The amount moves from the bank account to the till the given ones are kept in.'));
     }
 }
 
@@ -163,7 +163,7 @@ if (!empty($left)) {
                         return (string) $row['full_number'];
                     }, $left)),
                 ))) . '</span>
-                <a class="btn btn-sm btn-outline theme-primary" href="erp_receipt.php?id=' . (int) $cheque['open_cash_id'] . '"><i class="bi bi-arrow-right me-1" aria-hidden="true"></i>' . lang('Open the receipt') . '</a>
+                <a class="pg-button pg-button-sm pg-button-quiet" href="erp_receipt.php?id=' . (int) $cheque['open_cash_id'] . '"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . lang('Open the receipt') . '</a>
             </div>';
 }
 
