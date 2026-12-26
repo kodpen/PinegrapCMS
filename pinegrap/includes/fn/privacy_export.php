@@ -1842,6 +1842,8 @@ function pg_privacy_export_document_mail(array $row, $own, array $emails)
  */
 function pg_privacy_export_orders_where(array $user_ids, array $contact_ids, array $emails, $has_type, $meant = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     $by_user = _pg_privacy_export_in('user_id', $user_ids);
 
     if (($by_user !== '') && $has_type) {
@@ -1966,6 +1968,8 @@ function pg_privacy_export_named_rows(array $cells)
  */
 function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, array $emails, $meant = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     $where = _pg_privacy_export_any(array(
         is_array($meant) ? pg_privacy_address_where('privacy_requests', 'email', $emails, $meant) : _pg_privacy_export_in('email', $emails),
         // A request is tied to a contact by its address alone.
@@ -2017,6 +2021,7 @@ function pg_privacy_export_fediverse_sql(array $actors)
  */
 function _pg_privacy_export_support_requests(array $user_ids, array $contact_ids, array $emails, $limit, $meant = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_status.php');
 
     $support = array();

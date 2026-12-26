@@ -526,6 +526,8 @@ function pg_pick_wave_status_sync($wave_id, $sent = false)
  */
 function pg_pick_wave_list($status = null, $before_id = 0, $limit = 500)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+
     pg_pick_waves_sync_leavers();
 
     $where = array();
@@ -1094,6 +1096,8 @@ function pg_pick_wave_close($wave_id)
  */
 function pg_pick_wave_deletable($wave_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+
     return !db_value(
         "SELECT 1 FROM pick_wave_orders AS wave_row
         INNER JOIN order_packs ON order_packs.ship_to_id = wave_row.ship_to_id AND order_packs.status <> '" . PG_PACK_OPEN . "'

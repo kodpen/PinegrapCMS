@@ -100,6 +100,8 @@ function pg_design_ai_site_page_types()
  */
 function pg_design_ai_site_any($ops)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     foreach ((array) pg_design_ai_ops_in($ops) as $op) {
         if (is_array($op) && in_array(strtolower((string) ($op['op'] ?? '')), pg_design_ai_site_op_names(), true)) {
             return true;
@@ -153,6 +155,8 @@ function _pg_dai_site_words($value, $max)
  */
 function pg_design_ai_site_check($op, $commerce)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'add' => null);
     };
@@ -1006,6 +1010,8 @@ function _pg_dai_site_root_folder($name)
  */
 function pg_design_ai_site_prepare($add, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     if (!pg_design_ai_user_may($user)) {
         return array('ok' => false, 'error' => lang('Only a designer may add pages, forms and folders.'));
     }

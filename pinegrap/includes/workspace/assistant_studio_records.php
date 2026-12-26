@@ -221,6 +221,8 @@ function ws_ai_studio_answer($row, $text, $rows)
         ws_talk_job_settle($row);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
     $line = pg_design_ai_request_answer($row, $text);
 
     if ($rows && ($line > 0)) {

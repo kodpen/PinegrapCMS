@@ -178,6 +178,8 @@ function pg_panel_update_toolbar_properties($request, $action)
  */
 function pg_designer_revision_page_ok($page_id, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $page_id = (int)$page_id;
     if ($page_id <= 0 || !db_value("SELECT COUNT(*) FROM page WHERE page_id = '$page_id'")) {
         return false;

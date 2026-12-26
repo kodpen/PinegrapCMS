@@ -169,6 +169,8 @@ function api_order_proof_lines_select() {
 // number of queries whatever the number of rows.
 function api_order_proof_lines_present($rows) {
 
+	require_once(dirname(__FILE__) . '/orders.php');
+
 	$orders = pg_order_proofs_of_orders(array_column($rows, 'order_id'));
 
 	$proofs = array();
@@ -345,6 +347,8 @@ function api_order_proof_load($params) {
 // GET /orders/{id}/proofs/{proof_id}
 function api_orders_proofs_get($params) {
 
+	require_once(dirname(__FILE__) . '/orders.php');
+
 	$proof = api_order_proof_load($params);
 
 	api_ok(api_order_proof_present($proof, api_order_proof_files(array($proof)), api_order_label_base_url(), (int)$proof['version'] === (int)$proof['newest_version']));
@@ -409,6 +413,8 @@ function api_order_proof_refuse($code, $message, $file_field = 'file_id') {
 // Files, exactly one. Gives upload (as $_FILES gives one, null for a file of
 // Files), file_id and field.
 function api_order_proof_file_input($params) {
+
+	require_once(dirname(__FILE__) . '/files.php');
 
 	$part = ((api_send_hook() === null) && isset($_FILES['file']) && is_array($_FILES['file'])) ? $_FILES['file'] : null;
 
@@ -528,6 +534,7 @@ function api_order_proof_file_input($params) {
 // is told, and the answer says when no mail went.
 function api_order_proof_write($order_id, $status, $file_field, $write) {
 
+	require_once(dirname(__FILE__) . '/orders.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
 
 	if (!pg_order_ship_mark_lock($order_id)) {

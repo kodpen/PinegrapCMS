@@ -20,6 +20,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/orders.php');
+
 // The ways of paying the route takes; the counter's local_sale_methods().
 function api_local_sale_methods() {
 

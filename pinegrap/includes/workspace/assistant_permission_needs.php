@@ -577,6 +577,8 @@ function ws_flow_boxes_question($boxes, $homes)
  */
 function ws_ai_permission_flow_stop($asker, $boxes, $asks = true)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');
+
     $app = ws_ai_app();
 
     // Not set up is no permission: the draft's note says it.
@@ -624,6 +626,8 @@ function ws_ai_permission_flow_stop($asker, $boxes, $asks = true)
  */
 function ws_ai_permission_posts_scope($asker)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');
+
     pg_assistant_permission_load();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     ws_report_ai_api_load();

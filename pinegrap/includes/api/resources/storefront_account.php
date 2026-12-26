@@ -22,8 +22,11 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+require_once(dirname(__FILE__) . '/storefront_customer.php');
+require_once(dirname(__FILE__) . '/storefront_addresses_returns.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/member_profile.php');
+require_once(dirname(__FILE__) . '/orders.php');
 
 // The profile's fields by the name of the API, each with its column on the
 // contact (timezone: on the account).

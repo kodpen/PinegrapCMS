@@ -58,7 +58,7 @@ function test_job_questions_are_answered_in_one_call_and_wake_once()
 	pg_assert_same(true, $run['sent']['ok']);
 	pg_assert_same(1, count($run['woken']), 'one wake');
 	pg_assert_same('queued', $run['woken'][0]['status']);
-	pg_assert_same($run['asker']['message_id'], $run['woken'][0]['message_id'], 'on the line the job was asked with');
+	pg_assert_same((int) $run['asker']['message_id'], (int) $run['woken'][0]['message_id'], 'on the line the job was asked with');
 	pg_assert_same(array('First', 'First', ''), array_column($run['woken'][0]['round']['answers'], 'answer'), 'every question, the one passed over empty');
 	pg_assert_same(5, $run['withdrawn'], 'the one passed over is taken back');
 

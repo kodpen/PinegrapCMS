@@ -783,6 +783,8 @@ function api_order_parasut_invoice_total($id) {
 // shipments; null when there is no such order.
 function api_order_full($id) {
 
+	require_once(dirname(__FILE__) . '/order_proofs.php');
+
 	$id = (int)$id;
 
 	$row = api_row(api_order_select(null, pg_booking_deposit_order_column()) . " WHERE orders.id = '" . $id . "' LIMIT 1");

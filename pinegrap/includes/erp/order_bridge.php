@@ -952,6 +952,8 @@ function erp_order_shipment_recipients($order_id, $ship_to_id = 0)
  */
 function erp_order_shipment_day($ship_date, $order_type, $shipping, array $parcels, $today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $day = '';
 
     foreach ($parcels as $parcel) {

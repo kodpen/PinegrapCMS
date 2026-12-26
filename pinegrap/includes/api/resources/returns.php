@@ -20,6 +20,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(__FILE__) . '/orders.php');
+
 // The actions POST /returns/{id} takes, each with the status it moves the
 // return to: the buttons of view_return.php but the return label, which may
 // cost money at the carrier and stays on the screen. stock moves no status: it
