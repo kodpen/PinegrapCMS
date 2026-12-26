@@ -1683,8 +1683,9 @@ function ws_step_fill_value($value, $target)
 }
 
 /**
- * The values of a run with each moment a box gives as UTC ISO text (the
- * delay box's waited_until) written in the site's date and time format and
+ * The values of a run with each moment given as UTC ISO text (the delay
+ * box's waited_until, the moments of what started the run, such as an
+ * event's start_at) written in the site's date and time format and
  * time zone, for a text people read. Conditions and machine readers keep the
  * ISO value. Pure but for the site's settings.
  *
@@ -1699,6 +1700,14 @@ function ws_step_values_local_times($values)
     foreach ($values as $box => $fields) {
         if (is_array($fields) && isset($fields['waited_until']) && is_string($fields['waited_until'])) {
             $values[$box]['waited_until'] = ws_step_local_time($fields['waited_until'], $date, $time);
+        }
+
+        // A field named for a moment (…_at) alone: a visitor's own words are
+        // never rewritten.
+        foreach ((($box === WS_STEP_TRIGGER) && is_array($fields)) ? $fields : array() as $key => $value) {
+            if (is_string($value) && (substr((string) $key, -3) === '_at')) {
+                $values[$box][$key] = ws_step_local_time($value, $date, $time);
+            }
         }
     }
 

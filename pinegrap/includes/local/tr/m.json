@@ -213,6 +213,7 @@
     "Make a Request": "Talep Oluştur",
     "Make a channel": "Kanal oluştur",
     "Make a contact group": "Kişi grubu oluştur",
+    "Make a contact group filled by hand to use this template.": "Bu şablonu kullanmak için elle doldurulan bir rehber grubu oluşturun.",
     "Make a contact group opens a group filled by rules for that cell. The rules count every order but a cart, by contact, so the size of the group can differ from the cell.": "Kişi grubu oluştur, o hücre için kurallarla dolan bir grup açar. Kurallar sepet dışındaki her siparişi kişi bazında sayar; bu yüzden grubun büyüklüğü hücreden farklı olabilir.",
     "Make a copy": "Kopyasını oluştur",
     "Make a copy for this page": "Bu sayfa için kopya oluştur",

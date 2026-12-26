@@ -3830,6 +3830,7 @@
     "{{count:orders_new}} new orders since the last look. Sales today: {{count:sales_today}}.": "{{count:orders_new}} neue Bestellungen seit dem letzten Blick. Umsatz heute: {{count:sales_today}}.",
     "{{count:stock_low:5}} products have 5 or fewer left in stock.": "{{count:stock_low:5}} Produkte haben noch 5 oder weniger auf Lager.",
     "{{count:tasks_overdue}} tasks have gone past their due date. The list is under My Tasks.": "{{count:tasks_overdue}} Aufgaben sind überfällig. Die Liste steht unter Meine Aufgaben.",
+    "{{node.ask.answer|If you would like to know why, answer this e-mail.}}": "{{node.ask.answer|Wenn Sie den Grund erfahren möchten, antworten Sie auf diese E-Mail.}}",
     "{{record_title}} is running low. Approve to order more, or reject to leave it as it is.": "{{record_title}} geht zur Neige. Geben Sie frei, um nachzubestellen, oder lehnen Sie ab, um es so zu lassen.",
     "{{record}} is waiting for approval.": "{{record}} wartet auf Freigabe.",
     "{{source}} finished: {{source_result}}": "{{source}} abgeschlossen: {{source_result}}",

@@ -548,6 +548,7 @@
     "Give {var:1} access on “{var:2}”? It reaches {var:3} group{suffix:3} inside it and {var:4} channel{suffix:4} ({var:5} of them private): {var:6} new membership{suffix:6}. Channels moved into these groups later are opened to them too.": "{var:1} kişisine “{var:2}” grubunda yetki verilsin mi? Yetki {var:3} alt grubu ve {var:4} kanalı kapsar ({var:5} tanesi özel): {var:6} yeni üyelik açılır. Sonradan bu gruplara taşınan kanallara da erişirler.",
     "Give {var:1} conversations to {var:2}": "{var:1} yazışmayı {var:2} üstlensin",
     "Give {var}": "{var} bağışla",
+    "Give {{trigger.newcomer_name}} a first small job": "{{trigger.newcomer_name}} kişisine küçük bir ilk iş verin",
     "Given": "Verildi",
     "Given and not yet paid": "Verilmiş, henüz ödenmemiş",
     "Given back": "Geri verilen",
