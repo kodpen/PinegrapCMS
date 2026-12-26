@@ -6255,6 +6255,7 @@
     "The job could not be found.": "İş bulunamadı.",
     "The job could not be started.": "İş başlatılamadı.",
     "The job ended before its list did.": "İş, listesi bitmeden sona erdi.",
+    "The job ended before the answer of the marketplace was recorded.": "Görev, pazaryerinin yanıtı kaydedilmeden sona erdi.",
     "The job has not started yet.": "İş henüz başlamadı.",
     "The job is no longer open.": "İş artık açık değil.",
     "The job is no longer working.": "İş artık çalışmıyor.",
