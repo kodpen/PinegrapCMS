@@ -2380,6 +2380,7 @@
     "{var:1} of the {var:2} matching cheques and notes are shown: the open ones first, then the latest. Pick a status or search to see the others.": "Eşleşen {var:2} çek ve senetten {var:1} tanesi gösteriliyor: önce açık olanlar, sonra en yeniler. Diğerlerini görmek için bir durum seçin veya arayın.",
     "{var:1} of the {var:2} open tasks here are past their due date.": "Buradaki {var:2} açık görevin {var:1} tanesinin tarihi geçti.",
     "{var:1} of the {var:2} open tasks here is past its due date.": "Buradaki {var:2} açık görevin {var:1} tanesinin tarihi geçti.",
+    "{var:1} of the {var:2} products of this group are listed.": "Bu gruptaki {var:2} üründen {var:1} tanesi listeleniyor.",
     "{var:1} of the {var:2} products the feed follows would be closed in one pull.": "Beslemenin izlediği {var:2} üründen {var:1} tanesi tek çekmede kapanacaktı.",
     "{var:1} of the {var:2} who got it get this one. Left out: {var:3}.": "O kampanyayı alan {var:2} kişiden {var:1} kişi bunu da alır. Dışarıda kalanlar: {var:3}.",
     "{var:1} of them are of a type that cannot be uploaded and will not be sent": "{var:1} tanesi yüklenemeyen türde ve gönderilmeyecek",
