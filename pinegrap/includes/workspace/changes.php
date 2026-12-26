@@ -6035,6 +6035,7 @@ function ws_change_apply_record_check($viewer, $change)
     }
 
     if (($type === 'form') && ($action === 'reply')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
         $moved = ws_change_form_reply_moved($viewer, $record, $fields);
 
         if ($moved !== '') {
