@@ -2405,6 +2405,7 @@ function workspace_flows_parity_table()
 			array(array('email.page_id'), 3, 'email box: a site page as HTML (get_page_content()), its title the subject when empty'),
 			array(array('email.marketing'), 3, 'email box to the record\'s person with purpose marketing (flow_mail_person.php): consent checked, unsubscribe link and headers'),
 			array(array('email.sender', 'email.fields', 'email.data'), 3, 'email box as a campaign (flow_mail_campaign.php): its own From, Reply-to and BCC, ^^fields^^ from the start values and the contact, the run\'s record for a page\'s PHP'),
+			array(array('email.language'), 3, 'email box to a sales quote\'s customer (flow_quote_person.php): the language the software\'s own words around the text are in'),
 			array(workspace_flows_parity_prefixed('notify', 'user_ids text'), 3, 'notify box: people, text'),
 			array(workspace_flows_parity_prefixed('task', 'title description priority channel_id assignees due_in'), 3, 'task box: title, text, priority, channel, people, due in days'),
 			array(array('task.stage_id'), 3, 'task box: the column of the channel\'s board the task opens in, with its status (ws_task_stage_new_fields())'),

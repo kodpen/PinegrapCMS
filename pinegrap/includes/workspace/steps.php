@@ -2315,7 +2315,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // with the owner's rights; marketing only with their consent, else the
     // box is done with nothing sent and the reason in the run.
     if (($kind === 'email') && (($config['recipient'] ?? '') === 'record_person')) {
-        $person = ws_flow_mail_person($owner, $run);
+        $person = ws_flow_mail_person($owner, $run, (($config['purpose'] ?? '') === 'marketing'));
         $refusal = ($person['error'] === '') && (($config['purpose'] ?? '') === 'marketing') ? ws_flow_mail_marketing_refusal($person['email']) : '';
 
         // A run that joining a contact group started writes no marketing
@@ -2339,8 +2339,11 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // An SMS to the person of the run's record: their mobile number read
     // now with the owner's rights; one with none leaves the box done with
     // nothing sent. Marketing consent is asked as the message is queued.
+    $sms_person = array();
+
     if (($kind === 'sms') && (($config['recipient'] ?? '') === 'record_person')) {
-        $person = ws_step_sms_person($owner, $run);
+        $person = ws_step_sms_person($owner, $run, (($config['purpose'] ?? '') === 'marketing'));
+        $sms_person = $person;
 
         if ($person['error'] !== '') {
             ws_flow_step_settle($step, 'running', 'done', 'done', $person['error'], array('sent' => 0));
@@ -2358,10 +2361,10 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     $whatsapp_person = array('email' => '');
 
     if (($kind === 'whatsapp') && (($config['recipient'] ?? '') === 'record_person')) {
-        $whatsapp_person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']));
+        $whatsapp_person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']), ws_step_whatsapp_marketing($config));
 
         if (ws_step_whatsapp_nothing_goes($whatsapp_person, !empty($config['fallback']))) {
-            ws_flow_step_settle($step, 'running', 'done', 'done', $whatsapp_person['error'], array('sent' => 0, 'emailed' => 0));
+            ws_flow_step_settle($step, 'running', 'done', 'done', ws_step_whatsapp_nothing_said($whatsapp_person, !empty($config['fallback'])), array('sent' => 0, 'emailed' => 0));
             return;
         }
 
@@ -2549,7 +2552,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     } elseif ($kind === 'records_find') {
         $done = ws_step_records_find_do($owner, $action);
     } elseif ($kind === 'sms') {
-        $done = ws_step_sms_do($action, $step_context + array('viewer' => $owner, 'row' => $row), ws_step_sms_reference($run['id'], $step['node_id'], $step['pass'] ?? 0));
+        $done = ws_step_sms_do($action + array_intersect_key($sms_person, array('language' => true)), $step_context + array('viewer' => $owner, 'row' => $row), ws_step_sms_reference($run['id'], $step['node_id'], $step['pass'] ?? 0));
     } elseif ($kind === 'whatsapp') {
         $done = ws_step_whatsapp_do($action, $step_context + array('viewer' => $owner, 'row' => $row), ws_step_whatsapp_reference($run['id'], $step['node_id'], $step['pass'] ?? 0), $whatsapp_person);
     } elseif ($kind === 'contact_group') {
@@ -2760,7 +2763,7 @@ function ws_flow_box_try($viewer, $flow, $data)
                 return array('outcome' => 'done', 'said' => lang('Writes to the person of the record the run is about: choose a run to see who.')) + $answer;
             }
 
-            $person = ws_flow_mail_person($owner, $run);
+            $person = ws_flow_mail_person($owner, $run, (($config['purpose'] ?? '') === 'marketing'));
             $refusal = ($person['error'] === '') && (($config['purpose'] ?? '') === 'marketing') ? ws_flow_mail_marketing_refusal($person['email']) : '';
 
             if (($person['error'] === '') && ($refusal === '') && (($config['purpose'] ?? '') === 'marketing')) {
@@ -2782,7 +2785,7 @@ function ws_flow_box_try($viewer, $flow, $data)
                 return array('outcome' => 'done', 'said' => lang('Writes to the person of the record the run is about: choose a run to see who.')) + $answer;
             }
 
-            $person = ws_step_sms_person($owner, $run);
+            $person = ws_step_sms_person($owner, $run, (($config['purpose'] ?? '') === 'marketing'));
             $refusal = ($person['error'] === '') && (($config['purpose'] ?? '') === 'marketing') ? ws_step_sms_marketing_refusal($person['number']) : '';
 
             if (($person['error'] !== '') || ($refusal !== '')) {
@@ -2793,17 +2796,26 @@ function ws_flow_box_try($viewer, $flow, $data)
         }
 
         // A WhatsApp message to the person of the run's record, as the run
-        // reads them; the consent of a marketing template is asked as it
-        // is queued.
+        // reads them; a marketing template's consent, which the run is told
+        // as it is queued, is asked here.
         if (($kind === 'whatsapp') && (($config['recipient'] ?? '') === 'record_person')) {
             if (!$known) {
                 return array('outcome' => 'done', 'said' => lang('Writes to the person of the record the run is about: choose a run to see who.')) + $answer;
             }
 
-            $person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']));
+            $marketing = ws_step_whatsapp_marketing($config);
+            $person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']), $marketing);
 
             if (ws_step_whatsapp_nothing_goes($person, !empty($config['fallback']))) {
-                return array('outcome' => 'done', 'said' => $person['error'], 'idle' => true) + $answer;
+                return array('outcome' => 'done', 'said' => ws_step_whatsapp_nothing_said($person, !empty($config['fallback'])), 'idle' => true) + $answer;
+            }
+
+            $refused = $marketing
+                ? ws_step_whatsapp_refusal_said($person, !empty($config['fallback']), 'pg_sms_marketing_permission', 'ws_flow_mail_marketing_refusal')
+                : array('said' => '', 'idle' => false);
+
+            if ($refused['said'] !== '') {
+                return array('outcome' => 'done') + $refused + $answer;
             }
 
             $config['to'] = ($person['number'] !== '') ? pg_sms_dial($person['number']) : '';
