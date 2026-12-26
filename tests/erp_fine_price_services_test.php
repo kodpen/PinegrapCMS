@@ -111,13 +111,15 @@ function test_erp_fine_price_services_parasut_count()
 	pg_assert_same(count($sent), erp_edoc_parasut_detail_count($lines));
 }
 
-// A product card opened by the invoice starts from the stock that agrees
-// after Paraşüt took one piece out.
+// The line of one piece goes on another card, so the goods' own card, opened
+// by the invoice, starts from what its other lines take out.
 function test_erp_fine_price_services_parasut_stock()
 {
-	$lines = array(erp_line_at_its_price(array('product_id' => 5) + erp_fine_price_services_line()), array('product_id' => 6, 'quantity' => 3));
-	pg_assert_same(array(5 => 1, 6 => 3), erp_edoc_parasut_pieces_taken($lines, array(5 => 8430, 6 => 3)));
-	pg_assert_same(array(6 => 3), erp_edoc_parasut_pieces_taken($lines, array(6 => 3)), 'a sale that took nothing');
+	$piece = erp_line_at_its_price(array('product_id' => 5) + erp_fine_price_services_line());
+	$lines = array($piece, array('product_id' => 6, 'quantity' => 3));
+	pg_assert_same(array(5 => 0, 6 => 3), erp_edoc_parasut_own_cards_taken($lines, array(5 => 8430, 6 => 3)));
+	pg_assert_same(array(6 => 3), erp_edoc_parasut_own_cards_taken($lines, array(6 => 3)), 'a sale that took nothing');
+	pg_assert_same(array(5 => 4), erp_edoc_parasut_own_cards_taken(array($piece, array('product_id' => 5, 'quantity' => 4)), array(5 => 8434)));
 }
 
 function test_erp_fine_price_services_isbasi()
