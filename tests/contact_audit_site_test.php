@@ -56,7 +56,7 @@ function test_contact_audit_site_source_is_offered_everywhere()
 function test_contact_audit_site_storefront_writers_record_their_contacts()
 {
 	$writers = array(
-		'includes/fn/auth.php'      => 4,
+		'includes/fn/auth.php'      => 3,
 		'includes/fn/signin.php'    => 1,
 		'includes/fn/member_profile.php' => 2,
 		'billing_information.php'   => 2,

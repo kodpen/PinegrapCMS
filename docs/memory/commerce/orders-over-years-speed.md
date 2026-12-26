@@ -29,10 +29,10 @@ module: order_list, order_list_figures
 - One month: 1.8, now 1.4; by delivered date 11.9, now 3.9. Not measured on MySQL.
 
 ## What stays slow, and why?
-- The counts of the quick filters: about 13 s of the 16 s over six years go to the parcels' state of 960,000 orders. No index is missing; only another output would help (counts loaded after the page, or not over years).
+- The counts of the quick filters: the parcels' state of every order, about 13 s over six years; no index is missing. Over many orders they come after the page (`orders-over-years-late-counts.md`). A list of To ship, Shipped, Delivered or proofs needs that walk for its own total and stays at about 17 s.
 - The search box is not part of this: `list_table_rows` reads the rows and then their number, each over every order of the dates: 6 to 9 s over a year, 51 s over six years.
 
 ## What must a change keep?
 - The figures say what a query for each would say. `pg_order_list_quick_counts_sql()` and `pg_order_list_hidden_counts_sql()` (`order_list.php`) are kept as that measure for the tests; the screen no longer runs them.
 
-Related: docs/memory/commerce/to-ship-count-speed.md, docs/memory/commerce/orders-paged-list.md, docs/memory/commerce/orders-list-hidden-by-filters.md
+Related: docs/memory/commerce/orders-over-years-late-counts.md, docs/memory/commerce/to-ship-count-speed.md, docs/memory/commerce/orders-paged-list.md, docs/memory/commerce/orders-list-hidden-by-filters.md

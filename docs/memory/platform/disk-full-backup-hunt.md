@@ -30,4 +30,4 @@ module: backup, backup_restore, update
 ## What is left?
 - Site Migration says a design file that did not fit "already uses" its name: #18225.
 
-Related: docs/memory/platform/disk-full-hunt.md, docs/memory/platform/backup-restore-4-hunt.md
+Related: docs/memory/platform/backup-full-disk-doors.md, docs/memory/platform/disk-full-hunt.md, docs/memory/platform/backup-restore-4-hunt.md

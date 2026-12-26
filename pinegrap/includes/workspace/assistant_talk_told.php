@@ -1026,8 +1026,9 @@ function ws_talk_compress($viewer, $channel)
 }
 
 /**
- * New conversation: the talk's conversation is kept as a version, its open
- * requests cancelled, and nothing before it is told or read. A talk with no
+ * New conversation: the talk's conversation is kept as a version named by its
+ * person's first words (assistant_conversations.php), its open requests
+ * cancelled, and nothing before it is told or read. A talk with no
  * line since the last version makes no second one.
  *
  * @param array $viewer
@@ -1040,7 +1041,9 @@ function ws_talk_new($viewer, $channel)
         return array('ok' => true, 'error' => '', 'made' => false);
     }
 
-    $result = ws_channel_clear($viewer, $channel);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_conversations.php');
+
+    $result = ws_channel_clear($viewer, $channel, ws_conversation_name_now($viewer, $channel));
 
     return array('ok' => $result['ok'], 'error' => $result['error'], 'made' => $result['ok']);
 }

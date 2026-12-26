@@ -35,6 +35,11 @@ $commerce_on = ($ecommerce_on_or_off == 1);
 // end in pg_commerce_fold_order().
 $commerce_parts = array();
 
+// The lines to what is set on another screen: both screens answer only while
+// the store is on and are changed by a Manager and above.
+$commerce_may_lead = pg_customer_rhythm_may_change($user);
+$commerce_folder = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
+
 // ── Enable Commerce ──
 // The module's switch stands above the rows, with its line while the store
 // is off: the rows' settings are kept but nothing on the site uses them.
@@ -215,6 +220,7 @@ $commerce_parts['store'] = array('html' => '
                         </select>
                     </div>' . $store_custom_fields
                     . $customer_order_rows
+                    . pg_commerce_settings_rhythm_lead($commerce_on && $commerce_may_lead && pg_customer_rhythm_ready(), $commerce_folder)
                     . (($pack_before_label_row !== '') ? pg_commerce_settings_group(lang('Labels')) . $pack_before_label_row : '') . '
                 </div>
             </div>
@@ -282,10 +288,12 @@ $commerce_parts['shipping'] = array('html' => '
                         array('single recipient', 'single_recipient', lang('Single recipient'), $ecommerce_recipient_mode_single_recipient),
                         array('multi-recipient', 'multirecipient', lang('Several recipients'), $ecommerce_recipient_mode_multirecipient),
                     ))) . '
-                    </div>' . (pg_schema_has('config', 'ecommerce_metric_units') ? pg_commerce_settings_choice('ecommerce_metric_units', lang('Units of measure'), array(
-                        array('value' => '1', 'label' => lang('Kilograms and centimetres'), 'line' => '', 'on' => $ecommerce_metric_units),
-                        array('value' => '0', 'label' => lang('Pounds and inches'), 'line' => '', 'on' => !$ecommerce_metric_units),
-                    ), lang('Figures are stored in pounds and inches; this changes what the panel shows and takes.')) : '') . pg_commerce_settings_group('USPS') . '
+                    </div>' . (pg_schema_has('config', 'ecommerce_metric_units') ? '
+                    <div class="col-12">' . pg_commerce_settings_seg(lang('Units of measure'), 'ecommerce_metric_units', array(
+                        array('value' => '1', 'id' => 'ecommerce_metric_units_1', 'label' => lang('Kilograms and centimetres'), 'on' => $ecommerce_metric_units),
+                        array('value' => '0', 'id' => 'ecommerce_metric_units_0', 'label' => lang('Pounds and inches'), 'on' => !$ecommerce_metric_units),
+                    ), lang('Figures are stored in pounds and inches; this changes what the panel shows and takes.')) . '
+                    </div>' : '') . pg_commerce_settings_group('USPS') . '
                     ' . pg_carrier_api_settings_fields('usps', $usps_legacy_set)
                     . pg_commerce_settings_switch('ecommerce_address_verification', $ecommerce_address_verification_checked !== '', lang('Verify US addresses'), lang('Uses the USPS Addresses API with the consumer key and secret on USPS\'s page of Connections.')) . '
                     <div class="col-12">' . pg_commerce_settings_seg(lang('Enforcement'), 'ecommerce_address_verification_enforcement_type', $commerce_seg_options('ecommerce_address_verification_enforcement_type', array(
@@ -307,6 +315,7 @@ $commerce_parts['shipping'] = array('html' => '
                         <input type="text" name="fedex_account" id="fedex_account" class="form-control" value="' . h($fedex_account) . '" maxlength="100"/>
                     </div>' . pg_carrier_api_test_button('fedex')
                     . pg_label_settings_rows()
+                    . pg_commerce_settings_delivery_lead($commerce_on && $commerce_may_lead && pg_delivery_tower_ready(), $commerce_folder)
                     . pg_commerce_settings_group(lang('Messages')) . '
                     <div class="col-12">
                         <label for="ecommerce_product_restriction_message" class="form-label">' . lang('Product restriction message') . '</label>
