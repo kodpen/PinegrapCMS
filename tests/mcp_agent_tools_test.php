@@ -41,6 +41,7 @@ function mcp_agent_tools_test_names()
 		'workspace_agent_report_set',
 		'workspace_agent_wake_get',
 		'workspace_agent_wake_set',
+		'workspace_polls_vote',
 	);
 }
 

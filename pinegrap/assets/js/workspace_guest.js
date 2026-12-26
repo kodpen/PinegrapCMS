@@ -1078,7 +1078,7 @@
             }
         }
 
-        var foot = [(poll.voters === 1) ? t('poll_voters_one') : t('poll_voters', poll.voters)];
+        var foot = [poll.agents_voted ? t('poll_voters_all', poll.voters) : ((poll.voters === 1) ? t('poll_voters_one') : t('poll_voters', poll.voters))];
 
         if (poll.withdrawn) {
             foot.push(t('poll_taken_back'));

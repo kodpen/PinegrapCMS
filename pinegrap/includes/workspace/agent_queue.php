@@ -1652,6 +1652,11 @@ function ws_agent_brief($agent, $row, $scopes)
         $lines = array_merge($lines, $answered_lines);
     }
 
+    // The open polls among these messages the agent may vote in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_agent_votes.php');
+    $asking_ids = !empty($waited) ? array_column($waited, 'message_id') : ($asking ? array((int) $asking['id']) : array());
+    $lines = array_merge($lines, ws_poll_agent_brief_lines(ws_poll_agent_open($agent, $asking_ids)));
+
     // Asked from a talk line written with "Think deeply" on
     // (assistant_talk_think.php).
     if (!$wake && function_exists('ws_talk_think_told')) {

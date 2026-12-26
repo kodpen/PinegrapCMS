@@ -482,8 +482,10 @@ function test_ws_api_application_questions_are_answered_by_the_person()
 
 	foreach (array('workspace.polls.vote', 'workspace.approvals.decide') as $id) {
 		pg_assert_contains('team devices session only', $routes[$id]['description'], $id . ' says who answers what an application asked');
-		pg_assert_false($routes[$id]['mcp'], $id . ' is no MCP tool');
 	}
+
+	pg_assert_false($routes['workspace.approvals.decide']['mcp'], 'no MCP tool');
+	pg_assert_same('agent', $routes['workspace.polls.vote']['mcp'], 'a tool for an agent\'s own key alone, which votes as itself');
 }
 
 // An OAuth connection is a device row too, so a refusal of the team devices
@@ -1490,6 +1492,7 @@ function test_ws_api_poll_present()
 			array('id' => 31, 'label' => 'Tuesday', 'count' => 2, 'mine' => true, 'leading' => true, 'voters' => array(
 				array('id' => 12, 'name' => 'Ayşe', 'avatar' => ''),
 				array('id' => 0, 'name' => 'Guest', 'avatar' => '', 'guest' => true),
+				array('id' => 0, 'name' => 'Merger', 'avatar' => '', 'agent' => true, 'app_id' => 70),
 			)),
 			array('id' => 32, 'label' => 'Wednesday', 'count' => 0, 'mine' => false, 'leading' => false, 'voters' => array()),
 		),
@@ -1500,7 +1503,7 @@ function test_ws_api_poll_present()
 	pg_assert_same(null, $present['closes_at'], 'open until closed');
 	pg_assert_same(null, $present['result_message_id']);
 	pg_assert_same(array(31, 32), array_column($present['options'], 'id'));
-	pg_assert_same(array(array('user_id' => 12, 'name' => 'Ayşe', 'text' => ''), array('user_id' => null, 'name' => 'Guest', 'text' => '')), $present['options'][0]['voters']);
+	pg_assert_same(array(array('user_id' => 12, 'app_id' => null, 'name' => 'Ayşe', 'text' => ''), array('user_id' => null, 'app_id' => null, 'name' => 'Guest', 'text' => ''), array('user_id' => null, 'app_id' => 70, 'name' => 'Merger', 'text' => '')), $present['options'][0]['voters']);
 	pg_assert_true($present['options'][0]['mine'] && !$present['options'][1]['mine'], 'mine marks the person\'s choice');
 	pg_assert_same(array_keys(ws_api_poll_schema()), array_keys($present), 'the answer has the declared fields in order');
 }

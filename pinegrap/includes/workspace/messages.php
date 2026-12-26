@@ -1934,11 +1934,14 @@ function ws_message_item_tags_writer($viewer, $channel, $in_canvas = false)
  * @param bool   $by_app     ws_message_by_app()
  * @param bool   $assistants false: the registry's agents alone (a task note,
  *                           whose Claude, AI and MCP go through delegation.php)
+ * @param bool   $as_message the text is a message's own, whose tags ask
+ *                           whoever wrote it (a poll's question,
+ *                           ws_poll_ask_tags())
  * @return array ws_message_ask_assistants()'s shape
  */
-function ws_message_ask_item($viewer, $channel, $message_id, $old, $new, $by_app = false, $assistants = true)
+function ws_message_ask_item($viewer, $channel, $message_id, $old, $new, $by_app = false, $assistants = true, $as_message = false)
 {
-    if (((int) $message_id <= 0) || !ws_message_item_tags_writer($viewer, $channel)) {
+    if (((int) $message_id <= 0) || (!$as_message && !ws_message_item_tags_writer($viewer, $channel))) {
         return ws_message_asked_none();
     }
 

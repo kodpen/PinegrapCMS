@@ -2275,6 +2275,8 @@ function ws_guest_poll_view($poll, $agent, $now)
         'closed'    => $closed,
         'closes'    => (string) ($poll['closes'] ?? ''),
         'voters'    => (int) ($poll['voters'] ?? 0),
+        // Not all of them people: the count is said without the word.
+        'agents_voted' => (int) ($poll['agent_voters'] ?? 0) > 0,
         'voted'     => !empty($poll['voted']),
         'options'   => $options,
     );
@@ -3087,6 +3089,7 @@ function ws_guest_page_strings()
         'page_full_screen' => lang('Full screen'),
         'poll_voters'  => ws_js_template('{var:1} people voted', 1),
         'poll_voters_one' => lang('1 person voted'),
+        'poll_voters_all' => ws_js_template('{var:1} voted', 1),
         'poll_closed'  => lang('The poll is closed.'),
         'poll_closes'  => ws_js_template('Closes {var:1}', 1),
         'poll_multiple' => lang('You can choose more than one.'),

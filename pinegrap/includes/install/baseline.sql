@@ -8644,10 +8644,12 @@ CREATE TABLE `ws_poll_votes` (
   `option_id` int(10) unsigned NOT NULL DEFAULT 0,
   `user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `guest_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `app_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `app_name` varchar(100) NOT NULL DEFAULT '',
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   `other_text` varchar(255) NOT NULL DEFAULT '',
-  PRIMARY KEY (`poll_id`,`option_id`,`user_id`,`guest_id`),
-  KEY `idx_voter` (`poll_id`,`user_id`)
+  PRIMARY KEY (`poll_id`,`option_id`,`user_id`,`guest_id`,`app_id`),
+  KEY `idx_voter` (`poll_id`,`user_id`,`app_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `ws_polls` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
