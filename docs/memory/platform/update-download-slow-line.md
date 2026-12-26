@@ -4,7 +4,7 @@ description: The updater's package download on a slow line: ends when it stands 
 module: update
 ---
 
-## How long may the package download take?
+## How long may the package take in one request (no parts given)?
 - As long as it moves: `pg_vendor_update_download()` ends it when fewer than `PG_UPDATE_DOWNLOAD_STALL_BYTES` (1,024) bytes a second arrive for `PG_UPDATE_DOWNLOAD_STALL_SECONDS` (30), or after `PG_UPDATE_DOWNLOAD_SECONDS` (3,600) in all.
 - Before, the whole transfer had 120 s: a 62 MB package never finished on a line slower than about 4.3 Mbit/s, however often it was tried.
 - `pg_curl_run()` option `stall` (seconds, with `stall_bytes`) sets `CURLOPT_LOW_SPEED_TIME` and `_LIMIT`; `pg_vendor_api_options()` passes it on. Only the package uses it; every other call keeps its `timeout`.

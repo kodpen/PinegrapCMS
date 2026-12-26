@@ -8,7 +8,7 @@ module: update_download
 - One request had to bring the whole package: behind a web server that ends a request after 60 s a line under about 9 Mbit/s never finished (#21187 made the screen say so).
 
 ## How does one call work?
-- `includes/fn/update_download.php`, loaded by the `download` step alone; `pg_vendor_update_download($pin, $state, $seconds)`.
+- `includes/fn/update_download.php`, loaded by the `download` step alone; `pg_vendor_update_download($pin, $state)`.
 - The first call checks manifest and signature as before and asks for one byte (`Range: bytes=0-0`). Each later call asks for `bytes=<file size>-` with `If-Range` and is ended by cURL's timeout after `pg_vendor_update_download_seconds()` (10 s). The file's size on disk is the place to go on from.
 - The answer is `status` success, `done: false`, `run` (the 16 hex of the package's name), `part` and the line "Downloaded … of …, … left."; `window.pgUpdateGoOn` calls again.
 - The state is in the session, `$_SESSION['software']['update']['download']`: mode, validator (strong ETag, else Last-Modified), what the signature and manifest checks observed.
