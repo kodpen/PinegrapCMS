@@ -35,7 +35,7 @@ Panel screens, settings modal, dashboard, panel JavaScript pitfalls.
 
 - `ai-write-*`: 8 files; start at `ai-write.md`.
 - `assistant-panel-*`: 15 files; start at `assistant-panel.md`.
-- `booking-settings-*`: 8 files; start at `booking-settings.md`.
+- `booking-settings-*`: 9 files; start at `booking-settings.md`.
 - `bootstrap-6-*`: 12 files; start at `bootstrap-6.md`.
 - `calendar-event-*`: 9 files.
 - `command-palette-*`: 7 files; start at `command-palette.md`.

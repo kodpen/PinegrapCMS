@@ -490,6 +490,10 @@ function pg_form_payment_mark_paid($order_id, $now = null)
         return false;
     }
 
+    // The record is shown from now on; a payment service's message has no
+    // signed-in user whose request would empty the page cache.
+    pg_page_cache_mark_dirty();
+
     $row = db_item(
         "SELECT forms.id, forms.page_id, forms.reference_code, forms.contact_id, forms.order_id,
             forms.paid_at, forms.user_id, orders.order_number" . (pg_schema_has('orders', 'legal_acceptance') ? ", orders.legal_acceptance" : "") . "

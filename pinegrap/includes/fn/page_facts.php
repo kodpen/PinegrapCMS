@@ -37,12 +37,14 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 // The facts of the visit a page condition may read: whether the visitor is
-// signed in, whether the cart holds a product, how many it holds. A yes is
+// signed in, whether the cart holds a product, how many it holds; and one of
+// the shop, the same for everyone: whether buyers can withdraw from an order
+// online (read only when a condition names it). A yes is
 // '1', a no and a count of zero are '' (as an entity's yes/no and zero,
 // widgets_entity_fields.php), so not_empty / empty read them.
 function pg_page_fact_tokens()
 {
-    return array('__visit_signed_in', '__visit_cart_has_items', '__visit_cart_count');
+    return array('__visit_signed_in', '__visit_cart_has_items', '__visit_cart_count', '__shop_withdrawal_online');
 }
 
 // The record a page opens by its address: the product of a product page,
@@ -391,6 +393,22 @@ function pg_page_fact_values($email = false)
     ) + pg_page_record_values();
 }
 
+// The shop's facts the conditions in $html read, token => value.
+function pg_page_shop_values_for($html)
+{
+    preg_match_all('/<!--pg-pf:[0-9a-f]{12}:([A-Za-z0-9_-]+)-->/', $html, $found);
+
+    foreach (array_unique($found[1]) as $spec) {
+        if (strpos((string)base64_decode(strtr($spec, '-_', '+/')), '"__shop_withdrawal_online"') !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
+            // In one read with the switch every page asks for its picture.
+            pg_config_text_ahead(array('share_card', 'withdrawal_online'));
+            return array('__shop_withdrawal_online' => pg_withdrawal_online_on() ? '1' : '');
+        }
+    }
+    return array();
+}
+
 // The page conditions of a drawn page decided for this visit, then the
 // record's values filled in; the facts are read only when the page holds a
 // condition, the audience values (page_audience.php) only those its
@@ -399,7 +417,7 @@ function pg_page_facts_apply($html, $email = false)
 {
     $background = pg_page_fact_background($email);
     if (strpos($html, '<!--pg-pf:') !== false) {
-        $html = pg_page_facts_resolve($html, pg_page_fact_values($email) + pg_audience_values_for($html, $background));
+        $html = pg_page_facts_resolve($html, pg_page_fact_values($email) + pg_page_shop_values_for($html) + pg_audience_values_for($html, $background));
     }
     $nonce = pg_page_record_pass_open() ? pg_page_record_nonce() : null;
     // An e-mail prints a chosen option's text where a reader reads it.

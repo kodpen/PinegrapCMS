@@ -169,7 +169,7 @@ function ws_flow_change_record_test_meta($calls, $picker = array('dateFormat' =>
 		$script .= $match[0] . "\n";
 	}
 
-	foreach (array('siteDay', 'tokenBare', 'valueLabel', 'recordGetMeta', 'conditionMeta', 'stepOf', 'metaOf') as $name) {
+	foreach (array('siteDay', 'tokenBare', 'valueLabel', 'recordGetMeta', 'conditionMeta', 'runRows', 'pickedRound', 'stepOf', 'metaOf') as $name) {
 		pg_assert_same(1, preg_match('/^    function ' . $name . '\(.*?^    }$/ms', $source, $match), $name);
 		$script .= $match[0] . "\n";
 	}

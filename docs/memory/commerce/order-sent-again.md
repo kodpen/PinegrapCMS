@@ -25,7 +25,7 @@ module: order_send_again, order_send_again_make
 - The form carries the newest order that already followed (`send_again_seen`). The press takes a named lock on the order, compares, and opens the order made since instead of making another.
 
 ## Where are the reason's words kept?
-- In the Site Log line and the audit trail. `orders` has no staff note: `orders.notes` is the BUYER's own text and is printed to them, so nothing internal goes there. The words are asked only for "Another reason".
+- In the new order's staff note (`pg_order_staff_note_add()`), which View Order shows, and in the Site Log line and the audit trail. `orders.notes` is the BUYER's own text and is printed to them, so nothing internal goes there. The words are asked only for "Another reason".
 
 ## Which papers does it get?
 - A delivery note. No invoice waits for it: `erp_order_kept_out()` answers `sent_again` for a `resend_*` order (SQL twin `erp_order_sent_again_sql()`), so lists, counts and the automatic invoice pass it by. An exchange (`exchange`) is a sale and is not kept out.
@@ -33,9 +33,6 @@ module: order_send_again, order_send_again_make
 
 ## Where is the cost of the goods sent again read?
 - In Profit and loss, in the line "Goods sent again": `erp/erp-profit-goods-sent-again.md`.
-
-## Which readers do not tell it apart yet?
-- Those that read what an order gave from its lines' products: `pg_credit_points_order_cancelled()`, `pg_order_membership_sold()`, `pg_order_membership_bought_lines()`, `pg_order_folder_access_lines()`, `pg_order_folder_access_bought_lines()`.
 
 ## What does the customer get?
 - One mail in the order's language: these goods of order # come again, nothing to pay, a link to follow the parcel. Not the order receipt.
@@ -45,4 +42,4 @@ module: order_send_again, order_send_again_make
 
 Tests: `tests/order_send_again_test.php`, `tests/erp_books_start_test.php`.
 
-Related: docs/memory/erp/erp-books-start-date.md, docs/memory/commerce/README.md
+Related: docs/memory/commerce/order-follows-counts.md (take-backs and counts), docs/memory/erp/erp-books-start-date.md, docs/memory/commerce/README.md
