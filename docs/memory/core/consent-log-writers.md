@@ -9,7 +9,7 @@ description: Who writes consent_log rows: own e-mail and SMS marketing answers (
 
 ## When is a row written?
 - `pg_consent_log_answers()` (`includes/fn/privacy.php`) reads the person's rows once, writes only answers that differ from the last recorded one (`pg_consent_log_changes()`; none or `pending` counts as no answer). A second one-click POST writes nothing, a no after an unanswered confirmation mail does. The baseline is the log.
-- Person: `email` after the save (the token), `user_id`, `contact_id`; activation and the preferences form add `previous_email`, the address before the save, read with them but never stored. ip, user agent: the request's.
+- Person: `email` after the save (the token), `user_id`, `contact_id`; activation and the preferences form add `previous_email`, the address before the save, read with them but never stored.
 
 ## Which writers?
 - `signup`: `pg_member_register()`, `pg_member_activate()` (`auth.php`) when `$opts['opt_in_asked']`; a ticked KVKK box adds `contract:kvkk` (commerce/checkout-kvkk-notice.md). The entrance scripts set it for a post without `pg_widget_id` (the legacy screen) as `pg_sign_up_opt_in_asked()` reads the posted `opt_in_displayed` ([[opt-in-not-asked]]), for a widget post only when `pg_member_widget_asks_opt_in()` finds a non-hidden control named `opt_in` in that widget's tree of that type.
@@ -25,4 +25,4 @@ description: Who writes consent_log rows: own e-mail and SMS marketing answers (
 
 The cookie notice's answers (channel `cookie`, source `banner`): `consent-log-cookie-notice.md`.
 
-Gaps, tests: consent-log-writer-gaps.md. See consent-log-and-audit-trail.md, docs/memory/platform/sms-and-iys-rules.md
+Gaps, tests: consent-log-writer-gaps.md. See consent-log-and-audit-trail.md, sms-and-iys-rules.md
