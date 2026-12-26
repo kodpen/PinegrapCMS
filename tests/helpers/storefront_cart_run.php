@@ -112,7 +112,8 @@ pg_test_file_alone(PG_FUNCTIONS_DIR . '/includes/api/storefront_cart.php', array
 
 function fresh()
 {
-	S::$pdo = pg_test_sqlite(array('UNIX_TIMESTAMP' => function () { return 4000000001; }));
+	// A text: an older PDO cuts a function's whole number to 32 bits.
+	S::$pdo = pg_test_sqlite(array('UNIX_TIMESTAMP' => function () { return '4000000001'; }));
 	S::$pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, reference_code TEXT, user_id INT DEFAULT 0, contact_id INT DEFAULT 0, status TEXT DEFAULT 'incomplete',
 		order_number INT, special_offer_code TEXT DEFAULT '', type TEXT DEFAULT 'online', market_id INT DEFAULT 0, last_modified_timestamp INT)");
 	S::$pdo->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT)');
