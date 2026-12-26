@@ -155,6 +155,7 @@
     "Named the site": "Siteye ad verildi",
     "Names": "Adlar",
     "Names Note": "Adlar Notu",
+    "Names and phones in the queue": "Sıradaki adlar ve telefonlar",
     "Names are shown to users who may manage contacts.": "Adlar, kişileri yönetebilen kullanıcılara gösterilir.",
     "Names at the root of the site that stand for a page, a product, a file or an address somewhere else.": "Sitenin kökünde duran, bir sayfanın, ürünün, dosyanın ya da başka bir adresin yerine geçen adlar.",
     "Names starting with og:, fb: or article: are written as property, the others as name, and a tag replaces the Open Graph or Twitter tag of the same name the site writes. viewport, description and robots come from the page settings.": "og:, fb: ya da article: ile başlayan adlar property, ötekiler name olarak yazılır; bir etiket, sitenin kendi yazdığı aynı adlı Open Graph ya da Twitter etiketinin yerine geçer. viewport, description ve robots sayfa ayarlarından gelir.",

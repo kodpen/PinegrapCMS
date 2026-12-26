@@ -3409,7 +3409,7 @@
     "results, privacy, data, record": "sonuçlar, gizlilik, veri, kayıt",
     "results, scores, match report, won, lost, drawn": "sonuçlar, skorlar, maç raporu, galibiyet, mağlubiyet, beraberlik",
     "results, test results, when, ready": "sonuç, tahlil sonucu, ne zaman, hazır",
-    "retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log": "retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log, saklama süresi, ip adresi, ne kadar, sakla, süre, sil, ziyaretçi kayıtları, günlük özet, kayıt, denetim kaydı, güvenlik duvarı kaydı, api kaydı",
+    "retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log, recycle bin, trash, deleted items": "retention, ip address, how long, keep, period, delete, visitor records, daily summary, log, audit trail, firewall log, api log, recycle bin, trash, deleted items, saklama süresi, ip adresi, ne kadar, sakla, süre, sil, ziyaretçi kayıtları, günlük özet, kayıt, denetim kaydı, güvenlik duvarı kaydı, api kaydı, geri dönüşüm kutusu, çöp kutusu, silinenler",
     "return, drop box, closed, after hours": "iade, iade kutusu, kapalı, mesai dışı",
     "return, refund, exchange": "iade, geri ödeme, değişim",
     "return, refund, exchange, money back": "iade, para iadesi, değişim, geri ödeme",

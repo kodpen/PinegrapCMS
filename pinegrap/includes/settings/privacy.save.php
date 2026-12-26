@@ -81,6 +81,24 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         return;
     }
 
+    // The Recycle Bin's days: an administrator's field, read by the bins of
+    // the File Manager, the catalogue, the workflow tables and the tasks. The
+    // save only stores the figure; each bin's own cleanup applies it.
+    $sql_recycle_days = '';
+
+    if (isset($user['role']) && ((int) $user['role'] === 0) && array_key_exists('recycle_retention_days', $_POST) && pg_schema_has('config', 'recycle_retention_days')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention_overview.php');
+
+        $recycle_days_input = pg_recycle_days_input(post_value('recycle_retention_days'), db_value("SELECT recycle_retention_days FROM config"));
+
+        if ($recycle_days_input === null) {
+            $liveform->mark_error('recycle_retention_days', lang(array('string' => 'Keep the Recycle Bin for {var:1} to {var:2} days.', 'vars' => array(PG_RECYCLE_DAYS_MIN, PG_RECYCLE_DAYS_MAX))));
+            return;
+        }
+
+        $sql_recycle_days = "recycle_retention_days = '" . (int) $recycle_days_input . "',";
+    }
+
     // Checkout legal documents (11.0.1). A template naming a field that does
     // not exist would print nothing where a customer expects a fact, and a
     // template past the column's size would be cut; either refuses the whole
@@ -181,6 +199,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     db("UPDATE config
         SET
             $sql_visitor_retention_fields
+            $sql_recycle_days
             $sql_cookie_consent_fields
             $sql_legal_documents
             visitor_tracking = '" . escape(post_value('visitor_tracking')) . "',
