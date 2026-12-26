@@ -69,18 +69,18 @@ function take($file, array $names)
 	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
 
 	foreach ($names as $name) {
-		if (!preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $found)) {
+		if (!preg_match('/^function &?' . $name . '\(.*?^}/ms', $source, $found)) {
 			exit('No function ' . $name);
 		}
 
 		eval(str_replace(
-			array('@mysqli_query(db::$con, ', '@mysqli_fetch_assoc(', '@mysqli_num_rows(', 'mysqli_num_rows('),
-			array('read_all(', 'next_row(', 'count(', 'count('),
+			array('@mysqli_query(db::$con, ', '@mysqli_fetch_assoc(', 'mysqli_fetch_assoc(', '@mysqli_num_rows(', 'mysqli_num_rows('),
+			array('read_all(', 'next_row(', 'next_row(', 'count(', 'count('),
 			$found[0]));
 	}
 }
 
-take('includes/fn/auth.php', array('validate_contact_group_access', 'validate_contact_access'));
+take('includes/fn/auth.php', array('pg_contact_group_rights_kept', 'pg_contact_group_rights_drop', 'pg_contact_group_rights_of', 'validate_contact_group_access', 'validate_contact_access'));
 take('includes/forms/contact_form.php', array('pg_contact_form_groups', 'pg_contact_form_group_states', 'pg_contact_form_kind_column'));
 take('includes/fn/booking_agenda.php', array('pg_booking_agenda_contact_id'));
 take('includes/fn/contact_bookings.php', array('pg_contact_bookings_contact_ids'));
