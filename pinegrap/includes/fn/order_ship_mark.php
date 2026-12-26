@@ -433,9 +433,9 @@ function pg_order_sent_already_html($sent)
 
 /**
  * The update_order() recipient a mark sends: today's ship date and every
- * line shipped in full, as the bulk action sends, plus the typed numbers. A
- * line whose shipped quantity was changed on the screen is sent as typed: the
- * rest of it is not in the box. Pure.
+ * line shipped as far as it is in the shop, as the bulk action sends, plus
+ * the typed numbers. A line whose shipped quantity was changed on the screen
+ * is sent as typed: the rest of it is not in the box. Pure.
  *
  * @param  array    $recipient ship_tos row: id, delivery_date
  * @param  array    $items     its order_items rows: id, quantity
@@ -453,6 +453,7 @@ function pg_order_ship_mark_request($recipient, $items, $today, $numbers, $typed
     foreach ($request['items'] as $index => $item) {
         if (isset($typed[$item['id']])) {
             $request['items'][$index]['shipped_quantity'] = (int) $typed[$item['id']];
+            unset($request['items'][$index]['waits']);
         }
     }
 
@@ -473,7 +474,9 @@ function pg_order_ship_mark_request($recipient, $items, $today, $numbers, $typed
  * @param  int $order_id
  * @param  int $ship_to_id
  * @return array|null recipient (with its pack), items, offered, rest
- *                    (pg_shipping_mark_rest()), ask ('' for nothing to ask)
+ *                    (pg_shipping_mark_rest()), ask ('' for nothing to ask),
+ *                    waits (units that are not in the shop yet and stay
+ *                    uncounted, 0 when it is not offered)
  */
 function pg_order_ship_mark_read($order_id, $ship_to_id)
 {
@@ -501,6 +504,7 @@ function pg_order_ship_mark_read($order_id, $ship_to_id)
         'items'     => $items,
         'offered'   => $offered,
         'rest'      => $offered && pg_shipping_mark_rest($items, $recipient['pack']),
+        'waits'     => $offered ? pg_units_waiting(pg_shipping_mark_items($items, $recipient['pack'])) : 0,
         'ask'       => $offered ? pg_pack_box_refunded_text(pg_pack_box_refunded($ship_to_id)) : '',
     );
 }
@@ -544,16 +548,22 @@ function pg_order_ship_mark_ask_attribute($ask)
  * all of it was refunded, or refunded units stand in a packed box, which a
  * person is asked about on the order. Pure.
  *
+ * Also an order that only waits for goods: all the shop holds of it was sent.
+ *
  * @param  string $skip  pg_shipping_bulk_mark_skip()
- * @param  array  $items ship_tos id => its lines (pg_pack_items_refunded())
+ * @param  array  $items ship_tos id => its lines (pg_shipping_mark_lines())
  * @param  array  $boxes ship_tos id => refunded units in its box
- * @return string $skip, 'refunded' or 'refunded_in_box'
+ * @return string $skip, 'not_in', 'refunded' or 'refunded_in_box'
  */
 function pg_order_bulk_ship_refunded($skip, $items, $boxes)
 {
     $lines = $items ? array_merge(...array_values(array_map('array_values', $items))) : array();
 
     if ($skip === 'shipped_in_full') {
+        if (array_filter($lines, 'pg_shipping_mark_waits')) {
+            return 'not_in';
+        }
+
         $refunded = array_sum(array_column($lines, 'refunded')) > 0;
 
         return ($refunded && (array_sum(array_column($lines, 'shipped_quantity')) <= 0)) ? 'refunded' : $skip;

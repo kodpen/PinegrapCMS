@@ -139,6 +139,7 @@ function form_reply_test_classes()
 		'includes/fn/comment_announce.php'               => 'by_id',
 		'includes/fn/comment_likes.php'                  => 'site',
 		'includes/fn/comment_own.php'                    => 'site',
+		'includes/fn/comment_record_threads.php'         => 'site',
 		'includes/fn/comment_list_edit.php'              => 'leaves_out',
 		'includes/fn/comment_delete.php'                 => 'attachments',
 		'includes/fn/comments.php'                       => 'meets',

@@ -63,6 +63,29 @@ function test_units_left_recorded_when_the_parcel_leaves()
 	$out = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/units_left_run.php')), true);
 	pg_assert_true(is_array($out), 'the run answers');
 
+	pg_assert_same(array(
+		'number'              => array(array(7 => 24), '1/60', array(), 2),
+		'not in yet'          => array(array(), '1/36', array(), 1),
+		'a part'              => array(array(7 => 10), '1/46', array(), 2),
+		'in its place'        => array(array(), '1/36', array(), 1),
+		'typed'               => array(array(), '1/30', array(), 2),
+		'label'               => array(array(7 => 24), '1/60', array(), 2),
+		'label bought before' => array(array(), '1/36', array(), 1),
+		'label not moved'     => array(array(), '1/36', array(), 1),
+	), $out['second'], 'a further parcel counts what is here and was not sent, once');
+
+	$line = function ($id, $units, $waits = 0) {
+		return array('id' => $id, 'shipped_quantity' => $units) + ($waits ? array('waits' => $waits) : array());
+	};
+	pg_assert_same(array(
+		array(true, array($line(7, 36, 24), $line(8, 3), $line(9, 3, 2))),
+		array(false, array($line(7, 36, 24), $line(8, 3), $line(9, 3, 2))),
+		array(true, array($line(7, 46, 14), $line(8, 3), $line(9, 3, 2))),
+		array(true, array($line(7, 60), $line(8, 3), $line(9, 5))),
+	), $out['doors'], 'a door counts what is here, nothing twice, and what came in since');
+	pg_assert_same(array(array(7 => 36, 9 => 3), array(), 1), $out['doors written'], 'written once');
+	pg_assert_same(array(array(7 => 46), '36', '46'), $out['doors raised'], 'the next door raises it');
+
 	pg_assert_same(array(7 => 36, 9 => 3), $out['label'], 'the label declares what is here');
 	pg_assert_same(array(false, true, true), array($out['not left'], $out['arrival of a label'], $out['left']), 'a bought label leaves once it moves or arrives');
 	pg_assert_same(array(7 => array(60, 0), 8 => array(3, 0), 9 => array(5, 0)), $out['before the record'], 'a number alone speaks for the whole line');
@@ -83,8 +106,8 @@ function test_units_left_recorded_when_the_parcel_leaves()
 function test_units_left_who_records_it()
 {
 	$order = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/update_order.php');
-	$before = strpos($order, "['left_before'] = pg_units_address_left(");
-	$record = strpos($order, 'pg_units_left_record(');
+	$before = strpos($order, "['left_before'] = pg_units_parcels_left(");
+	$record = strpos($order, 'pg_units_left_new(');
 	pg_assert_true(($before !== false) && ($before < strpos($order, 'pg_shipment_record(')), 'asked before the numbers are written');
 	pg_assert_true($record > strpos($order, 'SET
                         show_shipped_quantity'), 'after the typed quantities');
@@ -94,7 +117,7 @@ function test_units_left_who_records_it()
 
 	$tracking = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipment_tracking.php');
 	$tracking = substr($tracking, (int) strpos($tracking, 'function pg_shipment_tracking_apply('));
-	$record = strpos($tracking, 'pg_units_left_record(');
+	$record = strpos($tracking, 'pg_units_left_new(');
 	pg_assert_true(($record !== false) && ($record < strpos($tracking, 'pg_shipment_delivered(')), 'the carrier: before the arrival is announced');
 
 	pg_assert_true(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php'), 'pg_units_parcel_short(') !== false, 'the label asks it');

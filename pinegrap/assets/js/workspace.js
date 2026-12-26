@@ -1650,12 +1650,14 @@
 
     var toastRoot = null;
     var toastWatch = null;
+    var toastIdle = false;
 
     // How far the notices' corner is lifted off the window's bottom edge so
     // that it covers no foot (the message box, a drawer's or a dialog's
     // buttons). box: { left, right, height } of the corner; feet: { left,
-    // right, top, bottom } each; whole: the window's height. A foot beside
-    // the corner or clear of it lifts nothing; the corner never leaves the
+    // right, top, bottom } each; whole: how far down the window can be seen,
+    // its height or the top of an on-screen keyboard. A foot beside the
+    // corner or clear of it lifts nothing; the corner never leaves the
     // window. Pure.
     function toastLift(box, feet, whole) {
         var lift = 0;
@@ -1670,20 +1672,42 @@
         return Math.max(0, Math.round(Math.min(lift, whole - box.height)));
     }
 
+    // How much of the window's foot an on-screen keyboard hides where it
+    // shortens the visual viewport alone (iOS, Chrome on Android). view:
+    // window.visualViewport, if the browser has one; whole: the window's
+    // height. Zoomed in, the part on the screen says nothing of a keyboard.
+    // Pure.
+    function toastHidden(view, whole) {
+        if (!view || (view.scale > 1.01)) {
+            return 0;
+        }
+
+        return Math.max(0, Math.round(whole - view.offsetTop - view.height));
+    }
+
     // Puts the corner over the feet of what it stands in: the open drawer or
-    // dialog, or the page. The feet are watched while a notice stands, as the
-    // box grows with its words and a drawer's foot goes with the drawer.
+    // dialog, or the page, and over the keyboard. An element observed anew is
+    // told of on the next frame, so while a notice stands this runs on every
+    // frame and follows a box that grows or moves up with the keyboard and a
+    // drawer that slides. With none left the corner alone is observed, once:
+    // it is told of again when the next notice makes it grow.
     function toastStand() {
         var host = toastRoot.parentNode;
-        var shown = !!toastRoot.querySelector('.toast');
 
-        toastWatch.disconnect();
-        toastWatch.observe(toastRoot);
+        if (!host || !toastRoot.querySelector('.toast')) {
+            if (!toastIdle) {
+                toastIdle = true;
+                toastWatch.disconnect();
+                toastWatch.observe(toastRoot);
+                toastRoot.style.bottom = '';
+            }
 
-        if (!host || !shown) {
-            toastRoot.style.bottom = '';
             return;
         }
+
+        toastIdle = false;
+        toastWatch.disconnect();
+        toastWatch.observe(toastRoot);
 
         var feet = Array.prototype.filter.call(host.querySelectorAll('.ws-composer-wrap, .drawer-footer, .dialog-footer'), function (foot) {
             toastWatch.observe(foot);
@@ -1691,7 +1715,9 @@
             return foot.getClientRects().length > 0;
         }).map(function (foot) { return foot.getBoundingClientRect(); });
         var box = toastRoot.getBoundingClientRect();
-        var lift = toastLift(box, feet, document.documentElement.clientHeight);
+        var whole = document.documentElement.clientHeight;
+        var hidden = toastHidden(window.visualViewport, whole);
+        var lift = hidden + toastLift(box, feet, whole - hidden);
 
         toastRoot.style.bottom = lift ? lift + 'px' : '';
     }
@@ -1710,6 +1736,11 @@
             toastWatch = new ResizeObserver(toastStand);
             toastWatch.observe(toastRoot);
             window.addEventListener('resize', toastStand);
+
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', toastStand);
+                window.visualViewport.addEventListener('scroll', toastStand);
+            }
         }
 
         if (window.pgUI && pgUI.hostLayer) {
@@ -7153,7 +7184,14 @@
         node.setAttribute('role', 'dialog');
         node.setAttribute('aria-label', label);
         node.addEventListener('mouseenter', function () { clearTimeout(agentCardOpen.timer); });
-        node.addEventListener('mouseleave', function () { agentCardOpen.timer = setTimeout(agentCardClose, 250); });
+        node.addEventListener('mouseleave', function () {
+            // A box being typed in keeps the card open.
+            if (node.contains(document.activeElement) && (document.activeElement.tagName === 'INPUT')) {
+                return;
+            }
+
+            agentCardOpen.timer = setTimeout(agentCardClose, 250);
+        });
         node.addEventListener('keydown', function (event) {
             if (event.key === 'Escape') {
                 event.stopPropagation();
@@ -8157,6 +8195,10 @@
 
         if (card.seen) {
             agentCardRow(facts, t('ac_seen'), card.seen);
+        }
+
+        if (card.hourly_rate && window.PGWsTaskTime) {
+            agentCardRow(facts, t('pc_rate'), window.PGWsTaskTime.cardRate(person, card, partHelpers()));
         }
 
         if (facts.childNodes.length) {

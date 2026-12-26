@@ -5,7 +5,7 @@ description: OpenAI and xAI model assistants are asked through the Responses API
 
 ## Which assistants are asked through a Responses API?
 - Every call of a provider whose row says `tools_api` `responses` (OpenAI, xAI), whatever the model: `ws_model_api()` answers `responses`, `ws_model_endpoint()` sends `/chat/completions` to `/responses`; `/models` stays. No list of model names. Azure OpenAI, OpenRouter and "Custom address" stay on chat completions.
-- Calls without tools go there too: the card's Try then tests the way the work goes, and the last answer (`ws_ai_final()`) reads the conversation the tool rounds wrote.
+- Calls without tools go there too: the card's test then tries the way the work goes, and the last answer (`ws_ai_final()`) reads the conversation the tool rounds wrote.
 - Why: OpenAI's models from GPT-5.4 on call tools in chat completions only with reasoning off, its newest not at all; xAI marks chat completions deprecated.
 
 ## Where is the translation?

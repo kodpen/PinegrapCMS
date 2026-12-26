@@ -67,6 +67,26 @@ function test_erp_order_profit_cost_later_works_the_order_out()
 	pg_assert_same(array(0, 2000), array($runs[4]['done'], $runs[4]['orders'][1]['cost']), 'a later average does not rewrite it');
 }
 
+// A first fill of many orders: every order once, each batch read from where
+// the one before it ended.
+function test_erp_order_profit_first_fill_reads_on_from_its_last_order()
+{
+	$shop = array('orders' => array(), 'order_items' => array());
+
+	for ($id = 1; $id <= 230; $id++) {
+		$shop['orders'][] = erp_cost_later_test_order($id);
+		$shop['order_items'][] = array('id' => 1000 + $id, 'order_id' => $id, 'product_id' => 1, 'price' => 5000);
+	}
+
+	$runs = erp_cost_later_test_runs(array(erp_cost_later_test_cost(1, 2000), 'run', 'run'), $shop);
+
+	if ($runs !== null) {
+		pg_assert_same(array(230, 'done', 230), array($runs[0]['done'], $runs[0]['reason'], count($runs[0]['orders'])));
+		pg_assert_same(array(0, 100, 200, 230), $runs[0]['new_reads'], 'the next batch starts after the last order');
+		pg_assert_same(array(0, array(0)), array($runs[1]['done'], $runs[1]['new_reads']), 'the next run looks from the first order again');
+	}
+}
+
 // An order stuck since before the pass looked for costs: its cost is old.
 function test_erp_order_profit_cost_later_mends_the_stuck_ones()
 {

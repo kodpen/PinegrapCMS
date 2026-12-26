@@ -51,6 +51,7 @@ $GLOBALS['asked'] = array();
 function lang($text) { return is_array($text) ? str_replace('{var:1}', is_array($text['vars']) ? $text['vars'][0] : $text['vars'], $text['string']) : $text; }
 function pg_row_own_name($name, $id) { return (string) $name; }
 function encode_url_path($path) { return $path; }
+function pg_page_is_draft($folder_id) { return false; }
 function pg_schema_has($table, $column = '') { return false; }
 
 // The rows of one id list: page 10n+1 and 10n+2 sit in folders 7 and 9; a

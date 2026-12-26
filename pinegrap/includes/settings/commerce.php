@@ -65,6 +65,28 @@ $commerce_method_set = ($ecommerce_shipping != 1) || (bool) db_value(pg_shipping
 $commerce_method_protected = !$commerce_method_set && pg_shipping_method_protected_reaches();
 
 // ── Store ──
+// The barcode label's template: a drawer with the form the product screen's
+// "Edit Template" opens (pgLabelTemplateForm() in backend.src.js, which draws
+// it as the drawer opens). It saves by itself, not with the pane.
+$label_template_button = '';
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_label.php');
+
+if (pg_product_label_template_may_save($user)) {
+    $pg_settings_modals[] = pg_settings_drawer(
+        'pgset-label-template',
+        h(lang('Label Designer')),
+        '<p class="pg-field-help pg-text-meta fg-secondary mb-5">' . h(lang('One template for every product\'s barcode label. The values shown are samples.')) . '</p>
+        <div data-pg-label-form data-pg-label-template="' . h($barcode_label_template) . '" data-pg-label-lib="' . h($commerce_folder . '/assets/lib/JsBarcode/JsBarcode.all.min.js') . '"></div>',
+        !empty($pg_settings_in_dialog),
+        '<button type="button" class="pg-button pg-button-fill" data-pg-label-save disabled>' . h(lang('Save Template')) . '</button>
+        <button type="button" class="pg-button pg-button-quiet" data-pg-label-reset>' . h(lang('Reset to Default')) . '</button>'
+    );
+
+    $label_template_button = '
+                            <button type="button" class="pg-button pg-button-quiet pg-button-sm text-nowrap" data-bs-toggle="drawer" data-bs-target="#pgset-label-template" aria-controls="pgset-label-template"><i class="bi bi-pencil-square" aria-hidden="true"></i>' . h(lang('Edit label template')) . '</button>';
+}
+
 // The checked pack before a label (includes/fn/shipment_labels.php), a
 // config_text row; drawn once the pick and pack tables exist, and saved only
 // when drawn (pack_before_label_card).
@@ -210,14 +232,16 @@ $commerce_parts['store'] = array('html' => '
                     . $free_products_alone_row
                     . $low_stock_row
                     . pg_commerce_settings_switch('barcode_enabled', $barcode_enabled_checked !== '', lang('Barcodes')) . '
-                    <div class="pg-f-sm">
+                    <div class="col-12">
                         <label class="form-label" for="barcode_default_type">' . lang('Default barcode type') . '</label>
-                        <select name="barcode_default_type" id="barcode_default_type" class="form-control">
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <div class="pg-f-sm"><select name="barcode_default_type" id="barcode_default_type" class="form-control">
                             <option value="CODE128"' . ($barcode_default_type === 'CODE128' ? ' selected' : '') . '>Code 128</option>
                             <option value="EAN13"'   . ($barcode_default_type === 'EAN13'   ? ' selected' : '') . '>EAN-13</option>
                             <option value="CODE39"'  . ($barcode_default_type === 'CODE39'  ? ' selected' : '') . '>Code 39</option>
                             <option value="UPC"'     . ($barcode_default_type === 'UPC'     ? ' selected' : '') . '>UPC-A</option>
-                        </select>
+                            </select></div>' . $label_template_button . '
+                        </div>
                     </div>' . $store_custom_fields
                     . $customer_order_rows
                     . pg_commerce_settings_rhythm_lead($commerce_on && $commerce_may_lead && pg_customer_rhythm_ready(), $commerce_folder)

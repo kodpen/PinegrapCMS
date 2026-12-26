@@ -805,6 +805,30 @@ function pg_catalog_open_below_sql($group_id)
 }
 
 /**
+ * The condition that keeps the products closed to the visitor out of the
+ * question whether any product has one of these options or attributes, so that
+ * a filter's address does not name what only a closed product has.
+ *
+ * @param string $column 'option_id' or 'attribute_id' of products_attributes_xref
+ * @param int[]  $ids
+ * @param string $alias  the products table's alias
+ * @return string '' or " AND ..."
+ */
+function pg_catalog_open_holders_sql($column, array $ids, $alias)
+{
+    $ids = array_filter(array_map('intval', $ids));
+
+    if (!$ids || !pg_catalog_reach_visitor()['any']) {
+        return '';
+    }
+
+    $closed = array_keys(pg_catalog_closed_products((array) db_values(
+        'SELECT DISTINCT product_id FROM products_attributes_xref WHERE ' . $column . ' IN (' . implode(',', $ids) . ')')));
+
+    return $closed ? ' AND ' . $alias . '.id NOT IN (' . implode(',', $closed) . ')' : '';
+}
+
+/**
  * Whether pg_catalog_open_below_sql() of a group leaves out one of the groups
  * below it, for a tree whose levels are read together.
  *

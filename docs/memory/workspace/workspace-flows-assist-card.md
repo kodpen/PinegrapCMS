@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-assist-card
-description: Work card of the flow box "Complete with an assistant": the one message a job keeps in its report channel, states, rows, Approve all, Dismiss all, Stop, See the difference
+description: Work card of the flow box "Complete with an assistant": a job's one message in its report channel, states, rows, Approve all, Dismiss all, Stop, See the difference
 ---
 
 ## Where is it?
@@ -12,7 +12,7 @@ description: Work card of the flow box "Complete with an assistant": the one mes
 - Box and flow names live in the job's `config` (`box_title`, `flow_name`); output `card` is the card's message id.
 
 ## Which states?
-- `ws_assist_card_state()`: Working (queued/running, blue pill, bar "5 / 9 records · reading X", Stop), Waiting (amber "N proposals · N questions", a row a proposal, questions box, "Looked at N records: N waiting for a yes, N up to date.", time left, Approve all, Dismiss all), Done (teal/rose/gray/violet by outcome, figures line, Run record link), Left unfinished (amber, who stopped it), Failed (rose, the error), and an empty job "Nothing to do".
+- `ws_assist_card_state()`: Working (queued/running, blue pill, bar "5 / 9 records · reading X", Stop), Waiting (amber "N proposals · N questions", the part Made (`-made.md`), a row a proposal, questions box, "Looked at N records: N waiting for a yes, N up to date.", time left, Approve all, Dismiss all), Done (teal/rose/gray/violet by outcome, figures line, Run record link), Left unfinished (amber, who stopped it), Failed (rose, the error), and an empty job "Nothing to do".
 - A job stopped while its proposals still wait leads Waiting's sentence with the stop's reason ("Stopped by Erdal. Looked at …").
 - Run record opens the run with the box selected (`?flow=&run=&box=`), its job record under the result (`workspace-flows-assist-record.md`).
 - Up to date and skipped records fold into one row each only while Working; afterwards they are counted in the sentence or the figures.
@@ -28,7 +28,7 @@ description: Work card of the flow box "Complete with an assistant": the one mes
 - Stop: `ws_assist_stop` → `ws_assist_card_stop()` → `ws_assist_job_stop($job, 'person', $by)` then `ws_assist_job_advance()`: done work stays.
 
 ## How does it look?
-- `.pg-card-inner.ws-assist-card` (max 36rem; under 26rem a row's buttons go under its title), Bootstrap `.progress` as the bulk bar, rows `.pg-card-inner-row` with an icon tile, pills `.pg-pill` tones. Design examples: "Assistant work card" (`pg_look_examples_assist_card_pattern()`).
+- `.pg-card-inner.ws-assist-card` (max 36rem; under 26rem a row's buttons go under its title), `.progress` as the bulk bar, rows `.pg-card-inner-row` with an icon tile, pills `.pg-pill` tones. Design examples: "Assistant work card" (`pg_look_examples_assist_card_pattern()`).
 - Its rules are in `assets/css/backend_ws_assist.src.css`, a source of `backend.min.css`; a row keeps `.pg-card-inner-row`'s own padding and gap.
 
 Related: docs/memory/workspace/workspace-flows-assist-box.md, docs/memory/workspace/workspace-flows-assist-list.md

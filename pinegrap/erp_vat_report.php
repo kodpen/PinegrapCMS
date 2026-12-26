@@ -443,6 +443,7 @@ pg_page_shell([
                 </div>
             </div>
 
+            ' . erp_vat_names_section($report['names'], $money) . '
             ' . $output_withholding . '
             ' . $output_months . '
 

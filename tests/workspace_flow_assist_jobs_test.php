@@ -241,6 +241,9 @@ function test_workspace_flow_assist_jobs_outcome_order()
 	pg_assert_same('partial', ws_assist_outcome(array('proposed' => 1, 'stopped' => true) + $base));
 	pg_assert_same('rejected', ws_assist_outcome(array('proposed' => 2) + $base));
 	pg_assert_same('nothing', ws_assist_outcome($base));
+	pg_assert_same('changed', ws_assist_outcome(array('made' => 1) + $base), 'a job that only made a picture did something: its card stays');
+	pg_assert_same('rejected', ws_assist_outcome(array('made' => 1, 'proposed' => 1) + $base));
+	pg_assert_same('partial', ws_assist_outcome(array('made' => 1, 'stopped' => true) + $base));
 }
 
 function test_workspace_flow_assist_jobs_nothing_proposed()
