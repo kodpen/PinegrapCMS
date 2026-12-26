@@ -600,11 +600,13 @@ function ws_conversation_timeline_file($row, $file, $canvas = null, $page = fals
         return ws_conversation_timeline_tool('voice', $recording ? lang('Voice message') : $name, ($duration_ms > 0) ? ws_conversation_timeline_duration($duration_ms) : '');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/office.php');
+
     return ws_conversation_timeline_tool('file', $name, function_exists('ws_note_media_size_label') ? ws_note_media_size_label((int) $file['size']) : '', '', array(
         'go'     => 'file',
         'url'    => $url,
         'fk'     => $kind,
-        'office' => function_exists('pg_office_preview_kind') && (pg_office_preview_kind($name) !== ''),
+        'office' => (pg_office_preview_kind($name) !== ''),
     ));
 }
 

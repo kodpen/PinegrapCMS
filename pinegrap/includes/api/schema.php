@@ -179,13 +179,13 @@ function api_schema() {
 				'name' => 'SKU, unique.',
 				'enabled' => 'Off by default.',
 				'price' => 'Minor units: 1999 is 19.99.',
-				'compare_at_price' => 'Was price; empty: none.',
-				'short_description' => 'The name customers see.',
+				'compare_at_price' => 'Was price.',
+				'short_description' => 'Name customers see.',
 				'tax_rate' => 'Percent; empty: tax zone\'s.',
-				'gives_tickets' => 'A QR event ticket.',
-				'hs_code' => '',
+				'gives_tickets' => '',
+				'hs_code' => 'Tariff code.',
 				'origin_country' => 'ISO alpha-2.',
-				'preorder_date' => 'YYYY-MM-DD: on pre-order until then.',
+				'preorder_date' => 'YYYY-MM-DD, on pre-order.',
 				'preorder_limit' => '',
 				'details' => '',
 				'inventory_quantity' => 'Opening stock.',
@@ -204,7 +204,7 @@ function api_schema() {
 				'selection_type' => '',
 				'default_quantity' => '',
 				'minimum_quantity' => '',
-				'maximum_quantity' => '0: no limit.',
+				'maximum_quantity' => '',
 				'maximum_quantity_scope' => '1: per customer.',
 				'maximum_quantity_days' => '',
 				'reward_points' => '',
@@ -219,6 +219,7 @@ function api_schema() {
 				'market_prices' => 'store_markets id: minor units; null removes.',
 				'access_when_paid' => '',
 				'proof_required' => '',
+				'withdrawal_exempt' => 'Reason code.',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -291,6 +292,7 @@ function api_schema() {
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
 				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid. On by default.'),
 				array('name' => 'proof_required',    'in' => 'body', 'type' => 'bool',   'description' => 'Made to order: an order of it waits until the buyer approves a proof. Off by default.'),
+				array('name' => 'withdrawal_exempt', 'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 16, 'description' => 'Why the buyer has no right of withdrawal: made_to_order, perishable, sealed_hygiene, sealed_media, mixed, dated, digital, service_done, urgent_repair, periodical, market_price, later_drinks or auction. null or empty: the buyer has it, as for every new product.'),
 				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
@@ -305,7 +307,7 @@ function api_schema() {
 			'dry_run' => true,
 			'mcp_brief' => array(
 				'price' => 'Minor units: 1999 is 19.99.',
-				'compare_at_price' => 'Was price; empty: none.',
+				'compare_at_price' => 'Was price.',
 				'tax_rate' => 'Percent; empty: tax zone\'s.',
 				'gives_tickets' => '',
 				'hs_code' => '',
@@ -331,7 +333,7 @@ function api_schema() {
 				'selection_type' => '',
 				'default_quantity' => '',
 				'minimum_quantity' => '',
-				'maximum_quantity' => '0: no limit.',
+				'maximum_quantity' => '',
 				'maximum_quantity_scope' => '1: per customer.',
 				'maximum_quantity_days' => '',
 				'reward_points' => '',
@@ -346,6 +348,7 @@ function api_schema() {
 				'market_prices' => 'store_markets id: minor units; null removes.',
 				'access_when_paid' => '',
 				'proof_required' => '',
+				'withdrawal_exempt' => '',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -420,6 +423,7 @@ function api_schema() {
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
 				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid, and their days count from then; false: with the order. 503 service_unavailable before the database update that adds it.'),
 				array('name' => 'proof_required',    'in' => 'body', 'type' => 'bool',   'description' => 'Made to order: an order of it waits until the buyer approves a proof. Off by default.'),
+				array('name' => 'withdrawal_exempt', 'in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 16, 'description' => 'Why the buyer has no right of withdrawal: made_to_order, perishable, sealed_hygiene, sealed_media, mixed, dated, digital, service_done, urgent_repair, periodical, market_price, later_drinks or auction. null or empty: the buyer has it, as for every new product.'),
 				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
@@ -1674,7 +1678,7 @@ function api_schema() {
 			'returns' => 'OrderReturn',
 			'summary' => 'Move a return request',
 			'description' => 'The screen\'s moves (from status). approve, reject (requested; reject needs note); without_goods (requested, approved; goods not wanted); ship (approved); receive (approved, shipped, closed in transit); not_sent (closed in transit); stock (received) needs items; close (open or refunded); give_back (received, unrefunded); refund (received or without_goods) needs amount and method. 409 return_not_movable, return_changed, return_in_progress (retry), refund_driver_unavailable (use manual), refund_order_cancelled, refund_money_elsewhere, refund_refused.',
-			'details' => 'The move is made by the application\'s owner, with what the screen does after it. A field the action does not read is refused. approve without carrier and carrier_code uses the screen\'s suggestion: the delivery\'s carrier, else the site\'s default, else the latest approval\'s, and that carrier\'s latest code; a carrier sent without its code takes that carrier\'s latest code. reject mails the customer the note. without_goods is for goods that arrived dead or broken, or are not worth the way: a request is approved by it, a return approved before stays approved as long as nothing was sent, and the customer is mailed that nothing has to be sent back. It counts for every line of the return; record two returns to have only some goods back. Its note, left out, keeps the one an approved return has. The answer has without_goods true, refund takes the return from approved, and no stock moves. ship with an empty carrier keeps the approval\'s. close settles the case outside these steps; a request closed before the goods were sent frees its lines to be asked for again, one closed after they were received holds them. A return closed in transit, while its parcel was on its way, holds them too: receive takes it up again when the parcel arrives after all (closed_at is null again and the refund can follow), and not_sent says the customer never sent it (the return stays closed, shipped_at is null, its lines can be returned again; nobody is mailed and nothing is announced). give_back says that received goods went back to the customer with no refund, a repaired piece: the return ends as given_back, its lines can be returned again and its units leave the stock. receive without items changes no stock, nor does a line left out of them. The locations are those of GET /inventory/locations; unfit_reason says why the others are not fit; parts names the fit units of each product of a set. stock takes a return received, refunded or closed and moves only the difference to what was said before; the answer\'s stock_moves list what moved (quantity is signed), empty when nothing did. 409 stock_refused: units to be taken out are no longer there; nothing was changed. refund: never more than is left to refund; driver gives the money back through the order\'s payment service (more than 0), manual records money given back another way (0 marks it refunded when the order screen already paid it back), with an optional reference; the customer is mailed for an amount over 0; the mail names the amount and a manual refund\'s reference, but only says that the return is settled for a manual refund whose money did not go to the buyer (money_to_buyer); the return invoice of an ERP order is issued on the panel. Announced: order.return.approved, order.return.received, order.return.refunded. 409 return_not_movable: the action does not start from the return\'s status. 409 return_changed: another move came first, or status_was is not the return\'s status. 409 return_in_progress: another return of the order is being saved; send the call again in a moment. 409 refund_driver_unavailable: the order\'s payment cannot be refunded through its service; refund it another way and record it with manual. 409 refund_order_cancelled: the order is no longer complete or exported; a cancelled order\'s money goes back with the cancellation, not with the return. 409 refund_money_elsewhere: part of the money already pays another ERP invoice of the customer, named with its amount in message; nothing moves until the call carries confirm_money_elsewhere true. A dry run refuses it the same way. That call also takes the amount off that invoice, when it may record ERP receipts and payments (erp_cash:write) and the allocation is not dated in the closed period; where it may not, the invoice still reads paid afterwards. 409 refund_refused: the payment service refused the refund, the return stays where it was; message has the service\'s words. A driver refund whose answer was unclear (no answer in time, an unreadable one) keeps the return refunded with refund.unclear true and answers 200: the money may have gone back, so check the payment service\'s own screen before anything else.',
+			'details' => 'The move is made by the application\'s owner, with what the screen does after it. A field the action does not read is refused. approve without carrier and carrier_code uses the screen\'s suggestion: the delivery\'s carrier, else the site\'s default, else the latest approval\'s, and that carrier\'s latest code; a carrier sent without its code takes that carrier\'s latest code. reject mails the customer the note. without_goods is for goods that arrived dead or broken, or are not worth the way: a request is approved by it, a return approved before stays approved as long as nothing was sent, and the customer is mailed that nothing has to be sent back. It counts for every line of the return; record two returns to have only some goods back. Its note, left out, keeps the one an approved return has. The answer has without_goods true, refund takes the return from approved, and no stock moves. ship with an empty carrier keeps the approval\'s. close settles the case outside these steps; a request closed before the goods were sent frees its lines to be asked for again, one closed after they were received holds them. A return closed in transit, while its parcel was on its way, holds them too: receive takes it up again when the parcel arrives after all (closed_at is null again and the refund can follow), and not_sent says the customer never sent it (the return stays closed, shipped_at is null, its lines can be returned again; nobody is mailed and nothing is announced). give_back says that received goods went back to the customer with no refund, a repaired piece: the return ends as given_back, its lines can be returned again and its units leave the stock. receive without items changes no stock, nor does a line left out of them. The locations are those of GET /inventory/locations; unfit_reason says why the others are not fit; parts names, of each product of a set, the units fit for sale (fit_quantity) and those the buyer kept (kept_quantity, 0 when left out), together never more than the returned sets hold; a product whose stock is not tracked takes kept_quantity alone. The answer\'s items list each set\'s parts. stock takes a return received, refunded or closed and moves only the difference to what was said before; the answer\'s stock_moves list what moved (quantity is signed), empty when nothing did. 409 stock_refused: units to be taken out are no longer there; nothing was changed. refund: never more than is left to refund; driver gives the money back through the order\'s payment service (more than 0), manual records money given back another way (0 marks it refunded when the order screen already paid it back), with an optional reference; the customer is mailed for an amount over 0; the mail names the amount and a manual refund\'s reference, but only says that the return is settled for a manual refund whose money did not go to the buyer (money_to_buyer); the return invoice of an ERP order is issued on the panel. Announced: order.return.approved, order.return.received, order.return.refunded. 409 return_not_movable: the action does not start from the return\'s status. 409 return_changed: another move came first, or status_was is not the return\'s status. 409 return_in_progress: another return of the order is being saved; send the call again in a moment. 409 refund_driver_unavailable: the order\'s payment cannot be refunded through its service; refund it another way and record it with manual. 409 refund_order_cancelled: the order is no longer complete or exported; a cancelled order\'s money goes back with the cancellation, not with the return. 409 refund_money_elsewhere: part of the money already pays another ERP invoice of the customer, named with its amount in message; nothing moves until the call carries confirm_money_elsewhere true. A dry run refuses it the same way. That call also takes the amount off that invoice, when it may record ERP receipts and payments (erp_cash:write) and the allocation is not dated in the closed period; where it may not, the invoice still reads paid afterwards. 409 refund_refused: the payment service refused the refund, the return stays where it was; message has the service\'s words. A driver refund whose answer was unclear (no answer in time, an unreadable one) keeps the return refunded with refund.unclear true and answers 200: the money may have gone back, so check the payment service\'s own screen before anything else.',
 			'params'  => array(
 				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'action',          'in' => 'body', 'type' => 'enum', 'values' => array('approve', 'without_goods', 'reject', 'ship', 'receive', 'stock', 'close', 'not_sent', 'give_back', 'refund'), 'required' => true, 'description' => 'The move to make.'),
@@ -1685,7 +1689,7 @@ function api_schema() {
 				array('name' => 'carrier',         'in' => 'body', 'type' => 'string', 'max_length' => 32, 'nullable' => true, 'description' => 'approve, ship: the carrier the goods go back with, a carrier key such as yurtici or its name. Left out on approve, the screen\'s suggestion; empty on ship, the approval\'s.'),
 				array('name' => 'carrier_code',    'in' => 'body', 'type' => 'string', 'max_length' => 64, 'nullable' => true, 'description' => 'approve: the code the customer gives the carrier; left out, that carrier\'s latest code.'),
 				array('name' => 'tracking_number', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'nullable' => true, 'description' => 'ship: the tracking number of the parcel sent back.'),
-				array('name' => 'items',           'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'fit_quantity' => 'integer', 'fit_location_id' => 'integer', 'unfit_location_id' => 'integer', 'unfit_reason' => 'string', 'parts' => array(array('product_id' => 'integer', 'fit_quantity' => 'integer'))), 'max_items' => 200, 'description' => 'receive (optional), stock: where the goods go. fit_quantity units go into fit_location_id, a location open to sale (none on a site without locations); the others into unfit_location_id, one closed to sale, or nowhere. A set: fit_quantity in complete sets, or parts.'),
+				array('name' => 'items',           'in' => 'body', 'type' => 'list', 'of' => array('order_item_id' => 'integer', 'fit_quantity' => 'integer', 'fit_location_id' => 'integer', 'unfit_location_id' => 'integer', 'unfit_reason' => 'string', 'parts' => array(array('product_id' => 'integer', 'fit_quantity' => 'integer', 'kept_quantity' => 'integer'))), 'max_items' => 200, 'description' => 'receive (optional), stock: where the goods go. fit_quantity units into fit_location_id, open to sale (left out without locations); the rest into unfit_location_id, closed to sale, or nowhere. A set: complete sets, or parts (kept_quantity: the buyer kept).'),
 				array('name' => 'amount',          'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'refund: required. driver needs more than 0; manual 0 marks a refund the order screen already made.'),
 				array('name' => 'method',          'in' => 'body', 'type' => 'enum', 'values' => array('driver', 'manual'), 'description' => 'refund: required. driver: through the order\'s payment service (an unclear answer keeps it refunded with refund.unclear true: check the service before anything else); manual: money given back another way, recorded.'),
 				array('name' => 'reference',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'refund with manual: a reference of the transfer. A driver refund keeps the service\'s own refund id.'),
@@ -4871,13 +4875,17 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?', 'tables' => 'UserTable[]'),
 			'summary' => 'Delete a panel user',
 			'description' => 'Closes an account as the users screen does: its sign-in tokens, passkeys, linked identities, access records and address book go with it. It cannot be undone; switch the account off with disabled to keep it. An administrator\'s account and the owner\'s own are refused with 403. Running subscriptions do not stop it: they go on being charged, and running_subscriptions names their ids, in the dry run too; cancel_subscriptions cancels them first.',
-			'details' => 'When a subscription cannot be cancelled the answer is 409 subscription_move_refused and the account stays. The person\'s submitted form records stay on the site: shown_records says how many a visitor can still open, in the dry run too; null when the key has no forms:read or they could not be counted. The second factor, the favourites and the Workspace notes nobody else can open go with the account, for good; the customer record it was linked to stays. Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
+			'details' => 'When a subscription cannot be cancelled the answer is 409 subscription_move_refused and the account stays. The person\'s submitted form records stay on the site: shown_records says how many a visitor can still open, in the dry run too; null when the key has no forms:read or they could not be counted. The second factor, the favourites and the Workspace notes nobody else can open go with the account, for good; the customer record it was linked to stays. A Data table that belongs to no channel opens only while its owner is on the team, so each has to be in tables_hand_over or tables_delete: while one is in neither, the answer is 422 tables_unanswered, naming them, and nothing is deleted. The dry run lists them in tables (id, name, rows, used_by: who loses it, empty for a private one). Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'cancel_subscriptions', 'in' => 'query', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.')
+				array('name' => 'cancel_subscriptions', 'in' => 'query', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.'),
+				array('name' => 'tables_hand_over', 'in' => 'query', 'type' => 'string', 'description' => 'The ids of the account\'s Data tables that tables_to gets, separated by commas.'),
+				array('name' => 'tables_delete', 'in' => 'query', 'type' => 'string', 'description' => 'The ids of its Data tables that are deleted for good, separated by commas.'),
+				array('name' => 'tables_delete_used', 'in' => 'query', 'type' => 'bool', 'description' => 'true confirms that tables named in tables_delete which are shared or on the site are deleted too; without it they are refused with 422.'),
+				array('name' => 'tables_to', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The new owner: an active member of the team with the role manager or above, the key\'s owner included.')
 			)
 		),
 
@@ -4888,12 +4896,16 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?', 'tables' => 'UserTable[]'),
 			'summary' => 'Delete a panel user, addressed as a POST',
 			'description' => 'The same deletion as DELETE /users/{id}, for clients and servers that cannot send DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'cancel_subscriptions', 'in' => 'body', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.')
+				array('name' => 'cancel_subscriptions', 'in' => 'body', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.'),
+				array('name' => 'tables_hand_over', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 500, 'description' => 'The ids of the account\'s Data tables that tables_to gets.'),
+				array('name' => 'tables_delete', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 500, 'description' => 'The ids of its Data tables that are deleted for good.'),
+				array('name' => 'tables_delete_used', 'in' => 'body', 'type' => 'bool', 'description' => 'true confirms that tables named in tables_delete which are shared or on the site are deleted too; without it they are refused with 422.'),
+				array('name' => 'tables_to', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The new owner: an active member of the team with the role manager or above, the key\'s owner included.')
 			)
 		),
 
@@ -8285,6 +8297,7 @@ function api_error_catalogue() {
 
 		'file_too_large'           => array(413, 'The upload is over the limit reported by /meta.'),
 
+		'tables_unanswered'        => array(422, 'The account has Data tables the call does not hand over or delete, or deletes ones others use without tables_delete_used, or tables_to is nobody who may get them. errors names each table; nothing was deleted.'),
 		'validation_failed'        => array(422, 'A parameter is missing, the wrong type or out of range. The field is named in the answer.'),
 		'booking_staff'            => array(422, 'The booking cannot be with that staff member: they take no bookings, do not give its service, or the caller may not hand it over. GET /bookings/slots with booking lists who it may go to.'),
 		'limit_reached'            => array(422, 'The assistant job has made as many changes as its flow box allows. Propose nothing more.'),

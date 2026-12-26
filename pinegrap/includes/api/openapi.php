@@ -1191,6 +1191,7 @@ function api_openapi_objects()
         'UserUpdated'       => 'api_user_updated_schema',
         'UserPermissions'   => 'api_user_permissions_schema',
         'UserTwoStep'       => 'api_user_two_step_schema',
+        'UserTable'         => 'api_user_table_schema',
         'ProductMarketplace' => 'api_product_marketplace_schema',
         'MarketplaceRepricing' => 'api_marketplace_repricing_schema',
         'MarketplaceRepricingChange' => 'api_marketplace_repricing_change_schema',

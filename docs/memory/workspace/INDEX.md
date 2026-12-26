@@ -65,6 +65,7 @@
 - agent-flows-start.md: Runs an application agent starts (flow_agent_box.php, A7b): the channel and tier check of workspace.flow_runs.start, a paused agent's key, the tier of every flow box
 - agent-flows.md: The flows part of the agent risk tiers (flow_agent_box.php, A7b): the Ask an agent box (kind agent); runs an agent starts are in agent-flows-start.md
 - agent-gone-request-and-schedule.md: Decided, not built yet: a claimed app agent request silent for a day is closed as failed; an agent in no channel keeps its schedule but gets no wake [decision: here]
+- agent-hourly-limit.md: How often one agent may be woken in an hour is set per agent (ws_agents.hourly_max, 1 to 999, 30 by default) in its form of Site Settings > Workspace > Assistants; the one reader, the refusal (#21106)
 - agent-instructions-make-lines.md: The "What you make in a channel" part of an application agent's instructions: canvas, live page, agent question and voice message, read from the one list of the channel's tools
 - agent-instructions-note-lines.md: The agent instructions' block: a plan or long explanation is a note of the channel, changed in place with its revision; an older own note is moved there; API routes only, no repository tool
 - agent-instructions.md: How an application agent learns its work from the site: GET /workspace/agent-instructions with its own key, the text's parts, the three doors, the version and the brief's line, the Start text box [decision: decisions-made-workspace-32.md]
@@ -154,6 +155,7 @@
 - assistant-canvas-3d-drawings.md: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide, draw_3d, the add drawing3d of change_canvas, words on a thing (on), names d1 d2, the limits, what is told where 3D is off
 - assistant-canvas-photos.md: Free photos for both assistants' canvases: Pinegrap AI's find_photos, Claude's canvas-photos route, an add of type photo by source and id on the open canvas and on a talk's design, six an answer [decision: decisions-made-product-254.md]
 - assistant-canvas-picture.md: Both assistants see the open Artifact Canvas as a picture: the rules that bind it, Claude's canvas-picture route, and the words on laying a design over a photo [decision: here]
+- assistant-chain-rows.md: A chain of proposed changes in ws_ai_changes: chain_id and chain_position, change_chain.php (steps in order, which runs next, state of the whole chain), what other code does to a chain
 - assistant-channel-made-cards.md: A picture, video or document an assistant makes in a channel: the folder it is saved in, whose rights each button follows, who may draw again, what a waiting video says [decision: here]
 - assistant-channel-tools.md: An assistant's actions in the request's channel (PP6, #17192): pin, react, its own messages, summary, topic; the asking-words gate, the rule, Claude's channel route, what stays out
 - assistant-claude-3d-drawings.md: Claude draws in 3D on the open Artifact Canvas and on a talk's design: the routes 3d-guide and 3d-drafts, placing, the brief, each refusal's code, a new field of draw_3d
@@ -430,6 +432,7 @@
 - data-site-writes.md: data_rows.php's write side (#15977): add, update, delete from a site page; columns written, fixed values, checks, limits, row scope, the spent token, an add's key, events off
 - data-tables-api.md: Data tables in the API and MCP with the Workspace off: the data module, what it merges (34 routes, row events, objects), the channel parts refused (403), its scope row and ceiling [decision: here]
 - data-tables-gate.md: The one gate of Data tables, pg_data_enabled(), and pg_data_user_may(): Data on at every site whose four ws_wtable tables are there, with the Workspace off too; who asks it [decision: here]
+- data-tables-of-deleted-account.md: Who gets a person's own Data tables when their account is deleted - hand over or delete at every door, the API's fields, an erasure, tables left by earlier deletions [decision: here]
 - data-tables-screen.md: The Data screen with the Workspace off (#15959): its gate, the screen's actions the switch lets through, the channel parts left out, the problem line of a table tied to a channel
 - data-view.md: A Data table shown on a site page (#15961): the description's check with columns and where, the site reader and the columns it hands out, the SVG chart, the HTML table, the staff line
 - data-window-refused-form.md: A refused form of the Data screen (New table, a table's name, a new or changed column, the import card) comes back open with what was typed and the field marked
@@ -1147,6 +1150,7 @@
 - workspace-flows-assist-claude.md: Claude as the assistant of the "Complete with an assistant" box (assistant claude): offered or dimmed, the job's request in Claude's queue, the hand-over, answer and fail, the card, unfinished jobs
 - workspace-flows-assist-deciders.md: Who decides on an assistant job's proposals (flow's owner, chosen people one or all, everyone in the channel), When the time ends (Close / Apply), Partial approval
 - workspace-flows-assist-diff.md: Difference drawer of an assistant job's proposal ("See the difference"): head, field tabs, marked word diff, Why / Where it looked / Rule followed, Edit by a decider
+- workspace-flows-assist-do-not-touch.md: The row "Do not touch" of the Site Settings card "Assistant jobs in flows": what it says (Turkish "Dokunulmayacak kayıtlar"), its drawer, the posted names and the record search
 - workspace-flows-assist-drawing.md: Pictures of the "Complete with an assistant" box's screens (workspace/flows-assist-drawing/): which picture shows which part, and the rule that a change to one of its screens opens its picture first [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-fallback.md: "If it does not answer" of the assistant box (fallback): when a job's own request is silent past its minutes, the hourly look hands the job once to a second assistant from the record it stopped at [decision: decisions-made-product-191.md]
 - workspace-flows-assist-filter-chip.md: The filter chips under "Which records" of a "Complete with an assistant" box on the flow canvas: which filter draws its own number (days, times) and from where (#14390)
@@ -1172,7 +1176,7 @@
 - workspace-flows-assist-record.md: Job record of the flow box "Complete with an assistant" in the run view: six figures, the log as sentences, folding, tokens of each record, the empty record, who sees what
 - workspace-flows-assist-rules.md: What every change to the "Complete with an assistant" box (kind assist) keeps: one gate, the run's actor's rights, data marked as data, a refusal is a log line, settings read in one place, its files [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-second.md: The assistant box's second assistants (fallback, second): keys, checks, the review request, verdicts kept, a row set aside never applied without a person, a job it did itself [decision: decisions-made-product-191.md]
-- workspace-flows-assist-site-card.md: Site Settings card "Assistant jobs in flows" (AB11): its rows and posted names, the save, the "Do not touch" drawer and its search, "Stop all", the outside filter of a job's reads, ai_share
+- workspace-flows-assist-site-card.md: Site Settings card "Assistant jobs in flows" (AB11): its rows and posted names, the save, "Stop all", the outside filter of a job's reads, ai_share
 - workspace-flows-assist-site.md: Site settings of the assistant jobs in flows: config_text row ws_assist_settings, its keys and defaults, the reader and writer, jobs off, who may add the box, applied_by_kind 'assist' (step 11.0.315) [decision: decisions-made-workspace-63.md]
 - workspace-flows-assist-stop.md: How a job of the flow box "Complete with an assistant" stops: the card's Stop, Site Settings' Stop all, a request not taken up, the run cancelled or ended, a record handed over once
 - workspace-flows-assist-translations-list.md: Translations area of the assistant box, the list and the screens: filter "Translation missing" and its languages, the card's row, the drawer's language tabs

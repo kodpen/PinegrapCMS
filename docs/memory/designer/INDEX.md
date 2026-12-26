@@ -1183,6 +1183,7 @@
 - designer-video-item.md: Palette > Content > Video: a <video> with controls, no autoplay; its panel (file, poster, "Use a frame of the video", switches), "Fill its box", what a player holds
 - designer-widget-ghosts-and-edit-chips.md: Canvas ghost records of listing widgets (designer/widget_ghosts); the edit pencil on records (pg_sw_add_edit_chip()): who sees it, inline !important look, its page stylesheet.
 - designs-list-held-drafts.md: "Put on the site" on the designs list leaves a draft that a release bundle, an experiment or a prototype link's approval holds, and its notice names what holds it (#18887)
+- detail-date-filter.md: A detail widget keeps back what its list keeps back: the Site health hint "Detail Date Filters" and the upgrade step that adds the date filter of the list; what counts, what it costs
 - display-conditions-hunt.md: Bug hunt of the display conditions outside widgets (visit facts, audience, page record) (2026-12-17): two faults fixed, what read clean, what was left
 - document-paragraphs.md: A .docx, .md or .txt turned into the paragraphs the designer's document reader takes (includes/fn/document_paragraphs.php): styles, bold leads, pictures taken out, limits, how much was read
 - document-reader.md: The designer's document reader (assets/js/pg_document_reader.js): paragraphs with their styles in, sections with kinds, items and unsure marks out; pasted text to paragraphs; rules, test

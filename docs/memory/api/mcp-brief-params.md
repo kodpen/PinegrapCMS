@@ -9,4 +9,4 @@ description: The route key mcp_brief: shorter parameter words for a tool with ve
 - The bounds still hold: the router refuses a value outside them with a sentence, for MCP as for REST.
 
 ## Which routes use it?
-- `products_create` (4,079 bytes), `products_update` (4,087 bytes), `product_groups_variant_sets_create` (3,787 bytes) and `products_sale_settings_update`, the route of the sale settings that did not fit into `products_update`. A further field has 17 bytes left on the first and 9 on the second: shorten another word in the map first.
+- `products_create` (4,091 bytes), `products_update` (4,091 bytes), `product_groups_variant_sets_create` (3,786 bytes) and `products_sale_settings_update`, the route of the sale settings that did not fit into `products_update`. A further field has 5 bytes left on the first and 5 on the second: shorten another word in the map first.
