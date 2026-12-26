@@ -3398,6 +3398,7 @@
     "The browser is summarizing the post...": "Le navigateur résume la publication...",
     "The browser is translating the draft…": "Le navigateur traduit le brouillon…",
     "The browser tab and search results show this: for example \"{var}\".": "L’onglet du navigateur et les résultats de recherche affichent ceci : par exemple « {var} ».",
+    "The browser title is empty.": "Le titre du navigateur est vide.",
     "The browser's AI could not write a draft. Try again.": "L’IA du navigateur n’a pas pu écrire de brouillon. Réessayez.",
     "The browser's AI did not write anything that could be used. Try again.": "L’IA du navigateur n’a rien écrit d’utilisable. Réessayez.",
     "The browser's AI is writing…": "L’IA du navigateur écrit…",

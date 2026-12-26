@@ -74683,19 +74683,45 @@ const StyleDesigner = (function () {
     }
 
     // Opens the settings modal on one pane (style, theme, head, page, seo,
-    // page-meta), with a row of it in view when one is named.
-    function _sdOpenSettingsPane(pane, rowId) {
+    // page-meta), with a row of it in view when one is named, or a field in
+    // view and focused.
+    function _sdOpenSettingsPane(pane, rowId, fieldId) {
         var modalEl = document.getElementById('styleSettingsModal');
         if (!modalEl || !window.pgUI) return;
         var btn = document.getElementById('tab-' + pane + '-btn');
         if (btn && !btn.classList.contains('d-none')) pgUI.tab.show(btn);
-        if (rowId) {
+        if (rowId || fieldId) {
             pgUI.dialog.on(modalEl, 'shown', function () {
+                if (fieldId) {
+                    // The tabs are one scrolling row in a narrow window.
+                    if (btn) btn.scrollIntoView({ block: 'nearest', inline: 'center' });
+                    _sdSettingsFieldFocus(fieldId);
+                    return;
+                }
                 var row = document.getElementById(rowId);
                 if (row && row.scrollIntoView) row.scrollIntoView({ block: 'center' });
             }, { once: true });
         }
         pgUI.dialog.show(modalEl);
+    }
+
+    // A field of the modal in view and focused. One drawn by a widget is
+    // hidden itself: a code field is written in its editor, keyword chips
+    // in the input beside it.
+    function _sdSettingsFieldFocus(id) {
+        var field = document.getElementById(id);
+        if (!field) return;
+        if (field._sdEditor && field._sdEditor.focus) {
+            field._sdEditor.focus();
+            field = document.activeElement;
+        } else if (!field.getClientRects().length) {
+            field = Array.prototype.filter.call(field.parentNode.querySelectorAll('input'), function (el) {
+                return el.getClientRects().length > 0;
+            })[0];
+            if (!field) return;
+        }
+        field.scrollIntoView({ block: 'center' });
+        field.focus({ preventScroll: true });
     }
 
     // ── Page Type pane ────────────────────────────────────────────────
@@ -75048,7 +75074,13 @@ const StyleDesigner = (function () {
             // Another page may have been opened while the engine was on its
             // way; the field holds that page's text by now.
             if (ed.getValue() !== ta.value) ed.setValue(ta.value);
+            if (held) _sdSettingsFieldFocus(id);
         }, function () { ta._sdEditor = false; });
+        // The focus goes with the textarea the editor hides; it follows into
+        // the editor unless it was moved on to another field.
+        var held = false;
+        ta.addEventListener('focus', function () { held = true; });
+        ta.addEventListener('blur', function () { held = !ta.getClientRects().length; });
     }
 
     // A page field shown in a code field: the page's text, written into the
@@ -102166,8 +102198,10 @@ const StyleDesigner = (function () {
     }
 
     // Settings modal, opened straight on the "Only this page" panes.
-    function _pgTabsOpenPageSettings() {
-        _sdOpenSettingsPane('page');
+    // `pane`: another pane of the page's ('seo'); `fieldId`: its field to
+    // write in.
+    function _pgTabsOpenPageSettings(pane, fieldId) {
+        _sdOpenSettingsPane(pane || 'page', '', fieldId);
     }
 
     // The Workspace drawer of the page (assets/js/workspace.js openRecord()):
