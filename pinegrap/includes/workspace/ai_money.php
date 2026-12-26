@@ -197,7 +197,7 @@ function ws_ai_money_order_currency($order_id)
     }
 
     if (!isset($known[$order_id])) {
-        $known[$order_id] = (string) db_value("SELECT charged_currency FROM orders WHERE id = '" . $order_id . "'");
+        $known[$order_id] = pg_order_amount_currency((array) db_item("SELECT id, status, order_date, charged_currency FROM orders WHERE id = '" . $order_id . "'"), defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
     }
 
     return $known[$order_id];
@@ -396,11 +396,11 @@ function ws_ai_money_record($type, $present)
 
     // What a refund is written from: the order's total and what went back.
     if (($type === 'order') && preg_match('/:(\d+)>$/D', (string) ($present['tag'] ?? ''), $tag)) {
-        $order = db_item("SELECT total, refunded_amount" . (pg_order_charged_ready() ? ', charged_currency' : '') . " FROM orders WHERE id = '" . (int) $tag[1] . "'");
+        $order = db_item("SELECT total, refunded_amount FROM orders WHERE id = '" . (int) $tag[1] . "'");
 
         if (is_array($order)) {
             $present += ws_ai_money_tell(array('total' => (int) $order['total'], 'refunded_amount' => (int) round((float) $order['refunded_amount'])),
-                'orders', (string) ($order['charged_currency'] ?? ''));
+                'orders', ws_ai_money_order_currency((int) $tag[1]));
         }
     }
 
