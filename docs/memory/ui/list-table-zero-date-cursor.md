@@ -17,7 +17,7 @@ module: list_table
 
 ## Which lists had it?
 - Gift Cards and Key Codes (Expiration Date), Commission Profiles (Start Date): the driver's lists that sort by a NOT NULL date column. The other lists sort by whole numbers (Unix seconds) or a text made of the date.
-- Not the ERP lists (printed whole, sorted in the browser), nor the file and page picker (`pg_picker_keyset_where()`: its nullable columns are numbers and text).
+- Delivery Notes (Date, Shipment Date), paged since. Not the ERP lists printed whole, nor the file and page picker (`pg_picker_keyset_where()`: its nullable columns are numbers and text).
 
 ## How is it tested?
 - SQLite has no `<=>`: a test that runs the driver's SQL on SQLite replaces ` <=> NULL` with ` IS NULL` (`tests/helpers/contacts_list_batches_run.php`).

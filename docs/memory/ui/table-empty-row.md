@@ -13,9 +13,9 @@ description: The sentence of an empty table that scrolls sideways on a phone: pg
 - The audit log's phone rows are blocks with 8 px of padding; its empty row drops it, or the box would stick out.
 
 ## Which lists use it?
-- ERP: Audit Log, Bank statements, Cheques and notes, Expenses, Profit, Profitability, Purchase orders, Stock and cost, a stock count, VAT report (#21073).
+- ERP: Audit Log, Bank statements, Cheques and notes, Edit Till (its Cash Book, under the opening balance), Expenses, Profit, Profitability, Purchase orders, a receipt or payment (its invoices), Stock and cost, a stock count, VAT report (#21073).
 - An application programme: the Applications and the Decisions tab (#21309); at 390 px the Decisions hint ran past the edge.
-- Still with a row of their own, held by other PRs on 2026-12-25: `edit_erp_account.php`, `edit_erp_invoice.php`, `edit_erp_till.php`, `erp_receipt.php`, `erp_bank_statement.php` (#21072); the Customers Report's rhythm list (#21047).
+- Still with a row of their own, held by other PRs on 2026-12-26: `edit_erp_account.php`, `edit_erp_invoice.php`, `erp_bank_statement.php` (#21072); the Customers Report's rhythm list (#21047).
 - Quotes, Repeating invoices and Stock counts draw `ws-empty` in place of the whole table (`erp/erp-quotes-hunt.md`). Short left-aligned rows (the ERP overview, Accounting export) are read whole and stay.
 
 Test: `tests/table_empty_row_test.php`.

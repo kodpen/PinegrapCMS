@@ -230,6 +230,22 @@ function erp_mail_addresses($text)
 }
 
 /**
+ * The paper an invoice of a seller in India is by its goods, as the attached
+ * document is titled.
+ *
+ * @param array $invoice  From erp_mail_invoice()
+ * @return string '' | bill | invoice_and_bill
+ */
+function erp_mail_india_title($invoice)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/india_papers.php');
+
+    $invoice_id = (int) ($invoice['id'] ?? 0);
+
+    return ($invoice_id > 0) ? (erp_india_invoice_titles(array($invoice_id))[$invoice_id] ?? '') : '';
+}
+
+/**
  * What the document is called in the e-mail.
  *
  * @param array $invoice
@@ -237,6 +253,12 @@ function erp_mail_addresses($text)
  */
 function erp_mail_invoice_kind($invoice)
 {
+    $goods_title = erp_mail_india_title($invoice);
+
+    if ($goods_title !== '') {
+        return erp_india_title_name($goods_title);
+    }
+
     return ((string) $invoice['doc_type'] === 'return') ? lang('Return invoice') : lang('Invoice');
 }
 
@@ -253,6 +275,10 @@ function erp_mail_default_message($invoice)
 
     if ($stored !== '') {
         return $stored;
+    }
+
+    if (erp_mail_india_title($invoice) === 'bill') {
+        return lang('Thank you for your purchase. Your bill of supply is attached to this e-mail.');
     }
 
     return ((string) ($invoice['doc_type'] ?? '') === 'return')

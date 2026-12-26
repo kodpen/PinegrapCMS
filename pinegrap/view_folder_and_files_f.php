@@ -359,16 +359,25 @@ function pg_explorer_seo_payload($row)
         return array('scored' => false);
     }
 
+    // Kept by score and flags: the pages of a long listing share them.
+    static $kept = array();
+
     $score = (int) $row['seo_score'];
+    $flags = (int) ($row['seo_flags'] ?? 0);
+
+    if (isset($kept[$score . '|' . $flags])) {
+        return $kept[$score . '|' . $flags];
+    }
+
     $color = pg_seo_score_color($score);
 
-    return array(
+    return $kept[$score . '|' . $flags] = array(
         'scored' => true,
         'score' => $score,
         'class' => (string) $color['class'],
         'style' => (string) $color['style'],
         'hex' => pg_seo_score_hex($score),
-        'labels' => pg_seo_flag_labels((int) ($row['seo_flags'] ?? 0), 3));
+        'labels' => pg_seo_flag_labels($flags, 3));
 }
 
 // Whether the user may copy pages: designers and managers always, a user
@@ -907,6 +916,25 @@ function pg_explorer_item_address($path, $name)
     return $path . encode_url_path($name);
 }
 
+// The presentations the ERP module keeps (pg_files_include_erp_document()),
+// id => true, read once: a listing asks for each of its presentations.
+function pg_explorer_erp_presentations()
+{
+    static $ids = null;
+
+    if ($ids === null) {
+        $ids = array();
+        $rows = (function_exists('waf_table_has_column') && waf_table_has_column('files', 'erp_doc_type'))
+            ? db_items("SELECT id FROM files WHERE (erp_doc_type != '') AND ((name LIKE '%.pptx') OR (type = 'pptx'))") : array();
+
+        foreach (($rows ? $rows : array()) as $row) {
+            $ids[(int) $row['id']] = true;
+        }
+    }
+
+    return $ids;
+}
+
 function pg_explorer_file_payload($file, $user)
 {
     $access_control_type = get_access_control_type($file['folder']);
@@ -961,7 +989,7 @@ function pg_explorer_file_payload($file, $user)
         // The right-click menu's "Edit in Artifact Canvas" for a
         // presentation, under the file window's rule
         // (pg_explorer_office_canvas_door()).
-        'pptx_canvas' => ($type === 'pptx') && pg_explorer_office_copy_allowed($file) && !pg_files_include_erp_document(array($file['id'])),
+        'pptx_canvas' => ($type === 'pptx') && pg_explorer_office_copy_allowed($file) && !isset(pg_explorer_erp_presentations()[(int) $file['id']]),
         'edit_url' => PATH . SOFTWARE_DIRECTORY . '/view_folders.php?file=' . (int) $file['id'] . '&window=1');
 }
 

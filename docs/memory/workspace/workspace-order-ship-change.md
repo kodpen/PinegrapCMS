@@ -19,7 +19,7 @@ module: order_ship_mark
 - The rest of a pack closed short, its box counted already, is refused with the same text (`commerce/left-the-shop-counted-once.md`).
 
 ## How is it written?
-- `ws_change_write_order()` hands it to `ws_order_ship_write()`: `update_order()` with `ws_order_ship_request()`, which is `pg_order_ship_mark_request()` (every line shipped in full, less what a pack closed short left out) on the ship date, each number with `pg_shipment_carrier_value()` of its carrier as a chosen carrier. So the shipped event, the customer's e-mail, SMS and the invoice on shipment follow as they do for the button. Audit line: an order update.
+- `ws_change_write_order()` hands it to `ws_order_ship_write()`: `update_order()` with `ws_order_ship_request()`, which is `pg_order_ship_mark_request()` (every line shipped as far as it is in the shop, less what a pack closed short left out) on the ship date, each number with `pg_shipment_carrier_value()` of its carrier as a chosen carrier. So the shipped event, the customer's e-mail, SMS and the invoice on shipment follow as they do for the button. Audit line: an order update.
 
 ## Tier and card?
 - Tier 3 in `ws_change_tier()` and `ws_assist_change_tier()` (action list with delete and invoice): it mails the customer, so it is always asked and never undone.

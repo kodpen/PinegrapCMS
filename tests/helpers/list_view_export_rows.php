@@ -365,6 +365,47 @@ function list_view_export_rows_not_found()
 	return array('columns' => pg_not_found_log_list_columns(), 'cells' => pg_not_found_log_list_rows(array($record), array(), '/view_not_found_log.php')[0]['cells']);
 }
 
+function list_view_export_rows_duplicate_products()
+{
+	$columns = array();
+
+	foreach (array_keys(pg_duplicate_product_list_views()) as $view) {
+		$columns += pg_duplicate_product_list_columns($view, true, array(1 => 'Colour'));
+	}
+
+	$product = array(
+		'id' => '12', 'name' => 'MUG-1', 'enabled' => '1', 'image_name' => '', 'inventory' => '1', 'inventory_quantity' => '4',
+		'short_description' => 'Mug', 'price' => '125050', 'taxable' => '1', 'form_name' => '', 'default_quantity' => '3', 'recurring_start' => '0',
+		'number_of_payments' => '6', 'weight' => '2.5000', 'primary_weight_points' => '2', 'secondary_weight_points' => '5', 'length' => '0', 'width' => '0',
+		'height' => '0', 'container_required' => '0', 'preparation_time' => '7', 'free_shipping' => '0', 'extra_shipping_cost' => '990', 'user' => 'ali',
+		'out_of_stock_timestamp' => (string) list_view_export_rows_time(), 'timestamp' => (string) list_view_export_rows_time(),
+	);
+
+	return array('columns' => $columns, 'cells' => pg_duplicate_product_list_row($product, $columns, array('allowed' => array(1 => 'Europe'), 'disallowed' => array()))['cells']);
+}
+
+function list_view_export_rows_verified_addresses()
+{
+	$address = array(
+		'id' => '7', 'company' => 'Acme', 'address_1' => '9 Oak St', 'address_2' => '', 'city' => 'Austin', 'state_id' => '5', 'state_name' => 'Texas', 'zip_code' => '73301',
+		'country_name' => 'United States', 'country_code' => 'US', 'created_username' => 'ali', 'created_timestamp' => (string) list_view_export_rows_time(),
+		'last_modified_username' => 'ali', 'last_modified_timestamp' => (string) list_view_export_rows_time(),
+	);
+
+	return array('columns' => pg_verified_address_list_columns(true), 'cells' => pg_verified_address_list_cells($address, array()));
+}
+
+function list_view_export_rows_erp_waybills()
+{
+	$waybill = array(
+		'id' => '12', 'status' => 'issued', 'full_number' => 'IRS2026000000012', 'issue_date' => '2026-11-05', 'ship_date' => '2026-11-06', 'invoice_id' => '0',
+		'invoice_number' => null, 'invoice_status' => null, 'order_id' => '0', 'order_number' => null, 'order_exists' => null, 'order_date' => null,
+		'account_title' => 'Yıldız Ltd', 'ship_to_title' => '', 'ship_to_city' => 'İzmir', 'carrier_title' => 'Kargo', 'line_count' => '3',
+	);
+
+	return array('columns' => pg_erp_waybill_list_columns("'open'"), 'cells' => pg_erp_waybill_list_rows(array($waybill), '/erp_waybills.php')[0]['cells']);
+}
+
 // The builder of each server list, by its name in pg_list_table_definitions().
 function list_view_export_rows_builders()
 {
@@ -375,9 +416,11 @@ function list_view_export_rows_builders()
 		'view_comments' => 'list_view_export_rows_comments',
 		'view_submitted_forms' => 'list_view_export_rows_submitted_forms',
 		'view_products' => 'list_view_export_rows_products',
+		'duplicate_products' => 'list_view_export_rows_duplicate_products',
 		'view_orders' => 'list_view_export_rows_orders',
 		'view_gift_cards' => 'list_view_export_rows_gift_cards',
 		'view_key_codes' => 'list_view_export_rows_key_codes',
+		'view_verified_shipping_addresses' => 'list_view_export_rows_verified_addresses',
 		'view_short_links' => 'list_view_export_rows_short_links',
 		'view_log' => 'list_view_export_rows_site_log',
 		'view_audit_log' => 'list_view_export_rows_audit',
@@ -391,6 +434,7 @@ function list_view_export_rows_builders()
 		'marketplace_repricing' => 'list_view_export_rows_repricing',
 		'marketplace_repricing_log' => 'list_view_export_rows_repricing_log',
 		'erp_accounts' => 'list_view_export_rows_erp_accounts',
+		'erp_waybills' => 'list_view_export_rows_erp_waybills',
 		'erp_orders_to_invoice' => 'list_view_export_rows_erp_orders_to_invoice',
 		'erp_stock' => 'list_view_export_rows_erp_stock',
 		'customer_rhythm' => 'list_view_export_rows_customer_rhythm',

@@ -366,7 +366,7 @@ function ws_ai_bk_channel_of($row)
  * Whether a reader of the card sees what it holds: a board's to whoever
  * reads its channel, an import's to whoever may read its file, or, where it
  * makes a private channel, to whoever reads that one, and each to the person
- * who asked. True for every other kind.
+ * who asked while it is not there yet. True for every other kind.
  *
  * @param array  $viewer
  * @param string $type
@@ -375,7 +375,7 @@ function ws_ai_bk_channel_of($row)
  */
 function ws_ai_bk_sees($viewer, $type, $row)
 {
-    if (!isset(ws_ai_bk_scopes()[(string) $type]) || ((int) $row['requested_by'] === (int) $viewer['id'])) {
+    if (!isset(ws_ai_bk_scopes()[(string) $type]) || ws_change_asker_reads($viewer, $row)) {
         return true;
     }
 

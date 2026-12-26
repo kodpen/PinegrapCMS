@@ -25,7 +25,7 @@ description: From a talk to work (AA6): decisions read, a message marked, its ch
 - Somebody marked the message since, or the item's words stand at another number.
 
 ## Who reads the values?
-- The card: whoever reads the message's channel, or sees the approval's task, and the person who asked. The decision gives them only in the message's own channel (`ws_change_readers_open()`); elsewhere it names the message by its tag.
+- The card: whoever reads the message's channel, or sees the approval's task; who asked, by `workspace-change-asker.md`. The decision gives them only in the message's own channel (`ws_change_readers_open()`); elsewhere it names the message by its tag.
 
 ## How are a task and its source tied?
 - A task's `refs` take `message` (`ws_task_ref_kinds()`): the message, the decision, or the first message of a discussion. The task shows it under Tagged records and opens it. Before, the tag was refused by a proposal and dropped by the API without a word.

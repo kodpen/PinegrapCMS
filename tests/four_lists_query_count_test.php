@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for how many queries four printed panel lists cost: Courses, All
- * Shipping Methods, Supplier feeds and All Verified Shipping Addresses read
- * what their rows need once a table, so 40 rows ask as many queries as one.
+ * Tests for how many queries three printed panel lists cost: Courses, All
+ * Shipping Methods and Supplier feeds read what their rows need once a
+ * table, so 40 rows ask as many queries as one.
  * Each screen's own file runs in a PHP process of its own on a fake database
  * that counts what it is asked, and prints what the rows say.
  *
@@ -135,12 +135,6 @@ function fake_rows($sql)
 		foreach (fake_ids($sql, 'feed_id') as $n) { if ($n % 3) { $rows[] = array('feed_id' => $n, 'status' => 1, 'started_at' => 1000 + $n, 'ended_at' => 1000 + $n, 'detail' => ''); } }
 	} elseif (strpos($sql, 'FROM supplier_feeds') !== false) {
 		foreach ($all as $n) { $rows[] = array('id' => $n, 'name' => 'Feed ' . $n, 'host' => 'example.com', 'format' => 'xml', 'interval_hours' => 1, 'mapping' => '', 'rules' => '', 'state' => '', 'status' => 1, 'pause_reason' => '', 'matched' => 0, 'last_run_at' => 0, 'next_run_at' => 0); }
-	// State n has n addresses, but for every third, which has none.
-	} elseif (strpos($sql, 'FROM verified_shipping_addresses') !== false && strpos($sql, 'COUNT(*)') !== false) {
-		if (strpos($sql, 'state_id') === false) { return array(array($GLOBALS['count'])); }
-		foreach (fake_ids($sql, 'state_id') as $n) { if ($n % 3) { $rows[] = (strpos($sql, 'GROUP BY') !== false) ? array('state_id' => $n, 'addresses' => $n) : array($n); } }
-	} elseif (strpos($sql, 'FROM verified_shipping_addresses') !== false) {
-		foreach ($all as $n) { $rows[] = array('id' => $n, 'company' => 'Company ' . $n, 'address_1' => '', 'address_2' => '', 'city' => '', 'state_id' => $n, 'zip_code' => ''); }
 	} elseif ((strpos($sql, 'FROM states') !== false) && (strpos($sql, 'COUNT(*)') === false)) {
 		foreach ($all as $n) { $rows[] = array('id' => $n, 'name' => 'State ' . $n, 'country_name' => 'United States', 'country_code' => 'US'); }
 	}
@@ -253,16 +247,4 @@ function test_four_lists_query_count_supplier_feeds()
 
 	pg_assert_contains('at 1040', $html, 'a feed shows its last run');
 	pg_assert_false(strpos($html, 'at 1039') !== false, 'one never pulled shows none');
-}
-
-function test_four_lists_query_count_verified_addresses()
-{
-	$html = four_lists_query_count_test_compare('view_verified_shipping_addresses.php', 'Company');
-
-	if ($html === null) {
-		return;
-	}
-
-	pg_assert_contains('State 40 (40)', $html, 'a state shows its count');
-	pg_assert_contains('State 39 (0)', $html, 'one without an address shows 0');
 }

@@ -14665,8 +14665,9 @@
 
         window.PGWsFlowAssistLimits.draw(panel, node, {
             K: K,
-            bounds: assist.limits || { changes_max: 200, time_min: 1, time_max: 120, steps_max: 12, tokens_max: 10000000, closes_max: 720 },
+            bounds: assist.limits || { changes_max: 200, made_max: 20, made: 5, time_min: 1, time_max: 120, steps_max: 12, tokens_max: 10000000, closes_max: 720 },
             records_max: assist.records_max || 50,
+            made_folders: assist.made_folders || [],
             edit: state.edit,
             // "Second pair of eyes" in Decisions
             // (assets/js/workspace_flow_assist_second.js).

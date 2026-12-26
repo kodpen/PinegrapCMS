@@ -10,7 +10,6 @@ Findings of 2026-12-25, from code and a sandbox, beside `settings-tidy-census.md
 ## Which are scattered, by the category that mends them?
 
 Ecommerce
-- "Edit Template" of barcode labels: product editor only (`barcode_label_template`; label printing). SS › Store has Default barcode type, no link.
 - Image code template: no control; each product or group save rewrites the site's default (`product_image_code_template`; new products). No home.
 
 Updates and maintenance
