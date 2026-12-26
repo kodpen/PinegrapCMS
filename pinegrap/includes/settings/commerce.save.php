@@ -63,6 +63,20 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // Withdrawal online (includes/fn/withdrawal_online.php): not without a
+    // legal period, the one this save leaves.
+    $withdrawal_online_posted = null;
+
+    if (post_value('withdrawal_online_card') && pg_schema_has('config_text')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_online.php');
+        $withdrawal_online_posted = (bool) post_value('withdrawal_online');
+        $withdrawal_online_problem = pg_withdrawal_online_problem($withdrawal_online_posted, $return_period_checked['rows']['return_legal_days'] ?? pg_return_period()['legal']);
+
+        if ($withdrawal_online_problem !== '') {
+            $liveform->mark_error('withdrawal_online', h($withdrawal_online_problem));
+        }
+    }
+
     // Stock locations (2026.11.0, includes/fn/stock_moves.php): checked here,
     // before anything on this screen is written, and stored after the card's
     // columns. Only when the card's fields were posted and the tables exist.
@@ -431,6 +445,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // The reminder of a proof: a saved 0 is kept, as no row is the first value.
     foreach (($order_proof_reminder_checked !== null) ? $order_proof_reminder_checked['rows'] : array() as $order_proof_reminder_name => $order_proof_reminder_value) {
         pg_config_text_save($order_proof_reminder_name, $order_proof_reminder_value);
+    }
+
+    // Withdrawal online: '1' on, no row off.
+    if ($withdrawal_online_posted !== null) {
+        pg_config_text_save('withdrawal_online', $withdrawal_online_posted ? '1' : '');
     }
 
     // Referral programme: config_text rows, read by pg_referral_settings().

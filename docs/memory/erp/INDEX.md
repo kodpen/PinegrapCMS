@@ -36,6 +36,7 @@
 - erp-api-documents-hunt.md: Bug hunt of ERP invoices and quotes through the site API (2026-12-19): dry runs that answered 200 where the call is refused, a lost race answered 422; what read clean, what was left
 - erp-api-dry-run.md: Which ERP API writes take X-Dry-Run (MCP dry_run); the account (PR #1850), receipt (PR #1870) and expense (PR #1891) rehearsals: their checks, the *_check() functions, the tests
 - erp-api-events-and-testing.md: The ERP event door erp_event() (webhook queue, audit trail, alerts), where writers announce, what a new event needs, and how to test the ERP API on dev without creating keys. [decision: decisions-made-product-26.md]
+- erp-api-fine-unit-price.md: unit_price and unit_price_exact of a line over the Site API, MCP and a proposed quote: what unit_price alone keeps, how a sent line is matched to a stored one, what is refused [decision: here]
 - erp-api-quote-invoice-race.md: POST /erp/quotes/{id}/invoice answers 409 quote_not_invoiceable for a quote invoiced, rejected or cancelled before the call or while it waits for the row lock (#16717, #16747)
 - erp-api-reports-hunt.md: The bug hunt of the ERP reports through the API (2026-12-10): profit, cash flow, cash forecast, late fee and dashboard routes; what it fixed, read clean and left
 - erp-api-seam.md: ERP's only door into the external API, includes/erp/api.php: five hooks, load chain, name clashes, schema pairs, paging, scope groups, owner ceiling, error codes, drafts, wire rules.
@@ -133,8 +134,10 @@
 - erp-file-map-features.md: Where ERP work lives, part 2: stock, accountant pack, period lock, expenses, reports, rules, quotes, purchase orders, recurring documents, prices, cheques, bank statements, storefront, CSV.
 - erp-file-map.md: Where ERP work lives, part 1: the core (entry, money, ledger, accounts, settlement, orders, invoices, waybills, documents, aging, e-documents, API seam). Part 2: erp-file-map-features.md.
 - erp-fine-account-price.md: An account's own price finer than a hundredth (0.085 a word): how the Account prices screen reads, stores and writes it, which readers get the exact price, what the shop does with it
+- erp-fine-stock-cost.md: The cost of stock finer than a hundredth in the ERP (a screw at 0.0085): how a move, the average and the last cost keep it, which function every reader asks, the base move
 - erp-fine-unit-price-lines.md: A document line priced finer than a hundredth (0.085) in the ERP: the editor, the save, line_data, the printed document, every copy of the line, what providers and the API get
 - erp-fine-unit-price-model.md: The ERP unit price and stock cost finer than a hundredth (0.085, 0.0085): the five *_fine columns, the functions that read, store, multiply and write such a price, and their script twins
+- erp-fine-unit-price-services.md: A line priced finer than a hundredth (0.085) at Paraşüt, İşbaşı, Xero, QuickBooks and in the ERP Export files, and on an incoming e-invoice: who takes the decimals, when it goes as one piece
 - erp-firm-second-person.md: A sale staff make to a second person of a firm goes to the firm's existing customer account (one tax number, one active account); staff may open a separate one; a web order is only pointed out
 - erp-fiscal-year-numbers.md: "Yearly document numbers (PGF-2026-0001) follow \"Fiscal year starts on\": the year printed, the counter row that goes on when the start changes in the middle of a year, GİB and continuous numbers"
 - erp-fiscal-year-periods.md: Which ERP periods follow the firm's fiscal year (report years, cash flow, letter and late fee start, assistants), what stays on the calendar year, and what an old link of a year shows
@@ -340,6 +343,7 @@
 - erp-receipt-foreign-invoice-switch-off.md: A receipt against a foreign currency invoice while the ERP's foreign currency switch is off: in the invoice's currency at its rate, or refused, never the same number in the home currency (#18665)
 - erp-receipt-not-for-return.md: A receipt is never allocated to a return document: erp_post_receipt() and POST /erp/receipts refuse it (#1063, PR #1132), and the bank statement suggestion offers only invoices (PR #1228).
 - erp-receipt-numbers.md: "A receipt and a payment take a number from the document series (PGFR, PGFG): which till movements get one, when it is taken, old receipts without a number, where it is shown and searched" [decision: decisions-made-product-365.md]
+- erp-receipt-paper.md: "The paper of a receipt or payment (Print, E-mail, PDF on its screen): what it says and never says, the day its open amounts are told of, who may print and mail it, what is left" [decision: here]
 - erp-receipt-rate-and-invoice-lock.md: A receipt locks the invoice it closes; a panel transfer between foreign-currency tills without a recorded rate is refused, not written one to one; receipt and transfer rates are bounded
 - erp-receipt-till-list.md: Record a Receipt / Record a Payment opened for an invoice lists only the tills the save would take, those kept in the invoice's currency; with none, one sentence names the way to open one (#21244)
 - erp-receipts-hunt.md: Bug hunt of Record a Receipt / Record a Payment and the receipt screen (2026-12-19): the blank-currency till, a payment's own words, what read clean, what was left [decision: decisions-made-schema-104.md]
@@ -382,6 +386,7 @@
 - erp-stock-minimums-hunt.md: Bug hunt of ERP Minimum stock (erp_stock_minimums.php, 2026-12-06, PR #14000): the two faults fixed (Recycle Bin, Low badge off sale), the API issue opened, what read clean [decision: decisions-made-product-179.md]
 - erp-stock-moves-and-cost.md: ERP stock and cost from documents (4.77): which invoices change the count, stock_wanted, moves written in the transaction and applied after commit, idempotent moves, the average cost rules.
 - erp-stock-overview.md: Start file for the ERP stock files (erp-stock-*): counts from documents and their cost, the stock count, the daily stock record and Stock Planning, and which file holds what [decision: here]
+- erp-stock-part-taken-back-cost.md: What the average cost becomes when a purchase in parts of a unit (24.35 kg), never in the stock count, is cancelled or returned to the supplier; the limits; who reads the average
 - erp-stock-plan-bell-api.md: Stock plan low stock bell and GET /erp/stock-plan (PR #10687): products announced, the once-per-drop stamp, minimum notice for unplanned products, API fields and filters, MCP tool
 - erp-stock-plan-dead-stock.md: When Stock Planning calls a product dead stock (erp_stock_plan_dead()): only days in stock count, from the last sale or the first night in the record; the first-night row; limits (#12713, PR #12757) [decision: here]
 - erp-stock-plan-forecast.md: Stock plan forecast (erp_stock_plan, 11.0.251, #10654): units a day, season, supplier, lead time, days left, order-by day, quantity, states, dead stock, the nightly rebuild, erp_accounts.lead_days

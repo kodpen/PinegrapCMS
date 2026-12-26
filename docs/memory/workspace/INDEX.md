@@ -742,6 +742,7 @@
 - request-rights-each-step.md: An assistant's request asks its rights anew before each step (a model call, a tool round, its answer): the runners, the person's round behind the caches, what ends and what waits, the cost [decision: here]
 - request-steps-status-sharer.md: "Rules of a running request of an assistant: no opened inspection in it nor in a flow's run; a shared flow or table reads as on the asker's screen; a cancelled one runs no further tool" [decision: here]
 - result-disabled-asker.md: A poll's or an approval's result when the asker's account is disabled: a system line in place of a decision in their name, and no note on the approval's task
+- sale-flags-ask-a-person.md: Putting a product on sale and switching an offer are asked of a person when an assistant does it, and can be undone for 7 days: the key asks, who reads it, the card, its Undo [decision: here]
 - saved-replies-hunt.md: Second bug hunt of Workspace saved replies (2026-12-19): the e-mail/WhatsApp/SMS answer filled {customer}/{order} from the box's channel; fixed; what read clean and what was left
 - scheduled-actions-hunt.md: The bug hunt in scheduled actions (2026-12-01, PR #12707): scheduled.php and scheduled_draft.php, when one runs, its rules, one started by another; the two faults fixed, what read clean
 - scheduled-dates-site-format.md: Scheduled actions' dates and times follow the site's format (rule text, next run, {{date}}, digest, summary, certificate check); a chain's kept line names the date (#17815)
@@ -844,6 +845,7 @@
 - workflow-tables-import.md: The import route workspace.tables.import (TX2, #8427): a site file or a note's table into a workflow table over the API and MCP, the pairing, the dry run through ws_wtable_import_check(), refusals [decision: decisions-made-workspace-10.md]
 - workflow-tables-last-page-new-row.md: Data table screen: a page past the last row (its last card or row deleted) shows the last page that has rows; "New row" takes out the day a Calendar "+" wrote, a chosen date stays (#17857, #17858)
 - workflow-tables-later.md: What Data tables still leave out: saved views (owner: no table), table versions, a share's bell line naming the table; where the built parts went [decision: decisions-made-product-11.md]
+- workflow-tables-link-kinds.md: The record kinds of a Data table's "Record link" column (#21533): tick boxes by label, which kinds are offered, one refusal at every door naming the kinds, a column stored with an unknown name
 - workflow-tables-lists.md: The list column of workflow tables (type list, PR #8486): texts or numbers one a line, contains, a count in formulas, a JSON list in flows, screen, import, privacy
 - workflow-tables-lookup.md: Lookup columns of workflow tables (type lookup, wtable_lookup.php, PR #8574): a column of the linked row, worked out on read for whoever reads, never stored [decision: here]
 - workflow-tables-numbers.md: How workflow tables read and show amounts and numbers (#3391, PR #3507, import PR #3524): ws_calc_number() for typed figures, site separators in file import and on display, machine form stored
@@ -1298,6 +1300,7 @@
 - workspace-flows-quick-setup-summary.md: The quick setup dialog's Summary stage (QS4 #9315): steps in order with moves, a held step indented, the dry check's marks of what a step lacks (FF3), name, the main button, what it sends
 - workspace-flows-quick-setup.md: Flows quick setup server (flow_quick.php): catalogue of areas, starts, step groups, recipes; the choices the dialog sends; how they become a draft graph; the panel action [decision: decisions-made-product-47.md, decisions-made-workspace-20.md]
 - workspace-flows-quote-person.md: A flow's e-mail, SMS and WhatsApp box writing to an ERP sales quote's customer: address and phone, the owner's right, marketing only with a contact's yes, language
+- workspace-flows-ready-list.md: One list of ready setups and flow templates for the Site API, its MCP tool and Pinegrap AI: who is offered which, the short form and one entry's detail, whether the site can run it
 - workspace-flows-recipe-assistant.md: "Complete with an assistant" as a step of a ready setup in Flows quick setup: its job preset set by the server, who is offered it, what a site lacks, the five setups
 - workspace-flows-recipe-format.md: How a ready setup (recipe) of Flows quick setup is written: one file an area, the parts it is made of, which language its texts take, what it starts with, when its card is dimmed [decision: here]
 - workspace-flows-recipe-left-out.md: What a ready setup of Orders, Cart and quotes or Forms does not do, and why: the shop sends it itself, what a sales quote's mail may name, a yes that comes later
@@ -1522,6 +1525,7 @@
 - workspace-personal-plan-sharing.md: Who can see a person's plan (PC4): Only me, chosen team members, the whole team; what the others see and may not do
 - workspace-personal-plans-api.md: A person's own plans in the external API and MCP (PC8): /workspace/personal-plans, scope workspace:personal_plans, only the person's own device or OAuth connection, own plans only [decision: decisions-made-product-276.md]
 - workspace-personal-plans.md: A person's private plans on My calendar (PC3): step 11.0.201, the gate ws_personal_plan_can_see() and its guard test, the drawer, Today, the plan_reminder line
+- workspace-phone-keyboard.md: What stands above a phone's keyboard in the Workspace and by which value (--ws-kb, --ws-kb-top, .ws-kb-up, .ws-kb-low): drawers, dialogs, sheets, the board's column menu, the call card, the emoji list
 - workspace-picker-press-open.md: Why a press inside the @ and # list of a Workspace writing box (scrollbar, gap, padding) keeps it open: the root mousedown guard, blurPicker() and pickerStaysOpen() (#9580)
 - workspace-plan-day-state.md: How a plan grid day reads (ws_plan_day_state(): away, holiday, off, over, full, ok), why load 999 is an internal marker, and where a day off with work is named instead of "%999" (PR #4326, #4233)
 - workspace-plan-drawer-phone.md: My calendar's plan drawer on a phone (#9858): why it scrolled sideways (hidden date inputs at full width), the step's calendar in a row of its own, "Day of the step", Who can see wrapping

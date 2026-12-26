@@ -239,15 +239,26 @@ function api_file_drawing_refusal($made) {
 // the request here.
 //
 // Answers doc, words (texts, texts_left, pictures_left), photo (the photo
-// whose format is kept, or null) and ground (the 3D draft that goes under
-// everything, or null).
+// whose format is kept, or null), ground (the 3D draft that goes under
+// everything, or null) and laid (what stands on its things).
 function api_file_drawing_read($params) {
 
 	$svg = isset($params['svg']) ? (string)$params['svg'] : '';
 
 	$layers = $params['layers'] ?? null;
 
-	if (($svg !== '') === !empty($layers)) {
+	$operations = $params['operations'] ?? array();
+
+	$drawing = (string)($params['drawing'] ?? '');
+
+	if ($operations && ($drawing === '')) {
+
+		api_fail_validation(lang('operations goes with drawing: it says what is made on the new canvas.'), 'operations');
+
+	}
+
+	// What stands on the things of a drawing may be all there is over it.
+	if (($svg !== '') ? !empty($layers) : (empty($layers) && !$operations)) {
 
 		api_fail_validation(lang('Send either svg or layers, not both and not neither.'), 'svg');
 
@@ -278,7 +289,7 @@ function api_file_drawing_read($params) {
 
 	$ground = null;
 
-	if (isset($params['drawing']) && ($params['drawing'] !== '')) {
+	if ($drawing !== '') {
 
 		if ($base) {
 
@@ -288,7 +299,7 @@ function api_file_drawing_read($params) {
 
 		api_file_drawing_3d_open();
 
-		$ground = api_file_drawing_3d_ground($params['drawing'], api_current_app());
+		$ground = api_file_drawing_3d_ground($drawing, api_current_app());
 
 		if (is_string($ground)) {
 
@@ -392,7 +403,29 @@ function api_file_drawing_read($params) {
 
 	}
 
-	return array('doc' => $doc, 'words' => $words, 'photo' => $photo, 'ground' => $ground);
+	$laid = array();
+
+	if ($operations) {
+
+		$made = api_file_drawing_3d_laid($doc, $drawing, $operations, api_current_app(), ws_canvas_write_file_resolver(0, true));
+
+		if (isset($made['error'])) {
+
+			api_fail_validation($made['error'], $made['field']);
+
+		}
+
+		$doc = $made['doc'];
+
+		$laid = $made['laid'];
+
+		$ground['op'] = null;
+
+		$words['texts'] += count(array_keys(array_column($laid, 'type'), 'text', true));
+
+	}
+
+	return array('doc' => $doc, 'words' => $words, 'photo' => $photo, 'ground' => $ground, 'laid' => $laid);
 
 }
 
@@ -439,7 +472,7 @@ function api_file_drawings_create($params) {
 		'name'   => $name,
 		'width'  => (int)$doc->artboard->width,
 		'height' => (int)$doc->artboard->height
-	) + $read['words']);
+	) + $read['words'] + array('laid' => $read['laid']));
 
 	$laid = null;
 
@@ -496,6 +529,7 @@ function api_file_drawings_create($params) {
 	pg_announce('file.created', array('id' => $id, 'name' => $written['name']), array('listeners' => false));
 
 	api_ok(array('file' => api_file_present(api_row(api_file_select() . " WHERE files.id = '" . $id . "' LIMIT 1"))) + $read['words'] + array(
+		'laid'        => $read['laid'],
 		'drawing'     => $laid ? ($laid['full'] ? 'full' : 'draft') : '',
 		'pending'     => $written['pending'],
 		'layers_kept' => $written['kept'],

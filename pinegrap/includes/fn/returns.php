@@ -1265,7 +1265,11 @@ function pg_return_repeat_of($recent, $reason, $note, $requested, $now, $pieces 
    --------------------------------------------------------------------------- */
 
 /**
- * The quantities the returns of an order hold, per order line.
+ * The quantities the returns of an order hold, per order line, and those the
+ * buyer withdrew from online (includes/fn/withdrawals.php): a return opened
+ * from such a statement is about the same pieces, so the larger of the two
+ * counts. One query for an order without a statement, as its rows are asked
+ * for in the same one.
  *
  * @param int $order_id
  * @return array order item id => quantity
@@ -1273,6 +1277,7 @@ function pg_return_repeat_of($recent, $reason, $note, $requested, $now, $pieces 
 function pg_return_held($order_id)
 {
     $held = array();
+    $stated = pg_schema_has('order_withdrawals') && pg_schema_has('order_returns', 'withdrawal_id');
 
     $rows = db_items(
         "SELECT
@@ -1284,7 +1289,15 @@ function pg_return_held($order_id)
             order_return_items.quantity
         FROM order_returns
         JOIN order_return_items ON order_return_items.return_id = order_returns.id
-        WHERE order_returns.order_id = '" . (int) $order_id . "'");
+        WHERE order_returns.order_id = '" . (int) $order_id . "'" . ($stated ? "
+        UNION ALL
+        SELECT 'stated', 0, 0, 0, 0, 0 FROM order_withdrawals WHERE order_withdrawals.order_id = '" . (int) $order_id . "'" : ""));
+
+    if (in_array('stated', array_column((array) $rows, 'status'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+
+        return pg_withdrawal_taken_of_order($order_id, false);
+    }
 
     foreach ($rows as $row) {
         if (pg_return_holds_goods($row)) {
@@ -5997,11 +6010,13 @@ function pg_return_refund_waiting_text($plan = array())
  *                    together: what store credit or a recorded refund can
  *                    give back), driver (key, '' when the money cannot be
  *                    sent back from here), driver_label, elsewhere (the
- *                    provider whose keys are gone, ''), estimate,
- *                    exchanged (what of it paid the order the return was
- *                    exchanged into), given (what a refund of this return
- *                    gave back already), rest (the estimate less the two),
- *                    suggested, part (null, or for an order paid in part
+ *                    provider whose keys are gone, ''), estimate (what the
+ *                    goods come to, less the parts of a set the buyer kept),
+ *                    kept (pg_return_kept_of_return()), exchanged (what of it
+ *                    paid the order the return was exchanged into), given
+ *                    (what a refund of this return gave back already), rest
+ *                    (the estimate less the two), suggested, part (null, or
+ *                    for an order paid in part
  *                    received, kept and open of pg_return_refund_most(),
  *                    with invoice_id), erp (invoice_id, invoice_number,
  *                    quantities); null when the order is gone
@@ -6054,68 +6069,22 @@ function pg_return_refund_plan($return)
 
     $definition = ($driver !== '') ? pg_payment_driver($driver) : null;
 
-    $quantities = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
 
-    foreach ($return['items'] as $item) {
-        $quantities[(int) $item['order_item_id']] = (isset($quantities[(int) $item['order_item_id']]) ? $quantities[(int) $item['order_item_id']] : 0) + (int) $item['quantity'];
-    }
-
-    $rows = db_items(
-        "SELECT order_items.id, order_items.product_id, order_items.price, order_items.quantity, order_items.tax_total,
-            " . (pg_schema_has('order_items', 'tax_rate') ? "order_items.tax_rate," : "") . " products.selection_type
-        FROM order_items
-        LEFT JOIN products ON products.id = order_items.product_id
-        WHERE (order_items.order_id = '" . (int) $order['id'] . "') AND (order_items.saved_for_later = 0)
-        ORDER BY order_items.id");
-
-    $lines = array();
-    $products = array();
-
-    foreach ($rows as $row) {
-        $lines[(int) $row['id']] = $row + array('donation' => ($row['selection_type'] === 'donation'));
-        $products[(int) $row['id']] = (int) $row['product_id'];
-    }
-
-    $lines = pg_order_discount_order_lines($lines, (int) $order['id']);
-    $step = pg_order_money_step((int) $order['id']);
-    $estimate = pg_return_refund_estimate($lines, $quantities, isset($order['discount']) ? (int) $order['discount'] : 0, $step,
-        (int) ($order['tax'] ?? 0), pg_return_refunded_quantities((int) $order['id'], (int) $return['id']), $order['prices_include_tax'] ?? 0);
-    $erp = array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array());
+    $quantities = pg_return_refund_quantities($return);
+    $kept = pg_return_kept_of_return((int) $order['id'], (int) $return['id']);
+    // A set of which nothing came back gives nothing back and stands on no
+    // return invoice; the others give what they come to, less their kept parts.
+    $figures = pg_return_refund_figures((int) $return['id'], $order, array_diff_key($quantities, $kept['whole']));
+    $estimate = max(0, $figures['estimate'] - $kept['amount'] + array_sum($kept['whole']));
+    $lines = $figures['lines'];
+    $step = $figures['step'];
+    $source = $figures['source'];
+    $map = $figures['map'];
+    $erp = $figures['erp'];
     $part = null;
 
     if (defined('ERP_ENABLED') && ERP_ENABLED) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
-
-        $source = erp_order_refund_lines((int) $order['id']);
-        $map = ($source !== null) ? pg_return_erp_line_map($products, $source) : null;
-        $chosen = array();
-
-        foreach ($quantities as $item_id => $count) {
-            if (($map === null) || !isset($map[$item_id])) {
-                $chosen = array();
-                break;
-            }
-
-            $chosen[$map[$item_id]] = $count;
-        }
-
-        if (!empty($chosen)) {
-            $built = erp_order_refund_rest($source, $chosen);
-
-            if ($built['error'] === '') {
-                $estimate = (int) $built['amount'];
-
-                if ($source['source'] === 'invoice') {
-                    $erp = array(
-                        'invoice_id'     => (int) $source['invoice_id'],
-                        'invoice_number' => (string) $source['invoice_number'],
-                        'quantities'     => $built['quantities'],
-                    );
-                }
-            }
-        }
-
         // Paid in part: no more than came in beyond the goods that are kept.
         $money = pg_return_part_received($order);
 
@@ -6126,11 +6095,22 @@ function pg_return_refund_plan($return)
                 $back[$item_id] = ($back[$item_id] ?? 0) + $count;
             }
 
-            $value = erp_order_refund_value($source, $map, $back);
+            // The kept parts of the returned sets are goods the customer keeps.
+            $pieces = pg_return_kept_pieces((int) $order['id']);
+
+            foreach (((int) ($return['refunded_at'] ?? 0) > 0) ? array() : pg_return_kept_pieces((int) $order['id'], (int) $return['id']) as $item_id => $own) {
+                $pieces[$item_id] = array_merge($pieces[$item_id] ?? array(), $own);
+            }
+
+            $value = erp_order_refund_value($source, $map, $back, $pieces);
 
             if ($value === null) {
                 $value = pg_return_refund_estimate($lines, $back, isset($order['discount']) ? (int) $order['discount'] : 0, $step,
                     (int) ($order['tax'] ?? 0), array(), $order['prices_include_tax'] ?? 0);
+
+                foreach ($pieces as $of_line) {
+                    $value -= array_sum(array_column($of_line, 'amount'));
+                }
             }
 
             $money += array(
@@ -6173,6 +6153,8 @@ function pg_return_refund_plan($return)
         // The provider that took the payment, when the store has no keys for it.
         'elsewhere'        => pg_payment_provider_without_keys($order),
         'estimate'         => $estimate,
+        // What the parts the buyer kept take off it, already taken off.
+        'kept'             => $kept,
         'exchanged'        => $exchanged,
         'given'            => $given,
         // What the return is still worth, whatever is left on the order.
@@ -6593,7 +6575,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         // gift cards or store credit paid. No card written puts the return
         // back to received.
         $issued = pg_credit_refund_issue($customer_id, $amount,
-            'Refund of return request #' . (int) $return['id'] . ' of order #' . $plan['order']['order_number'], (int) $user_id,
+            pg_credit_refund_reason($plan['order']['order_number'], (int) $return['id']), (int) $user_id,
             $split['payment'], $credit_rate, pg_order_money_step((int) $return['order_id']));
 
         if ($issued['card_id'] <= 0) {

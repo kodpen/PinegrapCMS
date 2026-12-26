@@ -543,10 +543,13 @@ function pg_withdrawal_order_state($order_id, $today = '')
 /**
  * pg_withdrawal_taken() of an order as it is stored.
  *
- * @param int $order_id
+ * @param int  $order_id
+ * @param bool $with_refunds false leaves out the pieces the order screen
+ *                           refunded by lines, for a caller that counts them
+ *                           itself (pg_return_held())
  * @return array order line id => pieces
  */
-function pg_withdrawal_taken_of_order($order_id)
+function pg_withdrawal_taken_of_order($order_id, $with_refunds = true)
 {
     if (((int) $order_id <= 0) || !pg_withdrawals_ready()) {
         return array();
@@ -574,7 +577,7 @@ function pg_withdrawal_taken_of_order($order_id)
             FROM order_returns
             INNER JOIN order_return_items ON order_return_items.return_id = order_returns.id
             WHERE order_returns.order_id = '" . (int) $order_id . "'"),
-        pg_credit_points_lines_counted($order_id));
+        $with_refunds ? pg_credit_points_lines_counted($order_id) : array());
 }
 
 /* ---------------------------------------------------------------------------

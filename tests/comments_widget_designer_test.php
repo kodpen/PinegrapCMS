@@ -2200,7 +2200,7 @@ out.sources = _sdCommentsRecentSources({ recent_page_ids: ['tab:topic'] }).map(f
 process.stdout.write(JSON.stringify(out));
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdCommentsRecentSources', '_sdCommentsRecentSect'), $script);
+	$res = comments_widget_designer_test_node(array('_sdCommentsRecentSources', '_swPrivatePageLine', '_sdCommentsRecentSect'), $script);
 	if ($res === null) {
 		return;
 	}
@@ -2300,7 +2300,7 @@ out.emptyRows = list(['12'], []);
 process.stdout.write(JSON.stringify(out));
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdCommentsRecentSources', '_sdCommentsRecentSect'), $script);
+	$res = comments_widget_designer_test_node(array('_sdCommentsRecentSources', '_swPrivatePageLine', '_sdCommentsRecentSect'), $script);
 	if ($res === null) {
 		return;
 	}
@@ -2418,7 +2418,7 @@ out.rendersAgain = renders;
 process.stdout.write(JSON.stringify(out));
 JS;
 
-	$res = comments_widget_designer_test_node(array('_sdCommentsRecentSources', '_sdCommentsRecentSect', '_sdCommentsRecentLoad'), $script);
+	$res = comments_widget_designer_test_node(array('_sdCommentsRecentSources', '_swPrivatePageLine', '_sdCommentsRecentSect', '_sdCommentsRecentLoad'), $script);
 	if ($res === null) {
 		return;
 	}
