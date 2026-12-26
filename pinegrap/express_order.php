@@ -1258,6 +1258,11 @@ if ($order_submitted == false) {
     apply_offers_to_cart();
 }
 
+// The forms the parts of the sets ask, for all lines at once.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+$pg_part_forms = pg_bundle_order_part_forms($order_id);
+pg_bundle_part_answers_gone_drop($order_id);
+
 // Loop through order items in order to validate and store recurring schedule,
 // gift card data, and product form data if any exists.
 foreach ($order_items as $order_item) {
@@ -1448,8 +1453,13 @@ foreach ($order_items as $order_item) {
         }
     }
     
-    // if the order item has a form, then save form data
-    if ($order_item['form'] == 1) {
+    // Save the form data of the order item: its own form, then those of the
+    // parts of a set, each as an order item of the part.
+    foreach (pg_bundle_line_forms($order_item, $pg_part_forms[$order_item['id']] ?? array()) as $order_item) {
+        $pg_part = (int) ($order_item['part_product_id'] ?? 0);
+        $pg_part_column = ($pg_part > 0) ? ', part_product_id' : '';
+        $pg_part_value = ($pg_part > 0) ? ", '" . $pg_part . "'" : '';
+
         // get fields for this product form
         $query =
             "SELECT
@@ -1471,7 +1481,7 @@ foreach ($order_items as $order_item) {
         
         // loop through all fields in order to add them to array
         while ($row = mysqli_fetch_assoc($result)) {
-            $form_fields[] = $row;
+            $form_fields[] = pg_bundle_form_field($row, $order_item);
         }
         
         // if there should be one form per quantity, then set the number of forms to the quantity of this order item
@@ -1505,7 +1515,7 @@ foreach ($order_items as $order_item) {
         // for the pieces above it until the quantity is lowered.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
         pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms,
-            pg_product_form_pieces_without($order_item['form_quantity_type'], $order_item['quantity'], $number_of_forms) > 0);
+            pg_product_form_pieces_without($order_item['form_quantity_type'], $order_item['quantity'], $number_of_forms) > 0, $pg_part);
         
         // create loop in order to loop through all forms for order item
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
@@ -1641,7 +1651,7 @@ foreach ($order_items as $order_item) {
                                     form_field_id,
                                     data,
                                     name,
-                                    type)
+                                    type" . $pg_part_column . ")
                                 VALUES (
                                     ?,
                                     ?,
@@ -1649,7 +1659,7 @@ foreach ($order_items as $order_item) {
                                     ?,
                                     ?,
                                     ?,
-                                    ?)";
+                                    ?" . $pg_part_value . ")";
                             $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $order_item['id'], (string) $quantity_number, (string) $form_field['id'], (string) prepare_form_data_for_input($value, $form_field['type']), (string) $form_field['name'], (string) $form_data_type)) or output_error('Query failed.');
                         }
 
@@ -1664,7 +1674,7 @@ foreach ($order_items as $order_item) {
                                 form_field_id,
                                 data,
                                 name,
-                                type)
+                                type" . $pg_part_column . ")
                             VALUES (
                                 ?,
                                 ?,
@@ -1672,7 +1682,7 @@ foreach ($order_items as $order_item) {
                                 ?,
                                 ?,
                                 ?,
-                                ?)";
+                                ?" . $pg_part_value . ")";
                         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $order_item['id'], (string) $quantity_number, (string) $form_field['id'], (string) prepare_form_data_for_input($liveform->get_field_value($html_field_name), $form_field['type']), (string) $form_field['name'], (string) $form_data_type)) or output_error('Query failed.');
                     }
                 }

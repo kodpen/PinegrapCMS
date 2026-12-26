@@ -690,6 +690,7 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
     $is_gc    = !empty($item['gift_card']);
     $has_form = !empty($item['form']);
     $form_qt  = isset($item['form_quantity_type']) ? (string)$item['form_quantity_type'] : 'One Form per Product';
+    $form_html = '';
     if ($has_form && function_exists('_pg_render_cart_item_form_data') && $qty > 0) {
         // form_name becomes the fieldset legend inside the renderer — no
         // separate heading row, no icon (see the cart widget's twin call).
@@ -699,11 +700,16 @@ function _eo_compute_item_tokens($item, $widget_id, $form_id, $fmt, $lf, $gc_dat
             $form_qt, $form_id,
             !empty($item['form_name']) ? (string)lang(trim((string)$item['form_name'])) : ''
         );
-        if ($form_html !== '') {
-            $form_part = $form_html;
-            $extra_html .= '<tr><td colspan="5" class="bg-body-tertiary border-top-0">'
-                         . $form_html . '</td></tr>';
-        }
+    }
+    // The forms of a set's parts after its own.
+    if (!empty($item['part_forms'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        $form_html .= pg_bundle_item_part_forms_html($item, $form_id);
+    }
+    if ($form_html !== '') {
+        $form_part = $form_html;
+        $extra_html .= '<tr><td colspan="5" class="bg-body-tertiary border-top-0">'
+                     . $form_html . '</td></tr>';
     }
     if ($is_gc && !$has_form && $qty > 0) {
         // Replicate the hardcoded recipient block from _eo_render_cart_summary.
@@ -3212,6 +3218,7 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
         // gift_card_recipient_email_address (= billing email) further below
         // so express_order.php's hardcoded validation still passes without
         // forcing a duplicate "Recipient Email" field on top of the form.
+        $form_html = '';
         if ($has_form && function_exists('_pg_render_cart_item_form_data')) {
             $form_html = _pg_render_cart_item_form_data(
                 $iid, (int)$it['product_id'], $qty,
@@ -3223,11 +3230,16 @@ function _eo_render_cart_summary($items, $widget_id, $form_id, $fmt, $lf = null,
                 (isset($it['form_name']) && trim((string)$it['form_name']) !== '')
                     ? (string)lang(trim((string)$it['form_name'])) : ''
             );
-            if ($form_html !== '') {
-                $html .= '<tr><td colspan="5" class="bg-body-tertiary border-top-0">'
-                       . $form_html
-                       . '</td></tr>';
-            }
+        }
+        // The forms of a set's parts after its own.
+        if (!empty($it['part_forms'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+            $form_html .= pg_bundle_item_part_forms_html($it, $form_id);
+        }
+        if ($form_html !== '') {
+            $html .= '<tr><td colspan="5" class="bg-body-tertiary border-top-0">'
+                   . $form_html
+                   . '</td></tr>';
         }
 
         // CASE 2: Hardcoded gift card recipient details — ONLY when product

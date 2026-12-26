@@ -218,6 +218,19 @@ if (!defined('PG_INIT_LOADED')) {
 	</div>
 	<?php endforeach ?>
 	<?php break ?>
+	<?php case 'file upload':
+		// Drawn only where the page gives the box (the forms of a set).
+		if (isset($field['file_html'][$quantity_number])): ?>
+	<div class="form-group">
+		<?php if ($field['label']): ?>
+		<label for="<?=$name?>">
+		<?=h($field['label'])?><?php if ($field['required']): ?>*<?php endif ?>
+		</label>
+		<?php endif ?>
+		<?=$field['file_html'][$quantity_number]?>
+	</div>
+	<?php endif;
+		break ?>
 	<?php case 'information': ?>
 	<?=$field['information']?>
 	<?php break ?>
