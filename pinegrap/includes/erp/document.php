@@ -219,7 +219,8 @@ function erp_template_scalar($value)
 /**
  * A DATE column for the page: an unset date prints nothing rather than a
  * formatted zero. While a language is held for an outsider the day is
- * written that language's way.
+ * written that language's way, with the month as a word where that is
+ * another order than the site's (pg_paper_date()).
  *
  * @param string $value
  * @param string $type  'date' or 'date and time'
@@ -234,6 +235,13 @@ function erp_document_date($value, $type = 'date')
     }
 
     if (pg_tr_held_language() !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+        $worded = pg_paper_date($value, $type);
+
+        if ($worded !== '') {
+            return $worded;
+        }
+
         return (string) prepare_form_data_for_output($value, $type, false, pg_sw_default_date_format($type));
     }
 

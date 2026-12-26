@@ -63,6 +63,15 @@ $row = mysqli_fetch_assoc($result);
 $status = $row['status'];
 $order_number = $row['order_number'] ?? '';
 $order_date = get_absolute_time(array('timestamp' => $row['order_date']));
+
+// A day without its time: the month as a word where the paper's language and
+// the site differ on the order of day and month.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/paper_date.php');
+$paper_day = function ($day) {
+    $worded = pg_paper_date($day);
+
+    return ($worded !== '') ? h($worded) : prepare_form_data_for_output($day, 'date');
+};
 $order_placed_at = (int) $row['order_date'];
 // The company the order was placed with, as it was on that day.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
@@ -760,11 +769,11 @@ if ($ship_to_exists == true) {
             // parcel with its carrier, as the order screen names them.
             if ($status != 'incomplete') {
                 if (($ship_tos[$key]['ship_date'] != '') && ($ship_tos[$key]['ship_date'] != '0000-00-00')) {
-                    $output_ship_date = prepare_form_data_for_output($ship_tos[$key]['ship_date'], 'date');
+                    $output_ship_date = $paper_day($ship_tos[$key]['ship_date']);
                 }
 
                 if (($ship_tos[$key]['delivery_date'] != '') && ($ship_tos[$key]['delivery_date'] != '0000-00-00')) {
-                    $output_delivery_date = prepare_form_data_for_output($ship_tos[$key]['delivery_date'], 'date');
+                    $output_delivery_date = $paper_day($ship_tos[$key]['delivery_date']);
                 }
 
                 $parcels = array();
