@@ -269,7 +269,7 @@ function ws_flow_trial_data($flow, $graph, $owner, $node, $values)
     $values = ws_flow_pure_values($graph, $values) + $values;
     $out = array('ok' => true, 'text' => '', 'data' => array());
 
-    if (in_array($kind, array('record_get', 'row_get', 'rows_get', 'list_records'), true)) {
+    if (in_array($kind, array('record_get', 'records_find', 'row_get', 'rows_get', 'list_records'), true)) {
         $check = ws_step_check($owner, $kind, $config, ws_flow_starts_on_join($graph));
 
         if (!$check['ok']) {
@@ -284,6 +284,8 @@ function ws_flow_trial_data($flow, $graph, $owner, $node, $values)
             $done = array('ok' => true, 'data' => ws_flow_records_data($read['items'], count($read['left_out']), WS_FLOW_LOOP_ITEMS_BYTES));
         } elseif ($kind === 'record_get') {
             $done = ws_step_record_get_do($owner, $action);
+        } elseif ($kind === 'records_find') {
+            $done = ws_step_records_find_do($owner, $action);
         } elseif ($kind === 'row_get') {
             $done = ws_step_row_get_do($owner, $action);
         } else {

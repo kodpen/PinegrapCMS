@@ -91,7 +91,10 @@ function ws_step_rows_get_normalize($config)
  */
 function ws_step_where_fault($condition)
 {
-    if ((int) ($condition['column'] ?? 0) <= 0) {
+    $column = $condition['column'] ?? 0;
+
+    // A table's column is a number, a record's field a key.
+    if (((int) $column <= 0) && (!is_string($column) || (preg_match('/^[a-z]/', $column) !== 1))) {
         return 'column';
     }
 
@@ -120,13 +123,14 @@ function ws_step_where_fault($condition)
  * A fault of ws_step_where_fault() in words. Pure but for lang().
  *
  * @param string $fault
+ * @param bool   $named the conditions are over a record's fields
  * @return string
  */
-function ws_step_where_fault_words($fault)
+function ws_step_where_fault_words($fault, $named = false)
 {
     switch ((string) $fault) {
         case 'column':
-            return lang('Choose its column.');
+            return $named ? lang('Choose its field.') : lang('Choose its column.');
 
         case 'op':
             return lang('Choose how it compares.');
@@ -147,11 +151,12 @@ function ws_step_where_fault_words($fault)
  * @param array  $config    ws_step_where_normalize() keys
  * @param string $name      the box as the canvas names it
  * @param bool   $needs_one the box finds its row by them (row_get by match)
+ * @param bool   $named     they are over a record's fields (records_find)
  * @return string[]
  */
-function ws_step_where_problems($config, $name, $needs_one)
+function ws_step_where_problems($config, $name, $needs_one, $named = false)
 {
-    $list = ws_wtable_where_list((string) ($config['where'] ?? ''));
+    $list = ws_wtable_where_list((string) ($config['where'] ?? ''), $named);
 
     if ($list === null) {
         return array(lang(array('string' => 'The conditions of the box {var:1} are not a JSON list, each condition a column, a comparison and a value.', 'vars' => $name)));
@@ -171,7 +176,7 @@ function ws_step_where_problems($config, $name, $needs_one)
         $fault = ws_step_where_fault($condition);
 
         if ($fault !== '') {
-            $problems[] = lang(array('string' => 'The box {var:1}, condition {var:2}: {var:3}', 'vars' => array($name, $place + 1, ws_step_where_fault_words($fault))));
+            $problems[] = lang(array('string' => 'The box {var:1}, condition {var:2}: {var:3}', 'vars' => array($name, $place + 1, ws_step_where_fault_words($fault, $named))));
         }
     }
 
@@ -191,11 +196,12 @@ function ws_step_where_problems($config, $name, $needs_one)
  * @param array $columns   column id => column (ws_wtable_columns())
  * @param array $config    where, and sort for a box that sorts
  * @param bool  $needs_one the box finds its row by them
+ * @param bool  $named     $columns are a record's fields by key (ws_step_records_find_columns())
  * @return string
  */
-function ws_step_where_refusal($columns, $config, $needs_one)
+function ws_step_where_refusal($columns, $config, $needs_one, $named = false)
 {
-    $list = ws_wtable_where_list((string) ($config['where'] ?? ''));
+    $list = ws_wtable_where_list((string) ($config['where'] ?? ''), $named);
 
     if ($list === null) {
         return lang('The conditions are not a JSON list of conditions.');
@@ -210,7 +216,7 @@ function ws_step_where_refusal($columns, $config, $needs_one)
     }
 
     foreach ($list as $place => $condition) {
-        $said = ws_step_where_column_refusal($columns, $condition);
+        $said = ws_step_where_column_refusal($columns, $condition, $named);
 
         if ($said !== '') {
             return lang(array('string' => 'Condition {var:1}: {var:2}', 'vars' => array($place + 1, $said)));
@@ -232,27 +238,32 @@ function ws_step_where_refusal($columns, $config, $needs_one)
  *
  * @param array $columns
  * @param array $condition ws_wtable_where_list() item
+ * @param bool  $named
  * @return string
  */
-function ws_step_where_column_refusal($columns, $condition)
+function ws_step_where_column_refusal($columns, $condition, $named = false)
 {
     $fault = ws_step_where_fault($condition);
 
     if ($fault !== '') {
-        return ws_step_where_fault_words($fault);
+        return ws_step_where_fault_words($fault, $named);
     }
 
-    $column = $columns[(string) (int) $condition['column']] ?? null;
+    $column = $columns[(string) $condition['column']] ?? null;
 
     if (!is_array($column)) {
-        return lang('It names a column the table no longer has.');
+        return $named ? lang('It names a field this kind of record does not have.') : lang('It names a column the table no longer has.');
     }
 
     $name = (string) $column['name'];
     $op = (string) $condition['op'];
 
     if (!in_array($op, ws_wtable_where_type_operators($column['type'] ?? ''), true)) {
-        return lang(array('string' => 'The column “{var:1}” cannot be compared with “{var:2}”.', 'vars' => array($name, (string) (ws_wtable_where_operators()[$op] ?? $op))));
+        $words = array($name, (string) (ws_wtable_where_operators()[$op] ?? $op));
+
+        return $named
+            ? lang(array('string' => 'The field “{var:1}” cannot be compared with “{var:2}”.', 'vars' => $words))
+            : lang(array('string' => 'The column “{var:1}” cannot be compared with “{var:2}”.', 'vars' => $words));
     }
 
     $value = trim((string) $condition['value']);
@@ -261,7 +272,9 @@ function ws_step_where_column_refusal($columns, $condition)
         return '';
     }
 
-    return ws_wtable_where_fault_text($column, ws_wtable_where_value_fault($column, $op, $value), $value);
+    $fault = ws_wtable_where_value_fault($column, $op, $value);
+
+    return $named ? ws_step_records_find_fault_text($column, $fault, $value) : ws_wtable_where_fault_text($column, $fault, $value);
 }
 
 /**
@@ -270,11 +283,12 @@ function ws_step_where_column_refusal($columns, $condition)
  * customer's data; a text the server cannot read keeps nothing. Pure.
  *
  * @param string $where
+ * @param bool   $named the conditions are over a record's fields
  * @return string
  */
-function ws_step_where_masked($where)
+function ws_step_where_masked($where, $named = false)
 {
-    $list = ws_wtable_where_list((string) $where);
+    $list = ws_wtable_where_list((string) $where, $named);
 
     if (empty($list)) {
         return '';
