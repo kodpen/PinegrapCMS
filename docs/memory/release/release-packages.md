@@ -13,6 +13,9 @@ description: Release packages (P2, PR #10350): release-packages.yml adds both ZI
 - A release with all three assets ends green without changes; one with some fails and names them (delete them, re-run). Uploads never `--clobber`; the manifest goes last.
 - The flag and the assets are read from the release, not the event: a flag fixed on the release page counts on a re-run.
 
+## Where is the update package's size reported?
+- In the run's summary: size, growth since the release before, the ten largest entries. It refuses nothing; `UPDATE_PACKAGE_LIMIT` (bytes, empty) is only named in it. Why size matters: [[update-package-size]].
+
 ## Where does the recipe come from?
 - `.github/release/build_packages.php` is the vendor's package tool, byte for byte, its Kodpen header included. The workflow checks its SHA-256 first (`TOOL_SHA256`, today `3ba6a1bf…c507`); `.github/release/.gitattributes` (`-text`) keeps its bytes on every checkout.
 - Never edit the copy: a recipe change comes from the vendor as a new file, copied with its new SHA-256 in one PR, before the next release.

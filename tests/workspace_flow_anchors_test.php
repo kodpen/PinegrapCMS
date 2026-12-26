@@ -177,7 +177,7 @@ function test_workspace_flow_anchor_converted_runs()
 	// Reported once the flow's run ends, by the request that ended it.
 	pg_assert_contains('!ws_scheduled_anchor_converted($row)', ws_flow_anchors_test_source('ws_scheduled_execute'));
 	pg_assert_contains('ws_scheduled_report($row, $status, $steps, ws_scheduled_run_news(', ws_flow_anchors_test_source('ws_flow_anchor_run_ended'));
-	pg_assert_contains('ws_flow_anchor_run_ended($run, $state);', ws_flow_anchors_test_source('ws_flow_run_refresh'));
+	pg_assert_contains('ws_flow_anchor_run_ended($run, $state);', ws_flow_anchors_test_source('ws_flow_run_end'));
 	pg_assert_contains("ws_flow_anchor_run_ended(\$run, 'cancelled');", ws_flow_anchors_test_source('ws_flow_run_cancel'));
 	pg_assert_contains("ws_flow_anchor_run_ended(\$run, 'cancelled');", ws_flow_anchors_test_source('ws_flow_runs_cancel_ids'));
 	pg_assert_contains("ws_flow_anchor_run_ended(\$run, 'failed');", ws_flow_anchors_test_source('ws_flow_runs_heal'));

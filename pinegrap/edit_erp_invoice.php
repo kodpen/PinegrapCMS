@@ -26,6 +26,7 @@ if (!validate_erp_access($user)) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
 include_once('liveform.class.php');
 $liveform = new liveform('edit_erp_invoice');
 
@@ -66,7 +67,7 @@ if ($_POST) {
     // took that one off or stopped it, (string) wrote "Array" into the note,
     // the buyer's card and the e-mail.
     pg_request_single_values(array('erp_action', 'notes', 'snooze_until', 'settlement_id', 'remainder', 'over_allocated', 'fix_title', 'fix_tax_number', 'fix_tax_office', 'fix_address', 'fix_postcode',
-        'fix_city', 'fix_district', 'fix_carrier_title', 'fix_carrier_vkn', 'recur_every', 'recur_first', 'recur_end', 'recur_mode', 'recurrence_id',
+        'fix_city', 'fix_district', 'fix_carrier_title', 'fix_carrier_vkn', 'recur_every', 'recur_first', 'recur_end', 'recur_mode', 'zero_price_ok', 'zero_price_question', 'recurrence_id',
         'mail_to', 'mail_subject', 'mail_message', 'contact_address'));
 
     // Taking the invoice's public PDF address back (erp_invoice.php): the
@@ -82,6 +83,22 @@ if ($_POST) {
         }
 
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+    }
+
+    // The list of hours that goes with the invoice, attached or taken off.
+    if (in_array($_POST['erp_action'] ?? '', array('hours_list', 'hours_list_off'), true)) {
+
+        pg_request_single_values(array('hours_names', 'hours_rates'));
+        $hours_on = ($_POST['erp_action'] === 'hours_list');
+        $hours_error = erp_hours_list_choose($user, $invoice, array('on' => $hours_on, 'names' => !empty($_POST['hours_names']), 'rates' => !empty($_POST['hours_rates'])));
+
+        if ($hours_error !== '') {
+            $liveform->mark_error('_error', h($hours_error));
+        } else {
+            $liveform->add_notice($hours_on ? lang('The list of hours goes with the invoice.') : lang('The list of hours no longer goes with the invoice.'));
+        }
+
+        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query . '#erp-hours-list');
     }
 
     if (($_POST['erp_action'] ?? '') === 'notes') {
@@ -397,6 +414,7 @@ if ($_POST) {
             'first_date' => (string) ($_POST['recur_first'] ?? ''),
             'end_date' => trim((string) ($_POST['recur_end'] ?? '')),
             'mode' => (string) ($_POST['recur_mode'] ?? 'draft'),
+            'zero_price_ok' => ((string) ($_POST['zero_price_ok'] ?? '') === '1'),
         ), (int) $user['id']);
 
         if ($started['success']) {
@@ -409,6 +427,7 @@ if ($_POST) {
             foreach (array('recur_every', 'recur_first', 'recur_end', 'recur_mode') as $recur_field) {
                 $liveform->assign_field_value($recur_field, trim((string) ($_POST[$recur_field] ?? '')));
             }
+            $liveform->assign_field_value('zero_price_question', !empty($started['zero_price']) ? $started['error'] : '');
             $liveform->mark_error((string) ($started['field'] ?? '_error'), h($started['error']));
         }
 
@@ -1643,6 +1662,10 @@ if (($mail_invoice !== null) && ((string) $invoice['direction'] === 'sales') && 
             </div>';
 }
 
+// The list of hours, on an invoice made from a channel's time.
+$hours_list = erp_hours_list_state($user, $invoice);
+$output_hours_list = ($hours_list !== null) ? erp_hours_list_card($hours_list, $invoice, $self_action) : '';
+
 // Repeating: what is running from this invoice, or the form to start it.
 $output_recurring = '';
 
@@ -1714,6 +1737,7 @@ if (function_exists('erp_invoice_recurring_ready') && erp_invoice_recurring_read
                         </div>
                         <div class="col-12">
                             <div class="form-text mb-3">' . lang('The same account, lines and prices, dated on the day. Issued straight away, each takes the next number, and the e-document and e-mail settings apply to it.') . '</div>
+                            ' . erp_zero_price_ask((string) $liveform->get_field_value('zero_price_question'), '#erp-recurring form button[type="submit"]', lang('Repeat the invoice with a line at 0?'), lang('Repeat It Like This')) . '
                             <button type="submit" class="pg-button pg-button-sm pg-button-quiet"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('Repeat this invoice') . '</button>
                         </div>
                     </form>';
@@ -1839,6 +1863,7 @@ pg_page_shell([
             ' . $output_stock . '
             ' . $output_waybill_card . '
             ' . $output_edoc . '
+            ' . $output_hours_list . '
             ' . $output_mail . '
             ' . $output_recurring . '
             ' . (((string) ($invoice['public_token_hash'] ?? '') !== '')

@@ -563,6 +563,8 @@ function pg_privacy_erase_coming_bookings(array $scope, $now)
  */
 function pg_privacy_erase_bookings_card(array $bookings, $done)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
     if (!$bookings) {
         return '';
     }

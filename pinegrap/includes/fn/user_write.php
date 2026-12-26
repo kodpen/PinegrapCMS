@@ -480,8 +480,8 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
 {
     $user_id = (int) $user_id;
 
-    $result = db_q("SELECT user_role, user_email FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
-    $stored = mysqli_fetch_assoc($result) ?: array('user_role' => null, 'user_email' => '');
+    $result = db_q("SELECT user_role, user_username, user_email FROM user WHERE user_id = ?", array((string) $user_id)) or output_error('Query failed.');
+    $stored = mysqli_fetch_assoc($result) ?: array('user_role' => null, 'user_username' => null, 'user_email' => null);
     $role = $stored['user_role'];
 
     // The last administrator keeps the role. The screen's role cards are
@@ -553,8 +553,7 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     }
 
     // The only write to the user row in this save; the rest go to the
-    // access lists. A new address ends a pending reset link that went to the
-    // old one (pg_user_reset_link_clear_sql()).
+    // access lists.
     $audit_before = pg_audit_fetch('user', $user_id);
 
     // Read before the write, which takes the proof away.
@@ -566,12 +565,24 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     // owns afterwards.
     $was_in_team = pg_user_ws_in_team($user_id);
 
+    // A save that does not touch the name or address leaves them and what
+    // hangs on them as they are: one written again would take today's spelling
+    // and count as new. A new address ends a pending reset link that went to
+    // the old one (pg_user_reset_link_clear_sql()).
+    $sql_names = '';
+
+    if (($stored['user_username'] === null) || ((string) ($fields['username'] ?? '') !== (string) $stored['user_username'])) {
+        $sql_names .= "user_username = '" . escape(pg_email_one_spelling($fields['username'] ?? '')) . "', ";
+    }
+
+    if (($stored['user_email'] === null) || ((string) ($fields['email'] ?? '') !== (string) $stored['user_email'])) {
+        $sql_names .= pg_user_reset_link_clear_sql($fields['email'] ?? '') . " user_email = '" . escape(pg_email_one_spelling($fields['email'] ?? '')) . "',";
+    }
+
     $query =
         "UPDATE user
         SET
-            user_username = '" . escape(pg_email_one_spelling($fields['username'] ?? '')) . "',
-            " . pg_user_reset_link_clear_sql($fields['email'] ?? '') . "
-            user_email = '" . escape(pg_email_one_spelling($fields['email'] ?? '')) . "',
+            $sql_names
             $sql_role
             $sql_disabled
             user_home = '" . (int) ($fields['home_page'] ?? 0) . "',

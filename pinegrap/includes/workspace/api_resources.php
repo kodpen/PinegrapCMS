@@ -2130,6 +2130,8 @@ function ws_api_poll_option_present($option)
         'recommended' => !empty($option['recommended']),
         'other'       => !empty($option['other']),
         'my_text'     => (string) ($option['my_text'] ?? ''),
+        // An anonymous poll's own words, with no voter.
+        'words'       => array_values(array_map('strval', (array) ($option['words'] ?? array()))),
     );
 }
 
@@ -2151,7 +2153,7 @@ function ws_api_poll_schema()
         'options'           => array(array('id' => 'integer', 'label' => 'string', 'count' => 'integer', 'mine' => 'boolean', 'leading' => 'boolean',
             'voters' => array(array('user_id' => 'integer?', 'name' => 'string', 'text' => 'string')),
             'description' => 'string', 'picture' => 'object?', 'links' => array(array('url' => 'string', 'label' => 'string')),
-            'recommended' => 'boolean', 'other' => 'boolean', 'my_text' => 'string')),
+            'recommended' => 'boolean', 'other' => 'boolean', 'my_text' => 'string', 'words' => array('string'))),
         'result_message_id' => 'integer?',
         'withdrawn'         => 'boolean',
         'withdrawn_at'      => 'datetime?',
@@ -7845,10 +7847,11 @@ function ws_api_change_fields_present($row, $action, $entry = array())
 
         $shown = ws_api_change_field_present($type, $name, $field, $action, $item, (int) $row['record_id']);
 
-        // A channel, a file, a note or contact groups by the name the card
-        // gives this reader.
+        // A channel, a file, a note, contact groups or calendars by the name
+        // the card gives this reader.
         if ((ws_change_points_to($type, $name) !== '') || ws_change_reader_field($type, $name)) {
             $shown['to_shown'] = array_column((array) ($entry['fields'] ?? array()), 'to', 'name')[$name] ?? $shown['to_shown'];
+            $item['to'] = array_column((array) ($entry['fields'] ?? array()), 'ids', 'name')[$name] ?? ($item['to'] ?? null);
         }
 
         // New records it names that are not made yet (change_new.php), beside
@@ -8736,7 +8739,7 @@ function ws_api_assistant_requests_list($params)
     $people = ws_people(array_unique(array_filter($people_ids)));
     $out = array();
 
-    foreach ($rows as $row) {
+    foreach (function_exists('ws_agent_requests_with_agents') ? ws_agent_requests_with_agents($rows) : $rows as $row) {
         $out[] = ws_api_assistant_request_present($viewer, $row, $people);
     }
 

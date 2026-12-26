@@ -132,7 +132,7 @@ function test_designer_palette_favourites_star_and_key()
 	pg_assert_contains("closest('#sd-comp-list, #sd-blocks-list')", $row, 'only the Components and Blocks lists');
 
 	$keys = _pfav_fn('_sdWirePaletteKeys');
-	pg_assert_contains("String(e.key).toLowerCase() === 'f' && _sdFavRowOf(row)", $keys, 'F on a focused row pins it');
+	pg_assert_contains("_sdKeyLetter(e) === 'f' && _sdFavRowOf(row)", $keys, 'F on a focused row pins it');
 
 	$sync = _pfav_fn('_sdFavStarSync');
 	pg_assert_contains("setAttribute('aria-pressed'", $sync, 'the star says whether it is on');

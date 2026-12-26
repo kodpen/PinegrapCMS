@@ -114,7 +114,7 @@ function test_workspace_find_old_words_over_a_line_end()
 function test_workspace_find_old_archived_channel()
 {
 	$got = pg_test_php_run('
-define("PG_FUNCTIONS_DIR", $pg_dir); define("OUTPUT_PATH", "/"); define("OUTPUT_SOFTWARE_DIRECTORY", "p");
+define("PG_FUNCTIONS_DIR", $pg_dir); define("OUTPUT_PATH", "/"); define("OUTPUT_SOFTWARE_DIRECTORY", "p"); define("WS_SIDE_UNREAD_CAP", 100);
 function lang($text) { return $text; }
 function ws_time_label($time) { return ""; }
 function ws_fold($text) { return mb_strtolower($text, "UTF-8"); }

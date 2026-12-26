@@ -34,6 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/watch.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_start_gone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_shares.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
@@ -127,6 +128,55 @@ function test_workspace_flow_templates_store_off_listed_dimmed()
 	pg_assert_same('erp', $list['invoice_overdue_follow_up']['unusable_code'], 'its event too');
 	pg_assert_same('update', $list['booking_cancelled']['unusable_code'], 'a booking event not installed: update');
 	pg_assert_true($list['forms']['usable'], 'a template the site has stays usable');
+}
+
+// The start on low stock with nothing set that can raise it: listed, not
+// usable, with the sentence naming what to set; read from the site's fact
+// alone, so a clock-started stock template stays usable.
+function test_workspace_flow_templates_low_stock_never_raised()
+{
+	$list = ws_flow_templates_usable_test_by_key(ws_flow_templates_usable_test_fill(array('starts_off' => array('stock.low' => 'stock_line'))));
+
+	foreach (array('stock_event', 'restock_approval') as $key) {
+		pg_assert_false($list[$key]['usable'], $key . ' not usable');
+		pg_assert_same('stock_line', $list[$key]['unusable_code'], $key . ' code');
+		pg_assert_contains('Low in stock at', $list[$key]['unusable_reason'], $key . ' names the box');
+	}
+
+	$saved = array('key' => 'saved_3', 'category' => 'saved', 'saved' => array('category' => 'sales'), 'graph' => ws_flow_templates_usable_test_graph(array(
+		array('id' => 'start', 'kind' => 'event', 'config' => array('event' => 'stock.low')),
+	)));
+	$off = ws_flow_template_usable($saved, array('events' => array(), 'site_events' => array('stock.low'), 'starts_off' => array('stock.low' => 'stock_line')));
+	pg_assert_same('stock_line', $off['code'], 'a saved one, whoever looks');
+
+	pg_assert_true($list['stock']['usable'], 'the morning count carries its own limit');
+
+	// One rule: nothing set is off, a threshold or a minimum is on.
+	pg_assert_same(array('stock.low' => 'stock_line'), ws_flow_starts_off(true, 0, false));
+	pg_assert_same(array(), ws_flow_starts_off(true, 5, false));
+	pg_assert_same(array(), ws_flow_starts_off(true, 0, true));
+	pg_assert_same(array(), ws_flow_starts_off(false, 0, false), 'without the store its own sentence says so');
+
+	pg_assert_contains('ERP', ws_flow_start_off_text('stock_line', true), 'a minimum counts while the ERP is on');
+	pg_assert_false(strpos(ws_flow_start_off_text('stock_line', false), 'ERP') !== false, 'and is not named without it');
+}
+
+// The canvas tells it as a warning on the start box: the flow may be
+// published and starts once the line is set.
+function test_workspace_flow_start_never_raised_on_the_canvas()
+{
+	$graph = array('nodes' => array(array('id' => 'start', 'kind' => 'event', 'config' => array('event' => 'stock.low')),
+		array('id' => 'tell', 'kind' => 'notify', 'config' => array('users' => array(5), 'text' => 'Low'))), 'edges' => array());
+	$warnings = ws_flow_start_off_warnings($graph, array('stock.low' => 'stock_line'));
+
+	pg_assert_same(1, count($warnings));
+	pg_assert_same('start_off', $warnings[0]['code']);
+	pg_assert_same('start', $warnings[0]['node']);
+	pg_assert_true($warnings[0]['warning']);
+	pg_assert_contains(ws_flow_start_off_text('stock_line'), $warnings[0]['text']);
+	pg_assert_same(array(), ws_flow_start_off_warnings($graph, array()));
+	pg_assert_same(array(), ws_flow_start_off_warnings(array('nodes' => array(array('id' => 'start', 'kind' => 'event', 'config' => array('event' => 'order.created')))), array('stock.low' => 'stock_line')));
+	pg_assert_contains('ws_flow_start_off_warnings(', pg_test_function_source('ws_flow_warnings'));
 }
 
 // A need the site has but the person may not read leaves a built-in
@@ -235,14 +285,14 @@ function test_workspace_flow_template_answers_take_an_idn_address()
 function test_workspace_flow_templates_gallery_draws_unusable_dimmed()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
-	$start = strpos($js, 'function templateCard(');
+	$start = strpos($js, 'function offerCard(');
 	$card = substr($js, $start, strpos($js, 'function savedMark(') - $start);
 
-	pg_assert_contains("if (template.usable === false) {", $card, 'the card reads usable');
+	pg_assert_contains("if (offer.usable === false) {", $card, 'the card reads usable');
 	pg_assert_contains("card.classList.add('is-off');", $card, 'dimmed');
 	pg_assert_contains("card.setAttribute('aria-disabled', 'true');", $card, 'told to assistive technology');
-	pg_assert_contains('template.unusable_reason', $card, 'the sentence shown');
-	pg_assert_contains('use = null;', $card, 'no Use');
+	pg_assert_contains('offer.unusable_reason', $card, 'the sentence shown');
+	pg_assert_contains('var use = null;', $card, 'no Use');
 	pg_assert_contains('savedTools(template)', $card, 'a saved one keeps its tools');
 
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');

@@ -223,7 +223,9 @@ function test_lc_type_target_of_a_file_page()
 	pg_assert_same('file', pg_ltd_type_target('Ads', $facts, false)['state'], 'not read: stays');
 	pg_assert_same('file', pg_ltd_type_target('Ads', $facts + array('dropped' => array(array('piece' => 'x', 'line' => 1, 'code' => 'value'))), false)['state']);
 	$t = pg_ltd_type_target('Ads', $facts + array('dropped' => array()), false);
-	pg_assert_same(array('convert', true), array($t['state'], $t['file']), 'nothing dropped: the file converts');
+	pg_assert_same(array('look', true), array($t['state'], $t['file']), 'nothing dropped, the kind not measured to look the same: stays');
+	$t = pg_ltd_type_target('Ads', $facts + array('dropped' => array()), false, array('form_list_view'));
+	pg_assert_same(array('convert', true), array($t['state'], $t['file']), 'nothing dropped and the kind measured: the file converts');
 	pg_assert_same('held', pg_ltd_type_target('Ads', array('held' => array('header'), 'dropped' => array()) + $facts, false)['state'], 'a held setting still keeps it');
 	pg_assert_same(array('form_list_view'), pg_ltd_plan_type_kinds(array(array('kind' => 'style', 'skip' => '', 'types' => array($t)))), 'its starter comes with Convert');
 }
@@ -1052,7 +1054,7 @@ function test_lc_view_order_template()
 	pg_assert_same(array('order.parcels', 'order.items', 'order.offers', 'order.proofs'), $sources, 'the lists, no main loop; the proofs the classic page writes after its layout');
 	$flags = _test_lc_flags($r['tree']);
 	foreach (array('has_shipping', 'has_tracking_code', 'has_arrival_date', 'shows_shipped_quantity', 'item_shipped_qty', 'item_event_name',
-		'item_payment_period', 'item_payment_count', 'item_first_payment_date', 'has_discount', 'has_applied_offers', 'has_gift_card_discount', 'has_installment_charges',
+		'item_payment_period', 'item_payment_count', 'item_first_payment_date', 'has_discount', 'has_applied_offers', 'has_store_credit_line', 'has_gift_card_line', 'has_installment_charges',
 		'shows_custom_field_1', 'billing_has_company', 'billing_has_fax', 'has_po_number', 'is_tax_exempt', 'has_vat_note', 'has_payment_method', 'has_card_number') as $flag) {
 		pg_assert_contains($flag, $flags, 'flag ' . $flag);
 	}
@@ -1063,6 +1065,18 @@ function test_lc_view_order_template()
 	}
 	pg_assert_same(false, strpos($json, 'Reference Code'), 'an incomplete order\'s reference code is not drawn');
 	pg_assert_same(false, strpos($json, 'Retrieve'), 'nor its buttons');
+}
+
+// A layout file kept since the gift cards had one line converts as before.
+function test_lc_gift_card_line_of_an_older_layout()
+{
+	foreach (array('view order' => '__order_gift_card_discount', 'order preview' => '__cart_gift_card_discount') as $type => $token) {
+		$layout = "<?php if (\$gift_card_discount_info): ?><p><?=h(\$number_of_applied_gift_cards > 1 ? lang('Gift Cards') : lang('Gift Card'))?>: -<?=\$gift_card_discount_info?></p><?php endif ?>";
+		$r = pg_layout_convert($type, $layout, array('state' => pg_layout_convert_state($type, array())));
+		$json = json_encode($r['tree']);
+		pg_assert_contains('has_gift_card_discount', $json, $type);
+		pg_assert_contains($token, $json, $type);
+	}
 }
 
 // A site shipping to several recipients: the heading per recipient is

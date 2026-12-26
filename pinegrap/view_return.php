@@ -27,7 +27,8 @@
  *                    (includes/fn/return_pieces.php)
  *   action=received  the goods' stock as well: fit_<line>, fit_into_<line>,
  *                    unfit_into_<line>, unfit_reason_<line>, a set's
- *                    part_<line>_<product> (pg_return_stock_posted())
+ *                    part_<line>_<product> and kept_<line>_<product>
+ *                    (pg_return_stock_posted())
  *   action=stock     the same fields of a return already received, with
  *                    stock_seen (pg_return_stock_seen())
  *   action=refund    refund_amount, refund_method (driver, manual or credit),
@@ -182,6 +183,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // The yes to the question below.
             'money_elsewhere' => pg_refund_elsewhere_posted($_POST),
             'notify' => $notify,
+            'money_to_buyer' => pg_return_money_to_buyer_posted($_POST),
         ), (int) $user['id']);
 
         // Part of the money pays another invoice by now: nothing was
@@ -415,8 +417,18 @@ $output_lines = '';
 $return_lines = pg_return_tickets_lines(pg_return_pieces_lines($return['items'], $return_id), $return_id);
 $tickets_alone = pg_return_tickets_alone($state, $return_lines);
 
+// What each set held when it was sold, and where the goods go or went
+// (includes/fn/returns_stock.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+$stock_read = pg_return_stock_lines($return);
+
 foreach ($return_lines as $item) {
     $output_pieces = '';
+    $contents_text = isset($stock_read[(int) $item['order_item_id']]) ? pg_return_stock_contents_text($stock_read[(int) $item['order_item_id']]) : '';
+
+    if ($contents_text !== '') {
+        $output_pieces .= '<div class="small fg-secondary">' . h($contents_text) . '</div>';
+    }
 
     foreach (pg_return_pieces_told($item) as $told) {
         $output_pieces .= '<div class="small fg-secondary">' . h($told) . '</div>';
@@ -471,17 +483,17 @@ $output_forms = '';
 // The tick beside the buttons that write to the customer. One such form
 // stands on the page at a time; a refused post keeps the tick as it was sent,
 // and every other time it is on.
-$output_notify = pg_return_mail_tick_html(pg_return_mail_context($return_id) !== null,
+$can_mail = (pg_return_mail_context($return_id) !== null);
+$goods_went_to = pg_return_present_for($state, pg_return_customer_name($order));
+$output_notify = pg_return_mail_tick_html($can_mail,
     !$liveform->field_in_session('notify_asked') || ((string) $liveform->get_field_value('notify') !== ''),
-    pg_return_present_for($state, pg_return_customer_name($order)));
+    $goods_went_to);
 // A cancelled order's money does not go back with the return.
 $order_open = $order && pg_return_refund_order_open((string) $order['status']);
 
-// Where the goods go when they are back, or went (includes/fn/returns_stock.php).
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock_form.php');
 $stock_open = pg_return_stock_open($return);
-$stock_lines = ($stock_open || in_array('received', $actions, true)) ? pg_return_stock_lines($return) : array();
+$stock_lines = ($stock_open || in_array('received', $actions, true)) ? $stock_read : array();
 $stock_locations = pg_stock_has_locations() ? pg_stock_locations() : array();
 // The lines whose pieces carry their own texts and do not all come back.
 // A refused save shows the ticks as they were sent.
@@ -899,6 +911,9 @@ if ($refund_plan !== null) {
                         <div class="form-text">' . h((($refund_plan['part'] !== null) ? lang('Shipping is given back only once a return invoice takes it off the order. The reference is kept only with a refund made another way.') : lang('Shipping is not included; add it when the whole order comes back. Enter 0 when the money already went back from the order screen. The reference is kept only with a refund made another way.'))) . '</div>
                         ' . $output_erp_note . '
                         ' . $output_notify . '
+                        ' . pg_return_not_to_buyer_html($can_mail, $liveform->field_in_session('not_to_buyer_asked')
+                            ? ((string) $liveform->get_field_value('not_to_buyer') !== '')
+                            : ($goods_went_to !== '')) . '
                         <button type="submit" name="action" value="refund" class="btn btn-solid theme-primary mt-5" data-confirm-content="' . h(lang('The refund will be made and the return marked as refunded.')) . '"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>' . h(lang('Refund the Money')) . '</button>
                     </form>
                 </div>

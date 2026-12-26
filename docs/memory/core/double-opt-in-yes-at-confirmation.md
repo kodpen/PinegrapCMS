@@ -15,7 +15,7 @@ module: form_gives, form_subscription, form_finish
 - A yes stays in the submission and is not written to the contact at the send; the link is mailed and its press writes it. A no is written at once, with its `refused` row, and mails no link.
 - A field the visitor does not see (office use only, a hidden input) is no answer: its value waits for the press too. What staff fill in on the form in edit mode is written at once.
 - `pg_fs_opt_in_waits()` decides, in `custom_form.php` and `pg_form_finish_give()`; `opt_in_waits` tells `pg_form_contact_part()` that the visitor said yes, and is kept for a fee's payment.
-- A quiz that was not passed gives no group, so no link: a yes on it is not written.
+- The yes does not hang on a quiz's result (architect, 2026-12-26), the group does: a yes on a quiz that was not passed is mailed a link without a group (`g=0`, `pg_fs_ask_yes_alone()`), whose press writes the marketing yes alone. With a fee it goes at the payment. A no, no question, or an address past its daily limit: no such link.
 
 ## What if the person refuses after the link was mailed?
 - The refusal wins: `pg_fs_refused_since()` reads the newest `marketing` and `group:<id>` answers of the consent log since the link was made; the page then says the link has expired. The next send mails a new link, the same day too.
@@ -34,4 +34,4 @@ module: form_gives, form_subscription, form_finish
 ## Tests?
 - `tests/double_opt_in_doors_test.php`: one table for all doors, from the send to the press (SQLite).
 
-Related: docs/memory/core/form-double-opt-in.md, docs/memory/core/new-contact-keeps-opt-out.md, docs/memory/core/form-single-opt-in-resubscribe.md, docs/memory/designer/custom-form-fee-gives.md
+Related: docs/memory/core/form-welcome-mail-at-confirmation.md, docs/memory/core/form-double-opt-in.md, docs/memory/core/new-contact-keeps-opt-out.md, docs/memory/core/form-single-opt-in-resubscribe.md, docs/memory/designer/custom-form-fee-gives.md

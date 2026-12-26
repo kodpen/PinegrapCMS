@@ -26,6 +26,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 }
 
+require_once(dirname(__FILE__) . '/forms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
 // Whether the owner is one the Reply card shows to: a role below User, or

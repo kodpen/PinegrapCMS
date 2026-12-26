@@ -1426,7 +1426,7 @@ function ws_claude_requests_map($message_ids)
 
     $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE message_id IN (" . implode(',', $message_ids) . ") ORDER BY id");
 
-    return function_exists('ws_agent_requests_by_message') ? ws_agent_requests_by_message($rows) : array();
+    return function_exists('ws_agent_requests_by_message') ? ws_agent_requests_by_message(ws_agent_requests_with_agents($rows)) : array();
 }
 
 /**
@@ -2493,8 +2493,10 @@ Work through the queue:
       classes cannot express goes into one {"op": "css"} for the page. Never
       write <script>, event handlers, frames or forms. The page is not changed
       until a designer previews and applies the proposal. Then answer as in c;
-      a request from the editor takes text only: one or two sentences on what
-      you propose.
+      a request from the editor is answered in one or two sentences on what you
+      propose. When it also asks to change the site's records or for tasks (a
+      price, a product, a task for somebody), they go into "changes" and "tasks"
+      as above and wait in the person's talk with you, on cards of their own.
       With design.scope "site" it is about the whole site: design.page_id is
       only the page the person stood on. Find where the topic is written with
       GET /design/search?q=...&request={id}, read only the pages that matter

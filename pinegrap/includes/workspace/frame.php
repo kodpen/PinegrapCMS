@@ -782,7 +782,7 @@ function ws_channel_is_thread($channel)
  */
 function ws_thread($channel_id)
 {
-    static $cache = array();
+    $cache = &ws_thread_rows();
 
     $channel_id = (int) $channel_id;
 
@@ -796,11 +796,7 @@ function ws_thread($channel_id)
         return $ahead;
     }
 
-    // The generation moves whenever the request writes ws_threads
-    // (ws_thread_forget()), so a discussion concluded, followed or purged a
-    // moment ago is never answered as it was before.
-    // The same after ws_person_ask_again().
-    $key = (int) ($GLOBALS['ws_thread_generation'] ?? 0) . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0) . ':' . $channel_id;
+    $key = ws_thread_row_key($channel_id);
 
     if (!array_key_exists($key, $cache)) {
         $row = db_item("SELECT * FROM ws_threads WHERE channel_id = '" . $channel_id . "'");
@@ -808,6 +804,47 @@ function ws_thread($channel_id)
     }
 
     return $cache[$key];
+}
+
+/**
+ * The key a ws_threads row is kept under in this request. The generation
+ * moves whenever the request writes ws_threads (ws_thread_forget()), so a
+ * discussion concluded, followed or purged a moment ago is never answered as
+ * it was before; the same after ws_person_ask_again().
+ *
+ * @param int $channel_id
+ * @return string
+ */
+function ws_thread_row_key($channel_id)
+{
+    return (int) ($GLOBALS['ws_thread_generation'] ?? 0) . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0) . ':' . (int) $channel_id;
+}
+
+/**
+ * The ws_threads rows read in this request.
+ *
+ * @return array ws_thread_row_key() => row or null, by reference
+ */
+function &ws_thread_rows()
+{
+    static $rows = array();
+
+    return $rows;
+}
+
+/**
+ * Lets ws_thread() answer from rows a list has just read, until the request
+ * writes ws_threads.
+ *
+ * @param array[] $threads whole ws_threads rows
+ */
+function ws_threads_hold($threads)
+{
+    $rows = &ws_thread_rows();
+
+    foreach ((array) $threads as $thread) {
+        $rows[ws_thread_row_key($thread['channel_id'])] = $thread;
+    }
 }
 
 /**
@@ -1023,6 +1060,31 @@ function ws_mail_remind_read($user_id, $conversation_id)
 
     db("DELETE FROM ws_mail_reminders WHERE user_id = '" . (int) $user_id . "' AND kind = '" . WS_MAIL_REMIND_LATER . "' AND woken_at > 0"
         . (((int) $conversation_id > 0) ? " AND conversation_id = '" . (int) $conversation_id . "'" : ''));
+}
+
+/**
+ * ws_mail_remind_read() for several conversations. Most often none of them
+ * has such a reminder, and then nothing is written.
+ *
+ * @param int   $user_id
+ * @param int[] $conversation_ids
+ * @return void
+ */
+function ws_mail_reminds_read($user_id, $conversation_ids)
+{
+    $conversation_ids = array_filter(array_map('intval', (array) $conversation_ids));
+
+    if (((int) $user_id <= 0) || !$conversation_ids || !ws_mail_remind_ready()) {
+        return;
+    }
+
+    $ids = array_map('intval', (array) db_values("SELECT id FROM ws_mail_reminders WHERE user_id = '" . (int) $user_id . "' AND kind = '" . WS_MAIL_REMIND_LATER . "' AND woken_at > 0
+        AND conversation_id IN (" . implode(',', $conversation_ids) . ")"));
+
+    // woken_at is asked again: one set anew meanwhile is waiting, not done.
+    if ($ids) {
+        db("DELETE FROM ws_mail_reminders WHERE id IN (" . implode(',', $ids) . ") AND woken_at > 0");
+    }
 }
 
 // ── From mail_drafts.php ───────────────────────────────────────────

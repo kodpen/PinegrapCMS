@@ -93,7 +93,7 @@ function pg_sw_list_cart_sources()
             'arg_required' => false,
             'tokens'       => array(
                 array('__schedule_item', lang('Number of the cart line')),
-                array('__schedule_period', lang('Frequency')),
+                array('__schedule_period', (lang(array('string' => 'Frequency (of payments)', 'if_known' => true)) ?? lang('Frequency'))),
                 array('__schedule_payments', lang('Number of Payments')),
                 array('__schedule_start', lang('Start Date')),
                 array('__schedule_payments_required', lang('Whether the number of payments is required (1 / empty)')),

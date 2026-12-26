@@ -246,7 +246,7 @@ function ws_flow_runs_again_check($viewer, $flow, $data)
     $rows = (array) db_items("SELECT s.id, s.run_id, s.pass, s.result, r.status AS run_status, r.version_id
         FROM ws_flow_runs AS r
         INNER JOIN ws_flow_run_steps AS s ON s.run_id = r.id AND s.node_id = '" . e($node_id) . "' AND s.status = 'failed'
-        WHERE r.flow_id = '" . (int) $flow['id'] . "' AND r.status IN ('running', 'waiting', 'failed')
+        WHERE r.flow_id = '" . (int) $flow['id'] . "' AND r.actor_id = '" . (int) $flow['owner_id'] . "' AND r.status IN ('running', 'waiting', 'failed')
             AND s.finished_at >= '" . $days['since'] . "' AND s.finished_at < '" . $days['until'] . "'
             AND r.context NOT LIKE '%\"erased\":true%'
         ORDER BY s.finished_at, s.id");
@@ -308,7 +308,10 @@ function ws_flow_runs_again($viewer, $flow, $data)
     $taken = array();
     $boxes = 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_message_ceiling.php');
+
     foreach ($check['rows'] as $row) {
+        $held = !isset($taken[(int) $row['run_id']]) && ws_flow_run_held((int) $row['run_id']);
         $until = ws_flow_again_turn($now, $boxes);
         $text = lang(array('string' => 'Tried again by {var:1}, its turn at {var:2}, after: {var:3}', 'vars' => array($name, pg_short_time_text($until), ws_flow_result_text($row['result']))));
 
@@ -327,6 +330,11 @@ function ws_flow_runs_again($viewer, $flow, $data)
 
             db("UPDATE ws_flow_runs SET status = 'waiting', finished_at = 0, updated_at = '" . $now . "'
                 WHERE id = '" . (int) $row['run_id'] . "' AND status = 'failed'");
+
+            // The boxes a stop of the whole run held go on with it.
+            if ($held) {
+                ws_flow_run_resume((int) $row['run_id']);
+            }
         }
     }
 

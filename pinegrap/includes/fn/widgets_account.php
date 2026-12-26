@@ -955,6 +955,7 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     pg_sa_state_list_fit($tree, 'business_state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, 'business_', $values['business_country']);
+    pg_address_phone_errors_tree_mark($tree, $lf);
     pg_bi_fit_tax_number($tree, (string)pg_erp_store_country());
     $fill = $values;
     unset($fill['business_state']);
@@ -1090,6 +1091,13 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     // answer in the consent log, ticked when there is none.
     $sms_offered = ($mode === 'edit')
         || pg_consent_sms_offered(pg_consent_sms_contact_known($contact_id));
+
+    if (pg_email_preferences_box_type($email) === 'text') {
+        _pg_member_edit_control($tree, 'email_address', function (&$node) {
+            _pg_member_set_attr($node, 'type', 'text');
+            _pg_member_set_attr($node, 'inputmode', 'email');
+        });
+    }
 
     $lf = new liveform('email_preferences');
     $submitted = $lf->field_in_session('token');
@@ -1355,6 +1363,7 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     pg_sa_state_list_fit($tree, 'state');
     $place = _pg_acct_states();
     pg_sa_address_labels($tree, '', $values['country']);
+    pg_address_phone_errors_tree_mark($tree, $lf);
     // A long address leaves no room for its buttons on a phone.
     pg_sw_fit_rows($tree, array('__recipient_edit_url', '__recipient_remove_url'));
     $fill = $values;
@@ -2066,6 +2075,37 @@ function _pg_acct_invoices_returned_badge($row_tree)
     return $fit($row_tree);
 }
 
+/**
+ * Gives a My Invoices row a link to the list of hours that goes with its
+ * invoice (includes/erp/hours_list.php): the row's PDF link once more, under
+ * the list's name. A row that has an element for it is left alone. Pure.
+ *
+ * @param array $row_tree the row's tree
+ * @return array the tree to draw an invoice with a list with
+ */
+function _pg_acct_invoices_hours_link($row_tree)
+{
+    if (strpos((string)json_encode($row_tree), '__invoice_hours_url') !== false) return $row_tree;
+
+    $fit = function ($node) use (&$fit) {
+        if (!is_array($node) || empty($node['children'])) return $node;
+        $kept = array();
+        foreach ($node['children'] as $child) {
+            $kept[] = $fit($child);
+            if (!isset($child['props']['_bindings']['href']) || (string)$child['props']['_bindings']['href'] !== '__invoice_pdf_url') continue;
+            $link = $child;
+            unset($link['id']);
+            $link['children'] = array();
+            $link['props']['text'] = lang('Time spent');
+            $link['props']['_bindings'] = array('href' => '__invoice_hours_url');
+            $kept[] = $link;
+        }
+        $node['children'] = $kept;
+        return $node;
+    };
+    return $fit($row_tree);
+}
+
 // Render an 'account_invoices' system widget ("My Invoices"): the signed-in
 // member's issued sales invoices and returns from the ERP, what is still owed
 // on each, the account's balance and the statement to download. Drawn only
@@ -2078,7 +2118,8 @@ function _pg_acct_invoices_returned_badge($row_tree)
 // ^^__invoice_number^^, ^^__invoice_kind^^, ^^__invoice_date^^,
 // ^^__invoice_due_date^^, ^^__invoice_total^^, ^^__invoice_open^^,
 // ^^__invoice_status^^, ^^__invoice_overdue_days^^,
-// ^^__invoice_order_number^^, ^^__invoice_pdf_url^^. Row flags:
+// ^^__invoice_order_number^^, ^^__invoice_pdf_url^^, ^^__invoice_hours_url^^
+// (the list of hours, empty without one). Row flags:
 // invoice_is_invoice, invoice_is_return; the state, one of invoice_is_paid,
 // invoice_is_returned (closed by its returns alone, nothing paid),
 // invoice_is_unpaid (nothing paid, not yet due), invoice_is_partial (part
@@ -2146,11 +2187,15 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
 
     $rows = '';
     if ($split['loop_children'] !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
+        $with_hours = erp_hours_list_among(array_column($documents, 'id'));
         $row_tree = array('type' => 'root', 'props' => array(), 'children' => $split['loop_children']);
         foreach ($documents as $d) {
             $state     = (string)$d['state'];
             $is_return = ($state === 'return');
             $t = ($state === 'returned') ? _pg_acct_invoices_returned_badge($row_tree) : $row_tree;
+            $has_hours = isset($with_hours[(int)$d['id']]);
+            if ($has_hours) $t = _pg_acct_invoices_hours_link($t);
             _eo_apply_visibility_bindings($t, array(
                 'invoice_is_invoice' => !$is_return,
                 'invoice_is_return'  => $is_return,
@@ -2177,6 +2222,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
                 '__invoice_overdue_days' => ($state === 'overdue') ? (string)(int)$d['days'] : '',
                 '__invoice_order_number' => ((int)$d['order_id'] > 0) ? (string)$d['order_number'] : '',
                 '__invoice_pdf_url'      => $endpoint . '?id=' . (int)$d['id'],
+                '__invoice_hours_url'    => $has_hours ? $endpoint . '?id=' . (int)$d['id'] . '&hours=1' : '',
             )));
             $rows .= pg_sw_uniquify_row_ids(pg_sw_sweep_tokens($html), $widget_id, (int)$d['id']);
         }
@@ -2476,7 +2522,8 @@ function _pg_my_account_extras($logged_in, $cfg = array())
             isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '');
         $out['sections']['subscriptions'] = pg_subscription_customer_view_html($out['subscriptions']);
         $out['flags']['has_subscriptions'] = !empty($out['subscriptions']);
-        $newest('subscriptions', count($out['subscriptions']), pg_subscription_customer_count($viewer['id'], count($out['subscriptions'])));
+        list($listed, $total) = pg_subscription_customer_over_count($viewer['id'], $out['subscriptions']);
+        $newest('subscriptions', $listed, $total);
     }
     if (($viewer['id'] > 0) && pg_shop_part_open('orders')) {
         // Orders that hold event tickets, each with its signed tickets link.
@@ -2553,6 +2600,16 @@ function pg_acct_bought_access_html($rows)
                . '<span class="text-body-secondary small">' . h(pg_order_access_bought_until($row)) . '</span></div>';
     }
     return $html . '</div></div>';
+}
+
+// Puts the member's store credit (pg_credit_account_section_html()) under the
+// orders of a My Account tree that names it nowhere, with a heading; the
+// saved tree is not written. A tree with a place of its own, a member with no
+// credit and no points to convert, and a page header's greeting are left alone.
+function pg_acct_place_store_credit(&$tree, $html)
+{
+    if ($html === '' || !is_array($tree) || strpos((string)json_encode($tree), 'store_credit') !== false) return false;
+    return pg_acct_place_bought_access($tree, '<div class="mb-5"><h2 class="h5 mb-3">' . h(lang('Store credit')) . '</h2>' . $html . '</div>');
 }
 
 /**

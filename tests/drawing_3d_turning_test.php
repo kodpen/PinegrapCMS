@@ -460,6 +460,7 @@ function test_drawing_3d_turning_beside_a_loop()
 Editor.inits[Editor.inits.length - 1].call(e);
 ' . <<<'JS'
 var out = {}, films = [], known = answers, ID = 'abcdef0123456789abcdef0123456789', of;
+e.opts = { fileId: 3 };
 e.importApi = function () { return true; };
 e.showMessage = function () {};
 e.render = e.renderView = function () { for (var i = 0; i < 3; i++) { Editor.views[i].call(this); } };

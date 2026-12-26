@@ -33,6 +33,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // A label's file is kept this many days after the parcel was delivered or
 // the label cancelled...
 define('PG_SHIPMENT_LABEL_KEEP_DAYS', 30);
@@ -1257,7 +1259,7 @@ function pg_shipment_label_create_locked($ship_to_id, $user_id, $return = false,
             order_items.quantity,
             order_items.price,
             products.name AS sku,
-            products.short_description AS description,
+            " . pg_order_line_title_sql() . " AS description,
             products.weight,
             products.length,
             products.width,
@@ -1762,7 +1764,7 @@ function pg_shipment_label_return_open($return, $user_id, $confirm_unclear = fal
             order_return_items.quantity,
             order_items.price,
             products.name AS sku,
-            products.short_description AS description,
+            " . pg_order_line_title_sql() . " AS description,
             products.weight,
             products.length,
             products.width,

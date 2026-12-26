@@ -176,19 +176,11 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
 
     // The filter menu, each view with its count.
     $output_filter_options = '';
-    $all_products = null;
+    $option_views = pg_product_list_filters();
+    $option_counts = db_item(pg_product_list_counts_sql($option_views, $live_products_sql));
 
-    foreach (pg_product_list_filters() as $option => $option_view) {
-        // The Actions After an Order view lists every product, as All Products does.
-        if (($option_view['where'] === '') && ($all_products !== null)) {
-            $count = $all_products;
-        } else {
-            $count = (int) db_value('SELECT COUNT(id) FROM products WHERE ' . (($option_view['where'] !== '') ? $option_view['where'] : '1 = 1') . $live_products_sql);
-
-            if ($option_view['where'] === '') {
-                $all_products = $count;
-            }
-        }
+    foreach ($option_views as $option => $option_view) {
+        $count = (int) ($option_counts[$option] ?? 0);
 
         if (!pg_product_list_filter_offered($option_view, $count, $option == $filter)) {
             continue;

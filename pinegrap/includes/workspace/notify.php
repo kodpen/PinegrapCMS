@@ -55,6 +55,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
  *                         | flow_shared (a flow was shared with one: flow_shares.php)
  *                         | flows_stopped (a deleted account's flows and scheduled messages
  *                           were closed: gone_flows.php)
+ *                         | flow_taken_over (a flow shared with one got a new owner: flow_takeover.php)
  *                         | wtable_shared (a workflow table was shared with one: wtable_shares.php)
  *                         | note_group_shared, note_group_added (note_group_shares.php)
  *                         | mail_assigned | mail_customer (an e-mail conversation given to one, its
@@ -884,6 +885,19 @@ function ws_inbox_describe($viewer, $row)
                 'icon'  => 'bi-diagram-3',
             );
 
+        // A flow shared with the person has a new owner, the one before being
+        // gone (flow_takeover.php): the sentence that names it sits beside
+        // the line.
+        case 'flow_taken_over':
+            $notice = function_exists('ws_scheduled_notice') ? ws_scheduled_notice((int) ($row['id'] ?? 0)) : null;
+
+            return array(
+                'title' => lang(array('string' => '{var:1} took over a flow shared with you', 'vars' => $actor)),
+                'body'  => $notice ? (string) $notice['text'] : '',
+                'url'   => $base . 'workspace_flows.php',
+                'icon'  => 'bi-diagram-3',
+            );
+
         // A workflow table was shared with the person (wtable_shares.php):
         // the sentence that names the table and what they may do with it
         // sits beside the inbox row, as for a flow shared. The inbox row
@@ -1097,9 +1111,12 @@ function ws_inbox_describe($viewer, $row)
 
         case 'note_answer_ai':
             $note = function_exists('ws_note') ? ws_note((int) ($row['note_id'] ?? 0)) : null;
+            $model = $note ? ws_note_answered_model((int) $note['id'], (int) $row['user_id']) : '';
 
             return array(
-                'title' => lang('Pinegrap AI answered in your note'),
+                'title' => ($model !== '')
+                    ? lang(array('string' => '{var:1} answered in your note', 'vars' => ws_talk_assistant_name($model)))
+                    : lang('Pinegrap AI answered in your note'),
                 'body'  => $note ? ws_note_lock_name($viewer, $note) : '',
                 'url'   => $base . 'workspace_notes.php' . ($note ? '?note=' . (int) $note['id'] : ''),
                 'icon'  => 'bi-cpu',

@@ -28,6 +28,7 @@ if (!defined('PG_TEST_RUNNER')) {
 function customer_mails_every_pack_builders()
 {
 	return array(
+		'includes/fn/form_account_mails.php'       => array('pg_form_account_known_mail', 'pg_form_account_paid_mail'),
 		'includes/fn/order_paid_mail.php'          => array('pg_order_paid_mail_body', 'pg_order_paid_mail_send'),
 		'includes/fn/membership_activation.php'    => array('pg_membership_activation_mail', 'pg_membership_activation_confirmed_mail'),
 		'includes/fn/calendar_event_notice.php'    => array('pg_calendar_event_notice_mail', 'pg_calendar_event_notice_mail_end', 'pg_calendar_event_notice_mail_day'),

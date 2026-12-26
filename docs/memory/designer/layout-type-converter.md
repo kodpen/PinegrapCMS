@@ -27,8 +27,8 @@ module: layout_convert
 - `$content`: the loop area with the row. `$auto_registration` → `has_new_account`, `$edit_button_url` → `can_edit` with `__edit_url`. `$auto_registration_for_submitter` and `$back_button_url` drop. No starting-site page has a file.
 
 ## How does the move run use it?
-- The dry run reads each file page of a mapped type (`pg_ltd_type_file_dropped()`); nothing dropped and nothing held makes the target `convert` with `file` true: listed under "Page types", not under "Pages with a custom layout".
-- The types step reads the file again and builds the widget with `pg_ltd_type_file_widget()` (the layout's settings before the seed's); a drop since then or no starter leaves the System region, with a report line.
+- The dry run reads each file page of a mapped type (`pg_ltd_type_file_dropped()`); nothing dropped and nothing held gives the target `file` true: listed under "Page types", not under "Pages with a custom layout". None converts yet: [[legacy-types-measured]].
+- The types step reads it again, builds the widget with `pg_ltd_type_file_widget()` (the layout's settings before the seed's); a drop since then or no starter leaves the System region, with a report line.
 ## And in the editor?
 - The Region panel's dropped list and its Convert: [[layout-type-converter-editor]].
 

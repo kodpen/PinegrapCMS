@@ -19,7 +19,7 @@ description: What loads the assistant's tools and kinds of change (ai_tool_files
 
 ## How is a new file added?
 - A kind: one line in `ai_kind_files.php`. A tool: one line in `ai_tool_files.php`. Not in `ai.php` or `bootstrap.php`.
-- `tests/workspace_assistant_load_test.php` names each function that uses one of these files and does not load it first, and fails when one is back in the general load.
+- `tests/workspace_assistant_load_test.php` names each function that uses one of these files and does not load it first, and fails when one is back in the general load. It reads calls, constants, `function_exists('…')` guards, names given as strings and `call_user_func('ws_…_' . $x)`; a name put together in a variable first is not seen.
 - A test that calls such a function requires the list at its top: run alone it has only what `bootstrap.php` loads.
 
 ## What did it save?

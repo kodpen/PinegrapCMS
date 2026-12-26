@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 $user = validate_user();
 validate_ecommerce_access($user);
 
@@ -578,6 +579,7 @@ if (!$_POST) {
         // get applied gift cards in order to output them
         $query =
             "SELECT
+                id,
                 gift_card_id,
                 code,
                 amount,
@@ -596,13 +598,12 @@ if (!$_POST) {
             $applied_gift_cards[] = $row;
         }
         
-        $output_gift_card_label_plural_suffix = '';
-        
-        // if there is more than 1 applied gift card, then prepare to output gift card label plural suffix
-        if (count($applied_gift_cards) > 1) {
-            $output_gift_card_label_plural_suffix = 's';
+        // The customer's store credit and the plain cards, each by its name.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+
+        foreach (pg_credit_order_totals_lines($id, $gift_card_discount * 100) as $totals_line) {
+            $output_gift_card_discount_row .= pg_order_view_kv(h($totals_line['label']), '-' . $order_amount($totals_line['amount'] / 100));
         }
-        $output_gift_card_discount_row = pg_order_view_kv(lang(array('string'=>'Gift Card{suffix:1}','vars'=>array(),'suffix'=>array($output_gift_card_label_plural_suffix))), '-' . $order_amount($gift_card_discount));
     }
     // A credit card surcharge and the instalment fee: rows of the Payment
     // card's totals only when the order has them (the number of instalments
@@ -766,10 +767,16 @@ if (!$_POST) {
         }
     }
 
+    // Of a contact's accounts one holds a counter sale's rights: the row names
+    // it when the contact has more than one.
+    $sale_account = $order_is_local ? pg_order_view_sale_account($contact_id, $order_customer_id) : null;
+    $output_sale_account = pg_order_view_sale_account_html($sale_account, ($sale_account !== null) && pg_can_open_user($user, $sale_account['user_role']));
+
     $output_customer_rows = $output_new_links . pg_order_view_kv(lang('Email'), pg_privacy_is_person_token($billing_email_address) ? h(pg_privacy_shown_address($billing_email_address, 'words')) : (((string) $billing_email_address !== '') ? '<span id="pg_order_email">' . h($billing_email_address) . '</span> <span class="pg-copy">' . pg_copy_button($billing_email_address, lang('Copy the e-mail address'), 'pg_order_email') . '</span>' : ''))
         . pg_order_view_kv(lang('Phone'), pg_phone_call_link($billing_phone_number))
         . pg_order_view_kv(lang('Fax'), h($billing_fax_number))
         . ((($username != '') && !$order_is_local) ? pg_order_view_kv(lang('User'), $output_order_user) : '')
+        . pg_order_view_kv(lang('User'), $output_sale_account)
         . pg_order_view_kv(MEMBER_ID_LABEL, h($member_id))
         // Nobody is asked at the counter, and the address is the till's.
         . ($order_is_local ? '' : pg_order_view_kv(lang('Opt-In'), $opt_in) . pg_order_view_kv(lang('IP Address'), h($ip_address)));
@@ -1506,7 +1513,7 @@ if (!$_POST) {
                         products.inventory AS stock_tracked,
                         products.id as product_id,
                         products.image_name as image_name,
-                        products.short_description,
+                        " . pg_order_line_title_sql() . " AS short_description,
                         products.form_quantity_type,
                         products.custom_field_1,
                         products.custom_field_2,
@@ -1844,7 +1851,7 @@ if (!$_POST) {
                     products.inventory AS stock_tracked,
                     products.id as product_id,
                     products.image_name as image_name,
-                    products.short_description,
+                    " . pg_order_line_title_sql() . " AS short_description,
                     products.form_quantity_type,
                     products.custom_field_1,
                     products.custom_field_2,
@@ -2112,6 +2119,8 @@ if (!$_POST) {
     // this double check is not redundant, because there can be a situation where there is a discount with no gift cards if there was an error when the gift card transaction was submitted
     if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
         $output_applied_gift_card_rows = '';
+        // A customer's store credit is told apart from the gift cards.
+        $store_credit_ids = pg_credit_applied_ids($id);
 
         // loop through applied gift cards in order to prepare to output them
         foreach ($applied_gift_cards as $applied_gift_card) {
@@ -2123,7 +2132,7 @@ if (!$_POST) {
 
             $output_applied_gift_card_rows .=
                 '<div class="d-flex justify-content-between gap-3">
-                    <span class="translateable fg-secondary">' . lang('Code') . '</span>
+                    <span class="translateable fg-secondary">' . (isset($store_credit_ids[(int) $applied_gift_card['id']]) ? lang('Store credit') : lang('Code')) . '</span>
                     <span class="text-end text-break">' . $output_gift_card_code . '</span>
                 </div>
                 <div class="d-flex justify-content-between gap-3">
@@ -2151,7 +2160,7 @@ if (!$_POST) {
         $output_applied_gift_cards =
             '<div class="card pg-card mt-5">
                     <h2 class="card-header bg-reset border-0 pg-title-section">
-                        ' . lang('Applied Gift Cards') . '
+                        ' . h(pg_credit_applied_heading(pg_credit_applied_cards($id))) . '
                     </h2>
                     <div class="card-body">
                         ' . $output_applied_gift_card_rows . '

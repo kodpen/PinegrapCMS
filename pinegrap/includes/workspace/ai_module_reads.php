@@ -118,7 +118,7 @@ function ws_ai_module_reads_catalogue()
         'submission_revisions'  => $kind('forms', 'forms.submission_revisions', '', 'forms:read', array('of' => '{id}'), 'a submission\'s earlier versions (of_id: the form; id: the submission)'),
         'form_record_view'      => $kind('forms', 'forms.record_view', '', 'forms:read', array('of' => '{id}'), 'how a form\'s records are shown on the site (of_id: the form)'),
         'application_programmes' => $kind('forms', 'forms.application_programs', '', 'forms:read', array('of' => 'form_id', 'status' => 'status'), 'application programmes run on forms (of_id: a form)'),
-        'application_entries'   => $kind('forms', 'forms.application_entries', '', 'forms:read', array('of' => '{id}'), 'a programme\'s entries, rounds and decisions (of_id: the programme)'),
+        'application_entries'   => $kind('forms', 'forms.application_entries', '', 'forms:read', array('of' => '{id}'), 'a programme\'s applications, rounds and decisions (of_id: the programme)'),
 
         // ── Campaigns ──
         'campaigns'             => $kind('campaigns', 'campaigns.list', 'campaigns.get', 'campaigns:read', array('status' => 'status', 'search' => 'q'), 'e-mail campaigns (search: words of the subject)'),
@@ -199,7 +199,7 @@ function ws_ai_module_reads_offered_for($row, $asker, $studio)
  */
 function ws_ai_module_reads_offered($row, $asker)
 {
-    $studio = ((int) ($row['page_id'] ?? 0) > 0) && function_exists('pg_design_ai_is_design_request') && pg_design_ai_is_design_request($row);
+    $studio = ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row);
 
     return ws_ai_module_reads_offered_for($row, $asker, $studio);
 }

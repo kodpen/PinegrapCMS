@@ -21,6 +21,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /* @pg-site-output */
 function pg_agent_guide_recipe_move_to_variables() {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
+
 	$ops = pg_design_ai_ops_guide();
 
 	return array(
