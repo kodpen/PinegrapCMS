@@ -98,6 +98,7 @@ function functions_manifest_load_test_known()
 		'includes/fn/widgets.php _render_system_widget_form_list() -> widgets_list_search.php',
 		'includes/panel/software.php pg_panel_software_backup() -> backup_full_disk.php',
 		// Loaded by who hands over what it works on.
+		'includes/fn/designer_ai_picture.php pg_design_ai_picture_draw() -> picture_drawing_3d.php',
 		'includes/dashboard/brief.php pg_dashboard_brief_zone_method_advice() -> commerce_settings_fold.php',
 		'includes/dashboard/brief.php pg_dashboard_brief_zone_method_advice() -> zone_without_method.php',
 		'includes/explorer/handle_files.php pg_explorer_handle_paste() -> page_copy_parts.php',
