@@ -1737,7 +1737,8 @@ function pg_backup_remote_shared($type, $config)
  * @param string $file
  * @param string|null $type a remote type or ''; null reads the saved settings
  * @param array|null $config that destination's settings; null reads the saved ones
- * @return array array('ok' => bool, 'error' => string)
+ * @return array array('ok' => bool, 'error' => string), and 'unchecked' =>
+ *               true for a copy whose size the destination did not tell
  */
 function pg_backup_remote_send($file, $type = null, $config = null)
 {
@@ -1812,14 +1813,58 @@ function pg_backup_remote_record($result)
 
 
 /**
+ * Whether a destination holds as many bytes as the file sent has. Pure.
+ *
+ * A size PHP cannot count (32-bit PHP reads one past 2 GB as the largest or
+ * a negative number) says nothing, as no answer does.
+ *
+ * @param mixed $size bytes of the file here
+ * @param mixed $there bytes the destination names, -1 or null when it does not
+ * @return bool|null null when they cannot be compared
+ */
+function pg_backup_copy_whole($size, $there)
+{
+    foreach (array($size, $there) as $bytes) {
+        if ((!is_int($bytes) && !is_float($bytes)) || ($bytes < 0) || ($bytes === PHP_INT_MAX)) {
+            return null;
+        }
+    }
+
+    return ((float) $size === (float) $there);
+}
+
+
+/**
+ * The failure of a copy whose size at the destination is another one.
+ *
+ * @param string $name the file's name
+ * @param int $size bytes of the file here
+ * @param int $there bytes at the destination
+ * @return array array('ok' => false, 'error' => string)
+ */
+function pg_backup_copy_not_whole($name, $size, $there)
+{
+    return array('ok' => false, 'error' => lang(array(
+        'string' => 'The copy of {var:1} did not arrive whole: the file has {var:2} bytes, the copy {var:3}.',
+        'vars'   => array($name, $size, $there),
+    )));
+}
+
+
+/**
  * Upload a file over FTP (or explicit FTPS).
  *
  * The file is written under a temporary name and renamed when complete, so an
  * interrupted upload never leaves a truncated archive under the real name.
+ * A server on a full disk or a quota can keep a short file and still answer
+ * that the transfer is complete, so its size is asked before the older file
+ * of that name goes. A server that does not tell sizes is believed, and the
+ * result says so.
  *
  * @param string $file
  * @param array $config pg_backup_remote_normalize('ftp', ...)
- * @return array array('ok' => bool, 'error' => string)
+ * @return array array('ok' => bool, 'error' => string), and 'unchecked' =>
+ *               true when the server did not tell the size of what it holds
  */
 function pg_backup_ftp_put($file, array $config)
 {
@@ -1869,11 +1914,32 @@ function pg_backup_ftp_put($file, array $config)
     $path   = rtrim($config['path'], '/');
     $target = (($path !== '') ? $path . '/' : '') . basename($file);
     $part   = $target . '.part';
+    $size   = @filesize($file);
 
     if (!@ftp_put($connection, $part, $file, FTP_BINARY)) {
         $last = error_get_last();
+
+        // What did arrive would only take room there.
+        if (function_exists('ftp_delete')) {
+            @ftp_delete($connection, $part);
+        }
+
         @ftp_close($connection);
         return array('ok' => false, 'error' => lang(array('string' => 'The file could not be written to {var:1} on the FTP server. {var:2}', 'vars' => array($target, isset($last['message']) ? $last['message'] : ''))));
+    }
+
+    // ftp_size() switches to binary mode itself: some servers refuse SIZE in
+    // ASCII mode.
+    $there = function_exists('ftp_size') ? @ftp_size($connection, $part) : -1;
+    $whole = pg_backup_copy_whole($size, $there);
+
+    if ($whole === false) {
+        if (function_exists('ftp_delete')) {
+            @ftp_delete($connection, $part);
+        }
+
+        @ftp_close($connection);
+        return pg_backup_copy_not_whole(basename($file), $size, $there);
     }
 
     // Some servers refuse to rename over an existing file.
@@ -1888,7 +1954,7 @@ function pg_backup_ftp_put($file, array $config)
 
     @ftp_close($connection);
 
-    return array('ok' => true, 'error' => '');
+    return array('ok' => true, 'error' => '') + (($whole === null) ? array('unchecked' => true) : array());
 }
 
 
