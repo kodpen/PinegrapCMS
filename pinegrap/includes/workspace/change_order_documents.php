@@ -48,6 +48,23 @@ function ws_order_document_is($type, $action)
 }
 
 /**
+ * Whether an action writes at Paraşüt through the order screen's buttons.
+ *
+ * @param string $action
+ * @return bool
+ */
+function ws_order_parasut_road($action)
+{
+    if (!in_array((string) $action, array('invoice', 'waybill'), true) || !defined('ENABLE_PARASUT') || !ENABLE_PARASUT) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
+
+    return parasut_order_buttons_on() && !parasut_order_documents_in_erp();
+}
+
+/**
  * Who writes an action: the shipping label's service, Paraşüt through the
  * order screen's buttons, or the ERP's documents card.
  *
@@ -321,8 +338,16 @@ function ws_order_document_read($viewer, $action, $order_id, $values)
 {
     $road = ws_order_document_road($action);
 
-    if ($road !== 'erp') {
-        return ($road === 'label') ? ws_order_label_read((int) $order_id, $values) : ws_order_parasut_read($action, (int) $order_id, $values);
+    if ($road === 'label') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_label.php');
+
+        return ws_order_label_read((int) $order_id, $values);
+    }
+
+    if ($road === 'parasut') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_parasut.php');
+
+        return ws_order_parasut_read($action, (int) $order_id, $values);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
@@ -439,8 +464,16 @@ function ws_order_documents_warning($viewer, $action, $order_id, $values)
 
     $road = ws_order_document_road($action);
 
-    if ($road !== 'erp') {
-        return ($road === 'label') ? ws_order_label_warning($read) : ws_order_parasut_warning($action, $read);
+    if ($road === 'label') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_label.php');
+
+        return ws_order_label_warning($read);
+    }
+
+    if ($road === 'parasut') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_parasut.php');
+
+        return ws_order_parasut_warning($action, $read);
     }
 
     return trim(ws_order_document_named($action, $read) . ' ' . ws_order_document_way_back($action));
@@ -518,11 +551,18 @@ function ws_order_documents_write($viewer, $action, $record, $values)
 
     $road = ws_order_document_road($action);
 
-    if ($road !== 'erp') {
-        $done = ($road === 'label') ? ws_order_label_write($viewer, $read) : ws_order_parasut_write($action, (int) $record['id']);
-        $done += array('success' => $done['ok'], 'messages' => $done['told'] ?? array());
+    if ($road === 'label') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_label.php');
+        $done = ws_order_label_write($viewer, $read);
+    } elseif ($road === 'parasut') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_parasut.php');
+        $done = ws_order_parasut_write($action, (int) $record['id']);
     } else {
         $done = erp_order_flow_run((int) $record['id'], $read['run'], (int) $viewer['id']);
+    }
+
+    if ($road !== 'erp') {
+        $done += array('success' => $done['ok'], 'messages' => $done['told'] ?? array());
     }
 
     if (!$done['success']) {

@@ -18,22 +18,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/**
- * Whether an action writes at Paraşüt through the order screen's buttons.
- *
- * @param string $action
- * @return bool
- */
-function ws_order_parasut_road($action)
-{
-    if (!in_array((string) $action, array('invoice', 'waybill'), true) || !defined('ENABLE_PARASUT') || !ENABLE_PARASUT) {
-        return false;
-    }
-
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
-
-    return parasut_order_buttons_on() && !parasut_order_documents_in_erp();
-}
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 
 /**
  * What the button would do to an order as it stands, its refusals in the

@@ -64,7 +64,14 @@ function ws_change_order_now($asker, $order_id, $scopes)
     );
 
     // The label and Paraşüt's own documents ask for the order's right alone.
-    $rows = array_merge(ws_order_label_now((int) $order_id, $addresses), ws_order_parasut_now((int) $order_id));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_label.php');
+    $rows = ws_order_label_now((int) $order_id, $addresses);
+
+    if (ws_order_parasut_road('invoice')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_parasut.php');
+        $rows = array_merge($rows, ws_order_parasut_now((int) $order_id));
+    }
+
     $out += $rows ? array('documents' => $rows) : array();
 
     if (empty($asker['erp']) || !in_array('erp:read', (array) $scopes, true) || !defined('ERP_ENABLED') || !ERP_ENABLED || !pg_schema_has('orders', 'erp_invoice_id')) {

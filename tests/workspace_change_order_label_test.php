@@ -26,6 +26,7 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_documents.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_label.php');
 require_once(__DIR__ . '/helpers/change_chain_scene.php');
 
 function workspace_change_order_label_test_plan($check, $values = array(), $status = 'complete', $addresses = null, $rows = array())

@@ -26,6 +26,7 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_documents.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_order_parasut.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/parasut.php');
 require_once(__DIR__ . '/helpers/change_chain_scene.php');
 

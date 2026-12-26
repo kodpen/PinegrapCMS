@@ -29,7 +29,7 @@ description: An order's shipping label (order action label), the stock of a canc
 - An order's Edit fields in the Workspace draws both, under status Cancelled.
 
 ## What about a site whose documents are Paraşüt's own?
-- When `parasut_order_documents_in_erp()` is false, `invoice` and `waybill` run `parasut_create_invoice()` and `parasut_create_shipment()` with the checks of the order's buttons (`change_order_parasut.php`); `edocument`, `unbill` and `return_inv` stay the ERP's.
+- When `parasut_order_documents_in_erp()` is false, `invoice` and `waybill` run `parasut_create_invoice()` and `parasut_create_shipment()` with the checks of the order's buttons (`change_order_parasut.php`); `edocument`, `unbill` and `return_inv` stay the ERP's. The label and Paraşüt files are loaded where the road leads to them, never by `bootstrap.php`; the Paraşüt one brings `includes/fn/parasut.php`.
 - Paraşüt writes one delivery note for the whole order: `address_id` is refused. Its record is no record here, so the line names the order.
 - An earlier try with no answer is said on the card: Paraşüt is searched first. There is no way back but in Paraşüt.
 
