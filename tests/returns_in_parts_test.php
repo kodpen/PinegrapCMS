@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_kept.php');
 
 // A cart of lines (quantity, unit price) with a percentage off and one tax
 // rate: the lines as pg_return_refund_estimate() takes them, the discount,
@@ -103,9 +104,10 @@ function test_returns_in_parts_keep_to_the_lines()
 // every currency, not only in one without decimals.
 function test_returns_in_parts_plan_reads_the_earlier_returns()
 {
-	$plan = pg_test_function_source('pg_return_refund_plan');
+	$plan = pg_test_function_source('pg_return_refund_figures');
 
-	pg_assert_contains("(int) (\$order['tax'] ?? 0), pg_return_refunded_quantities((int) \$order['id'], (int) \$return['id']), \$order['prices_include_tax'] ?? 0);", $plan);
+	pg_assert_contains('$earlier = pg_return_refunded_quantities($order_id, (int) $return_id);', $plan);
+	pg_assert_contains("(int) (\$order['tax'] ?? 0), \$earlier, \$order['prices_include_tax'] ?? 0);", $plan);
 	pg_assert_contains('erp_order_refund_rest($source, $chosen)', $plan);
 }
 
