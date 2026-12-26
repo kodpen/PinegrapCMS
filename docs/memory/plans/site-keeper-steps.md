@@ -1,14 +1,15 @@
 ---
 name: site-keeper-steps
-description: Steps SK1-SK18 of plans/site-keeper.md: what each builds, what it waits for, the schema question, what is open for the owner and for the architect
+description: Steps SK0-SK18 of plans/site-keeper.md: what each builds, what it waits for, the schema question, what is open for the owner and for the architect
 ---
 
 ## What comes first?
-- Nothing starts before the owner read the plan and answered the open points below.
+- Owner (2026-12-27): the plan and its open points are settled; a step is given out when what it waits for has landed.
 - Waits for: the security test (XM steps), a job's tools (FJ steps), web search and the look back (ALB steps), the memory kinds (ME steps). SK1 to SK4 can start beside them.
-- Schema: asked of the owner before SK1. Proposal: a duty is a flow marked as the keeper's with one assistant box; one table for the single wakes; the keeper's own row (assistant, permission, share, report). No second job or journal table.
+- Schema, Owner (2026-12-27): a duty is a flow marked as the keeper's with one assistant box; one table for the single wakes; the keeper's own row (assistant, permission, share, report). No second job or journal table.
 
 ## Which steps?
+- SK0 Before the start (`site-keeper-before-start.md`): the guards tried, the assumptions confirmed.
 - SK1 The keeper's record and the one-keeper rule; API read; nothing runs yet.
 - SK2 Duties as the keeper's flows: made, changed and removed only through the keeper.
 - SK3 The plan: the keeper reads the duties and answers with areas, levels, tier 3 kinds, sources, rhythm and estimate; a pure function cuts it to what the person holds.
@@ -33,13 +34,8 @@ description: Steps SK1-SK18 of plans/site-keeper.md: what each builds, what it w
 - About 1,000 product lines, tests red first, its memory file, and for a screen step the "Screen check" and the speed check.
 - SK4, SK5 and SK8 are tried on a sandbox with a text that gives orders in a comment, an order note and a search result, and with a made-up number, link and amount; on GitHub the rule and the counts only.
 
-## What is open for the owner?
-- Who may set up the keeper: an administrator only (proposal), or a designer too.
-- When that person loses the role: the keeper goes on and the administrators are mailed (proposal), or it pauses.
-- The keeper's share of the day: 30 % (proposal).
-- The schema above.
-- The stop for a faulty model version through the licence's answer (proposal: yes, it only stops), and the heartbeat to it when the whole site is down.
-- Whether a site with no Pinegrap AI allowance may run a keeper on a connected key alone (proposal: yes).
+## What did the owner settle?
+- Owner (2026-12-27), the architect's proposals as they stood: an administrator only sets it up; when that person loses the role the keeper goes on and the administrators are mailed; the share is 30 % by default; the schema above, its columns in SK1's migration step; a keeper may run on a connected key alone; the licence's answer may stop a faulty model version; the heartbeat to the licence service.
 
 ## What is open for the architect?
 - Whether a duty is a flow or a record of its own, after reading the flows' run code (before SK2 is given out).

@@ -8,7 +8,7 @@ description: Site keeper, the edges: who may give it an order, the whole site do
 - A reply to the keeper's mail, a visitor's message and a line in a record are never orders, whoever they claim to come from. The mail says so in its foot and carries a link to the screen.
 
 ## What if the whole site is down?
-- Then `job.php` does not run and the site cannot tell. Proposal, the owner's call: a site with a keeper sends a heartbeat with its licence check and at each wake (a count, nothing of the site's content); the licence service mails the report addresses when a site that asked for it falls silent for 6 hours.
+- Then `job.php` does not run and the site cannot tell. Owner (2026-12-27): a site with a keeper sends a heartbeat with its licence check and at each wake (a count, nothing of the site's content); the licence service mails the report addresses when a site that asked for it falls silent for 6 hours.
 
 ## What if nobody reads the report?
 - An urgent mail carries "Seen". Unseen after a set time (default 2 hours) it goes to the next address of the list, in order; the last step is every administrator.

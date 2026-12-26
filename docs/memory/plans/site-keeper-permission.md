@@ -19,9 +19,9 @@ description: Site keeper, the one permission: the keeper reads its duties, lists
 - Not asked: a single wake the keeper sets itself, a narrower permission, a pause, a removed duty.
 
 ## Who may allow, and whose is it?
-- Only a person who holds every right the plan names may allow it: nobody gives the keeper more than they hold. Proposal, the owner's call: an administrator only.
+- Only a person who holds every right the plan names may allow it: nobody gives the keeper more than they hold. Owner (2026-12-27): an administrator only sets the keeper up.
 - After that the permission is the site's: it holds while that person is signed out, and every administrator sees and changes it on the screen.
-- Open, the owner's call: what happens when the person who allowed it loses the role or the account. Proposal: the keeper goes on and the administrators get one mail to look at the permission.
+- Owner (2026-12-27): when the person who allowed it loses the role or the account, the keeper goes on and the administrators get one mail to look at the permission.
 
 ## What is never in a permission?
 - The keeper's own permission, share, report addresses and security test; people's roles and rights; keys, secrets and passwords; the licence; the firewall and security settings; software updates; backups; another site.

@@ -32,5 +32,5 @@ description: Site keeper, how people stay over it: a rehearsal, the weekly previ
 - "Copy the duties" gives the duties' text, rhythm and "Voice and limits" as one text; pasted on another site it fills step 2. Nothing of the permission, the notebook, the addresses or the records travels: the other site's keeper works out its own plan and its own person allows it.
 
 ## What if a model version turns out to be faulty?
-- Proposal, the owner's call: the licence's daily answer may carry a list of model versions that must not run unattended. A keeper on such a version stops, mails once and waits for another version or assistant. The list stops and never starts anything; the site says on the screen that it was stopped this way.
+- Owner (2026-12-27): the licence's daily answer may carry a list of model versions that must not run unattended. A keeper on such a version stops, mails once and waits for another version or assistant. The list stops and never starts anything; the site says on the screen that it was stopped this way.
 - For Pinegrap AI the gateway holds the version already; for a connected key the site compares the version the provider reports.
