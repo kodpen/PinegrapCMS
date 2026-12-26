@@ -1124,8 +1124,15 @@
             return;
         }
 
+        var timed = !!start && (start.kind === 'schedule');
+
+        closeForm();
         box.textContent = '';
-        box.classList.toggle('d-none', !fields.length);
+        box.classList.toggle('d-none', !fields.length && !timed);
+
+        if (timed) {
+            startTime(box);
+        }
 
         if (!fields.length) {
             return;
@@ -1168,6 +1175,32 @@
             });
             box.appendChild(add);
         }
+    }
+
+    // When a start at a time runs: the start box's own fields on the canvas,
+    // with the settings of a new box while a ready setup brings none.
+    function startTime(box) {
+        var state = ui.state;
+        var host = el('div', 'wsf-quick-form');
+        var flow = window.PGWsFlow;
+
+        box.appendChild(host);
+
+        if (!flow || !flow.boxForm) {
+            return;
+        }
+
+        if (!state.chosen.config || !state.chosen.config.date) {
+            state.chosen.config = flow.boxConfig('schedule', graphOf(state.quick, state.chosen, firstOut));
+        }
+
+        ui.form = flow.boxForm(host, {
+            graph: graphOf(state.quick, state.chosen, firstOut),
+            node: 'start',
+            onChange: function (node) {
+                state.chosen.config = node.config;
+            }
+        });
     }
 
     // The one form a form's start is narrowed to, any form while none is

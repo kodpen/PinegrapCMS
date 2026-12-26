@@ -10177,7 +10177,11 @@
         });
 
         title.setAttribute('data-refocus', 'title-' + node.id);
-        box.appendChild(field(t('fl_title'), title));
+
+        // The quick setup makes a start box with no title of its own.
+        if (!settingsOnly || !KINDS[node.kind] || (KINDS[node.kind].group !== 'start')) {
+            box.appendChild(field(t('fl_title'), title));
+        }
 
         if (node.kind === 'manual') {
             var subject = K.select([['', t('fl_subject_none')]].concat((FL.subjects || []).map(function (item) { return [item.key, item.label]; })), config.subject || '');

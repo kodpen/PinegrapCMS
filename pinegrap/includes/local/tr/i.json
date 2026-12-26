@@ -1837,6 +1837,7 @@
     "It is faulty": "Ürün kusurlu ya da arızalı",
     "It is for sale again: the product's stock went from {var:1} to {var:2}.": "Yeniden satışta: ürünün stoku {var:1} iken {var:2} oldu.",
     "It is free with the carrier we name in the approval.": "Ücretsiz gönderim, onayda belirttiğimiz kargo firması için geçerlidir.",
+    "It is good to see you again. Thank you for your new order.": "Sizi yeniden aramızda görmek güzel. Yeni siparişiniz için teşekkür ederiz.",
     "It is in another currency than the column.": "Sütunun para biriminden başka bir para biriminde.",
     "It is in no product group, so the shop's lists and its search do not show it.": "Hiçbir ürün grubunda değil; bu yüzden mağazanın listeleri ve araması onu göstermez.",
     "It is in the Recycle Bin: restore it there, or delete it for good and import the file again.": "Geri Dönüşüm Kutusu'nda duruyor: oradan geri yükleyin ya da kalıcı olarak silip dosyayı yeniden içe aktarın.",

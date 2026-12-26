@@ -1294,7 +1294,7 @@ function ws_step_trigger_values($context, $sees, $names = array())
     $out = array();
 
     foreach ($outputs as $output) {
-        $value = $given[$output['key']] ?? null;
+        $value = isset($output['as']) ? ws_flow_trigger_worded($output['as'], $given[$output['from']] ?? null) : ($given[$output['key']] ?? null);
         $out[$output['key']] = (is_scalar($value) && !is_bool($value)) ? (string) $value : '';
     }
 

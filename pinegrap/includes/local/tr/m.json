@@ -2187,6 +2187,7 @@
     "Moved to the Recycle Bin: {var:1}.": "Geri Dönüşüm Kutusu'na taşındı: {var:1}.",
     "Moved to the general memory.": "Genel belleğe taşındı.",
     "Moved to the trial design": "Deneme tasarımına taşındı",
+    "Moved up from the waitlist": "Bekleme listesinden geçti",
     "Moved values to variables": "Değerleri değişkenlere taşıdı",
     "Moved {var:1}": "{var:1} taşındı",
     "Movement": "Hareket",
