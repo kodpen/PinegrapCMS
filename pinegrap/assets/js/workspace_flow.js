@@ -16118,8 +16118,12 @@
         var kinds = stepLists().changes;
         var options = [['', t('fl_change_pick')]];
 
+        // A kind no box can change is named only where the box holds it
+        // (ws_flow_change_offers()).
         Object.keys(kinds).forEach(function (key) {
-            options.push([key, kinds[key].label]);
+            if ((kinds[key].offered !== false) || (config.record === key)) {
+                options.push([key, kinds[key].label]);
+            }
         });
 
         if (config.record && !kinds[config.record]) {
@@ -20131,7 +20135,13 @@
             return { text: '', note: t((['done', 'failed'].indexOf(step.status) < 0) ? 'fl_run_value_pending' : 'fl_run_value_empty') };
         }
 
-        return { text: String(value) };
+        // An outcome and a status are codes: the list of values says them in
+        // words (shown), the filled field keeps what the box really read.
+        if (key === 'outcome') {
+            return { text: String(value), shown: OUTCOMES[value] || /^(class|arm)_/.test(value) ? outcomeText(node, value) : String(value) };
+        }
+
+        return (key === 'status') ? { text: String(value), shown: stepWord(value) } : { text: String(value) };
     }
 
     // A value a For each box gives the boxes of its loop at the pass the
@@ -20219,7 +20229,7 @@
 
                 line.appendChild(K.icon(thread.from ? 'bi-arrow-return-right' : 'bi-exclamation-triangle', 'wsf-outline-read-icon'));
                 line.appendChild(el('span', '', thread.label + ': '));
-                line.appendChild(el('span', value.note ? 'fst-italic' : 'fg-body wsf-run-result', value.note || value.text));
+                line.appendChild(el('span', value.note ? 'fst-italic' : 'fg-body wsf-run-result', value.note || value.shown || value.text));
                 list.appendChild(line);
             });
             wrap.appendChild(list);

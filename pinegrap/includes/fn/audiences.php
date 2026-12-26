@@ -52,6 +52,21 @@ function pg_audience_ready()
 }
 
 /**
+ * The site's name for a contact's membership number, for a panel list. A new
+ * site is set up with the English "Member ID" in its settings: that one, or
+ * none, is said in the panel's language. Pure but for the translation.
+ *
+ * @param mixed $label MEMBER_ID_LABEL
+ * @return string
+ */
+function pg_member_id_label($label)
+{
+    $label = is_string($label) ? trim($label) : '';
+
+    return (($label === '') || ($label === 'Member ID')) ? lang('Member ID') : $label;
+}
+
+/**
  * The contact columns the "Contact field" condition may read, named as the
  * contact form names them: contacts.title is the job title, member_id
  * carries the site's own member ID label.
@@ -60,8 +75,6 @@ function pg_audience_ready()
  */
 function pg_audience_contact_fields()
 {
-    $member_id_label = (defined('MEMBER_ID_LABEL') && is_string(MEMBER_ID_LABEL)) ? trim(MEMBER_ID_LABEL) : '';
-
     return array(
         'company' => lang('Company'),
         'title' => lang('Job Title'),
@@ -72,7 +85,7 @@ function pg_audience_contact_fields()
         'home_zip_code' => lang('Home Zip Code'),
         'salutation' => lang('Salutation'),
         'website' => lang('Website'),
-        'member_id' => ($member_id_label !== '') ? $member_id_label : lang('Member ID'),
+        'member_id' => pg_member_id_label(defined('MEMBER_ID_LABEL') ? MEMBER_ID_LABEL : ''),
     );
 }
 

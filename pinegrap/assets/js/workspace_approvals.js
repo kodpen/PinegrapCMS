@@ -45,6 +45,18 @@
         rejected: ['bi-x-circle-fill', 'apv_has_rejected']
     };
 
+    // Somebody asked who had not answered when the request closed: nobody
+    // waits for them any more.
+    var UNANSWERED = ['bi-dash-circle', 'apv_unanswered'];
+
+    function personState(approval, decision) {
+        if (STATES[decision] && (decision !== 'pending')) {
+            return STATES[decision];
+        }
+
+        return approval.open ? STATES.pending : UNANSWERED;
+    }
+
     var OUTCOMES = {
         approved: ['bi-patch-check-fill', 'apv_approved'],
         rejected: ['bi-patch-exclamation-fill', 'apv_rejected'],
@@ -161,7 +173,7 @@
         var list = el('ul', 'ws-approval-people');
 
         (approval.people || []).forEach(function (person) {
-            var state = STATES[person.decision] || STATES.pending;
+            var state = personState(approval, person.decision);
             var row = el('li', 'ws-approval-person ws-approval-' + person.decision);
             // An agent with no picture of its own shows the robot, as its
             // tag does (approval_agents.php).
@@ -236,9 +248,9 @@
             var approve = lookButton(h, 'pg-button pg-button-fill pg-button-sm', t('apv_approve'), 'bi-check2');
             var reject = lookButton(h, 'pg-button pg-button-quiet pg-button-sm', t('apv_reject'), 'bi-x-lg');
 
-            var decide = function (note) {
+            var decide = function () {
                 approve.disabled = true;
-                h.api('ws_approval_decide', { approval_id: approval.id, decision: 'approve', note: note }).then(function (data) {
+                h.api('ws_approval_decide', { approval_id: approval.id, decision: 'approve', note: '' }).then(function (data) {
                     refreshed(view, data);
                 }).catch(function (error) {
                     approve.disabled = false;
@@ -251,7 +263,7 @@
                 // approval: required, a number when it asks for one (the
                 // server checks it again).
                 if (approval.answer !== 'text' && approval.answer !== 'number') {
-                    decide('');
+                    decide();
                     return;
                 }
 
@@ -267,9 +279,14 @@
                     answer.inputMode = 'decimal';
                 }
 
-                h.ask(approval.answer_label || t('apv_answer_confirm'), t('apv_approve'), false, answer).then(function (yes) {
-                    if (yes) {
-                        decide(answer.value);
+                // Sent from the question itself, which stays open with what
+                // was typed when the server refuses the answer (left empty,
+                // or no number).
+                h.ask(approval.answer_label || t('apv_answer_confirm'), t('apv_approve'), false, answer, {
+                    run: function () {
+                        return h.api('ws_approval_decide', { approval_id: approval.id, decision: 'approve', note: answer.value }).then(function (data) {
+                            refreshed(view, data);
+                        });
                     }
                 });
             });
@@ -667,6 +684,7 @@
     window.PGWsApprovals = {
         card: card,
         footKeys: footKeys,
+        personState: personState,
         form: form,
         homeRows: homeRows
     };

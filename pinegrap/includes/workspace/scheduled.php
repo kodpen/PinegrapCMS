@@ -5693,14 +5693,28 @@ function ws_scheduled_webhook($viewer, $row, $action, $context)
     if (!$answer['ok']) {
         // Without a status nothing says that the receiver refused it: it may
         // have taken the call and answered late.
+        $refused = ws_scheduled_redirect((int) $answer['status'])
+            ? 'the webhook {var:1} did not take it: {var:2} sends the call on to another address, which is not followed. Enter that final address instead.'
+            : 'the webhook {var:1} did not take it: {var:2}';
         $text = ($answer['status'] > 0)
-            ? lang(array('string' => 'the webhook {var:1} did not take it: {var:2}', 'vars' => array($host, 'HTTP ' . $answer['status'])))
+            ? lang(array('string' => $refused, 'vars' => array($host, 'HTTP ' . $answer['status'])))
             : lang(array('string' => 'no answer from the webhook {var:1}: {var:2}', 'vars' => array($host, api_http_failure_text($answer, true))));
 
         return array('ok' => false, 'text' => $text, 'message_id' => 0, 'data' => $data);
     }
 
     return array('ok' => true, 'text' => lang(array('string' => 'webhook {var:1} called (HTTP {var:2}, {var:3} ms)', 'vars' => array($host, $answer['status'], $answer['duration_ms']))), 'message_id' => 0, 'data' => $data);
+}
+
+/**
+ * Whether an answer sends the caller to another address. Pure.
+ *
+ * @param int $status the HTTP status
+ * @return bool
+ */
+function ws_scheduled_redirect($status)
+{
+    return in_array((int) $status, array(301, 302, 303, 307, 308), true);
 }
 
 /**
@@ -5776,7 +5790,9 @@ function ws_scheduled_web_check($action)
     }
 
     if (!$good) {
-        return $fail(lang(array('string' => '{var:1} answered HTTP {var:2}', 'vars' => array($url, $status))));
+        return $fail(lang(array('string' => ws_scheduled_redirect($status)
+            ? '{var:1} answered HTTP {var:2}, which sends on to another address. Enter that final address, or let a redirect count as an answer.'
+            : '{var:1} answered HTTP {var:2}', 'vars' => array($url, $status))));
     }
 
     if (($contains !== '') && ($status < 300) && (mb_stripos((string) $answer['body'], $contains) === false)) {

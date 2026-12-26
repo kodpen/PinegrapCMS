@@ -1006,6 +1006,7 @@
     "{var:1} answered": "{var:1} yanıtladı",
     "{var:1} answered HTTP {var:2}": "{var:1} HTTP {var:2} ile yanıt verdi",
     "{var:1} answered HTTP {var:2} in {var:3} ms": "{var:1} {var:3} ms'de HTTP {var:2} ile yanıt verdi",
+    "{var:1} answered HTTP {var:2}, which sends on to another address. Enter that final address, or let a redirect count as an answer.": "{var:1} HTTP {var:2} ile yanıt verdi ve başka bir adrese yönlendiriyor. O son adresi yazın ya da yönlendirmeyi de yanıt sayın.",
     "{var:1} answered HTTP {var:2}.": "{var:1} HTTP {var:2} yanıtı verdi.",
     "{var:1} answered a request from the Page Design Studio": "{var:1}, Sayfa Tasarım Stüdyosu'ndan gelen bir isteği yanıtladı",
     "{var:1} answered a request written in a note": "{var:1} notta yazılan bir isteği yanıtladı",

@@ -786,6 +786,35 @@ function ws_flow_delay_problems($config, $name)
 }
 
 /**
+ * What a delay box may be published with but its reader should know: its
+ * written date is further away than a run may wait (ws_flow_delay_far()), so
+ * a run that reaches it too soon fails. No problem, as the flow may well
+ * start later. A value in at is read at run time.
+ *
+ * @param array  $config
+ * @param string $name the box as the problems name it
+ * @param int    $now
+ * @return string[]
+ */
+function ws_flow_delay_warnings($config, $name, $now)
+{
+    $config = ws_flow_delay_normalize($config);
+
+    if (($config['mode'] !== 'until') || ($config['at'] === '') || (strpos($config['at'], '{{') !== false)) {
+        return array();
+    }
+
+    $date = ws_flow_delay_until_date($config, $config['at'], $now);
+
+    if (($date['until'] > 0) || (ws_flow_delay_moment($config['at']) === 0)) {
+        return array();
+    }
+
+    return array(lang(array('string' => 'The delay box {var:1} waits until a date more than 90 days ahead: a run that reaches it before {var:2} fails.',
+        'vars' => array($name, pg_short_time_text(ws_flow_delay_side_moment($config, ws_flow_delay_moment($config['at'])) - WS_FLOW_DELAY_MAX * 60)))));
+}
+
+/**
  * The moment a written date and time means: an ISO time with its zone
  * (2026-11-20T09:00:00Z, as flows give times), a Unix time, or a date and
  * time as ws_flow_derived_date() reads it, in the site's zone; 0 when it is

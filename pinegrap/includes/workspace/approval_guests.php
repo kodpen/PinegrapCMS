@@ -434,7 +434,7 @@ function ws_approval_guest_resend($viewer, $approval, $guest_id)
             ws_approval_evaluate($approval);
         }
 
-        return array('ok' => false, 'error' => lang('The approval request is closed.'));
+        return array('ok' => false, 'error' => $gone ? lang('The approval request is closed.') : ws_approval_closed_error($approval, $viewer));
     }
 
     if (!ws_can_post_channel($viewer, ws_channel($approval['channel_id']))) {
