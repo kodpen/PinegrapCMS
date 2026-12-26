@@ -23,6 +23,7 @@ priority: 6
 ## What does the setup card look like?
 - In every field with the @ picker (a channel's box, a talk, a note's question, a task's note) a typed name the registry knows is offered as a row with "Not set up". Choosing it writes nothing: the card stands above the field, for that person alone.
 - The card is an asking card (`assistant-asks-alike.md`): the name, one sentence on what setting up needs and where the words go, a row on what is missing. An administrator gets "Set it up", which opens Site Settings › Assistants and agents with the provider chosen; anybody else reads who can set it up. "Dismiss" is last.
+- Owner (2026-12-26): approved as drawn; each part in `assistants-any-model-cards.md`.
 - Pinegrap AI and Claude get the same card where a line was written into the channel before. A model assistant whose key or application is missing answers with the card's sentence at once, not after a day.
 
 ## How is a weak model kept out?
