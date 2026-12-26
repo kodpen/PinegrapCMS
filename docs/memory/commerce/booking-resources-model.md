@@ -22,6 +22,7 @@ module: booking_resources
 ## Which readers are there?
 - `pg_booking_resources()`, `pg_booking_service_needs($service_ids)`, `pg_booking_resource_rows($resource_ids, $from, $until, $service, $except)`, `pg_booking_resource_uses($booking_ids)`. All answer empty before the upgrade made the tables.
 - `pg_booking_resource_rows()` widens the window by the larger buffer of each pair; over 2,496 questions it answered as all bookings did, on MariaDB 10.11 and MySQL 8.4 (confirmed 1, 2026-12-26).
+- `pg_booking_took_one_sql($resource_id)` narrows a list of bookings to one room.
 
 ## What about erasure and the backup?
 - The three tables hold no personal data, so the erasure has nothing to clear. The backup reads every table by itself.

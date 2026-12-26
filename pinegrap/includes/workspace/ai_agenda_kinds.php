@@ -39,6 +39,9 @@ function ws_ai_agenda_scopes()
     return array(
         'calendar' => array('read' => 'calendars:read', 'write' => 'calendars:write'),
         'booking'  => array('read' => 'bookings:read', 'write' => 'bookings:write'),
+        // ai_booking_room_kinds.php.
+        'booking_room'  => array('read' => 'bookings:read', 'write' => 'bookings:write'),
+        'booking_needs' => array('read' => 'bookings:read', 'write' => 'bookings:write'),
     );
 }
 
@@ -116,7 +119,7 @@ function ws_ai_agenda_kinds($bookings = null)
         );
     }
 
-    return $kinds;
+    return $kinds + ws_ai_br_kinds($bookings);
 }
 
 /**
@@ -433,7 +436,7 @@ function ws_ai_agenda_allowed($viewer, $type, $record_id = 0)
         return (bool) db_value("SELECT id FROM bookings WHERE bookings.id = '" . (int) $record_id . "'" . pg_booking_agenda_scope_sql($scope));
     }
 
-    return null;
+    return ws_ai_br_allowed($viewer, $type);
 }
 
 /**
@@ -924,7 +927,7 @@ function ws_ai_agenda_read_kinds()
     return array(
         'calendar' => array('label' => 'Calendars', 'scope' => 'calendars:read'),
         'booking'  => array('label' => 'Bookings', 'scope' => 'bookings:read'),
-    );
+    ) + ws_ai_br_read_kinds();
 }
 
 /**
@@ -939,6 +942,12 @@ function ws_ai_agenda_read_right($viewer, $kind)
 {
     if ($kind === 'calendar') {
         return !empty($viewer['calendars']) && (!defined('CALENDARS') || (CALENDARS === true));
+    }
+
+    // The rooms and the needs are changed by who may open Site Settings; a
+    // staff member reads them with read_module.
+    if (ws_ai_br_is($kind)) {
+        return (ws_ai_br_kinds() !== array()) && ws_ai_br_allowed($viewer, $kind);
     }
 
     return ws_ai_agenda_bookings_ready() && (ws_ai_agenda_booking_scope($viewer) !== false);
@@ -982,6 +991,10 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
         // newest ones would not be found.
         return (array) db_items("SELECT id, name, (SELECT COUNT(*) FROM calendar_events_calendars_xref x WHERE x.calendar_id = calendars.id) AS events
             FROM calendars WHERE " . $where . ws_ai_agenda_calendar_scope_sql($viewer) . " ORDER BY id DESC LIMIT " . (int) $max);
+    }
+
+    if (ws_ai_br_is($kind)) {
+        return ws_ai_br_rows($kind, $try, (int) $id, (int) $max);
     }
 
     $scope = ws_ai_agenda_booking_scope($viewer);

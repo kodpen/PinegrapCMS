@@ -513,6 +513,9 @@ function ws_ai_parity_writes()
             'bookings.status'           => 'propose_change:booking',
             'bookings.move'             => 'propose_change:booking',
             'bookings.cancel'           => 'propose_change:booking',
+            'bookings.resources.create' => 'propose_change:booking_room',
+            'bookings.resources.update' => 'propose_change:booking_room',
+            'bookings.services.needs'   => 'propose_change:booking_needs',
         ),
         'campaigns' => array(
             'campaigns.create'              => 'propose_change:campaign',

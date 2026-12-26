@@ -1,0 +1,399 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the rooms and devices of bookings, and what a service needs of
+ * them, as an assistant proposes them: the kinds booking_room and
+ * booking_needs of ws_change_types(), joined through ws_ai_agenda_kinds(), so
+ * Pinegrap AI proposes one with propose_change and an application (Claude)
+ * with workspace.changes.propose.
+ *
+ * A change is checked by the functions of the Site API's routes
+ * (includes/api/resources/booking_rooms.php), whose checks and writes are
+ * those of Site Settings, Bookings, so all of them refuse and store the same.
+ * Both decide which times the site offers from then on: a person is asked
+ * every time (ask_always, every field tier 3). A room is switched off, never
+ * deleted.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The kinds, once the upgrade made the tables. A column starting with "__" is
+ * read by ws_ai_br_record().
+ *
+ * @param bool|null $ready null reads it
+ * @return array kind => as ws_change_types() holds one
+ */
+function ws_ai_br_kinds($ready = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+
+    if (($ready === null) ? !pg_booking_resources_ready() : !$ready) {
+        return array();
+    }
+
+    return array(
+        'booking_room' => array(
+            'label'      => lang('Room or device'),
+            'right'      => '',
+            'tag'        => '',
+            'scope'      => 'bookings:read',
+            // Read by ws_ai_br_record(), as booking_resources.php alone names its tables.
+            'table'      => '',
+            'actions'    => array('create', 'update'),
+            'required'   => array('name'),
+            'names'      => array('name'),
+            'fields'     => array(
+                'name'            => array('text', 100, lang('Name'), 'name'),
+                'enabled'         => array('bool', 0, lang('Can be booked'), 'enabled'),
+                'customer_sees'   => array('bool', 0, lang('Name it to the customer'), 'customer_sees'),
+                'position'        => array('int', array(1, 65535), lang('Place in the list'), '__position'),
+                'days_out_of_use' => array('lines', array(1000, 40), lang('Days out of use'), '__days'),
+            ),
+            'tier3'      => array('name', 'enabled', 'customer_sees', 'position', 'days_out_of_use'),
+            'ask_always' => true,
+            'guide'      => 'A room or device bookings take (read_module booking_rooms, or GET /bookings/resources). A new one is on and named to the customer unless said otherwise. It is never deleted: enabled false takes it out of use. position is its place from 1; of a need the first free one is taken. days_out_of_use is the whole list, a line each: "2027-03-02", "2027-03-02 to 2027-03-05", or with the hours it is still in use, "2027-03-02 09:00-12:00"; an empty list for none. Which service needs it is kind booking_needs',
+        ),
+        'booking_needs' => array(
+            'label'      => lang('What a service needs'),
+            'right'      => '',
+            'tag'        => '',
+            'scope'      => 'bookings:read',
+            'table'      => 'booking_services',
+            'actions'    => array('update'),
+            'names'      => array('name'),
+            'fields'     => array(
+                'needs' => array('lines', array(100, 1000), lang('Needs'), '__needs'),
+            ),
+            'tier3'      => array('needs'),
+            'ask_always' => true,
+            'guide'      => 'id is the service\'s (read_module booking_services, or GET /bookings/services). needs is the whole list, a line for each need, with the ids of the rooms or devices of which one is enough: "1 or 2" is one of the two, a second line "3" is needed as well; an empty list for none. A booking already made keeps what it took',
+        ),
+    );
+}
+
+/**
+ * Whether a kind is one of this file.
+ *
+ * @param string $type
+ * @return bool
+ */
+function ws_ai_br_is($type)
+{
+    return in_array((string) $type, array('booking_room', 'booking_needs'), true);
+}
+
+/**
+ * The functions of the Site API's routes this file calls.
+ *
+ * @return void
+ */
+function ws_ai_br_load()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+    ws_ai_agenda_load();
+    ws_report_ai_api_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/booking_rooms.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_settings.php');
+}
+
+/**
+ * The days out of use from today on as lines, each read back by
+ * ws_ai_br_days(). Pure.
+ *
+ * @param mixed  $exceptions a room's exceptions
+ * @param string $today      'YYYY-MM-DD'
+ * @return string[]
+ */
+function ws_ai_br_day_lines($exceptions, $today)
+{
+    return array_map(function ($row) {
+        return $row['from'] . (($row['to'] !== '') ? ' to ' . $row['to'] : '')
+            . (($row['open'] !== '') ? ' ' . $row['open'] . '-' . $row['close'] : '');
+    }, pg_booking_settings_exception_rows($exceptions, $today));
+}
+
+/**
+ * Lines of days as the route takes them. A line that reads as none is given
+ * as it is, for the route's check to refuse. Pure.
+ *
+ * @param mixed $lines
+ * @return array[] day, last_day, hours
+ */
+function ws_ai_br_days($lines)
+{
+    return array_map(function ($line) {
+        if (!preg_match('/^(\S+)(?:\s+(?:to|-|–)\s+(\d{4}-\d\d-\d\d))?(?:\s+(\d\d?:\d\d)\s*[-–]\s*(\d\d?:\d\d))?$/u', trim((string) $line), $match)) {
+            return array('day' => (string) $line);
+        }
+
+        return array('day' => $match[1], 'last_day' => $match[2] ?? '')
+            + (isset($match[3]) ? array('hours' => array(array('from' => $match[3], 'until' => $match[4]))) : array());
+    }, array_values((array) $lines));
+}
+
+/**
+ * A service's needs as lines, "1 or 2", each read back by ws_ai_br_needs().
+ * Pure.
+ *
+ * @param array $needs groups => resource ids
+ * @return string[]
+ */
+function ws_ai_br_need_lines($needs)
+{
+    return array_values(array_map(function ($ids) {
+        return implode(' or ', $ids);
+    }, (array) $needs));
+}
+
+/**
+ * Lines of needs as the route takes them; a word that is no id goes along,
+ * for the route's check to refuse. Pure.
+ *
+ * @param mixed $lines
+ * @return array[] resource_ids
+ */
+function ws_ai_br_needs($lines)
+{
+    return array_map(function ($line) {
+        return array('resource_ids' => array_map(function ($id) {
+            return ltrim(trim($id), '#');
+        }, preg_split('/\s+or\s+|[\/|]/i', trim((string) $line))));
+    }, array_values((array) $lines));
+}
+
+/**
+ * The record a change is laid against: a room with its place and its days,
+ * or a service with its needs.
+ *
+ * @param string $type
+ * @param int    $id
+ * @return array|null
+ */
+function ws_ai_br_record($type, $id)
+{
+    ws_ai_br_load();
+
+    if ($type === 'booking_needs') {
+        $service = pg_booking_agenda_services()[(int) $id] ?? null;
+
+        return is_array($service) ? array('id' => (int) $id, '__needs' => ws_ai_br_need_lines(pg_booking_service_needs(array((int) $id))[(int) $id] ?? array())) + $service : null;
+    }
+
+    foreach (pg_booking_resources() as $index => $room) {
+        if ((int) $room['id'] === (int) $id) {
+            return array('id' => (int) $id, '__position' => $index + 1, '__days' => ws_ai_br_day_lines($room['exceptions'], date('Y-m-d'))) + $room;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * ws_change_allowed() for this file's kinds: who may open Site Settings, as
+ * for the routes; null for another kind.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @return bool|null
+ */
+function ws_ai_br_allowed($viewer, $type)
+{
+    return ws_ai_br_is($type) ? ((int) ($viewer['role'] ?? 9) < 3) : null;
+}
+
+/**
+ * A change checked with the route's own check, whose refusal is caught.
+ *
+ * @param string     $type
+ * @param array|null $record null for a new room
+ * @param array      $values
+ * @return array value (what the route would write), error
+ */
+function ws_ai_br_prepare($type, $record, $values)
+{
+    ws_ai_br_load();
+    $id = is_array($record) ? (int) $record['id'] : 0;
+
+    if (isset($values['days_out_of_use'])) {
+        $values['days_out_of_use'] = ws_ai_br_days($values['days_out_of_use']);
+    }
+
+    return ws_ai_setting_call(function () use ($type, $id, $values) {
+        return ($type === 'booking_needs')
+            ? api_booking_needs_prepare(ws_ai_br_needs($values['needs'] ?? array()), $id, array_keys(pg_booking_agenda_services()))
+            : api_booking_room_prepare($values, $id, pg_booking_resources(), date('Y-m-d'));
+    });
+}
+
+/**
+ * ws_change_check() for this file's kinds: asked when the change is proposed
+ * and again when it is applied.
+ *
+ * @param array      $viewer
+ * @param string     $type
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values
+ * @return string why not, or ''
+ */
+function ws_ai_br_check($viewer, $type, $action, $record, $values)
+{
+    if (ws_ai_br_allowed($viewer, $type) !== true) {
+        return lang('Access denied.');
+    }
+
+    if (($action !== 'create') && !is_array($record)) {
+        return lang('Record not found.');
+    }
+
+    return ws_ai_br_prepare($type, ($action === 'create') ? null : $record, (array) $values)['error'];
+}
+
+/**
+ * The rooms of a need by their names on the card, days with a dash between
+ * them; null for the rest (ws_change_show()).
+ *
+ * @param string $type
+ * @param string $name
+ * @param mixed  $value
+ * @return string|null
+ */
+function ws_ai_br_show($type, $name, $value)
+{
+    if (!ws_ai_br_is($type) || !in_array($name, array('needs', 'days_out_of_use'), true) || !array_filter((array) $value, 'strlen')) {
+        return null;
+    }
+
+    if ($name === 'days_out_of_use') {
+        return str_replace(' to ', ' – ', implode(', ', (array) $value));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+    $names = array_column(pg_booking_resources(), 'name', 'id');
+
+    return implode(' + ', array_map(function ($need) use ($names) {
+        return implode(' ' . lang('or') . ' ', array_map(function ($id) use ($names) {
+            return (string) ($names[(int) $id] ?? '#' . $id);
+        }, $need['resource_ids']));
+    }, ws_ai_br_needs($value)));
+}
+
+/**
+ * Writes a change after its check, as the route does.
+ *
+ * @param array      $viewer
+ * @param string     $type
+ * @param string     $action
+ * @param array|null $record
+ * @param array      $values
+ * @return array ok, error, id
+ */
+function ws_ai_br_write($viewer, $type, $action, $record, $values)
+{
+    $id = is_array($record) ? (int) $record['id'] : 0;
+    $refusal = ws_ai_br_check($viewer, $type, $action, $record, $values);
+
+    if ($refusal !== '') {
+        return array('ok' => false, 'error' => $refusal, 'id' => $id);
+    }
+
+    $prepared = ws_ai_br_prepare($type, ($action === 'create') ? null : $record, (array) $values);
+
+    if ($prepared['error'] !== '') {
+        return array('ok' => false, 'error' => $prepared['error'], 'id' => $id);
+    }
+
+    if ($type === 'booking_needs') {
+        if (($prepared['value']['needs'] !== null) && !pg_booking_needs_save($id, $prepared['value']['needs'])) {
+            return array('ok' => false, 'error' => lang('What the service needs could not be saved.'), 'id' => $id);
+        }
+
+        ws_change_log(lang(array('string' => 'What the service ({var:1}) needs was changed.', 'vars' => array((string) $record['name']))));
+
+        return array('ok' => true, 'error' => '', 'id' => $id);
+    }
+
+    $saved = api_booking_room_save($prepared['value'], time());
+
+    if ($saved <= 0) {
+        return array('ok' => false, 'error' => lang('The room or device could not be saved.'), 'id' => $id);
+    }
+
+    ws_change_log(lang(array('string' => ($action === 'create') ? 'Room or device ({var:1}) was created.' : 'Room or device ({var:1}) was changed.',
+        'vars' => array((string) ($values['name'] ?? ($record['name'] ?? ''))))));
+
+    return array('ok' => true, 'error' => '', 'id' => $saved);
+}
+
+// The writers ws_change_write() calls by the kind's name; both are
+// ws_ai_br_write() ($viewer, $action, $record, $values => ok, error, id).
+
+function ws_change_write_booking_room($viewer, $action, $record, $values)
+{
+    return ws_ai_br_write($viewer, 'booking_room', $action, $record, $values);
+}
+
+function ws_change_write_booking_needs($viewer, $action, $record, $values)
+{
+    return ws_ai_br_write($viewer, 'booking_needs', $action, $record, $values);
+}
+
+/**
+ * The kinds search_records reads of this file. Pure.
+ *
+ * @return array kind => label, scope
+ */
+function ws_ai_br_read_kinds()
+{
+    return array(
+        'booking_room'  => array('label' => 'Rooms and devices of bookings', 'scope' => 'bookings:read'),
+        'booking_needs' => array('label' => 'Bookable services with the rooms and devices each needs', 'scope' => 'bookings:read'),
+    );
+}
+
+/**
+ * Rooms, or services with their needs, by a number (the id) or a word of the
+ * name, in the list's order. Marking them read is the caller's.
+ *
+ * @param string $kind
+ * @param string $try
+ * @param int    $id   one row by id
+ * @param int    $max
+ * @return array[]
+ */
+function ws_ai_br_rows($kind, $try, $id, $max)
+{
+    ws_ai_br_load();
+    $try = trim((string) $try);
+    $out = array();
+
+    foreach (($kind === 'booking_room') ? pg_booking_resources() : pg_booking_agenda_services() as $row) {
+        $own = (int) $row['id'];
+
+        if (($id > 0) ? ($own !== (int) $id) : (($try !== '') && ((string) $own !== $try) && (mb_stripos((string) $row['name'], $try) === false))) {
+            continue;
+        }
+
+        $record = ws_ai_br_record($kind, $own);
+        $out[] = ($kind === 'booking_room')
+            ? array('id' => $own, 'name' => (string) $row['name'], 'enabled' => ((int) $row['enabled'] === 1), 'customer_sees' => ((int) $row['customer_sees'] === 1),
+                'position' => $record['__position'], 'days_out_of_use' => $record['__days'])
+            : array('id' => $own, 'name' => (string) $row['name'], 'enabled' => ((int) $row['enabled'] === 1), 'needs' => $record['__needs'],
+                'needs_by_name' => (string) ws_ai_br_show('booking_needs', 'needs', $record['__needs']));
+
+        if (count($out) >= (int) $max) {
+            break;
+        }
+    }
+
+    return $out;
+}

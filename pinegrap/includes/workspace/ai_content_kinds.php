@@ -1165,6 +1165,7 @@ function ws_ai_content_read($viewer, &$state, $kind, $id)
 
 // The calendars, the bookings and the submitted forms proposed the same way.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_agenda_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_booking_room_kinds.php');
 
 // The campaigns, contact groups and event locations proposed the same way.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_campaign_kinds.php');

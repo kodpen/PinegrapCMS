@@ -163,6 +163,17 @@ function test_api_booking_rooms_routes()
 		pg_assert_true($order[$id] < $order['bookings.get'], $id . ' is matched before /bookings/{id}');
 	}
 
+	foreach (array('bookings.resources.create', 'bookings.resources.update', 'bookings.services.needs') as $id) {
+		pg_assert_same('bookings:write', $routes[$id]['scope'] ?? '', $id);
+		pg_assert_same('POST', $routes[$id]['method'], $id);
+		pg_assert_true(!empty($routes[$id]['dry_run']), $id . ' is rehearsable');
+		pg_assert_same('booking_rooms', api_route_file($id));
+	}
+
+	foreach (array_keys($routes) as $id) {
+		pg_assert_false((strpos($id, 'bookings.resources.') === 0) && (strpos($id, 'delete') !== false), 'a room is switched off, never deleted');
+	}
+
 	pg_assert_contains('resource_id', implode(' ', array_column($routes['bookings.list']['params'], 'name')), 'the bookings of one room');
 }
 
@@ -183,4 +194,88 @@ function test_api_booking_rooms_no_public_route_carries_a_room()
 	}
 
 	pg_assert_true($seen >= 11, 'routes looked at: ' . $seen);
+}
+
+// A refusal of a check, as the client reads it: its field and its words.
+function api_booking_rooms_test_refusal($call)
+{
+	$was = api_send_capture();
+	api_send_capture(true);
+
+	try {
+		$call();
+	} catch (ApiAnswerCaptured $answer) {
+		return array($answer->status, $answer->body['error']['field'] ?? '', $answer->body['error']['message'] ?? '');
+	} finally {
+		api_send_capture($was);
+	}
+
+	return array(200, '', '');
+}
+
+function test_api_booking_rooms_day_rows()
+{
+	$rows = api_booking_room_day_rows(array(
+		array('day' => '2027-03-02', 'last_day' => '2027-03-05'),
+		array('day' => '2027-03-09', 'hours' => array(array('from' => '09:00', 'until' => '12:00'), array('from' => '13:00', 'until' => '24:00'))),
+	));
+	$read = pg_booking_settings_exceptions_from_rows($rows['x_from'], $rows['x_to'], $rows['x_open'], $rows['x_close'], '2027-03-01');
+
+	pg_assert_same(array(), array_merge($read['bad'], $read['long']));
+	pg_assert_same(array('2027-03-02', '2027-03-03', '2027-03-04', '2027-03-05', '2027-03-09'), array_keys($read['exceptions']));
+	pg_assert_same(array(array('09:00', '12:00'), array('13:00', '24:00')), $read['exceptions']['2027-03-09'], 'both ranges of one day');
+
+	// Nothing that is no day is passed over in silence, or taken as a whole day.
+	foreach (array(array(), 'x', array('day' => ''), array('day' => '2027-02-30'), array('day' => '2027-03-02', 'hours' => 'x'), array('day' => '2027-03-02', 'hours' => array(array())),
+		array('day' => '2027-03-02', 'hours' => array(array('from' => '12:00', 'until' => '09:00'))), array('day' => '2027-03-02', 'hours' => array(array('from' => '12:00')))) as $item) {
+		$rows = api_booking_room_day_rows(array($item));
+		$read = pg_booking_settings_exceptions_from_rows($rows['x_from'], $rows['x_to'], $rows['x_open'], $rows['x_close'], '2027-03-01');
+		pg_assert_same(array(0), $read['bad'], json_encode($item));
+	}
+}
+
+function test_api_booking_rooms_write_is_checked_as_the_screen_checks()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_settings.php');
+
+	$rooms = array(api_booking_rooms_test_room(), api_booking_rooms_test_room(array('id' => '9', 'name' => 'Laser', 'exceptions' => null)));
+	$prepare = function ($params, $id = 0) use ($rooms) {
+		return api_booking_room_prepare($params, $id, $rooms, '2027-03-01');
+	};
+
+	$new = $prepare(array('name' => ' Room 2 '));
+	pg_assert_same(array('name' => 'Room 2', 'enabled' => 1, 'customer_sees' => 1, 'exceptions' => array()), $new['row'], 'on and named to the customer');
+
+	$off = $prepare(array('enabled' => false), 4);
+	pg_assert_same(array('Room 1', 0, 0), array($off['row']['name'], $off['row']['enabled'], $off['row']['customer_sees']), 'the rest stays');
+	pg_assert_same(array('2027-03-02', '2027-03-04'), array_keys($off['row']['exceptions']), 'its days too');
+	pg_assert_same(null, $prepare(array('enabled' => true), 4)['row'], 'nothing changes, nothing is written');
+	pg_assert_same(array(), $prepare(array('days_out_of_use' => array()), 4)['row']['exceptions'], 'an empty list takes them away');
+
+	foreach (array(
+		array(array('name' => ' '), 0, 'name', 'name'),
+		array(array('name' => 'laser'), 0, 'name', 'twice'),
+		array(array('name' => 'LASER'), 4, 'name', 'twice'),
+		array(array('days_out_of_use' => array(array('day' => 'x'))), 4, 'days_out_of_use', 'days'),
+		array(array('days_out_of_use' => array(array('day' => '2027-03-02', 'last_day' => '2029-03-02'))), 4, 'days_out_of_use', 'long'),
+	) as $case) {
+		pg_assert_same(array(422, $case[2], pg_booking_resource_refusal_text($case[3])), api_booking_rooms_test_refusal(function () use ($prepare, $case) {
+			$prepare($case[0], $case[1]);
+		}), json_encode($case[0]));
+	}
+
+	pg_assert_same('9,4', api_booking_room_order($rooms, 9, 1));
+	pg_assert_same('9,4', api_booking_room_order($rooms, 4, 50), 'past the end is last');
+	pg_assert_same('4,12,9', api_booking_room_order($rooms, 12, 2), 'a new one');
+}
+
+// The words live in one place, which the screen, the routes and the
+// assistants' kinds read.
+function test_api_booking_rooms_one_set_of_words()
+{
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.save.php');
+
+	pg_assert_contains('pg_booking_resource_refusal_text(', $save);
+	pg_assert_contains('pg_booking_need_refusal_text(', $save);
+	pg_assert_false(strpos($save, "lang('Type a name for the room or device.')"), 'not written a second time');
 }

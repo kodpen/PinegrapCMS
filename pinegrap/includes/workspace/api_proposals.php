@@ -134,7 +134,8 @@ function ws_api_change_kinds_text($types = null)
 {
     $types = is_array($types) ? $types : ws_change_types();
 
-    return implode(', ', array_filter(array_keys($types), function ($type) use ($types) {
+    // No space after the comma: with every kind it is a tenth of the tool.
+    return implode(',', array_filter(array_keys($types), function ($type) use ($types) {
         return ws_proposal_closed_change(array(array('type' => $type)), $types) < 0;
     }));
 }

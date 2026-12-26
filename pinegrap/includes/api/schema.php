@@ -8110,6 +8110,66 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'bookings.resources.create',
+			'method'  => 'POST',
+			'path'    => '/bookings/resources',
+			'scope'   => 'bookings:write',
+			'handler' => 'api_booking_rooms_create',
+			'dry_run' => true,
+			'status'  => 201,
+			'returns' => 'BookingResource',
+			'summary' => 'Add a room or device',
+			'description' => 'One a service can need (POST /bookings/services/{id}/needs). Its name stands once in the list. Ten alike are ten resources. For an owner who may open Site Settings.',
+			'details' => 'As Add a room or device in Site Settings, Bookings, with the same checks. An owner with the user role is answered 403 forbidden.',
+			'params'  => array(
+				array('name' => 'name',            'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
+				array('name' => 'enabled',         'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false: no booking takes it.'),
+				array('name' => 'customer_sees',   'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'Whether messages to the customer name it.'),
+				array('name' => 'position',        'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 65535, 'description' => 'Its place in the list, from 1; the site picks the first free one. Last by default.'),
+				array('name' => 'days_out_of_use', 'in' => 'body', 'type' => 'list', 'of' => array('day' => 'string', 'last_day' => 'string', 'hours' => array(array('from' => 'string', 'until' => 'string'))), 'max_items' => 1000, 'description' => 'Replaces the whole list. day and last_day are YYYY-MM-DD in the site\'s zone; without last_day, that day alone. Without hours it is out of use all day; with hours (HH:MM), in use for those alone. Days that are over are dropped.')
+			)
+		),
+
+		array(
+			'id'      => 'bookings.resources.update',
+			'method'  => 'POST',
+			'also_accepts' => array('PATCH'),
+			'path'    => '/bookings/resources/{id}',
+			'scope'   => 'bookings:write',
+			'handler' => 'api_booking_rooms_update',
+			'dry_run' => true,
+			'returns' => 'BookingResource',
+			'summary' => 'Change a room or device',
+			'description' => 'Only the fields sent change. There is no delete: enabled false takes it out of use, and a service whose need has no other resource on then has no free time. Bookings already made keep it. For an owner who may open Site Settings.',
+			'details' => 'As its drawer in Site Settings, Bookings, with the same checks. Days out of use keep new bookings away; the bookings on those days stay. An owner with the user role is answered 403 forbidden.',
+			'params'  => array(
+				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'name',            'in' => 'body', 'type' => 'string', 'max_length' => 100),
+				array('name' => 'enabled',         'in' => 'body', 'type' => 'bool'),
+				array('name' => 'customer_sees',   'in' => 'body', 'type' => 'bool', 'description' => 'Whether messages to the customer name it.'),
+				array('name' => 'position',        'in' => 'body', 'type' => 'int', 'min' => 1, 'max' => 65535, 'description' => 'Its place in the list, from 1; the others make room.'),
+				array('name' => 'days_out_of_use', 'in' => 'body', 'type' => 'list', 'of' => array('day' => 'string', 'last_day' => 'string', 'hours' => array(array('from' => 'string', 'until' => 'string'))), 'max_items' => 1000, 'description' => 'Replaces the whole list. day and last_day are YYYY-MM-DD in the site\'s zone; without last_day, that day alone. Without hours it is out of use all day; with hours (HH:MM), in use for those alone. Days that are over are dropped.')
+			)
+		),
+
+		array(
+			'id'      => 'bookings.services.needs',
+			'method'  => 'POST',
+			'path'    => '/bookings/services/{id}/needs',
+			'scope'   => 'bookings:write',
+			'handler' => 'api_booking_services_needs',
+			'dry_run' => true,
+			'returns' => 'BookingService',
+			'summary' => 'Set what a service needs',
+			'description' => 'Replaces the needs of a service: a booking takes one of the resource_ids of every need. One room or the other is one need with both ids; a room and a device are two needs. An empty list: it needs nothing. A resource stands in one need of a service. Bookings already made keep what they took. For an owner who may open Site Settings.',
+			'details' => 'As Needs in a service\'s drawer in Site Settings, Bookings, with the same checks. An owner with the user role is answered 403 forbidden.',
+			'params'  => array(
+				array('name' => 'id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'needs', 'in' => 'body', 'type' => 'list', 'of' => array('resource_ids' => 'integer[]'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {resource_ids}: any one of them is enough. Read them at GET /bookings/resources.')
+			)
+		),
+
+		array(
 			'id'      => 'bookings.get',
 			'method'  => 'GET',
 			'path'    => '/bookings/{id}',

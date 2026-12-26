@@ -10,8 +10,10 @@
 
 // The rooms and devices of appointment bookings and what each service needs
 // of them, over the external API. The rules and the readers are those of the
-// panel (includes/fn/booking_resources.php); which rooms a booking took is on
-// the booking itself (bookings.php).
+// panel (includes/fn/booking_resources.php), the checks, their words and the
+// writes those of its Rooms and equipment row and a service's Needs
+// (includes/fn/booking_resource_settings.php); which rooms a booking took is
+// on the booking itself (bookings.php). A room is switched off, never deleted.
 
 if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
@@ -386,5 +388,267 @@ function api_booking_services_list_for($owner, $params) {
 		return api_booking_service_present($service, $needs[(int)$service['id']] ?? array(), $resources);
 
 	}, $services), $params);
+
+}
+
+/* ---------------------------------------------------------------------------
+   Writes
+   --------------------------------------------------------------------------- */
+
+// Only who may open Site Settings changes a room or a need: a staff member
+// with the user role reads them. $owner as api_booking_rooms_list_for().
+function api_booking_rooms_writer_or_fail($owner = null) {
+
+	api_bookings_ready_or_fail();
+
+	if (api_bookings_scope($owner) !== null) {
+
+		api_fail(403, 'forbidden', lang('Access denied'));
+
+	}
+
+	if (!pg_booking_resources_ready()) {
+
+		api_fail(503, 'service_unavailable', lang('The database has not been upgraded yet. Run the software update first.'));
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_settings.php');
+
+}
+
+// days_out_of_use as the rows the screen's drawer posts: a row a range of
+// hours, one without hours for a whole day. What is no day is given as text
+// no day reads, so the screen's own check refuses it. Pure.
+function api_booking_room_day_rows($days) {
+
+	$rows = array('x_from' => array(), 'x_to' => array(), 'x_open' => array(), 'x_close' => array());
+
+	$text = function ($item, $key) {
+
+		$value = (is_array($item) && isset($item[$key])) ? $item[$key] : '';
+
+		return is_scalar($value) ? trim((string)$value) : '-';
+
+	};
+
+	foreach ((array)$days as $item) {
+
+		$hours = (is_array($item) && isset($item['hours'])) ? $item['hours'] : array();
+
+		foreach (is_array($hours) ? ($hours ?: array(null)) : array('-') as $range) {
+
+			$open = $text($range, 'from');
+
+			$close = $text($range, 'until');
+
+			$rows['x_from'][] = ($text($item, 'day') !== '') ? $text($item, 'day') : '-';
+			$rows['x_to'][] = $text($item, 'last_day');
+			$rows['x_open'][] = (($range !== null) && ($open === '')) ? '-' : $open;
+			$rows['x_close'][] = (($range !== null) && ($close === '')) ? '-' : $close;
+
+		}
+
+	}
+
+	return $rows;
+
+}
+
+// What a write of a room is, checked with the screen's own check against the
+// rooms there are now; refused in its words. $id 0 for a new one; what $params
+// leaves out stays. $rooms are pg_booking_resources(). Answers id, row (the
+// columns to write, null when nothing changes) and position (null when not
+// asked).
+function api_booking_room_prepare($params, $id, $rooms, $today) {
+
+	$known = array_column($rooms, null, 'id');
+
+	$key = ($id > 0) ? (int)$id : 'new';
+
+	$room = ($id > 0) ? $known[$id] : array('name' => '', 'enabled' => 1, 'customer_sees' => 1, 'exceptions' => null);
+
+	$days = isset($params['days_out_of_use']) ? $params['days_out_of_use']
+		: api_booking_room_present($room + array('id' => 0, 'created_at' => 0, 'updated_at' => 0), 0)['days_out_of_use'];
+
+	$checked = pg_booking_resources_checked(array($key => array(
+		'name'          => isset($params['name']) ? (string)$params['name'] : (string)$room['name'],
+		'enabled'       => isset($params['enabled']) ? (bool)$params['enabled'] : !empty($room['enabled']),
+		'customer_sees' => isset($params['customer_sees']) ? (bool)$params['customer_sees'] : !empty($room['customer_sees']),
+	) + api_booking_room_day_rows($days)), $rooms, $today, true);
+
+	foreach ($checked['errors'] as $refused) {
+
+		api_fail_validation(pg_booking_resource_refusal_text($refused[2]), ($refused[1] === 'x_from') ? 'days_out_of_use' : 'name');
+
+	}
+
+	return array(
+		'id'       => (int)$id,
+		'row'      => ($id > 0) ? ($checked['rows'][(int)$id] ?? null) : $checked['new'],
+		'position' => isset($params['position']) ? (int)$params['position'] : null,
+	);
+
+}
+
+// The ids in the order that puts one at a place counted from 1, past the end
+// for the last, as the screen posts it. Pure.
+function api_booking_room_order($rooms, $id, $position) {
+
+	$ids = array_values(array_diff(array_map('intval', array_column($rooms, 'id')), array((int)$id)));
+
+	array_splice($ids, max(0, (int)$position - 1), 0, array((int)$id));
+
+	return implode(',', $ids);
+
+}
+
+// Writes what api_booking_room_prepare() checked; answers the room's id, 0
+// when it could not be saved.
+function api_booking_room_save($prepared, $now) {
+
+	$id = $prepared['id'];
+
+	$new = ($id === 0) ? $prepared['row'] : null;
+
+	if (!pg_booking_resources_save((($id > 0) && $prepared['row']) ? array($id => $prepared['row']) : array(), $new, array(), $now)) {
+
+		return 0;
+
+	}
+
+	$rooms = pg_booking_resources();
+
+	// Its name stands once in the list, so it is the one just made.
+	foreach ($new ? $rooms : array() as $room) {
+
+		if ((string)$room['name'] === $new['name']) {
+
+			$id = max($id, (int)$room['id']);
+
+		}
+
+	}
+
+	if (($id > 0) && ($prepared['position'] !== null)
+		&& !pg_booking_resources_save(array(), null, pg_booking_resources_places(api_booking_room_order($rooms, $id, $prepared['position']), $rooms), $now)) {
+
+		return 0;
+
+	}
+
+	return $id;
+
+}
+
+function api_booking_room_written($id, $sentence, $status_code) {
+
+	if ($id <= 0) {
+
+		api_fail(500, 'server_error', lang('The room or device could not be saved.'));
+
+	}
+
+	$room = api_booking_rooms_shown()[$id];
+
+	log_activity(lang(array('string' => $sentence, 'vars' => $room['name'])), (string)api_current_app()['owner']['username']);
+
+	api_ok($room, $status_code);
+
+}
+
+function api_booking_rooms_create($params) {
+
+	api_booking_rooms_writer_or_fail();
+
+	$prepared = api_booking_room_prepare($params, 0, pg_booking_resources(), date('Y-m-d'));
+
+	api_dry_run_stop('created', 'booking_resource', array('name' => $prepared['row']['name']));
+
+	api_booking_room_written(api_booking_room_save($prepared, time()), 'Room or device ({var:1}) was created.', 201);
+
+}
+
+function api_booking_rooms_update($params) {
+
+	api_booking_rooms_writer_or_fail();
+
+	$rooms = pg_booking_resources();
+
+	$id = (int)$params['id'];
+
+	if (!in_array($id, array_map('intval', array_column($rooms, 'id')), true)) {
+
+		api_fail_not_found(lang('Room or device'));
+
+	}
+
+	$prepared = api_booking_room_prepare($params, $id, $rooms, date('Y-m-d'));
+
+	api_dry_run_stop('updated', 'booking_resource', array('id' => $id));
+
+	api_booking_room_written(api_booking_room_save($prepared, time()), 'Room or device ({var:1}) was changed.', 200);
+
+}
+
+// A service's needs as sent, checked with the screen's own check. Answers
+// needs: the lists to write, null when they are what the service has.
+function api_booking_needs_prepare($needs, $service_id, $service_ids) {
+
+	$posted = array('seen' => 1);
+
+	foreach (array_values((array)$needs) as $index => $need) {
+
+		$ids = (is_array($need) && isset($need['resource_ids'])) ? $need['resource_ids'] : array();
+
+		$posted[$index] = is_array($ids) ? $ids : array($ids);
+
+	}
+
+	$checked = pg_booking_needs_checked(array($service_id => $posted), $service_ids, pg_booking_service_needs(array($service_id)), pg_booking_resources());
+
+	foreach ($checked['errors'] as $refused) {
+
+		api_fail_validation(pg_booking_need_refusal_text($refused[2], $refused[3]), 'needs');
+
+	}
+
+	return array('needs' => $checked['needs'][$service_id] ?? null);
+
+}
+
+function api_booking_services_needs($params) {
+
+	api_booking_rooms_writer_or_fail();
+
+	$services = pg_booking_agenda_services();
+
+	$id = (int)$params['id'];
+
+	if (!isset($services[$id])) {
+
+		api_fail_not_found(lang('Service'));
+
+	}
+
+	$prepared = api_booking_needs_prepare($params['needs'], $id, array_keys($services));
+
+	api_dry_run_stop('updated', 'booking_service', array('id' => $id));
+
+	if ($prepared['needs'] !== null) {
+
+		if (!pg_booking_needs_save($id, $prepared['needs'])) {
+
+			api_fail(500, 'server_error', lang('What the service needs could not be saved.'));
+
+		}
+
+		log_activity(lang(array('string' => 'What the service ({var:1}) needs was changed.', 'vars' => (string)$services[$id]['name'])), (string)api_current_app()['owner']['username']);
+
+	}
+
+	$needs = pg_booking_service_needs(array($id));
+
+	api_ok(api_booking_service_present($services[$id], $needs[$id] ?? array(), pg_booking_resources()));
 
 }

@@ -43,7 +43,7 @@ function change_kinds_text_test_types()
 function test_change_kinds_text_leaves_the_refused_out()
 {
 	$types = change_kinds_text_test_types();
-	$named = explode(', ', ws_api_change_kinds_text($types));
+	$named = explode(',', ws_api_change_kinds_text($types));
 
 	foreach (array('user', 'setting', 'own_status', 'own_quiet_hours', 'own_plan') as $kind) {
 		pg_assert_false(in_array($kind, $named, true), $kind . ' is refused, so it is not named');
@@ -118,7 +118,7 @@ function test_change_kinds_text_reaches_every_reader()
 		pg_assert_true(strpos($text, 'changes') !== false, $reader . ' holds the route');
 
 		if ($reader !== 'find') {
-			pg_assert_contains('variant_set, ', $text, $reader . ' names the kinds');
+			pg_assert_contains('variant_set,', $text, $reader . ' names the kinds');
 		}
 	}
 }

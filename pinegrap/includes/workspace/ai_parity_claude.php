@@ -210,6 +210,8 @@ function ws_ai_parity_kinds()
         'calendar'             => 'calendars.create',
         'event_location'       => 'calendars.location_create',
         'booking'              => 'bookings.create',
+        'booking_room'         => 'bookings.resources.create',
+        'booking_needs'        => 'bookings.services.needs',
         'user'                 => 'left_out:plans/assistant-reach-settings',
         'setting'              => 'left_out:plans/assistant-reach-settings',
         'channel'              => 'workspace.channels.summary',

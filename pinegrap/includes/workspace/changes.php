@@ -2561,6 +2561,11 @@ function ws_change_record($type, $id)
         return ws_change_setting_record((int) $id);
     }
 
+    // A room of bookings, a service with its needs (ai_booking_room_kinds.php).
+    if (($type === 'booking_room') || ($type === 'booking_needs')) {
+        return ws_ai_br_record($type, (int) $id);
+    }
+
     $key = $types[$type]['key'] ?? 'id';
     $row = db_item("SELECT * FROM " . $types[$type]['table'] . " WHERE " . $key . " = '" . (int) $id . "' LIMIT 1");
 
@@ -3580,6 +3585,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'calendar':
         case 'booking':
             return function_exists('ws_ai_agenda_check') ? ws_ai_agenda_check($viewer, $type, $action, $record, (array) $values) : lang('Invalid request.');
+        // A room or device of bookings, what a service needs (ai_booking_room_kinds.php).
+        case 'booking_room':
+        case 'booking_needs':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
+            return ws_ai_br_check($viewer, $type, $action, $record, (array) $values);
         // The Workspace's writes of ai_ws_kinds.php, by their module's checks.
         case 'table_row':
         case 'flow_state':
@@ -4640,6 +4651,13 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
     if ($more !== null) {
         return $more;
+    }
+
+    // What a service needs, by the rooms' names (ai_booking_room_kinds.php).
+    $needs = ws_ai_br_show($type, $name, $value);
+
+    if ($needs !== null) {
+        return $needs;
     }
 
     // A task's repeat, hand-over, time and timer (ai_task_kinds.php).
