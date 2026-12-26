@@ -15,7 +15,7 @@ module: backup_restore
 - After the swap a DROP can wait for a metadata lock until `lock_wait_timeout`: 487 tables waited 60 s each. `pg_restore_drop_prefixed()` waits 10 s and stops at the first table that cannot go; the old tables are tried once more at the end, and a warning step names what is left.
 
 ## What does a full disk do to MySQL 8.0?
-- A table that does not fit answers "The table … is full", the RENAME "Failed to set SDI …": neither names the disk. `pg_restore_disk_error()` knows these words.
+- A table that does not fit answers "The table … is full", the RENAME "Failed to set SDI …" or "Error on rename of … (errno: 168 …)": none names the disk. `pg_restore_disk_error()` knows these words.
 - With the binary log on (the default) a commit waits until there is room: signing in and the version steps give no answer until then, restore or not. It goes on by itself about a minute after room is made.
 
 ## What was wrong beside the files' placement?

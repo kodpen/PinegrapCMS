@@ -1102,8 +1102,8 @@ function pg_restore_state_error()
 
 /**
  * Whether the database server's error says that its disk is full. MySQL names
- * the table ("The table 'x' is full") or the tablespace it could not write
- * (SDI) in place of the disk.
+ * the table ("The table 'x' is full"), the tablespace it could not write
+ * (SDI) or the engine's general error on a rename (168) in place of the disk.
  *
  * No database access.
  *
@@ -1112,7 +1112,7 @@ function pg_restore_state_error()
  */
 function pg_restore_disk_error($error)
 {
-    return (preg_match('/No space left|Err(code|no): 28\b|disk (is |got )?full|^The table .+ is full|Failed to set SDI/i', (string) $error) === 1);
+    return (preg_match('/No space left|Err(code|no): 28\b|disk (is |got )?full|^The table .+ is full|Failed to set SDI|^Error on rename of .+errno: 168\b/i', (string) $error) === 1);
 }
 
 

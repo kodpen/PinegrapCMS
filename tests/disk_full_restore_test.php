@@ -74,6 +74,7 @@ function test_disk_full_restore_knows_the_servers_words()
 		"The table 'pgr_new_form_data' is full",
 		"Create table/tablespace 'pgr_new_accounting_sync' failed, as disk is full",
 		"Failed to set SDI 'pg.config' in tablespace 'pg/config'.",
+		"Error on rename of './pg/calendars' to './pg/pgr_old_calendars' (errno: 168 - Unknown (generic) error from engine)",
 		"Disk got full writing 'information_schema.(temporary)' (Errcode: 28 \"No space left on device\")",
 	) as $error) {
 		pg_assert_true(pg_restore_disk_error($error), $error);
