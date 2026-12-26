@@ -1,6 +1,6 @@
 ---
 name: assistant-talk-overview
-description: Start file of the assistant talk: one private talk of a person with an assistant in every place; the decisions, which file holds each part, what was left out
+description: Start of the assistant talk: a person's one private talk with it everywhere; decisions, which file holds each part, what was left out
 ---
 
 ## What is it?
