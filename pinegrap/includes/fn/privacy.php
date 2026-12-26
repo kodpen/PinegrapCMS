@@ -1432,6 +1432,8 @@ function pg_privacy_erase_tables()
         'ws_profiles'                  => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // The notes nobody else reads (includes/fn/privacy_own_notes.php).
         'ws_notes'                     => array('files' => 'pg_privacy_own_notes_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
+        // The Data tables nobody else opens (includes/fn/privacy_own_tables.php).
+        'ws_wtables'                   => array('files' => 'pg_privacy_own_tables_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
         'membership_activations'       => array('find' => array('contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'stock_notify'                 => array('find' => array('user_id' => 'user_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         // The person's order rhythm, by the Customers Report's key of their
@@ -1758,6 +1760,7 @@ function pg_privacy_erase_labels()
         'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
         'ws_profiles'                  => lang('Workspace profile'),
         'ws_notes'                     => lang('Own Workspace notes'),
+        'ws_wtables'                   => lang('Own data tables'),
         'membership_activations'       => lang('Requests to activate a membership'),
         'stock_notify'                 => lang('Back-in-stock requests'),
         'customer_rhythm'              => lang('Order rhythm'),
@@ -3094,6 +3097,8 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run_erase.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_imports.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_tables.php');
 
             // Called with nothing to find too: an erasure ends the previews
             // that wait, whose new lines name no record.
@@ -4139,12 +4144,6 @@ function _pg_privacy_erase_apply_user($where, array $fields, array $scope, $name
     foreach ($scope['user_ids'] as $user_id) {
         pg_auth_token_revoke_user($user_id);
 
-        foreach (pg_user_doors_close_queries($user_id) as $table => $query) {
-            if (pg_schema_has($table)) {
-                db($query);
-            }
-        }
-
         if (function_exists('pg_connect_forget_user')) {
             pg_connect_forget_user($user_id);
         }
@@ -4153,6 +4152,9 @@ function _pg_privacy_erase_apply_user($where, array $fields, array $scope, $name
             ws_gone_flows_user_deleted((int) $user_id, 0, $name);
             ws_channels_user_deleted((int) $user_id, 0, $name);
         }
+
+        // Last, as in pg_user_delete(): leaving can still write a line for it.
+        pg_user_doors_close($user_id);
     }
 
     _pg_privacy_erase_write('user', $where, array(), $name);
