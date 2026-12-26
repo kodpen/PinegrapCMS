@@ -27,3 +27,8 @@ description: A trial of what the shop's last PRs before 2026.11.0 named as not t
 - A designed event page and a designed collection record that name the product print ¥6,749.
 - A counter sale for an account with 20% off strikes ¥6,749 and ¥40 and sells for ¥5,879; its rows and its ERP invoice are the same whole figures.
 - The three design templates' own receipt mail strikes no price: it has no such element.
+
+## Step 5: E-mail Preferences and the Excel import (#21251)?
+- Stood. The designed widget through a mail's link, signed out: all off, then one list on, on the three contacts of the address, with one answer row a list. Signed in with an unconfirmed address: only a no, only on the own contact. Confirmed, on the Turkish page: all of them, words in Turkish.
+- A page in a folder for members asks a visitor with a mail link to sign in; the mail's own link opens the software's screen, which does not.
+- Excel, English and Turkish headings: TRUE/FALSE, 1/0, yes, evet, empty, a date, "Unsubscribed" beside a yes, an address that opted out earlier: opted in only by a clear yes, each odd cell named with its line.
