@@ -26,7 +26,7 @@ description: Flow templates (G1 #2161, flow_templates.php): format, the schedule
 - Staff-saved ones, category `saved`, key `site_<id>`: `workspace-flows-template-saved.md`.
 
 ## What is left of the templates?
-- API export/import (G4: #2416, #3146, #3242); AI start: `workspace-flow-ai-start.md`.
+- Export/import (G4; #2416). AI start: `workspace-flow-ai-start.md`.
 
 ## Which are a flow's own?
 - new_customer, quote_approval, text_review (G3): `workspace-flows-template-flow-only.md`.
