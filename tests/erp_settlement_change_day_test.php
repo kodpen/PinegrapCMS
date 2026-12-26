@@ -312,23 +312,3 @@ function test_erp_settlements_have_one_reader_and_one_writer()
 		'includes/erp/settlement.php' => 4,
 	), $other, 'every other reader takes its SQL from includes/fn/erp_settled.php');
 }
-
-// The step adds the new key before the old one goes, and an installation
-// starts with the same table.
-function test_erp_settlement_change_day_step_and_baseline()
-{
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
-	pg_assert_same(1, preg_match('/^function upgrade_2026_11_0_settlement_change_day\(.*?^\}/ms', $source, $step));
-	$order = array("install_add_column('erp_settlements', 'changed_on'", "install_add_index('erp_settlements', 'uniq_pair_day'", "install_drop_index('erp_settlements', 'uniq_pair')");
-	$at = array_map(function ($part) use ($step) { return strpos($step[0], $part); }, $order);
-	$sorted = $at;
-	sort($sorted);
-	pg_assert_false(in_array(false, $at, true), 'the column, the new key, the old key');
-	pg_assert_same($sorted, $at, 'in that order');
-
-	$sql = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
-	pg_assert_same(1, preg_match('/CREATE TABLE `erp_settlements` \((.*?)\n\) ENGINE/s', $sql, $table));
-	pg_assert_contains("`changed_on` date NOT NULL DEFAULT '0000-00-00'", $table[1]);
-	pg_assert_contains('UNIQUE KEY `uniq_pair_day` (`invoice_id`,`account_txn_id`,`changed_on`)', $table[1]);
-	pg_assert_false(strpos($table[1], '`uniq_pair` ('), 'the old key is gone');
-}

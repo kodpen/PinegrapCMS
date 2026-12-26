@@ -4,7 +4,7 @@ description: Tracking mail-merge fields of the order_shipped and order_delivered
 ---
 
 ## Which fields do the order e-mails get? (PR #1964)
-- Beside `^^order_number^^`: `^^tracking_numbers^^` (every numbered parcel, ", "), `^^carrier_name^^` (each carrier's name once, first met first) and `^^tracking_url^^` (the first parcel that has a link; one link is what an `href` holds). `^^recipient_names^^`: `shipment-mail-recipient-names.md`.
+- Beside `^^order_number^^`: `^^tracking_numbers^^` (every numbered parcel, ", "; not one that came back beside another: `parcel-not-collected-hunt.md`), `^^carrier_name^^` (each carrier's name once, first met first) and `^^tracking_url^^` (the first parcel that has a link; in a message about new numbers the first of those; one link is what an `href` holds). `^^recipient_names^^`: `shipment-mail-recipient-names.md`.
 - Built by `pg_shipment_merge_fields()` (pure, `tests/shipping_test.php`) from `pg_shipment_view()` of each row of `pg_shipment_rows()`; `pg_shipment_mail_fields($ship_to_ids)` reads the rows, the addresses' methods (`shipment-method-carrier.md`) and the site's default carrier, so the e-mail shows the carrier and link the order screen shows.
 - All four are always passed, empty when nothing is known, so `[[...^^tracking_url^^...||...]]` takes its else part. `replace_variables()` escapes them for HTML.
 

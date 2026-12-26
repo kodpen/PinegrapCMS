@@ -160,6 +160,13 @@ function pg_tr_node_fields($type, $props)
         }
 
         $worded = array_flip(pg_tr_worded_attrs());
+
+        // Words of the software, already in the page's language
+        // (pg_sw_say_labels()), are no text of the site.
+        if (!empty($props['_softwareAttrs']) && is_array($props['_softwareAttrs'])) {
+            $worded = array_diff_key($worded, array_flip(array_filter($props['_softwareAttrs'], 'is_string')));
+        }
+
         $value_is_label = pg_tr_input_value_is_label($tag, $input_type);
 
         foreach ($props['_attrs'] as $attr) {
@@ -369,6 +376,12 @@ function pg_tr_walk_tree($node, &$segments, &$refs, &$position, $path = '0')
         // A custom HTML block: its leaf blocks, drawn by the finished-page
         // pass (includes/translate/content.php).
         $segments = array_merge($segments, pg_tr_custom_html_segments($props['html'], $node_id, $position));
+    }
+
+    // The label of a catalog path is stored as a fixed word and said in the
+    // page's language at the draw (pg_sw_say_labels()): no text to translate.
+    if (function_exists('pg_sw_breadcrumb_label_at') && (pg_sw_breadcrumb_label_at($node) !== -1)) {
+        $props['_softwareAttrs'] = array('aria-label');
     }
 
     // A placed component, a region and a custom HTML block draw no words of

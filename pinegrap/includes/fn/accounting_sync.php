@@ -757,7 +757,8 @@ function pg_accounting_sync_tax_rates_merge(array $ids, array $rates)
  * amounts (erp_line_tax_rate()) for a line written before it was kept.
  * Needs includes/erp/bootstrap.php. Pure.
  *
- * @param array[] $items tax_rate, price, quantity, tax_total, product_tax_rate
+ * @param array[] $items tax_rate, price, quantity, tax_total, product_tax_rate,
+ *                       prices_include_tax (the order's)
  * @return array percents, one per line
  */
 function pg_accounting_sync_order_line_rates(array $items)
@@ -769,7 +770,8 @@ function pg_accounting_sync_order_line_rates(array $items)
 
         $rates[] = (($stored !== null) && ($stored !== ''))
             ? (float) $stored
-            : erp_line_tax_rate(((int) ($item['price'] ?? 0)) * max(1, (int) ($item['quantity'] ?? 1)),
+            : erp_line_tax_rate(pg_line_amount_without_tax($item['prices_include_tax'] ?? 0,
+                ((int) ($item['price'] ?? 0)) * max(1, (int) ($item['quantity'] ?? 1)), (int) ($item['tax_total'] ?? 0)),
                 (int) ($item['tax_total'] ?? 0), $item['product_tax_rate'] ?? null);
     }
 
@@ -823,7 +825,7 @@ function pg_accounting_sync_waiting_tax_rates(array $target)
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 
         $items = db_items("SELECT order_items.tax_rate, order_items.price, order_items.quantity, order_items.tax_total,
-                products.tax_rate AS product_tax_rate
+                products.tax_rate AS product_tax_rate" . pg_line_include_tax_select_sql() . "
             FROM order_items
             LEFT JOIN products ON order_items.product_id = products.id
             WHERE order_items.order_id IN (" . implode(',', $orders) . ") AND order_items.saved_for_later = 0");
@@ -1105,10 +1107,21 @@ function pg_accounting_sync_dispatch($budget)
             break;
         }
 
-        // The claim: a row another pass took is left to it.
+        // The claims alone have used up the attempts: the answer to the last
+        // one was never written. Failed without a call.
+        if ((int) $row['attempts'] >= api_webhook_max_attempts()) {
+            db_q("UPDATE accounting_sync SET status = 'failed', last_error = ?, updated_at = ? WHERE id = ? AND status = 'waiting' AND next_try_at = ?",
+                array(((string) $row['last_error'] !== '') ? (string) $row['last_error'] : lang('The outcome of the last attempt was not recorded.'),
+                    $now, (int) $row['id'], (int) $row['next_try_at']));
+            continue;
+        }
+
+        // The claim: a row another pass took is left to it. The attempt is
+        // counted here, before the call, so the limit holds when the answer
+        // cannot be written.
         $claim = $now + PG_ACCOUNTING_SYNC_CLAIM;
-        $claimed = db_q("UPDATE accounting_sync SET next_try_at = ? WHERE id = ? AND status = 'waiting' AND next_try_at = ?",
-            array($claim, (int) $row['id'], (int) $row['next_try_at']));
+        $claimed = db_q("UPDATE accounting_sync SET next_try_at = ?, attempts = attempts + 1 WHERE id = ? AND status = 'waiting' AND next_try_at = ? AND attempts = ?",
+            array($claim, (int) $row['id'], (int) $row['next_try_at'], (int) $row['attempts']));
 
         if (!$claimed || (mysqli_affected_rows(db::$con) < 1)) {
             continue;
@@ -1118,7 +1131,9 @@ function pg_accounting_sync_dispatch($budget)
 
         // The answer is written while the claim holds. A row an ERP
         // cancellation put back during the call stays due, keeping the record
-        // the service made, which its driver then voids.
+        // the service made, which its driver then voids. An answer that is
+        // no attempt (not ready, 429, 401) gives back the one claimed.
+        $attempt['values'] += array('attempts' => (int) $row['attempts']);
         $written = db_q(pg_accounting_sync_claimed_update_sql($attempt['values']),
             array_merge(array_values($attempt['values']), array((int) $row['id'], $claim)));
 

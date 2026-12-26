@@ -173,8 +173,6 @@ if (!$pg_signed_in) {
 require_once(dirname(__FILE__) . '/connect_user_to_order.php');
 connect_user_to_order();
 
-log_activity(pg_log_lang(array('string' => 'User set password and was automatically logged in.')), $user['username']);
-
 // Same as change_password.php: the revoke above dropped this browser's token
 // too, so bind the session to a fresh one or the next request signs it out.
 if (($_SESSION['software']['logged_in_as_different_user'] ?? false) == false) {

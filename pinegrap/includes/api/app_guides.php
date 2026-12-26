@@ -32,13 +32,14 @@ if (!defined('PG_API_PANEL')) {
 // acts ('application' or 'person'), kinds (the application kinds it suits),
 // secret (whether it needs a key made with a secret), intro (a line above
 // the steps, '' for none), steps (each: title, text, value, value_id, link,
-// link_label), clients (the MCP clients' own steps, only the sign-in guide),
-// notes (lines under the steps).
+// link_label), clients (api_app_mcp_clients(), only the sign-in guide),
+// notes (lines under the steps). The agent guide has 'ways' in place of its
+// steps (api_app_agent_ways()): where the agent runs, each with its own steps.
 function api_app_guides($at) {
 
 	$at = array_merge(array(
 		'site' => '', 'api' => '', 'docs' => 'api_docs.php', 'mcp' => '', 'mcp_compact' => '',
-		'claude_link' => '', 'start_text' => ''
+		'claude_link' => '', 'start_texts' => array()
 	), (array)$at);
 
 	$guides = array();
@@ -114,13 +115,15 @@ function api_app_guides($at) {
 		'icon'  => 'bi-stars',
 		'tone'  => 'pg-tone-violet',
 		'title' => lang('MCP with sign-in'),
-		'line'  => lang('Claude, ChatGPT and clients that ask for an address. A person signs in on the site and agrees.'),
+		'line'  => lang('Assistant apps and other clients that ask for an address. A person signs in on the site and agrees.'),
 		'acts'  => 'person',
 		'kinds' => array('oauth'),
 		'secret' => false,
 		'steps' => $mcp_steps,
 		'clients' => api_app_mcp_clients($at['mcp']),
 		'notes' => array(
+			lang('An assistant app reaches the site from its maker\'s servers: the site has to be open to the internet on an https address.'),
+			lang('The steps of the assistant apps follow their own help pages as read on 26 December 2026. Their screens may differ.'),
 			lang('This acts as the person who signs in. For an agent that answers as itself in a channel, use Agent in a channel.'),
 			lang('A person gets at most what their own panel account may do, and never more than the permissions chosen here.'),
 			lang('Narrowing the permissions takes effect at once. After widening them, connect again in the application so the person can agree to the new ones.')
@@ -147,29 +150,16 @@ function api_app_guides($at) {
 		'notes' => array()
 	);
 
-	$agent_steps = array(
-		api_app_guide_step(lang('Put the key and the secret in the agent\'s environment'),
-			lang('Two environment variables: the key in PINEGRAP_KEY, the secret in PINEGRAP_SECRET. The agent never prints them.'), "PINEGRAP_KEY\nPINEGRAP_SECRET", 'agent_env')
-	);
-
-	$agent_steps[] = ($at['start_text'] !== '')
-		? api_app_guide_step(lang('Make the start text the agent\'s first instruction'),
-			lang('The agent reads its instructions from the site; this text only tells it where to look.'), $at['start_text'], 'agent_start')
-		: api_app_guide_step(lang('Make the start text the agent\'s first instruction'),
-			lang('The start text comes with the Workspace: switch it on to give an agent a channel.'));
-
-	$agent_steps[] = api_app_guide_step(lang('Let it wait for requests'),
-		lang('The agent waits on its request queue and answers as itself when its @handle is called in a channel.'));
-
 	$guides['agent'] = array(
 		'icon'  => 'bi-robot',
 		'tone'  => 'pg-tone-teal',
 		'title' => lang('Agent in a channel'),
-		'line'  => lang('Two environment variables, the start text, how the agent waits.'),
+		'line'  => lang('Where the agent runs, the environment to make for it, the start text.'),
 		'acts'  => 'application',
 		'kinds' => array('server'),
 		'secret' => true,
-		'steps' => $agent_steps,
+		'steps' => array(),
+		'ways' => api_app_agent_ways($at['api'], $at['start_texts']),
 		'clients' => array(),
 		'notes' => array()
 	);
@@ -235,9 +225,9 @@ function api_app_console_guide($at) {
 				lang('In the agent\'s environment, under networking: the Console starts with no host allowed. Add the host of the site address.'))
 	);
 
-	$steps[] = ($at['start_text'] !== '')
+	$steps[] = !empty($at['start_texts']['cloud'])
 		? api_app_guide_step(lang('Make the start text the agent\'s system prompt'),
-			lang('The agent reads its instructions from the site; this text only tells it where to look.'), $at['start_text'], 'console_start')
+			lang('The agent reads its instructions from the site; this text only tells it where to look.'), $at['start_texts']['cloud'], 'console_start')
 		: api_app_guide_step(lang('Make the start text the agent\'s system prompt'),
 			lang('The start text comes with the Workspace: switch it on to give an agent a channel.'));
 
@@ -340,59 +330,127 @@ function api_app_guide_for($guides, $guide_id, $kind) {
 }
 
 // Each MCP client is set up its own way: a menu, a command or a configuration
-// file. The steps and the text to paste with this site's address in it.
-// Product names are names and are not translated; the configuration keys are
-// what each client reads and are written exactly.
+// file. One row per client, no code of its own:
+//   name     as the client writes it; a product name is not translated
+//   who      who can add the site there (the plan, the role, the country), ''
+//            when its page names no condition
+//   steps    the steps in order, with the client's own menu names
+//   snippet  the text to paste with this site's address in it, '' for none;
+//            the configuration keys are what the client reads
+//   help     the client's own help page, '' when none was read
+// Order: the assistant apps by name, then the developer tools by name, other
+// applications last. An assistant app's row says only what its help page says;
+// the pages were read on 2026-12-26.
 function api_app_mcp_clients($mcp) {
 
 	$json_address = json_encode((string)$mcp, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
 
-	return array(
+	$clients = array(
+		'chatgpt' => array(
+			'name'  => 'ChatGPT',
+			'who'   => lang('ChatGPT Business, Enterprise and Edu, on the web. On Business an admin or owner adds it; on Enterprise and Edu also a member whom an admin allowed. The help page names no personal plan.'),
+			'steps' => array(
+				lang('In ChatGPT on the web, open Plugins, press the plus button and choose Add custom MCP server.'),
+				lang('Enter a name. Under Connection, paste the MCP address above.'),
+				lang('Choose OAuth as the authentication.'),
+				lang('Read the risk warning, tick I understand and want to continue, then press Create as a plugin.'),
+				lang('Install the plugin. In a new conversation, type @ and choose it.')
+			),
+			'help'  => 'https://help.openai.com/en/articles/12584461-developer-mode-and-mcp-apps-in-chatgpt'
+		),
 		'claude' => array(
-			'name'    => lang('Claude (web, desktop and mobile)'),
-			'steps'   => lang('Settings > Connectors > Add custom connector. Paste the address, then press Connect.'),
-			'snippet' => ''
+			'name'  => lang('Claude (web, desktop and mobile)'),
+			'who'   => lang('Every Claude plan; the Free plan holds one custom connector. On Team and Enterprise an owner adds it first under Organization settings > Connectors, then each member presses Connect.'),
+			'steps' => array(
+				lang('On Claude\'s connectors page, press + Add, then Add custom connector.'),
+				lang('Paste the MCP address above and press Continue.'),
+				lang('Check the name. Under Sign-in method, keep OAuth. Then press Add.'),
+				lang('In a conversation, press the + button, then Connectors, to switch it on or off.')
+			),
+			'help'  => 'https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp'
+		),
+		'gemini_app' => array(
+			'name'  => 'Gemini',
+			'who'   => lang('People aged 18 or over in the United States, with a personal Google Account and History on. For now it is only in English, and a work or school account cannot add it.'),
+			'steps' => array(
+				lang('On a computer, go to gemini.google.com and open Settings > Connected Apps. If it is not there, open Personal Intelligence first.'),
+				lang('Under Custom apps, paste the MCP address above in the Add a custom app link to get started field. If you already have a custom app, press Add a custom app first.'),
+				lang('Press Next and follow the instructions on the screen.'),
+				lang('In a conversation, type @ and choose the app. Once added, it is in the mobile app too.')
+			),
+			'help'  => 'https://support.google.com/gemini/answer/17209137'
+		),
+		'grok' => array(
+			'name'  => 'Grok',
+			'who'   => lang('Every Grok user. On Grok Business and Enterprise a team admin adds it first at console.x.ai: Grok Business > Connectors > + Add Connector > Other.'),
+			'steps' => array(
+				lang('Go to grok.com/connectors, press New Connector and choose Custom.'),
+				lang('Paste the MCP address above and complete the sign-in.')
+			),
+			'help'  => 'https://docs.x.ai/grok/connectors'
+		),
+		'mistral' => array(
+			'name'  => 'Mistral Vibe (Le Chat)',
+			'who'   => lang('Only an administrator. On the Free, Pro and Max plans that is the account\'s owner.'),
+			'steps' => array(
+				lang('Open the Connectors page, press + Add Connector and open the Custom MCP Connector tab.'),
+				lang('Enter a connector name without spaces or special characters, such as pinegrap, and paste the MCP address above as the Server URL.'),
+				lang('Press Connect and complete the sign-in.')
+			),
+			'help'  => 'https://docs.mistral.ai/le-chat/knowledge-integrations/connectors/mcp-connectors'
+		),
+		'perplexity' => array(
+			'name'  => 'Perplexity',
+			'who'   => lang('The help page names no plan. In an organization, an administrator first switches on Allow members to add custom connectors under Organization settings > Connectors.'),
+			'steps' => array(
+				lang('Open Plugins in the sidebar, then Add custom > Add MCP connector, and choose Remote.'),
+				lang('Enter a name and paste the MCP address above as the MCP server URL. Under Advanced, set Authentication to OAuth.'),
+				lang('Tick the box about the risks and press Add as plugin.'),
+				lang('If the plugin\'s page shows Connect, press it and sign in.')
+			),
+			'help'  => 'https://www.perplexity.ai/help-center/en/articles/13915507-adding-custom-remote-connectors'
 		),
 		'claude_code' => array(
 			'name'    => 'Claude Code',
-			'steps'   => lang('Run this in a terminal, then type /mcp in Claude Code and choose the server to sign in.'),
+			'steps'   => array(lang('Run this in a terminal, then type /mcp in Claude Code and choose the server to sign in.')),
 			'snippet' => 'claude mcp add --transport http pinegrap ' . $mcp
-		),
-		'chatgpt' => array(
-			'name'    => 'ChatGPT',
-			'steps'   => lang('Settings > Apps & Connectors > Advanced settings: switch developer mode on. Then press Create, paste the address as the MCP server URL and choose OAuth as the authentication.'),
-			'snippet' => ''
-		),
-		'vscode' => array(
-			'name'    => 'VS Code (GitHub Copilot)',
-			'steps'   => lang('Command Palette > MCP: Add Server > HTTP, then paste the address; or put this in .vscode/mcp.json. VS Code asks you to sign in the first time the server starts.'),
-			'snippet' => "{\n  \"servers\": {\n    \"pinegrap\": {\n      \"type\": \"http\",\n      \"url\": " . $json_address . "\n    }\n  }\n}"
-		),
-		'cursor' => array(
-			'name'    => 'Cursor',
-			'steps'   => lang('Add a new MCP server in Cursor\'s settings, or put this in ~/.cursor/mcp.json. Then press Connect next to the server.'),
-			'snippet' => "{\n  \"mcpServers\": {\n    \"pinegrap\": {\n      \"url\": " . $json_address . "\n    }\n  }\n}"
-		),
-		'windsurf' => array(
-			'name'    => 'Windsurf',
-			'steps'   => lang('Put this in ~/.codeium/windsurf/mcp_config.json, refresh the MCP servers and sign in when asked.'),
-			'snippet' => "{\n  \"mcpServers\": {\n    \"pinegrap\": {\n      \"serverUrl\": " . $json_address . "\n    }\n  }\n}"
-		),
-		'gemini' => array(
-			'name'    => 'Gemini CLI',
-			'steps'   => lang('Put this in ~/.gemini/settings.json, then run /mcp auth pinegrap in Gemini CLI.'),
-			'snippet' => "{\n  \"mcpServers\": {\n    \"pinegrap\": {\n      \"httpUrl\": " . $json_address . "\n    }\n  }\n}"
 		),
 		'codex' => array(
 			'name'    => 'Codex',
-			'steps'   => lang('Run these in a terminal. The second opens the sign-in in your browser.'),
+			'steps'   => array(lang('Run these in a terminal. The second opens the sign-in in your browser.')),
 			'snippet' => 'codex mcp add pinegrap --url ' . $mcp . "\n" . 'codex mcp login pinegrap'
+		),
+		'cursor' => array(
+			'name'    => 'Cursor',
+			'steps'   => array(lang('Add a new MCP server in Cursor\'s settings, or put this in ~/.cursor/mcp.json. Then press Connect next to the server.')),
+			'snippet' => "{\n  \"mcpServers\": {\n    \"pinegrap\": {\n      \"url\": " . $json_address . "\n    }\n  }\n}"
+		),
+		'gemini' => array(
+			'name'    => 'Gemini CLI',
+			'steps'   => array(lang('Put this in ~/.gemini/settings.json, then run /mcp auth pinegrap in Gemini CLI.')),
+			'snippet' => "{\n  \"mcpServers\": {\n    \"pinegrap\": {\n      \"httpUrl\": " . $json_address . "\n    }\n  }\n}"
+		),
+		'vscode' => array(
+			'name'    => 'VS Code (GitHub Copilot)',
+			'steps'   => array(lang('Command Palette > MCP: Add Server > HTTP, then paste the address; or put this in .vscode/mcp.json. VS Code asks you to sign in the first time the server starts.')),
+			'snippet' => "{\n  \"servers\": {\n    \"pinegrap\": {\n      \"type\": \"http\",\n      \"url\": " . $json_address . "\n    }\n  }\n}"
+		),
+		'windsurf' => array(
+			'name'    => 'Windsurf',
+			'steps'   => array(lang('Put this in ~/.codeium/windsurf/mcp_config.json, refresh the MCP servers and sign in when asked.')),
+			'snippet' => "{\n  \"mcpServers\": {\n    \"pinegrap\": {\n      \"serverUrl\": " . $json_address . "\n    }\n  }\n}"
 		),
 		'other' => array(
 			'name'    => lang('Other applications'),
-			'steps'   => lang('An application that asks for a server address works with the address above. One that can only start a program on the computer reaches the server through the mcp-remote bridge, which needs Node.js and opens the sign-in in the browser: give it this as the command.'),
+			'steps'   => array(lang('An application that asks for a server address works with the address above. One that can only start a program on the computer reaches the server through the mcp-remote bridge, which needs Node.js and opens the sign-in in the browser: give it this as the command.')),
 			'snippet' => 'npx -y mcp-remote ' . $mcp
 		)
 	);
+
+	foreach ($clients as $id => $client) {
+		$clients[$id] = array_merge(array('who' => '', 'steps' => array(), 'snippet' => '', 'help' => ''), $client);
+	}
+
+	return $clients;
 
 }

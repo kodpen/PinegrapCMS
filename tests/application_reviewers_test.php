@@ -149,8 +149,8 @@ function test_application_reviewers_tab_markup_follows_the_description()
 	pg_assert_same(2, substr_count($tab, 'pg-button-fill'), 'two fills: the view and the drawer');
 	pg_assert_contains("pg-button pg-button-fill\" data-pg-ap-drawer=\"aprog_reviewer_add\"><i class=\"bi bi-plus-circle\" aria-hidden=\"true\"></i>' . h(lang('Add reviewer'))", $tab, 'Add reviewer is the fill');
 
-	// "Give out entries" is quiet, with a confirm that says the counts.
-	pg_assert_contains("class=\"pg-button pg-button-quiet\" data-confirm-content=\"' . h(\$ap_assign_text) . '\"", $tab, 'Give out entries quiet with its confirm');
+	// "Give out applications" is quiet, with a confirm that says the counts.
+	pg_assert_contains("class=\"pg-button pg-button-quiet\" data-confirm-content=\"' . h(\$ap_assign_text) . '\"", $tab, 'Give out applications quiet with its confirm');
 
 	// The drawer: a panel user or a name and an e-mail, then the categories.
 	pg_assert_same(2, substr_count($tab, 'data-pg-ap-kind-choice="'), 'two kinds');
@@ -216,4 +216,34 @@ function test_application_reviewers_plan_skips_an_account_that_cannot_sign_in()
 	pg_assert_same(array(array(1, 10), array(1, 12), array(2, 10)), $plan['inserts']);
 	pg_assert_same(2, $plan['reviewers']);
 	pg_assert_contains('pg_user_enabled_sql(', pg_test_function_source('pg_application_assignment_read'));
+}
+
+function test_application_reviewers_plan_keeps_a_person_from_their_own_entry()
+{
+	$row = function ($id, $address, $user_id = 0, $contact_id = 0) {
+		return array('id' => $id, 'address' => $address, 'user_id' => $user_id, 'contact_id' => $contact_id);
+	};
+	$rows = array($row(1, 'juror@example.com'), $row(2, 'other@example.com', 7), $row(3, '', 0, 30), $row(4, ''), $row(5, 'juror@example.com'));
+	$reviewers = array(
+		array('id' => 10, 'user_id' => 0, 'address' => ' Juror@Example.com', 'contact_id' => 0),
+		array('id' => 11, 'user_id' => 7, 'address' => 'seven@example.com', 'contact_id' => 30),
+		array('id' => 12, 'user_id' => 0, 'address' => '', 'contact_id' => 0),
+	);
+
+	// Entry 5 is the juror's too, but they have sent a review of it.
+	$own = pg_application_own_entry_conflicts($rows, $reviewers, array(array('entry_id' => 5, 'reviewer_id' => 10, 'status' => 2, 'round' => 1)), 1);
+	pg_assert_same(array(array(1, 10), array(2, 11), array(3, 11)), array_map(function ($conflict) {
+		return array($conflict['entry_id'], $conflict['reviewer_id']);
+	}, $own), 'by address, by account and by contact; two empty addresses are nobody');
+
+	$plan = pg_application_assignment_plan(
+		array(array('id' => 1, 'category' => '')),
+		array(array('id' => 10, 'categories' => null, 'revoked_at' => 0), array('id' => 12, 'categories' => null, 'revoked_at' => 0)),
+		array_merge(array(array('id' => 90, 'entry_id' => 1, 'reviewer_id' => 10, 'status' => 0, 'round' => 1)), $own),
+		2, false, false, 1
+	);
+	pg_assert_same(array(90), $plan['deletes'], 'an unstarted one given before is taken back');
+	pg_assert_same(array(array(1, 12)), $plan['inserts']);
+	pg_assert_same(array(1 => 1), $plan['short'], 'the notice counts the entry as short');
+	pg_assert_contains('pg_application_own_entry_conflicts(', pg_test_function_source('pg_application_assignment_read'));
 }

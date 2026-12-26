@@ -157,6 +157,10 @@ function ws_ai_images_lines($picked)
             return 'the person\'s screen as it is now';
         }
 
+        if (!empty($image['drawing3d'])) {
+            return 'your 3D draft ' . $image['name'];
+        }
+
         return str_replace(array("\r", "\n"), ' ', (string) $image['name']) . ' (message ' . (int) $image['message_id'] . ')';
     };
     $lines = array();
@@ -560,7 +564,7 @@ function ws_ai_images_start($asker, &$state, $message, $text)
 
 /**
  * The candidates as the state keeps them: no data: URL; a look's frame
- * keeps its key. Pure.
+ * keeps its key, a 3D draft its id. Pure.
  *
  * @param array[] $shown
  * @return array[]
@@ -574,25 +578,32 @@ function ws_ai_images_kept($shown)
             $kept['look'] = (string) $image['look'];
         }
 
+        if (!empty($image['drawing3d'])) {
+            $kept['drawing3d'] = (string) $image['drawing3d'];
+        }
+
         return $kept;
     }, (array) $shown);
 }
 
 /**
- * How many pictures a conversation carries already. Pure.
+ * How many pictures a conversation carries already, its own 3D drafts
+ * aside: those have a limit of their own. Pure.
  *
  * @param array $state
  * @return int
  */
 function ws_ai_images_count($state)
 {
-    $count = count((array) ($state['images_asked'] ?? array()));
+    $files = (array) ($state['images_asked'] ?? array());
 
     foreach ((array) ($state['images'] ?? array()) as $turn) {
-        $count += count((array) ($turn['files'] ?? array()));
+        $files = array_merge($files, (array) ($turn['files'] ?? array()));
     }
 
-    return $count;
+    return count(array_filter($files, function ($file) {
+        return empty($file['drawing3d']);
+    }));
 }
 
 /**
@@ -649,7 +660,8 @@ function ws_ai_view_image_run($asker, &$state, $args)
  * The conversation as it is sent: a turn of view_image's pictures is added
  * after the tool results, and every turn that carries pictures gets them as
  * image_url parts, read again under the asker's rights. A model that reads
- * no pictures is sent the words alone.
+ * no pictures is sent the words alone. Of its own 3D drafts it is sent the
+ * last two: an older one has been mended since.
  *
  * @param array $row
  * @param array $state by reference: images, images_asked
@@ -671,6 +683,14 @@ function ws_ai_images_messages($row, &$state)
     }
 
     $asker = ws_ai_viewer((int) ($row['requested_by'] ?? 0));
+    $drafts = array();
+
+    foreach ((array) $state['images'] as $turn) {
+        $drafts = array_merge($drafts, array_filter(array_column((array) ($turn['files'] ?? array()), 'drawing3d')));
+    }
+
+    // Counted down to 2 while they are met in their order.
+    $drafts = count($drafts);
 
     foreach ((array) $state['images'] as $turn) {
         $at = (int) ($turn['at'] ?? -1);
@@ -688,6 +708,11 @@ function ws_ai_images_messages($row, &$state)
                 $urls[] = function_exists('ws_talk_screen_picture_line_url') ? ws_talk_screen_picture_line_url($asker, (int) $file['message_id']) : '';
             } elseif (!empty($file['look'])) {
                 $urls[] = function_exists('ws_talk_screen_picture_look_url') ? ws_talk_screen_picture_look_url($row, (string) $file['look']) : '';
+            } elseif (!empty($file['drawing3d'])) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+                $url = ($drafts-- <= 2) ? ws_canvas_ai_drawing_look_url($file['drawing3d']) : '';
+                $messages[$at]['content'] .= ($url === '') ? ' (' . $file['name'] . ' is no longer shown.)' : '';
+                $urls[] = $url;
             } elseif (ws_ai_image_can_open($asker, $file)) {
                 $urls[] = ws_ai_image_read($file);
             }

@@ -53,7 +53,7 @@ function erp_archive_ready()
 /**
  * The kept file of a document, or null.
  *
- * @param string $doc_type  'invoice' | 'waybill' | 'edoc' | 'reconciliation' | 'expense'
+ * @param string $doc_type  'invoice' | 'waybill' | 'edoc' | 'reconciliation' | 'expense' | 'hours'
  * @param int    $doc_id
  * @return array|null  files row plus 'path'
  */
@@ -97,6 +97,7 @@ function erp_archive_copy_away($row, $path)
  *
  * $again is for the one kind of document that is a picture of paper rather
  * than something the ERP printed: an expense's receipt, photographed again.
+ * A list of hours (hours_list.php) may be made again too.
  * The new copy is kept beside the earlier one and stands in for it (the
  * newest row is the document's file); the earlier one stays, as the
  * document's history.
@@ -276,6 +277,20 @@ function erp_archive_invoice($invoice_id, $user_id = 0)
 }
 
 /**
+ * Deletes one kept copy, its row and its file.
+ *
+ * @param array  $row       files row: id, name
+ * @param string $doc_type  What it is kept as; a row of another kind stays
+ * @return void
+ */
+function erp_archive_delete($row, $doc_type)
+{
+    db("DELETE FROM files WHERE id = '" . (int) $row['id'] . "' AND erp_doc_type = '" . escape((string) $doc_type) . "'");
+    @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $row['name']));
+    pg_file_cache_forget((int) $row['id']);
+}
+
+/**
  * Lets go of the PDF kept for an issued invoice whose printed content was
  * corrected before it went to the e-document provider (its date, its buyer),
  * and asks for a new one at the end of the request. Called once the
@@ -294,12 +309,31 @@ function erp_archive_replace_invoice($invoice_id)
     }
 
     foreach ((array) db_items("SELECT id, name FROM files WHERE erp_doc_type = 'invoice' AND erp_doc_id = '" . (int) $invoice_id . "'") as $row) {
-        db("DELETE FROM files WHERE id = '" . (int) $row['id'] . "' AND erp_doc_type = 'invoice'");
-        @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $row['name']));
-        pg_file_cache_forget((int) $row['id']);
+        erp_archive_delete($row, 'invoice');
     }
 
     erp_archive_defer('invoice', (int) $invoice_id);
+}
+
+/**
+ * Lets go of the PDF kept for a delivery note whose place among the notes of
+ * its address changed ("Part 1 of the order"), and asks for a new one at the
+ * end of the request, as erp_archive_replace_invoice() does.
+ *
+ * @param int $waybill_id
+ * @return void
+ */
+function erp_archive_replace_waybill($waybill_id)
+{
+    if (!erp_archive_ready()) {
+        return;
+    }
+
+    foreach ((array) db_items("SELECT id, name FROM files WHERE erp_doc_type = 'waybill' AND erp_doc_id = '" . (int) $waybill_id . "'") as $row) {
+        erp_archive_delete($row, 'waybill');
+    }
+
+    erp_archive_defer('waybill', (int) $waybill_id);
 }
 
 /**
@@ -490,6 +524,11 @@ function erp_archive_defer($doc_type, $doc_id)
             foreach ($entries as $key => $entry) {
                 if ($entry[0] === 'invoice') {
                     erp_archive_invoice($entry[1], $entry[2]);
+
+                    // The list of hours chosen on its draft, before the
+                    // invoice's own e-mail goes out with both.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/erp/hours_list.php');
+                    erp_hours_list_seal($entry[1]);
                 } elseif ($entry[0] === 'waybill') {
                     erp_archive_waybill($entry[1], $entry[2]);
                 }

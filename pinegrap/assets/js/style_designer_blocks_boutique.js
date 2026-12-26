@@ -46,11 +46,14 @@ StyleDesigner.registerBlockFamily(function (kit) {
                               '.pg-boutique-index .pg-boutique-no { width: 2rem; flex-shrink: 0; font-variant-numeric: tabular-nums; color: var(--bs-secondary-color); }',
         // A ring drawn at its inside diameter: the border sits outside the
         // width, so the hole is the size. CSS millimetres follow 96 pixels
-        // an inch, close to true size on most screens.
+        // an inch: near true size on a desk screen, about two thirds of it
+        // on a phone. The check line is a bank card's short side (53.98 mm),
+        // so a reader sees whether this screen can be trusted.
         'pg-boutique-ring':   '.pg-boutique-ring-box { height: 22mm; display: grid; place-items: center; } ' +
                               '.pg-boutique-ring { box-sizing: content-box; aspect-ratio: 1 / 1; border: 2mm solid var(--bs-primary); border-radius: 50%; } ' +
                               '.pg-boutique-ring-5 { width: 15.7mm; } .pg-boutique-ring-6 { width: 16.5mm; } .pg-boutique-ring-7 { width: 17.3mm; } ' +
-                              '.pg-boutique-ring-8 { width: 18.1mm; } .pg-boutique-ring-9 { width: 19mm; } .pg-boutique-ring-10 { width: 19.8mm; }'
+                              '.pg-boutique-ring-8 { width: 18.1mm; } .pg-boutique-ring-9 { width: 19mm; } .pg-boutique-ring-10 { width: 19.8mm; } ' +
+                              '.pg-boutique-ring-check { display: block; width: 54mm; max-width: 100%; height: .75rem; border: solid var(--bs-primary); border-width: 0 1px 2px; }'
     };
 
     var _SD_BLOCK_CSS_NEEDS = {
@@ -85,7 +88,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     var indexLine = function (n, title, maker, price) {
         return kit.tag('li', '', title, [
             kit.tag('a', 'd-flex align-items-baseline gap-3 py-3 text-decoration-none link-body-emphasis', _sdT('Piece Link'), [
-                span(n, 'pg-boutique-no small fw-semibold', _sdT('Number')),
+                span(n, 'pg-boutique-no small fw-semibold', _sdT('Number (in a list)', null, 'Number')),
                 kit.div('flex-grow-1 min-w-0', _sdT('Text'), [
                     kit.h('h3', title, 'h6 fw-semibold mb-0'),
                     kit.p(maker, 'small text-body-secondary mb-0')
@@ -159,9 +162,9 @@ StyleDesigner.registerBlockFamily(function (kit) {
     };
     var buildWrap = function () {
         var wraps = fx(kit.row(_sdT('Wraps'), [
-            kit.col(_sdT('Wrap'), [wrap('boutique-wrap-paper', _sdT('Paper and twine'), _sdT('Our recycled paper, tied with cotton twine and a sprig of dried lavender.'), _sdT('Free'))], '4', '4'),
-            kit.col(_sdT('Wrap'), [wrap('boutique-wrap-box', _sdT('Gift box and ribbon'), _sdT('A rigid box lined with tissue, closed with a silk ribbon in the season\'s colour.'), _sdT('$5.00'), _sdT('Most chosen'))], '4', '4'),
-            kit.col(_sdT('Wrap'), [wrap('boutique-wrap-pouch', _sdT('Linen pouch'), _sdT('A drawstring pouch that keeps the piece safe long after the gift is opened.'), _sdT('$8.00'))], '4', '4')
+            kit.col(_sdT('Wrap (for a gift)', null, 'Wrap'), [wrap('boutique-wrap-paper', _sdT('Paper and twine'), _sdT('Our recycled paper, tied with cotton twine and a sprig of dried lavender.'), _sdT('Free'))], '4', '4'),
+            kit.col(_sdT('Wrap (for a gift)', null, 'Wrap'), [wrap('boutique-wrap-box', _sdT('Gift box and ribbon'), _sdT('A rigid box lined with tissue, closed with a silk ribbon in the season\'s colour.'), _sdT('$5.00'), _sdT('Most chosen'))], '4', '4'),
+            kit.col(_sdT('Wrap (for a gift)', null, 'Wrap'), [wrap('boutique-wrap-pouch', _sdT('Linen pouch'), _sdT('A drawstring pouch that keeps the piece safe long after the gift is opened.'), _sdT('$8.00'))], '4', '4')
         ], 'g-3 g-lg-4'), { effect: 'slide-up', trigger: 'view', stagger: 120 });
 
         var parcel = kit.tag('aside', 'card border-0 shadow-sm p-4 h-100', _sdT('In Every Parcel'), [
@@ -170,7 +173,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 parcelItem('bi-pencil', _sdT('A handwritten card with your message')),
                 parcelItem('bi-receipt', _sdT('A gift receipt without the prices')),
                 parcelItem('bi-droplet', _sdT('A care card for the piece inside')),
-                parcelItem('bi-arrow-repeat', _sdT('30 days for them to change it'))
+                parcelItem('bi-arrow-repeat', _sdT('An easy exchange if it does not suit them'))
             ]),
             kit.link(_sdT('Send as a gift'), '#', 'btn btn-primary w-100', _sdT('Gift Link')),
             kit.p(_sdT('Choose the wrap and write the card at checkout.'), 'small text-body-secondary text-center mt-2 mb-0')
@@ -197,7 +200,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
     // diameter and circumference.
     var ring = function (us, eu, diameter, circumference) {
         return kit.tag('li', 'col', _sdT('Size {var}', us), [
-            kit.div('h-100 rounded-3 border p-3 text-center', _sdT('Size Card'), [
+            kit.div('h-100 rounded-3 border p-3 text-center', _sdT('Size Card (of a ring)', null, 'Size Card'), [
                 kit.div('pg-boutique-ring-box mb-3', _sdT('Ring Drawing'), [
                     span('', 'pg-boutique-ring pg-boutique-ring-' + us, _sdT('Ring'), [{ name: 'aria-hidden', value: 'true' }])
                 ]),
@@ -238,10 +241,11 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     eyebrow(_sdT('Ring sizes')),
                     kit.h('h2', _sdT('Find your ring size'), 'h2 mb-2'),
                     kit.p(_sdT('Lay a ring that fits on the circles: the one that fills its inside edge is your size. Between two sizes, take the larger.'), 'text-body-secondary mb-1'),
-                    kit.p(_sdT('Drawn close to true size on most screens, at 100% zoom.'), 'small text-body-secondary mb-0')
+                    kit.p(_sdT('Check the scale first: lay the short side of a bank card on this line. If the two are not the same length, use a strip of paper instead.'), 'small text-body-secondary mb-2'),
+                    span('', 'pg-boutique-ring-check', _sdT('Scale Check Line'), [{ name: 'aria-hidden', value: 'true' }])
                 ], '8')
             ], 'mb-4'),
-            kit.row(_sdT('Sizes Row'), [
+            kit.row(_sdT('Sizes Row (of rings)', null, 'Sizes Row'), [
                 kit.col(_sdT('Ring Sizes'), [rings], '8'),
                 kit.col(_sdT('How to Measure'), [
                     fx(measure, { effect: 'fade', trigger: 'view', duration: 700, delay: 200 })

@@ -322,8 +322,10 @@ if (((string) $quote['status'] === 'invoiced') && ((string) ($quote['invoice_sta
         . '<a class="ms-auto" href="edit_erp_invoice.php?id=' . (int) $quote['invoice_id'] . '">' . lang('Open the invoice') . '</a></div>';
 } elseif (((string) $quote['status'] === 'invoiced') && ((string) ($quote['invoice_status'] ?? '') !== '')) {
     $is_draft = ((string) $quote['invoice_status'] === 'draft');
+    $left_unbilled = erp_quote_left_unbilled($quote);
     $output_invoice = '<div class="alert theme-info d-flex flex-wrap gap-3 align-items-center"><i class="bi bi-receipt" aria-hidden="true"></i>'
-        . '<span>' . ($is_draft ? lang('This quote became an invoice draft.') : h(lang(array('string' => 'This quote became invoice {var:1}.', 'vars' => (string) $quote['invoice_number'])))) . '</span>'
+        . '<span>' . ($is_draft ? lang('This quote became an invoice draft.') : h(lang(array('string' => 'This quote became invoice {var:1}.', 'vars' => (string) $quote['invoice_number']))))
+        . (($left_unbilled > 0) ? ' ' . h(lang(array('string' => 'The quote comes to {var:1} more than the invoice. If that part is still to be billed, write it on a new invoice: this quote makes no second one.', 'vars' => erp_money_out_currency($left_unbilled, (string) $quote['currency'])))) : '') . '</span>'
         . '<a class="ms-auto" href="' . ($is_draft ? 'edit_erp_invoice_draft.php' : 'edit_erp_invoice.php') . '?id=' . (int) $quote['invoice_id'] . '">' . ($is_draft ? lang('Open the draft') : lang('Open the invoice')) . '</a></div>';
 } elseif (((string) $quote['status'] === 'invoiced')) {
     $output_invoice = '<div class="alert theme-warning">' . lang('The invoice draft made from this quote was deleted; the quote can be invoiced again.') . '</div>';
@@ -430,7 +432,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
         $mail_rows .= '
             <tr>
                 <td class="text-nowrap">' . h(prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $mail['created_at']), 'date and time')) . '</td>
-                <td class="text-break" style="min-width:14rem">' . h((string) $mail['to_address'])
+                <td class="text-break" style="min-width:14rem">' . h(pg_privacy_shown_address($mail['to_address'], 'words'))
                     . (((string) $mail['error'] !== '') ? '<div class="small fg-danger">' . h((string) $mail['error']) . '</div>' : '') . '</td>
                 <td>' . h(((string) $mail['created_by_name'] !== '') ? (string) $mail['created_by_name'] : '—') . '</td>
                 <td><span class="badge theme-' . h($status[1]) . '">' . h($status[0]) . '</span></td>
@@ -471,7 +473,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
                     <div class="form-text">' . lang('A new guest link is made for this e-mail; an earlier one stops working.') . '</div>
                 </div>' : '') . '
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
-                    <button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-envelope me-3" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
+                    <button type="submit" class="pg-button pg-button-sm pg-button-quiet"><i class="bi bi-envelope" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
                     <span class="small fg-secondary" role="status" aria-live="polite" data-erp-send-once-status></span>
                 </div>
             </form>';
@@ -532,7 +534,7 @@ if ($signature !== null) {
                 </div>
             </div>';
 } elseif (!$readonly && erp_signatures_ready() && in_array($state, array('open', 'expired', 'accepted'), true)) {
-    $signer_default = $_SESSION['software']['erp_quote_signer'][$quote_id] ?? (string) $quote['account_title'];
+    $signer_default = $_SESSION['software']['erp_quote_signer'][$quote_id] ?? erp_quote_signer_default($quote);
     unset($_SESSION['software']['erp_quote_signer'][$quote_id]);
 
     $output_signature = '
@@ -556,12 +558,15 @@ if ($signature !== null) {
                             ' . erp_signature_pad_markup('signature', array('id' => 'erp_quote_signature')) . '
                         </div>
                         <div class="col-12">
-                            <button type="submit" class="btn btn-sm btn-solid theme-primary" data-confirm-content="' . h(lang('Keep this signature with the quote and mark it accepted? A signature cannot be removed.')) . '"><i class="bi bi-pen me-1" aria-hidden="true"></i>' . lang('Sign and accept') . '</button>
+                            <button type="submit" class="pg-button pg-button-sm pg-button-quiet" data-confirm-content="' . h(lang('Keep this signature with the quote and mark it accepted? A signature cannot be removed.')) . '"><i class="bi bi-pen" aria-hidden="true"></i>' . lang('Sign and accept') . '</button>
                         </div>
                     </form>
                 </div>
             </div>' . pg_signature_includes();
 }
+
+// What the customer answered through a guest link beside signing.
+$customer_answers = erp_quote_answers(array($quote_id))[$quote_id] ?? array();
 
 // The guest link: made, shown once, revoked. An open quote only.
 $output_guest_link = '';
@@ -612,7 +617,7 @@ if (!$readonly && erp_quote_links_ready()) {
 
     $guest_buttons = '';
     if ($can_link) {
-        $guest_buttons .= $action_button('guest_link', lang('Create guest link'), 'bi-link-45deg', 'btn-outline theme-primary', ($live_link !== null) ? lang('Make a new guest link? The earlier one stops working.') : '');
+        $guest_buttons .= $action_button('guest_link', lang('Create guest link'), 'bi-link-45deg', 'pg-button pg-button-sm pg-button-quiet', ($live_link !== null) ? lang('Make a new guest link? The earlier one stops working.') : '');
     }
     if ($live_link !== null) {
         $guest_buttons .= ' ' . $action_button('guest_link_revoke', lang('Stop the link'), 'bi-x-circle', 'btn-outline theme-danger', lang('Stop the guest link? The customer can no longer open the quote with it.'));
@@ -624,7 +629,7 @@ if (!$readonly && erp_quote_links_ready()) {
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Guest link') . '</h2>
                 <div class="card-body">
                     ' . $card_slot('guest-link') . '
-                    <div class="form-text mt-0 mb-5">' . lang('The customer opens the quote with this link without an account, reads it and accepts it with a signature. It runs until the quote\'s valid until date.') . '</div>
+                    <div class="form-text mt-0 mb-5">' . lang('The customer opens the quote with this link without an account, reads it, and accepts it with a signature, declines it or asks for a change. It runs until the quote\'s valid until date.') . '</div>
                     ' . $guest_body . '
                     <div class="d-flex flex-wrap gap-1">' . $guest_buttons . '</div>
                 </div>
@@ -727,6 +732,7 @@ pg_page_shell([
         -->
         <div class="col-12 ' . /* From xl, not lg: beside it, a turned tablet hid the line totals. */ ($editable ? '' : 'xl:col-8 ') . '2xl:col-9 order-1">
             ' . $output_invoice . '
+            ' . erp_quote_answers_panel_html($customer_answers, true) . '
             ' . ((!$editable && ((string) $quote['status'] !== 'open') && !$readonly)
                 ? '<div class="form-text mb-3">' . (($state === 'invoiced')
                     ? lang('The quote was turned into an invoice; changes are made on the invoice.')
@@ -738,6 +744,7 @@ pg_page_shell([
             <div class="position-sticky">
             ' . $output_signature . '
             ' . $output_guest_link . '
+            ' . erp_quote_answers_panel_html($customer_answers, false) . '
             ' . $output_mail . '
             </div>
         </div>

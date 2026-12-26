@@ -1674,7 +1674,7 @@ function pg_comments_component_census($ids)
             break;
         }
 
-        $rows = db_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN (" . implode(',', $now) . ")");
+        $rows = db_page_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN (" . implode(',', $now) . ")");
         $next = array();
 
         foreach ((is_array($rows) ? $rows : array()) as $row) {
@@ -5163,7 +5163,7 @@ function pg_comments_is_email_page($page_id)
  */
 function _pg_comments_widget_page_row($page_id)
 {
-    $page = db_item(
+    $page = db_page_item(
         "SELECT
             page_id,
             page_name,
@@ -5424,10 +5424,14 @@ function _pg_comments_widget_email($tree, $widget_id, $cfg, $ctx)
 function pg_comments_widget_login_url($page_id, $back = null)
 {
     $back = is_string($back) ? $back : pg_visitor_return_url('#software_add_comment');
-    $entrance = pg_page_type_live_row('registration entrance');
+    $entrance = pg_page_read('page folder registration entrance', function () {
+        $row = pg_page_type_live_row('registration entrance');
+
+        return ($row === null) ? null : (string) get_page_name((int) $row['page_id']);
+    });
 
     if ($entrance !== null) {
-        return OUTPUT_PATH . encode_url_path((string) get_page_name((int) $entrance['page_id'])) . '?send_to=' . urlencode($back);
+        return OUTPUT_PATH . encode_url_path($entrance) . '?send_to=' . urlencode($back);
     }
 
     $fallback = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode($back);
@@ -5915,13 +5919,13 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         }
     }
 
-    $allow_new = pg_comments_allow_new($page_id, $post_type, $post_id, $settings['allow_new']);
+    $allow_new = pg_comments_allow_new($page_id, $post_type, $post_id, $settings['allow_new'], 'db_page_items');
 
     // The page of a switched-off product or product group (410) keeps the
     // comments, as the classic block does: no form, no invitation to sign
     // in, nothing to watch. $allow_new stays the thread's own setting, which
     // the staff's open-or-close button shows and changes.
-    $item_off = (pg_comment_catalog_item_state($post_type, $post_id) !== '');
+    $item_off = (pg_comment_catalog_item_state($post_type, $post_id, 'db_page_items') !== '');
     $takes_new = $allow_new && !$item_off;
 
     // A review of a product comes only from somebody who bought it, as on

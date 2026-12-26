@@ -42,7 +42,7 @@ function pg_application_round_settings(array $round)
 }
 
 /**
- * The shortlist cut as typed on the Entries tab: a cut-off score (1 to 10,
+ * The shortlist cut as typed on the Applications tab: a cut-off score (1 to 10,
  * up to two decimals) or a top N (a whole number from 1).
  *
  * @param mixed $mode  'cutoff' or 'top'

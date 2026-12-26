@@ -49,6 +49,18 @@ if (!$_POST) {
         output_error('Query failed.');
     }
 
+    // The question of Delete Selected, before it is asked: the live flows
+    // that send a selected page as an e-mail. Without one the button's own
+    // question stands.
+    if (isset($_POST['delete_question'])) {
+        require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
+        $flows_text = pg_explorer_page_mail_flows_text(pg_explorer_page_mail_flows($user, (array) $page_ids), true);
+        header('Content-Type: application/json; charset=utf-8');
+        echo encode_json(($flows_text === '') ? array() : array('message' => pg_page_bulk_delete_question() . ' ' . $flows_text . ' '
+            . lang(array('string' => 'Rows selected: {var:1}', 'vars' => array(count($page_ids))))));
+        exit;
+    }
+
     if ($page_ids === null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
         output_error(lang('Too many pages are selected. Select fewer pages and try again.') . ' ' . h(pg_bulk_result_limit_text()) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');

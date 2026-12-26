@@ -198,16 +198,17 @@ function ws_poll_picture_of_message($message)
  * @param bool $withdrawn
  * @param int  $votes    answers given
  * @param bool $in_past  in an earlier version of a cleared conversation
+ * @param array $poll    ws_polls row, for what it is called
  * @return string
  */
-function ws_poll_picture_change_refusal($open, $withdrawn, $votes, $in_past = false)
+function ws_poll_picture_change_refusal($open, $withdrawn, $votes, $in_past = false, $poll = array())
 {
     if ($in_past) {
         return lang('This message is in an earlier version of the conversation, which is kept as it was.');
     }
 
     if ($withdrawn) {
-        return lang('The poll was taken back.');
+        return ws_poll_withdrawn_text($poll);
     }
 
     if (!$open) {
@@ -250,7 +251,7 @@ function ws_poll_picture_change_check($viewer, $poll, $picture, $as_app = 0)
 
     $open = ((int) $poll['closed_at'] === 0) && (((int) $poll['closes_at'] === 0) || ((int) $poll['closes_at'] > time()));
     $votes = (int) db_value("SELECT COUNT(*) FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "'");
-    $refused = ws_poll_picture_change_refusal($open, (int) ($poll['withdrawn_at'] ?? 0) > 0, $votes, ws_poll_in_past($poll));
+    $refused = ws_poll_picture_change_refusal($open, (int) ($poll['withdrawn_at'] ?? 0) > 0, $votes, ws_poll_in_past($poll), $poll);
 
     if ($refused !== '') {
         return $fail($refused, 'picture');

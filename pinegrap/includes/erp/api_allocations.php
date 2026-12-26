@@ -78,6 +78,7 @@ function erp_api_invoice_cards_gate($invoice_id, $paid, $returned, $field)
     $due = (int) $invoice['grand_total'] - erp_invoice_returned_total((int) $invoice_id) - (int) $returned;
 
     if (erp_invoice_paid_status((int) $invoice['paid_total'] + (int) $paid, $due, (int) $invoice['grand_total']) === 'paid') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/order_payment_refund.php');
         api_orders_payment_cards_gate((int) $invoice['order_id'], $field);
     }
 }

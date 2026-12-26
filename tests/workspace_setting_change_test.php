@@ -41,12 +41,12 @@ function workspace_setting_change_test_source($name, $file)
 	return substr($source, $start, (($end === false) ? strlen($source) : $end) - $start);
 }
 
-// The architect's list (2026-12-16): seventeen fields, nothing else.
+// The architect's list (2026-12-16) and the organization's phone (2026-12-25): eighteen fields, nothing else.
 function test_settings_field_list_is_the_approved_one()
 {
 	pg_assert_same(array(
 		'organization_name', 'organization_address_1', 'organization_address_2', 'organization_city',
-		'organization_state', 'organization_zip_code', 'organization_country', 'date_format', 'time_format',
+		'organization_state', 'organization_zip_code', 'organization_country', 'organization_phone', 'date_format', 'time_format',
 		'title', 'meta_description', 'max_image_preview_large', 'share_card', 'strutured_data', 'llms_txt',
 		'chat_widget_title', 'chat_welcome_message',
 	), array_keys(pg_settings_field_catalogue()));

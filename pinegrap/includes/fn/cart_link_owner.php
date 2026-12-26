@@ -19,17 +19,29 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_saved.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
 
 // Makes an order the visit's cart, by the rules of its link: the order goes
 // to whoever completes it, and the billing details and gift cards of the
 // person who filled it come off. The classic pages' ?r= (retrieve_order())
 // and a cart that comes back by itself (pg_cart_saved_open()) both open it
-// here.
+// here. Answers false for an order that is under a payment or was completed by
+// it: nothing on it changes and it does not become the visit's cart. The visit
+// that started the payment gets the order back as it is.
 function pg_cart_link_open($order_id)
 {
     $order_id = (int) $order_id;
+    $door = pg_order_under_payment_door($order_id);
+
+    if (($door === 'open') || ($door === 'taken')) {
+        return false;
+    }
 
     $_SESSION['ecommerce']['order_id'] = $order_id;
+
+    if ($door === 'own') {
+        return true;
+    }
 
     // The order belongs to whoever completes it: the signed-in opener, or no account for a guest.
     $own_cart = pg_cart_link_take_over($order_id);
@@ -42,6 +54,9 @@ function pg_cart_link_open($order_id)
     // The visit that opened the cart: the order's address, campaign code and
     // UTM, and the visit's "order retrieved".
     pg_cart_link_record_visit($order_id);
+    pg_payment_order_unlock($order_id);
+
+    return true;
 }
 
 // The owner to write on an order opened through its link: an array with
@@ -162,41 +177,43 @@ function pg_cart_link_reset_columns($vat_ready = null)
 // (pg_cart_link_take_over()). A completed order keeps the rows that paid it.
 function pg_cart_link_reset_billing($order_id, $own_cart = false)
 {
-    $order_id = (int) $order_id;
+    return pg_db_not_keeping(function () use ($order_id, $own_cart) {
+        $order_id = (int) $order_id;
 
-    if ($order_id <= 0) {
-        return;
-    }
+        if ($order_id <= 0) {
+            return;
+        }
 
-    $columns = pg_cart_link_reset_columns();
-    $sets = array();
+        $columns = pg_cart_link_reset_columns();
+        $sets = array();
 
-    foreach (array_keys($columns) as $column) {
-        $sets[] = $column . ' = ?';
-    }
+        foreach (array_keys($columns) as $column) {
+            $sets[] = $column . ' = ?';
+        }
 
-    $params = array_values($columns);
-    $params[] = $order_id;
+        $params = array_values($columns);
+        $params[] = $order_id;
 
-    db_q("UPDATE orders SET " . implode(', ', $sets) . " WHERE id = ? AND status = 'incomplete'", $params);
+        db_q("UPDATE orders SET " . implode(', ', $sets) . " WHERE id = ? AND status = 'incomplete'", $params);
 
-    db_q(
-        "DELETE FROM form_data
-        WHERE
-            order_id = ?
-            AND ship_to_id = 0
-            AND order_item_id = 0
-            AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'incomplete')",
-        array($order_id, $order_id));
-
-    if (!$own_cart) {
         db_q(
-            "DELETE FROM applied_gift_cards
+            "DELETE FROM form_data
             WHERE
                 order_id = ?
+                AND ship_to_id = 0
+                AND order_item_id = 0
                 AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'incomplete')",
             array($order_id, $order_id));
-    }
+
+        if (!$own_cart) {
+            db_q(
+                "DELETE FROM applied_gift_cards
+                WHERE
+                    order_id = ?
+                    AND EXISTS (SELECT 1 FROM orders WHERE id = ? AND status = 'incomplete')",
+                array($order_id, $order_id));
+        }
+    });
 }
 
 // The order columns the visit that opened the link writes, pure: its campaign
@@ -314,9 +331,10 @@ function pg_cart_link_note_add($form)
 {
     pg_cart_saved_on_page($form);
 
+    pg_order_under_payment_tell($form);
     $code = pg_cart_link_note_code($_GET);
 
-    if (!$form || ($code === '')) {
+    if (!$form || ($code === '') || pg_order_under_payment_told()) {
         return;
     }
 

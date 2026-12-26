@@ -125,7 +125,7 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $GLOBALS['pdo'] = $pdo;
 foreach (array('IF' => function ($a, $b, $c) { return $a ? $b : $c; }, 'GREATEST' => function ($a, $b) { return max($a, $b); }) as $name => $does) { $pdo->$add_function($name, $does); }
 $pdo->$add_function('DATE_FORMAT', function ($day, $format) { return substr((string) $day, 0, 7); });
-$pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title, balance INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE erp_accounts (id INTEGER PRIMARY KEY, title, tax_number DEFAULT '', balance INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER PRIMARY KEY, name, currency, is_active DEFAULT 1, kind DEFAULT 'cash', balance INTEGER DEFAULT 0, opening_balance INTEGER DEFAULT 0, updated_at)");
 $pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, doc_date, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base INTEGER, account_id INTEGER, doc_type, doc_id INTEGER, payment_method, transfer_pair_id, description, created_by, created_at, order_id INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, account_id INTEGER, doc_date, kind, direction, amount INTEGER, currency, exchange_rate, exchange_rate_date, exchange_rate_source, amount_base INTEGER, doc_type, doc_id INTEGER, description, created_by, created_at)");

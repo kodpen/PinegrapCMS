@@ -199,7 +199,7 @@ if ($preset_refusal !== '') {
         foreach (($preset_invoice !== null && $preset_currency !== erp_base_currency()) ? array($preset_currency) : erp_fx_currencies() as $code) {
             $known = erp_fx_rate_for($code, date('Y-m-d'));
             $rate_hints[] = $code . ': ' . (is_array($known)
-                ? (erp_fx_rate_out($known['rate']) . ' (' . prepare_form_data_for_output($known['rate_date'], 'date') . ')')
+                ? (erp_fx_rate_text($known['rate']) . ' (' . prepare_form_data_for_output($known['rate_date'], 'date') . ')')
                 : lang('no rate recorded'));
         }
         $output_rate_hints = h(implode(', ', $rate_hints));
@@ -210,12 +210,14 @@ if ($preset_refusal !== '') {
     $offered_currencies = $fx_on ? array_values(erp_fx_currency_options()) : array();
 
     // liveform prints option labels as-is; account titles come from contact names typed at checkout.
-    // Keyed by id with the title as the label, so two accounts of the same name stay two options.
+    // Keyed by id, so two accounts of the same name stay two options.
     $account_currencies = array();
+    $listed_accounts = erp_accounts(array('status' => 'active'));
+    $account_labels = erp_account_list_labels($listed_accounts);
 
-    foreach (erp_accounts(array('status' => 'active')) as $account) {
+    foreach ($listed_accounts as $account) {
         $account_currencies[(string) (int) $account['id']] = erp_fx_start_currency($account['currency'], $offered_currencies, erp_base_currency());
-        $account_options['account_' . (int) $account['id']] = array('label' => h($account['title']), 'value' => (string) (int) $account['id']);
+        $account_options['account_' . (int) $account['id']] = array('label' => h($account_labels[(int) $account['id']]), 'value' => (string) (int) $account['id']);
     }
 
     // The account the form came up with (the drawer, the order's refund, a
@@ -238,7 +240,25 @@ if ($preset_refusal !== '') {
     $till_count = 0;
     $till_options[lang('Choose a till or bank account')] = '';
 
-    foreach ((array) db_items("SELECT id, name, currency, kind FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
+    $tills = (array) db_items("SELECT id, name, currency, kind FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC");
+    $output_no_till = '';
+
+    // The invoice, or the refund the form came with, fixes the currency: only
+    // the tills the save takes it into are listed.
+    if (($preset_invoice !== null) || $preset_foreign) {
+        $till_currency = ($preset_currency !== '') ? $preset_currency : erp_base_currency();
+        $till_allowed = erp_fx_currency_allowed($till_currency);
+        $offered_tills = erp_receipt_tills_offered($tills, $till_currency, erp_base_currency(), $fx_on, $till_allowed);
+
+        if (empty($offered_tills) && (!empty($tills) || ($till_currency !== erp_base_currency()))) {
+            $output_no_till = erp_receipt_no_till_hint($till_currency, $fx_on, $till_allowed,
+                ((int) $user['role'] < 3) ? pg_settings_link('accounting', 'pgset-erp-currency') : '');
+        }
+
+        $tills = $offered_tills;
+    }
+
+    foreach ($tills as $till) {
         // The till's currency on the label, since the money has to match it.
         $till_options[h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), $show_till_currency))] = (string) (int) $till['id'];
         $till_methods[(int) $till['id']] = erp_till_usual_method($till['kind']);
@@ -358,11 +378,13 @@ if ($preset_refusal !== '') {
                                     . erp_account_quick_link('#account_id', $is_collection ? 'customer' : 'supplier')) . '
                             </div>
                             <div class="col-12 md:col-6 my-3">
-                                <label for="cash_account_id" class="form-label">' . lang('Till or Bank Account') . '</label>
+                                ' . (($output_no_till !== '')
+                                    ? '<div class="form-label">' . lang('Till or Bank Account') . '</div>' . $output_no_till
+                                    : '<label for="cash_account_id" class="form-label">' . lang('Till or Bank Account') . '</label>
                                 ' . $liveform->output_field(array(
                                     'type' => 'select', 'id' => 'cash_account_id', 'name' => 'cash_account_id',
                                     'class' => 'form-control', 'options' => $till_options, 'required' => 'required'))
-                                . erp_no_till_hint($till_count) . '
+                                . erp_no_till_hint($till_count)) . '
                                 <script type="application/json" id="erp_receipt_till_methods">' . json_encode((object) $till_methods, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>
                             </div>
                             <div class="col-12 md:col-3 my-3">
@@ -417,6 +439,7 @@ if ($preset_refusal !== '') {
                                 ' . $liveform->output_field(array(
                                     'type' => 'text', 'id' => 'description', 'name' => 'description',
                                     'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off')) . '
+                                <div class="form-text">' . lang('The customer or supplier reads this on their statement.') . '</div>
                             </div>
                         </div>
                     </div>
@@ -469,7 +492,7 @@ if ($preset_refusal !== '') {
                 <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                     <div class="container">
                         <div class="btn-group flex-wrap justify-content-center">
-                            <button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1 btn-solid theme-success"><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>
+                            <button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1 btn-solid theme-success"' . (($output_no_till !== '') ? ' disabled="disabled" aria-describedby="erp_receipt_no_till"' : '') . '><i class="bi bi-check-circle me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string' => 'Save')) . '</span></button>
                         </div>
                     </div>
                 </nav>

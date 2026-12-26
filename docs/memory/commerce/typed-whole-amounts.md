@@ -33,7 +33,7 @@ module: order_currency, gift_card_list_edit, zone_list_edit, shipping_method_lis
 - The API stores what it is sent. The offer's check sits in the editor (`_pg_offer_fraction_errors()`), as the API shares `_pg_offer_validate()`.
 - The unit price of a hand-made ERP invoice (below one yen is normal trade); its totals are whole.
 - A payment that pays an order's refund back from the ERP follows what the order was charged.
-- Kuwaiti dinar and the other three-decimal currencies are kept in hundredths and are asked nothing.
+- Kuwaiti dinar and the other three-decimal currencies have a rule of their own: [[three-decimal-currencies]].
 - A price the Workspace sets to a given figure is stored as sent, like the API's.
 - Not covered: marketplace pricing settings, opening costs.
 

@@ -61,7 +61,7 @@ function test_ws_flow_ai_start_state()
 
 	$code = pg_test_function_source('ws_flow_ai_start');
 	pg_assert_contains('ws_user_may_use_assistants(', $code, 'the right of the person');
-	pg_assert_contains('pg_assistant_panel_assistants(ws_assistants())', $code, 'Pinegrap AI or Claude, as the column lists them');
+	pg_assert_contains('pg_assistant_panel_assistants(array_intersect_key(ws_assistants(), array_flip(ws_talk_assistants_own())))', $code, 'Pinegrap AI or Claude, as the column lists them');
 	pg_assert_contains("'ai_start' => \$staff_build ? ws_flow_ai_start(", pg_test_function_source('ws_flow_js_config'), 'nobody else is offered the card');
 }
 
@@ -192,22 +192,20 @@ function test_ws_flow_ai_start_took_the_sketch_out()
 }
 
 // The gallery's card: no field, the reason in place of the button, and the
-// guide handed to the column, or to the screen under the layer.
+// guide handed to the column, in a layer over a channel too.
 function test_ws_flow_ai_start_card_script()
 {
 	$card = workspace_flow_ai_start_js_function('workspace_flow.js', 'function aiStartCard(');
 	pg_assert_false((bool) preg_match("/el\('(form|input|textarea)'/", $card), 'no field on the card');
 	pg_assert_contains("card.setAttribute('aria-disabled', 'true');", $card);
-	pg_assert_contains('state.mounted.onAssistant(guide)', $card, 'the layer over a channel');
-	pg_assert_contains('window.pgAssistantPanel.guide(guide, go)', $card, 'the column');
+	pg_assert_false(strpos($card, 'state.mounted') !== false, 'one road on the Flows screen and in the layer over a channel');
+	pg_assert_contains("window.pgAssistantPanel.guide({ text: t('fl_ai_start_guide'), examples: start.examples || [] }, go)", $card, 'the column');
 
 	$free = workspace_flow_ai_start_js_function('workspace_flow.js', 'function draftFree(');
 
 	foreach (array('state.dirty', 'state.saving', 'state.saveError', 'state.conflict', 'state.run', 'state.trial', 'dialog[open]') as $busy) {
 		pg_assert_contains($busy, $free, 'a drafted flow waits on its card');
 	}
-
-	pg_assert_contains('onAssistant: function (guide)', workspace_flow_ai_start_js('workspace.js'));
 }
 
 // "Add a box" belongs to an open flow: on a phone the gallery and the list

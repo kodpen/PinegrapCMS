@@ -5,11 +5,12 @@ module: designer_ai_talk
 ---
 
 ## What does the tab list?
-- Owner (2026-12-14, `workflow/decisions-made-product-233.md`): a person has one talk with each assistant; the tab shows it (`workspace/assistant-talk-server.md`). The conversation a page kept before (its request set and the marks in `data/design_ai/page-<id>.json`) is gone; those files are no longer read or written.
+- Owner (2026-12-14, `workflow/decisions-made-product-233.md`): a person has one talk with each assistant; the tab shows it (`workspace/assistant-talk-server.md`).
 - The talk of the assistant the picker names (`pg_design_ai_tab_agent()`: the chosen one while ready, else the first ready). Choosing the other one, or asking it with "@claude", reads its talk.
 - Its lines since the last New conversation, oldest first, 20 a read (`pg_design_ai_tab_page()`, `ai_state`, `ai_earlier`). Only the talk's person and its assistant: two designers on one page each see their own talk.
 - A line asked on this page (place `studio:<page id>`) with its request is the request's card as before; the answer the card shows is not drawn twice. A place line ("Studio · Home page") stands where the place changes.
-- Lines asked elsewhere fold, one row a run of one place: "Orders · 4 lines" (`listTalk()`, `designer_ai.js`), opened in place as plain bubbles and text; a line's cards there are read only (`pg_design_ai_tab_cards()`: a record change, or "Design proposal · <page>").
+- Lines asked elsewhere fold, one row a run of one place: "Orders · 4 lines" (`listTalk()`, `designer_ai.js`), opened in place as plain bubbles and text; a line's cards there are read only, one a proposal, with "Decide it in the Workspace." while one waits (`pg_design_ai_tab_card()`: a record's, a task's, a flow's, "Design proposal: <page>").
+- What a request asked here proposes beside the page stands under its card, with its own buttons: `workspace/assistant-studio-records.md`.
 - A card no line names (just asked, or a channel's proposal opened in the Studio, `designer-proposal-compare-channel.md`) comes after the lines.
 - A request asked before the tab joined the talk has no line and is not listed; nothing was deleted (the tab was never released).
 

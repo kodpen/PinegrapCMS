@@ -665,7 +665,7 @@ function ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $li
                 'channel_id'   => $channel_id,
                 'channel_name' => (string) $channels[$channel_id]['name'],
                 'sender_name'  => ws_person_name($message['sender_id']),
-                'excerpt'      => ws_plain_excerpt($viewer, $message['body'], 140),
+                'excerpt'      => ws_plain_excerpt($viewer, ws_rows_as_read($viewer, array($message))[0]['body'], 140),
                 'created_at'   => (int) $message['created_at'],
             );
 

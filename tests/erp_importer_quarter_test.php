@@ -176,5 +176,5 @@ function test_erp_importer_expense_tax_refusal_in_the_expenses_currency()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
 
-	pg_assert_true(preg_match('/erp_expense_figures\(\s*\(int\).*?pg_currency_minor_step\(\$currency\),\s*\$currency\s*\);/s', $source) === 1, 'the save names the expense\'s currency');
+	pg_assert_true(preg_match('/erp_expense_figures\(\s*\(int\).*?pg_currency_minor_step\(\$currency\),\s*\$currency\s*[,)]/s', $source) === 1, 'the save names the expense\'s currency');
 }

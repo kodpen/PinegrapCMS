@@ -210,6 +210,11 @@ if (!$_POST) {
     // The pictures behind each product's cover, for the image viewer.
     $more_images = $show_image ? pg_product_more_images($selected_products) : array();
 
+    if ($show_image) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
+        $items = pg_product_rows_pictures_shown($items, 'image_name', $more_images);
+    }
+
     foreach ($items as $item) {
         $output_image_column = '';
         if ($show_image) {
@@ -482,6 +487,14 @@ if (!$_POST) {
     // The record this screen shows, named to the top bar's "Ask the assistant".
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
     pg_assistant_panel_subject('product_group', $id);
+
+    // Closed to a visitor who is not signed in: which page keeps it closed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    $reach_notice = $group_binned ? '' : pg_catalog_reach_notice('product group', $id, $user);
+
+    if ($reach_notice !== '') {
+        $liveform->add_warning($reach_notice);
+    }
 
     echo
     pg_page_shell([

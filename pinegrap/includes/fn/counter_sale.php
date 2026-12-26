@@ -21,8 +21,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
-
 /**
  * Whether an order is a counter sale. Pure.
  *
@@ -107,12 +105,20 @@ function pg_counter_sale_payment_recorded()
  * What the receipts against a counter sale's invoice came to, in minor units,
  * as SQL over the current orders row: the receipts its order screen lists,
  * the rounding of cash to a coin counted with them, one cancelled since left
- * out. MySQL and SQLite both read it.
+ * out. Once the invoice was cancelled in the ERP the receipts stand on the
+ * order alone and are read there. MySQL and SQLite both read it.
  *
+ * @param bool $tied pg_order_cancel_received_ready(); false: the invoice alone
  * @return string
  */
-function pg_counter_sale_received_sql()
+function pg_counter_sale_received_sql($tied = false)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
+    if ($tied) {
+        return '(CASE WHEN orders.erp_invoice_id > 0 THEN ' . pg_counter_sale_received_sql() . ' ELSE COALESCE(' . pg_order_cancel_received_sql() . ', 0) END)';
+    }
+
     return pg_erp_settled_sql("e.invoice_id = orders.erp_invoice_id AND orders.erp_invoice_id > 0"
         . " AND EXISTS (SELECT 1 FROM erp_account_transactions AS entry WHERE entry.id = e.account_txn_id AND entry.doc_type IN ('collection', 'cash_rounding')"
         . " AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions AS undone WHERE undone.doc_type = 'cancel' AND undone.doc_id = entry.doc_id))");
@@ -133,8 +139,42 @@ function pg_counter_sale_received(array $order_ids)
         return array();
     }
 
-    return array_map('intval', array_column((array) db_items("SELECT orders.id, " . pg_counter_sale_received_sql() . " AS received
+    return array_map('intval', array_column((array) db_items("SELECT orders.id, " . pg_counter_sale_received_sql(pg_order_cancel_received_ready()) . " AS received
         FROM orders WHERE orders.id IN (" . implode(', ', $ids) . ") AND orders.type = 'local'"), 'received', 'id'));
+}
+
+/**
+ * What came in of a cancelled counter sale, in minor units, as SQL over the
+ * current orders row. Its receipts leave the invoice when that is cancelled
+ * and stand on the order instead, so the invoice alone would say nothing
+ * came. Pure.
+ *
+ * @param bool $tied pg_order_cancel_received_ready(); false: the site cannot
+ *                   tie a receipt to an order, its invoice is all there is
+ * @return string
+ */
+function pg_counter_sale_cancel_received_sql($tied)
+{
+    return $tied ? 'COALESCE(' . pg_order_cancel_received_sql() . ', 0)' : pg_counter_sale_received_sql();
+}
+
+/**
+ * What came in of each cancelled counter sale among the given orders; the
+ * other orders, and every one while no payment is recorded, are left out.
+ *
+ * @param int[] $order_ids
+ * @return array order id => minor units
+ */
+function pg_counter_sale_cancel_received(array $order_ids)
+{
+    $ids = array_filter(array_map('intval', $order_ids));
+
+    if (!$ids || !pg_counter_sale_payment_recorded()) {
+        return array();
+    }
+
+    return array_map('intval', array_column((array) db_items("SELECT orders.id, " . pg_counter_sale_cancel_received_sql(pg_order_cancel_received_ready()) . " AS received
+        FROM orders WHERE orders.id IN (" . implode(', ', $ids) . ") AND orders.type = 'local' AND orders.status = 'cancelled'"), 'received', 'id'));
 }
 
 /**

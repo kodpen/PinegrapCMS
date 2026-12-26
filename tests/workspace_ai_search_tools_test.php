@@ -284,7 +284,7 @@ function test_workspace_ai_search_tools_order_sql()
 	pg_assert_contains('ORDER BY o.order_date DESC, o.id DESC', ws_search_ai_order_sql('', array('sort' => 'newest'), 10));
 	pg_assert_contains('ORDER BY o.order_date, o.id', ws_search_ai_order_sql('', array('sort' => 'oldest'), 10));
 	pg_assert_contains("o.order_number LIKE '1042%' OR o.id = '1042'", ws_search_ai_order_sql('#1042', array(), 10));
-	pg_assert_contains("o.billing_last_name LIKE '%Kaya%'", ws_search_ai_order_sql('Kaya', array(), 10));
+	pg_assert_contains(pg_name_search_sql('o.billing_last_name', 'Kaya'), ws_search_ai_order_sql('Kaya', array(), 10));
 	pg_assert_contains('LIMIT 120, 60', ws_search_ai_order_sql('', array(), 60, 120));
 }
 
@@ -326,7 +326,7 @@ function test_workspace_ai_search_tools_customer_sql()
 	$sql = ws_search_ai_customer_sql('acme', array('sort' => 'orders_desc'), 10);
 
 	pg_assert_contains('JOIN contacts c ON c.id = o.contact_id', $sql);
-	pg_assert_contains("c.company LIKE '%acme%'", $sql);
+	pg_assert_contains(pg_name_search_sql('c.company', 'acme'), $sql);
 	pg_assert_contains('ORDER BY orders DESC, spent DESC', $sql);
 }
 

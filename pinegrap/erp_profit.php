@@ -83,10 +83,14 @@ $margin = function ($value) {
 $gross_margin = erp_profit_margin($totals['gross'], $totals['revenue']);
 $net_margin = erp_profit_margin($totals['net'], $totals['revenue']);
 $costs = $totals['purchase_costs'] + $totals['expenses'] + $totals['given_up'];
-// A shop that keeps one currency sees no line and no column for it. With the
-// column By month takes the full width: beside the statement it would scroll.
+// A shop that keeps one currency sees no line and no column for it. With a
+// column more By month takes the full width: beside the statement it would scroll.
 $has_exchange = ((int) $report['exchange_rows'] > 0);
 $has_rounding = ((int) $report['rounding_rows'] > 0);
+
+// A shop that lost nothing sees no line and no column for it either.
+$lost_parts = erp_profit_goods_lost_parts($report['goods_lost']);
+$has_lost = !empty($lost_parts);
 
 // What the period sold in gift cards, by the order date: the part of the Order
 // Report's subtotal that is no sale here until the cards are spent.
@@ -103,6 +107,37 @@ foreach ((array) $report['expenses']['categories'] as $category) {
         </tr>';
 }
 
+// The goods lost, opened to their parts, each with the screen that holds them
+// for whoever may open it: Returns and the stock history are e-commerce's.
+$output_goods_lost = '';
+
+if ($has_lost) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_moves.php');
+    $store = pg_stock_moves_user_may($user);
+    $lost_screens = array(
+        'returns' => $store ? array('view_returns.php?status=all', lang('Returns')) : null,
+        'not_back' => $store ? array('view_returns.php?status=all', lang('Returns')) : null,
+        'counts' => array(($report['goods_lost']['counts']['id'] > 0) ? 'erp_stock_count.php?id=' . $report['goods_lost']['counts']['id'] : 'erp_stock_counts.php', lang('Stock counts')),
+        'picks' => $store ? array('view_stock_moves.php?' . http_build_query(array('reason' => 'count', 'from' => $period['from'], 'to' => $period['to'])), lang('Stock history')) : null,
+    );
+
+    foreach ($lost_parts as $key => $part) {
+        $output_goods_lost .= '
+        <tr class="pg-report-detail collapse" id="goods_lost_' . $key . '">
+            <th scope="row" class="ps-7 fg-secondary fw-normal text-wrap">' . h($part['label'])
+                . (($lost_screens[$key] !== null) ? ' <a class="pg-text-meta" href="' . h($lost_screens[$key][0]) . '">' . h($lost_screens[$key][1]) . '</a>' : '')
+                . (($part['note'] !== '') ? '<div class="pg-text-meta fg-secondary text-wrap">' . h($part['note']) . '</div>' : '') . '</th>
+            <td class="text-end fg-secondary">' . $money(-$part['amount']) . '</td>
+        </tr>';
+    }
+
+    $lost_ids = array_map(function ($key) {
+        return 'goods_lost_' . $key;
+    }, array_keys($lost_parts));
+    $output_goods_lost = '<tr><th scope="row" class="fw-normal">' . lang('Goods lost') . ' <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="collapse" data-bs-target="#' . implode(', #', $lost_ids) . '" aria-expanded="false" aria-controls="' . implode(' ', $lost_ids) . '">' . lang('Details') . '</button>'
+        . '<div class="pg-text-meta fg-secondary text-wrap">' . lang('Returned goods not fit for sale and pieces missing in stock counts, at today\'s average cost.') . '</div></th><td class="text-end">' . $money(-$totals['goods_lost']) . '</td></tr>' . $output_goods_lost;
+}
+
 $output_statement = '
     <table class="pg-report-table">
         <tbody>
@@ -114,6 +149,7 @@ $output_statement = '
             <tr><th scope="row" class="fw-normal">' . lang('Cost of goods sold')
                 . (((int) $totals['cogs_estimated'] !== 0) ? '<div class="pg-text-meta fg-secondary text-wrap">' . h(lang(array('string' => 'of which {var:1} estimated at today\'s average cost', 'vars' => erp_money_out((int) $totals['cogs_estimated'])))) . '</div>' : '')
                 . '</th><td class="text-end">' . $money(-$totals['cogs']) . '</td></tr>
+            ' . $output_goods_lost . '
             <tr class="fw-semibold border-top"><th scope="row" class="fw-semibold">' . lang('Gross profit') . ' <span class="fg-secondary fw-normal pg-text-meta">' . $margin($gross_margin) . '</span></th><td class="text-end">' . $money($totals['gross']) . '</td></tr>
             <tr><th scope="row" class="fw-normal">' . lang('Costs from purchase invoices') . '<div class="pg-text-meta fg-secondary text-wrap">' . lang('Purchase lines with no product: services and costs bought on an invoice.') . '</div></th><td class="text-end">' . $money(-$totals['purchase_costs']) . '</td></tr>
             <tr><th scope="row" class="fw-normal">' . lang('Expenses') . ' <a class="pg-text-meta" href="erp_expenses.php?' . h(http_build_query(array('period' => 'dates', 'from' => $period['from'], 'to' => $period['to']))) . '">' . lang('List') . '</a></th><td class="text-end">' . $money(-$totals['expenses']) . '</td></tr>
@@ -138,6 +174,7 @@ foreach ($report['months'] as $month => $figures) {
             <td class="text-nowrap" data-sort="' . h(str_replace('-', '', $month)) . '">' . h($label) . '</td>
             <td class="text-end" data-sort="' . (int) $figures['revenue'] . '">' . $money($figures['revenue']) . '</td>
             <td class="text-end" data-sort="' . (int) $figures['cogs'] . '">' . $money($figures['cogs']) . '</td>
+            ' . ($has_lost ? '<td class="text-end" data-sort="' . (int) $figures['goods_lost'] . '">' . $money($figures['goods_lost']) . '</td>' : '') . '
             <td class="text-end" data-sort="' . (int) $figures['gross'] . '">' . $money($figures['gross']) . '</td>
             <td class="text-end" data-sort="' . (int) ($figures['purchase_costs'] + $figures['expenses'] + $figures['given_up']) . '">' . $money($figures['purchase_costs'] + $figures['expenses'] + $figures['given_up']) . '</td>
             ' . ($has_exchange ? '<td class="text-end" data-sort="' . (int) $figures['exchange_difference'] . '">' . $money($figures['exchange_difference']) . '</td>' : '') . '
@@ -152,6 +189,7 @@ $output_months .= '
             <td>' . lang('Total') . '</td>
             <td class="text-end">' . $money($totals['revenue']) . '</td>
             <td class="text-end">' . $money($totals['cogs']) . '</td>
+            ' . ($has_lost ? '<td class="text-end">' . $money($totals['goods_lost']) . '</td>' : '') . '
             <td class="text-end">' . $money($totals['gross']) . '</td>
             <td class="text-end">' . $money($costs) . '</td>
             ' . ($has_exchange ? '<td class="text-end">' . $money($totals['exchange_difference']) . '</td>' : '') . '
@@ -184,7 +222,7 @@ foreach (array_slice($report['products'], 0, $list_limit) as $product) {
         </tr>';
 }
 if ($output_products === '') {
-    $output_products = '<tr data-pg-sort-fixed><td colspan="6" class="text-center fg-secondary py-7">' . lang('Nothing was sold in this period.') . '</td></tr>';
+    $output_products = pg_table_empty_row(6, lang('Nothing was sold in this period.'));
 }
 
 $output_accounts = '';
@@ -200,7 +238,7 @@ foreach (array_slice($report['accounts'], 0, $list_limit) as $account) {
         </tr>';
 }
 if ($output_accounts === '') {
-    $output_accounts = '<tr data-pg-sort-fixed><td colspan="6" class="text-center fg-secondary py-7">' . lang('Nothing was sold in this period.') . '</td></tr>';
+    $output_accounts = pg_table_empty_row(6, lang('Nothing was sold in this period.'));
 }
 
 // What the reader should know about the figures.
@@ -216,6 +254,12 @@ if ((int) $report['uncosted_lines'] > 0) {
         'string' => '{var:1} line(s) are of products no purchase invoice has given a cost yet, so their cost counts as nothing and their profit is overstated.',
         'vars' => (int) $report['uncosted_lines'],
     ))) . ' <a href="erp_stock.php">' . lang('Stock and cost') . '</a>';
+}
+if ((int) $report['zero_cost_lines'] > 0) {
+    $notes[] = h(lang(array(
+        'string' => 'Services and digital products without a cost count as costing 0: {var:1} line(s) in this period.',
+        'vars' => (int) $report['zero_cost_lines'],
+    )));
 }
 if ($report['orders']['included'] && ((int) $report['orders']['count'] > 0)) {
     $notes[] = h(lang(array(
@@ -345,13 +389,13 @@ pg_page_shell([
             ' . $output_notes . '
 
             <div class="row g-5 mb-7">
-                <div class="col-12' . (($has_exchange || $has_rounding) ? '' : ' 2xl:col-5') . '">
+                <div class="col-12' . (($has_exchange || $has_rounding || $has_lost) ? '' : ' 2xl:col-5') . '">
                     <section class="pg-card pg-report-frame h-100 mb-0">
                         <div class="pg-report-frame-head"><h3 class="pg-report-frame-title">' . lang('Profit and loss statement') . '</h3></div>
                         <div class="pg-report-frame-body">' . $output_statement . '</div>
                     </section>
                 </div>
-                <div class="col-12' . (($has_exchange || $has_rounding) ? '' : ' 2xl:col-7') . '">
+                <div class="col-12' . (($has_exchange || $has_rounding || $has_lost) ? '' : ' 2xl:col-7') . '">
                     <section class="pg-card pg-report-frame h-100 mb-0">
                         <div class="pg-report-frame-head"><h3 class="pg-report-frame-title">' . lang('By month') . '</h3></div>
                             <div class="pg-report-frame-body">
@@ -361,6 +405,7 @@ pg_page_shell([
                                             <th>' . lang('Month') . '</th>
                                             <th class="text-end">' . lang('Net sales') . '</th>
                                             <th class="text-end">' . lang('Cost of goods') . '</th>
+                                            ' . ($has_lost ? '<th class="text-end">' . lang('Goods lost') . '</th>' : '') . '
                                             <th class="text-end">' . lang('Gross profit') . '</th>
                                             <th class="text-end">' . lang('Costs and expenses') . '</th>
                                             ' . ($has_exchange ? '<th class="text-end">' . lang('Exchange difference') . '</th>' : '') . '
@@ -420,6 +465,7 @@ pg_page_shell([
             </div>
 
             <p class="pg-text-meta fg-secondary my-5">' . lang('A management view, not the books: sales and returns by the date they were issued, the cost of the goods as the stock moves recorded it, costs and expenses by their date. Cancelled documents and expenses count for nothing.') . '</p>
+            ' . ($has_lost ? '<p class="pg-text-meta fg-secondary my-5">' . lang('Goods lost lower the gross and the net profit, in past months too, so a month can read lower than it did before this line was here. A returned unit that was repaired and put back on sale stays in it, as it does on Returns. A stock figure typed, imported or scanned down is not in it: it does not say whether goods were lost.') . '</p>' : '') . '
         </div>
     </div>
 </main>

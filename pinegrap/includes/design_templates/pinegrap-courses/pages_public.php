@@ -550,7 +550,7 @@ $public_pages[] = array(
                         $el('div', 'accordion', lang('Questions'), array(
                             $faq(1, lang('How long can I watch a course I bought?'), lang('As long as the course is online. A bought course has no end date.'), lang('access, how long, expire, lifetime'), 'co-pay'),
                             $faq(2, lang('Does the membership renew by itself?'), lang('The yearly one does not: it runs for a year from the day you buy it. The monthly one renews every month until you stop it in My Account.'), lang('renew, cancel, subscription, automatic'), 'co-pay'),
-                            $faq(3, lang('Can I get my money back?'), lang('Yes, within 14 days of buying, if you have watched less than a third of the course. Write to us from your order.'), lang('refund, money back, return'), 'co-pay'),
+                            $faq(3, lang('Can I get my money back?'), lang('Yes, if you have watched less than a third of the course. Write to us from your order.'), lang('refund, money back, return'), 'co-pay'),
                         ), array('id' => 'co-pay')),
                     ), '', '8'),
                 ), '4', '', 'g-lg-5'),
@@ -621,7 +621,7 @@ $public_pages[] = array(
                             $faq(4, lang('What does the membership include?'), lang('The members\' library of workshops and recordings, the monthly live sessions and a discount code for every course. Courses themselves are bought on their own.'), lang('membership, library, live, discount')),
                             $faq(5, lang('How does the project work?'), lang('Send it from the course\'s classroom. The instructor writes feedback under it; you can send a new version until it passes.'), lang('assignment, project, homework, feedback, grade')),
                             $faq(6, lang('Can my company pay for a team?'), lang('Yes. Send an enrolment request with the names; we enrol everyone and send one invoice.'), lang('company, team, invoice, corporate, group')),
-                            $faq(7, lang('Can I get my money back?'), lang('Yes, within 14 days of buying, if you have watched less than a third of the course.'), lang('refund, money back, return')),
+                            $faq(7, lang('Can I get my money back?'), lang('Yes, if you have watched less than a third of the course.'), lang('refund, money back, return')),
                         ), array('id' => 'co-faq')),
                     ), '', '8'),
                 ), '', 'center'),

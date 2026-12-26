@@ -1056,6 +1056,7 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
         foreach ((array)db_items("SELECT code FROM countries WHERE zip_code_required = 1") as $c) $zip[] = (string)$c['code'];
 
         pg_sa_address_labels($tree, '', $values['country']);
+        pg_address_phone_errors_tree_mark($tree, $lf);
         $fill = $values;
         foreach (array('state', 'address_type', 'arrival_date', 'custom_arrival_date', 'shipping_same_as_billing') as $k) unset($fill[$k]);
         _pg_acct_fill_values($tree, $fill, array(

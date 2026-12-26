@@ -166,3 +166,17 @@ function test_membership_link_form_in_a_widget_tree()
 	pg_assert_contains('<p>Members</p>', $html);
 	pg_assert_true(strpos($html, h(lang('You are already signed in.'))) < strpos($html, '<form>number</form>'), 'after the messages');
 }
+
+// A page of the Membership Entrance type is where the receipt's "Open your
+// membership" leads: it stays open to a signed-in account that has none yet,
+// and forwards everybody else as the screen of the software directory does.
+function test_membership_entrance_page_stays_open_to_an_account_without_one()
+{
+	pg_assert_same(false, pg_membership_entrance_forwards(true, false), 'a customer account without a membership types its number');
+	pg_assert_same(true, pg_membership_entrance_forwards(true, true), 'a member has nothing to type');
+	pg_assert_same(true, pg_membership_entrance_forwards(false, false), 'staff');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	$start = (int) strpos($source, "case 'membership entrance':");
+	pg_assert_contains('pg_membership_entrance_forwards(pg_membership_link_visitor(), USER_MEMBER == true)', substr($source, $start, (int) strpos($source, 'break;', $start) - $start));
+}

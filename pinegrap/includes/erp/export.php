@@ -576,7 +576,7 @@ function erp_export_fetch_receipts($filters, $profile)
  */
 function erp_export_load_receipts($ids)
 {
-    $receipts = (array) db_items("SELECT c.*, a.title AS account_title, a.tax_number AS account_tax_number, t.name AS till_name,
+    $receipts = (array) db_items("SELECT c.*, " . erp_account_copy_select('erp_cash_transactions', 'c', 'a') . ", t.name AS till_name,
             o.doc_type AS cancelled_doc_type
         FROM erp_cash_transactions c
         LEFT JOIN erp_cash_transactions o ON c.doc_type = 'cancel' AND o.id = c.doc_id
@@ -624,7 +624,7 @@ function erp_export_rows_csv_accounts($accounts, $profile)
             $words['person'][((int) $a['is_person'] === 1) ? 1 : 0],
             pg_csv_formula_guard($a['tax_number']),
             pg_csv_formula_guard($a['tax_office']),
-            pg_csv_formula_guard($a['email']),
+            pg_csv_formula_guard(pg_privacy_shown_address($a['email'])),
             pg_csv_formula_guard($a['phone']),
             pg_csv_formula_guard($a['address']),
             pg_csv_formula_guard($a['district']),
@@ -820,7 +820,7 @@ function erp_export_rows_parasut_contacts($accounts, $profile)
             (string) $a['title'],
             '',
             ((string) $a['kind'] === 'supplier') ? 'T' : 'M',
-            (string) $a['email'],
+            pg_privacy_shown_address($a['email']),
             '',
             $address,
             (string) $a['district'],
@@ -898,6 +898,8 @@ function erp_export_rows_parasut_invoices($invoices, $profile)
 
         $first = true;
         foreach ($lines as $line) {
+            // The sheet has no line total: Paraşüt multiplies the two.
+            $line = erp_line_at_its_price($line);
             $goods = array(
                 (string) $line['description'],
                 '',

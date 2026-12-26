@@ -267,6 +267,6 @@ function test_staff_preview_head_closed()
 	pg_assert_contains("((!defined('OPEN_GRAPH') or OPEN_GRAPH) && !\$pg_sw_form_item_staff)", $source);
 	pg_assert_contains("((!defined('TWITTER_CARD') or TWITTER_CARD) && !\$pg_sw_form_item_staff)", $source);
 	pg_assert_contains('($page_nofollow == 1) || $pg_sw_form_item_staff', $source);
-	pg_assert_contains('$description = $pg_sw_form_item_staff ? null : db_item(', $source);
+	pg_assert_contains("\$pg_sw_form_item_staff ? '' : \$pg_record_text['description']", $source);
 	pg_assert_contains('$pg_blog_form = $pg_sw_form_item_staff ? null : db_item(', $source);
 }

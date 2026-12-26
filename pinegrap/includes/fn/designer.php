@@ -803,7 +803,7 @@ function _expand_shared_refs($html, $depth = 0, $ancestors = array())
     // Batch fetch — one query for every distinct shared id on the page
     // Also fetch system_region_config to detect system widgets.
     $ids_str = implode(',', $ids);
-    $rows    = db_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN ($ids_str)");
+    $rows    = db_page_items("SELECT id, tree_json, system_region_config FROM shared_components WHERE id IN ($ids_str)");
     $by_id   = array();
     if ($rows) {
         foreach ($rows as $r) {
@@ -980,11 +980,12 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
     $away_spans = array();
 
     // A saved tree still binding a token a default part now draws gets the
-    // part here, the one door every render passes (widgets_parts.php).
+    // part here, the one door every render passes (widgets_parts.php). The
+    // label of a catalog path is then said in the page's language.
     foreach ($configs as $c_sid => $c_cfg) {
-        $configs[$c_sid]['_tree_json'] = pg_sw_default_parts_apply(
+        $configs[$c_sid]['_tree_json'] = pg_sw_say_labels(pg_sw_default_parts_apply(
             $c_cfg['_tree_json'], isset($c_cfg['regionType']) ? (string)$c_cfg['regionType'] : '', $c_cfg, $email
-        );
+        ));
     }
 
     // A widget's records show their pictures through bound ^^tokens^^, so
@@ -6188,6 +6189,15 @@ function &_pg_parent_stack()
     return $stack;
 }
 
+// Whether an Image element stands in a <picture> with its modern formats: not
+// an image of a classic page (_bare, set by the importer), whose theme may
+// read or style the direct child <img>, nor one whose parent styles its
+// direct children, unless it has a ratio box of its own.
+function _pg_img_takes_picture($props, $in_ratio)
+{
+    return empty($props['_bare']) && ($in_ratio || !_pg_parent_styles_children());
+}
+
 // Whether the element being drawn is the direct child of one whose CSS styles
 // its direct children: Bootstrap's .ratio (.ratio > *) and .row (.row > *).
 // An image there cannot be wrapped in a <picture>, which would take that
@@ -6889,6 +6899,11 @@ function _apply_bindings($props, $rich_text = false)
         $suffix = '';
         if ($prop_name !== 'href' && isset($formats[$prop_name]) && $formats[$prop_name] !== '') {
             $format = preg_replace('/[^A-Za-z0-9 \/.:,\\-]/', '', (string)$formats[$prop_name]);
+            // Only a text is written with the marks of a language: an
+            // attribute keeps the number a script can read.
+            if ($prop_name !== 'text') {
+                $format = implode(' ', array_diff(explode(' ', $format), array('figure')));
+            }
             if ($format !== '') $suffix = '%%' . $format . '%%';
         }
 
@@ -7460,7 +7475,8 @@ function _render_content_html($props, $pad, $kids = '')
             // <source>s in a <picture>, unless the element around it styles
             // its direct children (.row, .ratio). A srcset written in the
             // Attributes panel (imported markup) is the author's and stays
-            // alone. How it loads: pg_img_loading_attrs().
+            // alone. An image of a classic page (_pg_img_takes_picture())
+            // gets the srcset only. How it loads: pg_img_loading_attrs().
             $_written  = _pg_attr_names($props);
             $_sets     = ($raw_src !== '' && $raw_src !== '#' && !in_array('srcset', $_written, true)) ? pg_img_responsive($raw_src) : null;
             $_loading  = pg_img_loading_attrs(isset($props['loading']) ? $props['loading'] : '', $_written);
@@ -7474,12 +7490,12 @@ function _render_content_html($props, $pad, $kids = '')
                 // only with a height from the markup or from its own ratio
                 // box, whose height the image takes.
                 $_auto  = $_lazy && $_fills && ($_in_ratio || pg_img_height_given('<img' . $h_attr . ($cls ? ' class="' . $cls . '"' : '') . $obj_pos . $img_extra . '>'));
-                $_sizes = in_array('sizes', $_written, true) ? _user_attr_value($props, 'sizes') : pg_img_sizes($img_w_raw, $_sets['width'], $_auto, !$_in_ratio && pg_img_shrinks($cls));
+                $_sizes = in_array('sizes', $_written, true) ? _user_attr_value($props, 'sizes') : pg_img_sizes($img_w_raw, $_sets['width'], $_auto, !$_in_ratio && pg_img_shrinks($cls), !empty($props['_bare']) ? 30 : 0);
                 if ($_sets['srcset'] !== '') {
                     $_resp .= ' srcset="' . h($_sets['srcset']) . '"';
                     if (!in_array('sizes', $_written, true)) $_resp .= ' sizes="' . h($_sizes) . '"';
                 }
-                if ($_in_ratio || !_pg_parent_styles_children()) $_sources = $_sets['sources'];
+                if (_pg_img_takes_picture($props, $_in_ratio)) $_sources = $_sets['sources'];
                 // In its own .ratio box the <picture> is the box's child and
                 // the image fills it, as it did as the child itself.
                 if ($_sources && $_in_ratio) $cls .= ($cls ? ' ' : '') . 'w-100 h-100';
@@ -11448,8 +11464,11 @@ function pg_design_template_install($template_id, $user, $opts = array())
         }
     }
 
-    // The new design's pages and records are in the site search after the
-    // next scheduled tick, not the next day's index run.
+    // The new design's pages and records are in the site search at once when
+    // the caller has the noted pages read (update_search_index.php for new
+    // pages, as the installer does), else after the next scheduled tick.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_new_pages.php');
+    pg_search_new_pages_note($written_pages);
     if (function_exists('pg_search_index_refresh_soon')) pg_search_index_refresh_soon();
 
     // The template's blog form, for the dashboard's "Write a post": nothing
@@ -12295,6 +12314,9 @@ function pg_designer_preview_widgets($page_id, $widgets, $comment_settings = arr
     $saved_get   = $_GET;
     $saved_seo   = pg_seo_rendering();
     $saved_throw = pg_error_throws();
+    // Figures read as on the page, not in the panel's language
+    // (pg_page_language()).
+    $drawing = new PgPageDrawing();
     pg_seo_rendering(true);
     pg_error_throws(true);
     pg_sw_preview_overrides($overrides);

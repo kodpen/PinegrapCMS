@@ -432,7 +432,7 @@ function pg_subscription_address_write_recipient($id, $order_id, $product_id)
     }
 
     $first = pg_subscription_address_first_recipient($id);
-    $columns = array('order_id' => (int) $order_id) + pg_subscription_address_ship_to($product_id, $delivery['address'], $first);
+    $columns = array('order_id' => (int) $order_id, 'complete' => 1) + pg_subscription_address_ship_to($product_id, $delivery['address'], $first);
 
     if (!db_q("INSERT INTO ship_tos (" . implode(', ', array_keys($columns)) . ")
         VALUES (" . implode(', ', array_fill(0, count($columns), '?')) . ")", array_values($columns))) {

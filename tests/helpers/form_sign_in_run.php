@@ -122,17 +122,17 @@ eval('namespace PgFormSignIn; function request() {' . $block . '}');
 
 // The sign-in custom_form.php makes for the account it has just opened.
 $form = source('custom_form.php');
-$from = (int) strpos($form, 'pg_session_sign_in($user_id, $username);');
+$from = (int) strpos($form, 'pg_session_sign_in($user_id, $username, \'form\');');
 $call = substr($form, $from, (int) strpos($form, 'require_once(', $from) - $from);
 eval('namespace PgFormSignIn; function form_sign_in($user_id, $username) {' . $call . '}');
 
 // --- the requests ------------------------------------------------------------
 
-state::$pdo = new \PDO('sqlite::memory:');
-state::$pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+require_once(__DIR__ . '/sqlite.php');
+state::$pdo = pg_test_sqlite();
 // As text: the product compares it with quoted numbers, which SQLite sorts
 // after every integer.
-state::$pdo->sqliteCreateFunction('GREATEST', function ($a, $b) { return (string) max((int) $a, (int) $b); }, 2);
+pg_test_sqlite_function(state::$pdo, 'GREATEST', function ($a, $b) { return (string) max((int) $a, (int) $b); }, 2);
 state::$pdo->exec('CREATE TABLE auth_tokens (selector TEXT, validator_hash TEXT, user_id INT, expires_at INT, created_at INT,
 	last_used_at INT, user_agent TEXT, ip_address TEXT)');
 

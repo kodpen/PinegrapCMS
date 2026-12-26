@@ -495,6 +495,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
 
     $number_of_forms = 0;
 
+    // Thousands of forms, each with its files, comments and bell rows, as
+    // under Delete Selected: cut off half way, nothing said what was gone.
+    pg_time_limit(0);
+
     foreach ($forms as $form) {
         // The record with its files, signatures, views and comment thread.
         if (pg_submitted_form_delete($form['id'], array('mail' => !empty($_GET['tell_customer']))) === false) {
@@ -672,9 +676,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         $output_answered_filter .= '<a class="pg-button pg-button-quiet pg-button-sm active" role="button" aria-pressed="true" title="' . h(lang('Show every date in the range again')) . '" href="view_submitted_forms.php?recent=0' . h($summary_query) . '"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h($recent_labels[$recent]) . '<i class="bi bi-x" aria-hidden="true"></i></a>';
     }
 
-    // Two filters only a link sets, each a chip that takes it off: the words
-    // a link searched the list for ('query'), and the dates read by when a
-    // form was submitted ('date_type'), not by its last change. They stand on
+    // Three filters only a link sets, each a chip that takes it off: the words
+    // a link searched the list for ('query'), the dates read by when a form
+    // was submitted ('date_type'), not by its last change, and what visitors
+    // sent ('sender', pg_form_visitor_sql()). They stand on
     // a line of their own: on a phone the toolbar's filters are a row that
     // scrolls sideways, where a chip is out of sight.
     $link_search = pg_submitted_form_list_value($list_state, 'query');
@@ -684,6 +689,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     if ($date_type_column === 'submitted_timestamp') {
         $output_link_filters .= pg_list_link_chip('calendar-check', lang('By submission date'),
             lang('Filter the dates by the last change again'), 'view_submitted_forms.php?date_type=last+modified' . $summary_query);
+    }
+
+    if (pg_submitted_form_list_value($list_state, 'sender') === 'visitors') {
+        $output_link_filters .= pg_list_link_chip('person', lang('Sent by visitors'),
+            lang('Show the forms staff made or saved for later too'), 'view_submitted_forms.php?sender=any' . $summary_query);
     }
 
     // The question names the contacts the selected forms made and, on a site
@@ -764,6 +774,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         foreach (pg_submitted_form_list_field_boxes($checked_page_ids, pg_submitted_form_list_field_rows($checked_page_ids)) as $box) {
             $field_id = $box['id'];
             $field_label = pg_submitted_form_list_field_label($box['label'], $box['name']);
+            $field_label['text'] = pg_form_answers_label($field_label['text'], !empty($box['retired']));
 
             $output_form_fields .=
             '<div class="col-12 sm:col-6 md:col-12 my-1">
@@ -948,7 +959,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 }
             }
 
-            $mass_rows = pg_coll_rows_in_use() ? (array) pg_coll_rows_held_ids($mass_ids) : array();
+            $mass_rows = pg_coll_rows_in_use() ? (array) pg_coll_rows_held_ids($mass_ids, true) : array();
             $mass_rows_count = count($mass_rows);
             $mass_named_count = pg_coll_reference_named_count(array_merge($mass_target_ids, $mass_rows), $mass_ids);
         }
@@ -989,6 +1000,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         lang('Period')      => pg_list_period_heading($_SESSION['software']['forms']['view_submitted_forms'] ?? array()),
         lang('Custom Form') => $view_forms_name,
     ));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people_screen.php');
+    $output_ticked_consents = pg_lone_box_entry_html($user);
 
     $output .=
     pg_page_shell(
@@ -1040,6 +1055,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
+                ' . $output_ticked_consents . '
                 ' . pg_screen_toolbar(array(
                     'primary'   => $output_create_button,
                     'secondary' => array(

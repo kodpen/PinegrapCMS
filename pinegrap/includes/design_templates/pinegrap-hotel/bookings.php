@@ -413,7 +413,7 @@ $booking_widgets = array(
             $form_step(1, lang('Your stay')),
             $row(array(
                 $col(array($field('ht-bk-arrival', lang('Arrival'), $input('ht-bk-arrival', 'date', 'arrival_date', 'off', true, $not_before_today))), '6'),
-                $col(array($field('ht-bk-departure', lang('Departure'), $input('ht-bk-departure', 'date', 'departure_date', 'off', true, $not_before_today))), '6'),
+                $col(array($field('ht-bk-departure', lang('Departure'), $input('ht-bk-departure', 'date', 'departure_date', 'off', true, array('rules' => array('min_date' => 'today', 'not_before' => array('field' => 'arrival_date', 'same_day' => false)))))), '6'),
                 $col(array($field('ht-bk-adults', lang('Adults'), $guest_count('ht-bk-adults', 'adults', 1, 4, 2))), '6'),
                 $col(array($field('ht-bk-children', lang('Children'), $guest_count('ht-bk-children', 'children', 0, 3, 0), 'mb-3',
                     lang('Under twelve; tell us their ages in your wishes.'))), '6'),
@@ -503,6 +503,8 @@ $booking_widgets = array(
                                         $detail(lang('Beds'), '', lang('Beds'), $bound($bed_choices[0][1], 'beds')),
                                         $detail(lang('Arrival time'), '', lang('Arrival time'), $bound($arrival_choices[1], 'arrival_time')),
                                         $detail(lang('Guest'), '', lang('Guest'), $guest_name(), true),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                                        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
                                 )),

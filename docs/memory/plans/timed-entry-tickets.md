@@ -4,7 +4,7 @@ description: Plan (owner 2026-12-25, poll 503): timed entry for a museum, an exh
 ---
 ## What is built, and why?
 - Before, an event had one product, so adult, child and free tickets were three events, each counting its own 40 places: a half hour for 40 people took 120. A sold date could not be moved, the door asked for every entry and kind apart, a closed day was 25 times "Remove", a phone drew a month of entries as one page of 70,000 pixels (hunt `commerce/museum-hunt.md`, #20209).
-- Owner (2026-12-25, agent channel poll 503): the whole plan, eight parts. Schema: the table `calendar_event_products`; two more columns wait for poll 508.
+- Owner (2026-12-25, agent channel poll 503): the whole plan, eight parts. Schema: the table `calendar_event_products`. Poll 508: two columns on the same step, `calendar_events.reservations_close_minutes` and `calendar_event_products.max_per_date` (`workflow/decisions-made-schema-113.md`).
 - An event with one product stays as it is on every running site: no data step, no setting to turn on.
 - The rules every step keeps: `plans/timed-entry-tickets-rules.md`; the screens in words: `plans/timed-entry-tickets-screens.md`. Priority 6.
 

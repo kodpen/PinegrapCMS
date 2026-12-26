@@ -10,7 +10,7 @@
 
 // Several entries of one person in an application programme: which entries
 // share an e-mail address, an account or a contact, the mark that names and
-// opens them on the Entries and Decisions tabs, and the addresses the send
+// opens them on the Applications and Decisions tabs, and the addresses the send
 // drawer would write both an acceptance and a refusal to. It tells who else
 // an applicant is, so no reviewer's or juror's page may load it. Loaded with
 // require_once by application_decisions.php.
@@ -81,14 +81,17 @@ function pg_application_repeat_row(array $row, array $contact_answers, array $fi
     $staff = ($row['user_role'] !== null) && (((int) $row['user_role'] < 3) || ($row['user_manage_forms'] === 'yes'));
     $contact_id = (int) $row['contact_id'];
 
+    // Typed in by staff for a customer: the customer's address, not staff's.
+    $customer_email = ($staff && ($contact_id !== (int) $row['user_contact'])) ? (string) ($row['contact_email'] ?? '') : '';
+
     return array(
         'id' => (int) $row['id'],
         'form_id' => (int) $row['form_id'],
         'reference_code' => (string) $row['reference_code'],
         'decision' => (int) $row['decision'],
         'mailed_at' => (int) $row['mailed_at'],
-        'email' => pg_application_submitter_address($contact_answers, $row['user_email'], $field_answers),
-        'address' => pg_application_repeat_address(pg_application_submitter_address($contact_answers, $staff ? '' : $row['user_email'], $field_answers)),
+        'email' => pg_application_submitter_address($contact_answers, $customer_email ?: $row['user_email'], $field_answers),
+        'address' => pg_application_repeat_address(pg_application_submitter_address($contact_answers, $customer_email ?: ($staff ? '' : $row['user_email']), $field_answers)),
         'user_id' => ($staff || ($row['user_role'] === null)) ? 0 : (int) $row['user_id'],
         'contact_id' => ($staff && ($contact_id === (int) $row['user_contact'])) ? 0 : $contact_id,
     );
@@ -110,11 +113,12 @@ function pg_application_repeat_rows(array $program)
     $entry = null;
     $result = db_q("SELECT application_entries.id, application_entries.form_id, application_entries.decision, application_entries.mailed_at,
             forms.reference_code, forms.user_id, forms.contact_id,
-            user.user_email, user.user_role, user.user_manage_forms, user.user_contact,
+            user.user_email, user.user_role, user.user_manage_forms, user.user_contact, contacts.email_address AS contact_email,
             form_fields.contact_field, form_fields.type AS field_type, form_data.id AS answer_id, form_data.data AS answer
         FROM application_entries
         INNER JOIN forms ON forms.id = application_entries.form_id
         LEFT JOIN user ON user.user_id = forms.user_id
+        LEFT JOIN contacts ON (contacts.id = forms.contact_id) AND (forms.contact_id > 0)
         LEFT JOIN form_fields ON (form_fields.page_id = forms.page_id) AND ((form_fields.contact_field = 'email_address') OR (form_fields.type = 'email address'))
         LEFT JOIN form_data ON (form_data.form_id = forms.id) AND (form_data.form_field_id = form_fields.id)
         WHERE application_entries.program_id = ? AND " . pg_application_entry_counts_sql() . "
@@ -328,19 +332,19 @@ function pg_application_repeat_html($repeat)
     switch ($repeat['by']) {
         case 'address':
             $label = lang(array('string' => 'Same address: {var:1} more', 'vars' => $vars));
-            $title = lang('Other entries with the same address');
+            $title = lang('Other applications with the same address');
             break;
         case 'account':
             $label = lang(array('string' => 'Same account: {var:1} more', 'vars' => $vars));
-            $title = lang('Other entries with the same account');
+            $title = lang('Other applications with the same account');
             break;
         case 'contact':
             $label = lang(array('string' => 'Same contact: {var:1} more', 'vars' => $vars));
-            $title = lang('Other entries with the same contact');
+            $title = lang('Other applications with the same contact');
             break;
         default:
             $label = lang(array('string' => 'Same applicant details: {var:1} more', 'vars' => $vars));
-            $title = lang('Other entries with the same address, account or contact');
+            $title = lang('Other applications with the same address, account or contact');
     }
 
     $summary = array();

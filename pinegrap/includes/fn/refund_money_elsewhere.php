@@ -31,8 +31,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
-
 /* ------------------------------------------------------------- the figures */
 
 /**
@@ -285,6 +283,8 @@ function pg_refund_elsewhere_nothing()
  */
 function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $nothing = pg_refund_elsewhere_nothing();
 
     if (!defined('ERP_ENABLED') || !ERP_ENABLED || ($order_id <= 0)) {

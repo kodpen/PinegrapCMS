@@ -14,7 +14,8 @@ module: custom_form
 - `pg_form_mark_invalid_controls($tree, $errors)` (`includes/fn/custom_form.php`, pure; tests `tests/form_invalid_controls_test.php`). `$errors` comes from `liveform::field_error_texts()`: failed fields by name with the alert HTML reduced to text (`pg_liveform_message_text()`); the form-wide `''` error is left out.
 - Custom form widget: right after `pg_cf_apply_field_bindings()` (controls are named by field id then, as the errors are).
 - Member widgets: at the start of `_pg_member_fill_from_form()`, before the skip list, so password fields are marked though never refilled.
-- Both run before the Messages node consumes the liveform.
+- The designed billing, shipping, address book, profile and express order forms mark their phone boxes only (`pg_address_phone_errors_tree_mark()`, `commerce/phone-number-that-can-exist.md`).
+- All run before the Messages node consumes the liveform.
 - `_pg_member_fill_from_form()` also moves the layout's `autofocus` to the first refused control (`pg_form_focus_refused_control()`). Before #18293 the designed sign-in marked no field and kept the focus on the name.
 
 ## And the classic `liveform::output_field()` path?

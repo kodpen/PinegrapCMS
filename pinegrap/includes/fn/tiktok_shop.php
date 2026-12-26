@@ -195,24 +195,31 @@ function pg_tiktok_shop_token_answer($body, $now)
 
 /**
  * A token request to TikTok ('token_request' of the provider): a GET with the
- * application in the query, never a form post.
+ * application in the query, never a form post. An answer carrying TikTok's
+ * own number is a refusal ('refused'), unless it says the service is busy
+ * (pg_tiktok_shop_retry()).
  *
- * @param array $provider
- * @param array $app
- * @param array $params grant_type and the rest (pg_connect_token_request())
- * @return array ok, data, error_code, error
+ * @param array         $provider
+ * @param array         $app
+ * @param array         $params grant_type and the rest (pg_connect_token_request())
+ * @param callable|null $http   api_http_request() or a test's stand-in
+ * @return array ok, data, error_code, error, refused
  */
-function pg_tiktok_shop_token_request($provider, $app, $params)
+function pg_tiktok_shop_token_request($provider, $app, $params, $http = null)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
-
     $url = pg_tiktok_shop_token_url($app, $params);
 
     if ($url === '') {
         return array('ok' => false, 'data' => array(), 'error_code' => '', 'error' => 'TikTok Shop: unsupported grant');
     }
 
-    $result = api_http_request('GET', $url, array(
+    if ($http === null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+
+        $http = 'api_http_request';
+    }
+
+    $result = call_user_func($http, 'GET', $url, array(
         'headers'  => array('Accept: application/json'),
         'timeout'  => 20,
         'max_body' => 65536,
@@ -224,7 +231,13 @@ function pg_tiktok_shop_token_request($provider, $app, $params)
             'error' => pg_connect_clip(($result['error'] !== '') ? $result['error'] : ('HTTP ' . (int) $result['status'])));
     }
 
-    return pg_tiktok_shop_token_answer(json_decode((string) $result['body'], true), time());
+    $body = json_decode((string) $result['body'], true);
+    $answer = pg_tiktok_shop_token_answer($body, time());
+
+    $answer['refused'] = !$answer['ok'] && ($answer['error_code'] !== '')
+        && !pg_tiktok_shop_retry(array('status' => $result['status'], 'data' => $body));
+
+    return $answer;
 }
 
 /**

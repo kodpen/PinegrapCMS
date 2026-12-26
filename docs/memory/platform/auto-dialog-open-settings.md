@@ -25,7 +25,7 @@ module: auto_dialogs
 - The script runs at the body's end, before the images load: a page they give its length read as too short to scroll, and a scroll pop-up opened after a second (bug hunt Auto Dialogs, `auto-dialogs-hunt.md`). `when_scrolled()` listens for scroll at once and measures again a second after `load`.
 
 ## Who sees a cart row?
-- `get_page_content.php` asks `pg_auto_dialog_session_has_cart()` (the session's order holds a line not saved for later) only while a printed row has audience cart (`pg_auto_dialogs_need_cart()`); `pg_auto_dialogs_on_page($rows, $page, $has_cart)` leaves a cart row out otherwise. A page that prints one calls `pg_page_cache_personal('popup_cart')`: no kept copy.
+- `get_page_content.php` asks `pg_auto_dialog_session_has_cart()` (the session's order holds a line not saved for later; nobody while the shop is off) only while a printed row has audience cart (`pg_auto_dialogs_need_cart()`); `pg_auto_dialogs_on_page($rows, $page, $has_cart)` leaves a cart row out otherwise. A page that prints one calls `pg_page_cache_personal('popup_cart')`: no kept copy.
 - Read clean by the bug hunt of agent channel message 10243: a session with a cart carries the `pg_nc` marker, so the router never gives it a copy kept for visitors without one; the cookie choice is made in the browser, so a cached page stays right.
 
 ## When does a pop-up end by itself?

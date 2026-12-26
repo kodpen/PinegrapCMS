@@ -108,3 +108,14 @@ function pg_erp_settlements_by_id_sql(array $ids)
     return pg_erp_settlements_sql("(e.invoice_id, e.account_txn_id) IN (SELECT a.invoice_id, a.account_txn_id FROM erp_settlements a
             WHERE a.id IN (" . implode(',', array_map('intval', $ids ?: array(0))) . "))");
 }
+
+/**
+ * When the allocation a row e belongs to was made: what changed on it since
+ * was written later. Pure.
+ *
+ * @return string a scalar subquery, unix time
+ */
+function pg_erp_settled_since_sql()
+{
+    return "(SELECT MIN(f.created_at) FROM erp_settlements f WHERE f.invoice_id = e.invoice_id AND f.account_txn_id = e.account_txn_id)";
+}

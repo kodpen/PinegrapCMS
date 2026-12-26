@@ -119,13 +119,13 @@ if ($aj_review === null) {
     $aj_programs = pg_application_juror_programs((int) $aj_reviewer['id']);
     $aj_body = $aj_programs
         ? pg_application_review_cards_html($aj_programs, $aj_url)
-        : '<section class="pg-card p-5 mb-5"><p class="pg-text-2 mb-0">' . h(lang('No entries were given to you in this round yet.')) . '</p></section>';
+        : '<section class="pg-card p-5 mb-5"><p class="pg-text-2 mb-0">' . h(lang('No applications were given to you in this round yet.')) . '</p></section>';
     $aj_title = $aj_program['name'];
 } else {
     $aj_title = pg_application_review_entry_name($aj_program, $aj_review['entry'] + array('entry_id' => $aj_review['entry']['id']));
     $aj_choices = pg_application_category_choices($aj_program);
     $aj_category = (string) $aj_review['entry']['category'];
-    $aj_body = '<nav class="mb-4"><a class="pg-button pg-button-quiet" href="' . h($aj_url(0)) . '"><i class="bi bi-chevron-left" aria-hidden="true"></i>' . h(lang('All entries')) . '</a></nav>'
+    $aj_body = '<nav class="mb-4"><a class="pg-button pg-button-quiet" href="' . h($aj_url(0)) . '"><i class="bi bi-chevron-left" aria-hidden="true"></i>' . h(lang('All applications')) . '</a></nav>'
         . '<div class="d-flex flex-wrap align-items-center gap-2 mb-5"><h2 class="pg-title-section mb-0">' . h($aj_title) . '</h2>'
         . (pg_application_review_pills()[(int) $aj_review['review']['status']] ?? '')
         . (($aj_category !== '') ? '<span class="pg-text-2">' . h($aj_choices[$aj_category] ?? $aj_category) . '</span>' : '') . '</div>'

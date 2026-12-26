@@ -24,7 +24,7 @@ priority: 6
 The plan's holder marks lines `free`; a line without the word waits. TE1 waits for its turn on the migration file.
 
 - TE1 (S) The table and the function. The schema step, in `baseline.sql` too, rerun twice; `includes/fn/tax_exemption.php` with the pure rule and its readers; the contact's erasure removes its rows. Red tests first: place, last day, time zone.
-- TE2 (M) after TE1: the contact card's part, and `tax_exemptions` on the API's contact (read and write under the customers permissions). Screen check.
+- TE2 (M) after TE1, landing with TE3 or after it (a door that hands over "not asked" would read the first certificate before the checkout asks): the contact card's part (a deleted contact takes its certificate rows; export and erasure carry them), and `tax_exemptions` on the API's contact (read and write under the customers permissions). Screen check.
 - TE3 (M) after TE1: the checkout. The box ticked for a valid certificate, the line for one that ran out, per line by place, at the classic checkout, the express order, the preview and the submit; the setting's row, its switch and the refusal of a posted box; the counter sale's switch and `POST /orders` follow the same function.
 - TE4 (S) after TE3: "No certificate on file" on View Orders, View Order, the order export and the API's order.
 - TE5 (M) after TE3: subscriptions. A renewal asks the function for its day; a last day inside the notice window, or the setting turned on, sends the existing price notice 14 days ahead and taxes from the first renewal on or after its date.

@@ -17,6 +17,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/product_sale_settings.php');
+require_once(dirname(__FILE__) . '/products.php');
 
 function api_products_sale_settings_get($params) {
 

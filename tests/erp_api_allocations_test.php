@@ -113,6 +113,12 @@ function erp_cheque_for_cash($cash_id) { return $GLOBALS['l']['bounced'] ? array
 function erp_cheque_allocation_refusal($cheque) { return is_array($cheque) ? 'bounced' : ''; }
 function erp_db_error() { return ''; }
 
+// The gate's file is not loaded: the gate alone is read out of it below.
+function gate_is_loaded($code)
+{
+	return str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/order_payment_refund.php');", '', $code);
+}
+
 // The caller an app connected by sign-in is, and the gate as it is written.
 function pg_order_gift_cards_caller_closed() { return !empty($GLOBALS['l']['sign_in']); }
 function pg_order_gift_cards_waiting($order_id) { return $GLOBALS['l']['cards'][$order_id] ?? array(); }
@@ -120,7 +126,7 @@ function pg_mcp_money_closed_refusal() { return array(403, 'moves_money_closed',
 function pg_order_gift_card_redeemed_sql($id) { return 'redeemed ' . $id; }
 foreach (array('includes/api/resources/order_payment_refund.php' => 'api_orders_payment_cards_gate', 'includes/erp/api_documents.php' => 'erp_api_order_invoice_cards_gate') as $path => $name) {
 	preg_match('/^function ' . $name . '\(.*?^\}/ms', str_replace("\r\n", "\n", (string) file_get_contents($pg_dir . '/' . $path)), $found);
-	eval($found[0] ?? '');
+	eval(gate_is_loaded($found[0] ?? ''));
 }
 function run_return_gate($params) { erp_api_invoice_cards_gate($params['invoice_id'], 0, $params['returned'], 'id'); api_dry_run_stop('created', 'erp_invoice_return'); answer(201, 'returned'); }
 function run_order_gate($params) { erp_api_order_invoice_cards_gate(90, $params['total'], 'order_id'); answer(201, 'invoiced'); }
@@ -223,7 +229,7 @@ foreach (array('settlement.php', 'cash.php', 'over_allocated.php', 'api_resource
 	eval('?>' . strtr($code, array('__DIR__' => var_export($pg_dir . '/includes/erp', true), '__FILE__' => var_export($pg_dir . '/includes/erp/' . $name, true))));
 }
 
-require $pg_dir . '/includes/erp/api_allocations.php';
+eval('?>' . gate_is_loaded(strtr((string) file_get_contents($pg_dir . '/includes/erp/api_allocations.php'), array('__FILE__' => var_export($pg_dir . '/includes/erp/api_allocations.php', true)))));
 
 $handler($params);
 PHP;

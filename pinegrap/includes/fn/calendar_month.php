@@ -105,6 +105,49 @@ function pg_calendar_small_month_days($events, $year, $month)
 }
 
 /**
+ * Whether a day of the calendar offers "Close this day": a date begins on it
+ * that can be removed, that this person may remove and that is not over. Pure.
+ *
+ * @param array[]  $events get_calendar()'s rows, those of other days too
+ * @param string   $date   the day, YYYY-MM-DD
+ * @param array    $user
+ * @param string   $today  YYYY-MM-DD
+ * @param callable $over   function (array $event): bool, asked for today's
+ *                         dates only
+ * @return bool
+ */
+function pg_calendar_day_close_offered($events, $date, $user, $today, $over)
+{
+    if ($date < $today) {
+        return false;
+    }
+
+    foreach ($events as $event) {
+        if ((substr((string) $event['event_start_date_and_time'], 0, 10) === $date) && ($event['recurring_event'] > 0) && ($event['hidden_exception'] != '1')
+            && pg_calendar_event_panel_rights($event, $user)['changes'] && (($date !== $today) || !call_user_func($over, $event))) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * A day's menu with "Close this day" (calendar_day_close_html.php).
+ *
+ * @param string $date     YYYY-MM-DD
+ * @param string $day_text the day in the site's order, plain text
+ * @return string HTML
+ */
+function pg_calendar_day_close_menu_html($date, $day_text)
+{
+    $label = lang(array('string' => 'More actions for {var:1}', 'vars' => array($day_text)));
+
+    return '<span class="pg-menu-wrap pg-cal-day-more"><button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" data-bs-placement="bottom-end" aria-expanded="false" title="' . h($label) . '" aria-label="' . h($label) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>'
+        . '<ul class="menu pg-menu-end"><li><button type="button" class="menu-item" data-pg-day-close="' . h($date) . '"><i class="bi bi-calendar-x me-3" aria-hidden="true"></i>' . h(lang('Close this day')) . '</button></li></ul></span>';
+}
+
+/**
  * One occurrence as a chip of a day: its clock on the day it starts, its
  * name, and for a repeating event the button that removes this date or
  * brings it back.
@@ -154,7 +197,7 @@ function pg_calendar_month_chip_html($event, $date, $details, $user, $link)
  * @param array   $parts  user; link: the screen that opens an event;
  *                        calendar_id: the viewed calendar, '' for all;
  *                        day_add: bool; details: function (array $event):
- *                        array, the chip's $details;
+ *                        array, the chip's $details and over (it has ended);
  *                        optional: today (YYYY-MM-DD), first_day (0 to 6)
  * @return string HTML
  */
@@ -198,6 +241,15 @@ function pg_calendar_month_html($month, $events, $parts)
     }
 
     $by_day = pg_calendar_occurrences_by_day($events, array_column($days, 'date'));
+
+    $grid['tools'] = function ($day) use ($by_day, $parts) {
+        $offered = pg_calendar_day_close_offered($by_day[$day['date']] ?? array(), $day['date'], $parts['user'], $parts['today'] ?? date('Y-m-d'), function ($event) {
+            return !empty($event['details']['over']);
+        });
+
+        return $offered ? pg_calendar_day_close_menu_html($day['date'], get_absolute_time(array('timestamp' => strtotime($day['date'] . ' 12:00:00'), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text'))) : '';
+    };
+
     $in_month = false;
 
     foreach ($days as $day) {

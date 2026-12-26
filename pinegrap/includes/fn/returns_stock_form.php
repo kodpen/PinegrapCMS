@@ -38,6 +38,25 @@ function pg_return_stock_options(array $options, $chosen)
 }
 
 /**
+ * One box for units fit for sale: a text box, because a number box hands a
+ * figure it cannot read over as an empty one. A refused form gives back what
+ * was typed; what is no whole number, or more than the box takes, is marked.
+ *
+ * @param string $name
+ * @param string $value what the box shows
+ * @param int    $most  the most units it takes
+ * @param string $more  further attributes, escaped
+ * @return string HTML
+ */
+function pg_return_stock_box_html($name, $value, $most, $more = '')
+{
+    $figure = pg_return_stock_figure(array($name => $value), $name);
+    $wrong = ($figure === false) || ((int) $figure > (int) $most);
+
+    return '<input type="text" class="form-control' . ($wrong ? ' is-invalid" aria-invalid="true' : '') . '" name="' . h($name) . '" id="' . h($name) . '" value="' . h($value) . '" maxlength="20" inputmode="numeric" autocomplete="off"' . $more . '>';
+}
+
+/**
  * The fields of a return's lines. Lines that are not asked are left out, or
  * say why in a sentence; '' when there is nothing to ask or say.
  *
@@ -86,10 +105,21 @@ function pg_return_stock_fields_html(array $lines, array $locations, callable $v
                 ? lang(array('string' => '{var:1}: fit for sale, of {var:2}', 'vars' => array($part['name'], $part['units'])))
                 : lang(array('string' => 'Fit for sale, of {var:1}', 'vars' => array($part['units'])));
             $boxes .= '
-                                <div class="col-12 md:col-4">
+                                <div class="col-12 ' . ($line['bundle'] ? 'md:col-8' : 'md:col-4') . '">
                                     <label for="' . $name . '" class="form-label text-break">' . h($label) . '</label>
-                                    <input type="number" class="form-control" name="' . $name . '" id="' . $name . '" value="' . h($value($name, $said ? (string) array_sum($part['fit']) : '')) . '" min="0" max="' . $part['units'] . '" step="1" inputmode="numeric" autocomplete="off" data-pg-fit>
+                                    ' . pg_return_stock_box_html($name, $value($name, $said ? (string) array_sum($part['fit']) : ''), $part['units'], ' data-pg-fit') . '
                                 </div>';
+
+            // The parts of a set come back one by one; of a single product
+            // the units kept are not in the return at all.
+            if ($line['bundle']) {
+                $kept = 'kept_' . $id . '_' . $product_id;
+                $boxes .= '
+                                <div class="col-12 md:col-4">
+                                    <label for="' . $kept . '" class="form-label text-break">' . h(lang('Kept by the buyer')) . '<span class="visually-hidden">: ' . h($part['name']) . '</span></label>
+                                    ' . pg_return_stock_box_html($kept, $value($kept, $said ? (string) (pg_return_stock_kept($line, $part) ?: '') : ''), $part['units'], ' data-pg-kept') . '
+                                </div>';
+            }
         }
 
         $places = pg_return_stock_places($locations, true, $line['fit_location_id']);
@@ -102,6 +132,10 @@ function pg_return_stock_fields_html(array $lines, array $locations, callable $v
                                     <select class="form-control" name="fit_into_' . $id . '" id="fit_into_' . $id . '" data-pg-fit-into>' . pg_return_stock_options(array('' => lang('Not into stock')) + $places, $value('fit_into_' . $id, $line['fit_location_id'] ? (string) $line['fit_location_id'] : '')) . '</select>
                                 </div>';
         }
+
+        $told = pg_return_stock_contents_text($line);
+        $head .= ($told === '') ? '' : '
+                            <div class="form-text">' . h($told) . '. ' . h(lang('What the buyer kept goes into no stock; the refund stays the amount you enter.')) . '</div>';
 
         $html .= '
                         <div class="border-top py-5" data-pg-return-line="' . $units . '">' . $head . '
@@ -133,18 +167,45 @@ function pg_return_stock_fields_html(array $lines, array $locations, callable $v
 
 /**
  * Shows the fields of the units not fit only while there are some, and
- * offers the default location with the first figure typed.
+ * offers the default location with the first figure typed. Its reader is the
+ * twin of pg_return_stock_figure(): "" for an empty box, null for what
+ * cannot be read, and while a box cannot be read the fields stay as they are
+ * and no count is shown.
  *
- * @param int $default_id
+ * @param int        $default_id
+ * @param array|null $separators pg_number_separators() (null: the site's)
  * @return string HTML
  */
-function pg_return_stock_script($default_id)
+function pg_return_stock_script($default_id, $separators = null)
 {
+    $separators = is_array($separators) ? $separators : pg_number_separators();
+    $mark = isset($separators['thousands']) ? (string) $separators['thousands'] : '';
+
+    // The thousands mark as a pattern, either space where the site groups
+    // with one, as in pg_cart_posted_quantity().
+    if (($mark === ' ') || ($mark === "\u{00A0}")) {
+        $mark = "[ \u{00A0}]";
+    } elseif ($mark !== '') {
+        $mark = preg_quote($mark, '/');
+    }
+
     return '
                         <script>
                             (function () {
+                                var read = function (text) {
+                                    var mark = ' . json_encode($mark, JSON_HEX_TAG | JSON_HEX_AMP) . ';
+                                    var figure = String(text).replace(/^[ \t]+|[ \t]+$/g, "");
+
+                                    if (mark && new RegExp("^[0-9]{1,3}(?:" + mark + "[0-9]{3})+$").test(figure)) {
+                                        figure = figure.replace(/[^0-9]/g, "");
+                                    }
+
+                                    return (figure === "") ? "" : (/^[0-9]{1,9}$/.test(figure) ? Number(figure) : null);
+                                };
+
                                 document.querySelectorAll("[data-pg-return-line]").forEach(function (line) {
                                     var boxes = line.querySelectorAll("[data-pg-fit]");
+                                    var keeps = line.querySelectorAll("[data-pg-kept]");
                                     var into = line.querySelector("[data-pg-fit-into]");
                                     var unfit = line.querySelector("[data-pg-unfit]");
                                     var count = line.querySelector("[data-pg-unfit-count]");
@@ -152,13 +213,33 @@ function pg_return_stock_script($default_id)
                                     var draw = function (typed) {
                                         var said = false;
                                         var fit = 0;
+                                        var kept = 0;
+                                        var unread = false;
 
                                         boxes.forEach(function (box) {
-                                            said = said || (box.value !== "");
-                                            fit += Math.max(0, parseInt(box.value, 10) || 0);
+                                            var figure = read(box.value);
+
+                                            unread = unread || (figure === null);
+                                            said = said || (figure !== "");
+                                            fit += Number(figure);
                                         });
 
-                                        var left = Number(line.getAttribute("data-pg-return-line")) - fit;
+                                        keeps.forEach(function (box) {
+                                            var figure = read(box.value);
+
+                                            unread = unread || (figure === null);
+                                            kept += Number(figure);
+                                        });
+
+                                        if (unread) {
+                                            if (count) {
+                                                count.textContent = "";
+                                            }
+
+                                            return;
+                                        }
+
+                                        var left = Number(line.getAttribute("data-pg-return-line")) - fit - kept;
 
                                         unfit.hidden = !said || (left <= 0);
 
@@ -171,7 +252,7 @@ function pg_return_stock_script($default_id)
                                         }
                                     };
 
-                                    boxes.forEach(function (box) {
+                                    [].concat(Array.from(boxes), Array.from(keeps)).forEach(function (box) {
                                         box.addEventListener("input", function () {
                                             draw(true);
                                         });
@@ -258,7 +339,7 @@ function pg_return_stock_short_html(array $lines, array $locations, callable $va
         $boxes .= '
                             <div class="col-12 md:col-6">
                                 <label for="fit_' . $id . '" class="form-label text-break">' . h(lang(array('string' => '{var:1}: fit for sale', 'vars' => array($line['name'])))) . '</label>
-                                <input type="number" class="form-control" name="fit_' . $id . '" id="fit_' . $id . '" value="' . h($value('fit_' . $id, '')) . '" min="0" max="' . $line['quantity'] . '" step="1" inputmode="numeric" autocomplete="off" placeholder="' . h(lang('All of them')) . '">
+                                ' . pg_return_stock_box_html('fit_' . $id, $value('fit_' . $id, ''), $line['quantity'], ' placeholder="' . h(lang('All of them')) . '"') . '
                             </div>';
     }
 

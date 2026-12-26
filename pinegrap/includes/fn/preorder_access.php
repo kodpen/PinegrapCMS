@@ -26,6 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once __DIR__ . '/order_line_title.php';
 require_once __DIR__ . '/order_access_paid.php';
 
 /**
@@ -307,7 +308,7 @@ function pg_preorder_order_open($order_id, $today)
         "SELECT
             order_items.id AS order_item_id,
             order_items.quantity,
-            products.short_description AS name,
+            " . pg_order_line_title_sql() . " AS name,
             products.grant_private_access,
             products.private_folder,
             products.private_days,
@@ -587,7 +588,7 @@ function pg_preorder_receipt_messages($order_id)
             order_items.product_id,
             order_items.preorder_date AS sold_date,
             order_items.access_from,
-            products.short_description AS name,
+            " . pg_order_line_title_sql() . " AS name,
             products.preorder,
             products.preorder_date,
             products.inventory,
@@ -641,7 +642,7 @@ function pg_preorder_bought_rows($user_id, $today)
             order_items.id AS order_item_id,
             order_items.quantity,
             products.id,
-            products.short_description AS name,
+            " . pg_order_line_title_sql() . " AS name,
             products.preorder,
             products.preorder_date,
             products.inventory,
@@ -656,7 +657,7 @@ function pg_preorder_bought_rows($user_id, $today)
             AND (products.private_folder > 0)
             AND (order_items.preorder_date IS NOT NULL)
             AND (order_items.access_from IS NULL)" . pg_order_item_active_sql() . "
-        ORDER BY products.short_description ASC, products.id ASC");
+        ORDER BY name ASC, products.id ASC");
 
     $list = array();
     $returned = array();

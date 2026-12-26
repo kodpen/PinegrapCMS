@@ -136,56 +136,50 @@ function test_design_template_booking_staff_keeps_own_hours()
 	pg_assert_same($booking, pg_design_template_booking_staff_hours($booking, null), 'not staff yet: the template\'s');
 }
 
-// The confirmation e-mail a template with the widget brings: on, not
-// commercial, with the link; its optional lines go with an empty field.
+// The e-mails a template with the widget brings: what each says, with the
+// link but for a cancelled booking; the optional lines go with an empty field.
 function test_design_template_booking_mail_profile()
 {
-	$profile = pg_design_template_booking_mail_profile(' Corner Salon ', ' salon@example.com ');
-
-	pg_assert_same(array('1', 'booking_confirmed', '0', 'transactional', 'plain_text'),
-		array($profile['enabled'], $profile['action'], $profile['action_item_id'], $profile['purpose'], $profile['format']));
-	pg_assert_same(array('Corner Salon', 'salon@example.com', 'salon@example.com', ''),
-		array($profile['from_name'], $profile['from_email_address'], $profile['reply_email_address'], $profile['bcc_email_address']));
-	pg_assert_same(array(), array_diff(pg_email_campaign_profile_columns(), array_keys($profile)), 'every column is given');
-
-	preg_match_all('/\^\^(\w+)\^\^/', $profile['subject'] . $profile['body'], $used);
-	pg_assert_same(array(), array_values(array_diff($used[1], array_keys(pg_booking_mail_field_meanings()))), 'only fields a booking mail fills');
-
 	$values = array('service' => 'Haircut', 'staff' => 'Ann', 'date' => '4/11/2026', 'time' => '09:00 – 09:45', 'zone' => 'UTC', 'place' => 'High St 1',
 		'name' => 'Bob', 'manage_url' => 'https://example.com/m?b=5', 'meeting_url' => '');
-	$body = replace_variables(array('content' => $profile['body'], 'fields' => pg_booking_mail_fields($values), 'format' => 'plain_text'));
-	pg_assert_same("Hello Bob,\n\nYour appointment is booked.\n\nAppointment: Haircut\nStaff member: Ann\nDate: 4/11/2026\nTime: 09:00 – 09:45 (UTC)\nPlace: High St 1\n\nChange or cancel your booking: https://example.com/m?b=5", $body);
+	$body = function ($action, $values) {
+		return replace_variables(array('content' => pg_booking_mail_profile($action, 'Salon', 'salon@example.com')['body'], 'fields' => pg_booking_mail_fields($values), 'format' => 'plain_text'));
+	};
+	$facts = "\n\nAppointment: Haircut\nStaff member: Ann\nDate: 4/11/2026\nTime: 09:00 – 09:45 (UTC)\nPlace: High St 1";
+	$link = "\n\nChange or cancel your booking: https://example.com/m?b=5";
 
-	$bare = replace_variables(array('content' => $profile['body'], 'fields' => pg_booking_mail_fields(array('staff' => '', 'place' => '', 'manage_url' => '') + $values), 'format' => 'plain_text'));
-	pg_assert_same("Hello Bob,\n\nYour appointment is booked.\n\nAppointment: Haircut\nDate: 4/11/2026\nTime: 09:00 – 09:45 (UTC)", $bare, 'no empty line for what the booking has not');
+	pg_assert_same("Hello Bob,\n\nYour appointment is booked." . $facts . $link, $body('booking_confirmed', $values));
+	pg_assert_same("Hello Bob,\n\nThis is a reminder of your appointment." . $facts . $link, $body('booking_reminder', $values));
+	pg_assert_same("Hello Bob,\n\nYour appointment has been moved." . $facts . $link, $body('booking_rescheduled', $values));
+	pg_assert_same("Hello Bob,\n\nYour appointment has been cancelled." . $facts, $body('booking_cancelled', $values));
+	pg_assert_same("Hello Bob,\n\nYour appointment is booked.\n\nAppointment: Haircut\nDate: 4/11/2026\nTime: 09:00 – 09:45 (UTC)", $body('booking_confirmed', array('staff' => '', 'place' => '', 'manage_url' => '') + $values), 'no empty line for what the booking has not');
 }
 
 // Made once, for a template that places the widget, on a site without a
 // profile of its own.
 function test_design_template_booking_mail_is_made_once()
 {
-	$code = '<?php define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');'
-		. 'function lang($text) { return is_array($text) ? $text["string"] : $text; }'
-		. 'function log_activity($text) { $GLOBALS["log"][] = $text; }'
-		. 'function pg_booking_ready() { return $GLOBALS["ready"]; }'
-		. 'function db_value($sql) { $GLOBALS["sql"][] = $sql; return $GLOBALS["saved"] ? "1" : null; }'
-		. 'function db_item($sql) { return array("organization_name" => "Salon", "email_address" => "a@b.c"); }'
-		. 'function pg_email_campaign_profile_save($id, $values, $user_id) { $GLOBALS["saved"][] = array($id, $values["action"], $user_id); return 4; }'
-		. 'require PG_FUNCTIONS_DIR . "/includes/fn/design_template_booking.php";'
-		. '$saved = array(); $log = array(); $sql = array(); $ready = true; $user = array("id" => 7, "username" => "ann");'
-		. '$with = array("name" => "Salon", "widgets" => array("b" => array("config" => array("regionType" => "booking")))); $without = array("name" => "Blog", "widgets" => array());'
-		. '$count = function ($items) { return count($items); };'
-		. '$out = array($count(pg_design_template_booking_mail_run($without, $user)), $count(pg_design_template_booking_mail_preview($with)), $count($saved));'
-		. '$ready = false; $out[] = $count(pg_design_template_booking_mail_run($with, $user)); $ready = true;'
-		. '$out[] = $count(pg_design_template_booking_mail_run($with, $user)); $out[] = $count(pg_design_template_booking_mail_run($with, $user)); $out[] = $count(pg_design_template_booking_mail_preview($with));'
-		. 'echo json_encode(array($out, $saved, count($log), $sql[0]));';
-	$file = tempnam(sys_get_temp_dir(), 'pgbk');
-	file_put_contents($file, $code);
-	$answer = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($file) . ' 2>&1'), true);
-	unlink($file);
+	$answer = pg_test_php_run('
+		define("PG_FUNCTIONS_DIR", $pg_dir);
+		function lang($text) { return is_array($text) ? $text["string"] : $text; }
+		function pg_booking_mail_actions() { return array("booking_confirmed", "booking_reminder", "booking_rescheduled", "booking_cancelled"); }
+		function pg_booking_mail_profile_due($action) { return !isset($GLOBALS["has"][$action]); }
+		function pg_booking_mail_profile_ensure($action, $user_id) { $GLOBALS["has"][$action] = $user_id; return count($GLOBALS["has"]); }
+		require PG_FUNCTIONS_DIR . "/includes/fn/design_template_booking.php";
+		$has = array(); $user = array("id" => 7);
+		$with = array("name" => "Salon", "widgets" => array("b" => array("config" => array("regionType" => "booking"))));
+		$without = array("name" => "Blog", "widgets" => array());
+		$keys = function ($items) { return array_column($items, "key"); };
+		$out = array($keys(pg_design_template_booking_mail_run($without, $user)), $keys(pg_design_template_booking_mail_run($with, array())), $has);
+		$has = array("booking_rescheduled" => 1);
+		$out[] = $keys(pg_design_template_booking_mail_preview($with));
+		$out[] = $keys(pg_design_template_booking_mail_run($with, $user));
+		$out[] = $has;
+		$out[] = $keys(pg_design_template_booking_mail_run($with, $user));
+		$out[] = $keys(pg_design_template_booking_mail_preview($with));
+		echo json_encode($out);');
+	$three = array('booking_confirmed', 'booking_reminder', 'booking_cancelled');
 
-	pg_assert_same(array(0, 1, 0, 0, 1, 0, 0), $answer[0] ?? null, 'nothing without the widget or the tables; previewed, made, then never again');
-	pg_assert_same(array(array(0, 'booking_confirmed', 7)), $answer[1] ?? null);
-	pg_assert_same(1, $answer[2] ?? null, 'logged once');
-	pg_assert_false(strpos($answer[3] ?? 'enabled', 'enabled') !== false, 'a profile the site switched off counts too');
+	pg_assert_same(array(array(), array(), array(), $three, $three, array('booking_rescheduled' => 1, 'booking_confirmed' => 7, 'booking_reminder' => 7, 'booking_cancelled' => 7), array(), array()), $answer,
+		'nothing without the widget or a user; previewed, made for the events the site has none of, then never again');
 }

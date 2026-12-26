@@ -534,6 +534,11 @@ function erp_counter_payment_not_taken($invoice_id)
         // The payment date the sale gave its invoice goes with it.
         && erp_invoice_refresh_paid($invoice_id);
 
+    if ($done) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+        pg_order_payment_taken_back_keep($order_id);
+    }
+
     if (!$done || !erp_tx_commit()) {
         erp_tx_rollback();
 

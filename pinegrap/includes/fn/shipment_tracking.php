@@ -418,6 +418,11 @@ function pg_shipment_tracking_apply($row, $decision)
     }
 
     if (!$decision['delivered']) {
+        if ($decision['status'] === 'returned') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+            pg_shipment_returned_reported((int) $row['order_id']);
+        }
+
         pg_shipment_correction_invoice_follow((int) $row['order_id'], $invoice_ship_date);
 
         return true;

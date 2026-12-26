@@ -6,7 +6,8 @@
  * deleted, disabled or taken out of the team. The e-mail conversations they
  * hold go back to nobody, so the rest of the team sees them as free, and an
  * approval request only they could still settle says so in its channel and to
- * whoever asked. Called where their channels pass on (channel_gone.php). A
+ * whoever asked. Their running task timer stops. Called where their channels
+ * pass on (channel_gone.php). A
  * conversation still in their name goes back to nobody when its customer
  * writes again (mail.php, mail_phone.php).
  *
@@ -18,6 +19,31 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+/**
+ * Stops the task timer of a gone person: only its owner can stop a running
+ * timer, so it would run on, and what was worked could never be billed. One
+ * that ran past a working day is kept as not billable, as a task that goes to
+ * the bin keeps it (ws_task_time_close()).
+ *
+ * @param int  $user_id
+ * @param bool $deleted the account is deleted: nobody is there to tell
+ * @return int how many were stopped
+ */
+function ws_gone_timer_stop($user_id, $deleted)
+{
+    if (((int) $user_id <= 0) || !function_exists('ws_task_time_ready') || !ws_task_time_ready()) {
+        return 0;
+    }
+
+    $running = (array) db_items("SELECT * FROM ws_task_time WHERE user_id = '" . (int) $user_id . "' AND minutes = 0 AND started_at > 0");
+
+    foreach ($running as $row) {
+        ws_task_time_close($row, null, !$deleted);
+    }
+
+    return count($running);
 }
 
 /**

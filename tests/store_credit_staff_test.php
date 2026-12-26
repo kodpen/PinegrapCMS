@@ -27,7 +27,9 @@ function test_store_credit_staff_issue_reads_the_amount_in_minor_units()
 	pg_assert_same('Late delivery', $in['reason'], 'reason');
 
 	pg_assert_same(1250, pg_credit_staff_issue_input('12,50', '', 'x', $now)['amount'], 'decimal comma');
-	pg_assert_same(1, pg_credit_staff_issue_input('0.005', '', 'x', $now)['amount'], 'half a minor unit rounds up');
+	pg_assert_same('amount', pg_credit_staff_issue_input('0.004', '', 'x', $now)['error'], 'less than a minor unit');
+	pg_assert_same('fraction', pg_credit_staff_issue_input('0.085', '', 'x', $now)['error'], 'a third decimal is refused, not rounded');
+	pg_assert_contains('0.085', str_replace(',', '.', pg_credit_staff_issue_error('fraction', '0.085')), 'the sentence has what was typed');
 	pg_assert_same('amount', pg_credit_staff_issue_input('0', '', 'x', $now)['error'], 'zero');
 	pg_assert_same('amount', pg_credit_staff_issue_input('-5', '', 'x', $now)['error'], 'negative');
 	pg_assert_same('amount', pg_credit_staff_issue_input('abc', '', 'x', $now)['error'], 'not a number');

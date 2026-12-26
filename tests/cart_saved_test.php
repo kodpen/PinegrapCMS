@@ -191,7 +191,10 @@ function db_q($sql, array $params = array()) {
 	return array($GLOBALS['rows'][$kind] ?? null);
 }
 function mysqli_fetch_row_of($result) { return $result[0]; }
-function pg_cart_link_open($id) { $GLOBALS['opened'][] = $id; $_SESSION['ecommerce']['order_id'] = $id; }
+function pg_cart_link_open($id) { $GLOBALS['opened'][] = $id; $_SESSION['ecommerce']['order_id'] = $id; return true; }
+function pg_order_under_payment_door($id) { return $GLOBALS['rows']['door'] ?? 'free'; }
+function pg_order_under_payment_tell($form) {}
+function pg_payment_order_unlock($id) {}
 function pg_cart_link_record_visit($id) { $GLOBALS['visits'][] = $id; }
 function pg_ship_to_after_line_left($id) { $GLOBALS['shipping'][] = $id; }
 function pg_market_cart_sync() { $GLOBALS['priced'][] = 'market'; }
@@ -262,6 +265,25 @@ function test_cart_saved_open_waits_for_the_account()
 	pg_assert_same(array(array(31, 32), array(5)), array($run['shipping'], $run['visits']));
 }
 
+// A cart under a payment stays closed and the browser keeps it; the visit that
+// started the payment gets it as it is.
+function test_cart_saved_open_leaves_a_cart_under_payment()
+{
+	$order = cart_saved_test_order();
+	$cookie = pg_cart_saved_value($order);
+
+	foreach (array('open' => null, 'taken' => null, 'own' => 5) as $door => $opened) {
+		$run = cart_saved_test_run(array('cookie' => $order, 'door' => $door), 7, array(), $cookie, 'pg_cart_saved_open();');
+
+		if ($run === null) {
+			return;
+		}
+
+		pg_assert_same(array($opened, $cookie), array($run['order'], $run['cookie']), $door);
+		pg_assert_same(array(array(), array(), array()), array($run['priced'], $run['shipping'], $run['visits']), $door . ': nothing is written');
+	}
+}
+
 // The cart of this visit is never replaced.
 function test_cart_saved_open_keeps_the_visits_cart()
 {
@@ -325,6 +347,6 @@ function test_cart_saved_is_wired()
 	pg_assert_contains('pg_cart_saved_remember();', $read('connect_user_to_order.php'));
 
 	$ecommerce = $read('includes/fn/ecommerce.php');
-	$start = strpos($ecommerce, 'function initialize_order()');
+	$start = strpos($ecommerce, 'function initialize_order(');
 	pg_assert_true(strpos($ecommerce, 'pg_cart_saved_before_write();', $start) < strpos($ecommerce, 'INSERT INTO orders', $start), 'before an order is written');
 }

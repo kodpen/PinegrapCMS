@@ -262,3 +262,48 @@ function test_every_n_api_fields()
 	pg_assert_true(api_offer_action_in(array('repeat' => 'maybe') + $row)[1] !== '', 'not a switch');
 	pg_assert_true(api_offer_action_in(array('target' => 'product', 'product_id' => 1, 'repeat' => true) + $row)[1] !== '', 'only with cheapest');
 }
+
+// The card "Buy 3 from a group, cheapest is free" promises the least expensive
+// of the three; with the switch off it freed whatever was cheapest in the cart.
+function test_every_n_group_template_frees_the_groups_cheapest()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/offer_editor.js');
+
+	pg_assert_true(preg_match("/key === 'groupcheapest'\\) \\{(.*?)\\} else if/s", $js, $template) === 1, 'the template is found');
+	pg_assert_contains("newAction('discount product', { value: 100, target: 'cheapest', group: true })", $template[1], 'only among the products in the condition');
+
+	// A 1,00 bag beside three pieces of the group: a piece of the group is freed.
+	$lines = array(every_n_line(1, 2000, 2), every_n_line(2, 1500, 1), every_n_line(9, 100, 1));
+	$counts = array(array('quantity' => 3, 'products' => array(10, 20, 30)));
+	pg_assert_same(array(9 => 1), pg_offer_cheapest_pick(every_n_action(false, false), $counts, $lines), 'the switch off');
+	pg_assert_same(array(2 => 1), pg_offer_cheapest_pick(every_n_action(false, true), $counts, $lines), 'the switch on');
+}
+
+// A gift at a part of its price, as large as the line or larger, on a line
+// "the cheapest item" already freed pieces of: it charged every piece the
+// gift's price, the free ones too, and the shopper paid more for the gift.
+function test_every_n_gift_at_part_of_its_price_never_charges_a_free_piece()
+{
+	// Two at 10,00, one free: 10,00. A gift at 6,00 lowers the paid piece alone.
+	foreach (array(1, 2, 5) as $units) {
+		pg_assert_same(300, pg_offer_gift_line_unit_price(500, 2, 1000, 600, $units, 1, 1, 0), $units . ' given: 6,00 in all');
+	}
+
+	pg_assert_same(0, pg_offer_gift_line_unit_price(0, 1, 1000, 600, 1, 1, 1, 0), 'the only piece is free and stays free');
+	pg_assert_same(500, pg_offer_gift_line_unit_price(500, 1, 1000, 600, 1, 1, 1, 500), 'a piece at half price keeps it');
+	pg_assert_same(600, pg_offer_gift_line_unit_price(1000, 2, 1000, 600, 2), 'no piece discounted before: the gift price, as it was');
+	pg_assert_same(0, pg_offer_gift_line_unit_price(500, 2, 1000, 0, 2, 1, 1, 0), 'a free gift as large as the line');
+
+	// Never above the line without the gift, never above what one unit less gives.
+	for ($quantity = 1; $quantity <= 6; $quantity++) {
+		for ($covered = 0; $covered <= $quantity; $covered++) {
+			$line = pg_offer_spread_unit_price(1000, $quantity, 250, $covered);
+			$before = $line;
+			for ($units = 1; $units <= $quantity + 1; $units++) {
+				$price = pg_offer_gift_line_unit_price($line, $quantity, 1000, 600, $units, 1, $covered, 250);
+				pg_assert_true($price <= $before, $quantity . ' pieces, ' . $covered . ' at 2,50, ' . $units . ' given at 6,00');
+				$before = $price;
+			}
+		}
+	}
+}

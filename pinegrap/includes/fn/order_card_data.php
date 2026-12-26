@@ -296,37 +296,52 @@ function pg_order_card_data_note_html($list_tab = ''): string
 }
 
 /**
- * The selected orders as the action takes them: all of them for somebody who
- * may see card data, for others those outside the condition.
+ * The orders that hold card data: a card number that is not masked, or any
+ * security code. pg_card_data_needs_clearing() in SQL.
+ *
+ * @return string SQL condition on orders
+ */
+function pg_order_card_data_held_where(): string
+{
+    return "(((orders.card_number <> '') AND (orders.card_number NOT LIKE '*%')) OR (orders.card_verification_number <> ''))";
+}
+
+/**
+ * The selected orders as the action takes them: card data is removed from an
+ * order by somebody who may view card data, so all of them or none.
  *
  * @param array      $ids
  * @param array|null $user
- * @return array array('ids' => int[], 'left' => int how many are left as they are)
+ * @return array array('ids' => int[], 'left' => int how many orders that hold
+ *               card data are left as they are, 'refused' => bool)
  */
 function pg_order_card_data_split(array $ids, $user): array
 {
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
 
-    if (!$ids || pg_order_card_data_open_to($user) || (pg_order_card_data_gateway() === '')) {
-        return array('ids' => $ids, 'left' => 0);
+    if (pg_order_card_data_open_to($user)) {
+        return array('ids' => $ids, 'left' => 0, 'refused' => false);
     }
 
-    $left = array_map('intval', (array) db_values('SELECT orders.id FROM orders WHERE (orders.id IN (' . implode(', ', $ids) . ')) AND ' . pg_order_card_data_kept_where()));
+    $left = $ids
+        ? (int) db_value('SELECT COUNT(*) FROM orders WHERE (orders.id IN (' . implode(', ', $ids) . ')) AND ' . pg_order_card_data_held_where())
+        : 0;
 
-    return array('ids' => array_values(array_diff($ids, $left)), 'left' => count($left));
+    return array('ids' => array(), 'left' => $left, 'refused' => true);
 }
 
 /**
- * What is said of the selected orders left as they are.
+ * What somebody who may not view card data is told: the right by the label
+ * Edit User shows for it, and how many of the selected orders hold card data.
  *
  * @param int $left
  * @return string text
  */
-function pg_order_card_data_left_alone_text($left): string
+function pg_order_card_data_refused_text($left): string
 {
     return lang(array(
-        'string' => '{var:1} of the selected orders are left as they are: their card data is removed by somebody who may view card data.',
-        'vars'   => array(pg_format_number((int) $left, 0)),
+        'string' => 'No card data is removed: this takes the right "{var:1}". Selected orders that hold card data: {var:2}.',
+        'vars'   => array(lang('View card data'), pg_format_number((int) $left, 0)),
     ));
 }
 
@@ -343,20 +358,20 @@ function pg_order_card_data_subscription_text(): string
 /**
  * The question of Remove Card Data for Selected, for the whole selection.
  *
- * @param int $count the orders whose card data is removed
- * @param int $left  the selected orders left as they are
- * @return array message, check (none)
+ * @param array $split pg_order_card_data_split()'s
+ * @return array message, check (none), and refused for a dialog that offers
+ *               no removal
  */
-function pg_order_card_data_question($count, $left): array
+function pg_order_card_data_question(array $split): array
 {
+    if ($split['refused']) {
+        return array('message' => pg_order_card_data_refused_text($split['left']), 'check' => null, 'refused' => true);
+    }
+
     $message = lang(array(
         'string' => 'WARNING: The card data of the selected orders ({var:1}) will be permanently removed; only the last four digits stay.',
-        'vars'   => array(pg_format_number((int) $count, 0)),
+        'vars'   => array(pg_format_number(count($split['ids']), 0)),
     )) . ' ' . pg_order_card_data_subscription_text();
-
-    if ((int) $left > 0) {
-        $message .= ' ' . pg_order_card_data_left_alone_text($left);
-    }
 
     return array('message' => $message, 'check' => null);
 }

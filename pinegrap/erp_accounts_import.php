@@ -115,7 +115,7 @@ function erp_import_steps($current)
  * The staged file this session is working on, or null when there is none.
  *
  * @param string $token  The token posted back by the form
- * @return array|null  ['token' => string, 'path' => string, 'delimiter' => string, 'name' => string]
+ * @return array|null  ['token' => string, 'path' => string, 'delimiter' => string, 'name' => string, 'read' => array (pg_csv_read_state())]
  */
 function erp_import_session_file($token)
 {
@@ -136,6 +136,7 @@ function erp_import_session_file($token)
         'path' => $path,
         'delimiter' => (string) ($staged['delimiter'] ?? ';'),
         'name' => (string) ($staged['name'] ?? ''),
+        'read' => $staged['read'] ?? null,
     );
 }
 
@@ -188,6 +189,7 @@ function erp_import_step_upload($liveform, $kind_options)
                                         ' . $liveform->output_field(array('type' => 'file', 'id' => 'file', 'name' => 'file', 'class' => 'form-control', 'accept' => '.csv,.txt,text/csv,' . PG_SHEET_IMPORT_ACCEPT)) . '
                                         <div class="form-text">' . h(lang('Upload a CSV file. The first row must hold the column names.')) . ' ' . h(lang(array('string' => 'Up to {var:1} MB.', 'vars' => erp_upload_mb_text(erp_upload_max_bytes(ERP_IMPORT_MAX_BYTES))))) . '</div>
                                         ' . pg_sheet_import_hint() . '
+                                        ' . pg_csv_set_field($liveform->get_field_value('encoding')) . '
                                     </div>
                                     <div class="col-12 md:col-6 my-3">
                                         <label for="default_kind" class="form-label">' . h(lang('Default type for rows without one')) . '</label>
@@ -381,7 +383,7 @@ function erp_import_step_map($staged, $read, $mapping, $plan, $mode, $kind, $kin
                                 <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Summary')) . '</h2>
                                 <div class="card-body">
                                     <p class="small mb-1 text-break"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>' . h($staged['name']) . '</p>
-                                    <p class="pg-text-2 mb-3">' . h(lang(array('string' => '{var:1} data rows', 'vars' => $total_rows))) . ' — ' . h(lang(array('string' => 'Detected delimiter: {var:1}', 'vars' => $delimiter_name))) . '</p>
+                                    <p class="pg-text-2 mb-3">' . h(lang(array('string' => '{var:1} data rows', 'vars' => $total_rows))) . ' — ' . h(lang(array('string' => 'Detected delimiter: {var:1}', 'vars' => $delimiter_name))) . ((pg_csv_read_text($staged['read']) !== '') ? ' — ' . h(pg_csv_read_text($staged['read'])) : '') . '</p>
                                     <div class="small d-flex flex-column gap-2">' . $output_summary . '</div>
                                 </div>
                             </div>
@@ -525,7 +527,7 @@ function erp_import_step_result($outcome)
 
 // Every field of the steps but the mapping is one value. One posted as an
 // array counts as not given: (string) read it as "Array" with a notice.
-pg_request_single_values(array('step', 'default_kind', 'import_token', 'duplicate_mode', 'submit_recheck', 'submit_run'));
+pg_request_single_values(array('step', 'default_kind', 'import_token', 'duplicate_mode', 'submit_recheck', 'submit_run', 'encoding'));
 
 // The form uploads one file; a multi-file post (file[]=) is no file. Its
 // array name and error reached the string checks below with "Array to
@@ -596,8 +598,12 @@ if ($step === 'upload') {
         go($self_url);
     }
 
-    $encoding = '';
-    $bytes = erp_import_to_utf8($bytes, $encoding);
+    $bytes = erp_import_to_utf8($bytes, $encoding, pg_csv_set_posted(), $csv_read);
+
+    if ($bytes === null) {
+        $liveform->mark_error('file', h(pg_csv_open_message($csv_read['error'], $csv_read)));
+        go($self_url);
+    }
 
     $first_line = strtok($bytes, "\n");
     $delimiter = erp_import_detect_delimiter(($first_line === false) ? '' : $first_line);
@@ -616,6 +622,7 @@ if ($step === 'upload') {
         'token' => $token,
         'delimiter' => $delimiter,
         'name' => mb_substr((string) $upload['name'], 0, 120),
+        'read' => $csv_read,
         'time' => time(),
     );
 

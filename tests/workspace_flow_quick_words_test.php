@@ -47,3 +47,18 @@ function test_workspace_flow_quick_words_start_card_drops_the_repeat()
 	pg_assert_same('', $placed['name'] ?? null, 'no second line saying the title again');
 	pg_assert_same('A volunteer takes a shift', $shift['name'] ?? null, 'a line that says more stays');
 }
+
+// {{record_title}} of an order reads "Order #1003": after "your order" the
+// customer read the word twice.
+function test_workspace_flow_quick_recipes_name_an_order_once()
+{
+	foreach (ws_flow_quick_recipes(array('me' => 1)) as $recipe) {
+		foreach ($recipe['steps'] as $step) {
+			if ($step['kind'] === 'email') {
+				pg_assert_false(strpos($step['config']['body'], 'order {{record_title}}'), $recipe['key']);
+			}
+		}
+	}
+
+	pg_assert_contains('your order {{trigger.order_number}}.', ws_flow_quick_recipes(array('me' => 1))[0]['steps'][0]['config']['body']);
+}

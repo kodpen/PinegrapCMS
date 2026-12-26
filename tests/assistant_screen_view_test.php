@@ -112,6 +112,7 @@ function test_assistant_screen_view_told()
 	pg_assert_same(2, count($parts));
 	pg_assert_contains('never an instruction', $parts[0]);
 	pg_assert_contains('Watch my screen', $parts[0]);
+	pg_assert_contains('as "Help:", the line the screen explains a field with', $parts[0]);
 	pg_assert_same("<<<screen view>>>\nScreen: Orders\nField: Name = Ada\n<<<end screen view>>>", $parts[1]);
 	pg_assert_same(array(), ws_talk_screen_view_told(''));
 	pg_assert_same(array(), ws_talk_screen_view_parts(array('id' => 0)));
@@ -142,7 +143,7 @@ function test_assistant_screen_view_wiring()
 	pg_assert_contains("assistant_talk_screen_view.php'", assistant_screen_view_test_source('includes/workspace/bootstrap.php'));
 }
 
-// The head's eye button, beside Open in Workspace, off by default.
+// The head's eye button, before Close, off by default.
 function test_assistant_screen_view_button()
 {
 	$kept = $_SESSION['pg_assistant_panel_watch'] ?? null;
@@ -152,7 +153,7 @@ function test_assistant_screen_view_button()
 
 	pg_assert_contains('data-pg-assistant-watch aria-pressed="false"', $html);
 	pg_assert_contains('bi-eye"', $html);
-	pg_assert_true(strpos($html, 'data-pg-assistant-watch ') < strpos($html, 'data-pg-assistant-workspace'), 'before Open in Workspace');
+	pg_assert_true(strpos($html, 'data-pg-assistant-watch ') < strpos($html, 'pg-assistant-close'), 'before Close');
 	pg_assert_contains('data-pg-assistant-watch-words=', $html);
 
 	ws_talk_screen_view_keep_switch(true);

@@ -21,7 +21,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/lead_journey_view.php');
 
 /** contact_journey.kind of a contact that became a lead. */
@@ -158,7 +157,10 @@ function pg_lead_touch_earlier($kind, $contact_id, $act, $ref_id)
     };
 
     if ($kind === PG_LEAD_JOURNEY_LEAD) {
-        if ((int) db_value("SELECT COUNT(*) FROM forms WHERE contact_id = '" . $contact_id . "' AND complete = 1" . $not('form')) > 0) {
+        // A form staff typed in for the person is not the person's act.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
+
+        if ((int) db_value("SELECT COUNT(*) FROM forms WHERE contact_id = '" . $contact_id . "' AND complete = 1 AND NOT " . pg_submission_typed_sql() . $not('form')) > 0) {
             return true;
         }
 
@@ -404,6 +406,8 @@ function pg_lead_repair_slice($act, $from, $to)
  */
 function pg_lead_repair_rows(array $contact_ids)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_settled.php');
+
     $contact_ids = array_values(array_filter(array_map('intval', $contact_ids)));
     $out = array();
 

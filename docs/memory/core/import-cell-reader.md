@@ -24,6 +24,7 @@ module: import_cell
 ## Why does a form's number keep 1.234 on a comma site?
 - Its export and a workbook's number cell write the stored 1.234 with a point, and the form's import cannot tell such a file from a typed one: a lone point is always the decimal mark (`$thousands` is ''). A Data table's download writes `1.2340` instead (`workspace/workflow-table-round-trip.md`), so there 1.234 is 1234 on a comma site.
 - A lone comma before three digits groups thousands on a point site: 1,250 is 1250 in both (a form stored 1.250). Figures with both marks (1.234,50) are read by a form too, where they were refused.
+- Dropped as thousands marks: a space, no-break (U+00A0), thin (U+2009) and narrow no-break (U+202F, French systems) spaces, `'` and the typographic `’` a phone types (Swiss figures), as the money reader does. A form refused the last three and a list's `?min=` found nothing. Twin: `typedNumber()` in `pg_form_rules.js`.
 
 ## Tests
 - `tests/import_cell_test.php` keeps the two old readers and runs them against the new one over some 14,000 dates and times in both date orders, and over the numbers; every difference is named there.

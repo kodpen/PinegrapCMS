@@ -48,7 +48,8 @@ function ws_assist_fn_types()
  * The fields a job proposes for a new form, checked and kept as the form
  * editor saves them: label, name (the label as a field name may hold it,
  * pg_cf_clean_field_name(), unique as the editor compares names), type,
- * required and the choices of a pick list, radio button or check box.
+ * required, the choices of a pick list, radio button or check box, and a
+ * date field's rule "Not before this field" (`not_before`, only when given).
  * Labels and choices hold no < or >, which the form block would read as
  * markup.
  * The sentence for the assistant, naming fields[N], when one is wrong. Pure.
@@ -69,6 +70,7 @@ function ws_assist_fn_fields($list)
     $types = ws_assist_fn_types();
     $out = array();
     $names = array();
+    $not_before = array();
 
     foreach (array_values($list) as $n => $field) {
         $at = 'fields[' . $n . ']: ';
@@ -102,6 +104,7 @@ function ws_assist_fn_fields($list)
         }
 
         $names[$key] = $n;
+        $not_before[$n] = $field['not_before'] ?? null;
         $choices = array();
 
         foreach ((is_array($field['choices'] ?? null) ? $field['choices'] : array()) as $choice) {
@@ -149,7 +152,8 @@ function ws_assist_fn_fields($list)
         );
     }
 
-    return $out;
+    // Once every field is read: the rule names another one of them.
+    return pg_cf_not_before_given($out, $not_before);
 }
 
 /**
@@ -201,12 +205,19 @@ function ws_assist_fn_tree($fields, $submit)
     $tree = pg_layout_form_convert('', $rows)['tree'];
 
     // The rows above are no rows of a form: the first save gives the ids.
+    $rules = array_filter(array_column(array_values((array) $fields), 'not_before', 'name'));
     $count = 0;
-    $clean = function (&$node) use (&$clean, &$count) {
+    $clean = function (&$node) use (&$clean, &$count, $rules) {
         $node['_id'] = 'sd_' . (++$count);
 
         if (isset($node['props']['_cf']['ids'])) {
             unset($node['props']['_cf']['ids']);
+        }
+
+        foreach (isset($node['props']['_cf']) ? (array) ($node['props']['_attrs'] ?? array()) : array() as $attr) {
+            if ((($attr['name'] ?? '') === 'name') && isset($rules[$attr['value'] ?? ''])) {
+                $node['props']['_cf']['rules'] = pg_cf_rules_clean(array('not_before' => $rules[$attr['value']]));
+            }
         }
 
         foreach ($node['children'] as &$child) {
@@ -238,7 +249,7 @@ function ws_assist_fn_read_fields($rows)
     $out = array();
 
     foreach ((array) $rows as $row) {
-        if (in_array((string) ($row['type'] ?? ''), array('information', 'signature'), true)) {
+        if (in_array((string) ($row['type'] ?? ''), array('information', 'signature'), true) || !empty($row['retired'])) {
             continue;
         }
 
@@ -255,6 +266,11 @@ function ws_assist_fn_read_fields($rows)
             'required' => !empty($row['required']),
             'choices'  => $choices,
         );
+        $rules = pg_cf_rules_clean($row['rules'] ?? '', (string) $row['type']);
+
+        if (isset($rules['not_before'])) {
+            $out[count($out) - 1]['not_before'] = $rules['not_before'];
+        }
     }
 
     return $out;
@@ -684,6 +700,7 @@ function ws_assist_fn_tool($changes)
                 'type'     => array('type' => 'string', 'enum' => ws_assist_fn_types()),
                 'required' => array('type' => 'boolean'),
                 'choices'  => array('type' => 'array', 'items' => array('type' => 'string'), 'description' => 'For a pick list, radio button or check box.'),
+                'not_before' => pg_cf_not_before_tool_property(),
             ), 'required' => array('label', 'type'))),
             'on_submit' => array('type' => 'object', 'properties' => (object) array(
                 'message'      => array('type' => 'string', 'description' => 'What the visitor reads after sending.'),
@@ -824,6 +841,14 @@ function ws_assist_fn_diff_html($data, $change, $url)
 
         foreach ($fields as $field) {
             $choices = implode(' · ', array_map('strval', (array) ($field['choices'] ?? array())));
+
+            if (is_array($field['not_before'] ?? null)) {
+                $other = (string) ($field['not_before']['field'] ?? '');
+                $labels = array_column($fields, 'label', 'name');
+                $choices = lang('Not before this field') . ': ' . ($labels[$other] ?? $other)
+                    . (!empty($field['not_before']['same_day']) ? ' · ' . lang('The same day is allowed') : '');
+            }
+
             $rows .= '<tr class="ws-fn-row"><td>' . h((string) ($field['label'] ?? '')) . (($choices !== '') ? '<span class="pg-text-meta ws-fn-choices">' . h($choices) . '</span>' : '') . '</td>'
                 . '<td class="ws-fn-type">' . h(ws_assist_fn_type_label((string) ($field['type'] ?? ''))) . '</td>'
                 . '<td class="ws-fn-required">' . (!empty($field['required']) ? '<i class="bi bi-check2" role="img" aria-label="' . h(lang('Mandatory')) . '"></i>' : '') . '</td></tr>';

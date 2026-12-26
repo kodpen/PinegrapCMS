@@ -571,6 +571,58 @@ function erp_overdue_notify_total($rows)
 }
 
 /**
+ * The sales documents these accounts are late to pay today, by account: past
+ * their due date whatever the reminder's threshold, less what the reminder
+ * leaves out too (erp_overdue_accounts_of()).
+ *
+ * @param int[] $account_ids
+ * @return array  account id => erp_overdue_notify_sort() rows
+ */
+function erp_overdue_accounts(array $account_ids)
+{
+    $account_ids = array_values(array_unique(array_filter(array_map('intval', $account_ids))));
+
+    if (!$account_ids) {
+        return array();
+    }
+
+    $today = date('Y-m-d');
+    $open_rows = erp_aging_invoices('', $today, array('account_ids' => $account_ids));
+
+    return erp_overdue_accounts_of($open_rows, erp_overdue_orders($open_rows), erp_aging_unallocated($open_rows, 'sales', $today));
+}
+
+/**
+ * erp_overdue_accounts() without the database: a document whose order was
+ * paid is no debt of the customer (erp_overdue_unpaid_documents()), nor are
+ * documents the money on the account covers (erp_overdue_notify_sort()).
+ * Pure.
+ *
+ * @param array $open_rows    erp_aging_invoices(), both directions
+ * @param array $orders       erp_overdue_orders()
+ * @param array $unallocated  erp_aging_unallocated()
+ * @return array  account id => rows
+ */
+function erp_overdue_accounts_of($open_rows, $orders, $unallocated)
+{
+    $late = array();
+
+    foreach (erp_overdue_unpaid_documents($open_rows, $orders) as $row) {
+        if (((string) $row['direction'] === 'sales') && ((int) $row['days'] > 0)) {
+            $late[] = array('phase' => 'new') + $row;
+        }
+    }
+
+    $accounts = array();
+
+    foreach (erp_overdue_notify_sort($late, $unallocated)['new'] as $row) {
+        $accounts[(int) $row['account_id']][] = $row;
+    }
+
+    return $accounts;
+}
+
+/**
  * The absolute address of the overdue list in the panel, for the mail and the
  * device banner. The bell uses the relative form.
  *
@@ -775,9 +827,10 @@ function erp_overdue_notify_digest_html($new, $second, $known, $customers = 0, $
  * @param string $account_title
  * @param array  $rows          The account's documents in this digest
  * @param bool   $has_second    Any of them announced before
+ * @param string $phone         The organization's phone number, '' for none
  * @return string
  */
-function erp_overdue_customer_mail_html($account_title, $rows, $has_second)
+function erp_overdue_customer_mail_html($account_title, $rows, $has_second, $phone = '')
 {
     $paragraph = 'font-size: 14px; margin: 0 0 12px 0;';
 
@@ -812,6 +865,9 @@ function erp_overdue_customer_mail_html($account_title, $rows, $has_second)
         <p style="' . $paragraph . '">' . h(lang('This is our second reminder for one or more of these documents.')) . '</p>';
     }
 
+    // The plain-text part would write a link's address after the number, so
+    // the number stands as text, as the e-mail address does.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
     $sender = erp_overdue_notify_sender();
 
     return '<!DOCTYPE html>
@@ -830,7 +886,7 @@ function erp_overdue_customer_mail_html($account_title, $rows, $has_second)
         . $output_money
         . $output_second . '
         <p style="' . $paragraph . ' margin-top: 12px;">' . h(lang('If you have a question about any of these documents, simply reply to this e-mail.')) . '</p>
-        <p style="' . $paragraph . '">' . h(ORGANIZATION_NAME) . (($sender !== '') ? '<br>' . h($sender) : '') . '</p>
+        <p style="' . $paragraph . '">' . h(ORGANIZATION_NAME) . (($sender !== '') ? '<br>' . h($sender) : '') . (($phone !== '') ? '<br>' . pg_organization_phone_html($phone, false) : '') . '</p>
     </div>
 </body>
 </html>';
@@ -884,6 +940,9 @@ function erp_overdue_notify_customers($rows, $now)
         return $result;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+    $phone = pg_organization_phone();
+
     foreach ($by_account as $account_id => $documents) {
         $documents = erp_overdue_money_owed(array_filter($documents, 'erp_overdue_customer_mail_owed'));
 
@@ -909,10 +968,10 @@ function erp_overdue_notify_customers($rows, $now)
             $ids[] = (int) $row['id'];
         }
 
-        $mail = erp_outsider_lang(erp_account_language($account_id), function () use ($first, $documents, $has_second) {
+        $mail = erp_outsider_lang(erp_account_language($account_id), function () use ($first, $documents, $has_second, $phone) {
             return array(
                 'subject' => lang(array('string' => '{var:1} - payment reminder', 'vars' => ORGANIZATION_NAME)),
-                'body'    => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second),
+                'body'    => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second, $phone),
             );
         });
 
@@ -1354,7 +1413,7 @@ function erp_overdue_invoice_state($invoice, $now = 0)
         : null;
 
     if (is_array($account)) {
-        $state['customer_address'] = trim((string) $account['email']);
+        $state['customer_address'] = trim(pg_privacy_shown_address($account['email']));
         $state['customer_wanted'] = !isset($account['overdue_notify_customer']) || ((int) $account['overdue_notify_customer'] === 1);
     }
 
@@ -1895,7 +1954,7 @@ function erp_overdue_followups($rows)
             continue;
         }
 
-        $made = ws_followup_task_open($viewer, $input, true);
+        $made = ws_followup_task_open($viewer, $input, true, false, true);
 
         if ($made['ok'] && !$made['existing']) {
             $opened++;

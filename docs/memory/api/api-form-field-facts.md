@@ -10,6 +10,8 @@ description: FormField facts of GET /forms/{id}/fields beside the type: format, 
 - `upload` (`FormFieldUpload`, null elsewhere): `{types, max_bytes, image_only}` from `api_files_form_field_types()` and `api_files_size_limit()`, what `POST /files` with `form_id` and `field` holds (`api-form-upload-answers.md`).
 - `help`: `form_fields.information`, tags stripped, null when empty. Only an information field writes it; a designed field's help text is not stored in the table.
 - `writable` `{create, update}`: false for an information field (`pg_submitted_form_fields()` leaves it out) and a signature; an office use only field is true, the forms scope's holders see it on the screen.
+- `not_before` (`FormFieldNotBefore`, null elsewhere): `{field, same_day}`, a date field's rule "Not before this field" while it holds (`custom-form-not-before-field.md`); the API's own writes are not held to it.
+- `asked`: false for a question taken off a designed page while its answers were kept (`designed-form-question-retired.md`); true elsewhere.
 - `default_value` stays the default; no second `default` key was added.
 
 ## Where does role come from?

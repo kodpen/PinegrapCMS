@@ -223,6 +223,10 @@ function mailchimp_sync_products() {
         FROM products
         WHERE timestamp >= mailchimp_sync_timestamp");
 
+    // No picture whose file was deleted: MailChimp shows them in its e-mails.
+    $product_groups = pg_shop_rows_pictures($product_groups, '');
+    $products = pg_shop_rows_pictures($products);
+
     // If no product groups and no products have been modified, then we are done.
     if (!$product_groups and !$products) {
         return array('status' => 'success');
@@ -306,7 +310,7 @@ function mailchimp_sync_products() {
 
         $mailchimp_product['variants'] = array();
 
-        foreach ($child_products as $product) {
+        foreach (pg_shop_rows_pictures($child_products) as $product) {
 
             $variant = array();
             $variant['id'] = $product['id'];

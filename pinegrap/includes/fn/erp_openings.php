@@ -515,7 +515,7 @@ function erp_openings_screen($user)
 
         if (((string) $account['currency'] !== '') && ((string) $account['currency'] !== $base)) {
             $known = erp_fx_rate_for((string) $account['currency'], $date);
-            $hint = is_array($known) ? erp_fx_rate_out($known['rate']) : lang('no rate recorded');
+            $hint = is_array($known) ? erp_fx_rate_text($known['rate']) : lang('no rate recorded');
         }
 
         $rows .= erp_openings_row($account, $posted[$id] ?? array(), $errors[$id] ?? array(), $base, $hint);

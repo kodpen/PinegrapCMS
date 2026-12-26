@@ -146,11 +146,16 @@ function get_form_list_view($properties) {
 
     // The fields this reader searches, browses and picks from: a field for
     // office use only is read for whoever may edit the form's records.
-    $reader_fields = pg_form_list_view_search_fields($custom_fields, pg_sw_can_edit_submitted_forms($custom_form_page_id));
+    $reader_edits = pg_sw_can_edit_submitted_forms($custom_form_page_id);
+    $reader_fields = pg_form_list_view_search_fields($custom_fields, $reader_edits);
 
     // What the layout's names stand for: a form's own order_number or paid
     // field before the payment column of that name.
     $layout_standard_fields = pg_form_view_standard_fields($standard_fields, $custom_fields, true);
+
+    // The record's own columns this reader searches and picks from: those the
+    // layout shows, or all of them for whoever may edit the form's records.
+    $reader_standard_fields = pg_form_list_view_search_standard($standard_fields, $layout_standard_fields, $layout, $pretty_urls, $reader_edits);
 
     // Incomplete records stay out unless the list shows the viewer's own.
     $sql_viewer_filter = pg_form_list_view_complete_sql($viewer_filter == 1);
@@ -527,6 +532,14 @@ function get_form_list_view($properties) {
                         // if this standard field value matches the field name, then the field name is valid,
                         // so remember that, store field info, and break out of the loop
                         if ($standard_field['value'] == $field['name']) {
+                            // The tag of a column this reader's search does
+                            // not read is taken out of the layout.
+                            if (!in_array($standard_field, $reader_standard_fields, true)) {
+                                $search_advanced_content = str_replace($placeholder, '', $search_advanced_content);
+                                $variable_valid = TRUE;
+                                break;
+                            }
+
                             $field_count[$field['name']] = ($field_count[$field['name']] ?? 0) + 1;
 
                             $advanced_search_field = array(
@@ -1919,7 +1932,7 @@ function get_form_list_view($properties) {
             '<script>
                 software.init_form_list_view({
                     page_id: ' . $page_id . ',
-                    dynamic_fields: ' . encode_json($dynamic_fields) . '})
+                    dynamic_fields: ' . encode_json(pg_form_list_view_script_fields($dynamic_fields)) . '})
             </script>';
     }
 
@@ -2321,8 +2334,8 @@ function get_form_list_view($properties) {
             $newest_comment_join_required_for_count = TRUE;
             $newest_comment_join_required_for_select = TRUE;
 
-            // loop through all standard fields in order to prepare sql for search
-            foreach ($standard_fields as $standard_field) {
+            // loop through the standard fields this reader searches, in order to prepare sql for search
+            foreach ($reader_standard_fields as $standard_field) {
                 // If this is not the comment attachments field, then search it.
                 // We don't search the comment attachments for performance reasons.
                 if ($standard_field['value'] != 'comment_attachments') {
@@ -2369,8 +2382,10 @@ function get_form_list_view($properties) {
                 $sql_search .= "(" . $field . " LIKE '%" . escape(escape_like(prepare_form_data_for_input($search_query, $custom_field['type']))) . "%') ";
             }
             
-            // wrap sql search in an and clause
-            $sql_search = "AND (" . $sql_search . ") ";
+            // wrap sql search in an and clause, unless there is nothing to search by
+            if ($sql_search != '') {
+                $sql_search = "AND (" . $sql_search . ") ";
+            }
         }
 
         // If advanced search is enabled and there is at least one advanced filter
@@ -3236,7 +3251,7 @@ function get_form_list_view($properties) {
                     // get values differently based on the field group
                     switch ($field_group) {
                         case 'standard':
-                            $data = $form[$field_name] ?? '';
+                            $data = pg_form_standard_shown($field_name, $form[$field_name] ?? '');
                             // The newest comment is cut before it is escaped, so the cut
                             // never splits an entity or a line break's <br />.
                             if ($field_name == 'newest_comment') {
