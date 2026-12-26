@@ -291,6 +291,8 @@ function pg_pack_box_refunded($ship_to_id)
  */
 function pg_pack_box_refunded_text(array $box)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+
     if ($box['units'] > 0) {
         return lang(array('string' => '{var:1} refunded before sending: take them out of the box ({var:2}).', 'vars' => array(
             $box['units'],

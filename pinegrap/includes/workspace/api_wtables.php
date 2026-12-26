@@ -1330,6 +1330,8 @@ function ws_api_wtable_card_refused($result)
  */
 function ws_api_wtable_import_file($file_id, $max, $encoding = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
+
     api_require_scope('files:read');
 
     $row = api_row(api_file_select() . " WHERE files.id = '" . (int) $file_id . "' AND " . api_files_public_clause() . " LIMIT 1");

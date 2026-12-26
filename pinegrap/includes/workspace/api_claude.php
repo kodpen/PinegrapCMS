@@ -1896,7 +1896,7 @@ function ws_api_claude_page_design($params)
     $row = ws_api_claude_request_for_caller($viewer, $row['id']);
     $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
 
-    if (!function_exists('pg_design_ai_reach_start') || !ws_design_ai() || !ws_channel_is_assistant_talk($channel) || pg_design_ai_is_design_request($row)) {
+    if (!ws_design_ai() || !ws_channel_is_assistant_talk($channel) || pg_design_ai_is_design_request($row)) {
         api_fail(409, 'not_talk', lang('A page is changed this way only from a talk with an assistant.'));
     }
 
@@ -2522,6 +2522,7 @@ function ws_api_claude_answer($params)
 
         api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'editor'));
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
         pg_design_ai_request_answer($row, ws_tokens_normalise(trim((string) $params['text'])));
 
         ws_api_log(lang('Claude answered a request from the Page Design Studio'));

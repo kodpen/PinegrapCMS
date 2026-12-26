@@ -1255,6 +1255,7 @@ function erp_api_order_invoice_cards_gate($order_id, $total, $field)
 {
     if (pg_order_gift_cards_caller_closed()
         && ((int) db_value("SELECT " . pg_order_gift_card_redeemed_sql("'" . (int) $order_id . "'")) >= (int) $total)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/order_payment_refund.php');
         api_orders_payment_cards_gate((int) $order_id, $field);
     }
 }

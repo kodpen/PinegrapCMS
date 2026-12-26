@@ -1063,6 +1063,8 @@ function pg_designer_list_designs()
  */
 function pg_designer_list_pages($style_ids, $user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $ids = array_values(array_unique(array_filter(array_map('intval', (array)$style_ids))));
     $out = array();
     foreach ($ids as $id) $out[$id] = array();
@@ -3028,6 +3030,8 @@ function pg_designer_template_theme_dots($catalog)
  */
 function pg_designer_settings_modal($ctx)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     $liveform = $ctx['liveform'];
     $user     = $ctx['user'];
     $full     = pg_designer_is_full($user);

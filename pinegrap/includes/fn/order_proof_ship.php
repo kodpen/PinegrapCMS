@@ -138,6 +138,8 @@ function pg_order_proof_ship_sends(array $lines, array $request, array $stored, 
  */
 function pg_order_proof_ship_check($order_id, $recipients)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $waiting = array();
 
     foreach (pg_order_proof_ship_lines($order_id) as $id => $line) {

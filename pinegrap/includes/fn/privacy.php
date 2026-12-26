@@ -1721,6 +1721,8 @@ function pg_privacy_erase_labels()
  */
 function pg_privacy_erase_where(array $find, array $scope, $table = '')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+
     $conditions = array();
     $meant = isset($scope['meant']) ? $scope['meant'] : null;
 

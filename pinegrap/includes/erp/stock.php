@@ -146,6 +146,8 @@ function erp_stock_cost($product_id)
  */
 function erp_stock_unsold_units($product_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $id = (int) $product_id;
     $signed = "COALESCE(SUM(CASE WHEN m.direction = 'in' THEN m.quantity ELSE -m.quantity END), 0)";
     $bought = (float) db_value("SELECT " . $signed . " FROM erp_stock_moves m

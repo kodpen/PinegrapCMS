@@ -2533,6 +2533,8 @@ function api_price_batch_price($raw) {
 // not something a machine changes a hundred at a time without looking.
 function api_products_prices($params) {
 
+	require_once(dirname(__FILE__) . '/inventory.php');
+
 	$app = api_current_app();
 
 	// A dry run is worth more here than anywhere else in this API: two hundred
@@ -2819,6 +2821,8 @@ function api_products_price_history($params) {
 // product's own (item_type product), as its rating counts them; a group of
 // options keeps its own under its id.
 function api_products_reviews($params) {
+
+	require_once(dirname(__FILE__) . '/comments.php');
 
 	$id = (int)$params['id'];
 

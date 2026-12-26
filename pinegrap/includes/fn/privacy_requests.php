@@ -1165,6 +1165,7 @@ function pg_privacy_request_answer_stepper(array $steps, $open, array $items)
  */
 function _pg_privacy_request_gather_notes(array $gathered)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
 
     $lines = array_values(array_filter(pg_privacy_thread_notes((array) ($gathered['threads'] ?? array())), 'strlen'));

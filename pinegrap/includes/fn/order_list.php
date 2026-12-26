@@ -1583,6 +1583,8 @@ function pg_order_line_shipped_units_sql($status_ready = null, $refunds_known = 
  */
 function pg_order_line_stayed_units_sql($status_ready = null, $refunds_known = null)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $asks = ($refunds_known === null);
 
     if (!(($status_ready === null) ? pg_shipment_rows_ready() : $status_ready)

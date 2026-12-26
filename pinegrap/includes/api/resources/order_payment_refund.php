@@ -29,6 +29,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
+require_once(dirname(__FILE__) . '/orders.php');
 
 // The whole orders row, or 404: the gates read columns an older schema lacks,
 // and what a missing one means is theirs to say.

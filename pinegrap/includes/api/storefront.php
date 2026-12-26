@@ -26,9 +26,6 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(__FILE__) . '/storefront_limits.php');
 require_once(dirname(__FILE__) . '/storefront_session.php');
-require_once(dirname(__FILE__) . '/resources/storefront_customer.php');
-require_once(dirname(__FILE__) . '/resources/storefront_account.php');
-require_once(dirname(__FILE__) . '/resources/storefront_addresses_returns.php');
 
 // Everything here that takes a password or gives a token is closed to MCP
 // ('mcp' => false): a person's password is not typed to a model.

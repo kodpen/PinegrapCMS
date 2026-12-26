@@ -550,6 +550,8 @@ function pg_rec_new_create($user, $req, $io)
  */
 function pg_rec_new_io($user)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+
     return array(
         'form' => 'pg_rec_new_form_row',
         'fields' => 'pg_rec_new_fields',
