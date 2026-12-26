@@ -7,7 +7,7 @@ priority: 6
 ## What is asked?
 - Owner (2026-12-24, `workflow/decisions-made-product-336.md`): pictures of things with the look of a 3D render, made where a design is made, by Pinegrap AI, the connected assistant or a person, and changed later.
 - The software draws none itself. It sends a recipe, a small JSON text that names things, places and colours, to the Kodpen API and gets a picture back in seconds.
-- Read with this file: the calls `-contract.md`, the answers `-answers.md`, what the software does with them `-rules.md`, what a drawing is on a canvas `-layer.md`, what an assistant is given `-assistant.md`, what was settled after the plan was written `-platform.md`. Answers as the service gave them on 2026-12-24: `canvas-3d-drawings/answers.json`, which TH1 moves to `tests/fixtures/drawing_3d/`.
+- Read with this file: the calls `-contract.md`, the answers `-answers.md`, what the software does with them `-rules.md`, what a drawing is on a canvas `-layer.md`, what an assistant is given `-assistant.md`, what was settled after the plan was written `-platform.md`. The service's kept answers: `tests/fixtures/drawing_3d/`.
 
 ## What holds for every step?
 - Read `ui/image-editor-overview.md`, `workspace/agent-canvas-overview.md`, `workspace/assistant-canvas-photos.md` and `platform/photo-route.md` first: a drawing goes the way of a free photo.
@@ -28,7 +28,8 @@ priority: 6
 - TH5b (S) `free` after TH5a: the connected assistant draws on the open canvas.
 - TH6 (M) `free` after TH5b: a talk's design and a channel's canvas; a drawing changed later.
 - TH7a (M) `free` after TH6: the API; a drawing under the words of a picture for Files.
-- TH7b (S) `free` after TH7a: MCP, a channel's canvas over the API, a key's share of the day.
+- TH7b (S) `free` after TH7a: MCP, a channel's canvas over the API, the applications' share of the day.
+- TH7c (S) after TH7b and AW5: what TH7b left (`-steps-3.md`).
 - TH8 (M) `free` after TH3: the editor's 3D mode: a ready thing searched for and placed.
 - TH9 (M) `free` after TH4 and TH8: a drawing changed by hand: colours, turn, ground, light, room for words.
 - TH10 (S) after TH6 and once the address is live: twelve drawings asked of Pinegrap AI.
