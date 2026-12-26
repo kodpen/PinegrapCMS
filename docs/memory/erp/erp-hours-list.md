@@ -1,6 +1,6 @@
 ---
 name: erp-hours-list
-description: "List of hours" of an ERP invoice made from Workspace time (includes/erp/hours_list.php): what it holds, how it agrees with the invoice, when it is drawn for good, where it goes, who may make it
+description: "List of hours" of an ERP invoice made from Workspace time (hours_list.php): what it holds, how it agrees with the invoice, when it is drawn, where it goes, who makes and who opens it
 ---
 
 ## What is it?
@@ -22,10 +22,12 @@ description: "List of hours" of an ERP invoice made from Workspace time (include
 ## Where does it go?
 - A second attachment of the invoice's e-mail, sent by hand or on its own (`erp_hours_list_file()`).
 - `get_account_document.php?id=…&hours=1`, linked on My Invoices beside the PDF (`_pg_acct_invoices_hours_link()` adds the link to a saved design; token `__invoice_hours_url`).
-- The panel: `get_erp_invoice_pdf.php?id=…&hours=1`. Not in the API, the accountant pack or the file manager's ERP folders.
+- The panel: `get_erp_invoice_pdf.php?id=…&hours=1`; `&preview=1` draws one from the hours as they are. Not in the API, the accountant pack or the file manager's ERP folders.
 
-## Who may make and open it?
-- An ERP user who may write and who reads the channel the hours were written in (`erp_hours_list_may_read()`): the ERP right alone opens no private channel, so another ERP user sees only that a list goes with the invoice.
+## Who opens it, and who makes it?
+- Architect (2026-12-26): the list attached to an invoice is that invoice's paper, a kept copy. Whoever can open the invoice opens it in the panel too (`erp_hours_list_open()`), on a draft the copy as it was attached; the card says so where it is attached ("Whoever can open this invoice can open this list."), and the e-mail card of the invoice names "List of hours" among what goes along.
+- Making, replacing or taking it off, and a preview, read the channel's hours: an ERP user who may write and who reads the channel they were written in (`erp_hours_list_may_read()`).
+- Nothing is drawn anew when it is opened or sent. The drawing at the issue, by whoever issues, reads the entries tied to the invoice alone; a tied entry can be neither changed nor deleted, so an hour or a note written after the attaching stays out (confirmed 1, 2026-12-26).
 - Its words are the customer's, so every one is an existing key of all language packs (test). "Hours" is not used: the packs have it as opening hours.
 
-Tests: `tests/erp_hours_list_test.php`.
+Tests: `tests/erp_hours_list_test.php`, `tests/erp_hours_list_opened_test.php`.
