@@ -180,3 +180,17 @@ function test_scheduled_ask_tells_a_completing_step()
 	pg_assert_false(ws_scheduled_completes_any(array('action' => $change(false), 'follow' => array(array('on' => 'done', 'do' => array('type' => 'post'))))), 'back to incomplete is converted');
 	pg_assert_false(ws_scheduled_completes_any(array()));
 }
+
+// The card of a request keeps whose request it is: its owner reads the change
+// they are to approve on it.
+function test_scheduled_ask_card_knows_the_action_asks()
+{
+	foreach (array('scheduled', 'scheduled:1') as $type) {
+		$row = ws_approval_shown_row(array('title' => lang(array('string' => 'Approve the change: {var:1}', 'vars' => 'Form #4')), 'record_type' => $type, 'record_id' => 9));
+
+		pg_assert_true(ws_approval_scheduled($row), $type);
+		pg_assert_same('', ws_approval_record($row)['record_type'], 'the action is told to nobody as a record');
+	}
+
+	pg_assert_contains('ws_approval_shown_row($row)', pg_test_function_source('ws_approvals_map'));
+}

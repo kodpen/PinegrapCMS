@@ -286,7 +286,6 @@ function test_erp_purchase_in_parts_undone_gives_the_average_from_before()
 	$opening = erp_purchase_undone_opening(20000);
 	$buy = array('buy', 1, array(10 => array(1, 24.35, 511350)));
 
-	// The average is kept finer than a hundredth (203.784), so the typed 200.00 comes back whole.
 	foreach (array('two sold' => 2, 'all sold' => 40, 'counted in since' => -24, 'more sold than was there' => 45) as $case => $units) {
 		$out = erp_purchase_undone_averages(40, array($opening, $buy, erp_purchase_undone_sold($units), array('cancel', 1)));
 		pg_assert_same(array(20378, 20000), array($out[1], $out[3]), $case . ': cancelled');
@@ -321,23 +320,58 @@ function test_erp_purchase_in_parts_undone_beside_another()
 	$out = erp_purchase_undone_averages(40, array(erp_purchase_undone_opening(20000), $first, $second, erp_purchase_undone_sold(3), array('cancel', 2)));
 	pg_assert_same(array(20378, 22379, 20378), array($out[1], $out[2], $out[4]), 'the second one, on stock with a cost');
 
-	// Limit: a typed cost under two purchases in parts, both cancelled. No cost
-	// that is still known bounds it, so the average before the second one stays.
-	$out = erp_purchase_undone_averages(40, array(erp_purchase_undone_opening(20000), $first, $second, array('cancel', 2), array('cancel', 1)));
-	pg_assert_same(array(20378, 20378), array($out[3], $out[4]), 'both undone, on stock with a typed cost');
+	foreach (array(array(2, 1), array(1, 2)) as $order) {
+		$out = erp_purchase_undone_averages(40, array(erp_purchase_undone_opening(20000), $first, $second, array('cancel', $order[0]), array('cancel', $order[1])));
+		pg_assert_same(20000, $out[4], 'both undone, on stock with a typed cost: ' . json_encode($order));
+	}
+}
 
-	// 48 at 41.10, all but a few sold between the purchases: worked out over
-	// what is left it was 207.99, above every cost that took part.
-	$out = erp_purchase_undone_averages(48, array(
-		erp_purchase_undone_opening(4110),
-		array('buy', 1, array(10 => array(1, 16.27, 9762))),
-		array('buy', 2, array(20 => array(1, 15.4, 12936))),
-		erp_purchase_undone_sold(46),
-		array('buy', 3, array(30 => array(1, 6.64, 12483))),
-		erp_purchase_undone_sold(1),
-		array('cancel', 2),
-	));
-	pg_assert_true(($out[6] >= 600) && ($out[6] <= 4110), 'between the costs that took part: ' . $out[6]);
+function test_erp_purchase_in_parts_undone_under_a_later_one_where_nothing_was_sold()
+{
+	// array(stock, typed or bought cost, price of the later ten, the average before the undoing, after it).
+	foreach (array(array(20000, 22000, 20703, 20400), array(30000, 22000, 25676, 28400), array(20000, 30000, 22303, 22000)) as $case) {
+		foreach (array('typed', 'bought') as $how) {
+			$start = ($how === 'typed') ? erp_purchase_undone_opening($case[0]) : array('buy', 9, array(90 => array(1, 40, 40 * $case[0])));
+			$out = erp_purchase_undone_averages(($how === 'typed') ? 40 : 0, array($start,
+				array('buy', 1, array(10 => array(1, 24.35, 511350))),
+				array('buy', 2, array(20 => array(1, 10, 10 * $case[1]))),
+				array('cancel', 1),
+			));
+			pg_assert_same(array($case[2], $case[3]), array($out[2], $out[3]), $how . ' ' . json_encode($case));
+		}
+	}
+
+	// Returned in two parts, the second return cancelled.
+	$out = erp_purchase_undone_averages(40, array(erp_purchase_undone_opening(30000),
+		array('buy', 1, array(10 => array(1, 24.35, 511350))), array('buy', 2, array(20 => array(1, 10, 220000))),
+		array('give back', 3, array(10 => 4.35)), array('give back', 4, array(10 => 20)), array('cancel', 4)));
+	pg_assert_same(28400, $out[4], 'all of it back');
+	pg_assert_same($out[3], $out[5], 'and the last return cancelled');
+}
+
+function test_erp_purchase_in_parts_undone_stays_in_range_where_the_count_moved()
+{
+	$steps = function ($between) {
+		return array(
+			erp_purchase_undone_opening(4110),
+			array('buy', 1, array(10 => array(1, 16.27, 9762))),
+			array('buy', 2, array(20 => array(1, 15.4, 12936))),
+			$between,
+			array('buy', 3, array(30 => array(1, 6.64, 12483))),
+			array('cancel', 2),
+		);
+	};
+
+	// All but two of 48 gone between the purchases: worked out over what is
+	// left the average was above every cost that took part.
+	foreach (array(
+		'sold on an invoice' => array('sell', 8, array(80 => array(1, 46))),
+		'a stock count' => array('count', 1, 2),
+		'an order' => array('sql', 'INSERT INTO orders (id, order_date) VALUES (1, 4000000000); INSERT INTO order_items (order_id, product_id, quantity) VALUES (1, 1, 46); UPDATE products SET inventory_quantity = 2'),
+	) as $case => $between) {
+		$out = erp_purchase_undone_averages(48, $steps($between));
+		pg_assert_true(($out[5] >= 600) && ($out[5] <= 4110), $case . ': ' . $out[5]);
+	}
 }
 
 function test_erp_part_of_a_unit_returned_from_goods_that_were_counted()
@@ -365,7 +399,41 @@ function test_erp_purchase_in_parts_undone_of_a_suppliers_product()
 		array('cancel', 2),
 	));
 	pg_assert_same(array(10000, 13548, 16923), array($out[1], $out[2], $out[3]));
-	pg_assert_true(abs($out[4] - 15714) <= 1, 'the other two alone: ' . $out[4]);
+	pg_assert_same(15714, $out[4], 'the other two alone');
+}
+
+function test_erp_purchase_undone_of_a_suppliers_product_whatever_documents_do_to_the_count()
+{
+	$feed = array('sql', 'INSERT INTO supplier_feed_items (product_id) VALUES (1)');
+	$buys = array(
+		array('buy', 1, array(10 => array(1, 10, 100000))),
+		array('buy', 2, array(20 => array(1, 5, 100000))),
+		array('buy', 3, array(30 => array(1, 4, 120000))),
+	);
+	// What is done => the averages after each step of it.
+	$stories = array(
+		'the middle one cancelled' => array(array(array('cancel', 2)), array(15714)),
+		'three of it given back' => array(array(array('give back', 9, array(20 => 3))), array(16250)),
+		'all of it given back, the return cancelled' => array(array(array('give back', 9, array(20 => 5)), array('cancel', 9)), array(15714, 16842)),
+		'given back in two parts' => array(array(array('give back', 8, array(20 => 2)), array('give back', 9, array(20 => 3))), array(16471, 15714)),
+		'the last one cancelled' => array(array(array('cancel', 3)), array(13333)),
+		'all three cancelled' => array(array(array('cancel', 2), array('cancel', 1), array('cancel', 3)), array(15714, 30000, null)),
+		'six sold, the middle one cancelled' => array(array(array('sell', 7, array(70 => array(1, 6))), array('cancel', 2)), array(16842, 14868)),
+	);
+
+	// The setting while they were bought, and while they are taken back.
+	foreach (array(array(1, 1), array(0, 0), array(1, 0), array(0, 1)) as $setting) {
+		foreach ($stories as $story => $case) {
+			$out = erp_purchase_undone_averages(900, array_merge(array($feed, array('switch', $setting[0])), $buys, array(array('switch', $setting[1])), $case[0]));
+			pg_assert_same(array(10000, 13333, 16842), array($out[2], $out[3], $out[4]));
+			pg_assert_same($case[1], array_slice($out, 6), $story . ' ' . json_encode($setting));
+		}
+	}
+
+	// A product of the shop's own is averaged over its count, which holds
+	// nothing while documents do not change it.
+	$out = erp_purchase_undone_averages(0, array_merge(array(array('switch', 0)), $buys, array(array('cancel', 2))));
+	pg_assert_same(array(10000, 20000, 30000, 30000), array_slice($out, 1), 'no feed');
 }
 
 function test_erp_average_without_parts_stays_between_the_known_costs()
@@ -376,5 +444,10 @@ function test_erp_average_without_parts_stays_between_the_known_costs()
 	pg_assert_same(148, erp_stock_average_without_parts(200, 20.5, 10.5, 2625, 250, array(100), true), 'the kept units are taken as they are');
 	pg_assert_same(100, erp_stock_average_without_parts(100, 25.35, 24.35, 2192, 90, array(95), false), 'never above every known cost');
 	pg_assert_same(50, erp_stock_average_without_parts(50, 25.35, 24.35, 2192, 90, array(95), false), 'never below zero');
+	$purchase = array('quantity' => '24.3500', 'cost_total' => '511350', 'unit_cost' => 210000000, 'stock_wanted' => '0');
+	$later = array(array('id' => '5', 'kind' => 'purchase', 'reverses_id' => '0', 'own' => '0', 'quantity' => '10.0000', 'cost_total' => '220000', 'stock_wanted' => '1', 'direction' => 'in', 'undone_kind' => null));
+	pg_assert_same(284000000, erp_stock_average_replayed(256755245, 50.0, $purchase, $later, 24.35, false), 'in millionths');
+	pg_assert_same(220000000, erp_stock_average_replayed(220000000, 10.0, $purchase, $later, 24.35, false), 'the later one was averaged over nothing');
+	pg_assert_same(null, erp_stock_average_replayed(256755245, 9.0, $purchase, $later, 24.35, false), 'the count holds less than was bought');
 	pg_assert_same(100, erp_stock_average_without_parts(100, 0.0, 24.35, 2192, 90, array(), false), 'nothing on hand');
 }

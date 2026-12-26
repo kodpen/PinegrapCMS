@@ -252,7 +252,12 @@ function ws_ai_card_change_whole($change, $asker = null)
 
     $fields = json_decode((string) ($change['fields'] ?? ''), true);
 
-    foreach (is_array($fields) ? $fields : array() as $field => $value) {
+    // An amount is told with its currency, a field by its name (ai_money.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+
+    foreach (is_array($fields) ? ws_ai_money_card($type, $fields) : array() as $field => $value) {
+        $field = (is_array($value) && is_scalar($value['name'] ?? null)) ? (string) $value['name'] : $field;
+
         if (is_array($value) && array_key_exists('to', $value) && is_scalar($value['to'])) {
             $value = $value['to'];
         }
@@ -382,7 +387,13 @@ function ws_ai_card_read($asker, $channel, $handle)
         }
 
         // Of a record the asker no longer opens, its kind, number and state.
-        return ws_ai_card_change_whole((is_array($asker) && ws_change_values_read($asker, $change)) ? $change : array('fields' => '', 'reason' => '') + $change, $asker);
+        if (!is_array($asker) || !ws_change_values_read($asker, $change)) {
+            // A flow draft holds the number of its flow in its snapshot.
+            $about = ((string) $change['record_type'] === 'flow') ? ws_flow_draft_about(json_decode((string) $change['snapshot'], true)) : (int) $change['record_id'];
+            $change = array('fields' => '', 'reason' => '', 'snapshot' => '', 'record_id' => $about) + $change;
+        }
+
+        return ws_ai_card_change_whole($change, $asker);
     }
 
     // A task proposed under an answer (ws_ai_drafts).

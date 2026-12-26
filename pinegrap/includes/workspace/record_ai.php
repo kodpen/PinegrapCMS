@@ -111,7 +111,7 @@ function ws_record_ai_kinds($row, $asker)
         return array();
     }
 
-    $app = ws_ai_app();
+    $app = ws_ai_tool_app();
     $scopes = $app ? (array) $app['scopes'] : array();
 
     // Comments, campaigns, returns and subscriptions (record_ai_site.php).
@@ -131,8 +131,7 @@ function ws_record_ai_kinds($row, $asker)
 function ws_record_ai_channel_passes($asker, $channel)
 {
     return is_array($channel) && $channel
-        && ws_ai_channel_allowed($channel)
-        && ws_ai_loop_channel_allowed($channel)
+        && ws_ai_loop_channel_told($channel)
         && ws_can_read_channel($asker, $channel);
 }
 

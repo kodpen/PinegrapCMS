@@ -23,4 +23,4 @@ description: How long the answers of the reading tools of Pinegrap AI and model 
 ## Are the same reads over the Site API and MCP cut?
 - No: an MCP answer is always whole JSON, its lists paged by `limit` and `cursor`. They are long all the same (characters, defaults): `products_list` 76,036, `design_pages_get` 66,184, `orders_list` 54,944, `workspace_messages_list` 95,910 for 50 messages and 390,411 for 200; `workspace_channels_context` 31,735. The body is twice that, as `structuredContent` repeats the text.
 
-Related: docs/memory/api/mcp-tool-budget.md, docs/memory/workspace/ai-read-file.md
+Related: docs/memory/api/mcp-tool-budget.md, docs/memory/workspace/ai-read-file.md, docs/memory/workspace/assistant-side-read.md

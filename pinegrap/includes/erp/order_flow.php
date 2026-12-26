@@ -926,7 +926,11 @@ function erp_order_flow_money($order, $invoice)
     $base = erp_base_currency();
     $rate = (float) $invoice['exchange_rate'];
 
-    $money = erp_order_flow_money_count($receipts, $refunds, $worth, $store_credit['amount'], $currency, function ($code, $date) use ($currency, $rate) {
+    // What a return paid of an exchange order is not owed back here.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_exchange_money.php');
+    $settled = $store_credit['amount'] + erp_order_exchange_owed_off($order_id, $invoice);
+
+    $money = erp_order_flow_money_count($receipts, $refunds, $worth, $settled, $currency, function ($code, $date) use ($currency, $rate) {
         return erp_fx_day_rate($code, $date, $currency, $rate);
     });
     $money += array('receipts' => $receipts, 'refunds' => $refunds, 'guessed' => false);

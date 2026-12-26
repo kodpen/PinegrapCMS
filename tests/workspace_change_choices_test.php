@@ -70,6 +70,7 @@ function ws_change_write_thing($viewer, $action, $record, $values) { $GLOBALS['d
 function ws_change_allowed($viewer, $type, $id) { return true; }
 function ws_change_person_only($type, $types = null) { return false; }
 function ws_change_row_asks_always($change, $types = null) { return false; }
+function ws_change_standing_leave($change, $types = null) { return null; }
 function ws_agent_undo_asked($change, $types = null) { return false; }
 function ws_change_erp_readonly_refusal($viewer, $type) { return ''; }
 function ws_channel($id) { return array('id' => $id); }
@@ -279,19 +280,22 @@ function test_workspace_change_choices_only_the_press_hands_them_on()
 	$handed = array();
 
 	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes', FilesystemIterator::SKIP_DOTS)) as $file) {
-		if ($file->getExtension() !== 'php') {
+		// "Allow for good" (standing_leave.php) is a press as well.
+		if (($file->getExtension() !== 'php') || ($file->getFilename() === 'standing_leave.php')) {
 			continue;
 		}
 
 		$source = (string) file_get_contents($file->getPathname());
 
-		// A call with a fourth argument, or any reading of the press's own.
-		if ((strpos($source, 'ws_change_apply(') !== false) && preg_match('/(?<!function )ws_change_apply\((?:[^(),]|\((?:[^()]|\([^()]*\))*\))+(?:,(?:[^(),]|\((?:[^()]|\([^()]*\))*\))+){3}\)/', $source)) {
+		// A call with a fourth argument: a press on a card, and a press on a
+		// step of a chain, which names the chain as well.
+		if ((strpos($source, 'ws_change_apply(') !== false) && preg_match('/(?<!function )ws_change_apply\((?:[^(),]|\((?:[^()]|\([^()]*\))*\))+(?:,(?:[^(),]|\((?:[^()]|\([^()]*\))*\))+){3,}\)/', $source)) {
 			$handed[] = $file->getFilename();
 		}
 	}
 
-	pg_assert_same(array('actions.php'), $handed, 'the assistant\'s, the tier\'s, the leave\'s, the job\'s, the flow\'s and the API\'s calls give none');
+	sort($handed);
+	pg_assert_same(array('actions.php', 'change_chain_apply.php'), $handed, 'the assistant\'s, the tier\'s, the leave\'s, the job\'s, the flow\'s and the API\'s calls give none');
 
 	$cards = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_cards.php');
 	$start = strpos($cards, 'function ws_talk_decide_all(');

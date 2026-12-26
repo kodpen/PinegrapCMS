@@ -163,21 +163,34 @@ function ws_talk_work_append($lines, $line)
 
 /**
  * The row a tool call leaves on the list of a talk's request, or null for
- * a call that is no step of the work (the answer, a refusal to go on).
+ * a call that is no step of the work (the answer, a refusal to go on) or
+ * whose lines are the look's own (check_design).
  * Pure.
  *
  * @param string $name   the tool
  * @param array  $args   what it was called with
  * @param mixed  $result what the model was told
  * @param int    $now
- * @return array|null tool, ok, report, at; page, from, to for the page report
+ * @return array|null tool, ok, report, at; page, from, to for the page report; of for a page read as a visitor
  */
 function ws_talk_work_line($name, $args, $result, $now)
 {
     $name = (string) $name;
 
-    if (($name === '') || in_array($name, array('answer', 'fail', 'load_tools'), true)) {
+    if (($name === '') || in_array($name, array('answer', 'fail', 'load_tools', 'check_design'), true)) {
         return null;
+    }
+
+    // A side read is one row, once it has ended (ai_side_read.php).
+    $aside = null;
+
+    if ($name === 'read_aside') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php');
+        $aside = ws_side_read_line($result);
+
+        if ($aside === null) {
+            return null;
+        }
     }
 
     // A 3D drawing laid on the canvas is told as that.
@@ -185,7 +198,12 @@ function ws_talk_work_line($name, $args, $result, $now)
         $name = 'place_3d';
     }
 
-    $ok = !(is_array($result) && isset($result['error']));
+    // The open canvas took it while the assistant worked (canvas_live.php).
+    if (($name === 'change_canvas') && is_array($result) && isset($result['look'])) {
+        $name = 'changed_canvas';
+    }
+
+    $ok = !(is_array($result) && (isset($result['error']) || (isset($result['refused'], $result['operations']) && ((int) $result['operations'] === 0))));
     $report = (($name === 'read_report') && $ok && is_scalar($args['report'] ?? null)) ? (string) $args['report'] : '';
     $line = array('tool' => $name, 'ok' => $ok, 'report' => $report, 'at' => (int) $now);
 
@@ -199,7 +217,12 @@ function ws_talk_work_line($name, $args, $result, $now)
         $line['to'] = preg_match($day, (string) ($figures['to'] ?? '')) ? (string) $figures['to'] : '';
     }
 
-    return $line;
+    // The page read as a visitor is named in its row.
+    if (($name === 'read_page_as_visitor') && $ok) {
+        $line['of'] = mb_substr((string) ($result['page'] ?? ''), 0, 100);
+    }
+
+    return $line + (array) $aside;
 }
 
 /**
@@ -217,7 +240,9 @@ function ws_talk_work_tool($row, $name, $args, $result)
     $channel_id = (int) ($row['channel_id'] ?? 0);
     $line = ws_talk_work_line($name, is_array($args) ? $args : array(), $result, time());
 
-    if (!$line || ($channel_id <= 0) || !function_exists('ws_channel_is_assistant_talk')) {
+    $looked = is_array($result) && isset($result['looked']);
+
+    if ((!$line && !$looked) || ($channel_id <= 0) || !function_exists('ws_channel_is_assistant_talk')) {
         return;
     }
 
@@ -227,12 +252,16 @@ function ws_talk_work_tool($row, $name, $args, $result)
         return;
     }
 
-    $lines = array($line);
+    $lines = $line ? array($line) : array();
 
     // The look the call took at what it made (ai_look_rounds.php).
-    if (is_array($result) && isset($result['looked'])) {
+    if ($looked) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_look_rounds.php');
         $lines = array_merge($lines, ws_look_lines_after((int) $row['id'], $result, time()));
+    }
+
+    if (!$lines) {
+        return;
     }
 
     ws_talk_work_file_change((int) $row['id'], function ($file) use ($lines) {
@@ -249,10 +278,21 @@ function ws_talk_work_tool($row, $name, $args, $result)
  * lang().
  *
  * @param string $tool
+ * @param string $of   the page a call read as a visitor
  * @return string
  */
-function ws_talk_work_label($tool)
+function ws_talk_work_label($tool, $of = '')
 {
+    if ($tool === 'read_page_as_visitor') {
+        return ($of !== '') ? lang(array('string' => 'Read the page {var:1} as a visitor', 'vars' => $of)) : lang('Read a page as a visitor');
+    }
+
+    if ($tool === 'read_aside') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read.php');
+
+        return ws_side_read_label($of);
+    }
+
     $read = array('read_channel', 'read_task', 'read_record', 'read_flow', 'read_page', 'read_canvas', 'read_live_page', 'read_mail_conversation', 'read_flow_runs', 'read_talk', 'read_site', 'read_module');
     $propose = array('propose_task', 'propose_change', 'propose_bulk_change', 'propose_scheduled_action', 'propose_flow');
 
@@ -301,6 +341,10 @@ function ws_talk_work_label($tool)
         return lang('Wrote a document');
     }
 
+    if ($tool === 'send_voice_message') {
+        return lang('Sent a voice message');
+    }
+
     if ($tool === 'ask_person') {
         return lang('Asked you before the job');
     }
@@ -346,6 +390,10 @@ function ws_talk_work_label($tool)
 
     if ($tool === 'change_canvas') {
         return lang('Prepared changes for the canvas');
+    }
+
+    if ($tool === 'changed_canvas') {
+        return lang('Changed the open canvas');
     }
 
     if ($tool === 'read_3d_guide') {
@@ -397,7 +445,7 @@ function ws_talk_work_rows($lines)
             continue;
         }
 
-        $out[] = array('text' => ws_talk_work_label((string) ($line['tool'] ?? '')), 'ok' => !empty($line['ok']));
+        $out[] = array('text' => ws_talk_work_label((string) ($line['tool'] ?? ''), (string) ($line['of'] ?? '')), 'ok' => !empty($line['ok']));
     }
 
     return $out;
@@ -675,7 +723,10 @@ function ws_talk_change_card($change, $icon)
     if (($status === 'applied') && $draft) {
         $line = ws_talk_decided_line('Opened as a flow', $by, $decided);
     } elseif ($status === 'applied') {
-        $line = ws_talk_decided_line('Applied', $by, $decided);
+        // The decision's own line is not drawn in a talk: the card names the
+        // permission nobody was asked under.
+        $stood = (string) ($change['stood_on'] ?? '');
+        $line = ($stood !== '') ? (($decided !== '') ? rtrim($stood, '.') . ' · ' . $decided : $stood) : ws_talk_decided_line('Applied', $by, $decided);
     } elseif ($status === 'dismissed') {
         // Set aside for its corrected proposal, or closed unanswered.
         $line = ((string) ($change['error'] ?? '') !== '') ? (string) $change['error'] : ws_talk_decided_line('Dismissed', $by, $decided);
@@ -737,7 +788,7 @@ function ws_talk_change_card($change, $icon)
     }
 
     if ($work) {
-        $note = (string) $bulk['said'];
+        $note = trim((string) ($change['note'] ?? '') . ' ' . (string) $bulk['said']);
 
         foreach ($rows as $index => $row) {
             $rows[$index] += array_intersect_key($fields[$index], array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1));
@@ -822,6 +873,9 @@ function ws_talk_change_card($change, $icon)
         // Apply and Dismiss.
         'yes'         => (string) ($change['words']['apply'] ?? ''),
         'no'          => (string) ($change['words']['dismiss'] ?? ''),
+        // "Allow for good" beside them, and the sentence that says what it
+        // means (standing_leave.php).
+        'for_good'    => ($here && !$bulk && is_array($change['for_good'] ?? null)) ? $change['for_good'] : null,
         // The person who applied a bulk change carries it on a slice at a
         // time while the card is open (ws_ai_bulk_step); the screens' tick
         // and the Workspace job finish what a closed one left.
@@ -841,8 +895,9 @@ function ws_talk_change_card($change, $icon)
         'flow_link'   => (($status === 'applied') && ($flow_id > 0)) ? lang('Open the flow') : '',
         'no_right'    => !empty($change['no_right']) ? lang('You may not change a record of this kind, so this cannot be applied.') : '',
         // Why an MCP call cannot run yet ("Connect your own account to @x
-        // to run it: the call runs with it.").
-        'blocked'     => (($status === 'pending') && $mcp) ? (string) ($change['blocked'] ?? '') : '',
+        // to run it: the call runs with it."), or that a step of a chain is
+        // applied with the others.
+        'blocked'     => (($status === 'pending') && ($mcp || !empty($change['chain']))) ? (string) ($change['blocked'] ?? '') : '',
         'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
         'compare'     => ($here && !$bulk && !$mcp && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".
@@ -1041,7 +1096,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     $made = array();
 
     foreach ($files as $id => $file) {
-        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs']) || !empty($file['pages'])) {
+        if (!empty($file['videos']) || !empty($file['documents']) || !empty($file['designs']) || !empty($file['pages']) || !empty($file['voices'])) {
             $made[$id] = $file;
         }
     }
@@ -1066,6 +1121,14 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     // The designs each request drew (assistant_talk_design.php).
     $drawn = ($made && function_exists('ws_talk_design_cards')) ? ws_talk_design_cards($made) : array();
     $live = $made ? ws_talk_page_cards($viewer, $made) : array();
+    // The voice messages the person asked for (voice_talk.php).
+    $voices = array();
+
+    if (array_filter(array_column($made, 'voices'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/voice_talk.php');
+        $voices = ws_voice_talk_cards($made);
+    }
+
     // The requests with a piece still to be drawn: the open talk reads their
     // answers again when it is (pg_assistant_talk.js).
     $drawing = array_column(array_filter(ws_talk_pieces_read((int) $viewer['id']), function ($piece) {
@@ -1078,6 +1141,9 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
     // The screens the reader may open, read only when an answer links into
     // the panel (assistant_talk_screens.php).
     $full = ws_talk_screens_base();
+    // The records of what was decided a moment ago, for the open screens.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open_records.php');
+    $written = ws_change_open_records_of($changes ? array_merge(...array_map('array_values', array_values($changes))) : array());
     $path = (string) (parse_url($full, PHP_URL_PATH) ?: '/');
     $mine = null;
 
@@ -1103,6 +1169,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
             $cards[] = ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
         }
 
+        $cards = ws_change_cards_open_records($cards, $written);
         $cards = ws_talk_cards_refused(ws_talk_cards_asks($cards, $asks), $leaves[$id]['refused'] ?? array());
 
         $cards = array_merge($cards, (array) ($design_cards[$id] ?? array()));
@@ -1141,6 +1208,7 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
         $lines[$index]['drawing'] = isset($drawing[$requests[$id] ?? 0]);
         $lines[$index]['pages'] = (array) ($live[$id] ?? array());
+        $lines[$index]['voices'] = (array) ($voices[$id] ?? array());
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
 
         // The message to Kodpen it drafted (ai_feedback.php).
@@ -1227,6 +1295,9 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     } elseif (preg_match('/^apply:([a-z_]{1,40}(?:,[a-z_]{1,40}){0,9})$/D', (string) $decision, $match)) {
         $decision = 'apply';
         $given = array('choices' => explode(',', $match[1]));
+    } elseif (preg_match('/^for_good(?::([a-z_]{1,40}(?:,[a-z_]{1,40}){0,9}))?$/D', (string) $decision, $match)) {
+        $decision = 'for_good';
+        $given = array('for_good' => 1) + (isset($match[1]) ? array('choices' => explode(',', $match[1])) : array());
     }
 
     $row = ((int) $change_id > 0) ? db_item("SELECT id, channel_id, message_id, record_type, snapshot FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'") : null;
@@ -1251,8 +1322,10 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
         }
     }
 
-    $out = array('ok' => true, 'error' => '', 'card' => $card, 'bulk' => ws_talk_bulk($cards))
-        + ($linked ? array('cards' => ws_talk_answer_all_cards($viewer, (int) $row['message_id'])) : array());
+    // The cards that would have done the same are closed with it.
+    $others = ws_talk_twin_lines($viewer, $talk, (int) $row['message_id']);
+    $out = array('ok' => true, 'error' => '', 'card' => $card, 'bulk' => ws_talk_bulk($cards), 'others' => $others['lines'])
+        + (($linked || $others['here']) ? array('cards' => ws_talk_answer_all_cards($viewer, (int) $row['message_id'])) : array());
 
     if ($decision === 'open') {
         $out['flow_id'] = (int) ($done['data']['flow_id'] ?? 0);
@@ -1265,13 +1338,39 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
 }
 
 /**
+ * The answers of a talk whose cards a decision changed beside its own: those
+ * another card's end closed (change_twins.php), as they stand now.
+ *
+ * @param array $viewer     ws_viewer()
+ * @param array $talk
+ * @param int   $message_id the answer decided on
+ * @return array here (its own cards changed too), lines (id, cards, bulk)
+ */
+function ws_talk_twin_lines($viewer, $talk, $message_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+    $out = array('here' => false, 'lines' => array());
+
+    foreach (array_slice(ws_change_twins_touched(), 0, 20) as $id) {
+        if ($id === (int) $message_id) {
+            $out['here'] = true;
+        } elseif ((int) db_value("SELECT channel_id FROM ws_messages WHERE id = '" . (int) $id . "' AND deleted_at = 0") === (int) $talk['id']) {
+            $cards = ws_talk_answer_all_cards($viewer, $id);
+            $out['lines'][] = array('id' => $id, 'cards' => $cards, 'bulk' => ws_talk_bulk($cards));
+        }
+    }
+
+    return $out;
+}
+
+/**
  * The Workspace action each decision of a talk's card runs (pure).
  *
  * @return array decision => ws_handle_action() action
  */
 function ws_talk_decide_actions()
 {
-    return array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit');
+    return array('apply' => 'ws_ai_change_apply', 'for_good' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit');
 }
 
 /**
@@ -1299,6 +1398,9 @@ function ws_talk_answer_cards($viewer, $message_id)
     // the leave, as ws_talk_extras() draws them: the screen redraws the
     // cards a decision sends back.
     $entry = ws_talk_answer_leave($viewer, (int) $message_id);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open_records.php');
+    $cards = ws_change_cards_open_records($cards, ws_change_open_records_of($changes));
 
     return ws_talk_cards_refused(ws_talk_cards_asks($cards, (array) ($entry['asks'] ?? array())), (array) ($entry['refused'] ?? array()));
 }
@@ -1607,6 +1709,12 @@ function ws_talk_decide_all($viewer, $talk, $message_id, $decision)
             continue;
         }
 
+        // Closed meanwhile by one applied just before (change_twins.php): no
+        // card was left to take, and none failed.
+        if ($answers && ((string) db_value("SELECT status FROM ws_ai_changes WHERE id = '" . (int) $card['id'] . "'") !== 'pending')) {
+            continue;
+        }
+
         $answers[(int) $card['id']] = ws_handle_action($actions[$decision], array('change_id' => (int) $card['id']));
     }
 
@@ -1631,7 +1739,7 @@ function ws_talk_decide_all($viewer, $talk, $message_id, $decision)
         }
     }
 
-    return array('ok' => true, 'error' => '', 'cards' => $cards, 'bulk' => ws_talk_bulk($cards), 'sentence' => ws_talk_bulk_sentence($decision, $outcome['done'], $outcome['failed'], count($answers)));
+    return array('ok' => true, 'error' => '', 'cards' => $cards, 'bulk' => ws_talk_bulk($cards), 'others' => ws_talk_twin_lines($viewer, $talk, (int) $message_id)['lines'], 'sentence' => ws_talk_bulk_sentence($decision, $outcome['done'], $outcome['failed'], count($answers)));
 }
 
 /**
@@ -1674,8 +1782,8 @@ function ws_talk_task_card($draft)
     } elseif ($card_status === 'applying') {
         $line = lang('Being applied…');
     } elseif ($card_status === 'dismissed') {
-        // By nobody: a later answer corrected it (change_new.php).
-        $line = ($by !== '') ? ws_talk_decided_line('Dismissed', $by, '') : lang('Replaced');
+        // By nobody: a later answer corrected it, or another card did it.
+        $line = ($by !== '') ? ws_talk_decided_line('Dismissed', $by, '') : (((string) ($draft['closed'] ?? '') !== '') ? (string) $draft['closed'] : lang('Replaced'));
     }
 
     $can = ($card_status === 'pending') && !empty($draft['can_decide']);
@@ -1789,9 +1897,10 @@ function ws_talk_task_decide($viewer, $talk, $draft_id, $decision)
         }
     }
 
-    $out = array('ok' => true, 'error' => '', 'card' => $card);
+    $others = ws_talk_twin_lines($viewer, $talk, (int) $row['message_id']);
+    $out = array('ok' => true, 'error' => '', 'card' => $card, 'others' => $others['lines']);
 
-    if (ws_change_new_named('draft:' . (int) $row['id'], (int) $row['message_id'])) {
+    if ($others['here'] || ws_change_new_named('draft:' . (int) $row['id'], (int) $row['message_id'])) {
         $out['cards'] = ws_talk_answer_all_cards($viewer, (int) $row['message_id']);
         $out['bulk'] = ws_talk_bulk($out['cards']);
     }

@@ -9,15 +9,17 @@
  * stands in the request's work file (assistant_talk_cards.php) under looks:
  *
  *   rounds  how many looks were followed by a mend
- *   things  what was looked at ("canvas:<file id>") => of (the kind),
- *           version, open (looked at, a mend may follow), found, old (the
- *           faults it had before the request touched it), mended
+ *   things  what was looked at ("canvas:<file id>", "pages:0" for the pages
+ *           a request changes, "pages:<page id>" for one of Claude's) => of
+ *           (the kind), version, open (looked at, a mend may follow), found,
+ *           old (the faults it had before the request touched it), mended
  *   last    the newest look: thing, of, found, mended, mend (a round is
  *           left for it), over (none is left), shown (its picture too)
  *
  * A fault is what the kind's own check gives (ws_canvas_check() for a
- * canvas); this file counts them and says them, and knows no kind but where
- * its sentences come from (ws_look_said()). Loaded by its callers.
+ * canvas, ws_design_look_check() for the pages of a design); this file counts
+ * them and says them, and knows no kind but where its sentences come from
+ * (ws_look_said()). Loaded by its callers.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -54,7 +56,7 @@ if (!defined('WS_LOOK_KEPT')) {
  *
  * @param mixed   $looks   the work file's looks
  * @param string  $thing   "canvas:<file id>"
- * @param string  $of      the kind whose check found them: canvas
+ * @param string  $of      the kind whose check found them: canvas or page
  * @param int     $version the thing's version now
  * @param array[] $found   its faults now
  * @param bool    $sees    its picture can be shown with this look
@@ -193,7 +195,8 @@ function ws_look_lines($look, $now)
 
 /**
  * The lines of the look a tool call took, for a list that keeps calls:
- * empty when the call took none.
+ * empty when the call took none. A look the assistant asked for itself
+ * (looked 2) says that it found nothing too.
  *
  * @param int   $request_id
  * @param mixed $result what the tool answered
@@ -204,7 +207,15 @@ function ws_look_lines_after($request_id, $result, $now)
 {
     $look = (is_array($result) && isset($result['looked'])) ? (ws_talk_work_file($request_id)['looks']['last'] ?? null) : null;
 
-    return is_array($look) ? ws_look_lines($look, $now) : array();
+    if (!is_array($look)) {
+        return array();
+    }
+
+    if ((int) $result['looked'] === 2) {
+        $look['shown'] = true;
+    }
+
+    return ws_look_lines($look, $now);
 }
 
 /**
@@ -236,7 +247,7 @@ function ws_look_row($line)
 /**
  * Faults in a few words, by their kind's own sentences. Pure but for lang().
  *
- * @param string  $of    canvas
+ * @param string  $of    canvas or page
  * @param array[] $found
  * @param int     $n     how many there are, the ones not given counted
  * @return string
@@ -248,6 +259,9 @@ function ws_look_said($of, $found, $n)
     if ($of === 'canvas') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_check_lines.php');
         $lines = ws_canvas_check_lines(array_slice($found, 0, 3));
+    } elseif ($of === 'page') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look.php');
+        $lines = ws_design_look_lines(array_slice($found, 0, 3));
     }
 
     if ($n > count($lines)) {

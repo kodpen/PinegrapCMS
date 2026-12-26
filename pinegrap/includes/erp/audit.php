@@ -834,6 +834,7 @@ function erp_audit_erase_signer_in_line($line, array $signers, $name)
 function erp_audit_account_sentence_keys()
 {
     return array(
+        'erp account ({var:1}): an exchange difference written while a deposit was held was taken back ({var:2})' => 1,
         'erp account ({var:1}): the exchange difference left at a zero balance was written ({var:2})' => 1,
         'erp account ({var:1}) was aligned with {var:2}: {var:3}' => 1,
         'erp account ({var:1}) was changed' => 1,
@@ -866,6 +867,7 @@ function erp_audit_mail_sentence_keys()
         'ERP quote {var:1} was e-mailed to {var:2} through the API.' => array('type' => 'quote', 'name' => 1, 'address' => 2),
         'erp receipt {var:1} was e-mailed to {var:2}' => array('type' => 'receipt', 'name' => 1, 'address' => 2),
         'erp payment {var:1} was e-mailed to {var:2}' => array('type' => 'receipt', 'name' => 1, 'address' => 2),
+        'ERP receipt {var:1} was e-mailed to {var:2} through the API.' => array('type' => 'receipt', 'name' => 1, 'address' => 2),
         'erp purchase order {var:1} was e-mailed to {var:2}' => array('type' => 'purchase_order', 'name' => 1, 'address' => 2),
         'ERP purchase order {var:1} was e-mailed to {var:2} through the API.' => array('type' => 'purchase_order', 'name' => 1, 'address' => 2),
     );
@@ -1335,6 +1337,9 @@ function erp_audit_erase_mail_lines(array $account_ids, array $titles, $token, a
     foreach ($titles as $title) {
         $searched[] = '(' . $title . ')';
     }
+
+    // The erasure loads this file alone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/receipt_numbers.php');
 
     // A purchase invoice carries the supplier's own number and is never
     // e-mailed. A receipt from before the numbers is named by its id.

@@ -7088,6 +7088,20 @@ body.toolbar {
   -webkit-line-clamp: 3;
   overflow-wrap: anywhere;
 }
+/* A voice message the person asked for: its player, then what it says. */
+.pg-assistant-voice audio {
+  display: block;
+  width: 100%;
+  height: 40px;
+  margin-block: 8px;
+}
+.pg-assistant-voice .pg-assistant-voice-text {
+  margin-block: 0;
+  overflow-wrap: anywhere;
+}
+.pg-assistant-voice summary {
+  cursor: pointer;
+}
 .pg-assistant-doc-dialog .pg-assistant-doc-lines {
   margin: 12px 0 0;
   font-size: var(--pg-text-meta);
@@ -8407,12 +8421,13 @@ table.monthly_calendar td.today {
   }
 }
 
-/* The window "Close this day" (calendar_day_close_html.php). */
-#pg_day_close { --bs-dialog-width: 36rem; }
+/* The windows "Close this day" (calendar_day_close_html.php) and "Move to
+   another date" (event_ticket_move_html.php). */
+#pg_day_close, #pg_ticket_move { --bs-dialog-width: 36rem; }
 .pg-dc-rows { max-height: 19rem; margin: 0 0 12px; padding: 4px 0; overflow-y: auto; list-style: none; }
 .pg-dc-row { display: flex; align-items: center; gap: 12px; }
 .pg-dc-rows > .pg-dc-row { padding-block: 4px; }
-.pg-dc-row > .pg-checkbox, .pg-dc-none { flex: none; }
+.pg-dc-row > .pg-checkbox, .pg-dc-row > .radio, .pg-dc-none { flex: none; }
 .pg-dc-none { width: 18px; }
 .pg-dc-row > label { flex: 1; min-width: 0; margin: 0; padding-block: 4px; cursor: pointer; }
 .pg-dc-row .pg-list-row-title, .pg-dc-row .pg-list-row-text { display: block; overflow-wrap: anywhere; white-space: normal; }
@@ -16442,6 +16457,7 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
 }
 .ws-cha-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
 }
@@ -37713,6 +37729,36 @@ a.ws-tag-card-head:focus-visible span {
   font-style: italic;
   color: var(--pg-fg-2);
 }
+.ws-approval-address {
+  flex-basis: 100%;
+  order: 1;
+  margin-top: -.35rem;
+  padding-inline-start: 1.95rem;
+  color: var(--pg-fg-2);
+  overflow-wrap: anywhere;
+}
+.ws-approval-mail {
+  display: grid;
+  gap: .35rem;
+  justify-items: start;
+  margin-top: .6rem;
+  font-size: var(--pg-text-base);
+}
+.ws-approval-mail-words {
+  width: 100%;
+  max-height: 20rem;
+  padding: .5rem .6rem;
+  overflow: auto;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--ws-radius-xs);
+  background: var(--pg-bg-1);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.ws-approval-mail-subject {
+  margin-bottom: .35rem;
+  font-weight: 600;
+}
 .ws-approval-guest {
   font-size: .68rem;
   font-weight: 500;
@@ -41988,6 +42034,13 @@ select.pg-list-table-field option.private {
   white-space: normal;
   text-align: start;
 }
+/* What a price box says it read (pg_price_box.js), under its cell's box. */
+.pg-list-table-field + [data-pg-price-told] {
+  margin-top: 0.125rem;
+  font-size: var(--pg-text-meta);
+  white-space: normal;
+  text-align: start;
+}
 .pg-list-table-grid > tbody > tr > td.pg-list-table-saved {
   animation: pgListTableSaved 1.2s ease-out;
 }
@@ -44520,6 +44573,31 @@ select.pg-input:is([multiple], [size]:not([size="1"])) {
   display: inline-flex;
   align-items: center;
   min-width: var(--pg-seg-count-width, 4ch);
+}
+/* A figure of the strip still to come: the waiting mark on the figure's own
+   line, and a line under the strip that keeps its height until its sentence
+   comes, so the list below does not move. */
+.pg-figure-late {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.2em;
+  vertical-align: bottom;
+}
+.pg-figure-late > .spinner-border {
+  --bs-spinner-width: 1rem;
+  --bs-spinner-height: 1rem;
+  --bs-spinner-border-width: .15em;
+}
+.pg-orders-late-line {
+  min-height: 3rem;
+}
+/* Two cells a row: an amount leaves the sparkline no room beside it, so its
+   place is that wide from the start and the second line stands already. */
+@media (max-width: 991.98px) {
+  .pg-figure-late[data-late="total"] {
+    min-width: 7em;
+  }
 }
 /* A control of icon segments (.pg-seg-icons): each segment has its icon
    and a .pg-seg-label; below 576 px only the chosen one shows its label,

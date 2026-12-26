@@ -207,7 +207,12 @@ function ws_talk_card($change)
     $fields = json_decode((string) ($change['fields'] ?? ''), true);
     $rows = array();
 
-    foreach (is_array($fields) ? $fields : array() as $field => $value) {
+    // An amount is told with its currency, a field by its name (ai_money.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+
+    foreach (is_array($fields) ? ws_ai_money_card((string) ($change['record_type'] ?? ''), $fields) : array() as $field => $value) {
+        $field = (is_array($value) && is_scalar($value['name'] ?? null)) ? (string) $value['name'] : $field;
+
         if (is_array($value) && array_key_exists('to', $value) && is_scalar($value['to'])) {
             $value = $value['to'];
         }
@@ -614,7 +619,7 @@ function ws_talk_asker_reads($asker, $channel)
  */
 function ws_talk_lines($asker, $channel, $where, $order, $limit)
 {
-    $rows = (array) db_items("SELECT id, sender_kind, sender_id, kind, body, file_name, asked_place, created_at FROM ws_messages
+    $rows = (array) db_items("SELECT id, sender_kind, sender_id, kind, body, file_id, file_name, asked_place, created_at FROM ws_messages
         WHERE channel_id = '" . (int) $channel['id'] . "' AND id > '" . ws_channel_floor((int) $channel['id']) . "' AND deleted_at = 0" . $where . "
         ORDER BY id " . (($order === 'ASC') ? 'ASC' : 'DESC') . " LIMIT " . (int) $limit);
 
@@ -625,6 +630,10 @@ function ws_talk_lines($asker, $channel, $where, $order, $limit)
     }
 
     $refs = $rows ? ws_refs_resolve($asker, $tokens) : array();
+    // What the assistant said in the voice messages it sent here (voice_talk.php).
+    $said = ws_voice_transcripts(array_filter($rows, function ($row) {
+        return ((string) $row['sender_kind'] === 'app') && ws_voice_is_recording((string) $row['file_name']);
+    }));
     $places = array();
     $out = array();
 
@@ -638,7 +647,8 @@ function ws_talk_lines($asker, $channel, $where, $order, $limit)
         $text = ws_ai_text($asker, (string) $row['body'], $refs, WS_TALK_TOLD_WHOLE);
 
         if ((trim($text) === '') && ((string) $row['file_name'] !== '')) {
-            $text = '[file: ' . (string) $row['file_name'] . ']';
+            $spoken = (string) ($said[(int) $row['file_id']] ?? '');
+            $text = ($spoken !== '') ? '[voice message: ' . ws_voice_transcript_clean($spoken) . ']' : '[file: ' . (string) $row['file_name'] . ']';
         }
 
         // The notes it was sent with (assistant_talk_canvas_notes.php).
@@ -816,6 +826,8 @@ function ws_talk_told_parts($asker, $channel, $row, $claude)
     $parts = array_merge($parts, function_exists('ws_ai_screen_told') ? ws_ai_screen_told($row, $claude) : array());
     // The canvas it was asked from, as its outline (assistant_talk_canvas.php).
     $parts = array_merge($parts, function_exists('ws_talk_canvas_parts') ? ws_talk_canvas_parts($row, $claude) : array());
+    // Asked for a voice message: Claude's route, or that none is made (voice.php).
+    $parts = array_merge($parts, is_array($message) ? ws_voice_message_told($row, $channel, (string) $message['body'], $claude ? 'POST /workspace/claude/requests/' . (int) $row['id'] . '/voice' : '') : array());
     $parts[] = '';
 
     return $parts;

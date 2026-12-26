@@ -53,6 +53,7 @@ class db
 	public static $during = null;
 	public static $keys = array();
 	public static $broken = '';
+	public static $exchanges = false;
 }
 
 function e($value) { return str_replace("'", "''", (string) $value); }
@@ -81,7 +82,7 @@ function pg_order_log_money($cents) { return number_format($cents / 100, 2); }
 function mysqli_affected_rows($con) { return db::$changed; }
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
 function waf_table_has_column($table, $column) { return true; }
-function pg_schema_has($table, $column = '') { return $column !== 'email_campaign_id'; }
+function pg_schema_has($table, $column = '') { return ($column !== 'email_campaign_id') && (($column !== 'return_paid') || db::$exchanges); }
 function pg_returns_ready() { return true; }
 function pg_credit_ready() { return true; }
 function pg_audience_ready() { return false; }
@@ -257,11 +258,16 @@ function pg_preorder_access_ready() { return false; }
 function pg_order_paid_access_ready() { return false; }
 function pg_preorder_access_day($line) { return date('Y-m-d', (int) $line['order_date']); }
 
-foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_attempts', 'order_refund') as $module) {
+foreach (array('order_membership_back', 'order_refund_rights', 'order_refund_attempts', 'order_return_paid', 'order_refund') as $module) {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	$source = preg_replace(array('/^<\?php/', '/^require_once\(.*$/m', '/^function pg_order_refund_source\(/m'), array('', '', 'function shop_refund_source('), $source);
 	eval('namespace PgRefundRights; ' . $source);
 }
+
+// The conditions as they are, and on a site whose update has not run yet.
+$follow_counts = preg_replace('/^<\?php/', '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php'));
+eval('namespace PgRefundRights; ' . $follow_counts);
+eval('namespace PgRefundRightsBefore; function pg_schema_has() { return false; } ' . $follow_counts);
 
 function day($days) { return date('Y-m-d', strtotime(($days < 0 ? '' : '+') . $days . ' day')); }
 
@@ -277,6 +283,8 @@ function shop(array $order = array())
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 	db::$con->$function('IF', function ($if, $then, $else) { return $if ? $then : $else; }, 3);
 	db::$con->$function('CONCAT', function () { return implode('', func_get_args()); });
+	db::$con->$function('GREATEST', 'max');
+	db::$con->$function('LEAST', 'min');
 	db::$con->$function('UNIX_TIMESTAMP', function ($date) { return strtotime($date); }, 1);
 	db::$log = db::$locks = db::$asked = db::$answer = db::$refused = db::$mails = db::$cancels = db::$result = db::$keys = array();
 	db::$cannot = db::$broken = '';
@@ -285,7 +293,8 @@ function shop(array $order = array())
 	db::$meanwhile = null;
 
 	foreach (array(
-		"CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, user_id INT, contact_id INT, total INT, refunded_amount INT, transaction_id TEXT, order_date INT, reference_code TEXT, charged_currency TEXT DEFAULT '', refund_status TEXT DEFAULT '', refunded_at INT, refund_reference TEXT DEFAULT '', erp_invoice_id INT DEFAULT 0)",
+		"CREATE TABLE orders (id INT, order_number TEXT, status TEXT, type TEXT, user_id INT, contact_id INT, total INT, refunded_amount INT, transaction_id TEXT, order_date INT, reference_code TEXT, charged_currency TEXT DEFAULT '', refund_status TEXT DEFAULT '', refunded_at INT, refund_reference TEXT DEFAULT '', erp_invoice_id INT DEFAULT 0,
+			follows_order_id INT DEFAULT 0, follows_kind TEXT DEFAULT '', return_paid INT DEFAULT 0, gift_card_short INT DEFAULT 0)",
 		"CREATE TABLE log (log_id INTEGER PRIMARY KEY, log_timestamp INT, log_description TEXT)",
 		"CREATE TABLE order_items (id INT, order_id INT, product_id INT, quantity INT, saved_for_later INT DEFAULT 0, recurring_profile_id TEXT DEFAULT '', recurring_profile_enabled TEXT DEFAULT '0', access_from TEXT, preorder_date TEXT)",
 		"CREATE TABLE products (id INT, grant_private_access INT DEFAULT 0, private_folder INT DEFAULT 0, private_days INT DEFAULT 0, send_to_page INT DEFAULT 0, membership_renewal INT DEFAULT 0, reward_points INT DEFAULT 0,
@@ -295,7 +304,7 @@ function shop(array $order = array())
 			attempt_key TEXT NOT NULL UNIQUE, details TEXT)",
 		"CREATE TABLE config_text (name TEXT PRIMARY KEY, value TEXT)",
 		"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT, created_at TEXT)",
-		"CREATE TABLE order_returns (id INT, order_id INT, refunded_at INT, refund_amount INT)",
+		"CREATE TABLE order_returns (id INT, order_id INT, refunded_at INT, refund_amount INT, exchange_order_id INT DEFAULT 0)",
 		"CREATE TABLE order_return_items (return_id INT, order_item_id INT, quantity INT)",
 		"CREATE TABLE gift_cards (id INT, code TEXT, order_id INT, order_item_id INT, quantity_number INT, amount INT, balance INT, expiration_date TEXT, recipient_email_address TEXT, user_id INT DEFAULT 0, notes TEXT DEFAULT '')",
 		"CREATE TABLE aclfolder (aclfolder_user INT, aclfolder_folder INT, aclfolder_rights INT, expiration_date TEXT)",
@@ -303,6 +312,7 @@ function shop(array $order = array())
 		"CREATE TABLE user (user_id INT, user_contact INT)",
 		"CREATE TABLE contacts (id INT, member_id TEXT, expiration_date TEXT)",
 		"INSERT INTO products (id, grant_private_access, private_folder, private_days, membership_renewal) VALUES (1, 0, 0, 0, 0), (2, 1, 20, 30, 0), (3, 0, 0, 0, 30), (4, 1, 30, 0, 0), (5, 0, 0, 0, 0)",
+		"UPDATE products SET reward_points = 10 * id",
 		"INSERT INTO order_items (id, order_id, product_id, quantity) VALUES (11, 5, 1, 3), (12, 5, 2, 2), (13, 5, 3, 2), (14, 5, 4, 1), (15, 5, 5, 2)",
 		"INSERT INTO gift_cards (id, code, order_id, order_item_id, quantity_number, amount, balance, expiration_date, recipient_email_address) VALUES
 			(1, 'AAAABBBBCCCC0001', 5, 11, 1, 5000, 5000, '0000-00-00', 'one@example.test'), (2, 'AAAABBBBCCCC0002', 5, 11, 2, 5000, 5000, '" . day(300) . "', ''), (3, 'AAAABBBBCCCC0003', 5, 11, 3, 5000, 5000, '0000-00-00', 'three@example.test')",
@@ -326,7 +336,7 @@ function order($id, array $row = array())
 // A return of the order, refunded with an amount.
 function returned($id, array $units, $amount)
 {
-	db("INSERT INTO order_returns VALUES ($id, 5, 1, $amount)");
+	db("INSERT INTO order_returns (id, order_id, refunded_at, refund_amount) VALUES ($id, 5, 1, $amount)");
 
 	foreach ($units as $item => $count) {
 		db("INSERT INTO order_return_items VALUES ($id, $item, $count)");
@@ -506,5 +516,55 @@ $out['amount_text'] = pg_order_refund_amount_text(5);
 db("DELETE FROM order_items WHERE id <> 15");
 db("DELETE FROM gift_cards");
 $out['amount_text_none'] = pg_order_refund_amount_text(5);
+
+// Order 6 follows order 5 with its lessons, its membership days and its
+// patterns, a unit of each. What a cancel of either, and a refund of the
+// second one's lines, leaves; the points its lines gave.
+function follows($kind)
+{
+	shop();
+	order(6, array('follows_order_id' => 5, 'follows_kind' => $kind));
+	db("INSERT INTO order_items (id, order_id, product_id, quantity) VALUES (62, 6, 2, 1), (63, 6, 3, 1), (64, 6, 4, 1)");
+}
+
+function cancel($id)
+{
+	$order = db_item("SELECT * FROM orders WHERE id = $id");
+	db("UPDATE orders SET status = 'cancelled' WHERE id = $id");
+	pg_order_folder_access_cancelled($order);
+	pg_order_membership_take_back($id);
+
+	return held();
+}
+
+foreach (array('exchange', 'resend_lost', '') as $kind) {
+	follows($kind);
+	$left = array('points' => array_map('intval', array_column(pg_credit_points_order_lines(6), 'reward_points')), 'first_points' => array_map('intval', array_column(pg_credit_points_order_lines(5), 'reward_points')));
+	db("DELETE FROM gift_cards");
+	$left['gave'] = pg_order_refund_gave(6);
+	$left['second'] = cancel(6);
+	$left['then_first'] = cancel(5);
+	follows($kind);
+	$left['first'] = cancel(5);
+	follows($kind);
+	pg_order_refund_rights_back(6, array(62 => 1, 63 => 1, 64 => 1));
+	$left['lines'] = held();
+	$out['follows'][$kind] = $left;
+}
+
+$out['conditions'] = array(pg_order_own_sale_sql(), pg_order_gave_sql(), array(\PgRefundRightsBefore\pg_order_own_sale_sql(), \PgRefundRightsBefore\pg_order_gave_sql()));
+
+// A lesson and a membership unit refunded by lines on the order screen, then
+// the other one of each in a return of 0: exchanged for another order, it
+// takes its own units back; recorded only, it names the same ones.
+foreach (array('exchanged' => 6, 'recorded' => 0) as $kind => $exchange_order_id) {
+	shop();
+	db("INSERT INTO order_refunds (order_id, amount_cents, refund_type, transaction_id, notes, created_at) VALUES (5, 100, 'refund', 're', 'lines:12=1,13=1', 'now')");
+	pg_order_refund_rights_back(5, array(12 => 1, 13 => 1));
+	db("INSERT INTO order_returns (id, order_id, refunded_at, refund_amount, exchange_order_id) VALUES (9, 5, 1, 0, $exchange_order_id)");
+	db("INSERT INTO order_return_items VALUES (9, 12, 1), (9, 13, 1)");
+	pg_order_refund_rights_back(5, array(12 => 1, 13 => 1), array('id' => 9, 'amount' => 0));
+	$out['returned'][$kind] = held() + array('counted' => pg_credit_points_lines_counted(5));
+}
 
 echo '@@RESULT@@' . json_encode($out);

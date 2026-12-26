@@ -41,6 +41,7 @@ function get_shopping_cart($properties) {
 }
 
 function get_shopping_cart_content($properties) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
 
     $page_id = $properties['page_id'];
     $editable = $properties['editable'];
@@ -755,6 +756,8 @@ function get_shopping_cart_content($properties) {
                 
                 // preorder_label: "Pre-order, ships from <date>", '' when none runs.
                 $order_items = pg_preorder_label_rows($order_items, 'product_id');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+                $customer_quantity_labels = $customer_quantity_labels ?? pg_customer_quantity_line_labels($_SESSION['ecommerce']['order_id'] ?? 0);
 
                 // foreach order item in cart
                 foreach ($order_items as $order_item) {
@@ -825,6 +828,7 @@ function get_shopping_cart_content($properties) {
                     }
                     
                     $output_description .= pg_preorder_note_html($order_item['preorder_label']);
+                    $output_description .= pg_customer_quantity_note_html($customer_quantity_labels[(int) $order_item['id']] ?? '');
 
                     // if mode is edit and full description is being shown, add edit button for images
                     if (($editable == TRUE) && ($product_description_type == 'full_description')) {
@@ -881,7 +885,8 @@ function get_shopping_cart_content($properties) {
                         }
                         
                         $output_product_price = prepare_price_for_output(pg_market_cart_line_list($original_product_price * 100, $product_id, $product_price * 100, $discounted, $order_item_id), $discounted, $product_price * 100, 'html')
-                            . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $order_item_id, $product_id);
+                            . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $order_item_id, $product_id)
+                            . pg_withdrawal_exempt_cart_note_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $product_id);
                     }
                     
                     $total_price = $product_price * $quantity;
@@ -2284,8 +2289,12 @@ function get_shopping_cart_content($properties) {
 
                 // preorder_label: "Pre-order, ships from <date>", '' when none runs.
                 $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+                $customer_quantity_labels = $customer_quantity_labels ?? pg_customer_quantity_line_labels($_SESSION['ecommerce']['order_id'] ?? 0);
 
                 foreach ($recipient['items'] as $item_key => $item) {
+
+                    $item['customer_quantity_label'] = $customer_quantity_labels[(int) $item['id']] ?? '';
 
                     $item['amount'] = $item['price'] * $item['quantity'];
 
@@ -2812,7 +2821,8 @@ function get_shopping_cart_content($properties) {
                     // If this item is not a donation then prepare price.
                     if ($item['selection_type'] != 'donation') {
                         $item['price_info'] = prepare_price_for_output(pg_market_cart_line_list($item['product_price'] * 100, $item['product_id'], $item['price'] * 100, $item['discounted'], $item['id']), $item['discounted'], $item['price'] * 100, 'html')
-                            . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['id'], $item['product_id']);
+                            . pg_tax_note_cart_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['id'], $item['product_id'])
+                            . pg_withdrawal_exempt_cart_note_html((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $item['product_id']);
                     }
 
                     // If this item is a donation, then prepare donation amount field.

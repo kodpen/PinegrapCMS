@@ -1584,7 +1584,7 @@ function ws_agent_brief($agent, $row, $scopes)
         $message = ws_message($row['message_id']);
 
         if ($message && ((int) $message['deleted_at'] === 0)) {
-            $request = ws_plain_text($asker, (string) $message['body']);
+            $request = ws_plain_text($asker, (string) ws_rows_as_read($asker, array($message))[0]['body']);
             $lines[] = 'Read more of it with GET /workspace/channels/' . (int) $row['channel_id'] . '/context?limit=<n>: ask for only as many messages as the request needs.';
         }
 
@@ -1644,13 +1644,18 @@ function ws_agent_brief($agent, $row, $scopes)
             $lines[] = pg_ai_data_block('request', $request);
         }
 
-        $lines = array_merge($lines, $voice_lines);
+        $lines = array_merge($lines, $voice_lines, ws_voice_message_told($row, $channel, $request));
     }
 
     if (!empty($answered_lines)) {
         $lines[] = '';
         $lines = array_merge($lines, $answered_lines);
     }
+
+    // The open polls among these messages the agent may vote in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/poll_agent_votes.php');
+    $asking_ids = !empty($waited) ? array_column($waited, 'message_id') : ($asking ? array((int) $asking['id']) : array());
+    $lines = array_merge($lines, ws_poll_agent_brief_lines(ws_poll_agent_open($agent, $asking_ids)));
 
     // Asked from a talk line written with "Think deeply" on
     // (assistant_talk_think.php).

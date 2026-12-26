@@ -6,7 +6,9 @@ module: designer, core, forms
 
 ## How do Files and Pages open with fifty thousand rows?
 - Every row still reaches the browser, so search, sort, filters, counts, "Select all" and drag work as before (`log-and-explorer-links-paging.md`). The rows are sent by column, not one by one: `pg_explorer_rows_packed()` (`includes/explorer/handle_short_links.php`), put together by `unpackRows()` (`view_folders.php`). The answer is a fifth to a sixth as long.
-- A column is sent as one value for all rows, as a list, or as the different values and each row's place among them. `url`, `edit_url` and `modified` are written around the row's own name, id and times. Nothing is lost: types and column order stay. Rows with different columns (the Recycle Bin) go out whole.
+- A column is sent as one value for all rows, as a list, or as the different values and each row's place among them. `url`, `edit_url` and `modified` are written around the row's own name, id and times.
+- A value nearly every row shares (one row in twenty at most differs) goes out once, with the other rows by their place (`{all, but}`, `pg_explorer_rows_column_but()`): the badge's two columns cost next to nothing in Files.
+- Nothing is lost: types and column order stay. Rows with different columns (the Recycle Bin) go out whole.
 - Only a request with `rows_packed` gets this. Without it the answer is what it was, byte for byte.
 - Why not in parts: the search, the sort, the filters, "Select all" and every bulk action would have to work by condition on the server.
 

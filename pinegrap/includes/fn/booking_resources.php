@@ -428,6 +428,59 @@ function pg_booking_resource_uses($booking_ids)
 }
 
 /**
+ * A column for the reads of bookings: took_resources, 1 for a booking that
+ * took a room or device. It comes with the booking's own row, so one that
+ * took none costs no query (pg_booking_rows_took()).
+ *
+ * @param string $bookings the table's name in the query
+ * @return string SQL, after the last column of the list
+ */
+function pg_booking_row_took_sql($bookings = 'bookings')
+{
+    return ', ' . (pg_booking_resources_ready()
+        ? 'EXISTS (SELECT 1 FROM booking_resource_uses WHERE booking_resource_uses.booking_id = ' . $bookings . '.id)'
+        : '0') . ' AS took_resources';
+}
+
+/**
+ * Rows read with pg_booking_row_took_sql(), with the names of what they took
+ * as they are now: one query for all of them, none when no row took any.
+ *
+ * @param array[] $rows
+ * @return array[] the rows without took_resources; one that took something
+ *                 has resources (every name, for the staff) and
+ *                 resources_told (those the customer is told, may be '')
+ */
+function pg_booking_rows_took($rows)
+{
+    $took = array();
+
+    foreach ($rows as $key => $row) {
+        if ((int) ($row['took_resources'] ?? 0) === 1) {
+            $took[$key] = (int) $row['id'];
+        }
+
+        unset($rows[$key]['took_resources']);
+    }
+
+    $uses = $took ? pg_booking_resource_uses($took) : array();
+
+    foreach ($took as $key => $id) {
+        $names = array_column($uses[$id] ?? array(), 'name');
+        $told = array_filter($uses[$id] ?? array(), function ($use) {
+            return $use['customer_sees'] === 1;
+        });
+
+        if ($names) {
+            $rows[$key]['resources'] = implode(', ', $names);
+            $rows[$key]['resources_told'] = implode(', ', array_column($told, 'name'));
+        }
+    }
+
+    return $rows;
+}
+
+/**
  * Rows of bookings with the names of what they took that customers are told
  * (customer_sees), for a person's data.
  *

@@ -1014,13 +1014,19 @@ function pg_order_line_refunded_sql($line = 'l')
  * service refused clears, and a return closed after its refund keeps).
  *
  * @param string $line  the order_items row's alias in the query
- * @param string $which '' for all, 'paid' for the returns refunded with money,
+ * @param string $which '' for all, 'paid' for the returns refunded with money or
+ *                      exchanged for another order,
  *                      'recorded' for those recorded as refunded with 0
  * @return string
  */
 function pg_order_line_returned_sql($line = 'l', $which = '')
 {
-    $amount = array('paid' => ' AND rt.refund_amount > 0', 'recorded' => ' AND rt.refund_amount = 0');
+    $amount = array();
+
+    if ($which !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+        $amount = array('paid' => ' AND NOT ' . pg_return_only_recorded_sql('rt'), 'recorded' => ' AND ' . pg_return_only_recorded_sql('rt'));
+    }
 
     return "(SELECT COALESCE(SUM(ri.quantity), 0) FROM order_return_items AS ri INNER JOIN order_returns AS rt ON rt.id = ri.return_id WHERE ri.order_item_id = " . $line . ".id AND rt.refunded_at > 0" . ($amount[$which] ?? '') . ")";
 }
@@ -1170,20 +1176,6 @@ function pg_order_list_clip_html($html, $title)
 function pg_order_list_customer_html($text)
 {
     return pg_order_list_clip_html(h((string) $text), (string) $text);
-}
-
-/**
- * A product's name (products.short_description) as plain text, unescaped. An
- * old name may carry a text editor's markup, which goes; any other "<" is
- * part of the name ("Cable <5 m", "<Şişli>") and stays, where strip_tags()
- * would drop it with everything after it. Pure.
- *
- * @param string|null $title
- * @return string
- */
-function pg_product_title_text($title)
-{
-    return trim((string) preg_replace('/<\/?(?:a|b|br|div|em|font|h[1-6]|i|img|li|ol|p|small|span|strong|sub|sup|u|ul)(?:\s[^<>]*)?\/?>/i', '', (string) $title));
 }
 
 /**
@@ -1627,7 +1619,7 @@ function pg_order_line_stayed_units_sql($status_ready = null, $refunds_known = n
     $returns = $asks ? pg_returns_ready() : true;
     $returned = $returns ? pg_order_line_returned_sql('order_items') : '0';
     $recorded = ($returns && (!$asks || pg_schema_has('order_returns', 'refund_amount')))
-        ? str_replace('rt.refunded_at > 0', 'rt.refunded_at > 0 AND rt.refund_amount = 0', $returned)
+        ? pg_order_line_returned_sql('order_items', 'recorded')
         : '0';
 
     return "(CASE WHEN " . $before . " <= " . $recorded . " OR order_items.quantity <= " . $returned . " THEN 0"
@@ -2040,15 +2032,16 @@ function pg_order_list_product_sql($product_id, $active, $bundles = false)
  * @param bool   $ready   order_item_components exists
  * @return string
  */
-function pg_order_list_bundle_name_sql($pattern, $ready)
+function pg_order_list_bundle_name_sql($pattern, $ready, $titled = false)
 {
     if (!$ready) {
         return '';
     }
 
     return ' OR (order_items.id IN (SELECT order_item_components.order_item_id FROM order_item_components'
-        . ' INNER JOIN products ON products.id = order_item_components.product_id'
-        . ' WHERE (products.name LIKE ' . $pattern . ') OR (products.short_description LIKE ' . $pattern . ')))';
+        . ($titled ? ' LEFT' : ' INNER') . ' JOIN products ON products.id = order_item_components.product_id'
+        . ' WHERE (products.name LIKE ' . $pattern . ') OR (products.short_description LIKE ' . $pattern . ')'
+        . ($titled ? ' OR (order_item_components.product_title LIKE ' . $pattern . ')' : '') . '))';
 }
 
 /**

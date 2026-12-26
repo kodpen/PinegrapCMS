@@ -248,7 +248,8 @@ function test_catalog_bin_product_pickers_leave_the_bin_out()
 	$editor = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/offer_editor.js');
 
 	pg_assert_contains('if (selectedId != p.id) { return; }', $editor, 'offers: the list holds the row\'s own product alone');
-	pg_assert_contains("pg_catalog_bin_live_sql('products')", catalog_bin_test_function_body(catalog_bin_test_source('edit_offer_f.php'), '_pg_offer_product_search'), 'offers: the search leaves the bin out');
+	pg_assert_contains("pg_catalog_bin_live_sql('products')", catalog_bin_test_function_body(catalog_bin_test_source('includes/fn/product_choice_search.php'), 'pg_product_choice_ids'), 'offers and short links: the search leaves the bin out');
+	pg_assert_contains('pg_product_choice_ids($q)', catalog_bin_test_function_body(catalog_bin_test_source('edit_offer_f.php'), '_pg_offer_product_search'), 'offers: that search');
 	pg_assert_contains("pg_catalog_bin_live_sql('products')", catalog_bin_test_function_body(catalog_bin_test_source('edit_offer_f.php'), '_pg_offer_first_product_id'), 'offers: a template never starts with a binned product');
 }
 
@@ -361,11 +362,12 @@ function test_catalog_bin_group_pickers_leave_the_bin_out()
 	pg_assert_contains("lang('IN RECYCLE BIN')", $body, 'and are marked');
 
 	// Page settings: search results, catalog, express order, order form and
-	// shopping cart.
+	// shopping cart, all through one field with one list.
 	$page_form = catalog_bin_test_source('includes/forms/page_form.php');
 
-	pg_assert_same(5, substr_count($page_form, "'text', false, true, false)"), 'page settings: five group pickers');
-	pg_assert_same(5, substr_count($page_form, 'get_product_group_options('), 'page settings: no other');
+	pg_assert_same(5, substr_count($page_form, ". pg_page_form_group_field('"), 'page settings: five group pickers');
+	pg_assert_same(1, substr_count($page_form, "'text', false, true, false)"), 'page settings: their list leaves the bin out');
+	pg_assert_same(1, substr_count($page_form, 'get_product_group_options('), 'page settings: no other');
 
 	$builder = catalog_bin_test_source('product_builder.php');
 

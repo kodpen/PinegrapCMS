@@ -608,6 +608,7 @@ function test_comments_widget_email_draw_data_file_and_stars()
 		. "define('PG_TEST_RUNNER', true);\n"
 		. "define('OUTPUT_PATH', '/site/');\n"
 		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
+		. "pg_widget_load('comments');\n"
 		. 'require ' . var_export(__FILE__, true) . ";\n"
 		. "\$data = comments_widget_email_test_data(array('comment' => array('rating' => '4', 'file_name' => 'a b.pdf', 'file_size' => '2048'), 'page' => array('comments_rating' => '1', 'comments_allow_file_attachments' => '1')));\n"
 		// The widget door gives an e-mail the stars as characters.
@@ -958,6 +959,7 @@ function test_comments_widget_email_datetime_ignores_the_sender()
 		. "define('DATE_FORMAT', 'month_day');\n"
 		. "define('TIME_FORMAT', 'twelve_hours');\n"
 		. 'require ' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ";\n"
+		. "pg_widget_load('comments');\n"
 		. 'require ' . var_export(__FILE__, true) . ";\n"
 		. "date_default_timezone_set('America/Chicago');\n"
 		. "\$span = function (\$format) { return array('type' => 'semantic', 'props' => array('tag' => 'span', 'cssClass' => 'when-' . strlen(\$format), 'text' => 'when', '_bindings' => array('text' => '__comment_datetime'), '_bindFormats' => array('text' => \$format)), 'children' => array()); };\n"
@@ -1053,9 +1055,9 @@ function test_comments_widget_email_page_without_widget_unchanged()
 
 	foreach (array('send_comment_email_to_custom_form_submitter' => '$comments_submitter_email_page_id', 'send_comment_email_to_watchers' => '$comments_watcher_email_page_id') as $fn => $var) {
 		$body = comments_widget_email_test_php_body($fn);
-		$old = '$body = get_page_content(' . $var . ', $system_content = \'\', $extra_system_content, $mode = \'preview\', $email = true);';
+		$old = '$body = get_page_content(' . $var . ', $system_content = \'\', $extra_system_content, $mode = \'preview\', $email = true, array(\'email_sent\' => true));';
 		$check = 'if (pg_comments_page_has_widget(' . $var . ')) {';
-		$new = '$body = get_page_content(' . $var . ', $system_content = \'\', $extra_system_content, $mode = \'preview\', $email = true, array(\'comment_id\' => (int) $comment_id));';
+		$new = '$body = get_page_content(' . $var . ', $system_content = \'\', $extra_system_content, $mode = \'preview\', $email = true, array(\'email_sent\' => true, \'comment_id\' => (int) $comment_id));';
 		pg_assert_same(1, substr_count($body, $old), $fn . ': the old call, unchanged');
 		pg_assert_same(1, substr_count($body, $check), $fn . ': asked once whether the page places a comments widget');
 		pg_assert_same(1, substr_count($body, $new), $fn . ': the comment named only for such a page');
@@ -1109,6 +1111,7 @@ function test_comments_widget_email_page_without_widget_unchanged()
 function comments_widget_email_test_fold($body, $var)
 {
 	$pattern = '/\n([ \t]*)\/\/ An e-mail page that places a comments widget[^\n]*\n(?:[ \t]*\/\/[^\n]*\n)*'
+		. '[ \t]*pg_widget_load\(\'comments\'\);\n'
 		. '[ \t]*if \(pg_comments_page_has_widget\(' . preg_quote($var, '/') . '\)\) \{\n[^\n]*\n'
 		. '[ \t]*\} else \{\n[ \t]*(\$body = get_page_content\(' . preg_quote($var, '/') . ', [^\n]*\);)\n[ \t]*\}\n/';
 	$count = 0;
@@ -1127,8 +1130,8 @@ function comments_widget_email_test_fold($body, $var)
 function test_comments_widget_email_mail_functions_folded_back()
 {
 	$frozen = array(
-		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', 'a6bfd4bc10d44f4c3a50211d6b8f62e0cf5fd72e', 6291),
-		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', '38959da568b664da1aae71c5af99cf991af4eb4e', 9632),
+		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', '2eb30106356a97a24ac4dc10989bf1b2926b5968', 6320),
+		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', '0ed2f171b1f11beb8839684cdb8e23a6818ad94c', 9661),
 	);
 
 	foreach ($frozen as $fn => $want) {
@@ -1140,7 +1143,7 @@ function test_comments_widget_email_mail_functions_folded_back()
 
 	// The fold itself: a branch for another page variable, or a widget call
 	// that names no comment, is not taken for the widget's branch.
-	$sample = "x\n        // An e-mail page that places a comments widget is told.\n        if (pg_comments_page_has_widget(\$a)) {\n"
+	$sample = "x\n        // An e-mail page that places a comments widget is told.\n        pg_widget_load('comments');\n        if (pg_comments_page_has_widget(\$a)) {\n"
 		. "            \$body = get_page_content(\$a, 'w');\n        } else {\n            \$body = get_page_content(\$a, 'o');\n        }\ny";
 	pg_assert_same(array("x\n        \$body = get_page_content(\$a, 'o');\ny", 1), comments_widget_email_test_fold($sample, '$a'), 'the else branch takes the block\'s place');
 	pg_assert_same(0, comments_widget_email_test_fold($sample, '$b')[1], 'another page variable: nothing folded');
@@ -1285,13 +1288,13 @@ function test_comments_widget_email_mail_wiring()
 {
 	$mail = comments_widget_email_test_source('includes/fn/mail.php');
 
-	pg_assert_same(2, substr_count($mail, "array('comment_id' => (int) \$comment_id)"), 'the submitter and watcher e-mails name the comment');
+	pg_assert_same(2, substr_count($mail, "array('email_sent' => true, 'comment_id' => (int) \$comment_id)"), 'the submitter and watcher e-mails name the comment');
 	pg_assert_same(2, substr_count($mail, "return '<div class=\"comment\">"), 'both still build the fixed markup');
 	pg_assert_contains("pg_comment_view_query('?r=' . \$reference_code, \$comment_id) . '#c-' . \$comment_id", $mail, 'the submitter\'s View or Reply link, unchanged');
 	pg_assert_contains("URL_SCHEME . HOSTNAME_SETTING . PATH . \$page_name . \$query_string . '#c-' . \$comment_id", $mail, 'the watchers\' View or Reply link, unchanged');
 	pg_assert_false(strpos(comments_widget_email_test_php_body('send_comment_email_to_administrators'), 'get_page_content('), 'the administrators\' e-mail draws no page');
 
-	$widgets = comments_widget_email_test_source('includes/fn/widgets.php');
+	$widgets = comments_widget_email_test_source('includes/fn/widget_helpers.php');
 	$doc = strpos($widgets, 'function pg_sw_render_context(');
 	pg_assert_true(($doc !== false) && (strpos(substr($widgets, max(0, $doc - 2000), 2000), "'comment_id'") !== false), 'the render context names comment_id');
 }

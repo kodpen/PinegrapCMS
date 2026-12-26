@@ -12,6 +12,8 @@ description: Start file of the studio-assistant-* cluster: which file holds whic
 - Page and design details as proposals: `studio-assistant-details.md`.
 - Find and replace, "Place a component": `studio-assistant-replace-place.md`.
 - The server's check after every proposal (links, files, bound data, components): `studio-assistant-check.md`; its bug hunt: `studio-assistant-check-hunt.md`.
+- Reading back its own change, `check_design`, the two rounds of mending: `studio-assistant-looks-back.md`.
+- The page's own CSS: rules added, a whole replacement only when it was read: `studio-assistant-page-css.md`.
 - The browser check in the Preview frame and its result on the card: `studio-assistant-browser-check.md`, `studio-assistant-browser-result.md`.
 - A missing Page design permission: `studio-assistant-permission.md`.
 - Whose request a call of the tab works on, how a call is added: `studio-assistant-calls.md`.

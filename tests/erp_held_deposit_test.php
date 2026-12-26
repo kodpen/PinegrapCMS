@@ -67,6 +67,8 @@ function erp_query($sql)
 	}
 	return $GLOBALS['pdo']->exec(sql($sql));
 }
+// Each row a second after the one before it.
+function tick() { static $at = 1700000000; return $at++; }
 function mysqli_last() { return (int) $GLOBALS['pdo']->lastInsertId(); }
 function escape($value) { return str_replace("'", "''", (string) $value); }
 function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $text['string']; foreach ((array) ($text['vars'] ?? array()) as $i => $v) { $out = str_replace('{var:' . ($i + 1) . '}', $v, $out); } return $out; }
@@ -78,7 +80,8 @@ function pg_schema_has($table, $column = '') { return true; }
 function waf_table_has_column($table, $column) { return !in_array($column, array('series', 'issue_year'), true); }
 function pg_config_text($name) { return ''; }
 function pg_erp_store_country() { return 'GB'; }
-function pg_order_cod_on_road_sql($alias, $day) { return ''; }
+$road = '';
+function pg_order_cod_on_road_sql($alias, $day) { return $GLOBALS['road']; }
 function pg_erp_returns_join_sql($day) { return "LEFT JOIN (SELECT 0 AS id, 0 AS returned, 0 AS returned_base, '' AS last_return) ret ON ret.id = i.id"; }
 $locked = '';
 function erp_lock_refusal($date) { return (($GLOBALS['locked'] !== '') && ($date <= $GLOBALS['locked'])) ? 'locked' : ''; }
@@ -94,8 +97,8 @@ $settles = false;
 function erp_tx_commit()
 {
 	if ($GLOBALS['depth'] === 1) {
-		if ($GLOBALS['settles'] && !empty($GLOBALS['_erp_tx_moves']) && !erp_fx_square_settle()) { return false; }
-		$GLOBALS['_erp_tx_moves'] = $GLOBALS['_erp_tx_withdrawn'] = array();
+		if ($GLOBALS['settles'] && (!empty($GLOBALS['_erp_tx_moves']) || !empty($GLOBALS['_erp_tx_taken'])) && !erp_fx_square_settle()) { return false; }
+		$GLOBALS['_erp_tx_moves'] = $GLOBALS['_erp_tx_withdrawn'] = $GLOBALS['_erp_tx_taken'] = array();
 		$GLOBALS['pdo']->commit();
 	}
 	$GLOBALS['depth']--;
@@ -117,11 +120,11 @@ $rate = 0;
 function erp_auto_receipt_rate($money, $placed, $paid, $known) { return array('exchange_rate' => $GLOBALS['rate'] ?: $money['rate'], 'exchange_rate_date' => $paid, 'exchange_rate_source' => $money['source']); }
 require $pg_dir . '/includes/fn/order_currency.php';
 require $pg_dir . '/includes/fn/cash_rounding.php';
-foreach (array('held_deposit', 'money', 'fx', 'remainder', 'cash_rounding', 'home_figures', 'open_deposits', 'aging', 'held_money', 'late_fee', 'ledger', 'settlement', 'cash', 'credit') as $file) {
+foreach (array('held_deposit', 'money', 'fx', 'fx_positions', 'remainder', 'cash_rounding', 'home_figures', 'open_deposits', 'aging', 'held_money', 'late_fee', 'ledger', 'settlement', 'cash', 'credit') as $file) {
 	$code = preg_replace('/^<\?php/', '', (string) file_get_contents($pg_dir . '/includes/erp/' . $file . '.php'));
 	$code = preg_replace_callback('/^function (\w+)\(/m', function ($m) { return 'function ' . (function_exists($m[1]) ? 'real_' : '') . $m[1] . '('; }, $code);
-	eval(str_replace(array('mysqli_insert_id(db::$con)', 'function erp_store_credit_catch_up(', 'function erp_store_credit_withdraw_difference(', "require_once(__DIR__ . '/held_deposit.php');", "date('Y-m-d')", '__DIR__'),
-		array('mysqli_last()', 'function not_here_a(', 'function not_here_b(', '', 'TODAY', var_export($pg_dir . '/includes/erp', true)), $code));
+	eval(str_replace(array('mysqli_insert_id(db::$con)', 'function erp_store_credit_catch_up(', 'function erp_store_credit_withdraw_difference(', "require_once(__DIR__ . '/held_deposit.php');", "require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx_positions.php');", "time()", "date('Y-m-d')", '__DIR__'),
+		array('mysqli_last()', 'function not_here_a(', 'function not_here_b(', '', '', 'tick()', 'TODAY', var_export($pg_dir . '/includes/erp', true)), $code));
 }
 function erp_store_credit_catch_up($order, $invoice, $by = 0) { return true; }
 function erp_store_credit_withdraw_difference($ledger, $by, $left) { return true; }
@@ -415,6 +418,42 @@ function test_erp_held_deposit_stands_apart_on_the_statement()
 		array('', 0, 115000), array('debit', 20000, 135000), array('debit', 25000, 160000)), 165000, 160000), $run['late'], 'from a day after the deposit came in');
 }
 
+// The end of a statement an account's card shows (statement_card.php): the
+// rows, deposits too, have the balance the whole statement gives them, with
+// several movements on one day and whatever number is asked for.
+function test_erp_held_deposit_end_of_the_statement_on_the_card()
+{
+	$run = erp_held_deposit_test_answers('require_once(PG_FUNCTIONS_DIR . "/includes/erp/statement_card.php");
+		foreach (array(3, 4) as $account) { foreach (array(90, 70, 70, 70, 40, 40, 12) as $index => $days) { money($account, 1000 + $index, $days); } }
+		$first = deposit(3, 50000, 80); deposit(3, 7000, 40); back($first, 20000); erp_held_deposit_set_against($first, 30, 25000);
+		$key = function ($row) { return array((int) ($row["id"] ?? 0), $row["doc_type"], $row["direction"], (int) $row["amount_base"], $row["running_balance"]); };
+		foreach (array(3, 4) as $account) {
+			$whole = erp_held_deposit_statement(erp_account_statement($account), $account);
+			$answers["whole"][$account] = erp_statement_card($account, 0) === ($whole + array("carried" => null));
+			$all = array_map($key, $whole["rows"]); $count = (int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE account_id = " . $account);
+			for ($shown = 1; $shown < $count; $shown++) {
+				$card = erp_statement_card($account, $shown); $wrong = array(); $places = array();
+				foreach ($card["rows"] as $row) { if (!empty($row["heading"])) { continue; } $place = array_search($key($row), $all, true); if ($place === false) { $wrong[] = $key($row); } else { $places[] = $place; } }
+				$sorted = $places; sort($sorted);
+				$answers["rows"][] = array($wrong, $places === $sorted, $card["closing"] === $whole["closing"], $places && ($card["carried"] === (($places[0] > 0) ? $whole["rows"][$places[0] - 1]["running_balance"] : 0)));
+				$answers["counts"][$account][] = count($card["rows"]);
+			}
+		}');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(3 => true, 4 => true), $run['whole'], 'all of them: the statement itself');
+	pg_assert_true(count($run['rows']) > 12);
+
+	foreach ($run['rows'] as $row) {
+		pg_assert_same(array(array(), true, true, true), $row, 'every row, its order, the closing and the carried balance');
+	}
+
+	pg_assert_same(range(1, count($run['counts'][4])), $run['counts'][4], 'exactly the number asked for, a day in part too');
+}
+
 // A list weighs many accounts: what they hold is read with their rows, never
 // with a query an account.
 function test_erp_held_deposit_is_read_with_the_rows_of_a_list()
@@ -435,6 +474,70 @@ function test_erp_held_deposit_is_read_with_the_rows_of_a_list()
 	pg_assert_contains('erp_credit_held_select(', pg_test_function_source('pg_orders_account_attention'), 'the orders of a pick wave');
 	pg_assert_contains('erp_credit_held_select(', pg_test_function_source('pg_erp_account_list_source'), 'the Accounts list');
 	pg_assert_contains("erp_credit_held_select('a')", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php'), 'the accounts of the API');
+}
+
+// The receipt's open invoices with their returns summed in one read say what
+// one read an invoice said, a cancelled return and euros among them, and the
+// suggestion is the same with the list handed over.
+function test_erp_held_deposit_open_invoices_with_their_returns()
+{
+	$run = erp_held_deposit_test_answers('invoice(60, 3, 20, 90000); invoice(61, 3, 15, 40000, "EUR"); invoice(62, 3, 12, 5000);
+		foreach (array(array(70, 30, 25000, "issued"), array(71, 30, 1000, "issued"), array(72, 31, 60000, "cancelled"), array(73, 61, 15000, "issued"), array(74, 62, 5000, "issued")) as $r) {
+			$pdo->exec("INSERT INTO erp_invoices (id, account_id, direction, doc_type, currency, exchange_rate, grand_total, status, parent_invoice_id) SELECT $r[0], account_id, direction, \"return\", currency, exchange_rate, $r[2], \"$r[3]\", id FROM erp_invoices WHERE id = $r[1]");
+		}
+		$one = array();
+		foreach (db_items("SELECT * FROM erp_invoices WHERE account_id = 3 AND doc_type = \"invoice\" ORDER BY due_date, id") as $row) {
+			$left = $row["grand_total"] - $row["paid_total"] - (int) db_value("SELECT SUM(grand_total) FROM erp_invoices WHERE parent_invoice_id = $row[id] AND doc_type = \"return\" AND status <> \"cancelled\"");
+			if ($left > 0) { $one[$row["id"]] = $left; }
+		}
+		$asked = array(); $open = erp_open_invoices(3); $answers["reads"] = count($asked);
+		$answers["open"] = array_column($open, "open_amount", "id"); $answers["one"] = $one;
+		foreach (array("GBP", "EUR") as $code) {
+			$ledger = (int) erp_receipt((int) money(3, 120000, 1, array("currency" => $code, "cash_account_id" => ($code === "EUR") ? 2 : 1, "exchange_rate" => ($code === "EUR") ? 0.86 : 1))["cash_id"])["ledger_id"];
+			$answers[$code] = array(erp_settlement_suggest($ledger), erp_settlement_suggest($ledger, erp_open_invoices(3)));
+		}');
+
+	if ($run === null) {
+		return;
+	}
+
+	ksort($run['open']);
+	ksort($run['one']);
+	pg_assert_same(array(30 => 74000, 31 => 100000, 60 => 90000, 61 => 25000), $run['open'], 'an invoice given back whole is not open');
+	pg_assert_same($run['one'], $run['open']);
+	pg_assert_same(2, $run['reads'], 'the invoices, and all their returns');
+	pg_assert_same($run['GBP'][0], $run['GBP'][1]);
+	pg_assert_same($run['EUR'][0], $run['EUR'][1]);
+	pg_assert_same(120000, array_sum($run['GBP'][0]));
+	pg_assert_same(array(61 => 25000), $run['EUR'][0], 'euros close the euro invoice alone');
+}
+
+// One reading of the open documents serves both sides of the ERP home, and
+// the overdue list with the invoices it names as still on the road.
+function test_erp_held_deposit_one_reading_of_the_open_documents()
+{
+	$run = erp_held_deposit_test_answers('invoice(60, 3, 20, 90000, "EUR"); invoice(61, 4, 3, 5000); invoice(62, 4, 45, 8000);
+		$pdo->exec("UPDATE erp_invoices SET status = \"cancelled\" WHERE id = 62"); money(3, 10000, 50); deposit(3, 50000, 75);
+		$road = "(i.id IN (31, 61))"; $all = erp_aging_invoices("", day(0));
+		foreach (array("sales", "purchase") as $side) { $answers[$side] = array(erp_aging_summary($side, day(0), 5), erp_aging_summary($side, day(0), 5, $all)); }
+		$ids = function ($filter) { return array_map("intval", array_column(erp_aging_invoices("sales", day(0), $filter), "id")); };
+		$both = erp_aging_invoices("sales", day(0), array("overdue_or_on_road" => true));
+		$part = function ($on) use ($both) { return array_map("intval", array_column(array_filter($both, function ($row) use ($on) { return $row["on_road"] === $on; }), "id")); };
+		$answers["overdue"] = array($ids(array("overdue" => true)), $part(0)); $answers["road"] = array($ids(array("on_road" => true)), $part(1));');
+
+	if ($run === null) {
+		return;
+	}
+
+	foreach (array('sales', 'purchase') as $side) {
+		pg_assert_true(!empty($run[$side][0]['top']), $side . ' has an overdue account');
+		pg_assert_same($run[$side][0], $run[$side][1], $side);
+	}
+
+	pg_assert_same($run['overdue'][0], $run['overdue'][1], 'the same invoices in the same order');
+	pg_assert_same(array(31), $run['road'][1], 'an invoice on the road and not yet due is on neither list');
+	pg_assert_same($run['road'][0], $run['road'][1]);
+	pg_assert_true(!in_array(62, $run['overdue'][1], true), 'the cancelled one is on neither');
 }
 
 // The dashboard's overdue list names the deposit apart from the money that is
@@ -511,7 +614,7 @@ function test_erp_held_deposit_given_back_at_another_rate_leaves_nothing()
 		$aging = state(3) === state(4);
 		$id = $took(10000, 45, 9); $gave($id, 10000, 41.3377, 8); $answers["lower"] = $read();
 		$id = $took(10000, 45.12345, 7); $gave($id, 3333, 50.6789, 6); $answers["part"] = $read(); $gave($id, 6667, 44.4321, 5); $answers["parts"] = $read();
-		$answers["aging"] = $aging && (state(3) === state(4)); $answers["squares"] = (int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE doc_type = \'fx_square\'");');
+		$answers["aging"] = $aging && (state(3) === state(4)); $answers["squares"] = (int) db_value("SELECT COUNT(*) FROM erp_account_transactions WHERE doc_type LIKE \'fx_square%\'");');
 
 	if ($run === null) {
 		return;
@@ -526,8 +629,8 @@ function test_erp_held_deposit_given_back_at_another_rate_leaves_nothing()
 	pg_assert_same(array(array(), true, 3), array($run['amounts'], $run['aging'], $run['squares']), 'Aging has none of it');
 }
 
-// A difference written while euros of another kind stand on the account: the
-// deposits have the part their own rows left, the rest is ordinary money.
+// Deposits beside an invoice of the same amount: each of the two positions has
+// its difference when it comes to zero by itself.
 function test_erp_held_deposit_shares_an_exchange_difference()
 {
 	$run = erp_held_deposit_test_answers(ERP_HELD_DEPOSIT_TEST_RATES . '
@@ -545,13 +648,13 @@ function test_erp_held_deposit_shares_an_exchange_difference()
 
 	// Held 100.00 at 40; the 5.00 a euro of the first one waits for a difference.
 	pg_assert_same(array(-350000, 0, -350000, ''), $run['one'], 'one held, one given back');
-	// The euros are at zero: 5000.00 owed against 4000.00 held. The difference
-	// of -1500.00 is 500.00 of the first deposit's and 1000.00 of the invoice's.
-	pg_assert_same(array(0, 400000, -400000, ''), $run['beside'], 'beside an open invoice');
+	// The euros are at zero and both are open: 5000.00 owed, 4000.00 held, and
+	// the 500.00 of the first deposit still waits.
+	pg_assert_same(array(150000, 500000, -350000, ''), $run['beside'], 'beside an open invoice');
 	pg_assert_same(array('EUR' => 10000), $run['amounts']);
-	pg_assert_same(array(520000, 400000, 120000, ''), $run['back'], 'given back before the euros are at zero again');
+	pg_assert_same(array(500000, 500000, 0, ''), $run['back'], 'given back: the rent is owed as it was');
 	pg_assert_same(array(0, 0, 0, ''), $run['paid'], 'nothing held, nothing left');
-	pg_assert_same(array('', array(520000, 400000, 120000, '')), $run['undone'], 'the difference taken back');
+	pg_assert_same(array('', array(500000, 500000, 0, '')), $run['undone'], 'the difference taken back');
 }
 
 // A difference that goes when the movement it counted is cancelled.
@@ -580,4 +683,220 @@ function test_erp_held_deposit_given_back_at_another_rate_in_whole_units()
 
 	pg_assert_same(0, $run['whole'][2], 'no yen is left as a deposit');
 	pg_assert_same(array($run['before'], ''), array($run['whole'][1], $run['whole'][3]));
+}
+
+// The steps of the two positions, on ERP_HELD_DEPOSIT_TEST_RATES. $rent(id,
+// amount, rate, ago) is an invoice in euros, $pay money on one of them or on
+// none, $written the differences as "doc_type amount day", $old the difference
+// as it was written before the two positions were told apart.
+const ERP_HELD_DEPOSIT_TEST_POSITIONS = ERP_HELD_DEPOSIT_TEST_RATES . '
+	$rent = function ($id, $amount, $at, $ago) { $base = (int) round($amount * $at); erp_tx_begin(); erp_query("INSERT INTO erp_invoices (id, account_id, direction, full_number, currency, exchange_rate, issue_date, due_date, grand_total, grand_total_base) VALUES ($id, 3, \'sales\', \'INV-$id\', \'EUR\', $at, \'" . day($ago) . "\', \'" . day($ago) . "\', $amount, $base)");
+		erp_account_post(array("account_id" => 3, "doc_date" => day($ago), "kind" => "invoice", "direction" => "debit", "amount" => $amount, "currency" => "EUR", "exchange_rate" => $at, "amount_base" => $base, "doc_type" => "invoice", "doc_id" => $id)); erp_tx_commit(); };
+	$pay = function ($amount, $at, $ago, $invoice = 0) use ($euros) { $paid = money(3, $amount, $ago, array("exchange_rate" => $at, "invoice_id" => $invoice) + $euros); if (empty($paid["success"])) { throw new Exception($paid["error"]); } return $paid["cash_id"]; };
+	$must = function ($result) { if (($result["error"] ?? "") !== "") { throw new Exception($result["error"]); } return $result; };
+	$free = function ($cash, $invoice) use ($must) { $row = db_item("SELECT s.id FROM erp_settlements s INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id WHERE t.doc_id = $cash AND t.doc_type = \'collection\' AND s.invoice_id = $invoice ORDER BY s.id LIMIT 1"); $must(erp_settlement_remove((int) $row["id"], 1)); };
+	$written = function () { return array_map(function ($row) { return $row["doc_type"] . " " . (($row["direction"] === "debit") ? "" : "-") . $row["amount_base"] . " " . $row["doc_date"]; }, db_items("SELECT doc_type, direction, amount_base, doc_date FROM erp_account_transactions WHERE kind = \'fx_diff\' ORDER BY id")); };
+	$lines = function () { return erp_fx_square_lines(erp_account_row()); };
+	function erp_account_row() { return db_item("SELECT * FROM erp_accounts WHERE id = 3"); }
+	$old = function () { $all = erp_fx_square_position(3, "EUR", array(), true); if ($all["amount"] !== 0) { throw new Exception("not at zero"); } erp_tx_begin(); erp_fx_square_write(3, "EUR", $all, $all["last_date"], 1); $GLOBALS["_erp_tx_moves"] = array(); erp_tx_commit(); };
+	';
+
+// A deposit and a rent of one amount: 5000.00 is owed for the rent all the
+// time, and each writes its own difference on the day it is closed.
+function test_erp_held_deposit_beside_an_invoice_of_the_same_amount()
+{
+	$run = erp_held_deposit_test_answers(ERP_HELD_DEPOSIT_TEST_POSITIONS . '
+		$id = $took(10000, 40, 30); $rent(60, 10000, 50, 20); $answers["both"] = array($read(), $written(), $lines());
+		$pay(10000, 53, 10, 60); $answers["paid"] = array($read(), $written());
+		$gave($id, 10000, 52, 5); $answers["back"] = array($read(), $written(), $lines());
+		$id = $took(10000, 40, 4); $rent(61, 10000, 50, 4); $gave($id, 10000, 52, 3); $answers["first"] = $read(); $pay(10000, 53, 2, 61); $answers["last"] = $read();');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(100000, 500000, -400000, ''), array(), array('lines' => array(), 'open' => array('EUR'))), $run['both'], 'both open: nothing is written, nothing offered');
+	pg_assert_same(array(array(-400000, 0, -400000, ''), array('fx_diff 30000 2026-06-05')), $run['paid'], 'the rent is closed by its own difference');
+	pg_assert_same(array(array(0, 0, 0, ''), array('fx_diff 30000 2026-06-05', 'fx_square_held -120000 2026-06-10'), array('lines' => array(), 'open' => array())), $run['back'], 'and the deposit by its own');
+	pg_assert_same(array(500000, 500000, 0, ''), $run['first'], 'the deposit back first: the rent is owed as invoiced');
+	pg_assert_same(array(0, 0, 0, ''), $run['last']);
+}
+
+// Money no invoice is given closes the ordinary position by its own row.
+function test_erp_held_deposit_ordinary_position_closes_beside_a_deposit()
+{
+	$run = erp_held_deposit_test_answers(ERP_HELD_DEPOSIT_TEST_POSITIONS . '
+		$took(30000, 40, 30); $took(2500, 44, 29); $rent(60, 10000, 50, 20); $paid = $pay(10000, 53, 10); $answers["paid"] = array($read(), $written(), $lines());
+		$must(erp_settlement_allocate(array("invoice_id" => 60, "account_txn_id" => (int) db_value("SELECT id FROM erp_account_transactions WHERE doc_type = \'collection\' AND doc_id = $paid"), "amount" => 10000))); $answers["allocated"] = array($read(), $written());
+		$must(erp_receipt_cancel($paid, "wrong", 1)); $answers["cancelled"] = array($read(), $written());');
+
+	if ($run === null) {
+		return;
+	}
+
+	$held = -1310000;
+	pg_assert_same(array(array($held, 0, $held, ''), array('fx_square_own 30000 2026-06-05'), array('lines' => array(), 'open' => array('EUR'))), $run['paid']);
+	pg_assert_same(array(array($held, 0, $held, ''), array('fx_square_own 30000 2026-06-05')), $run['allocated'], 'not written a second time for the invoice');
+	pg_assert_same(array(array($held + 500000, 500000, $held, ''), array('fx_square_own 30000 2026-06-05', 'cancel -30000 2026-06-15')), $run['cancelled'], 'gone with the money');
+}
+
+// A part a document took stands with the ordinary money at the rate the
+// deposit was taken at, larger or smaller than the invoice; taken off again it
+// is held as before.
+function test_erp_held_deposit_part_taken_moves_at_the_deposits_rate()
+{
+	$run = erp_held_deposit_test_answers(ERP_HELD_DEPOSIT_TEST_POSITIONS . '
+		$id = $took(10000, 40, 30); $rent(60, 7000, 50, 20); $gave($id, 3000, 45, 12); $answers["given"] = $read();
+		$must(erp_held_deposit_set_against($id, 60, 7000)); $answers["set"] = array($read(), $written());
+		$free($id, 60); $answers["freed"] = $read();
+		$gave($id, 7000, 50, 0); $answers["back"] = $read();
+		$small = $took(2000, 40, 0); $must(erp_held_deposit_set_against($small, 60, 2000)); $answers["small"] = $read(); $pay(5000, 53, 0, 60); $answers["closed"] = $read();');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(85000, 350000, -265000, ''), $run['given'], '70.00 at 40 and the 5.00 a euro of the part back');
+	pg_assert_same(array(0, 0, 0, ''), $run['set'][0], 'the invoice has its difference, the deposit its own');
+	pg_assert_same(array('fx_diff -70000 2026-06-15', 'fx_square_held -15000 2026-06-15'), $run['set'][1]);
+	pg_assert_same(array(70000, 350000, -280000, ''), $run['freed'], '70.00 held again at 40');
+	pg_assert_same(array(350000, 350000, 0, ''), $run['back']);
+	pg_assert_same(array(270000, 270000, 0, ''), $run['small'], '20.00 of it at 40');
+	pg_assert_same(array(0, 0, 0, ''), $run['closed']);
+}
+
+// The ordinary position closed by a part a document took loses its difference
+// when that part is taken off, in an open period and in a closed one.
+function test_erp_held_deposit_part_taken_off_opens_the_ordinary_position()
+{
+	foreach (array('', '2026-06-15') as $locked) {
+		$run = erp_held_deposit_test_answers(ERP_HELD_DEPOSIT_TEST_POSITIONS . '
+			$id = $took(10000, 40, 30); $rent(60, 10000, 50, 20); $pay(3000, 45, 12); $must(erp_held_deposit_set_against($id, 60, 7000));
+			$answers["zero"] = array($read(), $written()); $GLOBALS["locked"] = "' . $locked . '"; $free($id, 60); $answers["freed"] = array($read()[1], $read()[2], $written()); $GLOBALS["locked"] = "";
+			$must(erp_held_deposit_set_against($id, 60, 7000)); $answers["again"] = $read();');
+
+		if ($run === null) {
+			return;
+		}
+
+		$day = ($locked === '') ? '2026-06-15' : '2026-06-16';
+		pg_assert_same(array(array(-120000, 0, -120000, ''), array('fx_square_own -85000 2026-06-15')), $run['zero'], 'at zero with money no invoice has');
+		pg_assert_same(array(365000, -400000, array('fx_square_own -85000 2026-06-15', 'cancel 85000 ' . $day)), $run['freed'], 'open again');
+		pg_assert_same(array(-120000, 0, -120000), array_slice($run['again'], 0, 3));
+	}
+}
+
+// Taken in two parts, given back in two, a rent open beside them.
+function test_erp_held_deposit_taken_and_given_back_in_two_parts()
+{
+	$run = erp_held_deposit_test_answers(ERP_HELD_DEPOSIT_TEST_POSITIONS . '
+		$rent(60, 10000, 50, 31); $one = $took(4000, 40, 30); $two = $took(6000, 42, 28); $answers["held"] = $read();
+		$gave($one, 4000, 51, 20); $answers["one"] = array($read(), $written()); $gave($two, 6000, 39, 10); $answers["two"] = array($read(), $written());
+		$id = $took(10000, 40, 9); $rent(61, 5000, 50, 9); $must(erp_held_deposit_set_against($id, 61, 5000)); $gave($id, 2000, 44, 8); $answers["part"] = $read();
+		$must(erp_receipt_cancel($gave($id, 3000, 46, 7), "wrong", 1)); $answers["undone"] = $read(); $gave($id, 3000, 47, 6); $answers["all"] = $read();');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(88000, 500000, -412000, ''), $run['held']);
+	pg_assert_same(array(array(292000, 500000, -208000, ''), array()), $run['one'], 'one part still held: the deposits are not at zero');
+	pg_assert_same(array(array(500000, 500000, 0, ''), array('fx_square_held -26000 2026-06-05')), $run['two'], 'both back: 440.00 of the first, 180.00 the other way of the second');
+	pg_assert_same(array(500000 - 112000, 500000, -112000, ''), $run['part'], '30.00 at 40 and 4.00 a euro of the 20.00 back');
+	pg_assert_same(array($run['part'], array(500000, 500000, 0, '')), array($run['undone'], $run['all']));
+}
+
+// One movement cannot stand in both: marked, it leaves the difference that
+// counted it, and the rent it had closed is owed again.
+function test_erp_held_deposit_mark_moves_a_movement_to_the_other_position()
+{
+	$run = erp_held_deposit_test_answers(ERP_HELD_DEPOSIT_TEST_POSITIONS . '
+		$rent(60, 10000, 50, 30); $id = $pay(10000, 40, 20); $answers["paid"] = array($read(), $written());
+		$must(erp_held_deposit_mark($id, true)); $answers["marked"] = array($read(), $written());
+		$must(erp_held_deposit_mark($id, false)); $answers["unmarked"] = array($read(), $written());');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(0, 0, 0, ''), array('fx_square -100000 2026-05-26')), $run['paid']);
+	pg_assert_same(array(array(100000, 500000, -400000, ''), array('fx_square -100000 2026-05-26', 'cancel 100000 2026-05-26')), $run['marked']);
+	pg_assert_same(array(array(0, 0, 0, ''), array('fx_square -100000 2026-05-26', 'cancel 100000 2026-05-26', 'fx_square -100000 2026-05-26')), $run['unmarked']);
+}
+
+// A difference from before: never by itself. The card names it, and the next
+// movement of the account or the card's button takes it back by a row of its
+// own; the old row stays as it is.
+function test_erp_held_deposit_old_difference_is_taken_back()
+{
+	$start = ERP_HELD_DEPOSIT_TEST_POSITIONS . '$settles = false; $id = $took(10000, 40, 30); $rent(60, 10000, 50, 20); $old(); $settles = true;';
+	$run = erp_held_deposit_test_answers($start . '
+		$answers["old"] = array($read(), $written(), $lines()); $answers["text"] = erp_fx_square_line_text($lines()["lines"][0]) . " " . erp_fx_square_line_day($lines()["lines"][0]);
+		$row = db_item("SELECT * FROM erp_account_transactions WHERE doc_type = \'fx_square\'");
+		$post = erp_fx_square_post(3, 1, "EUR"); $answers["post"] = array($post["success"], $post["amount"], $post["taken_back"], $read(), $written(), $lines()["lines"]);
+		$answers["same"] = ($row === db_item("SELECT * FROM erp_account_transactions WHERE doc_type = \'fx_square\'")); $answers["twice"] = erp_fx_square_post(3, 1, "EUR")["success"];');
+
+	if ($run === null) {
+		return;
+	}
+
+	$line = array('currency' => 'EUR', 'type' => 'mixed', 'base' => -100000, 'last_date' => '2026-05-26', 'date' => '2026-05-26');
+	pg_assert_same(array(array(0, 400000, -400000, ''), array('fx_square -100000 2026-05-26'), array('lines' => array($line), 'open' => array())), $run['old'], 'read as it stands');
+	pg_assert_contains('2026-05-26', $run['text']);
+	pg_assert_same(array(true, 0, 100000, array(100000, 500000, -400000, ''), array('fx_square -100000 2026-05-26', 'cancel 100000 2026-05-26'), array()), $run['post']);
+	pg_assert_same(array(true, false), array($run['same'], $run['twice']));
+
+	foreach (array(
+		'home money' => array('money(3, 5000, 5);', array(95000, 495000, -400000, ''), ''),
+		'a closed period' => array('$GLOBALS["locked"] = "2026-06-01"; money(3, 5000, 5);', array(95000, 495000, -400000, ''), '2026-06-02'),
+		'the rent paid' => array('$pay(10000, 53, 5, 60);', array(-400000, 0, -400000, ''), ''),
+		'the deposit given back' => array('$gave($id, 10000, 52, 5);', array(500000, 500000, 0, ''), ''),
+		'the deposit set against the rent' => array('$must(erp_held_deposit_set_against($id, 60, 10000));', array(0, 0, 0, ''), null),
+		'the rent cancelled' => array('erp_tx_begin(); erp_account_post(array("account_id" => 3, "doc_date" => day(5), "kind" => "adjustment", "direction" => "credit", "amount" => 10000, "currency" => "EUR", "exchange_rate" => 50, "amount_base" => 500000, "doc_type" => "cancel", "doc_id" => 60)); $must(erp_tx_commit() ? array() : array("error" => "commit"));', array(-400000, 0, -400000, ''), '2026-06-10'),
+	) as $what => $case) {
+		$run = erp_held_deposit_test_answers($start . $case[0] . ' $answers = array($read(), $written(), $lines()["lines"]);');
+		pg_assert_same($case[1], $run[0], $what);
+		pg_assert_same(array(), $run[2], $what . ': nothing is left to take back');
+
+		if ($case[2] === null) {
+			pg_assert_same(array('fx_square -100000 2026-05-26'), $run[1], 'both closed together: the old row says all of it');
+		} else {
+			pg_assert_same(array('fx_square -100000 2026-05-26', true), array($run[1][0], in_array('cancel 100000 ' . ($case[2] ?: '2026-05-26'), $run[1], true)), $what . ': a row of its own');
+		}
+	}
+}
+
+// Whatever the order of the steps, a position at zero carries nothing at home,
+// every reader agrees, and in a home currency account without a foreign
+// movement nothing is asked for a currency.
+function test_erp_held_deposit_positions_in_any_order()
+{
+	$run = erp_held_deposit_test_answers(ERP_HELD_DEPOSIT_TEST_POSITIONS . '
+		$next = 7; $draw = function ($under) use (&$next) { $next = ($next * 1103 + 12345) % 65537; return $next % $under; }; $wrong = array(); $steps = array(); $ended = 0; $refused = 0;
+		$deposits = $rents = $gives = $pays = array(); $number = 100;
+		for ($step = 0; $step < 160; $step++) {
+			$at = 40 + $draw(1500) / 100; $amount = 1000 * (1 + $draw(4)); $kind = $draw(9); $ago = max(0, 60 - (int) ($step / 3));
+			try {
+				if ($kind === 0) { $deposits[] = $took($amount, $at, $ago); }
+				elseif ($kind === 1) { $rent(++$number, $amount, $at, $ago); $rents[] = $number; }
+				elseif (($kind === 2) && $deposits) { $gives[] = $gave($deposits[$draw(count($deposits))], $amount, $at, $ago); }
+				elseif (($kind === 3) && $deposits && $rents) { $must(erp_held_deposit_set_against($deposits[$draw(count($deposits))], $rents[$draw(count($rents))], $amount)); }
+				elseif (($kind === 4) && $rents) { $pays[] = $pay($amount, $at, $ago, $rents[$draw(count($rents))]); }
+				elseif (($kind === 5) && $gives) { $must(erp_receipt_cancel(array_splice($gives, $draw(count($gives)), 1)[0], "wrong", 1)); }
+				elseif (($kind === 6) && $pays) { $must(erp_receipt_cancel(array_splice($pays, $draw(count($pays)), 1)[0], "wrong", 1)); }
+				elseif ($kind === 7) { $sum = erp_fx_positions(3, "EUR", true)["own"]["amount"]; if ($sum > 0) { $pays[] = $pay($sum, $at, $ago); } }
+				elseif ($kind === 8) { foreach (erp_held_deposit_rows(array(3)) as $row) { $gives[] = $gave($row["cash_id"], $row["left"], $at, $ago); } }
+			} catch (Exception $e) { $refused++; $depth = 0; if ($pdo->inTransaction()) { $pdo->rollBack(); } $GLOBALS["_erp_tx_moves"] = $GLOBALS["_erp_tx_withdrawn"] = $GLOBALS["_erp_tx_taken"] = array(); }
+			$is = $read(); $two = erp_fx_positions(3, "EUR", true); $found = "";
+			foreach (array("own" => 1, "held" => 2) as $which => $part) { if (($two[$which] !== null) && ($two[$which]["amount"] === 0)) { $ended++; if (($two[$which]["base"] !== 0) || ($is[$part] !== 0)) { $found .= " " . $which . " " . $two[$which]["base"]; } } }
+			if (($found !== "") || ($is[3] !== "") || $lines()["lines"]) { $wrong[] = "step $step, kind $kind:" . $found . substr($is[3], 0, 200); break; }
+		}
+		$answers = array($wrong, $ended > 40, $refused < 120);
+		$asked = array(); money(4, 1000, 3); $answers[] = count(array_filter($asked, function ($sql) { return strpos($sql, "LEFT JOIN erp_account_transactions d ON") !== false; }));');
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), true, true, 0), $run);
 }

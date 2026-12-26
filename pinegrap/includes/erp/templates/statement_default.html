@@ -4,7 +4,8 @@
 
   Rendered by the invoice template's engine from erp_statement_pdf_data(), in
   the account's language. The table's head is repeated on each page by the
-  renderer, and a movement is never cut in two.
+  renderer, and a movement is never cut in two. The total owed, above the
+  deposits that are to be given back, stays with the row under it.
 -->
 <html lang="{{language}}">
 <head>
@@ -96,7 +97,11 @@
             <td colspan="5">{{label.opening_balance}}</td>
             <td class="n">{{statement.opening_balance}}</td>
         </tr>
-        {{#movements}}
+        {{#movements}}{{#heading}}
+        <tr class="sum" style="page-break-after: avoid">
+            <td colspan="5">{{description}}</td>
+            <td class="n">{{balance}}</td>
+        </tr>{{/heading}}{{^heading}}
         <tr>
             <td class="d">{{date}}</td>
             <td class="t">{{number}}</td>
@@ -104,7 +109,7 @@
             <td class="n">{{debit}}</td>
             <td class="n">{{credit}}</td>
             <td class="n">{{balance}}</td>
-        </tr>
+        </tr>{{/heading}}
         {{/movements}}
         {{^statement.has_movements}}
         <tr><td colspan="6" class="c">{{label.no_movements}}</td></tr>

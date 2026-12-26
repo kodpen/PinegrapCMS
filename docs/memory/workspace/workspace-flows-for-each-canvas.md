@@ -14,7 +14,7 @@ description: The For each loop on the Flows canvas (D9 canvas, #3422): kinds, ar
 
 ## Which values are offered where?
 - `valueGroups()` hides body boxes and index/item/fields from boxes outside the loop (the End box reads the body). Problems come from the server check as on any box.
-- Test `test_workspace_flows_canvas_for_each_loop` (tests/workspace_flows_canvas_test.php). The run view shows a box inside the loop by the last of its rows the run lists (`stepOf()`); a per-item picker is not built.
+- Test `test_workspace_flows_canvas_for_each_loop` (tests/workspace_flows_canvas_test.php). The run view shows a box inside the loop by the round picked, else its last (`workspace-flows-run-rounds.md`).
 
 ## Which values does the run view show for a box inside a loop?
 - Those of the pass it is shown by (#4103, issue #3980), worked out on the client: `loopValueOf()` reads the For each row's `items` output (index = pass, item and fields = items[pass-1], texts as `ws_flow_loop_item_values()`); `runStepOf()` reads another body box at the same pass. Why the client: the run answer already holds `items`; no server or API change.

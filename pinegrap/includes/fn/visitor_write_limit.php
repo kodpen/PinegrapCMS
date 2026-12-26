@@ -6,7 +6,8 @@
  * (add_comment.php) and new accounts (registration_entrance.php). A script
  * that answers the CAPTCHA wrote hundreds of either from one address, each
  * telling the staff or mailing an address it typed. The custom forms and the
- * site chat count their own.
+ * site chat count their own. The lists of codes the Order Form reads back
+ * (order_form.php) are counted here too.
  *
  * Counted with the firewall's counters, which work with the firewall off.
  * Staff are never counted. The allowance is wide on purpose: an office, a
@@ -36,6 +37,9 @@ function pg_visitor_write_limits()
         'account' => array('scope' => 'acc_new', 'limit' => 20, 'window' => 3600),
         // Tries of a sign-up with one typed address, whoever sends them.
         'account_address' => array('scope' => 'acc_adr', 'limit' => 10, 'window' => 3600),
+        // Lists of codes read back (order_form.php), so that the box is no
+        // way to walk through the shop's codes.
+        'order_list' => array('scope' => 'ord_list', 'limit' => 40, 'window' => 600),
     );
 }
 

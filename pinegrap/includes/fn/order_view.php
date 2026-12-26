@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 // Which transfers count as not arrived; the order list reads it too.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/transfer_payment_known.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_part_payment.php');
@@ -237,9 +238,7 @@ function pg_order_view_contents_fact(array $components, $quantity, $stock = true
 
     foreach ($components as $component) {
         $units = max(0, (int) ($component['quantity'] ?? 0)) * max(0, (int) $quantity);
-        $name = isset($component['catalog_id'])
-            ? pg_bundle_item_label(array('name' => $component['code'] ?? '', 'short_description' => pg_product_title_text($component['short_description'] ?? '')))
-            : lang('A removed product');
+        $name = pg_order_part_name($component['short_description'] ?? '', $component['code'] ?? '', 'both');
         $short = $stock ? pg_order_view_stock_taken_fact($component['stock_taken'] ?? null, $units, $component['stock_tracked'] ?? 0) : '';
         $parts[] = pg_format_number($units, 0) . ' × ' . h($name) . (($short !== '') ? ' (' . $short . ')' : '');
     }
@@ -911,7 +910,7 @@ function pg_order_history_next_page_form($page_id)
  * @param string $status         orders.status
  * @param int    $stock_returned the units the cancel put back
  *                               (pg_order_stock_returned_units())
- * @param bool   $refunded       its money went back in full
+ * @param bool|string $refunded  its money went back in full, or why it is refused
  *                               (pg_order_restore_refused())
  * @return string
  */
@@ -924,7 +923,7 @@ function pg_order_view_restore_button($status, $stock_returned = 0, $refunded = 
     // Money that went back in full is not taken again by a restore
     // (pg_order_refunded_in_full()): the button stays, disabled, with why.
     if ($refunded) {
-        $why = pg_order_restore_refunded_message();
+        $why = is_string($refunded) ? $refunded : pg_order_restore_refunded_message();
 
         return '<button type="button" class="btn my-1 btn-solid theme-warning" disabled title="' . h($why) . '"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Restore Order') . '</span><span class="visually-hidden"> ' . h($why) . '</span></button>';
     }
@@ -1666,6 +1665,7 @@ function pg_order_view_orders_count_text($count)
 
 /**
  * The contact's orders that are not incomplete, this one counted: one query.
+ * One that follows another is no order more.
  *
  * @param mixed $contact_id orders.contact_id
  * @return int 0 for no contact
@@ -1678,7 +1678,9 @@ function pg_order_view_contact_orders_count($contact_id)
         return 0;
     }
 
-    return (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
+    return (int) db_value("SELECT COUNT(*) FROM orders WHERE contact_id = '" . $contact_id . "' AND status <> 'incomplete'" . pg_order_own_sale_sql());
 }
 
 /**

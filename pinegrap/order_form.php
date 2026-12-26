@@ -75,6 +75,14 @@ if (check_view_access($folder_id) == false) {
     output_error(lang('You do not have access to submit this order form.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+// The widget's box that takes the order as a pasted list posts here too.
+if (isset($_POST['order_list'])) {
+    $order_list_page_id = (int) $liveform->get_field_value('page_id');
+    $liveform->remove_form('order_form');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_order_site.php');
+    pg_pasted_site_post($order_list_page_id, $add_button_next_page_id);
+}
+
 // if the add button was clicked or the enter key was pressed, then proceed with adding products to order
 if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_session('submit_skip') == false)) {
     // Nothing is sold while the shop's prices are carried over to another base currency.
@@ -459,6 +467,12 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                 }
             }
             
+            // A ticket of an event is refused before any product of the form is added.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_only.php');
+            foreach (array_keys(pg_event_ticket_only(array_column($selected_products, 'id'))) as $product_id) {
+                $liveform->mark_error('product_' . $product_id, pg_event_ticket_only_html(pg_event_ticket_only_refusal($product_id)));
+            }
+
             // if there is an error, then forward user back to previous screen
             if ($liveform->check_form_errors() == true) {
                 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
@@ -473,7 +487,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                 // A line over its quantity limit was refused by add_order_item().
                 $quantity_refusal = pg_line_quantity_refusal_take();
                 if ($quantity_refusal !== '') {
-                    $liveform->mark_error('', h($quantity_refusal));
+                    $liveform->mark_error('', pg_line_quantity_refusal_html($quantity_refusal));
                     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
                     exit();
                 }
@@ -661,7 +675,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                 // A line over its quantity limit was refused by add_order_item().
                 $quantity_refusal = pg_line_quantity_refusal_take();
                 if ($quantity_refusal !== '') {
-                    $liveform->mark_error('quantity', h($quantity_refusal));
+                    $liveform->mark_error('quantity', pg_line_quantity_refusal_html($quantity_refusal));
                     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
                     exit();
                 }

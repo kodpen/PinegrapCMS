@@ -251,9 +251,12 @@ $result['never handed over'] = array(pg_withdrawal_receipts_run($at('10:35:00'))
 // What a return request may still name: 4 of 5 are stated.
 $held = function () { return pg_return_held(10); };
 $result['held'] = array('stated' => $held());
+$withdrawn = function () { pg_return_held(10, $lines); return array_keys($lines); };
+$result['withdrawn'] = array($withdrawn());
 db::$con->exec("INSERT INTO order_returns (id, order_id, status, withdrawal_id) VALUES (1, 10, 'approved', 1)");
 db::$con->exec("INSERT INTO order_return_items VALUES (1, 101, 1)");
 $result['held']['its own return'] = $held();
+$result['withdrawn'][] = $withdrawn();
 db::$con->exec("UPDATE order_return_items SET quantity = 2");
 $result['held']['a larger return'] = $held();
 db::$con->exec("INSERT INTO order_returns (id, order_id, status) VALUES (2, 10, 'requested')");
@@ -264,6 +267,8 @@ $result['held']['refused'] = $held();
 db::$con->exec("DELETE FROM order_withdrawals");
 db::$queries = 0;
 $result['held']['none stated'] = $held();
+$result['withdrawn'][] = $withdrawn();
+db::$queries--;
 $result['held']['queries'] = db::$queries;
 db::$ready = false;
 $result['held']['before the upgrade'] = $held();

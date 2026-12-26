@@ -25,6 +25,10 @@
  *   (includes/erp/profit_goods_lost.php). They belong to no product and no
  *   account of the report: By product and By account say what was earned on
  *   what was sold.
+ * - Goods sent again: what the orders made at no price by "Send again" took
+ *   out of the stock (includes/erp/profit_goods_sent_again.php), beside the
+ *   cost of what was sold and, like the goods lost, of no product and no
+ *   account.
  * - Costs from purchase invoices: the lines of purchase invoices that carry no
  *   product (a service bought on an invoice), less what went back.
  * - Expenses: the expense receipts of the period (includes/erp/expenses.php),
@@ -58,6 +62,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_lost.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_goods_sent_again.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_costless.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit_on_behalf.php');
 
@@ -418,6 +423,7 @@ function erp_profit_blank()
         'cogs' => 0,
         'cogs_estimated' => 0,
         'goods_lost' => 0,
+        'goods_sent_again' => 0,
         'gross' => 0,
         'purchase_costs' => 0,
         'expenses' => 0,
@@ -442,7 +448,7 @@ function erp_profit_finish($figures, $unit = 1)
     $figures['cogs'] = pg_round_to_step($figures['cogs'], $unit);
     $figures['cogs_estimated'] = pg_round_to_step($figures['cogs_estimated'], $unit);
     $figures['revenue'] = $figures['sales'] + $figures['order_sales'] - $figures['returns'];
-    $figures['gross'] = $figures['revenue'] - $figures['cogs'] - $figures['goods_lost'];
+    $figures['gross'] = $figures['revenue'] - $figures['cogs'] - $figures['goods_lost'] - $figures['goods_sent_again'];
     $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up']
         + $figures['exchange_difference'] + $figures['cash_rounding'];
 
@@ -634,7 +640,7 @@ function erp_profit_line_net($line)
  * without a product, which alone are a cost. A product still open in the
  * documents' own currency has none: that is not rounding. The lines paid on
  * the customer's behalf are kept together, a purchase's with their tax, as
- * erp_profit_line_paid_on() counts them. Pure.
+ * erp_profit_lines_paid_on() counts them. Pure.
  *
  * @param array $document  The completing return (currency and rate, those of all the documents, and return_rest with their totals)
  * @param array $ids       erp_vat_return_rest()'s documents: the invoice, then its returns
@@ -856,6 +862,8 @@ function erp_profit_accounts_titled($accounts, $cards)
  *     'zero_cost_lines' => int, the lines with a service or a digital product
  *                          that has no cost and counts as costing nothing,
  *     'goods_lost' => erp_profit_goods_lost_fold(), the parts of the goods lost,
+ *     'goods_sent_again' => erp_profit_goods_sent_again_fold(), the orders
+ *                           behind the goods sent again,
  *     'exchange_rows' => int, how many exchange differences the period has,
  *     'rounding_rows' => int, how many rounded cash payments it has,
  *     'orders' => ['included' => bool, 'count' => int, 'net' => int],
@@ -1336,6 +1344,16 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    // What the orders at no price took (includes/erp/profit_goods_sent_again.php).
+    $sent_again = erp_profit_goods_sent_again($from, $to);
+    $totals['goods_sent_again'] = $sent_again['total'];
+
+    foreach ($sent_again['months'] as $month => $amount) {
+        if (isset($months[$month])) {
+            $months[$month]['goods_sent_again'] += $amount;
+        }
+    }
+
     $unit = erp_home_unit();
 
     foreach ($months as $key => $figures) {
@@ -1399,9 +1417,10 @@ function erp_profit_report($from, $to, $options = array())
         'expenses' => $expenses,
         'purchase_cost_lines' => $purchase_cost_lines,
         'estimated_lines' => $estimated_lines,
-        'uncosted_lines' => array_sum(array_column($products, 'uncosted')) + $goods_lost['uncosted'],
-        'zero_cost_lines' => $zero_cost_lines,
+        'uncosted_lines' => array_sum(array_column($products, 'uncosted')) + $goods_lost['uncosted'] + $sent_again['uncosted'],
+        'zero_cost_lines' => $zero_cost_lines + $sent_again['zero_cost'],
         'goods_lost' => $goods_lost,
+        'goods_sent_again' => $sent_again,
         'exchange_rows' => $exchange_rows,
         'rounding_rows' => $rounding_rows,
         'orders' => $orders_info,
@@ -1418,6 +1437,8 @@ function erp_profit_report($from, $to, $options = array())
  * and expenses of that time are not in the books, so its sale alone would read
  * as profit. An order invoiced outside Pinegrap stays in: the mark says who
  * wrote its invoice, not that nothing was sold, and what it cost is here.
+ * Goods sent again at no price are no sale: their cost has a line of its own
+ * (erp_profit_goods_sent_again()).
  *
  * @param string $from
  * @param string $to
@@ -1440,7 +1461,8 @@ function erp_profit_orders_where($from, $to)
 function erp_profit_order_open_sql()
 {
     return erp_order_billable_sql('orders.status') . " AND orders.erp_invoice_id = 0
-        AND NOT " . erp_order_before_books_sql('orders');
+        AND NOT " . erp_order_before_books_sql('orders') . '
+        AND NOT ' . erp_order_sent_again_sql('orders');
 }
 
 /**
@@ -1700,6 +1722,7 @@ function erp_profit_order_lines($from, $to, $ids = null)
 
             yield array(
                 'order_id' => (int) $order['id'],
+                'order_item_id' => (int) ($line['order_item_id'] ?? 0),
                 'account_id' => (int) ($order['erp_account_id'] ?? 0),
                 'contact_id' => (int) ($order['contact_id'] ?? 0),
                 'customer' => ($customer !== '') ? $customer : ('#' . (string) $order['order_number']),
@@ -1776,6 +1799,16 @@ function erp_profit_summary_rows($report, $gift_cards_sold)
         }
     }
 
+    $sent_parts = erp_profit_goods_sent_again_parts($report['goods_sent_again']);
+
+    if ($sent_parts) {
+        $rows[] = array(lang('Goods sent again'), -$totals['goods_sent_again']);
+
+        foreach ($sent_parts as $part) {
+            $rows[] = array($detail . $part['label'], -$part['amount']);
+        }
+    }
+
     $rows[] = array(lang('Gross profit'), $totals['gross'], $margin($totals['gross']));
     $rows[] = array(lang('Costs from purchase invoices'), -$totals['purchase_costs']);
     $rows[] = array(lang('Expenses'), -$totals['expenses']);
@@ -1842,7 +1875,7 @@ function erp_profit_workbook($report, $path)
     $month_rows = array();
     foreach ($report['months'] as $month => $figures) {
         $month_rows[] = array_merge(
-            array($month, $figures['revenue'], $figures['cogs'], $figures['goods_lost'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up']),
+            array($month, $figures['revenue'], $figures['cogs'], $figures['goods_lost'], $figures['goods_sent_again'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up']),
             $has_exchange ? array($figures['exchange_difference']) : array(),
             $has_rounding ? array($figures['cash_rounding']) : array(),
             array($figures['net'])
@@ -1854,6 +1887,7 @@ function erp_profit_workbook($report, $path)
         $money(lang('Net sales')),
         $money(lang('Cost of goods sold')),
         $money(lang('Goods lost')),
+        $money(lang('Goods sent again')),
         $money(lang('Gross profit')),
         $money(lang('Costs from purchase invoices')),
         $money(lang('Expenses')),

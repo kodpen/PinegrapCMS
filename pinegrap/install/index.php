@@ -5877,6 +5877,8 @@ else {
 		// placed does not place it again.
 		$install_placed_steps = array();
 
+		require_once(dirname(__FILE__) . '/../includes/fn/backup_file_list.php');
+
 		foreach (($install_restore['phase'] == 'swapped') ? $install_restore_folders : array() as $install_restore_folder => $install_restore_folder_info) {
 
 			if (!empty($install_restore['placed'][$install_restore_folder])) {
@@ -5891,7 +5893,7 @@ else {
 
 			} else {
 
-				$install_placed = pg_restore_place_folder(pg_restore_content_path($install_restore) . '/' . $install_restore_folder, pg_restore_stage_path($install_restore['id'], $install_restore_folder, $install_restore_folder_info[0]), $install_restore_folder_info[0]);
+				$install_placed = pg_restore_place_folder(pg_restore_content_path($install_restore) . '/' . $install_restore_folder, pg_restore_stage_path($install_restore['id'], $install_restore_folder, $install_restore_folder_info[0]), $install_restore_folder_info[0], pg_backup_file_list_kept(isset($install_restore['damage']) ? $install_restore['damage'] : null, $install_restore_folder));
 
 				// Counted against the backup: what is missing is never called complete.
 				if (($install_placed['error'] != '') || ($install_placed['failed']) || ($install_placed['copied'] < $install_restore['staged'][$install_restore_folder])) {
@@ -5951,6 +5953,21 @@ else {
 			add_install_step($install_placed_step[0], $install_placed_step[1], $install_placed_step[2]);
 
 		}
+
+		// The files that did not come whole, by name, also in the site's own log; once, as the
+		// next request comes by here again.
+		foreach (pg_backup_file_list_lines(isset($install_restore['damage']) ? $install_restore['damage'] : null, true) as $install_damage_line) {
+
+			add_install_step($install_damage_line[0], pg_backup_file_list_names($install_damage_line[1], 200), 'warning');
+
+			// For the result, which a later request may write.
+			$install_restore['damage_told'][] = array($install_damage_line[0], pg_backup_file_list_names($install_damage_line[1], 20));
+
+			log_activity($install_damage_line[0] . (($install_damage_line[1]) ? ': ' . pg_backup_file_list_names($install_damage_line[1], 200) : ''), get_install_log_username());
+
+		}
+
+		$install_restore['damage'] = null;
 
 		$install_restore_save();
 
@@ -6952,6 +6969,12 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_key_check.php');
 
 			$install_result_moved = array_merge($install_result_moved, array_map('h', pg_site_key_missing_lines()));
+
+		}
+
+		if (!empty($install_restore['damage_told'])) {
+
+			$install_result_copy = pg_install_ui_restore_damage($install_restore['damage_told']) . $install_result_copy;
 
 		}
 
@@ -9815,6 +9838,7 @@ function get_tables() {
 		'ws_templates',
 		'ws_task_time',
 		'ws_time_rates',
+		'ws_standing_leaves',
 		'ws_task_links',
 		'ws_labels',
 		'ws_task_labels',

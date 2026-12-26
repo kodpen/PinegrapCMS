@@ -56,6 +56,7 @@ function ai_prompt_rules_test_builders()
 {
 	return array(
 		'includes/workspace/ai.php'              => array('ws_ai_system_prompt', 'assistant'),
+		'includes/workspace/ai_side_read.php'    => array('ws_side_read_system', 'assistant'),
 		'includes/workspace/assist_jobs.php'     => array('ws_assist_system_prompt', 'assistant'),
 		'includes/workspace/digest_ai.php'       => array('ws_digest_ai_system_prompt', 'assistant'),
 		'includes/workspace/assist_notes.php'    => array('ws_assist_notes_rule_messages', 'writer'),
@@ -88,7 +89,10 @@ function test_ai_prompt_rules_profiles()
 	$all = implode("\n", $assistant);
 
 	pg_assert_same(4, count($writer), 'a writer: four rules');
-	pg_assert_same(9, count($assistant), 'an assistant: five more');
+	pg_assert_same(10, count($assistant), 'an assistant: six more');
+	$app = pg_ai_prompt_rules('app');
+	pg_assert_same(1, count(array_diff($assistant, $app)), 'an application is not told how the site words an answer');
+	pg_assert_same(array(), array_diff($app, $assistant), 'and nothing else differs');
 	pg_assert_same(array_slice($writer, 1, 3), array_slice($assistant, 1, 3), 'the same three shared lines after the first');
 	pg_assert_same($writer, pg_ai_prompt_rules(), 'a writer when nothing is said');
 	pg_assert_same($writer, pg_ai_prompt_rules('anything else'), 'a writer for an unknown profile');

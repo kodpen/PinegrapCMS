@@ -179,6 +179,17 @@ function test_product_opened_earlier_groups_and_pictures()
 
 	$old = array('catalog_group_ids' => array('27'), 'selected_images' => array('a.jpg'));
 	pg_assert_same($old, pg_pb_keep_unmoved_links($old, array(28), array('b.jpg')), 'a form without the opened values');
+
+	$zones = array('allowed_zones' => array('1', '2'), 'allowed_zones_was' => '1');
+	pg_assert_same(array('3', '2'), pg_pb_keep_unmoved_links($zones, array(), array(), array(3))['allowed_zones'], 'a zone added here beside the ones stored now');
+	pg_assert_same(array('3'), pg_pb_keep_unmoved_links(array('allowed_zones_was' => '1', 'allowed_zones' => array('1')), array(), array(), array(3))['allowed_zones'], 'zones nobody changed');
+
+	$bins = array('product_bin' => array(4 => 'A-1', 5 => 'B-9'), 'product_bin_was' => array(4 => 'A-1', 5 => 'B-2'));
+	pg_assert_same(array(5 => 'B-9'), pg_pb_keep_unmoved_links($bins, array(), array())['product_bin'], 'only the shelf changed here is written');
+
+	$pairs = array(array('attribute_id' => 4, 'option_id' => 12), array('attribute_id' => 2, 'option_id' => 3));
+	pg_assert_same(array(true, false, false, true), array(pg_pb_options_unmoved($pairs, array('options_was' => '3,12')), pg_pb_options_unmoved($pairs, array('options_was' => '3')),
+		pg_pb_options_unmoved($pairs, array()), pg_pb_options_unmoved(array(), array('options_was' => ''))), 'options as the screen opened with them');
 }
 
 function test_edit_screens_read_what_is_stored_before_their_checks()

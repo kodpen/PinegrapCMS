@@ -187,6 +187,14 @@ if ($subscription_id > 0) {
         $facts[] = array(lang('Tax'), h($tax_fact));
     }
 
+    // A renewal is an order like any other to the product's maximum for one
+    // customer, but it is never refused.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_quantity_screens.php');
+
+    if (in_array($status, array('active', 'past_due', 'paused'), true) && pg_customer_quantity_counts((int) $row['product_id'])) {
+        $facts[] = array(lang('Max. Quantity'), h(lang('Renewals count to the maximum of this product for one customer. A renewal is never refused.')));
+    }
+
     // Where its renewals are delivered; none for a product that is not sent.
     $address = pg_subscription_address_shop_state($row);
 

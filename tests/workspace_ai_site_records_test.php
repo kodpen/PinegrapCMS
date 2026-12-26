@@ -185,7 +185,7 @@ function test_workspace_ai_site_records_comment_answer()
 
 	pg_assert_same(array('order:4', 'comment:12'), $state['seen']);
 
-	$propose = workspace_ai_site_records_source('includes/workspace/ai.php', 'ws_ai_propose_change');
+	$propose = workspace_ai_site_records_source('includes/workspace/ai.php', 'ws_ai_propose_refusal');
 	pg_assert_contains('$tag = ($tag === \'\') ? $type : $tag;', $propose);
 
 	$read = workspace_ai_site_records_source('includes/workspace/record_ai_site.php', 'ws_record_site_comment_read');

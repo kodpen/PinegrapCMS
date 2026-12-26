@@ -163,3 +163,18 @@ function test_user_rights_ease_screens_draw_the_summary()
 		pg_assert_contains('pg_user_rights_summary()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the line under the role cards');
 	}
 }
+
+// The right alone does not open the workspace to somebody taken out of the
+// team, so Edit User says so and leads to the list that holds the other gate.
+function test_user_rights_ease_names_the_second_workspace_gate()
+{
+	$note = pg_user_permission_ws_team_note(true);
+
+	pg_assert_contains('has no access, even with this right.', $note);
+	pg_assert_contains('settings_workspace_team.php#pgset-ws-people"', $note, 'leads to Team members');
+
+	$plain = pg_user_permission_ws_team_note(false);
+	pg_assert_contains('has no access, even with this right.', $plain, 'said to everybody');
+	pg_assert_same(false, strpos($plain, '<a '), 'no link to a category the reader may not open');
+	pg_assert_contains('. pg_user_permission_ws_team_note(pg_settings_may_open(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php'), 'drawn on Edit User');
+}

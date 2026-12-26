@@ -27,6 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_parcels.php');
 
 /**
  * One line, or one component of a bundle line, as it stands. Pure.
@@ -183,7 +184,7 @@ function pg_pack_line_states_sql(array $ship_to_ids, $today, $parts)
     return "SELECT order_items.id AS item_id, order_items.order_id, 1 AS `each`, order_items.quantity, " . $columns . ",
             order_items.price, order_items.recurring_payment_period, order_items.recurring_start_date, orders.order_date,
             " . (pg_schema_has('orders', 'stock_location_id') ? 'orders.stock_location_id' : '0') . " AS stock_location_id,
-            " . ($packs ? "EXISTS (SELECT 1 FROM order_packs WHERE order_packs.ship_to_id = order_items.ship_to_id AND order_packs.status = '" . PG_PACK_PACKED . "')" : '0') . " AS packed,
+            " . ($packs ? "EXISTS (SELECT 1 FROM order_packs WHERE order_packs.ship_to_id = order_items.ship_to_id AND order_packs.status = '" . PG_PACK_PACKED . "' AND order_packs.missing IS NULL)" : '0') . " AS packed,
             " . ($subscriptions ? "EXISTS (SELECT 1 FROM subscriptions WHERE subscriptions.order_item_id = order_items.id)" : '0') . " AS subscribed,
             " . ($subscriptions ? "EXISTS (SELECT 1 FROM subscriptions INNER JOIN subscription_events ON subscription_events.subscription_id = subscriptions.id AND subscription_events.kind = 'renewed'
                 WHERE subscriptions.order_item_id = order_items.id)" : '0') . " AS charged
@@ -243,13 +244,15 @@ function pg_pack_lines_with_states(array $lines, array $states)
                 && (!isset($line['location_id']) || ($state['location_id'] === (int) $line['location_id']));
         });
         $units = (int) ($line['quantity'] ?? $line['units']);
+        // A closed pack wants what it counted; the rest is a further parcel's.
+        $later = (int) ($line['later'] ?? 0);
         $state = pg_pack_states_sum($own);
-        $state['units'] = $units;
-        $state['waits'] = min($state['waits'], max(0, $units - (int) ($line['scanned'] ?? 0)));
+        $state['units'] = $units + $later;
+        $state['waits'] = min($state['waits'], max(0, $units - (int) ($line['scanned'] ?? 0)) + $later);
         $state['on_preorder'] = min($state['on_preorder'], $state['waits']);
         $state['trial'] = min($state['trial'], $units);
         $lines[$i]['state'] = $state;
-        $lines[$i]['here'] = $units - $state['waits'];
+        $lines[$i]['here'] = $units - max(0, $state['waits'] - $later);
     }
 
     return $lines;
@@ -269,6 +272,16 @@ function pg_pick_wave_lines_here(array $wave, &$refunded = null)
     $ids = ($lines && ($wave['status'] !== PG_WAVE_CLOSED))
         ? array_column((array) db_items("SELECT ship_to_id FROM pick_wave_orders WHERE wave_id = '" . (int) $wave['id'] . "' AND removed_at = 0"), 'ship_to_id')
         : array();
+
+    // The units a packed parcel of this wave left for a further one are not
+    // on its list.
+    foreach (pg_pack_rows($ids, true) as $ship_to_id => $packs) {
+        $own = pg_pack_of_wave($packs, $wave['id'], $wave['created_at']);
+
+        if ($own && ($own['status'] === PG_PACK_PACKED)) {
+            $ids = array_diff($ids, array($ship_to_id));
+        }
+    }
 
     return pg_pack_lines_with_states($lines, $ids ? pg_pack_line_states($ids) : array());
 }
@@ -375,26 +388,180 @@ function pg_pack_text_pills(array $texts, $attribute = '')
 }
 
 /**
+ * Whether a box can be closed as a checked pack: it holds something, and only
+ * units that are not in the shop are missing from it. Pure.
+ *
+ * @param array $lines pg_pack_lines_with_states()
+ * @return bool
+ */
+function pg_pack_only_waits(array $lines)
+{
+    $waits = 0;
+
+    foreach ($lines as $line) {
+        if (pg_pack_line_left($line) > $line['state']['waits']) {
+            return false;
+        }
+
+        $waits += pg_pack_line_left($line);
+    }
+
+    return ($waits > 0) && (array_sum(array_column($lines, 'scanned')) > 0);
+}
+
+/**
+ * How a pack closes when its packer closes it by hand: packed, with its own
+ * units and those left for a further parcel as 'missing', when only units
+ * that are not in the shop are missing; else short, as pg_pack_state() says.
+ * Pure.
+ *
+ * @param array $lines pg_pack_lines_with_states()
+ * @param bool  $parts pg_pack_parts_allowed()
+ * @return array as pg_pack_state()
+ */
+function pg_pack_close_state(array $lines, $parts)
+{
+    $state = pg_pack_state($lines, true);
+
+    if ($parts && pg_pack_only_waits($lines)) {
+        $state['status'] = PG_PACK_PACKED;
+        $state['units'] = $state['scanned'];
+    }
+
+    return $state;
+}
+
+/**
  * A pack as its screen counts it: the units that are here, and a sentence
  * for those that are not. The pack itself still wants every unit. Pure.
  *
  * @param array $lines pg_pack_lines_with_states()
- * @return array scanned, here, waits, text (plain, '' when all is here)
+ * @param bool  $parts the rest may go in a parcel of its own
+ *                     (pg_pack_parts_allowed())
+ * @return array scanned, here, waits, text (plain, '' when all is here),
+ *               close (the pack can be closed as checked)
  */
-function pg_pack_here(array $lines)
+function pg_pack_here(array $lines, $parts = false)
 {
     $scanned = array_sum(array_column($lines, 'scanned'));
     $here = array_sum(array_column($lines, 'here'));
     $waits = array_sum(array_column(array_column($lines, 'state'), 'waits'));
     $text = '';
 
-    if ($waits > 0) {
+    $close = $parts && pg_pack_only_waits($lines);
+
+    if (($waits > 0) && $parts && ($here > 0)) {
+        $text = $close
+            ? lang('All that is in the shop is in the box. Close the pack: the rest goes in another parcel when it comes in.')
+            : lang(array('string' => ($waits === 1) ? '{var:1} unit is not in the shop yet. Pack the rest, then close the pack.' : '{var:1} units are not in the shop yet. Pack the rest, then close the pack.', 'vars' => array($waits)));
+    } elseif ($waits > 0) {
         $text = ($scanned >= $here)
             ? (($here > 0) ? lang('All that is in the shop is in the box. Close the pack with "Short…": the address waits for the rest.') : lang('Nothing of this address is in the shop yet.'))
             : lang(array('string' => ($waits === 1) ? '{var:1} unit is not in the shop yet. Pack the rest, then close the pack with "Short…".' : '{var:1} units are not in the shop yet. Pack the rest, then close the pack with "Short…".', 'vars' => array($waits)));
     }
 
-    return array('scanned' => $scanned, 'here' => $here, 'waits' => $waits, 'text' => $text);
+    return array('scanned' => $scanned, 'here' => $here, 'waits' => $waits, 'text' => $text, 'close' => $close);
+}
+
+/**
+ * The states with no more units waiting than the pack misses of a product, the
+ * first lines first. Pure.
+ *
+ * @param array $states pg_pack_line_states() of the address
+ * @param array $lines  the pack's pg_pack_lines_with_states()
+ * @return array the states
+ */
+function pg_pack_states_left(array $states, array $lines)
+{
+    $left = array();
+
+    foreach ($lines as $line) {
+        $left[(int) $line['product_id']] = ($left[(int) $line['product_id']] ?? 0) + $line['state']['waits'];
+    }
+
+    foreach ($states as $i => $state) {
+        $id = $state['product_id'];
+        $states[$i]['waits'] = min($state['waits'], $left[$id] ?? 0);
+        $left[$id] = ($left[$id] ?? 0) - $states[$i]['waits'];
+    }
+
+    return $states;
+}
+
+/**
+ * The units of each line in the parcel a packing slip is for, where its
+ * address leaves in several: what its pack counted, or what is here to go into
+ * it. Pure.
+ *
+ * @param array $items  pg_pack_items() of the address
+ * @param array $states pg_pack_line_states() of it, in the same order
+ * @param array $pack   pg_pack_read(), its lines with their states
+ * @param array $packs  pg_pack_rows() of the address
+ * @param array $each   pieces of each item in one unit of its line
+ * @return array order_items.id => quantity (whole units of the line), parts
+ *               (units of each item of it); empty where the slip lists the
+ *               whole address: one parcel holds all of it, or none of it is
+ *               here yet
+ */
+function pg_pack_slip_parcel(array $items, array $states, array $pack, array $packs, array $each)
+{
+    $packed = ($pack['status'] === PG_PACK_PACKED);
+    $waits = array_column(pg_pack_states_left($states, $pack['lines']), 'waits');
+
+    if (!$pack['elsewhere'] && ($packed ? !$pack['later'] : (($pack['status'] === PG_PACK_SHORT) || !array_sum($waits)))) {
+        return array();
+    }
+
+    $items = $packed
+        ? pg_pack_wave_items($items, $packs, $pack)
+        : pg_pack_items_without($items, $pack['elsewhere'])['items'];
+    $out = array();
+    $all = 0;
+
+    foreach ($items as $i => $item) {
+        $id = (int) $item['item_id'];
+        $units = max(0, $item['want'] - (($pack['status'] === PG_PACK_OPEN) ? (int) ($waits[$i] ?? 0) : 0));
+        $whole = intdiv($units, max(1, $each[$i] ?? 1));
+        $out[$id]['quantity'] = min($out[$id]['quantity'] ?? $whole, $whole);
+        $out[$id]['parts'][] = $units;
+        $all += $units;
+    }
+
+    return ($all > 0) ? $out : array();
+}
+
+/**
+ * pg_pack_slip_parcel() of a stored address, and what the slip says under its
+ * lines.
+ *
+ * @param int $ship_to_id
+ * @return array parcel, states (pg_pack_slip_states())
+ */
+function pg_pack_slip_read($ship_to_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+    $ship_to_id = (int) $ship_to_id;
+    $states = pg_pack_line_states(array($ship_to_id));
+    $pack = pg_pack_read(array('ship_to_id' => $ship_to_id, 'order_id' => 0, 'wave_id' => 0));
+    $pack['lines'] = pg_pack_lines_with_states($pack['lines'], $states);
+    $out = array('parcel' => array(), 'states' => pg_pack_slip_states($states, $pack['lines']));
+
+    if (pg_pack_parts_allowed($ship_to_id)) {
+        $items = pg_pack_items($ship_to_id, pg_pack_addresses_units(array($ship_to_id))[$ship_to_id]['lines'] ?? array());
+        $components = pg_pick_pack_bundle_components(array_column($items, 'item_id'));
+        $each = array();
+        $at = array();
+
+        foreach ($items as $item) {
+            $id = (int) $item['item_id'];
+            $at[$id] = isset($at[$id]) ? $at[$id] + 1 : 0;
+            $each[] = max(1, (int) ($components[$id][$at[$id]]['quantity'] ?? 1));
+        }
+
+        $out['parcel'] = pg_pack_slip_parcel($items, $states, $pack, pg_pack_rows(array($ship_to_id))[$ship_to_id] ?? array(), $each);
+    }
+
+    return $out;
 }
 
 /**
@@ -409,18 +576,9 @@ function pg_pack_here(array $lines)
  */
 function pg_pack_slip_states(array $states, array $lines)
 {
-    $left = array();
-
-    foreach ($lines as $line) {
-        $left[(int) $line['product_id']] = ($left[(int) $line['product_id']] ?? 0) + $line['state']['waits'];
-    }
-
     $out = array();
 
-    foreach ($states as $state) {
-        $id = $state['product_id'];
-        $state['waits'] = min($state['waits'], $left[$id] ?? 0);
-        $left[$id] = ($left[$id] ?? 0) - $state['waits'];
+    foreach (pg_pack_states_left($states, $lines) as $state) {
         $text = pg_pack_state_texts(array('trial' => 0) + pg_pack_states_sum(array($state)))['waits'] ?? '';
         $out[$state['item_id']][] = ($text !== '') ? lang(array('string' => 'Not in this parcel: {var:1}', 'vars' => array($text))) : '';
     }

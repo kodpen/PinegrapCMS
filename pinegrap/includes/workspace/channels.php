@@ -341,6 +341,10 @@ function ws_channel_detail($viewer, $channel)
     $agent_rows = function_exists('ws_agent_reach_rows') ? ws_agent_reach_rows($channel) : array();
     $brief['apps'] = function_exists('ws_channel_app_picker') ? ws_channel_app_picker($channel, $agent_rows) : array();
 
+    // The flows a mention by name starts here, for the same picker
+    // (flow_mention.php).
+    $brief['mention_flows'] = function_exists('ws_flow_mention_picker') ? ws_flow_mention_picker($channel) : array();
+
     // The agents "Ask for approval" offers beside the people
     // (approval_agents.php).
     $brief['approval_agents'] = function_exists('ws_approval_agent_choices') ? ws_approval_agent_choices($channel, $agent_rows) : array();
@@ -360,6 +364,7 @@ function ws_channel_detail($viewer, $channel)
         $brief['claude'] = null;
         $brief['ai'] = null;
         $brief['apps'] = array();
+        $brief['mention_flows'] = array();
         $brief['approval_agents'] = array();
     }
     $brief['audit'] = !$membership && ($channel['kind'] === 'private');

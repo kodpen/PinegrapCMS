@@ -4,8 +4,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Site Settings - what the Bookings screen writes: the rows of
- * booking_services and booking_staff its cards drew, and the booking_policy,
- * booking_contact and booking_texts rows of config_text.
+ * booking_services and booking_staff its cards drew, the rooms and devices and
+ * what each service needs of them, and the booking_policy, booking_contact and
+ * booking_texts rows of config_text.
  *
  * Runs in the scope of includes/settings/screen.php, after the token check and
  * after post_value() is defined. Every box is checked before anything is
@@ -28,8 +29,18 @@ if (!function_exists('pg_booking_ready') || !pg_booking_ready()) {
     return;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_settings.php');
+
 $booking_now = time();
 $booking_today = date('Y-m-d');
+
+$booking_resources_ready = pg_booking_resources_ready();
+
+// A new service's needs, chosen before its name was typed, are not dropped
+// without a word: the add drawer is then no longer blank.
+$booking_need_posted = ($booking_resources_ready && isset($_POST['booking_need']) && is_array($_POST['booking_need'])) ? $_POST['booking_need'] : array();
+$booking_need_new = isset($booking_need_posted['new']) && pg_booking_needs_any($booking_need_posted['new']);
 
 // ── Services ──
 $booking_known = pg_booking_settings_services();
@@ -50,7 +61,8 @@ foreach ($booking_posted as $key => $row) {
     $key = (string) $key;
 
     if ($key === 'new') {
-        if (!is_array($row) || pg_booking_settings_service_blank($row)) {
+        if (!is_array($row) || (pg_booking_settings_service_blank($row) && !$booking_need_new)) {
+            unset($booking_need_posted['new']);
             continue;
         }
     } elseif ((preg_match('/^[1-9]\d*$/', $key) !== 1) || !isset($booking_known[(int) $key])) {
@@ -67,6 +79,40 @@ foreach ($booking_posted as $key => $row) {
     } else {
         $booking_service_rows[(int) $key] = $answer['values'];
     }
+}
+
+// ── Rooms and equipment, and what a service needs ──
+// Only the drawers that were opened are posted; the others stay as they are.
+$booking_resources = pg_booking_resources();
+$booking_resource_rows = pg_booking_resources_checked($booking_resources_ready ? ($_POST['booking_resource'] ?? array()) : array(), $booking_resources, $booking_today, (bool) post_value('booking_resource_add_save'));
+$booking_resource_places = pg_booking_resources_places(post_value('booking_resource_order'), $booking_resources);
+
+$booking_resource_errors = array(
+    'name'    => lang('Type a name for the room or device.'),
+    'twice'   => lang('Another room or device has this name: give each its own.'),
+    'unknown' => lang('This room or device is no longer there. Open Bookings again.'),
+    'days'    => lang('A row of the days out of use is not right: the first day must be a date, the last day not before it, and the hours must end after they start.'),
+    'long'    => lang('A row of the days out of use covers a year at most. Split a longer time into rows of up to a year, or switch off Can be booked.'),
+);
+
+foreach ($booking_resource_rows['errors'] as $refused) {
+    $liveform->mark_error('booking_resource[' . $refused[0] . '][' . $refused[1] . ']' . (($refused[1] === 'x_from') ? '[]' : ''), $booking_resource_errors[$refused[2]]);
+    pg_settings_drawer_refused(pg_booking_resource_drawer($refused[0]));
+}
+
+$booking_need_rows = pg_booking_needs_checked($booking_need_posted, array_keys($booking_known), pg_booking_service_needs(array_keys($booking_known)), $booking_resources);
+
+$booking_need_errors = array(
+    'empty'   => lang('Choose at least one room or device, or remove this need.'),
+    'unknown' => lang('This room or device is no longer there. Open Bookings again.'),
+    'many'    => lang(array('string' => 'A service has {var:1} needs at most.', 'vars' => PG_BOOKING_NEEDS_MAX)),
+);
+
+foreach ($booking_need_rows['errors'] as $refused) {
+    $liveform->mark_error('booking_need[' . $refused[0] . '][' . $refused[1] . '][]', ($refused[2] === 'twice')
+        ? h(lang(array('string' => '{var:1} stands in two needs of this service: leave it in one.', 'vars' => $refused[3])))
+        : $booking_need_errors[$refused[2]]);
+    pg_settings_drawer_refused(pg_booking_settings_service_drawer($refused[0]));
 }
 
 // ── Staff ──
@@ -230,7 +276,18 @@ if ($liveform->check_form_errors()) {
 
 // Each write says whether it went through: a failed query returns false
 // without a word, and the screen then said Saved over unchanged rows.
-$booking_written = pg_booking_settings_save_services($booking_service_rows, $booking_service_new, $booking_now);
+$booking_written = pg_booking_settings_save_services(pg_booking_settings_services_to_write($booking_service_rows, $booking_known), $booking_service_new, $booking_now);
+
+$booking_resources_written = pg_booking_resources_save($booking_resource_rows['rows'], $booking_resource_rows['new'], $booking_resource_places, $booking_now);
+
+foreach ($booking_need_rows['needs'] as $service_id => $booking_need_list) {
+
+    if ($service_id === 'new') {
+        $service_id = $booking_service_new ? pg_booking_needs_new_service($booking_service_new[0]['name'], $booking_now) : 0;
+    }
+
+    $booking_resources_written = pg_booking_needs_save($service_id, $booking_need_list) && $booking_resources_written;
+}
 
 // Translate on save: the services that are new or whose texts changed go to
 // the engine.
@@ -261,6 +318,10 @@ foreach (pg_booking_settings_time_off_warnings($booking_staff, $booking_written 
 
 if (!$booking_written) {
     $liveform->add_warning(lang('Some services or staff members could not be saved. Open Bookings again to see what was kept.'));
+}
+
+if (!$booking_resources_written) {
+    $liveform->add_warning(lang('Some rooms, devices or needs could not be saved. Open Bookings again to see what was kept.'));
 }
 
 // Translate on save: once the texts a visitor reads are written, they are

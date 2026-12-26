@@ -45,7 +45,8 @@ function test_api_order_shipment_answers_note_has_the_shape_of_a_lines_answer()
 		'name'     => 'gift_note',
 		'label'    => 'Gift note',
 		'value'    => "Happy birthday,\nAyşe",
-		'file'     => null
+		'file'     => null,
+		'part'     => null
 	)), $answers, 'the note was not answered as a line\'s answer is');
 }
 
@@ -112,14 +113,16 @@ function test_api_order_item_components_of_a_bundle()
 {
 	pg_assert_same(array(), api_order_item_components_present(array(), 2));
 	pg_assert_same(array(
-		array('product_id' => 7, 'name' => 'MUG', 'description' => 'Blue mug', 'quantity' => 2),
-		array('product_id' => 8, 'name' => null, 'description' => null, 'quantity' => 6),
+		array('product_id' => 7, 'name' => 'MUG', 'description' => 'Blue mug', 'product_title' => 'Mug', 'quantity' => 2),
+		array('product_id' => 8, 'name' => null, 'description' => null, 'product_title' => 'A removed product', 'quantity' => 6),
+		array('product_id' => 9, 'name' => null, 'description' => null, 'product_title' => 'Tea', 'quantity' => 2),
 	), api_order_item_components_present(array(
-		array('product_id' => '7', 'quantity' => '1', 'code' => 'MUG', 'short_description' => 'Blue mug'),
-		array('product_id' => '8', 'quantity' => '3', 'code' => null, 'short_description' => null),
+		array('product_id' => '7', 'quantity' => '1', 'code' => 'MUG', 'short_description' => 'Mug', 'catalog_title' => 'Blue mug'),
+		array('product_id' => '8', 'quantity' => '3', 'code' => null, 'short_description' => null, 'catalog_title' => null),
+		array('product_id' => '9', 'quantity' => '1', 'code' => null, 'short_description' => 'Tea', 'catalog_title' => null),
 	), '2'));
 
 	$schema = api_order_schema();
 
-	pg_assert_same(array('product_id', 'name', 'description', 'quantity'), array_keys($schema['items'][0]['components'][0]));
+	pg_assert_same(array('product_id', 'name', 'description', 'product_title', 'quantity'), array_keys($schema['items'][0]['components'][0]));
 }

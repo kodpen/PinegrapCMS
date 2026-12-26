@@ -260,5 +260,5 @@ function test_custom_form_group_rule_designer_section()
 	pg_assert_contains("_sdT('Show this step if')", $js, 'the step row');
 	pg_assert_contains('cfHolderSection +', $js, 'drawn in the properties panel');
 	pg_assert_contains("_cfBindHolderSection();", $js, 'and wired');
-	pg_assert_contains('_cfRuleNodesOf(root).forEach', $js, 'a rename moves a group\'s or a step\'s rule too');
+	pg_assert_contains('_cfRulesRename(_cfRuleNodesOf(root), was, name)', $js, 'a rename moves a group\'s or a step\'s rule too');
 }

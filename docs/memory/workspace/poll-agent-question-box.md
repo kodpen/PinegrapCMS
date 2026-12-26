@@ -19,7 +19,7 @@ description: The agent question's box (agentQuestionNode() in workspace.js, AQ4b
 
 ## What does the answered box show?
 - The chosen options as green rows (check mark, picture, label, description, links); "Other" as "<label>: <words>". The foot: "<name> answered · <time>" (`answered_by`, `closed_on`). The answer's line in the conversation: `agent-question-stack-server.md`.
-- Taken back: greyed as the person's poll, "The question was taken back.", the "Asked again" / "The earlier poll" links.
+- Taken back: greyed as the person's poll, "The question was taken back.", the "Asked again" / "The earlier question" links (`aq_earlier`). A guest's page says the same (`question` of `ws_guest_poll_view()`), and so does the refusal of a late answer; "poll" is only a person's.
 
 ## Where else does an answered one show?
 - The Decisions tab: `ws_channel_decisions()` merges `ws_agent_question_decision_messages()` (answered, not taken back) with the decisions and notes by the time it was answered (`ws_agent_question_decisions_merge()`); the message draws its answered box there.

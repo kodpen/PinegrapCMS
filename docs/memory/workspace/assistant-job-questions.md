@@ -1,10 +1,10 @@
 ---
 name: assistant-job-questions
-description: Pinegrap AI asks its person one to four questions before a job, in a talk: the tool, where a round is kept, the one call that takes all answers and wakes it once, what is refused
+description: An assistant asks its person one to four questions before a job, in a talk: the tool, where a round is kept, the one call that takes all answers and wakes it once, what is refused
 ---
 
 ## How does an assistant ask before a job?
-- Tool `ask_person`, in a person's own talk with Pinegrap AI alone: one to four questions, two to four choices each and "Other" (the server's row), one or several answers, one recommended, a picture of the talk. Never in a channel, a note, a task, a flow's job, the Studio or the Canvas (#21167).
+- Tool `ask_person`, in a person's own talk with Pinegrap AI; Claude asks the same through its route (`claude-job-questions.md`): one to four questions, two to four choices each and "Other" (the server's row), one or several answers, one recommended, a picture of the talk. Never in a channel, a note, a task, a flow's job, the Studio or the Canvas (#21167).
 - The rule of when to ask stands in the tool's description, not in the brief: the brief's stable start stays as it was for the prompt cache.
 - One round a job, and only before the request made something (`ws_talk_questions_begun()`). While a round stands in the talk no other job asks.
 

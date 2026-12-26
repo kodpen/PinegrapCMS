@@ -101,6 +101,7 @@ function ws_ai_store_kinds()
             'tag'        => '',
             'scope'      => $scopes['return']['read'],
             'table'      => 'order_returns',
+            'hangs'      => array('order' => 'order_id'),
             'actions'    => array('update'),
             'names'      => array(),
             'fields'     => array(
@@ -1889,7 +1890,7 @@ function ws_ai_store_search(&$state, $kind, $tries)
 
     return array('results' => $found, 'count' => count($found), 'matched' => $matched,
         'note' => empty($found) ? 'Nothing matched. Try a number, a status, or an empty query for the newest.'
-            : 'At most ' . WS_AI_STORE_READ_MAX . ', the newest first. Money is in minor units. Change one with propose_change (type ' . $kind . ').');
+            : 'At most ' . WS_AI_STORE_READ_MAX . ', the newest first. Change one with propose_change (type ' . $kind . ').');
 }
 
 /**

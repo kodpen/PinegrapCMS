@@ -89,12 +89,32 @@ $balance = erp_reconciliation_balance($account_id, $options['as_of']);
 $statement = erp_account_statement($account_id, $options['from'], $options['as_of']);
 $movement_count = count($statement['rows']);
 
-$balance_class = ($balance['base'] > 0) ? 'fg-success' : (($balance['base'] < 0) ? 'fg-danger' : 'fg-secondary');
-$balance_side = ($balance['base'] > 0) ? lang('owes you') : (($balance['base'] < 0) ? lang('you owe') : '');
+// While a deposit is held the letter asks for what is owed without it and for
+// each deposit by itself: the card leads with those, the balance after them.
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/reconciliation_sums.php');
+$sums = erp_reconciliation_sums($account_id, $options['as_of'], $balance);
+$told = ($sums !== null) ? $sums['owed'] : $balance;
+$side_of = function ($amount) {
+    return ($amount > 0) ? lang('owes you') : (($amount < 0) ? lang('you owe') : '');
+};
+
+$balance_class = ($told['base'] > 0) ? 'fg-success' : (($told['base'] < 0) ? 'fg-danger' : 'fg-secondary');
+$balance_side = $side_of($told['base']);
 
 $output_balance_fc = '';
 if (erp_fx_enabled() && ($balance['currency'] !== '') && ($balance['currency'] !== erp_base_currency())) {
-    $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($balance['fc'], $balance['base'], $balance['currency'])) . '</span>';
+    $output_balance_fc = '<span class="fg-secondary">' . h(erp_balance_fc_text($told['fc'], $told['base'], $balance['currency'])) . '</span>';
+}
+
+$output_sums = '';
+if ($sums !== null) {
+    foreach (array_slice(erp_reconciliation_sum_rows($sums, false), 1) as $key => $sum) {
+        $output_sums .= '<dt>' . (($sums['deposits'][$key]['direction'] === 'purchase') ? lang('Deposit left with this supplier') : lang('Deposit held')) . '</dt><dd>' . h($sum['amount']) . '</dd>';
+    }
+
+    $output_sums = '<dl class="pg-kv mb-3" id="erp_reconciliation_sums">' . $output_sums
+        . '<dt>' . lang('Closing Balance') . '</dt><dd>' . h(trim(erp_money_out(abs($balance['base'])) . ' ' . $side_of($balance['base']))) . '</dd></dl>
+                        <div class="pg-text-2 mb-3">' . lang('A deposit is to be given back and covers no invoice. The letter asks for each of these sums by itself; the closing balance only explains.') . '</div>';
 }
 
 // Money no document has taken: the balance has it taken off already.
@@ -112,13 +132,6 @@ foreach (array('sales', 'purchase') as $held_direction) {
         $output_held .= '<div class="pg-text-2 mb-3">' . h(($held_row['open'] > 0)
             ? lang(array('string' => 'Unallocated money: {var:1}. Open invoices: {var:2}, after this money {var:3}. The letter says so.', 'vars' => $held_amounts))
             : lang(array('string' => 'Unallocated money: {var:1}, in a currency no open invoice has. The letter says so.', 'vars' => $held_amounts[0]))) . '</div>';
-    }
-}
-
-// A deposit to be given back is in the balance as well, on a line of its own.
-foreach (array('sales', 'purchase') as $held_direction) {
-    foreach (erp_held_deposit_staff_texts(erp_held_deposit_amounts($account_id, $held_direction, $options['as_of']), $held_direction) as $held_text) {
-        $output_held .= '<div class="pg-text-2 mb-3">' . h($held_text . ' ' . lang('The letter says so.')) . '</div>';
     }
 }
 
@@ -273,11 +286,12 @@ pg_page_shell([
                     <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Balance') . '</h2>
                     <div class="card-body">
                         <div class="pg-text-2">' . h(lang(array('string' => 'Balance as of {var:1}', 'vars' => prepare_form_data_for_output($options['as_of'], 'date', false)))) . '</div>
+                        ' . (($sums !== null) ? '<div class="mt-3">' . lang('Without the deposits:') . '</div>' : '') . '
                         <div class="d-flex flex-wrap align-items-baseline gap-3 my-3">
-                            <span class="h4 mb-0 ' . $balance_class . '">' . h(erp_money_out(abs($balance['base']))) . '</span>
+                            <span class="h4 mb-0 ' . $balance_class . '">' . h(erp_money_out(abs($told['base']))) . '</span>
                             <span class="fg-secondary">' . h($balance_side) . '</span>
                         </div>
-                        ' . (($output_balance_fc !== '') ? '<div class="mb-3">' . $output_balance_fc . '</div>' : '') . $output_held . '
+                        ' . (($output_balance_fc !== '') ? '<div class="mb-3">' . $output_balance_fc . '</div>' : '') . $output_sums . $output_held . '
                         <div class="pg-text-2">' . h(lang(array('string' => '{var:1} movement(s) between {var:2} and {var:3}', 'vars' => array($movement_count, prepare_form_data_for_output($options['from'], 'date', false), prepare_form_data_for_output($options['as_of'], 'date', false))))) . '</div>
                     </div>
                     ' . (($output_late_fee !== '') ? '<div class="card-footer bg-reset">' . $output_late_fee . '</div>' : '') . '

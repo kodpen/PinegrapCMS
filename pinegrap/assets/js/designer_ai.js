@@ -541,6 +541,10 @@
         panel.innerHTML =
             '<button type="button" class="sd-ai-ctx" aria-expanded="false" aria-controls="sd-ai-ctxo"></button>' +
             '<div class="sd-ai-ctxo" id="sd-ai-ctxo" hidden></div>' +
+            // "Read my plans" and, while it is on, its sign
+            // (pg_assistant_plans.js).
+            '<div class="sd-ai-plans" hidden></div>' +
+            '<div class="sd-ai-reading" hidden></div>' +
             '<div class="sd-ai-scope" role="radiogroup" aria-label="' + esc(t('scope')) + '">' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="selection"><span class="bi bi-cursor" aria-hidden="true"></span>' + esc(t('scope_selection')) + '</button>' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="page"><span class="bi bi-file-earmark" aria-hidden="true"></span>' + esc(t('scope_page')) + '</button>' +
@@ -596,6 +600,8 @@
         el.send = panel.querySelector('.sd-ai-send');
         el.ctx = panel.querySelector('.sd-ai-ctx');
         el.ctxOpen = panel.querySelector('.sd-ai-ctxo');
+        el.plans = panel.querySelector('.sd-ai-plans');
+        el.reading = panel.querySelector('.sd-ai-reading');
         el.ring = panel.querySelector('.sd-ai-ring');
         el.usage = panel.querySelector('.sd-ai-usg');
         el.chips = panel.querySelector('.sd-ai-chips');
@@ -765,6 +771,9 @@
                 drawContext();
             }
         });
+
+        // The talk may have been read before the tab was built.
+        drawPlans();
 
         return true;
     }
@@ -1324,6 +1333,28 @@
         state.past = null;
         state.pastMore = false;
         state.pastOpen = false;
+        drawPlans();
+    }
+
+    // "Read my plans", the talk's own switch: under Context, and its sign in
+    // sight while it is on. Only Pinegrap AI's talk has it.
+    function drawPlans() {
+        var plans = window.pgAssistantPlans;
+        var words = state.talk && state.talk.plans;
+
+        if (!plans || !el.panel) {
+            return;
+        }
+
+        plans.detach(el.panel);
+        el.plans.textContent = '';
+        el.plans.hidden = true;
+        el.reading.hidden = true;
+
+        if (words) {
+            plans.attach({ holder: el.panel, plans: words, menu: el.plans, row: el.reading, field: el.input, post: window.pgAssistantCards.post });
+            el.plans.hidden = !state.ctxOpen;
+        }
     }
 
     function agentReady(agent) {
@@ -2311,6 +2342,7 @@
 
         el.ctxOpen.innerHTML = open;
         el.ctxOpen.hidden = !state.ctxOpen;
+        el.plans.hidden = !state.ctxOpen || !el.plans.firstChild;
 
         // The ring: with Pinegrap AI the highest of the three, red once an
         // allowance is used up; Context alone with any other, which has no
@@ -2993,10 +3025,11 @@
     }
 
     // The requests whose cards may have changed: one with a piece that
-    // waited, and one with a canvas, which a later request may have changed.
+    // waited, one with a canvas, which a later request may have changed, and
+    // one with a card that waits, whose place a later one may have taken.
     function readMade() {
         state.requests.filter(function (r) {
-            return r.records && (r.records.drawing || (r.records.designs || []).length);
+            return r.records && (r.records.drawing || (r.records.designs || []).length || (r.records.cards || []).some(function (one) { return one.status === 'pending'; }));
         }).forEach(function (r) {
             post('ai_status', { request_id: r.id }).then(function (resp) {
                 replace(resp.request);
@@ -3016,6 +3049,9 @@
             var item = req.records;
             var after = data.card;
 
+            // A list or form open in another tab shows it as well.
+            window.pgAssistantCards.told(item.cards, data.cards || (after ? [after] : []));
+
             if (data.cards) {
                 // A page's card is drawn by the request, not here.
                 item.cards = data.cards.filter(function (one) { return String(one.id).indexOf('design:') !== 0; });
@@ -3025,6 +3061,24 @@
 
             if ('bulk' in data) {
                 item.bulk = data.bulk || null;
+            }
+
+            // The cards of other requests that would have done the same.
+            var closed = (data.others || []).filter(function (one) {
+                return state.requests.some(function (r) {
+                    if (!r.records || (r.records.id !== one.id)) {
+                        return false;
+                    }
+
+                    r.records.cards = one.cards.filter(function (card) { return String(card.id).indexOf('design:') !== 0; });
+                    r.records.bulk = one.bulk || null;
+
+                    return true;
+                });
+            });
+
+            if (closed.length && !data.cards) {
+                window.setTimeout(drawList, 0);
             }
 
             if (press.all) {
@@ -3109,6 +3163,21 @@
 
             return '<li>' + pick + '<span>' + esc(d.line) +
                 (vals ? '<span class="sd-ai-card-val">' + esc(vals) + '</span>' : '') + shot + '</span></li>';
+        }).join('');
+    }
+
+    // The rules of the page's own CSS a proposal takes away (warned of, as
+    // the parts it removes) or changes and adds (lines); a long list is
+    // folded until "Show all".
+    function drawCss(p, lost) {
+        return (p.css || []).filter(function (c) { return (c.kind === 'lost') === lost; }).map(function (c) {
+            var shown = (state.showAll[p.id] || c.rules.length <= 6) ? c.rules : c.rules.slice(0, 6);
+            var more = shown.length < c.rules.length ? ' … <button type="button" class="sd-ai-link" data-act="show-all">' + esc(t('show_all')) + '</button>' : '';
+            var rules = esc(shown.join(' · ')) + more;
+
+            return lost
+                ? '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(c.line) + ': ' + rules + '</div>'
+                : '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(c.line) + '<span class="sd-ai-card-val">' + rules + '</span></span></li>';
         }).join('');
     }
 
@@ -3286,7 +3355,7 @@
             html += '<div class="sd-ai-card-sum">' + esc(p.summary) + '</div>';
         }
 
-        var lines = drawDetails(p);
+        var lines = drawDetails(p) + drawCss(p, false);
 
         if (p.whole_page) {
             lines += '<li><span class="bi bi-circle-fill" aria-hidden="true"></span><span>' + esc(t('whole')) + '</span></li>';
@@ -3296,7 +3365,7 @@
             html += '<ul class="sd-ai-card-lines">' + lines + '</ul>';
         }
 
-        html += drawWords(p);
+        html += drawWords(p) + drawCss(p, true);
 
         if (p.removed && p.removed.length) {
             html += '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(t('removes', { list: p.removed.join(', ') })) + '</div>';
@@ -3416,13 +3485,13 @@
             '<div class="sd-ai-prop-sum"><strong>' + esc(title) + '</strong> ' +
             '<span class="sd-ai-muted">· ' + esc(facts.join(' · ')) + '</span></div>';
 
-        var details = drawDetails(p);
+        var details = drawDetails(p) + drawCss(p, false);
 
         if (details) {
             html += '<ul class="sd-ai-card-lines sd-ai-set-lines">' + details + '</ul>';
         }
 
-        html += drawWords(p);
+        html += drawWords(p) + drawCss(p, true);
 
         if (p.removed && p.removed.length) {
             html += '<div class="sd-ai-warn"><span class="bi bi-exclamation-triangle" aria-hidden="true"></span> ' + esc(t('removes', { list: p.removed.join(', ') })) + '</div>';

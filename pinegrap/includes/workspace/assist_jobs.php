@@ -104,9 +104,11 @@ function ws_assist_job_settings($job)
  * @param string|null $area     for a reading that is no kind of record
  *                              ($record_type is ''): the area that holds
  *                              it, '' for none (assist_reading.php)
+ * @param bool     $made        a change of the record an earlier step of the
+ *                              same chain makes: it has no id yet
  * @return string off | read | propose | apply
  */
-function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array(), $area = null)
+function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array(), $area = null, $made = false)
 {
     $actor = ws_ai_viewer((int) ($job['actor_id'] ?? 0));
     $type = strtolower(trim((string) $record_type));
@@ -144,7 +146,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
 
     $facts = array(
         'may_read'     => ($id <= 0) || ($tag === '') || (ws_assist_record_ref($actor, $tag, $id) !== null),
-        'may_change'   => $makes || ($change && (($id > 0) || ($action === 'create')) && ws_change_allowed($actor, $type, $id)),
+        'may_change'   => $makes || ($change && (($id > 0) || $made || ($action === 'create')) && ws_change_allowed($actor, $type, $id)),
         'never'        => ws_assist_never_has(array_merge((array) $site['never'], $config['never']), $type, $id),
         'kind_level'   => empty($area) ? ws_assist_area_level($config['areas'], $type, 'read') : (string) ($config['areas'][$area] ?? 'read'),
         'action_level' => $makes ? (string) ($config['areas']['makes'] ?? 'off') : ($change ? ws_assist_area_level($config['areas'], $type, $action) : 'read'),
@@ -164,11 +166,36 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
             || ws_change_form_waits($type, $action, array_map('strval', (array) $fields))),
     );
 
-    // So does every field asked every time (agent_tiers.php).
-    $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types));
+    // So does every field asked every time (agent_tiers.php), unless the
+    // person the job runs for, or the site, allowed it for good. as_allowed
+    // is no column: standing_leave.php asks what is left to stand in the way.
+    $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types)
+        && empty($job['as_allowed']) && !ws_assist_gate_standing($job, $type, $action, $id, (array) $fields));
 
     // An app agent's job: no more than the lower of its tier and this.
     return function_exists('ws_assist_agents_cap') ? ws_assist_agents_cap($job, ws_assist_gate_answer($facts), (int) $facts['tier']) : ws_assist_gate_answer($facts);
+}
+
+/**
+ * Whether a change a job is about to make is allowed for good
+ * (standing_leave.php).
+ *
+ * @param array    $job
+ * @param string   $type
+ * @param string   $action
+ * @param int      $record_id
+ * @param string[] $fields
+ * @return bool
+ */
+function ws_assist_gate_standing($job, $type, $action, $record_id, $fields)
+{
+    if (!isset(ws_change_standing_kinds()[(string) $type])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+
+    return ws_standing_of_job($job, $type, $action, $record_id, array_map('strval', $fields)) !== null;
 }
 
 /**
@@ -278,7 +305,8 @@ function ws_assist_memory_text($entries, $max)
 /**
  * The memory entries a job's memory choice names that the actor may read,
  * live ones only: the general memory, the entries chosen in their order,
- * or those of a tag, each pinned first and then the newest.
+ * or those of a tag, each pinned first and then the newest. Never a person's
+ * own entry, the actor's neither: what the job writes others read.
  *
  * @param array $actor
  * @param array $memory ws_step_assist_normalize() memory
@@ -295,10 +323,10 @@ function ws_assist_memory_entries($actor, $memory)
     $live = "(expires_at = 0 OR expires_at > '" . time() . "')";
 
     if ($kind === 'general') {
-        $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = 0 AND " . $live . " ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT 200");
+        $rows = (array) db_items("SELECT * FROM ws_channel_memory WHERE channel_id = 0 AND " . ws_memory_shared_sql() . " AND " . $live . " ORDER BY pinned DESC, updated_at DESC, id DESC LIMIT 200");
     } elseif ($kind === 'tag') {
         $tag = (string) ($memory['tag'] ?? '');
-        $rows = array_filter((array) db_items("SELECT * FROM ws_channel_memory WHERE FIND_IN_SET('" . e($tag) . "', REPLACE(tags, ' ', '')) AND " . $live . "
+        $rows = array_filter((array) db_items("SELECT * FROM ws_channel_memory WHERE FIND_IN_SET('" . e($tag) . "', REPLACE(tags, ' ', '')) AND " . ws_memory_shared_sql() . " AND " . $live . "
             ORDER BY (channel_id = 0) DESC, pinned DESC, updated_at DESC, id DESC LIMIT 200"), function ($row) use ($tag) {
             return in_array($tag, ws_memory_tags((string) $row['tags']), true);
         });
@@ -317,7 +345,7 @@ function ws_assist_memory_entries($actor, $memory)
     $out = array();
 
     foreach ($rows as $row) {
-        if (ws_memory_can_read($actor, $row)) {
+        if ((ws_memory_kind($row) !== 'person') && ws_memory_can_read($actor, $row)) {
             $out[] = array('id' => (int) $row['id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);
         }
     }
@@ -481,6 +509,7 @@ function ws_assist_tools($types, $changes = null)
             'id'   => array('type' => 'integer'),
         ), array('type', 'id')),
         empty($changes) ? null : $tool('propose_change', 'Propose a new value for one field of a record (' . implode(', ', array_keys($changes)) . '). Call it once per field.', array(
+            'chain'  => array('type' => 'string', 'description' => 'In place of field and value, 2 to 8 changes of one record and what hangs on it that belong together, in order: a JSON list of {type, action, id, fields, reason}.'),
             'type'   => array('type' => 'string', 'enum' => array_keys($changes)),
             'action' => array('type' => 'string', 'enum' => $actions),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read.'),
@@ -558,7 +587,7 @@ function ws_assist_question_input($question, $choices)
  */
 function ws_assist_change_refusal($changes, $key, $max)
 {
-    if (isset($changes[$key]) || (count((array) $changes) < (int) $max)) {
+    if (isset($changes[$key]) || (ws_ai_changes_count($changes) < (int) $max)) {
         return '';
     }
 
@@ -1199,13 +1228,12 @@ function ws_assist_item($job, $type, $record_id, $title, $status = '')
  * @param array $node   the box
  * @param array $actor  the run's actor (ws_change_viewer_for_id())
  * @param array $action ws_step_assist_check(), its instruction filled
- * @param bool  $routed an arrow leaves the box on failed
  */
-function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
+function ws_assist_job_start($run, $step, $node, $actor, $action)
 {
-    $fail = function ($said) use ($step, $routed) {
-        $end = ws_step_settlement(false, $routed);
-        ws_flow_step_settle($step, 'running', $end['status'], $end['outcome'], $said);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+    $fail = function ($said, $refusal = '') use ($step) {
+        ws_flow_step_fail($step, 'running', $said, array(), $refusal);
     };
 
     if (!ws_assist_ready()) {
@@ -1274,8 +1302,32 @@ function ws_assist_job_start($run, $step, $node, $actor, $action, $routed)
     // A box tried again in the same run keeps what its earlier try made, so
     // the run makes nothing twice (assist_making.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
-    $before = json_decode((string) db_value("SELECT config FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' AND step_id = '" . (int) $step['id'] . "' ORDER BY id DESC LIMIT 1"), true);
-    $config += array_filter(array('made' => ws_assist_made_done($before)));
+    $before = db_item("SELECT * FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' AND step_id = '" . (int) $step['id'] . "' ORDER BY id DESC LIMIT 1");
+    $before = is_array($before) ? $before : array('config' => '', 'outcome' => '');
+    $config += array_filter(array('made' => ws_assist_made_done(json_decode((string) $before['config'], true))));
+
+    // Tried again on its own: the job before is asked once more, as an
+    // answer it was storing while it failed may have come after, and the
+    // tries share one token budget.
+    if (!empty(ws_flow_earlier_kept($step)) && isset($before['id'])) {
+        $why = ws_flow_again_job($before);
+
+        if ($why !== '') {
+            $fail(trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $before['error']))) . ' ' . ws_flow_again_sentence($why), null);
+            return;
+        }
+
+        if ((int) $config['token_budget'] > 0) {
+            $config['token_budget'] = min((int) $config['token_budget'], max(1, ws_flow_again_budget($before)));
+        }
+    }
+
+    // A list that failed on every record takes the same ones again: its
+    // cursor stands behind them.
+    if ($list && ((string) $before['outcome'] === 'failed') && ((int) ($before['cursor_from'] ?? 0) > 0)) {
+        $config['list_after'] = (int) $before['cursor_from'] - 1;
+    }
+
     $now = time();
 
     $written = db_q("INSERT INTO ws_assist_jobs (flow_id, run_id, step_id, node_id, channel_id, actor_id, assistant, mode, status, config, log, created_at, started_at, updated_at)
@@ -1392,7 +1444,7 @@ function ws_assist_step_wait($step, $job_id, $said)
 
     db("UPDATE ws_flow_run_steps SET effect = '" . e($key) . "', status = 'waiting', wait_event = '', wait_key = '" . e($key) . "',
             wake_at = '" . ($now + WS_FLOW_RECHECK) . "',
-            result = '" . e(ws_flow_result_pack($said)) . "'
+            result = '" . e(ws_flow_result_pack($said, ws_flow_earlier_kept($step))) . "'
         WHERE id = '" . (int) $step['id'] . "' AND status = 'running'");
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
@@ -1629,7 +1681,8 @@ function ws_assist_start($row, $asker)
             return array('ok' => false, 'error' => lang('Site Settings do not let this record be sent to an outside assistant.'), 'state' => null);
         }
 
-        $brief .= "\n\n" . ws_assist_record_brief($item, ws_assist_fields_text((array) ($fields['fields'] ?? array())));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+        $brief .= "\n\n" . ws_assist_record_brief($item, ws_assist_fields_text(ws_ai_money_record((string) $item['record_type'], $fields)['fields'] ?? array()));
         $changes_max = max(0, $changes_max - $proposed);
         ws_assist_log((int) $job['id'], 'record_read', array('record_type' => (string) $item['record_type'], 'record_id' => (int) $item['record_id'], 'title' => (string) $item['title']), (int) $item['id']);
     }
@@ -1683,7 +1736,9 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     }
 
     // A turn of a list works on its record in hand; another is only read.
-    $other = isset($state['record']) && ($state['record'] !== $type . ':' . $id);
+    // A chain names a record in each step (ws_assist_chain_refusal()).
+    $chain = ($name === 'propose_change') && !empty($args['chain']);
+    $other = !$chain && isset($state['record']) && ($state['record'] !== $type . ':' . $id);
 
     if ($other && in_array($name, array('propose_change', 'write_translation', 'ask_question'), true)) {
         ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => 'other', 'record_id' => $id));
@@ -1713,7 +1768,13 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             }
 
             // A page's or a record's texts, where translations are not off.
-            $present = ws_assist_tr_read(ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id), $job, $type, $id);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+            $present = ws_assist_tr_read(ws_ai_money_record($type, ws_ai_record_present(ws_ai_viewer((int) $job['actor_id']), $type, $id)), $job, $type, $id);
+
+            if ($type === 'order') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
+                $present = ws_change_order_now_added($present, ws_ai_viewer((int) $job['actor_id']), $type, $id, (array) (ws_ai_app()['scopes'] ?? array()));
+            }
 
             if (empty($present['error'])) {
                 ws_ai_seen_record($state, $type, $id);
@@ -1725,6 +1786,13 @@ function ws_assist_tool_run($row, &$state, $name, $args)
             return $present;
 
         case 'propose_change':
+            if ($chain) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+                $refusal = ws_assist_chain_refusal($job, $state, $args);
+
+                return ($refusal !== '') ? array('error' => $refusal) : ws_ai_propose_chain($row, $state, $args);
+            }
+
             $refusal = function_exists('ws_assist_tr_propose_refusal') ? ws_assist_tr_propose_refusal($type, !empty($state['tr_writing'])) : '';
 
             if ($refusal !== '') {
@@ -1883,8 +1951,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 function ws_assist_changes_input($changes, $row)
 {
     $rows = array();
+    $chains = array_filter((array) $changes, function ($change) {
+        return isset($change['chain']);
+    });
 
-    foreach (array_chunk(array_values((array) $changes), WS_CHANGES_PER_ANSWER) as $batch) {
+    // The steps of a chain count, so it is a batch of its own.
+    foreach (array_merge(array_chunk($chains, 1), array_chunk(array_diff_key((array) $changes, $chains), WS_CHANGES_PER_ANSWER)) as $batch) {
         $checked = ws_changes_input($batch, (int) $row['requested_by'], (int) $row['channel_id']);
 
         if (!$checked['ok']) {
@@ -2020,6 +2092,11 @@ function ws_assist_change_fields($change)
  */
 function ws_assist_apply_at_once($job, $actor, $change, $item)
 {
+    // A chain always asks the person.
+    if ((int) ($change['chain_id'] ?? 0) > 0) {
+        return false;
+    }
+
     // A job the second pair of eyes did itself waits for a person
     // (assist_second.php).
     $config = json_decode((string) ($job['config'] ?? ''), true);
@@ -2307,10 +2384,12 @@ function ws_assist_card_remove($job)
 
 /**
  * The box of an ended job leaves on its outcome with its values; a run that
- * ended meanwhile lets the box go.
+ * ended meanwhile lets the box go. One whose job failed tries again with a
+ * job of its own while it is set to (ws_flow_step_fail()), unless the job
+ * changed something, or may have (ws_flow_again_job()).
  *
  * @param array $job ws_assist_jobs, ended
- * @return bool whether the box settled now
+ * @return bool whether the box settled, or waits for its next try, now
  */
 function ws_assist_step_settle($job)
 {
@@ -2343,15 +2422,31 @@ function ws_assist_step_settle($job)
     }
 
     $outcome = (string) $job['outcome'];
-    $failed = ($outcome === 'failed');
-    $end = $failed ? ws_step_settlement(false, ws_flow_outcome_routed(ws_flow_run_graph($run), $step['node_id'], 'failed')) : array('status' => 'done', 'outcome' => $outcome);
     $labels = array('changed' => lang('Made changes'), 'question' => lang('Has a question'), 'partial' => lang('Left unfinished'), 'rejected' => lang('Rejected'));
     $label = $labels[$outcome] ?? lang('Nothing to do');
-    $said = $failed
-        ? trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $job['error'])))
-        : lang(array('string' => 'The assistant\'s job ended: {var:1}.', 'vars' => $label));
 
-    return ws_flow_step_settle($step, 'waiting', $end['status'], $end['outcome'], $said, ws_assist_result_data($job, $items));
+    if ($outcome === 'failed') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+        return ws_flow_step_fail($step, 'waiting', trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $job['error']))),
+            ws_assist_result_data($job, $items), function () use ($job) {
+                return ws_flow_again_sentence(ws_flow_again_job($job));
+            });
+    }
+
+    return ws_flow_step_settle($step, 'waiting', 'done', $outcome, lang(array('string' => 'The assistant\'s job ended: {var:1}.', 'vars' => $label)), ws_assist_result_data($job, $items));
+}
+
+/**
+ * Does a box still wait on the job it was read with? One that waits for its
+ * next try, or for that try's job, does not.
+ *
+ * @param array $step ws_flow_run_steps row, read while it waited
+ * @return bool
+ */
+function ws_assist_step_waits($step)
+{
+    return (int) db_value("SELECT COUNT(*) FROM ws_flow_run_steps WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'" . ws_flow_step_same_wait($step, 'waiting')) === 1;
 }
 
 /**
@@ -2381,18 +2476,20 @@ function ws_assist_recheck($step)
     }
 
     if (!$job) {
-        return ws_flow_step_settle($step, 'waiting', 'failed', 'failed', lang('The job of this box is gone.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+
+        return ws_flow_step_fail($step, 'waiting', lang('The job of this box is gone.'), array(), ws_flow_again_sentence('unknown'));
     }
 
     // A queued job begins once its box is free; the look comes back later.
     if ((string) $job['status'] === 'queued') {
         ws_assist_queue_next((int) $job['flow_id'], (string) $job['node_id']);
 
-        if ((string) db_value("SELECT status FROM ws_flow_run_steps WHERE id = '" . (int) $step['id'] . "'") !== 'waiting') {
+        if (!ws_assist_step_waits($step)) {
             return true;
         }
 
-        db("UPDATE ws_flow_run_steps SET wake_at = '" . (time() + WS_FLOW_RECHECK) . "' WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'");
+        db("UPDATE ws_flow_run_steps SET wake_at = '" . (time() + WS_FLOW_RECHECK) . "' WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'" . ws_flow_step_same_wait($step, 'waiting'));
 
         return false;
     }
@@ -2429,7 +2526,7 @@ function ws_assist_recheck($step)
         ws_assist_job_settle((int) $job['id']);
     }
 
-    if ((string) db_value("SELECT status FROM ws_flow_run_steps WHERE id = '" . (int) $step['id'] . "'") !== 'waiting') {
+    if (!ws_assist_step_waits($step)) {
         return true;
     }
 
@@ -2437,7 +2534,7 @@ function ws_assist_recheck($step)
     $until = ($job && ((string) $job['status'] === 'waiting')) ? (int) $job['decide_until'] : $now + WS_FLOW_RECHECK;
 
     db("UPDATE ws_flow_run_steps SET wake_at = '" . max($now + 60, min($now + WS_FLOW_RECHECK, $until)) . "'
-        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'");
+        WHERE id = '" . (int) $step['id'] . "' AND status = 'waiting'" . ws_flow_step_same_wait($step, 'waiting'));
     ws_assist_fallback_schedule((int) $job['id']);
 
     return false;

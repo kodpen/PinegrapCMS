@@ -9,6 +9,9 @@ module: product_on_behalf
 - One module: `includes/erp/on_behalf.php`. A new writer of a line calls `erp_on_behalf_fill_lines($lines, $stored)` before `erp_manual_lines_build()` and writes the column with `erp_on_behalf_sql()`, which is empty before the update ran.
 - `erp_on_behalf_sums()` gives a document's marked and own net.
 
+- Owner (2026-12-25, #20583): the mark stands on the line and on the product, because a fee passed on without earning on it is no sale.
+- Global: no country's rule is built in and no account code assumed. E-documents do not carry the mark.
+
 ## Whose mark counts?
 - The key sent: its value. No key: the mark of the stored line it stands for (`erp_on_behalf_match()`: source line key, then product and description, then product, or place and price without a product). A new line: its product's. So a caller that does not know the field neither clears nor sets it.
 - A document made from stored lines says the mark outright (`erp_on_behalf_as_stored()`): the product changed later changes nothing and the agreed total stays.
@@ -31,4 +34,4 @@ module: product_on_behalf
 - `erp_expense_recurrences` has no column: the next expense takes the mark of the last one written, else of the first, else of the category. A category switched later does not reach a running repeat.
 
 ## Which writer does what?
-- `erp-on-behalf-writers.md`.
+- `erp-on-behalf-writers.md`. Screens: `erp-on-behalf-screens.md`; reports: `erp-on-behalf-reports.md`; paper: `erp-on-behalf-paper.md`.

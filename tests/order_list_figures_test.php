@@ -21,9 +21,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_figures.php');
 require_once(__DIR__ . '/order_list_quick_test.php');
 
 /** The quick filters' sample orders with a type, a contact and a refund each. */
-function _order_list_figures_db()
+function _order_list_figures_db($orders = null)
 {
-	$db = _order_list_quick_db(_order_list_quick_samples());
+	$db = _order_list_quick_db(($orders === null) ? _order_list_quick_samples() : $orders);
 
 	if ($db === null) {
 		return null;

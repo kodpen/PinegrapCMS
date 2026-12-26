@@ -27,6 +27,10 @@ ob_start();
 require __DIR__ . '/order_refund_rights_run.php';
 ob_end_clean();
 
+// Always the middle of the day: an attempt made minutes older stays on the day
+// its gift cards were stopped on.
+date_default_timezone_set('Etc/GMT' . sprintf('%+d', (int) gmdate('G') - 12));
+
 // The rule of a currency's decimals, with the words left out.
 function pg_money_fraction_refusal($label, $minor, $code, $stored = null, $typed = null)
 {
@@ -275,6 +279,20 @@ came_back();
 $out['back_waits'] = (int) (pg_refund_attempt_to_send_again(the_order())['id'] ?? 0);
 db("UPDATE orders SET refund_status = 'refunded'");
 $out['back_given_another_way'] = pg_refund_attempt_to_send_again(the_order());
+
+// A return of the order paid an exchange order since: that part is not the
+// payment service's to give back, until the exchange order is cancelled.
+shop();
+send(array('cents' => 9000));
+came_back();
+db::$exchanges = true;
+$offered = function () { return (int) (pg_refund_attempt_to_send_again(the_order())['id'] ?? 0); };
+$out['back_exchanged'] = array($offered());
+db("INSERT INTO orders (id, status, total, refunded_amount, follows_order_id, follows_kind, return_paid) VALUES (6, 'complete', 1000, 0, 5, 'exchange', 1000)");
+$out['back_exchanged'][] = $offered();
+db("UPDATE orders SET status = 'cancelled' WHERE id = 6");
+$out['back_exchanged'][] = $offered();
+db::$exchanges = false;
 
 // A cancellation's void.
 function void_shop($status)

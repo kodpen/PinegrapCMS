@@ -202,7 +202,7 @@ function test_assistant_cards_decided_through_the_workspace_card()
 	// Only a change of the person's own talk, and only through the
 	// Workspace card's actions: no second road writes a change.
 	pg_assert_contains("(int) \$row['channel_id'] !== (int) \$talk['id']", $decide, 'a change of another channel is refused');
-	pg_assert_same(array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit'), ws_talk_decide_actions());
+	pg_assert_same(array('apply' => 'ws_ai_change_apply', 'for_good' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit'), ws_talk_decide_actions());
 	pg_assert_contains('$actions = ws_talk_decide_actions();', $decide);
 	pg_assert_contains('ws_handle_action($actions[$decision]', $decide);
 	// Opened as a flow: the editor's address of the flow the Workspace's
@@ -273,7 +273,7 @@ function test_assistant_cards_decided_together()
 	pg_assert_contains("'bulk' => \$done['bulk']", $panel, 'a single decision keeps the row up');
 	// Only the keys the decision answered: a design proposal's has no bulk,
 	// so the row stays as it is.
-	pg_assert_contains("array_intersect_key(\$done, array_flip(array('card', 'cards', 'bulk', 'flow_url', 'left', 'flow_id', 'notes')))", $panel, 'a design proposal\'s decision leaves the row as it is');
+	pg_assert_contains("array_intersect_key(\$done, array_flip(array('card', 'cards', 'bulk', 'others', 'flow_url', 'left', 'flow_id', 'notes')))", $panel, 'a design proposal\'s decision leaves the row as it is');
 	pg_assert_contains('pg_design_ai_talk_decide($viewer, $talk, $proposal, $decision)', $panel, 'the design proposal\'s road stays');
 	pg_assert_contains("ws_talk_bulk(\$cards)", pg_test_function_source('ws_talk_extras'), 'each answer carries its row');
 

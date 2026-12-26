@@ -529,9 +529,12 @@ function update_order($request, $locked = false) {
                 pg_stock_pickup_mail_fields($shipped_ids));
         };
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+
         create_auto_email_campaigns(array(
             'action' => 'order_shipped',
             'order_id' => (int) $order['id'],
+            'ending' => pg_withdrawal_shipping_mail_ending((int) $order['id']),
             'contact_id' => $order['contact_id'],
             'email_address' => $order['billing_email_address'],
             'fields' => $fields,

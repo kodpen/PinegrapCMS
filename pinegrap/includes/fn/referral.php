@@ -493,6 +493,8 @@ function pg_referral_referrer($contact_id, $order_id = 0)
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+
     return array(
         'user_id'            => (int) $row['user_id'],
         'contact_id'         => (int) $row['contact_id'],
@@ -502,7 +504,7 @@ function pg_referral_referrer($contact_id, $order_id = 0)
         'orders'             => (int) db_value(
             "SELECT COUNT(*) FROM orders
             WHERE (" . pg_order_rights_orders_sql((int) $row['user_id']) . " OR (contact_id = '" . (int) $row['contact_id'] . "'))
-                AND (status IN ('complete', 'exported'))
+                AND (status IN ('complete', 'exported'))" . pg_order_own_sale_sql() . "
                 AND (id <> '" . (int) $order_id . "')"),
     );
 }
@@ -634,7 +636,8 @@ function pg_referral_friend_orders(array $order, $user_id)
         return 0;
     }
 
-    $rows = db_items("SELECT " . (($own_sql !== '') ? "IF(" . $own_sql . ", " . $user_id . ", 0)" : "0") . " AS user_id, billing_email_address FROM orders WHERE " . $where);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_follow_counts.php');
+    $rows = db_items("SELECT " . (($own_sql !== '') ? "IF(" . $own_sql . ", " . $user_id . ", 0)" : "0") . " AS user_id, billing_email_address FROM orders WHERE " . $where . pg_order_own_sale_sql());
 
     return pg_referral_friend_orders_count(is_array($rows) ? $rows : array(), $user_id, $emails);
 }
@@ -1640,7 +1643,7 @@ function pg_referral_mail_reward($contact_id, $amount, $days)
         // and order follow the language as the words do.
         list($subject, $body) = pg_outside_mail_lang(array('contact_id' => (int) $contact_id, 'user_id' => (int) $row['user_id'], 'email' => $to), function () use ($customer, $amount, $balance, $days, $account_url, $from_name) {
             $money = function ($minor) {
-                return html_entity_decode(pg_order_log_money((int) $minor), ENT_QUOTES, 'UTF-8');
+                return pg_order_log_money((int) $minor);
             };
 
             if (($account_url !== '') && pg_auto_campaign_translated()) {

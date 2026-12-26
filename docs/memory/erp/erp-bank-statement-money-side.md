@@ -19,15 +19,16 @@ description: Which way the money of a bank statement went: what a plus means, th
 ## What stops a wrong choice?
 - The running balance ("Running balance", `balance`): `erp_bank_balance_check()` reckons it from the chosen columns and compares it with the file's own on every line, for one amount column, a direction and a money-out and money-in pair alike. The first line that differs is named in the preview and refuses "Take the lines in".
 - Orders tried: down or up the file by its days, and the lines of a day turned round. The first line is checked only under an opening balance. A card's balance may move with the lines or against them, but one way all along.
-- A person who chooses no running balance goes unchecked; for the next file the column is looked for again.
+- Without a running balance that can be compared, the preview says in one sentence that the lines are not checked, and a plus nobody chose is asked: one the balance had filled in is taken back when the balance is no longer chosen (PR #21576). For the next file the column is looked for again.
 
 ## What is remembered for the next statement?
 - All of it, tried on the new file. Where the balance does not follow, the side is read anew from the balance or asked again, and the screen says so (`refit`).
 - A `mapping` without the key `sign` is from before PR #21375: its side and its "day first" were never asked, so both are asked once.
 
-## What is left?
-- A letter in the amount's own cell (`800,00 D`, `1.250,00 CR`) is not read as a direction; without a balance the file asks what a plus means as if all were one way.
-- A balance that turns to a debt by a letter (`200,00 DR`) reads as a plus and holds the statement.
+- `sign_asked` says that a person chose what a plus means. One only a balance gave is tried on the next file's balance, and asked where that file has none.
+
+## What if the letter stands in the amount's own cell, or on the balance?
+- [[erp-bank-statement-letters]].
 
 Code: `includes/erp/bank_side.php`, `bank_guess.php`; tests: `tests/erp_bank_side_test.php`.
 

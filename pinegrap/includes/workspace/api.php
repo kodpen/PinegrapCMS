@@ -90,6 +90,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_ai_allowance.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_calls.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_share_links.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_assistant_tools.php');
 
 /**
  * The permission rows on the Application Access screen.
@@ -321,6 +322,7 @@ function ws_openapi_objects()
         'WorkspaceClaudeTalk'     => 'ws_api_claude_talk_schema',
         'WorkspaceClaudeTalkCard' => 'ws_api_claude_talk_card_schema',
         'WorkspaceClaudeDrafts'   => 'ws_api_claude_drafts_schema',
+        'WorkspaceClaudePageAsVisitor' => 'ws_api_claude_page_as_visitor_schema',
         'WorkspaceClaudeScreen'   => 'ws_api_claude_screen_schema',
         'WorkspaceClaudeChannelAct' => 'ws_api_claude_channel_act_schema',
         'WorkspaceAgentPreamble'  => 'ws_api_message_preamble_schema',
@@ -345,8 +347,10 @@ function ws_openapi_objects()
         'WorkspaceChangeType'     => 'ws_api_claude_change_type_schema',
         'WorkspaceClaudePicture'  => 'ws_api_claude_picture_schema',
         'WorkspaceClaudeDocument' => 'ws_api_claude_document_schema',
+        'WorkspaceClaudeVoice'    => 'ws_api_claude_voice_schema',
         'WorkspaceClaudeFeedback' => 'ws_api_claude_feedback_schema',
         'WorkspaceClaudeWork'     => 'ws_api_claude_work_schema',
+        'WorkspaceClaudeQuestions' => 'ws_api_claude_questions_schema',
         'WorkspaceClaudeCanvas'   => 'ws_api_claude_canvas_schema',
         'WorkspaceClaudeCanvasSteps' => 'ws_api_claude_canvas_steps_schema',
         'WorkspaceClaudePage'     => 'ws_api_claude_page_schema',
@@ -360,6 +364,9 @@ function ws_openapi_objects()
         'WorkspacePersonCardAway'       => 'ws_api_person_card_away_schema',
         'WorkspacePersonCardClock'      => 'ws_api_person_card_clock_schema',
         'WorkspaceAiAllowance'          => 'ws_api_ai_allowance_schema',
+        'WorkspaceRecordHit'            => 'ws_api_record_hit_schema',
+        'WorkspacePostHome'             => 'ws_api_post_home_schema',
+        'WorkspacePostDraft'            => 'ws_api_post_draft_schema',
         'WorkspaceMeetingLink'          => 'ws_api_meeting_link_schema',
         'WorkspaceMeetingLinkService'   => 'ws_api_meeting_link_service_schema',
         'WorkspaceMyHighlights'         => 'ws_api_my_highlights_schema',
@@ -379,6 +386,7 @@ function ws_openapi_objects()
         'WorkspaceChannelKindChange'    => 'ws_api_channel_kind_change_schema',
         'WorkspaceChannelEraWrite'      => 'ws_api_channel_era_write_schema',
         'WorkspaceChange'         => 'ws_api_change_schema',
+        'WorkspaceChangeChain'    => 'ws_api_change_chain_schema',
         'WorkspaceChangeApplied'  => 'ws_api_change_applied_schema',
         'WorkspaceProposal'       => 'ws_api_proposal_schema',
         'WorkspaceAssistJob'        => 'ws_assist_api_job_schema',
@@ -1054,10 +1062,10 @@ function ws_api_routes()
             ),
         ),
 
-        // Changing, deleting and hiding the person's own messages come from
-        // their team devices session only (ws_api_own_words_only()); an MCP
-        // client signs in through an OAuth connection, which is refused, so
-        // none of them is offered to it as a tool.
+        // The person's own messages are changed, deleted and pinned from their
+        // team devices session only; an application, a connection too, does
+        // it to the messages it wrote itself (ws_api_message_own_writer()).
+        // Hiding is the person's own view alone, so no tool.
         array(
             'id'           => 'workspace.messages.update',
             'method'       => 'POST',
@@ -1066,10 +1074,10 @@ function ws_api_routes()
             'scope'        => 'workspace:write',
             'handler'      => 'ws_api_messages_update',
             'dry_run'      => true,
-            'mcp'          => false,
             'returns'      => 'WorkspaceMessageSaved',
             'summary'      => 'Change one\'s own message',
-            'description'  => 'Changes the text of a message, a note or a decision the person wrote, the way Edit in the message menu does: edited is then true, and only the people and applications the new text mentions for the first time are told. Only a team devices session (a Bearer token from POST /auth/login) may: an application key and an OAuth connection write as the application and are refused with 403 forbidden, so an integration does not rewrite its owner\'s words. The one exception is an active app agent\'s own key (GET /workspace/agent-requests), which changes only the messages its application wrote. Somebody else\'s message, a decision that records a change to a record, an approval request and a message of an earlier version of the conversation cannot be changed. PATCH is accepted beside POST.',
+            'description'  => 'Changes the text of a message, a note or a decision the caller wrote, the way Edit in the message menu does: edited is then true, and only the people and applications the new text mentions for the first time are told. An application changes only the messages it wrote itself, an OAuth connection those it wrote for the same person; anybody else\'s, the person\'s own among them, answer 403 forbidden.',
+            'details'      => 'The person\'s own messages are changed from their team devices session (a Bearer token from POST /auth/login). The keys of Claude and Pinegrap AI are refused: they change their messages for a request that asks for it. A decision that records a change to a record, an approval request and a message of an earlier version of the conversation cannot be changed. PATCH is accepted beside POST.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 4000, 'required' => true, 'description' => 'The whole new text. Tags are written as tokens, as when writing. ' . WS_WRITING_RULES_POINTER),
@@ -1083,10 +1091,10 @@ function ws_api_routes()
             'scope'       => 'workspace:write',
             'handler'     => 'ws_api_messages_delete',
             'dry_run'     => true,
-            'mcp'         => false,
             'returns'     => 'WorkspaceMessage',
             'summary'     => 'Delete a message for everyone',
-            'description' => 'Deletes a message the way Delete in the message menu does: the person their own, staff anybody\'s or a guest\'s. Its text, file and tags go, so the answer has deleted true. When somebody else had written after it (in the channel or in the discussion opened on it), trace is true and the channel shows a line saying a message was deleted in its place, never its words; otherwise trace is false and it goes without a trace. A dry run (X-Dry-Run) answers detail.trace, whether that line would stay. It cannot be undone. Only a team devices session (a Bearer token from POST /auth/login) may: an application key and an OAuth connection are refused with 403 forbidden, except an active app agent\'s own key, which deletes only the messages its application wrote. Any other message of an application, or of an earlier version of the conversation, cannot be deleted. POST /workspace/messages/{id}/delete does the same for servers that refuse DELETE.',
+            'description' => 'Deletes a message for everyone, the way Delete in the message menu does: its text, file and tags go and deleted is true. It cannot be undone. An application deletes only the messages it wrote itself, an OAuth connection those it wrote for the same person; anybody else\'s, the person\'s own among them, answer 403 forbidden. When somebody wrote after it, a line saying a message was deleted stays (trace); a dry run answers detail.trace, whether it would.',
+            'details'     => 'From the person\'s team devices session (a Bearer token from POST /auth/login): their own, and for staff anybody\'s or a guest\'s. The keys of Claude and Pinegrap AI are refused, and to every application a decision that records a change to a record. A message of an earlier version of the conversation cannot be deleted. trace counts what was written after it in the channel or in the discussion opened on it; without it the message goes without a trace. POST /workspace/messages/{id}/delete does the same for servers that refuse DELETE.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -1179,8 +1187,7 @@ function ws_api_routes()
             ),
         ),
 
-        // The pin bar of the channel screen, for the person's own app; a
-        // model has no pin bar to draw, and its connection is refused anyway.
+        // The pin of the channel screen; closing it is the person's own view.
         array(
             'id'          => 'workspace.messages.pin',
             'method'      => 'POST',
@@ -1188,10 +1195,10 @@ function ws_api_routes()
             'scope'       => 'workspace:write',
             'handler'     => 'ws_api_messages_pin',
             'dry_run'     => true,
-            'mcp'         => false,
             'returns'     => 'WorkspaceSyncChannelState',
             'summary'     => 'Pin a message to the top of its channel, or take the pin off',
-            'description' => 'Pins a message, a note, a decision or a task card to the top of its channel, the way Pin to the top in the message menu does: it takes the place of the message pinned there, and the channel says who pinned it. on false takes the pin off, the way Take the pin off does. Pinning the message already pinned, or taking the pin off a message that is not the one pinned, changes nothing and writes nothing in the channel, so a retried call is safe and a newer pin the app has not seen yet stays. Whoever may write in the channel may pin; an archived channel is refused with 403, and a discussion, which has no pinned message, with 422. Only a team devices session (a Bearer token from POST /auth/login) may, since the channel names the person: an application key and an OAuth connection are refused with 403 forbidden. The answer is the channel\'s state as GET /workspace/sync gives it in channel_state; the panel\'s screens that have the channel open show the change on their next look.',
+            'description' => 'Pins a message, a note, a decision or a task card to the top of its channel in place of the one pinned there; on false takes the pin off. The channel says who did it. Pinning what is pinned, or taking the pin off a message that is not pinned, changes nothing. An application pins only the messages it wrote itself, an OAuth connection those it wrote for the same person: 403 forbidden for any other. 403 in an archived channel, 422 in a discussion. The answer is the channel\'s state.',
+            'details'     => 'The person pins any message from their team devices session (a Bearer token from POST /auth/login), where they may write. A retried call is safe, and a newer pin the caller has not seen yet stays. The channel\'s line names the application, and for a connection the person who asked. The state is the one GET /workspace/sync gives in channel_state; the panel\'s screens that have the channel open show the change on their next look.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'on', 'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'true (the default) pins the message, false takes the pin off.'),
@@ -1833,14 +1840,15 @@ function ws_api_routes()
             'scope'       => 'workspace:write',
             'handler'     => 'ws_api_polls_vote',
             'dry_run'     => true,
-            'mcp'         => false,
+            'mcp'         => 'agent',
             'returns'     => 'WorkspaceMessage',
             'summary'     => 'Vote in a poll',
-            'description' => 'Casts the person\'s vote in a poll, the way the poll in a channel does: id is poll.id of the message that asks it, and option_ids are ids from its poll.options. The options sent replace the ones the person chose before, and an empty list takes the vote back. A poll that is not multiple takes one option (422 otherwise). A closed poll, a poll whose closes_at has passed and a poll of an earlier version of the conversation are refused with 422; somebody who may only read the channel with 403. The answer is the message with its poll counted again. Only a device session may - a team devices session (a Bearer token from POST /auth/login) or an OAuth connection: an application key is refused with 403 forbidden, since a vote is the person\'s own answer. An agent question is answered from the team devices session only: an OAuth connection is refused with 403 there, whichever application asked it. Its answer also writes a line into the question\'s conversation, saying who answered, the question and the answer; poll.result_message_id is that line.',
+            'description' => 'Casts a vote in a poll as its box in a channel does: id is poll.id of the message that asks it, option_ids are ids from poll.options. They replace the voter\'s earlier choice; an empty list takes the vote back. Two callers may: the person (a team devices session or an OAuth connection), and an agent of an agent channel with its own key, which votes there as itself. Any other key is refused with 403 forbidden. A question an application asked is answered from the person\'s team devices session only. A closed poll: 422.',
+            'details'     => 'A poll that is not multiple takes one option (422 otherwise). A closed poll, a poll whose closes_at has passed and a poll of an earlier version of the conversation are refused with 422; somebody who may only read the channel with 403. The answer is the message with its poll counted again. A person\'s vote comes from a device session only - a team devices session (a Bearer token from POST /auth/login) or an OAuth connection: an application key is refused with 403 forbidden, since a vote is the person\'s own answer. The one key that votes is that of an active agent, in an ordinary poll of an agent channel it answers in, or of a discussion of one: its vote is its own, beside its owner\'s, listed under its name (voters[].app_id) and counted apart (agent_count of an option, agent_voters of the poll; an anonymous poll gives the counts alone). To that key voted, mine and my_text speak of the agent\'s vote. It may be changed or taken back until the poll closes, and stays when the agent leaves the channel. An agent question is answered from the team devices session only: an OAuth connection is refused with 403 there, whichever application asked it. Its answer also writes a line into the question\'s conversation, saying who answered, the question and the answer; poll.result_message_id is that line.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'option_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'required' => true, 'description' => 'Ids from poll.options of the message. An empty list takes the vote back.'),
-                array('name' => 'other_text', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The person\'s own words, required when option_ids holds the option whose other is true. Line breaks are kept. In an anonymous poll they are shown to everyone without the person\'s name (the option\'s words): say so where they are typed.'),
+                array('name' => 'other_text', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The voter\'s own words, required when option_ids holds the option whose other is true. Line breaks are kept. In an anonymous poll they are shown to everyone without the voter\'s name (the option\'s words): say so where they are typed.'),
             ),
         ),
 
@@ -1961,8 +1969,8 @@ function ws_api_routes()
             'handler'     => 'ws_api_approvals_list',
             'returns'     => array('list' => 'WorkspaceApproval'),
             'summary'     => 'List the approval requests of a channel',
-            'description' => 'The approval requests of a channel the owner of the application may read, newest first: the people asked and each one\'s answer, the rule, the deadline and, once settled, the outcome and the decision it wrote. answer says what an approval must bring while the request is open: none, or text or number when a flow\'s approval box asks for one, which POST /workspace/approvals/{id}/decide takes in note; answer_label is the box\'s question, or null. A closed request\'s answer is none.',
-            'details'     => 'When answer_label is null the box set no question, so a client shows a field of its own wording. A closed request asks for nothing. task_id is the task a request is about (record of type task), null otherwise; GET /workspace/tasks/{id} names the newest one still waiting in waiting_approval. A request asked for before the conversation was cleared takes no answer any more: state open and waiting_approval leave it out, state all lists it.',
+            'description' => 'The approval requests of a channel the owner of the application may read, newest first: the people asked and each one\'s answer, the rule, the deadline and, once settled, the outcome and the decision it wrote. answer: what an approval must bring in the note of POST /workspace/approvals/{id}/decide while open: none, or text or number when a flow\'s approval box asks for one; answer_label is the box\'s question, or null. A guest\'s mail waiting: a person of the staff has yet to press Send on the card.',
+            'details'     => 'A closed request\'s answer is none. A guest\'s mail is waiting, sent, failed (it could not be handed over) or not_sent (the request ended first); mails_waiting counts the waiting ones. When answer_label is null the box set no question, so a client shows a field of its own wording. A closed request asks for nothing. task_id is the task a request is about (record of type task), null otherwise; GET /workspace/tasks/{id} names the newest one still waiting in waiting_approval. A request asked for before the conversation was cleared takes no answer any more: state open and waiting_approval leave it out, state all lists it.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'state', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'closed', 'all'), 'default' => 'all'),
@@ -1981,14 +1989,14 @@ function ws_api_routes()
             'returns'     => 'WorkspaceApproval',
             'status'      => 201,
             'summary'     => 'Ask for approval in a channel',
-            'description' => 'Writes an approval request into a channel the owner may post in, as the application (application key, OAuth) or the person (team devices session); the people asked are told. approvers must be members who may write there. guests: staff (roles 0-2) only. rule any: the first approval settles it, all: everybody\'s; a refusal settles it at once. The result is a locked decision in the channel. agents: from a team devices session only (422 otherwise). An agent asks this way: say first what you recommend and why.',
-            'details'     => 'Readers see the request as written by the application with an application key or an OAuth connection, or by the person from a team devices session (POST /auth/login). approvers: up to ten. guests are people outside the team (a customer) asked by e-mail, up to five: each gets a link of their own and answers with no account; with guests, approvers may be left out. A deadline that passes lets the request expire. The result is also written onto the task when the request is about one. A request the application made is settled in the application\'s name, never as the decision of the person it acts for, and its decision line goes into the brief of every agent asked in the channel. agents are the channel\'s active agents, up to ten: application agents and model assistants by handle or as agent:<id> or model:<id>, Pinegrap AI as ai and Claude as claude. Each is woken at once with the request in its brief; an application agent answers with POST /workspace/approvals/{id}/decide under its own key and Claude\'s routine under Claude\'s, a model assistant and Pinegrap AI answer on the site. An application key or an OAuth connection is an application asking, which asks people only. Send an Idempotency-Key so a retried call does not ask twice.',
+            'description' => 'Writes an approval request into a channel the owner may post in, as the application or the person (team devices session); the people asked are told. approvers must be members who may write there. guests: staff only; an application\'s wait until a person presses Send on the card (mails_waiting). rule any: the first approval settles it, all: everybody\'s; a refusal settles it at once. The result is a locked decision in the channel. agents: from a team devices session only (422 otherwise). An agent asks this way: say first what you recommend and why.',
+            'details'     => 'Readers see the request as written by the application with an application key or an OAuth connection, or by the person from a team devices session (POST /auth/login). approvers: up to ten. guests are people outside the team (a customer) asked by e-mail, up to five: each gets a link of their own and answers with no account; with guests, approvers may be left out. With an application key or an OAuth connection nothing is e-mailed by the call, nor by the same call again: the request stands in the channel, its card shows staff the e-mail, and one press of Send sends it to every guest. No route sends it. The person the application acts for is told that it waits. The link\'s time is counted from Send; a request that ends before it e-mails nobody (mail not_sent). From a team devices session the e-mails go at once. A deadline that passes lets the request expire. The result is also written onto the task when the request is about one. A request the application made is settled in the application\'s name, never as the decision of the person it acts for, and its decision line goes into the brief of every agent asked in the channel. agents are the channel\'s active agents, up to ten: application agents and model assistants by handle or as agent:<id> or model:<id>, Pinegrap AI as ai and Claude as claude. Each is woken at once with the request in its brief; an application agent answers with POST /workspace/approvals/{id}/decide under its own key and Claude\'s routine under Claude\'s, a model assistant and Pinegrap AI answer on the site. An application key or an OAuth connection is an application asking, which asks people only. Send an Idempotency-Key so a retried call does not ask twice.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'title', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'required' => true, 'description' => 'What is to be approved, in a line.'),
                 array('name' => 'text', 'in' => 'body', 'type' => 'string', 'max_length' => 3800, 'description' => 'The details. Tags such as <#invoice:88> are kept; the first record tagged is the record the request is about, or else the first task or plan item tagged.'),
                 array('name' => 'approvers', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 10, 'description' => 'User ids of the people asked. Needed unless guests or agents are named.'),
-                array('name' => 'guests', 'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'email' => 'string'), 'max_items' => 5, 'description' => 'Objects of {name, email}: people outside the team asked by e-mail, each with a link of their own. Staff only.'),
+                array('name' => 'guests', 'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'email' => 'string'), 'max_items' => 5, 'description' => 'Objects of {name, email}: people outside the team asked by e-mail, each with a link of their own. Staff only. An application\'s wait for a person\'s Send.'),
                 array('name' => 'agents', 'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 10, 'description' => 'The channel\'s active agents asked, each by handle (with or without @), as agent:<id> or model:<id>, ai for Pinegrap AI or claude for Claude. A team devices session only.'),
                 array('name' => 'rule', 'in' => 'body', 'type' => 'enum', 'values' => array('any', 'all'), 'default' => 'any'),
                 array('name' => 'closes_at', 'in' => 'body', 'type' => 'datetime', 'description' => 'The deadline. Left out, it waits until it is answered.'),
@@ -2211,10 +2219,10 @@ function ws_api_routes()
             'scope'       => 'workspace:write',
             'handler'     => 'ws_api_notes_delete',
             'dry_run'     => true,
-            'mcp'         => false,
             'returns'     => 'WorkspaceNoteRemoval',
             'summary'     => 'Delete a note',
-            'description' => 'Deletes a note of the owner of the application for good, as Delete on the notes screen does: its versions, its shares and the lines about it in the inboxes go with it, a card that shared it in a channel says it is no longer shared, and its files stay in the file manager. Only the note\'s owner may delete it; a note shared with them is refused with 403 forbidden. It cannot be undone, so it is not offered to assistants as a tool. The apps that keep notes in sync learn of it from deleted in GET /workspace/notes?updated_since=. POST /workspace/notes/{id}/delete does the same for servers that refuse DELETE.',
+            'description' => 'Deletes a note of the owner of the application for good, as Delete on the notes screen does: its versions, its shares and the lines about it in the inboxes go with it, a card that shared it in a channel says it is no longer shared, and its files stay in the file manager. It cannot be undone: name the note and wait for the person\'s yes. Only the note\'s owner may delete it; a note shared with them is refused with 403 forbidden.',
+            'details'     => 'The apps that keep notes in sync learn of it from deleted in GET /workspace/notes?updated_since=. POST /workspace/notes/{id}/delete does the same for servers that refuse DELETE.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -2482,10 +2490,10 @@ function ws_api_routes()
             'scope'        => 'tasks:write',
             'handler'      => 'ws_api_task_notes_update',
             'dry_run'      => true,
-            'mcp'          => false,
+            'mcp'          => 'agent',
             'returns'      => 'WorkspaceTaskNote',
             'summary'      => 'Change a note of a task',
-            'description'  => 'The person\'s own note, from their team devices session (POST /auth/login) only: an application key or an OAuth connection gets 403, and so does a note somebody else or an application wrote. Only the people the new text newly mentions are told; edited turns true. Not announced as an event. PATCH is accepted beside POST.',
+            'description'  => 'Changes a note the caller wrote: the person\'s own from their team devices session (POST /auth/login), an application\'s own with its key. Any other note gets 403, and so does an OAuth connection: a note does not keep which connection wrote it. Only the people the new text newly mentions are told; edited turns true. Not announced as an event. PATCH is accepted beside POST.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -2500,10 +2508,10 @@ function ws_api_routes()
             'scope'        => 'tasks:write',
             'handler'      => 'ws_api_task_notes_delete',
             'dry_run'      => true,
-            'mcp'          => false,
+            'mcp'          => 'agent',
             'returns'      => 'WorkspaceTaskNote',
             'summary'      => 'Delete a note of a task',
-            'description'  => 'From the person\'s team devices session (POST /auth/login) only: their own note, or any note for staff (roles 0-2), an application\'s among them; 403 otherwise. Answers with the note as it was. A client that cannot send DELETE, or talks to an IIS server, uses POST /workspace/tasks/{id}/notes/{note_id}/delete.',
+            'description'  => 'Deletes a note: from the person\'s team devices session (POST /auth/login) their own, or any note for staff (roles 0-2); with an application\'s key only the notes it wrote; 403 otherwise, and for an OAuth connection. Answers with the note as it was. A client that cannot send DELETE, or talks to an IIS server, uses POST /workspace/tasks/{id}/notes/{note_id}/delete.',
             'params'       => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'note_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -3905,6 +3913,10 @@ function ws_api_routes()
 
     // The panel screen the person has open (api_screen.php).
     $routes = array_merge($routes, ws_screen_api_routes());
+
+    // Pinegrap AI's search over records, find screen and post tools
+    // (api_assistant_tools.php).
+    $routes = array_merge($routes, ws_assistant_tool_api_routes());
 
     // Asking Claude in a channel (api_claude.php), the changes an
     // application proposes (api_proposals.php), workflow tables

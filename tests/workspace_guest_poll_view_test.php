@@ -101,3 +101,12 @@ function test_workspace_guest_js_sends_the_other_words()
 	pg_assert_contains("var field = el('textarea', 'pg-input pg-guest-words');", $js, 'the words may take several lines');
 	pg_assert_contains('field.maxLength = 255;', $js);
 }
+
+function test_ws_guest_poll_view_question_is_called_a_question()
+{
+	pg_assert_false(ws_guest_poll_view(ws_guest_poll_view_test_poll(array('withdrawn' => true)), false, 1000)['question'], 'a person asked a poll');
+	pg_assert_true(ws_guest_poll_view(ws_guest_poll_view_test_poll(array('withdrawn' => true, 'agent_question' => true)), true, 1000)['question'], 'an application asked a question');
+
+	$js = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/workspace_guest.js');
+	pg_assert_contains("poll.question ? 'question_taken_back' : 'poll_taken_back'", $js);
+}

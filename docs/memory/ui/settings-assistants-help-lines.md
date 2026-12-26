@@ -9,6 +9,8 @@ description: Site Settings › Assistants and agents, the help (AT3): one line p
 - The drawer numbers its steps with Bootstrap's stepper as Claude's set-up drawer does (`stepper pg-stepper-cards`, each `stepper-item active` holding one `<div>`). A stepper item is a two-column grid: with the title, text and link as separate children, the text fell into the number's narrow column, a few letters a line (seen at 1440 and 390 px on #10864).
 - Claude's row has its own set-up drawer (step AT2, `includes/workspace/claude.php`); the paragraph on what an application is stands there once.
 
+- "Changes without asking" (`workspace/assistant-standing-leave.md`) has a line under its switches and no guide.
+
 ## What moved out of the cards?
 - Pinegrap AI: the "How to connect it" fold and the Licence paragraph; the switch's help is one plain line. Its right column went with AT5 (`settings-ai-voice-rows.md`).
 - Agents: the intro paragraph; the empty list says "No agent yet". MCP servers: the "How it works" fold. Voice: the switch's three-sentence help. Canvas templates: the intro paragraph; the empty list says "No templates yet."

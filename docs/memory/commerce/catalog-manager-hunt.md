@@ -10,8 +10,8 @@ description: Bug hunt of the Catalog Manager write paths (2026-12-05, PR #13647)
 ## What did it fix?
 - A cut of several groups whose later group was refused (target inside it, or the root) answered the refusal after the earlier groups had moved, with no Undo step and no search page rebuilt. Now `pg_explorer_catalog_paste_refusal()` checks every group before the loop; the root's refusal reads "The root product group cannot be moved." (it said "could not be deleted").
 - Undo of a product cut into a group that already listed it took it out of that group too; a cut from All Products left no Undo step. Now `pg_explorer_catalog_product_paste_undo()`: a copy back when the target listed it, `membership_remove` when the paste added a listing with no source.
-- A product cut out of a group, or taken out with Remove From This Group, left its keywords in the cloud of search pages covering only that group. Now the source group is in `pg_explorer_catalog_paste_cloud_groups()`, and the removal rebuilds the group's pages when a row went.
-- Publish/Unpublish of a product left the tag cloud as it was. Now `pg_pb_sync_tag_cloud_keywords()` when `enabled` changes.
+- A product cut out of a group, or taken out with Remove From This Group, left its keywords in the cloud of search pages covering only that group. Now the source group is in `pg_explorer_catalog_paste_cloud_groups()`, and the removal lets the clouds follow the product (`search-page-cloud-follows-group.md`).
+- Publish/Unpublish of a product left the tag cloud as it was. Now `pg_tag_cloud_follow_products()` when `enabled` changes.
 - A restored group kept the SEO score worked out while binned. Now `seo_analysis_current = '0'` with the restore.
 - A paste listed a product deleted or binned since the cut or copy and counted it. Now skipped.
 - Tests: `tests/catalog_manager_paste_test.php`.

@@ -1043,6 +1043,7 @@ function pg_panel_designer($request, $action)
         // (pg_data_view_widget_tables()). Designers only: the content roles
         // do not change a widget's settings.
         case 'data_view_tables':
+            pg_widget_load('data_view');
             respond(array('status' => 'success') + pg_data_view_widget_tables($user));
             break;
 
@@ -1138,6 +1139,7 @@ function pg_panel_designer($request, $action)
             // The canvas (never the Preview) draws a Data view for the
             // person designing when they read its table in the Workspace.
             $pv_canvas = !empty($request['canvas']);
+            if ($pv_canvas) pg_widget_load('data_view');
             if ($pv_marks) pg_designer_audit_render(true);
             if ($pv_canvas) pg_data_view_widget_designer($user);
             try {

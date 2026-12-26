@@ -23,6 +23,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
+
 // order_packs.status values.
 if (!defined('PG_PACK_OPEN')) {
     define('PG_PACK_OPEN', 0);
@@ -406,17 +408,20 @@ function pg_pick_pack_expand_bundles(array $items, array $components)
  *
  * @param array $components the line's pg_pick_pack_bundle_components() rows
  * @param int   $units      the bundle line's units
- * @return array rows: 'units', 'code', 'name' ('' for a product since removed)
+ * @return array rows: 'units', 'code' ('' for a product since removed), 'name'
+ *               (pg_order_part_name(); '' for a product with a code alone)
  */
 function pg_pick_bundle_contents(array $components, $units)
 {
     $out = array();
 
     foreach ($components as $row) {
+        $code = (string) (isset($row['code']) ? $row['code'] : '');
+        $title = pg_product_title_text(isset($row['short_description']) ? $row['short_description'] : '');
         $out[] = array(
             'units' => max(0, (int) (isset($row['quantity']) ? $row['quantity'] : 0)) * max(0, (int) $units),
-            'code' => (string) (isset($row['code']) ? $row['code'] : ''),
-            'name' => pg_product_title_text(isset($row['short_description']) ? $row['short_description'] : ''),
+            'code' => $code,
+            'name' => (($title === '') && ($code !== '')) ? '' : pg_order_part_name($title, $code),
         );
     }
 
@@ -425,9 +430,10 @@ function pg_pick_bundle_contents(array $components, $units)
 
 /**
  * The name and code of a line on the pick list and on Pack: the product's
- * own, else what the order line kept. A bundle's component keeps no name, so
- * one deleted since the sale reads as on the packing slip instead of being a
- * line of units with no word. Pure.
+ * own, else what the order line kept. A bundle's component deleted since the
+ * sale has the name it was sold under and no code; one sold before names were
+ * kept reads as on the packing slip instead of being a line of units with no
+ * word. Pure.
  *
  * @param array $item catalog_id (null for a deleted product), code,
  *                    short_description, product_name
@@ -444,7 +450,7 @@ function pg_pick_line_names(array $item)
     }
 
     return array(
-        'name' => (($name === '') && !$known) ? lang('A removed product') : $name,
+        'name' => (($name === '') && !$known) ? pg_order_part_name('', '') : $name,
         'code' => $known ? (string) (isset($item['code']) ? $item['code'] : '') : $sold_as,
     );
 }
@@ -1130,12 +1136,14 @@ function pg_pack_lines_build(array $items, $stored)
  * What order_packs.scan_lines keeps of a pack's lines: the product, the
  * units wanted and scanned; names and pictures are read again each time.
  * Refunded units still in the box ('over') stay counted, so the next reading
- * finds them.
+ * finds them. Units that left before the address's first pack was begun are
+ * kept as 'apart'.
  *
  * @param array $lines the pack's lines
+ * @param array $apart product id => units
  * @return array
  */
-function pg_pack_scan_lines_store(array $lines)
+function pg_pack_scan_lines_store(array $lines, array $apart = array())
 {
     $out = array();
 
@@ -1145,6 +1153,16 @@ function pg_pack_scan_lines_store(array $lines)
             'quantity' => (int) $line['quantity'],
             'scanned' => (int) (isset($line['scanned']) ? $line['scanned'] : 0) + (int) (isset($line['over']) ? $line['over'] : 0),
         );
+
+        if (!empty($apart[(int) $line['product_id']])) {
+            $out[count($out) - 1]['apart'] = (int) $apart[(int) $line['product_id']];
+            unset($apart[(int) $line['product_id']]);
+        }
+    }
+
+    // A product with nothing left to pack is on no line.
+    foreach ($apart as $id => $units) {
+        $out[] = array('product_id' => (int) $id, 'quantity' => 0, 'scanned' => 0, 'apart' => (int) $units);
     }
 
     return $out;

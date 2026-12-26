@@ -61,7 +61,7 @@ function ws_pr_field_names()
  */
 function ws_pr_guide($kind, $fields)
 {
-    $names = 'name is the Product ID / SKU, the shop\'s own short code, which no two products share; short_description is the Product Name, which customers see: a name, never a sentence (that goes into full_description)';
+    $names = 'name is the Product ID / SKU, the shop\'s own short code, which no two products share; product_name is the Product Name, which customers see: a name, never a sentence (that goes into full_description); a product has no short description';
 
     $ids = 'option ids are the shop\'s attributes under variant_set, market ids those read_record gives'
         . (isset($fields['compare_at_price']) ? '; compare_at_price is the "was" price beside price, 0 takes it off' : '');
@@ -70,7 +70,7 @@ function ws_pr_guide($kind, $fields)
         return $names . (isset($fields['options']) ? '. ' . $ids : '');
     }
 
-    return $names . (isset($fields['zone_ids']) ? '. zone_ids: a new product without it ships to every zone' : '') . '. Asked to rename a product, change name and short_description both where both hold the old name'
+    return $names . (isset($fields['zone_ids']) ? '. zone_ids: a new product without it ships to every zone' : '') . '. Asked to rename a product, change name and product_name both where both hold the old name'
         . '. images are files already on the site, by file name (search_records, type file), a picture drawn in the person\'s talk by the name it was given, or an Artifact Canvas drawing once it is saved into Files (type file, action create); nothing is fetched from another site'
         . '. Asked for products with no picture named, offer the choice in your answer (no pictures, files already on the site, or placeholders, which only a row of propose_bulk_change takes, one row for one product too) and add none on your own'
         . '. ' . $ids

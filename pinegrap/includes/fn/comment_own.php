@@ -230,6 +230,7 @@ function pg_comment_own_facts($comment_id)
     $settings = pg_comments_settings($page);
 
     if ($facts['may_read'] && $settings['enabled']) {
+        pg_widget_load('comments');
         $facts['own_on'] = pg_comment_likes_page_decision(
             pg_comment_likes_page_widgets($read_on),
             pg_comments_page_facts($read_on)['blocks'],

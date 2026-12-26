@@ -49,6 +49,12 @@ if (($_GET['counts'] ?? '') === '1') {
     pg_order_list_late_reply($user, $_GET['list_tab'] ?? '');
 }
 
+// The figures of a list of many orders whose rows were drawn before them.
+if (($_GET['figures'] ?? '') === '1') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_late_counts.php');
+    pg_order_list_late_figures_reply($user, $_GET['list_tab'] ?? '');
+}
+
 // The column an operator can change on the list without opening the order:
 // the status, between complete and exported.
 $quick_edit = pg_order_quick_edit_columns();
@@ -587,41 +593,42 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     $sort_levels = pg_list_state('view_orders', $sort_columns, $sort_default)['sorts'];
 
     $vo = $_SESSION['software']['ecommerce']['view_orders'];
-    $period_start = mktime(0, 0, 0, (int) ($vo['start_month'] ?? 1), (int) ($vo['start_day'] ?? 1), (int) ($vo['start_year'] ?? date('Y')));
-    $period_stop = mktime(0, 0, 0, (int) ($vo['stop_month'] ?? 1), (int) ($vo['stop_day'] ?? 1), (int) ($vo['stop_year'] ?? date('Y')));
-    $period_days = (int) round(($period_stop - $period_start) / 86400) + 1;
-
-    // Daily buckets over the range on screen; a range longer than a year is
-    // drawn by month. Each order's day is read with the zone's offset of that
-    // day (pg_site_time_sql()), as date() reads it: the connection has the
-    // offset of today, an hour off for the orders before a clock change.
-    $spark_monthly = ($period_days > 366);
-    $spark_keys = array();
-
-    if ($spark_monthly) {
-        for ($i = 0; ($i < 240) && (($spark_time = mktime(0, 0, 0, (int) date('n', $period_start) + $i, 1, (int) date('Y', $period_start))) <= $period_stop); $i++) {
-            $spark_keys[date('Y-m', $spark_time)] = date('m.Y', $spark_time);
-        }
-    } else {
-        for ($i = 0; $i < max(1, $period_days); $i++) {
-            $spark_time = mktime(0, 0, 0, (int) date('n', $period_start), (int) date('j', $period_start) + $i, (int) date('Y', $period_start));
-            $spark_keys[date('Y-m-d', $spark_time)] = pg_short_time_text($spark_time, 'day');
-        }
-    }
-
-    $spark_counts = array_fill_keys(array_keys($spark_keys), 0);
-    $spark_totals = array_fill_keys(array_keys($spark_keys), 0);
+    $spark_days = pg_order_list_spark_days($vo);
 
     // The figures of the whole range, whatever part of it has been read: its
     // orders, their total and refunds in base units, the days, what the
     // filters hide and the counts of the quick filters, all of one reading
     // (pg_order_list_figures_sql()). A period of many orders leaves the counts
-    // to a request of the page (includes/fn/order_list_late_counts.php).
+    // to a request of the page, and a quick filter that walks over the lines
+    // of every order these figures too (includes/fn/order_list_late_counts.php).
     $list_counted = time();
-    $spark_bucket = pg_site_time_sql('orders.order_date', $spark_monthly ? '%Y-%m' : '%Y-%m-%d', $period_start, mktime(23, 59, 59, (int) date('n', $period_stop), (int) date('j', $period_stop), (int) date('Y', $period_stop)));
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_list_late_counts.php');
-    $counts_late = pg_order_list_counts_late($orders_filter, $quick_filter);
-    $list_figures = pg_order_list_figures_read($orders_filter, $quick_filter, $spark_bucket, false, !$counts_late);
+    $counts_late = pg_order_list_counts_late($orders_filter);
+    $list_source = pg_order_page_list_source($user, $_SESSION['software']['ecommerce']['view_orders']);
+    $line_conditions = pg_order_list_line_conditions($orders_filter, $quick_filter, $_SESSION['software']['ecommerce']['view_orders']);
+    $rows_first = $counts_late && pg_order_list_figures_late($quick_filter);
+    $filter_hides = (trim($orders_filter['status'] . $orders_filter['type_only']) !== '');
+    $figures_late = false;
+    $list_page = false;
+
+    // An empty list says why in place of the rows, so it takes the figures;
+    // with no Status and no Type to hide an order they are all 0.
+    // The question about other currencies is for an export alone.
+    if ($rows_first) {
+        $rows_source = array('rows' => function ($records) use ($orders_filter, $quick_edit) {
+            return pg_order_page_list_rows($records, $orders_filter, $quick_edit, function () {
+                return false;
+            });
+        }) + $list_source;
+        $list_page = pg_order_list_first_page($rows_source, null, $list_counted, $line_conditions);
+        $figures_late = $list_page && $list_page['rows'];
+    }
+
+    if ($figures_late || ($list_page && !$filter_hides)) {
+        $list_figures = pg_order_list_figures(array(), $quick_filter);
+    } else {
+        $list_figures = pg_order_list_figures_read($orders_filter, $quick_filter, $spark_days['bucket'], false, !$counts_late);
+    }
 
     $number_of_results = $list_figures['n'];
     $filter_totals_minor = $list_figures['total'];
@@ -631,7 +638,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
 
     // None is left on the filtered list: the line of System Status and of the
     // bell go now rather than with the next count.
-    if ($orders_filter['card_data'] && ($number_of_results === 0)) {
+    if ($orders_filter['card_data'] && ($number_of_results === 0) && !$figures_late) {
         pg_order_card_data_recount();
     }
 
@@ -641,12 +648,12 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '') || ($order_product_id > 0) || $orders_filter['card_data']
         || (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? false)
             && pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), pg_order_advanced_filters_empty(AFFILIATE_PROGRAM == true, ECOMMERCE_MULTICURRENCY === true, ECOMMERCE_SHIPPING == true)) > 0);
-    $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE && pg_shop_part_open('counter'), $hidden_narrowed, $list_tab);
+    $output_hidden = $figures_late
+        ? ($filter_hides ? pg_order_list_late_place('hidden') : '')
+        : pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE && pg_shop_part_open('counter'), $hidden_narrowed, $list_tab);
 
     // The first rows of the list; the browser asks for the rest as the
     // person scrolls (includes/panel/lists.php).
-    $list_source = pg_order_page_list_source($user, $_SESSION['software']['ecommerce']['view_orders']);
-
     // The figures have counted the list and seen whether an order of it is
     // in another currency (pg_order_page_list_rows()).
     $list_source['rows'] = function ($records) use ($orders_filter, $quick_edit, $list_figures) {
@@ -654,7 +661,10 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             return $list_figures['other_currency'] === 0;
         });
     };
-    $list_page = pg_order_list_first_page($list_source, $number_of_results, $list_counted, pg_order_list_line_conditions($orders_filter, $quick_filter, $_SESSION['software']['ecommerce']['view_orders']));
+
+    if (!$figures_late) {
+        $list_page = pg_order_list_first_page($list_source, $number_of_results, $list_counted, $line_conditions);
+    }
 
     if (!$list_page) {
         output_error(lang('Query failed.'));
@@ -1107,23 +1117,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     ), $output_date_range_time, ' pg-orders-period', $list_tab_query);
 
     // ── Statistics strip ──
-    // The figures' days in their order, an empty one as 0.
-    foreach ($list_figures['buckets'] as $bucket => $bucket_figures) {
-        if (isset($spark_counts[$bucket])) {
-            $spark_counts[$bucket] = $bucket_figures['n'];
-            $spark_totals[$bucket] = round($bucket_figures['total'] / 100, 2);
-        }
-    }
-
-    $orders_chart_data = array(
-        'labels'   => array_values($spark_keys),
-        'counts'   => array_values($spark_counts),
-        'totals'   => array_values($spark_totals),
-        // The tooltip draws on the canvas, which shows an entity as it is.
-        'currency' => html_entity_decode(BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-        'sign'     => pg_money_sign_pattern(),
-        'decimals' => pg_currency_written_decimals(BASE_CURRENCY_CODE),
-    );
+    $orders_chart_data = $figures_late ? null : pg_order_list_spark_data($spark_days['keys'], $list_figures['buckets']);
 
     // One figure of the strip: its label, the value and, at its right, the
     // sparkline of the period when it has one.
@@ -1140,13 +1134,25 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     };
 
     // The two filtered figures over the period before, of the same length.
-    $previous_figures = pg_order_list_figures_read($orders_filter, $quick_filter, "''", true);
-    $change_total = pg_order_list_change_html($filter_totals_minor, (int) ($previous_figures['total'] ?? 0));
-    $change_count = pg_order_list_change_html((int) $number_of_results, (int) ($previous_figures['n'] ?? 0));
+    if ($figures_late) {
+        $output_total = pg_order_list_late_place('total');
+        $output_count = pg_order_list_late_place('count');
+        $change_total = pg_order_list_late_place('change_total');
+        $change_count = pg_order_list_late_place('change_count');
+        // The line is kept free only in a shop that has refunded something.
+        $output_refunded_note = db_value('SELECT 1 FROM order_refunds LIMIT 1') ? pg_order_list_late_place('refunded') : '';
+    } else {
+        $previous_figures = pg_order_list_figures_read($orders_filter, $quick_filter, "''", true);
+        $output_total = $filter_totals;
+        $output_count = h(pg_format_number((int) $number_of_results, 0));
+        $change_total = pg_order_list_change_html($filter_totals_minor, (int) ($previous_figures['total'] ?? 0));
+        $change_count = pg_order_list_change_html((int) $number_of_results, (int) ($previous_figures['n'] ?? 0));
+        $output_refunded_note = pg_order_list_refunded_note_html($filter_totals_minor, $list_figures['refunded']);
+    }
 
     // The quick filters and their counts over the list without them.
     $output_quick_filters = $counts_late
-        ? pg_order_list_quick_late_html($quick_filter, $list_figures['quick'], $list_tab, pg_order_list_proofs_used()) . pg_order_list_late_script()
+        ? pg_order_list_quick_late_html($quick_filter, $rows_first ? array() : $list_figures['quick'], $list_tab, pg_order_list_proofs_used(), $rows_first ? (int) db_value('SELECT MAX(id) FROM orders') : 0)
         : pg_order_list_quick_html($quick_filter, $list_figures['quick'], $list_tab);
 
     // Today's four figures as cells of one card; Summary at its end opens the
@@ -1157,17 +1163,18 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     // paper shows names it above the figures.
     $output_order_stats = '
                 <p class="d-none pg-print-block mb-3">' . h(lang('Period')) . ': ' . $output_date_range_time . '</p>
-                <section class="pg-card pg-figure-strip" aria-label="' . h(lang('Figures')) . '">'
+                <section class="pg-card pg-figure-strip" id="pg_orders_figures" aria-label="' . h(lang('Figures')) . '"'
+                    . ($figures_late ? ' aria-busy="true" data-src="view_orders.php?figures=1&amp;list_tab=' . h($list_tab) . '"' : '') . '>'
                     . $strip_cell($online_orders_total_all, h(lang('Total Sales Amount')) . ' (' . h(lang('Online, all time')) . ')', '')
-                    . $strip_cell($filter_totals, h(lang('Total Sales Amount')) . ' (' . h(lang('Current filter')) . ')', 'pg_orders_spark_total', '', $change_total)
-                    . $strip_cell(h(pg_format_number((int) $number_of_results, 0)), h(lang('Orders')) . ' (' . h(lang('Current filter')) . ')', 'pg_orders_spark_count', '', $change_count)
+                    . $strip_cell($output_total, h(lang('Total Sales Amount')) . ' (' . h(lang('Current filter')) . ')', 'pg_orders_spark_total', '', $change_total)
+                    . $strip_cell($output_count, h(lang('Orders')) . ' (' . h(lang('Current filter')) . ')', 'pg_orders_spark_count', '', $change_count)
                     . $strip_cell($refund_pending_total_all, h(lang('Refund Pending')), '', ($refund_pending_total > 0) ? ' is-bad' : '') . '
                     <div class="pg-figure-strip-end">
                         <button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_orders_summary_toggle" aria-expanded="false" aria-controls="pg_orders_summary" data-pg-user="' . (defined('USER_ID') ? (int) USER_ID : 0) . '"><i class="bi bi-bar-chart" aria-hidden="true"></i>' . h(lang('Summary')) . '<i class="bi bi-chevron-down" aria-hidden="true"></i></button>
                     </div>
                     <div class="pg-figure-strip-more" id="pg_orders_summary" data-src="view_orders.php?summary=1&amp;list_tab=' . h($list_tab) . '" data-failed="' . h(lang('The summary could not be loaded.')) . '" hidden></div>
                 </section>
-                ' . pg_order_list_refunded_note_html($filter_totals_minor, $list_figures['refunded']);
+                ' . $output_refunded_note . ($counts_late ? pg_order_list_late_script() : '');
 
     // The list named to the assistant: the heading, the period and the
     // toolbar's filters by their labels; the advanced filters' free text
@@ -1241,7 +1248,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     <input type="hidden" name="action">
                     <input type="hidden" name="selection">
                     <input type="hidden" name="list_read_at" value="' . $list_read_at . '" autocomplete="off">
-                    ' . (((int) $number_of_results === 0) ? $output_hidden : $output_hidden . pg_list_table_html($list_source, $list_page, lang('View Orders'), '
+                    ' . ((((int) $number_of_results === 0) && !$figures_late) ? $output_hidden : $output_hidden . pg_list_table_html($list_source, $list_page, lang('View Orders'), '
                                         ' . $output_generate_xlsl_button . '
                                         ' . $output_card_data_button . '
                                         <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" ' . $output_mark_shipped_confirm . '><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
@@ -1472,9 +1479,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         // Colours come from the theme variables, so the dark theme draws them
         // too. Nothing here replaces the canvases later, so nothing has to be
         // destroyed.
-        (function () {
-            if (typeof Chart === "undefined") { return; }
-            var data = ' . json_encode($orders_chart_data, JSON_HEX_TAG | JSON_HEX_AMP) . ';
+        // The late figures bring their own data (pg_order_list_late_script()).
+        window.pgOrdersSpark = function (data) {
+            if (!data || typeof Chart === "undefined") { return; }
             // A panel token can read back as light-dark() text a canvas
             // cannot parse, so every colour is resolved through a probe.
             var probe = document.createElement("span");
@@ -1507,7 +1514,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             spark("pg_orders_spark_total", "line", data.totals, money);
             spark("pg_orders_spark_count", "bar", data.counts, count);
             probe.remove();
-        })();
+        };
+        window.pgOrdersSpark(' . json_encode($orders_chart_data, JSON_HEX_TAG | JSON_HEX_AMP) . ');
         </script>
     
 </main>

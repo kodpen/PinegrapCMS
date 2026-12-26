@@ -234,9 +234,24 @@ function erp_accountant_documents($from, $to)
         LEFT JOIN erp_invoices p ON p.id = i.parent_invoice_id
         LEFT JOIN orders o ON o.id = i.order_id
         LEFT JOIN erp_accounts a ON a.id = i.account_id
-        WHERE i.status <> 'draft' AND i.doc_type IN ('invoice', 'return')
-          AND i.issue_date BETWEEN '" . escape($from) . "' AND '" . escape($to) . "'
+        WHERE " . erp_accountant_documents_where($from, $to) . "
         ORDER BY i.issue_date ASC, i.id ASC"));
+}
+
+/**
+ * Which documents (erp_invoices i) a period's figures are made of. Every
+ * direction and every status but the draft is named, for the index over them
+ * and the date: a condition on the date alone read the whole table.
+ *
+ * @param string $from  Y-m-d
+ * @param string $to    Y-m-d
+ * @return string
+ */
+function erp_accountant_documents_where($from, $to)
+{
+    return "i.direction IN ('sales', 'purchase') AND i.status IN ('issued', 'partially_paid', 'paid', 'cancelled')
+          AND i.doc_type IN ('invoice', 'return')
+          AND i.issue_date BETWEEN '" . escape($from) . "' AND '" . escape($to) . "'";
 }
 
 /**
@@ -1342,13 +1357,20 @@ function erp_accountant_write_workbook($sheets, $path)
         $data .= '</row>';
 
         $written = true;
+        $letters = array();
+        $types = array();
 
         foreach ($rows as $r => $row) {
             $row_number = $r + 2;
             $data .= '<row r="' . $row_number . '">';
 
             foreach (array_values((array) $row) as $c => $value) {
-                $data .= erp_accountant_cell(erp_export_column_letter($c) . $row_number, $value, (string) ($columns[$c]['type'] ?? 'text'));
+                if (!isset($letters[$c])) {
+                    $letters[$c] = erp_export_column_letter($c);
+                    $types[$c] = (string) ($columns[$c]['type'] ?? 'text');
+                }
+
+                $data .= erp_accountant_cell($letters[$c] . $row_number, $value, $types[$c]);
             }
 
             $data .= '</row>';

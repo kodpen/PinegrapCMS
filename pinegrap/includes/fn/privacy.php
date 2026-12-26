@@ -1201,6 +1201,11 @@ function pg_privacy_erase_tables()
         'ws_events_in'                 => array('find' => array('id' => 'flow_event_ids'), 'action' => 'delete', 'fields' => array()),
         'ws_scheduled_queue'           => array('find' => array('id' => 'flow_start_ids'), 'action' => 'delete', 'fields' => array()),
         'ws_flow_runs_open'            => array('table' => 'ws_flow_runs', 'find' => array('id' => 'flow_open_ids'), 'action' => 'anonymise', 'fields' => array('status' => 'cancelled')),
+        // Other people's that mention the person in their words go on without
+        // the mention.
+        'ws_events_in_said'            => array('table' => 'ws_events_in', 'find' => array('id' => 'flow_said_event_ids'), 'action' => 'anonymise', 'fields' => array('payload' => '{name}')),
+        'ws_scheduled_queue_said'      => array('table' => 'ws_scheduled_queue', 'find' => array('id' => 'flow_said_start_ids'), 'action' => 'anonymise', 'fields' => array('context' => '{name}')),
+        'ws_flow_runs_said'            => array('table' => 'ws_flow_runs', 'find' => array('id' => 'flow_said_run_ids'), 'action' => 'anonymise', 'fields' => array('context' => '{name}')),
         // The records an assistant's job worked on and the lines of its log,
         // then the changes proposed to the contact or the person's current
         // account in the Workspace, a card of many records included: who,
@@ -1338,12 +1343,14 @@ function pg_privacy_erase_tables()
         )),
         // What a Fediverse account sent goes whole, as a block or a Delete
         // of the account removes it (_pg_privacy_erase_apply_remote_comments()).
-        'remote_comments' => array('last' => 2, 'table' => 'comments', 'find' => array('remote_actor' => 'actors'), 'action' => 'delete', 'fields' => array()),
+        // Found by the ids written down when the erasure begins, as the
+        // account's address is not kept.
+        'remote_comments' => array('last' => 2, 'table' => 'comments', 'find' => array('id' => 'remote_comment_ids'), 'action' => 'delete', 'fields' => array()),
         // A Fediverse account that only follows the site or liked and
         // boosted its posts has no comment: its follower row and reactions
         // are found by themselves, or the erasure would leave them.
-        'ap_followers' => array('find' => array('actor_id' => 'actors'), 'action' => 'delete', 'fields' => array()),
-        'ap_reactions' => array('find' => array('actor_id' => 'actors'), 'action' => 'delete', 'fields' => array()),
+        'ap_followers' => array('find' => array('id' => 'ap_follower_ids'), 'action' => 'delete', 'fields' => array()),
+        'ap_reactions' => array('find' => array('id' => 'ap_reaction_ids'), 'action' => 'delete', 'fields' => array()),
         // Not the refusals an erasure itself wrote (pg_consent_log_erasure()):
         // they hold nothing but the token.
         'consent_log' => array('find' => array('person_token' => 'tokens', 'user_id' => 'user_ids', 'contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
@@ -1369,8 +1376,9 @@ function pg_privacy_erase_tables()
         // The person's rooms in the Workspace stay with what was said in
         // them; the names the software wrote there and the tie to the record
         // that goes do not (pg_privacy_ws_names_scope()). An e-mail, SMS or
-        // WhatsApp conversation stays whole, so ws_mail_conversations and
-        // ws_mail_items are no entries.
+        // WhatsApp conversation stays whole: only the retention rule names
+        // conversations to this entry, an erasure never does.
+        'ws_mail_conversations' => array('last' => 1, 'files' => 'pg_privacy_mail_conversations_erase', 'find' => array('id' => 'mail_conversation_ids'), 'action' => 'delete', 'fields' => array()),
         // The lines read the guest's name and the room, the channel's name the
         // guest's, the room is found by the channel's tie: hence the marks.
         'ws_own_lines' => array('table' => 'ws_messages', 'find' => array('id' => 'ws_line_ids'), 'action' => 'anonymise', 'fields' => array(
@@ -1409,7 +1417,9 @@ function pg_privacy_erase_tables()
         // The trail's lines about the person: the field list's columns are
         // replaced inside before_json and after_json
         // (_pg_privacy_erase_apply_audit_log()); who did what and when stays.
-        'audit_log' => array('last' => 1, 'find' => array('id' => 'audit_ids'), 'action' => 'anonymise', 'fields' => array(
+        // After the sections that replace a name only these lines still hold
+        // (pg_privacy_person_names()).
+        'audit_log' => array('last' => 2, 'find' => array('id' => 'audit_ids'), 'action' => 'anonymise', 'fields' => array(
             'label' => '',
         )),
         // Every run of a flow about the person stays without its names and
@@ -1499,6 +1509,9 @@ function pg_privacy_erase_tables()
         'ws_profiles'                  => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // What an hour of theirs is billed at.
         'ws_time_rates'                => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // What they allowed an assistant for good: for their own work, for a
+        // channel or for the whole site.
+        'ws_standing_leaves'           => array('find' => array('user_id' => 'user_ids', 'given_by' => 'user_ids'), 'action' => 'delete', 'fields' => array()),
         // The notes nobody else reads (includes/fn/privacy_own_notes.php).
         'ws_notes'                     => array('files' => 'pg_privacy_own_notes_erase', 'find' => $user, 'action' => 'delete', 'fields' => array()),
         // The Data tables nobody else opens (includes/fn/privacy_own_tables.php),
@@ -1788,6 +1801,9 @@ function pg_privacy_erase_labels()
         'ws_events_in'                 => lang('Events waiting for flows'),
         'ws_scheduled_queue'           => lang('Queued starts of flows'),
         'ws_flow_runs_open'            => lang('Flow runs still open, cancelled'),
+        'ws_events_in_said'            => lang('Other events waiting for flows that mention the person'),
+        'ws_scheduled_queue_said'      => lang('Other queued starts of flows that mention the person'),
+        'ws_flow_runs_said'            => lang('Other flow runs that mention the person'),
         'ws_assist_items'              => lang('Records assistants worked on in the Workspace'),
         'ws_assist_jobs'               => lang('Logs of the assistants\' jobs in the Workspace'),
         'ws_ai_changes'                => lang('Changes proposed in the Workspace, emptied of values'),
@@ -1813,6 +1829,7 @@ function pg_privacy_erase_labels()
         'consent_log'                  => lang('Consents'),
         'ws_approval_guests'           => lang('Workspace approvals'),
         'ws_events'                    => lang('Customer visits'),
+        'ws_mail_conversations'        => lang('Customer conversations'),
         'ws_own_lines'                 => lang('Lines the Workspace wrote with the name'),
         'ws_guest_sessions'            => lang('Browser sessions of Workspace guests'),
         'ws_channels'                  => lang('Workspace channels about the person'),
@@ -1846,6 +1863,7 @@ function pg_privacy_erase_labels()
         'ws_wtable_site_people'        => lang('Named on a data table\'s site access'),
         'ws_profiles'                  => lang('Workspace profile'),
         'ws_time_rates'                => lang('Hourly rates'),
+        'ws_standing_leaves'           => lang('What an assistant may do without asking'),
         'ws_notes'                     => lang('Own Workspace notes'),
         'ws_wtables'                   => lang('Own data tables'),
         'membership_activations'       => lang('Requests to activate a membership'),
@@ -1858,7 +1876,7 @@ function pg_privacy_erase_labels()
         'volunteers'                   => lang('Volunteer profiles'),
         'waiting_tickets'              => lang('Queue numbers'),
         'course_progress'              => lang('Course progress'),
-        'email_confirmations'          => lang('Sign-ups waiting for confirmation'),
+        'email_confirmations'          => lang('Requests waiting for the link of their e-mail'),
         'lead_visits'                  => lang('Visits tied to the contact'),
         'contact_journey'              => lang('Journey'),
         'contact_scores'               => lang('Interest score'),
@@ -2046,6 +2064,40 @@ function pg_privacy_erase_order_ids(array $scope)
 }
 
 /**
+ * The lists of ids a Fediverse account's address gives: list => (table, the
+ * column that holds the address).
+ *
+ * @return array[]
+ */
+function pg_privacy_fediverse_lists()
+{
+    return array(
+        'remote_comment_ids' => array('comments', 'remote_actor'),
+        'ap_follower_ids' => array('ap_followers', 'actor_id'),
+        'ap_reaction_ids' => array('ap_reactions', 'actor_id'),
+    );
+}
+
+/**
+ * The records of Fediverse accounts, by their ids: a finished erasure finds
+ * them without the accounts' addresses.
+ *
+ * @param string[] $actors
+ * @return array  remote_comment_ids, ap_follower_ids, ap_reaction_ids
+ */
+function pg_privacy_fediverse_ids(array $actors)
+{
+    $ids = array();
+
+    foreach (pg_privacy_fediverse_lists() as $key => $of) {
+        $where = $actors ? _pg_privacy_export_in($of[1], $actors) : '';
+        $ids[$key] = (($where !== '') && pg_schema_has($of[0], $of[1])) ? _pg_privacy_export_ids(db_values("SELECT id FROM " . $of[0] . " WHERE " . $where)) : array();
+    }
+
+    return $ids;
+}
+
+/**
  * Everything an erasure works on: the person as pg_privacy_export_find()
  * puts them together, their person tokens and mobile numbers, and the ids
  * of the records tied to them. ERP accounts are the person's only when
@@ -2070,7 +2122,9 @@ function pg_privacy_erase_order_ids(array $scope)
  *                (pg_privacy_wtable_form_tables()), application_entry_ids,
  *                feedback_hashes, volunteer_ids, ad_conversion_ids,
  *                customer_keys, bounce_keys, document_mail_ids,
- *                erp_audit_ids (filled by pg_privacy_erase())
+ *                remote_comment_ids, ap_follower_ids, ap_reaction_ids
+ *                (pg_privacy_fediverse_ids()), erp_audit_ids and request_ids
+ *                (filled by pg_privacy_erase())
  */
 function pg_privacy_erase_scope(array $found, $listed = false)
 {
@@ -2124,6 +2178,8 @@ function pg_privacy_erase_scope(array $found, $listed = false)
         'bounce_keys'      => function_exists('pg_mail_bounce_spellings_of') ? pg_mail_bounce_spellings_of($plain) : $plain,
         'plain_emails'     => $plain,
     );
+
+    $scope = pg_privacy_fediverse_ids($person['actors'] ?? array()) + $scope;
 
     if (is_array($meant)) {
         $scope['own'] = array('emails' => $meant['own'], 'tokens' => pg_person_marks($meant['own']), 'phones' => array(), 'feedback_hashes' => array());
@@ -3749,17 +3805,15 @@ function _pg_privacy_erase_apply_volunteer_signups($where, array $fields, array 
 
 /**
  * A Fediverse account's comments go the way a block or a Delete of the
- * account takes them (pg_ap_forget_actor()): with their notifications and
- * the records' counters rebuilt, and with the account's follower row and
- * likes and boosts, the rest of what the site keeps about it.
+ * account takes them (pg_ap_remove_comments()): with their notifications and
+ * the records' counters rebuilt. The account's follower row and its likes and
+ * boosts have entries of their own.
  */
 function _pg_privacy_erase_apply_remote_comments($where, array $fields, array $scope, $name)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_moderation.php');
 
-    foreach ((array) $scope['actors'] as $actor) {
-        pg_ap_forget_actor((string) $actor);
-    }
+    pg_ap_remove_comments($where, array());
 }
 
 /**

@@ -29,4 +29,4 @@ module: page_answer
 
 Tests: `tests/page_answer_test.php` (`tests/helpers/page_answer_run.php` runs the real folder access over arrays), `tests/checkout_step_pages_test.php`.
 
-Related: docs/memory/platform/short-link-closed-destination.md, docs/memory/platform/folder-access-readers-hunt.md, docs/memory/waf/email-a-friend-hunt.md, docs/memory/commerce/item-gone-page-head.md
+Related: docs/memory/platform/region-asks-the-pages-right.md, docs/memory/platform/short-link-closed-destination.md, docs/memory/platform/folder-access-readers-hunt.md, docs/memory/waf/email-a-friend-hunt.md, docs/memory/commerce/item-gone-page-head.md

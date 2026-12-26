@@ -21,6 +21,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
@@ -278,6 +279,14 @@ function get_view_order_screen_body($properties)
         $output_proofs = pg_order_proofs_classic_block(pg_order_proof_buyer_rows($order_id, !pg_shop_off()));
     }
 
+    // The way to withdraw from the order online.
+    $output_withdrawal = '';
+
+    if (empty($render_context['email'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
+        $output_withdrawal = pg_withdrawal_classic_block($order_id);
+    }
+
     // prepare shipped quantity variables
     $shipped_quantities_exist = FALSE;
     $output_shipped_quantity_heading_cell = '';
@@ -357,6 +366,7 @@ function get_view_order_screen_body($properties)
 
             // The product form answers, asked once for all lines.
             $forms_answered = pg_product_form_order_answered($order_id);
+            $order_forms = pg_order_form_parts($order_id);
             
             // loop through all ship tos
             foreach ($ship_tos as $ship_to_id) {
@@ -734,6 +744,17 @@ function get_view_order_screen_body($properties)
                         }
 
                         $output_forms .= pg_product_form_pieces_without_html($form_quantity_type, $quantity, $number_of_forms);
+                    }
+
+                    // The forms of a bundle's products, after the line's own.
+                    foreach (pg_order_line_part_forms($order_forms, $order_item_id, false) as $part_form) {
+                        $output_forms .=
+                            '<fieldset class="software_fieldset" style="margin-bottom: 1em">
+                                <legend class="software_legend">' . h($part_form['legend']) . '</legend>
+                                    <table>
+                                        ' . get_submitted_product_form_content_with_form_fields($order_item_id, $part_form['piece'], $part_form['part']) . '
+                                    </table>
+                            </fieldset>' . pg_order_part_without_html($part_form);
                     }
                     
                     // if product is not a recurring product or if start date is less than or equal to the order date and payment gateway is not ClearCommerce, then it is in the non-recurring order
@@ -1599,7 +1620,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_order_state . $output_return_messages . $output . $output_proofs . $output_returns . '
+                '  . $output_order_state . $output_return_messages . $output . $output_proofs . $output_returns . $output_withdrawal . '
             </div>
             <div>' . $output_primary_button . '<a href="' . h(pg_my_account_url(get_page_type_url('my account'), PATH . SOFTWARE_DIRECTORY)) . '" class="software_button_secondary back_button">' . h(lang('Back')) . '</a>' . $output_delete_button . '</div>';
 
@@ -1746,6 +1767,7 @@ function get_view_order_screen_body($properties)
 
         // The product form answers, asked once for all lines.
         $forms_answered = pg_product_form_order_answered($order_id);
+        $order_forms = pg_order_form_parts($order_id);
 
         foreach ($recipients as $key => $recipient) {
 
@@ -2027,6 +2049,8 @@ function get_view_order_screen_body($properties)
                     $item['forms'] = pg_product_form_reviews_with_pieces_without($item['forms'], $item['form_quantity_type'], $item['quantity'], $item['number_of_forms']);
 
                 }
+
+                $item = pg_order_line_with_part_reviews($item, $order_forms);
 
                 $item['discounted'] = false;
 
@@ -2550,7 +2574,7 @@ function get_view_order_screen_body($properties)
 
         return
             '<div class="software_order_view">
-                '  . $output_order_state . $output_return_messages . $content . $output_proofs . $output_returns . '
+                '  . $output_order_state . $output_return_messages . $content . $output_proofs . $output_returns . $output_withdrawal . '
             </div>';
 
     }

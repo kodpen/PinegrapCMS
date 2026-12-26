@@ -94,6 +94,7 @@ function pg_credit_points_orders_counted($order_ids) { return array_fill_keys($o
 function pg_credit_points_screen_noted($notes) { return array(); }
 function pg_order_item_preorder_ready() { return false; }
 function pg_stock_taken_ready() { return true; }
+function pg_pick_waves_ready() { return false; }
 function pg_cod_event_on() { return false; }
 function pg_order_is_cod_sql() { return '(0 = 1)'; }
 function pg_audit() {}
@@ -107,6 +108,7 @@ function pg_order_refunded_in_full($order) { return ((int) $order['refunded_amou
 function pg_order_cancellation_mails_customer($order) { return $order['type'] !== 'marketplace'; }
 function pg_person_name($first, $last) { return trim($first . ' ' . $last); }
 
+function pg_withdrawal_shipping_mail_ending($order_id) { return function () { return ''; }; }
 function pg_shipping_default_carrier() { return ''; }
 function pg_transliterate_to_ascii($text) { return (string) $text; }
 function get_shipping_tracking_url() { return ''; }
@@ -133,7 +135,7 @@ function delivery_told_run_source($source)
 
 // The product's files, their write counts read from SQLite. The files they
 // load themselves are here already.
-foreach (array('shipping', 'shipment_later', 'units_to_send', 'delivery_told', 'shipment_correction', 'shipment_returned', 'units_left', 'shipment_tracking', 'returns') as $module) {
+foreach (array('shipping', 'shipment_later', 'units_to_send', 'delivery_told', 'shipment_correction', 'shipment_returned', 'pack_parcels', 'units_left', 'shipment_tracking', 'returns') as $module) {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php');
 	$source = str_replace('mysqli_affected_rows(db::$con)', 'delivery_told_run_affected()', $source);
 	eval('?>' . delivery_told_run_source($source));

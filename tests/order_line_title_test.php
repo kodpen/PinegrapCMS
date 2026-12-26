@@ -204,7 +204,7 @@ function test_order_line_title_is_loaded_where_it_is_called()
 	$missing = array();
 
 	foreach (order_line_title_test_files() as $path => $source) {
-		if (($path !== 'includes/fn/order_line_title.php') && preg_match('/\bpg_order_line_(?:title|titles|name)_\w+\(/', $source)
+		if (($path !== 'includes/fn/order_line_title.php') && preg_match('/\b(?:pg_order_line_(?:title|titles|name)_\w+|pg_order_part_(?:name|title_\w+|answer_title_sql))\(/', $source)
 			&& !preg_match('/^\s*require_once\b.*\/order_line_title\.php\'/m', $source)) {
 			$missing[] = $path;
 		}
@@ -226,6 +226,101 @@ function test_order_line_title_schema()
 	pg_assert_contains("install_add_column('order_items', 'product_title', \$definition)", $step);
 	pg_assert_contains("VARCHAR(255) NOT NULL DEFAULT ''", $step);
 	pg_assert_false((bool) preg_match('/\bdb(_q)?\(|\bUPDATE\b/', $step), 'no older line is filled');
+}
+
+// The name of a product inside a bundle: the kept one, else today's, else
+// words that say it is gone; with its code for the staff.
+function test_order_part_title_one_function_names_a_part()
+{
+	pg_assert_same('Mug <5 cl', pg_order_part_name('<b>Mug</b> <5 cl', 'MUG'));
+	pg_assert_same('Mug (MUG)', pg_order_part_name('Mug', 'MUG', 'both'));
+	pg_assert_same('Mug', pg_order_part_name('Mug', '', 'both'), 'a deleted product has no code');
+	pg_assert_same('MUG', pg_order_part_name('', 'MUG', 'both'));
+	pg_assert_same('MUG', pg_order_part_name(null, 'MUG'));
+	pg_assert_same('MUG', pg_order_part_name('Mug', 'MUG', 'code'));
+	pg_assert_same('Mug', pg_order_part_name('Mug', null, 'code'));
+
+	foreach (array('title', 'both', 'code') as $with) {
+		pg_assert_same(lang('A removed product'), pg_order_part_name(null, null, $with), $with);
+	}
+
+	pg_assert_same("COALESCE(NULLIF(c.product_title, ''), p.short_description)", pg_order_part_title_sql('c', 'p', true));
+	pg_assert_same('p.short_description', pg_order_part_title_sql('c', 'p', false), 'before the upgrade');
+	pg_assert_same('part.short_description', pg_order_part_answer_title_sql('part', false), 'before the upgrade');
+	pg_assert_contains('order_item_components.product_title', pg_order_part_answer_title_sql('part', true));
+}
+
+// Order 6 holds a bundle of a product renamed since, one deleted since, one
+// sold before names were kept and one deleted that never had a name.
+function test_order_part_title_a_renamed_or_deleted_part_keeps_its_name()
+{
+	$run = order_line_title_test_run();
+
+	pg_assert_same(array('Mug 2025', 'Tea 2025', 'Tray 2026', 'A removed product'), $run['parts']);
+	pg_assert_same($run['parts'], $run['part_answers'], 'an answer is headed with the same name');
+	pg_assert_same(array('Mug 2026', 'A removed product', 'Tray 2026', 'A removed product'), $run['parts_before_the_upgrade']);
+}
+
+// The return and its invoice name the parts the buyer kept as they were sold.
+function test_order_part_title_names_the_kept_parts_of_a_return()
+{
+	$run = order_line_title_test_run();
+
+	pg_assert_same(array(21 => 'Mug 2025', 22 => 'Tea 2025', 23 => 'Tray 2026', 24 => 'A removed product', 25 => 'Box'), $run['kept']);
+	pg_assert_same(array(21 => 'Mug 2026', 22 => 'A removed product'), $run['kept_before_the_upgrade']);
+}
+
+// Written once, by the sale, from the product's own name in the order's
+// language: nothing a buyer writes reaches it and nothing rewrites it.
+function test_order_part_title_is_kept_by_the_sale_alone()
+{
+	$body = order_line_title_test_function('includes/fn/bundles.php', 'pg_bundle_take_stock');
+
+	pg_assert_contains("pg_order_line_title_seen(\$component['short_description'])", $body);
+	pg_assert_contains('pg_auto_campaign_order_language($order_id)', $body);
+	pg_assert_contains('pg_order_part_title_ready()', $body, 'a sale before the upgrade');
+
+	foreach (order_line_title_test_files() as $path => $source) {
+		pg_assert_false((bool) preg_match('/UPDATE\s+order_item_components\b(?:(?!WHERE).)*\bproduct_title\b/s', $source), $path);
+	}
+}
+
+function test_order_part_title_schema()
+{
+	$baseline = order_line_title_test_source('includes/install/baseline.sql');
+	$at = (int) strpos($baseline, 'CREATE TABLE `order_item_components`');
+	pg_assert_contains("`product_title` varchar(255) NOT NULL DEFAULT ''", substr($baseline, $at, (int) strpos($baseline, ";\n", $at) - $at));
+
+	$migration = order_line_title_test_source('includes/migrations/2026.11.0.php');
+	pg_assert_same(1, preg_match('/CREATE TABLE order_item_components \(.*?\bproduct_title\s+VARCHAR\(255\) NOT NULL DEFAULT \'\'.*?ENGINE/s', $migration), 'the table is made in its final shape');
+
+	$step = order_line_title_test_function('includes/migrations/2026.11.0.php', 'upgrade_2026_11_0_form_data_part');
+	pg_assert_contains("install_add_column('order_item_components', 'product_title', \"VARCHAR(255) NOT NULL DEFAULT ''\")", $step);
+	pg_assert_false((bool) preg_match('/\bdb(_q)?\(|\bUPDATE\b/', $step), 'no older bundle is filled');
+}
+
+// A query on the parts of a sold bundle takes the name through
+// pg_order_part_title_sql(); today's product name stands beside it only where
+// the API says what the catalog holds, in the search of the orders and in the
+// out of stock notice, which is about the product and not the order.
+function test_order_part_title_no_reader_names_a_part_by_todays_product()
+{
+	$known = array('includes/fn/order_list.php pg_order_list_bundle_name_sql', 'includes/fn/pick_waves.php pg_pick_pack_bundle_components',
+		'includes/fn/stock_sales.php pg_order_stock_take_again');
+	$found = array();
+
+	foreach (order_line_title_test_files() as $path => $source) {
+		preg_match_all('/^function (\w+)\(.*?^\}/ms', $source, $functions, PREG_SET_ORDER);
+
+		foreach ($functions as $function) {
+			if (preg_match('/(?:FROM|JOIN) order_item_components\b/', $function[0]) && preg_match('/products\.short_description/', $function[0])) {
+				$found[] = $path . ' ' . $function[1];
+			}
+		}
+	}
+
+	sort($found);
+	pg_assert_same($known, $found);
 }
 
 // The queries that read order_items and still name the product itself, each
@@ -255,6 +350,7 @@ function order_line_title_test_product_readers()
 		'includes/fn/ecommerce.php: check_reservations' => $cart,
 		'includes/fn/ecommerce.php: pg_cart_restore_unavailable' => $cart,
 		'includes/fn/ecommerce.php: update_order_item_prices' => $cart,
+		'includes/fn/event_ticket_only.php: pg_event_ticket_only_cart_check' => $cart,
 		'includes/fn/order_completion.php: pg_order_item_quantity_refusal' => $cart,
 		'includes/fn/preorder.php: pg_preorder_order_lines' => $cart,
 		'includes/fn/widgets_attrs.php: pg_sw_order_line_names' => $cart,

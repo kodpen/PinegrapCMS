@@ -342,14 +342,21 @@ function ws_change_standing_kinds()
 
 /**
  * Is there a standing permission for this change of this person with this
- * assistant? None is kept, so the answer is no.
+ * assistant (standing_leave.php)? Whatever cannot be read is none, and the
+ * change is asked.
  *
  * @param array $row ws_ai_changes
  * @return bool
  */
 function ws_change_standing_permission($row)
 {
-    return false;
+    if (!isset(ws_change_standing_kinds()[(string) ($row['record_type'] ?? '')])) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/standing_leave.php');
+
+    return ws_standing_of_row($row, ws_request_carried()) !== null;
 }
 
 /**
@@ -391,6 +398,11 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
     $types = ($types === null) ? ws_change_types() : $types;
 
     foreach ((array) $rows as $row) {
+        // A chain always asks the person, step by step.
+        if ((int) ($row['chain_id'] ?? 0) > 0) {
+            return false;
+        }
+
         if (!ws_agent_tier_allows($allowed, ws_change_row_tier($row, $types))) {
             return false;
         }
@@ -808,6 +820,16 @@ function ws_agent_change_undo_check($viewer, $change_id)
 
     if (!ws_agent_undo_open($change, time()) || ($reverse === null)) {
         return $refuse(lang('This change can no longer be undone.'), 422);
+    }
+
+    // A later step of its chain that stands on this one.
+    if ((int) ($change['chain_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_apply.php');
+        $held = ws_change_chain_undo_refusal($change);
+
+        if ($held !== '') {
+            return $refuse($held, 409);
+        }
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');

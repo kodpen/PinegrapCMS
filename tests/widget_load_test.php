@@ -1,0 +1,200 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The widget families functions.php leaves to pg_widget_load(): each comes
+ * alone, a page without one brings none, a widget's dispatch brings its own,
+ * and the reading of the code that proves every caller loads what it names
+ * (functions_manifest_load_test.php) tells one family from another.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once __DIR__ . '/helpers/file_loads.php';
+require_once __DIR__ . '/functions_manifest_load_test.php';
+require_once dirname(__DIR__) . '/tools/load_peaks.php';
+
+// The families as the loader's list has them: array(family => files).
+function widget_load_test_families()
+{
+	$families = array();
+
+	foreach (file_loads_file('includes/fn/widget_load.php')['loads'] as $function => $loads) {
+		if (strpos($function, 'pg_widget_load:') === 0) {
+			$families[substr($function, 15)] = array_column($loads, 1);
+		}
+	}
+
+	return $families;
+}
+
+// The files each step brings, in a process that has functions.php alone.
+function test_a_widget_family_comes_alone()
+{
+	$families = array_diff_key(widget_load_test_families(), array('template' => true));
+
+	pg_assert_same(12, count($families), 'the families apart');
+
+	list($exit, $output) = pg_load_run('
+$files = function () { return array_map("basename", get_included_files()); };
+require_once(PG_FUNCTIONS_DIR . "/functions.php");
+$had = $files();
+$came = array("" => array_values(preg_grep("/^widget/", $had)));
+foreach (explode(",", "' . implode(',', array_keys($families)) . '") as $family) {
+	pg_widget_load($family);
+	pg_widget_load($family);
+	$came[$family] = array_values(array_diff($files(), $had));
+	$had = $files();
+}
+echo "came:" . json_encode($came);', '256M');
+	$came = json_decode(substr($output, (int) strpos($output, 'came:') + 5), true);
+
+	pg_assert_true(($exit === 0) && is_array($came), 'the families are read: ' . substr($output, 0, 300));
+
+	foreach ($families as $family => $files) {
+		$names = array_map('basename', $files);
+
+		pg_assert_same(array(), array_values(array_intersect($names, $came[''])), $family . ' is not part of every request');
+		pg_assert_same($names, $came[$family], $family . ' brings its own files and no other');
+	}
+
+	pg_assert_true(in_array('widget_helpers.php', $came[''], true), 'the small questions are there for everybody');
+}
+
+// A page with each kind of widget and a page without any.
+function test_a_drawn_widget_brings_its_family()
+{
+	$kinds = array(
+		'error_page' => 'error', 'language_switcher' => 'language', 'folder_view' => 'folder_view',
+		'photo_gallery' => 'photo_gallery', 'menu_region' => 'menu', 'ad_region' => 'ad_region',
+		'tag_cloud_region' => 'tag_cloud', 'google_reviews' => 'google_reviews',
+		'accessibility_statement' => 'accessibility', 'data_view' => 'data_view',
+	);
+	$run = function ($asked) {
+		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=256M ' . escapeshellarg(__DIR__ . '/helpers/widget_family_draw_run.php') . ' ' . implode(' ', $asked) . ' 2>&1');
+		$answer = json_decode(substr($output, (int) strpos($output, 'answer:') + 7), true);
+
+		pg_assert_true(is_array($answer), 'the page is drawn: ' . substr($output, 0, 300));
+
+		return $answer;
+	};
+	$answer = $run(array_keys($kinds));
+
+	pg_assert_same(array(), $answer['plain']['files'], 'a page without a widget brings no widget file');
+	pg_assert_same('<p>No widget</p>', $answer['plain']['html']);
+
+	foreach ($kinds as $kind => $family) {
+		pg_assert_same(array('widgets_' . $family . '.php'), $answer['kinds'][$kind]['files'], $kind . ' brings its family alone');
+		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' finds all it calls');
+	}
+
+	// The second widget of the menu family and the two of the comments, each
+	// in a process where it is the first of its family.
+	$comments = array('widgets_comments.php', 'widgets_comments_recent.php');
+
+	foreach (array('menu_sequence_region' => array('widgets_menu.php'), 'comments' => $comments, 'comments:recent' => $comments) as $kind => $files) {
+		$answer = $run(array($kind));
+
+		pg_assert_same($files, $answer['kinds'][$kind]['files'], $kind . ' brings its family alone');
+		pg_assert_same('', $answer['kinds'][$kind]['undefined'], $kind . ' finds all it calls');
+	}
+}
+
+// The record of the threads the widgets drew is one, wherever its reader and
+// its writer stand: a page's widget keeps the classic block from drawing the
+// thread a second time, and a page without the widget keeps its block.
+function test_the_classic_comments_block_knows_the_drawn_widget()
+{
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -d memory_limit=256M ' . escapeshellarg(__DIR__ . '/helpers/comments_widget_record_run.php') . ' 2>&1');
+	$answer = json_decode(substr($output, (int) strpos($output, 'answer:') + 7), true);
+	$files = array('widgets_comments.php', 'widgets_comments_recent.php');
+
+	pg_assert_same(array(
+		'plain' => array('pages' => array(), 'classic' => false, 'files' => array(), 'left' => array()),
+		'classic' => array('pages' => array(), 'classic' => true, 'files' => $files, 'left' => array()),
+		'widget' => array('pages' => array(12 => true), 'classic' => false, 'files' => $files, 'left' => array()),
+	), $answer, substr($output, 0, 400));
+}
+
+// A caller of one family that loads another, or one it does not write out, is
+// named by the reading of the code.
+function test_a_load_of_another_widget_family_is_seen()
+{
+	$product = function ($load) {
+		return functions_manifest_load_test_product(array(
+			'init.php' => 'require_once(PG_FUNCTIONS_DIR . "/functions.php");',
+			'functions.php' => 'require_once(PG_FUNCTIONS_DIR . "/includes/fn/pg_doors.php");',
+			'includes/fn/pg_doors.php' => 'function pg_doors_load($family) { static $loaded = array(); if (isset($loaded[$family])) { return; } $loaded[$family] = true; $families = array("one" => array("/includes/fn/pg_apart.php"), "two" => array("/includes/fn/pg_second.php", "/includes/fn/pg_third.php"), "both" => ["/includes/fn/pg_second.php", "/includes/fn/pg_apart.php"]); foreach ($families[$family] as $file) { require_once(PG_FUNCTIONS_DIR . $file); } }',
+			'includes/fn/pg_apart.php' => 'function pg_apart_door() {}',
+			'includes/fn/pg_second.php' => 'function pg_second_door() {}',
+			'includes/fn/pg_third.php' => 'function pg_third_door() {}',
+			'pg_screen.php' => 'include("init.php"); function pg_screen_work($family) { ' . $load . ' pg_apart_door(); } pg_screen_work("one");',
+		), 'includes/fn/pg_apart.php', true);
+	};
+	$says = array('pg_screen.php pg_screen_work() names pg_apart_door of pg_apart.php');
+
+	pg_assert_same(array(), $product('pg_doors_load("one");'), 'its own family');
+	pg_assert_same(array(), $product('pg_doors_load("both");'), 'a family of several files');
+	pg_assert_same($says, $product('pg_doors_load("two");'), 'another family');
+	pg_assert_same($says, $product('pg_doors_load("three");'), 'a family that is not there');
+	pg_assert_same($says, $product('pg_doors_load($family);'), 'a family in a variable');
+	pg_assert_same($says, $product('if ($family) { pg_doors_load("one"); }'), 'in another branch');
+	pg_assert_same($says, $product(''), 'none');
+}
+
+// Every place that calls the loader writes a family of its list out.
+function test_every_widget_family_asked_for_is_in_the_list()
+{
+	$families = widget_load_test_families();
+	$asked = array();
+	$unwritten = array();
+
+	foreach (file_loads_files() as $file) {
+		foreach (file_loads_file($file)['names'] as $function => $names) {
+			$plain = 0;
+
+			foreach ($names as $named) {
+				if ($named[0] === 'pg_widget_load') {
+					$plain++;
+				} elseif (strpos($named[0], 'pg_widget_load:') === 0) {
+					$plain--;
+					$asked[substr($named[0], 15)] = true;
+				}
+			}
+
+			if ($plain !== 0) {
+				$unwritten[] = $file . ' ' . $function . '()';
+			}
+		}
+	}
+
+	pg_assert_same(array(), $unwritten, 'each writes the family out');
+	pg_assert_same(array(), array_keys(array_diff_key($asked, $families)), 'each is in the list of pg_widget_load()');
+	pg_assert_same(array(), array_keys(array_diff_key($families, $asked)), 'and each of the list is asked for');
+}
+
+// With their files out of functions.php the design templates would still find
+// what they name: the one place that reads a template loads it.
+function test_the_design_templates_have_their_widget_files()
+{
+	$out = array_fill_keys(widget_load_test_families()['template'], true);
+
+	foreach ($out as $file => $true) {
+		file_loads_take_out('functions.php', $file);
+	}
+
+	file_loads_strict(true);
+	list($seen, $missing) = file_loads_missing($out);
+	file_loads_take_out('functions.php');
+	file_loads_strict(false);
+
+	pg_assert_true($seen > 100, 'the templates are among the callers: ' . $seen);
+	pg_assert_same(array(), array_values(preg_grep('~^includes/design_templates/~', $missing)), 'pg_widget_load(\'template\') brings all they name');
+}

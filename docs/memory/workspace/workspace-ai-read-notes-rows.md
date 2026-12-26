@@ -9,7 +9,7 @@ description: Pinegrap AI's record kinds note and table_row (agent-reach AR3): wh
 - Neither has a tag: `search_records` answers `{type, id, …}` and `read_record` takes that id. The system prompt says so.
 
 ## Who reaches which note?
-- By the note's own visibility: `ws_note_for(…, 'view')` (own, shared by name or in a channel, a channel's note), then `ws_note_claude_reach_of()` with the AI's gate: a note that reaches the asker only through a channel closed to Pinegrap AI or to the answering model assistant (`ws_ai_channel_allowed()`, `ws_ai_loop_channel_allowed()`, `ws_can_read_channel()`) is out.
+- By the note's own visibility: `ws_note_for(…, 'view')` (own, shared by name or in a channel, a channel's note), then `ws_note_claude_reach_of()` with the AI's gate: a note that reaches the asker only through a channel closed to Pinegrap AI or to the answering model assistant (`ws_ai_loop_channel_told()`, `ws_can_read_channel()`) is out.
 - The search is the notes list's (`ws_notes_page()`, scope all): own and shared, a locked note by its title alone; at most 10 an answer.
 - Behind the asker's notes lock (`ws_note_lock_closed()`): title only, `text` null. Otherwise the text with tags spelled out (`ws_ai_text()`), at most 8,000 characters, `cut` when longer.
 

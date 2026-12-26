@@ -78,7 +78,7 @@ function test_ws_item_tags_are_wired()
 	pg_assert_contains("\$asked = (array) (\$result['asked'] ?? array());\n\n            if ((!empty(\$asked['claude']) || \$released)", $actions, 'the file manager\'s attach');
 
 	$api = $read('includes/workspace/api_resources.php');
-	pg_assert_contains("ws_message_ask_added(\$viewer, ws_channel(\$message['channel_id']), \$message['id'], (string) \$message['body'], (string) \$row['body'], \$as_app > 0)", $api, 'the API\'s edit');
+	pg_assert_contains("ws_message_ask_added(\$viewer, ws_channel(\$message['channel_id']), \$message['id'], (string) \$message['body'], (string) \$row['body'], !ws_api_device_writes_as_person(api_current_device()))", $api, 'the API\'s edit');
 	pg_assert_contains("ws_api_assistants_carry_on(ws_agent_after_app_send(\$viewer, \$channel, \$result['message_id'], (string) (\$params['text'] ?? '')));", $api, 'an application\'s file');
 	pg_assert_contains('ws_message_ask_written($viewer, $channel, $row[\'id\'], (string) $row[\'body\'], ws_message_by_app($app_id))', $read('includes/workspace/api_canvas.php'), 'a canvas');
 
@@ -142,8 +142,8 @@ function test_ws_item_tags_outside_body_wired()
 	};
 
 	$interact = $read('interact.php');
-	pg_assert_contains("ws_message_ask_item(\$viewer, \$channel, (int) \$sent['message_id'], '', ws_poll_tag_text(\$checked['question'], \$options), ws_message_by_app(\$app_id));", $interact, 'a new poll');
-	pg_assert_contains("ws_message_ask_item(\$viewer, ws_channel(\$poll['channel_id']), (int) \$message['id'], \$before, ws_poll_tag_text(\$question, \$options), ws_message_by_app(\$as_app));", $interact, 'a poll\'s edit');
+	pg_assert_contains("ws_poll_ask_tags(\$viewer, \$channel, (int) \$sent['message_id'], array(), array('question' => \$checked['question'], 'options' => \$options), ws_message_by_app(\$app_id));", $interact, 'a new poll');
+	pg_assert_contains("ws_poll_ask_tags(\$viewer, ws_channel(\$poll['channel_id']), (int) \$message['id'], \$before, array('question' => \$question, 'options' => \$options), ws_message_by_app(\$as_app));", $interact, 'a poll\'s edit');
 	pg_assert_contains("ws_message_ask_item(\$viewer, \$channel, (int) \$message['id'], \$before, \$text);", $read('status.php'), 'a check-in answer');
 	pg_assert_contains("ws_message_ask_item(\$viewer, \$target, (int) \$sent['message_id'], (string) \$comment,", $read('forward.php'), 'a forward\'s copies');
 
@@ -153,7 +153,7 @@ function test_ws_item_tags_outside_body_wired()
 
 	$notes = $read('task_work.php');
 	pg_assert_contains("ws_task_ask_tags(\$viewer, \$task, '', \$clean['body'], ws_message_by_app(\$app_id), false);", $notes, 'a task note, registry agents alone');
-	pg_assert_contains("ws_task_ask_tags(\$viewer, \$task, (string) \$note['body'], \$clean['body'], false, false);", $notes, 'a task note\'s edit');
+	pg_assert_contains("ws_task_ask_tags(\$viewer, \$task, (string) \$note['body'], \$clean['body'], (int) \$as_app > 0, false);", $notes, 'a task note\'s edit');
 
 	pg_assert_contains("ws_task_ask_tags(\$viewer, \$made, '', ws_task_tag_text(\$made));", $read('actions.php'), 'a task made in the panel');
 	pg_assert_contains("ws_task_ask_tags(\$viewer, \$made, '', ws_task_tag_text(\$made));", $read('commands.php'), '/task');
