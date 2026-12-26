@@ -954,8 +954,8 @@ function ws_digest_sheet_flows($asker, $now, $agent = 'ai')
 
     $since = strtotime('-1 day', strtotime(date('Y-m-d', (int) $now)));
     $tally = ws_digest_sheet_flow_tally(function ($before) use ($asker, $flows, $since, $agent) {
-        return ws_flow_runs_across($asker, $flows, array('status' => 'failed', 'finished_since' => $since, 'before_id' => $before, 'limit' => 100), function ($run) use ($agent) {
-            return ($agent === 'claude') ? ws_digest_claude_run_reached($run) : ws_runs_ai_run_reached($run);
+        return ws_flow_runs_across($asker, $flows, array('status' => 'failed', 'finished_since' => $since, 'before_id' => $before, 'limit' => 100), function ($run) use ($asker, $agent) {
+            return ($agent === 'claude') ? ws_digest_claude_run_reached($run) : ws_runs_ai_run_reached($run, $asker);
         });
     }, WS_DIGEST_SHEET_RUN_PAGES);
     $newest = $tally['newest'];

@@ -2243,6 +2243,7 @@
     "Buyers told so far: {var:1}. The others do not know yet.": "Şimdiye kadar haber verilen alıcı: {var:1}. Diğerlerinin henüz haberi yok.",
     "Buyers told: {var:1} of {var:2}": "Haber verilen alıcı: {var:1} / {var:2}",
     "Buyers who care how it is made": "Nasıl yapıldığını önemseyen alıcılar",
+    "Buyers who withdrew from an order online. Answer each one: nothing is cancelled or refunded by itself.": "Siparişinden çevrimiçi olarak cayan alıcılar. Her birini yanıtlayın: hiçbir şey kendiliğinden iptal veya iade edilmez.",
     "Buyers written to: {var:1}": "Yazılacak alıcı: {var:1}",
     "Buyers' notes": "Alıcıların notları",
     "Buying": "Satın Alma",

@@ -450,6 +450,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // Withdrawal online: '1' on, no row off.
     if ($withdrawal_online_posted !== null) {
         pg_config_text_save('withdrawal_online', $withdrawal_online_posted ? '1' : '');
+        pg_config_text_save('withdrawal_order_open', '');
     }
 
     // Referral programme: config_text rows, read by pg_referral_settings().

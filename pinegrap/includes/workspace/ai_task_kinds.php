@@ -741,9 +741,11 @@ function ws_ai_tk_read($asker, $key, $args)
         return ws_ai_reads_rows_fit(array('data' => $rows));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
+
     $task = ws_task($id);
 
-    if (!$task || !ws_can_see_task($asker, $task)) {
+    if (!$task || !ws_search_ai_task_reached($asker, $task)) {
         return array('error' => 'Name a task the person who asked may see, with id.');
     }
 

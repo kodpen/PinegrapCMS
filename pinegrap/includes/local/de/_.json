@@ -3066,6 +3066,7 @@
     "{var:1} text(s) were skipped because their source contains markup that cannot be kept as written; translate them by hand.": "{var:1} Text(e) wurden übersprungen, weil ihre Quelle Markup enthält, das nicht wie geschrieben erhalten werden kann; übersetzen Sie sie von Hand.",
     "{var:1} texts replaced: “{var:2}” for “{var:3}”": "{var:1} Texte ersetzt: „{var:2}“ für „{var:3}“",
     "{var:1} text{suffix:1}": "{var:1} Texte",
+    "{var:1} things to look at": "{var:1} Punkte anzusehen",
     "{var:1} ticked · {var:2} lighter.": "{var:1} angekreuzt · {var:2} leichter.",
     "{var:1} tickets": "{var:1} Tickets",
     "{var:1} ticket{suffix:1}": "{var:1} Ticket(s)",

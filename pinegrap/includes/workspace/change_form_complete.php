@@ -22,7 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * Whether a change makes a submission complete, whatever the record holds
  * now: an update that says so, and a new submission unless it is saved for
  * later. Such a change writes to people, so a person applies it, with
- * a press. Pure.
+ * a press; so do a reply to a submission and a contact tied to it
+ * (change_form_reply.php), whatever they hold. Pure.
  *
  * @param string $type
  * @param string $action
@@ -31,6 +32,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_change_form_finishes($type, $action, $values)
 {
+    if (((string) $type === 'form') && in_array((string) $action, array('reply', 'contact'), true)) {
+        return true;
+    }
+
     if (((string) $type !== 'form') || !in_array((string) $action, array('update', 'create'), true)) {
         return false;
     }
