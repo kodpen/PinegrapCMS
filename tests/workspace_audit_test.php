@@ -188,7 +188,7 @@ function test_workspace_audit_every_caller_goes_through_the_wrapper()
 		'changes.php'    => '$done = ws_change_write($viewer, $type, $action, $record, $values, false);',
 		'quick_edit.php' => '$done = ws_change_write($viewer, $row[\'type\'], \'update\', $check[\'record\'], $values, false);',
 		'bulk.php'       => '$done = ws_change_write($viewer, $type, $spec[\'action\'], $record, $values, true);',
-		'scheduled.php'  => '$done = ws_change_write($viewer, $type, $change[\'action\'], $record, $values, true);',
+		'scheduled.php'  => '$done = ws_change_write($viewer, $type, $change[\'action\'], $record, $values, empty($action[\'approved\']) ? true : \'approved\');',
 	);
 
 	foreach ($expected as $file => $call) {

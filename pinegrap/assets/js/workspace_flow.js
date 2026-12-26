@@ -16160,16 +16160,24 @@
         changeAskFields(box, node);
     }
 
+    // Whether a change box completes a submission, which writes to people.
+    function changeFinishes(config) {
+        return (config.record === 'form') && (config.action !== 'delete') && !!config.fields && [true, 1, '1', 'true', 'yes'].indexOf(config.fields.complete) !== -1;
+    }
+
     // A role-3 member's own flow proposes its change on an approval request
-    // to its owner (ws_step_change_ask()): the channel it asks in and the
-    // hours it stays open (channel_id, closes_in, as an approval box's).
+    // to its owner (ws_step_change_ask()), and so does anybody's that
+    // completes a submission: the channel it asks in and the hours it stays
+    // open (channel_id, closes_in, as an approval box's).
     function changeAskFields(box, node) {
-        if (!memberOwn()) {
+        var finishes = changeFinishes(node.config);
+
+        if (!memberOwn() && !finishes) {
             return;
         }
 
         channelField(box, node, t('fl_approval_channel'), t('fl_post_pick'));
-        box.appendChild(el('p', 'pg-field-help mt-0', t('fl_change_ask_help')));
+        box.appendChild(el('p', 'pg-field-help mt-0', t(finishes ? 'fl_change_form_help' : 'fl_change_ask_help')));
         closesField(box, node);
     }
 
@@ -16182,8 +16190,14 @@
         Object.keys(config.fields).forEach(function (name) {
             var meta = fields[name] || { kind: 'text', label: name, values: [], labels: {} };
             var input = changeInput(meta, config.fields[name], function (value) {
+                var finished = changeFinishes(config);
+
                 config.fields[name] = value;
                 refreshNode(node);
+
+                if (changeFinishes(config) !== finished) {
+                    drawSettings();
+                }
             });
             var row = field(meta.label, input);
 

@@ -550,7 +550,8 @@ function ws_assist_gate_answer($facts)
  * an invoice, a kind of ws_change_tier3_types(), a money field, a field its
  * kind lists under tier3 (a page's address and folder), a field of
  * ws_change_tier3_fields() (an order's status or cancellation reason, a
- * stock count), the same map ws_change_tier() reads; else 2. Unlike
+ * stock count, a submission's status) and a new submission, which is made
+ * complete, the same map ws_change_tier() reads; else 2. Unlike
  * ws_change_tier() a field the catalogue does not know (or a create-only
  * one) is not raised: the catalogue refuses it on its own. Pure but for
  * the catalogue.
@@ -563,7 +564,8 @@ function ws_assist_gate_answer($facts)
  */
 function ws_assist_change_tier($type, $action, $fields = array(), $types = null)
 {
-    if (in_array((string) $action, array('delete', 'invoice', 'ship'), true) || in_array((string) $type, ws_change_tier3_types(), true)) {
+    if (in_array((string) $action, array('delete', 'invoice', 'ship'), true) || in_array((string) $type, ws_change_tier3_types(), true)
+        || (((string) $type === 'form') && ((string) $action === 'create'))) {
         return WS_TIER_IRREVERSIBLE;
     }
 

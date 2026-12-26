@@ -2400,6 +2400,7 @@ function workspace_flows_parity_table()
 			array(array('lead'), 3, 'lead box (steps.php): a submitted form\'s customer into a channel, reused or opened with the New customer template'),
 		),
 		'step_options' => array(
+			array(array('change.approved'), 'form', 'no setting: ws_step_change_approved_write() adds it to the change a person has just approved'),
 			array(array('post.channel_id'), 3, 'post box: a channel, or the channel joined (-1)'),
 			array(array('post.body'), 3, 'post box: the message'),
 			array(workspace_flows_parity_prefixed('email', 'to subject body'), 3, 'email box: addresses, subject, text'),
@@ -2523,6 +2524,7 @@ function workspace_flows_parity_table()
 			array(array('ws_scheduled_execute($scheduled[\'id\']) in includes/workspace/actions.php ws_handle_action case \'ws_scheduled_run_now\''), 3, 'the anchor runs on ws_scheduled_execute() until converted: Run now'),
 			array(array('ws_scheduled_execute($anchor[\'id\']) in includes/workspace/flow_anchors.php ws_flow_run_now'), 3, 'time start box: Run now on the canvas of a live flow that starts at a time, by hand through its anchor, the client\'s token its start key'),
 			array(array('ws_scheduled_execute((int) $row[\'id\']) in includes/workspace/scheduled_messages.php ws_scheduled_message_send_now'), 'form', 'a scheduled message sent now, from the panel or the API: scheduled messages are not moved into Flows'),
+			array(array('ws_scheduled_execute((int) $row[\'id\']) in includes/workspace/scheduled_ask.php ws_scheduled_asked_settled'), 3, 'change box that completes a submission: the box asks the owner and writes once approved'),
 			array(array('ws_scheduled_execute((int) $id) in includes/workspace/scheduled.php ws_scheduled_run'), 3, 'driver: each anchor whose time has come'),
 			array(array('ws_scheduled_execute((int) $target[\'id\']) in includes/workspace/scheduled.php ws_scheduled_queue_take'), 3, 'start box, event and join trigger boxes: the waiting starts, taken in turn'),
 			array(array('ws_events_process() in includes/workspace/scheduled.php ws_scheduled_run', 'ws_events_start((int) $row[\'id\']) in includes/workspace/watch.php ws_events_process'), 3, 'event trigger box: the events kept (pg_event_record(), ws_event()) taken in on each run, each starting the actions that wait on it'),

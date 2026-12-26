@@ -5,7 +5,7 @@ module: order_completion, submitted_form_writes, events
 ---
 
 ## Which doors announce a submitted form, and with which source?
-- `site`: `custom_form.php`. `draft`: a record saved for later and finished, by its sender or by staff (`pg_submitted_form_completed_actions()`). `panel`: Add Submitted Form. `api`: POST /forms/{id}/submissions. `workspace`: the assistant's new record (`ai_agenda_kinds.php`). `order`: a product with Submit Form (`pg_order_complete_line_form_create()`), with `order_id` and `order_item_id`.
+- `site`: `custom_form.php`. `draft`: a record saved for later and finished, by its sender, by staff or by an assistant's change (`pg_submitted_form_completed_actions()`). `panel`: Add Submitted Form. `api`: POST /forms/{id}/submissions. `workspace`: the assistant's new record (`ai_agenda_kinds.php`). `order`: a product with Submit Form (`pg_order_complete_line_form_create()`), with `order_id` and `order_item_id`.
 - `contact_id` is null where there is no contact; `panel`, `api` and `workspace` name the customer it was made for (`ui/submission-for-the-customer.md`, `api/api-submission-for-the-customer.md`). A new door adds its value to `ws_flow_form_sources()` and to the field's text in `webhook_payloads.php`; `tests/order_form_submitted_event_test.php` holds both.
 
 ## When does a panel door announce?

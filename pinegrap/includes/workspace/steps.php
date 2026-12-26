@@ -1177,8 +1177,9 @@ function ws_step_check($viewer, $kind, $config, $joined = false)
     $check = ws_scheduled_action_input($viewer, ws_step_action($kind, $config), 0, 0, $joined, $later);
 
     // A role-3 member's change box proposes its change: the change is the
-    // one they may make, and they must be able to ask in its channel.
-    if ($check['ok'] && ($kind === 'change') && ws_flow_change_asks(ws_flow_builder_kind($viewer))) {
+    // one they may make, and they must be able to ask in its channel. So
+    // does anybody's that completes a submission, which writes to people.
+    if ($check['ok'] && ($kind === 'change') && (ws_flow_change_asks(ws_flow_builder_kind($viewer)) || ws_scheduled_completes_form($check['action']))) {
         return ws_step_change_ask_check($viewer, ws_step_config_normalize('change', $config), $check['action']);
     }
 
@@ -2526,8 +2527,8 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // call asks the owner to approve it instead of making it. Nor is a
     // table box's row, which the table's store writes; the event it sends
     // carries this depth.
-    // A role-3 member's change box proposes its change to its owner and
-    // writes nothing now (ws_flow_change_asks()).
+    // A role-3 member's change box, and one that completes a submission,
+    // propose the change to the owner and write nothing now (ws_step_check()).
     $asks = (($kind === 'mcp') || ($kind === 'change')) && !empty($action['asks']);
 
     if ($asks && ($kind === 'change')) {
@@ -3612,11 +3613,13 @@ function ws_step_mcp_approved_call($step, $node, $graph, $owner, $approval_id)
 }
 
 /* ---------------------------------------------------------------------------
-   A change a role-3 member's flow proposes (the box change, asking)
+   A change a flow proposes: a role-3 member's, or one that completes a
+   submission (the box change, asking)
    --------------------------------------------------------------------------- */
 
 /**
- * Checks a change box a role-3 member's flow holds (ws_flow_change_asks()):
+ * Checks a change box that proposes its change: one a role-3 member's flow
+ * holds (ws_flow_change_asks()), or one that completes a submission:
  * the change is already checked with their rights (ws_scheduled_action_input());
  * here, the channel where they are asked to approve it, as an MCP box whose
  * tool asks first: there, in a channel they may write in, the owner alone
@@ -3632,7 +3635,9 @@ function ws_step_change_ask_check($viewer, $config, $action)
     $channel = ((int) ($config['channel_id'] ?? 0) > 0) ? ws_channel((int) $config['channel_id']) : null;
 
     if (!$channel) {
-        return array('ok' => false, 'error' => lang('In your own flows a change is proposed for your approval first: choose the channel to ask in.'), 'action' => null);
+        return array('ok' => false, 'error' => ws_scheduled_completes_form($action)
+            ? lang('Completing a submitted form writes to people, so you are asked to approve it first: choose the channel to ask in.')
+            : lang('In your own flows a change is proposed for your approval first: choose the channel to ask in.'), 'action' => null);
     }
 
     $checked = ws_approval_input($viewer, $channel, array(
@@ -3735,14 +3740,25 @@ function ws_step_change_id_refusal()
  */
 function ws_step_change_ask_text($change, $flow, $owner, $starter, $room)
 {
-    $text = function ($value) {
-        return str_replace('<', "<\u{2060}", (string) $value);
-    };
-
     $intro = ((string) $starter !== '')
-        ? lang(array('string' => 'Flow “{var:1}”, started by {var:3}, proposes this change and waits for {var:2} to approve it. It is made with their rights.', 'vars' => array($text($flow), $text($owner), $text($starter))))
-        : lang(array('string' => 'Flow “{var:1}” proposes this change and waits for {var:2} to approve it. It is made with their rights.', 'vars' => array($text($flow), $text($owner))));
-    $whole = $intro . "\n" . $text($change);
+        ? lang(array('string' => 'Flow “{var:1}”, started by {var:3}, proposes this change and waits for {var:2} to approve it. It is made with their rights.', 'vars' => array($flow, $owner, $starter)))
+        : lang(array('string' => 'Flow “{var:1}” proposes this change and waits for {var:2} to approve it. It is made with their rights.', 'vars' => array($flow, $owner)));
+
+    return ws_step_change_asked_words($intro, $change, $room);
+}
+
+/**
+ * Who asks for a change and the change itself, as text: a tag in them
+ * mentions nobody. Cut at a character where they do not fit. Pure.
+ *
+ * @param string $intro
+ * @param string $change
+ * @param int    $room   the most characters the words may take
+ * @return string
+ */
+function ws_step_change_asked_words($intro, $change, $room)
+{
+    $whole = str_replace('<', "<\u{2060}", $intro . "\n" . $change);
 
     if (mb_strlen($whole) <= (int) $room) {
         return $whole;
@@ -3769,8 +3785,74 @@ function ws_step_change_told($owner, $action)
     $channel = ws_channel((int) ($action['channel_id'] ?? 0));
     $label = (($types[$type]['tag'] === '') && ($action['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $id) : '';
 
-    return ws_change_asked_said($types, $type, (string) $action['action'], (array) ($action['fields'] ?? array()), $record, $id, $label,
+    $told = ws_change_asked_said($types, $type, (string) $action['action'], (array) ($action['fields'] ?? array()), $record, $id, $label,
         ws_change_decision_named($owner, $type, $record, $channel), ws_ai_pk_own_talk($channel, (int) $owner['id']));
+    $sends = ws_step_change_sends($action, $record);
+    $told['text'] .= ($sends !== '') ? "\n" . $sends : '';
+
+    return $told;
+}
+
+/**
+ * What goes out once a proposed change completes its submission, or that
+ * nothing does once it sets it back to incomplete.
+ *
+ * @param array      $action the checked change
+ * @param array|null $record ws_change_record()
+ * @return string '' for any other change
+ */
+function ws_step_change_sends($action, $record)
+{
+    if ((string) $action['record'] !== 'form') {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_complete.php');
+
+    return ws_change_form_complete_warning((string) $action['action'], $record, (array) $action['fields']);
+}
+
+/**
+ * The box of a flow an open request asks for the change of, with its run.
+ *
+ * @param array|null $approval ws_approvals row
+ * @return array|null step, run, graph, node; null for any other request
+ */
+function ws_step_change_asked_box($approval)
+{
+    if (!is_array($approval) || ((int) $approval['closed_at'] > 0) || !defined('WS_FLOW_APPROVAL_WAIT')) {
+        return null;
+    }
+
+    $step = db_item("SELECT * FROM ws_flow_run_steps
+        WHERE status = 'waiting' AND wait_event = '" . e(WS_FLOW_APPROVAL_WAIT) . "' AND wait_key = '" . e(ws_flow_approval_key((int) $approval['id'])) . "' LIMIT 1");
+    $run = is_array($step) ? ws_flow_run($step['run_id']) : null;
+
+    if (!$run) {
+        return null;
+    }
+
+    $graph = ws_flow_run_graph($run);
+    $node = ws_flow_graph_node($graph, $step['node_id']);
+
+    return ($node && ((string) $node['kind'] === 'change')) ? array('step' => $step, 'run' => $run, 'graph' => $graph, 'node' => $node) : null;
+}
+
+/**
+ * Whether an open request asks to complete a submission.
+ *
+ * @param array|null $approval ws_approvals row
+ * @return bool
+ */
+function ws_step_change_asks_person($approval)
+{
+    if (ws_approval_scheduled($approval)) {
+        return true;
+    }
+
+    $box = ws_step_change_asked_box($approval);
+
+    return ($box !== null) && ws_scheduled_completes_form(ws_step_action('change', $box['node']['config']));
 }
 
 /**
@@ -3787,31 +3869,35 @@ function ws_step_change_told($owner, $action)
  */
 function ws_step_change_asked_whole($viewer, $approval)
 {
-    if (!is_array($approval) || ((int) $approval['closed_at'] > 0) || ((int) ($viewer['id'] ?? 0) <= 0) || !empty($viewer['guest_id'])
-        || ((int) $approval['created_by'] !== (int) ($viewer['id'] ?? 0)) || !defined('WS_FLOW_APPROVAL_WAIT')) {
+    if (((int) ($viewer['id'] ?? 0) <= 0) || !empty($viewer['guest_id']) || !is_array($approval)
+        || ((int) $approval['created_by'] !== (int) ($viewer['id'] ?? 0))) {
         return '';
     }
 
-    $step = db_item("SELECT * FROM ws_flow_run_steps
-        WHERE status = 'waiting' AND wait_event = '" . e(WS_FLOW_APPROVAL_WAIT) . "' AND wait_key = '" . e(ws_flow_approval_key((int) $approval['id'])) . "' LIMIT 1");
-    $run = is_array($step) ? ws_flow_run($step['run_id']) : null;
-    $flow = $run ? ws_flow((int) $run['flow_id']) : null;
+    if (ws_approval_scheduled($approval)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
+
+        return ws_scheduled_asked_whole($viewer, $approval);
+    }
+
+    $box = ws_step_change_asked_box($approval);
+    $flow = $box ? ws_flow((int) $box['run']['flow_id']) : null;
 
     if (!$flow || ((int) $flow['owner_id'] !== (int) $viewer['id'])) {
         return '';
     }
 
-    $graph = ws_flow_run_graph($run);
-    $node = ws_flow_graph_node($graph, $step['node_id']);
+    $config = ws_step_change_config_now($box['run'], $box['step'], $box['node'], $box['graph'], $viewer);
+    $check = ((int) $config['id'] > 0) ? ws_step_change_reach_check($viewer, 'change', $config) : array('ok' => false);
 
-    if (!$node || ((string) $node['kind'] !== 'change')) {
+    if (!$check['ok']) {
         return '';
     }
 
-    $config = ws_step_change_config_now($run, $step, $node, $graph, $viewer);
-    $check = ((int) $config['id'] > 0) ? ws_step_change_reach_check($viewer, 'change', $config) : array('ok' => false);
+    // The card draws it as one line of text.
+    $sends = ws_step_change_sends($check['action'], ws_change_record((string) $check['action']['record'], (int) $config['id']));
 
-    return $check['ok'] ? ws_scheduled_action_text($viewer, $check['action']) : '';
+    return ws_scheduled_action_text($viewer, $check['action']) . (($sends !== '') ? '. ' . $sends : '');
 }
 
 /**
@@ -3849,7 +3935,7 @@ function ws_step_change_ask_said($change, $channel)
 }
 
 /**
- * Proposes the change of a role-3 member's change box: a request in the
+ * Proposes the change of a change box that asks (ws_step_check()): a request in the
  * box's channel (approvals.php), in the owner's name, the owner its only
  * approver, as an MCP box's call asks. A request tells nobody of their own
  * asking, so the owner is told here. Nothing is written: the box waits for
@@ -3909,7 +3995,7 @@ function ws_step_change_ask($owner, $action, $flow_name, $starter_id)
 }
 
 /**
- * Writes the change a role-3 member's change box proposed, once approved
+ * Writes the change a change box proposed, once approved
  * (ws_flow_approved_ready()), claimed by this request. It writes that it
  * began first, from the approved effect only, so the change is written once
  * whatever stops half way (ws_flow_stale_action()); checks the change again
@@ -3949,7 +4035,7 @@ function ws_step_change_approved_write($run, $step, $node, $graph, $owner, $appr
 
         $outer_depth = ws_event_depth();
         ws_event_depth((int) ($run['depth'] ?? 0));
-        $done = ws_scheduled_do($owner, $row, $check['action'], ws_step_trigger_context($context));
+        $done = ws_scheduled_do($owner, $row, array('approved' => true) + $check['action'], ws_step_trigger_context($context));
         ws_event_depth($outer_depth - 1);
     }
 

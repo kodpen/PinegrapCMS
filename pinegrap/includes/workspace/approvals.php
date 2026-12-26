@@ -94,6 +94,18 @@ function ws_approval($approval_id)
 }
 
 /**
+ * Whether a scheduled action asks in this request (scheduled_ask.php): its
+ * record is the action, which no reader is shown as a record. Pure.
+ *
+ * @param array|null $approval
+ * @return bool
+ */
+function ws_approval_scheduled($approval)
+{
+    return is_array($approval) && (strpos((string) ($approval['record_type'] ?? ''), 'scheduled') === 0);
+}
+
+/**
  * The request a message carries, if any.
  *
  * @param int $message_id
@@ -574,7 +586,7 @@ function ws_approvals_map($message_ids, $viewer)
         $ids[] = (int) $row['id'];
         $user_ids[] = (int) $row['created_by'];
 
-        if ($row['record_type'] !== '') {
+        if (($row['record_type'] !== '') && !ws_approval_scheduled($row)) {
             $tokens[] = array('sigil' => '#', 'type' => (string) $row['record_type'], 'id' => (int) $row['record_id']);
         }
     }
@@ -717,8 +729,8 @@ function ws_approvals_map($message_ids, $viewer)
             'result_id'   => (int) $row['result_message_id'],
             'answer'      => (string) ($asked[$approval_id]['answer'] ?? 'none'),
             'answer_label' => (string) ($asked[$approval_id]['label'] ?? ''),
-            // The change of their own flow, whole: for its owner alone.
-            'change'      => ($open && !$guest && isset($waited[$approval_id]) && function_exists('ws_step_change_asked_whole')) ? ws_step_change_asked_whole($viewer, $row) : '',
+            // The change of their own flow or scheduled action, whole: for its owner alone.
+            'change'      => ($open && !$guest && (isset($waited[$approval_id]) || ws_approval_scheduled($row)) && function_exists('ws_step_change_asked_whole')) ? ws_step_change_asked_whole($viewer, $row) : '',
         );
     }
 
@@ -1311,6 +1323,12 @@ function ws_approval_settle($approval, $outcome, $actor_id = 0)
         ));
     }
 
+    // A scheduled action's: a yes runs it now (scheduled_ask.php).
+    if (ws_approval_scheduled($approval)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/scheduled_ask.php');
+        ws_scheduled_asked_settled($approval, $outcome, (int) $actor_id);
+    }
+
     // A waiting content change asked in this request: a designer's yes
     // applies it, a no dismisses it (includes/fn/content_proposals.php).
     if (!function_exists('pg_content_proposals_settled') && is_file(PG_FUNCTIONS_DIR . '/includes/fn/content_proposals.php')) {
@@ -1712,7 +1730,7 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
         // box asks its owner to approve a call, steps.php).
         return array(
             'title' => ((int) $row['actor_id'] === (int) $viewer['id'])
-                ? lang('One of your flows asks you to approve')
+                ? (ws_approval_scheduled($approval) ? lang('One of your scheduled actions asks you to approve') : lang('One of your flows asks you to approve'))
                 : lang(array('string' => '{var:1} asks you to approve', 'vars' => $actor)),
             'body'  => $asks,
             'url'   => $url,
