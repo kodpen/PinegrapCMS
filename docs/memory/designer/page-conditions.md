@@ -5,7 +5,7 @@ module: page_facts
 ---
 
 ## What can a page element be shown by?
-- Owner answer "Page-level facts?" ([[widget-designability-decisions-2]]): three facts of the visit, `__visit_signed_in`, `__visit_cart_has_items` ('1' or ''), `__visit_cart_count` (the quantity, '' for none; `SUM(quantity)` of the active lines, as the cart link). They only choose which element shows; nothing is printed.
+- Owner answer "Page-level facts?" ([[widget-designability-decisions-2]]): three facts of the visit, `__visit_signed_in`, `__visit_cart_has_items` ('1' or ''), `__visit_cart_count` (the quantity, '' for none; `SUM(quantity)` of the active lines, as the cart link). They only choose which element shows; nothing is printed. A fourth is the shop's: `__shop_withdrawal_online` ([[commerce/withdrawal-links]]).
 - The condition is the widget one ([[widget-conditions]]): `show_if` rows, operators, All/Any. Every row must read a fact (`pg_page_fact_spec()`); a node outside a widget mixing a fact with another value, or with no fact, draws as before, unmarked.
 
 ## What is the page's record? (W18b)
@@ -27,11 +27,11 @@ module: page_facts
 - Fact rows that cannot be evaluated (empty compared text): drawn nowhere (`pg_page_fact_unreadable()`, [[display-conditions-hunt]]).
 
 ## What does the editor offer?
-- Bind Data's "Show only when a value…" rows (`_sdConditionRows()`) on an element outside a widget, section "Show by the visit"; the list is `SD_PAGE_FACTS` (= `pg_page_fact_tokens()`, `tests/page_facts_test.php`) and, when the page holds a detail widget, the record's (`_sdPageRecordOptions()`: found, then "Record: <value>" of the kinds present). A hand-written row on another value is listed; the note says the element always shows. The canvas shows the chip and the element.
+- Bind Data's "Show only when a value…" rows (`_sdConditionRows()`) on an element outside a widget, section "Show by the visit"; the list is `SD_PAGE_FACTS` (= `pg_page_fact_tokens()`, `tests/page_facts_test.php`) and, when the page holds a detail widget, the record's (`_sdPageRecordOptions()`: found, then "Record: <value>" of the kinds present). A hand-written row on another value is listed; the note says the element always shows.
 
 ## What about the visitor's audience?
 - Country, device, returning, UTM, member, group, experiment: page facts too, own cache rule ([[audience-conditions]]).
 
 ## What is left? Tests?
-- Facts inside a widget tree; a canvas state for facts.
+- Facts in a widget tree; a canvas state.
 - `tests/page_facts_test.php`, `tests/page_record_common_region_test.php`.

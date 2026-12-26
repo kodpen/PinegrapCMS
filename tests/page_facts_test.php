@@ -376,3 +376,14 @@ function test_page_facts_unreadable_condition_fails_closed()
 	$required['props']['_attrs'] = array(array('name' => 'required', 'value' => ''));
 	pg_assert_contains('Field', _render_tree_node($required, 0, 0));
 }
+
+// The shop's own fact is read only for a page with a condition on it.
+function test_page_facts_shop_withdrawal_online()
+{
+	$body = _render_tree_node(_pf_root(array(_pf_node('Withdraw', '__shop_withdrawal_online'))), 0, 0);
+	pg_assert_contains('<!--pg-pf:', $body);
+	pg_assert_same(array('__shop_withdrawal_online' => ''), pg_page_shop_values_for($body), 'off: no order is taken here');
+	pg_assert_false(strpos(pg_page_facts_resolve($body, pg_page_shop_values_for($body)), 'Withdraw') !== false);
+	pg_assert_contains('Withdraw', pg_page_facts_resolve($body, array('__shop_withdrawal_online' => '1')));
+	pg_assert_same(array(), pg_page_shop_values_for(_render_tree_node(_pf_root(array(_pf_node('Member', '__visit_signed_in'))), 0, 0)));
+}
