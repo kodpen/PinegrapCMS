@@ -1,6 +1,7 @@
 ---
 name: workspace-change-public-side
 description: What a reader who may not open a record is told of a change on it when every visitor reads the record: a product on sale (name, price), an event on a public calendar
+module: site_records
 ---
 
 ## Who is told the public side?
@@ -15,16 +16,21 @@ description: What a reader who may not open a record is told of a change on it w
 
 ## What is told?
 - A product: its name and its price ("Price: 10.00 to 12.00"). Stock, cost, notes, the SKU and every other field stay "which fields changed".
-- The price only where a visitor reads that same number: not of a donation, not while markets are on or an offer changes it for everybody, and only where the product's page prints a price without a condition. Else the name alone.
+- The price only where a visitor reads that same number: not of a donation, not while markets are on or an offer changes it, and only where a page it opens on prints it without a condition (a page with a custom layout may hide it). Else "Price" alone, no figure.
 - An event: its name, and of its place and times what its event page prints.
 
 ## Before or after the change?
 - Both: what was not on the site is not told because it is now, nor the other way round. A deleted record is asked before the write, a new one after.
 
 ## What does a card of the same change say?
-- What the decision said: the facts are kept with the change when it is applied, so a card asks nothing of the catalog and says no more later. A change applied before they were kept, and a proposal still waiting, whose values are not on the site, stay kind alone.
+- What the decision said: `ws_change_site_keep()` keeps the facts in the change's `snapshot` (key `site`), so an applied card asks nothing of the catalog and says no more later; `ws_change_cards_told()` puts them on the card.
+- A single proposal still waiting names the record as the site names it now, never the proposed value; one batched question for all cards of a request.
+- Kind alone: a waiting bulk proposal, a bulk create, a change applied before facts were kept, and one that puts the record on or off the site.
 
 ## Many records at once?
-- Told only when every record of the change has the public side, in the same number of queries for 1 and 1,000 records.
+- Told only when every record of the change has the public side, in the same number of queries for 1 and 1,000 records; the first five are written out.
+
+## Which writes ask it?
+- `ws_change_apply()`, bulk (`ws_bulk_start()` / `ws_bulk_finish()`), quick edit and create, and Undo (`ws_agent_change_undo()`): `ws_change_site_before()` ahead of the write, `ws_change_site_after()` behind it. A scheduled change and a job's steps do not yet and tell the kind alone.
 
 Related: channel-readers-open-record.md, workspace-change-readers.md, docs/memory/visitors/sitemap-listed-pages.md
