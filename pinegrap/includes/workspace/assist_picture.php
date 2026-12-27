@@ -25,6 +25,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// What a job made is read, listed and thrown away there.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+
 /** A picture id of a job as a stored change holds it, for a search in its JSON. */
 define('WS_ASSIST_PICTURE_ID', '/"m[1-9][0-9]{0,3}"/');
 

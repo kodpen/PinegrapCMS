@@ -368,6 +368,11 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
             $row = ws_assist_card_change_row($state, $title, $type, $change, $entry, $seen);
 
+            // A product still to be made is named by its own Product ID, as
+            // "See the difference" names it: it has no record to read it from.
+            $named = ($seen && ($type === 'product_new')) ? array_column((array) ($entry['fields'] ?? array()), 'to', 'name') : array();
+            $row['title'] = ((string) ($named['name'] ?? '') !== '') ? (string) $named['name'] : $row['title'];
+
             // "Winter care · EN, DE", "Translation written".
             if (isset(ws_assist_tr_kinds()[(string) $change['record_type']])) {
                 $row['title'] = ws_assist_tr_card_title($title, $change);

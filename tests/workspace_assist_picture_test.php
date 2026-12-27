@@ -262,3 +262,26 @@ function test_workspace_assist_picture_worded()
 	$other = array('id' => 2, 'assist_job_id' => 0, 'fields' => $row['fields']);
 	pg_assert_same(array($other), wapt_ws_assist_picture_worded(array('id' => 9), array($other)));
 }
+
+// Whoever loads the file has what it calls: a channel that lists such a
+// change has loaded nothing else of a job's makings.
+function test_workspace_assist_picture_loads()
+{
+	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php'));
+	$load = strpos($source, "\nrequire_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');\n");
+
+	pg_assert_true(($load !== false) && ($load < strpos($source, "\nfunction ")), 'loaded with the file, outside every function');
+}
+
+// Told back to the assistant, a job's picture is a word, never its id; the
+// same text outside a job's check stays a file's name.
+function test_workspace_assist_picture_told_back()
+{
+	$field = array('images', 0, 'Pictures', '');
+	$inside = ws_assist_picture_within(7, function () use ($field) {
+		return ws_pr_show($field, array('m1', 'old.jpg'));
+	});
+
+	pg_assert_true((strpos($inside, 'm1') === false) && (strpos($inside, lang('A picture') . ', old.jpg') !== false), $inside);
+	pg_assert_true(strpos(ws_pr_show($field, array('m1')), 'm1') !== false);
+}
