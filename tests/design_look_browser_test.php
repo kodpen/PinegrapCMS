@@ -102,7 +102,7 @@ function test_design_look_browser_shut_tab_is_not_waited_for_twice()
 
 function test_design_look_browser_wait_run_out_goes_on_by_itself()
 {
-	$state = pg_design_ai_wait_start(design_look_browser_test_state(array('browser_check' => array('answer' => array()))), 'call_1', ws_design_browser_wait(), time() - 60);
+	$state = pg_design_ai_wait_start(design_look_browser_test_state(array('browser_check' => array('answer' => array()))), 'call_1', ws_design_browser_wait(), 1000);
 
 	pg_assert_same('go', pg_design_ai_wait_step(design_look_browser_test_row(), $state));
 	pg_assert_same(array(), $state['messages'], 'no Console result is written for it');

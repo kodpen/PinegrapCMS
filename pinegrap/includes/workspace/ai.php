@@ -2162,9 +2162,10 @@ function ws_ai_step($row)
                 }
             }
 
+            $state['answer_args'] = array_diff_key($call['args'], array('text' => 1));
+
             // Shown once its changes are applied where a leave stands.
             ws_talk_job_settle($row);
-            $state['answer_args'] = array_diff_key($call['args'], array('text' => 1));
             $done = ws_ai_finish_answer($row, $state, $said, $steps, '', $call['id'], isset($call['args']['proposals']) ? (int) $call['args']['proposals'] : null);
 
             // Asked in the person's talk: whether more steps follow is kept
