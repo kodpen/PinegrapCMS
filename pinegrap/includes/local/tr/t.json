@@ -4011,6 +4011,7 @@
     "The checkout and the sign-up forms link the notice page and show the consent box, whether or not Legal documents is on.": "Ödeme adımı ve üyelik formları aydınlatma sayfasına bağlantı verir ve onay kutusunu gösterir; Yasal belgeler açık olsun ya da olmasın.",
     "The checkout and the sign-up forms link this page where they explain how personal data is processed.": "Ödeme sayfası ve üyelik formları, kişisel verilerin nasıl işlendiğini anlatırken bu sayfaya bağlantı verir.",
     "The checkout asks for no document": "Ödeme adımı belge onayı istemiyor",
+    "The checkout is not filled in yet: the documents name the buyer, the delivery and the amount to pay.": "Sipariş adımı henüz tamamlanmadı: belgeler alıcıyı, teslimatı ve ödenecek tutarı yazar.",
     "The checkout linked the notice at {var:1}.": "Ödeme sayfası {var:1} adresindeki aydınlatma metnine bağlantı verdi.",
     "The checkout links this page where it explains how personal data is processed.": "Ödeme sayfası, kişisel verilerin nasıl işlendiğini anlatırken bu sayfaya bağlantı verir.",
     "The checkout lists every way you can pay before you place your order.": "Siparişi vermeden önce ödeme adımında tüm ödeme yollarını görürsünüz.",
