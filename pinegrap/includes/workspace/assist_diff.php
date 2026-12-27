@@ -717,7 +717,7 @@ function ws_assist_diff_data($viewer, $change_id)
     // The pictures the job puts on it, and their names for the texts.
     $pictures = array();
 
-    if (!$hidden && in_array($type, array('product', 'product_new', 'product_group'), true)) {
+    if (!$hidden && ws_change_job_pictures($change)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
         $pictures = ws_assist_picture_sides($viewer, array($change))[(int) $change['id']] ?? array();
         $change = ws_assist_picture_worded($viewer, array($change))[0];

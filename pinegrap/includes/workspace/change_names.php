@@ -122,6 +122,8 @@ function ws_change_decision_unsaid($type)
         // A carrier may be a person, whose tax number is their identity number.
         'shipping_method'  => array('carrier_tax_number'),
         'verified_address' => array('company', 'address_1', 'address_2', 'city', 'state_id', 'zip_code'),
+        // The bytes of a file's picture: a line of its own names what was put.
+        'file'             => array('picture'),
     );
 
     return array_merge($unsaid[(string) $type] ?? array(), ws_change_decision_off_site($type));

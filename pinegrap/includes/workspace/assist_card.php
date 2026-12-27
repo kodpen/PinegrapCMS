@@ -371,10 +371,16 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
 
             $row = ws_assist_card_change_row($state, $title, $type, $change, $entry, $seen);
 
-            // A product still to be made is named by its own Product ID, as
-            // "See the difference" names it: it has no record to read it from.
-            $named = ($seen && ($type === 'product_new')) ? array_column((array) ($entry['fields'] ?? array()), 'to', 'name') : array();
-            $row['title'] = ((string) ($named['name'] ?? '') !== '') ? (string) $named['name'] : $row['title'];
+            // One still to be made is named as "See the difference" names it,
+            // by its Product ID, title or first answer: it has no record yet.
+            $by = $seen ? (array('product_new' => 'name', 'page_new' => 'title', 'record_new' => 'answers')[$type] ?? '') : '';
+
+            foreach (($by !== '') ? (array) ($entry['fields'] ?? array()) : array() as $field) {
+                if ((($field['name'] ?? '') === $by) && ((string) ($field['to'] ?? '') !== '')) {
+                    $row['title'] = (string) $field['to'];
+                    break;
+                }
+            }
 
             // "Winter care · EN, DE", "Translation written".
             if (isset(ws_assist_tr_kinds()[(string) $change['record_type']])) {
@@ -985,7 +991,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
     // The proposals of a kind that takes a picture (assist_picture_card.php).
     foreach ($proposed as $list) {
         foreach ($list as $change) {
-            if (in_array((string) $change['record_type'], array('product', 'product_new', 'product_group'), true)) {
+            if (in_array((string) $change['record_type'], array('product', 'product_new', 'product_group', 'file', 'form', 'page', 'page_new', 'record_new'), true)) {
                 $holders[] = (int) $change['id'];
             }
         }
@@ -993,7 +999,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
 
     if ($holders) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
-        $pictures = array_map('ws_assist_picture_row_html', ws_assist_picture_sides($viewer, (array) db_items("SELECT id, assist_job_id, record_type, action, fields
+        $pictures = array_map('ws_assist_picture_row_html', ws_assist_picture_sides($viewer, (array) db_items("SELECT id, assist_job_id, record_type, record_id, action, fields
             FROM ws_ai_changes WHERE id IN (" . implode(',', $holders) . ")")));
     }
 
