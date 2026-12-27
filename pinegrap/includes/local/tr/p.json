@@ -4241,6 +4241,7 @@
     "pages of {var:1} folder{suffix:1}": "{var:1} klasörün sayfaları",
     "page{suffix:1}": "sayfa",
     "page{suffix:1} or file{suffix:2}": "sayfa veya dosya",
+    "paid is true or false.": "paid true veya false olur.",
     "panel CSS set": "panel CSS var",
     "parasut connection was authorized for company {var:1}": "{var:1} numaralı firma için Paraşüt bağlantısı yetkilendirildi",
     "parasut connection was authorized for company {var:1} in place of the saved company {var:2}": "Paraşüt bağlantısı, kayıtlı {var:2} numaralı firmanın yerine {var:1} numaralı firma için yetkilendirildi",

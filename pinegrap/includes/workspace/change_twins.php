@@ -177,7 +177,7 @@ function ws_change_twin_parts($row, $done = false)
             $went = (string) ($state['rows'][$key][0] ?? '');
 
             if ($went === ($done ? 'done' : '')) {
-                $out[$key] = ws_change_twin_part($type, $do, (int) ($one['id'] ?? 0), $of($one['fields'] ?? array()), $row)
+                $out[$key] = ws_change_twin_part($type, (string) ($one['action'] ?? $do), (int) ($one['id'] ?? 0), $of($one['fields'] ?? array()), $row)
                     + array('made' => $done ? (int) ($state['undo'][$key]['id'] ?? 0) : 0);
             }
         }
@@ -326,6 +326,12 @@ function ws_change_twin_same($older, $newer, $equal)
 
     if (($older['id'] <= 0) || ($older['id'] !== $newer['id'])) {
         return false;
+    }
+
+    // A newer proposal of an order's step for the same address corrects the
+    // rest of it: the parcels, the day.
+    if (($older['type'] === 'order') && ($older['do'] !== 'update') && !$equal) {
+        return ($older['values']['address_id'] ?? null) === ($newer['values']['address_id'] ?? null);
     }
 
     if ($older['do'] !== 'update') {
@@ -1140,6 +1146,9 @@ function ws_change_twins_one($checked)
     });
     $type = (string) ($spec['type'] ?? '');
     $action = (string) ($spec['action'] ?? 'update');
+
+    // A job for many orders: the action is its row's.
+    $action = (string) (array_values((array) ($spec['rows'] ?? array()))[0]['action'] ?? $action);
 
     if (((int) ($checked['matched'] ?? 0) !== 1) || $refused || !in_array($action, (array) (ws_change_types()[$type]['actions'] ?? array()), true)
         || in_array((string) ($spec['operation'] ?? ''), array('percent', 'add', 'generate'), true)) {

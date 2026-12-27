@@ -135,7 +135,7 @@ function ws_bulk_delete_allowed()
  */
 function ws_bulk_types()
 {
-    return array('product', 'stock', 'product_group', 'page', 'file', 'contact', 'offer', 'calendar_event', 'erp_account', 'mail_state', 'task', 'plan_item');
+    return array('product', 'stock', 'product_group', 'page', 'file', 'contact', 'offer', 'calendar_event', 'erp_account', 'mail_state', 'task', 'plan_item', 'order');
 }
 
 /**
@@ -154,6 +154,8 @@ function ws_bulk_operations()
         'values'   => array(''),
         // Its rows name the products and their files (bulk_pictures.php).
         'pictures' => array('images'),
+        // An order's own steps, a row each (bulk_orders.php).
+        'run'      => array(),
     );
 }
 
@@ -1039,6 +1041,10 @@ function ws_bulk_summary_unnamed($spec, $count)
 {
     $type = ws_change_types()[$spec['type']] ?? array('label' => $spec['type'], 'fields' => array());
 
+    if (ws_bulk_work_is($spec)) {
+        return ws_bulk_work_summary($spec, $count, false);
+    }
+
     if ($spec['action'] === 'delete') {
         return lang(array('string' => 'Delete {var:1} record{suffix:1} ({var:2})', 'vars' => array($count, $type['label']), 'suffix' => ((int) $count === 1) ? '' : 's'));
     }
@@ -1317,6 +1323,8 @@ function ws_bulk_step($change_id)
     $type = $spec['type'];
     $step = (($spec['action'] === 'create') || ws_bulk_work_is($spec)) ? WS_BULK_CREATE_STEP : (($spec['operation'] === 'generate') ? WS_BULK_AI_STEP : WS_BULK_STEP);
     $step = ws_bulk_sets_is($spec) ? WS_BULK_SETS_STEP : $step;
+    $orders = ws_bulk_orders_is($spec);
+    $since = microtime(true);
     $slice = array_slice($state['ids'], (int) $state['pos'], $step);
     $generated = array();
 
@@ -1364,7 +1372,18 @@ function ws_bulk_step($change_id)
         ws_change_source(array('kind' => 'person', 'name' => ws_person_name($viewer['id'])));
     }
 
+    // What a killed run left uncertain is looked up before its other rows.
+    if ($orders) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+        ws_bulk_orders_settle($viewer, $spec, $state);
+    }
+
     foreach ($slice as $id) {
+        // A slow carrier: the others wait for the next run.
+        if ($orders && ((microtime(true) - $since) > WS_BULK_ORDERS_SECONDS)) {
+            break;
+        }
+
         $state['pos']++;
 
         if (ws_bulk_work_is($spec)) {
@@ -1730,7 +1749,7 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
     $body .= ($moved !== '') ? ' ' . $moved : '';
 
     if (!empty($state['lines'])) {
-        $body .= "\n" . implode(' ', $state['lines']) . (((int) $state['done'] > count($state['lines'])) ? ' …' : '');
+        $body .= "\n" . implode(' ', $state['lines']) . ((((int) $state['done'] > count($state['lines'])) && (!ws_bulk_orders_is($spec) || (count($state['lines']) >= 30))) ? ' …' : '');
     }
 
     if (!empty($state['said']) && $named) {
@@ -1933,12 +1952,14 @@ function ws_bulk_guide($asker)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
 
     return '- When the request asks to change many records the same way (every product, the products of a group, every page whose meta description is empty, all files), call propose_bulk_change once instead of propose_change for each: kinds ' . implode(', ', $kinds) . '. '
         . 'scope all, group (group_id of a product group, for products), search (a word of the name) or ids (a list); one bulk change reaches at most ' . WS_BULK_MAX . ' records, so narrow the scope or propose it in parts when there are more. '
         . 'operation set (value), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value). '
         . (in_array('product', $kinds, true) ? ws_bulk_pictures_guide() : '')
         . (in_array('task', $kinds, true) ? ws_bulk_work_guide() : '')
+        . (in_array('order', $kinds, true) ? ws_bulk_orders_guide() : '')
         . (in_array('mail_state', $kinds, true) ? 'E-mail conversations (mail_state) take only scope ids with the ids list_mail gave, at most ' . WS_AI_MAIL_BULK_MAX . ', operation set and field status (open, waiting, closed; closed is also "needs no answer") or holder (me, none or a user id). ' : '')
         . 'only_empty names a text field the records must have empty ("fill in the missing ones"). round whole rounds money to whole units. '
         . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Accounts and sign-in › Deleting many at once. ')

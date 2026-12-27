@@ -233,7 +233,6 @@ function workspace_record_kinds_test_lists()
 			'where'  => 'ws_bulk_types() in includes/workspace/bulk.php',
 			'kinds'  => workspace_record_kinds_test_tags_of(ws_bulk_types()),
 			'except' => $tag_only + array(
-				'order'        => 'left out of bulk changes; a status move may cancel and refund the order (ws_change_write_order())',
 				'user_account' => 'left out of bulk changes; a role is an administrator\'s to give (ws_change_allowed())',
 				'form'         => 'left out of bulk changes; each submitted form holds answers of its own',
 				'erp_quote'    => 'a sales quote is added one at a time, with lines of its own',

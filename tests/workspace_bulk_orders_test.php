@@ -1,0 +1,193 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for one job for many orders as a card of rows
+ * (includes/workspace/bulk_orders.php): what is asked for, a row that fails,
+ * a run that is killed and carried on by another process, a row corrected,
+ * and what a card of orders is kept out of.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/api/router.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
+
+// One request over the shared database file; null where PHP cannot be started.
+function pg_test_bulk_orders_run($file, $rows, $dies = '')
+{
+	if (!function_exists('exec') || (PHP_BINARY === '') || !extension_loaded('pdo_sqlite')) {
+		return null;
+	}
+
+	$lines = array();
+	exec(implode(' ', array_map('escapeshellarg', array(PHP_BINARY, __DIR__ . '/helpers/bulk_orders_run.php', $file, json_encode($rows), $dies))) . ' 2>&1', $lines, $code);
+
+	if ($dies !== '') {
+		pg_assert_same(3, $code, implode("\n", $lines));
+
+		return array();
+	}
+
+	$ran = json_decode(implode("\n", $lines), true);
+	pg_assert_true(is_array($ran), implode("\n", $lines));
+
+	return $ran;
+}
+
+// A file of its own for one card.
+function pg_test_bulk_orders_file()
+{
+	$file = tempnam(sys_get_temp_dir(), 'pgbo');
+	unlink($file);
+
+	return $file;
+}
+
+function pg_test_bulk_orders_card($rows)
+{
+	$spec = array('type' => 'order', 'action' => 'update', 'scope' => 'work', 'operation' => 'run', 'field' => '', 'fields' => array(), 'rows' => array());
+
+	foreach ($rows as $at => $row) {
+		$fields = array();
+
+		foreach ($row[2] ?? array() as $name => $value) {
+			$fields[] = array('name' => $name, 'from' => null, 'to' => $value);
+		}
+
+		$spec['rows'][$at + 1] = array('id' => $row[0], 'number' => (string) $row[0], 'action' => $row[1], 'fields' => $fields, 'total' => 1000);
+	}
+
+	return $spec;
+}
+
+function test_ws_bulk_orders_asked()
+{
+	pg_assert_same(array('invoice', 'label'), ws_bulk_orders_asked(array('operation' => 'run', 'value' => 'label, invoice'))['actions'], 'in the order they are worked');
+	pg_assert_same(array('ship'), ws_bulk_orders_asked(array('operation' => 'run', 'value' => array('ship')))['actions']);
+
+	foreach (array(array('operation' => 'run', 'value' => 'edocument'), array('operation' => 'run', 'value' => ''), array('operation' => 'set', 'value' => 'ship'), array('operation' => 'run', 'value' => 'ship', 'action' => 'delete')) as $bulk) {
+		pg_assert_true(ws_bulk_orders_asked($bulk)['error'] !== '', json_encode($bulk));
+	}
+}
+
+function test_ws_bulk_orders_is_a_card_of_rows()
+{
+	pg_assert_true(in_array('order', ws_bulk_types(), true));
+	pg_assert_false(in_array('order', ws_bulk_create_types(), true), 'an order is not made in bulk');
+	pg_assert_true(ws_bulk_work_is(array('type' => 'order')));
+	pg_assert_true(ws_bulk_work_row_is(array('record_type' => 'order', 'action' => 'bulk')));
+	pg_assert_contains("(\$by_kind !== '') && (\$type === 'order') && (\$action === 'bulk')", pg_test_function_source('ws_change_apply'), 'never by a job, an application or a tier');
+	pg_assert_false(ws_bulk_work_leave_may(array(), pg_test_bulk_orders_card(array(array(7, 'ship')))), 'never by a leave to apply');
+}
+
+function test_ws_bulk_orders_failed_row_holds_no_other()
+{
+	$file = pg_test_bulk_orders_file();
+	$ran = pg_test_bulk_orders_run($file, array(array(12, 'invoice'), array(13, 'invoice'), array(66, 'label'), array(14, 'invoice')));
+
+	if ($ran !== null) {
+		pg_assert_same('applied', $ran['status']);
+		pg_assert_same(array('12:invoice', '14:invoice'), $ran['did']);
+		pg_assert_same(array('failed', 'No stock.'), $ran['rows'][2]);
+		pg_assert_same('failed', $ran['rows'][3][0], 'an order the person may not change');
+		pg_assert_same('#1013: No stock.', $ran['errors'][0], 'the list names the order');
+		unlink($file);
+	}
+}
+
+function test_ws_bulk_orders_killed_run_is_carried_on()
+{
+	$rows = array(array(12, 'invoice'), array(12, 'label'), array(14, 'invoice'), array(14, 'label'), array(15, 'ship'), array(16, 'invoice'));
+	$all = array('12:invoice', '12:label', '14:invoice', '14:label', '15:ship', '16:invoice');
+
+	foreach (array('after:14:invoice' => array(3, 'done', $all), 'before:14:invoice' => array(3, 'failed', array_values(array_diff($all, array('14:invoice')))),
+		'after:12:label' => array(2, 'done', $all), 'before:12:label' => array(2, 'lost', array_values(array_diff($all, array('12:label')))),
+		'after:15:ship' => array(5, 'lost', $all), 'after:16:invoice' => array(6, 'done', $all)) as $dies => $want) {
+		$file = pg_test_bulk_orders_file();
+
+		if (pg_test_bulk_orders_run($file, $rows, $dies) === null) {
+			return;
+		}
+
+		$ran = pg_test_bulk_orders_run($file, $rows);
+		pg_assert_same($want[2], $ran['did'], $dies . ': every other row once, none twice');
+		pg_assert_same($want[1], $ran['rows'][$want[0]][0], $dies);
+		pg_assert_same('applied', $ran['status'], $dies);
+		unlink($file);
+	}
+}
+
+function test_ws_bulk_orders_correction_takes_one_row()
+{
+	$card = pg_test_bulk_orders_card(array(array(7, 'ship', array('address_id' => 3)), array(7, 'label', array('address_id' => 3)), array(8, 'ship', array('address_id' => 4))));
+	$parts = ws_change_twin_parts(array('id' => 1, 'record_type' => 'order', 'action' => 'bulk', 'record_id' => 0, 'fields' => json_encode($card), 'snapshot' => '{}'));
+	$new = ws_change_twin_parts(array('id' => 2, 'record_type' => 'order', 'action' => 'ship', 'record_id' => 7, 'fields' => json_encode(array(
+		array('name' => 'address_id', 'from' => null, 'to' => 3), array('name' => 'ship_date', 'from' => null, 'to' => '2026-12-28'))), 'snapshot' => '{}'));
+	$met = array();
+
+	foreach ($parts as $key => $part) {
+		$met[$key] = ws_change_twin_same($part, reset($new), false);
+	}
+
+	pg_assert_same(array(1 => true, 2 => false, 3 => false), $met, 'the row corrected leaves, the others stay');
+	pg_assert_false(ws_change_twin_same($parts[1], reset($new), true), 'done as it was, it is not the same work');
+}
+
+function test_ws_bulk_orders_no_way_back()
+{
+	$types = ws_change_types();
+	$row = function ($rows) {
+		return array('record_type' => 'order', 'action' => 'bulk', 'record_id' => 0, 'fields' => json_encode(pg_test_bulk_orders_card($rows)));
+	};
+
+	pg_assert_true(ws_change_no_way_back($row(array(array(7, 'ship'), array(7, 'invoice'))), $types));
+
+	$spec = pg_test_bulk_orders_card(array(array(7, 'invoice'), array(8, 'label')));
+	pg_assert_true(strpos(ws_bulk_orders_warning($spec, array()), ws_order_document_way_back('invoice')) !== false);
+	pg_assert_same(ws_order_document_way_back('label'), ws_bulk_orders_warning($spec, array('rows' => array(1 => array('done', '')))), 'of the steps still waiting');
+
+	// The question of a row's own press: its own step's, and none for a row done.
+	$shown = array(array('row' => 1, 'state' => ''), array('row' => 2, 'state' => 'done'), array('row' => 0, 'state' => 'refused'));
+	$rows = ws_bulk_orders_rows_for(array('id' => 1, 'role' => 0, 'ecommerce' => true), array('requested_by' => 1, 'record_type' => 'order', 'record_id' => 0), $spec, $shown, true);
+
+	pg_assert_same(3, count($rows));
+	pg_assert_same(array(), ws_bulk_orders_rows_for(array('id' => 1, 'role' => 3), array('requested_by' => 1, 'record_type' => 'order', 'record_id' => 0), $spec, $shown, true), 'nothing without the orders right');
+	pg_assert_same(ws_order_document_way_back('invoice'), $rows[0]['asks'] ?? '');
+	pg_assert_false(isset($rows[1]['asks']) || isset($rows[2]['asks']));
+	pg_assert_contains("'asks' => 1", pg_test_function_source('ws_changes_map'), 'and reaches the card');
+}
+
+function test_ws_bulk_orders_summary_without_amounts()
+{
+	$spec = pg_test_bulk_orders_card(array(array(7, 'invoice'), array(7, 'label'), array(8, 'invoice')));
+	$short = ws_bulk_work_summary($spec, 3, false);
+
+	pg_assert_true(strpos($short, '(2)') !== false, $short);
+	pg_assert_false(strpos($short, ws_money_out(2000)) !== false, 'no amount for readers who may not open orders');
+	pg_assert_true(strpos(ws_bulk_work_summary($spec, 3), ws_money_out(2000)) !== false, 'an order\'s total once');
+}
+
+function test_ws_bulk_orders_refusal()
+{
+	pg_assert_true(ws_bulk_work_refusal(array('type' => 'order', 'filter' => array('paid' => true)), array(), array()) !== '', 'without orders:read');
+	pg_assert_same('', ws_bulk_work_refusal(array('type' => 'order', 'filter' => array('paid' => true)), array(), array('orders:read')));
+	pg_assert_true(ws_bulk_work_refusal(array('type' => 'order', 'ids' => array(7, 8)), array('order:7'), array('orders:read')) !== '', 'an id it did not read');
+	pg_assert_same('', ws_bulk_work_refusal(array('type' => 'order', 'ids' => array(7)), array('order:7'), array('orders:read')));
+}
