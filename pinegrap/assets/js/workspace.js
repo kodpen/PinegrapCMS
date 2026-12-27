@@ -20952,6 +20952,10 @@
                 main.appendChild(self.claudeStateNode(message));
             }
 
+            if (message.added) {
+                self.addedNodes(message).forEach(function (node) { main.appendChild(node); });
+            }
+
             // A discussion about this message (threads.php).
             if (message.thread && !self.isThread) {
                 main.appendChild(self.threadBar(message));
@@ -21769,6 +21773,7 @@
                     message.highlights = [];
                     message.thread = null;
                     message.claude = null;
+                    message.added = null;
                     message.drafts = [];
                     message.changes = [];
                     message.design = [];
@@ -23532,6 +23537,41 @@
             }
 
             return line;
+        },
+
+        // Under a reply the asker wrote while the assistant works: whether
+        // the work has it, and the assistant's short answer, in the look of
+        // the assistant's own window (pg_assistant_talk.js). The writer's
+        // window asks for the answer, once.
+        addedNodes: function (message) {
+            var self = this;
+            var state = message.added;
+            var taken = state.mark === 'taken';
+            var mark = el('span', 'pg-assistant-added');
+            var nodes = [mark];
+
+            mark.appendChild(icon(taken ? 'bi-check2' : 'bi-hourglass-split'));
+            mark.appendChild(el('span', '', taken ? t('added_taken') : t('added_waiting')));
+
+            if (state.short) {
+                var short = el('div', 'pg-assistant-short');
+                short.appendChild(icon('bi-chat-left-text'));
+                short.appendChild(el('span', '', state.short));
+                nodes.push(short);
+            }
+
+            self.shortAsked = self.shortAsked || {};
+
+            if (state.due && !self.shortAsked[message.id]) {
+                self.shortAsked[message.id] = true;
+                api('ws_added_short', { message_id: message.id }).then(function (data) {
+                    if (data.short) {
+                        self.sync();
+                    }
+                }).catch(function () {});
+            }
+
+            return nodes;
         },
 
         // The agent states carried under a message, as a list. A single

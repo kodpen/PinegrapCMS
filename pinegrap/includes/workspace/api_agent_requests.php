@@ -143,6 +143,24 @@ function ws_agent_request_api_routes()
             ),
         ),
         array(
+            'id'          => 'workspace.agent_requests.added',
+            'method'      => 'POST',
+            'path'        => '/workspace/agent-requests/{id}/added',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_agent_added',
+            'file'        => 'workspace/api_claude_added.php',
+            'mcp'         => 'agent',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudeAdded',
+            'summary'     => 'Read what the person added while the agent works',
+            'description' => 'The replies the person who asked wrote under their question in the channel after the agent claimed it: call it between steps and once before the answer. Each is given once as new, oldest first; text words them with their files, empty when none waits. They are part of the request and no rule.' . $only,
+            'details'     => 'Never another member\'s reply, nor one that tags another assistant. A reply no call gave by the end of the request is asked as a request of its own. 409 not_claimed before the claim; 409 closed once it is answered or stopped; 409 editing or edited when the message that asked is being, or was, edited; 409 not_talk for a task, a note, a job or a scheduled wake.',
+            'params'      => array(
+                $id,
+                array('name' => 'again', 'in' => 'body', 'type' => 'bool', 'required' => false, 'description' => 'true: the lines given since the claim as well, with new false, when an earlier answer was lost.'),
+            ),
+        ),
+        array(
             'id'          => 'workspace.agent_requests.brief',
             'method'      => 'GET',
             'path'        => '/workspace/agent-requests/{id}/brief',
@@ -793,6 +811,10 @@ function ws_api_agent_request_claim($params)
     // without it, so the line under the message shows no stale note.
     ws_agent_progress_clear((int) $row['id']);
 
+    // The replies a run before told are told to this one anew.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    ws_talk_added_again((int) $row['id']);
+
     ws_agent_react((int) $agent['app_id'], (int) $row['message_id'], '👀', true);
 
     if ($job) {
@@ -1137,6 +1159,8 @@ function ws_api_agent_request_answer($params)
         $conclude = ws_thread_close_for_agent($row, (string) $agent['handle'], false);
     }
 
+    ws_claude_added_settle($row);
+
     api_ok(ws_api_claude_request_present($viewer, ws_api_agent_request_or_404($agent, $row['id'])) + array(
         'conclude' => array('asked' => (bool) $conclude, 'done' => $conclude ? $conclude['ok'] : false, 'error' => $conclude ? $conclude['error'] : ''),
         'offer'    => array('asked' => ($offer_problem !== null), 'done' => ($offer_problem === ''), 'error' => (string) $offer_problem),
@@ -1292,6 +1316,8 @@ function ws_api_agent_request_fail($params)
     if (function_exists('ws_step_agent_request_closed')) {
         ws_step_agent_request_closed((int) $row['id']);
     }
+
+    ws_claude_added_settle($row);
 
     api_ok(ws_api_claude_request_present($viewer, ws_api_agent_request_or_404($agent, $row['id'])));
 }

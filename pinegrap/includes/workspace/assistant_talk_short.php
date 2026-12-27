@@ -16,8 +16,11 @@
  * time the call was claimed) and said (the words). The claim is made once,
  * under the file's lock, so two tabs ask the model once.
  *
+ * In a channel others read it too: it is told what an answer there is told,
+ * and a contact's values it was not given are left out of it.
+ *
  * Loaded by its callers alone (includes/fn/assistant_panel.php,
- * includes/designer_ai.php).
+ * includes/designer_ai.php, assistant_channel_added.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -38,11 +41,11 @@ define('WS_TALK_SHORT_WAIT', 20);
 define('WS_TALK_SHORT_LENGTH', 320);
 
 /**
- * The short answer to a line of the person's own talk, asked of the model
- * the first time and read afterwards.
+ * The short answer to a line the person added to a running work, asked of
+ * the model the first time and read afterwards.
  *
  * @param array $viewer     ws_viewer()
- * @param array $channel    their talk
+ * @param array $channel    their talk, or the channel of their reply
  * @param int   $message_id the line
  * @return string '' for the mark alone
  */
@@ -53,8 +56,15 @@ function ws_talk_short($viewer, $channel, $message_id)
     foreach (ws_talk_open_requests($viewer, $channel) as $request_id) {
         $entry = ws_talk_added_of(ws_talk_work_file($request_id))[$message_id] ?? null;
 
-        if ($entry) {
-            return ($entry['said'] !== '') ? $entry['said'] : (ws_talk_short_claim($request_id, $message_id) ? ws_talk_short_ask($viewer, $channel, $request_id, $message_id) : '');
+        if (!$entry) {
+            continue;
+        }
+
+        $said = ($entry['said'] !== '') ? $entry['said'] : (ws_talk_short_claim($request_id, $message_id) ? ws_talk_short_ask($viewer, $channel, $request_id, $message_id) : '');
+
+        // A channel's reply may stand with several assistants.
+        if ($said !== '') {
+            return $said;
         }
     }
 
@@ -105,6 +115,20 @@ function ws_talk_short_ask($viewer, $channel, $request_id, $message_id)
         return '';
     }
 
+    $talk = ws_channel_is_assistant_talk($channel);
+
+    if (!$talk && !ws_talk_added_reads($viewer, $channel, $row)) {
+        return '';
+    }
+
+    $rules = array();
+
+    if (!$talk) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+        $viewer = ws_talk_added_reader($viewer, $channel, $row);
+        $rules = ws_ai_answer_readers_rule($row, $viewer);
+    }
+
     $texts = array();
 
     foreach (ws_talk_lines($viewer, $channel, " AND id IN (" . (int) $row['message_id'] . ',' . (int) $message_id . ')', 'ASC', 2) as $line) {
@@ -119,8 +143,8 @@ function ws_talk_short_ask($viewer, $channel, $request_id, $message_id)
     }
 
     $name = ws_talk_assistant_name((string) $row['agent']);
-    $work = array_column(ws_talk_work_rows(ws_talk_work_read($request_id)), 'text');
-    $messages = ws_talk_short_messages($name, (string) ($texts[(int) $row['message_id']] ?? ''), $work, $words, ws_ai_request_language($words, true));
+    $work = $talk ? array_column(ws_talk_work_rows(ws_talk_work_read($request_id)), 'text') : null;
+    $messages = ws_talk_short_messages($name, (string) ($texts[(int) $row['message_id']] ?? ''), $work, $words, ws_ai_request_language($words, true), $rules);
 
     // The window may be closed meanwhile: the words are kept for the others.
     pg_ignore_user_abort(true);
@@ -138,7 +162,18 @@ function ws_talk_short_ask($viewer, $channel, $request_id, $message_id)
 
     $said = ws_talk_short_text($said, implode("\n", $texts));
 
-    return (($said !== '') && ws_talk_short_keep($request_id, $message_id, $said)) ? $said : '';
+    if (!$talk) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        $said = ws_contact_values_refusal($row, $said, $texts);
+    }
+
+    if (($said === '') || !ws_talk_short_keep($request_id, $message_id, $said)) {
+        return '';
+    }
+
+    ws_talk_added_touch($channel, array($message_id));
+
+    return $said;
 }
 
 /**
@@ -169,9 +204,11 @@ function ws_talk_short_agent($agent)
  * @param string   $language ws_ai_request_language() of the line
  * @return array[] messages
  */
-function ws_talk_short_messages($name, $question, $work, $line, $language)
+function ws_talk_short_messages($name, $question, $work, $line, $language, $readers = array())
 {
-    $work = array_slice($work, -20);
+    // A channel's request keeps no list: what is done so far is not known.
+    $none = is_array($work) ? 'Nothing done yet.' : 'No list is kept here: what is done so far is not known.';
+    $work = array_slice((array) $work, -20);
     // Unnamed, it would read as the language of what they asked first.
     $language = str_replace('of the request', 'of that line', $language);
 
@@ -179,9 +216,9 @@ function ws_talk_short_messages($name, $question, $work, $line, $language)
         array('role' => 'system', 'content' => 'You are ' . $name . ', an assistant in a website\'s control panel. You are in the middle of a piece of work for one person, and they wrote you another line meanwhile. That work takes the line in by itself at its next step.'
             . "\n" . 'Answer the line now in one or two short sentences: say what the work will do with it, or, when it is a plain question the blocks below answer, answer it. When you do not know, say that the work will look into it.'
             . "\n" . 'You have no tools here and do nothing here. Say that something is done only when the work list says so; a change is only ever proposed for the person to apply. Ask nothing back. Plain text: no greeting, no list, no heading, no link.'
-            . "\n" . 'Rules:' . "\n" . implode("\n", pg_ai_prompt_rules('assistant'))),
+            . "\n" . 'Rules:' . "\n" . implode("\n", array_merge(pg_ai_prompt_rules('assistant'), $readers))),
         array('role' => 'user', 'content' => 'What they asked first:' . "\n" . pg_ai_data_block('question', ws_talk_cut($question, 2000))
-            . "\n\n" . 'The work list so far:' . "\n" . pg_ai_data_block('work_list', $work ? '- ' . implode("\n- ", $work) : 'Nothing done yet.')
+            . "\n\n" . 'The work list so far:' . "\n" . pg_ai_data_block('work_list', $work ? '- ' . implode("\n- ", $work) : $none)
             . "\n\n" . 'The line they wrote meanwhile:' . "\n" . pg_ai_data_block('request', ws_talk_cut($line, 2000))
             . "\n\n" . 'Answer that line in ' . $language . ', in one or two short sentences.'),
     );

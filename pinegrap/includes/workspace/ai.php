@@ -6268,7 +6268,14 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
     // Pinegrap AI's read_page_as_visitor is a tool; Claude's is a route.
     if ($claude && !ws_claude_is_summary_request($row)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_drawn_page.php');
-        array_splice($text, -count($parts), 0, array(ws_ai_drawn_page_claude_told((int) $row['id']), ''));
+        $told = array(ws_ai_drawn_page_claude_told((int) $row['id']), '');
+
+        // A talk's own words say it (ws_claude_talk_tools_told()).
+        if (is_array($where) && is_array($message) && !ws_channel_is_assistant_talk($where)) {
+            array_unshift($told, 'What the person replies under their question while you work is read between your steps, and once before you answer, with POST /workspace/claude/requests/' . (int) $row['id'] . '/added.');
+        }
+
+        array_splice($text, -count($parts), 0, $told);
     }
 
     return array('ok' => true, 'error' => '', 'parts' => $parts, 'request' => $request_text, 'message' => $message, 'text' => ws_ai_briefing_text($text, ws_ai_request_language($request_text, is_array($message))));

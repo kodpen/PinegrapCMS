@@ -609,6 +609,7 @@
     "@{var:1} no longer signs in with OAuth, so a call that changes things cannot run there.": "@{var:1} artık OAuth ile giriş yapmıyor, bu yüzden değişiklik yapan bir çağrı orada çalışamaz.",
     "@{var:1} offers no {var:2} tool, or it is turned off. An administrator reads its tools again under Site Settings › Assistants and agents › MCP servers.": "@{var:1} {var:2} aracı sunmuyor ya da araç kapalı. Bir yönetici araçlarını Site Ayarları › Asistanlar ve ajanlar › MCP sunucuları altında yeniden okur.",
     "@{var:1} offers no {var:2} tool, or it is turned off. An administrator reads its tools again under Workspace settings › MCP servers.": "@{var:1} {var:2} aracı sunmuyor ya da araç kapalı. Bir yönetici araçlarını Workspace ayarları › MCP sunucuları altında yeniden okur.",
+    "@{var:1} read the lines a person added while it worked": "@{var:1}, çalışırken bir kişinin eklediği satırları okudu",
     "@{var:1} saw nothing to answer.": "@{var:1} cevaplanacak bir şey görmedi.",
     "@{var:1} sent back an empty answer.": "@{var:1} boş bir yanıt döndürdü.",
     "@{var:1} set its wakes": "@{var:1} uyandırmalarını ayarladı",

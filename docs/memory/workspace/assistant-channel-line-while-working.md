@@ -13,14 +13,16 @@ description: In a channel the asker's own reply under a question an assistant is
 
 ## Which replies do not?
 - Another member's, a guest's, a bot's, an agent's, and one an application wrote in the person's name. They stay what they were.
-- The asker's own reply that tags another assistant or everyone: it is that agent's request.
+- The asker's own reply that tags another assistant or everyone: it is that agent's request. One that tags the working assistant alone joins.
+- A line that joined and is edited to tag another assistant leaves the work; one edited to tag the assistant it waits for asks nothing more. The step reads a line as it stands then; a deleted one is not read.
 - Who else may steer a running work is not decided; only the asker does.
 
 ## A reply that came too late?
-- When the request ends, `ws_talk_added_settle()` asks it as an ordinary question of the same assistant, answered next.
+- When the request ends, `ws_talk_added_settle()` asks it as an ordinary question of the same assistant, answered next; several late lines are a question each, and a person's five open requests are the limit there as everywhere. A stopped request asks nobody.
+- An end whose process was cut is finished by the writer's own screen when it draws the message.
 
 ## Who reads the short answer?
-- Everyone who reads the channel, so its call carries the rule of answers others read (`ws_ai_answer_readers_rule()`) and contact values not in the asker's own words are drawn as "…" (`ws_contact_values_refusal()`).
+- Everyone who reads the channel, so its call carries the rule of answers others read (`ws_ai_answer_readers_rule()`) and contact values not in the asker's own words are drawn as "…" (`ws_contact_values_refusal()`). The writer's window alone asks for it (`ws_added_short`).
 
 ## Claude and an answering application?
 - Claude calls the same route as in a talk (`claude-talk-added-lines.md`); an application calls `POST /workspace/agent-requests/{id}/added`. Both get the asker's lines alone, and no short answer: there is no model of the site to ask.
