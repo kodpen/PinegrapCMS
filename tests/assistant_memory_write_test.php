@@ -357,3 +357,33 @@ function test_assistant_memory_write_a_model_assistants_own_test()
 	pg_assert_contains('model_test.php', $out, 'by the shipped function');
 	pg_assert_false(strpos($out, 'Fatal') !== false, $out);
 }
+
+// Once a person's own plans or a record of their own memory were read, what
+// others read is written by a card alone; their own memory as before.
+function test_assistant_memory_write_after_the_persons_own_was_read()
+{
+	pg_assert_true(ws_request_writes_shared_at_once(array()), 'an absent mark is no reason');
+	pg_assert_true(ws_request_writes_shared_at_once(array('own_plans' => 1, 'own_plans_read' => 0)), 'the switch alone is none');
+	pg_assert_false(ws_request_writes_shared_at_once(array('own_plans_read' => 1)));
+	pg_assert_false(ws_request_writes_shared_at_once(array('own_memory_read' => 1)));
+
+	if (!function_exists('amw_at_once')) {
+		eval('function amw_file() { return $GLOBALS["amw_file"]; } function amw_words() { return "Remember this. Add to the general memory: we ship on Fridays"; } '
+			. str_replace(array('function ws_memory_record_at_once(', 'ws_talk_work_file(', 'ws_memory_record_own_words('), array('function amw_at_once(', 'amw_file(', 'amw_words('), pg_test_function_source('ws_memory_record_at_once')));
+	}
+
+	$goes = function ($memory, $file) {
+		$GLOBALS['amw_file'] = $file;
+
+		return amw_at_once(array('id' => 1, 'channel_id' => 5), array('action' => 'create', 'requested_by' => 3, 'snapshot' => null,
+			'fields' => json_encode(array(array('name' => 'memory', 'to' => $memory), array('name' => 'text', 'to' => 'We ship on Fridays')))));
+	};
+
+	foreach (array('channel:5', 'general', 'mine') as $memory) {
+		pg_assert_true($goes($memory, array()), $memory);
+
+		foreach (array('own_plans_read', 'own_memory_read') as $mark) {
+			pg_assert_same($memory === 'mine', $goes($memory, array($mark => 1)), $memory . ' after ' . $mark);
+		}
+	}
+}

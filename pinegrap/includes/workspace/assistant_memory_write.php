@@ -330,6 +330,18 @@ function ws_memory_record_goes($words, $action, $general, $text)
 }
 
 /**
+ * Whether a request may still write at once, with no card, into a place
+ * others read: not once the person's own plans or a record of their own
+ * memory were read in its conversation, whose words it could carry there. Pure.
+ *
+ * @param array $file the request's work file (ws_talk_work_file())
+ */
+function ws_request_writes_shared_at_once($file)
+{
+    return empty($file['own_plans_read']) && empty($file['own_memory_read']);
+}
+
+/**
  * ws_memory_record_goes() of a stored or proposed change. A record of a
  * channel other than the request's own always asks.
  *
@@ -340,7 +352,7 @@ function ws_memory_record_at_once($request, $change)
 {
     $of = ws_memory_record_of($change);
 
-    if (($of === null) || (ws_memory_kind($of) === '')) {
+    if (($of === null) || (ws_memory_kind($of) === '') || (($of['user_id'] === 0) && !ws_request_writes_shared_at_once(ws_talk_work_file((int) ($request['id'] ?? 0))))) {
         return false;
     }
 
@@ -538,7 +550,7 @@ function ws_memory_record_tool_run($row, &$state, $asker, $name, $args)
 
     return array('ok' => true, 'note' => $goes
         ? 'Done with your answer: a line under it shows it, with an Undo. Leave it out of proposals.'
-        : 'Not done: a card under your answer asks the person first, as they did not ask for it in so many words. Say that it waits for them; leave it out of proposals.');
+        : 'Not done: a card under your answer asks the person first: they did not ask for it in so many words, or their own plans or memory were read here. Say that it waits for them; leave it out of proposals.');
 }
 
 /* ---------------------------------------------------------------------------
