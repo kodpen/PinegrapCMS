@@ -3797,6 +3797,12 @@ function ws_ai_deliver($row, $text, $proposals)
         $text = $mention . ' ' . ws_ai_drop_asker_name($text, $asker[(int) $row['requested_by']] ?? array());
     }
 
+    // A drawing left in a file while the open canvas stayed as it was.
+    if (ws_talk_canvas_asked((int) $row['id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_own_file.php');
+        $text = ws_canvas_own_worded((int) $row['id'], $text);
+    }
+
     $sent = ws_talk_answer_send($writer, $channel, $row, $text, array(
         'parent_id' => (int) $row['message_id'],
         'app_id'    => (int) $app['id'],
@@ -6720,13 +6726,15 @@ function ws_ai_tool_groups_called($words, $task, $loaded, $groups = null)
  *
  * @param array[]  $tools  ws_ai_tools(), every gate asked
  * @param string[] $called ws_ai_tool_groups_called()
+ * @param array|null $groups the groups, ws_ai_tool_groups() for null
  * @return array[]
  */
-function ws_ai_tools_pick($tools, $called)
+function ws_ai_tools_pick($tools, $called, $groups = null)
 {
+    $groups = ($groups === null) ? ws_ai_tool_groups() : $groups;
     $grouped = array();
 
-    foreach (ws_ai_tool_groups() as $key => $group) {
+    foreach ($groups as $key => $group) {
         foreach ($group['tools'] as $name) {
             $grouped[$name][] = $key;
         }
@@ -6746,7 +6754,7 @@ function ws_ai_tools_pick($tools, $called)
     }
 
     if (!empty($left)) {
-        $offered[] = ws_ai_load_tools_tool($left);
+        $offered[] = ws_ai_load_tools_tool($left, $groups);
     }
 
     return $offered;
@@ -6828,12 +6836,23 @@ function ws_ai_tools_offered($row, $state, $tools = null)
         return $tools;
     }
 
+    $canvas = ws_talk_canvas_asked((int) ($row['id'] ?? 0));
+    $groups = ws_ai_tool_groups();
+
+    // A drawing asked from an open canvas goes on it (canvas_own_file.php).
+    if ($canvas) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_own_file.php');
+        $groups = ws_canvas_own_groups($groups);
+    }
+
     // An open canvas that holds a 3D drawing: "make the cup green" names none.
-    if (!empty(ws_talk_canvas_asked((int) ($row['id'] ?? 0))['drawings'])) {
+    if (!empty($canvas['drawings'])) {
         $loaded[] = 'drawing3d';
     }
 
-    return ws_ai_tools_pick($tools, ws_ai_tool_groups_called((string) ($state['request'] ?? ''), ((int) ($row['task_id'] ?? 0) > 0), $loaded));
+    $called = ws_ai_tool_groups_called((string) ($state['request'] ?? ''), ((int) ($row['task_id'] ?? 0) > 0), $loaded, $groups);
+
+    return ws_ai_tools_pick($canvas ? ws_canvas_own_tools($tools, $called) : $tools, $called, $groups);
 }
 
 /**
@@ -6851,7 +6870,7 @@ function ws_ai_step_room($state, $tools)
     }
 
     foreach ((array) $tools as $tool) {
-        if (in_array($tool['function']['name'] ?? '', array('draw_canvas', 'draw_3d'), true)) {
+        if (in_array($tool['function']['name'] ?? '', array('draw_canvas', 'change_canvas', 'draw_3d'), true)) {
             return 8000;
         }
     }
@@ -6910,6 +6929,9 @@ function ws_ai_load_tools_run($row, &$state, $args)
     if ($window === 'job') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
         $groups = ws_assist_reading_groups();
+    } elseif ($window === 'canvas') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_own_file.php');
+        $groups = ws_canvas_own_groups(ws_ai_tool_groups());
     }
 
     $done = ws_ai_load_tools_groups($args['names'] ?? array(), $offered, (array) ($state['tools_loaded'] ?? array()), $groups);
