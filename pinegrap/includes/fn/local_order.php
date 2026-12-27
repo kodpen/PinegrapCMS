@@ -677,9 +677,11 @@ function pg_local_order_line_errors($lines, $contents = null)
     $wanted = array();
     $stock_rows = array();
     $form_refusals = pg_product_form_quantity_refusals($lines, 'staff');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
+    $date_errors = pg_counter_event_errors($lines, true, time());
 
     foreach ($lines as $key => $line) {
-        $refusal = local_sale_product_refusal($line);
+        $refusal = $date_errors[(int) $line['id']] ?? local_sale_product_refusal($line);
 
         if ($refusal === '') {
             $refusal = $form_refusals[$key] ?? '';
@@ -918,6 +920,8 @@ function pg_local_order_check($user, $order_id, $lines, $input)
             // Only products switched off or deleted: the stock is not what
             // stands in the way.
             $message = $switched_off;
+        } elseif (!array_diff($line_errors, pg_counter_event_errors($lines, true, time()))) {
+            $message = lang('The date of a ticket has to be corrected. See the marked lines and complete the sale again.');
         } else {
             $message = lang('Some lines no longer fit the stock. Correct them and complete the sale again.');
         }
@@ -1107,6 +1111,16 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     // the total then differs from the one the screen showed.
     $tax_exempt = pg_local_order_tax_exempt(is_array($customer) ? (int) ($customer['contact_id'] ?? 0) : 0, $input['tax_exempt'] ?? null);
     $lines = local_sale_lines($order_id, (int) ($input['price_account_id'] ?? 0), $tax_exempt);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale_event.php');
+    // Held until the lines have taken their places; a refusal below ends the
+    // request, and the locks with it.
+    $dates_held = pg_counter_event_lock($lines);
+
+    if ($dates_held === null) {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+        return local_sale_fail(lang('Another sale is being completed. Try again.'), array('code' => 'busy', 'level' => 'warning'));
+    }
+
     $input['billing_account_id'] = is_array($customer) ? (int) ($customer['account_id'] ?? 0) : 0;
     $input['contact_id'] = is_array($customer) ? (int) ($customer['contact_id'] ?? 0) : 0;
     $account_open = pg_local_order_account_open($user, $input['billing_account_id']);
@@ -1273,6 +1287,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         'actor' => (string) ($user['username'] ?? ''),
         'stock_source' => 'local_sale',
     )));
+    pg_counter_event_unlock($dates_held);
     db_value("SELECT RELEASE_LOCK(" . $lock . ")");
     $contact_groups = $collected['contact_groups'];
 

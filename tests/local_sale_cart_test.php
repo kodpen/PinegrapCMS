@@ -374,7 +374,7 @@ function test_local_sale_gift_card_is_refused()
 	// The search list shows the reason in place of the stock.
 	$page = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/add_order.php');
 	$script = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/assets/js/add_order.js');
-	pg_assert_contains("'refusal' => local_sale_product_refusal(\$row),", $page, 'the search sends the reason');
+	pg_assert_contains("'refusal' => pg_counter_event_refusal(\$row),", $page, 'the search sends the reason');
 	pg_assert_contains("price, taxable, tax_rate, gift_card", $page, 'and reads the column');
 	pg_assert_contains("if (p.refusal) {", $script, 'the list shows it');
 }
