@@ -85,6 +85,7 @@ function ws_app_sender($id) { return array('id' => 0, 'name' => 'Application ' .
 function ws_guest_sender($id) { return array('id' => 0, 'guest_id' => (int) $id, 'name' => 'Guest ' . (int) $id, 'avatar' => ''); }
 function ws_people($ids) { $out = array(); foreach ($ids as $id) { $out[(int) $id] = array('id' => (int) $id, 'name' => 'Person ' . (int) $id, 'avatar' => ''); } return $out; }
 function ws_time_label($time) { return (string) $time; }
+function ws_message_via_names($rows) { return array(); }
 function ws_tokens($body) { return array(); }
 function ws_refs_resolve($viewer, $tokens) { return array(); }
 function ws_code_fence_open($line) { return preg_match('/^\s*```\s*([A-Za-z0-9_+#.-]{0,20})\s*$/u', (string) $line, $m) ? $m[1] : null; }

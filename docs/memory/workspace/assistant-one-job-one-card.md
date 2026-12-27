@@ -34,4 +34,4 @@ description: One job, one card (AT4): which proposals are the same, the newer in
 
 Tests: `tests/workspace_change_twins_test.php`.
 
-Related: assistant-new-records.md, assistant-answer-counts.md, assistant-bulk-work.md, workspace-record-changes.md
+Related: assistant-replaced-card-told.md (what the model is told of the card that gives way), assistant-new-records.md, assistant-answer-counts.md, assistant-bulk-work.md, workspace-record-changes.md
