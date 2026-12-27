@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/chain_card.php');
+
 function assistant_ask_cards_source($file)
 {
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
@@ -65,6 +67,7 @@ function assistant_ask_cards_samples()
 		'bulk'       => array('ask' => array('apply' => 2, 'dismiss' => 3), 'done' => null),
 		// Written or dismissed, its card goes away.
 		'fill'       => array('ask' => null, 'done' => null),
+		'chain'      => array('ask' => pg_test_chain_card(), 'done' => pg_test_chain_card(array('state' => 'done', 'applied' => 2, 'next' => 0, 'can_apply' => false, 'can_leave' => false, 'decided' => '15:24'), 'done')),
 		// Set up, its card goes away.
 		'setup'      => array('ask' => array('label' => 'ChatGPT', 'note' => '', 'item' => array('key' => 'provider-openai', 'icon' => 'bi-stars', 'provider' => 'OpenAI', 'does' => 'With the site\'s key.', 'missing' => 'the key', 'href' => '#x')), 'done' => null),
 	);
@@ -96,7 +99,7 @@ function assistant_ask_cards_drawn()
 
 	$scripts = '';
 
-	foreach (array('workspace_dates', 'pg_assistant_ask', 'pg_assistant_feedback', 'pg_assistant_permission', 'pg_assistant_setup', 'pg_assistant_cards') as $name) {
+	foreach (array('workspace_dates', 'pg_assistant_ask', 'pg_assistant_feedback', 'pg_assistant_permission', 'pg_assistant_setup', 'pg_assistant_chain', 'pg_assistant_cards') as $name) {
 		$scripts .= assistant_ask_cards_source('assets/js/' . $name . '.js') . "\n";
 	}
 
@@ -139,6 +142,7 @@ var none = function () { return new Promise(function () {}); };
 var draw = {
 	leave: function (data) { return window.pgAssistantCards.leave(data, words, none); },
 	permission: function (data) { return window.pgAssistantPermission.card(data, none); },
+	chain: function (data) { return window.pgAssistantChain.card(data, {}); },
 	setup: function (data) { return window.pgAssistantSetup.card(data, {title: "{name} is not set up", provider: "Provider", missing: "Missing", set_up: "Set it up", close: "Close", admin: "a"}, function () {}); },
 	feedback: function (data) { return window.pgAssistantFeedback.card(data, none); },
 	bulk: function (data) {
@@ -156,7 +160,7 @@ var tell = function (node) {
 		last: foot ? node.children[node.children.length - 1] === foot : null,
 		ranks: foot ? foot.children.map(function (one) { return has(one, "pg-button-fill") ? "yes" : (has(one, "pg-assistant-card-dismiss") ? "no" : (has(one, "pg-button-quiet") ? "other" : "?")); }) : [],
 		words: foot ? foot.children.map(function (one) { return one.textContent; }) : [],
-		line: (node.find("pg-assistant-card-done") || {}).textContent
+		line: ((node.find("pg-assistant-card-done") || {}).textContent || "").replace(/\u00A0/g, " ")
 	};
 };
 var out = {kinds: window.pgAssistantAsk.kinds, ask: {}, done: {}};
@@ -295,15 +299,15 @@ function test_assistant_ask_cards_say_what_a_yes_does()
 	pg_assert_same('Gone for good.', ws_talk_change_does(array('type' => 'product', 'action' => 'delete', 'warning' => 'Gone for good.')));
 	pg_assert_same('Changes the whole site.', ws_talk_change_does(array('type' => 'setting', 'action' => 'update')));
 	pg_assert_contains('cannot be undone', ws_talk_change_does(array('type' => 'mcp_call', 'action' => 'call')));
-	pg_assert_same('Deletes these 4 records at once.', ws_talk_change_does(array('type' => 'product', 'action' => 'bulk', 'bulk' => array('total' => 4, 'delete' => true))));
+	pg_assert_same('Deletes these 4 records for good.', ws_talk_change_does(array('type' => 'product', 'action' => 'bulk', 'bulk' => array('total' => 4, 'delete' => true))));
 
 	// One record is spoken of as one.
-	foreach (array('Deletes this record.' => array('delete' => true), 'Adds this new record.' => array('create' => true), 'Writes the new values to this record.' => array(), 'Does this to the record.' => array('work' => true, 'open' => 1, 'total' => 3)) as $words => $bulk) {
+	foreach (array('Deletes this record for good.' => array('delete' => true), 'Adds this new record.' => array('create' => true), 'Writes the new values to this record.' => array(), 'Does this to the record.' => array('work' => true, 'open' => 1, 'total' => 3)) as $words => $bulk) {
 		pg_assert_same($words, ws_talk_change_does(array('type' => 'product', 'action' => 'bulk', 'bulk' => $bulk + array('total' => 1))));
 	}
 
 	$source = pg_test_function_source('ws_changes_map');
-	pg_assert_contains("'lasting'      => \$pending && (ws_change_row_tier(\$row, \$types) === WS_TIER_IRREVERSIBLE)", $source);
+	pg_assert_contains("'lasting'      => \$pending && ws_change_no_way_back(\$row, \$types)", $source);
 }
 
 // Decided by whom and when, as far as it is known.

@@ -132,7 +132,7 @@ function test_order_made_forms_api_needs_the_right_of_the_other_side()
 $out['both'] = pg_order_made_forms_api(40, $manager, array('orders:read', 'forms:read'));
 $out['orders only'] = pg_order_made_forms_api(40, $manager, array('orders:read'));
 $out['folder'] = array_keys(pg_order_made_forms_api(40, $forms, array('forms:read')));
-$row = array('made_by_order_item_id' => '91', 'made_by_order_id' => '40');
+$row = array('made_by_order_item_id' => '91', 'made_by_order_id' => '40', 'made_by_order_number' => '1009');
 $out['record'] = pg_order_made_forms_api_record($row, array('orders:read'));
 $out['record, no orders'] = pg_order_made_forms_api_record($row, array('forms:read'));
 $out['line gone'] = pg_order_made_forms_api_record(array('made_by_order_id' => null) + $row, array('orders:read'));
@@ -144,13 +144,13 @@ PHP
 		return;
 	}
 
-	$none = array('made_by_order_id' => null, 'made_by_order_item_id' => null);
+	$none = array('made_by_order_id' => null, 'made_by_order_number' => null, 'made_by_order_item_id' => null);
 
 	pg_assert_same(array(
 		'both' => array('91' => array(array('id' => 7, 'form_id' => 4), array('id' => 8, 'form_id' => 4)), '92' => array(array('id' => 9, 'form_id' => 5))),
 		'orders only' => array(),
 		'folder' => array(91),
-		'record' => array('made_by_order_id' => 40, 'made_by_order_item_id' => 91),
+		'record' => array('made_by_order_id' => 40, 'made_by_order_number' => '1009', 'made_by_order_item_id' => 91),
 		'record, no orders' => $none,
 		'line gone' => $none,
 		'before the upgrade' => $none,

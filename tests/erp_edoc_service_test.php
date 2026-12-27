@@ -243,6 +243,26 @@ function test_erp_edoc_invoice_submit_refusal()
 	pg_assert_true((strpos($list, "!== 'created')") !== false) && (strpos($list, 'erp_edoc_invoice_submit_refusal($invoice)') !== false), 'so does the bulk action');
 }
 
+// Two hand-overs of one draft at once: the row says 'sent' only after the
+// provider answered, so the second one read a draft as well and handed it over
+// again. One lock an invoice, taken without a wait before the row is read, and
+// no caller reaches the driver beside it.
+function test_erp_edoc_invoice_submit_is_held_to_one_at_a_time()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
+	$start = strpos($source, "\nfunction erp_edoc_invoice_submit(");
+	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
+	$lock = strpos($body, "erp_start_lock('edoc_submit', (int) \$invoice_id, 0)");
+	$run = strpos($body, 'erp_edoc_invoice_submit_now(');
+	$free = strpos($body, "erp_start_unlock('edoc_submit'");
+
+	pg_assert_true(($lock !== false) && ($run !== false) && ($lock < $run), 'the lock comes first, without a wait');
+	pg_assert_true(($free !== false) && (strpos($body, 'finally') !== false) && ($run < $free), 'given back whatever happens');
+	pg_assert_true(strpos(substr($body, 0, (int) $lock), 'SELECT') === false, 'the row is not read before the lock');
+	pg_assert_same(1, substr_count($source, 'erp_edoc_invoice_submit_now((int)'), 'reached through the lock alone');
+	pg_assert_same(1, substr_count($source, "erp_edoc_call('submit_invoice'"), 'one place calls the driver');
+}
+
 // A send still in flight (marked 'sending' a moment ago, no provider id yet)
 // is not cancelled under it: the drivers saw no id and said "nothing there",
 // the invoice was cancelled here, and the send then wrote its draft onto the

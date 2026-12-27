@@ -86,7 +86,8 @@ function test_order_list_summary_rows_with_the_same_figure_keep_their_place()
 	$start = (int) strpos($source, "// Summary under the figure strip");
 	$summary = substr($source, $start, (int) strpos($source, 'print pg_order_list_summary_html(', $start) - $start);
 
-	pg_assert_same(1, preg_match('/GROUP BY order_items\.product_id\s+ORDER BY quantity DESC, order_items\.product_id\s+LIMIT 5"/', $summary), 'the best sellers go by quantity, then by product');
+	pg_assert_same(1, preg_match('/GROUP BY order_items\.product_id\s+ORDER BY quantity DESC, order_items\.product_id\s+LIMIT "/', $summary), 'the best sellers go by quantity, then by product');
+	pg_assert_contains('$top_back, 5, \'product_id\', \'quantity\')', $summary, 'five of them, once the goods an exchange took back are off');
 	pg_assert_same(1, preg_match('/GROUP BY 1\s+ORDER BY n DESC, 1"/', $summary), 'the payment methods go by orders, then by the grouped method');
 	pg_assert_same(2, substr_count($summary, 'ORDER BY'), 'no other list in Summary');
 }

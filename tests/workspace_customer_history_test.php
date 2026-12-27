@@ -394,7 +394,7 @@ function test_ws_api_customer_history_route()
 	pg_assert_same('workspace:read', $route['scope']);
 	pg_assert_same('ws_api_channel_customer_history', $route['handler']);
 	pg_assert_same('WorkspaceCustomerHistory', $route['returns']);
-	pg_assert_same(array('id', 'before', 'limit'), array_column($route['params'], 'name'));
+	pg_assert_same(array('id', 'before', 'limit', 'request'), array_column($route['params'], 'name'));
 
 	$handler = workspace_customer_history_test_source('ws_api_channel_customer_history');
 

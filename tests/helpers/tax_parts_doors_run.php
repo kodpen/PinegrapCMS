@@ -120,6 +120,8 @@ function h($value) { return (string) $value; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function output_error($message) { throw new RuntimeException($message); }
 function _eo_default_country() { return ''; }
+// The answer above stands in for the express order's file.
+function pg_widget_load($family) {}
 function pg_config_text($name)
 {
 	global $case;

@@ -21,6 +21,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(dirname(__FILE__)) . '/record_numbers.php');
+
 // The campaigns an owner may reach: all of them from the manager role up, its
 // own below that.
 function api_campaign_owner_filter($owner) {
@@ -192,6 +194,7 @@ function api_campaign_present($row, $recipients) {
 		'action'          => ((string)$row['action'] !== '') ? (string)$row['action'] : null,
 		'action_item_id'  => ((int)$row['action_item_id'] > 0) ? (int)$row['action_item_id'] : null,
 		'order_id'        => ((int)$row['order_id'] > 0) ? (int)$row['order_id'] : null,
+		'order_number'    => api_record_number($row['order_number'] ?? '', 'orders:read'),
 		'recipients'      => $recipients,
 		'created_by'      => ((string)$row['created_username'] !== '') ? (string)$row['created_username'] : null,
 		'created_at'      => api_time($row['created_timestamp']),
@@ -224,6 +227,7 @@ function api_campaign_schema() {
 		'action'           => 'string?',
 		'action_item_id'   => 'integer?',
 		'order_id'         => 'integer?',
+		'order_number'     => 'string?',
 		'recipients'       => array('total' => 'integer', 'sent' => 'integer', 'failed' => 'integer', 'pending' => 'integer', 'estimate' => 'boolean'),
 		'created_by'       => 'string?',
 		'created_at'       => 'datetime?',
@@ -313,7 +317,7 @@ function api_campaign_answer($id, $owner, $status_code = 200) {
 
 	$counts = api_campaign_recipient_counts(array($row['id']));
 
-	$out = api_campaign_present($row, $counts[(int)$row['id']]);
+	$out = api_campaign_present(api_rows_numbered(array($row))[0], $counts[(int)$row['id']]);
 
 	// For an HTML campaign, the page as it was rendered when the campaign was
 	// made, with its links already rewritten for tracking: what goes out.
@@ -433,7 +437,7 @@ function api_campaigns_list_for($owner, $params) {
 
 	$out = array();
 
-	foreach ($rows as $row) {
+	foreach (api_rows_numbered($rows) as $row) {
 
 		$out[] = api_campaign_present($row, $counts[(int)$row['id']]);
 

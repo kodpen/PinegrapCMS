@@ -1017,11 +1017,11 @@ function pg_pack_close_short(array $address, $user_id)
 }
 
 /**
- * The units of products that the addresses of orders waiting to be sent hold
- * on the shelf, one row per address: what each line took from the stock less
- * what left, by the stock count's rule (pg_stock_count_held_units()). An
- * address that sent a part holds its rest. Paid orders and those sent unpaid,
- * as pg_pick_waiting_addresses() reads them.
+ * The units of products that orders not yet sent hold on the shelf, one row
+ * per address: what the stock count keeps beside the stock, by its read and
+ * its rule (pg_stock_count_held_read(), pg_stock_count_held_units()). Orders
+ * waiting for their payment and those without a shipping address hold theirs
+ * too; the latter are one row a location, on address 0.
  *
  * @param int[] $product_ids
  * @return array product id => rows: 'ship_to_id', 'location_id'
@@ -1034,14 +1034,14 @@ function pg_pack_held_rows(array $product_ids)
 
     $lines = pg_stock_count_held_read($product_ids, array(
         'columns' => ', order_items.ship_to_id, orders.stock_location_id',
-        'where' => ' AND order_items.ship_to_id > 0 AND ' . pg_pick_payment_ready_sql(),
     ));
 
     return $lines ? pg_pack_held_of(pg_stock_count_held_rows($lines, pg_orders_units_to_send(array_column($lines, 'order_id')))) : array();
 }
 
 /**
- * The lines that hold units, added up by product and address. Pure.
+ * The lines that hold units, added up by product, address and location: the
+ * orders without an address share the address 0 but not the location. Pure.
  *
  * @param array $lines pg_stock_count_held_rows() with ship_to_id and
  *                     stock_location_id
@@ -1056,8 +1056,10 @@ function pg_pack_held_of(array $lines)
         $id = (int) $line['ship_to_id'];
 
         if ($line['units'] > 0) {
-            $units = $line['units'] + ($out[$product_id][$id]['units'] ?? 0);
-            $out[$product_id][$id] = array('ship_to_id' => $id, 'location_id' => pg_pick_location_of($line['stock_location_id']), 'units' => $units);
+            $location_id = pg_pick_location_of($line['stock_location_id']);
+            $key = $id . '-' . $location_id;
+            $units = $line['units'] + ($out[$product_id][$key]['units'] ?? 0);
+            $out[$product_id][$key] = array('ship_to_id' => $id, 'location_id' => $location_id, 'units' => $units);
         }
     }
 
@@ -1067,9 +1069,9 @@ function pg_pack_held_of(array $lines)
 /**
  * What follows a pack closed short: the counts the packer set, one audit
  * line, staff told (pack_short, once a day) and order.pack_short. A count
- * is the units found on the shelf less those that orders waiting to
- * be sent hold at the location (pg_pack_count_after()), so their units do
- * not turn sellable again.
+ * is the units found on the shelf less those that orders not yet sent
+ * hold at the location (pg_pack_count_after()), so their units do not turn
+ * sellable again.
  *
  * @param array $address pg_pack_address()
  * @param array $pack    pg_pack_close_short()'s pack
@@ -1099,7 +1101,7 @@ function pg_pack_after_short(array $address, array $pack, array $fixes, $user_id
         $units = pg_pack_count_after((int) $shelf, $held);
         $counted[$product_id] = array('shelf' => (int) $shelf, 'held' => $held, 'count' => $units);
         $set = pg_stock_set((int) $product_id, (int) $address['location_id'], $units, 'count', (string) $address['order_number'],
-            array('user_id' => (int) $user_id, 'note' => lang(array('string' => 'Counted at a short pick: {var:1} on the shelf, {var:2} held by orders waiting to be sent', 'vars' => array((int) $shelf, $held)))));
+            array('user_id' => (int) $user_id, 'note' => lang(array('string' => 'Counted at a short pick: {var:1} on the shelf, {var:2} held by orders not yet sent', 'vars' => array((int) $shelf, $held)))));
         $code = (string) db_value("SELECT name FROM products WHERE id = '" . (int) $product_id . "'");
 
         if (!empty($set['ok'])) {

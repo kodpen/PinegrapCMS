@@ -25,7 +25,7 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 - `page-cache-*`: 8 files.
 - `pinegrap-ai-*`: 15 files.
 - `product-attribute-*`: 6 files.
-- `site-keeper-*`: 18 files; start at `site-keeper.md`.
+- `site-keeper-*`: 19 files; start at `site-keeper.md`.
 - `storefront-api-*`: 9 files.
 
 ## Files

@@ -76,6 +76,8 @@ function designer_ai_calls_load()
 		$answers['pg_design_ai_' . $name] = $done;
 	}
 
+	$answers['ws_design_browser_panel'] = $done;
+
 	$code = '';
 
 	foreach ($answers as $name => $body) {
@@ -175,7 +177,7 @@ function test_designer_ai_calls_read_by_the_asker()
 	$other = array('id' => 4, 'role' => 1);
 	$ids = array('words' => array(1, 3, 4, 5, 7), 'changes' => array(1, 3, 4, 5), 'own' => array(1, 2, 3, 4, 5, 7), 'own_or_none' => array(1, 2, 3, 4, 5, 7), 'proposal' => array(11, 13, 14, 15), 'picture' => array(31, 33));
 	$taking = designer_ai_calls_taking();
-	pg_assert_same(16, count($taking), 'the calls that take an id');
+	pg_assert_same(17, count($taking), 'the calls that take an id');
 
 	foreach ($taking as $sub => $take) {
 		$missing = designer_ai_calls_ask($sub, $take[0], 999, $other);

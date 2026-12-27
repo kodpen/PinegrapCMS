@@ -131,6 +131,7 @@ function api_route_files() {
 		'storefront.cart.'                   => 'storefront_cart',
 		'storefront.cart.shipping'           => 'storefront_cart_shipping',
 		'storefront.cart.shipping_methods'   => 'storefront_cart_shipping',
+		'storefront.checkout.'               => 'storefront_checkout',
 		'storefront.customer.'               => 'storefront_customer',
 		'storefront.customer.addresses'      => 'storefront_addresses_returns',
 		'storefront.customer.addresses.'     => 'storefront_addresses_returns',

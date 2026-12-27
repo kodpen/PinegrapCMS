@@ -71,5 +71,5 @@ function test_order_view_surcharge_row_starter_and_wiring()
 	$root = dirname(__DIR__) . '/pinegrap/';
 	pg_assert_contains("totalRow(_sdT('Card surcharge'),'__order_surcharge','', 'has_surcharge')", pg_test_read_source($root . 'assets/js/style_designer.src.js'));
 	$source = pg_test_read_source($root . 'includes/fn/widgets.php');
-	pg_assert_contains("pg_ov_stamp_surcharge_row(\$tree_decoded);\n    if (function_exists('_eo_apply_visibility_bindings')) {\n        _eo_apply_visibility_bindings(\$tree_decoded, \$_ov_vis_ctx);", $source);
+	pg_assert_contains("pg_ov_stamp_surcharge_row(\$tree_decoded);\n    _eo_apply_visibility_bindings(\$tree_decoded, \$_ov_vis_ctx);", $source);
 }

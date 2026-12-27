@@ -854,6 +854,7 @@ function _pg_st_op_billing($class)
 // and recurring payments.
 function _pg_st_op_order()
 {
+    pg_widget_load('order_preview');
     return array(
         _pg_st_el('div', 'mb-3', lang('Recipients and Items'), pg_op_part('order_recipients')),
         _pg_st_keep('eo_visible_if:has_applied_offers'),

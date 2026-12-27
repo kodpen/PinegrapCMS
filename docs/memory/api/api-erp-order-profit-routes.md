@@ -9,7 +9,7 @@ description: GET /erp/orders/{id}/profit and GET /erp/profitability (#10736): er
 - Before the tables of 11.0.250 both answer 503 `service_unavailable`. Read only: no row is computed or written.
 
 ## What does the order route answer?
-- `ErpOrderProfit`: order_id, computed, currency, channel, state (final, estimate, incomplete), stale, revenue, the five costs, net, margin, and the cost rows (kind, source, source_ref, amount). An order not worked out yet, or no finished sale (cancelled, still open; `erp_api_order_profit_counted()`, as the card, #14813): computed false, figures null, no rows. No order: 404.
+- `ErpOrderProfit`: order_id, order_number (`api-record-numbers.md`), computed, currency, channel, state (final, estimate, incomplete), stale, revenue, the five costs, net, margin, and the cost rows (kind, source, source_ref, amount). An order not worked out yet, or no finished sale (cancelled, still open; `erp_api_order_profit_counted()`, as the card, #14813): computed false, figures null, no rows. No order: 404.
 
 ## What does the profitability route answer?
 - `ErpProfitability`: the Profitability screen's figures (`erp_profitability_report()`): totals, channels, products (most profitable first) with estimate and incomplete order counts, uncomputed, capped, target_margin.

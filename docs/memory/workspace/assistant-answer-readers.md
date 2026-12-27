@@ -15,14 +15,15 @@ description: The rule for what an assistant's answer may draw on where others re
 - What hides a line for good must not run for such a reader: `ws_inbox_visible_rows()` marks a line out of reach as read, and would clear the asker's unread lines.
 
 ## Which tasks does an assistant read?
-- `ws_search_ai_task_reached()` decides for read_task, read_record, search_records, task_parts and add_task_note: the asker sees it, the answer may draw on it, and its channel is open to whoever answers. The task a request is written on always.
+- `ws_search_ai_task_reached()` decides for read_task, read_record, search_records, task_parts and add_task_note: the asker sees it, the answer may draw on it, and its channel is open to whoever answers (`ws_answer_tells_of()`, each assistant by its own switch). The task a request is written on always.
 
 ## What does the assistant say?
 - `ws_ai_answer_readers_rule()`: something may have been left out, not what nor that it was; when it did not find what was asked for it ends with "I can tell you more in our own talk." No count or title hints at the rest.
+- Of one record asked for by its id: `ws_ai_record_refusal()` (assistant-claude-request-reads.md).
 
 ## What keeps another rule?
 - "Remember" lets a channel request read the asker's talk with `read_talk` (Owner, `assistant-talk-channel-consent.md`).
 - A record the asker names (an order, a customer) keeps the asker's right (`kind-tags.md`); a page: `assistant-reads-drawn-page.md`.
-- An application's own search has no place and keeps its person's reach. Claude's reads over the API do not ask the place yet.
+- An application's own search has no place and keeps its person's reach. Claude's reads over the API name their request: assistant-claude-request-reads.md.
 
 Related: model-assistant-reads-the-site.md, model-assistant-channel-rule.md, assistant-windows-list.md

@@ -28,6 +28,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
+require_once(dirname(dirname(__FILE__)) . '/record_numbers.php');
 require_once(dirname(__FILE__) . '/order_answers.php');
 
 // The store's own vocabulary, spelled the way the column spells it.
@@ -2418,6 +2419,7 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 	return array(
 		'id'              => (int)$row['id'],
 		'order_id'        => (int)$row['order_id'],
+		'order_number'    => api_record_number($row['order_number'] ?? ''),
 		'ship_to_id'      => (int)$row['ship_to_id'],
 		'status'          => (string)$row['status'],
 		'status_label'    => pg_return_status_label((string)$row['status']),
@@ -2627,7 +2629,7 @@ function api_orders_returns($params) {
 
 	$reasons = pg_return_reasons();
 
-	$rows = pg_returns_of_order($id);
+	$rows = api_rows_numbered(pg_returns_of_order($id));
 
 	// Before the payments, which ask each row whether its refund still falls due.
 	$rows = pg_return_rows_exchanged($rows);
@@ -2925,6 +2927,8 @@ function api_orders_returns_create($params) {
 
 		if ($repeated !== null) {
 
+			$repeated['order_number'] = $order['order_number'];
+
 			api_ok(api_order_return_present($repeated, null, api_order_return_windows(array($repeated)), api_order_return_payments(array($repeated))));
 
 		}
@@ -2962,6 +2966,8 @@ function api_orders_returns_create($params) {
 
 	}
 
+	$row['order_number'] = $order['order_number'];
+
 	if ($created['repeat']) {
 
 		api_ok(api_order_return_present($row, null, api_order_return_windows(array($row)), api_order_return_payments(array($row))));
@@ -2995,6 +3001,7 @@ function api_order_return_schema() {
 	return array(
 		'id'              => 'integer',
 		'order_id'        => 'integer',
+		'order_number'    => 'string?',
 		'ship_to_id'      => 'integer',
 		'status'          => 'string',
 		'status_label'    => 'string',

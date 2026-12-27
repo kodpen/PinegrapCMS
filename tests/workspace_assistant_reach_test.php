@@ -153,10 +153,10 @@ function test_workspace_assistant_reach_claude_context()
 	}
 
 	$context = workspace_assistant_reach_test_source('ws_api_assistant_channel_reader');
-	$asker = strpos($context, 'ws_claude_channel_asker($channel)');
+	$asker = strpos($context, 'ws_claude_channel_asker($channel, $place[\'request\'])');
 
 	pg_assert_true($asker !== false, 'the person who asked is looked for');
-	pg_assert_contains('ws_api_is_claude() && ws_claude_channel_allowed($channel) && !ws_app_reads_channel($owner, $channel)', $context, 'Claude\'s application, where Claude may be asked, where the owner does not read');
+	pg_assert_contains('ws_answer_draws_on($place, $channel) && ws_claude_channel_allowed($channel) && !ws_app_reads_channel($owner, $channel)', $context, 'the place of Claude\'s own request, where Claude may be asked, where the owner does not read');
 	pg_assert_true(strpos($context, 'ws_api_channel_or_404($viewer, $id)') > $asker, 'otherwise the ordinary check');
 
 	$lookup = workspace_assistant_reach_test_source('ws_claude_channel_asker');

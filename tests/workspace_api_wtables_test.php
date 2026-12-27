@@ -121,7 +121,7 @@ function test_ws_api_wtables_rows_list_takes_a_query()
 		$params[$param['name']] = $param;
 	}
 
-	pg_assert_same(array('id', 'limit', 'cursor', 'where', 'join', 'sort', 'dir', 'key'), array_keys($params));
+	pg_assert_same(array('id', 'limit', 'cursor', 'where', 'join', 'sort', 'dir', 'key', 'request'), array_keys($params));
 	pg_assert_same('query', $params['where']['in']);
 	pg_assert_same(array('all', 'any'), $params['join']['values']);
 	pg_assert_same('int', $params['sort']['type']);
@@ -143,7 +143,7 @@ function test_ws_api_wtables_export_route()
 
 	pg_assert_true(!empty($route['binary']), 'the file itself');
 	pg_assert_false($route['mcp'] ?? true, 'no MCP tool');
-	pg_assert_same(array('id', 'format', 'where', 'join', 'sort', 'dir'), array_keys($params));
+	pg_assert_same(array('id', 'format', 'where', 'join', 'sort', 'dir', 'request'), array_keys($params));
 	pg_assert_same(array('xlsx', 'csv'), $params['format']['values'] ?? null);
 	pg_assert_same('xlsx', $params['format']['default'] ?? null);
 	pg_assert_contains('ws_wtable_export_write(', ws_api_wtables_test_source('ws_api_wtables_export'), 'the screen\'s writer');

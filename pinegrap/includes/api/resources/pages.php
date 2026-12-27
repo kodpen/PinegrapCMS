@@ -696,7 +696,7 @@ function api_page_move_target($page, $folder_id) {
 
 	if (in_array((int)$page['page_folder'], api_folder_bin_ids(), true)) {
 
-		api_fail(409, 'already_recycled', lang('This page is in the recycle bin.'), 'folder_id');
+		api_fail(409, 'already_recycled', lang('This page is in the Recycle Bin.'), 'folder_id');
 
 	}
 
@@ -829,7 +829,7 @@ function api_pages_delete($params) {
 		// being served, and an operator can put it back.
 		if (!pg_recycle_ready()) {
 
-			api_fail(409, 'recycle_bin_unavailable', lang('This site has no recycle bin. Send permanent=true to delete the page outright.'));
+			api_fail(409, 'recycle_bin_unavailable', lang('This site has no Recycle Bin. Send permanent=true to delete the page outright.'));
 
 		}
 
@@ -840,7 +840,7 @@ function api_pages_delete($params) {
 
 		if (pg_recycle_is_inside($page['page_folder'])) {
 
-			api_fail(409, 'already_recycled', lang('This page is already in the recycle bin.'));
+			api_fail(409, 'already_recycled', lang('This page is already in the Recycle Bin.'));
 
 		}
 
@@ -858,7 +858,7 @@ function api_pages_delete($params) {
 
 		if ($bin_id <= 0) {
 
-			api_fail(409, 'recycle_bin_unavailable', lang('This site has no recycle bin. Send permanent=true to delete the page outright.'));
+			api_fail(409, 'recycle_bin_unavailable', lang('This site has no Recycle Bin. Send permanent=true to delete the page outright.'));
 
 		}
 
@@ -885,7 +885,7 @@ function api_pages_delete($params) {
 		pg_audit_record('recycle', 'page', $id, $audit_before);
 
 		log_activity(lang(array(
-			'string' => 'Page ({var:1}) was moved to the recycle bin through the API by the application {var:2} (key {var:3}).',
+			'string' => 'Page ({var:1}) was moved to the Recycle Bin through the API by the application {var:2} (key {var:3}).',
 			'vars'   => array(api_page_name($page), $app['name'], $app['api_key'])
 		)), $app['owner']['username']);
 
