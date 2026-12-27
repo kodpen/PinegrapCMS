@@ -1360,8 +1360,9 @@ function ws_api_claude_record_line_schema()
 /**
  * The cards of an answer as the call that sent them is told
  * (ws_change_cards_fields_told()). A card is drawn for each reader by their
- * own rights; what stands on a record not every reader may open is not told
- * to Claude, who writes for all of them.
+ * own rights; Claude, who writes for all of them, is told no value of a
+ * contact field where others read the answer, and nothing of what stands on
+ * a record not every reader may open.
  *
  * @param array   $row  ws_ai_requests
  * @param array[] $rows ws_changes_input() rows
@@ -1372,7 +1373,7 @@ function ws_api_claude_cards_told($row, $rows)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
     $asker = ws_ai_asker($row);
-    $cards = ws_change_cards_fields_told($rows);
+    $cards = ws_change_cards_fields_told($rows, false, ws_change_told_to_others($row));
 
     foreach (array_values((array) $rows) as $index => $change) {
         if (!$asker || !ws_ai_change_told($asker, $change)) {
@@ -1470,7 +1471,18 @@ function ws_api_claude_record($params)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
     $read += ws_ai_record_order_told($read);
 
-    api_ok(ws_api_claude_record_present(ws_ai_record_noted($read, $type, $record_id, array())));
+    $read = ws_ai_record_noted($read, $type, $record_id, array());
+
+    // With somebody outside the team among the readers of the answer the
+    // contact values are named and not given (contact_values.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+    $given = ws_contact_values_read($row, 'read_record', $read);
+
+    foreach (array_keys(array_diff_key((array) ($read['fields'] ?? array()), (array) ($given['fields'] ?? array()))) as $name) {
+        $given['shortened'][$name] = trim(substr((string) ($given['note'] ?? ''), strlen((string) ($read['note'] ?? ''))));
+    }
+
+    api_ok(ws_api_claude_record_present($given));
 }
 
 function ws_api_claude_instructions($params)
@@ -1613,7 +1625,9 @@ function ws_api_claude_talk($params)
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
     }
 
-    api_ok(array('request_id' => (int) $row['id']) + ws_talk_read_lines($asker, $channel, $params, $away));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+    $read = ws_contact_values_read($row, 'read_talk', ws_talk_read_lines($asker, $channel, $params, $away));
+    api_ok(array('request_id' => (int) $row['id']) + array_diff_key($read, array('note' => 1)));
 }
 
 // What ws_api_claude_talk() returns.
@@ -1645,13 +1659,14 @@ function ws_api_claude_talk_card($params)
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
     $card = ws_ai_card_read_for($row, $asker, $channel, (string) $params['handle']);
 
     if (!$card) {
         api_fail_not_found(lang('Card'));
     }
 
-    api_ok(array('request_id' => (int) $row['id']) + $card);
+    api_ok(array('request_id' => (int) $row['id']) + array_diff_key(ws_contact_values_read($row, 'read_card', $card), array('note' => 1)));
 }
 
 // What ws_api_claude_talk_card() returns.

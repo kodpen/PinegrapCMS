@@ -515,6 +515,30 @@ function ws_assist_notes_ask_later($job)
 }
 
 /**
+ * A line for each change of a job a person dismissed. The rule made of them
+ * is kept for every reader of the notes, so no contact value is told.
+ *
+ * @param int $job_id
+ * @return string[]
+ */
+function ws_assist_notes_dismissed($job_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_card.php');
+    $rows = array();
+
+    foreach ((array) db_items("SELECT c.record_type, c.record_id, c.fields, c.reason, i.title FROM ws_ai_changes c
+        LEFT JOIN ws_assist_items i ON i.job_id = c.assist_job_id AND i.record_type = c.record_type AND i.record_id = c.record_id
+        WHERE c.assist_job_id = '" . (int) $job_id . "' AND c.status = 'dismissed' AND c.decided_by > 0 ORDER BY c.id LIMIT 10") as $change) {
+        $fields = (string) json_encode(ws_contact_values_change_fields($change, true), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR);
+        $why = ws_contact_values_masked($change['reason']);
+        $rows[] = '- ' . trim(ws_contact_values_masked($change['title'] ?? '')) . ' (' . $change['record_type'] . ' #' . (int) $change['record_id'] . '): '
+            . mb_substr($fields, 0, 400) . (($why !== '') ? ' · why: ' . mb_substr($why, 0, 200) : '');
+    }
+
+    return $rows;
+}
+
+/**
  * Asks a job's assistant for one rule from what people dismissed and keeps
  * it in the log as rule_offered; nothing is written to the notes.
  *
@@ -528,15 +552,7 @@ function ws_assist_notes_ask($job_id)
         return;
     }
 
-    $rows = array();
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
-
-    foreach ((array) db_items("SELECT c.record_type, c.record_id, c.fields, c.reason, i.title FROM ws_ai_changes c
-        LEFT JOIN ws_assist_items i ON i.job_id = c.assist_job_id AND i.record_type = c.record_type AND i.record_id = c.record_id
-        WHERE c.assist_job_id = '" . (int) $job['id'] . "' AND c.status = 'dismissed' AND c.decided_by > 0 ORDER BY c.id LIMIT 10") as $change) {
-        $rows[] = '- ' . trim((string) ($change['title'] ?? '')) . ' (' . $change['record_type'] . ' #' . (int) $change['record_id'] . '): '
-            . mb_substr(ws_ai_money_card_text((string) $change['record_type'], (string) $change['fields']), 0, 400) . (((string) $change['reason'] !== '') ? ' · why: ' . mb_substr((string) $change['reason'], 0, 200) : '');
-    }
+    $rows = ws_assist_notes_dismissed((int) $job['id']);
 
     if (empty($rows)) {
         return;

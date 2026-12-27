@@ -378,7 +378,8 @@ function ws_api_records_search($params)
         }
     }
 
-    api_ok_list($out, WS_API_RECORDS_MAX);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+    api_ok_list(ws_contact_values_api_rows($viewer, $out), WS_API_RECORDS_MAX);
 }
 
 /* ---------------------------------------------------------------------------

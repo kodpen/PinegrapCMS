@@ -1675,7 +1675,8 @@ function ws_assist_start($row, $asker)
     // A turn of a list: its record and its fields as they are now, as data,
     // and what is left of the job's changes.
     if (((string) $job['mode'] === 'list') && ($follow === null)) {
-        $fields = $item ? ws_ai_record_present($asker, (string) $item['record_type'], (int) $item['record_id']) : array('error' => 'gone');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        $fields = $item ? ws_contact_values_read($row, 'read_record', ws_ai_record_present($asker, (string) $item['record_type'], (int) $item['record_id'])) : array('error' => 'gone');
 
         if (!empty($fields['error'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
