@@ -813,23 +813,26 @@ function ws_record_site_read($row, $asker, &$state, $kind, $id)
         return $reader;
     }
 
+    // The times in the site's zone.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+
     if (function_exists('ws_ai_content_read_kinds') && isset(ws_ai_content_read_kinds()[$kind])) {
-        return ws_ai_content_read($asker, $state, $kind, (int) $id);
+        return ws_ai_times_tell(ws_ai_content_read($asker, $state, $kind, (int) $id));
     }
 
     if (function_exists('ws_ai_store_read_kinds') && isset(ws_ai_store_read_kinds()[$kind])) {
-        return ws_ai_store_read($state, $kind, (int) $id);
+        return ws_ai_times_tell(ws_ai_store_read($state, $kind, (int) $id));
     }
 
     switch ($kind) {
         case 'comment':
-            return ws_record_site_comment_read($state, (int) $id);
+            return ws_ai_times_tell(ws_record_site_comment_read($state, (int) $id));
 
         case 'campaign':
-            return ws_record_site_campaign_read($reader['owner'], $state, (int) $id);
+            return ws_ai_times_tell(ws_record_site_campaign_read($reader['owner'], $state, (int) $id));
 
         case 'return':
-            return ws_record_site_return_read($state, (int) $id);
+            return ws_ai_times_tell(ws_record_site_return_read($state, (int) $id));
 
         case 'subscription_address':
             return array('type' => $kind, 'subscription_id' => (int) $id, 'addresses' => ws_record_site_subscription_addresses($reader, (string) (int) $id),
@@ -844,5 +847,5 @@ function ws_record_site_read($row, $asker, &$state, $kind, $id)
 
     $found[0]['note'] = 'A subscription is paused, resumed, cancelled or sent to another address on its own screen, never from here.';
 
-    return $found[0];
+    return ws_ai_times_tell($found[0]);
 }

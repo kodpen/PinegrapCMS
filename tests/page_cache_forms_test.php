@@ -133,7 +133,7 @@ function test_page_cache_forms_off_changes_nothing()
 
 function test_page_cache_forms_kinds()
 {
-	pg_assert_same(array('cart' => array('catalog_detail.php')), pg_form_values_kinds());
+	pg_assert_same(array('cart' => array('catalog_detail.php', 'stock_notify.php', 'update_currency.php')), pg_form_values_kinds());
 
 	foreach (pg_form_values_kinds() as $scripts) {
 		foreach ($scripts as $script) {
@@ -162,7 +162,12 @@ function test_page_cache_forms_renderers_that_mark()
 	}
 
 	sort($found);
-	pg_assert_same(array(), $found);
+	pg_assert_same(array(
+		'includes/fn/widgets_cart.php',
+		'includes/fn/widgets_catalog.php',
+	), $found);
+	pg_assert_same(3, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php'), "pg_form_values_mark('cart')"), 'the card, the product, the back-in-stock form');
+	pg_assert_contains("pg_form_values_mark('cart')", pg_test_function_source('pg_sw_currency_form_html'));
 }
 
 // ── The gate ───────────────────────────────────────────────────────────────

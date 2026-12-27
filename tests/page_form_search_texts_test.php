@@ -76,7 +76,7 @@ function test_page_form_search_texts_on_both_screens()
 	pg_assert_contains("is_string(\$_POST['meta_description'] ?? null) ? \$_POST['meta_description'] : ''", $source);
 
 	// The INSERT binds the two right after the style values, in its columns' order.
-	pg_assert_same(1, preg_match('/\$sql_style_fields\s+page_title,\s+page_meta_description,\s+comments_disallow_new_comment_message,/', $source));
-	pg_assert_same(1, preg_match('/\$sql_style_values\s+\?,\s+\?,\s+\?,/', $source));
+	pg_assert_same(1, preg_match('/page_style,\s+mobile_style_id,\s+page_title,\s+page_meta_description,\s+comments_disallow_new_comment_message,/', $source));
+	pg_assert_same(1, preg_match('/UNIX_TIMESTAMP\(\),(?:\s+\?,){6}\s+\$sql_noindex_values/', $source));
 	pg_assert_same(1, preg_match('/\$style_values,\s+\$search_texts,\s+array\(\(string\) lang\(/', $source));
 }

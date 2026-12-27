@@ -356,6 +356,7 @@
 - oauth-authorize-state.md: OAuth authorize (includes/oauth/authorize.php): state is handed back exactly as sent, never cut; a state over 4096 bytes is refused with invalid_request and the same state
 - oauth-client-automation-platforms.md: Whether one OAuth client could serve an automation platform on every site (read 2026-11-17): the client metadata document a site reads, what Zapier, Make, Pabbly and n8n allow, why it is not used [decision: here]
 - oauth-connected-accounts-hunt.md: The bug hunt of OAuth and connected accounts (2026-11-24, area 42): the two faults fixed, what was read clean
+- one-piece-item-rule.md: One rule for QuickBooks and Xero on a product's second item, the one of its lines sent as one: its two names, which line is on it, the sold line of a return; why Paraşüt keeps its own
 - quickbooks-connection.md: QuickBooks Online connected (AS6): the site's own Intuit app, environment, discovery addresses, realmId kept from the return, the company read, accounts and tax codes chosen, one service at a time [decision: decisions-made-product-250.md]
 - quickbooks-hunt.md: Bug hunt of the QuickBooks connection and sync driver (2026-12-19): a 200 with a Fault, names with a colon, an inactive item's name; what read clean, what was left
 - quickbooks-one-piece-item.md: A line QuickBooks is sent as one instead of its quantity goes on a second NonInventory item of the product, "<SKU> (pg-<id>-sum)": which lines, its name, its pairing, returns

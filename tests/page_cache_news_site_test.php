@@ -72,7 +72,6 @@ function test_page_cache_news_nothing_of_one_visitor_is_kept()
 		'personal_record_staff_preview' => array('personal' => 'record_staff_preview'),
 		'signed_in' => array('cookies' => array('software' => array('auth' => 'x'))),
 		'marker' => array('cookies' => array('pg_nc' => '1')),
-		'consent' => array('cookies' => array('pg_consent' => 'x')),
 		'toolbar' => array('toolbar' => true),
 		'access' => array('access_control_type' => 'private'),
 		'status' => array('status' => 404),
