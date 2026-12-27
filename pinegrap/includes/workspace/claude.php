@@ -2414,7 +2414,7 @@ Work through the queue:
           (customer|supplier|both) and is_person, and needs title or
           contact_id, whose card fills what is left out. A contact has one
           account.
-        erp_quote (create, invoice): a sales quote, never a cart quote. account_id (a list
+        erp_quote (create, invoice, accept, reject, reopen, email): a sales quote, never a cart quote. account_id (a list
           of one active current account, not a supplier alone), issue_date and
           valid_until (YYYY-MM-DD; today and 30 days later when left out),
           currency (three letters; the store's when left out), notes, lines (a
@@ -2430,7 +2430,10 @@ Work through the queue:
           and lines; numbered when applied. invoice takes the id of an open,
           expired or accepted quote and no fields: applied, it becomes an
           invoice draft dated today at the prices quoted; an invoiced, rejected
-          or cancelled quote is refused.
+          or cancelled quote is refused. accept, reject and reopen take an id
+          and no fields, move it as its screen does and e-mail nobody. email
+          sends its PDF to the customer; subject and message are optional.
+          Give no address: the person who applies it sees and sets it.
         product_group (update, create, delete, add, remove): name, title,
           short_description, full_description, meta_description, meta_keywords,
           keywords, enabled. A new one also takes parent_id (a group id; the top of

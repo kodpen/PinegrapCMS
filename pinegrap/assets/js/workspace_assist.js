@@ -178,15 +178,15 @@
     // What the person set beside the button (change_choices.php), or null
     // while a tick the change needs is not set.
     function chosen(place) {
-        var missing = place ? place.querySelector('[data-ws-choice][required]:not(:checked)') : null;
+        var missing = place ? place.querySelector('[data-ws-choice]:invalid') : null;
 
         if (missing) {
             missing.reportValidity();
             return null;
         }
 
-        return Array.prototype.map.call(place ? place.querySelectorAll('[data-ws-choice]:checked') : [], function (box) {
-            return box.getAttribute('data-ws-choice');
+        return Array.prototype.map.call(place ? place.querySelectorAll('[data-ws-choice]:checked, [data-ws-choice][type=email]') : [], function (box) {
+            return box.getAttribute('data-ws-choice') + (box.type === 'email' ? '=' + box.value : '');
         });
     }
 

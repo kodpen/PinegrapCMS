@@ -2684,6 +2684,8 @@
     "map, harbour office, fuel dock, boatyard, car park, where is, directions": "harita, liman ofisi, yakıt iskelesi, çekek yeri, otopark, nerede, yol tarifi",
     "map, maps, places, locations, tiles, openstreetmap, store finder, branches": "harita, haritalar, yerler, konumlar, döşemeler, mağaza bulucu, şubeler, map, maps, places, locations, tiles, openstreetmap, store finder, branches",
     "map, reception, gate, entrance, car park, places": "harita, resepsiyon, kapı, giriş, otopark, yerler",
+    "marked as accepted": "kabul edildi olarak işaretlendi",
+    "marked as rejected": "reddedildi olarak işaretlendi",
     "marked as shipped": "kargolandı olarak işaretlendi",
     "marked by {var:1}": "{var:1} işaretledi",
     "market-news": "piyasa-haberleri",
