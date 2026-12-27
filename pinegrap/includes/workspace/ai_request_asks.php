@@ -60,7 +60,7 @@ function ws_ai_only_asks($request, $work)
     $plain = function ($text) {
         return str_replace(array('ı', "i\u{0307}"), 'i', mb_strtolower((string) $text, 'UTF-8'));
     };
-    $text = $plain(preg_replace(array('/<[@#][^>]*>/u', '/["“„«][^"”“»\n]*["”“»]/u', "/(^|\\s)'[^'\\n]*'/u", '/(^|\s)@[\w.-]+/u'), ' x ', (string) $request));
+    $text = $plain(preg_replace(array('/<[@#][^>]*>/u', '/["“„«][^"”“»\n]*["”“»]/u', "/(^|\\s)'[^'\\n]*'/u", '/(^|\s)@[\w.-]+/u'), ' x ', ws_talk_person_words($request)));
     $work = array_map($plain, (array) $work);
 
     $asks = '/\b(?:ne|nedir|neler\w*|neyi|neye|neyin|neydi|nasil\w*|neden|niçin|niye|kim|kimin|kime|kimler\w*|kimde|kaç\w*|hangi\w*|nere\w*|m[iuü]|m[iuü]y[dms]\w*|m[iuü]d[iuü]r)\b'
@@ -172,7 +172,7 @@ function ws_ai_groups_kept_of($row, $asker, $request)
         return array();
     }
 
-    return ws_ai_groups_kept($request, array_column(ws_talk_lines($asker, $channel, " AND sender_kind = 'user' AND sender_id = '" . (int) $asker['id'] . "'
+    return ws_ai_groups_kept($request, ws_talk_rows_words(ws_talk_lines($asker, $channel, " AND sender_kind = 'user' AND sender_id = '" . (int) $asker['id'] . "'
         AND id < '" . (int) $row['message_id'] . "' AND id > '" . (int) ($channel['assistant_compact_after'] ?? 0) . "'", 'DESC', WS_AI_GROUPS_KEPT_LINES), 'text'));
 }
 
