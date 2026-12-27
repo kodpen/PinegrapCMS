@@ -66,6 +66,7 @@ function pg_form_payment_left_out()
     return array(
         'Credit/Debit Card'       => 'offered only through a driver that takes the card in its own fields: the step has no card inputs',
         'PayPal Express Checkout' => 'its return is finished by the checkout pages themselves, not by a payment driver',
+        'PayTR'                   => 'requires the buyer\'s address and phone, which the step does not ask for it (pg_form_payment_needs())',
     );
 }
 
@@ -95,7 +96,8 @@ function pg_form_payment_methods($form_offline)
  *
  * $view: amount (HTML of the amount line), methods (method => label),
  * chosen (the posted method), box (the card driver's box, printed only when
- * the card is a choice), error (the driver's reason, text), offline_note
+ * the card is a choice), buyer (the fields a method still needs,
+ * pg_form_payment_buyer_html()), error (the driver's reason, text), offline_note
  * (the line under the offline choice, text; the form's when not given).
  *
  * One choice is posted as a hidden value; several are radios. The card box
@@ -136,6 +138,9 @@ function pg_form_payment_step_html($view)
 
         $html .= '</fieldset>';
     }
+
+    // Before the card's box, whose own script has to be the last one.
+    $html .= (string) ($view['buyer'] ?? '');
 
     if (isset($methods['Credit/Debit Card'])) {
         $html .= (string) ($view['box'] ?? '');
@@ -724,12 +729,17 @@ function pg_form_payment_retry_html($page_id, array $pending, array $order)
         $html .= '<div class="alert alert-info" role="status">' . h(lang('If you have just paid, the payment may take a moment to be confirmed. Reload this page before paying again.')) . '</div>';
     }
 
-    $html .= '<form action="' . $action . '" method="post" class="mb-2">' . $hidden
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_buyer.php');
+    $form_id = 'pg-cf-pay-' . (int) $page_id;
+    $buyer = pg_form_payment_buyer_html($methods, $order, $form_id);
+
+    $html .= '<form id="' . $form_id . '" action="' . $action . '" method="post" class="mb-2">' . $hidden
            . '<input type="hidden" name="pg_form_pay" value="1">'
            . pg_form_payment_step_html(array(
                'amount'  => _pg_form_payment_money($order['total']),
                'methods' => $methods,
-               'chosen'  => '',
+               'chosen'  => $buyer['chosen'],
+               'buyer'   => $buyer['html'],
                'box'     => _pg_form_payment_box($methods, $order, (int) $order['total']),
                'error'   => $error,
            ))
@@ -972,6 +982,13 @@ function pg_form_payment_charge($page_id, $method, $token)
 
     if ($method === 'Offline Payment') {
         return pg_form_payment_finish($order, $method, '', 'paid', array(), '');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_buyer.php');
+    $asked = pg_form_payment_buyer_ask($method, $order);
+
+    if ($asked !== null) {
+        return $asked;
     }
 
     $return_mode = pg_payment_return_mode($key);

@@ -138,7 +138,7 @@ function test_form_payment_methods_leave_out_only_what_is_listed()
 
 	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout', 'Pay With Iyzico', 'Offline Payment'), $answer['checkout'] ?? $answer, 'the checkout offers all four');
 	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout'), array_values(array_diff($answer['checkout'] ?? array(), array_keys($answer['step'] ?? array()))), 'what the step leaves out');
-	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout'), array_keys($answer['left_out'] ?? array()), 'the list names the same two');
+	pg_assert_same(array('Credit/Debit Card', 'PayPal Express Checkout', 'PayTR'), array_keys($answer['left_out'] ?? array()), 'the list names them');
 
 	foreach ($answer['left_out'] ?? array() as $method => $reason) {
 		pg_assert_true(strlen($reason) > 20, $method . ' has its reason');
@@ -400,4 +400,87 @@ function test_form_payment_paid_return()
 	$asked = strpos($return, 'pg_form_payment_paid_url(');
 	pg_assert_true(($asked !== false) && ($asked < strpos($return, 'The payment could not be found.')), 'asked before the payment is called unknown');
 	pg_assert_contains("\$_SESSION['software']['form_payment_paid'][(int) \$page_id] = array(", $step, 'kept when the open payment is forgotten');
+}
+
+/* ---------------------------------------------------------------------------
+   What a method needs of the buyer (form_payment_buyer.php)
+   --------------------------------------------------------------------------- */
+
+function _test_form_payment_places()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_buyer.php');
+	pg_widget_load('shipping_address');
+
+	return array(
+		'states'  => array('TR' => array(array('34', 'İstanbul'), array('35', 'İzmir')), 'US' => array(array('NY', 'New York'))),
+		'zip'     => array('US'),
+		'codes'   => array('TR', 'US', 'AE'),
+		'default' => 'TR',
+	);
+}
+
+function _test_form_payment_order($columns = array())
+{
+	return $columns + array('id' => '7', 'user_id' => '0', 'billing_first_name' => 'Ayşe', 'billing_last_name' => 'Kaya', 'billing_email_address' => 'ayse@example.com',
+		'billing_address_1' => 'Moda 1', 'billing_city' => 'Kadıköy', 'billing_country' => 'TR', 'billing_state' => '34', 'billing_zip_code' => '');
+}
+
+function test_form_payment_missing_fields_of_an_order()
+{
+	$places = _test_form_payment_places();
+	$missing = function ($columns, $method = 'Pay With Iyzico') use ($places) {
+		return pg_form_payment_missing($method, _test_form_payment_order($columns), $places);
+	};
+
+	pg_assert_same(array(), $missing(array()), 'a whole address in Turkey, which asks for no zip code');
+	pg_assert_same(array('last_name'), $missing(array('billing_last_name' => ' ')), 'a name of one word');
+	pg_assert_same(array('state'), $missing(array('billing_state' => '')), 'a country with states');
+	pg_assert_same(array(), $missing(array('billing_country' => 'AE', 'billing_state' => '')), 'a country without states or zip codes');
+	pg_assert_same(array('zip_code'), $missing(array('billing_country' => 'US')), 'a country that asks for a zip code');
+	pg_assert_same(array('address_1', 'city', 'country'), $missing(array('billing_address_1' => '', 'billing_city' => '', 'billing_country' => '', 'billing_state' => '')),
+		'a deposit order: the state is known to be needed once a country is picked');
+	pg_assert_same(array(), $missing(array('billing_address_1' => ''), 'PayPal Checkout'), 'a method that needs nothing');
+	pg_assert_same(array('address_1', 'city', 'country', 'state', 'zip_code'), pg_form_payment_asked('Pay With Iyzico',
+		_test_form_payment_order(array('billing_address_1' => '', 'billing_city' => '', 'billing_country' => '', 'billing_state' => '')), $places),
+		'the state and the zip code are drawn beside the country');
+}
+
+function test_form_payment_buyer_read_checks_as_the_checkout_does()
+{
+	$places = _test_form_payment_places();
+	$bare = _test_form_payment_order(array('billing_last_name' => '', 'billing_address_1' => '', 'billing_city' => '', 'billing_country' => '', 'billing_state' => ''));
+	$typed = array('billing_last_name' => 'Kaya', 'billing_address_1' => ' Moda 1 ', 'billing_city' => 'Kadıköy', 'billing_country' => 'TR', 'billing_state' => '34');
+	$read = function ($posted, $order = null) use ($places, $bare) {
+		$form = new liveform('payment_buyer_test', 1);
+		$form->remove_form();
+		$values = pg_form_payment_buyer_read($form, 'Pay With Iyzico', $order ?? $bare, $places, $posted);
+		$errors = array_keys($form->field_error_texts());
+		$form->remove_form();
+
+		return array($values, $errors);
+	};
+
+	pg_assert_same(array(array('billing_last_name' => 'Kaya', 'billing_address_1' => 'Moda 1', 'billing_city' => 'Kadıköy', 'billing_country' => 'TR', 'billing_state' => '34'), array()),
+		$read($typed), 'the missing fields, trimmed; the zip code Turkey does not ask for stays out');
+	pg_assert_same(array('billing_last_name', 'billing_address_1', 'billing_city', 'billing_country'), $read(array())[1], 'nothing typed');
+	pg_assert_same(array('billing_country'), $read(array('billing_country' => 'XX') + $typed)[1], 'a country the site does not list');
+	pg_assert_same(array('billing_state', 'billing_zip_code'), $read(array('billing_country' => 'US') + $typed)[1], 'the state of another country, and a zip code');
+	pg_assert_same(array(), $read(array('billing_country' => 'AE', 'billing_state' => '') + $typed)[1], 'no state asked');
+	pg_assert_same(array('billing_address_1'), $read(array('billing_address_1' => str_repeat('a', 300)) + $typed)[1], 'longer than its column');
+	pg_assert_same(array('billing_address_1'), $read(array('billing_address_1' => array('x')) + $typed)[1], 'a list is no text');
+	pg_assert_same(array('billing_email_address'), $read(array('billing_email_address' => 'nobody'), _test_form_payment_order(array('billing_email_address' => '')))[1], 'a wrong e-mail address');
+	pg_assert_same(array(array('billing_last_name' => 'Kaya'), array()),
+		$read(array('billing_first_name' => 'Other', 'billing_email_address' => 'other@example.com') + $typed, _test_form_payment_order(array('billing_last_name' => '')))
+		, 'what the order holds is not changed by a posted field');
+}
+
+function test_form_payment_buyer_is_asked_before_the_service()
+{
+	foreach (array('pg_form_payment_charge', 'pg_booking_pay_charge') as $function) {
+		$source = pg_test_function_source($function);
+		$ask = strpos($source, 'pg_form_payment_buyer_ask($method, $order)');
+
+		pg_assert_true(($ask !== false) && ($ask < strpos($source, "'authorize'")) && ($ask > strpos($source, 'pg_form_payment_earlier(')),
+			$function . '(): after the payment made before is asked about, before the new one starts');
+	}
 }
