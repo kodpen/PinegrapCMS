@@ -6826,7 +6826,11 @@ function pg_design_ai_start($row, $asker)
     // The site's own rules for what visitors read (content_rules.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $rules = ws_content_rules_start((string) $row['note_text']);
-    $before = array_merge($before, $rules);
+
+    foreach ($rules as $line) {
+        $before[] = $line;
+    }
+
     $rules = $rules ? array('content_rules_at' => -1) : array();
 
     // A request for the whole site starts from the request alone: the
