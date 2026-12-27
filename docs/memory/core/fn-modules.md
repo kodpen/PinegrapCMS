@@ -462,7 +462,7 @@ description: Generated from the module field of the memory files: each includes/
 - `figma_start`: [[figma-start-import]], [[start-abandoned-cleanup]]
 - `file_box`: [[file-box-comments-volunteers]], [[file-box-says-types-and-size]]
 - `file_copy_gate`: [[file-copy-chat-attachments]]
-- `file_open`: [[binned-file-keeps-its-rule]], [[customer-file-life-hunt]], [[deleted-place-keeps-file-rule]], [[file-copy-chat-attachments]], [[language-copy-asks-its-source]], [[left-folder-at-the-deletion]], [[left-folder-rights]], [[message-file-readers]]
+- `file_open`: [[binned-file-keeps-its-rule]], [[customer-file-life-hunt]], [[deleted-place-keeps-file-rule]], [[file-copy-chat-attachments]], [[language-copy-asks-its-source]], [[left-folder-at-the-deletion]], [[left-folder-rights]], [[message-file-readers]], [[workspace-file-by-number]]
 - `file_picker_search`: [[file-picker-search]], [[file-picker-search-hunt]]
 - `file_storage`: [[file-object-storage]], [[file-object-storage-readers]], [[object-storage-active-types]], [[object-storage-hunt]], [[object-storage-migration]], [[object-storage-move-lock]], [[workspace-files-object-storage]]
 - `file_version_rows`: [[image-editor-artifact-mark]]
