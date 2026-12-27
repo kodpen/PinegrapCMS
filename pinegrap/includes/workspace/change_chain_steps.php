@@ -218,7 +218,8 @@ function ws_change_chain_record($types, $type, $id)
  * it makes), then those it hangs on. A step hangs on
  *
  * - every record its fields name by id, and the one its record holds there
- * - every record tagged in its words, such as <#order:12> in a note
+ * - every record tagged in its words, such as <#order:12> in a note, or
+ *   linked to it, as the refs of a task name them
  * - what its kind declares under "hangs": kind => the column of the record
  *   that holds the other one's id
  *
@@ -242,6 +243,11 @@ function ws_change_chain_about($types, $row, $record, $position, $on)
 
         if (is_string($item['to'] ?? null)) {
             $words[] = $item['to'];
+        }
+
+        // Kept as "kind:id" already (ws_task_whole_refs()).
+        if ((string) ($field[0] ?? '') === 'task_refs') {
+            $hangs = array_merge($hangs, array_values((array) ($item['to'] ?? array())));
         }
 
         if ((string) ($field[0] ?? '') !== 'ids') {
