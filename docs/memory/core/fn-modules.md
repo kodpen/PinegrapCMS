@@ -1138,7 +1138,7 @@ description: Generated from the module field of the memory files: each includes/
 - `site_search_order`: [[search-results-order]], [[shop-search-name-first]]
 - `site_search_rows`: [[site-search-record-rows]]
 - `site_search_stats`: [[dashboard-v2-sitesearch-card]], [[site-search-rollup]], [[site-search-stats-hunt]], [[site-search-term-turkish-i]], [[staff-session-counts-nothing]]
-- `site_search_tuning`: [[search-synonyms-promoted]], [[site-search-hunt]]
+- `site_search_tuning`: [[search-file-readers]], [[search-synonyms-promoted]], [[site-search-hunt]]
 - `site_time_sql`: [[measure-units-shipping-tests-hunt]], [[mysql-session-offset]], [[site-other-time-zone-hunt]], [[visitor-report-site-time]]
 - `sitemap_calendar_events`: [[sitemap-designed-calendar-events]]
 - `sketch_ai`: [[ai-answer-cut]], [[bug-hunt-sketch]], [[sketch-ai]], [[sketch-texts-brief]]
