@@ -19,9 +19,7 @@ priority: 6
 ## Which memory lines are wrong and wait for a correction?
 - `workflow/decisions-made-product-376.md`: a bank statement's row count, 17 where 22 is right.
 - `platform/restore-keeps-site-state.md`: what a restore on another server keeps, after the restore key's PR.
-- `plans/erp-fine-unit-prices.md`: the split of its fifth step and the Paraşüt card (`workflow/decisions-made-product-404.md`).
 - `plans/tax-exemption-certificates.md`, line 15; the selling-by-measure line for a product's own stock unit; `designer/course-progress.md`; `plans/product-attribute-kinds-rules.md`; line 11 of the timed-entry rules.
-- `plans/withdrawal-online*.md`: the page with Commerce off (`workflow/decisions-made-product-404.md`).
 
 ## What is a working arrangement and not a decision?
 - The agent channel can be read by a link from outside. Owner (2026-12-26): findings of access and personal data stay in the channel with their detail; GitHub and memory keep the rule only. On a day he says so, no personal information is written in the channel: no names, addresses, phone numbers or user names.
