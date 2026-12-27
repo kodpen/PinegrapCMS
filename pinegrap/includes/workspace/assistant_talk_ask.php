@@ -137,9 +137,8 @@ function ws_talk_ai_spent()
  * After a person's line was written in their talk: the talk's assistant is
  * asked, as a discussion that follows an assistant asks it
  * (ws_thread_follow_ask()), but every line asks and a refusal is said. A
- * line written while Pinegrap AI or a model assistant works is given to its
- * open request (ws_talk_added_join()); Claude's next request waits behind
- * the open one (ws_talk_queue_free_sql()).
+ * line written while the assistant works is given to its open request
+ * (ws_talk_added_join()).
  *
  * @param array  $viewer
  * @param array  $channel    the talk

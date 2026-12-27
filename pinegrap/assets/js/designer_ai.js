@@ -699,7 +699,7 @@
 
             var req = !state.sending && running();
 
-            if (req && !takesLines(req)) {
+            if (req && !takesLines()) {
                 cancel(req);
             } else {
                 send();
@@ -2893,10 +2893,10 @@
         return list.length ? list[0] : null;
     }
 
-    // Whether words sent while the request runs go into its work; for
-    // Claude Send is Stop meanwhile.
-    function takesLines(req) {
-        return req.agent !== 'claude';
+    // Whether words sent while a request runs go into its work; those for
+    // the whole design ask on their own, and Send is Stop meanwhile.
+    function takesLines() {
+        return state.scope !== 'site';
     }
 
     function drawSending() {
@@ -2905,7 +2905,7 @@
         }
 
         var runs = running();
-        var joins = !!runs && takesLines(runs);
+        var joins = !!runs && takesLines();
         var stop = !state.sending && runs && !joins;
 
         // The focus stays in the box when its button goes.
@@ -4107,6 +4107,7 @@
 
         drawScope();
         drawTarget();
+        drawSending();
     }
 
     function onScopeClick(e) {

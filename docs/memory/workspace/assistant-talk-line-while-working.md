@@ -6,7 +6,7 @@ module: assistant_panel
 
 ## What happens to a line written while the assistant works?
 - It joins the talk's open request (`ws_talk_added_join()`, `includes/workspace/assistant_talk_added.php`) and `ws_ai_step()` tells it at the next step as written while the assistant was working, in order, each once (#21634). Before, it was a second request that waited with no word, and its run knew nothing of what had been asked.
-- Only for Pinegrap AI and the model assistants the site runs. Claude and applications that answer over the API: each line asks on its own, one at a time, as `assistant-talk-ask.md` says.
+- For Pinegrap AI, the model assistants the site runs and Claude, who fetches the lines between its steps by a route of its request (`claude-talk-added-lines.md`). An application agent has no talk of its own: a line in a channel asks it as before.
 - Only the asker's own lines, read with their rights at that moment; a line gives no right, tool or reach. A taken line ends the leave given for the job, as a new question does.
 - With the day's allowance spent the line still joins; it is one more line of a request already paid for.
 
@@ -24,7 +24,7 @@ module: assistant_panel
 - In the Studio one `ai_status` call carries several steps (up to `WS_AI_BUDGET` seconds), so while a line waits a second call with `look` reads the marks and carries nothing (`watchLines()`).
 
 ## Which lines still ask on their own?
-- In the Studio: one with an attachment, "Fix what is found", "Go on". In Claude's talk: every line, and Send is Stop there while it works.
+- In the Studio: one with an attachment, "Fix what is found", "Go on", and one asked of Claude for "Whole design" (the open request may be for the page alone).
 
 ## What does a joined line not carry?
 - "Think deeply" chosen for it, and "Read my plans" turned on only for it: the running request keeps what it was asked with.
@@ -33,4 +33,4 @@ module: assistant_panel
 ## How is it tested?
 - `tests/workspace_assistant_talk_added_test.php` (the order, once, the cut run, late, Stop, a waiting proposal), `tests/assistant_panel_test.php`, `tests/designer_ai_tab_list_test.php`.
 
-Related: docs/memory/workspace/assistant-talk-ask.md
+Related: docs/memory/workspace/assistant-talk-ask.md, docs/memory/workspace/claude-talk-added-lines.md

@@ -134,13 +134,14 @@ PHP
 	pg_assert_same(array(), $run['log'], 'and nothing is refused');
 }
 
-// What must not join: another person's line, a schedule's, "Go on", and a
+// What must not join: another person's line, a schedule's, "Go on", a line to
+// another assistant than the talk's open request asks, and a
 // line of a page to a request about something else.
 function test_workspace_talk_added_what_does_not_join()
 {
 	$run = workspace_talk_added_run(<<<'PHP'
 $out = array('other' => ws_talk_added_join($viewer, $talk, 70, 'ai'), 'schedule' => ws_talk_added_join($viewer, $talk, 71, 'ai'),
-	'page' => ws_talk_added_join($viewer, $talk, 63, 'ai', 8), 'claude' => ws_talk_added_join($viewer, $talk, 63, 'claude'));
+	'page' => ws_talk_added_join($viewer, $talk, 63, 'ai', 8), 'another' => ws_talk_added_join($viewer, $talk, 63, 'claude'));
 ws_talk_added_apart(true); say(63); ws_talk_added_apart(false);
 echo json_encode($out + array('requests' => requests(), 'held' => held()));
 PHP
@@ -150,7 +151,7 @@ PHP
 		return;
 	}
 
-	pg_assert_same(array('other' => 0, 'schedule' => 0, 'page' => 0, 'claude' => 0, 'requests' => array(62, 63), 'held' => array()), $run, 'none is held');
+	pg_assert_same(array('other' => 0, 'schedule' => 0, 'page' => 0, 'another' => 0, 'requests' => array(62, 63), 'held' => array()), $run, 'none is held');
 }
 
 // The answer came before a step told the lines: the first is asked, the
