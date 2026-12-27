@@ -211,7 +211,7 @@ function pg_comment_own_facts($comment_id)
         return $facts;
     }
 
-    if (check_view_access($page['page_folder'])) {
+    if (pg_page_view_access($comment['page_id'], $page['page_folder'])) {
         $thread = pg_comment_thread_verify((int) $comment['page_id'], $page['page_type'], $comment['item_type'], $comment['item_id']);
         $facts['may_read'] = !empty($thread['accept'])
             && ((string) $thread['item_type'] === (string) $comment['item_type'])
@@ -242,7 +242,7 @@ function pg_comment_own_facts($comment_id)
     $facts['allow_new'] = pg_comments_allow_new($read_on, $comment['item_type'], (int) $comment['item_id'], $settings['allow_new']);
     // A page that holds comments for approval holds an edit too; those who
     // may edit the page publish their own.
-    $facts['held'] = !$settings['auto_publish'] && !check_edit_access($page['page_folder']);
+    $facts['held'] = !$settings['auto_publish'] && !pg_page_edit_access($page['page_id'], $page['page_folder']);
     $facts['label'] = $settings['label'];
 
     return $facts;

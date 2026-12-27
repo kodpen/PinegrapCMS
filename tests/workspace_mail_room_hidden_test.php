@@ -146,6 +146,9 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/assistant_talk_side.php::ws_talk_side_talks'   => array('talk'),
 		// The person's conversations with their assistants, by the kind.
 		'includes/workspace/assistant_conversations.php::ws_conversation_talks' => array('talk'),
+		// Those the conversation of now goes on from, by the kind.
+		'includes/workspace/assistant_talk_continue.php::ws_talk_parts_all' => array('talk'),
+		'includes/workspace/assistant_talk_continue.php::ws_conversation_continue_in' => array('talk', 'talk'),
 		// The files in a talk folder of the person's own, by the kind; the
 		// line New conversation wrote, by the talk's rows already read.
 		'includes/workspace/assistant_conversations_view.php::ws_conversation_files_seen' => array('talk'),

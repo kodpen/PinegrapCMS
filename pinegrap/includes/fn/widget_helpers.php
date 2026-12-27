@@ -314,7 +314,7 @@ function pg_sw_first_viewable_page(array $pages, $can_view, array $prefer_styles
 {
     $open = array();
     foreach ($pages as $page) {
-        if (isset($page['page_folder']) && call_user_func($can_view, (int)$page['page_folder'])) $open[] = $page;
+        if (isset($page['page_folder']) && call_user_func($can_view, (int)$page['page_folder'], (int)($page['page_id'] ?? 0))) $open[] = $page;
     }
     foreach ($prefer_styles as $style_id) {
         if ((int)$style_id <= 0) continue;
@@ -430,8 +430,9 @@ function pg_sw_page_type_widget_url($page_type)
     if ($page_type === 'view order') $pages = pg_sw_pages_without($pages, _pg_sw_order_receipt_email_page_ids());
     if (!$pages) return '';
     $anyone = ($page_type === 'set password');
-    $can_view = function ($folder_id) use ($anyone) {
-        if (!$anyone && (defined('USER_LOGGED_IN') || pg_preview_as_viewer()['preview'])) return pg_preview_as_view_access($folder_id, true);
+    $can_view = function ($folder_id, $page_id) use ($anyone) {
+        if (!$anyone && (defined('USER_LOGGED_IN') || pg_preview_as_viewer()['preview'])) return pg_preview_as_page_view_access($page_id, $folder_id, true);
+        if (pg_page_is_draft($folder_id)) return false;
         $type = get_access_control_type($folder_id);
         return $anyone ? ($type === 'public') : in_array($type, array('public', 'guest', 'registration'), true);
     };
@@ -560,7 +561,7 @@ function _pg_sw_open_widget_page_name($type, $style_ids = 0, &$found_style = 0)
     $open = array();
     foreach (pg_sw_widget_pages($type) as $p) {
         $row = db_item("SELECT page_folder, page_style FROM page WHERE page_id = '" . (int)$p['page_id'] . "' LIMIT 1");
-        if (!is_array($row) || (string)$row['page_folder'] === '' || !pg_preview_as_view_access($row['page_folder'])) continue;
+        if (!is_array($row) || (string)$row['page_folder'] === '' || !pg_preview_as_page_view_access($p['page_id'], $row['page_folder'])) continue;
         $open[] = array('page_name' => (string)$p['page_name'], 'page_folder' => (int)$row['page_folder'], 'page_style' => (int)$row['page_style']);
     }
     $page = pg_sw_first_viewable_page($open, function () { return true; }, (array)$style_ids);

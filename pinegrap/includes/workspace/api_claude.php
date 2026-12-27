@@ -1630,6 +1630,9 @@ function ws_api_claude_talk($params)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
+    $channel = $away ? $channel : ws_talk_whole($asker, $channel, $row);
     $read = ws_contact_values_read($row, 'read_talk', ws_talk_read_lines($asker, $channel, $params, $away));
     api_ok(array('request_id' => (int) $row['id']) + array_diff_key($read, array('note' => 1)));
 }

@@ -162,12 +162,13 @@ function pg_record_import_line_write($handle, $entry)
  * Edit Submitted Form lets save them as the forms' manager.
  *
  * @param array $user      validate_user()
- * @param int   $folder_id
+ * @param int   $page_id    the form's page
+ * @param int   $folder_id  the folder it is filed in
  * @return bool
  */
-function pg_record_import_may($user, $folder_id)
+function pg_record_import_may($user, $page_id, $folder_id)
 {
-    return pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || check_edit_access((int) $folder_id));
+    return pg_rec_edit_may($user, ((int) ($user['role'] ?? 3) <= 2) || pg_page_edit_access((int) $page_id, (int) $folder_id));
 }
 
 /**
@@ -190,7 +191,7 @@ function pg_record_import_form_refusal($user, $page_id, &$form)
         return lang('The selected custom form could not be found. Please choose a different custom form.');
     }
 
-    if (!pg_record_import_may($user, $form['folder_id'])) {
+    if (!pg_record_import_may($user, $form['page_id'], $form['folder_id'])) {
         return lang('You do not have access to import submitted forms for that custom form. Please choose a different custom form.');
     }
 
@@ -1435,7 +1436,7 @@ function pg_record_import_write_locked($user, $form, $fields, $entry, $restore)
         return lang('Record not found.');
     }
 
-    if (!pg_record_import_may($user, $record['folder_id'])) {
+    if (!pg_record_import_may($user, $record['page_id'], $record['folder_id'])) {
         return lang('Access denied.');
     }
 
@@ -1527,7 +1528,7 @@ function pg_record_import_write_new($user, $form, $fields, $entry, $code)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
-    if (!pg_record_import_may($user, $form['folder_id'])) {
+    if (!pg_record_import_may($user, $form['page_id'], $form['folder_id'])) {
         return lang('Access denied.');
     }
 

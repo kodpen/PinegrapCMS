@@ -2386,6 +2386,105 @@ function pg_page_edit_access($page_id, $page_folder)
 }
 
 /**
+ * pg_page_edit_access() asked of a named person, not of whoever is signed in.
+ *
+ * @param int $page_id
+ * @param int $page_folder the folder the page sits in
+ * @param int $user_id
+ * @param int $role
+ * @return bool
+ */
+function pg_page_person_edit_access($page_id, $page_folder, $user_id, $role)
+{
+    return ((int)$role < 3) || (bool)pg_folder_edit_access(pg_page_judged_folder($page_id, $page_folder), (int)$user_id, (int)$role);
+}
+
+/**
+ * Whether this visitor may view a page. A page that is not a draft follows
+ * its folder (check_view_access()); a draft, pg_page_draft_view_access().
+ *
+ * @param int  $page_id
+ * @param int  $page_folder  the folder the page sits in
+ * @param bool $always_grant check_view_access()'s second argument
+ * @return bool
+ */
+function pg_page_view_access($page_id, $page_folder, $always_grant = false)
+{
+    if (!pg_page_is_draft($page_folder)) return (bool)check_view_access($page_folder, $always_grant);
+
+    return pg_page_draft_view_access($page_id, $page_folder, pg_session_view_person());
+}
+
+/**
+ * pg_page_view_access() for a list that goes through its rows: each folder is
+ * asked once, and what the drafts are judged by is read once, at the first
+ * draft.
+ *
+ * @param bool $always_grant check_view_access()'s second argument
+ * @return callable function ($page_id, $page_folder): bool
+ */
+function pg_page_view_checker($always_grant = false)
+{
+    $folders = array();
+    $judged  = null;
+
+    return function ($page_id, $page_folder) use ($always_grant, &$folders, &$judged) {
+        $page_folder = (int)$page_folder;
+
+        if (pg_page_is_draft($page_folder)) {
+            $person = pg_session_view_person();
+            if (($judged === null) && !empty($person['signed_in']) && ($person['role'] >= 3)) $judged = pg_page_draft_judged_folders();
+
+            return pg_page_draft_view_access($page_id, $page_folder, $person, $judged);
+        }
+
+        if (!isset($folders[$page_folder])) $folders[$page_folder] = (bool)check_view_access($page_folder, $always_grant);
+
+        return $folders[$page_folder];
+    };
+}
+
+/**
+ * pg_page_view_access() asked of a named person, not of whoever is signed in.
+ *
+ * @param int   $page_id
+ * @param int   $page_folder the folder the page sits in
+ * @param array $person      as pg_folder_view_access() takes it
+ * @return bool
+ */
+function pg_page_person_view_access($page_id, $page_folder, $person)
+{
+    return pg_page_is_draft($page_folder)
+        ? pg_page_draft_view_access($page_id, $page_folder, $person)
+        : (bool)pg_folder_view_access($page_folder, $person);
+}
+
+/**
+ * Who views a draft: a manager and above, whoever may edit the folder it is
+ * published to, and whoever may view both that folder and the Drafts folder.
+ * Never a visitor who is not signed in, however open the two folders are.
+ *
+ * @param int        $page_id
+ * @param int        $page_folder the Drafts folder
+ * @param array      $person      as pg_folder_view_access() takes it
+ * @param array|null $judged      pg_page_draft_judged_folders()
+ * @return bool
+ */
+function pg_page_draft_view_access($page_id, $page_folder, $person, $judged = null)
+{
+    if (empty($person['signed_in'])) return false;
+
+    $id   = (int)($person['id'] ?? 0);
+    $role = (int)($person['role'] ?? 3);
+    if ($role < 3) return true;
+
+    $folder = (int)($judged[(int)$page_id] ?? pg_page_judged_folder($page_id, $page_folder));
+
+    return pg_folder_edit_access($folder, $id, $role)
+        || (pg_folder_view_access($page_folder, $person) && pg_folder_view_access($folder, $person));
+}
+
+/**
  * The folders a draft can be published to (every one but the Drafts folder
  * and the recycle bin with the folders under it), and the top folder, which
  * a draft goes to when its own is none of them.

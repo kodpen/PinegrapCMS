@@ -11,6 +11,8 @@
  *   Bin, a design file or another record's upload. It is written by
  *   pg_submitted_form_set_upload(), as Edit Submitted Form and the external
  *   API write it, so the upload it replaces is deleted where they delete it.
+ *   "canvas:<message id>" in its place names a canvas, which becomes a file
+ *   as the change is applied (change_cover.php).
  * - A page's share picture is the og:image of its own custom meta tags
  *   (page.page_meta_tags). It takes a picture's id and writes the address
  *   pages give a file (pg_og_image_from_file_row()). The tags that describe
@@ -48,8 +50,8 @@ function ws_cp_types()
 
 /**
  * A value asked for, as the change keeps it: per upload field array(id,
- * name, new), for a page array(tags, file, name). An id of 0, '' or null
- * takes the file off.
+ * name, new), with canvas (a message's id) and no id for a canvas; for a
+ * page array(tags, file, name). An id of 0, '' or null takes the file off.
  *
  * @param array $field a field of the catalogue
  * @param mixed $value
@@ -82,14 +84,15 @@ function ws_cp_value($field, $value)
 
     foreach ($value as $name => $given) {
         $name = trim((string) $name);
-        $id = ws_cp_id(is_array($given) ? ($given['id'] ?? null) : $given);
+        $canvas = ws_cp_canvas($given);
+        $id = ($canvas > 0) ? 0 : ws_cp_id(is_array($given) ? ($given['id'] ?? null) : $given);
 
         if (($name === '') || is_numeric($name) || (mb_strlen($name) > 100) || ($id === null)) {
             return null;
         }
 
         $file = (is_int($id) && ($id > 0)) ? ws_cp_file($id) : null;
-        $files[$name] = array('id' => $id, 'name' => $file ? (string) $file['name'] : (ws_cp_job_picture($id) ? lang('A picture') : ''), 'new' => 1);
+        $files[$name] = array('id' => $id, 'name' => $file ? (string) $file['name'] : (ws_cp_job_picture($id) ? lang('A picture') : ''), 'new' => 1) + (($canvas > 0) ? array('canvas' => $canvas) : array());
     }
 
     return $files;
@@ -140,6 +143,20 @@ function ws_cp_id($value)
     }
 
     return (is_int($value) || is_string($value)) && preg_match('/^\s*[0-9]{1,10}\s*$/D', (string) $value) ? (int) $value : null;
+}
+
+/**
+ * The message whose canvas a value names, "canvas:12" or array(canvas); 0
+ * for any other. Pure.
+ *
+ * @param mixed $value
+ * @return int
+ */
+function ws_cp_canvas($value)
+{
+    $value = is_array($value) ? 'canvas:' . (int) ($value['canvas'] ?? 0) : $value;
+
+    return (is_string($value) && preg_match('/^\s*canvas:([1-9][0-9]{0,9})\s*$/D', $value, $match)) ? (int) $match[1] : 0;
 }
 
 /**
@@ -267,7 +284,7 @@ function ws_cp_pair($field, $from, $to)
 
     foreach ((array) $to as $name => $file) {
         // A name the form does not have stays, for the check to refuse it.
-        if (!isset($from[$name]) || ((string) (int) $from[$name]['id'] !== (string) $file['id'])) {
+        if (!isset($from[$name]) || !empty($file['canvas']) || ((string) (int) $from[$name]['id'] !== (string) $file['id'])) {
             $pair['from'][$name] = $from[$name] ?? array('id' => 0, 'name' => '');
             $pair['to'][$name] = $file;
         }
@@ -410,6 +427,17 @@ function ws_cp_files_refusal($viewer, $page_id, $files, $record = null)
 
         $id = (int) ($file['id'] ?? 0);
         $asked = !empty($file['new']);
+
+        if (!empty($file['canvas'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+            $refusal = ws_change_cover_refusal($viewer, (int) $file['canvas'], $page_id);
+
+            if ($refusal !== '') {
+                return $refusal;
+            }
+
+            continue;
+        }
 
         if ($id <= 0) {
             // An Undo may empty the field of a record saved for later: it
@@ -568,7 +596,8 @@ function ws_cp_form_write($record, $files)
  *
  * @param int   $page_id the form's page
  * @param array $files   field name => array(id)
- * @return array field id => file id, '' for a file taken off
+ * @return array field id => file id, '' for a file taken off, canvas for a
+ *               canvas that becomes one
  */
 function ws_cp_form_given($page_id, $files)
 {
@@ -582,7 +611,7 @@ function ws_cp_form_given($page_id, $files)
 
         if (isset($files[$name]) && !isset($seen[$name])) {
             $id = $files[$name]['id'];
-            $given[(string) $field['id']] = (((int) $id > 0) || ws_cp_job_picture($id)) ? (string) $id : '';
+            $given[(string) $field['id']] = (((int) $id > 0) || ws_cp_job_picture($id)) ? (string) $id : (empty($files[$name]['canvas']) ? '' : 'canvas');
         }
 
         $seen[$name] = true;
@@ -645,7 +674,14 @@ function ws_cp_show($field, $value)
     $files = array();
 
     foreach ((array) $value as $name => $file) {
-        $files[] = $name . ': ' . ((((int) ($file['id'] ?? 0) > 0) || ws_cp_job_picture($file['id'] ?? null)) ? (((string) $file['name'] !== '') ? $file['name'] : '#' . (int) $file['id']) : '—');
+        $held = (((int) ($file['id'] ?? 0) > 0) || ws_cp_job_picture($file['id'] ?? null)) ? (((string) $file['name'] !== '') ? $file['name'] : '#' . (int) $file['id']) : '—';
+
+        if (!empty($file['canvas'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+            $held = ws_change_cover_said($file);
+        }
+
+        $files[] = $name . ': ' . $held;
     }
 
     return $files ? implode(' · ', $files) : lang('(empty)');
@@ -732,6 +768,13 @@ function ws_cp_rows($row, $field, $item, $action)
     foreach ($named as $name => $file) {
         $old = ws_cp_file_shown(($action === 'create') ? null : ($item['from'][$name] ?? null));
         $new = ($action === 'delete') ? null : ws_cp_file_shown($file);
+        // A canvas that becomes the file, or a file drawn from one.
+        $cover = ($action !== 'delete') && (!empty($file['canvas']) || ($waits && ((int) ($file['id'] ?? 0) > 0)));
+
+        if ($cover) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
+            $new = !empty($file['canvas']) ? ws_change_cover_shown((int) $file['canvas'], (int) ($row['channel_id'] ?? 0)) : $new;
+        }
 
         // A deleted record's empty field has nothing to tell.
         if (($action === 'delete') && ($old === null)) {
@@ -741,11 +784,27 @@ function ws_cp_rows($row, $field, $item, $action)
         $rows[] = ws_cp_row((string) $item['name'], (string) $name, $old, ($action === 'delete') ? null : ($new ?? array('name' => lang('No file'), 'url' => '')));
 
         if ($waits) {
-            $rows = array_merge($rows, ws_cp_file_notes((int) $row['record_id'], (array) ($item['from'][$name] ?? array()), (array) $file));
+            $rows = array_merge($rows, ws_cp_file_notes((int) $row['record_id'], (array) ($item['from'][$name] ?? array()), (array) $file),
+                $cover ? ws_change_cover_notes((array) $file, (int) ($row['requested_by'] ?? 0), ws_cp_form_page($row)) : array());
         }
     }
 
     return $rows;
+}
+
+/**
+ * The form's page a waiting change of a record or of a new one is about.
+ *
+ * @param array $row ws_ai_changes
+ * @return int
+ */
+function ws_cp_form_page($row)
+{
+    if ((int) ($row['record_id'] ?? 0) > 0) {
+        return (int) db_value("SELECT page_id FROM forms WHERE id = '" . (int) $row['record_id'] . "'");
+    }
+
+    return (int) (array_column((array) json_decode((string) ($row['fields'] ?? ''), true), 'to', 'name')['form_id'] ?? 0);
 }
 
 /**

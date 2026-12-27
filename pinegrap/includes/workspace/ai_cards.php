@@ -104,22 +104,24 @@ function ws_ai_card_handle_parse($handle)
 }
 
 /**
- * Is a card's row of the talk, since its last New conversation, and made
- * for its person? Pure.
+ * Is a card's row of the talk, since its last New conversation or in a part
+ * of it that the talk goes on from, and made for its person? Pure.
  *
  * @param array $owner   channel_id, message_id (the line it belongs to), requested_by
- * @param array $channel the talk: id, created_by
+ * @param array $channel the talk: id, created_by, parts (ws_talk_whole())
  * @param int   $floor   ws_channel_floor() of the talk
  * @return bool
  */
 function ws_ai_card_in_talk($owner, $channel, $floor)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
     $talk = (int) ($channel['id'] ?? 0);
     $person = (int) ($channel['created_by'] ?? 0);
 
     return ($talk > 0) && ($person > 0)
         && ((int) ($owner['channel_id'] ?? 0) === $talk)
-        && ((int) ($owner['message_id'] ?? 0) > (int) $floor)
+        && (((int) ($owner['message_id'] ?? 0) > (int) $floor) || ws_talk_holds($channel, (int) ($owner['message_id'] ?? 0)))
         && ((int) ($owner['requested_by'] ?? 0) === $person);
 }
 
@@ -383,7 +385,9 @@ function ws_ai_card_read_for($row, $asker, $channel, $handle)
     $others = ws_change_told_to_others($row);
 
     if ((int) $channel['id'] === (int) ($row['channel_id'] ?? 0)) {
-        return ws_ai_card_read($asker, $channel, $handle, $others);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+
+        return ws_ai_card_read($asker, ws_talk_whole($asker, $channel, $row), $handle, $others);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_kept.php');

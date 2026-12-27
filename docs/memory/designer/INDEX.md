@@ -1207,6 +1207,7 @@
 - document-start-hunt.md: Bug hunt of the designer's "From a document" start (2026-12-18, 2026-12-22): what was fixed, what read clean, what was left
 - document-start.md: The "From a document" start as built (FD3): where it opens, the form, the rows and their kind list, Build the page, designer_document.php, the pictures, the tests
 - document-to-page.md: A page from a document ("From a document" start, "Page from a document"): what it is, what binds it (words never changed, nothing sent before "Sort it for me"), its parts and which file holds each [decision: decisions-made-product-108.md]
+- draft-view-access.md: Who views a draft and the records of a draft's form: the folder the draft is published to decides; the functions a page gate, a list, a named person and a picker ask.
 - dynamic-region-in-designer.md: A dynamic region placed in the visual designer: the region node's attribute ($dregion_attribute), its PHP code as a code-view tab for administrators, the dynamic_region_code endpoint
 - editor-a11y-measurements.md: Contrast and target size measured on the editor's canvas are kept with the accessibility report: seo_issue rows with source editor:<time>, replaced on each save, left alone by the nightly pass
 - editor-audit-panel.md: Editor audit panel Accessibility section: rows per registry concept, the rendered draft's a11y findings, canvas checks under them, badges via data-pg-node

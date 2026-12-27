@@ -105,7 +105,7 @@ switch ($liveform->get_field_value('region_type')) {
             $seo_analysis_current = $row['seo_analysis_current'];
             
             // validate user's access to page region
-            if (check_edit_access($folder_id) == false) {
+            if (pg_page_edit_access($page_id, $folder_id) == false) {
                 log_activity(lang('access denied to edit region because user does not have access to modify folder that page is in'), $_SESSION['sessionusername']);
                 output_error(lang('Access denied.'), 403);
             }
@@ -132,7 +132,7 @@ switch ($liveform->get_field_value('region_type')) {
         // else region does not exist so create a new one
         } else {
             // validate that user has access to create page region for the page
-            if (check_edit_access($folder_id) == false) {
+            if (pg_page_edit_access($page_id, $folder_id) == false) {
                 log_activity(lang('access denied to edit region because user does not have access to modify folder that page is in'), $_SESSION['sessionusername']);
                 output_error(lang('Access denied.'), 403);
             }
@@ -285,7 +285,7 @@ switch ($liveform->get_field_value('region_type')) {
         $folder_id = $row['folder_id'];
         
         // validate user's access to system region header
-        if (check_edit_access($folder_id) == false) {
+        if (pg_page_edit_access($page_id, $folder_id) == false) {
             log_activity(lang(array('string' => 'access denied to edit system region header ({var:1}) because user does not have access to modify folder that page is in', 'vars' => array($page_name))), $_SESSION['sessionusername']);
             output_error(lang('Access denied.'), 403);
         }
@@ -327,7 +327,7 @@ switch ($liveform->get_field_value('region_type')) {
         $folder_id = $row['folder_id'];
         
         // validate user's access to system region footer
-        if (check_edit_access($folder_id) == false) {
+        if (pg_page_edit_access($page_id, $folder_id) == false) {
             log_activity(lang(array('string' => 'access denied to edit system region footer ({var:1}) because user does not have access to modify folder that page is in', 'vars' => array($page_name))), $_SESSION['sessionusername']);
             output_error(lang('Access denied.'), 403);
         }
@@ -362,7 +362,7 @@ switch ($liveform->get_field_value('region_type')) {
 if (
     ($liveform->get_field_value('region_type') != 'system_region_header')
     && ($liveform->get_field_value('region_type') != 'system_region_footer')
-    && (($liveform->get_field_value('region_type') != 'cregion') || (check_edit_access($folder_id) == true))
+    && (($liveform->get_field_value('region_type') != 'cregion') || (pg_page_edit_access($page_id, $folder_id) == true))
 ) {
     $query =
         "UPDATE page

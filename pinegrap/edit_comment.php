@@ -150,7 +150,7 @@ if ($binned) {
 
 
 // if user does not have access then output error
-if (check_edit_access($folder_id) == false) {
+if (pg_page_edit_access($row['page_id'], $folder_id) == false) {
     log_activity(lang('access denied to edit comment because user does not have access to modify folder that the page is in'), $_SESSION['sessionusername']);
     output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }

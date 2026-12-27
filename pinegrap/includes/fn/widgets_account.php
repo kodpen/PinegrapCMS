@@ -2050,7 +2050,7 @@ function _pg_acct_staff_url($staff_page_id)
     if (!is_array($staff) || (string)$staff['page_name'] === '') return '';
     if (function_exists('pg_recycle_bin_folder_ids')
         && in_array((int)$staff['page_folder'], array_map('intval', (array)pg_recycle_bin_folder_ids()), true)) return '';
-    if (!pg_preview_as_view_access($staff['page_folder'])) return '';
+    if (!pg_preview_as_page_view_access($staff_page_id, $staff['page_folder'])) return '';
     return (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path((string)$staff['page_name']);
 }
 

@@ -91,8 +91,10 @@ if (!pg_experiment_sheet_ready()) {
 
     $rows = '';
 
+    $judged = pg_page_draft_judged_folders();
+
     foreach (pg_experiment_results_list() as $row) {
-        if (((string) $row['page_name'] !== '') && !check_edit_access($row['page_folder'])) {
+        if (((string) $row['page_name'] !== '') && !check_edit_access($judged[(int) $row['page_id']] ?? $row['page_folder'])) {
             continue;
         }
 
@@ -135,7 +137,7 @@ if (!pg_experiment_sheet_ready()) {
 
     if (!$experiment) {
         $output = '<div class="alert theme-warning my-7">' . h(lang('The experiment was not found.')) . '</div>';
-    } elseif (is_array($live) && !check_edit_access($live['page_folder'])) {
+    } elseif (is_array($live) && !pg_page_edit_access($live['page_id'], $live['page_folder'])) {
         log_activity(lang('access denied because user does not have access to modify folder'));
         output_error(lang('Access denied.'));
     } else {

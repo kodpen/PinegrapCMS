@@ -10,7 +10,7 @@ description: Every list a Workspace record kind (order, product, invoice...) mus
 
 ## Which kinds stay out of a list today, and why?
 - Tag-only (no change kind: no drawer, bulk, audit): the ERP documents (waybill, receipt, edoc), cart_quote (workspace-cart-quote-tag.md), booking (workspace-booking-record.md); erp_quote and invoice only add or act.
-- Drawer: user_account (role on the user screen), form (the drawer has no input for its answers), file, page (file manager). Bulk: order, user_account, form.
+- Drawer: user_account (role on the user screen), form (the drawer has no input for its answers), file, page (file manager). Bulk: user_account, form.
 - Events: order, product, contact, form, booking. Search scopes: user_account (no API scope reads users). Audit: product_group, erp_account, form, calendar_event (tables not in `pg_audit_tables()`). Screens: file and page draw no Workspace button. Customers: contact, user_account, erp_account.
 
 ## Which scope do the assistants read a kind with?

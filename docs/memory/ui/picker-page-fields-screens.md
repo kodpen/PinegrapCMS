@@ -25,7 +25,7 @@ module: picker
 
 ## Which kinds did these screens add?
 - `page_catalog` (short links' Catalog Page; designed pages too, `commerce/short-link-designed-product-page.md`), `page_custom_form` (product builder's Custom Form).
-- `page_view` (`access: view`): for a role 3 user `pg_picker_granted_folders($user, $kind)` adds the folders `check_view_access()` opens, as the Body Page list did; the save checks the same.
+- `page_view` (`access: view`): for a role 3 user `pg_picker_granted_folders($user, $kind)` adds the folders `check_view_access()` opens, and a draft follows `designer/draft-view-access.md`; the save asks `pg_page_view_access()`.
 - `page_form` (`forms: true`): `pg_picker_where_for()` passes `pg_form_page_sql()` to `pg_picker_pages_where()`; without it the kind lists nothing.
 
 ## What did pgPicker gain?

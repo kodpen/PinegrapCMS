@@ -1102,7 +1102,7 @@ function pg_comments_recent_sources($ids, $show, $viewer, $fetch = 'db_items', $
         $folder = (int) $row['page_folder'];
         $row = pg_comments_page_override($row, $preview);
         $settings = pg_comments_settings($row);
-        $staff = $live && (check_edit_access($folder) == true);
+        $staff = $live && (pg_page_edit_access($page_id, $folder) == true);
         $widget = pg_sw_page_widget($page_id, 'form_item_view');
         $view_cfg = ($widget !== null) ? $widget['cfg'] : array();
         $form_id = 0;
@@ -1171,7 +1171,7 @@ function pg_comments_recent_sources($ids, $show, $viewer, $fetch = 'db_items', $
 
             if (($access_type === 'submitter_only') && $live) {
                 $form_folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . $form_id . "' LIMIT 1");
-                $form_staff = ($form_folder !== null) && ($form_folder !== '') && (check_edit_access($form_folder) == true);
+                $form_staff = ($form_folder !== null) && ($form_folder !== '') && (pg_page_edit_access($form_id, $form_folder) == true);
             }
 
             $clause = pg_sw_list_record_filter_clause($form_id, array('filters' => $list_filters, 'cancelled_tickets' => true), $view_cfg, $page_id, pg_sw_filter_request());

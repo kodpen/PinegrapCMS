@@ -200,7 +200,7 @@ function get_form_list_view($properties) {
                     $custom_form_folder_id = db_value("SELECT page_folder FROM page WHERE page_id = '" . escape($custom_form_page_id) . "'");
 
                     // If user has edit access to custom form, then remember that.
-                    if (check_edit_access($custom_form_folder_id) == true) {
+                    if (pg_page_edit_access($custom_form_page_id, $custom_form_folder_id) == true) {
                         $edit_custom_form_access = true;
                     }
                 }

@@ -9,12 +9,15 @@
  *
  * attach(opts) puts the button in its place (opts.button, else before the
  * head's More with an entry in its menu, else at the end of the Context
- * row) and returns {open(from, assistant, words), close()}. opts: holder, before (the child
+ * row) and returns {open(from, assistant, words), close(), above(continued,
+ * scroller)}, the last a node for the top of a talk that goes on from one of
+ * them: its lines to read and the row "Continued" under them. opts: holder, before (the child
  * the view is put before, or null), assistant (the key of the talk shown),
  * title ("Conversations"), post(request) as a Promise of the action's data
  * that is refused with the server's sentence, closed() (the talk stands
  * again: draw it at its newest line), field (takes the focus when the list
- * was opened by a command), blank (every link opens a tab of its own: the
+ * was opened by a command), went(assistant) (a conversation goes on in the
+ * talk with this assistant: draw that talk), blank (every link opens a tab of its own: the
  * Studio). detach(holder) takes everything of a talk drawn before away.
  *
  * The rows, their headings and every word come from the server
@@ -25,7 +28,8 @@
  * holds them and opens there. A row opens the conversation
  * (assistant_conversation): its lines as they were, its cards with their
  * state and nothing to press, "Back to now" in the writing box's place. The
- * row of the talk behind the list goes back to it. Its "…" renames, pins and
+ * row of the talk behind the list goes back to it. Its "…" goes on with it,
+ * with the same assistant or another one, renames, pins and
  * saves it as a note. Escape and the arrow go one step back: from the lines
  * to the list, from the list to the talk; Escape in the search field empties
  * it first.
@@ -125,6 +129,9 @@
         // The words the list drawn was asked with, "" for the whole list.
         var query = "";
         var typing = 0;
+        // The assistants a conversation may go on with (ws_talk_continue_with()).
+        var withs = [];
+        var aboveOf = {key: "", node: null};
         var part = {};
 
         // A line of the past conversation, as the talk draws it, without
@@ -285,6 +292,14 @@
             holder.insertBefore(view, opts.before || null);
         }
 
+        // What the server says once: the words, who a conversation goes on with.
+        function take(data) {
+            Object.keys(data.words || {}).forEach(function (key) {
+                words[key] = data.words[key];
+            });
+            withs = data["with"] || withs;
+        }
+
         // The search field's words, once the server gave them.
         function name() {
             part.words.placeholder = words.search || "";
@@ -395,9 +410,7 @@
                 if (!before) {
                     part.list.textContent = "";
                 }
-                Object.keys(data.words || {}).forEach(function (key) {
-                    words[key] = data.words[key];
-                });
+                take(data);
                 part.back.title = words.back;
                 part.back.setAttribute("aria-label", words.back);
                 name();
@@ -498,12 +511,19 @@
             });
             node.appendChild(open);
 
-            // One of now is no kept row yet: it has no name and no pin.
+            // One of now is no kept row yet: it has no name and no pin. The
+            // talk behind the list goes on by itself.
             var entries = [
+                [!row.own && goesOn(row.by) && words.go_on, function () { goOn(row, goesOn(row.by)); }]
+            ].concat(withs.filter(function (one) {
+                return one.key !== row.by;
+            }).map(function (one) {
+                return [one["with"], function () { goOn(row, one); }];
+            }), [
                 [!row.now && words.rename, function () { rename(row, node, open); }],
                 [!row.now && (row.pinned ? words.unpin : words.pin), function () { pin(row, node); }],
                 [words.note, function () { keep(row, node); }]
-            ].filter(function (item) { return item[0]; });
+            ]).filter(function (item) { return item[0]; });
 
             if (entries.length) {
                 node.appendChild(menuOf(row, entries));
@@ -613,7 +633,46 @@
             });
         }
 
+        // The assistant with this key, when a conversation may go on with it.
+        function goesOn(key) {
+            return withs.filter(function (one) {
+                return one.key === key;
+            })[0] || null;
+        }
+
+        // The conversation goes on in the talk with one. Where another service
+        // is to read it the server has the person asked first.
+        function goOn(row, one, sent) {
+            opts.post({action: "assistant_conversation_continue", key: row.key, assistant: one.key, sent: sent ? 1 : 0}).then(function (data) {
+                var ask = data.ask;
+
+                if (ask && view) {
+                    (window.pgConfirm ? window.pgConfirm({
+                        title: ask.question, message: ask.line, confirmText: ask.go, cancelText: words.cancel, variant: "primary", look: "a"
+                    }) : Promise.resolve(window.confirm(ask.question + "\n" + ask.line))).then(function (yes) {
+                        if (yes && view) {
+                            goOn(row, one, true);
+                        }
+                    });
+                }
+                if (ask) {
+                    return;
+                }
+                if (view) {
+                    opener = null;
+                    close();
+                }
+                aboveOf = {key: "", node: null};
+                opts.went(data.assistant);
+            }, function (message) {
+                if (view) {
+                    tell(message || words.failed);
+                }
+            });
+        }
+
         function tell(text, url) {
+            part.told.hidden = false;
             part.told.textContent = "";
             if (text) {
                 part.told.appendChild(el("span", "", text));
@@ -709,6 +768,90 @@
             });
         }
 
+        // A page of lines under their days and places; earlier() reads the
+        // page before, where there is one.
+        function logOf(data, earlier) {
+            var log = el("div", "pg-assistant-log pg-assistant-past-log");
+            var day = "";
+            var place = "";
+
+            if (data.earlier && data.lines.length && earlier) {
+                var more = textButton(words.earlier, function () {
+                    more.remove();
+                    earlier();
+                });
+                more.classList.add("pg-assistant-earlier");
+                log.appendChild(more);
+            }
+            data.lines.forEach(function (item) {
+                if (item.day !== day) {
+                    day = item.day;
+                    place = "";
+                    log.appendChild(el("div", "pg-text-meta pg-assistant-day", item.day_label));
+                }
+                if (item.place && (item.place !== place)) {
+                    place = item.place;
+                    var where = el("div", "pg-text-meta pg-assistant-place");
+                    where.appendChild(el("span", "", item.place));
+                    log.appendChild(where);
+                }
+                log.appendChild(line(item));
+            });
+            if (opts.blank) {
+                Array.prototype.forEach.call(log.querySelectorAll("a[href]"), function (link) {
+                    link.target = "_blank";
+                    link.rel = "noopener";
+                });
+            }
+
+            return log;
+        }
+
+        // The conversation a talk goes on from, for the top of the talk: one
+        // node however often the talk is drawn, read once.
+        function above(continued, scroller) {
+            if (aboveOf.key === continued.key) {
+                return aboveOf.node;
+            }
+
+            var node = el("section", "pg-assistant-past-above");
+            var lines = el("div", "");
+
+            node.setAttribute("aria-label", continued.label);
+            node.appendChild(lines);
+            node.appendChild(el("div", "pg-text-meta pg-assistant-day", continued.label));
+            aboveOf = {key: continued.key, node: node};
+
+            // What is read comes in above what is seen, which stays in place.
+            function put(fresh) {
+                var fromFoot = scroller.scrollHeight - scroller.scrollTop;
+                lines.insertBefore(fresh, lines.firstChild);
+                scroller.scrollTop = scroller.scrollHeight - fromFoot;
+            }
+
+            function page(before) {
+                var waiting = wait(lines);
+
+                lines.insertBefore(waiting, lines.firstChild);
+                opts.post({action: "assistant_conversation", key: continued.key, before_id: before, words: 1}).then(function (data) {
+                    waiting.remove();
+                    take(data);
+                    put(logOf(data, function () {
+                        page(data.lines[0].id);
+                    }));
+                }, function (message) {
+                    waiting.remove();
+                    trouble(lines, message, function () {
+                        page(before);
+                    });
+                });
+            }
+
+            page(0);
+
+            return node;
+        }
+
         // One conversation opened to read. from: {} at its newest line,
         // {at_id} at a found one; {before_id} and {after_id} read on from the
         // lines drawn, up or down.
@@ -726,6 +869,13 @@
                 part.lines.textContent = "";
                 part.lines.setAttribute("data-key", row.key);
                 part.foot.textContent = "";
+                if (!row.own && goesOn(row.by)) {
+                    var on = textButton(words.go_on_this, function () {
+                        goOn(row, goesOn(row.by));
+                    });
+                    on.className = "pg-button pg-button-fill pg-button-sm";
+                    part.foot.appendChild(on);
+                }
                 part.foot.appendChild(textButton(words.back_now, close));
                 stand(row);
                 part.title.focus();
@@ -741,32 +891,10 @@
                 }
 
                 var fromFoot = part.lines.scrollHeight - part.lines.scrollTop;
-                var log = el("div", "pg-assistant-log pg-assistant-past-log");
-                var day = "";
-                var place = "";
-
-                if (data.earlier && data.lines.length && !after) {
-                    var more = textButton(words.earlier, function () {
-                        more.remove();
-                        read(row, {before_id: data.lines[0].id});
-                    });
-                    more.classList.add("pg-assistant-earlier");
-                    log.appendChild(more);
-                }
-                data.lines.forEach(function (item) {
-                    if (item.day !== day) {
-                        day = item.day;
-                        place = "";
-                        log.appendChild(el("div", "pg-text-meta pg-assistant-day", item.day_label));
-                    }
-                    if (item.place && (item.place !== place)) {
-                        place = item.place;
-                        var where = el("div", "pg-text-meta pg-assistant-place");
-                        where.appendChild(el("span", "", item.place));
-                        log.appendChild(where);
-                    }
-                    log.appendChild(line(item));
+                var log = logOf(data, after ? null : function () {
+                    read(row, {before_id: data.lines[0].id});
                 });
+
                 if (data.later && !before) {
                     var on = textButton(words.later, function () {
                         on.remove();
@@ -774,12 +902,6 @@
                     });
                     on.classList.add("pg-assistant-earlier");
                     log.appendChild(on);
-                }
-                if (opts.blank) {
-                    Array.prototype.forEach.call(log.querySelectorAll("a[href]"), function (link) {
-                        link.target = "_blank";
-                        link.rel = "noopener";
-                    });
                 }
                 part.lines.insertBefore(log, after ? null : part.lines.firstChild);
                 stand(data.conversation);
@@ -862,6 +984,7 @@
 
         return {
             open: open,
+            above: above,
             // The talk is wanted: the list goes, wherever it stands.
             close: function () {
                 if (view) {

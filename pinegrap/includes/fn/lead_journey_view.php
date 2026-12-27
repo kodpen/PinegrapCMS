@@ -422,11 +422,14 @@ function pg_lead_journey_read($contact_id, array $rights, $user_ids = null)
     }
 
     if (!empty($rights['forms'])) {
-        foreach ((array) db_items("SELECT f.id, f.submitted_timestamp, p.page_folder, c.form_name FROM forms f
+        // A draft form is judged by the folder it is published to.
+        $judged = isset($rights['folder']) ? pg_page_draft_judged_folders() : array();
+
+        foreach ((array) db_items("SELECT f.id, f.page_id, f.submitted_timestamp, p.page_folder, c.form_name FROM forms f
             LEFT JOIN page p ON p.page_id = f.page_id
             LEFT JOIN custom_form_pages c ON c.page_id = f.page_id
             WHERE f.contact_id = '" . $contact_id . "' AND f.complete = 1 ORDER BY f.submitted_timestamp DESC LIMIT " . $limit) as $form) {
-            if (!isset($rights['folder']) || call_user_func($rights['folder'], (int) $form['page_folder'])) {
+            if (!isset($rights['folder']) || call_user_func($rights['folder'], (int) ($judged[(int) $form['page_id']] ?? $form['page_folder']))) {
                 $rows[] = array('kind' => 'form', 'id' => (int) $form['id'], 'at' => (int) $form['submitted_timestamp'], 'name' => (string) $form['form_name'], 'url' => 'edit_submitted_form.php?id=' . (int) $form['id']);
             }
         }

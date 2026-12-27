@@ -68,6 +68,7 @@ function pg_booking_ready() { return true; }
 function pg_schema_has() { return true; }
 function pg_config_text() { return ''; }
 function check_edit_access($folder) { return true; }
+function pg_page_draft_judged_folders() { return array(); }
 function ws_viewer_folder_open($viewer, $folder) { return true; }
 function get_folders_that_user_has_access_to($user_id) { return array(); }
 function api_has_scope($scopes, $scope) { return in_array($scope, $scopes, true); }

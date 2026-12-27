@@ -899,7 +899,7 @@ function ws_flow_form_answer_forms($viewer, $page_id = 0)
         " . (((int) $page_id > 0) ? "WHERE c.page_id = '" . (int) $page_id . "'" : '') . "
         ORDER BY c.form_name, p.page_name
         LIMIT 300") as $row) {
-        if (pg_folder_edit_access($row['page_folder'], $viewer['id'], $viewer['role'])) {
+        if (pg_page_person_edit_access($row['page_id'], $row['page_folder'], $viewer['id'], $viewer['role'])) {
             $row['own'] = pg_row_own_name((string) $row['page_name'], $row['page_id']);
             $row['name'] = (trim((string) $row['form_name']) !== '') ? trim((string) $row['form_name']) : $row['own'];
             $times[$row['name']] = ($times[$row['name']] ?? 0) + 1;

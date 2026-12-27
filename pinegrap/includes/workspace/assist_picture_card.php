@@ -122,7 +122,12 @@ function ws_assist_picture_plan($item, $list, $shape = 'many', $record_id = 0)
     if ($shape === 'many') {
         $from = (array) ($item['from'] ?? array());
     } elseif ($shape === 'files') {
-        $to = array_map(function ($file) {
+        $to = array_map(function ($file) use ($none) {
+            // A canvas has no file until the change is applied.
+            if (!empty($file['canvas'])) {
+                return array('title' => lang('A canvas'), 'new' => true) + $none;
+            }
+
             return ws_assist_picture_is($file['id'] ?? null) ? $file['id'] : (string) ($file['name'] ?? '');
         }, $to);
         $from = array_column((array) ($item['from'] ?? array()), 'name');
@@ -137,6 +142,11 @@ function ws_assist_picture_plan($item, $list, $shape = 'many', $record_id = 0)
     }
 
     foreach (array_filter($to) as $value) {
+        if (is_array($value)) {
+            $sides['to'][] = $value;
+            continue;
+        }
+
         if (!ws_assist_picture_is($value)) {
             $had = $put[(string) $value] ?? array();
             $sides['to'][] = (($shape === 'one') ? array('file_id' => $record_id) : array('file' => (string) $value)) + array('new' => (bool) $had) + array_intersect_key($had, array('id' => 0, 'alt' => 0, 'credit' => 0)) + $none;

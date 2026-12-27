@@ -533,8 +533,9 @@ function pg_panel_shared_component($request, $action)
             // switch from a Form List View or Form Item View widget
             // (pg_coll_switch_allowed(), checked again by the save).
             $sc_folder_edit = array();
+            $sc_judged = pg_page_draft_judged_folders();
             foreach ($sc_form_rows as $sc_i => $sc_form_row) {
-                $sc_folder = (int)$sc_form_row['page_folder'];
+                $sc_folder = (int)($sc_judged[(int)$sc_form_row['page_id']] ?? $sc_form_row['page_folder']);
                 if (!isset($sc_folder_edit[$sc_folder])) {
                     $sc_folder_edit[$sc_folder] = ((int)$user['role'] <= 3) && pg_folder_edit_access($sc_folder, (int)$user['id'], (int)$user['role']);
                 }

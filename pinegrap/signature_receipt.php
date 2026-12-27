@@ -44,15 +44,15 @@ if ($record === false) {
 // The folder the custom form lives in decides who may read the submission, the
 // same as on the submitted form screen. Roles above manager have to be given
 // both the forms permission and edit access to that folder.
-$folder_id = (int) db_value(
-    "SELECT page.page_folder
+$form_page = (array) db_item(
+    "SELECT forms.page_id, page.page_folder
     FROM forms
     LEFT JOIN page ON forms.page_id = page.page_id
     WHERE forms.id = '" . e($form_id) . "'");
 
 if (
     ($user['role'] > 2)
-    && (($user['manage_forms'] == false) || (check_edit_access($folder_id) == false))
+    && (($user['manage_forms'] == false) || !pg_page_edit_access($form_page['page_id'] ?? 0, $form_page['page_folder'] ?? 0))
 ) {
     log_activity(lang('access denied to view signature receipt'), $_SESSION['sessionusername']);
     output_error(lang('Access denied.'));

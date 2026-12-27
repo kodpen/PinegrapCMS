@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/workspace_assist_picture_test.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_card.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture_file.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_page_new.php');
@@ -189,4 +190,23 @@ function test_workspace_assist_picture_more_places()
 	pg_assert_same('Said', ws_assist_picture_placed($tree, array('a' => $new), array('a:alt' => 'Said'))['children'][0]['props']['alt']);
 	pg_assert_same(null, ws_assist_picture_placed($tree, array('b' => $new)));
 	pg_assert_same(null, ws_assist_picture_placed($tree, array('a' => 'm1')), 'an id never becomes an address');
+}
+
+// A file, a job's picture and a canvas in three upload fields of one change.
+function test_workspace_assist_picture_more_beside_a_canvas()
+{
+	$field = array('record_files', array(20), 'Files', '__files');
+	$to = array('Cover' => array('id' => 'm1', 'name' => 'A picture', 'new' => 1), 'Banner' => array('id' => 0, 'name' => '', 'new' => 1, 'canvas' => 12), 'Side' => array('id' => 9, 'name' => 'b.pdf', 'new' => 1));
+	$from = array_fill_keys(array_keys($to), array('id' => 0, 'name' => ''));
+
+	pg_assert_same($to, ws_cp_pair($field, $from, $to)['to'], 'each is a change');
+	pg_assert_same(array_diff_key($to, array('Side' => 0)), ws_cp_pair($field, array('Side' => array('id' => 9, 'name' => 'b.pdf')) + $from, $to)['to'], 'but the file it holds');
+
+	$row = array('assist_job_id' => 7, 'fields' => json_encode(array(array('name' => 'files', 'from' => null, 'to' => $to))));
+	pg_assert_true(ws_change_job_pictures($row) && ws_change_takes_canvas($row), 'both are laid as it is applied');
+	pg_assert_true(strpos(pg_test_function_source('ws_change_apply'), 'ws_change_covers_lay($viewer, $change, (array) $pictures + $laid)') !== false, 'the canvas over the pictures');
+
+	$sides = ws_assist_picture_plan(array('to' => $to), array('m1' => array('id' => 'm1', 'file_id' => 10, 'alt' => '')), 'files');
+	pg_assert_same(array('', 'A canvas', ''), array_column($sides['to'], 'title'), 'the card names the canvas too');
+	pg_assert_same(array('title' => 'A canvas', 'thumb' => '', 'note' => '', 'new' => true), array_intersect_key(ws_assist_picture_shown($sides['to'][1], null, 'missing'), array('title' => 0, 'note' => 0, 'thumb' => 0, 'new' => 0)));
 }
