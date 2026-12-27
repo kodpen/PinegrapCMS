@@ -14,7 +14,7 @@ description: Workspace agents card in Site Settings (Assistants and agents): row
 
 ## What does the drawer hold?
 - "Add an agent" opens with "Start from an application" (Application Access, #10864).
-- Head, "Now" (`ws_agents_settings_facts_html()`: state, waiting requests, last seen, today, reported model and usage windows in the agent card's boxes), the door's state sentence ([[agent-door-words]]), "Requests", start text, then the form in sections.
+- Head, "Now" (`ws_agents_settings_facts_html()`: state, waiting requests, last seen, today, reported model and usage windows in the agent card's boxes), the door's state sentence ([[agent-door-words]]), an application agent's "Security test" ([[agent-security-test-card]]), "Requests", start text, then the form in sections.
 - "Save", "Try" and "Delete" (`ws_agents_settings_buttons()`) stand in the drawer's fixed foot (`pg_settings_drawer()`'s `$foot`).
 
 ## What does the form show?

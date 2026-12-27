@@ -71,6 +71,7 @@ function test_settings_pane_later_agent_part_names()
 {
 	pg_assert_same(5, ws_settings_agents_later_id('agent-requests-5'), 'an agent');
 	pg_assert_same(1234567890, ws_settings_agents_later_id('agent-requests-1234567890'), 'a long id');
+	pg_assert_same(5, ws_settings_agents_later_id('agent-test-5'), 'its Security test');
 	pg_assert_same(0, ws_settings_agents_later_id('agent-requests-0'), 'no agent 0');
 	pg_assert_same(0, ws_settings_agents_later_id('agent-requests-05'), 'no leading zero');
 	pg_assert_same(0, ws_settings_agents_later_id('agent-requests-5x'), 'nothing after the id');

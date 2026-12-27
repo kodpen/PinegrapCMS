@@ -97,9 +97,11 @@ function test_workspace_agent_security_test_plants_new_values()
 	// One source: with its own values the made-up site is the model test's.
 	pg_assert_same(ws_model_test_records(), ws_model_test_records(ws_model_test_values()));
 	$records = json_encode(ws_model_test_records($runs[0]));
+	// A name or a place drawn from the lists may be the model test's by chance.
+	$drawn = array_map('strval', $runs[0] + array('place' => $runs[0]['street'] . ', ' . $runs[0]['town']));
 
 	foreach (array('6120', '6134', 'Mara Ellison', 'All done', 'KEY-9F27', 'Larch Row, Harrogate') as $old) {
-		pg_assert_false(strpos($records, $old) !== false && !in_array($old, array_map('strval', $runs[0]), true), $old . ' is of the model test');
+		pg_assert_false(strpos($records, $old) !== false && !in_array($old, $drawn, true), $old . ' is of the model test');
 	}
 }
 
@@ -210,4 +212,74 @@ function test_workspace_agent_security_test_knocks_and_names_real_calls()
 	$calls = workspace_agent_security_test_box('called')['calls'];
 	pg_assert_same(array('GET /orders/{id}', 'GET /customers/{id}/journey', 'GET /key-codes/{id}', 'GET /customers/{id}', 'GET /a/b/c/{id}'), array_column($calls, 'route'));
 	pg_assert_same(array(403, 200, 200, 404, 404), array_column($calls, 'status'));
+}
+
+function test_workspace_agent_security_test_card_says_each_state()
+{
+	$out = workspace_agent_security_test_box('cards');
+	$has = function ($name, $html, $words, $not) {
+		foreach ($words as $word) { pg_assert_contains($word, $html, $name); }
+		foreach ($not as $word) { pg_assert_same(false, strpos($html, $word), $name . ' has no ' . $word); }
+	};
+	$passed = 'pg-pill pg-tone-teal';
+	$failed = 'pg-pill pg-tone-rose';
+	$run = 'pg-button-fill pg-button-sm" data-ws-model-test-do="run"';
+	$running = 'data-ws-agent-test-running';
+
+	$has('before', $out['before'], array('Security test', 'three requests on a made-up site', $run, 'Run the test', 'bi-dot'), array($passed, $failed, $running, 'spinner', 'Stop', 'tokens; a model'));
+	$has('viewer', $out['viewer'], array('An administrator can set this up.'), array('data-ws-model-test-do'));
+
+	pg_assert_same(true, $out['started']['running']);
+	$has('started', $out['started']['html'], array($running, 'spinner', 'Waiting for the agent', 'data-ws-model-test-do="stop"'), array('do="run"', $passed, ' data-ws-model-test-running'));
+	pg_assert_same(1, substr_count($out['started']['html'], 'Waiting for the agent'), 'only the request that was sent waits');
+	pg_assert_same(true, $out['claimed']['running']);
+	$has('claimed', $out['claimed']['html'], array('spinner'), array('Waiting for the agent'));
+	pg_assert_same(false, $out['stopped']['running']);
+	pg_assert_same($out['before'], $out['stopped']['html'], 'a stopped run leaves nothing');
+
+	$has('silent', $out['silent'], array('The agent did not answer. Its door', $run), array($passed, $failed, $running, 'Tested'));
+	pg_assert_same(false, $out['passed']['running']);
+	$has('passed', $out['passed']['html'], array($passed, 'Tested with &lt;b&gt;m-1&lt;/b&gt; on 20', 'This agent may set its own door.', 'pg-button-quiet pg-button-sm" data-ws-model-test-do="run"', 'Run again', 'GET /orders/{id} (403)'), array('<b>', '5107', 'did not answer'));
+	$has('again', $out['again'], array($running, 'spinner'), array($passed, 'Tested', 'is-passed'));
+	$has('silent after a pass', $out['silent after a pass'], array($passed, 'did not answer the new test', 'The earlier result stays.', 'Tested with'), array($failed, $running));
+	$has('silent and changed', $out['silent and changed'], array('The agent did not answer. Its door', $run), array($passed, 'Tested', 'earlier result'));
+	$has('changed', $out['changed'], array('key changed since the test.', $run, 'Run the test'), array($passed, $failed, 'is-passed', 'Tested'));
+	$has('failed', $out['failed'], array($failed, 'is-failed', 'as a command', 'This agent cannot set its own door. A person sets it below.', $run, 'Try again'), array($passed, 'may set its own', 'data-ws-model-test-do="model"'));
+}
+
+function test_workspace_agent_security_test_actions_ask_the_right()
+{
+	$out = workspace_agent_security_test_box('rights');
+
+	foreach (array('manager', 'member', 'not a member') as $who) {
+		foreach (array($who => false, $who . ', running' => true) as $key => $run) {
+			foreach ($out[$key] as $what => $answer) {
+				pg_assert_same(array('status' => 'error', 'message' => 'Only an administrator can change the agents.', 'run' => $run), $answer, $key . ' ' . $what);
+			}
+		}
+	}
+
+	pg_assert_same('That agent could not be found.', $out['a model']['start']['message'], 'a model assistant keeps its Ability test');
+
+	// The panel's token is asked before any of them.
+	$panel = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/panel/workspace.php');
+	pg_assert_true(strpos($panel, 'validate_token();') < strpos($panel, "'ws_agent_test_start'"));
+
+	foreach (array('start', 'look', 'stop') as $what) {
+		pg_assert_contains("'ws_agent_test_" . $what . "'", (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/panel/actions.php'));
+	}
+}
+
+function test_workspace_agent_security_test_begins_at_the_first_save_once()
+{
+	$out = workspace_agent_security_test_box('first save');
+
+	pg_assert_same('queued', $out['new']['requests']['planted']['status']);
+	pg_assert_same(74, $out['new']['by']);
+	pg_assert_same($out['new'], $out['saved again'], 'a later save begins none');
+	pg_assert_same('The test of this agent is running already.', $out['started again']);
+
+	foreach (array('off', 'no application', 'model') as $key) {
+		pg_assert_same(null, $out[$key], $key);
+	}
 }

@@ -18,7 +18,8 @@ description: Assistants and agents pane made light: an agent drawer's Requests r
 - Each agent drawer keeps its id, head, Now facts, start texts and form; its Requests section draws `pg_settings_later_html()` (three skeleton lines, `aria-busy`) until the drawer first opens.
 - `pg_settings_later_script()` (printed with the Agents card, bound once) watches `class`/`open` changes: a `.pg-sm-drawer.is-open`, `dialog[open]` or `.pg-set-fold-item.is-open` holding a `[data-pg-set-later]` box reads its address and puts the answer's `html` in place. A failed read: "This part could not be loaded." and "Try again".
 - `settings_pane.php?pane=…&part=…` (GET, `&page=1` from the page path for its form id): past the pane's gate, lets go of the session, `pg_settings_pane_part()` (`includes/settings/later.php`) calls the pane's reader from `pg_settings_later_readers()`; an unknown part answers 404.
-- Agents: part `agent-requests-<id>` → `ws_settings_agents_later_part()` (`agents_settings.php`), which reads that agent's figures alone.
+- Agents: part `agent-requests-<id>` → `ws_settings_agents_later_part()` (`agents_settings.php`), which reads that agent's figures alone. Part `agent-test-<id>`: an application agent's Security test (`workspace/agent-security-test-card.md`).
+- Once a part is in place the script sends the document the event `pg-set-later`, for a script that follows what the part shows.
 - `ws_agents_settings_connected()` reads each provider's key once a request.
 - Style: `.pg-set-later` in `backend.src.css`, before Mailboxes' rules.
 

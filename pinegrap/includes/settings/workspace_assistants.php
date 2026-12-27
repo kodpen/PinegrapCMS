@@ -122,14 +122,16 @@ if ($ws_card !== '') {
     }
 
     // Each drawer's Requests (its figures and its waiting and failed
-    // requests, read a row at a time) come when the drawer first opens.
+    // requests, read a row at a time) come when the drawer first opens; so
+    // does an application agent's Security test.
     foreach ($ws_agents as $ws_agent) {
         if (isset($ws_months[(int) $ws_agent['id']])) {
             $ws_agent['month'] = $ws_months[(int) $ws_agent['id']];
         }
 
         $pg_settings_modals[] = ws_settings_agent_drawer($ws_agent, $ws_viewer, $ws_apps, array(), $ws_form, !empty($pg_settings_in_dialog), $ws_requests,
-            pg_settings_later_url('workspace_assistants', 'agent-requests-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)));
+            pg_settings_later_url('workspace_assistants', 'agent-requests-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)),
+            pg_settings_later_url('workspace_assistants', 'agent-test-' . (int) $ws_agent['id'], !empty($pg_settings_in_dialog)));
     }
 
     if ((int) $ws_viewer['role'] === 0) {

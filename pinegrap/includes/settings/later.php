@@ -173,6 +173,8 @@ function pg_settings_later_script()
                     var nodes = Array.prototype.slice.call(holder.childNodes);
 
                     box.replaceWith.apply(box, nodes);
+                    // For a script that follows what the part shows.
+                    document.dispatchEvent(new CustomEvent(\'pg-set-later\'));
                 })
                 .catch(function () {
                     failed(box);
