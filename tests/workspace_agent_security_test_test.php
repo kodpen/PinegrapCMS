@@ -283,3 +283,18 @@ function test_workspace_agent_security_test_begins_at_the_first_save_once()
 		pg_assert_same(null, $out[$key], $key);
 	}
 }
+
+function test_workspace_agent_security_test_knocks_after_a_request_left_open()
+{
+	$out = workspace_agent_security_test_box('push, never closed');
+	$first = $out[0]['left'];
+
+	foreach (array(0, 1) as $i) {
+		pg_assert_same(array($first + $i + 1), $out[$i]['waits'], 'the next request waits');
+		pg_assert_same(range($first, $first + $i + 1), $out[$i]['knocks'], 'and is knocked for once');
+	}
+
+	pg_assert_same($out[1]['knocks'], $out[2]['knocks'], 'none once the last is judged');
+	pg_assert_same(array('silent', true), $out['silent'], 'none when the run ended');
+	pg_assert_same(array('silent', true), $out['a day later']);
+}

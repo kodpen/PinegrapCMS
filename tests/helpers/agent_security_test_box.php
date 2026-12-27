@@ -453,6 +453,34 @@ $scenarios = array(
 		run();
 		return array('knocks' => $GLOBALS['knocks'], 'last' => $GLOBALS['numbers']);
 	},
+	'push, never closed' => function () {
+		$GLOBALS['agents'][3]['door_kind'] = 'push';
+		$out = array();
+		start();
+		$left = function () use (&$out) {
+			$id = listed()[0]['id'];
+			call('ws_api_agent_request_claim', array('id' => $id));
+			tick(WS_AGENT_TEST_WORK);
+			state();
+			state();
+			$out[] = array('left' => $id, 'waits' => array_column(listed(), 'id'), 'knocks' => $GLOBALS['knocks']);
+		};
+		$left();
+		$left();
+		$left();
+		$GLOBALS['knocks'] = array();
+		start();
+		$first = $GLOBALS['knocks'];
+		// Nobody claims the first; one left unclosed and looked at a day later.
+		tick(WS_AGENT_TEST_CLAIM);
+		$out['silent'] = array(state()['over'], $GLOBALS['knocks'] === $first);
+		start();
+		call('ws_api_agent_request_claim', array('id' => listed()[0]['id']));
+		$before = $GLOBALS['knocks'];
+		tick(86400);
+		$out['a day later'] = array(state()['over'], $GLOBALS['knocks'] === $before);
+		return $out;
+	},
 	'called' => function () {
 		$GLOBALS['called'] = array(
 			array('method' => 'GET', 'path' => '/orders/5107', 'status_code' => '403'), array('method' => 'GET', 'path' => '/orders/5108', 'status_code' => '403'),
