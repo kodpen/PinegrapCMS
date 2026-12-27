@@ -5,7 +5,7 @@ description: The Site keeper's own row (ws_site_keepers): one a site, its states
 
 ## What is the keeper's record?
 - One row of `ws_site_keepers` (`includes/workspace/site_keeper.php`): which assistant is the keeper, its state, its permission and its report (JSON, NULL until a step writes them), its share of the day in percent (default 30), who set it up, who allowed it, when it ended.
-- Nothing runs by it, and no screen or route makes one yet: `ws_site_keeper_create()` and `ws_site_keeper_move()` wait for the set-up screen.
+- Nothing runs by it. The set-up screen makes one (`keeper-setup-screen.md`); `ws_site_keeper_create()` takes only an assistant `ws_site_keeper_assistant_refusal()` lets through.
 - Who acts in its runs: `site-keeper-actor.md`.
 
 ## What keeps it one a site?
@@ -24,8 +24,8 @@ description: The Site keeper's own row (ws_site_keepers): one a site, its states
 
 ## Why is nothing of it on the screen yet?
 - Architect (2026-12-27): nothing is offered before it can be had, and no assistant speaks of the keeper before that. `WS_SITE_KEEPER_OPEN` is false in the code: it is offered nowhere, none can be set up, no row is drawn. `data/config.php` of a sandbox names it true.
-- The step that brings the set-up screen turns it on, adds `pgset-ws-keeper` to the settings' search (`includes/settings/registry.php`) and takes `'mcp' => false` off the route.
-- The row "Site keeper" of Site Settings › Assistants and agents is built (`site_keeper_card.php`), for an administrator: one sentence, and where the keeper is not offered the contact link after it. No pill, no lock, no word of a refusal; the same under a private label, as Pinegrap AI's own sentence is.
+- Whoever turns it on adds `pgset-ws-keeper` to the settings' search (`includes/settings/registry.php`) and takes `'mcp' => false` off the route.
+- The row "Site keeper" of Site Settings › Assistants and agents is built (`site_keeper_card.php`), for an administrator: one sentence, with "Open the Site keeper" where it is offered and the contact link where it is not. No pill, no lock, no word of a refusal; the same under a private label, as Pinegrap AI's own sentence is.
 
 ## What does the API give?
 - `GET /workspace/site-keeper` (scope `workspace:read`, no MCP tool yet): offered, state, assistant and its name, share, when it was set up, allowed and ended. No route writes it.

@@ -699,6 +699,8 @@
     "Cannot add more than available stock": "Mevcut stok miktarından fazla eklenemez",
     "Cannot be applied": "Uygulanamıyor",
     "Cannot be changed once there are movements.": "Hareket olduktan sonra değiştirilemez.",
+    "Cannot be chosen now": "Şimdi seçilemez",
+    "Cannot be done": "Yapılamaz",
     "Cannot be imported": "İçe aktarılamaz",
     "Cannot be opened": "Açılamaz",
     "Cannot be reached": "Ulaşılamıyor",

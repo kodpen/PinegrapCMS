@@ -65,11 +65,12 @@ function db_q($sql, $params = array()) {
 	db::$hit = $done->rowCount(); return true;
 }
 function ws_ai_license_problem() { return $GLOBALS['offered'] ? '' : 'a reason'; }
-function ws_assistant($key) { return array('ai' => array('name' => 'Pinegrap AI'), 'model:4' => array('name' => 'Writer'))[$key] ?? null; }
+function ws_assistant($key) { return array('ai' => array('name' => 'Pinegrap AI'), 'model:4' => array('name' => 'Writer'), 'model:5' => array('name' => 'Untested'), 'claude' => array('name' => 'Claude'), 'agent:7' => array('name' => 'Agent'))[$key] ?? null; }
+function ws_model_test_passed($key) { return $key === 'model:4'; }
 function ws_site_keeper_duties_sync($now) { $GLOBALS['synced'][] = ws_site_keeper_state(ws_site_keeper()); }
 function rows() { return (int) $GLOBALS['pdo']->query('SELECT COUNT(*) FROM ws_site_keepers')->fetchColumn(); }
 PHP
-	. "\n" . str_replace('mysqli_affected_rows(', 'mysqli_affected(', preg_replace('/^<\?php|^\s*require_once\([^;]*(delegation|site_keeper_duties|site_keeper_number)\.php\'\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php')))
+	. "\n" . str_replace('mysqli_affected_rows(', 'mysqli_affected(', preg_replace('/^<\?php|^\s*require_once\([^;]*(delegation|model_test|site_keeper_duties|site_keeper_number)\.php\'\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php')))
 	. "\n" . '$out = array();' . "\n" . $script . "\n" . 'echo json_encode($out);');
 
 	if ($ran !== null) {
@@ -189,6 +190,32 @@ function test_site_keeper_refuses_what_may_not_be()
 	pg_assert_same(array(null, false), $out['old'], 'before the upgrade there is none');
 }
 
+// Nobody is there when it runs: a model assistant whose test does not hold,
+// and an agent that works out no plan here, cannot be the keeper.
+function test_site_keeper_takes_a_tested_assistant_alone()
+{
+	$out = site_keeper_test_run('
+		foreach (array("model:5", "claude", "agent:7", "model:4x", "") as $key) {
+			$out["refused"][$key] = array(ws_site_keeper_assistant_refusal($key), ws_site_keeper_create($admin, $key, 1000)["ok"]);
+		}
+		$out["rows"] = rows();
+		$out["taken"] = array(ws_site_keeper_assistant_refusal("ai"), ws_site_keeper_assistant_refusal("model:4"), ws_site_keeper_create($admin, "model:4", 1000)["ok"]);');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'model:5'  => array('This assistant has not passed its test yet, so it cannot be the Site keeper.', false),
+		'claude'   => array('This assistant cannot be the Site keeper yet.', false),
+		'agent:7'  => array('This assistant cannot be the Site keeper yet.', false),
+		'model:4x' => array('Choose an assistant of this site.', false),
+		''         => array('Choose an assistant of this site.', false),
+	), $out['refused']);
+	pg_assert_same(0, $out['rows']);
+	pg_assert_same(array('', '', true), $out['taken']);
+}
+
 // Before the set-up screen is there it is offered nowhere: none can be set
 // up, no row is drawn, and no assistant has a tool that speaks of it.
 function test_site_keeper_is_shut_until_it_is_opened()
@@ -213,7 +240,9 @@ function test_site_keeper_card_says_one_sentence()
 	$here = ws_site_keeper_card_html(true);
 	$elsewhere = ws_site_keeper_card_html(false);
 
-	pg_assert_same(array(0, 1), array(substr_count($here, '<a '), substr_count($elsewhere, '<a href="https://www.kodpen.com/iletisim"')));
+	pg_assert_same(array(1, 0, 1), array(substr_count($here, '<a '), substr_count($here, 'kodpen.com'), substr_count($elsewhere, '<a href="https://www.kodpen.com/iletisim"')));
+	pg_assert_contains('href="site_keeper.php"', $here, 'and the way to its screen');
+	pg_assert_same(false, strpos($elsewhere, 'site_keeper.php'), 'set-up does not open where it is not offered');
 
 	foreach (array($here, $elsewhere) as $html) {
 		pg_assert_same(0, preg_match('/bi-lock|alert|pg-tone-|<button|<input|licen[cs]e/i', $html));

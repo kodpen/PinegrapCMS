@@ -1,0 +1,64 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the Site keeper's ready duties: a text each that fills a
+ * duty's box at the set-up and that the person may change. A ready duty has
+ * no right of its own: its plan is worked out from its words like any other
+ * duty's, so its words name when it wakes and ask for no more than it does.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The ready duties, in the order they are offered. Pure but for lang().
+ *
+ * @return array[] key => icon, label, text
+ */
+function ws_keeper_ready_duties()
+{
+    return array(
+        'watch_site' => array(
+            'icon'  => 'bi-activity',
+            'label' => lang('Watch the site'),
+            'text'  => lang('Every hour, look at the site\'s alerts, its backups, its scheduled jobs and the pages visitors asked for and did not find. Tell me at once when something is wrong. Change nothing.'),
+        ),
+        'watch_security' => array(
+            'icon'  => 'bi-shield-check',
+            'label' => lang('Watch security'),
+            'text'  => lang('Every hour, look at what the firewall counted and at the site\'s security alerts. Tell me at once when something is unusual. Change nothing.'),
+        ),
+        'orders' => array(
+            'icon'  => 'bi-bag-check',
+            'label' => lang('Follow the orders'),
+            'text'  => lang('When a new order comes and every day at 09:00, look at the orders. Tell me about orders unpaid for more than a day, orders not shipped in time and products running out. Change nothing.'),
+        ),
+        'comments' => array(
+            'icon'  => 'bi-chat-left-text',
+            'label' => lang('Answer the comments'),
+            'text'  => lang('When a new comment comes, read it and propose an answer in the site\'s voice. A person decides whether it is published.'),
+        ),
+        'forms' => array(
+            'icon'  => 'bi-ui-checks',
+            'label' => lang('Follow the forms'),
+            'text'  => lang('Every day at 09:00, look at the submitted forms. Tell me about those nobody opened for more than a day. Change nothing.'),
+        ),
+        'blog' => array(
+            'icon'  => 'bi-pencil-square',
+            'label' => lang('Write a blog post'),
+            'text'  => lang('Every Monday at 10:00, write one blog post on a subject our visitors look for, with links to related pages of the site. Add it to the site as a draft; I publish it myself.'),
+        ),
+        'catalogue' => array(
+            'icon'  => 'bi-box-seam',
+            'label' => lang('Keep the catalogue right'),
+            'text'  => lang('Every Monday at 09:00, look for products with no picture, no price or no description. Propose the missing descriptions and tell me the rest. Never change a price or a stock figure.'),
+        ),
+    );
+}
