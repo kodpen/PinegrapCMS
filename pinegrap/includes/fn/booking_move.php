@@ -314,11 +314,13 @@ function pg_booking_move($booking, $service, $targets, $choice, $now, $tell = tr
         : array();
     $answer = pg_booking_move_refusal($booking, $service, $targets, $choice, $starts, $now);
 
-    if ($answer === '') {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
-        $booking = pg_booking_agenda_with_rooms($booking);
-        $answer = pg_booking_move_write($booking, $service, $staff_id, (int) $choice['start_at'], $now);
+    if ($answer !== '') {
+        return $answer;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
+    $booking = pg_booking_agenda_with_rooms($booking);
+    $answer = pg_booking_move_write($booking, $service, $staff_id, (int) $choice['start_at'], $now);
 
     if ($answer !== 'ok') {
         return $answer;
