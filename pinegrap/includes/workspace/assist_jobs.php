@@ -1385,7 +1385,7 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
 
     // Pinegrap AI's day is shared with the channels: the flows take at most
     // the site's share of it (ai_share).
-    if (($config['assistant'] === 'ai') && ws_assist_site_ai_spent()) {
+    if (($config['assistant'] === 'ai') && !pg_user_id_is_keeper($actor['id']) && ws_assist_site_ai_spent()) {
         $fail(lang('The flows have used their share of Pinegrap AI\'s tokens for today.'));
         return;
     }
@@ -1780,25 +1780,29 @@ function ws_assist_turn_ends($row, $state, $steps, $most)
 
     $config = json_decode((string) $job['config'], true);
     $budget = (int) ($config['token_budget'] ?? 0);
+    // The Site keeper's run has a ceiling of its own, and its share of the day.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $stop = ws_keeper_job_stop($job, count((array) ($state['proposals']['changes'] ?? array())), time());
+    $budget = pg_user_id_is_keeper($job['actor_id'] ?? 0) ? 0 : $budget;
     $spent = (($budget > 0) && ws_ai_tokens_ready())
         ? (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests WHERE assist_job_id = '" . (int) $job['id'] . "'") : 0;
-    $why = ws_assist_turn_verdict($steps, $most, $spent, $budget, (string) $job['mode'] === 'list');
+    $why = ($stop !== '') ? $stop : ws_assist_turn_verdict($steps, $most, $spent, $budget, (string) $job['mode'] === 'list');
 
     if ($why === '') {
         return false;
     }
 
     // A turn the provider did not answer is asked again: one line of it.
-    if (!in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true)) {
+    if (($stop === '') && !in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true)) {
         ws_assist_log((int) $job['id'], 'stopped', array('why' => $why));
     }
 
-    if ($why !== 'budget') {
+    if (($stop === '') && ($why !== 'budget')) {
         return false;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_new_records.php');
-    $said = lang('The job reached its token budget.');
+    $said = ($stop !== '') ? ws_keeper_cut_said(ws_keeper_job_cut($job['id'])) : lang('The job reached its token budget.');
     $agreed = ws_ai_new_agreed($row, $state, $said);
     $done = ws_ai_deliver($row, $said, $agreed['proposals']);
 
@@ -2557,6 +2561,23 @@ function ws_assist_apply_at_once($job, $actor, $change, $item)
         return false;
     }
 
+    // The Site keeper was paused or its run cut before this write: it waits
+    // for a person, and the log says so of one that would have been applied.
+    // A paused keeper has no rights left to ask the gate with.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+    $stop = ws_keeper_job_stop($job, null, time());
+
+    if ($stop !== '') {
+        $level = ($stop === 'paused') ? ws_assist_area_level(ws_assist_job_settings($job)['areas'], (string) $change['record_type'], (string) $change['action'])
+            : ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change));
+
+        if ($level === 'apply') {
+            ws_assist_log((int) $job['id'], 'not_applied', array('change' => (int) $change['id'], 'record_type' => (string) $change['record_type'], 'record_id' => (int) $change['record_id'], 'why' => $stop), $item);
+        }
+
+        return false;
+    }
+
     if (ws_assist_second_did_job($config) || !ws_agent_undo_ready() || ((string) $change['status'] !== 'pending') || ws_change_deletes_upload($change) || ws_change_takes_canvas($change)) {
         return false;
     }
@@ -2669,7 +2690,7 @@ function ws_assist_request_failed($row, $reason)
     $ai = ((string) $row['agent'] === 'ai');
     $refusal = ($model && function_exists('ws_agent_token_refusal')) ? ws_agent_token_refusal($model) : '';
     $spent = ws_assist_tokens_spent($refusal, $ai && function_exists('pg_ai_quota') ? pg_ai_quota() : null)
-        || ($ai && ws_assist_site_ai_spent());
+        || ($ai && !pg_user_id_is_keeper($job['actor_id']) && ws_assist_site_ai_spent());
 
     // The kind of the failure, for whoever is not told the reason itself.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
@@ -2682,7 +2703,12 @@ function ws_assist_request_failed($row, $reason)
     });
 
     if (!$item) {
-        if ($spent) {
+        // A run the keeper's pause ended did not fail either.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+
+        if (!$spent) {
+            ws_keeper_job_stop($job, null, time());
+        } else {
             ws_assist_log((int) $job['id'], 'stopped', array('why' => 'tokens'));
         }
 
