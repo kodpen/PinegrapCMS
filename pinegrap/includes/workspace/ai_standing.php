@@ -28,7 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_ai_standing_id($type)
 {
-    return ((string) $type === 'setting') ? 1 : 0;
+    return in_array((string) $type, array('setting', 'maintenance_page'), true) ? 1 : 0;
 }
 
 /**

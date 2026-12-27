@@ -10,7 +10,7 @@ module: maintenance_mode
 
 ## Where is the mode kept, and who writes it?
 - In the `config` row (`maintenance_mode`, `maintenance_until`, `maintenance_allow_ips`), not in the configuration file.
-- `pg_maintenance_write()` (`includes/fn/maintenance_mode.php`) turns it on or off for the Maintenance Mode card and for this change: the columns, the mark, the Site Log line, System Status, and the end of "design chosen later". "Go live" and a new site's first design only turn it off, with statements of their own.
+- `pg_maintenance_write()` (`includes/fn/maintenance_mode.php`) turns it on or off for the Maintenance Mode card and for this change: the columns, the mark, System Status, and the end of "design chosen later". Its caller writes the Site Log line. "Go live" and a new site's first design only turn it off, with statements of their own.
 
 ## Who may, and which tier?
 - Proposed to, applied and undone by whoever may open Site Settings, roles 0 to 2 (`ws_change_setting_allowed()`).
@@ -23,5 +23,14 @@ module: maintenance_mode
 
 ## Why does Undo work while the site is closed?
 - The gate (`pg_maintenance_gate()`) stands in `get_page.php` alone; the panel, its sign-in and the Workspace's address `api.php` are not held (`platform/maintenance-mode-health.md`).
+
+- Tried on a sandbox (2026-12-27): applied on the card, a visitor gets 503; Undo pressed then, 200; Undo after the switch was turned off and on by hand, refused and still 503.
+
+## What do the keeper's emergency steps still need?
+- The keeper cannot apply it today: `person_only` stops it in `ws_change_apply()` (`$by_kind`) and in `ws_change_write()` (`$as_job`), before `ws_change_keeper_writes()` is of use. It needs an exception there for this kind and a named permission; without it a card for a person still works.
+- The permission's name would be `maintenance_page.update.on`. `ws_keeper_tier3_names()` does not offer it: the kind is in no area of `ws_assist_area_rows()`.
+- Call `ws_change_write_maintenance_page()` through the engine, never `pg_maintenance_write()`: the mark kept in the row's `snapshot.task_undo` is what makes Undo possible.
+- Undo is a signed-in person's, role 0 to 2, who may post in the change's channel, within 7 days. A mail links to the card; it is not a way back of its own.
+- "Already on" is refused, so a second alert proposes nothing.
 
 Related: docs/memory/workspace/workspace-setting-change.md, docs/memory/workspace/agent-risk-tiers.md, docs/memory/plans/site-keeper-care.md

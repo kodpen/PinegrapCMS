@@ -140,6 +140,8 @@ function ws_talk_leave_kinds()
         'page_new'       => 'may',
         'page_publish'   => 'asks',
         'setting'        => 'asks',
+        // Closes the site to its visitors (change_maintenance.php).
+        'maintenance_page' => 'asks',
         // A return's move mails the customer or sends money back; a gift
         // card is money (ai_store_kinds.php).
         'return'         => 'asks',

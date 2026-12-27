@@ -6,7 +6,7 @@ module: settings_fields
 
 ## How does an assistant know the record?
 - The settings are one row, so there is no id to guess: `propose_change` takes the kind `setting` without the "Do not guess ids" check, and its id is always 1 (`ws_ai_standing_id()`, `ai_standing.php`). Before, Pinegrap AI could propose no setting at all (#21868, PR #21884).
-- `setting` is the only such kind of `ws_change_types()`. A new one is added to `ws_ai_standing_id()`; every other kind keeps the check.
+- `setting` and `maintenance_page` are the only such kinds of `ws_change_types()`. A new one is added to `ws_ai_standing_id()`; every other kind keeps the check.
 
 ## Who gets a card?
 - The right is asked after the check, as before: roles 0 to 2 (`ws_change_allowed()`). Anybody else gets no card and is told neither the values nor the screen.

@@ -680,7 +680,7 @@ function ws_change_place_reached($viewer, $type, $row)
  */
 function ws_change_channel_read()
 {
-    return array('note_copy', 'setting', 'own_status', 'own_quiet_hours');
+    return array('note_copy', 'setting', 'maintenance_page', 'own_status', 'own_quiet_hours');
 }
 
 /**
@@ -990,7 +990,7 @@ function ws_change_decision_kind_alone($type)
 function ws_change_decision_kinds()
 {
     return array(
-        'named'  => array('setting'),
+        'named'  => array('setting', 'maintenance_page'),
         'site'   => array(
             'page', 'page_new', 'page_text', 'page_publish', 'page_restore', 'page_times', 'review_date', 'form_new', 'file', 'comment', 'translation',
         ),
@@ -1052,7 +1052,7 @@ function ws_change_decision_kept($type)
 
 /**
  * Whether the number of a kind's record names it to a person: not that of an
- * e-mail conversation, nor of a person's own status, quiet hours and plan.
+ * e-mail conversation, nor of the one maintenance page, nor of a person's own status, quiet hours and plan.
  * Pure.
  *
  * @param string $type
@@ -1060,7 +1060,7 @@ function ws_change_decision_kept($type)
  */
 function ws_change_decision_numbered($type)
 {
-    return !in_array((string) $type, array('mail_reply', 'mail_state'), true) && !in_array((string) $type, ws_ai_pk_own_kinds(), true);
+    return !in_array((string) $type, array('mail_reply', 'mail_state', 'maintenance_page'), true) && !in_array((string) $type, ws_ai_pk_own_kinds(), true);
 }
 
 /**

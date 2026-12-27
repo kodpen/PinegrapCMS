@@ -17,11 +17,11 @@ description: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when 
 - `ws_agent_apply_within_tier()` runs after `ws_proposal_store()`: when every change of the call is within the tier (`ws_agent_applies_at_once()`, tier at least 2), each goes through `ws_change_apply($owner, $id, true)`, as the person the key acts for, with all checks. One change above the tier keeps the whole call a proposal. The decision says it was applied and may be undone; the row gets `applied_by_kind = 'app'`; the API answer gives the changes as applied.
 
 ## How is it undone?
-- Journal: the `ws_ai_changes` row itself (decision #8243, `workflow/decisions-made-schema-13.md`): `status` gains `undone`, `applied_by_kind`, `undone_by`, `undone_at` (`upgrade_2026_11_0_ws_agent_undo()`, enum widened from what is there). Before values: `fields`.
+- Journal: the `ws_ai_changes` row itself (decision #8243, `workflow/decisions-made-schema-13.md`): `status` gains `undone`, `applied_by_kind`, `undone_by`, `undone_at` (`upgrade_2026_11_0_ws_agent_undo()`, enum widened from what is there). Before: `fields`.
 - `ws_agent_change_undo()` (panel action `ws_agent_change_undo`, the card's Undo button): a member who may post in the channel and `ws_change_allowed()` the kind, within 7 days of `decided_at` (`WS_AGENT_UNDO_SECONDS`, `ws_agent_undo_open()`).
-- `ws_agent_undo_reverse()`: an update is written back from `from`, checked against `to`; a create is deleted (only kinds with `delete`); a tier 3 change or a field with no column cannot be undone.
+- `ws_agent_undo_reverse()`: an update is written back from `from`, checked against `to`; a create is deleted (only kinds with `delete`); a tier 3 change or a field with no column cannot.
 - The swapped row goes through `ws_change_apply_record_check()`, so a record changed since refuses. Claimed by a conditional UPDATE to `undone`, given back to `applied` when the write fails.
-- Also an assistant job's change (`assist`, `ws_agent_undo_kinds()`): `workspace-flows-assist-applies.md`; an e-mail's state always: `pinegrap-ai-mail-state.md`.
+- Also a job's change (`assist`, `ws_agent_undo_kinds()`): `workspace-flows-assist-applies.md`; an e-mail's state always: `pinegrap-ai-mail-state.md`; `change-kind-maintenance-page.md`.
 - No MCP tool: undoing is a person's act. `GET /workspace/changes` shows status `undone`.
 - A new contact or event edited since is not deleted: `agent-tiers-hunt.md`.
 
