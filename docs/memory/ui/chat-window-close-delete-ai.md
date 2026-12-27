@@ -1,6 +1,6 @@
 ---
 name: chat-window-close-delete-ai
-description: Panel chat page: close/delete leave only on success, one closing line when two close at once, the closer's read cursor, image attachments as links, the AI Chat snippet's texts and theme
+description: Panel chat page: close/delete leave only on success, one closing line when two close at once, the closer's read cursor, image attachments as links; the AI Chat that is gone
 ---
 
 ## When do Close and Delete Conversation leave the conversation?
@@ -16,8 +16,12 @@ description: Panel chat page: close/delete leave only on success, one closing li
 ## How does an image attachment open?
 - `attachmentNode()` wraps the preview in `<a href target=_blank rel=noopener>`; the image `alt` names the link. Before, it was an `<img>` with a click handler only, unreachable from the keyboard.
 
-## How does the AI Chat follow the panel language and theme?
-- `pg_chat_render_page()` passes `ai.translations` (snippet keys such as `chatPlaceholder`, `sendButtonLabel`, `historyTitle`, each through `lang()`); the JS sets them as the `chat-page-snippet` element's `translations` attribute (JSON), which the snippet merges over its English defaults.
-- Colours: the element's `--search-snippet-*` custom properties are set from `--pg-*` tokens in `chat.php`, and `color-scheme` follows `html[data-bs-theme]`, so the snippet follows the panel theme rather than the OS scheme.
+## Where is the AI Chat?
+- Gone from the chat page and the Workspace. Owner (2026-12-27): "Panelin sohbet sayfasında ve Workspace'te çıkan AI Chat kaldırılsın". It was a search of the help pages for staff, drawn by a module of an outside vendor; a person asks Pinegrap AI or an assistant of their own instead.
+- No text sends anybody to them: a site with neither has no entry there.
+- With it went the page head's preload, its texts and the vendor's host in the script-src of `waf_csp_policy()`: the panel asks that host for nothing. The Security Scan reads its known hosts from that policy (`waf/security-scan-stored-content.md`), so a site's own code from that host is listed now.
+- `CHAT_AI_PRELOAD`, `CHAT_AI_SCRIPT_URL` and `CHAT_AI_API_URL` in a site's `config.php` are read by nothing and break nothing.
+- An old address, `workspace.php?chat=ai` or `conversations.php?chat=ai`, opens the screen as if it named no talk (`ws_chat_talk_asked()`, `pg_chat_frame_url()`).
+- The site's database held nothing of it, so there was no schema step.
 
-Test: `tests/chat_close_delete_ai_test.php`. Several at once: docs/memory/ui/chat-select-many.md
+Tests: `tests/chat_close_delete_ai_test.php`, `tests/chat_ai_gone_test.php`. Several at once: docs/memory/ui/chat-select-many.md
