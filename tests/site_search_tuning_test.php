@@ -227,3 +227,101 @@ function test_search_tuning_apply_lists_a_page_pointed_at_two_sections_once()
 	pg_assert_same(array('/kargo'), array_column($pin['featured'], 'url'), 'the pinned page');
 	pg_assert_same(array(), $pin['pages'], 'its section row leaves the list');
 }
+
+function test_search_promoted_file_names_read_an_address_as_the_site_opens_it()
+{
+	pg_assert_same(array('guide.pdf'), pg_search_promoted_file_names('guide.pdf?v=2#page=4'));
+	pg_assert_same(array('my%20guide.pdf', 'my guide.pdf'), pg_search_promoted_file_names('my%20guide.pdf'), 'as the link writes it and as it was typed');
+	pg_assert_same(array('docs/guide.pdf'), pg_search_promoted_file_names('docs/guide.pdf'), 'a folder is part of the name');
+	pg_assert_same(array('Files/Guide.pdf', 'Guide.pdf'), pg_search_promoted_file_names('Files/Guide.pdf'), 'the old address form');
+	pg_assert_same(array('en/files/guide.pdf', 'files/guide.pdf', 'guide.pdf'), pg_search_promoted_file_names('en/files/guide.pdf', array('en')));
+	pg_assert_same(array('en/guide.pdf'), pg_search_promoted_file_names('en/guide.pdf'), 'no language of the site');
+	pg_assert_same(array(), pg_search_promoted_file_names('?q=1'), 'the home page');
+	pg_assert_same(array('%FF.pdf'), pg_search_promoted_file_names('%FF.pdf'), 'no text');
+}
+
+/**
+ * The addresses among these that make a promoted row for a person, in the
+ * world of folder_hidden_test_run(): file f<n>.txt lies in folder n.
+ *
+ * @param int      $person
+ * @param string[] $addresses
+ * @param string   $before PHP run before the question
+ * @return array|null
+ */
+function site_search_tuning_test_promoted($person, $addresses, $before = '')
+{
+	require_once(__DIR__ . '/folder_hidden_test.php');
+
+	$functions = '';
+
+	foreach (array('pg_search_promoted_row', 'pg_search_promoted_file_names', 'pg_search_promoted_file_refused', 'pg_lang_prefix_pairs', 'encode_url_path') as $name) {
+		$functions .= function_exists($name) ? pg_test_function_source($name) . "\n" : '';
+	}
+
+	$run = folder_hidden_test_run($person, '
+		$run("CREATE TABLE page (page_id INTEGER, page_name TEXT, page_title TEXT, page_meta_description TEXT, page_folder INTEGER, page_search INTEGER)");
+		$run("CREATE TABLE recycle_bin (id INTEGER, item_type TEXT, item_id INTEGER, original_parent_id INTEGER)");
+		$run("DROP TABLE files");
+		$run("CREATE TABLE files (id INTEGER, name TEXT COLLATE NOCASE, folder INTEGER, attachment INTEGER, erp_doc_type TEXT)");
+		$run("INSERT INTO page VALUES (1, \'about\', \'About us\', \'\', 4, 1), (2, \'closed\', \'Closed\', \'\', 12, 1)");
+		$folder(61, 1, "private");
+		$folder(62, 1, "registration");
+		$folder(70, 0, "private");
+		$run("ALTER TABLE folder ADD COLUMN folder_archived INTEGER DEFAULT 0");
+		$run("UPDATE config SET recycle_folder_id = 70");
+		$run("INSERT INTO recycle_bin VALUES (1, \'file\', 991, 4), (2, \'file\', 992, 12)");
+		foreach (array(4, 12, 61, 62) as $id) {
+			$run("INSERT INTO files (id, name, folder, attachment) VALUES (" . (900 + $id) . ", \'f$id.txt\', $id, 0)");
+		}
+		$run("INSERT INTO files (id, name, folder, attachment) VALUES (990, \'my plan.txt\', 12, 0), (991, \'old4.txt\', 70, 0), (992, \'old12.txt\', 70, 0)");
+		define("TRANSLATION_PREFIXES", "en=en");
+		function pg_page_view_access($id, $folder) { return $folder == 4; }
+		' . $before . '
+		' . $functions . '
+		// No file here came with a record.
+		file_put_contents($box . "/includes/record_files.php", "<?php function pg_record_file_own_access() { return false; }");
+		require_once($box . "/includes/fn/file_open.php");
+		$rows = array();
+		$queries = 0;
+		foreach (' . var_export($addresses, true) . ' as $address) {
+			$row = pg_search_promoted_row(array("url" => $address, "title" => ""));
+			if ($row) { $rows[] = $row["name"] . "|" . $row["title"]; }
+		}
+		unlink($box . "/includes/record_files.php");
+		echo json_encode(array("hidden" => array(), "rows" => $rows));
+		exit;');
+
+	return $run ? $run['rows'] : null;
+}
+
+function test_search_promoted_file_is_a_row_for_who_may_open_it()
+{
+	$files = array('f4.txt', 'F12.TXT', 'f12.txt?v=2', 'files/f12.txt', 'en/f12.txt', 'my%20plan.txt', 'f61.txt', 'f62.txt', 'old4.txt', 'old12.txt');
+	$in = site_search_tuning_test_promoted(6, $files);
+
+	if ($in === null) {
+		return;
+	}
+
+	$names = function ($rows) {
+		return array_map(function ($row) { return explode('|', $row)[0]; }, $rows);
+	};
+
+	pg_assert_same(array('f4.txt', 'F12.TXT', 'f12.txt', 'files/f12.txt', 'en/f12.txt', 'my%20plan.txt', 'f61.txt', 'f62.txt', 'old4.txt', 'old12.txt'), $names($in), 'let through');
+	pg_assert_same(array('f4.txt', 'f61.txt', 'f62.txt', 'old4.txt'), $names(site_search_tuning_test_promoted(1, $files)), 'refused by the place it lies in');
+
+	$outsider = '$run("DELETE FROM aclfolder WHERE aclfolder_user = 9"); $run("INSERT INTO ws_profiles VALUES (9, 1)");';
+	pg_assert_same(array('f4.txt', 'f62.txt'), $names(site_search_tuning_test_promoted(9, $files, $outsider)), 'refused by the folder\'s own access');
+}
+
+function test_search_promoted_page_and_other_addresses_stay()
+{
+	$rows = site_search_tuning_test_promoted(1, array('about', 'closed', 'shop/mug', 'nothing.txt'));
+
+	if ($rows === null) {
+		return;
+	}
+
+	pg_assert_same(array('about|About us', 'shop/mug|/shop/mug', 'nothing.txt|/nothing.txt'), $rows);
+}

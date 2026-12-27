@@ -359,8 +359,77 @@ function pg_search_tuning_save($synonyms_text, $promoted_text)
 }
 
 /**
+ * The names a promoted address may mean a file by, as router.php reads it:
+ * without its query string and anchor, as the row's link writes it and as an
+ * address already encoded was meant, and without the language directory and
+ * the old "files/" or "pages/", which are sent on to the file's address. Pure.
+ *
+ * @param string   $address
+ * @param string[] $prefixes the languages' directories
+ * @return string[]
+ */
+function pg_search_promoted_file_names($address, $prefixes = array())
+{
+    $name = (string) substr($address, 0, strcspn($address, '?#'));
+    $names = array();
+
+    foreach (array($name, rawurldecode($name)) as $name) {
+        while (($name !== '') && mb_check_encoding($name, 'UTF-8')) {
+            $names[$name] = $name;
+            $parts = explode('/', $name, 2);
+
+            if (!isset($parts[1]) || (!in_array(strtolower($parts[0]), array('files', 'pages'), true) && !in_array($parts[0], $prefixes, true))) {
+                break;
+            }
+
+            $name = $parts[1];
+        }
+    }
+
+    return array_values($names);
+}
+
+/**
+ * Whether a promoted address names a file the request's visitor may not open
+ * (pg_files_open()), whatever refuses it.
+ *
+ * @param string $address
+ * @return bool
+ */
+function pg_search_promoted_file_refused($address)
+{
+    $prefixes = array_keys(pg_lang_prefix_pairs(defined('TRANSLATION_PREFIXES') ? TRANSLATION_PREFIXES : ''));
+    $names = pg_search_promoted_file_names($address, array_map('strval', $prefixes));
+
+    if (!$names) {
+        return false;
+    }
+
+    $in = array();
+
+    foreach ($names as $name) {
+        $in[] = "'" . e($name) . "'";
+    }
+
+    $files = db_items("SELECT id, name, folder AS folder_id, attachment FROM files WHERE name IN (" . implode(', ', $in) . ")");
+
+    if (!$files) {
+        return false;
+    }
+
+    foreach (pg_files_open($files) as $answer) {
+        if (!$answer['open']) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * A result row of the search widget for a promoted address: a page the
- * visitor may not view, or one left out of site search, is no row (null).
+ * visitor may not view, or one left out of site search, is no row (null),
+ * nor is a file the visitor may not open.
  * The title is the one given, else the page's title, else the address.
  *
  * @param array $entry pg_search_promoted_for()
@@ -374,6 +443,10 @@ function pg_search_promoted_row(array $entry)
     $name = (string) strtok($address, '?#');
     $title = (string) ($entry['title'] ?? '');
     $excerpt = '';
+
+    if (pg_search_promoted_file_refused($address)) {
+        return null;
+    }
 
     $page = (strpos($name, '/') === false)
         ? db_item("SELECT page.page_id, page.page_title, page.page_meta_description, page.page_folder, page.page_search,

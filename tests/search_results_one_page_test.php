@@ -108,6 +108,8 @@ function rows_of($sql, $params = array())
 		}
 	} elseif (strpos($sql, 'FROM page') !== false) {
 		$found[] = array('page_name' => 'product', 'page_id' => '3');
+	} elseif (strpos($sql, 'FROM files') !== false) {
+		// No promoted address here is a file's.
 	} else {
 		throw new \Exception('No table for: ' . $sql);
 	}
@@ -242,6 +244,8 @@ foreach (array('ecommerce', 'market_prices', 'site_search_tuning', 'widgets', 'c
 	$source = preg_replace_callback('/^function (\w+)\(/m', function ($m) use ($given) {
 		return isset($given['searchonepage\\' . strtolower($m[1])]) ? 'function _unused_' . $m[1] . '(' : $m[0];
 	}, file_get_contents($pg_dir . '/includes/fn/' . $file . '.php'));
+	// Handed over by its name, so the name says which of the two it is.
+	$source = str_replace("'pg_search_promoted_row'", "'SearchOnePage\\\\pg_search_promoted_row'", $source);
 	eval('namespace SearchOnePage; ?>' . $source);
 }
 PHP;
