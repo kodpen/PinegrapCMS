@@ -645,6 +645,9 @@ function pg_assistant_talk_open($user, $request)
     $data['lines'] = $page['lines'];
     $data['earlier'] = $page['earlier'];
     $data['floor'] = $talk ? ws_channel_floor((int) $talk['id']) : 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+    // The conversation it goes on from, drawn above its lines.
+    $data['continued'] = $talk ? ws_talk_continued_view($viewer, $talk) : null;
     $open = $talk ? ws_talk_added_open_now($viewer, $talk) : array();
     // A piece waiting to be drawn keeps the talk read (assistant_talk_pieces.php).
     $pieces = $talk ? ws_talk_pieces_sync((int) $viewer['id'], (int) $talk['id'], null) : array('waiting' => false, 'rows' => array());

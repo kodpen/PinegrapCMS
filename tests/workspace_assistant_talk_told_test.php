@@ -186,7 +186,9 @@ function test_workspace_assistant_talk_told_compress_mark()
 
 function test_workspace_assistant_talk_told_nothing_before_a_new_conversation()
 {
-	pg_assert_contains("AND id > '\" . ws_channel_floor((int) \$channel['id']) . \"'", pg_test_function_source('ws_talk_lines'), 'turns and reads start after the last version');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+	pg_assert_contains("AND id > '\" . ws_channel_floor((int) \$channel['id']) . \"'", pg_test_function_source('ws_talk_lines_sql'), 'turns and reads start after the last version');
+	pg_assert_contains('ws_talk_lines_sql($channel)', pg_test_function_source('ws_talk_lines'));
 	pg_assert_contains('ws_talk_lines(', pg_test_function_source('ws_talk_told_turns'));
 	pg_assert_contains('ws_talk_lines(', pg_test_function_source('ws_talk_read_lines'));
 

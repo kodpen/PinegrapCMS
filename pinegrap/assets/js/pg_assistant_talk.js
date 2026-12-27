@@ -205,6 +205,8 @@
     // The words and file a writing box held when its picker chose the other
     // assistant, by the holder's id, until that talk's box takes them.
     var drafts = {};
+    // The box whose talk a conversation was just gone on with in.
+    var writes = null;
 
     // "Think deeply" of the writing box, by assistant: off until pressed,
     // kept for that talk until pressed again, on every screen alike (the
@@ -388,6 +390,8 @@
         var floor = Number(data.floor) || 0;
         var stale = false;
         var conversations = null;
+        // The conversation this one goes on from: {key, label}.
+        var continued = data.continued || null;
         // A command's answers: quiet lines after the line they followed,
         // kept until the next load.
         var notes = [];
@@ -1765,9 +1769,11 @@
                 more.type = "button";
                 more.addEventListener("click", showEarlier);
                 log.appendChild(more);
+            } else if (continued && conversations) {
+                log.appendChild(conversations.above(continued, talkBox));
             }
 
-            if (!lines.length && !busy() && !work.length && !failed) {
+            if (!lines.length && !continued && !busy() && !work.length && !failed) {
                 var empty = el("div", "pg-assistant-empty");
                 empty.appendChild(picture(assistant, "pg-assistant-face pg-assistant-face-lg"));
                 if (!guiding) {
@@ -2049,8 +2055,24 @@
                 },
                 closed: function () {
                     draw(false);
+                },
+                went: function (key) {
+                    if (tabs) {
+                        tabs.postMessage({began: key});
+                    }
+                    if (key === assistant.key) {
+                        reopen();
+                        field.focus();
+                    } else {
+                        writes = opts.id || "";
+                        picked(key);
+                    }
                 }
             });
+            // The first drawing was made before the list was there.
+            if (continued) {
+                draw(false);
+            }
         }
 
         // What the server is told of the screen with a command or a
@@ -2146,6 +2168,7 @@
                 waitsFor = got.waits || "";
                 held = got.held || "";
                 floor = Number(got.floor) || 0;
+                continued = got.continued || null;
                 caughtUp = since;
                 work = got.work || [];
                 editing = null;
@@ -2824,6 +2847,18 @@
                 drawFile("");
             }
             guiding = draft.guide || null;
+            // Gone on with here: the next line is the person's.
+            if (writes === (opts.id || "")) {
+                writes = null;
+                field.focus();
+                // The question's window may still be closing: nothing behind it
+                // takes the focus until it is gone.
+                window.setTimeout(function () {
+                    if (field.isConnected && (document.activeElement === document.body)) {
+                        field.focus();
+                    }
+                }, 500);
+            }
         }
 
         // Something is put into the box from outside: the list makes room.

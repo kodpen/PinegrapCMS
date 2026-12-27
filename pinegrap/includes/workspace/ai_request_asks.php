@@ -166,8 +166,8 @@ function ws_ai_groups_kept($request, $earlier)
 
 /**
  * The lines the person wrote in their own talk before a request, the newest
- * first: since its last New conversation and its Compress mark. None for a
- * request of a channel, a task or a note.
+ * first: since its last New conversation and its Compress mark, with the
+ * parts it goes on from. None for a request of a channel, a task or a note.
  *
  * @param array $row   ws_ai_requests
  * @param array $asker ws_ai_viewer()
@@ -180,6 +180,9 @@ function ws_ai_lines_before($row, $asker)
     if (!ws_channel_is_assistant_talk($channel) || ((int) $channel['created_by'] !== (int) $asker['id'])) {
         return array();
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_continue.php');
+    $channel = ws_talk_whole($asker, $channel, $row);
 
     return ws_talk_rows_words(ws_talk_lines($asker, $channel, " AND sender_kind = 'user' AND sender_id = '" . (int) $asker['id'] . "'
         AND id < '" . (int) $row['message_id'] . "' AND id > '" . (int) ($channel['assistant_compact_after'] ?? 0) . "'", 'DESC', WS_AI_GROUPS_KEPT_LINES), 'text');
