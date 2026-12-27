@@ -350,8 +350,9 @@ function pg_files_places($files, $copies = true)
             $id = (int) $file['id'];
             $folder = pg_file_open_folder($file);
             $bin = $ask->binned[$id] ?? null;
-            $channel = pg_file_open_facts($ask, 'channels')[$folder] ?? pg_file_open_facts($ask, 'channel_names')[$id] ?? null;
-            $note = pg_file_open_facts($ask, 'notes')[$folder] ?? null;
+            $room = pg_file_open_room($ask, $file);
+            $channel = pg_file_open_facts($ask, 'channels')[$room] ?? pg_file_open_facts($ask, 'channel_names')[$id] ?? null;
+            $note = pg_file_open_facts($ask, 'notes')[$room] ?? null;
 
             if (isset($sources[$id])) {
                 $places += array_filter(array($id => $of_source[(int) $sources[$id]['id']] ?? null));
@@ -369,8 +370,9 @@ function pg_files_places($files, $copies = true)
 /**
  * The files among these rows that belong to something beside their folder (an
  * ERP document, a conversation's or a note's file, a chat's, a form's or
- * a comment's upload), whoever asks: the site search holds none of them, as
- * it knows no more of a reader than the folders they may view.
+ * a comment's upload), whoever asks: the site search's index holds none of
+ * them. A folder below
+ * a conversation's or a note's and opened to visitors keeps its files there.
  *
  * @param array $files files rows: id, name, folder_id (or folder), attachment
  * @return array file id => true
@@ -385,12 +387,12 @@ function pg_files_beyond_folder($files)
         foreach ($ask->files as $file) {
             $id = (int) $file['id'];
             $folder = pg_file_open_folder($file);
+            $room = pg_file_open_room($ask, $file);
 
             if (((int) $file['attachment'] === 1)
                 || (mb_strtolower((string) $file['name']) === 'dkim.key')
                 || isset(pg_file_open_facts($ask, 'erp')[$id])
-                || isset(pg_file_open_facts($ask, 'channels')[$folder])
-                || isset(pg_file_open_facts($ask, 'notes')[$folder])
+                || (($room > 0) && (($room === $folder) || (get_access_control_type($folder) !== 'public')))
                 || isset(pg_file_open_facts($ask, 'left')[$folder])
                 || isset(pg_file_open_facts($ask, 'channel_names')[$id])
                 || isset(pg_file_open_facts($ask, 'chat')[$id])) {
@@ -411,6 +413,7 @@ function pg_file_open_ask($files, $person)
     $ask->person = $person;
     $ask->viewer = null;
     $ask->facts = array();
+    $ask->ways = array();
     $ask->memo = array();
     $ask->binned = pg_file_open_binned($ask->files);
 
@@ -644,7 +647,7 @@ function pg_file_open_bin_place($rows, $bin_id, $folder, $record, $folders, $roo
 }
 
 // Whether the person may edit the place a binned file came from, or a folder
-// above it: the walk of pg_folder_edit_access() on the way it had then.
+// above it: the walk of pg_folder_edit_right() on the way it had then.
 function pg_file_open_can_edit_place($ask, $bin)
 {
     $viewer = pg_file_open_viewer($ask);
@@ -665,6 +668,56 @@ function pg_file_open_can_edit_place($ask, $bin)
 function pg_file_open_folder($file)
 {
     return (int) ($file['folder_id'] ?? $file['folder'] ?? 0);
+}
+
+/**
+ * A file's folder and the folders above it, the nearest first; for a file in
+ * the Recycle Bin those of the place it came from. The folder tree is read
+ * once a request, so this asks the database nothing.
+ *
+ * @param stdClass $ask
+ * @param array    $file one of the question's, as pg_file_open_ask() keeps it
+ * @return int[]
+ */
+function pg_file_open_way_up($ask, $file)
+{
+    $current = pg_file_open_folder($file);
+
+    if (isset($ask->binned[(int) $file['id']])) {
+        return $ask->binned[(int) $file['id']]['chain'];
+    }
+
+    if (isset($ask->ways[$current])) {
+        return $ask->ways[$current];
+    }
+
+    $rows = ($current > 0) ? pg_folder_access_tree()['rows'] : array();
+    $way = array();
+
+    for ($id = $current; ($id > 0) && !isset($way[$id]); $id = (int) ($rows[$id]['folder_parent'] ?? 0)) {
+        $way[$id] = $id;
+    }
+
+    return $ask->ways[$current] = array_values($way);
+}
+
+/**
+ * The channel's or the note's folder a file lies in or below: the nearest on
+ * the way up. The rule of a room holds for the folders below its folder too.
+ *
+ * @param stdClass $ask
+ * @param array    $file
+ * @return int 0 when there is none
+ */
+function pg_file_open_room($ask, $file)
+{
+    foreach (pg_file_open_way_up($ask, $file) as $folder) {
+        if (isset(pg_file_open_facts($ask, 'channels')[$folder]) || isset(pg_file_open_facts($ask, 'notes')[$folder])) {
+            return $folder;
+        }
+    }
+
+    return 0;
 }
 
 // Rows of a query that may name a table or a column this database does not
@@ -751,7 +804,7 @@ function pg_file_open_can_edit($ask, $folder_id)
     return pg_file_open_memo($ask, 'edit ' . $folder_id, function () use ($ask, $folder_id) {
         $viewer = pg_file_open_viewer($ask);
 
-        return $viewer['signed_in'] && pg_folder_edit_access($folder_id, $viewer['id'], $viewer['role']);
+        return $viewer['signed_in'] && pg_folder_edit_right($folder_id, $viewer['id'], $viewer['role']);
     });
 }
 
@@ -789,6 +842,59 @@ function pg_file_open_in_channel($ask, $channel_id)
     });
 }
 
+// Whether a note is shared with the person or in a channel they are in.
+function pg_file_open_note_shared($ask, $note_id)
+{
+    return pg_file_open_memo($ask, 'shared ' . (int) $note_id, function () use ($ask, $note_id) {
+        return (bool) pg_file_open_rows(pg_file_open_shared_sql(pg_file_open_viewer($ask)['id']) . " AND s.note_id = '" . (int) $note_id . "' LIMIT 1");
+    });
+}
+
+function pg_file_open_shared_sql($user_id)
+{
+    return "SELECT s.note_id FROM ws_note_shares s
+        LEFT JOIN ws_channel_members m ON m.channel_id = s.channel_id AND s.channel_id > 0 AND m.user_id = '" . (int) $user_id . "'
+        WHERE (s.user_id = '" . (int) $user_id . "' OR m.user_id IS NOT NULL)";
+}
+
+// What the answers ask of the person for each channel and each note, read
+// ahead for a question about hundreds of their folders: the channels the
+// person is in, the notes shared with them and whether they have a notes lock.
+function pg_file_open_person_ahead($ask)
+{
+    $viewer = pg_file_open_viewer($ask);
+
+    if (!$viewer['signed_in']) {
+        return;
+    }
+
+    foreach (array(
+        'channel' => array('ws_channels', "SELECT channel_id AS id FROM ws_channel_members WHERE user_id = '" . $viewer['id'] . "'"),
+        'shared' => array('ws_notes', pg_file_open_shared_sql($viewer['id']))) as $key => $read) {
+        $all = pg_file_open_rows("SELECT id FROM " . $read[0]);
+        $own = pg_file_open_rows($read[1]);
+
+        foreach (is_array($all) && is_array($own) ? $all : array() as $row) {
+            $ask->memo[$key . ' ' . (int) $row['id']] = false;
+        }
+
+        foreach ($own ? $own : array() as $row) {
+            $ask->memo[$key . ' ' . (int) reset($row)] = true;
+        }
+    }
+
+    $rows = pg_file_open_rows("SELECT folder_id FROM ws_notes WHERE folder_id > 0 AND EXISTS (SELECT 1 FROM ws_note_locks WHERE user_id = '" . $viewer['id'] . "')");
+
+    $ask->memo['locked'] = array();
+
+    if ($rows) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+        $folders = array_map('intval', array_column($rows, 'folder_id'));
+        $ask->memo['locked'] = array_flip(ws_note_lock_folders_closed($folders, $viewer['id']));
+    }
+}
+
 // Whether staff opened a channel for inspection, and no member of staff is in
 // it: staff do not inspect each other's private channels. A step of an
 // assistant's request or a flow's run (ws_request_carry()) has no inspection,
@@ -813,7 +919,9 @@ function pg_file_open_inspects($ask, $channel_id)
  * of them and only when a file first asks.
  *
  *   erp            file id => true: a document the ERP module keeps
- *   channels       folder id => channel_id, kind: whose folder it is
+ *   channels       folder id => channel_id, kind: whose folder it is, of the
+ *                  files' folders and those above them (notes and note_locks
+ *                  too)
  *   channel_names  file id => channel_id, kind, deleted_at: an attachment
  *                  from before the channels had folders
  *   notes          folder id => id, user_id, owner_channel_id
@@ -861,6 +969,15 @@ function pg_file_open_facts($ask, $kind)
 
         if ((int) ($file['attachment'] ?? 0) === 1) {
             $attachment_ids[$id] = $id;
+        }
+    }
+
+    // Whose folder it is, is asked of the folders above as well.
+    if (in_array($kind, array('channels', 'notes', 'note_locks'), true)) {
+        foreach ($ask->files as $file) {
+            foreach (pg_file_open_way_up($ask, $file) as $folder) {
+                $folders[$folder] = $folder;
+            }
         }
     }
 
@@ -1126,10 +1243,12 @@ function pg_file_open_answer($file, $ask)
     // attachment from before, with no folder and named
     // "ws-<channel>-<time>-<random>", opens for the channel's readers only,
     // and for nobody once its message was deleted.
+    // A folder made below such a folder is under the same rule.
     $workspace = false;
+    $room = $erp ? 0 : pg_file_open_room($ask, $file);
 
     if (!$erp) {
-        $channel = pg_file_open_facts($ask, 'channels')[$folder] ?? null;
+        $channel = pg_file_open_facts($ask, 'channels')[$room] ?? null;
         $old = pg_file_open_facts($ask, 'channel_names')[$id] ?? null;
 
         if ($channel) {
@@ -1172,7 +1291,7 @@ function pg_file_open_answer($file, $ask)
     // shared with, a member of a channel it is shared in, or for a channel's
     // own note a member of that channel. Out of the team nobody reads a note.
     $note_reader = false;
-    $note = (!$erp && !$workspace) ? (pg_file_open_facts($ask, 'notes')[$folder] ?? null) : null;
+    $note = (!$erp && !$workspace) ? (pg_file_open_facts($ask, 'notes')[$room] ?? null) : null;
 
     if ($note && pg_file_open_viewer($ask)['signed_in']) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/workspace_file_gate.php');
@@ -1182,10 +1301,7 @@ function pg_file_open_answer($file, $ask)
                 return pg_file_open_in_channel($ask, $note['owner_channel_id']);
             }
 
-            return ((int) $note['user_id'] === $viewer['id']) || (bool) pg_file_open_rows("SELECT 1 FROM ws_note_shares s
-                LEFT JOIN ws_channel_members m ON m.channel_id = s.channel_id AND s.channel_id > 0 AND m.user_id = '" . $viewer['id'] . "'
-                WHERE s.note_id = '" . (int) $note['id'] . "' AND (s.user_id = '" . $viewer['id'] . "' OR m.user_id IS NOT NULL)
-                LIMIT 1");
+            return ((int) $note['user_id'] === $viewer['id']) || pg_file_open_note_shared($ask, $note['id']);
         });
 
         $refused = (pg_ws_note_file_verdict($viewer['role'], $reader, pg_file_open_team($ask)) === 'refuse');
@@ -1199,12 +1315,16 @@ function pg_file_open_answer($file, $ask)
 
     // A file of a note behind its reader's closed notes lock stays closed,
     // whatever the folder allows (includes/workspace/note_lock.php). Only a
-    // file in a note's folder loads the Workspace.
-    if (isset(pg_file_open_facts($ask, 'note_locks')[$folder]) && pg_file_open_viewer($ask)['signed_in']) {
-        $closed = pg_file_open_memo($ask, 'lock ' . $folder, function () use ($ask, $folder) {
+    // file in or below a note's folder loads the Workspace.
+    if (isset(pg_file_open_facts($ask, 'note_locks')[$room]) && pg_file_open_viewer($ask)['signed_in']) {
+        $closed = pg_file_open_memo($ask, 'lock ' . $room, function () use ($ask, $room) {
+            if (isset($ask->memo['locked'])) {
+                return isset($ask->memo['locked'][$room]);
+            }
+
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-            return ws_note_lock_folder_closed($folder, pg_file_open_viewer($ask)['id']);
+            return ws_note_lock_folder_closed($room, pg_file_open_viewer($ask)['id']);
         });
 
         if ($closed) {

@@ -578,7 +578,7 @@ function pg_explorer_handle_rename($type, $request, $user)
 
             $folder = db_item("SELECT folder_id, folder_name, folder_parent FROM folder WHERE folder_id = '" . e($item_id) . "'");
 
-            if (!$folder) {
+            if (!$folder || pg_folder_hidden($item_id)) {
                 respond(array('status' => 'error', 'message' => lang('Sorry, the folder could not be found.')));
             }
 
@@ -681,7 +681,7 @@ function pg_explorer_handle_rename($type, $request, $user)
                 FROM files
                 WHERE id = '" . e($item_id) . "'");
 
-            if (!$file) {
+            if (!$file || pg_folder_hidden($file['folder'])) {
                 respond(array('status' => 'error', 'message' => lang('Sorry, the file could not be found.')));
             }
 
@@ -887,7 +887,7 @@ function pg_explorer_handle_move($type, $request, $user)
 
                 $file = db_item("SELECT id, name, folder, design FROM files WHERE id = '" . e($item_id) . "'");
 
-                if (!$file) {
+                if (!$file || pg_folder_hidden($file['folder'])) {
                     $errors[] = lang('Sorry, the file could not be found.');
                     break;
                 }
@@ -980,7 +980,7 @@ function pg_explorer_handle_move($type, $request, $user)
 
                 $folder = db_item("SELECT folder_id, folder_name, folder_parent, folder_level FROM folder WHERE folder_id = '" . e($item_id) . "'");
 
-                if (!$folder) {
+                if (!$folder || pg_folder_hidden($item_id)) {
                     $errors[] = lang('Sorry, the folder could not be found.');
                     break;
                 }

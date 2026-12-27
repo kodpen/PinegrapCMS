@@ -626,7 +626,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         $usage_file = null;
     }
 
-    if (!$usage_file) {
+    if (!$usage_file || pg_folder_hidden($usage_file['folder'])) {
         respond(array('status' => 'error', 'message' => lang('Sorry, we could not find the file.')));
     }
 
@@ -1111,9 +1111,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
     // The Workspace messages that carry the file or tag it, and the
     // tasks that tag it, read by id through idx_file and idx_ref
     // rather than by name. Only channels and tasks the person may
-    // read are listed or counted (ws_file_usage()): staff see every
-    // channel's folder here, and that does not let them read a
-    // private channel's messages.
+    // read are listed or counted (ws_file_usage()).
     if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 

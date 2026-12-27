@@ -687,6 +687,13 @@ function pg_import_write_record($item, $import)
     }
 
     $context['picture_note'] = pg_import_media_notes_line($media_notes);
+
+    // It still waits: a later import of the same file that takes the files
+    // gives the record its picture.
+    if ($picture_wait && pg_import_left_out($import, 'file_folder')) {
+        $context['picture_note'] = trim($context['picture_note'] . ' ' . lang('The featured image was not taken: the files are left out of this import.'));
+    }
+
     $built = pg_import_record_rows($item, $mapping, $fields, $context);
     $time = (int) ($data['time'] ?? 0);
     $editor_id = (int) ($import['user_id'] ?? 0);

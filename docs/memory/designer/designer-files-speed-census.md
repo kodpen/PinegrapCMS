@@ -12,7 +12,7 @@ description: Speed census of the visual designer and Files (2026-12-25): queries
 | "Use This Template", `template_prepare` | 38 / 61 pages: 313 / 901 q | 0.08 s, 0.19 s | 3 q a widget and a page name; names and markers in one read (-290) |
 | Publish box | 38 pages: 38 requests, 953 q | 0.3 s | `prototype_map` asked once a page; one request for all (-925) |
 | Publish one changed page, `edit_system_style.php` | design of 1 / 38 pages: 136 / 353 q; large page 403 | 0.07 / 0.24 s | 117 are the drafts folder, 38 the other pages' trees (-150); large: 183 `seo_link` rows (-180) |
-| Restore from the bin, `handle_recycle.php` | 1 / 50 files: 59 / 990 q; 40 pages 714 | 33 ms, 0.14 s | 19 a file: `pg_explorer_direct_folders_hidden()` each time, the file 7 times (-300) |
+| Restore from the bin, `handle_recycle.php` | 1 / 50 files: 59 / 990 q; 40 pages 714 | 33 ms, 0.14 s | 19 a file: `pg_folders_hidden_ids()` each time, the file 7 times (-300) |
 | To the bin | 1 / 50 files: 50 / 485 q; 40 pages 588 | 21 ms, 80 ms | 9 a file, 14 a page; read all rows first (-150) |
 | Open a design | 1 / 38 pages: 146 / 340 q | 0.26 s, 0.33 s | 5 a page, named in `editor-open-server-cost.md` (-190) |
 | Designs list, `view_system_styles.php` | 1 / 63 designs: 108 / 241 q | 0.75 / 0.86 s | drafts folder 102, `style_template` a design in `pg_design_leftovers_plan()` (-160); CPU: all 57 template files read by `pg_design_templates_light()` |

@@ -30,4 +30,4 @@ description: Decisions made, product part 380 (2026-12-25, architect), rules onl
 - Other mapped contact fields are not shown and are left out when a name or the number changes. The e-mail greets no name. The storefront API's sign-up ends on the same page. The audit line says that values were changed, never the values.
 - A yes to e-mail standing at the button lifts a bounce or complaint block as `pg_fs_confirm()` does; a plain sign-up lifts none. The personal data notice's consent box is shown as a question: taken away, no row is written and no refusal row.
 
-Related: docs/memory/workflow/access-findings-off-github.md, docs/memory/plans/account-existence-setting.md, docs/memory/workflow/decisions-made-product-381.md
+Related: docs/memory/workflow/access-findings-off-github.md, docs/memory/core/account-existence-setting.md, docs/memory/workflow/decisions-made-product-381.md

@@ -10,7 +10,9 @@
  * message, as an answer's in a channel; the job counts it, waits for it and
  * closes it with its changes. It is pressed by whoever may change the page:
  * a designer who writes in the report channel, one of the people the box
- * names where it names them.
+ * names where it names them, all of them where it asks for everyone's yes.
+ * Where the area is at "Applies" the job writes it at once, and whoever may
+ * change the page takes it back within 7 days.
  *
  * What reaches past the page has no tool here: the design's own details and
  * variables, and pages, folders and forms the site lacks.
@@ -38,22 +40,6 @@ function ws_assist_design_tool_kinds()
     return array_fill_keys(array('read_page', 'find_components', 'find_collections', 'read_recipe', 'check_design'), 'read')
         + array_fill_keys(array('page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css', 'page_rewrite', 'page_details', 'replace_text_many',
             'place_component', 'bind_list', 'place_photo', 'draw_illustration'), 'change');
-}
-
-/**
- * The level a box gives page designs. Where one yes is not enough (everyone
- * approves, or all proposals or none) they are read only: a page proposal is
- * pressed once, by one person. Pure.
- *
- * @param array $settings ws_step_assist_normalize()
- * @return string
- */
-function ws_assist_design_level($settings)
-{
-    $level = (string) ($settings['areas']['page_design'] ?? 'off');
-    $one = ((string) ($settings['deciders']['need'] ?? 'one') !== 'all') && ((string) ($settings['partial'] ?? 'go') !== 'none');
-
-    return $one ? $level : ws_assist_level_min($level, 'read');
 }
 
 /**
@@ -250,7 +236,9 @@ function ws_assist_design_keep($row, $job, $pages, $text, $channel)
         $values = array('design' => 0, 'record_type' => 'page', 'record_id' => $page_id);
 
         // Asked again: the rights and the box may have changed since the tool.
-        if (!$ref || !in_array(ws_assist_gate($job, 'page', 'design', $page_id, array(), 'page_design'), array('propose', 'apply'), true)) {
+        $level = $ref ? ws_assist_gate($job, 'page', 'design', $page_id, ws_assist_design_fields($page['ops']), 'page_design') : 'off';
+
+        if (!in_array($level, array('propose', 'apply'), true)) {
             ws_assist_log((int) $job['id'], 'refused', array('tool' => 'page_set', 'action' => 'update') + $values);
             continue;
         }
@@ -274,7 +262,192 @@ function ws_assist_design_keep($row, $job, $pages, $text, $channel)
 
         $item = ws_assist_item($job, 'page', $page_id, (string) $ref['label'], 'proposed');
         ws_assist_log((int) $job['id'], 'proposed', $values, $item);
+
+        // With a second pair of eyes nothing is applied by the job.
+        $wait = (($level === 'apply') && ($values['design'] > 0)) ? ws_assist_design_rules_wait($row) : 0;
+
+        if ($wait > 0) {
+            ws_assist_design_noted($values['design'], array('rules_wait' => $wait));
+        } elseif (($level === 'apply') && ($values['design'] > 0) && (ws_assist_job_settings($job)['second']['assistant'] === '')) {
+            ws_assist_design_write($job, $values['design'], $actor, true);
+        }
     }
+}
+
+/**
+ * Why a page's design waits for a person though its box applies: it writes
+ * what visitors read, as a page's text does (content_rules.php).
+ *
+ * @param array $row ws_ai_requests, the job's
+ * @return int the mark of ws_content_rules_stamp(), 0 for none
+ */
+function ws_assist_design_rules_wait($row)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $kept = ws_content_rules_stamp($row, array('type' => 'page', 'action' => 'update', 'fields' => array(array('name' => 'words', 'to' => 'design')), 'snapshot' => null));
+
+    return (int) ($kept['rules_wait'] ?? 0);
+}
+
+/**
+ * Notes something of a job's page proposal with it: by_job, rules_wait.
+ *
+ * @param int   $id design_proposals
+ * @param array $note
+ */
+function ws_assist_design_noted($id, $note)
+{
+    $steps = (array) json_decode((string) (pg_design_ai_proposal((int) $id)['steps'] ?? ''), true);
+    db_q("UPDATE design_proposals SET steps = ? WHERE id = ?", array((string) json_encode($note + $steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $id));
+}
+
+/**
+ * The names of the page's settings a proposal writes, for the gate. Pure.
+ *
+ * @param array $ops
+ * @return string[]
+ */
+function ws_assist_design_fields($ops)
+{
+    $out = array();
+
+    foreach ((array) $ops as $op) {
+        $out += ((string) ($op['op'] ?? '') === 'page_details') ? array_diff_key((array) $op, array('op' => 1)) : array();
+    }
+
+    return array_map('strval', array_keys($out));
+}
+
+/**
+ * Writes a page design of a job: at once in the name of the person it runs
+ * for, or once its approvals are there. What cannot be written now (the page
+ * is open in the Studio) stays a proposal, with the reason in the job record;
+ * its approvals start again.
+ *
+ * @param array $job
+ * @param int   $id     design_proposals
+ * @param array $user   in whose name
+ * @param bool  $by_job the job applies it itself: it may be taken back
+ * @return array ok, error, stale, decision_id, as ws_change_apply() answers
+ */
+function ws_assist_design_write($job, $id, $user, $by_job)
+{
+    $was = ws_assist_applying();
+    // The page's save names the signed-in person in the Site Log; a job has none.
+    $lent = !isset($_SESSION['sessionusername']);
+
+    if ($lent) {
+        $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user['id'] . "'");
+    }
+
+    ws_assist_applying(true);
+    $done = pg_design_ai_apply_to_page($user, (int) $id);
+    ws_assist_applying($was);
+
+    if ($lent) {
+        unset($_SESSION['sessionusername']);
+    }
+
+    $row = pg_design_ai_proposal((int) $id);
+
+    if (!$done['ok']) {
+        ws_assist_log((int) $job['id'], 'not_applied', array('change' => -(int) $id, 'design' => (int) $id, 'waits' => 1, 'record_type' => 'page', 'record_id' => (int) ($row['page_id'] ?? 0), 'error' => mb_substr((string) $done['error'], 0, 255)));
+    } elseif ($by_job) {
+        ws_assist_design_noted((int) $id, array('by_job' => 1));
+    }
+
+    return array('ok' => (bool) $done['ok'], 'error' => (string) $done['error'], 'stale' => ((string) ($row['status'] ?? '') === 'stale'), 'decision_id' => 0);
+}
+
+/**
+ * May this page design, which a job applied itself, still be taken back by
+ * whoever may change the page? Pure.
+ *
+ * @param array $row design_proposals
+ * @param int   $now
+ * @return bool
+ */
+function ws_assist_design_undo_open($row, $now)
+{
+    return ((string) $row['status'] === 'applied') && ((string) ($row['applied_to'] ?? '') === 'page') && (strpos((string) $row['steps'], '{"by_job":1') === 0)
+        && ((int) $now - (int) $row['decided_at'] <= WS_AGENT_UNDO_SECONDS);
+}
+
+/**
+ * The page designs a job applied that a person may take back, newest first.
+ *
+ * @param array $viewer
+ * @param array $job
+ * @return int[]
+ */
+function ws_assist_design_undo_ids($viewer, $job)
+{
+    $out = array();
+
+    foreach ((array) (pg_schema_has('design_proposals', 'request_id') ? db_items("SELECT p.* FROM ws_ai_requests r JOIN design_proposals p ON p.request_id = r.id
+        WHERE r.assist_job_id = '" . (int) $job['id'] . "' AND p.status = 'applied' ORDER BY p.decided_at DESC, p.id DESC") : array()) as $row) {
+        if (ws_assist_design_undo_open($row, time()) && ws_design_ai() && ws_assist_design_may($viewer, $row, (int) $job['id'], true)) {
+            $out[] = (int) $row['id'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Does the box ask for more than one yes, or for all or nothing?
+ *
+ * @param int $job_id
+ * @return bool
+ */
+function ws_assist_design_several($job_id)
+{
+    $job = ws_assist_job((int) $job_id);
+    $settings = $job ? ws_assist_job_settings($job) : null;
+
+    return $job && ((ws_assist_approvals_need($settings['deciders']) > 1) || ($settings['partial'] === 'none'));
+}
+
+/**
+ * A person's press on a page design where the box asks for more than one yes,
+ * or for all or nothing: counted with the job's other changes
+ * (ws_assist_decide_count()), whose ids are the positive ones.
+ *
+ * @param array  $user
+ * @param array  $row      design_proposals, pending
+ * @param int    $job_id
+ * @param string $decision apply | dismiss
+ * @return array|null as ws_assist_decide() answers; null where one press decides
+ */
+function ws_assist_design_press($user, $row, $job_id, $decision)
+{
+    if (ws_assist_deciding() || ws_assist_applying() || ((string) $row['status'] !== 'pending') || !ws_assist_design_several($job_id)) {
+        return null;
+    }
+
+    $job = ws_assist_job((int) $job_id);
+
+    if (($decision === 'apply') && in_array((int) $user['id'], ws_assist_approvals_of(ws_assist_log_lines((string) $job['log']), -(int) $row['id']), true)) {
+        return array('ok' => false, 'error' => lang('You have already approved this change.'), 'stale' => false, 'decision_id' => 0);
+    }
+
+    return ws_assist_decide_count($user, $job, ws_assist_job_settings($job), -(int) $row['id'], $decision);
+}
+
+/**
+ * The approvals a page design has, as the card writes them: "1 / 2 approvals
+ * (Ayşe)", '' where one press decides.
+ *
+ * @param array $job
+ * @param int   $id design_proposals
+ * @return array label, ids (who approved)
+ */
+function ws_assist_design_approvals($job, $id)
+{
+    $settings = ws_assist_job_settings($job);
+    $ids = ws_assist_approvals_of(ws_assist_log_lines((string) $job['log']), -(int) $id);
+
+    return array('ids' => $ids, 'label' => ws_assist_approvals_label(count($ids), ws_assist_approvals_need($settings['deciders']), array_map('ws_person_name', $ids), $settings['partial'] === 'none'));
 }
 
 /**
@@ -292,7 +465,7 @@ function ws_assist_design_rows($job_ids)
         return array();
     }
 
-    return array_map('ws_assist_design_row', (array) db_items("SELECT p.id, p.page_id, p.status, p.error, r.assist_job_id FROM ws_ai_requests r
+    return array_map('ws_assist_design_row', (array) db_items("SELECT p.id, p.page_id, p.status, p.error, p.ops, p.steps, r.assist_job_id FROM ws_ai_requests r
         JOIN design_proposals p ON p.request_id = r.id WHERE r.assist_job_id IN (" . implode(',', $ids) . ") ORDER BY p.id"));
 }
 
@@ -315,6 +488,8 @@ function ws_assist_design_row($row)
         // What of the page the change no longer finds is told in the Studio.
         'error'         => ($status === 'stale') ? lang('No longer fits the page; ask again.') : (($status === 'dismissed') ? (string) $row['error'] : ''),
         'fields'        => '',
+        'ops'           => (string) ($row['ops'] ?? ''),
+        'rules_wait'    => (int) (((array) json_decode((string) ($row['steps'] ?? ''), true))['rules_wait'] ?? 0),
     );
 }
 
@@ -338,23 +513,26 @@ function ws_assist_design_count($job_id, $status = '', $since = 0)
 }
 
 /**
- * Closes the page designs of a job that still wait, by nobody.
+ * Closes the page designs of a job that still wait.
  *
  * @param array  $job
  * @param string $why     the line the card shows
  * @param int    $page_id one page's alone, 0 for all
  * @param int    $but     a request whose own stay
+ * @param int    $id      one proposal alone, 0 for all
+ * @param int    $by      the person who refused, 0 for nobody
  * @return int how many
  */
-function ws_assist_design_set_aside($job, $why, $page_id = 0, $but = 0)
+function ws_assist_design_set_aside($job, $why, $page_id = 0, $but = 0, $id = 0, $by = 0)
 {
     if (!pg_schema_has('design_proposals', 'request_id')) {
         return 0;
     }
 
     db("UPDATE design_proposals p JOIN ws_ai_requests r ON r.id = p.request_id
-        SET p.status = 'dismissed', p.error = '" . e(mb_substr((string) $why, 0, 250)) . "', p.decided_by = 0, p.decided_at = '" . time() . "'
-        WHERE r.assist_job_id = '" . (int) $job['id'] . "' AND p.status = 'pending' AND r.id <> '" . (int) $but . "'" . (((int) $page_id > 0) ? " AND p.page_id = '" . (int) $page_id . "'" : ''));
+        SET p.status = 'dismissed', p.error = '" . e(mb_substr((string) $why, 0, 250)) . "', p.decided_by = '" . (int) $by . "', p.decided_at = '" . time() . "'
+        WHERE r.assist_job_id = '" . (int) $job['id'] . "' AND p.status = 'pending' AND r.id <> '" . (int) $but . "'" . (((int) $page_id > 0) ? " AND p.page_id = '" . (int) $page_id . "'" : '')
+        . (((int) $id > 0) ? " AND p.id = '" . (int) $id . "'" : ''));
 
     return max(0, (int) mysqli_affected_rows(db::$con));
 }
@@ -367,12 +545,19 @@ function ws_assist_design_set_aside($job, $why, $page_id = 0, $but = 0)
  * @param array $user a signed-in person
  * @param array $row  design_proposals
  * @param int   $job_id
+ * @param bool  $undo   to take back what the job applied: the page's right alone
  * @return bool
  */
-function ws_assist_design_may($user, $row, $job_id)
+function ws_assist_design_may($user, $row, $job_id, $undo = false)
 {
     $job = ws_assist_job((int) $job_id);
     $viewer = ($job && empty($user['app_id'])) ? ws_ai_viewer((int) $user['id']) : null;
+
+    // The job writes what was decided, or what its box lets it apply.
+    if (ws_assist_applying()) {
+        return $viewer && pg_design_ai_user_may($viewer) && ws_change_allowed($viewer, 'page', (int) $row['page_id']);
+    }
+
     $channel = $viewer ? ws_channel((int) $row['channel_id']) : null;
 
     if (!$channel || !ws_can_post_channel($viewer, $channel) || !pg_design_ai_user_may($viewer) || !ws_change_allowed($viewer, 'page', (int) $row['page_id'])) {
@@ -381,7 +566,7 @@ function ws_assist_design_may($user, $row, $job_id)
 
     $deciders = ws_assist_job_settings($job)['deciders'];
 
-    return ($deciders['kind'] !== 'chosen') || in_array((int) $viewer['id'], $deciders['ids'], true);
+    return $undo || ($deciders['kind'] !== 'chosen') || in_array((int) $viewer['id'], $deciders['ids'], true);
 }
 
 /**
@@ -400,7 +585,10 @@ function ws_assist_design_decided($row, $job_id)
     }
 
     ws_assist_log((int) $job_id, 'decided', array('design' => (int) $now['id'], 'record_type' => 'page', 'record_id' => (int) $now['page_id'], 'status' => ws_assist_design_row($now)['status']));
-    ws_assist_job_settle((int) $job_id);
+
+    if (!ws_assist_applying()) {
+        ws_assist_job_settle((int) $job_id);
+    }
 }
 
 /**
@@ -414,6 +602,10 @@ function ws_assist_design_decided($row, $job_id)
  */
 function ws_assist_design_told($row, $may, $designer = false)
 {
+    if ((string) $row['status'] === 'applied') {
+        return ws_assist_design_undo_open($row, 0) ? lang('Applied by the job itself; it can be taken back for 7 days.') : '';
+    }
+
     if (((string) $row['status'] === 'pending') && !$may) {
         return $designer ? lang('Only the people the job names decide on this change.') : lang('It waits for somebody who may change the page.');
     }
@@ -450,6 +642,23 @@ function ws_assist_design_waits($viewer, $changes, $job)
 }
 
 /**
+ * Why a design that waits was not applied by the job, for its card.
+ *
+ * @param array $change ws_assist_design_row()
+ * @return string
+ */
+function ws_assist_design_waits_says($change)
+{
+    if (((string) $change['status'] !== 'pending') || (($change['rules_wait'] ?? 0) === 0)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    return ws_content_rules_card_says(array('assist_job_id' => $change['assist_job_id'], 'snapshot' => json_encode(array('rules_wait' => $change['rules_wait']))), 'apply');
+}
+
+/**
  * The card's row of a page design: what became of it. Its buttons stand in
  * the proposal under the card. Pure but for lang().
  *
@@ -465,8 +674,8 @@ function ws_assist_design_card_row($title, $change)
         'undone'    => array('label' => lang('Undone'), 'tone' => 'gray'),
         'dismissed' => array('label' => lang('Dismissed'), 'tone' => 'rose'),
     );
-    $said = ((string) $change['status'] === 'pending') ? lang('decided under this card') : (string) $change['error'];
-    $line = lang('Page design') . (($said !== '') ? ' · ' . $said : '');
+    $said = ((string) $change['status'] === 'pending') ? array(lang('decided under this card'), (string) ($change['approvals'] ?? '')) : array((string) $change['error']);
+    $line = implode(' · ', array_filter(array_merge(array(lang('Page design')), $said), 'strlen'));
 
     return array('kind' => 'change', 'title' => (string) $title, 'line' => $line, 'tile' => ws_assist_card_tile('page'),
         'pill' => $pills[(string) $change['status']] ?? array('label' => lang('Not applied'), 'tone' => 'rose'), 'change' => 0, 'buttons' => array());
@@ -474,7 +683,8 @@ function ws_assist_design_card_row($title, $change)
 
 /**
  * Why a box may not be published: it proposes page designs and none of the
- * people it names to decide may change one. '' for a publisher who designs
+ * people it names to decide may change one, or one of them may not where it
+ * asks for everyone's yes. '' for a publisher who designs
  * none: their box proposes none.
  *
  * @param array $viewer
@@ -484,16 +694,23 @@ function ws_assist_design_card_row($title, $change)
 function ws_assist_design_publish_refusal($viewer, $config)
 {
     $settings = ws_step_assist_normalize($config);
-    $proposes = in_array(ws_assist_design_level($settings), array('propose', 'apply'), true);
+    $proposes = in_array((string) $settings['areas']['page_design'], array('propose', 'apply'), true);
 
     if (($settings['deciders']['kind'] !== 'chosen') || !$proposes || !ws_design_ai() || !pg_design_ai_user_may($viewer)) {
         return '';
     }
 
-    foreach ($settings['deciders']['ids'] as $id) {
-        if (pg_design_ai_user_may(ws_ai_viewer((int) $id))) {
-            return '';
-        }
+    $ids = $settings['deciders']['ids'];
+    $cannot = array_values(array_filter($ids, function ($id) {
+        return !pg_design_ai_user_may(ws_ai_viewer((int) $id));
+    }));
+
+    if (!$cannot || (($settings['deciders']['need'] !== 'all') && (count($cannot) < count($ids)))) {
+        return '';
+    }
+
+    if (count($cannot) < count($ids)) {
+        return lang(array('string' => 'Everyone has to approve its proposals, and {var:1} may not change a page\'s design, which takes the Designer role: choose who decides again on “Limits and approval”, or turn “Page design” off on the Permissions tab.', 'vars' => ws_person_name($cannot[0])));
     }
 
     return lang('None of the people who decide on its proposals may change a page\'s design, which takes the Designer role: choose somebody who may on “Limits and approval”, or turn “Page design” off on the Permissions tab.');

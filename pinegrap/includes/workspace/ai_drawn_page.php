@@ -341,7 +341,28 @@ function ws_ai_drawn_page_readers($row, $asker)
         })) : null;
     }
 
-    return $channel ? array_merge(array($asker), ws_change_channel_people($channel)) : null;
+    if (!$channel) {
+        return null;
+    }
+
+    $readers = array_merge(array($asker), ws_change_channel_people($channel));
+
+    if ((int) ($row['assist_job_id'] ?? 0) <= 0) {
+        return $readers;
+    }
+
+    // The other places a job's answer is read in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+    foreach ((array) (ws_ai_answer_place($row)['also'] ?? array()) as $place) {
+        if ($place['outsider']) {
+            return null;
+        }
+
+        $readers = array_merge($readers, ws_change_channel_people(($place['told'] > 0) ? ws_channel($place['told']) : array('kind' => 'public')));
+    }
+
+    return $readers;
 }
 
 /**

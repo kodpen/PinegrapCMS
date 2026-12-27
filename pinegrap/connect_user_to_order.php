@@ -16,6 +16,11 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// Include-only: opened by its address, nothing has defined the constant.
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
 // Used directly after a user logs in, in order to connect user to order, so we have someone to
 // email for abandon cart emails.
 

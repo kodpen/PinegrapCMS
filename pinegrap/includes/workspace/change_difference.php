@@ -184,6 +184,19 @@ function ws_change_text_pair($from, $to)
 }
 
 /**
+ * Two plain texts as they are stored, as ws_change_text_pair() gives two
+ * that may hold markup. Pure.
+ *
+ * @param string $from
+ * @param string $to
+ * @return array from, to, source (null)
+ */
+function ws_change_text_stored($from, $to)
+{
+    return array('from' => trim(str_replace("\r\n", "\n", (string) $from)), 'to' => trim(str_replace("\r\n", "\n", (string) $to)), 'source' => null);
+}
+
+/**
  * Two values cut to a length around the first place they differ, so that
  * what changed is on both. A value that fits stays whole. Pure.
  *
@@ -282,12 +295,19 @@ function ws_change_pair_whole($type, $field, $item, $record_id = 0, $with_from =
     );
     $sides = array($from, $to);
     $plain = in_array($field[0], array('text', 'long', 'email'), true) && !ws_change_is_item($type, $name);
+    // A plain text holds no markup: both sides stand as they are stored.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_plain_fields.php');
+    $whole = $plain && (ws_plain_field_sort($type, $name) === 'plain');
 
     // A name is whole and "<M>" in it is no markup; a value the kind has its
     // own words for (a language, an hour) keeps them.
     foreach ($sides as $index => $value) {
         $plain = $plain && !is_array($value) && (ws_change_name_value(ws_change_types()[$type] ?? array(), $field, $value) === null)
-            && in_array($shown[$index], array('', lang('(empty)'), ws_change_plain_text($value)), true);
+            && in_array($shown[$index], array('', lang('(empty)'), $whole ? ws_plain_field_line($value) : ws_change_plain_text($value)), true);
+    }
+
+    if ($plain && $whole) {
+        return ws_change_text_stored($from, $to);
     }
 
     return $plain ? ws_change_text_pair($from, $to) : array('from' => $shown[0], 'to' => $shown[1], 'source' => null);
@@ -368,7 +388,8 @@ function ws_change_pair_said($type, $field, $item, $limit, $record_id = 0)
 {
     $shown = ws_change_pair_show($type, $field, $item, $limit, $record_id);
 
-    return array($shown['from'], $shown['to']);
+    // A sentence is posted: what a message would read as a tag goes.
+    return array(ws_change_name_text($shown['from']), ws_change_name_text($shown['to']));
 }
 
 /**

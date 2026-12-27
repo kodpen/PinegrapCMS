@@ -440,7 +440,7 @@ PHP
 
 	pg_assert_same(array(true, false, false, false), $run['away'], 'a line of before is put away in a talk alone: a channel\'s earlier version stays read');
 
-	foreach (array('ws_ai_file_tool_run' => 'ai_files', 'ws_ai_image_can_open' => 'ai_images') as $function => $file) {
+	foreach (array('ws_ai_file_message' => 'ai_files', 'ws_ai_image_can_open' => 'ai_images') as $function => $file) {
 		require_once(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php');
 		pg_assert_contains('ws_talk_message_put_away(', pg_test_function_source($function), $function . ' opens no file of before by its id');
 	}

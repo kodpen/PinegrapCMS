@@ -1140,7 +1140,9 @@
     };
 
     // Closed, the talk stops reading, and the Assistant column of the page
-    // reads what was said here. A window the browser closed by itself is
+    // reads what was said here. With no talk opened here the column still
+    // reads once when the file was saved or a version restored: its cards
+    // show the design's picture. A window the browser closed by itself is
     // shown again and its talk goes on.
     var closed = Editor.prototype.onDialogClosed;
 
@@ -1149,6 +1151,8 @@
 
         if (this.finished && this.assistTalk) {
             this.assistTalk.leave();
+        } else if (this.finished && (this.savedResult || this.restoredFile) && window.pgAssistantPanel && window.pgAssistantPanel.catchUp) {
+            window.pgAssistantPanel.catchUp('');
         }
 
         return out;

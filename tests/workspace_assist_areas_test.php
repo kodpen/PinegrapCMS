@@ -160,10 +160,12 @@ function test_workspace_assist_areas_makes()
 
 	// Saved before both areas, and before the later one alone.
 	foreach (array('reads' => 'off', 'editor' => 'propose', 'full' => 'propose') as $preset => $level) {
+		$designs = ($preset === 'full') ? 'apply' : $level;
+
 		foreach (array('propose', 'apply') as $ceiling) {
 			foreach (array(array('makes', 'page_design'), array('page_design')) as $lacks) {
 				$old = ws_assist_preset_levels($preset, $ceiling);
-				pg_assert_same(array($level, $level), array($old['makes'], $old['page_design']), $preset);
+				pg_assert_same(array($level, ws_assist_level_min($designs, $ceiling)), array($old['makes'], $old['page_design']), $preset);
 				$old = array_diff_key($old, array_flip($lacks));
 				pg_assert_same(ws_assist_preset_levels($preset, $ceiling), ws_assist_areas_normalize($old), 'an old box of ' . $preset . ' at ' . $ceiling);
 				$old['files'] = 'off';

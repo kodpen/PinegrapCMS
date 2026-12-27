@@ -235,6 +235,10 @@ function test_ws_bulk_reminders_refusal_and_guide()
 	pg_assert_same('', ws_bulk_work_refusal($bulk + array('ids' => array(5)), array('erp_account:5'), array('erp:read')));
 	pg_assert_contains("\$has('erp_account') ? ws_bulk_reminders_guide()", pg_test_function_source('ws_bulk_guide'));
 	pg_assert_contains('value remind', ws_bulk_reminders_guide());
+	pg_assert_contains('two named ones as well, is one call', ws_bulk_reminders_guide());
+	pg_assert_contains('Leave no account out on your own judgement', ws_bulk_reminders_guide());
+	pg_assert_contains('erp_account: remind.', pg_test_function_source('ws_ai_tools'), 'the tool names it with no kind told');
+	pg_assert_contains('are one propose_bulk_change (operation run, value remind)', pg_test_function_source('ws_ai_changes_guide'));
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reach.php');
 	$page = array('type' => 'erp_account', 'ids' => array(5, 6), 'query' => null, 'total' => 40);

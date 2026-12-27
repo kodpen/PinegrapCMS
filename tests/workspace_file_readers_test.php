@@ -60,7 +60,7 @@ function _workspace_file_readers_run($script)
 
 	$sources = '';
 
-	foreach (array('ws_refs_resolve', 'ws_viewer_filled', 'ws_change_allowed', 'ws_bulk_match', 'ws_change_people_open', 'ws_change_opened_by', 'ws_ai_made_files', 'ws_ai_made_file_ids', 'ws_ai_kept_from_readers', 'ws_ai_file_of_talk',
+	foreach (array('ws_refs_resolve', 'ws_viewer_filled', 'ws_change_allowed', 'ws_bulk_match', 'ws_change_people_open', 'ws_change_opened_by', 'ws_ai_made_files', 'ws_ai_made_file_ids', 'ws_ai_kept_from_readers',
 		'ws_viewer_answers_others', 'ws_answer_draws_on', 'ws_note_for', 'ws_note', 'ws_note_access', 'ws_note_access_of', 'ws_note_channel_of', 'ws_note_assistant_reached', 'ws_note_claude_reach_of') as $name) {
 		$sources .= pg_test_function_source($name) . "\n";
 	}
@@ -71,7 +71,7 @@ function _workspace_file_readers_run($script)
 define('PG_FUNCTIONS_DIR', sys_get_temp_dir() . '/pgfr' . getmypid());
 mkdir(PG_FUNCTIONS_DIR . '/includes/fn', 0700, true);
 mkdir(PG_FUNCTIONS_DIR . '/includes/workspace', 0700, true);
-foreach (array('fn/file_open', 'fn/workspace_file_gate', 'workspace/file_readers') as $name) {
+foreach (array('fn/file_open', 'fn/folder_hidden', 'fn/workspace_file_gate', 'workspace/file_readers') as $name) {
 	$text = file_get_contents($pg_dir . '/includes/' . $name . '.php');
 	file_put_contents(PG_FUNCTIONS_DIR . '/includes/' . $name . '.php', str_replace('function pg_file_open_rows(', 'function pg_file_open_rows_of_the_database(', $text));
 }
@@ -128,6 +128,7 @@ function ws_can_post_channel($viewer, $channel) { return ws_can_read_channel($vi
 function ws_notes_ready() { return true; }
 function ws_row_ahead($kind, $id) { return ($kind === 'note') ? false : null; }
 function ws_note_lock_folder_closed($folder, $user) { return ($folder > 140) && $GLOBALS['lock_closed']; }
+function ws_note_lock_folders_closed($folders, $user) { return array_values(array_filter($folders, function ($folder) use ($user) { return ws_note_lock_folder_closed($folder, $user); })); }
 $lock_closed = true;
 db::$lite->exec("CREATE TABLE people (id INTEGER, role INTEGER, username TEXT, member_id TEXT, manage_workspace INTEGER);
 	INSERT INTO people VALUES (1,0,'a','',0), (2,1,'b','',0), (3,2,'c','',0), (4,3,'d','',1), (5,3,'e','',0), (6,3,'f','',1), (7,3,'g','',1), (8,3,'h','M1',0);
@@ -305,7 +306,7 @@ function test_workspace_file_readers_a_file_a_user_may_only_view()
 		foreach (array("own talk" => array("alone" => true, "channel" => 24), "channel" => array("alone" => false, "channel" => 12)) as $where => $place) {
 			$viewer = array("answers_in" => $place + array("told" => 0, "outsider" => false, "task" => 0, "request" => 0)) + $people[4];
 			$out[$where] = array(ws_refs_resolve($viewer, $tag)["file:" . $files["private"]]["known"], ws_change_allowed($viewer, "file", $files["private"]));
-			$out["kept " . $where] = array(ws_ai_kept_from_readers($viewer, "file", $files["private"]), ws_ai_kept_from_readers($viewer, "file", $files["channel_out"]), ws_ai_kept_from_readers($viewer, "file", 99999));
+			$out["kept " . $where] = array(ws_ai_kept_from_readers($viewer, "file", $files["private"]), ws_ai_kept_from_readers($viewer, "file", $files["channel_out"]), ws_ai_kept_from_readers($viewer, "file", 99999), ws_ai_kept_from_readers($viewer, "file", $files["talk_4"]));
 		}');
 
 	if ($run !== null) {
@@ -313,8 +314,8 @@ function test_workspace_file_readers_a_file_a_user_may_only_view()
 		pg_assert_same(array(false, false), $run['channel'], 'read and changed in an answer others read');
 		// Whoever opens it alone hears that the others may not; a closed file is
 		// told of as a number no file has.
-		pg_assert_same(array(true, false, false), $run['kept channel']);
-		pg_assert_same(array(false, false, false), $run['kept own talk']);
+		pg_assert_same(array(true, false, false, true), $run['kept channel'], 'the file of their own talk as well');
+		pg_assert_same(array(false, false, false, false), $run['kept own talk']);
 	}
 }
 

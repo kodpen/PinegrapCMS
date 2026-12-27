@@ -491,7 +491,7 @@ function api_folder_counts($ids) {
 	$in = implode(',', $ids);
 
 	$queries = array(
-		'folders' => "SELECT folder_parent AS id, COUNT(*) AS n FROM folder WHERE folder_parent IN (" . $in . ") GROUP BY folder_parent",
+		'folders' => "SELECT folder_parent AS id, COUNT(*) AS n FROM folder WHERE folder_parent IN (" . $in . ")" . api_folders_hidden_sql('folder_id') . " GROUP BY folder_parent",
 		'pages'   => "SELECT page_folder AS id, COUNT(*) AS n FROM page WHERE page_folder IN (" . $in . ") GROUP BY page_folder",
 		'files'   => "SELECT folder AS id, COUNT(*) AS n FROM files WHERE folder IN (" . $in . ") GROUP BY folder"
 	);
@@ -602,9 +602,18 @@ function api_folder_schema() {
 
 }
 
+// The folders the File Manager keeps from the application's owner.
+function api_folders_hidden_sql($column) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+
+	return pg_folders_hidden_sql($column, array('id' => (int)api_current_app()['owner']['id']));
+
+}
+
 function api_folder_load_or_fail($id) {
 
-	$row = api_row(api_folder_select() . " WHERE folder.folder_id = '" . (int)$id . "' LIMIT 1");
+	$row = api_row(api_folder_select() . " WHERE folder.folder_id = '" . (int)$id . "'" . api_folders_hidden_sql('folder.folder_id') . " LIMIT 1");
 
 	if ($row === null) {
 
@@ -654,6 +663,14 @@ function api_folders_list($params) {
 	if (!empty($bin)) {
 
 		$where[] = "folder.folder_id NOT IN (" . implode(',', $bin) . ")";
+
+	}
+
+	$hidden = api_folders_hidden_sql('folder.folder_id');
+
+	if ($hidden !== '') {
+
+		$where[] = substr($hidden, strlen(' AND '));
 
 	}
 
@@ -755,7 +772,9 @@ function api_folder_destination_or_fail($folder_id, $field) {
 
 	$tree = api_folder_tree();
 
-	if (!isset($tree[$folder_id])) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/folder_hidden.php');
+
+	if (!isset($tree[$folder_id]) || pg_folder_hidden($folder_id, array('id' => (int)$app['owner']['id']))) {
 
 		api_fail_validation(lang('There is no folder with that id.'), $field);
 
@@ -1151,7 +1170,7 @@ function api_folders_delete($params) {
 
 	}
 
-	$workspace_refusal = pg_recycle_workspace_refusal($id);
+	$workspace_refusal = pg_recycle_workspace_refusal($id, array('id' => (int)$app['owner']['id']));
 
 	if ($workspace_refusal !== '') {
 

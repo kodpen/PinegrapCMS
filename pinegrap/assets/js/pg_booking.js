@@ -454,6 +454,7 @@
                 var summary = self.part('summary');
                 if (summary) {
                     summary.textContent = text;
+                    summary.hidden = false;
                 }
                 self.go('step_details');
                 self.say(text);
@@ -719,6 +720,12 @@
             if (answer.state === 'open') {
                 self.state.path = ['step_service', 'step_details'];
                 self.state.held = answer.hold || null;
+                var when = answer.when ? self.dayLabel(answer.when.day) + ' ' + answer.when.label : '';
+                var summary = self.part('summary');
+                if (summary) {
+                    summary.textContent = when;
+                    summary.hidden = when === '';
+                }
                 self.show('step_details');
                 self.pay((answer.pay && answer.pay.html) || '');
             } else if (answer.state === 'done') {

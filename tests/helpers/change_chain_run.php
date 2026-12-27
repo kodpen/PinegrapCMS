@@ -195,6 +195,11 @@ define('WS_TIER_IRREVERSIBLE', 3);
 
 function ws_change_value($field, $value)
 {
+	// The records a task is linked to, where a scene takes their reader.
+	if ($field[0] === 'task_refs') {
+		return ws_task_whole_refs($value);
+	}
+
 	if ($field[0] !== 'ids') {
 		return is_scalar($value) ? trim((string) $value) : null;
 	}

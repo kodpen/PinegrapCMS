@@ -32,4 +32,4 @@ module: order_proofs
 ## What is open?
 - `delete_order()` removes the rows and files. A marketplace line dropped alone leaves its rows until then; no reader lists them.
 
-Related: docs/memory/commerce/order-line-proofs-api.md, docs/memory/commerce/order-line-proofs-buyer.md, docs/memory/plans/order-line-proofs-rules.md, docs/memory/commerce/product-form-uploads.md
+Related: docs/memory/commerce/order-line-proofs-api.md, docs/memory/commerce/order-line-proofs-buyer.md, docs/memory/commerce/order-line-proofs.md, docs/memory/commerce/product-form-uploads.md

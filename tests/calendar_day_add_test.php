@@ -81,11 +81,12 @@ function test_calendar_event_form_default_times_today_or_no_day_keep_the_next_ha
 	pg_assert_same(array(mktime(15, 0, 0, 12, 1, 2026), mktime(16, 0, 0, 12, 1, 2026)), pg_calendar_event_form_default_times(null, mktime(14, 40, 0, 12, 1, 2026)));
 }
 
-function test_calendar_unpublished_mark_is_named()
+// The event's own tooltip says the state: a title here opened a second one.
+function test_calendar_unpublished_mark_is_named_without_a_tooltip()
 {
 	$mark = pg_calendar_unpublished_mark();
 
-	pg_assert_contains('title="' . h(lang('Not published')) . '"', $mark);
+	pg_assert_same(false, strpos($mark, 'title='));
 	pg_assert_contains('<span aria-hidden="true">*</span><span class="visually-hidden">' . h(lang('Not published')) . ': </span>', $mark);
 }
 
@@ -95,8 +96,9 @@ function test_calendar_unpublished_legend_only_when_shown()
 	pg_assert_contains('<span aria-hidden="true">*</span> ' . h(lang('Not published')), pg_calendar_unpublished_legend(true));
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
-	// The Status filter's option no longer carries its own star.
-	pg_assert_contains("'>' . lang('Not Published') . '</option>", $source);
+	// The Status filter's option says it in the star's and the line's words.
+	pg_assert_contains("'>' . lang('Not published') . '</option>", $source);
+	pg_assert_same(false, strpos($source, "lang('Not Published')"), 'one word for the state');
 }
 
 function test_calendar_event_form_marks_the_calendar_list()

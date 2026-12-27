@@ -31,4 +31,4 @@ description: Decisions made, product part 379 (2026-12-25, architect): typed qua
 ## Which price does a renewal ask? (architect, 2026-12-25, #20682)
 - The customer's own price, as the cart asks it. A fault put right: nothing charged before is paid back by itself.
 
-Related: docs/memory/workflow/decisions-made-product-123.md, docs/memory/plans/withdrawal-online-rules.md, docs/memory/workflow/decisions-made-product-378.md
+Related: docs/memory/workflow/decisions-made-product-123.md, docs/memory/commerce/withdrawal-online.md, docs/memory/workflow/decisions-made-product-378.md

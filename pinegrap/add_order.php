@@ -666,7 +666,7 @@ echo
         </dialog>
 
         ' . ((defined('CALENDARS') && CALENDARS) ? pg_counter_event_dialog() : '') . '
-        <dialog class="dialog pg-dialog-centered dialog-sm" id="pg_sale_clear" aria-labelledby="pg_sale_clear_title">
+        <dialog class="dialog pg-dialog-centered dialog-sm" id="pg_sale_clear" aria-labelledby="pg_sale_clear_title" data-pg-question>
                     <div class="dialog-header"><h5 class="dialog-title" id="pg_sale_clear_title">' . lang('Empty the cart?') . '</h5></div>
                     <div class="dialog-body small">' . lang('Every line leaves the cart. Nothing has left the stock yet, so nothing is put back.') . '</div>
                     <div class="dialog-footer">

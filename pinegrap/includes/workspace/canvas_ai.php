@@ -638,9 +638,9 @@ function ws_canvas_ai_tool_run($row, &$state, $name, $args, $asker, $app = null,
         ws_canvas_ai_photo_added($row, $state, count($photos['found']));
     }
 
-    if ($task) {
-        ws_ai_task_made_kept($row, $message, 'designs');
-    }
+    // On a task the run's design; in a talk the answer brings its card as it
+    // is now (ws_talk_designs_named()). Nothing in a channel.
+    ws_ai_task_made_kept($row, $message, $task ? 'designs' : 'redrawn');
 
     // A talk's design drawn again: its picture, where the server left it.
     if (function_exists('ws_talk_design_pending')) {

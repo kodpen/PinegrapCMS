@@ -47,9 +47,9 @@ function pg_explorer_handle_paste($type, $request, $user)
     $copies = array('page' => array(), 'folder' => array());
     // Items whose copy took another name than the original: [old, new].
     $renamed = array();
-    // Other people's direct-message folders: not shown to this person, so
-    // neither one nor a file in it is copied when named by id.
-    $hidden_folders = pg_explorer_direct_folders_hidden();
+    // Folders this person is not shown: neither one nor a file in it is
+    // copied when named by id.
+    $hidden_folders = pg_folders_hidden_ids();
     // A copy belongs to nothing the original belonged to, so it is made only
     // for who may open the original (pg_file_open()): the files chosen are
     // asked about together, a folder's where it is copied.
@@ -285,7 +285,7 @@ function pg_explorer_handle_delete_files($type, $request, $user)
 
         $file = db_item("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . e($file_id) . "'");
 
-        if (!$file) {
+        if (!$file || pg_folder_hidden($file['folder'])) {
             continue;
         }
 
@@ -367,7 +367,7 @@ function pg_explorer_handle_files_design($type, $request, $user)
 
         $file = db_item("SELECT id, name, folder FROM files WHERE id = '" . e($item_id) . "'");
 
-        if (!$file) {
+        if (!$file || pg_folder_hidden($file['folder'])) {
             continue;
         }
 

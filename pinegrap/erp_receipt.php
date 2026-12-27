@@ -494,7 +494,7 @@ if (!$readonly && !$no_allocation && $is_deposit && ($deposit['left'] > 0)) {
                     ' . (($back_cheque_refusal === '') ? '<button type="button" class="pg-button pg-button-fill" data-bs-toggle="dialog" data-bs-target="#deposit_back_modal"><i class="bi bi-arrow-return-left" aria-hidden="true"></i>' . ($is_collection ? lang('Give back') : lang('Record it given back')) . '</button>' : '') . '
                 </div>
             </div>' . (($back_cheque_refusal !== '') ? '' : '
-            <dialog class="dialog" id="deposit_back_modal" aria-labelledby="deposit_back_modal_label">
+            <dialog class="dialog" id="deposit_back_modal" aria-labelledby="deposit_back_modal_label" data-pg-question>
                     <form class="d-contents" method="post" action="erp_receipt.php">
                         ' . get_token_field() . pg_form_saved_once_field() . '
                         <input type="hidden" name="id" value="' . $cash_id . '" />
@@ -659,7 +659,7 @@ if ($receipt_cheque !== null) {
                 </div>
             </nav>
 
-            <dialog class="dialog" id="cancel_receipt_modal" aria-labelledby="cancel_receipt_modal_label">
+            <dialog class="dialog" id="cancel_receipt_modal" aria-labelledby="cancel_receipt_modal_label" data-pg-question>
                     <form class="d-contents" method="post" action="erp_receipt.php">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $cash_id . '" />
