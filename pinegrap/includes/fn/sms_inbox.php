@@ -531,6 +531,7 @@ function pg_sms_inbox_fetch($provider, $app, $window)
     pg_sms_driver($provider);
 
     if ($provider === 'netgsm') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/sms/netgsm.php');
         $response = pg_sms_http('GET', pg_sms_netgsm_inbox_request($app, $window['from'], $window['to']));
 
         return pg_sms_netgsm_inbox_parse($response['status'], $response['body'], $response['error']);
@@ -539,6 +540,7 @@ function pg_sms_inbox_fetch($provider, $app, $window)
     $messages = array();
 
     for ($page = 1; $page <= 5; $page++) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/sms/iletimerkezi.php');
         $response = pg_sms_http('POST', pg_sms_iletimerkezi_inbox_request($app, $window['from'], $window['to'], $page));
         $read = pg_sms_iletimerkezi_inbox_parse($response['status'], $response['body'], $response['error'], $page);
 

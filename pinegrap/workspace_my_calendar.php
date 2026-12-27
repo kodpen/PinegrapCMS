@@ -26,12 +26,19 @@ $viewer = ws_screen_gate($user);
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     validate_token_field();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php');
+
     if (ws_calsync_plans_post((int) $user['id'])) {
         header('Location: ' . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/workspace_my_calendar.php#ws-calsync-plans');
 
         exit();
     }
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar_sync.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/my_calendar.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_calendars.php');
 
 echo
 pg_page_shell([

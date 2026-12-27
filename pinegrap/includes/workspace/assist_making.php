@@ -480,7 +480,9 @@ function ws_assist_making_run($row, &$state, $job, $name, $args)
 
     // A trial draws nothing and says so (assist_trial.php).
     if (!empty($job['trial'])) {
-        return function_exists('ws_assist_trial_held') ? ws_assist_trial_held($job, $name, $args) : array('error' => 'Nothing is written in a trial.');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+
+        return ws_assist_trial_held($job, $name, $args);
     }
 
     $spent = (int) $job['tokens_in'] + (int) $job['tokens_out']

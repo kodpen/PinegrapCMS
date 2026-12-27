@@ -26,6 +26,8 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/auth.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/app_commands.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 function workspace_app_record_names_test_run()

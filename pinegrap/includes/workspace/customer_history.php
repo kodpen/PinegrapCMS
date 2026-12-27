@@ -120,9 +120,11 @@ function ws_customer_history($viewer, $channel, $identity, $before, $limit)
         $data = array_merge($data, ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $read));
         $data['visits'] = ws_customer_history_visit_rows($identity, $before, $read);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_contact.php');
+
         // The roadmaps the reader may see, through the plans' gate; never
         // to an application (the API's reader sets history_plans false).
-        if (function_exists('ws_personal_plans_of_contact') && ($viewer['history_plans'] ?? true)) {
+        if ($viewer['history_plans'] ?? true) {
             $data['plans'] = ws_personal_plans_listed($viewer, ws_personal_plans_of_contact($viewer, $identity['contact_id'] ?? 0, $before, $read));
         }
     }
@@ -519,6 +521,7 @@ function ws_customer_history_quote_rows($identity, $before, $limit)
         ORDER BY q.created_at DESC, q.id DESC
         LIMIT " . max(1, (int) $limit));
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $statuses = erp_quote_statuses();
 
     foreach ($rows as $index => $row) {
@@ -715,6 +718,10 @@ function ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $li
     }
 
     foreach (ws_ref_notes_open($viewer, $sources['note'], $before) as $note) {
+        if ($claude) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+        }
+
         if ($claude && !ws_api_note_reachable($viewer, $note)) {
             continue;
         }
@@ -732,6 +739,10 @@ function ws_customer_history_ref_rows($viewer, $channel, $identity, $before, $li
     }
 
     foreach (ws_ref_rows_open($viewer, $sources['wtable_row'], $keys, $before) as $row) {
+        if ($claude) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+        }
+
         if ($claude && !ws_api_wtable_reachable($viewer, array('id' => $row['table_id'], 'access' => $row['access']))) {
             continue;
         }

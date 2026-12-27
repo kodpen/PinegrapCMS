@@ -531,6 +531,7 @@ function pg_supplier_feed_draft_make($feed, &$state, $context, $mapping, $group,
 
     foreach ($drafts as $draft) {
         $value = $draft['value'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/import/write_product.php');
         $row = pg_import_product_row(array(
             'sku' => $value['key'], 'name' => ($value['name'] !== '') ? $value['name'] : $value['key'], 'enabled' => false,
             'price' => $draft['price'], 'stock' => max(0, (int) $value['stock']), 'weight' => '', 'keywords' => '',
@@ -602,6 +603,7 @@ function pg_supplier_feed_draft_set($feed, $mapping, $model, $drafts, $user_id)
         $parent = pg_supplier_feed_draft_group_id('', $mapping);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/import/write_product.php');
     $set = pg_import_product_variant_set(
         array('sku' => $model, 'name' => pg_supplier_feed_set_name($names), 'enabled' => false, 'keywords' => '', 'weight' => '', 'price' => 0, 'stock' => null),
         $variants, array_fill(0, count($variants), array()), $parent, $images, $user_id);

@@ -27,6 +27,11 @@ if (defined('ERP_ENABLED') && ERP_ENABLED) {
     $package = erp_accountant_package_by_token(is_string($_GET['t'] ?? null) ? $_GET['t'] : '');
 }
 
+if (is_array($package)) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/accountant.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/profit.php');
+}
+
 if (is_array($package) && erp_accountant_stream($package)) {
     erp_accountant_count_download((int) $package['id']);
 

@@ -611,6 +611,8 @@ function ws_api_channel_activity_get($params)
     $viewer = ws_api_viewer();
     $channel = ws_api_channel_or_404($viewer, $params['id']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_activity.php');
+
     api_ok(ws_api_channel_activity_present(ws_channel_activity($viewer, $channel, time())));
 }
 

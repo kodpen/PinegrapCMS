@@ -899,6 +899,7 @@ function pg_content_review_task_open(array $user, $kind, $item_id)
     }
 
     $input = pg_content_review_task_input($kind, $item_id, pg_content_review_item_name($kind, $item_id), $person_id, $row['review_on'], pg_content_review_today());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     $opened = ws_followup_task_open(ws_viewer($user), $input, true);
 
     return $opened['ok']

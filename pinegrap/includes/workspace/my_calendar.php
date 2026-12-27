@@ -270,6 +270,8 @@ function ws_my_calendar($viewer, $view, $anchor = '', $site_calendars = false)
 
     foreach (ws_events_between($from, $to) as $event) {
         if (ws_event_applies($event, $me, array_map('intval', (array) $departments))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
+
             $days = ws_calendar_plan_place($days, $event);
         }
     }
@@ -277,22 +279,24 @@ function ws_my_calendar($viewer, $view, $anchor = '', $site_calendars = false)
     // ── Their confirmed bookings ──
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
+
     $days = ws_booking_calendar_place($days, ws_booking_calendar_events(pg_booking_calendar_items($me, $from_ts, $to_ts + 1)));
 
     // ── Their own iCal calendars, read-only ──
 
     $layers = array();
 
-    if (function_exists('ws_personal_ical_layer')) {
-        $layer = array_filter(ws_personal_ical_layer($me), function ($event) use ($from_ts, $to_ts) {
-            return ((int) $event['starts_at'] <= $to_ts) && ((int) $event['ends_at'] >= $from_ts);
-        });
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
 
-        $days = ws_personal_ical_place($days, $layer);
+    $layer = array_filter(ws_personal_ical_layer($me), function ($event) use ($from_ts, $to_ts) {
+        return ((int) $event['starts_at'] <= $to_ts) && ((int) $event['ends_at'] >= $from_ts);
+    });
 
-        foreach ($layer as $event) {
-            $layers[(string) ($event['layer'] ?? '')] = true;
-        }
+    $days = ws_personal_ical_place($days, $layer);
+
+    foreach ($layer as $event) {
+        $layers[(string) ($event['layer'] ?? '')] = true;
     }
 
     // ── Their own plans, through the plans' gate ──
@@ -311,6 +315,8 @@ function ws_my_calendar($viewer, $view, $anchor = '', $site_calendars = false)
     // ── The site's calendars, read-only ──
 
     if ($site_calendars) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_calendars.php');
+
         $days = ws_site_calendar_days($days, $viewer);
     }
 
@@ -515,6 +521,8 @@ function ws_my_calendar_sort_events($events)
 function ws_my_calendar_label($range, $language = null)
 {
     if ($range['view'] === 'month') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/calendar.php');
+
         return ws_calendar_month_label($range['month']);
     }
 

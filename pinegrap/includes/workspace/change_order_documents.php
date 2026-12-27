@@ -373,6 +373,7 @@ function ws_order_documents_fill($record, $list)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
     $read = erp_waybill_addresses_read((int) $record['id']);
 
     if ($read['several'] && $read['missing']) {

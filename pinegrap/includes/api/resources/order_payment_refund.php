@@ -800,6 +800,9 @@ function api_order_refund_lines_read($raw, $source) {
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+
 	if (empty($raw)) {
 
 		$errors = array(array('field' => 'lines', 'code' => 'lines_required',

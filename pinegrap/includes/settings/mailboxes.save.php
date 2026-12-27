@@ -31,6 +31,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');
 
 $ws_viewer = ws_viewer($user);
 $ws_warn = function ($sentence) use ($liveform) {
@@ -172,7 +174,7 @@ if (($ws_value !== null) && is_scalar($ws_value) && function_exists('ws_mail_blo
 }
 
 // Add rule and Delete on the card's incoming mail rules (mail_rules.php).
-if ((post_value('ws_mail_rule_add') !== null) && function_exists('ws_mail_rule_add')) {
+if (post_value('ws_mail_rule_add') !== null) {
     // Flat fields: the settings screen refuses a value posted as a list.
     $ws_rule = array();
 
@@ -192,7 +194,7 @@ if ((post_value('ws_mail_rule_add') !== null) && function_exists('ws_mail_rule_a
 
 $ws_value = post_value('ws_mail_rule_delete');
 
-if (($ws_value !== null) && is_scalar($ws_value) && function_exists('ws_mail_rule_delete')) {
+if (($ws_value !== null) && is_scalar($ws_value)) {
     $ws_deleted = ws_mail_rule_delete($ws_viewer, (string) $ws_value, (string) ($_SESSION['sessionusername'] ?? ''));
 
     if ($ws_deleted['ok']) {

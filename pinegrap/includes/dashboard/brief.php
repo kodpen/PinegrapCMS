@@ -586,6 +586,8 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
             $greeting_ws_rights = ws_rights($user);
 
             if ($greeting_ws_rights['member']) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/briefing.php');
+
                 $sig['ws'] = ws_dashboard_signals($greeting_ws_rights);
             }
         }
