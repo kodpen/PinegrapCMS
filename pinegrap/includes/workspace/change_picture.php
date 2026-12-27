@@ -675,6 +675,13 @@ function ws_cp_thumb($name)
  */
 function ws_cp_rows($row, $field, $item, $action)
 {
+    // The texts of a product's pictures stand beside them.
+    if ($field[0] === 'image_alts') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+
+        return ws_pt_rows($item, $action);
+    }
+
     if (!in_array($field[0], ws_cp_types(), true)) {
         return null;
     }

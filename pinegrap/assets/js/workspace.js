@@ -17809,6 +17809,7 @@
                 self.briefing = data.briefing || null;
                 self.openItems = data.open_items || [];
                 self.takeQuestions(data.question_stack || null);
+                self.doorAsks = data.door_asks || null;
 
                 // Opening a channel reads it and its notifications; the sidebar
                 // and the menu's count say so at once rather than on the next
@@ -18729,6 +18730,9 @@
                 center.appendChild(self.composer());
                 self.composerWrap.appendChild(self.jumpButton());
                 self.questionHolder();
+                if (window.PGWsAgentDoor) {
+                    window.PGWsAgentDoor.hold(self, api);
+                }
                 self.drawSelectBar();
                 self.fit();
 
@@ -23641,7 +23645,9 @@
                 var name = el('dt', '', field.label);
                 var value = el('dd', change.bulk.take_out ? 'ws-bulk-take' : '');
 
-                var says = value.appendChild(el('span', field.matrix ? 'ws-change-to me-2' : 'ws-change-to'));
+                var says = el('span', field.matrix ? 'ws-change-to me-2' : 'ws-change-to');
+
+                value.appendChild(field.picture ? self.changeBeside(field, says) : says);
 
                 if (field.state !== 'refused') {
                     if (field.from) {
@@ -23819,6 +23825,31 @@
                 });
                 tell();
                 box.appendChild(fold);
+            }
+
+            return box;
+        },
+
+        // A row of words about a picture: the small picture beside them, and
+        // under them a quiet line about it (product_picture_texts.php).
+        changeBeside: function (field, says) {
+            var box = el('div', 'ws-change-beside');
+
+            if (field.picture.url) {
+                var picture = el('img');
+
+                picture.alt = '';
+                picture.addEventListener('error', function () { picture.remove(); });
+                picture.src = field.picture.url;
+                box.appendChild(picture);
+            }
+
+            var words = box.appendChild(el('div'));
+
+            words.appendChild(says);
+
+            if (field.about) {
+                words.appendChild(el('div', 'ws-draft-meta', field.about));
             }
 
             return box;
@@ -24387,12 +24418,18 @@
                             // What a deleted record held.
                             value.appendChild(el('span', 'ws-change-held', field.from));
                         } else {
+                            var says = field.picture ? el('span') : value;
+
                             if (field.from !== '') {
-                                value.appendChild(el('span', 'ws-change-from', field.from));
-                                value.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
+                                says.appendChild(el('span', 'ws-change-from', field.from));
+                                says.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
                             }
 
-                            value.appendChild(el('span', 'ws-change-to', field.to));
+                            says.appendChild(el('span', 'ws-change-to', field.to));
+
+                            if (field.picture) {
+                                value.appendChild(self.changeBeside(field, says));
+                            }
                         }
 
                         list.appendChild(value);
@@ -24499,7 +24536,7 @@
                     var forGood = change.for_good ? button('pg-button pg-button-quiet pg-button-sm', change.for_good.text, 'bi-check2-all') : null;
                     var applying = function (always) {
                         var question = (change.bulk && change.bulk.work) ? change.bulk.confirm : change.bulk ? t(change.bulk.delete ? 'bulk_delete_warning' : (change.bulk.create ? 'bulk_create_warning' : 'bulk_warning'), change.bulk.total) : change.warning;
-                        var missing = choices ? choices.querySelector('[data-ws-choice][required]:not(:checked)') : null;
+                        var missing = choices ? choices.querySelector('[data-ws-choice]:invalid') : null;
 
                         // The step does not run without this tick.
                         if (missing) {
@@ -24509,13 +24546,15 @@
 
                         // The question before a deletion says what was chosen too.
                         if (question && choices) {
-                            question = [question].concat(Array.prototype.map.call(choices.querySelectorAll('.ws-change-warning'), function (said) {
-                                return said.textContent;
+                            question = [question].concat(Array.prototype.map.call(choices.querySelectorAll('.ws-change-choice'), function (row) {
+                                var typed = row.querySelector('[data-ws-choice][type=email]');
+
+                                return typed ? row.querySelector('label').textContent + ': ' + typed.value + '.' : row.querySelector('.ws-change-warning').textContent;
                             })).join(' ');
                         }
 
-                        var set = Array.prototype.map.call(choices ? choices.querySelectorAll('[data-ws-choice]:checked') : [], function (box) {
-                            return box.getAttribute('data-ws-choice');
+                        var set = Array.prototype.map.call(choices ? choices.querySelectorAll('[data-ws-choice]:checked, [data-ws-choice][type=email]') : [], function (box) {
+                            return box.getAttribute('data-ws-choice') + (box.type === 'email' ? '=' + box.value : '');
                         });
                         var go = question ? ask(question, allow, true) : Promise.resolve(true);
 
@@ -33335,6 +33374,8 @@
                 sound: (!self.isThread && soundOn(CFG.api_url, CFG.me)) ? 1 : 0,
                 // The stamp of the stack of agent questions the screen holds.
                 question_stack: self.questionsAsked(),
+                // The same of the cards of the agents' push doors.
+                door_asks: (window.PGWsAgentDoor && !self.isThread && !self.era && self.doorAsks) ? self.doorAsks.stamp : undefined,
                 sound_after: ((self.soundMark === null) || (self.soundMark === undefined)) ? -1 : self.soundMark,
                 answer_after: self.answerAfter || 0,
                 // The reader's own writing, for the others' typing line.
@@ -33562,6 +33603,10 @@
                 }
 
                 self.questionsLook(data.question_stack, data.messages);
+                if (window.PGWsAgentDoor && data.door_asks) {
+                    self.doorAsks = data.door_asks;
+                    window.PGWsAgentDoor.hold(self, api);
+                }
 
                 // The Activity tab of Channel info reads again after a
                 // message, a vote or an answer of the channel changed.

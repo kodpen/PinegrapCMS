@@ -127,6 +127,23 @@ function test_region_lists_ad_columns()
 	pg_assert_same('number', $specs['sort_order']['editable']);
 }
 
+function test_region_lists_ad_without_its_region_has_empty_cells()
+{
+	$row = array(
+		'id' => 9, 'name' => 'Spring', 'ad_region_id' => 99, 'label' => 'Tab', 'sort_order' => 2,
+		'created_timestamp' => 0, 'last_modified_timestamp' => 0, 'created_username' => null, 'last_modified_username' => null,
+		'ad_region_name' => null, 'ad_region_display_type' => null,
+	);
+
+	$cells = pg_ad_list_cells($row, array());
+	pg_assert_same('', $cells['display_type']['html']);
+	pg_assert_same('', $cells['ad_region_id']['html']);
+	pg_assert_same('', $cells['label']['html']);
+
+	$cells = pg_ad_list_cells(array('ad_region_name' => 'Top', 'ad_region_display_type' => 'dynamic') + $row, array());
+	pg_assert_same(lang('Dynamic'), $cells['display_type']['html']);
+}
+
 function test_field_lists_columns_by_form()
 {
 	$custom = pg_field_edit_columns('custom');

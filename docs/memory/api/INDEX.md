@@ -177,6 +177,7 @@
 - api-openapi-nullable-fields.md: When an external API field is declared nullable (string? in the resource's *_schema()), what decides it, and the tests that guard it
 - api-openapi-oauth-scheme.md: The OpenAPI document's oauth2 security scheme: named only while the site's OAuth application exists, the site's own authorize and token addresses, the ceiling's scopes, why operations do not list it
 - api-openapi-time-formats.md: How a time field is declared in the API document: datetime (date-time) for a moment, date for a day, read from the presenter; the word map and its check
+- api-openapi-whole-document.md: tests/api_openapi_whole_test.php builds the whole OpenAPI document with the modules on and off and refuses a PHP warning or a $ref without its schema; a listing's row declared in place
 - api-order-marketplace-notes.md: marketplace_notes on GET /orders/{id} (#15486): the marketplace package notes View Order shows (map note, warned and dropped lines) for a team device client
 - api-order-money-fields.md: The external API's order totals, the gift card and instalment amounts, and payment_installment (PR #3842)
 - api-order-payment-and-refund.md: POST /orders/{id}/payment, /payment/undo and /refund (a cancelled order's): the screen's gates and writers, amount check, part, repeats, customer_notice, the sign-in gate [decision: here]

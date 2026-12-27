@@ -25,8 +25,8 @@
  * holds them and opens there. A row opens the conversation
  * (assistant_conversation): its lines as they were, its cards with their
  * state and nothing to press, "Back to now" in the writing box's place. The
- * row of the talk behind the list goes back to it. Its "…" renames and pins.
- * Escape and the arrow go one step back: from the lines
+ * row of the talk behind the list goes back to it. Its "…" renames, pins and
+ * saves it as a note. Escape and the arrow go one step back: from the lines
  * to the list, from the list to the talk; Escape in the search field empties
  * it first.
  *
@@ -261,7 +261,7 @@
             });
             name();
 
-            // Why a pin could not be written.
+            // What "Save as note" came to, with the way to the note.
             part.told = el("div", "pg-text-meta pg-assistant-past-told");
             part.told.setAttribute("role", "status");
 
@@ -501,7 +501,8 @@
             // One of now is no kept row yet: it has no name and no pin.
             var entries = [
                 [!row.now && words.rename, function () { rename(row, node, open); }],
-                [!row.now && (row.pinned ? words.unpin : words.pin), function () { pin(row, node); }]
+                [!row.now && (row.pinned ? words.unpin : words.pin), function () { pin(row, node); }],
+                [words.note, function () { keep(row, node); }]
             ].filter(function (item) { return item[0]; });
 
             if (entries.length) {
@@ -595,9 +596,36 @@
             });
         }
 
-        // A sentence above the list, "" for none.
-        function tell(text) {
-            part.told.textContent = text;
+        // "Save as note": what was done and the way to the note stand above
+        // the list. A second press while the first runs is none.
+        function keep(row, node) {
+            node.querySelector(".pg-assistant-past-menu > button").focus();
+            if (row.keeping) {
+                return;
+            }
+            row.keeping = true;
+            opts.post({action: "assistant_conversation_note", key: row.key}).then(function (data) {
+                row.keeping = false;
+                tell(data.text, data.url);
+            }, function (message) {
+                row.keeping = false;
+                tell(message || words.failed);
+            });
+        }
+
+        function tell(text, url) {
+            part.told.textContent = "";
+            if (text) {
+                part.told.appendChild(el("span", "", text));
+            }
+            if (url) {
+                var link = el("a", "", words.note_open);
+                link.href = url;
+                // The screen behind may hold something not saved yet.
+                link.target = "_blank";
+                link.rel = "noopener";
+                part.told.appendChild(link);
+            }
         }
 
         // The name in place: Enter or leaving the field saves it, Escape

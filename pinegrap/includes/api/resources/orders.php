@@ -2369,7 +2369,8 @@ function api_return_stock_moves_present($changes) {
 // api_order_return_withdrawal_present()'s, from $windows: the deliveries'
 // return windows, prepared once per request by api_order_return_windows().
 // refund_deadline and payment_recorded are read from $payments, prepared by
-// api_order_return_payments(): both null while no refund falls due.
+// api_order_return_payments(): both null while no refund falls due, as is
+// refund_may_wait: the money of a withdrawal, whose goods are not on their way.
 function api_order_return_present($row, $reasons = null, $windows = array(), $payments = array()) {
 
 	if ($reasons === null) {
@@ -2462,6 +2463,7 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		// recorded, in full or in part, to give back by then.
 		'refund_deadline'  => ($refund_due !== '') ? $refund_due : null,
 		'payment_recorded' => ($refund_due !== '') ? ($payment['payment'] !== 'none') : null,
+		'refund_may_wait'  => ($refund_due !== '') ? pg_return_refund_waits($row) : null,
 		// What the return's screen suggests giving back, where one return was
 		// asked for and it can be refunded (api_return_with_suggestion()).
 		'refund_suggested' => isset($row['refund_suggested']) ? (int)$row['refund_suggested'] : null,
@@ -2511,8 +2513,10 @@ function api_order_return_payments($rows) {
 // expected delivery date), the last day of the return period, and whether
 // the request was made by then. Read from the delivery as it is known today,
 // so a delivery date learned later moves the deadline and can change the
-// answer. null when no date is known for the delivery, when the delivery is
-// gone, or when $windows was not prepared for it.
+// answer. A return opened from a statement of withdrawal came in time when the
+// statement did, whatever an estimated delivery says. null when no date is
+// known for the delivery, when the delivery is gone, or when $windows was not
+// prepared for it.
 function api_order_return_withdrawal_present($row, $windows) {
 
 	$ship_to_id = (int)$row['ship_to_id'];
@@ -2521,7 +2525,7 @@ function api_order_return_withdrawal_present($row, $windows) {
 
 	$requested_day = ((int)$row['requested_at'] > 0) ? date('Y-m-d', (int)$row['requested_at']) : '';
 
-	$timing = pg_return_timing($window, $requested_day);
+	$timing = pg_return_timing($window, $requested_day, $windows['statements'][(int)($row['withdrawal_id'] ?? 0)] ?? null);
 
 	if ($timing === null) {
 
@@ -2556,7 +2560,8 @@ function api_order_return_shipping_present($row, $windows) {
 // The return window of each delivery the returns name, read once per
 // delivery (pg_return_delivery_state() as of today), so a page of an order's
 // returns asks for each delivery once. ship_to_id => pg_return_window(), or
-// null when the delivery has no date or is gone.
+// null when the delivery has no date or is gone; under 'statements', where a
+// return was opened from one, statement id => pg_return_statement_timing().
 function api_order_return_windows($rows) {
 
 	$windows = array();
@@ -2564,6 +2569,14 @@ function api_order_return_windows($rows) {
 	foreach ((array)$rows as $row) {
 
 		$ship_to_id = (int)$row['ship_to_id'];
+
+		$statement_id = (int)($row['withdrawal_id'] ?? 0);
+
+		if (($statement_id > 0) && !array_key_exists($statement_id, $windows['statements'] ?? array())) {
+
+			$windows['statements'][$statement_id] = pg_return_statement_timing($row);
+
+		}
 
 		if (array_key_exists($ship_to_id, $windows)) {
 
@@ -3050,6 +3063,7 @@ function api_order_return_schema() {
 		'return_shipping_paid_by' => 'string?',
 		'refund_deadline' => 'date?',
 		'payment_recorded' => 'boolean?',
+		'refund_may_wait'  => 'boolean?',
 		'refund_suggested' => 'integer?',
 		'exchange_order_id' => 'integer?',
 		'exchange_order_number' => 'string?'

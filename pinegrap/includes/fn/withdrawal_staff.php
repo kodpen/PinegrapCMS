@@ -191,6 +191,51 @@ function pg_withdrawal_money_due($submitted_at)
     return pg_return_add_days(date('Y-m-d', (int) $submitted_at), PG_RETURN_REFUND_DAYS);
 }
 
+/**
+ * The day the money of these statements is due while it is not paid, read
+ * once for all of them: a statement's own while it waits for an answer, then
+ * that of the returns opened from it (pg_return_refund_due()), the earliest
+ * of those whose goods are back or sent.
+ *
+ * @param array[] $statements order_withdrawals rows
+ * @return array statement id => day (Y-m-d, '' where nothing is due) and waits
+ *               (bool: it may wait for the goods)
+ */
+function pg_withdrawals_money_due(array $statements)
+{
+    $dues = array();
+    $stated = array();
+
+    foreach ($statements as $row) {
+        $id = (int) $row['id'];
+        $waits = ((string) $row['status'] === 'received');
+        $stated[$id] = (int) $row['submitted_at'];
+        $dues[$id] = array('day' => $waits ? pg_withdrawal_money_due($row['submitted_at']) : '', 'waits' => $waits);
+    }
+
+    // By the order too, which has an index.
+    $rows = $stated ? (array) db_items(
+        "SELECT order_returns.*, orders.status AS order_status, (orders.total + orders.gift_card_discount) AS order_money
+        FROM order_returns
+        INNER JOIN orders ON orders.id = order_returns.order_id
+        WHERE (order_returns.order_id IN (" . implode(',', array_unique(array_map('intval', array_column($statements, 'order_id')))) . "))
+            AND (order_returns.withdrawal_id IN (" . implode(',', array_keys($stated)) . "))
+            AND (order_returns.status IN ('requested', 'approved', 'shipped', 'received'))") : array();
+
+    foreach (pg_return_rows_exchanged(pg_return_rows_waived($rows)) as $row) {
+        $id = (int) $row['withdrawal_id'];
+        $row['stated_at'] = $stated[$id];
+        $day = pg_return_refund_due($row, (string) $row['order_status'], $row['order_money']);
+        $waits = pg_return_refund_waits($row);
+
+        if (($day !== '') && (($dues[$id]['day'] === '') || ($dues[$id]['waits'] && !$waits) || (!$waits && ($day < $dues[$id]['day'])))) {
+            $dues[$id] = array('day' => $day, 'waits' => $waits);
+        }
+    }
+
+    return $dues;
+}
+
 /* ---------------------------------------------------------------------------
    What the order allows
    --------------------------------------------------------------------------- */

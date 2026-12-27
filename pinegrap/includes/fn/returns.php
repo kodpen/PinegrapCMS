@@ -358,6 +358,57 @@ function pg_return_rows_waived($rows)
 }
 
 /**
+ * Rows of order_returns with stated_at on each: when the buyer made the
+ * statement of withdrawal the return was opened from, 0 for a return of its
+ * own. Read in one query, and in none where no row has a statement.
+ *
+ * @param array $rows
+ * @return array the same rows
+ */
+function pg_return_rows_stated($rows)
+{
+    $ids = array_unique(array_filter(array_map('intval', array_column((array) $rows, 'withdrawal_id'))));
+    $stated = $ids ? array_column((array) db_items("SELECT id, submitted_at FROM order_withdrawals WHERE id IN (" . implode(',', $ids) . ")"), 'submitted_at', 'id') : array();
+
+    foreach ((array) $rows as $index => $row) {
+        $rows[$index]['stated_at'] = (int) ($stated[(int) ($row['withdrawal_id'] ?? 0)] ?? 0);
+    }
+
+    return $rows;
+}
+
+/**
+ * When the statement of withdrawal behind a return was made.
+ *
+ * @param array $return a row of order_returns; stated_at
+ *                      (pg_return_rows_stated()) is read when it is not there
+ * @return int unix time, 0 for a return of its own
+ */
+function pg_return_stated_at($return)
+{
+    if (((int) ($return['withdrawal_id'] ?? 0) > 0) && !isset($return['stated_at'])) {
+        $return = pg_return_rows_stated(array($return))[0];
+    }
+
+    return (int) ($return['stated_at'] ?? 0);
+}
+
+/**
+ * Whether the shop may still hold back the money of a withdrawal: the goods
+ * are neither back nor proven sent (Directive 2011/83/EU, art. 13 (3)), and it
+ * did not say that it does not want them. The day of pg_return_refund_due() is
+ * then told and is not overdue once it has passed.
+ *
+ * @param array $return a row of order_returns
+ * @return bool
+ */
+function pg_return_refund_waits($return)
+{
+    return in_array((string) $return['status'], array('requested', 'approved'), true)
+        && (pg_return_stated_at($return) > 0) && !pg_return_without_goods($return);
+}
+
+/**
  * Is this a return whose goods are not wanted back: approved and staff said
  * so, or refunded although they never arrived. Goods that arrived all the same
  * make it a return like any other.
@@ -861,17 +912,19 @@ function pg_return_dates_part_sent($dates, $today)
  * API's OrderReturn read it: the delivery's window (pg_return_window(), as the
  * delivery is known today) and the request's own day. A delivery date learned
  * later (a parcel marked delivered, a corrected date) moves the deadline and
- * can change the answer; the request's day never moves.
+ * can change the answer; the request's day never moves. A return opened from a
+ * statement of withdrawal came in time when the statement did.
  *
  * @param array|null $window        pg_return_window() of the return's delivery
  * @param string     $requested_day Y-m-d of the request, or ''
+ * @param array|null $statement     pg_return_statement_timing()
  * @return array|null delivered (Y-m-d), estimated (bool), deadline (Y-m-d,
  *                    the last day in time), in_time (bool), legal_deadline
  *                    (Y-m-d, the last day of the legal period when that ends
  *                    earlier, else ''); null when no date is known for the
  *                    delivery
  */
-function pg_return_timing($window, $requested_day)
+function pg_return_timing($window, $requested_day, $statement = null)
 {
     if (!is_array($window) || !isset($window['delivered'], $window['deadline'])) {
         return null;
@@ -884,9 +937,35 @@ function pg_return_timing($window, $requested_day)
         'delivered'      => (string) $window['delivered'],
         'estimated'      => !empty($window['estimated']),
         'deadline'       => (string) $window['deadline'],
-        'in_time'        => ($requested_day !== '') && (($window['days'] ?? 1) > 0) && (strcmp($requested_day, (string) $window['deadline']) <= 0),
+        'in_time'        => is_array($statement) ? !$statement['late']
+            : ($requested_day !== '') && (($window['days'] ?? 1) > 0) && (strcmp($requested_day, (string) $window['deadline']) <= 0),
         'legal_deadline' => ($legal !== (string) $window['deadline']) ? $legal : '',
     );
+}
+
+/**
+ * How the statement of withdrawal behind a return stands to the legal period,
+ * as its own screen tells it: late only by a recorded day.
+ *
+ * @param array $return a row of order_returns
+ * @return array|null pg_withdrawal_timing(); null for a return of its own, and
+ *                    where the statement tells nothing: it or its order is
+ *                    gone, or the order was cancelled
+ */
+function pg_return_statement_timing($return)
+{
+    if ((int) ($return['withdrawal_id'] ?? 0) <= 0) {
+        return null;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawals.php');
+    $statement = pg_withdrawal_load((int) $return['withdrawal_id']);
+
+    if (!$statement || !pg_return_refund_order_open((string) db_value("SELECT status FROM orders WHERE id = '" . (int) $statement['order_id'] . "'"))) {
+        return null;
+    }
+
+    return pg_withdrawal_timing($statement);
 }
 
 /**
@@ -1738,7 +1817,7 @@ function pg_return_load($return_id)
         return null;
     }
 
-    $return = pg_return_rows_waived(array($return))[0];
+    $return = pg_return_rows_stated(pg_return_rows_waived(array($return)))[0];
     $items = pg_return_items_of(array($return['id']));
     $return['items'] = isset($items[(int) $return['id']]) ? $items[(int) $return['id']] : array();
 
@@ -1781,7 +1860,7 @@ function pg_returns_of_order($order_id)
         return array();
     }
 
-    $returns = pg_return_rows_waived($returns);
+    $returns = pg_return_rows_stated(pg_return_rows_waived($returns));
     $items = pg_return_items_of(array_map(function ($row) { return (int) $row['id']; }, $returns));
 
     foreach ($returns as $index => $return) {
@@ -2597,9 +2676,7 @@ function pg_return_present($return, $enabled, $format_date)
     // The refund is due once the goods are on their way back, until it is paid.
     // One without the goods waits for nothing but the money.
     $waived = ($status === 'approved') && pg_return_without_goods($return);
-    $refund = (in_array($status, array('shipped', 'received'), true) || $waived)
-        ? pg_return_refund_deadline($day($return['shipped_at']), $day($waived ? ($return['goods_waived_at'] ?? 0) : $return['received_at']))
-        : '';
+    $refund = pg_return_refund_waits($return) ? '' : pg_return_refund_due($return);
 
     $lines = array();
 
@@ -3753,7 +3830,7 @@ function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT)
         return array();
     }
 
-    $rows = pg_return_rows_exchanged(pg_return_rows_waived($rows));
+    $rows = pg_return_rows_exchanged(pg_return_rows_stated(pg_return_rows_waived($rows)));
     $items = pg_return_items_of(array_map(function ($row) { return (int) $row['id']; }, $rows));
 
     foreach ($rows as $index => $row) {
@@ -3815,6 +3892,11 @@ function pg_return_time_text($stamp)
  * due for it; neither does it for an order that took no money, nor for a
  * return whose whole worth paid its exchange order.
  *
+ * A return opened from a statement of withdrawal has the statement's day from
+ * its start (pg_withdrawal_money_due()). Until the goods are back or sent the
+ * shop may wait past it (pg_return_refund_waits()); where it has passed by
+ * then, the money is due the day they came.
+ *
  * @param array       $return       a row of order_returns
  * @param string|null $order_status orders.status ('' when the order is
  *                                  gone); null when the caller does not know it
@@ -3825,9 +3907,10 @@ function pg_return_time_text($stamp)
  */
 function pg_return_refund_due($return, $order_status = null, $order_money = null)
 {
-    $waived = ((string) $return['status'] === 'approved') && pg_return_without_goods($return);
+    $waits = pg_return_refund_waits($return);
+    $waived = !$waits && ((string) $return['status'] === 'approved') && pg_return_without_goods($return);
 
-    if (!$waived && !in_array((string) $return['status'], array('shipped', 'received'), true)) {
+    if (!$waits && !$waived && !in_array((string) $return['status'], array('shipped', 'received'), true)) {
         return '';
     }
 
@@ -3849,7 +3932,17 @@ function pg_return_refund_due($return, $order_status = null, $order_money = null
 
     $day = function ($stamp) { return ((int) $stamp > 0) ? date('Y-m-d', (int) $stamp) : ''; };
 
-    return pg_return_refund_deadline($day($return['shipped_at']), $day($waived ? ($return['goods_waived_at'] ?? 0) : $return['received_at']));
+    $sent = $day($return['shipped_at']);
+    $came = $day($waived ? ($return['goods_waived_at'] ?? 0) : $return['received_at']);
+    $stated = pg_return_stated_at($return);
+
+    if ($stated > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
+
+        return $waits ? pg_withdrawal_money_due($stated) : max(pg_withdrawal_money_due($stated), ($sent !== '') ? $sent : $came);
+    }
+
+    return pg_return_refund_deadline($sent, $came);
 }
 
 /**
@@ -7434,7 +7527,8 @@ function pg_return_reminder_stamp_column($stage)
 /**
  * Rings the staff's bell for each return whose refund is due within
  * PG_RETURN_REMIND_DAYS days, and again once it is overdue: once per return
- * and stage. While the order's payment is not recorded the bell asks for that
+ * and stage; none while the money of a withdrawal may wait for the goods.
+ * While the order's payment is not recorded the bell asks for that
  * to be checked instead. The stage is stamped on the return itself (step 11.0.25) before
  * the bell rings, and only the run whose UPDATE claimed the row rings it: a
  * notification row that staff delete from the bell ("Delete all") is gone
@@ -7465,7 +7559,11 @@ function pg_return_remind_refunds($today = '')
         LEFT JOIN orders ON orders.id = order_returns.order_id
         WHERE order_returns.status IN ('approved', 'shipped', 'received')");
 
-    foreach (pg_return_rows_exchanged(pg_return_rows_waived($rows)) as $row) {
+    foreach (pg_return_rows_exchanged(pg_return_rows_stated(pg_return_rows_waived($rows))) as $row) {
+        if (pg_return_refund_waits($row)) {
+            continue;
+        }
+
         $stage = pg_return_reminder_stage(pg_return_refund_due($row, (string) $row['order_status'], $row['order_money']), $today);
         $column = pg_return_reminder_stamp_column($stage);
 

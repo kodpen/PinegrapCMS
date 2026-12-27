@@ -195,9 +195,13 @@ function test_erp_quote_link_mail_rotates_after_the_send()
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_quote.php');
 	$start = strpos($page, "if (\$action === 'mail') {");
 	$branch = substr($page, $start, strpos($page, "go(\$self_url);", $start) - $start);
+	pg_assert_contains('erp_quote_mail_send_linked(', $branch, 'the screen sends as the Workspace does');
+	pg_assert_false(strpos($branch, 'erp_quote_link_issue('));
+
+	$branch = pg_test_function_source('erp_quote_mail_send_linked');
 	$send = strpos($branch, 'erp_quote_mail_send(');
 
-	pg_assert_contains('erp_quote_link_issue($quote_id, (int) $user[\'id\'], false)', $branch, 'issued without revoking');
+	pg_assert_contains('erp_quote_link_issue($quote_id, $user_id, false)', $branch, 'issued without revoking');
 	pg_assert_false(strpos($branch, 'erp_quote_link_revoke(') < $send, 'nothing revoked before the send');
 	pg_assert_true(strpos($branch, 'erp_quote_link_drop($quote_id, $link_id)') > $send, 'a failed send drops the new link');
 	pg_assert_true(strpos($branch, 'erp_quote_link_revoke($quote_id, $link_id)') > strpos($branch, 'erp_quote_link_drop('), 'the old link goes after a sent e-mail');

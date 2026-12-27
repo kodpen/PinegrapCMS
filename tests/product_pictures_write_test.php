@@ -109,5 +109,8 @@ function test_product_pictures_write_nobody_else_touches_the_rows()
 	}
 
 	pg_assert_same(array('includes/fn/product_pictures_write.php'), $writes, 'the writer');
-	pg_assert_same(array('includes/fn/ecommerce.php'), $reads, 'the reader');
+	// ws_pt_shared() counts the products that show a picture, by its name: no
+	// product's pictures are listed there, so their order is not asked.
+	sort($reads);
+	pg_assert_same(array('includes/fn/ecommerce.php', 'includes/workspace/product_picture_texts.php'), $reads, 'the reader, and the count by name');
 }

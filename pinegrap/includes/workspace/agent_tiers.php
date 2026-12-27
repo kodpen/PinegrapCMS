@@ -97,7 +97,7 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
 
     // An order marked as shipped mails the customer where the shop does; a
     // submission's reply mails its sender, and its contact has no way back.
-    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label'), true)) {
+    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'email'), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 
@@ -408,6 +408,20 @@ function ws_agent_undo_asked($row, $types = null)
 }
 
 /**
+ * Whether a change writes the alt texts of a product's pictures and nothing
+ * else: each old text is kept with it, so the person who pressed Apply takes
+ * it back too. Pure.
+ *
+ * @param array $row ws_ai_changes
+ * @return bool
+ */
+function ws_agent_undo_texts($row)
+{
+    return ((string) ($row['record_type'] ?? '') === 'product') && ((string) ($row['action'] ?? 'update') === 'update')
+        && (ws_change_row_names($row) === array('image_alts'));
+}
+
+/**
  * Whether the changes of one answer are applied at once: every one of them
  * is a change to a record within the tier the agent is allowed in the
  * channel, and that tier is above reading. One change above it keeps the
@@ -683,7 +697,8 @@ function ws_change_erased_entry($viewer, $row, $kind, $people, $proposer, $refs)
  * Whether an applied change can still be undone: an agent's tier or an
  * assistant's job applied it, or its kind is always undone
  * (ws_agent_undo_always()) as a card of many tasks or plan items is, or it
- * is asked every time and goes back (ws_agent_undo_asked()); it is applied
+ * is asked every time and goes back (ws_agent_undo_asked()), or it writes
+ * alt texts alone (ws_agent_undo_texts()); it is applied
  * and not undone, and it is less than 7 days old. Pure but for the
  * catalogue.
  *
@@ -696,7 +711,7 @@ function ws_agent_undo_open($row, $now, $types = null)
 {
     return (in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true)
             || in_array((string) ($row['record_type'] ?? ''), ws_agent_undo_always(), true) || ws_bulk_work_row_is($row)
-            || ws_agent_undo_asked($row, $types))
+            || ws_agent_undo_asked($row, $types) || ws_agent_undo_texts($row))
         && ((string) ($row['status'] ?? '') === 'applied') && !ws_change_erased($row)
         && ((int) ($row['decided_at'] ?? 0) > 0)
         && (((int) $now - (int) $row['decided_at']) <= WS_AGENT_UNDO_SECONDS);
@@ -918,7 +933,7 @@ function ws_agent_change_undo($viewer, $change_id)
         WHERE id = '" . (int) $change['id'] . "' AND status = 'applied'
             AND (applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "') OR record_type IN ('" . implode("','", ws_agent_undo_always()) . "')
                 OR (action = 'bulk' AND record_type IN ('" . implode("','", ws_bulk_work_types()) . "'))"
-                . (ws_agent_undo_asked($change) ? " OR record_type = '" . e($type) . "'" : '') . ")");
+                . ((ws_agent_undo_asked($change) || ws_agent_undo_texts($change)) ? " OR record_type = '" . e($type) . "'" : '') . ")");
 
     if (mysqli_affected_rows(db::$con) !== 1) {
         return $fail(lang('This change can no longer be undone.'));
