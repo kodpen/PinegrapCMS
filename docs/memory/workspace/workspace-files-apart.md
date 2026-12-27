@@ -27,7 +27,7 @@ description: 40 files of the Workspace that bootstrap.php does not load (mail se
 - A stand-in (`function ws_fold(…)`) meets the real file now: `pg_test_stand_in_files()` (`tests/helpers/stand_in_files.php`) loads the named file once as empty before it.
 
 ## What did it save?
-- At CI's path, no OPcache, MB of peak, before and after (2026-12-26, #21817): a Site API call 143.40 → 136.95 on PHP 7.1, 135.63 → 129.76 on 8.6, its ceiling 144 → 139. A visitor's page, a panel screen and the general job with nothing due: the same as before.
+- At CI's path, no OPcache, MB of peak, before and after (2026-12-26, #21817): a Site API call 143.51 → 137.02 on PHP 7.1, 135.69 → 129.91 on 8.6, its ceiling 144 → 139. A visitor's page, a panel screen and the general job with nothing due: the same as before.
 
 ## What could go next?
 - By megabytes for each place that would need a load: the new-page, new-form and new-record jobs (`assist_page_new`, `assist_form_new`, `assist_record_new`, `assist_diff`) 0.6 for 25 places; the flow boxes `flow_record_get`, `flow_trial`, `flow_contact_group`, `flow_mail_campaign`, `flow_sms_box`, `flow_whatsapp_box`, `flow_mail_person` 0.6 for about 30; `bulk`, `bulk_work`, `bulk_pictures`, `ai_product_pictures`, `task_whole` 0.9 for 54.
