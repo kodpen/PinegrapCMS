@@ -77,7 +77,7 @@ function test_order_follow_fields_a_list_is_read_once()
 	order_follow_fields_test_check($read . ' $out = array($ask(array(14))[0], $ask(array(5, 14))[0], $ask(array(5, 6, 9, 14, 15))[0], $ask(array())[0]);',
 		array(1, 1, 2, 0), 'one read where nothing follows, never more than two');
 
-	order_follow_fields_test_check($read . ' $chain = $ask(array(5, 6, 14, 15))[1]; $out = array($chain[5]["number"], array_map("array_values", $chain[5]["followed_by"]), $chain[6], $chain[14], $chain[15]["number"]);', array(
+	order_follow_fields_test_check($read . ' $chain = $ask(array(5, 6, 14, 15))[1]; $out = array($chain[5]["number"], array_map(function ($row) { return array((int) $row["id"], $row["order_number"], $row["follows_kind"], $row["status"]); }, $chain[5]["followed_by"]), $chain[6], $chain[14], $chain[15]["number"]);', array(
 		null,
 		array(array(6, '1006', 'exchange', 'complete'), array(8, '1008', 'exchange', 'cancelled'), array(9, '1009', 'resend_lost', 'exported')),
 		array('number' => '1005', 'followed_by' => array()),
