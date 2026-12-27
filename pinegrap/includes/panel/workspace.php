@@ -63,6 +63,12 @@ function pg_panel_ws($request, $action)
         respond(ws_agent_test_action($action, $request));
     }
 
+    // The Site keeper's screen (site_keeper.php).
+    if (strpos((string) $action, 'ws_site_keeper_') === 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_screen.php');
+        respond(in_array($action, ws_keeper_screen_actions(), true) ? ws_keeper_screen_action($action, $request) : ws_action_error(lang('Invalid action.')));
+    }
+
     // The models a provider lists, for a model assistant's form.
     if ($action === 'ws_model_list') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_setup.php');
