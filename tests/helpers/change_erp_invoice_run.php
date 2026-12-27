@@ -120,7 +120,7 @@ function erp_mail_history($kind, $id) { return $GLOBALS['mails']; }
 function erp_mail_invoice($id) { return array('invoice_email' => '', 'account_email' => $GLOBALS['account']['email']); }
 function erp_mail_invoice_recipient($row) { return ($row['invoice_email'] !== '') ? $row['invoice_email'] : $row['account_email']; }
 function erp_mail_invoice_refusal($row) { return ''; }
-function erp_mail_addresses($text) { return array('error' => ($text === '') ? 'No address.' : ''); }
+function erp_mail_addresses($text) { return array('error' => ($text === '') ? 'No address.' : ((strpos($text, '@') === false) ? $text . ' is not an e-mail address.' : '')); }
 
 // A number taken is the invoice issued: the rest of the real write is SQL.
 function erp_next_number($series, $kind, $date)

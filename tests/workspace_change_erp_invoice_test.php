@@ -243,3 +243,21 @@ function test_workspace_change_erp_invoice_sentences_are_translated()
 		pg_assert_true(isset($known[$text]), $text);
 	}
 }
+
+function test_workspace_change_erp_invoice_email_names_no_stored_address()
+{
+	$ran = workspace_change_erp_invoice_test_run('$GLOBALS["invoice"]["status"] = "issued"; $out = array();
+		foreach (array("buyer.example.test", "", "buyer@example.test") as $email) { $GLOBALS["account"]["email"] = $email; $out[] = ws_erp_invoice_read(4, "email")["why"]; }
+		return $out;');
+
+	pg_assert_contains('cannot be used', $ran['out'][0], 'one that is no address');
+	pg_assert_same(false, strpos($ran['out'][0], 'buyer'), 'the stored one is not repeated');
+	pg_assert_same('No address.', $ran['out'][1]);
+	pg_assert_same('', $ran['out'][2]);
+}
+
+function test_workspace_change_erp_invoice_email_recipient_is_a_contact_value()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+	pg_assert_true(ws_contact_value_told('erp_invoice', 'to', array('a@example.test, b@example.test')));
+}

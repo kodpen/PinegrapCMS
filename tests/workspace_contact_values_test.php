@@ -497,3 +497,45 @@ function test_contact_value_fields_hold_every_such_field_of_the_readings()
 	pg_assert_true(is_array($told) && ($told['read'] > 500), 'the fields are read: ' . substr($output, 0, 500));
 	pg_assert_same(array(), $told['missing']);
 }
+
+/* ---- A refusal on a road others read ---- */
+
+function test_contact_values_of_a_refusal_are_left_out_on_a_shared_road()
+{
+	$out = _test_contact_values('
+		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/contact_values.php");
+		$at = function ($channel, $id = 1) {
+			return array("id" => $id, "requested_by" => 1, "channel_id" => $channel, "task_id" => 0, "assist_job_id" => 0);
+		};
+		$told = array("error" => "The record is called c@example.com, 0532 000 00 01, and new@example.com is not on it.", "note" => "Still missing: c@example.com. Order 1204 of 2026-12-01.", "ok" => 1);
+		$sent = array("type" => "contact", "fields" => json_encode(array("email" => "New@example.com")));
+		return array("own" => ws_contact_values_refused($at(4), "propose_change", $told, $sent), "channel" => ws_contact_values_refused($at(3), "propose_change", $told, $sent),
+			"read" => ws_contact_values_refused($at(3), "read_record", $told, $sent), "no request" => ws_contact_values_refused($at(3, 0), "propose_change", $told, $sent),
+			"bulk" => ws_contact_values_refused($at(3), "propose_bulk_change", $told, array("type" => "contact"))["error"], "told" => $told);');
+
+	if ($out === null) {
+		return;
+	}
+
+	foreach (array('own', 'read', 'no request') as $whole) {
+		pg_assert_same($out['told'], $out[$whole], $whole);
+	}
+
+	pg_assert_same(array('error' => 'The record is called …, …, and new@example.com is not on it.', 'note' => 'Still missing: …. Order 1204 of 2026-12-01.', 'ok' => 1), $out['channel'], 'what the call itself wrote stays');
+	pg_assert_same('The record is called …, …, and … is not on it.', $out['bulk']);
+}
+
+function test_contact_values_of_a_refusal_are_asked_on_every_road()
+{
+	$dir = PG_FUNCTIONS_DIR . '/includes/workspace/';
+
+	// The one entrance of a model's tools: a change, many records and a chain.
+	$entrance = pg_test_functions_of_file('includes/workspace/assistant_permission_needs.php')['ws_ai_permission_tool_run'];
+	pg_assert_same(substr_count($entrance, 'ws_contact_values_read($row, $name'), substr_count($entrance, 'ws_contact_values_refused($row, $name'), 'every call of a tool');
+
+	// What an answer settles, the answer that cannot be written, Claude's
+	// answer and a job's route: each reads its refusal through the same.
+	foreach (array('ai_new_records.php' => 1, 'ai.php' => 2, 'api_claude.php' => 3, 'api_assist_jobs.php' => 1) as $file => $times) {
+		pg_assert_same($times, substr_count((string) file_get_contents($dir . $file), 'ws_contact_values_refusal('), $file);
+	}
+}

@@ -2841,7 +2841,8 @@ function ws_ai_final($row, $state, $model)
     }
 
     if (!$result['ok']) {
-        ws_ai_finish_fail($row, $result['error']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        ws_ai_finish_fail($row, ws_contact_values_refusal($row, $result['error'], $state['proposals']));
     }
 
     return 'done';
@@ -2966,7 +2967,8 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_done_claim.php');
-    $refused = (string) $result['error'] . ws_ai_refused_told();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+    $refused = ws_contact_values_refusal($row, (string) $result['error'], $state['proposals'] ?? array()) . ws_ai_refused_told();
 
     if ($call_id !== '') {
         $state['messages'][] = ws_ai_tool_message($call_id, null, $refused);
