@@ -653,8 +653,10 @@ function ws_ai_reads_read($row, $asker, $args)
 
     $route = ws_report_ai_route_for($route, $owner, $asker);
 
-    // The amounts are written before the answer is measured and fitted.
+    // The amounts and the tags are written before the answer is measured and
+    // fitted.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_tags.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
     $readable = ws_ai_readable_types($asker);
     $sums = !empty($row['whole_rows']);
@@ -668,6 +670,7 @@ function ws_ai_reads_read($row, $asker, $args)
 
         return $done;
     };
+    $run = ws_ai_rt_run($run, $key);
     $run = $drafts ? ws_ai_draft_reads_run($run, $key, (array) $args, $asker) : $run;
     if (!empty($row['whole_rows'])) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read_list.php');
