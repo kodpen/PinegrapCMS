@@ -66,6 +66,7 @@ function ws_side_read_amounts_put($told, $body, $kind)
  */
 function ws_side_read_row_amounts($row, $marked, $kind)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read_list.php');
     $base = defined('BASE_CURRENCY_CODE') ? strtoupper((string) BASE_CURRENCY_CODE) : '';
     $marked = ws_side_read_flat($marked);
     $out = array();
