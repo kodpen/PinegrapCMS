@@ -20,7 +20,7 @@ description: Agent risk tiers (agent_tiers.php, A7): the tier of a change, when 
 - `ws_agent_change_undo()` (panel action `ws_agent_change_undo`, the card's Undo button): a member who may post in the channel and `ws_change_allowed()` the kind, within 7 days of `decided_at` (`WS_AGENT_UNDO_SECONDS`, `ws_agent_undo_open()`).
 - `ws_agent_undo_reverse()`: an update is written back from `from`, checked against `to`; a create is deleted (only kinds with `delete`); a tier 3 change or a field with no column cannot be undone.
 - The swapped row goes through `ws_change_apply_record_check()`, so a record changed since refuses. Claimed by a conditional UPDATE to `undone`, given back to `applied` when the write fails.
-- Also an assistant job's change (`assist`, `ws_agent_undo_kinds()`): `workspace-flows-assist-applies.md`; an e-mail's state always: `pinegrap-ai-mail-state.md`; a write of the memory always, a removed record too: `assistant-memory-writes.md`.
+- Also an assistant job's change (`assist`, `ws_agent_undo_kinds()`): `workspace-flows-assist-applies.md`; an e-mail's state always: `pinegrap-ai-mail-state.md`.
 - No MCP tool: undoing is a person's act. `GET /workspace/changes` shows status `undone`.
 - A new contact or event edited since is not deleted: `agent-tiers-hunt.md`.
 
