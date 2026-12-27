@@ -310,6 +310,8 @@ function ws_keeper_duty($duty)
         'reads'   => $list('reads', 50, 32),
         'because' => array(),
         'web'     => ws_assist_outside_web_normalize($duty['web'] ?? null),
+        // The "Do not touch" lines a person took off for it (site_keeper_guards.php).
+        'touch'   => array_values(array_intersect(array('legal', 'checkout', 'prices', 'home'), is_array($duty['touch'] ?? null) ? array_filter($duty['touch'], 'is_string') : array())),
         'web_search' => (($duty['web_search'] ?? null) === true),
         'mcp'     => array(),
         'report'  => (($duty['report'] ?? '') === 'at_once') ? 'at_once' : 'summary',

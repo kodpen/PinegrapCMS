@@ -419,6 +419,7 @@ function ws_keeper_report_codes()
             'assistant_unfit' => lang('Its assistant has not passed its test, or its model changed since, so no duty starts'),
             'licence_ended'   => lang('The subscription is not valid now, so no duty starts'),
             'duty_paused'     => lang('A duty failed three times in a row and is paused; the other duties go on'),
+            'tool_changed'    => lang('An update changed what a duty works with, so it is paused until you look at it; the other duties go on'),
         ),
         'did' => array(
             'changed'   => lang('Changed'),
@@ -468,7 +469,7 @@ function ws_keeper_report_lines($matter)
                 'id'    => $id,
                 'count' => max(1, ws_scheduled_draft_int($line['count'] ?? 1)),
                 // Of its own stops it tells one matter from another: the day, or the duty.
-                'about' => in_array($code, array('site_alert', 'share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'duty_paused'), true) ? $about : '',
+                'about' => in_array($code, array('site_alert', 'share_spent', 'allowance_unread', 'allowance_spent', 'licence_ended', 'assistant_unfit', 'duty_paused', 'tool_changed'), true) ? $about : '',
             );
         }
     }

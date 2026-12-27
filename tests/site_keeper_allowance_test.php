@@ -72,6 +72,9 @@ function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text($name) { return $GLOBALS['config'][$name] ?? ''; }
 function pg_config_text_save($name, $value) { $GLOBALS['config'][$name] = $value; return true; }
 function pg_config_text_claim($name, $was, $value) { if (pg_config_text($name) !== $was) { return false; } $GLOBALS['config'][$name] = $value; return true; }
+function pg_code_version() { return '1.0'; }
+function pg_extract_archive_claim($parent) { return null; }
+function pg_extract_archive_claimed($claim, $key, $now) { return false; }
 function pg_staff_lang($build) { return $build(); }
 function pg_site_lang($build) { return $build(); }
 function pg_guest_page_html_attrs() { return ''; }

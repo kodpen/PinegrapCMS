@@ -316,6 +316,13 @@ function ws_keeper_start_waits($graph, $now)
         return '';
     }
 
+    // Files or tables change under it: its next time comes by itself.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_guards.php');
+
+    if (ws_keeper_updating($now)) {
+        return lang('The site is being updated, so the Site keeper starts no duty now.');
+    }
+
     // The assistant itself: its test holds no more, as its model changed, or
     // it is not on the site any more.
     $refused = ws_site_keeper_assistant_refusal((string) $keeper['assistant']);
