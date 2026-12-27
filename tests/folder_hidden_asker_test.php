@@ -53,8 +53,8 @@ function folder_hidden_asker_test_run($script, $session = 1)
 		$run("INSERT INTO ws_channels VALUES (9, \'public\', 47)");
 		file_put_contents($box . "/includes/workspace/file_readers.php", ' . var_export("<?php\n" . $workspace, true) . ');
 		file_put_contents($box . "/includes/workspace/api_caller.php", ' . var_export($caller, true) . ');
-		file_put_contents($box . "/includes/workspace/frame.php", "<?php");
-		file_put_contents($box . "/includes/workspace/api_claude.php", "<?php");
+		file_put_contents($box . "/includes/workspace/frame.php", "<?php\n");
+		file_put_contents($box . "/includes/workspace/api_claude.php", "<?php\n");
 		function ws_viewer($user) { return array("id" => (int) $user["id"], "role" => $GLOBALS["roles"][$user["id"]], "member" => true); }
 		function ws_channels_by_ids($ids) { $out = array(); foreach (db_items("SELECT id, kind FROM ws_channels WHERE id IN (" . implode(",", $ids) . ")") as $row) { $out[(int) $row["id"]] = $row; } return $out; }
 		function ws_note_for($viewer, $id, $way) { return null; }
