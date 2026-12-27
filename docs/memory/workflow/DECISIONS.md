@@ -3421,6 +3421,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/assistant-conversation-deleted.md: A person deletes a conversation with an assistant for good (Delete, /delete, Delete all conversations): what goes, what stays, which tables name a line, and why in that order.
 - workspace/assistant-design-card.md: A design the assistant draws in a talk (AC9): the canvas tools in a talk, its hidden line, the design's card, Download of a design, a video and a document
 - workspace/assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job
+- workspace/assistant-looks-in-the-past.md: An assistant finds what was said in the person's earlier conversations: search_past_talks, Claude's /talk/past, when it is offered, of which conversations it gives a word, the marks it takes over
 - workspace/assistant-memory-writes.md: How an assistant writes the three memories: remember, correct_memory, forget_memory, what goes at once and what a card asks, the line with Undo, what the card keeps, the Site Log line
 - workspace/assistant-own-memory-stays.md: A person's memory is never read for an answer in a channel: what of the asker's own talk a channel request is not given after "Remember", by a mark, a title or a kind
 - workspace/assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo
