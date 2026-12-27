@@ -250,27 +250,30 @@ echo "said:" . json_encode(array($said, array_values(preg_grep("/^widgets_(lists
 }
 
 // A default part is named in a list of pairs, which the reading of the code
-// takes for a mere word: each one is built here, from every token that asks
-// for it and at the end of a layout that places none.
+// takes for a mere word: each one is built here from the token that asks for
+// it, and once at the end of a layout that places none. Each in a process
+// where it is the first, as another part may have brought its file.
 function test_every_default_part_is_built_in_a_process_of_its_own()
 {
-	list($built, $files) = widget_load_test_alone('
-$said = array();
-$parts = pg_sw_default_part_tokens();
-foreach (array("order_view", "shopping_cart") as $kind) {
-	foreach (array_merge(array(array("")), $parts[$kind]) as $pair) {
-		$tree = array("type" => "root", "props" => array(), "children" => array(
-			array("type" => "content", "props" => array("contentType" => "custom_html", "html" => "<p>^^" . $pair[0] . "^^</p>"), "children" => array()),
-			array("type" => "loop_area", "props" => array(), "children" => array(array("type" => "heading", "props" => array("content" => "One"), "children" => array()))),
-		));
-		$out = pg_sw_default_parts_apply(json_encode($tree), $kind);
-		$said[$kind . ":" . $pair[0]] = is_array(json_decode($out, true)) && (strlen($out) > strlen(json_encode($tree)));
-	}
-}');
+	$parts = pg_sw_default_part_tokens();
+	$built = 0;
 
-	pg_assert_same(13, count($built), 'the parts of the two kinds and a layout without any');
-	pg_assert_same(array(), array_keys(array_diff($built, array(true))), 'each layout is given its part');
-	pg_assert_true(in_array('widgets_parts_forms.php', $files, true), 'the forms came with them');
+	foreach (array('order_view', 'shopping_cart') as $kind) {
+		foreach (array_merge(array(''), array_column($parts[$kind], 0)) as $token) {
+			list($said, $files) = widget_load_test_alone('
+$tree = json_encode(array("type" => "root", "props" => array(), "children" => array(
+	array("type" => "content", "props" => array("contentType" => "custom_html", "html" => "<p>^^' . $token . '^^</p>"), "children" => array()),
+	array("type" => "loop_area", "props" => array(), "children" => array(array("type" => "heading", "props" => array("content" => "One"), "children" => array()))),
+)));
+$said = strlen(pg_sw_default_parts_apply($tree, "' . $kind . '")) > strlen($tree);');
+			$built++;
+
+			pg_assert_same(true, $said, $kind . ' is given its part for ' . $token);
+			pg_assert_same(array('widgets_parts_forms.php'), $files, $kind . ' brings the forms and no list for ' . $token);
+		}
+	}
+
+	pg_assert_same(13, $built, 'the parts of the two kinds and a layout without any');
 }
 
 // A kind without such a form brings no file of it.
