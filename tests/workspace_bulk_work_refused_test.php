@@ -42,6 +42,7 @@ function pg_test_bulk_refused_run($script)
 		function ws_channel($id) { return array("id" => $id, "name" => "c" . $id, "kind" => ((int) $id === 5) ? "private" : "public"); }
 		function ws_channel_membership($channel, $user) { return null; }
 		function ws_audit_open($channel, $rights) { return false; }
+		function pg_user_id_is_keeper($id) { return false; }
 		function ws_change_types() { return array("task" => array("label" => "Task", "right" => ""), "plan_item" => array("label" => "Plan item", "right" => "")); }
 		function ws_change_enum_label($type, $value) { return "Kind " . $value; }
 		function ws_change_record($type, $id) {
