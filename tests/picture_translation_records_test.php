@@ -101,7 +101,7 @@ function pg_tr_target_languages() { return pg_tr_languages(false); }
 function pg_tr_known_languages() { return array('de' => array('German', 'Deutsch', 'de_DE', '', '', 0)); }
 function pg_tr_load() {}
 function pg_picture_load() {}
-function pg_product_store_name($short_description, $name) { return (trim((string) $short_description) !== '') ? $short_description : $name; }
+function pg_tr_normalize($text, $format = 'text') { return trim((string) $text); }
 function pg_tr_field_segments($field, $html, &$position) { return array(); }
 
 // The modules without the functions stood in for above.

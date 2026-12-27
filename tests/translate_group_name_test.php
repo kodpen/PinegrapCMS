@@ -4,9 +4,10 @@
  *
  * Tests for the name of a product group offered for translation
  * (includes/translate/content.php: pg_tr_catalog_owner_segments(),
- * pg_tr_store_owner_type()): the words the shop shows, the group's name
- * where its Short Description is empty, in one place of the store, so either
- * box taking over from the other is a changed text; a product's SKU never.
+ * pg_tr_store_owner_type()): the name whatever the Short Description holds,
+ * once where both boxes hold the same words; a product's SKU never. And for
+ * the lines that join the name to other words (the filter chip, the classic
+ * pick list).
  * The functions run in a PHP process of their own on a small database layer.
  *
  * @author      Erdal Güral (Kodpen)
@@ -161,20 +162,32 @@ function test_translate_group_name_offered_without_short_description()
 	)), '$out = shown(pg_tr_catalog_owner_segments("product_group"));');
 
 	pg_assert_same(array(
-		5 => array('short_description' => 'Etkinlik Kaydı', 'full_description' => 'Bir metin.'),
-		6 => array('short_description' => 'Sınav'),
-		7 => array('short_description' => 'Hediye & Kart'),
+		5 => array('name' => 'Etkinlik Kaydı', 'full_description' => 'Bir metin.'),
+		6 => array('name' => 'Sınav'),
+		7 => array('name' => 'Hediye & Kart'),
 	), $run['out']);
 }
 
-// With a Short Description the name, often a stock code, is not offered.
-function test_translate_group_name_not_offered_beside_short_description()
+// The tree and the breadcrumb print the name, the card the Short Description:
+// both are offered.
+function test_translate_group_name_offered_beside_short_description()
 {
 	$run = translate_group_name_run(array('product_groups' => array(
-		array('id' => 5, 'name' => 'GRP Kod', 'short_description' => 'Aksesuarlar', 'title' => 'Aksesuar mağazası'),
+		array('id' => 44, 'name' => 'Services Project', 'short_description' => 'Support Project', 'title' => 'Support'),
 	)), '$out = shown(pg_tr_catalog_owner_segments("product_group"));');
 
-	pg_assert_same(array(5 => array('short_description' => 'Aksesuarlar', 'title' => 'Aksesuar mağazası')), $run['out']);
+	pg_assert_same(array(44 => array('name' => 'Services Project', 'short_description' => 'Support Project', 'title' => 'Support')), $run['out']);
+}
+
+// The same words in both boxes are one text, spaces around them aside.
+function test_translate_group_name_same_words_offered_once()
+{
+	$run = translate_group_name_run(array('product_groups' => array(
+		array('id' => 5, 'name' => 'Aksesuarlar', 'short_description' => 'Aksesuarlar'),
+		array('id' => 6, 'name' => 'Hediye  Kartı ', 'short_description' => 'Hediye Kartı'),
+	)), '$out = array_map(function ($segments) { return array_column($segments, "field"); }, pg_tr_catalog_owner_segments("product_group"));');
+
+	pg_assert_same(array(5 => array('short_description'), 6 => array('short_description')), $run['out']);
 }
 
 // A product without a Product Name shows its SKU, which is not offered.
@@ -198,24 +211,24 @@ function test_translate_group_name_one_read()
 	);
 
 	$run = translate_group_name_run(array('product_groups' => $groups), '$out = shown(pg_tr_catalog_owner_segments("product_group", 6));');
-	pg_assert_same(array(6 => array('short_description' => 'İki')), $run['out']);
+	pg_assert_same(array(6 => array('name' => 'İki')), $run['out']);
 	pg_assert_same(1, count(preg_grep('/FROM product_groups/', $run['sql'])), 'one group');
 
 	$run = translate_group_name_run(array('product_groups' => $groups), '$out = shown(pg_tr_catalog_owner_segments("product_group"));');
 	pg_assert_same(1, count(preg_grep('/FROM product_groups/', $run['sql'])), 'all groups');
 }
 
-// Filling in the Short Description replaces the name's unit, emptying it
-// brings the name back, each keeping the wording before it beside it.
-function test_translate_group_name_and_short_description_replace_each_other()
+// Filling in the Short Description adds its text and keeps the name's; the
+// same words typed there keep the one string, so its translation stays.
+function test_translate_group_name_stays_when_short_description_changes()
 {
 	$run = translate_group_name_run(array('product_groups' => array(array('id' => 5, 'name' => 'Sınav', 'short_description' => ''))), <<<'PHP'
 $out = array();
 
-foreach (array('', 'Sınav başvurusu', '') as $typed) {
+foreach (array('', 'Sınav başvurusu', 'Sınav', '') as $typed) {
 	$tables['product_groups'][0]['short_description'] = $typed;
 	pg_tr_extract_owner('product_group', 5);
-	$out[] = array_map(function ($use) use (&$strings) {
+	$out[] = array_map(function ($use) {
 		return $use['field'] . ' ' . $use['string_id'] . ' < ' . $use['prev_string_id'];
 	}, $uses);
 }
@@ -223,16 +236,31 @@ PHP
 	);
 
 	pg_assert_same(array(
-		array('short_description 1 < 0'),
-		array('short_description 2 < 1'),
+		array('name 1 < 0'),
+		array('name 1 < 0', 'short_description 2 < 0'),
 		array('short_description 1 < 2'),
-	), $run['out'], 'one unit at a time');
+		array('name 1 < 0'),
+	), $run['out']);
 }
 
-// The shop's search on a translated page reads the unit as the group's title.
+// The shop's search on a translated page reads the name as a title.
 function test_translate_group_name_is_a_title_in_the_search()
 {
-	$texts = pg_tr_search_catalog_texts(array(array('owner_type' => 'product_group', 'owner_id' => 5, 'field' => 'short_description', 'text' => 'Exam')));
+	$texts = pg_tr_search_catalog_texts(array(
+		array('owner_type' => 'product_group', 'owner_id' => 5, 'field' => 'name', 'text' => 'Exam'),
+		array('owner_type' => 'product_group', 'owner_id' => 5, 'field' => 'short_description', 'text' => 'Exam entry'),
+	));
 
-	pg_assert_same(array('product_group:5' => array('seo' => 'Exam', 'body' => '')), $texts);
+	pg_assert_same(array('product_group:5' => array('seo' => "Exam\nExam entry", 'body' => '')), $texts);
+}
+
+// A line that joins the name to other words is no text of the store: the name
+// is translated before it is joined.
+function test_translate_group_name_translated_before_it_is_joined()
+{
+	$listing = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
+	pg_assert_true(strpos($listing, "'Category: {var:1}', 'vars' => array(pg_tr_data_text(\$active_group_name) ?:") !== false, 'the filter chip');
+
+	$options = pg_test_function_text('includes/fn/forms.php', 'get_product_group_options');
+	pg_assert_same(2, substr_count($options, "\$indentation . h(pg_tr_data_text(\$child_product_group['name']))"), 'the pick list');
 }
