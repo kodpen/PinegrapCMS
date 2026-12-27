@@ -2883,6 +2883,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
 {
     $text = ws_ai_strip_text_calls($text);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
 
     // What a canvas, a live page or the open screen took is no proposal, and
     // a model may count it as one.
@@ -2967,6 +2968,8 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         $state['done_nudged'] = 1;
     } elseif ($room && (($denied = ws_ai_denied_told($row, $state, $text)) !== '')) {
         $result = array('ok' => false, 'error' => $denied);
+    } elseif ($room && (($apart = ws_ai_apart_told($row, $state, $settled['proposals'])) !== '')) {
+        $result = array('ok' => false, 'error' => $apart);
     } elseif (($unkept !== '') && empty($state['cards_nudged']) && $room) {
         $result = array('ok' => false, 'error' => $unkept);
         $state['cards_nudged'] = 1;
