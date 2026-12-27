@@ -6823,6 +6823,12 @@ function pg_design_ai_start($row, $asker)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
     $before = array_merge(ws_assistant_memory_told($row, $asker), pg_design_ai_work_brief($row), ws_after_look_brief_parts($row));
 
+    // The site's own rules for what visitors read (content_rules.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $rules = ws_content_rules_start((string) $row['note_text']);
+    $before = array_merge($before, $rules);
+    $rules = $rules ? array('content_rules_at' => -1) : array();
+
     // A request for the whole site starts from the request alone: the
     // agent finds the places and reads only the pages that matter.
     if (pg_design_ai_is_site_request($row)) {
@@ -6840,7 +6846,7 @@ function pg_design_ai_start($row, $asker)
             'design'     => 1,
             'site'       => 1,
             'pages_read' => array(),
-        ));
+        ) + $rules);
     }
 
     // A call that ran out of time is tried again with less of the page.
@@ -6864,7 +6870,7 @@ function pg_design_ai_start($row, $asker)
         'pages_read' => array((int) $page['page_id'] => 1),
         // Its CSS stands there whole.
         'css_read'   => array((int) $page['page_id'] => $view['css_hash']),
-    ));
+    ) + $rules);
 }
 
 /**

@@ -1571,9 +1571,10 @@ function ws_agent_brief_task_lines($read, $handed_over, $earlier, $task_id, $req
  * @param array    $agent  the raw ws_agents row
  * @param array    $row    ws_ai_requests
  * @param string[] $scopes the scopes of the agent's key
+ * @param bool     $rules  the site's content rules are asked for (content_rules.php)
  * @return string
  */
-function ws_agent_brief($agent, $row, $scopes)
+function ws_agent_brief($agent, $row, $scopes, $rules = false)
 {
     $row = ws_agent_waited_row($row);
 
@@ -1747,6 +1748,9 @@ function ws_agent_brief($agent, $row, $scopes)
     if ($channel) {
         $lines = array_merge($lines, ws_ai_memory_parts($asker, $channel));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $lines = array_merge($lines, ws_content_rules_brief(($said !== '') ? $said : $request, $rules));
 
     $own = $channel ? ws_channel_agent_row((int) $channel['id'], (int) $agent['id']) : null;
 

@@ -1280,6 +1280,7 @@
     "{var:1} characters": "{var:1} karakter",
     "{var:1} characters left": "{var:1} karakter kaldı",
     "{var:1} characters, good length. Aim for {var:2} to {var:3}.": "{var:1} karakter, uzunluk uygun. {var:2}–{var:3} karakter önerilir.",
+    "{var:1} characters, read before content is written": "{var:1} karakter, içerik yazılmadan önce okunur",
     "{var:1} characters, too long. Aim for {var:2} to {var:3}.": "{var:1} karakter, çok uzun. {var:2}–{var:3} karakter önerilir.",
     "{var:1} characters, too short. Aim for {var:2} to {var:3}.": "{var:1} karakter, çok kısa. {var:2}–{var:3} karakter önerilir.",
     "{var:1} character{suffix:1}": "{var:1} karakter",

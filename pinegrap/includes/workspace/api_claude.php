@@ -100,6 +100,7 @@ function ws_claude_api_routes()
             'description' => 'text is the briefing Pinegrap AI is given for a request, written for Claude: who asked, now, the note, the task or the channel it came from (a discussion with the message it talks over, the message a reply answers), the people, the request and the language of the answer, then the rules. A request from the Visual Page Editor carries the page or the selected element, its CSS and the request; the daily digest\'s (summary true) carries the digest sheet, what the site found that needs somebody, and the rules of a line. What people wrote stands inside <<<name>>> and <<<end name>>> lines, a mark inside the text made harmless. Read as the person who asked reads it. 409 when the request can no longer be worked on there (the channel closed to Claude, the message that asked deleted, a request on a task closed).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'content_rules', 'in' => 'query', 'type' => 'bool', 'description' => 'true: the site\'s content rules come with the brief. A request about what visitors read carries them without it.'),
             ),
         ),
 
@@ -1420,7 +1421,7 @@ function ws_api_claude_brief($params)
 
     // A flow job's hand-over (assist_claude.php).
     if ((int) ($row['assist_job_id'] ?? 0) > 0) {
-        $briefing = ws_assist_claude_brief($row);
+        $briefing = ws_assist_claude_brief($row, null, !empty($params['content_rules']));
 
         if (!$briefing['ok']) {
             api_fail(409, 'closed', $briefing['error']);
@@ -1437,7 +1438,7 @@ function ws_api_claude_brief($params)
         api_fail(409, 'closed', lang('The person who asked is no longer a member of the workspace.'));
     }
 
-    $briefing = ws_ai_briefing($row, $asker, 'claude');
+    $briefing = ws_ai_briefing($row, $asker, 'claude', !empty($params['content_rules']));
 
     if (!$briefing['ok']) {
         api_fail(409, 'closed', $briefing['error']);

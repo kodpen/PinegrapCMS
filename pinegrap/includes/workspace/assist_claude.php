@@ -205,9 +205,10 @@ function ws_assist_claude_job($row)
  * @param array|null $as  assistant (its value), app_id (the token's; 0: no
  *                        token), readable (function of the actor: type => label),
  *                        requests (its request routes), handover (the text's function)
+ * @param bool       $rules the site's content rules are asked for (content_rules.php)
  * @return array ok, error, text
  */
-function ws_assist_claude_brief($row, $as = null)
+function ws_assist_claude_brief($row, $as = null, $rules = false)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => (string) $error, 'text' => '');
@@ -283,6 +284,10 @@ function ws_assist_claude_brief($row, $as = null)
         $record = ws_assist_record_brief($item, ws_assist_fields_text(ws_ai_money_record((string) $item['record_type'], $fields)['fields'] ?? array()));
     }
 
+    // An MCP agent is sent the text once and cannot read it again.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $told = ws_content_rules_brief((string) ($config['instruction'] ?? ''), $rules, $token !== '');
+    $brief .= $told ? "\n\n" . trim(implode("\n", $told)) : '';
     $areas = ws_assist_site_outside_areas($settings['areas'], $site, $assistant);
 
     return array('ok' => true, 'error' => '', 'text' => call_user_func($as['handover'] ?? 'ws_assist_claude_handover_text', array(

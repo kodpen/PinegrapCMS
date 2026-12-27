@@ -333,9 +333,10 @@ function ws_assist_agents_wakes_later($assistant)
  *
  * @param array $agent ws_agents
  * @param array $row   ws_ai_requests, with assist_job_id
+ * @param bool  $rules ws_assist_claude_brief()
  * @return array ok, error, text
  */
-function ws_assist_agent_brief($agent, $row)
+function ws_assist_agent_brief($agent, $row, $rules = false)
 {
     $assistant = 'agent:' . (int) $agent['id'];
 
@@ -346,7 +347,7 @@ function ws_assist_agent_brief($agent, $row)
             return ws_assist_agents_readable($assistant, $actor);
         },
         'requests'  => '/workspace/agent-requests',
-    ));
+    ), $rules);
 }
 
 /**

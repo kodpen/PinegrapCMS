@@ -2996,6 +2996,7 @@
     "No rule of {var:1} is listed: a class on “{var:2}” is written by code, so the check cannot tell.": "{var:1} dosyasının hiçbir kuralı listelenmedi: “{var:2}” üzerindeki bir sınıf kodla yazılıyor, bu yüzden denetim karar veremiyor.",
     "No rule of {var:1} is listed: the script {var:2} could not be read, and it may set any class.": "{var:1} dosyasının hiçbir kuralı listelenmedi: {var:2} betiği okunamadı ve herhangi bir sınıfı verebilir.",
     "No rule of {var} is listed: the check cannot tell.": "{var} dosyasının hiçbir kuralı listelenmedi: denetim karar veremiyor.",
+    "No rules written": "Kural yazılmadı",
     "No rules yet &mdash; add one with <strong>Create</strong> in the toolbar": "Kural yok &mdash; toolbar'daki <strong>Create</strong> ile ekleyin",
     "No rules yet.": "Henüz kural yok.",
     "No rules: every application is eligible.": "Kural yok: her başvuru uygundur.",
