@@ -190,7 +190,8 @@ function ws_assist_record_sentence($line, $context)
         // A picture or a design (assist_making.php): its name stays with the
         // card, which asks the reader's right on the file.
         case 'made':
-            $detail[] = ((string) ($values['thing'] ?? '') === 'design') ? lang('Design') : lang('Picture');
+            $things = array('design' => lang('Design'), 'page' => lang('Live page'));
+            $detail[] = $things[(string) ($values['thing'] ?? '')] ?? lang('Picture');
             $detail[] = (string) ($values['id'] ?? '');
 
             return array('text' => $place . (empty($values['changed']) ? lang('Made') : lang('Made thing changed')), 'detail' => $detail);
@@ -238,11 +239,12 @@ function ws_assist_record_sentence($line, $context)
             $action = (string) ($values['action'] ?? '');
 
             // A making tool names no record (assist_making.php).
-            if (in_array((string) ($values['tool'] ?? ''), array('made_folder', 'find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas'), true)) {
+            if (in_array((string) ($values['tool'] ?? ''), array('made_folder', 'find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas', 'make_live_page', 'edit_live_page', 'read_live_page'), true)) {
                 return array('text' => lang('Outside its permission'), 'detail' => array(
                     ((string) $values['tool'] === 'made_folder')
                         ? (((string) ($values['why'] ?? '') === 'public') ? lang('wanted to save a file in a folder any visitor may open') : lang('wanted to save a file where the person the flow runs for may not'))
-                        : lang('wanted to make a picture or a design'),
+                        : ((strpos((string) $values['tool'], 'live_page') === false) ? lang('wanted to make a picture or a design')
+                            : (((string) ($values['why'] ?? '') === 'guest') ? lang('wanted to put a live page where a guest reads') : lang('wanted to work on a live page'))),
                     lang('not done'),
                 ));
             }

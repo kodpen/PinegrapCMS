@@ -96,6 +96,8 @@ function test_workspace_flow_assist_trial_one_guard_for_writing_tools()
 		// A tool that sends or writes on its own counts and returns at its case.
 		if (in_array($name, array('draw_picture', 'draw_canvas', 'edit_canvas', 'draw_3d'), true)) {
 			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source('ws_assist_making_run'), $name . ' is held where it is made');
+		} elseif (in_array($name, array('make_live_page', 'edit_live_page'), true)) {
+			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source('ws_assist_live_run'), $name . ' is held where it is made');
 		} elseif ($kind === 'send') {
 			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_case($name), $name . ' is held at its own case');
 		}

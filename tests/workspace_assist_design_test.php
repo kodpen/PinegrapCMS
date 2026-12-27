@@ -194,6 +194,9 @@ function test_workspace_assist_design_wired()
 		pg_assert_contains('pg_design_ai_job_told($row)', pg_test_function_source($name), $name . ' lets the flow go on');
 	}
 
+	$may = pg_test_function_source('ws_assist_design_may');
+	pg_assert_true(strpos($may, '!ws_keeper_decides($viewer, ') < strpos($may, "\$deciders['kind']"), 'the Site keeper\'s is an administrator\'s to decide');
+
 	$keep = pg_test_function_source('ws_assist_design_keep');
 	pg_assert_true(strpos($keep, 'ws_assist_design_rules_wait($row)') < strpos($keep, 'ws_assist_design_write('), 'what the content rules hold is not written by the job');
 	pg_assert_contains("\$change['rules_wait'] === 0", pg_test_function_source('ws_assist_decide_close'), 'nor as the time ends');

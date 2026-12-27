@@ -77,6 +77,7 @@ function ws_assist_trial_tool_kinds()
         'find_photos'         => 'read',
         'read_canvas'         => 'read',
         'read_3d_guide'       => 'read',
+        'read_live_page'      => 'read',
         'propose_change'      => 'propose',
         'write_translation'   => 'propose',
         'propose_page_text'   => 'propose',
@@ -89,6 +90,8 @@ function ws_assist_trial_tool_kinds()
         'draw_canvas'         => 'send',
         'edit_canvas'         => 'send',
         'draw_3d'             => 'send',
+        'make_live_page'      => 'send',
+        'edit_live_page'      => 'send',
         'note_for_next_time'  => 'send',
     ) + str_replace('change', 'propose', ws_assist_design_tool_kinds());
 }

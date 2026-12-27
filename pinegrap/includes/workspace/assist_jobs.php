@@ -157,7 +157,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $change = ($action !== 'read');
     // Making a file is no change of a record: its area alone holds it, and
     // the folder's upload right is asked as the file is saved.
-    $makes = ($action === 'make') && ($type === '') && ($area === 'makes');
+    $makes = ($action === 'make') && ($type === '') && in_array($area, array('makes', 'page_design'), true);
     // A page's design is a proposal of its own (assist_design.php).
     $designs = ($action === 'design') && ($type === 'page') && ($area === 'page_design');
 
@@ -174,7 +174,7 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'may_change'   => $makes || ($designs && ws_design_ai() && pg_design_ai_user_may($actor) && (($id <= 0) || ws_change_allowed($actor, 'page', $id))) || (!$designs && $change && (($id > 0) || $made || ($action === 'create')) && ws_change_allowed($actor, $type, $id)),
         'never'        => ws_assist_never_has(array_merge((array) $site['never'], $config['never']), $type, $id),
         'kind_level'   => empty($area) ? ws_assist_area_level($config['areas'], $type, 'read') : (string) ($config['areas'][$area] ?? 'read'),
-        'action_level' => $makes ? (string) ($config['areas']['makes'] ?? 'off') : ($designs ? (string) $config['areas']['page_design'] : ($change ? ws_assist_area_level($config['areas'], $type, $action) : 'read')),
+        'action_level' => $makes ? (string) ($config['areas'][$area] ?? 'off') : ($designs ? (string) $config['areas']['page_design'] : ($change ? ws_assist_area_level($config['areas'], $type, $action) : 'read')),
         'inside'       => !$change || $makes || ws_assist_scope_reaches($config['scope'], $type, $action, $id, array_map('strval', (array) $fields), $designs ? 'page_design' : ''),
         'ceiling'      => (string) $site['ceiling'],
         'action'       => $change ? $action : 'read',
@@ -188,14 +188,14 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         'may_publish'  => !empty($config['publish']) && $change && ($type === 'page_publish') && ws_assist_pn_own_draft($job, $id),
         // A new product put on sale waits for a person (assist_record_new.php),
         // and so does a submission's status (change_form_complete.php).
-        'person'       => $change && ((function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, array_map('strval', (array) $fields)))
+        'person'       => $change && !$makes && ((function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, array_map('strval', (array) $fields)))
             || ws_change_form_waits($type, $action, array_map('strval', (array) $fields))),
     );
 
     // So does every field asked every time (agent_tiers.php), unless the
     // person the job runs for, or the site, allowed it for good. as_allowed
     // is no column: standing_leave.php asks what is left to stand in the way.
-    $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types)
+    $facts['person'] = $facts['person'] || ($change && !$makes && ws_change_asks_always($type, $action, (array) $fields, $types)
         && empty($job['as_allowed']) && !ws_assist_gate_standing($job, $type, $action, $id, (array) $fields));
 
     // The Site keeper's job: no more than its permission names. What is asked
@@ -312,10 +312,11 @@ function ws_assist_job_tools($row, $types)
     // The pictures and designs its box lets it make (assist_making.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 
-    // The page tools (assist_design.php).
+    // The page tools, and live pages (assist_design.php, assist_live.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_live.php');
 
-    $more = array_merge(ws_assist_reading_tools($row, $job, $actor), ws_assist_making_tools($job), ws_assist_design_tools($row, $job, $actor));
+    $more = array_merge(ws_assist_reading_tools($row, $job, $actor), ws_assist_making_tools($job), ws_assist_design_tools($row, $job, $actor), ws_assist_live_tools($job, $actor));
 
     return array_merge($tools, $keeper ? ws_keeper_tools_given($more) : $more);
 }
@@ -1433,7 +1434,8 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     $before = db_item("SELECT * FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' AND step_id = '" . (int) $step['id'] . "' ORDER BY id DESC LIMIT 1");
     $before = is_array($before) ? $before : array('config' => '', 'outcome' => '');
-    $config += array_filter(array('made' => ws_assist_made_done(json_decode((string) $before['config'], true))));
+    $earlier = json_decode((string) $before['config'], true);
+    $config += array_filter(array('made' => ws_assist_made_done($earlier), 'live_pages' => ws_assist_made_done($earlier, 'live_pages')));
     // What it is given to read decides who is told its words (assist_told.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
     $config['read'] = ws_assist_told_start($run, (string) ($node['config']['instruction'] ?? ''), (array) $config['memory'], (array) json_decode((string) $before['config'], true));
@@ -2076,6 +2078,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
     if (isset(ws_assist_design_tool_kinds()[$name])) {
         return ws_assist_design_run($row, $state, $job, $name, $args);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_live.php');
+
+    if (in_array($name, ws_assist_live_names(), true)) {
+        return ws_assist_live_run($row, $state, $job, $name, $args);
     }
 
     switch ($name) {
@@ -2784,7 +2792,8 @@ function ws_assist_job_settle($job_id)
     $counts['stopped'] = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
     $counts['failed'] = ($list ? ws_assist_list_failed($items) : in_array($status, array('failed', 'cancelled'), true)) && !$counts['stopped'];
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
-    $counts['made'] = count(ws_assist_made_done(json_decode((string) $job['config'], true)));
+    $held = json_decode((string) $job['config'], true);
+    $counts['made'] = count(ws_assist_made_done($held)) + count(ws_assist_made_done($held, 'live_pages')) + count((array) ($held['live_edits'] ?? array()));
     $outcome = ws_assist_outcome($counts);
 
     // Each item's state from its changes.
