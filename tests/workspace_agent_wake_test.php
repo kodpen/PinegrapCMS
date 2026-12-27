@@ -119,7 +119,7 @@ function test_workspace_agent_wake_channel_and_state()
 	pg_assert_true(!ws_agent_wake_may_make(array(0)), 'no real channel');
 
 	$row = array('agent' => 'agent:3', 'message_id' => 0, 'ai_state' => ws_agent_wake_state('every', 'look', 1700000000));
-	pg_assert_same(array('kind' => 'every', 'note' => 'look', 'due' => 1700000000), ws_agent_wake_of($row));
+	pg_assert_same(array('kind' => 'every', 'note' => 'look', 'due' => 1700000000, 'by' => 0), ws_agent_wake_of($row));
 	pg_assert_same(null, ws_agent_wake_of(array('message_id' => 9) + $row), 'a message\'s request is no wake');
 	pg_assert_same(null, ws_agent_wake_of(array('agent' => 'model:3') + $row), 'only app agents are woken');
 	pg_assert_same(null, ws_agent_wake_of(array('ai_state' => '') + $row));

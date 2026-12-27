@@ -482,9 +482,9 @@ function pg_mcp_arguments($route, $arguments) {
 
 		}
 
-		// Claude's own key names the request it reads the site's records for
+		// Claude's own key and an agent's that works only on what it is asked name the request it reads the site's records for
 		// (ws_api_claude_asker_reads()); no tool lists it.
-		if (($name === 'request') && !isset($where['request']) && function_exists('ws_api_is_claude') && ws_api_is_claude()) {
+		if (($name === 'request') && !isset($where['request']) && function_exists('ws_api_asked_key') && (ws_api_asked_key() !== '')) {
 
 			$split['input']['request'] = $value;
 

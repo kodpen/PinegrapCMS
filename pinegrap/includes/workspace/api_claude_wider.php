@@ -18,6 +18,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// An application's agent that works only on what it is asked.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_agent_asked.php');
+
 /**
  * Can a call of this route carry words or a record to somebody: it takes a
  * text, a list, an object, or the channel a record goes into. A tick, a date
@@ -213,9 +216,21 @@ function ws_api_claude_wider_line($set = null)
     if (($set === false) && $line) {
         $kept = $line;
         $line = null;
+        $to = '<#channel:' . $kept['to'] . '>';
+        $asker = ws_person_name($kept['asker']);
+        $agent = (ws_api_asked_key() === 'claude') ? null : ws_api_asked_agent();
+
+        if ($agent) {
+            ws_message_system($kept['from'], ($kept['to'] > 0)
+                ? lang(array('string' => '@{var:1} wrote in {var:2} for {var:3}, asked here.', 'vars' => array($agent['handle'], $to, $asker)))
+                : lang(array('string' => '@{var:1} wrote for the whole team for {var:2}, asked here.', 'vars' => array($agent['handle'], $asker))));
+
+            return null;
+        }
+
         ws_message_system($kept['from'], ($kept['to'] > 0)
-            ? lang(array('string' => 'Claude wrote in {var:1} for {var:2}, asked here.', 'vars' => array('<#channel:' . $kept['to'] . '>', ws_person_name($kept['asker']))))
-            : lang(array('string' => 'Claude wrote for the whole team for {var:1}, asked here.', 'vars' => ws_person_name($kept['asker']))));
+            ? lang(array('string' => 'Claude wrote in {var:1} for {var:2}, asked here.', 'vars' => array($to, $asker)))
+            : lang(array('string' => 'Claude wrote for the whole team for {var:1}, asked here.', 'vars' => $asker)));
     }
 
     return $line;

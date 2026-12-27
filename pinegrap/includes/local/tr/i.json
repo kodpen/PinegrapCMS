@@ -2027,6 +2027,7 @@
     "It reaches every browser that pressed Notify me on the site, even when the site is closed.": "Sitede Bana haber ver'e basan her tarayıcıya, site kapalıyken bile ulaşır.",
     "It read records you may not open, so what it wrote is not shown.": "Açamayacağınız kayıtları okudu; bu yüzden yazdıkları gösterilmiyor.",
     "It reads a message only when someone writes @{1} in it.": "Bir mesajı yalnızca biri içine @{1} yazdığında okur.",
+    "It reads and writes what the request it works on may reach, not everything its permissions allow. An agent of several private channels gets a wake for each, set in that channel.": "İzinlerinin verdiği her şeyi değil, üzerinde çalıştığı isteğin erişebildiğini okur ve yazar. Birden çok özel kanalda çalışan ajana her kanal için, o kanalda ayrı bir uyandırma kurulur.",
     "It reads no records: Claude sees the channels and the tasks only.": "Hiçbir kaydı okumuyor: Claude yalnız kanalları ve görevleri görür.",
     "It reads no records: Pinegrap AI sees the channels and the tasks only.": "Hiçbir kaydı okumaz: Pinegrap AI yalnız kanalları ve görevleri görür.",
     "It reads the rest of its instructions from this site at every run. If the form asks for a repository, any small private one will do.": "Talimatlarının geri kalanını her çalışmada bu siteden okur. Form bir depo isterse küçük, özel herhangi bir depo yeter.",

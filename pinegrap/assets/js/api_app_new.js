@@ -210,6 +210,7 @@
 			var field = byId(pair[0]);
 			if (field) { field.value = pair[1]; }
 		});
+		if (byId('na_asked')) { byId('na_asked').checked = agent.asked; }
 		if (agent.name !== '') { byId('na_name').dataset.agentTyped = '1'; }
 		box.querySelectorAll("input[name='agent_channels[]']").forEach(function (channel) {
 			channel.checked = agent.channels.indexOf(parseInt(channel.value, 10)) !== -1;
