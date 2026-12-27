@@ -4753,7 +4753,7 @@ function pg_design_ai_proposal_create($args)
         'css' => pg_design_ai_css_steps($css_nodes[0] ? pg_design_ai_css_of_node($css_nodes[0]) : '', $css_nodes[1] ? pg_design_ai_css_of_node($css_nodes[1]) : '', $result['css_moved']),
         // Links, files, bound data and components the change leaves
         // unfinished: the proposal's line on its card.
-        'check' => pg_design_ai_check($base, pg_design_ai_photo_filled_tree($result['tree'], $result['place'])));
+        'check' => pg_design_ai_check($base, pg_design_ai_photo_filled_tree($result['tree'], $result['place']), $page_id));
 
     // The findings it names, for the card's lines.
     if ($fix) {
@@ -6675,7 +6675,7 @@ function pg_design_ai_tools($row = null)
             ), 'required' => array('value'))),
         ), array('page_id', 'values')),
         pg_design_ai_recipe_tool(),
-        $tool('check_design', 'Check the pages as your changes of this request leave them: links that lead nowhere, missing files, classes without CSS, CSS that styles nothing; with the Studio open on the page also what the person\'s browser finds: Console errors, files that do not load, what is wider than a phone, menus and tabs that do nothing. The same checks run when you answer, so call it only to know sooner.', array(), array()),
+        $tool('check_design', 'Check the pages as your changes of this request leave them, or the person\'s page as it is when you changed none: links that lead nowhere, missing files, tabs without a pane, classes without CSS, CSS that styles nothing; with the Studio open on the page also Console errors, files that do not load, what is wider than a phone, menus and tabs that do nothing. Your changes are checked the same when you answer.', array(), array()),
     );
 
     // What the site lacks: the kit's parts, a folder, a form, a page.

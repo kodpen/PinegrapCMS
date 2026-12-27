@@ -2339,6 +2339,14 @@ function ws_ai_step($row)
                 continue;
             }
 
+            $meant = ($steps < $most - 2) ? ws_ai_studio_fail_meant($state, $reason) : '';
+
+            if ($meant !== '') {
+                $state['fail_asked'] = 1;
+                $state['messages'][] = ws_ai_tool_message($call['id'], null, $meant);
+                continue;
+            }
+
             ws_ai_finish_fail($row, ($reason !== '') ? $reason : ws_ai_loop_sentence('undone'));
             return 'done';
         }
@@ -2927,7 +2935,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     // turns (design_look.php); what stays is the proposal's line.
     if (!empty($state['proposals']['pages']) && !ws_digest_ai_is_request($row) && ((int) ($row['mcp_server_id'] ?? 0) === 0) && ws_design_ai()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look.php');
-        $looked = ws_design_look_answer($row, $state);
+        $looked = ws_design_look_answer($row, $state, $room);
 
         // Then by the browser of the Studio that is open on the page: the
         // answer waits for it, held (design_look_browser.php).
@@ -2948,11 +2956,14 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         // Written to an MCP server's alias: the words are the answer, with the
         // calls of its tools that write waiting under it (mcp_ask.php).
         $result = ws_ai_deliver($row, $text, array('mcp_calls' => (array) ($state['proposals']['mcp_calls'] ?? array())));
-    } elseif (!empty($state['design']) && empty($state['proposals']['pages']) && empty($state['page_nudged']) && empty($state['report_read']) && empty($state['tools_loaded']) && $room) {
+    } elseif (!empty($state['design']) && empty($state['proposals']['pages']) && empty($state['page_nudged']) && empty($state['report_read']) && empty($state['tools_loaded']) && $room
+        && ((empty($state['design_checked']) && empty($state['fail_asked'])) || ws_ai_claims_done($text, $state))) {
         // Asked from the editor and answered without a proposal: the words
         // alone change nothing on the page. A question its figures answered
-        // (read_report) or one about records (load_tools) asked for no change.
-        $result = array('ok' => false, 'error' => 'Nothing was proposed, so the page would not change. Change it with the page tools first (page_set, page_css, page_replace, page_insert, page_remove, page_rewrite), then call answer again. If the request cannot be done, call fail.');
+        // (read_report), one about records (load_tools) or a check of the
+        // page as it is (check_design) asked for no change, and words sent
+        // back once from fail are an answer or a question.
+        $result = array('ok' => false, 'error' => 'Nothing was proposed, so the page stays as it is. If the request asks for a change, make it with the page tools first (page_set, page_css, page_replace, page_insert, page_remove, page_rewrite), then call answer again. If it asks for none (a question, a look, a check), or you must ask the person something first, call answer again with your words. Call fail only when a change that is asked for cannot be done.');
         $state['page_nudged'] = 1;
     } elseif (!empty($state['design_page']) && empty($state['proposals']['pages']) && empty($state['page_nudged']) && $room) {
         // A channel request that names a page, answered without a proposal:
@@ -6584,7 +6595,7 @@ function ws_ai_tools($row)
     // brings of the talk's (assistant_studio_records.php); one for the whole
     // site also has the tools that find the places.
     if (((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
-        $tools[0] = $tool('answer', 'Say what you propose, once, at the end, after changing the page with the page tools: only what the page tools did can be applied.', array(
+        $tools[0] = $tool('answer', 'Say what you propose, once, at the end, after changing the page with the page tools: only what the page tools did can be applied. A request that asks for no change, and a question you must ask the person first, are answered here too.', array(
             'text' => array('type' => 'string', 'description' => 'One or two plain sentences in the language of the request on what the proposal changes, as the person will see it. No code, HTML, CSS, element ids or tool calls: the change itself is shown next to it.'),
         ), array('text'));
 

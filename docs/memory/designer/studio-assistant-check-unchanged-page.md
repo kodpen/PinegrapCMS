@@ -14,12 +14,14 @@ module: designer_ai_check, designer_ai_browser
 - The server's part is told, and that the browser's part was not possible, in words the assistant is to repeat. No check follows such an answer, so it never says "after your answer".
 
 ## How does it count?
-- A thing of its own in the rounds (`page-as-is:<id>`), so that its faults never read as mended by a later change.
+- It takes no round and stands in the work's list only: the two rounds stay for a change made after it. The browser looks once at the page as it is.
+- Code: `includes/workspace/design_look_unchanged.php`, loaded by such a check alone.
 
 ## Why did a question close as "The request did not finish"?
 - An answer without a change was sent back once with "If the request cannot be done, call fail": an assistant that had only answered a question called `fail`, and its words were shown under a failed request.
 - Now an answer after a check goes out. Any other answer without a change is still asked about once, and is told that a question, a look or a check is answered by calling answer again.
-- `fail` in a Studio request that changed nothing goes back once: words that answer or ask the person something go with `answer`. A second `fail` closes the request as failed.
+- "I changed nothing" is no claim of a finished change (`ws_ai_done_claimed()`), so such an answer goes out at once.
+- `fail` in a Studio request that changed nothing goes back once: words that answer or ask the person something go with `answer`. A second `fail` closes the request as failed. Claude's own `fail` call over the API is not asked about.
 
 ## Tests?
 - `tests/design_look_unchanged_test.php`.
