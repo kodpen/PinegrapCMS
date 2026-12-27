@@ -14,6 +14,7 @@ Not asked yet; none is work. Each is asked as a poll of its own once he opens th
 - Bundles that hold products with a private folder.
 - Keeping a user's and a contact's e-mail address in step; a guest tied to a contact; a guest order joining an account opened later.
 - One screen with the runs of every flow.
+- Ordering a record list by likes or stars, and one member's repeated ratings all counting (#19378): a like on a record needs a table.
 - Whether Pinegrap AI looks at its own drawing once before it answers (`workspace/canvas-drawing-quality-overview.md`).
 
 ## What is owed after the polls of 2026-12-23?
