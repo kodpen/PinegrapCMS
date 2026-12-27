@@ -197,14 +197,13 @@ function ws_pt_shared($names, $held)
 {
     $names = array_values(array_unique(array_map('strval', (array) $names)));
     $list = "('" . implode("', '", array_map('e', $names)) . "')";
-    $live = waf_table_has_column('products', 'recycled') ? " AND products.recycled = '0'" : '';
+    $bin = waf_table_has_column('products', 'recycled');
     $shown = array();
 
     foreach ($names ? (array) db_items("SELECT file_name, COUNT(DISTINCT product) AS products FROM (
-            SELECT id AS product, image_name AS file_name FROM products WHERE image_name IN " . $list . $live . "
-            UNION ALL SELECT products_images_xref.product, products_images_xref.file_name FROM products_images_xref
-            INNER JOIN products ON products.id = products_images_xref.product
-            WHERE products_images_xref.file_name IN " . $list . $live . "
+            SELECT id AS product, image_name AS file_name FROM products WHERE image_name IN " . $list . ($bin ? " AND recycled = '0'" : '') . "
+            UNION ALL SELECT product, file_name FROM products_images_xref
+            WHERE file_name IN " . $list . ($bin ? " AND product NOT IN (SELECT id FROM products WHERE recycled = '1')" : '') . "
         ) AS shown GROUP BY file_name") : array() as $row) {
         $shown[pg_product_picture_key($row['file_name'])] = (int) $row['products'];
     }
@@ -302,7 +301,7 @@ function ws_pt_bulk_input($asker, $rows)
     $field = ws_change_types()['product']['fields']['image_alts'] ?? null;
 
     if ($field === null) {
-        return $fail(lang('The pictures take an alt text once the database is upgraded.'));
+        return $fail(lang('The alt texts of pictures need the database update of this version first.'));
     }
 
     if (!is_array($rows) || empty($rows) || (array_values($rows) !== $rows)) {

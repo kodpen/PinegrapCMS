@@ -8633,7 +8633,6 @@
     "The pictures of this document would come to more than {var:1} MB together, more than can be shown here, so the picture is not put in.": "Bu belgenin resimleri birlikte {var:1} MB'ı aşacak, bu da burada gösterilebilecek olandan fazla; bu yüzden resim eklenmedi.",
     "The pictures of {var:1} product(s) could not be put on the waiting list.": "{var:1} ürünün resimleri bekleme listesine alınamadı.",
     "The pictures put in before a save come to more than {2}.": "Kaydetmeden önce eklenen resimler toplamı {2} değerini aşıyor.",
-    "The pictures take an alt text once the database is upgraded.": "Görseller, veritabanı yükseltildikten sonra alternatif metin alır.",
     "The pictures were not fetched: this site cannot fetch import media yet.": "Resimler alınmadı: bu site içe aktarma medyasını henüz alamıyor.",
     "The pictures were taken off {var:1} product(s). Save the attribute to change what it is for.": "Resimler {var:1} üründen kaldırıldı. Ne için olduğunu değiştirmek için özelliği kaydedin.",
     "The pictures, animations, videos and presentations made in the Artifact Canvas are marked as such.": "Yapıt Tuvali'nde yapılan görseller, animasyonlar, videolar ve sunumlar böyle işaretlendi.",

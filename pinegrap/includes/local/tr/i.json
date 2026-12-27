@@ -2449,7 +2449,7 @@
     "items is needed: which units of which line are fit for sale.": "items gerekli: hangi satırın kaç adedi satılabilir.",
     "items must list objects of {product_id, quantity} with whole numbers.": "items, tam sayılarla {product_id, quantity} nesnelerini listelemelidir.",
     "itinerary, day by day, overnight, hotel, meals, programme": "gezi programı, gün gün, konaklama, otel, öğünler, program",
-    "its alt texts changed after the card was made, so they were kept.": "kart hazırlandıktan sonra alternatif metinleri değişti, bu yüzden korundu.",
+    "its alt texts changed after the card was made, so they were kept.": "kart hazırlandıktan sonra alt metinleri değişti, bu yüzden korundu.",
     "its certificate could not be verified": "sertifikası doğrulanamadı",
     "its certificate expired on {var:1}": "sertifikasının süresi {var:1} tarihinde dolmuş",
     "its certificate expired on {var:1} and is issued for {var:2}, not {var:3}": "sertifikasının süresi {var:1} tarihinde dolmuş ve sertifika {var:3} için değil, {var:2} için verilmiş",

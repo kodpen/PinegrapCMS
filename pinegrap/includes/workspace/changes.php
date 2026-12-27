@@ -240,7 +240,7 @@ function ws_change_types()
                 'images'                  => array('images', array(30, 100), lang('Pictures'), '__images'),
                 // The alt texts of its pictures, only the ones that change
                 // (product_picture_texts.php).
-                'image_alts'              => array('image_alts', array(100, 255), lang('Alternative text'), '__image_alts'),
+                'image_alts'              => array('image_alts', array(100, 255), lang('Alt text'), '__image_alts'),
                 'options'                 => array('options', 20, lang('Options'), '__options'),
                 'compare_at_price'        => array('money', 2147483647, lang('Compare-at Price'), 'compare_at_price'),
                 'market_prices'           => array('market_prices', 50, lang('Prices by market'), '__market_prices'),
