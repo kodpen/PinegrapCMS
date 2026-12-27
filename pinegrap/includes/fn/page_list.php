@@ -210,43 +210,48 @@ function pg_page_list_filter_name($value, $filters = null)
 }
 
 /**
- * The folders whose pages the view may list, or null when every folder's
- * may. A basic user (role 3) sees the folders they can edit; a view kept
- * to an access type (public, private...) sees the folders of that type.
+ * The folders of the access type a view keeps to (public, private...), or
+ * null when it keeps to none. A page is of the type of the folder it sits
+ * in: a draft is private, whichever folder it is published to.
  *
- * @param array  $user   the signed-in user (id, role)
  * @param string $access access control type the view keeps to, or ''
  * @return array|null folder ids
  */
-function pg_page_list_folder_ids($user, $access)
+function pg_page_list_folder_ids($access)
 {
-    $basic = ((int) $user['role'] >= 3);
-
-    if (!$basic && ($access === '')) {
+    if ($access === '') {
         return null;
     }
 
-    if ($basic) {
-        $folder_ids = get_folders_that_user_has_access_to($user['id']);
-    } else {
-        $folder_ids = array();
-        $result = db_q('SELECT folder_id FROM folder', array());
-
-        while ($result && ($row = mysqli_fetch_assoc($result))) {
-            $folder_ids[] = $row['folder_id'];
-        }
-    }
-
     $ids = array();
+    $result = db_q('SELECT folder_id FROM folder', array());
 
-    foreach ($folder_ids as $folder_id) {
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
         // get_access_control_type() reads the folder tree once per request.
-        if (($access === '') || (get_access_control_type($folder_id) == $access)) {
-            $ids[] = (int) $folder_id;
+        if (get_access_control_type($row['folder_id']) == $access) {
+            $ids[] = (int) $row['folder_id'];
         }
     }
 
-    return array_values(array_unique($ids));
+    return $ids;
+}
+
+/**
+ * The condition that keeps a basic user (role 3) to the pages they can
+ * edit, '' for the roles that edit every page. A draft is judged by the
+ * folder it is published to, as the Page Design Studio judges it
+ * (pg_page_judged_folder()).
+ *
+ * @param array $user the signed-in user (id, role)
+ * @return string
+ */
+function pg_page_list_rights_where($user)
+{
+    if ((int) $user['role'] < 3) {
+        return '';
+    }
+
+    return pg_page_judged_folder_sql(get_folders_that_user_has_access_to($user['id']));
 }
 
 /**
@@ -256,9 +261,10 @@ function pg_page_list_folder_ids($user, $access)
  * @param bool       $archive    true for the archive view
  * @param array      $bin        pg_recycle_bin_folder_ids()
  * @param array|null $folder_ids pg_page_list_folder_ids()
+ * @param string     $rights     pg_page_list_rights_where()
  * @return string
  */
-function pg_page_list_where($where, $archive, $bin, $folder_ids)
+function pg_page_list_where($where, $archive, $bin, $folder_ids, $rights = '')
 {
     $parts = array();
 
@@ -277,6 +283,10 @@ function pg_page_list_where($where, $archive, $bin, $folder_ids)
 
     if ($folder_ids !== null) {
         $parts[] = $folder_ids ? '(page.page_folder IN (' . implode(', ', array_map('intval', $folder_ids)) . '))' : '(1 = 0)';
+    }
+
+    if ($rights !== '') {
+        $parts[] = $rights;
     }
 
     return implode(' AND ', $parts);
@@ -367,7 +377,8 @@ function pg_page_list_view($user, $filter)
             $definition['where'],
             ($filter === 'all_my_archived_pages'),
             pg_recycle_bin_folder_ids(),
-            pg_page_list_folder_ids($user, $definition['access'])),
+            pg_page_list_folder_ids($definition['access']),
+            pg_page_list_rights_where($user)),
     );
 }
 

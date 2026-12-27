@@ -181,11 +181,12 @@ function pg_explorer_handle_page_visits($type, $request, $folders_that_user_has_
         " . ($all ? pg_seo_traffic_join('page', 'page.page_id', true) . " WHERE seo_traffic.views > 0" : "WHERE page.page_id IN (" . implode(',', $ids) . ")"));
 
     $map = pg_explorer_folder_map();
+    $judged = pg_page_draft_judged_folders();
 
     foreach (($rows ? $rows : array()) as $row) {
         $seen = (int) ($all ? $row['views'] : ($views[(int) $row['page_id']] ?? 0));
 
-        if (($seen < 1) || !isset($map[(int) $row['page_folder']]) || !pg_explorer_folder_visible($row['page_folder'], $folders_that_user_has_access_to)) {
+        if (($seen < 1) || !isset($map[(int) $row['page_folder']]) || !pg_explorer_folder_visible($judged[(int) $row['page_id']] ?? $row['page_folder'], $folders_that_user_has_access_to)) {
             continue;
         }
 
@@ -285,8 +286,11 @@ function pg_explorer_handle_list_all_files($type, $request, $user, $folders_that
             . " ORDER BY page.page_name");
 
         if ($rows) {
+            // A draft is judged by the folder it is published to.
+            $judged = pg_page_draft_judged_folders();
+
             foreach ($rows as $row) {
-                if (pg_explorer_folder_visible($row['page_folder'], $folders_that_user_has_access_to)) {
+                if (pg_explorer_folder_visible($judged[(int) $row['page_id']] ?? $row['page_folder'], $folders_that_user_has_access_to)) {
                     $all_pages[] = pg_explorer_page_payload($row, $user);
                 }
             }
@@ -491,8 +495,13 @@ function pg_explorer_handle_list($type, $request, $user, $folders_that_user_has_
             ORDER BY page.page_name");
 
         if ($rows) {
+            // The Drafts folder lists the drafts of folders this person edits.
+            $judged = pg_page_is_draft($folder_id) ? pg_page_draft_judged_folders() : array();
+
             foreach ($rows as $row) {
-                $pages[] = pg_explorer_page_payload($row, $user);
+                if (pg_explorer_folder_visible($judged[(int) $row['page_id']] ?? $row['page_folder'], $folders_that_user_has_access_to)) {
+                    $pages[] = pg_explorer_page_payload($row, $user);
+                }
             }
         }
 

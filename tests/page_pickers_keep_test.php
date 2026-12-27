@@ -47,7 +47,7 @@ function test_select_page_lets_the_selected_page_past_the_archived_rule()
 	pg_assert_contains("lang('IN RECYCLE BIN')", $body, 'bin mark');
 	pg_assert_contains("lang('ARCHIVED')", $body, 'archived mark');
 	pg_assert_contains('pg_recycle_parked_original(', $body, 'a page in the bin shows its name from before the bin');
-	pg_assert_contains('check_folder_access_in_array($page[\'folder_id\'], $folders_that_user_has_access_to)', $body, 'the role-3 folder filter still applies to the selected page');
+	pg_assert_contains('check_folder_access_in_array($judged[(int) $page[\'id\']] ?? $page[\'folder_id\'], $folders_that_user_has_access_to)', $body, 'the role-3 folder filter still applies to the selected page');
 }
 
 function test_calendar_event_next_page_keeps_the_stored_page()

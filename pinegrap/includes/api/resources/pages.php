@@ -799,7 +799,7 @@ function api_pages_delete($params) {
 
 	// Folder rights, judged for the account that owns the application rather
 	// than for a signed-in operator: this entry point has no session.
-	if (!pg_folder_edit_access($page['page_folder'], $app['owner']['id'], $app['owner']['role'])) {
+	if (!pg_folder_edit_access(pg_page_judged_folder($page['page_id'], $page['page_folder']), $app['owner']['id'], $app['owner']['role'])) {
 
 		api_fail(403, 'forbidden', lang('The account that owns this application cannot edit this folder.'));
 

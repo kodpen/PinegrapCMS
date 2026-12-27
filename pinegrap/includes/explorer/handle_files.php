@@ -205,7 +205,7 @@ function pg_explorer_handle_paste($type, $request, $user)
                 // source folder access with an HTML page and exit, which
                 // would end this JSON answer half way, so both are checked
                 // here and the page is skipped by name.
-                if (!pg_explorer_can_copy_pages($user) || (check_edit_access($page['folder']) == false)) {
+                if (!pg_explorer_can_copy_pages($user) || (pg_page_edit_access($page['id'], $page['folder']) == false)) {
                     $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $page['name']));
                     break;
                 }

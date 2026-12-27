@@ -47,7 +47,7 @@ if (!$page || $page['page_type'] !== 'form list view') {
 }
 
 // validate user's access
-if (check_edit_access($page['folder_id']) == false) {
+if (pg_page_edit_access($page['id'], $page['folder_id']) == false) {
     log_activity(lang('access denied to edit form list view because user does not have access to modify folder that form list view is in'), $_SESSION['sessionusername']);
     output_error(lang('Access was denied, because you do not have access to modify the folder that the form list view is in.'));
 }

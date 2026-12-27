@@ -2587,7 +2587,7 @@ function pg_designer_start_action($user, $style_id)
              LIMIT 1");
         // A page already on this design has nowhere to move; one the
         // operator may not edit is not theirs to move or copy.
-        if (!is_array($row) || !check_edit_access((int)$row['page_folder'])) return null;
+        if (!is_array($row) || !pg_page_edit_access((int)$row['page_id'], (int)$row['page_folder'])) return null;
         if ($kind === 'pick' && (int)$row['page_style'] === $style_id) return null;
         $out = array(
             'kind'      => $kind,

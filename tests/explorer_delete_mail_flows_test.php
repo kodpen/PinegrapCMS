@@ -39,6 +39,7 @@ $asked = array();
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function respond($answer) { echo json_encode($answer + array('queries' => $GLOBALS['queries'], 'asked' => $GLOBALS['asked'])); exit; }
 function check_edit_access($folder) { return !in_array((int) $folder, $GLOBALS['closed'], true); }
+function pg_page_edit_access($page, $folder) { return check_edit_access($folder); }
 function pg_explorer_own_name($name, $id) { return $name; }
 function pg_recycle_live_themes_in($ids) { return array(); }
 function pg_recycle_live_theme_folder_refusal($name, $themes) { return ''; }

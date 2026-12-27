@@ -51,7 +51,8 @@ function test_design_front_page_reads_no_folder_for_a_home_page()
 	$asked = 0;
 	pg_design_front_page_key(array(_dfp_page('standard'), _dfp_page('standard', array('home' => true))), function () use (&$asked) { $asked++; return 'public'; });
 	pg_assert_same(0, $asked);
-	pg_assert_contains('pg_design_front_page_key(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_system_style.php'), 'the editor asks the same function');
+	pg_assert_contains('pg_designer_open_page(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_system_style.php'), 'the editor opens on it');
+	pg_assert_contains('pg_design_front_page_key(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_access.php'), 'which asks the same function');
 }
 
 function test_moved_styles()

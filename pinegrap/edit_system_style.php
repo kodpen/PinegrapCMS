@@ -234,19 +234,18 @@ if (!$_POST) {
         $delete_button = '<li class="sd-design-menu-del"><hr class="menu-divider"><button type="button" id="sd-delete-style" class="menu-item sd-menu-item-danger no-submit" data-confirm-content="' . h($del_message) . '"><span class="bi bi-trash me-3" aria-hidden="true"></span>' . lang('Delete') . '</button></li>';
     }
 
-    $active = isset($_GET['page']) ? (int)$_GET['page'] : 0;
-    if ($active <= 0 && !empty($pages)) {
-        // The design's front page among the pages this operator may open, as
-        // its card on the home shows it.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_front_page.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
-        $rows = array();
-        foreach ($pages as $key => $p) {
-            if (pg_designer_page_access($p, $user) !== 'edit') continue;
-            $rows[$key] = array('type' => $p['page_type'], 'home' => $p['page_home'], 'draft' => $p['page_draft'], 'folder' => $p['page_folder']);
+    // A page this person may not edit is not opened by its address either.
+    $active = (isset($_GET['page']) && is_scalar($_GET['page'])) ? (int)$_GET['page'] : 0;
+    if (!$component && !empty($pages)) {
+        $open = pg_designer_open_page($pages, $active, $user);
+        if ($open['page_id'] === 0) {
+            $liveform->remove_form();
+            output_error(lang('You do not have the right to edit any page of this design.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 403);
         }
-        $front = pg_design_front_page_key($rows);
-        $active = (int)$pages[($front === null) ? 0 : $front]['page_id'];
+        if ($open['refused'] !== '') {
+            $liveform->add_warning(h($open['refused']));
+        }
+        $active = $open['page_id'];
     }
 
     pg_designer_screen_render(array(

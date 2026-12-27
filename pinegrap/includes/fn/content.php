@@ -913,11 +913,14 @@ function get_page_options($page_id = '', $page_type = '', $access = 'edit', $inc
     global $user;
     // If access is set to "edit", then get folders that user has edit access to.
     // We will use this further below in loop.
+    $judged = array();
     if ($access == 'edit') {
         $folders_that_user_has_access_to = array();
         // if user is a basic user, then get folders that user has access to
         if ($user['role'] == 3) {
             $folders_that_user_has_access_to = get_folders_that_user_has_access_to($user['id']);
+            // A draft is offered to who may edit the folder it is published to.
+            $judged = pg_page_draft_judged_folders();
         }
     }
     // A posted value can be anything; only a whole id is kept.
@@ -977,7 +980,7 @@ function get_page_options($page_id = '', $page_type = '', $access = 'edit', $inc
         // If access is set to "edit" and the user has edit access to this page,
         // or if access is set to "view" and the user has view access to this page,
         // then include it. The kept page is the record's own and stays.
-        if ($kept || (($access == 'edit') && (check_folder_access_in_array($row['page_folder'], $folders_that_user_has_access_to) == true)) || (($access == 'view') && (check_view_access($row['page_folder']) == true))) {
+        if ($kept || (($access == 'edit') && (check_folder_access_in_array($judged[(int) $row['page_id']] ?? $row['page_folder'], $folders_that_user_has_access_to) == true)) || (($access == 'view') && (check_view_access($row['page_folder']) == true))) {
             $page_options[h($page_name)] = $row['page_id'];
         }
     }

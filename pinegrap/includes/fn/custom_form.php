@@ -784,7 +784,7 @@ function pg_cf_adopt_form($from_page_id, $to_page_id, $user)
 
     $target = db_item("SELECT page_id, page_folder, page_name, page_title FROM page WHERE page_id = '$to' LIMIT 1");
     if (!is_array($target)) return false;
-    if (function_exists('check_edit_access') && !check_edit_access($target['page_folder'])) return false;
+    if (!pg_page_edit_access($target['page_id'], $target['page_folder'])) return false;
 
     // The destination must not already have a form of its own — merging two
     // field sets by name would silently join two histories of submissions.

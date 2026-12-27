@@ -167,11 +167,13 @@ $import_choices = function ($type) {
     };
 
     if ($type === 'form') {
+        $judged = pg_page_draft_judged_folders();
+
         foreach ((array) db_items("SELECT custom_form_pages.page_id, custom_form_pages.form_name, page.page_name, page.page_folder
             FROM custom_form_pages
             JOIN page ON custom_form_pages.page_id = page.page_id
             ORDER BY custom_form_pages.form_name, page.page_name") as $row) {
-            if (!$hidden_folder($row['page_folder']) && check_edit_access($row['page_folder'])) {
+            if (!$hidden_folder($row['page_folder']) && check_edit_access($judged[(int) $row['page_id']] ?? $row['page_folder'])) {
                 $form_name = (string) $row['form_name'];
                 $page_name = (string) $row['page_name'];
                 $choices[(string) (int) $row['page_id']] = (($form_name !== '') && ($form_name !== $page_name)) ? $form_name . ' (' . $page_name . ')' : $page_name;
