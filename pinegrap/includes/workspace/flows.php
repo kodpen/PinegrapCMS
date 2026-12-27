@@ -2082,8 +2082,12 @@ function ws_flow_access($viewer, $flow)
     }
 
     // A flow kept in a channel is told where the channel is.
-    if (isset($viewer['answers_in']) && ((int) $flow['channel_id'] > 0) && !ws_answer_tells_of($viewer, (int) $flow['channel_id'])) {
-        return '';
+    if (isset($viewer['answers_in']) && ((int) $flow['channel_id'] > 0)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+        if (!ws_answer_tells_of($viewer, (int) $flow['channel_id'])) {
+            return '';
+        }
     }
 
     $owner = ((int) $flow['owner_id'] === (int) $viewer['id']);

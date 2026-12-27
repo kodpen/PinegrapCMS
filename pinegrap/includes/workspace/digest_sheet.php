@@ -946,6 +946,8 @@ function ws_digest_sheet_waiting($asker, $now, $agent = 'ai')
  */
 function ws_digest_sheet_flows($asker, $now, $agent = 'ai')
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
     $flows = array();
 
     foreach ((array) ws_flows_list($asker) as $flow) {

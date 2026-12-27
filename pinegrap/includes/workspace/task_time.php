@@ -2311,6 +2311,8 @@ function ws_task_time_range($viewer, $from, $to, $after, $limit)
     $told = '';
 
     if (ws_viewer_answers_others($viewer)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
         $channel_ids = array_filter(array_keys(ws_timeline_channels($viewer)), function ($channel_id) use ($viewer) {
             return ws_answer_tells_of($viewer, (int) $channel_id);
         });

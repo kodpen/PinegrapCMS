@@ -1609,6 +1609,7 @@ function ws_api_flow_choices_get($params)
     });
 
     $choices = ws_flow_choices($config, array_keys(ws_flow_kinds()), ws_change_reader_scopes());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
     $choices['channels'] = array_values(array_filter($choices['channels'], function ($channel) use ($viewer) {
         return ws_answer_tells_of($viewer, (int) $channel['id']);
     }));

@@ -710,28 +710,6 @@ function ws_answer_draws_on($place, $channel)
 }
 
 /**
- * May an answer tell of something kept in this channel - a task, a flow -
- * whoever's it is: the answer draws on the channel and the assistant that
- * answers may be asked there. A reader who writes no answer always may.
- *
- * @param array $rights
- * @param int   $channel_id
- * @return bool
- */
-function ws_answer_tells_of($rights, $channel_id)
-{
-    if (!isset($rights['answers_in'])) {
-        return true;
-    }
-
-    $channel = (array) ws_channel((int) $channel_id);
-
-    return !empty($rights['answers_in']['claude'])
-        ? (ws_answer_draws_on($rights['answers_in'], $channel) && ws_claude_channel_allowed($channel))
-        : ws_ai_loop_channel_told($channel, $rights);
-}
-
-/**
  * Is this the reader of a request whose answer others read as well
  * (ws_ai_asker())? Pure.
  *
@@ -982,9 +960,12 @@ function ws_can_see_task($rights, $task, $assignees = null)
         return false;
     }
 
-    if (isset($rights['answers_in']) && ((int) $task['id'] !== (int) $rights['answers_in']['task'])
-        && (((int) $task['channel_id'] > 0) ? !ws_answer_tells_of($rights, (int) $task['channel_id']) : ws_viewer_answers_others($rights))) {
-        return false;
+    if (isset($rights['answers_in']) && ((int) $task['id'] !== (int) $rights['answers_in']['task'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+        if (((int) $task['channel_id'] > 0) ? !ws_answer_tells_of($rights, (int) $task['channel_id']) : ws_viewer_answers_others($rights)) {
+            return false;
+        }
     }
 
     if ((int) $task['creator_id'] === (int) $rights['id']) {
