@@ -97,6 +97,7 @@ function test_assistant_card_made_by_a_write()
 
 	pg_assert_same(array('type' => 'waybill', 'id' => 5), ws_change_made_by('order', 'waybill', array('ok' => true, 'made' => array('type' => 'waybill', 'id' => '5'))));
 	pg_assert_same(array('type' => 'invoice', 'id' => 9), ws_change_made_by('erp_quote', 'invoice', array('ok' => true, 'id' => 3, 'invoice_id' => 9)));
+	pg_assert_same(array('type' => 'erp_invoice', 'id' => 6, 'seen' => 'x'), ws_change_made_by('erp_invoice', 'create', array('ok' => true, 'made' => array('type' => 'erp_invoice', 'id' => 6, 'seen' => 'x'))), 'what the writer adds stays for a later step');
 	pg_assert_same(null, ws_change_made_by('order', 'update', array('ok' => true, 'id' => 3)));
 	pg_assert_same(null, ws_change_made_by('order', 'invoice', array('ok' => true, 'made' => null)));
 }
@@ -112,6 +113,7 @@ function test_assistant_card_made_is_read_from_the_row()
 	pg_assert_same(null, ws_change_made(array('status' => 'pending') + $row));
 	pg_assert_same(null, ws_change_made(array('snapshot' => null) + $row), 'applied before it was kept');
 	pg_assert_same(null, ws_change_made(array('snapshot' => '{"chain":{"made":{"type":"order","id":1707}}}') + $row), 'the order itself is no document');
+	pg_assert_same(array('type' => 'invoice', 'id' => 6), ws_change_made(array('snapshot' => '{"made":{"type":"erp_invoice","id":6,"seen":"x"}}') + $row));
 	pg_assert_same(array('type' => 'erp_quote', 'id' => 4), ws_change_made(array('record_type' => 'erp_quote', 'action' => 'create', 'record_id' => 4, 'snapshot' => '') + $row));
 }
 

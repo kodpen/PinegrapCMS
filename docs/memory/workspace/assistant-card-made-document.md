@@ -4,7 +4,7 @@ description: The document an applied change made (invoice, delivery note, quote'
 ---
 
 ## How does an applied card name the document it made?
-- `includes/workspace/change_made.php` is the one place, for a change alone and for a chain's step: `ws_change_made_by()` reads what the write answered with (`made`, or a quote's `invoice_id`), `ws_change_made_keep()` keeps it as `made` in the change's `snapshot`, `ws_change_made()` reads it back (a chain keeps its own under `chain.made`; a new `erp_quote` is its own record).
+- `includes/workspace/change_made.php` is the one place, for a change alone and for a chain's step: `ws_change_made_by()` reads what the write answered with (`made` with whatever its writer adds, or a quote's `invoice_id`), `ws_change_made_keep()` keeps it as `made` in the change's `snapshot`, `ws_change_made()` reads it back (a chain keeps its own under `chain.made`; a new `erp_quote` is its own record).
 - `ws_changes_map()` gives the card `made` (`text`, `url`). Before, an applied invoice and an applied delivery note of one order read as two equal lines (#21840).
 - A change applied before this keeps none: its card says what was done, without a link.
 

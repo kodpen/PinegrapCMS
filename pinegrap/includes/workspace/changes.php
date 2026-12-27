@@ -5133,7 +5133,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         }
 
         // The document it made (change_made.php).
-        if (in_array((string) $row['record_type'], array('order', 'erp_quote'), true) && ((string) $row['status'] === 'applied')) {
+        if ((((string) $row['record_type'] === 'order') || (strpos((string) $row['record_type'], 'erp_') === 0)) && ((string) $row['status'] === 'applied')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made.php');
             $made = ws_change_made($row);
 

@@ -27,14 +27,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param string $type   a kind of ws_change_types()
  * @param string $action
  * @param array  $done   ws_change_write()
- * @return array|null type (invoice, waybill), id
+ * @return array|null type (invoice, waybill), id, and what else the writer said
  */
 function ws_change_made_by($type, $action, $done)
 {
     $made = $done['made'] ?? null;
 
     if (is_array($made) && ((int) ($made['id'] ?? 0) > 0)) {
-        return array('type' => (string) $made['type'], 'id' => (int) $made['id']);
+        // Whatever else the writer says of it is kept: a later step may read it.
+        return array('type' => (string) $made['type'], 'id' => (int) $made['id']) + $made;
     }
 
     // A quote turned into an invoice draft names it by its number alone.
@@ -82,12 +83,15 @@ function ws_change_made($row)
     $held = json_decode((string) ($row['snapshot'] ?? ''), true);
     $made = is_array($held) ? ($held['made'] ?? ($held['chain']['made'] ?? null)) : null;
 
-    if (is_array($made) && in_array((string) ($made['type'] ?? ''), array('invoice', 'waybill', 'erp_quote'), true) && ((int) ($made['id'] ?? 0) > 0)) {
-        return array('type' => (string) $made['type'], 'id' => (int) $made['id']);
+    if (((string) ($row['action'] ?? '') === 'create') && !$made) {
+        $made = array('type' => $row['record_type'] ?? '', 'id' => $row['record_id'] ?? 0);
     }
 
-    return (((string) ($row['record_type'] ?? '') === 'erp_quote') && ((string) ($row['action'] ?? '') === 'create') && ((int) ($row['record_id'] ?? 0) > 0))
-        ? array('type' => 'erp_quote', 'id' => (int) $row['record_id']) : null;
+    // A kind's name => the tag its record is named by.
+    $tags = array('invoice' => 'invoice', 'erp_invoice' => 'invoice', 'waybill' => 'waybill', 'erp_quote' => 'erp_quote');
+    $tag = is_array($made) ? ($tags[(string) ($made['type'] ?? '')] ?? '') : '';
+
+    return (($tag !== '') && ((int) ($made['id'] ?? 0) > 0)) ? array('type' => $tag, 'id' => (int) $made['id']) : null;
 }
 
 /**
