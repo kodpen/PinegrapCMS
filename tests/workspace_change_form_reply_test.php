@@ -363,9 +363,37 @@ function test_change_form_contact_is_kept_until_the_choice_comes()
 	pg_assert_same(false, strpos($out['then']['note'] ?? '', 'Still missing'));
 	pg_assert_same(1, count($out['kept']));
 	pg_assert_same(array(array('name' => 'contact', 'from' => null, 'to' => array(31))), $out['row']);
-	pg_assert_contains('call propose_change for it now: contact.', $out['half']['note'] ?? '');
+	pg_assert_contains('call propose_change once for all of it now: contact.', $out['half']['note'] ?? '');
 	pg_assert_same(false, strpos($out['half']['note'] ?? '', 'call answer'), 'one thing to do while a field is missing');
 	pg_assert_contains('Then call answer', $out['whole']['note'] ?? '');
+}
+
+// Several fields in one call: a choice is about the contact it comes with.
+function test_change_form_contact_and_its_choice_in_one_call()
+{
+	$got = _test_change_form_reply_said('
+		$both = function ($fields) use (&$state) {
+			return ws_ai_propose_change(array("id" => 1, "requested_by" => 1, "channel_id" => 3, "task_id" => 0, "assist_job_id" => 0), $state,
+				array("type" => "form", "action" => "contact", "id" => 70, "fields" => $fields));
+		};
+		$say("contact", 31);
+		$out = array("both" => $both(array("contact" => 30, "chosen" => "true")), "kept" => $kept(), "held" => $state["change_asked"] ?? array());
+		$out["without"] = isset($both(array("contact" => 31))["error"]);
+		$both(array("contact" => 31, "contact_id" => 31));
+		$say("chosen", "true");
+		$out["after"] = $kept();
+		return $out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	$out = $got['out'];
+	pg_assert_same(true, $out['both']['ok'] ?? null, (string) ($out['both']['error'] ?? ''));
+	pg_assert_same(array(30), array_column($out['kept'], 'contact'), 'the one named with the choice, not the one kept before');
+	pg_assert_same(array(), array_filter($out['held']));
+	pg_assert_true($out['without'], 'the choice made about another is not taken over');
+	pg_assert_same(array(30), array_column($out['after'], 'contact'), 'a call refused for a field leaves nothing waiting');
 }
 
 // The person chooses, not the model: without the choice nothing is proposed,

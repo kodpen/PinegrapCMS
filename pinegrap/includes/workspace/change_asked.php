@@ -4,8 +4,9 @@
  *
  * Workspace - a change that waits for the person's choice. Where a value is
  * one of several, a kind asks for the field `chosen` beside it, and Pinegrap
- * AI names one field a call: the value refused only for want of the choice is
- * kept beside the proposals, on no card, until `chosen` completes it.
+ * AI gives it only after the person's answer: the value refused only for want
+ * of the choice is kept beside the proposals, on no card, until `chosen`
+ * completes it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,20 +19,20 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The change a call goes on from. The choice completes the value kept for it.
- * Another value drops what was kept, and the choice made about the value
- * before it: a choice is about the one value the person was asked for. Pure.
+ * The change a call goes on from. The choice alone completes the value kept
+ * for it. Another value drops what was kept, and the choice made about the
+ * value before it: a choice is about the one value the person was asked for.
+ * Pure.
  *
  * @param array  $state  the conversation, by reference: change_asked
  * @param string $key    type:action:id
  * @param array  $change what is proposed for the record so far
- * @param string $field  the field of this call
- * @param mixed  $value
+ * @param array  $values the fields of this call, name => value
  * @return array the change
  */
-function ws_change_asked_start(&$state, $key, $change, $field, $value)
+function ws_change_asked_start(&$state, $key, $change, $values)
 {
-    if ($field === 'chosen') {
+    if (array_keys($values) === array('chosen')) {
         return $state['change_asked'][$key] ?? $change;
     }
 
@@ -40,8 +41,10 @@ function ws_change_asked_start(&$state, $key, $change, $field, $value)
         return array_map('strval', array_filter((array) $held, 'is_scalar'));
     };
 
-    if (isset($change['fields'][$field]) && ($as_list($change['fields'][$field]) !== $as_list($value))) {
-        unset($change['fields']['chosen']);
+    foreach (array_diff_key($values, array('chosen' => 1)) as $field => $value) {
+        if (isset($change['fields'][$field]) && ($as_list($change['fields'][$field]) !== $as_list($value))) {
+            unset($change['fields']['chosen']);
+        }
     }
 
     return $change;

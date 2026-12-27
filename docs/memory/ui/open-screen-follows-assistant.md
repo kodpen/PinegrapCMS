@@ -15,7 +15,7 @@ module: assistant_panel, list_table
 - Another person's screen, browser or device hears nothing; its save still leaves the change alone.
 
 ## What does a list do?
-- `Driver.prototype.again()` asks `list_table_rows` with `ids` and `whole` for the rows on screen: `pg_list_table_again_answer()` holds the batch's own query to those ids, so rights, filter, columns and cells are the list's. Forty changes are one request (500 rows at most each); none when no row of theirs is drawn. A list printed whole reads its own page again.
+- `Driver.prototype.again()` asks `list_table_rows` with `ids` and `whole` for the rows on screen: `pg_list_table_again_answer()` holds the batch's own query to those ids, so rights, filter, columns and cells are the list's. Forty changes are one request (500 rows at most each); none when no row of theirs is drawn. A list printed whole reads its own page again. An agenda or a month: whole.
 - Sort, search, selection, details and scroll stay. A row no longer in the answer keeps its place with the pill "Changed"; a deleted one says "Deleted"; a row somebody types in is only marked.
 
 ## What does an edit screen do?

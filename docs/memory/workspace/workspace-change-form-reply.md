@@ -25,7 +25,7 @@ description: An assistant's reply to a form submission and a contact tied to a s
 
 ## Two contacts with the submission's address?
 - The proposal is refused with the others' ids and tells the assistant to ask the person with the question card. After the answer `chosen` true goes with `contact`.
-- Pinegrap AI names one field a call. A contact refused only for want of `chosen` is kept beside the proposals (`$state['change_asked']`, `change_asked.php`), never on a card; `chosen` true for the same submission completes it (#21847: it was forgotten, and the answer said "Name one contact").
+- A contact Pinegrap AI gave that is refused only for want of `chosen` is kept beside the proposals (`$state['change_asked']`, `change_asked.php`), never on a card; `chosen` alone, true, completes it (#21847: it was forgotten, and the answer said "Name one contact").
 - `chosen` first waits for `contact` (`ws_change_waits_for()`). Another contact named later takes its own `chosen`.
 - While a field is missing, `propose_change` says only what is missing, not "Then call answer". `contact_id`, a field of a new submission, is refused with `contact`.
 - `chosen` is the assistant's word, which the server cannot check; the person's press is what ties.
