@@ -324,7 +324,7 @@ function test_assistant_memory_write_no_other_door()
 	pg_assert_contains("(\$type === 'memory_record') && (\$lifted !== null)", pg_test_function_source('ws_changes_input'), 'nor a chain');
 	pg_assert_contains("(string) (\$change['record_type'] ?? '') !== 'memory_record'", pg_test_function_source('ws_change_write_memory_record'), 'only from a proposal');
 	pg_assert_contains("|| (\$type === 'memory_record')) {", pg_test_function_source('ws_change_apply'), 'no decision line holds its words');
-	pg_assert_contains("'memory_record'), true)", pg_test_function_source('ws_api_claude_record'), 'nor read as a record');
+	pg_assert_contains("(\$type === 'memory_record')) {", pg_test_function_source('ws_api_claude_record'), 'nor read as a record');
 
 	// The chat of the site's visitors knows none of the three.
 	foreach (glob(PG_FUNCTIONS_DIR . '/{includes/fn/*chat*.php,includes/*chat*.php,*chat*.php}', GLOB_BRACE) as $file) {
@@ -339,4 +339,21 @@ function test_assistant_memory_write_the_log_line()
 	pg_assert_false(strpos((string) $code, "['text']") !== false);
 	pg_assert_contains('ws_api_memory_log_line(', $code, 'a person\'s own record by its number alone');
 	pg_assert_contains("=== 'public'", $code);
+}
+
+// Where a model assistant writes: its test is asked by the shipped function,
+// which the place loads itself. Run apart, with nothing else loaded.
+function test_assistant_memory_write_a_model_assistants_own_test()
+{
+	$code = 'define("PG_FUNCTIONS_DIR", ' . var_export(PG_FUNCTIONS_DIR, true) . ');'
+		. 'function ws_ai_test_site() { return false; } function ws_model_running() { return array("id" => 8); }'
+		. 'function pg_config_text() { return ""; } function pg_config_texts() { return array(); }'
+		. pg_test_function_source('ws_assistant_memory_place')
+		. 'var_dump(ws_assistant_memory_place(array("id" => 1), array("id" => 3)));'
+		. 'echo (new ReflectionFunction("ws_model_test_passed"))->getFileName();';
+
+	$out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg($code) . ' 2>&1');
+	pg_assert_contains('NULL', $out, 'no test passed, no memory');
+	pg_assert_contains('model_test.php', $out, 'by the shipped function');
+	pg_assert_false(strpos($out, 'Fatal') !== false, $out);
 }

@@ -1256,7 +1256,7 @@ function ws_api_claude_record($params)
 
     // A person's own plan answers no application's key, whoever asked; a
     // record of the memory has a route of its own.
-    if (!isset($types[$type]) || in_array($type, array('own_plan', 'memory_record'), true)) {
+    if (!isset($types[$type]) || ($type === 'own_plan') || ($type === 'memory_record')) {
         api_fail_not_found(lang('Record'));
     }
 
