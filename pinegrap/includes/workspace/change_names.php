@@ -122,6 +122,8 @@ function ws_change_decision_unsaid($type)
         // A carrier may be a person, whose tax number is their identity number.
         'shipping_method'  => array('carrier_tax_number'),
         'verified_address' => array('company', 'address_1', 'address_2', 'city', 'state_id', 'zip_code'),
+        // The bytes of a file's picture: a line of its own names what was put.
+        'file'             => array('picture'),
     );
 
     return array_merge($unsaid[(string) $type] ?? array(), ws_change_decision_off_site($type));
@@ -476,7 +478,7 @@ function ws_change_record_gated()
 function ws_change_place_gated()
 {
     return array(
-        'mail_reply', 'channel', 'channel_file', 'channel_note', 'memory', 'note_word',
+        'mail_reply', 'channel', 'channel_file', 'channel_note', 'channel_message', 'memory', 'note_word',
         'task', 'task_note', 'task_file', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_timer', 'approval',
         'page', 'page_text', 'page_publish', 'page_new', 'form_new', 'file', 'translation', 'comment', 'plan_item', 'folder', 'menu_item',
         'redirect', 'review_date', 'translation_update',
@@ -585,6 +587,7 @@ function ws_change_place_reached($viewer, $type, $row)
 
         case 'channel_file':
         case 'channel_note':
+        case 'channel_message':
         case 'memory':
         case 'note_word':
             return $channel($named('channel_id'));
@@ -948,7 +951,7 @@ function ws_change_decision_unnamed($kind, $type, $record_id)
  */
 function ws_change_decision_kinds_alone()
 {
-    return array('memory', 'channel_note', 'note_word', 'channel_file');
+    return array('memory', 'channel_note', 'note_word', 'channel_file', 'channel_message');
 }
 
 /**
@@ -1011,7 +1014,7 @@ function ws_change_decision_kinds()
             'task_time', 'task_timer',
         ),
         'place'  => array(
-            'channel_file', 'channel_note', 'memory', 'note_word',
+            'channel_file', 'channel_note', 'channel_message', 'memory', 'note_word',
             'mail_reply', 'mail_state', 'message_file', 'message_mark', 'message_task', 'approval',
         ),
         'own'    => array('note', 'note_keep', 'note_copy', 'note_group', 'table_row', 'flow_state', 'own_plan', 'own_quiet_hours', 'memory_record'),
@@ -1252,6 +1255,7 @@ function ws_change_points_to($type, $name)
         'note_keep'    => array('group_id' => 'note_group', 'channel_id' => 'channel', 'share_channel_id' => 'channel'),
         'note_copy'    => array('note_id' => 'note'),
         'channel_note' => array('channel_id' => 'channel'),
+        'channel_message' => array('channel_id' => 'channel', 'message_id' => 'message'),
         'note_word'    => array('channel_id' => 'channel', 'note_id' => 'note'),
         'board_column' => array('channel_id' => 'channel'),
         'board_field'  => array('channel_id' => 'channel'),
@@ -1276,7 +1280,7 @@ function ws_change_point_tag($type, $name, $value)
 {
     $point = ws_change_points_to($type, $name);
 
-    return (in_array($point, array('channel', 'file', 'contact'), true) && is_scalar($value) && ((int) $value > 0)) ? '<#' . $point . ':' . (int) $value . '>' : '';
+    return (in_array($point, array('channel', 'file', 'contact', 'message'), true) && is_scalar($value) && ((int) $value > 0)) ? '<#' . $point . ':' . (int) $value . '>' : '';
 }
 
 /**
@@ -1291,7 +1295,7 @@ function ws_change_point_tag($type, $name, $value)
  */
 function ws_change_point_show($viewer, $point, $id, $refs)
 {
-    if (in_array($point, array('channel', 'file', 'contact'), true)) {
+    if (in_array($point, array('channel', 'file', 'contact', 'message'), true)) {
         $ref = $refs[$point . ':' . (int) $id] ?? null;
 
         return (is_array($ref) && !empty($ref['known']))

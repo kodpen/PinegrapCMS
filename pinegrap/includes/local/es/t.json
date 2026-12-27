@@ -9993,6 +9993,8 @@
     "The store credit card was voided.": "Se anuló la tarjeta de crédito de la tienda.",
     "The store credit could not be created. Your points were not spent.": "No se pudo crear el crédito de la tienda. Sus puntos no se gastaron.",
     "The store credit could not be written.": "No se pudo escribir el crédito de la tienda.",
+    "The store credit is given now, and the customer can spend it at once. No e-mail is sent to the customer.": "El crédito de la tienda se da ahora y el cliente puede gastarlo de inmediato. No se envía ningún correo electrónico al cliente.",
+    "The store credit is given now, and the customer can spend it at once. The customer is told by e-mail.": "El crédito de la tienda se da ahora y el cliente puede gastarlo de inmediato. Se avisa al cliente por correo electrónico.",
     "The store credit mail of card {var:1} could not be prepared: {var:2}": "No se pudo preparar el correo de crédito de la tienda de la tarjeta {var:1}: {var:2}",
     "The store credit we gave you ends in a week. If you still have some left, use it before then: it comes off your next order.": "El crédito de la tienda que le dimos caduca dentro de una semana. Si aún le queda algo, úselo antes: se descuenta de su próximo pedido.",
     "The store does not issue it on its own while the two differ: check them, then issue it here.": "La tienda no la emite por sí sola mientras los dos difieran: compruébelos y emítala aquí.",

@@ -86,6 +86,23 @@ function ws_assist_job_settings($job)
 }
 
 /**
+ * The kind of record a kind is read as: the one its change names (a stock
+ * change its product), a kind of record itself where its change names none
+ * (a booking), '' for one with no record to read (a new note). Pure.
+ *
+ * @param string $type
+ * @param array  $types ws_change_types()
+ * @param array  $kinds ws_record_kinds()
+ * @return string
+ */
+function ws_assist_gate_tag($type, $types, $kinds)
+{
+    $tag = isset($types[$type]) ? (string) $types[$type]['tag'] : (string) $type;
+
+    return (($tag === '') && isset($kinds[$type])) ? (string) $type : $tag;
+}
+
+/**
  * The one gate of a job: what it may do with a record, decided by the
  * lines of ws_assist_gate_answer() from the actor's rights as they are now,
  * the "Do not touch" lists of the site and the box, the box's areas and
@@ -115,10 +132,8 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $action = (string) $action;
     $id = (int) $record_id;
 
-    // A kind of change is read as the record its tag names (a stock change
-    // as its product); a kind with no tag (a new note) has no record to read.
     $types = ws_change_types();
-    $tag = isset($types[$type]) ? (string) $types[$type]['tag'] : $type;
+    $tag = ws_assist_gate_tag($type, $types, ws_record_kinds());
 
     // The kinds the assistant's application reads: Claude's own for its
     // job (assist_claude.php), an agent's (assist_agents.php).
@@ -1309,6 +1324,9 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     $before = db_item("SELECT * FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' AND step_id = '" . (int) $step['id'] . "' ORDER BY id DESC LIMIT 1");
     $before = is_array($before) ? $before : array('config' => '', 'outcome' => '');
     $config += array_filter(array('made' => ws_assist_made_done(json_decode((string) $before['config'], true))));
+    // What it is given to read decides who is told its words (assist_told.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+    $config['read'] = ws_assist_told_start($run, (string) ($node['config']['instruction'] ?? ''), (array) $config['memory'], (array) json_decode((string) $before['config'], true));
 
     // Tried again on its own: the job before is asked once more, as an
     // answer it was storing while it failed may have come after, and the
@@ -1880,6 +1898,8 @@ function ws_assist_tool_run($row, &$state, $name, $args)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+    ws_assist_told_keep($job, ws_assist_told_reads($name, (array) $args, ($name === 'search_records') ? array_keys(ws_ai_readable_types(ws_ai_viewer((int) $job['actor_id']))) : array()));
 
     if (in_array($name, ws_assist_making_names(), true)) {
         return ws_assist_making_run($row, $state, $job, $name, $args);
@@ -2432,6 +2452,16 @@ function ws_assist_request_failed($row, $reason)
     $refusal = ($model && function_exists('ws_agent_token_refusal')) ? ws_agent_token_refusal($model) : '';
     $spent = ws_assist_tokens_spent($refusal, $ai && function_exists('pg_ai_quota') ? pg_ai_quota() : null)
         || ($ai && ws_assist_site_ai_spent());
+
+    // The kind of the failure, for whoever is not told the reason itself.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_told.php');
+    $late = in_array('stopped', array_column(ws_assist_log_lines((string) $job['log']), 'kind'), true);
+    $failed_by = ws_assist_told_kind($reason, $spent || $late, array(ws_ai_loop_sentence('unreachable'), lang('Pinegrap AI did not answer in time.'), ws_ai_premium_sentence()),
+        array(lang('The record is gone, or the person who runs the flow may not read it.'), lang('Site Settings do not let this record be sent to an outside assistant.'),
+            lang('Not everyone who reads this channel may see the record, so the job did not read it. The flow can report in the record\'s own channel or to a person.')));
+    ws_assist_config_change((int) $job['id'], function ($config) use ($failed_by) {
+        return array('failed_by' => $failed_by) + $config;
+    });
 
     if (!$item) {
         if ($spent) {

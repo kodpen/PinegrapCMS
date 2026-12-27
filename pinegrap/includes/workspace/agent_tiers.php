@@ -97,12 +97,12 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
 
     // An order marked as shipped mails the customer where the shop does; a
     // submission's reply mails its sender, and its contact has no way back.
-    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'email', 'paid', 'credit'), true)) {
+    if (in_array((string) $type, ws_change_tier3_types(), true) || in_array((string) $action, array('delete', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'email', 'paid', 'credit', 'refund'), true)) {
         return WS_TIER_IRREVERSIBLE;
     }
 
     foreach ((array) $fields as $field) {
-        $spec = $kind['fields'][(string) $field] ?? null;
+        $spec = $kind['fields'][(string) $field] ?? ($kind['job'][(string) $field] ?? null);
 
         // A kind whose new record is as reversible as a change to it (a file
         // saved from a canvas goes to the bin like any file) counts its
@@ -573,7 +573,7 @@ function ws_agent_undo_reverse($row, $types = null)
     $out = array();
 
     foreach (is_array($fields) ? $fields : array() as $item) {
-        $spec = $kind['fields'][(string) ($item['name'] ?? '')] ?? null;
+        $spec = $kind['fields'][(string) ($item['name'] ?? '')] ?? ($kind['job'][(string) ($item['name'] ?? '')] ?? null);
 
         if (!$spec || ((string) ($spec[3] ?? '') === '')) {
             return null;
@@ -1155,7 +1155,7 @@ function ws_agent_undo_said($viewer, $change, $channel, $body)
         return array('ok' => true, 'error' => '', 'decision_id' => 0);
     }
 
-    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
+    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id'], 'unattended' => true));
     $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
     if ($decision_id > 0) {

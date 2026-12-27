@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_tax_number.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/checkout_source.php');
 
 function order_tax_test_row($number, $office = '')
 {
@@ -66,7 +67,7 @@ function test_order_tax_columns_are_the_cards()
 function test_order_tax_every_door_writes_it()
 {
 	$read = function ($file) {
-		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		return pg_test_checkout_source($file);
 	};
 
 	foreach (array('express_order.php', 'billing_information.php', 'submit_order.php') as $file) {

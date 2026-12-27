@@ -205,6 +205,7 @@ foreach ($pages as $id => $made) {
 
 $tables['shared_components'][] = array('id' => 1, 'system_region_config' => json_encode(array('regionType' => 'form_list_view', 'custom_form_page_id' => 100)));
 $tables['shared_components'][] = array('id' => 2, 'system_region_config' => json_encode(array('regionType' => 'form_item_view', 'custom_form_page_id' => 100, 'access_control' => 'public')));
+$tables['file_translation'][] = array('file_id' => 0, 'picture_file_id' => 0);
 $tables['submitted_form_info'][] = array('submitted_form_id' => 0, 'page_id' => 0, 'number_of_views' => 0, 'number_of_comments' => 0, 'newest_comment_id' => 0);
 
 foreach ($tables as $table => $rows) {

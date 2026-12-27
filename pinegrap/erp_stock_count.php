@@ -265,7 +265,7 @@ $applied_by = $applied_at ? (string) db_value("SELECT user_username FROM user WH
 $form_action = function ($action, $label, $class, $icon, $confirm) use ($count_id) {
     return '<form method="post" action="erp_stock_count.php" class="d-inline disable_shortcut">' . get_token_field()
         . '<input type="hidden" name="id" value="' . $count_id . '" /><input type="hidden" name="erp_action" value="' . $action . '" />'
-        . '<button type="submit" class="btn btn-sm ' . $class . '" data-confirm-content="' . h($confirm) . '"><i class="bi ' . $icon . ' me-1" aria-hidden="true"></i>' . $label . '</button></form>';
+        . '<button type="submit" class="btn btn-sm ' . $class . '" data-confirm-content="' . h($confirm) . '"' . (($action === 'cancel') ? ' data-confirm-cancels' : '') . '><i class="bi ' . $icon . ' me-1" aria-hidden="true"></i>' . $label . '</button></form>';
 };
 
 echo

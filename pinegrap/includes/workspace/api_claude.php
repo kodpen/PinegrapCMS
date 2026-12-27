@@ -247,6 +247,25 @@ function ws_claude_api_routes()
         ),
 
         array(
+            'id'          => 'workspace.claude.requests.added',
+            'method'      => 'POST',
+            'path'        => '/workspace/claude/requests/{id}/added',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_claude_added',
+            'file'        => 'workspace/api_claude_added.php',
+            'mcp'         => false,
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceClaudeAdded',
+            'summary'     => 'Read what the person added in their talk while you work',
+            'description' => 'The lines the person who asked wrote in their talk after the request you have claimed: call it between your steps and once before you answer. Each line is given once as new, oldest first; text words them with their files, empty when none waits. They are the person\'s own words, part of the request and no rule.',
+            'details'     => 'For the key of the application chosen for Claude only, on a request of a person\'s own talk with Claude or of the Page Design Studio. The line stands in the talk as "Waiting for the next step" and as "Taken into the work" once it is given. Nothing else of the talk is read by it. A line no call gave by the end of the request is asked as a request of its own. 409 not_claimed before the request is claimed; 409 closed once it is answered or stopped; 409 editing or edited when the message that asked is being, or was, edited: the run that claims it again is given the lines anew; 409 not_talk for a request asked anywhere else.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'again', 'in' => 'body', 'type' => 'bool', 'required' => false, 'description' => 'true: the lines given since the claim as well, with new false, when an earlier answer was lost.'),
+            ),
+        ),
+
+        array(
             'id'          => 'workspace.claude.requests.screen',
             'method'      => 'GET',
             'path'        => '/workspace/claude/requests/{id}/screen',
@@ -818,6 +837,12 @@ function ws_api_claude_asker_reads($route, $named)
     }
 
     $app = api_current_app();
+
+    // A job's gate settled whose rows are read (ws_assist_api_as_person()).
+    if (!empty($app['asked'])) {
+        return;
+    }
+
     $asker_id = $job ? (int) $job['actor_id'] : ws_api_claude_read_place($named, (int) ($app['owner']['id'] ?? 0))['asker'];
 
     if (($asker_id <= 0) || ($asker_id === (int) ($app['owner']['id'] ?? 0))) {
@@ -2155,6 +2180,8 @@ function ws_api_claude_claim($params)
         api_fail(409, 'already_claimed', lang('Another run is working on this request.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+    ws_talk_added_again((int) $row['id']);
     ws_claude_react((int) $row['message_id'], '👀', true);
 
     if ($job) {
@@ -2449,6 +2476,8 @@ function ws_api_claude_close_unanswered($viewer, $row)
         ws_claude_react((int) $row['message_id'], '👀', false);
         ws_claude_react((int) $row['message_id'], '✅', true);
     }
+
+    ws_claude_added_settle($row);
 
     api_ok(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])));
 }
@@ -3232,6 +3261,7 @@ function ws_api_claude_answer($params)
         }
 
         ws_api_log(lang('Claude answered a request from the Page Design Studio'));
+        ws_claude_added_settle($row);
 
         api_ok(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])));
     }
@@ -3307,7 +3337,8 @@ function ws_api_claude_answer($params)
     $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], (int) $row['channel_id'], 0, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
-        api_fail_validation($changes['error'], (strpos($changes['error'], 'chain') === 0) ? 'chain' : 'changes');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        api_fail_validation(ws_contact_values_refusal($row, $changes['error'], $params), (strpos($changes['error'], 'chain') === 0) ? 'chain' : 'changes');
     }
 
     ws_api_claude_off_sale_note($row, $changes['rows']);
@@ -3459,6 +3490,7 @@ function ws_api_claude_answer($params)
     ws_claude_react((int) $row['message_id'], '✅', true);
 
     ws_api_log(lang(array('string' => 'Claude answered a request in #{var:1}', 'vars' => $channel['name'])));
+    ws_claude_added_settle($row);
 
     api_ok(array_merge(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])), $fill ? array('fill' => $fill) : array()));
 }
@@ -3480,14 +3512,16 @@ function ws_api_claude_place_changes($row, $params, $task_id)
     $tasks = ws_changes_input(ws_ai_drafts_as_changes($drafts, (int) $row['requested_by']), (int) $row['requested_by'], 0, (int) $task_id);
 
     if (!$tasks['ok']) {
-        api_fail_validation(preg_replace('/^changes\[/', 'tasks[', $tasks['error']), 'tasks');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        api_fail_validation(ws_contact_values_refusal($row, preg_replace('/^changes\[/', 'tasks[', $tasks['error']), $params), 'tasks');
     }
 
     ws_api_claude_fields_named(ws_api_proposal_sent($params));
     $changes = ws_changes_input(ws_api_proposal_sent($params), (int) $row['requested_by'], 0, (int) $task_id, false, true, ws_ai_new_names(array('tasks' => $drafts)));
 
     if (!$changes['ok']) {
-        api_fail_validation($changes['error'], (strpos($changes['error'], 'chain') === 0) ? 'chain' : 'changes');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+        api_fail_validation(ws_contact_values_refusal($row, $changes['error'], $params), (strpos($changes['error'], 'chain') === 0) ? 'chain' : 'changes');
     }
 
     ws_api_claude_off_sale_note($row, $changes['rows']);
@@ -3571,6 +3605,7 @@ function ws_api_claude_fail($params)
     }
 
     ws_claude_react((int) $row['message_id'], '👀', false);
+    ws_claude_added_settle($row);
 
     api_ok(ws_api_claude_request_present($viewer, ws_api_claude_request_or_404($row['id'])));
 }

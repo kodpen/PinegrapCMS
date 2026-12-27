@@ -103,10 +103,10 @@ function test_workspace_change_order_ship_refusal()
 	pg_assert_same(lang('This order has no shipping address to mark as shipped.'), ws_order_ship_refusal('complete', array(), array(), $today));
 
 	$which = ws_order_ship_refusal('complete', $two, array(), $today);
-	pg_assert_contains('7 (Ayşe Yılmaz, İzmir)', $which, 'the addresses are named with their ids');
+	pg_assert_contains('7 (Ayşe Yılmaz)', $which, 'the addresses are named with their ids');
 	pg_assert_contains('8 (Kodpen)', $which);
 
-	pg_assert_contains('7 (Ayşe Yılmaz, İzmir)', ws_order_ship_refusal('complete', $one, array('address_id' => 9), $today), 'another order\'s address');
+	pg_assert_contains('7 (Ayşe Yılmaz)', ws_order_ship_refusal('complete', $one, array('address_id' => 9), $today), 'another order\'s address');
 	pg_assert_same('Ayşe Yılmaz, İzmir', ws_order_ship_address_label($one[0], false), 'the card names it without its id');
 	pg_assert_same('#5', ws_order_ship_address_label(array('id' => 5), false));
 	pg_assert_same(lang('A tracking number cannot contain a comma.'), ws_order_ship_refusal('complete', $one, array('parcels' => array(array('number' => 'A,1', 'carrier' => ''))), $today));

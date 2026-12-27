@@ -950,6 +950,15 @@
         return window.PGWsDates.text(Date.parse(day + 'T12:00:00Z') / 1000, 'date', 'UTC');
     }
 
+    // The channel a box names, as its drawer's list says it (channelPick()):
+    // none while no channel is chosen, and one the person does not read
+    // named as such.
+    function channelMeta(config, none) {
+        var channel = (BOOT.channels || []).filter(function (item) { return (item.id === config.channel_id) && !item.archived; })[0];
+
+        return channel ? t('fl_post_meta', channel.name) : (config.channel_id ? t('fl_share_hidden') : none);
+    }
+
     function metaOf(node) {
         var config = node.config || {};
 
@@ -983,9 +992,7 @@
                 return t('fl_post_meta_joined');
             }
 
-            var channel = (BOOT.channels || []).filter(function (item) { return item.id === config.channel_id; })[0];
-
-            return channel ? t('fl_post_meta', channel.name) : t('fl_post_no_channel');
+            return channelMeta(config, t('fl_post_no_channel'));
         }
 
         if (node.kind === 'email') {
@@ -1017,17 +1024,11 @@
         }
 
         if ((node.kind === 'checkin') || (node.kind === 'report') || (node.kind === 'task_digest')) {
-            var place = (BOOT.channels || []).filter(function (item) { return item.id === config.channel_id; })[0];
-
-            if (node.kind === 'task_digest') {
-                return (config.mode === 'channel') ? (place ? t('fl_post_meta', place.name) : t('fl_post_no_channel')) : t('fl_digest_mine');
+            if ((node.kind === 'task_digest') && (config.mode !== 'channel')) {
+                return t('fl_digest_mine');
             }
 
-            if (node.kind === 'report') {
-                return place ? t('fl_post_meta', place.name) : (config.to || t('fl_report_nowhere'));
-            }
-
-            return place ? t('fl_post_meta', place.name) : t('fl_post_no_channel');
+            return channelMeta(config, (node.kind === 'report') ? (config.to || t('fl_report_nowhere')) : t('fl_post_no_channel'));
         }
 
         if (node.kind === 'start_flow') {
@@ -1068,13 +1069,9 @@
         }
 
         if (node.kind === 'approval') {
-            var asked = (BOOT.channels || []).filter(function (item) { return item.id === config.channel_id; })[0];
+            var asked = channelMeta(config, t('fl_approval_no_channel'));
 
-            if (!asked) {
-                return t('fl_approval_no_channel');
-            }
-
-            return (config.approvers || []).length ? t('fl_post_meta', asked.name) + ' · ' + peopleText(config.approvers) : t('fl_post_meta', asked.name);
+            return (config.channel_id && (config.approvers || []).length) ? asked + ' · ' + peopleText(config.approvers) : asked;
         }
 
         if (node.kind === 'schedule') {
@@ -1152,15 +1149,11 @@
         }
 
         if (node.kind === 'join') {
-            var joined = (BOOT.channels || []).filter(function (item) { return item.id === config.channel_id; })[0];
-
-            return joined ? t('fl_post_meta', joined.name) : t('fl_join_any');
+            return channelMeta(config, t('fl_join_any'));
         }
 
         if (node.kind === 'mention') {
-            var named = (BOOT.channels || []).filter(function (item) { return item.id === config.channel_id; })[0];
-
-            return named ? t('fl_post_meta', named.name) : t('fl_mention_pick');
+            return channelMeta(config, t('fl_mention_pick'));
         }
 
         if (node.kind === 'change') {
@@ -1195,9 +1188,7 @@
             }
 
             // A tool that asks first names the channel its owner is asked in.
-            var room = (BOOT.channels || []).filter(function (item) { return item.id === config.channel_id; })[0];
-
-            return where + ' · ' + config.tool + ' · ' + (room ? t('fl_post_meta', room.name) : t('fl_approval_no_channel'));
+            return where + ' · ' + config.tool + ' · ' + channelMeta(config, t('fl_approval_no_channel'));
         }
 
         if ((node.kind === 'webhook') || (node.kind === 'web_check')) {
@@ -14590,13 +14581,12 @@
     function agentMeta(node) {
         var config = node.config;
         var agent = agentOf(config);
-        var channel = (BOOT.channels || []).filter(function (item) { return item.id === config.channel_id; })[0];
 
         if (!config.agent_id) {
             return t('fl_agent_pick');
         }
 
-        return (agent ? '@' + agent.handle : '#' + config.agent_id) + (channel ? ' · ' + t('fl_post_meta', channel.name) : '');
+        return (agent ? '@' + agent.handle : '#' + config.agent_id) + (config.channel_id ? ' · ' + channelMeta(config, '') : '');
     }
 
     // An agent box (flow_agent_box.php): the agent, the channel it is asked
@@ -14630,7 +14620,9 @@
         }).map(function (item) { return [item.id, '#' + item.name]; }));
 
         if (config.channel_id && (ids.indexOf(config.channel_id) < 0)) {
-            places.push([config.channel_id, '#' + config.channel_id]);
+            var known = (BOOT.channels || []).filter(function (item) { return item.id === config.channel_id; })[0];
+
+            places.push([config.channel_id, known ? '#' + known.name : t('fl_share_hidden')]);
         }
 
         var where = K.select(places, config.channel_id || 0);
@@ -15426,6 +15418,11 @@
             refreshNode(node);
         });
         part.appendChild(notes.row);
+
+        if (window.PGWsFlowAssistNotes) {
+            window.PGWsFlowAssistNotes.draw(part, node, { K: K, flow: state.flow });
+        }
+
         box.appendChild(part);
     }
 

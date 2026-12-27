@@ -53,7 +53,7 @@ function test_erp_overdue_send_asks_before_the_stamps()
 function test_erp_overdue_mails_go_through_the_queue()
 {
 	pg_assert_contains("'queue'", pg_test_function_source('erp_overdue_send'), 'the digest');
-	pg_assert_contains("'queue'", pg_test_function_source('erp_overdue_notify_customers'), 'the customer\'s reminder');
+	pg_assert_contains("'queue'", pg_test_function_source('erp_overdue_notify_customer'), 'the customer\'s reminder');
 }
 
 // Six columns in a row were 550 to 620 px wide, so a phone showed no open

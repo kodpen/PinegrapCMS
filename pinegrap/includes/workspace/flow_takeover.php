@@ -109,6 +109,10 @@ function ws_flow_take($viewer, $flow_id)
 
     ws_flow_runs_cancel_for_flow($flow, lang('Cancelled: the flow was taken over.'));
 
+    // What its assistants noted for the owner before stays with them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_notes.php');
+    ws_assist_notes_kept_forget((int) $flow['id']);
+
     // Its web address is one the owner before could read: the new owner says
     // what becomes of it before the flow goes live. So are the outside
     // addresses its boxes call.

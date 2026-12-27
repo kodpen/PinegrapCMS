@@ -2801,7 +2801,7 @@ function pg_look_examples_assist_card_pattern($p)
             $entries[$pair[0]['id']] = $pair[1];
         }
 
-        $reader = array('sees' => array('page' => true), 'may_stop' => true, 'run_url' => '#', 'actor' => 'Ayşe', 'stopped_by' => '');
+        $reader = array('told' => true, 'sees' => array('page' => true), 'may_stop' => true, 'run_url' => '#', 'actor' => 'Ayşe', 'stopped_by' => '');
 
         $data = ws_assist_card_data($row, $items($statuses), $changes, $entries, $reader, $now);
 
@@ -2885,7 +2885,7 @@ function pg_look_examples_assist_record_pattern()
     $job = array('id' => 1, 'mode' => 'list', 'status' => 'done', 'outcome' => 'changed', 'error' => '', 'log' => $log, 'started_at' => $start, 'finished_at' => $start + 252,
         'tokens_in' => 18000, 'tokens_out' => 200);
     $changes = array(array('id' => 5121, 'record_type' => 'page', 'record_id' => 1, 'status' => 'applied'), array('id' => 5122, 'record_type' => 'page', 'record_id' => 4, 'status' => 'dismissed'));
-    $reader = array('sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
+    $reader = array('told' => true, 'sees' => array('page' => true), 'assistant' => 'Pinegrap AI', 'memory' => array(lang('Blog writing rules'), lang('Brand voice')), 'names' => array(), 'errors' => true, 'card_url' => '#', 'undo_run' => 1);
     $kicker = lang(array('string' => 'Job record · {var:1} · version {var:2}', 'vars' => array(pg_short_time_text($start), 4)));
     $never = ws_assist_record_data(array('id' => 2, 'mode' => 'list', 'status' => 'failed', 'outcome' => 'failed', 'error' => lang('The assistant cannot write in the report channel.'), 'log' => '',
         'started_at' => $start, 'finished_at' => $start), array(), array(), array('card_url' => '') + $reader, $start);

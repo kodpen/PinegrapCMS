@@ -21,7 +21,9 @@
  *
  * A value asked for carries `new` (an upload) or `file` (a page). One without
  * it is a value the record held before, put back by an Undo: it is not chosen
- * again, it only has to be there still.
+ * again, it only has to be there still. While a flow's assistant's change is
+ * checked the id may be one of its job's pictures, which becomes a file as
+ * the change is applied (assist_picture.php).
  *
  * Nothing here opens a folder: the card says when visitors do not see the
  * file.
@@ -64,13 +66,13 @@ function ws_cp_value($field, $value)
             return null;
         }
 
-        $file = ($id > 0) ? ws_cp_file($id) : null;
+        $file = (is_int($id) && ($id > 0)) ? ws_cp_file($id) : null;
         $image = $file ? pg_og_image_from_file_row($file) : null;
 
         return array(
             'tags' => $image ? array(array('name' => 'og:image', 'content' => (string) $image['url'])) : array(),
             'file' => $id,
-            'name' => $file ? (string) $file['name'] : '',
+            'name' => $file ? (string) $file['name'] : (ws_cp_job_picture($id) ? lang('A picture') : ''),
         );
     }
 
@@ -89,8 +91,8 @@ function ws_cp_value($field, $value)
             return null;
         }
 
-        $file = ($id > 0) ? ws_cp_file($id) : null;
-        $files[$name] = array('id' => $id, 'name' => $file ? (string) $file['name'] : '', 'new' => 1) + (($canvas > 0) ? array('canvas' => $canvas) : array());
+        $file = (is_int($id) && ($id > 0)) ? ws_cp_file($id) : null;
+        $files[$name] = array('id' => $id, 'name' => $file ? (string) $file['name'] : (ws_cp_job_picture($id) ? lang('A picture') : ''), 'new' => 1) + (($canvas > 0) ? array('canvas' => $canvas) : array());
     }
 
     return $files;
@@ -111,13 +113,31 @@ function ws_cp_value_refusal($field, $label)
 }
 
 /**
- * A file id as it is given: a whole number, or nothing for none. Pure.
+ * Whether an id is a picture of the assistant's job whose change this is, one
+ * that has no file yet. Pure.
+ *
+ * @param mixed $id
+ * @return bool
+ */
+function ws_cp_job_picture($id)
+{
+    return is_string($id) && (preg_match('/^[mp][1-9][0-9]{0,3}$/D', $id) === 1);
+}
+
+/**
+ * A file id as it is given: a whole number, or nothing for none; the id of
+ * a job's picture while a change of that job is checked, and at no other
+ * time.
  *
  * @param mixed $value
- * @return int|null null for anything else, a file name among it
+ * @return int|string|null null for anything else, a file name among it
  */
 function ws_cp_id($value)
 {
+    if (ws_cp_job_picture($value) && function_exists('ws_assist_picture_known') && in_array($value, ws_assist_picture_known(), true)) {
+        return $value;
+    }
+
     if (($value === null) || ($value === '')) {
         return 0;
     }
@@ -264,7 +284,7 @@ function ws_cp_pair($field, $from, $to)
 
     foreach ((array) $to as $name => $file) {
         // A name the form does not have stays, for the check to refuse it.
-        if (!isset($from[$name]) || !empty($file['canvas']) || ((int) $from[$name]['id'] !== (int) $file['id'])) {
+        if (!isset($from[$name]) || !empty($file['canvas']) || ((string) (int) $from[$name]['id'] !== (string) $file['id'])) {
             $pair['from'][$name] = $from[$name] ?? array('id' => 0, 'name' => '');
             $pair['to'][$name] = $file;
         }
@@ -398,6 +418,11 @@ function ws_cp_files_refusal($viewer, $page_id, $files, $record = null)
             return $fields
                 ? lang(array('string' => '{var:1} is no upload field of this form. Its upload fields are: {var:2}.', 'vars' => array((string) $name, implode(', ', array_keys($fields)))))
                 : lang(array('string' => '{var:1} is no upload field of this form: it has none.', 'vars' => (string) $name));
+        }
+
+        // Always a picture; asked of again once it is a file.
+        if (ws_cp_job_picture($file['id'] ?? null) && function_exists('ws_assist_picture_known') && in_array($file['id'], ws_assist_picture_known(), true)) {
+            continue;
         }
 
         $id = (int) ($file['id'] ?? 0);
@@ -585,7 +610,8 @@ function ws_cp_form_given($page_id, $files)
         $name = (string) $field['name'];
 
         if (isset($files[$name]) && !isset($seen[$name])) {
-            $given[(string) $field['id']] = ((int) $files[$name]['id'] > 0) ? (string) (int) $files[$name]['id'] : (empty($files[$name]['canvas']) ? '' : 'canvas');
+            $id = $files[$name]['id'];
+            $given[(string) $field['id']] = (((int) $id > 0) || ws_cp_job_picture($id)) ? (string) $id : (empty($files[$name]['canvas']) ? '' : 'canvas');
         }
 
         $seen[$name] = true;
@@ -648,7 +674,7 @@ function ws_cp_show($field, $value)
     $files = array();
 
     foreach ((array) $value as $name => $file) {
-        $held = ((int) ($file['id'] ?? 0) > 0) ? (((string) $file['name'] !== '') ? $file['name'] : '#' . (int) $file['id']) : '—';
+        $held = (((int) ($file['id'] ?? 0) > 0) || ws_cp_job_picture($file['id'] ?? null)) ? (((string) $file['name'] !== '') ? $file['name'] : '#' . (int) $file['id']) : '—';
 
         if (!empty($file['canvas'])) {
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_cover.php');
@@ -670,6 +696,10 @@ function ws_cp_show($field, $value)
  */
 function ws_cp_page_shown($value)
 {
+    if (ws_cp_job_picture($value['file'] ?? null)) {
+        return array('name' => (string) $value['name'], 'url' => ws_cp_thumb((string) $value['name']));
+    }
+
     foreach ((array) ($value['tags'] ?? array()) as $tag) {
         $name = ws_cp_address_file_name($tag);
 
@@ -785,7 +815,7 @@ function ws_cp_form_page($row)
  */
 function ws_cp_file_shown($file)
 {
-    if (!is_array($file) || ((int) ($file['id'] ?? 0) <= 0)) {
+    if (!is_array($file) || (((int) ($file['id'] ?? 0) <= 0) && !ws_cp_job_picture($file['id'] ?? null))) {
         return null;
     }
 
@@ -881,7 +911,7 @@ function ws_cp_page_notes($from, $to)
     $rows = $left ? array(array('name' => 'old_tags', 'label' => lang('Meta Tags'), 'from' => '', 'to' => lang(array(
         'string' => 'The tags that describe the old picture are removed: {var:1}.', 'vars' => implode(', ', array_unique($left)))), 'html' => '')) : array();
 
-    if (empty($to['tags'])) {
+    if (empty($to['tags']) && !ws_cp_job_picture($to['file'] ?? null)) {
         $rows[] = array('name' => 'share_after', 'label' => lang('When shared'), 'from' => '', 'to' => lang('The page is shared with its design\'s picture or its share card.'), 'html' => '');
     }
 

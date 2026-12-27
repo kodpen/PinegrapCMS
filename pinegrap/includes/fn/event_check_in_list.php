@@ -315,17 +315,47 @@ function pg_check_in_used_text(array $ticket)
 }
 
 /**
- * Why a void ticket lets nobody in: a refunded return voids its units while
- * the order stands.
+ * Whether a ticket's unit was taken off its line when the reservation was
+ * made smaller (pg_event_ticket_unit_stands_sql()). Pure.
  *
- * @param array|null $ticket order_status
+ * @param array $ticket unit_stands
+ * @return bool
+ */
+function pg_check_in_unit_dropped(array $ticket)
+{
+    return isset($ticket['unit_stands']) && ((int) $ticket['unit_stands'] === 0);
+}
+
+/**
+ * A ticket's place among those of its line, "ticket 1 of 3"; a ticket taken
+ * off the line has its number alone. Pure but for the language.
+ *
+ * @param array $ticket unit, line_tickets, unit_stands
+ * @return string
+ */
+function pg_check_in_ticket_of(array $ticket)
+{
+    $unit = (int) $ticket['unit'];
+
+    return pg_check_in_unit_dropped($ticket)
+        ? lang(array('string' => 'Ticket {var:1}', 'vars' => array($unit)))
+        : lang(array('string' => 'ticket {var:1} of {var:2}', 'vars' => array($unit, max($unit, (int) ($ticket['line_tickets'] ?? 0)))));
+}
+
+/**
+ * Why a void ticket lets nobody in: while the order stands, a refunded
+ * return voids its units, and a reservation made smaller those it lost.
+ *
+ * @param array|null $ticket order_status, unit_stands
  * @return string
  */
 function pg_check_in_void_text($ticket)
 {
-    return (is_array($ticket) && isset($ticket['order_status']) && ((string) $ticket['order_status'] !== 'cancelled'))
-        ? lang('It was returned.')
-        : lang('Its order was cancelled.');
+    if (!is_array($ticket) || !isset($ticket['order_status']) || ((string) $ticket['order_status'] === 'cancelled')) {
+        return lang('Its order was cancelled.');
+    }
+
+    return pg_check_in_unit_dropped($ticket) ? lang('Its reservation was made smaller.') : lang('It was returned.');
 }
 
 /**
@@ -402,7 +432,7 @@ function pg_check_in_row_out(array $ticket)
         'name'  => ($name !== '') ? $name : lang('No name'),
         'of'    => pg_check_in_detail_join(array(
             ($booked_by !== '') ? lang(array('string' => 'Booked by {var:1}', 'vars' => array($booked_by))) : '',
-            lang(array('string' => 'ticket {var:1} of {var:2}', 'vars' => array((int) $ticket['unit'], max((int) $ticket['unit'], (int) ($ticket['line_tickets'] ?? 0))))),
+            pg_check_in_ticket_of($ticket),
             lang(array('string' => 'Order #{var:1}', 'vars' => array((string) ($ticket['order_number'] ?? '')))),
         )),
         'came'  => ($places > 1)
@@ -550,7 +580,7 @@ function pg_check_in_export_row(array $ticket, $day = false)
         pg_check_in_guest_name(array(), $ticket),
         (string) ($ticket['order_number'] ?? ''),
         (string) (int) $ticket['unit'],
-        (string) max((int) $ticket['unit'], (int) ($ticket['line_tickets'] ?? 0)),
+        (string) max(pg_check_in_unit_dropped($ticket) ? 0 : (int) $ticket['unit'], (int) ($ticket['line_tickets'] ?? 0)),
         $used ? lang('Checked in') : (($state === 'void') ? lang('Voided') : lang('Not checked in')),
         ($used && ((int) $ticket['used_at'] > 0)) ? pg_csv_export_time((int) $ticket['used_at']) : '',
         $used ? (string) ($ticket['used_by_name'] ?? '') : '',

@@ -583,7 +583,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         $body .= ($warnings && $all_named) ? "\n" . implode("\n", $warnings) : '';
         $goes_on = $all_named ? ws_off_sale_said($off_sale) : '';
         $body .= ($goes_on !== '') ? "\n" . $goes_on : '';
-        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision'));
+        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'unattended' => true));
 
         if ($sent['ok']) {
             $decision_id = (int) $sent['message_id'];
@@ -1119,7 +1119,7 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
         $body = ws_quick_edit_private($type)
             ? lang(array('string' => '{var:1} was added.', 'vars' => array($tag)))
             : trim(lang(array('string' => '{var:1} was added. {var:2}', 'vars' => array($tag, implode(' · ', $told)))));
-        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision'));
+        $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'unattended' => true));
 
         if ($sent['ok']) {
             $decision_id = (int) $sent['message_id'];

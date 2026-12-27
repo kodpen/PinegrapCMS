@@ -417,10 +417,11 @@ function pg_event_ticket_move_spots(array $event, $number)
  * @param array $to   array(event id, date)
  * @param array $user
  * @param int   $now
+ * @param bool  $try  only see whether it would go: nothing is kept
  * @return array refusal ('' when it moved), line (as it was), freed (the
  *               dates whose waiting list is told)
  */
-function pg_event_ticket_move_write($order_item_id, array $from, array $to, array $user, $now)
+function pg_event_ticket_move_write($order_item_id, array $from, array $to, array $user, $now, $try = false)
 {
     $out = array('refusal' => 'busy', 'line' => null, 'freed' => array());
     $locks = array();
@@ -448,9 +449,9 @@ function pg_event_ticket_move_write($order_item_id, array $from, array $to, arra
         if (count($held) === count($locks)) {
             $begun = (bool) db_q("START TRANSACTION");
             $out = pg_event_ticket_move_stored($order_item_id, $from, $to, $user, $now);
-            $stored = ($out['refusal'] === '') && db_q("COMMIT");
+            $stored = ($out['refusal'] === '') && !$try && db_q("COMMIT");
 
-            if (($out['refusal'] === '') && !$stored) {
+            if (($out['refusal'] === '') && !$stored && !$try) {
                 $out['refusal'] = 'failed';
             }
         }
@@ -490,7 +491,7 @@ function pg_event_ticket_move_stored($order_item_id, array $from, array $to, arr
 
     $was = array((int) $line['calendar_event_id'], (int) $line['recurrence_number']);
 
-    if (!pg_check_in_allowed($was[0], $user, 'validate_calendar_event_access')) {
+    if (!pg_check_in_day_allowed($user, array($was[0]))) {
         return $stop('denied');
     }
 
@@ -597,6 +598,9 @@ function pg_event_ticket_move($order_item_id, array $from, array $to, $tell, arr
         'vars'   => array($line['order_number'], $line['pieces'] . ' × ' . $line['title'], $out['was'], $out['now']))), $log_user);
 
     $steps = array(
+        function () use ($line, $from, $to, $after) {
+            pg_announce('calendar_event.reservation_moved', pg_event_ticket_line_event($line, $to[0], $to[1], $after) + array('from_id' => $from[0], 'from_recurrence_number' => $from[1]));
+        },
         function () use ($line, $from, $to) {
             pg_event_ticket_move_reminders($line, $from, $to);
         },
@@ -624,6 +628,36 @@ function pg_event_ticket_move($order_item_id, array $from, array $to, $tell, arr
     pg_error_throws($throws);
 
     return $out;
+}
+
+/**
+ * What an event about a changed reservation line carries of it, as
+ * calendar_event.reserved does (pg_order_reservation_event()). Pure.
+ *
+ * @param array $line   pg_event_ticket_move_line()
+ * @param int   $event_id the event it is on now
+ * @param int   $number
+ * @param array $side   pg_calendar_event_notice_side() of that event
+ * @return array
+ */
+function pg_event_ticket_line_event(array $line, $event_id, $number, array $side)
+{
+    $window = current(pg_calendar_event_notice_held($side, $number));
+    $at = function ($time) {
+        return gmdate('Y-m-d\TH:i:s\Z', $time);
+    };
+
+    return array(
+        'id'                => (int) $event_id,
+        'recurrence_number' => (int) $number,
+        'quantity'          => (int) $line['pieces'],
+        'order_item_id'     => (int) $line['order_item_id'],
+        'order_id'          => (int) $line['order_id'],
+        'order_number'      => pg_event_number($line['order_number']),
+        'contact_id'        => ((int) $line['contact_id'] > 0) ? (int) $line['contact_id'] : null,
+        'start_at'          => $window ? $at($window[0]) : null,
+        'end_at'            => $window ? $at($window[1]) : null,
+    );
 }
 
 /**

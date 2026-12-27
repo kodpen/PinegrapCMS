@@ -2020,6 +2020,13 @@ function pg_record_file_anonymous_access($file_id)
     if (isset($cache[$file_id])) return $cache[$file_id];
     $cache[$file_id] = false;
 
+    // A picture's copy in a language of the site is as open as its source.
+    $copy = pg_record_file_rows(
+        "SELECT files.id AS source_id FROM file_translation
+         LEFT JOIN files ON files.id = file_translation.file_id
+         WHERE file_translation.picture_file_id = '" . $file_id . "' LIMIT 1");
+    if ($copy) return $cache[$file_id] = pg_record_file_anonymous_access((int)$copy[0]['source_id']);
+
     $file = pg_record_file_rows("SELECT folder, attachment FROM files WHERE id = '" . $file_id . "' LIMIT 1");
     if (!$file || !pg_record_file_folder_public($file[0]['folder'])) return false;
     if ((int)$file[0]['attachment'] !== 1) return $cache[$file_id] = true;

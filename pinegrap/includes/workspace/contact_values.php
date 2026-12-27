@@ -42,6 +42,8 @@ function ws_contact_value_fields()
         'campaign'             => array('from_email', 'reply_to', 'email_address'),
         'campaign_new'         => array('email_address'),
         'setting'              => $organization,
+        // Where an issued invoice is mailed (change_erp_invoice.php).
+        'erp_invoice'          => array('to'),
         'subscription'         => array('customer_email', 'delivery_address'),
         'subscription_address' => array('label', 'line_1', 'line_2', 'city', 'state', 'zip', 'country'),
         // Where the mail of a submission's reply goes (change_form_reply.php).
@@ -217,6 +219,63 @@ function ws_contact_values_read($row, $name, $result)
     }
 
     return $out;
+}
+
+/**
+ * A refusal, as the request may hear it: where others read its answer, an
+ * ellipsis stands for a contact value the refused call did not write itself.
+ *
+ * @param array  $row  ws_ai_requests row
+ * @param string $text
+ * @param mixed  $sent what the refused call wrote
+ * @return string
+ */
+function ws_contact_values_refusal($row, $text, $sent)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+
+    if (((int) ($row['id'] ?? 0) === 0) || !ws_contact_value_in($text) || !ws_change_told_to_others($row)) {
+        return (string) $text;
+    }
+
+    // Written another way it is the same value: letters and digits alone.
+    $plain = function ($value) {
+        return mb_strtolower((string) preg_replace('/[^\p{L}\d@.]|(?<=\d)\.(?=\d)/u', '', $value));
+    };
+    $own = array();
+    $values = array($sent);
+    array_walk_recursive($values, function ($value) use (&$own, $plain) {
+        ws_contact_values_replace(is_scalar($value) ? (string) $value : '', function ($one) use (&$own, $plain) {
+            $own[$plain($one)] = true;
+
+            return $one;
+        });
+    });
+
+    return ws_contact_values_replace($text, function ($one) use ($own, $plain) {
+        return isset($own[$plain($one)]) ? $one : '…';
+    });
+}
+
+/**
+ * What a proposing tool answered, its refusal and its note read through
+ * ws_contact_values_refusal(). A new record's note holds what it still needs.
+ *
+ * @param array  $row  ws_ai_requests row
+ * @param string $name the tool
+ * @param mixed  $told
+ * @param mixed  $args of the call
+ * @return mixed
+ */
+function ws_contact_values_refused($row, $name, $told, $args)
+{
+    foreach ((is_array($told) && (strpos((string) $name, 'propose_') === 0)) ? array('error', 'note') : array() as $key) {
+        if (is_string($told[$key] ?? null)) {
+            $told[$key] = ws_contact_values_refusal($row, $told[$key], $args);
+        }
+    }
+
+    return $told;
 }
 
 /**

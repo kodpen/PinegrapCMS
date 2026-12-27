@@ -90,7 +90,7 @@ function ws_change_bin_label($bin)
  */
 function ws_change_no_way_back_actions()
 {
-    return array_merge(array('ship', 'reply', 'contact', 'call', 'issue', 'email'), ws_order_document_actions());
+    return array_merge(array('ship', 'reply', 'contact', 'call', 'issue', 'email', 'remind'), ws_order_document_actions());
 }
 
 /**

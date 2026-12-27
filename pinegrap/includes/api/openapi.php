@@ -1359,6 +1359,8 @@ function api_openapi_objects()
         'EventTicket'        => 'api_event_ticket_schema',
         'EventTicketCounts'  => 'api_event_ticket_counts_schema',
         'EventVisitors'      => 'api_event_visitors_schema',
+        'OrderReservationMove'   => 'api_order_reservation_move_schema',
+        'OrderReservationReduce' => 'api_order_reservation_reduce_schema',
         'SmsCampaign'        => 'api_sms_campaign_schema',
         'SmsCampaignOutbox'  => 'api_sms_campaign_outbox_schema',
         'DesignAd'           => 'api_design_ad_schema',

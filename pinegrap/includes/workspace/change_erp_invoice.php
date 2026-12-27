@@ -314,7 +314,13 @@ function ws_erp_invoice_read($action, $id)
 
     $mail = erp_mail_invoice((int) $id);
     $why = erp_mail_invoice_refusal($mail);
-    $why = ($why !== '') ? $why : (string) erp_mail_addresses(erp_mail_invoice_recipient($mail))['error'];
+    $to = erp_mail_invoice_recipient($mail);
+    $why = ($why !== '') ? $why : (string) erp_mail_addresses($to)['error'];
+
+    // The stored address is not repeated: others may read this answer.
+    if (($why !== '') && ($to !== '') && (erp_mail_invoice_refusal($mail) === '')) {
+        $why = lang('The e-mail address on the invoice\'s current account cannot be used; correct it on the account first.');
+    }
 
     // The site mailed it by itself: the customer is not mailed twice.
     if (($why === '') && ws_erp_invoice_mailed($id, 'auto')) {

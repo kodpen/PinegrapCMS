@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/checkout_source.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_sale.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_in_flight.php');
 
@@ -68,7 +70,7 @@ function test_base_move_sale_every_add_to_cart_asks()
 		pg_assert_true(count($callers) >= 3, $function . ' has its callers');
 
 		foreach ($callers as $file) {
-			$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+			$source = pg_test_checkout_source($file);
 			pg_assert_true((strpos($source, 'pg_base_move_sale_held()') !== false) || (strpos($source, 'pg_base_move_sale_refuse(') !== false),
 				$file . ' calls ' . $function . '() without asking whether sales are held');
 		}
@@ -87,7 +89,7 @@ function test_base_move_sale_submit_stops()
 	pg_assert_contains('pg_base_move_sale_held()', $body);
 	pg_assert_true(strpos($body, 'pg_base_move_sale_held()') < strpos($body, 'pg_market_cart_sync()'));
 
-	$submit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
+	$submit = pg_test_checkout_source('submit_order.php');
 	pg_assert_contains('!$payment_returned && pg_base_move_cart_confirm(', $submit, 'a payment that has started goes on');
 }
 

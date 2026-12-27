@@ -97,7 +97,7 @@ function file_open_left_test_answers()
 			$ask->viewer = array("signed_in" => (bool) $p[0], "id" => $p[0], "role" => $p[1], "row" => array("manage_erp" => 0), "session" => false, "member" => false, "person" => array());
 			$ask->memo = array("team" => ($p[0] > 0) && ($p[0] !== 5), "channel 3" => ($p[0] === 8), "note 1" => ($p[0] === 4));
 			$ask->facts += array("channels" => array(60 => array("kind" => "private", "channel_id" => 3)), "notes" => array(72 => array("id" => 1, "user_id" => 4, "owner_channel_id" => 0)),
-				"note_locks" => array(), "chat" => array($files["chat_in_left"]["id"] => array(array("initiator_user_id" => "8", "target_user_id" => "50"))));
+				"note_locks" => array(), "sources" => array(), "chat" => array($files["chat_in_left"]["id"] => array(array("initiator_user_id" => "8", "target_user_id" => "50"))));
 			foreach ($files as $what => $file) {
 				$answer = pg_file_open_answer($file, $ask);
 				$out[$who][$what] = $answer["open"] ? "open" : $answer["reason"];

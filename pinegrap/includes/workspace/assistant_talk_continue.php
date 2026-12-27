@@ -169,7 +169,8 @@ function ws_talk_begins_told($channel)
 
 /**
  * Every part of a talk's whole conversation, asked of nobody's right: for
- * what must be held back because of anything said in it, never for a reader.
+ * what must be held back because of anything said in it, and to know a card
+ * of the person's own by its handle; never for a reader of its lines.
  *
  * @param int $talk_id
  * @return array[] ws_conversation_part(), oldest first; the one of now alone when nothing is continued

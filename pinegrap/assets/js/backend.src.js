@@ -1866,6 +1866,7 @@ $(document).ready(function () {
                 checks: checks,
                 link: el.attr('data-confirm-link-href') ? { href: el.attr('data-confirm-link-href'), text: el.attr('data-confirm-link-text') || '' } : null,
                 confirmText: $.trim(el.text()) || lang('OK'),
+                cancels: el.is('[data-confirm-cancels]'),
                 variant: value == 'Delete Selected' ? 'danger' : 'primary',
                 refused: answer.refused === true
             }).then(function (ok) {
@@ -12807,7 +12808,10 @@ function pgConfirmFocusAction(variant) {
     window.pgToast.make = pgToastMake;
 
     /**
-     * pgConfirm({title, message, confirmText, cancelText, variant, link, look, afterClose}): Promise<bool>
+     * pgConfirm({title, message, confirmText, cancelText, cancels, variant, link, look, afterClose}): Promise<bool>
+     * cancels: true where a yes cancels something (an invoice, an order):
+     * the closing button reads "Do Not Cancel", as "Cancel" beside "Cancel
+     * the Document" reads as the yes
      * variant: danger (default) | primary | warning | success; a danger
      * confirm opens with the focus on Cancel (pgConfirmFocusAction())
      * link: optional {href, text}, a link after the message (a bulk
@@ -12834,7 +12838,7 @@ function pgConfirmFocusAction(variant) {
         var message = opts.message != null ? String(opts.message) : '';
         var confirmText = opts.confirmText != null ? String(opts.confirmText) : lang('OK');
         var refused = (opts.refused === true);
-        var cancelText = opts.cancelText != null ? String(opts.cancelText) : (refused ? lang('Close') : lang('Cancel'));
+        var cancelText = opts.cancelText != null ? String(opts.cancelText) : (refused ? lang('Close') : (opts.cancels === true ? lang('Do Not Cancel') : lang('Cancel')));
         var variantWhitelist = { danger: 1, primary: 1, warning: 1, success: 1 };
         var variant = variantWhitelist[opts.variant] ? opts.variant : 'danger';
         var lookA = (opts.look === 'a');
@@ -18330,6 +18334,9 @@ function pgConfirmCheckField(form, name, on) {
  * start unless data-confirm-check-on is set, and -content is the question while it is on; after a yes with the
  * switch on, the button's form carries that name with the value 1.
  *
+ * data-confirm-cancels marks a control whose act is a cancellation: the
+ * question then closes with "Do Not Cancel" (pgConfirm()'s cancels).
+ *
  * @param {Element} el
  * @param {Event|jQuery.Event} event
  * @return {boolean} true when the click goes on now
@@ -18370,6 +18377,7 @@ window.pgConfirmClick = function (el, event) {
         links: pgConfirmLinks(el),
         check: check,
         confirmText: label || lang('Confirm'),
+        cancels: el.hasAttribute('data-confirm-cancels'),
         variant: pgConfirmButtonDeletes(el.className, el.getAttribute('name'), el.getAttribute('value')) ? 'danger' : 'primary',
         look: 'a',
         afterClose: true

@@ -59,7 +59,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `designer-page-*`: 6 files.
 - `designer-panels-*`: 7 files; start at `designer-panels-overview.md`.
 - `designer-phone-*`: 8 files.
-- `designer-preview-*`: 17 files; start at `designer-preview-overview.md`.
+- `designer-preview-*`: 18 files; start at `designer-preview-overview.md`.
 - `designer-prototype-*`: 11 files; start at `designer-prototype-overview.md`.
 - `designer-publish-*`: 18 files; start at `designer-publish-overview.md`.
 - `designer-sketch-*`: 8 files.

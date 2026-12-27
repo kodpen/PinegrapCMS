@@ -2592,7 +2592,7 @@ function workspace_flows_parity_table()
 			array(array('item.starters', 'starter.name', 'label sa_started_by'), 1, 'card: the actions that start it (ws_scheduled_starters())'),
 			array(array('item.last', 'item.last.status', 'item.last.label', 'item.last.time', 'item.last.text', 'label sa_last'), 1, 'card: its last run: how it went, when, what it did'),
 			array(array('item.creator', 'item.creator.name', 'item.created', 'label sa_by', 'item.runs', 'label sa_runs'), 1, 'card: who wrote it and when, how many runs'),
-			array(array('item.can_edit', 'item.id', 'data.item', 'label sa_run_now_confirm', 'label sa_run_now', 'label sa_cancel_confirm', 'label sa_cancel'), 1, 'card buttons: who may edit, the questions Run now and Cancel ask, the card drawn again'),
+			array(array('item.can_edit', 'item.id', 'data.item', 'label sa_run_now_confirm', 'label sa_run_now', 'label sa_cancel_confirm', 'label sa_cancel', 'label sa_cancel_no'), 1, 'card buttons: who may edit, the questions Run now and Cancel ask, the card drawn again'),
 			array(array('data.item.history', 'run.status', 'run.label', 'run.time', 'run.text', 'label sa_no_history'), 1, 'card: History lines, how each run went, when, what it did'),
 			array(array('run.by_hand', 'label sa_by_hand', 'run.source', 'label sa_started_by #2'), 1, 'card: History lines, by hand or started by another action'),
 		),
