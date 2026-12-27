@@ -112,7 +112,7 @@ function ws_voice_asked_own_words($body)
 {
     $text = str_replace(array('’', '‘', 'İ', '§'), array("'", "'", 'i', ' '), (string) $body);
     $text = mb_strtolower($text, 'UTF-8');
-    $text = (string) preg_replace(array('/```.*?(?:```|\z)/su', '/`[^`\n]*`/u', '/^\s*>.*$/mu', '/<[@#][^>\n]*>/u', '#\bhttps?://\S+#u'), ' ', $text);
+    $text = (string) preg_replace(array('/```.*?(?:```|\z)/su', '/`[^`\n]*`/u', '/^\s*>.*$/mu', '/<[@#][^>\n]*>/u', '#\bhttps?://\S+#u'), ' ', ws_talk_person_words($text));
     $things = implode('|', array_column(ws_voice_asked_words(), 'thing'));
 
     return (string) preg_replace_callback('/"([^"]*)"|“([^”]*)”|„([^“”]*)[“”]|«([^»]*)»/u', function ($match) use ($things) {

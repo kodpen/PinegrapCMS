@@ -185,6 +185,7 @@
 - assistant-chains-census.md: Start file of the census of assistant chains by area (returns, quotes and invoices, payments, bookings, forms, customers, products, content): what a chain could call today and what is missing
 - assistant-chains-overview.md: Start file of the assistant's chains: which file says what a chain is, and where the census of the functions a chain could call stands
 - assistant-change-fields-one-call.md: propose_change with several fields in one call (fields), every kind: each checked, all refused or missing ones named at once, the job's gate, stock, the measured saving
+- assistant-change-kinds-on-demand.md: propose_change names each kind of change in one line and gives a kind's fields only when a request is about it; the first call answered with rules, the step's ceiling, how a new kind joins
 - assistant-change-tool-whatever-the-verb.md: Pinegrap AI is given propose_change whatever verb a request uses; how a plain question is told apart, what a short line goes on with, the answer that denies a tool sent back once, the group's size
 - assistant-channel-made-cards.md: A picture, video or document an assistant makes in a channel: the folder it is saved in, whose rights each button follows, who may draw again, what a waiting video says [decision: here]
 - assistant-channel-tools.md: An assistant's actions in the request's channel (PP6, #17192): pin, react, its own messages, summary, topic; the asking-words gate, the rule, Claude's channel route, what stays out
@@ -206,6 +207,7 @@
 - assistant-looks-after-apply.md: After an assistant's card is applied its kind's check runs on what now stands: "Applied · 2 things to look at", "Fix what is found", a job's two mending rounds
 - assistant-looks-at-canvas.md: After draw_canvas and edit_canvas an assistant gets the picture and a check of the drawing as text, and mends it within two rounds a request; the count's file; the API's warnings
 - assistant-memory-digest.md: What an assistant is given of the three memories with a request: the one builder, which window gets which memory, the pinned general texts and their budget, the tool read_memory and Claude's route
+- assistant-memory-writes.md: How an assistant writes the three memories: remember, correct_memory, forget_memory, what goes at once and what a card asks, the line with Undo, what the card keeps, the Site Log line [decision: here]
 - assistant-money-told.md: How an amount reaches Pinegrap AI and the model assistants: text as the site shows it with its currency, the hundredths beside it under _minor where a change takes it, and what the Site API keeps
 - assistant-new-records.md: Several new records in one answer (AA1): the name each has (new), a change that names one before it exists (new:a), what a refused, dismissed or later record does to it, replaces
 - assistant-note-made-cards.md: What an assistant draws when asked in a note (picture, canvas, video, document, live page): kept in the asker's own talk, whose right it needs, what ends it, the note's link line
@@ -222,6 +224,8 @@
 - assistant-plan-items-for-people.md: The assistant plans for people, a department or the whole company, with a video call and a visit's customer (AA7); an item without an end takes an hour; what the card shows, refuses and undoes
 - assistant-plan-writes.md: Pinegrap AI proposes a plan item changed or deleted, and the asker's own status and quiet hours only in their own talk (PP5g plans part); checks, permissions, what is left out
 - assistant-plans-think-hunt.md: Bug hunt of "Read my plans" and "Think deeply" (#17607): plan words leaving by a later line or a task note, lists cut unsaid, the pill in Claude's talk; what read clean
+- assistant-post-change.md: How Pinegrap AI changes a stored blog post (#21849): the tag and kind of change on each post read, who is offered it, tags on read_site and read_module rows, why a read row counts as seen
+- assistant-post-dates.md: Which blog post is the last one for an assistant (#21874): read_posts orders by the date the site's own list is ordered by, not by the record's id; live, scheduled and draft marks, the query's cost
 - assistant-posts-campaigns-hunt.md: Bug hunt of Pinegrap AI's post, campaign, contact group, task and note writes (PR #17551): what was fixed, what read clean, what is left for changes.php (#17558, #17559)
 - assistant-product-guide.md: What Pinegrap AI and Claude are told of a product change: Product Name and Product ID / SKU, where pictures come from, the choice offered when none is named, the shapes of its fields (AP1)
 - assistant-prompt-cache-hunt.md: Bug hunt of the assistant prompt cache (cached tokens, stable start, Anthropic's cache marks, use screens), 2026-12-17, #15922: what was fixed and what read clean
@@ -239,6 +243,7 @@
 - assistant-record-last-changed.md: read_record tells Pinegrap AI and the model assistants when a record was last changed and by whom (last_changed): where the time comes from, who is told the person, what a kind without a time says
 - assistant-record-numbers.md: Every reading of an assistant that names an order, invoice, quote, purchase order or receipt by its id gives the number beside it, where the asker may see that record
 - assistant-replaced-card-told.md: What an assistant is told of the older card its proposal replaces: closes by itself as "Replaced", rows counted over the whole answer, a refused call leaves it, a chain replaces nothing
+- assistant-request-person-words.md: A request is judged by the words the person wrote, without the line the Assistant column writes behind them (ws_talk_person_words()); which rules read it so, the report screen's own tool group
 - assistant-result-cards.md: The video's and the document's cards in a talk (AC7): write_document, what the work file keeps, Open, Send to channel, Draw again, Save as note
 - assistant-return-refund-moved.md: A return refund an assistant proposed is refused at Apply when the order was refunded meanwhile (#18117): from_refunded, refunded_was, the other store kinds checked
 - assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button [decision: decisions-made-product-271.md]
@@ -264,6 +269,7 @@
 - assistant-setup-card.md: A named assistant that is not set up: its "Not set up" row in every @ list, the setup card above the field, who gets "Set it up", where it is not offered
 - assistant-side-read-lists.md: How an assistant's side read goes through a long list so that every record is seen once a pass: chosen fields, rows handed out by the site, notes kept outside the model's memory
 - assistant-side-read-second-pass.md: When a side read may go through a list it went through already: for fields it has not read; what bounds the passes, what the request is told, how the reader finds the right field first
+- assistant-side-read-sum.md: A total over the rows of a list Pinegrap AI read ("the last 50 orders") is the site's own sum, per currency, over exactly the rows looked at; how refunds and cancelled orders count in it
 - assistant-side-read.md: A side read of Pinegrap AI and model assistants (read_aside): many records or pages read for one question in a conversation of its own, whose summary alone reaches the request
 - assistant-standing-leave.md: "Allow for good" on an assistant's change card and the two switches on Settings, Assistants: whose work a standing permission covers, who gives it, when it holds, how it is taken back
 - assistant-stored-picture.md: An assistant gives a stored post (kinds form, record_new) or a stored page (kind page) a picture by a file's id - who may use the file, what the card shows, what becomes of the old one, undo

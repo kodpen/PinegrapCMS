@@ -208,10 +208,10 @@ function test_api_form_record_view_visible_on_a_submission()
 	pg_assert_same(true, api_form_submission_present($row, array())['visible'], 'a live record');
 	pg_assert_same('boolean', api_form_submission_schema()['visible'], 'declared');
 
-	$source = api_forms_record_view_test_source('api_form_visible_ids');
+	$source = api_forms_record_view_test_source('api_form_visible_clause');
 	pg_assert_contains("\$frame['live_filters'], ", $source, 'the live filters');
 	pg_assert_contains(', true);', $source, 'strict');
-	pg_assert_contains('forms.complete = 1', $source, 'complete records only');
+	pg_assert_contains('forms.complete = 1', api_forms_record_view_test_source('api_form_visible_ids'), 'complete records only');
 	pg_assert_contains("if (!\$frame['shown'])", $source, 'no public page, not visible');
 	pg_assert_contains('api_form_visible_ids(', api_forms_record_view_test_source('api_form_submission_owned'), 'one submission');
 	pg_assert_contains('api_form_visible_ids(', api_forms_record_view_test_source('api_form_submissions_for'), 'a page of submissions, one read');
@@ -336,7 +336,7 @@ function test_api_form_record_view_max_width_caps_width()
 // only the rows it can.
 function test_api_form_record_view_closed_view_shows_nothing()
 {
-	$source = api_forms_record_view_test_source('api_form_visible_ids');
+	$source = api_forms_record_view_test_source('api_form_visible_clause');
 	pg_assert_contains("pg_sw_record_filter_clause((int)\$form_page_id, \$frame['view_filters'], ", $source, 'the view\'s own filters, every row');
 
 	pg_assert_contains("'view_filters' => array()", api_forms_record_view_test_source('api_form_frame'), 'the frame keeps them');

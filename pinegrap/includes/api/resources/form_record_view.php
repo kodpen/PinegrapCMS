@@ -843,25 +843,17 @@ function api_form_frame($form_page_id) {
 
 }
 
-// The ids among $ids of a form's records that show now: complete, with a
-// reference code, on a form some public page shows, passing the live filters
-// (the record view's strict rule, pg_sw_record_filter_clause()). One read for
-// the whole set.
-function api_form_visible_ids($form_page_id, $ids) {
-
-	$ids = array_values(array_filter(array_map('intval', (array)$ids)));
-
-	if (empty($ids)) {
-
-		return array();
-
-	}
+// The query parts of a form's records that show now, beside "complete, with a
+// reference code": join and where, for a form some public page shows, through
+// its live filters (the record view's strict rule, pg_sw_record_filter_clause()).
+// Null when none shows.
+function api_form_visible_clause($form_page_id) {
 
 	$frame = api_form_frame($form_page_id);
 
 	if (!$frame['shown']) {
 
-		return array();
+		return null;
 
 	}
 
@@ -872,13 +864,31 @@ function api_form_visible_ids($form_page_id, $ids) {
 	// address, a field the form lacks) shows no record on the page.
 	if (!empty($frame['view_filters']) && pg_sw_record_filter_clause((int)$form_page_id, $frame['view_filters'], $detail_page_id, true)['closed']) {
 
-		return array();
+		return null;
 
 	}
 
 	$clause = pg_sw_record_filter_clause((int)$form_page_id, $frame['live_filters'], $detail_page_id, true);
 
-	if ($clause['closed']) {
+	return $clause['closed'] ? null : $clause;
+
+}
+
+// The ids among $ids of a form's records that show now: complete, with a
+// reference code, by api_form_visible_clause(). One read for the whole set.
+function api_form_visible_ids($form_page_id, $ids) {
+
+	$ids = array_values(array_filter(array_map('intval', (array)$ids)));
+
+	if (empty($ids)) {
+
+		return array();
+
+	}
+
+	$clause = api_form_visible_clause($form_page_id);
+
+	if ($clause === null) {
 
 		return array();
 

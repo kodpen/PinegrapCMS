@@ -16,6 +16,7 @@ description: Generated from the module field of the memory files: each includes/
 - `accounting_one_piece`: [[one-piece-item-rule]]
 - `accounting_settings_fold`: [[accounting-settings-rows-hunt]], [[erp-settings-intros-ease-round]], [[settings-accounting]], [[settings-accounting-ease-round]], [[settings-accounting-open-rows]]
 - `accounting_sync`: [[accounting-sync-queue]], [[accounting-sync-rules]], [[xero-tax-rates]]
+- `accounting_sync_exchange`: [[accounting-sync-exchange]]
 - `accounting_sync_log`: [[accounting-sync-log]]
 - `accounting_sync_quickbooks`: [[accounting-sync-erp-receipt]], [[accounting-sync-gift-cards]], [[quickbooks-hunt]], [[quickbooks-one-piece-item]], [[quickbooks-sync-driver]]
 - `accounting_sync_xero`: [[accounting-sync-erp-receipt]], [[accounting-sync-gift-cards]], [[xero-one-piece-item]], [[xero-sync-driver]]

@@ -1646,6 +1646,9 @@ function ws_memory_sweep($limit = 500)
         return 0;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
+    ws_memory_records_sweep(time());
+
     $ids = array_map('intval', (array) db_values("SELECT m.id FROM ws_channel_memory m
         LEFT JOIN ws_channels c ON c.id = m.channel_id
         WHERE (m.expires_at > 0 AND m.expires_at < '" . (time() - 30 * 86400) . "') OR (c.id IS NULL AND m.channel_id > 0)

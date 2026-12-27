@@ -851,7 +851,7 @@ function erp_api_routes()
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'hand_over', 'in' => 'body', 'type' => 'bool', 'description' => 'true hands the draft the provider keeps (status created) to GİB, as Hand to GİB on the invoice screen. Nothing new is made there.'),
-                array('name' => 'confirm_unclear', 'in' => 'body', 'type' => 'bool', 'description' => 'true once a person looked at the provider and the document of a 409 edocument_unclear is not there. Left out, a send after an unanswered one is refused; a dry run refuses it the same way.'),
+                array('name' => 'confirm_unclear', 'in' => 'body', 'type' => 'bool', 'description' => 'true once a person looked at the provider and the document of a 409 edocument_unclear is not there. With hand_over: once it is known to be still a draft there. Left out, a send or a hand-over after an unanswered one is refused; a dry run refuses it the same way.'),
             ),
         ),
 

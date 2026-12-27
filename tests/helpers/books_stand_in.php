@@ -1,0 +1,195 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The books of a Xero organisation or a QuickBooks company kept in memory:
+ * what the accounting sync sends for orders without the ERP module, with the
+ * money on each account and the tax on each side. Records are made, paid,
+ * voided and deleted; a repeated key is answered with the first answer, made
+ * or voided since; an answer can be lost on the way.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+class books_stand_in
+{
+	// id => type, total, tax, lines (rate or code => net), account, live
+	public $records = array();
+	public $calls = array();
+
+	// The answer to the nth next write of this kind is lost on the way.
+	public $lost = '';
+	public $lost_after = 0;
+
+	private $answers = array();
+	private $last_id = 100;
+
+	private function answer(array $data, $status = 200)
+	{
+		return array('ok' => $status < 300, 'status' => $status, 'data' => $data, 'body' => '', 'error' => ($status < 300) ? '' : 'refused', 'headers' => array());
+	}
+
+	/** The money on an account, as its records leave it. */
+	public function money($account)
+	{
+		$money = 0;
+
+		foreach ($this->records as $record) {
+			$money += ($record['live'] && ($record['account'] === $account)) ? $record['side'] * $record['total'] : 0;
+		}
+
+		return $money;
+	}
+
+	/** Answers as pg_connect_api() does. */
+	public function call($method, $url, array $options)
+	{
+		$parts = parse_url($url);
+		parse_str((string) ($parts['query'] ?? ''), $query);
+		$path = explode('/', preg_replace('#^(/api\.xro/2\.0/|/v3/company/[^/]+/)#', '', $parts['path']));
+		$body = isset($options['body']) ? json_decode($options['body'], true) : array();
+		$key = (string) ($query['requestid'] ?? '');
+
+		foreach ($options['headers'] as $header) {
+			$key = (strpos($header, 'Idempotency-Key: ') === 0) ? substr($header, 17) : $key;
+		}
+
+		if ($method === 'GET') {
+			return $this->read($path, $query);
+		}
+
+		$this->calls[] = $path[0] . (isset($body['SyncToken']) || isset($path[1]) ? ' undo' : '');
+
+		if (!isset($this->answers[$key])) {
+			$answer = (strpos($url, '/api.xro/') !== false) ? $this->xero($path, $body) : $this->quickbooks($path[0], $body, $query);
+
+			if (!$answer['ok']) {
+				return $answer;
+			}
+
+			$this->answers[$key] = $answer;
+		}
+
+		if (($this->lost === end($this->calls)) && (--$this->lost_after < 1)) {
+			$this->lost = '';
+
+			return array('ok' => false, 'status' => 0, 'data' => null, 'body' => '', 'error' => 'timed out', 'headers' => array());
+		}
+
+		return $this->answers[$key];
+	}
+
+	private function read(array $path, array $query)
+	{
+		if ($path[0] === 'CreditNotes') {
+			$payments = array_filter($this->records, function ($record) use ($path) { return $record['live'] && ($record['of'] === $path[1]); });
+
+			return $this->answer(array('CreditNotes' => array(array('Status' => $this->records[$path[1]]['live'] ? 'PAID' : 'VOIDED',
+				'Payments' => array_map(function ($id) { return array('PaymentID' => $id); }, array_keys($payments))))));
+		}
+
+		if ($path[0] === 'refundreceipt') {
+			return $this->records[$path[1]]['live'] ? $this->answer(array('RefundReceipt' => array('Id' => $path[1], 'SyncToken' => '3')))
+				: array('error' => '') + $this->answer(array('Fault' => array('Error' => array(array('Message' => 'Object Not Found', 'code' => '610')))), 400);
+		}
+
+		return $this->answer(isset($query['query']) ? array('QueryResponse' => array()) : array($path[0] => array()));
+	}
+
+	private function keep(array $record)
+	{
+		$id = sprintf('00000000-0000-4000-8000-%012d', ++$this->last_id);
+		$this->records[$id] = $record + array('live' => true, 'of' => '', 'account' => '', 'lines' => array(), 'tax' => 0);
+
+		return $id;
+	}
+
+	private function xero(array $path, array $body)
+	{
+		if (isset($path[1])) {
+			$record = $this->records[$path[1]];
+			$paid = array_filter($this->records, function ($other) use ($path) { return $other['live'] && ($other['of'] === $path[1]); });
+
+			if (!$record['live'] || $paid) {
+				return $this->answer(array('Message' => 'cannot be voided'), 400);
+			}
+
+			$this->records[$path[1]]['live'] = false;
+
+			return $this->answer(array($path[0] => array(array())));
+		}
+
+		$body = $body[$path[0]][0];
+
+		if (($path[0] === 'Contacts') || ($path[0] === 'Items')) {
+			return $this->answer(array($path[0] => array(array((($path[0] === 'Items') ? 'ItemID' : 'ContactID') => $this->keep(array('type' => 'other', 'side' => 0, 'total' => 0))))));
+		}
+
+		if ($path[0] === 'Payments') {
+			$of = $body['Invoice']['InvoiceID'] ?? $body['CreditNote']['CreditNoteID'];
+			$amount = (int) round($body['Amount'] * 100);
+
+			if (!$this->records[$of]['live'] || ($amount > $this->records[$of]['total'])) {
+				return $this->answer(array('Message' => 'cannot be paid'), 400);
+			}
+
+			return $this->answer(array('Payments' => array(array('PaymentID' => $this->keep(array('type' => 'Payment', 'of' => $of, 'account' => $body['Account']['AccountID'],
+				'side' => isset($body['Invoice']) ? 1 : -1, 'total' => $amount))))));
+		}
+
+		$record = array('type' => $path[0], 'total' => 0, 'tax' => 0, 'side' => ($path[0] === 'Invoices') ? 1 : -1, 'lines' => array());
+
+		foreach ($body['LineItems'] as $line) {
+			$tax = (int) round($line['TaxAmount'] * 100);
+			$amount = (int) round($line['Quantity'] * $line['UnitAmount'] * 100) + (($body['LineAmountTypes'] === 'Exclusive') ? $tax : 0);
+			$record['total'] += $amount;
+			$record['tax'] += $tax;
+			$record['lines'][$line['TaxType']] = ($record['lines'][$line['TaxType']] ?? 0) + $amount;
+			$record['text'] = $line['Description'];
+		}
+
+		return $this->answer(array($path[0] => array(array((($path[0] === 'Invoices') ? 'InvoiceID' : 'CreditNoteID') => $this->keep($record)))));
+	}
+
+	private function quickbooks($entity, array $body, array $query)
+	{
+		if (($query['operation'] ?? '') === 'delete') {
+			if (!$this->records[$body['Id']]['live'] || ($body['SyncToken'] !== '3')) {
+				return $this->answer(array('Fault' => array('Error' => array(array('Message' => 'Stale object', 'code' => '5010')))), 400);
+			}
+
+			$this->records[$body['Id']]['live'] = false;
+
+			return $this->answer(array('RefundReceipt' => array('Id' => $body['Id'])));
+		}
+
+		$names = array('customer' => 'Customer', 'item' => 'Item', 'salesreceipt' => 'SalesReceipt', 'refundreceipt' => 'RefundReceipt');
+
+		if (($entity === 'customer') || ($entity === 'item')) {
+			return $this->answer(array($names[$entity] => array('Id' => '7', 'SyncToken' => '0', 'Name' => 'x')));
+		}
+
+		$tax = (int) round(($body['TxnTaxDetail']['TotalTax'] ?? 0) * 100);
+		$record = array('type' => $names[$entity], 'total' => $tax, 'tax' => $tax, 'side' => ($entity === 'salesreceipt') ? 1 : -1,
+			'account' => $body['DepositToAccountRef']['value'], 'lines' => array());
+
+		foreach ($body['Line'] as $line) {
+			$code = $line['SalesItemLineDetail']['TaxCodeRef']['value'];
+			$record['total'] += (int) round($line['Amount'] * 100);
+			$record['lines'][$code] = ($record['lines'][$code] ?? 0) + (int) round($line['Amount'] * 100);
+			$record['text'] = $line['Description'];
+		}
+
+		$id = (string) ++$this->last_id;
+		$this->records[$id] = $record + array('live' => true, 'of' => '');
+
+		return $this->answer(array($names[$entity] => array('Id' => $id, 'SyncToken' => '0')));
+	}
+}
