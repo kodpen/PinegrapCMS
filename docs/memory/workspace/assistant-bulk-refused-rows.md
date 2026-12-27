@@ -16,6 +16,6 @@ description: The refused rows of a bulk card of tasks or plan items: named by th
 - A row of an update kept without `about` is drawn by its number alone. A new record's row is the asker's own words and stays as it is.
 
 ## Where is it tested?
-- `tests/workspace_bulk_work_refused_test.php`. PR #PRNO.
+- `tests/workspace_bulk_work_refused_test.php`. PR #22168.
 
 Related: docs/memory/workspace/assistant-bulk-work.md
