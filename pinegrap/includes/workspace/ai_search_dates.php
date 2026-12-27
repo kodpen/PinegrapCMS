@@ -79,8 +79,8 @@ function ws_ai_search_dated($kind, $found)
         return $found;
     }
 
-    return ws_ai_search_dates_put($found, $date, array_column((array) db_items("SELECT id, " . $date[1] . " AS at FROM " . $date[0]
-        . " WHERE id IN (" . implode(',', array_map('ws_ai_search_hit_id', $found)) . ")"), 'at', 'id'));
+    return ws_ai_search_dates_put($found, $date, array_column((array) db_items("SELECT id, " . $date[1] . " AS dated FROM " . $date[0]
+        . " WHERE id IN (" . implode(',', array_map('ws_ai_search_hit_id', $found)) . ")"), 'dated', 'id'));
 }
 
 /**
