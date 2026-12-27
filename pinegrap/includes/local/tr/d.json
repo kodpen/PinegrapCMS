@@ -694,6 +694,7 @@
     "Deleting": "Siliniyor",
     "Deleting it breaks the references on those pages. Are you sure?": "Silerseniz bu sayfalardaki referanslar bozulur. Emin misiniz?",
     "Deleting many at once": "Toplu silme",
+    "Deleting records": "Kayıt silmek",
     "Deleting records in bulk is switched off in the Workspace Settings.": "Kayıtları toplu silme Çalışma Alanı Ayarları'nda kapalı.",
     "Deleting records in bulk is switched off in the Workspace Settings. Say so in the answer; an administrator can allow it.": "Kayıtları toplu silme Çalışma Alanı Ayarları'nda kapalı. Bunu yanıtta söyleyin; bir yönetici izin verebilir.",
     "Deleting records in bulk is switched off under Site Settings › Accounts and sign-in › Deleting many at once.": "Kayıtları toplu silme Site Ayarları › Hesaplar ve Giriş › Toplu silme altında kapalı.",
