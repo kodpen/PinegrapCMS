@@ -5,7 +5,8 @@ module: widgets_lists_order
 ---
 
 ## Which lists exist?
-- `pg_sw_list_order_sources()` (`includes/fn/widgets_lists_sources.php`; the rows: `widgets_lists_order.php`, engine [[widget-lists]]). Family `order` in `order_view` (the order receipt e-mail renders the same widget): `order.shipments` (ship_tos, `complete = 1`), `order.items`, `order.parcels` (`shipping_tracking_numbers`), `order.steps` (the order's steps; the timeline part draws them, [[widget-default-parts]]), `order.offers` ([[order-page-names-offers]]), `order.proofs` ([[order-line-proofs-widget]]).
+- `pg_sw_list_order_sources()` (`includes/fn/widgets_lists_sources.php`, rows in `widgets_lists_order.php`, engine [[widget-lists]]).
+- Family `order` in `order_view` (the order receipt e-mail renders the same widget): `order.shipments` (ship_tos, `complete = 1`), `order.items`, `order.parcels` (`shipping_tracking_numbers`), `order.steps` (the order's steps; the timeline part draws them, [[widget-default-parts]]), `order.offers` ([[order-page-names-offers]]), `order.proofs` ([[order-line-proofs-widget]]).
 - Family `account` in `my_account`: `account.orders` (the order history's rows: complete, exported, cancelled, at most 50, newest first). None takes a field.
 - Opt-in: a tree without these lists renders byte-identical; `__tracking_codes` and the `order_history` section stay.
 

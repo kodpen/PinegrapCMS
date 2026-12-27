@@ -32,5 +32,18 @@ Measured 2026-12-27 (#22251), MB without OPcache. The bare loads at CI's path, b
 | general job, nothing due | 81.1 → 80.0 | 78.5 → 77.5 |
 | Site API call | 131.7 → 130.6 | 124.8 → 123.9 |
 
-@@PAGES@@
+A whole request on a sandbox, memory in use at its end, on 8.6:
+
+| Page | before → after |
+|---|---|
+| no list on it | 69.9 → 68.9 |
+| a mini cart in the header (`cart_lists`) | 76.9 → 76.2 |
+| cart (`cart_lists`, `part_forms`) | 78.9 → 78.3 |
+
+- An order's page brings every file of the order's lists and forms back and costs what it did.
+
+## How is it proved?
+- `tests/widget_load_test.php`: the order view, the cart and the parts, each in a process that has what `functions.php` loads.
+- Two sandboxes on the same rows with trees that hold every list (`pg_sw_kind_lists()`), on 7.1 and 8.6: the same answers.
+
 Related: docs/memory/core/widget-files-load.md, docs/memory/core/widget-families-left.md
