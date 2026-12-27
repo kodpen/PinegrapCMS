@@ -48,6 +48,21 @@ function ws_order_document_is($type, $action)
 }
 
 /**
+ * Whether a change writes, sends or e-mails a document that has no way back:
+ * an order's document, or an invoice issued, sent or e-mailed
+ * (change_erp_invoice.php). Only a person's press applies one, and no other
+ * change of its card is applied with it. Pure.
+ *
+ * @param string $type   a kind of ws_change_types()
+ * @param string $action
+ * @return bool
+ */
+function ws_change_document_is($type, $action)
+{
+    return ws_order_document_is($type, $action) || (((string) $type === 'erp_invoice') && in_array((string) $action, array('issue', 'edocument', 'email'), true));
+}
+
+/**
  * Whether an action writes at Paraşüt through the order screen's buttons.
  *
  * @param string $action

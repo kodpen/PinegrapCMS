@@ -5361,6 +5361,7 @@
     "Somebody else is changing this order right now. Try again.": "Bu siparişi şu anda başka biri değiştiriyor. Yeniden deneyin.",
     "Somebody else is closing this day, with events you may not change. A manager can go on with it.": "Bu günü, değiştirme yetkiniz olmayan etkinliklerle birlikte başka biri kapatıyor. Bir yönetici devam edebilir.",
     "Somebody else is deciding this change. Try again in a moment.": "Bu değişikliğe şu anda başka biri karar veriyor. Biraz sonra tekrar deneyin.",
+    "Somebody else is sending this invoice right now.": "Bu faturayı şu anda başka biri gönderiyor.",
     "Somebody else is sending this order at the moment. Nothing was saved, send the call again.": "Bu sipariş şu anda başka biri tarafından gönderiliyor. Hiçbir şey kaydedilmedi, çağrıyı yeniden gönderin.",
     "Somebody else is sending this quote right now.": "Bu teklifi şu anda başka biri gönderiyor.",
     "Somebody else published this version. Publish the flow yourself to make it live.": "Bu sürümü başkası yayınladı. Akışı yayına almak için kendiniz yayınlayın.",

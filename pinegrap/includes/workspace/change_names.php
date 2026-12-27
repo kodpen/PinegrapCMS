@@ -996,7 +996,7 @@ function ws_change_decision_kinds()
             'gift_card', 'commission', 'cart_quote', 'referral_source', 'currency', 'exchange_rates', 'tax_zone', 'country', 'state',
             'shipping_method', 'shipping_zone', 'arrival_date', 'ship_date_adjustment', 'verified_address',
             // People, customers and accounts.
-            'contact', 'contact_group', 'group_members', 'campaign', 'user', 'erp_account', 'erp_quote',
+            'contact', 'contact_group', 'group_members', 'campaign', 'user', 'erp_account', 'erp_quote', 'erp_invoice',
             // Calendars and bookings.
             'calendar', 'calendar_event', 'event_location', 'booking', 'booking_room', 'booking_needs',
             // The site's content, on its own screens.

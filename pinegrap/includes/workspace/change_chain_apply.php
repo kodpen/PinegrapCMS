@@ -115,6 +115,12 @@ function ws_change_chain_already($row)
         return ws_order_documents_already(ws_change_viewer_for_id((int) $row['requested_by']), $action, (int) $record['id'], array_column($fields, 'to', 'name'));
     }
 
+    if ($type === 'erp_invoice') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+
+        return (ws_erp_invoice_read($action, (int) $record['id'])['key'] === 'already') ? $same : null;
+    }
+
     if (($type === 'erp_quote') && ($action === 'invoice')) {
         return ((int) ($record['invoice_id'] ?? 0) > 0) ? array('type' => 'invoice', 'id' => (int) $record['invoice_id']) : null;
     }
@@ -260,11 +266,17 @@ function ws_change_chain_ready($step, $steps, $viewer)
     }
 
     $row = $checked['rows'][0];
+    $before = $step;
     $step['record_id'] = (int) $row['record_id'];
     $step['fields'] = json_encode($row['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     db_q("UPDATE ws_ai_changes SET record_id = ?, fields = ? WHERE id = ? AND status = 'pending'", array($step['record_id'], $step['fields'], (int) $step['id']));
 
-    return array('ok' => true, 'error' => '', 'same' => false, 'step' => $step);
+    if ((string) $step['record_type'] === 'erp_invoice') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
+        $why = ws_erp_invoice_step_moved($before, (array) (ws_change_chain_meta((array) (array_column($steps, null, 'chain_position')[(int) $meta['on']] ?? array()))['made'] ?? array()), $row['fields']);
+    }
+
+    return array('ok' => (($why ?? '') === ''), 'error' => $why ?? '', 'same' => false, 'step' => $step);
 }
 
 /**
@@ -347,8 +359,8 @@ function ws_change_chain_run($viewer, $step, $steps, $choices)
     $done = ws_change_apply($viewer, (int) $step['id'], false, $choices, (int) $step['chain_id']);
     unset($meta['began']);
 
-    // An order's document somebody else wrote in the same moment is there.
-    if (!$done['ok'] && ws_order_document_is($step['record_type'], $step['action']) && ($found = ws_change_chain_already($step))) {
+    // A document somebody else wrote in the same moment is there.
+    if (!$done['ok'] && ws_change_document_is($step['record_type'], $step['action']) && ($found = ws_change_chain_already($step))) {
         return $close($found, 'failed');
     }
 

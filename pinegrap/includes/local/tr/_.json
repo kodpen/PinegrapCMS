@@ -3491,6 +3491,7 @@
     "{var:1} was given back with a return invoice: {var:2}": "İade faturasıyla geri alınan süre: {var:1} ({var:2})",
     "{var:1} was given the job; the box waits for it.": "İş {var:1} asistanına verildi; kutu işi bekliyor.",
     "{var:1} was invoiced on Claude's proposal: {var:2}": "{var:1}, Claude'un önerisiyle faturalandı: {var:2}",
+    "{var:1} was issued on Claude's proposal.": "{var:1}, Claude'un önerisiyle kesildi.",
     "{var:1} was left as it is: {var:2}": "{var:1} olduğu gibi bırakıldı: {var:2}",
     "{var:1} was left on MyISAM: {var:2}": "{var:1} MyISAM'da bırakıldı: {var:2}",
     "{var:1} was marked as accepted on Claude's proposal.": "{var:1}, Claude'un önerisiyle kabul edildi olarak işaretlendi.",

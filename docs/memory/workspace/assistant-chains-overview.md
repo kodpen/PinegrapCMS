@@ -14,6 +14,7 @@ description: Start file of the assistant's chains: which file says what a chain 
 - An order's documents, as built: `assistant-chain-order-documents.md`; its
   label, a cancel's stock and Paraşüt's own documents:
   `assistant-chain-order-label-restock.md`.
+- An invoice from words to e-mail, as built: `assistant-chain-invoice.md`.
 - Bookings and site events: `assistant-chains-census-bookings.md`.
 - Forms and paid forms: `assistant-chains-census-forms.md`.
 - Returns: `assistant-chains-census-returns.md`.
