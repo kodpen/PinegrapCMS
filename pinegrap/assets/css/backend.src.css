@@ -6979,6 +6979,66 @@ body.toolbar {
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
+/* A chain of changes: a numbered line a step, its tick and number in a
+   column of their own; the marks wrap under the words in a narrow one. */
+.pg-assistant-card-body .pg-assistant-chain-steps,
+.pg-assistant-card .pg-assistant-chain-steps {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-chain-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.pg-assistant-chain-side {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 22px;
+}
+.pg-assistant-chain-number {
+  min-width: 1.25em;
+  color: var(--pg-fg-2);
+  font-variant-numeric: tabular-nums;
+}
+.pg-assistant-chain-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pg-assistant-chain-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 22px;
+  overflow-wrap: anywhere;
+}
+.pg-assistant-chain-top > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.pg-assistant-chain-state.is-running {
+  color: var(--pg-accent);
+}
+.pg-assistant-chain-state.is-done {
+  color: var(--pg-success-fg-emphasis);
+}
+.pg-assistant-chain-state.is-failed {
+  color: var(--pg-danger-fg-emphasis);
+}
+@media (max-width: 575.98px) {
+  [data-ask="chain"] > .pg-assistant-card-foot > .pg-button {
+    flex: 1 1 100%;
+    justify-content: center;
+    margin-left: 0;
+  }
+}
 /* What a yes does, under the title. */
 .pg-assistant-card p.pg-assistant-card-does {
   margin: 0 0 4px;

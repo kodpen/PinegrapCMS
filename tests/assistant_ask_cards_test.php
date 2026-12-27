@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/chain_card.php');
+
 function assistant_ask_cards_source($file)
 {
 	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
@@ -65,6 +67,7 @@ function assistant_ask_cards_samples()
 		'bulk'       => array('ask' => array('apply' => 2, 'dismiss' => 3), 'done' => null),
 		// Written or dismissed, its card goes away.
 		'fill'       => array('ask' => null, 'done' => null),
+		'chain'      => array('ask' => pg_test_chain_card(), 'done' => pg_test_chain_card(array('state' => 'done', 'applied' => 2, 'next' => 0, 'can_apply' => false, 'can_leave' => false, 'decided' => '15:24'), 'done')),
 		// Set up, its card goes away.
 		'setup'      => array('ask' => array('label' => 'ChatGPT', 'note' => '', 'item' => array('key' => 'provider-openai', 'icon' => 'bi-stars', 'provider' => 'OpenAI', 'does' => 'With the site\'s key.', 'missing' => 'the key', 'href' => '#x')), 'done' => null),
 	);
@@ -96,7 +99,7 @@ function assistant_ask_cards_drawn()
 
 	$scripts = '';
 
-	foreach (array('workspace_dates', 'pg_assistant_ask', 'pg_assistant_feedback', 'pg_assistant_permission', 'pg_assistant_setup', 'pg_assistant_cards') as $name) {
+	foreach (array('workspace_dates', 'pg_assistant_ask', 'pg_assistant_feedback', 'pg_assistant_permission', 'pg_assistant_setup', 'pg_assistant_chain', 'pg_assistant_cards') as $name) {
 		$scripts .= assistant_ask_cards_source('assets/js/' . $name . '.js') . "\n";
 	}
 
@@ -139,6 +142,7 @@ var none = function () { return new Promise(function () {}); };
 var draw = {
 	leave: function (data) { return window.pgAssistantCards.leave(data, words, none); },
 	permission: function (data) { return window.pgAssistantPermission.card(data, none); },
+	chain: function (data) { return window.pgAssistantChain.card(data, {}); },
 	setup: function (data) { return window.pgAssistantSetup.card(data, {title: "{name} is not set up", provider: "Provider", missing: "Missing", set_up: "Set it up", close: "Close", admin: "a"}, function () {}); },
 	feedback: function (data) { return window.pgAssistantFeedback.card(data, none); },
 	bulk: function (data) {

@@ -1172,13 +1172,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
             }
         }
 
-        $cards = array();
         $asks = (array) ($leaves[$id]['asks'] ?? array());
-
-        foreach ((array) ($changes[$id] ?? array()) as $change) {
-            $cards[] = ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
-        }
-
+        $cards = ws_talk_changes_cards($viewer, (array) ($changes[$id] ?? array()), $icons);
         $cards = ws_change_cards_open_records($cards, $written);
         $cards = ws_talk_cards_refused(ws_talk_cards_asks($cards, $asks), $leaves[$id]['refused'] ?? array());
 
@@ -1384,6 +1379,29 @@ function ws_talk_decide_actions()
 }
 
 /**
+ * One answer's changes as cards, a chain of them as one card.
+ *
+ * @param array   $viewer  ws_viewer()
+ * @param array[] $changes ws_changes_map() entries
+ * @param array   $icons   ws_talk_change_icons()
+ * @return array[]
+ */
+function ws_talk_changes_cards($viewer, $changes, $icons)
+{
+    $card = function ($change) use ($icons) {
+        return ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
+    };
+
+    if (!array_filter(array_column($changes, 'chain'))) {
+        return array_map($card, array_values($changes));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_cards.php');
+
+    return ws_change_chain_cards($viewer, $changes, $card);
+}
+
+/**
  * The cards of one answer as they stand now, oldest first.
  *
  * @param array $viewer     ws_viewer()
@@ -1394,11 +1412,7 @@ function ws_talk_answer_cards($viewer, $message_id)
 {
     $changes = (array) (ws_bulk_pictures_entries(ws_changes_map($viewer, array((int) $message_id)))[(int) $message_id] ?? array());
     $icons = $changes ? ws_talk_change_icons($viewer) : array();
-    $cards = array();
-
-    foreach ($changes as $change) {
-        $cards[] = ws_talk_change_card($change, (string) ($icons[(string) ($change['type'] ?? '')] ?? ''));
-    }
+    $cards = ws_talk_changes_cards($viewer, $changes, $icons);
 
     if (!$cards) {
         return $cards;

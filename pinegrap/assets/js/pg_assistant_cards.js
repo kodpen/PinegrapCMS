@@ -1478,7 +1478,7 @@
     // An answer's cards and, under the last, "Apply all (9)" and "Dismiss
     // all" while two or more wait. decideAll(answer id, decision) answers
     // with the cards as they stand after, the row and the sentence.
-    function cardList(item, words, decide, decideAll, mend) {
+    function cardList(item, words, decide, decideAll, mend, asked) {
         var box = el("div", "pg-assistant-cards");
         var list = el("div", "pg-assistant-cards-list");
         var foot = el("div", "pg-assistant-bulk");
@@ -1504,7 +1504,10 @@
         function drawCards(cards) {
             list.textContent = "";
             cards.forEach(function (one) {
-                list.appendChild(card(one, words, decideOne, mend));
+                // Steps applied together: one card with its own press.
+                list.appendChild((one.ask === "chain") ? window.pgAssistantChain.card(one, {done: asked, found: function (data) {
+                    return found(data, words, mend);
+                }}) : card(one, words, decideOne, mend));
             });
         }
 
@@ -1613,7 +1616,7 @@
             out.appendChild(made);
         }
         if (item.cards && item.cards.length) {
-            out.appendChild(cardList(item, words, decide, decideAll, job.mend || job.goOn));
+            out.appendChild(cardList(item, words, decide, decideAll, job.mend || job.goOn, job.asked));
         }
 
         // A drafted message to Kodpen (pg_assistant_feedback.js).

@@ -341,6 +341,7 @@ take('proposals', array('ws_proposal_changes_flat'));
 take('change_chain');
 take('change_chain_steps');
 take('change_chain_card');
+take('change_chain_cards');
 take('change_chain_apply');
 
 // Proposes the steps and stores them; the ids, or the refusal.
