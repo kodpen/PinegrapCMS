@@ -55,6 +55,8 @@ function ws_site_keeper_look($now)
     $keeper = ws_site_keeper();
     ws_keeper_tools_look($keeper, $now);
     ws_keeper_seen_look($keeper, $now);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_heartbeat.php');
+    pg_keeper_beat($now);
     $trial_until = ws_keeper_permission($keeper)['trial_until'];
 
     ws_keeper_trial_mail($keeper, PG_SITE_KEEPER_ID, $trial_until, $now);

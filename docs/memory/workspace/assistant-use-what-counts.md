@@ -18,6 +18,7 @@ description: What "Use by person" counts as a person's request and what it leave
 - 100,000 rows of two years, MariaDB, 2026-12-25: a week 2 ms, 30 days 8 ms, the range of `idx_status` kept, one key look-up of `ws_polls` a row.
 
 ## What still counts for a person who did not type it?
+- A run of the Site keeper they asked for (`site-keeper-person.md`).
 - The daily digest's run counts for the person it is asked as (`ws_digest_ai_asker_id()`).
 
 Related: docs/memory/workspace/assistant-use-by-person.md. Tests: `tests/assistant_use_by_person_test.php`.
