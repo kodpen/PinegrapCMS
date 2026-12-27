@@ -341,7 +341,8 @@ function ws_change_fields_misread($changes)
 
 /**
  * What the card of a change writes, field by field, for the assistant that
- * proposed it.
+ * proposed it. A change that mails somebody tells first where the mail goes,
+ * kept with its item (seen.to): the record may show another address.
  *
  * @param string $type
  * @param string $action
@@ -367,6 +368,10 @@ function ws_change_card_told($type, $action, $list, $record_id = 0)
 
         if ($field === null) {
             continue;
+        }
+
+        if ((string) ($item['seen']['to'] ?? '') !== '') {
+            $out[] = array('field' => 'reply_to', 'label' => lang('To'), 'to' => (string) $item['seen']['to']);
         }
 
         // A submission's answers by their labels, as its card's rows.
@@ -466,19 +471,29 @@ function ws_change_bulk_told($bulk, $spec, $sample)
  * change.
  *
  * @param array[] $rows ws_changes_input() rows
+ * @param bool    $by_us told to Pinegrap AI; an application reads the address
+ *                       a mail goes to masked, as its reply to a submission
  * @return array[] type, action, id, fields; on, a chain's step on a record
  *                 an earlier step makes
  */
-function ws_change_cards_fields_told($rows)
+function ws_change_cards_fields_told($rows, $by_us = false)
 {
     $out = array();
 
     foreach ((array) $rows as $row) {
+        $told = ws_change_card_told((string) $row['type'], (string) $row['action'], $row['fields'], (int) $row['record_id']);
+
+        foreach ($by_us ? array() : $told as $at => $field) {
+            if ($field['field'] === 'reply_to') {
+                $told[$at]['to'] = pg_comments_mask_email($field['to']);
+            }
+        }
+
         $out[] = array(
             'type'   => (string) $row['type'],
             'action' => (string) $row['action'],
             'id'     => (int) $row['record_id'],
-            'fields' => ws_change_card_told((string) $row['type'], (string) $row['action'], $row['fields'], (int) $row['record_id']),
+            'fields' => $told,
         ) + ((((int) $row['record_id'] === 0) && !empty($row['chain']['on'])) ? array('on' => 'step:' . (int) $row['chain']['on']) : array());
     }
 
@@ -512,9 +527,17 @@ function ws_change_card_row_told($type, $name, $text)
 /**
  * What an assistant is told beside the fields of a card.
  *
+ * @param array[] $card ws_change_card_told() or ws_change_cards_fields_told()
  * @return string
  */
-function ws_change_card_told_note()
+function ws_change_card_told_note($card = array())
 {
-    return 'card is what the card writes: in your answer name each field by its label and give these values, no other name and no other field.';
+    $names = array();
+
+    foreach ((array) $card as $row) {
+        $names = array_merge($names, array_column($row['fields'] ?? array($row), 'field'));
+    }
+
+    return 'card is what the card writes: in your answer name each field by its label and give these values, no other name and no other field.'
+        . (in_array('reply_to', $names, true) ? ' The mail goes to the address under ' . lang('To') . ': name that one and no other address, even where the record shows another.' : '');
 }

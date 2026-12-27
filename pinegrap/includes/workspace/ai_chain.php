@@ -155,12 +155,13 @@ function ws_ai_propose_chain($row, &$state, $args)
 
     $state['proposals']['changes']['chain'] = $change;
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
+    $cards = ws_change_cards_fields_told($checked['rows'], true);
 
     return array(
         'ok' => true,
         // What the card of each step writes, for the words of the answer.
-        'card' => ws_change_cards_fields_told($checked['rows']),
-        'words' => ws_change_card_told_note(),
+        'card' => $cards,
+        'words' => ws_change_card_told_note($cards),
         'note' => 'Proposed, not done: the ' . count($steps) . ' steps are shown under your answer, and the person who asked applies them one after another. Then call answer, saying that you propose them.',
     ) + ws_off_sale_told($checked['rows'], ws_ai_viewer((int) $row['requested_by']));
 }

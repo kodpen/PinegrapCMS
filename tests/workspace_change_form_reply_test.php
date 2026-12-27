@@ -317,3 +317,169 @@ function test_change_form_contact_choice_waits_for_its_contact()
 	pg_assert_same(array(), ws_change_waits_for('form', array('contact')), 'a contact alone is checked at once');
 	pg_assert_contains("in_array(\$action, array('update', 'contact'), true) ? ws_change_waits_for(", pg_test_function_source('ws_ai_propose_change'));
 }
+
+/** The scene of two contacts on the submission's address, with say(), one propose_change call of Pinegrap AI. */
+function _test_change_form_reply_said($script)
+{
+	return _test_change_form_reply('
+		t_db("INSERT INTO contacts (id, email_address, first_name) VALUES (31, \'c@example.com\', \'Ben\')");
+		t_db("INSERT INTO forms (id, page_id, complete, reference_code) VALUES (71, 7, 1, \'DEF456\')");
+		t_db("INSERT INTO form_data (form_id, form_field_id, data) VALUES (71, 2, \'c@example.com\')");
+		$state = array("messages" => array(), "seen" => array("form:70", "form:71"));
+		$say = function ($field, $value, $id = 70, $action = "contact", $asker = 1) use (&$state) {
+			$told = ws_ai_propose_change(array("id" => 1, "requested_by" => $asker, "channel_id" => 3, "task_id" => 0, "assist_job_id" => 0), $state,
+				array("type" => "form", "action" => $action, "id" => $id, "field" => $field, "value" => $value));
+			// Kept as the request keeps it between two steps.
+			$state = json_decode(json_encode($state), true);
+			return $told;
+		};
+		$kept = function () use (&$state) { return array_column((array) ($state["proposals"]["changes"] ?? array()), "fields"); };
+		' . $script);
+}
+
+// The contact is refused only for want of the person's choice: the choice
+// completes it, in either order, and the note never says to answer meanwhile.
+function test_change_form_contact_is_kept_until_the_choice_comes()
+{
+	$got = _test_change_form_reply_said('
+		$out = array("first" => $say("contact", 31), "between" => $kept(), "then" => $say("chosen", "true"), "kept" => $kept());
+		$rows = ws_changes_input(array(array("type" => "form", "action" => "contact", "id" => 70, "fields" => $out["kept"][0] ?? array())), 1, 3);
+		$out["row"] = $rows["rows"][0]["fields"] ?? $rows["error"];
+		$state = array("messages" => array(), "seen" => array("form:70", "form:71"));
+		$out["half"] = $say("chosen", "true");
+		$out["whole"] = $say("contact", 31);
+		return $out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	$out = $got['out'];
+	pg_assert_contains('Ask the person which one it is', $out['first']['error'] ?? '');
+	pg_assert_contains('field chosen, value true', $out['first']['error'] ?? '', 'the next call is told');
+	pg_assert_same(array(), $out['between'], 'what was refused is no proposal');
+	pg_assert_same(true, $out['then']['ok'] ?? null);
+	pg_assert_contains('Then call answer', $out['then']['note'] ?? '');
+	pg_assert_same(false, strpos($out['then']['note'] ?? '', 'Still missing'));
+	pg_assert_same(1, count($out['kept']));
+	pg_assert_same(array(array('name' => 'contact', 'from' => null, 'to' => array(31))), $out['row']);
+	pg_assert_contains('call propose_change for it now: contact.', $out['half']['note'] ?? '');
+	pg_assert_same(false, strpos($out['half']['note'] ?? '', 'call answer'), 'one thing to do while a field is missing');
+	pg_assert_contains('Then call answer', $out['whole']['note'] ?? '');
+}
+
+// The person chooses, not the model: without the choice nothing is proposed,
+// and one choice is for one contact of one submission.
+function test_change_form_contact_is_never_tied_without_the_choice()
+{
+	$got = _test_change_form_reply_said('
+		$out = array();
+		foreach (array("once" => array(31), "again" => array(31, 31), "the other" => array(31, 30)) as $what => $contacts) {
+			$state = array("messages" => array(), "seen" => array("form:70", "form:71"));
+			foreach ($contacts as $contact) { $told = $say("contact", $contact); }
+			$out[$what] = array(isset($told["error"]), $kept());
+		}
+		$state = array("messages" => array(), "seen" => array("form:70", "form:71"));
+		$say("contact", 31);
+		$out["chosen false"] = array(isset($say("chosen", "false")["error"]), $kept());
+		$told = $say("chosen", "true", 71);
+		$out["another submission"] = strpos($told["note"] ?? "", "Still missing") !== false;
+		$out["its fields"] = $kept();
+		$state = array("messages" => array(), "seen" => array("form:70", "form:71"));
+		$say("contact", 31);
+		$say("chosen", "true");
+		$out["changed after"] = array(isset($say("contact", 30)["error"]), $kept());
+		$say("chosen", "true");
+		$out["chosen anew"] = $kept();
+		$out["tied"] = (int) t_value("SELECT contact_id FROM forms WHERE id = 70");
+		$out["cards"] = count(cards());
+		return $out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	$out = $got['out'];
+
+	foreach (array('once', 'again', 'the other', 'chosen false') as $what) {
+		pg_assert_same(array(true, array()), $out[$what], $what);
+	}
+
+	pg_assert_true($out['another submission'], 'a choice is for its own submission');
+	pg_assert_same(array(array('chosen' => 'true')), $out['its fields']);
+	pg_assert_true($out['changed after'][0], 'a choice was made about the first contact alone');
+	pg_assert_same(array(31), array_column($out['changed after'][1], 'contact'), 'the chosen one stands');
+	pg_assert_same(array(30), array_column($out['chosen anew'], 'contact'));
+	pg_assert_same(array(0, 0), array($out['tied'], $out['cards']), 'nothing is written by proposing');
+}
+
+function test_change_form_contact_takes_no_field_of_a_new_submission()
+{
+	$got = _test_change_form_reply_said('
+		$out = array($say("contact_id", 31), $kept());
+		$say("chosen", "true");
+		$out[] = $say("contact_id", 31);
+		$out[] = $kept();
+		return $out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	foreach (array(0, 2) as $at) {
+		pg_assert_contains('has no field contact_id', $got['out'][$at]['error'] ?? '');
+		pg_assert_contains('contact, chosen.', $got['out'][$at]['error'] ?? '');
+	}
+
+	pg_assert_same(array(array(), array(array('chosen' => 'true'))), array($got['out'][1], $got['out'][3]));
+}
+
+// The account that sent the form goes before the address typed in it: the
+// assistant is told the one the card shows.
+function test_change_form_reply_tells_the_recipient_of_its_card()
+{
+	$got = _test_change_form_reply_said('
+		t_db("UPDATE form_fields SET contact_field = \'\' WHERE id = 2");
+		t_db("UPDATE forms SET user_id = 5 WHERE id = 70");
+		$out = array("told" => $say("message", "Hello", 70, "reply"));
+		$id = propose("reply", array("message" => "Hello"));
+		$out["card"] = array_column(cards()[$id]["fields"], "to", "name")["reply_to"];
+		$out["no right"] = $say("message", "Hello", 70, "reply", 4);
+		$steps = array(array("type" => "form", "action" => "reply", "id" => 70, "fields" => array("message" => "Hello")), array("type" => "form", "action" => "contact", "id" => 70, "fields" => array("contact" => 31, "chosen" => true)));
+		$state = array("messages" => array(), "seen" => array("form:70", "form:71"));
+		$out["chain"] = ws_ai_propose_change(array("id" => 1, "requested_by" => 1, "channel_id" => 3, "task_id" => 0, "assist_job_id" => 0), $state, array("chain" => $steps));
+		$rows = ws_changes_input(array(array("chain" => $steps)), 1, 3)["rows"];
+		$out["app"] = ws_change_cards_fields_told($rows);
+		return $out;');
+
+	if ($got === null) {
+		return;
+	}
+
+	$out = $got['out'];
+	$to = array('field' => 'reply_to', 'label' => 'To', 'to' => 'both@example.com');
+	pg_assert_same('both@example.com', $out['card'], 'the account\'s, not the one typed in the form');
+	pg_assert_same($to, $out['told']['card'][0] ?? null);
+	pg_assert_same('Hello', $out['told']['card'][1]['to'] ?? null);
+	pg_assert_contains('no other address', $out['told']['words'] ?? '');
+	pg_assert_true(isset($out['no right']['error']));
+	pg_assert_same(false, strpos(json_encode($out['no right']), 'both@'), 'who may not open the submission is told no address');
+	pg_assert_same($to, $out['chain']['card'][0]['fields'][0] ?? null);
+	pg_assert_contains('no other address', $out['chain']['words'] ?? '');
+	pg_assert_same('b***@example.com', $out['app'][0]['fields'][0]['to'] ?? null, 'an application reads it masked');
+	pg_assert_same(false, strpos(json_encode($out['app']), 'both@'));
+}
+
+function test_change_card_told_names_a_recipient_only_where_a_mail_goes()
+{
+	pg_assert_same(false, strpos(json_encode(ws_change_card_told('form', 'contact', array(array('name' => 'contact', 'from' => null, 'to' => array())))), 'reply_to'));
+	pg_assert_same(false, strpos(ws_change_card_told_note(array(array('field' => 'name', 'label' => 'Name', 'to' => 'x'))), 'address'));
+}
+
+// Asked for the choice, the assistant is not sent back to propose it itself.
+function test_change_form_contact_question_is_not_sent_back_as_a_proposal()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_asked.php');
+	pg_assert_contains('answer with that question', ws_change_asked_told());
+	pg_assert_contains("!empty(\$state['change_asked'])", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php'));
+}
