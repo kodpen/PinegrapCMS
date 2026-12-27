@@ -4,7 +4,7 @@ description: In a channel the asker's own reply under a question an assistant is
 ---
 
 ## What happens to a reply written while an assistant works on a channel's question?
-- The asker's own reply under their question joins the running request, as a line in a talk does (`assistant-talk-line-while-working.md`): same functions, order, each once, same mark and short answer. Before, it was read only when the assistant was asked again.
+- The asker's own reply under their question joins the running request, as a line in a talk does (`assistant-talk-line-while-working.md`): same functions, order, each once, same mark and short answer (#22163). Before, it was read only when the assistant was asked again.
 - `includes/workspace/assistant_channel_added.php` holds what only a channel needs: which request a reply joins, whose reply it is, the marks under the replies. The rest is `assistant_talk_added.php` and `assistant_talk_short.php`.
 
 ## Which replies join?
