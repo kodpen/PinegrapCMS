@@ -125,6 +125,11 @@ function test_workspace_assist_design_row()
 	pg_assert_same(false, strpos($row('stale', 'op 3: no such node')['error'], 'node'), 'an operation\'s refusal is no line for a person');
 	pg_assert_same('page', ws_assist_item_type('page_design'), 'an item of its page');
 
+	$marked = array('id' => 7, 'page_id' => 4, 'status' => 'pending', 'error' => '', 'assist_job_id' => 2, 'steps' => '{"rules_wait":2,"n":1}');
+	pg_assert_same(array(0, 2), array($row('pending')['rules_wait'], ws_assist_design_row($marked)['rules_wait']), 'held for a person by the site\'s content rules');
+	pg_assert_same('', ws_assist_design_waits_says($row('pending')));
+	pg_assert_same('', ws_assist_design_waits_says(array('status' => 'applied') + ws_assist_design_row($marked)), 'said while it waits');
+
 	$counts = ws_assist_counts(array(), array($row('pending'), $row('applied'), $row('reverted'), $row('stale'), $row('dismissed')));
 	pg_assert_same(array(5, 1, 2, 1, 1), array($counts['proposed'], $counts['applied'], $counts['rejected'], $counts['pending'], $counts['undone']));
 }
@@ -188,6 +193,10 @@ function test_workspace_assist_design_wired()
 	foreach (array('pg_design_ai_apply_to_page', 'pg_design_ai_apply_to_editor', 'pg_design_ai_dismiss') as $name) {
 		pg_assert_contains('pg_design_ai_job_told($row)', pg_test_function_source($name), $name . ' lets the flow go on');
 	}
+
+	$keep = pg_test_function_source('ws_assist_design_keep');
+	pg_assert_true(strpos($keep, 'ws_assist_design_rules_wait($row)') < strpos($keep, 'ws_assist_design_write('), 'what the content rules hold is not written by the job');
+	pg_assert_contains("\$change['rules_wait'] === 0", pg_test_function_source('ws_assist_decide_close'), 'nor as the time ends');
 
 	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_assist_change_tier('page', 'design', array('address')), 'an address is held to "Changes that cannot be undone"');
 	pg_assert_same(WS_TIER_REVERSIBLE, ws_assist_change_tier('page', 'design', array('node', 'text', 'title')));

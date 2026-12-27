@@ -264,10 +264,41 @@ function ws_assist_design_keep($row, $job, $pages, $text, $channel)
         ws_assist_log((int) $job['id'], 'proposed', $values, $item);
 
         // With a second pair of eyes nothing is applied by the job.
-        if (($level === 'apply') && ($values['design'] > 0) && (ws_assist_job_settings($job)['second']['assistant'] === '')) {
+        $wait = (($level === 'apply') && ($values['design'] > 0)) ? ws_assist_design_rules_wait($row) : 0;
+
+        if ($wait > 0) {
+            ws_assist_design_noted($values['design'], array('rules_wait' => $wait));
+        } elseif (($level === 'apply') && ($values['design'] > 0) && (ws_assist_job_settings($job)['second']['assistant'] === '')) {
             ws_assist_design_write($job, $values['design'], $actor, true);
         }
     }
+}
+
+/**
+ * Why a page's design waits for a person though its box applies: it writes
+ * what visitors read, as a page's text does (content_rules.php).
+ *
+ * @param array $row ws_ai_requests, the job's
+ * @return int the mark of ws_content_rules_stamp(), 0 for none
+ */
+function ws_assist_design_rules_wait($row)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $kept = ws_content_rules_stamp($row, array('type' => 'page', 'action' => 'update', 'fields' => array(array('name' => 'words', 'to' => 'design')), 'snapshot' => null));
+
+    return (int) ($kept['rules_wait'] ?? 0);
+}
+
+/**
+ * Notes something of a job's page proposal with it: by_job, rules_wait.
+ *
+ * @param int   $id design_proposals
+ * @param array $note
+ */
+function ws_assist_design_noted($id, $note)
+{
+    $steps = (array) json_decode((string) (pg_design_ai_proposal((int) $id)['steps'] ?? ''), true);
+    db_q("UPDATE design_proposals SET steps = ? WHERE id = ?", array((string) json_encode($note + $steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $id));
 }
 
 /**
@@ -322,8 +353,7 @@ function ws_assist_design_write($job, $id, $user, $by_job)
     if (!$done['ok']) {
         ws_assist_log((int) $job['id'], 'not_applied', array('change' => -(int) $id, 'design' => (int) $id, 'waits' => 1, 'record_type' => 'page', 'record_id' => (int) ($row['page_id'] ?? 0), 'error' => mb_substr((string) $done['error'], 0, 255)));
     } elseif ($by_job) {
-        $steps = (array) json_decode((string) $row['steps'], true);
-        db_q("UPDATE design_proposals SET steps = ? WHERE id = ?", array((string) json_encode(array('by_job' => 1) + $steps, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $id));
+        ws_assist_design_noted((int) $id, array('by_job' => 1));
     }
 
     return array('ok' => (bool) $done['ok'], 'error' => (string) $done['error'], 'stale' => ((string) ($row['status'] ?? '') === 'stale'), 'decision_id' => 0);
@@ -435,7 +465,7 @@ function ws_assist_design_rows($job_ids)
         return array();
     }
 
-    return array_map('ws_assist_design_row', (array) db_items("SELECT p.id, p.page_id, p.status, p.error, p.ops, r.assist_job_id FROM ws_ai_requests r
+    return array_map('ws_assist_design_row', (array) db_items("SELECT p.id, p.page_id, p.status, p.error, p.ops, p.steps, r.assist_job_id FROM ws_ai_requests r
         JOIN design_proposals p ON p.request_id = r.id WHERE r.assist_job_id IN (" . implode(',', $ids) . ") ORDER BY p.id"));
 }
 
@@ -459,6 +489,7 @@ function ws_assist_design_row($row)
         'error'         => ($status === 'stale') ? lang('No longer fits the page; ask again.') : (($status === 'dismissed') ? (string) $row['error'] : ''),
         'fields'        => '',
         'ops'           => (string) ($row['ops'] ?? ''),
+        'rules_wait'    => (int) (((array) json_decode((string) ($row['steps'] ?? ''), true))['rules_wait'] ?? 0),
     );
 }
 
@@ -608,6 +639,23 @@ function ws_assist_design_waits($viewer, $changes, $job)
     }
 
     return (ws_design_ai() && pg_design_ai_user_may($viewer)) ? lang('The page design waits for the people the job names.') : lang('The page design waits for somebody who may change the page.');
+}
+
+/**
+ * Why a design that waits was not applied by the job, for its card.
+ *
+ * @param array $change ws_assist_design_row()
+ * @return string
+ */
+function ws_assist_design_waits_says($change)
+{
+    if (((string) $change['status'] !== 'pending') || (($change['rules_wait'] ?? 0) === 0)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+    return ws_content_rules_card_says(array('assist_job_id' => $change['assist_job_id'], 'snapshot' => json_encode(array('rules_wait' => $change['rules_wait']))), 'apply');
 }
 
 /**

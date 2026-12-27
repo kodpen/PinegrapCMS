@@ -473,6 +473,7 @@ function test_site_content_rules_flow_box()
 	};
 
 	pg_assert_true(ws_content_rules_box_may_wait($box('ai', array('records' => 'apply')), 'apply'), 'it applies posts and may read the Workspace');
+	pg_assert_true(ws_content_rules_box_may_wait($box('ai', array('page_design' => 'apply')), 'apply'), 'a page\'s design is what visitors read too');
 	pg_assert_true(ws_content_rules_box_may_wait($box('model:3', array('products' => 'apply')), 'apply'), 'a model assistant too');
 	pg_assert_false(ws_content_rules_box_may_wait($box('ai', array('records' => 'apply', 'workspace' => 'off')), 'apply'), 'the Workspace is off');
 	pg_assert_false(ws_content_rules_box_may_wait($box('ai', array('records' => 'apply')), 'propose'), 'the site applies nothing by itself');

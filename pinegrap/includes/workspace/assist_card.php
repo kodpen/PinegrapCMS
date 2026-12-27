@@ -367,7 +367,9 @@ function ws_assist_card_data($job, $items, $changes, $entries, $reader, $now)
             // Its buttons stand under the card (assist_design.php).
             if ((string) $change['record_type'] === 'page_design') {
                 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
-                $card['rows'][] = ws_assist_design_card_row($title, $change) + array('closed' => !$seen);
+                $design = ws_assist_design_card_row($title, $change) + array('closed' => !$seen);
+                $design['line'] .= ($seen && ($says = ws_assist_design_waits_says($change))) ? ' · ' . $says : '';
+                $card['rows'][] = $design;
                 continue;
             }
 

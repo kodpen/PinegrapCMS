@@ -552,7 +552,7 @@ function ws_assist_decide_close($job)
 
     foreach (ws_assist_design_rows(array((int) $job['id'])) as $change) {
         if ($change['status'] === 'pending') {
-            $pending[$change['id']] = ($settings['on_close'] === 'apply')
+            $pending[$change['id']] = ($settings['on_close'] === 'apply') && ($change['rules_wait'] === 0)
                 && (ws_assist_gate($job, 'page', 'design', $change['record_id'], ws_assist_design_fields(json_decode($change['ops'], true)), 'page_design') === 'apply');
         }
     }
