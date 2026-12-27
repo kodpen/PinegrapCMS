@@ -238,6 +238,9 @@ function ws_change_types()
                 // option per attribute, prices by market laid over the
                 // stored ones, the catalog name as the screen cleans it.
                 'images'                  => array('images', array(30, 100), lang('Pictures'), '__images'),
+                // The alt texts of its pictures, only the ones that change
+                // (product_picture_texts.php).
+                'image_alts'              => array('image_alts', array(100, 255), lang('Alt text'), '__image_alts'),
                 'options'                 => array('options', 20, lang('Options'), '__options'),
                 'compare_at_price'        => array('money', 2147483647, lang('Compare-at Price'), 'compare_at_price'),
                 'market_prices'           => array('market_prices', 50, lang('Prices by market'), '__market_prices'),
@@ -1505,6 +1508,7 @@ function ws_change_value($field, $value)
 
         // A product's pictures, options, prices by market, catalog name.
         case 'images':
+        case 'image_alts':
         case 'options':
         case 'market_prices':
         case 'address':
@@ -1577,6 +1581,10 @@ function ws_change_value_refusal($field, $value, $label)
     // An order's parcels say what they take.
     if ($field[0] === 'parcels') {
         return lang(array('string' => '{var:1}: at most {var:2} tracking numbers of up to {var:3} characters, each with a carrier of up to 20 characters or none.', 'vars' => array((string) $label, (int) $field[1][0], (int) $field[1][1])));
+    }
+
+    if ($field[0] === 'image_alts') {
+        return lang(array('string' => '{var:1} takes the file name of each picture with its text, at most {var:2} characters.', 'vars' => array((string) $label, (int) $field[1][1])));
     }
 
     $measure = ws_change_measure($field);
@@ -2503,6 +2511,7 @@ function ws_change_current_value($field, $row)
         // A product's pictures, options and prices by market (ws_pr_record()),
         // a plan's roadmap (ws_ai_pk_own_plan_record()).
         case 'images':
+        case 'image_alts':
         case 'options':
         case 'market_prices':
         case 'objects':
@@ -4447,8 +4456,16 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                     continue;
                 }
 
+                // Read once, as the pictures of every product are looked through.
+                $shared = array();
+
+                if ($field[0] === 'image_alts') {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+                    $shared = array('shared' => ws_pt_shared(array_keys($to), array_keys((array) ($record['__image_alts'] ?? array()))));
+                }
+
                 $list[] = empty($engines)
-                    ? ws_change_item_kept($type, array('name' => $name, 'from' => $from, 'to' => $to), $record)
+                    ? ws_change_item_kept($type, array('name' => $name, 'from' => $from, 'to' => $to) + $shared, $record)
                     : array('name' => $name, 'from' => $from, 'to' => $to, 'from_engines' => $engines);
             }
 
@@ -5126,6 +5143,7 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
         // A product's pictures, options and prices by market.
         case 'images':
+        case 'image_alts':
         case 'options':
         case 'market_prices':
         case 'zones':
@@ -6616,7 +6634,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $body .= ' ' . ($undoable
             ? lang('Applied at once under the leave given for this job; it may be undone on its card for 7 days.')
             : lang('Applied at once under the leave given for this job.'));
-    } elseif (ws_agent_undo_asked($change, $types) && (ws_agent_undo_reverse(array_merge($change, array('record_id' => $record_id)), $types) !== null)) {
+    } elseif ((ws_agent_undo_asked($change, $types) || ws_agent_undo_texts($change)) && (ws_agent_undo_reverse(array_merge($change, array('record_id' => $record_id)), $types) !== null)) {
         $body .= ' ' . lang('It may be undone on its card for 7 days.');
     }
 
@@ -7495,6 +7513,11 @@ function ws_change_write_product($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => $published['error'], 'id' => 0);
         }
 
+        if (isset($values['image_alts'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+            $values['image_alts'] = ws_pt_renamed($values['image_alts'], array_values((array) $values['images']), $published['names']);
+        }
+
         $values['images'] = $published['names'];
     }
 
@@ -7641,6 +7664,11 @@ function ws_change_write_product($viewer, $action, $record, $values)
 
     if (!empty($reach)) {
         $alts_was = ws_pr_write($record, $reach + $alts_back);
+
+        // A new text waits for its languages, as one saved over the API does.
+        if (isset($reach['image_alts'])) {
+            pg_tr_owner_auto_saved('product', (int) $record['id'], (int) $viewer['id']);
+        }
     }
 
     $refused = ws_pf_write($record, $values);

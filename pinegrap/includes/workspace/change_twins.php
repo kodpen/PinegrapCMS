@@ -203,7 +203,7 @@ function ws_change_twin_parts($row, $done = false)
         $new = array();
 
         foreach (($do === 'delete') ? array() : array_filter((array) (!empty($fields['fields']) ? $fields['fields'] : array($fields['field'] ?? ''))) as $name) {
-            $new[$name] = in_array($operation, array('values', 'pictures'), true) ? ($values[$id] ?? null) : (($operation === 'set') ? ($fields['value'] ?? null) : null);
+            $new[$name] = in_array($operation, array('values', 'pictures', 'picture_texts'), true) ? ($values[$id] ?? null) : (($operation === 'set') ? ($fields['value'] ?? null) : null);
         }
 
         // Pictures put after the ones there are: each card adds its own.

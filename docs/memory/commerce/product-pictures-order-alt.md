@@ -26,7 +26,7 @@ module: product_pictures_write
 
 ## What do the API and the Workspace do?
 - A product has `image_details` beside `images`: `url`, `alt`, `position` from 1. `POST /products/{id}/image-details` writes the texts; a route of its own, as the create and update tools have no room left (`api/mcp-tool-budget.md`).
-- `images` sent back changes no text. A Workspace change keeps the texts it took off as `alts_was` on its `images` item; the Undo hands them over as `__alts_back`. No change kind writes a text yet (`ai_parity_writes.php`: owed).
+- `images` sent back changes no text. A Workspace change keeps the texts it took off as `alts_was` on its `images` item; the Undo hands them over as `__alts_back`. The texts themselves are the field `image_alts` (`workspace/assistant-picture-texts.md`).
 
 ## Where does the shop print the text?
 - [[product-picture-text-shop]]: every image, the product data and the site's translation.

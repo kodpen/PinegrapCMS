@@ -2309,7 +2309,10 @@ Work through the queue:
           order, 1 the customer's earlier orders too), maximum_quantity_days (count
           earlier orders of that many days; 0 all), reward_points, order_receipt_message,
           custom_field_1 to custom_field_4, notes, images (the whole list of
-          file names, the main picture first), zone_ids (the whole list of
+          file names, the main picture first), image_alts (an object of a
+          picture's file name => its alt text, what it shows in at most 255
+          characters, only the ones to change; "" takes it off; look at the
+          picture first), zone_ids (the whole list of
           shipping zone ids; an empty list ships nowhere, and a new product
           without it ships to every zone), options (the whole list of
           {attribute_id, option_id}, one per attribute, or a row for each

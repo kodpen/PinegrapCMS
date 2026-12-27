@@ -506,6 +506,19 @@
 
         data.rows.forEach(function (row, index) {
             var line = el("div", "pg-assistant-card-row");
+            var drawn = line;
+            // The words about a picture stand beside it.
+            if (row.picture) {
+                line.className += " ws-change-beside";
+                if (row.picture.url) {
+                    var small = el("img", "");
+                    small.alt = "";
+                    small.addEventListener("error", function () { small.remove(); });
+                    small.src = row.picture.url;
+                    line.appendChild(small);
+                }
+                line = line.appendChild(el("div", ""));
+            }
             if (row.label) {
                 line.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
             }
@@ -525,6 +538,10 @@
             } else if (row.state !== "refused") {
                 line.appendChild(document.createTextNode(row.to || row.from));
             }
+            if (row.about) {
+                line.appendChild(el("div", "pg-text-meta", row.about));
+            }
+            line = drawn;
             // What a row of a card of work came to (bulk_work.php).
             if (row.mark) {
                 line.appendChild(el("span", "ws-bulk-mark is-" + row.state, row.mark + (row.why ? ": " + row.why : "")));
