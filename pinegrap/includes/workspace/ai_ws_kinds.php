@@ -197,6 +197,8 @@ function ws_ai_wk_kinds()
                 'text'       => array('long', defined('WS_MEMORY_TEXT_MAX') ? WS_MEMORY_TEXT_MAX : 4000, lang('Text'), 'text'),
                 'tags'       => array('text', 360, lang('Tags'), 'tags'),
             ),
+            // Whoever presses has seen the text: no tier and no leave writes it.
+            'ask_always' => true,
             'guide'    => 'An entry the members and agents of a channel keep knowing: one topic, a title that says it. channel_id is the channel\'s id as <#channel:ID> names it, the request\'s own channel unless the person names another; tags separated by commas',
         );
     }

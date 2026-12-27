@@ -2357,6 +2357,10 @@ function ws_ai_step($row)
         // under the answer (assistant_permission_needs.php).
         $result = ws_ai_permission_tool_run($row, $state, $name, $call['args']);
 
+        // Words from outside keep a memory from being written unseen.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory_write.php');
+        ws_memory_outside_seen((int) $row['id'], $name, (array) $call['args'], $result);
+
         // A search of every kind may answer with a note.
         if (($name === 'search_records') && (strpos((string) json_encode($result), '#note:') !== false)) {
             $state['read_private'] = 1;
