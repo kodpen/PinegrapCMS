@@ -19,6 +19,8 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
 }
 
+require_once(dirname(dirname(__FILE__)) . '/record_numbers.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_title.php');
 
 // What GET /orders/{id} says of a line: its state and whether it waits, null
@@ -53,6 +55,7 @@ function api_order_proof_present($proof, $files, $base_url, $newest) {
 	return array(
 		'id'            => (int)$proof['id'],
 		'order_id'      => (int)$proof['order_id'],
+		'order_number'  => api_record_number($proof['order_number'] ?? ''),
 		'order_item_id' => (int)$proof['order_item_id'],
 		'version'       => (int)$proof['version'],
 		'newest'        => (bool)$newest,
@@ -80,6 +83,7 @@ function api_order_proof_schema() {
 	return array(
 		'id'            => 'integer',
 		'order_id'      => 'integer',
+		'order_number'  => 'string?',
 		'order_item_id' => 'integer',
 		'version'       => 'integer',
 		'newest'        => 'boolean',
@@ -203,7 +207,7 @@ function api_order_proof_lines_present($rows) {
 
 		foreach (array_values($line['proofs']) as $at => $proof) {
 
-			$versions[] = api_order_proof_present($proof, $files, $base_url, $at === 0);
+			$versions[] = api_order_proof_present($proof + array('order_number' => $row['order_number']), $files, $base_url, $at === 0);
 
 		}
 
@@ -327,7 +331,7 @@ function api_order_proof_load($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
 
-	$row = pg_order_proofs_ready() ? api_row("SELECT order_item_proofs.*,
+	$row = pg_order_proofs_ready() ? api_row("SELECT order_item_proofs.*, orders.order_number,
 			(SELECT MAX(newer.version) FROM order_item_proofs AS newer WHERE newer.order_item_id = order_item_proofs.order_item_id) AS newest_version
 		FROM order_item_proofs
 		INNER JOIN orders ON orders.id = order_item_proofs.order_id
@@ -556,7 +560,7 @@ function api_order_proof_write($order_id, $status, $file_field, $write) {
 
 	}
 
-	$proof = $result['proof'];
+	$proof = api_rows_numbered(array($result['proof']))[0];
 
 	$untold = pg_order_proof_tell_buyer($proof);
 

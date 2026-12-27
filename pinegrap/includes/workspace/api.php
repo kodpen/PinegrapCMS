@@ -2560,7 +2560,7 @@ function ws_api_routes()
             'handler'     => 'ws_api_task_time_list',
             'returns'     => array('list' => 'WorkspaceTaskTime'),
             'summary'     => 'The time spent on a task',
-            'description' => 'Every entry of time written on the task, newest day first: a stopped timer or minutes written by hand. A timer still running is listed with running true and minutes 0 (POST /workspace/tasks/{id}/timer/start and /stop). invoice_id is the ERP invoice draft the entry went on.',
+            'description' => 'Every entry of time written on the task, newest day first: a stopped timer or minutes written by hand. A timer still running is listed with running true and minutes 0 (POST /workspace/tasks/{id}/timer/start and /stop). invoice_id is the ERP invoice the entry went on, invoice_number the number people see: null for a draft, and unless the key also holds erp:read.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
