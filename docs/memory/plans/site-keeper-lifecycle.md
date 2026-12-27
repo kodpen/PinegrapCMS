@@ -36,6 +36,3 @@ description: Site keeper, its life: the first day and the site's profile, langua
 
 ## How are the steps tested without a provider?
 - A stand-in model with fixed answers runs every gate, check and refusal in the tests, so CI needs no key. A real provider is tried on a sandbox, by `site-keeper-before-start.md`.
-
-## What is open for the owner?
-- On which licences the keeper is offered.

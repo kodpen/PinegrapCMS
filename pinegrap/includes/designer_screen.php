@@ -127,6 +127,7 @@ function pg_designer_screen_page_tree($tree_json)
  */
 function pg_designer_screen_render($ctx)
 {
+    pg_widget_load('order_form');
     $liveform = $ctx['liveform'];
     $user     = $ctx['user'];
     $mode     = $ctx['mode'];

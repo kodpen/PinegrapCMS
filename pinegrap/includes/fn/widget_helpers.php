@@ -78,6 +78,19 @@ function pg_sw_render_context($set = null)
     return $ctx;
 }
 
+// The page the widget is drawn on, as the handler needs it in page_id: the
+// page being drawn, else the one the address names.
+function _pg_sa_page_id()
+{
+    $ctx = pg_sw_render_context();
+    if (!empty($ctx['page_id'])) return (int)$ctx['page_id'];
+    if (isset($_GET['page']) && is_string($_GET['page']) && $_GET['page'] !== '') {
+        $id = (int)db_value("SELECT page_id FROM page WHERE page_name = '" . e($_GET['page']) . "' LIMIT 1");
+        if ($id > 0) return $id;
+    }
+    return (int)pg_rendered_page();
+}
+
 // The site feature a system widget kind needs, when it is switched off now:
 // 'calendars' (Calendars in Features) for the calendar widgets, 'ecommerce'
 // (the shop) for the catalog listing, the product page and Favourites; ''

@@ -440,6 +440,7 @@ foreach ($order_items as $order_item) {
                 
                 // A whole number (blank is no limit) in the gateway's range. What cannot
                 // be read is refused and the line keeps the number it had.
+                pg_widget_load('order_form');
                 $payments_check = pg_of_payments_check($liveform->get_field_value('recurring_number_of_payments_' . $order_item['id']), ECOMMERCE_CREDIT_DEBIT_CARD == true, (string) ECOMMERCE_PAYMENT_GATEWAY);
                 if (($payments_check[1] !== '') && ($liveform->check_field_error('recurring_number_of_payments_' . $order_item['id']) == false)) {
                     $liveform->mark_error('recurring_number_of_payments_' . $order_item['id'], $payments_check[1]);

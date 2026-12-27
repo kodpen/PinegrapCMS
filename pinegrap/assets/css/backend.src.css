@@ -7002,6 +7002,36 @@ body.toolbar {
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
+/* A chain of changes: a numbered line a step, its tick and number in a
+   column of their own; the marks wrap under the words in a narrow one. */
+.pg-assistant-card .pg-assistant-chain-steps {
+  display: grid;
+  gap: 8px;
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pg-text-meta);
+}
+.pg-assistant-chain-number {
+  min-width: 1.25em;
+}
+.pg-assistant-chain-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pg-assistant-chain-top {
+  flex: none;
+  gap: 4px 8px;
+  min-height: 22px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 575.98px) {
+  [data-ask="chain"] > .pg-assistant-card-foot > .pg-button {
+    flex: 1 1 100%;
+    justify-content: center;
+    margin-left: 0;
+  }
+}
 /* What a yes does, under the title. */
 .pg-assistant-card p.pg-assistant-card-does {
   margin: 0 0 4px;
@@ -7010,14 +7040,8 @@ body.toolbar {
 .pg-assistant-card.is-decided {
   padding: 0;
 }
-/* A long name wraps inside its own part: the ways and the arrow stay beside
-   it, on the line. */
 .pg-assistant-card.is-decided > p.pg-assistant-card-done {
-  flex-wrap: nowrap;
   margin: 0;
-}
-.pg-assistant-card.is-decided > p.pg-assistant-card-done > :not(span) {
-  flex: none;
 }
 .pg-assistant-card-body {
   display: grid;
@@ -7155,27 +7179,18 @@ body.toolbar {
 .pg-assistant-cards > p {
   margin: 8px 0 0;
 }
+/* The sentence and its ways wrap in their own part, beside the icon. */
 .pg-assistant-card-done {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
+}
+.pg-assistant-card-done > :not(span) {
+  flex: none;
 }
 /* A job's leave: its card asks above the first proposal. */
 .pg-assistant-leave .pg-assistant-card-title .bi {
   color: var(--pg-accent);
-}
-.pg-assistant-leave-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin: 10px 0 0;
-}
-/* A failure's sentence wraps beside its icon, not under it. */
-.pg-assistant-card-done.is-trouble {
-  flex-wrap: nowrap;
-  align-items: baseline;
 }
 /* Why a job stopped, between its last card and "Go on". */
 .pg-assistant-card-done.pg-assistant-leave-line {
@@ -12372,7 +12387,7 @@ button.no-popover:focus-visible {
 .pg-pack-ok { color: var(--pg-tone-teal); }
 .pg-pack-warn { color: var(--pg-tone-amber); }
 .pg-pack-short { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.pg-pack-found { flex: none; width: 6rem; }
+.pg-input.pg-pack-found { flex: none; width: 6rem; }
 
 /* ── Settings screen section anchors ──────────────────────────────────────
    The settings cards carry an id (#pgset-security, #pgset-waf, …) so the

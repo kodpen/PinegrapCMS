@@ -386,6 +386,7 @@ function pg_report_view_figures($grand, $charge_columns, $symbol, $sale_columns 
         'gift_card_discount' => array(lang('Gift card'), 'bi-gift', 'rose'),
         'surcharge' => array(lang('Card surcharge'), 'bi-credit-card', 'gray'),
         'installment_charges' => array(lang('Installment Charge'), 'bi-calendar3', 'gray'),
+        'return_paid' => array(lang('Paid by a return'), 'bi-arrow-return-left', 'gray'),
         'total' => array(lang('Total'), 'bi-cash-stack', 'blue'),
         'gift_cards_sold' => array(lang('Gift cards sold'), 'bi-gift', 'violet'),
         'net_sales' => array(lang('Net sales'), 'bi-bar-chart', 'teal'),

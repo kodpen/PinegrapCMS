@@ -299,8 +299,10 @@ function test_page_scripts_preview_files_carry_the_editor_stamp()
 
 // The finished Preview document of $raw (a page markup) with the assets
 // panel's $js_rows, built by _sdPreviewDocHtml() with the editor around it
-// stubbed: the framework is Bootstrap from a CDN, no meta tags, no theme.
-function _test_page_scripts_preview_doc($raw, $js_rows)
+// stubbed: the framework is Bootstrap from a CDN, no meta tags. $theme is what
+// _sdThemeInUse() answers (null: the design has no theme file), $css_rows the
+// panel's CSS rows.
+function _test_page_scripts_preview_doc($raw, $js_rows, $theme = null, $css_rows = array())
 {
 	$fn = _test_page_scripts_js_function('_sdPreviewDocHtml');
 	pg_assert_true($fn !== '', '_sdPreviewDocHtml is found');
@@ -317,10 +319,11 @@ function _test_page_scripts_preview_doc($raw, $js_rows)
 		. 'function _sdT(s) { return s; }'
 		. 'function _sdMetaTagsEffective() { return []; }'
 		. 'function _sdMetaTagAttr() { return "name"; }'
-		. 'function _readAssetsFromFields() { return { cssFiles: [], jsFiles: ' . json_encode($js_rows) . ', gfFonts: [] }; }'
+		. 'function _readAssetsFromFields() { return { cssFiles: ' . json_encode($css_rows) . ', jsFiles: ' . json_encode($js_rows) . ', gfFonts: [] }; }'
 		. 'function _sdAssetsInPlay(list) { return (list || []).filter(function (f) { return f && f.enabled !== false; }); }'
 		. 'function _sdFrameworkInfo() { return { css: "https://cdn.test/bootstrap.min.css", js: "https://cdn.test/bootstrap.bundle.min.js" }; }'
 		. 'function _sdThemeHeadHtml() { return ""; } function _sdThemes() { return null; }'
+		. 'function _sdThemeInUse() { return ' . json_encode($theme) . '; }'
 		. 'function _sdIconsUrl() { return "https://cdn.test/bootstrap-icons.min.css"; }'
 		. 'function _sdDocRtl() { return false; } function _sdDirSheet(h) { return h; } function _sdRtlSheet() { return ""; }'
 		. 'function _sdIsBootstrapCssHref(h) { return /bootstrap(\.min)?\.css/.test(h || ""); }'
@@ -354,4 +357,56 @@ function test_page_scripts_preview_document_loads_one_bootstrap_bundle()
 		pg_assert_contains('<script src="https://cdn.test/bootstrap.bundle.min.js"></script>', $doc);
 		pg_assert_true(strpos($doc, 'pg_bs_tips.js') > strpos($doc, 'bootstrap.bundle.min.js'), $label . ': the tips after the framework');
 	}
+}
+
+// The design's theme file is the last stylesheet of the Preview, as on the
+// page; a design without one, or on a theme that is no .css file, gives the
+// document without that line and nothing else changes.
+function test_page_scripts_preview_document_loads_the_theme_file_last()
+{
+	$raw = '<html><head><meta charset="utf-8"><stylesheet></stylesheet></head><body><p>x</p></body></html>';
+	$css = array(
+		array('type' => 'external-css', 'meta' => '', 'name' => 'Own', 'content' => 'https://cdn.test/own.css', 'enabled' => true),
+		array('type' => 'inline-css', 'meta' => '', 'name' => 'page.css', 'content' => '.a { color: red; }', 'enabled' => true),
+		array('type' => 'inline-css', 'meta' => 'user-styles', 'name' => 'User Styles', 'content' => '.b { color: red; }', 'enabled' => true),
+	);
+	$theme = array('id' => 7, 'name' => 'theme-blue.css', 'url' => '/theme-blue.css', 'inherited' => false);
+
+	$plain = _test_page_scripts_preview_doc($raw, array(), null, $css);
+	if ($plain === null) {
+		return;
+	}
+	$doc = (string) _test_page_scripts_preview_doc($raw, array(), $theme, $css);
+	$line = '    <link rel="stylesheet" href="https://example.test/theme-blue.css">' . "\n";
+
+	pg_assert_same(1, substr_count($doc, $line), 'the theme file is loaded once, by its full address');
+	$head = substr($doc, 0, (int) strpos($doc, '</head>'));
+	foreach (array('cdn.test/bootstrap.min.css', 'cdn.test/own.css', 'id="pg-page-css"', 'id="pg-user-styles"') as $before) {
+		pg_assert_contains($before, $head);
+		pg_assert_true(strpos($head, $before) < strpos($head, $line), $before . ' stands ahead of the theme file');
+	}
+	pg_assert_same($plain, str_replace($line, '', $doc), 'the rest of the document is the same');
+
+	$theme['name'] = 'theme-blue';
+	pg_assert_same($plain, _test_page_scripts_preview_doc($raw, array(), $theme, $css), 'a theme that is no .css file is not loaded, as on the canvas');
+}
+
+// A picture of the Prototype view kept from before is drawn again once the
+// design has another theme file, or none.
+function test_page_scripts_prototype_picture_key_names_the_theme_file()
+{
+	$fn = _test_page_scripts_js_function('_sdProtoPicInput');
+	pg_assert_true($fn !== '', '_sdProtoPicInput is found');
+	$keys = _test_page_scripts_run(
+		$fn . "\n"
+		. 'var canvasDarkTheme = false, theme = null, _sdProto = { pics: { gen: 1, prep: { a: { gen: 1, raw: "<p>x</p>" } } } };'
+		. 'function _sdThemeInUse() { return theme; } function _pgPageByKey() { return null; } function _sdPreviewWidgetPayload() { return null; }'
+		. 'var out = [null, { url: "/theme-blue.css" }, { url: "/theme-orange.css" }, null].map(function (t) { theme = t; return _sdProtoPicInput({ id: "a", key: "a" }, false).key; });'
+		. 'console.log(JSON.stringify(out));'
+	);
+	if ($keys === null) {
+		return;
+	}
+	pg_assert_same(3, count(array_unique($keys)), 'no theme and two themes: three keys');
+	pg_assert_same($keys[0], $keys[3], 'the same choice, the same picture');
 }

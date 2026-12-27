@@ -51,10 +51,11 @@ function workspace_ai_channel_told_load()
 		. 'function ws_channel_membership($channel, $person) { return array(1); }'
 		. 'function ws_talk_can_read($rights, $channel) { return true; }'
 		. 'function ws_direct_can_read($rights, $channel) { return true; }'
-		. 'function ws_task_assignee_ids($task) { return array(); }';
+		. 'function ws_task_assignee_ids($task) { return array(); }'
+		. 'function ws_claude_channel_allowed($channel) { return in_array($channel["id"], array(1, 3, 4, 13), true); }';
 
 	foreach (array('ws_ai_channel_allowed', 'ws_ai_loop_channel_allowed', 'ws_ai_loop_channel_told', 'ws_model_channel_allowed', 'ws_model_channel_verdict', 'ws_report_ai_channel_passes',
-		'ws_answer_draws_on', 'ws_viewer_answers_others', 'ws_can_read_channel', 'ws_can_see_task', 'ws_search_ai_task_reached') as $function) {
+		'ws_answer_draws_on', 'ws_answer_tells_of', 'ws_viewer_answers_others', 'ws_can_read_channel', 'ws_can_see_task', 'ws_search_ai_task_reached') as $function) {
 		$source .= "\n" . pg_test_function_source($function);
 	}
 
@@ -267,4 +268,27 @@ function test_workspace_ai_channel_told_rule()
 function test_workspace_ai_channel_told_inbox_stays_unread()
 {
 	pg_assert_contains('if (!empty($hidden) && !ws_viewer_answers_others($viewer)) {', pg_test_function_source('ws_inbox_visible_rows'));
+}
+
+// Claude passes its own channel gate, by a task's number as in a list, and
+// not Pinegrap AI's: a private channel opened to Claude alone is told.
+function test_workspace_ai_channel_told_claude_by_its_own_gate()
+{
+	workspace_ai_channel_told_load();
+	$GLOBALS['wact_running'] = null;
+	$sees = function ($place, $channel_id, $task = 0) {
+		$asker = workspace_ai_channel_told_asker($place, false, $task);
+		$asker['answers_in']['claude'] = true;
+		$row = array('id' => 100 + $channel_id, 'channel_id' => $channel_id, 'creator_id' => 5, 'department_id' => 0);
+
+		return array(ws_ai_channel_told_test\ws_can_see_task($asker, $row), ws_ai_channel_told_test\ws_search_ai_task_reached($asker, $row));
+	};
+
+	pg_assert_same(array(true, true), $sees('private_model', 3), 'a private channel open to Claude, not to Pinegrap AI');
+	pg_assert_same(array(false, false), $sees('public', 2), 'a public one closed to Claude, open to Pinegrap AI');
+	pg_assert_same(array(false, false), $sees('public', 3), 'another private channel');
+	pg_assert_same(array(true, true), $sees('ai_talk', 3), 'in the own talk');
+	pg_assert_same(array(false, false), $sees('ai_talk', 6), 'a channel closed on purpose, in the own talk too');
+	pg_assert_same(array(true, true), $sees('', 2, 102), 'the task the request is written on');
+	unset($GLOBALS['wact_running']);
 }

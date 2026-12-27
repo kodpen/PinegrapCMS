@@ -822,6 +822,7 @@ function pg_site_legal_checkout_page($on)
             return array('table' => 'order_preview_pages', 'id' => $on);
         }
 
+        pg_widget_load('express_order');
         pg_express_order_page_row_add($on);
 
         return (int) db_value("SELECT COUNT(*) FROM express_order_pages WHERE page_id = '" . $on . "'") ? array('table' => 'express_order_pages', 'id' => $on) : null;

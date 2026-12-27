@@ -597,6 +597,10 @@ function pg_explorer_handle_file_save($type, $request, $user)
 
     log_activity(lang(array('string' => 'file ({var:1}) was modified', 'vars' => $name)), $_SESSION['sessionusername']);
 
+    if (($description !== (string) $file['description']) || ((int) $folder_id !== (int) $file['folder'])) {
+        pg_tr_owner_auto_saved('gallery_photo', $file_id, $user['id']);
+    }
+
     // created: the picture a conversion wrote beside the SVG, which the
     // window opens next.
     respond(array(

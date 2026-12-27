@@ -1689,7 +1689,7 @@ function ws_flow_run_now($viewer, $flow, $data = array())
     }
 
     $kept = db_item("SELECT detail FROM ws_scheduled_runs WHERE action_id = '" . (int) $anchor['id'] . "' AND by_hand = 1 ORDER BY id DESC LIMIT 1");
-    $said = is_array($kept) ? ws_scheduled_run_summary($kept) : '';
+    $said = is_array($kept) ? ws_scheduled_runs_said($viewer, $anchor, array($kept))[0] : '';
 
     return $refuse(($said !== '') ? $said : lang('The run could not be started.'));
 }

@@ -11,7 +11,7 @@ description: An order's documents proposed by an assistant (order actions invoic
 - An e-Delivery Note is never proposed: `can_now` says so and names the paper note.
 
 ## Whose right is asked for?
-- Two rights, the order kind's own (the shop's) and the ERP's: `ws_order_documents_right_refusal()`, at the proposal, on the card and again at the press. With the ERP off it says that.
+- Two rights, the order kind's own (the shop's) and the ERP's (Paraşüt's own documents and the label ask for the shop's alone: `assistant-chain-order-label-restock.md`): `ws_order_documents_right_refusal()`, at the proposal, on the card and again at the press. With the ERP off it says that.
 - Only a person's own press writes one: an application, a tier that applies by itself, "Apply all" and a job are refused (`ws_order_document_is()` beside `ws_change_person_only()` in `changes.php`; tier 3, `ws_change_tier()`).
 
 ## What if the document is there already?
@@ -23,6 +23,7 @@ description: An order's documents proposed by an assistant (order actions invoic
 
 ## How does a step name what it made?
 - `erp_order_flow_run()` returns `made` (`type` invoice or waybill, `id`) for each step that writes or sends one, and `invoice_return` is a step of it (`erp_order_flow_return_rest()`, `erp/order_flow_returns.php`). The order screen does not read `made`.
+- A change applied on its own keeps it too, and its card links it: `assistant-card-made-document.md`.
 - The chain and the decision name it by tag, which shows a number only to who may open the ERP. A sent e-document says "sent to the provider, waiting".
 
 ## What does the card say before the press?

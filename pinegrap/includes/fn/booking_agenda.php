@@ -320,7 +320,8 @@ function pg_booking_cancel_notes($notes, $reason, $label)
  *
  * @param array $fields   service_id, staff_id, start_at, name, email, phone
  * @param array $services id => service row
- * @param array $staff    id => array('service_ids' => int[])
+ * @param array $staff    id => array('service_ids' => int[]), as
+ *                        pg_booking_agenda_takers() gives them
  * @return array field => message
  */
 function pg_booking_agenda_check($fields, $services, $staff)
@@ -329,7 +330,9 @@ function pg_booking_agenda_check($fields, $services, $staff)
     $service_id = (int) ($fields['service_id'] ?? 0);
     $staff_id = (int) ($fields['staff_id'] ?? 0);
 
-    if (!isset($staff[$staff_id])) {
+    if (($staff_id > 0) && pg_booking_unstaffed($services[$service_id] ?? array())) {
+        $errors['staff_id'] = lang('No staff member takes this service: leave the staff member out.');
+    } elseif (!isset($staff[$staff_id])) {
         $errors['staff_id'] = lang('Choose a staff member.');
     } elseif (!isset($services[$service_id]) || !in_array($service_id, array_map('intval', (array) $staff[$staff_id]['service_ids']), true)) {
         $errors['service_id'] = lang('Choose a service this staff member gives.');
@@ -546,8 +549,8 @@ function pg_booking_agenda_staff()
 /**
  * The name the panel shows for a booking's staff member (pure but for
  * lang()): a member whose panel account was deleted is named by its number,
- * one taken off the staff list as removed, so no booking stands without a
- * word on whose it was.
+ * one taken off the staff list as removed, and 0 is a booking no staff member
+ * takes, so no booking stands without a word on whose it was.
  *
  * @param array $staff    pg_booking_agenda_staff()
  * @param int   $staff_id bookings.staff_id
@@ -555,6 +558,10 @@ function pg_booking_agenda_staff()
  */
 function pg_booking_agenda_staff_label($staff, $staff_id)
 {
+    if ((int) $staff_id === 0) {
+        return lang('No staff member');
+    }
+
     if (!isset($staff[(int) $staff_id])) {
         return lang('Removed staff member');
     }
@@ -628,6 +635,27 @@ function pg_booking_offered_staff($staff, $scope)
 }
 
 /**
+ * The staff members a new booking of a service may be made for: those offered
+ * to the viewer, or the one stand-in with id 0 when no staff member takes the
+ * service (pg_booking_service_staff()), for a viewer who sees every booking.
+ *
+ * @param array|null $service pg_booking_agenda_services()'s row
+ * @param array      $offered pg_booking_offered_staff()
+ * @param int|null   $scope   the one staff id the viewer sees, null for all
+ * @return array id => row
+ */
+function pg_booking_agenda_takers($service, $offered, $scope)
+{
+    if (!pg_booking_unstaffed($service)) {
+        return $offered;
+    }
+
+    $takers = ($scope === null) ? pg_booking_service_staff($service, array()) : array();
+
+    return $takers ? array(array('name' => lang('No staff member')) + $takers[0]) : array();
+}
+
+/**
  * The services, by id, in their order.
  *
  * @return array id => row
@@ -637,7 +665,7 @@ function pg_booking_agenda_services()
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resources.php');
     $services = array();
 
-    foreach ((array) db_items("SELECT id, name, length_minutes, buffer_before, buffer_after, price, enabled" . pg_booking_service_needs_sql() . " FROM booking_services ORDER BY sort_order, name, id") as $row) {
+    foreach ((array) db_items("SELECT booking_services.*" . pg_booking_service_needs_sql() . " FROM booking_services ORDER BY sort_order, name, id") as $row) {
         $services[(int) $row['id']] = $row;
     }
 
@@ -777,8 +805,9 @@ function pg_booking_agenda_requested_count($from, $staff_id)
  * The busy ranges of a staff member's Workspace calendar between two
  * moments: their own events, their departments' and the company's, with
  * the later years' copies of a holiday marked yearly (pg_booking_ws_yearly()).
+ * Without a staff member the company's holidays alone.
  *
- * @param int   $user_id
+ * @param int   $user_id    0 for no staff member
  * @param int   $from
  * @param int   $until
  * @param mixed $exceptions the staff member's booking_staff.exceptions
@@ -786,15 +815,15 @@ function pg_booking_agenda_requested_count($from, $staff_id)
  */
 function pg_booking_agenda_ws_busy($user_id, $from, $until, $exceptions = '')
 {
-    if (!function_exists('pg_schema_has') || !pg_schema_has('ws_events', 'scope') || ((int) $user_id <= 0)) {
+    if (!function_exists('pg_schema_has') || !pg_schema_has('ws_events', 'scope') || ((int) $user_id < 0)) {
         return array();
     }
 
-    $departments = array_map('intval', (array) db_values("SELECT department_id FROM ws_department_members WHERE user_id = '" . (int) $user_id . "'"));
+    $departments = ((int) $user_id <= 0) ? array() : array_map('intval', (array) db_values("SELECT department_id FROM ws_department_members WHERE user_id = '" . (int) $user_id . "'"));
 
     // skipped arrived with the holiday calendars' "Do not count".
     $skipped = pg_schema_has('ws_events', 'skipped') ? 'ws_events.skipped' : '0 AS skipped';
-    $whose = "(
+    $whose = ((int) $user_id <= 0) ? "ws_events.scope = 'company' AND ws_events.kind = 'holiday'" : "(
                 ws_events.scope = 'company'
                 " . ($departments ? "OR (ws_events.scope = 'department' AND ws_events.department_id IN (" . implode(', ', $departments) . "))" : '') . "
                 OR (ws_events.scope = 'people' AND EXISTS (SELECT 1 FROM ws_event_people WHERE ws_event_people.event_id = ws_events.id AND ws_event_people.user_id = '" . (int) $user_id . "'))
@@ -866,7 +895,7 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0,
     $window_until = $from + (2 * 86400);
 
     // Each booking keeps its service's buffers, as the save checks them.
-    $rows = (array) db_items(
+    $rows = ((int) $staff['id'] <= 0) ? array() : (array) db_items(
         "SELECT bookings.start_at, bookings.end_at, bookings.status, bookings.hold_until,
             COALESCE(booking_services.buffer_before, 0) AS buffer_before,
             COALESCE(booking_services.buffer_after, 0) AS buffer_after
@@ -1202,10 +1231,10 @@ function pg_booking_agenda_status_write($booking, $status, $customer, $now)
         }
     }
 
-    $write = function ($and) use ($booking, $sets, $values) {
+    $write = function ($and, $lane = '') use ($booking, $sets, $values) {
         $result = db_q(
             "UPDATE bookings
-            SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . $sets . "
+            SET status = ?, name = ?, email = ?, phone = ?, notes = ?, updated_at = ?" . $sets . $lane . "
             WHERE id = ? AND status = ?" . $and,
             array_merge($values, array((int) $booking['id'], (string) $booking['status'])));
         $answer = pg_booking_insert_answer($result, mysqli_errno(db::$con));

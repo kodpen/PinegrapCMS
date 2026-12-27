@@ -124,8 +124,9 @@ function pg_booking_resource_uses_gone()
  * whether resources were why, and the booking written with them.
  *
  * @param int      $booking_id
- * @param callable $write  function ($and): runs the UPDATE with $and at the
- *                         end of its WHERE; answers 'ok', 'changed' for no
+ * @param callable $write  function ($and, $lane = ''): runs the UPDATE with
+ *                         $lane at the end of its SET (pg_booking_resource_write())
+ *                         and $and at the end of its WHERE; answers 'ok', 'changed' for no
  *                         row matched, 'taken' or 'error'
  * @param callable $locked function ($write): runs $write inside the
  *                         resources' locks (booking_resource_take.php)
@@ -146,8 +147,8 @@ function pg_booking_row_write($booking_id, $write, $locked)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_resource_take.php');
 
-    return $locked(function () use ($write) {
-        return $write('');
+    return $locked(function ($lane = '') use ($write) {
+        return $write('', $lane);
     });
 }
 

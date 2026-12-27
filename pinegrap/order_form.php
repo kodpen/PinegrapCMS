@@ -28,6 +28,7 @@ initialize_order();
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+pg_widget_load('order_form');
 $liveform = new liveform('order_form');
 $liveform->add_fields_to_session();
 

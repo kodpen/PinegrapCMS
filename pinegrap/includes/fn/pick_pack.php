@@ -1329,7 +1329,7 @@ function pg_pack_count_fixes($on, $found, array $missing, array $tracked)
 }
 
 /**
- * The units of a product that orders waiting to be sent hold at a
+ * The units of a product that orders not yet sent hold at a
  * location: a short pick's count is the shelf less these. Each other
  * address counts what its lines took from the stock; the short pack's own
  * address counts only its units not yet scanned and not missing, as those
@@ -1366,7 +1366,7 @@ function pg_pack_held_units(array $rows, $location_id, $own_ship_to_id, $own_off
 
 /**
  * The count a short pick writes: the units found on the shelf less those
- * held by orders waiting to be sent, never below 0.
+ * held by orders not yet sent, never below 0.
  *
  * @param int $shelf units found on the shelf
  * @param int $held  pg_pack_held_units()
