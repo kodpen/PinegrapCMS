@@ -475,7 +475,8 @@ function ws_assist_api_step_job($job)
  * The jobs of a run's assist steps, by step id; empty without the tables.
  *
  * @param int $run_id
- * @return array step id => ws_assist_jobs (id, step_id, status, outcome)
+ * @return array step id => ws_assist_jobs (what ws_assist_api_step_job() and
+ *               ws_assist_told() read)
  */
 function ws_assist_api_run_jobs($run_id)
 {
@@ -485,7 +486,7 @@ function ws_assist_api_run_jobs($run_id)
 
     $out = array();
 
-    foreach ((array) db_items("SELECT id, step_id, status, outcome FROM ws_assist_jobs WHERE run_id = '" . (int) $run_id . "' ORDER BY id") as $job) {
+    foreach ((array) db_items("SELECT id, flow_id, run_id, step_id, channel_id, actor_id, assistant, status, outcome, config FROM ws_assist_jobs WHERE run_id = '" . (int) $run_id . "' ORDER BY id") as $job) {
         $out[(int) $job['step_id']] = $job;
     }
 

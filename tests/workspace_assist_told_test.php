@@ -88,7 +88,7 @@ function test_workspace_assist_told_by_run_and_channel()
 		$own = '
 			class S { public static $run = "", $decides = 0, $outsider = false; }
 			function ws_flow_run($id) { return array("id" => $id); }
-			function ws_flow($id) { return array("id" => $id); }
+			function ws_flow($id) { return array("id" => $id, "owner_id" => $id); }
 			function ws_flow_run_access($viewer) { return ($viewer["id"] === 9) ? S::$run : ""; }
 			function ws_assist_reply_may($viewer) { return $viewer["id"] === S::$decides; }
 			function ws_channel($id) { return array("id" => $id); }
@@ -108,12 +108,17 @@ function test_workspace_assist_told_by_run_and_channel()
 
 	pg_assert_false(\PgTestAssistTold\ws_assist_told($nine, $orders));
 	pg_assert_false(\PgTestAssistTold\ws_assist_told(null, $orders));
-	pg_assert_true(\PgTestAssistTold\ws_assist_told(array('id' => 1), $other), 'it read with this person\'s rights');
+	pg_assert_true(\PgTestAssistTold\ws_assist_told(array('id' => 1), array('run_id' => 0) + $other), 'a trial is its own person\'s rights');
 	\PgTestAssistTold\S::$run = 'read';
 	pg_assert_true(\PgTestAssistTold\ws_assist_told($nine, $other), 'who may open the run');
+	pg_assert_false(\PgTestAssistTold\ws_assist_told($nine, $orders), 'the run opens, what was read by a right they lack does not');
+	pg_assert_false(\PgTestAssistTold\ws_assist_told($nine, _assist_told_job(array('order:7')) + $job), 'nor of one record');
+	pg_assert_true(\PgTestAssistTold\ws_assist_told($nine, _assist_told_job(null) + $job), 'of an older job nothing is known');
 	\PgTestAssistTold\S::$run = '';
 	\PgTestAssistTold\S::$decides = 9;
 	pg_assert_true(\PgTestAssistTold\ws_assist_told($nine, $other), 'who decides on the job');
+	pg_assert_true(\PgTestAssistTold\ws_assist_told($nine, array('actor_id' => 9, 'flow_id' => 9) + $other), 'their own flow');
+	pg_assert_false(\PgTestAssistTold\ws_assist_told($nine, array('actor_id' => 9) + $other), 'a flow that went to somebody else');
 	\PgTestAssistTold\S::$decides = 0;
 
 	pg_assert_true(\PgTestAssistTold\ws_assist_told_channel($orders), 'the one without the right does not read the channel');
@@ -141,4 +146,56 @@ function test_workspace_assist_told_card_and_reason()
 	pg_assert_same('right', ws_assist_told_kind('y', false, array('x'), array('y')));
 	pg_assert_same('', ws_assist_told_kind('Words of a record.', false, array('x'), array('y')), 'the assistant\'s own words have no kind');
 	pg_assert_same('The assistant could not do the job.', ws_assist_told_reason(array('config' => '{}')));
+}
+
+// A note of a job the channel is not told stays with the box, and the job
+// that is given it is asked for what the note's job read.
+function test_workspace_assist_told_notes_kept_with_the_box()
+{
+	if (!function_exists('PgTestAssistKept\\ws_assist_notes_write')) {
+		$own = '
+			class S { public static $told = false, $saved = 0, $jobs = array(); }
+			function ws_assist_told_channel() { return S::$told; }
+			function ws_memory_save() { S::$saved++; }
+			function ws_memory_check($viewer, $channel, $input) { return array("ok" => true, "values" => $input); }
+			function ws_memory_ready() { return true; }
+			function function_exists($name) { return true; }
+			function ws_channel($id) { return array("id" => $id); }
+			function ws_assist_notes_entry() { return null; }
+			function ws_assist_job($id) { return S::$jobs[$id]; }
+			function ws_assist_job_settings() { return array("notes" => true); }
+			function ws_assist_config_change($id, $change) { S::$jobs[$id]["config"] = json_encode($change(json_decode(S::$jobs[$id]["config"], true))); return true; }
+			function db_items() { return array_values(array_filter(S::$jobs, function ($job) { return strpos($job["config"], "kept_notes") !== false; })); }
+			function e($text) { return $text; }
+		';
+		eval('namespace PgTestAssistKept;' . $own . implode("\n", pg_test_functions_followed(array('ws_assist_notes_write', 'ws_assist_notes_with', 'ws_assist_told_keep'), $own)));
+	}
+
+	$job = function ($id, $config) {
+		return array('id' => $id, 'flow_id' => 2, 'node_id' => 'n1', 'channel_id' => 5, 'actor_id' => 1, 'config' => json_encode($config));
+	};
+	\PgTestAssistKept\S::$jobs = array(1 => $job(1, array('read' => array('orders:read'))), 2 => $job(2, array('read' => array())), 3 => $job(3, array('read' => array())));
+
+	\PgTestAssistKept\ws_assist_notes_write(\PgTestAssistKept\S::$jobs[1], 'Of an order.', array(), 'user', 1);
+	pg_assert_same(0, \PgTestAssistKept\S::$saved, 'nothing in the channel\'s memory');
+
+	$given = \PgTestAssistKept\ws_assist_notes_with(array(), \PgTestAssistKept\S::$jobs[2], array());
+	pg_assert_same(array(array('id' => 0, 'title' => 'Working notes', 'text' => '- Of an order.')), $given);
+	pg_assert_same(array('orders:read'), json_decode(\PgTestAssistKept\S::$jobs[2]['config'], true)['read'], 'the words cannot travel on');
+
+	// The same note again is kept once, by the job that wrote it last, and
+	// past the limit the oldest goes.
+	\PgTestAssistKept\ws_assist_notes_write(\PgTestAssistKept\S::$jobs[2], 'Of an order.', array(), 'user', 1);
+	pg_assert_false(isset(json_decode(\PgTestAssistKept\S::$jobs[1]['config'], true)['kept_notes']));
+
+	for ($i = 1; $i <= WS_ASSIST_NOTES_MAX; $i++) {
+		\PgTestAssistKept\ws_assist_notes_write(\PgTestAssistKept\S::$jobs[3], 'Note ' . $i, array(), 'user', 1);
+	}
+
+	pg_assert_same(WS_ASSIST_NOTES_MAX, count(json_decode(\PgTestAssistKept\S::$jobs[3]['config'], true)['kept_notes']));
+	pg_assert_false(isset(json_decode(\PgTestAssistKept\S::$jobs[2]['config'], true)['kept_notes']));
+
+	\PgTestAssistKept\S::$told = true;
+	\PgTestAssistKept\ws_assist_notes_write(\PgTestAssistKept\S::$jobs[3], 'Of a page open to all.', array(), 'user', 1);
+	pg_assert_same(1, \PgTestAssistKept\S::$saved, 'a note the channel is told goes on as before');
 }

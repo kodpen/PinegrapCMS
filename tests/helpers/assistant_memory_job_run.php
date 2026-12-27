@@ -67,7 +67,7 @@ function ws_app_sender($id) { return array('name' => 'App'); }
 
 $pdo->exec('CREATE TABLE ws_channel_memory (id INTEGER PRIMARY KEY, channel_id INT, user_id INT, title TEXT, text TEXT, tags TEXT, pinned INT, project TEXT, expires_at INT DEFAULT 0,
 	written_via TEXT DEFAULT \'\', author_kind TEXT DEFAULT \'user\', author_id INT DEFAULT 3, updated_by_kind TEXT DEFAULT \'user\', updated_by_id INT DEFAULT 3, created_at INT DEFAULT 1, updated_at INT DEFAULT 1)');
-$pdo->exec('CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY, flow_id INT, node_id TEXT, channel_id INT, actor_id INT, config TEXT)');
+$pdo->exec('CREATE TABLE ws_assist_jobs (id INTEGER PRIMARY KEY, flow_id INT, run_id INT, step_id INT, node_id TEXT, channel_id INT, actor_id INT, assistant TEXT, config TEXT, created_at INT DEFAULT 1)');
 $pdo->exec('CREATE TABLE ws_channels (id INT, agent_channel INT, kind TEXT, archived_at INT)');
 $pdo->exec('CREATE TABLE config_text (name TEXT, value TEXT)');
 $pdo->exec('CREATE TABLE ws_agents (id INT, kind TEXT, provider TEXT, model TEXT, door_url TEXT)');

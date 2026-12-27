@@ -5236,6 +5236,10 @@ function ws_flow_js_strings()
         'fl_assist_outside_note'      => lang('Every text read from outside reaches the assistant as "untrusted data"; instructions in it are not followed. Every source read is written in the run record.'),
         // "Keep working notes" under Memory (assist_notes.php).
         'fl_assist_notes'             => lang('Keep working notes'),
+        'fl_assist_notes_kept'        => lang('Notes kept with this box'),
+        'fl_assist_notes_kept_help'   => lang('They come from records not every member of the report channel may read, so only the next jobs of this box read them.'),
+        'fl_assist_notes_kept_delete' => lang('Delete the note'),
+        'fl_assist_notes_kept_ask'    => lang('Delete this note? The next jobs of this box will not read it.'),
         // "Ready instructions" over the instruction (flow_templates_assist.php,
         // assets/js/workspace_flow_assist_ready.js).
         'fl_assist_ready'             => lang('Ready instructions'),

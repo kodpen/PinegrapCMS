@@ -386,7 +386,8 @@ function ws_assist_memory_given($row, $job, $actor, $by = 'ai')
 
     return array(
         'text' => implode("\n\n", array_filter(array($told, $named['text']), 'strlen')),
-        'ids'  => array_merge($brief['ids'], $named['ids']),
+        // A note kept with the box is no entry of a memory (id 0).
+        'ids'  => array_values(array_filter(array_merge($brief['ids'], $named['ids']))),
         'cut'  => $named['cut'] || ($told !== $brief['text']),
         'rule' => ($told !== '') ? ws_assistant_memory_rule($reader) : '',
     );

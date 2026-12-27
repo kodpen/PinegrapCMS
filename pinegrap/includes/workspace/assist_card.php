@@ -1037,7 +1037,7 @@ function ws_assist_cards_map($viewer, $ids, $changes)
         $card = ws_assist_second_card($card, $job);
         // Each record's checks of the instruction (assist_record_new.php).
         $card = function_exists('ws_assist_checks_card') ? ws_assist_checks_card($card, $job, $items[(int) $job['id']] ?? array(), $proposed[(int) $job['id']] ?? array()) : $card;
-        $card['rule'] = ws_assist_notes_card_rule($viewer, $job, $card['state']);
+        $card['rule'] = $reader['told'] ? ws_assist_notes_card_rule($viewer, $job, $card['state']) : null;
 
         // A reply not written into the channel, for whoever is told it.
         $held = (string) (json_decode((string) $job['config'], true)['reply_held'] ?? '');

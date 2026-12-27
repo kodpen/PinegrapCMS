@@ -15423,6 +15423,11 @@
             refreshNode(node);
         });
         part.appendChild(notes.row);
+
+        if (window.PGWsFlowAssistNotes) {
+            window.PGWsFlowAssistNotes.draw(part, node, { K: K, flow: state.flow });
+        }
+
         box.appendChild(part);
     }
 

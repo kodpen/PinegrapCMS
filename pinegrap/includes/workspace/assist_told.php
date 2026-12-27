@@ -158,8 +158,33 @@ function ws_assist_told_open($viewer, $job, $opens)
 }
 
 /**
- * Whether a job's own words are told to somebody: to whoever may open its
- * run or decides on it, and to whoever may read all it was given. The
+ * Whether somebody lacks a right one of the kinds a job was given asks for.
+ * That settles it against them, whatever else they may do; a job whose
+ * reads are not known settles nothing. Pure but for the catalogue.
+ *
+ * @param array $viewer
+ * @param array $job    config
+ * @return bool
+ */
+function ws_assist_told_lacks($viewer, $job)
+{
+    $rights = ws_assist_told_rights();
+
+    foreach ((array) (json_decode((string) ($job['config'] ?? ''), true)['read'] ?? array()) as $key) {
+        $scope = preg_match('/^([a-z_]+):[0-9]+$/', (string) $key, $match) ? (string) ws_ai_type_scope($match[1]) : (string) $key;
+
+        if (isset($rights[$scope]) && empty($viewer[$rights[$scope]])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Whether a job's own words are told to somebody: never to a person who
+ * lacks a right it read by; else to whoever may open its run or decides on
+ * it, and to whoever may read all it was given. The
  * records it lists are asked beside this, as they always are
  * (ws_assist_records_open()).
  *
@@ -173,14 +198,24 @@ function ws_assist_told($viewer, $job)
         return false;
     }
 
-    // The job read with this person's own rights.
-    if ((int) ($job['actor_id'] ?? 0) === (int) $viewer['id']) {
+    $run = ws_flow_run((int) ($job['run_id'] ?? 0));
+
+    // A trial has no run: it is read by the person it read for.
+    if (((int) ($job['run_id'] ?? 0) <= 0) && ((int) ($job['actor_id'] ?? 0) === (int) $viewer['id'])) {
         return true;
     }
 
-    $run = ws_flow_run((int) ($job['run_id'] ?? 0));
+    if (ws_assist_told_lacks($viewer, $job)) {
+        return false;
+    }
 
-    if (($run && (ws_flow_run_access($viewer, ws_flow((int) $job['flow_id']), $run) !== '')) || ws_assist_reply_may($viewer, $job)) {
+    $flow = ws_flow((int) ($job['flow_id'] ?? 0));
+
+    // The person the job ran for decides on it while the flow is still
+    // theirs, not after it went to somebody else.
+    $gone = ((int) ($job['actor_id'] ?? 0) === (int) $viewer['id']) && ((int) ($flow['owner_id'] ?? 0) !== (int) $viewer['id']);
+
+    if (($run && (ws_flow_run_access($viewer, $flow, $run) !== '')) || (!$gone && ws_assist_reply_may($viewer, $job))) {
         return true;
     }
 
