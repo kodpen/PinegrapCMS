@@ -78,7 +78,7 @@ function booking_slots_answer($data, $status = 200)
 
 // Back from a payment service's 3-D Secure or hosted page for a deposit:
 // the service's request carries no form token.
-if (isset($_GET['mode']) && is_string($_GET['mode']) && ($_GET['mode'] !== 'paypal_express_checkout_return') && pg_payment_is_return_mode($_GET['mode'])) {
+if (isset($_GET['mode']) && is_string($_GET['mode']) && ($_GET['mode'] !== 'paypal_express_checkout_return') && (($_GET['mode'] === 'payment_back') || pg_payment_is_return_mode($_GET['mode']))) {
     pg_booking_pay_return();
 }
 

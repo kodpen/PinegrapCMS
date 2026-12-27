@@ -179,7 +179,7 @@ function test_booking_deposit_pay_wiring()
 	$charge = substr($pay, strpos($pay, 'function pg_booking_pay_charge'));
 	$cookie = strpos($charge, 'pg_session_cookie_allow_cross_site();');
 	pg_assert_true(($cookie !== false) && ($cookie < strpos($charge, "pg_payment_call(\$key, 'authorize'")), 'the session cookie is re-issued for a gateway that posts back cross-site before the visitor is sent there');
-	pg_assert_contains("if (\$return_mode !== '') {\n        pg_session_cookie_allow_cross_site();", $charge, 'only for a driver that comes back');
+	pg_assert_contains("if (pg_payment_return_mode(\$key) !== '') {\n        pg_session_cookie_allow_cross_site();", $charge, 'only for a driver that comes back');
 
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
 	pg_assert_contains("answer.status === 'pay'", $script);
@@ -308,7 +308,7 @@ function test_booking_deposit_pay_return_sent_twice()
 function test_booking_deposit_pay_open_payment_names_its_time()
 {
 	$state = pg_test_function_source('pg_booking_pay_state_request');
-	$open = substr($state, 0, (int) strpos($state, 'pg_booking_pay_pending_forget();'));
+	$open = substr($state, 0, (int) strpos($state, 'pg_booking_pay_paid('));
 	pg_assert_contains("'when' => pg_booking_pay_done_time(\$row", $open);
 
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');

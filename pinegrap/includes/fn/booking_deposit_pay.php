@@ -378,7 +378,7 @@ function pg_booking_pay_html()
 
     $pending = $settled['pending'];
     $order = $settled['order'];
-    $methods = pg_form_payment_methods($order['offline_payment_allowed'] ?? 0);
+    $methods = pg_form_payment_methods($order['offline_payment_allowed'] ?? 0, $order);
     $error = ((string) ($pending['error'] ?? '') !== '') ? (string) $pending['error'] : $settled['error'];
 
     if ((string) ($pending['error'] ?? '') !== '') {
@@ -467,7 +467,7 @@ function pg_booking_pay_charge($method, $token, $now)
         return array('outcome' => 'complete', 'status' => 'paid');
     }
 
-    if (!isset(pg_form_payment_methods($order['offline_payment_allowed'])[(string) $method])) {
+    if (!isset(pg_form_payment_methods($order['offline_payment_allowed'], $order)[(string) $method])) {
         return array('outcome' => 'failed', 'error' => lang('Please choose a payment method.'));
     }
 
@@ -507,7 +507,6 @@ function pg_booking_pay_charge($method, $token, $now)
         return $asked;
     }
 
-    $return_mode = pg_payment_return_mode($key);
     $result = db_q(pg_order_lines_sql(), array((string) $order['id'])) or output_error('Query failed.');
     $lines = array();
 
@@ -519,7 +518,7 @@ function pg_booking_pay_charge($method, $token, $now)
     // page) sends a cross-site POST to booking_slots.php, which a Lax session
     // cookie does not follow: the return would find no open deposit, and the
     // new session's cookie would replace the visitor's. As the checkout does.
-    if ($return_mode !== '') {
+    if (pg_payment_return_mode($key) !== '') {
         pg_session_cookie_allow_cross_site();
     }
 
@@ -536,7 +535,7 @@ function pg_booking_pay_charge($method, $token, $now)
         'customer_id'   => (int) $order['user_id'],
         'ip'            => pg_auth_request_address(),
         'basket_id'     => 'booking-' . (int) $pending['booking_id'],
-        'return_url'    => ($return_mode !== '') ? URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/booking_slots.php?mode=' . $return_mode) : '',
+        'return_url'    => URL_SCHEME . HOSTNAME . pg_tr_script_url(PATH . SOFTWARE_DIRECTORY . '/booking_slots.php?mode=' . pg_form_payment_back_mode($key)),
     )));
 
     $pending['driver'] = $key;
@@ -569,10 +568,7 @@ function pg_booking_pay_respond($outcome)
 
     if ($pending !== null) {
         if ($outcome['outcome'] === 'complete') {
-            $_SESSION['software']['booking_paid'] = (int) $pending['booking_id'];
-            $_SESSION['software']['booking_pay_back'] = array('mode' => ((string) $pending['driver'] !== '') ? pg_payment_return_mode((string) $pending['driver']) : '',
-                'booking_id' => (int) $pending['booking_id'], 'page' => $page);
-            pg_booking_pay_pending_forget();
+            pg_booking_pay_paid($pending);
         } elseif ($outcome['outcome'] === 'expired') {
             $_SESSION['software']['booking_paid'] = -1;
             pg_booking_pay_pending_forget();
@@ -585,6 +581,20 @@ function pg_booking_pay_respond($outcome)
 
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_booking_pay_page($page) . '#' . PG_BOOKING_PAY_FRAGMENT);
     exit();
+}
+
+/**
+ * The open deposit is paid: kept for the widget's next question and for a
+ * return sent later (pg_booking_pay_back()), and no longer open.
+ *
+ * @param array $pending pg_booking_pay_pending()
+ */
+function pg_booking_pay_paid(array $pending)
+{
+    $_SESSION['software']['booking_paid'] = (int) $pending['booking_id'];
+    $_SESSION['software']['booking_pay_back'] = array('mode' => pg_form_payment_back_mode((string) ($pending['driver'] ?? '')),
+        'booking_id' => (int) $pending['booking_id'], 'page' => (string) ($pending['page'] ?? ''));
+    pg_booking_pay_pending_forget();
 }
 
 /**
@@ -705,12 +715,17 @@ function pg_booking_pay_return()
 
     $order = ($pending !== null) ? db_item("SELECT * FROM orders WHERE id = '" . (int) $pending['order_id'] . "'") : null;
 
-    if (!is_array($order) || ($key === '') || (($_GET['mode'] ?? '') !== pg_payment_return_mode($key))) {
+    if (!is_array($order) || ($key === '') || (($_GET['mode'] ?? '') !== pg_form_payment_back_mode($key))) {
         output_error(lang('The payment could not be found.'));
     }
 
     if ($order['status'] !== 'incomplete') {
         pg_booking_pay_respond(array('outcome' => 'complete', 'status' => 'paid'));
+    }
+
+    // As a form's fee does (pg_form_payment_return()).
+    if (!pg_payment_can($key, 'complete')) {
+        pg_booking_pay_respond(array('outcome' => 'failed', 'error' => ''));
     }
 
     $answer = pg_payment_call($key, 'complete', array($order, (int) $order['total'], $_POST, $pending['state']));
@@ -750,8 +765,7 @@ function pg_booking_pay_state_request()
                 'when' => pg_booking_pay_done_time($row, pg_booking_widget_policy()['zone'], time()));
         }
 
-        $_SESSION['software']['booking_paid'] = (int) $pending['booking_id'];
-        pg_booking_pay_pending_forget();
+        pg_booking_pay_paid($pending);
     }
 
     $paid = (int) ($_SESSION['software']['booking_paid'] ?? 0);
