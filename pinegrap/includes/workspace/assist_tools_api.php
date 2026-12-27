@@ -212,26 +212,97 @@ function ws_assist_tools_api_state($row, $job, $actor)
 }
 
 /**
- * The two people a job's tools ask: the application's owner has to reach all
- * the person may, and to write in the channel the job reports in.
+ * Why an application gets none of a job's tools: its owner reaches less than
+ * the person the flow runs for (less), or may not write in the channel the job
+ * reports in (channel).
+ *
+ * @param array|null $owner      api_load_owner()
+ * @param array|null $person     api_load_owner()
+ * @param int        $channel_id
+ * @return string '' where it gets them
+ */
+function ws_assist_tools_api_why($owner, $person, $channel_id)
+{
+    if (!ws_assist_tools_api_covers($owner, $person)) {
+        return 'less';
+    }
+
+    if ((int) $owner['id'] === (int) $person['id']) {
+        return '';
+    }
+
+    $channel = ws_channel((int) $channel_id);
+    $viewer = ws_ai_viewer((int) $owner['id']);
+
+    return ($viewer && $channel && ws_can_post_channel($viewer, $channel)) ? '' : 'channel';
+}
+
+/**
+ * The two people a job's tools ask, where they may be given.
  *
  * @param array|null $owner api_load_owner()
  * @param array      $job
- * @return array|null person (api_load_owner()), apart; null where the owner reaches less
+ * @return array|null person (api_load_owner()), apart
  */
 function ws_assist_tools_api_both($owner, $job)
 {
     $person = api_load_owner((int) $job['actor_id']);
 
-    if (!ws_assist_tools_api_covers($owner, $person)) {
-        return null;
+    return (ws_assist_tools_api_why($owner, $person, (int) $job['channel_id']) !== '') ? null : array('person' => $person, 'apart' => (int) $owner['id'] !== (int) $person['id']);
+}
+
+/**
+ * What the canvas says under a box whose assistant gets no tools, so that a
+ * job that only changes records is not taken for a fault. The flow may still
+ * be published.
+ *
+ * @param int   $person_id the flow's owner
+ * @param array $graph
+ * @return array[] warnings, ws_flow_problem()
+ */
+function ws_assist_tools_api_warnings($person_id, $graph)
+{
+    $out = array();
+
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        $assistant = ((string) ($node['kind'] ?? '') === 'assist') ? (string) ($node['config']['assistant'] ?? '') : '';
+        $agent = ws_assist_agents_kind($assistant) === 'agent';
+
+        if (($assistant !== 'claude') && !$agent) {
+            continue;
+        }
+
+        $app_id = $agent ? (int) db_value("SELECT app_id FROM ws_agents WHERE id = '" . ws_assist_agents_id($assistant) . "'") : (int) ws_claude_config()['app_id'];
+        $app = ($app_id > 0) ? ws_claude_app($app_id) : null;
+
+        // One not set up is a problem of its own (ws_step_assist_check()).
+        if (!$app) {
+            continue;
+        }
+
+        pg_api_panel_require('scopes');
+        pg_api_panel_require('owner');
+        $why = ws_assist_tools_api_why(api_load_owner((int) $app['owner_user_id']), api_load_owner((int) $person_id), (int) ($node['config']['channel_id'] ?? 0));
+
+        if ($why !== '') {
+            $out[] = ws_flow_problem('assist_no_tools', ((string) ($node['id'] ?? '') !== '') ? (string) $node['id'] : null, null, ws_assist_tools_api_warning($why), true);
+        }
     }
 
-    $apart = ((int) $owner['id'] !== (int) $person['id']);
-    $channel = ws_channel((int) $job['channel_id']);
-    $viewer = $apart ? ws_ai_viewer((int) $owner['id']) : null;
+    return $out;
+}
 
-    return ($apart && (!$viewer || !$channel || !ws_can_post_channel($viewer, $channel))) ? null : array('person' => $person, 'apart' => $apart);
+/**
+ * The sentence of ws_assist_tools_api_why(). Pure but for lang().
+ *
+ * @param string $why less | channel
+ * @return string
+ */
+function ws_assist_tools_api_warning($why)
+{
+    return ($why === 'channel')
+        ? lang('In this box the assistant only reads and changes records; it makes no pictures, designs or documents: the owner of its application may not write in the channel the box reports to.')
+        : lang('In this box the assistant only reads and changes records; it makes no pictures, designs or documents: the owner of its application may reach less than the person the flow runs for.');
 }
 
 /**

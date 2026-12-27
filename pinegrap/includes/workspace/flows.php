@@ -2868,6 +2868,8 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         return ws_flow_refusal($kept['refusal'], 422, $kept['field']);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_tools_api.php');
+
     return array(
         'ok'        => true,
         'error'     => '',
@@ -2877,7 +2879,7 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         'graph'     => $graph,
         'problems'  => array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, (int) ($flow['owner_id'] ?? $viewer['id']), 'ws_flow_list_refusal', null, (int) ($flow['id'] ?? 0)), ws_flow_workspace_problems(ws_enabled(), $graph),
             ws_step_post_box_draft_problems((int) ($flow['owner_id'] ?? $viewer['id']), $graph)),
-        'warnings'  => array_merge(ws_flow_warnings($graph), ws_step_assist_left_warnings((int) ($flow['owner_id'] ?? $viewer['id']), $graph, (int) ($sets['channel_id'] ?? ($flow['channel_id'] ?? 0)))),
+        'warnings'  => array_merge(ws_flow_warnings($graph), ws_step_assist_left_warnings((int) ($flow['owner_id'] ?? $viewer['id']), $graph, (int) ($sets['channel_id'] ?? ($flow['channel_id'] ?? 0))), ws_assist_tools_api_warnings((int) ($flow['owner_id'] ?? $viewer['id']), $graph)),
         'draft_rev' => $draft_rev,
     );
 }

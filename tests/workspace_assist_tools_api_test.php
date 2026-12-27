@@ -135,10 +135,28 @@ function test_workspace_assist_tools_api_apart()
 	pg_assert_true((strpos($gate, 'ws_assist_tools_api_shut(') !== false) && (strpos($gate, 'ws_assist_tools_api_shut(') < strpos($gate, '$facts = array(')), 'the gate asks it for a reading and a change alike');
 	pg_assert_true(in_array('read_file', ws_assist_tools_api_left_out(true), true) && !in_array('read_file', ws_assist_tools_api_left_out(), true));
 
-	$both = pg_test_function_source('ws_assist_tools_api_both');
-	pg_assert_true((strpos($both, 'ws_assist_tools_api_covers(') !== false) && (strpos($both, 'ws_can_post_channel(') !== false), 'both people, and the channel it reports in');
+	$why = pg_test_function_source('ws_assist_tools_api_why');
+	pg_assert_true((strpos($why, 'ws_assist_tools_api_covers(') !== false) && (strpos($why, 'ws_can_post_channel(') !== false), 'both people, and the channel it reports in');
+	pg_assert_contains('ws_assist_tools_api_why(', pg_test_function_source('ws_assist_tools_api_both'));
 	$open = pg_test_function_source('ws_assist_tools_api_open');
 	pg_assert_contains('ws_assist_tools_api_both(', $open);
 	pg_assert_contains('ws_assist_tools_api_both(', pg_test_function_source('ws_assist_claude_brief'), 'the hand-over names no tool the route refuses');
 	pg_assert_contains('api_effective_scopes(', $open, 'and the person\'s own cap on the scopes');
+}
+
+// A box whose assistant gets no tools says so on the canvas, and why.
+function test_workspace_assist_tools_api_said()
+{
+	$person = 'workspace_assist_tools_api_person';
+
+	pg_assert_same('less', ws_assist_tools_api_why($person(1, 3), $person(2, 0), 1));
+	pg_assert_same('', ws_assist_tools_api_why($person(2, 3), $person(2, 3), 0), 'their own application asks no channel');
+	pg_assert_true(ws_assist_tools_api_warning('less') !== ws_assist_tools_api_warning('channel'));
+
+	$graph = array('nodes' => array(array('id' => 'n1', 'kind' => 'assist', 'config' => array('assistant' => 'ai')), array('id' => 'n2', 'kind' => 'assist', 'config' => array('assistant' => 'mcp:4')), array('id' => 'n3', 'kind' => 'manual')));
+	pg_assert_same(array(), ws_assist_tools_api_warnings(2, $graph), 'the site\'s own assistant, and one without a token');
+
+	foreach (array('ws_flow_draft_checks', 'ws_flow_save_check') as $function) {
+		pg_assert_contains('ws_assist_tools_api_warnings(', pg_test_function_source($function), $function);
+	}
 }
