@@ -246,7 +246,7 @@ function ws_ai_menu_use_refusal($row, $state, $action, $id, $field, $value)
     $request = ws_talk_person_words((string) ($state['request'] ?? ''));
 
     if ((trim($request) === '') && ((int) ($row['task_id'] ?? 0) > 0)) {
-        $task = db_item("SELECT title, description FROM ws_tasks WHERE id = '" . (int) $row['task_id'] . "'");
+        $task = db_item("SELECT title, description FROM ws_tasks WHERE id = '" . (int) $row['task_id'] . "' AND " . ws_task_live_sql());
         $request = is_array($task) ? $task['title'] . "\n" . $task['description'] : '';
     }
 

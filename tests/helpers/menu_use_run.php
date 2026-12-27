@@ -166,6 +166,7 @@ if (($argv[2] ?? '') === 'assistant') {
 	function pg_schema_has() { return false; }
 	function ws_channel_is_assistant_talk($channel) { return false; }
 
+	require PG_FUNCTIONS_DIR . '/includes/fn/ws_task_bin.php';
 	require PG_FUNCTIONS_DIR . '/includes/workspace/ai_menu_use.php';
 
 	$viewer = ws_ai_viewer(1);
