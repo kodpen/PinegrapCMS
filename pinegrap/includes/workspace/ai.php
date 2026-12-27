@@ -6872,7 +6872,7 @@ function ws_ai_tools($row)
         // (scheduled_draft.php), waits under the answer to be saved.
         if (function_exists('ws_scheduled_draft_ai_offered') && ws_scheduled_draft_ai_offered($row, $asker)) {
             $tools[] = $tool('propose_scheduled_action', 'Draft a scheduled action, only when the request asks for something to be done later on its own, again and again, or whenever something happens. It is drafted from the sentence as a flow and waits under your answer; the person who asked opens it on the Flows canvas and publishes it. Such a request reads like "every Monday at 9...", "when a task moves to Waiting..." or "remind the team tomorrow at 10": a scheduled action, not a task. Call it once for each action (at most ' . WS_SCHEDULED_DRAFT_PER_ANSWER . ') with the request as one complete sentence. Never write that it is scheduled or set up.', array(
-                'sentence' => array('type' => 'string', 'description' => 'What the scheduled action does, as one complete sentence in the language of the request: when it runs (a time and how often, or what happens) and what it does, with the channel, the people and the e-mail addresses the request names.'),
+                'sentence' => array('type' => 'string', 'description' => 'What the scheduled action does, as one complete sentence in the language of the request: when it runs (a time and how often, or what happens) and what it does, with the channel, the people and the e-mail addresses the request names, and an amount with its currency exactly as the person wrote it.'),
             ), array('sentence'));
         }
 
