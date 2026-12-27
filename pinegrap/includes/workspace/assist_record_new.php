@@ -564,7 +564,7 @@ function ws_assist_rn_allowed($viewer, $type, $record_id)
  */
 function ws_assist_rn_user($viewer)
 {
-    return array('username' => (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'")) + (array) $viewer;
+    return array('username' => ws_account_username($viewer['id'])) + (array) $viewer;
 }
 
 /**

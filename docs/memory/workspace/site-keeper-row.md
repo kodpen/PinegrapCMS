@@ -6,7 +6,7 @@ description: The Site keeper's own row (ws_site_keepers): one a site, its states
 ## What is the keeper's record?
 - One row of `ws_site_keepers` (`includes/workspace/site_keeper.php`): which assistant is the keeper, its state, its permission and its report (JSON, NULL until a step writes them), its share of the day in percent (default 30), who set it up, who allowed it, when it ended.
 - Nothing runs by it, and no screen or route makes one yet: `ws_site_keeper_create()` and `ws_site_keeper_move()` wait for the set-up screen.
-- Architect (2026-12-27): the actor of its runs is a step of its own after this one, a number no user can have; the row needs no column for it.
+- Who acts in its runs: `site-keeper-actor.md`.
 
 ## What keeps it one a site?
 - The key: `living` is 1 on the keeper the site has and NULL on one that ended, and `uq_living` lets one 1 in and any number of NULLs. The write is tried without a look before it, so two presses at once and a second keeper meet the same refusal. Six presses at the same moment on MariaDB: one row, five refusals (confirmed 1, 2026-12-27).

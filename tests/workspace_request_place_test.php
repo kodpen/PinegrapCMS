@@ -188,6 +188,7 @@ function workspace_request_place_run($scenario)
 
 	$world = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/includes/fn/site_keeper_number.php';
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $affected = 0;

@@ -48,6 +48,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 // A product's pictures, options, prices and catalog name (fields of the
 // product kind below).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_reach.php');
@@ -2894,6 +2896,10 @@ function ws_change_person($user_id)
     $user_id = (int) $user_id;
     $key = ws_person_key($user_id);
 
+    if (pg_user_id_is_keeper($user_id)) {
+        return array('role' => 2, 'username' => lang('Site keeper'), 'delete_pages' => false, 'publish_events' => false);
+    }
+
     if (!isset($cache[$key])) {
         $row = db_item("SELECT user_role, user_username, user_delete_pages, user_publish_calendar_events FROM user WHERE user_id = '" . $user_id . "'");
         $yes = function ($value) {
@@ -3089,6 +3095,12 @@ function ws_change_record_name($type, $row, $kind = null)
  */
 function ws_change_viewer_for_id($user_id)
 {
+    if (pg_user_id_is_keeper($user_id)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+
+        return ws_site_keeper_viewer();
+    }
+
     $row = db_item("SELECT * FROM user WHERE user_id = '" . (int) $user_id . "'");
 
     if (!is_array($row)) {
@@ -7547,6 +7559,7 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 
     $offers = $audit && function_exists('_pg_offer_audit_state');
     $was = ($audit && $as_job) ? pg_audit_as_job(true) : null;
+    $named = $audit ? pg_audit_job_name(pg_user_id_is_keeper($viewer['id'] ?? 0) ? lang('Site keeper') : null) : '';
 
     try {
         // Whether a delete went to the Recycle Bin is known only after it,
@@ -7592,6 +7605,10 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
     } finally {
         if ($was !== null) {
             pg_audit_as_job($was);
+        }
+
+        if ($audit) {
+            pg_audit_job_name($named);
         }
     }
 
@@ -9537,7 +9554,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
         $sender = $sender_leaves ? pg_record_sender($id) : null;
 
         if ($sender !== null) {
-            $left = pg_record_sender_leave($id, (int) $sender['user_id'], (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'"), (int) $viewer['id']);
+            $left = pg_record_sender_leave($id, (int) $sender['user_id'], ws_account_username($viewer['id']), (int) $viewer['id']);
             // The decision is read by the whole channel: no order is named.
             $notice = implode("\n", array_filter(array_merge(array(pg_record_sender_texts($left, lang('The account that sent it'))['warning']),
                 array_map('html_entity_decode', array_column(pg_record_sender_fee_notices($left, false), 'html')))));

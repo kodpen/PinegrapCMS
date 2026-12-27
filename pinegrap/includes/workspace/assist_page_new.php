@@ -606,7 +606,7 @@ function ws_change_write_page_new($viewer, $action, $record, $values)
     $lent = !isset($_SESSION['sessionusername']);
 
     if ($lent) {
-        $_SESSION['sessionusername'] = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'");
+        $_SESSION['sessionusername'] = ws_account_username($viewer['id']);
     }
 
     $saved = pg_designer_save_page((int) $template['style_id'], ws_assist_pn_draft_fields(array('name' => $address) + $values, pg_design_ai_tree($clean)), $viewer);

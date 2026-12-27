@@ -642,7 +642,7 @@ function ws_memory_record_log($viewer, $agent, $action, $row, $back = false)
     log_activity($back
         ? lang(array('string' => '{var:2} undid what {var:1} did: {var:3}', 'vars' => $vars))
         : lang(array('string' => '{var:1}, for {var:2}: {var:3}', 'vars' => $vars)),
-        (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $viewer['id'] . "'"));
+        ws_account_username($viewer['id']));
 }
 
 /** Whether a change of the memory kept what its Undo needs. Pure. */

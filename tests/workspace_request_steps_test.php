@@ -80,6 +80,7 @@ function workspace_request_steps_run($scenario)
 
 	$world = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/includes/fn/site_keeper_number.php';
 define('WS_AI_MAX_STEPS', 8);
 define('WS_AI_MAX_ATTEMPTS', 3);
 $pdo = new PDO('sqlite::memory:');

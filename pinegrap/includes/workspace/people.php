@@ -15,6 +15,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 // The functions the panel's frame calls live in frame.php, loaded on every
 // panel page without the rest of the module.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
@@ -464,6 +466,11 @@ function ws_people($user_ids)
         }
 
         foreach ($wanted as $user_id) {
+            if (!isset($cache[$user_id]) && pg_user_id_is_keeper($user_id)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+                $cache[$user_id] = ws_site_keeper_brief();
+            }
+
             if (!isset($cache[$user_id])) {
                 $cache[$user_id] = array(
                     'id'       => $user_id,
@@ -494,6 +501,18 @@ function ws_people($user_ids)
     }
 
     return $out;
+}
+
+/**
+ * The username a log line or a record's maker is written with: an account's,
+ * "Site keeper" for the keeper, '' for one that is not there.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function ws_account_username($user_id)
+{
+    return pg_user_id_is_keeper($user_id) ? lang('Site keeper') : (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user_id . "'");
 }
 
 /**

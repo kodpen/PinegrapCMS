@@ -45,7 +45,7 @@ function site_keeper_test_run($script, $open = true)
 
 	$ran = pg_test_php_run(($open ? 'define("WS_SITE_KEEPER_OPEN", true);' : '') . 'define("PG_FUNCTIONS_DIR", $pg_dir); require $pg_dir . "/../tests/helpers/sqlite.php";' . "\n" . <<<'PHP'
 class db { public static $con = null; public static $hit = 0; }
-$offered = true; $ready = true; $log = array(); $before_insert = null;
+$offered = true; $ready = true; $taken = false; $log = array(); $before_insert = null;
 $admin = array('id' => 1, 'role' => 0, 'member' => true); $manager = array('id' => 2, 'role' => 2, 'member' => true); $member = array('id' => 3, 'role' => 3, 'member' => true);
 $pdo = pg_test_sqlite();
 $pdo->exec("CREATE TABLE ws_site_keepers (id INTEGER PRIMARY KEY AUTOINCREMENT, living INTEGER NULL DEFAULT 1, state TEXT NOT NULL DEFAULT 'set_up',
@@ -57,6 +57,7 @@ function lang($text) { return is_array($text) ? preg_replace_callback('/\{var:(\
 function pg_schema_has($table) { return $GLOBALS['ready'] && ($table === 'ws_site_keepers'); }
 function log_activity($line, $user = '') { $GLOBALS['log'][] = $line; }
 function mysqli_affected($con) { return db::$hit; }
+function pg_site_keeper_number_taken() { return $GLOBALS['taken']; }
 function db_item($sql) { $row = $GLOBALS['pdo']->query($sql)->fetch(PDO::FETCH_ASSOC); return $row ?: ''; }
 function db_q($sql, $params = array()) {
 	if (is_callable($GLOBALS['before_insert']) && (strpos(ltrim($sql), 'INSERT') === 0)) { $press = $GLOBALS['before_insert']; $GLOBALS['before_insert'] = null; $press(); }
@@ -67,7 +68,7 @@ function ws_ai_license_problem() { return $GLOBALS['offered'] ? '' : 'a reason';
 function ws_assistant($key) { return array('ai' => array('name' => 'Pinegrap AI'), 'model:4' => array('name' => 'Writer'))[$key] ?? null; }
 function rows() { return (int) $GLOBALS['pdo']->query('SELECT COUNT(*) FROM ws_site_keepers')->fetchColumn(); }
 PHP
-	. "\n" . str_replace('mysqli_affected_rows(', 'mysqli_affected(', preg_replace('/^<\?php/', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php')))
+	. "\n" . str_replace('mysqli_affected_rows(', 'mysqli_affected(', preg_replace('/^<\?php|^\s*require_once\([^;]*(delegation|site_keeper_duties|site_keeper_number)\.php\'\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php')))
 	. "\n" . '$out = array();' . "\n" . $script . "\n" . 'echo json_encode($out);');
 
 	if ($ran !== null) {
@@ -168,6 +169,7 @@ function test_site_keeper_refuses_what_may_not_be()
 		$out["move"] = array(ws_site_keeper_move($manager, "ended", 1001)["ok"], ws_site_keeper_move($member, "paused", 1001)["ok"], ws_site_keeper_move(null, "paused", 1001)["ok"]);
 		$out["kept"] = ws_site_keeper_state(ws_site_keeper());
 		$out["admin"] = ws_site_keeper_move($admin, "ended", 1002)["ok"];
+		$taken = true; $out["taken"] = ws_site_keeper_create($admin, "ai", 1003)["ok"]; $taken = false;
 		$ready = false; $out["old"] = array(ws_site_keeper(), ws_site_keeper_create($admin, "ai", 1000)["ok"]);');
 
 	if ($out === null) {
@@ -180,6 +182,7 @@ function test_site_keeper_refuses_what_may_not_be()
 	pg_assert_same(array(false, false, false), $out['move']);
 	pg_assert_same('set_up', $out['kept'], 'where it is no longer offered the record stays');
 	pg_assert_same(true, $out['admin'], 'and an administrator can still end it');
+	pg_assert_same(false, $out['taken'], 'an account has the number it works under');
 	pg_assert_same(array(null, false), $out['old'], 'before the upgrade there is none');
 }
 

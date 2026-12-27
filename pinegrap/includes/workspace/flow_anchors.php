@@ -39,6 +39,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /**
  * The kinds of box that start a flow through its anchor, and the rule of a
  * scheduled action each is.
@@ -1460,6 +1462,18 @@ define('WS_FLOW_MISSED_QUIET', 86400);
 function ws_flow_start_missed($flow, $graph, $text)
 {
     $owner_id = (int) ($flow['owner_id'] ?? 0);
+
+    // Of the Site keeper's flow those who answer for it hear.
+    if (pg_user_id_is_keeper($owner_id)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+        $told = 0;
+
+        foreach (ws_site_keeper_told() as $user_id) {
+            $told = max($told, ws_flow_start_missed(array('owner_id' => $user_id) + $flow, $graph, $text));
+        }
+
+        return $told;
+    }
 
     if (($owner_id <= 0) || (is_array($graph) && (ws_flow_tell_of($graph) === 'never')) || !ws_scheduled_chains_ready() || !ws_is_team_member($owner_id)) {
         return 0;

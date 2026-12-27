@@ -737,7 +737,7 @@ function ws_ai_setting_renamed($type, $id, $stored, $values)
  */
 function ws_ai_setting_rates_write($user_id)
 {
-    $username = (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user_id . "'");
+    $username = ws_account_username($user_id);
     $refresh = pg_store_currency_rates_run($user_id, $username);
 
     if (!empty($refresh['wanted']) && !$refresh['reached']) {
