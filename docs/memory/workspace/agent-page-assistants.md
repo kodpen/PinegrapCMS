@@ -21,7 +21,8 @@ description: Pinegrap AI and model assistants make, read and edit live pages as 
 - `libraries`: names with commas or a JSON list (`ws_page_ai_libraries()`); left out or empty on an edit keeps the version before's, `none` drops them.
 
 ## What does the model read?
-- `ws_page_ai_present()`: message id, newest version, libraries, versions (maker without empty fields, UTC dates), `length`, and the HTML from `from` on, at most 10000 characters a part (`ws_page_ai_read_max()`), with `next` where the following part starts or null. The answer reaches the model as JSON cut at 12000 characters (`ws_page_ai_answer_max()`, `ws_ai_tool_message()`), so a part full of quotes and line breaks is shortened until the whole answer fits.
+- `ws_page_ai_present()`: message id, newest version, libraries, versions (maker without empty fields, times in the site's zone, `assistant-times-told.md`), `length`, and the HTML from `from` on, at most 10000 characters a part (`ws_page_ai_read_max()`), with `next` where the following part starts or null.
+- The answer reaches the model as JSON cut at 12000 characters (`ws_page_ai_answer_max()`, `ws_ai_tool_message()`), so a part full of quotes and line breaks is shortened until the whole answer fits.
 
 ## Tests?
 - `tests/workspace_page_ai_test.php`: libraries and replacements as written, the replacements applied, the read in parts, the names and flat arguments. The tool runs need a database and a model; not run live. Built in #8852.
