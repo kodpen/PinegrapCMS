@@ -136,6 +136,12 @@ function ws_change_chain_already($row)
         return (ws_erp_invoice_read($action, (int) $record['id'])['key'] === 'already') ? $same : null;
     }
 
+    if (($type === 'erp_account') && ($action === 'remind')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
+
+        return (ws_erp_reminder_read((int) $record['id'])['key'] === 'already') ? $same : null;
+    }
+
     if (($type === 'erp_quote') && ($action === 'invoice')) {
         return ((int) ($record['invoice_id'] ?? 0) > 0) ? array('type' => 'invoice', 'id' => (int) $record['invoice_id']) : null;
     }

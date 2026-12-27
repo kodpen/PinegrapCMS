@@ -331,9 +331,12 @@ function erp_overdue_notify_threshold($account_days)
  *
  * @param int $now
  * @param int $account_id  one account's documents only; 0 = every account
+ * @param bool $every  every document past its due date as 'new', under the
+ *                     threshold and announced ones too, but those put off:
+ *                     what a mail sent by hand is about
  * @return array  ['new' => rows, 'second' => rows, 'known' => rows, 'snoozed' => rows, 'covered' => rows]
  */
-function erp_overdue_notify_candidates($now = 0, $account_id = 0)
+function erp_overdue_notify_candidates($now = 0, $account_id = 0, $every = false)
 {
     $now = ($now > 0) ? (int) $now : time();
     $followups = erp_overdue_notify_followups_ready();
@@ -399,7 +402,7 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0)
 
         $threshold = erp_overdue_notify_threshold(isset($account['overdue_notify_days']) ? $account['overdue_notify_days'] : 0);
 
-        if ((int) $row['days'] < $threshold) {
+        if (!$every && ((int) $row['days'] < $threshold)) {
             continue;
         }
 
@@ -419,7 +422,7 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0)
 
         if ($row['snoozed_until'] > $now) {
             $row['phase'] = 'snoozed';
-        } elseif ($row['notified_at'] === 0) {
+        } elseif ($every || ($row['notified_at'] === 0)) {
             $row['phase'] = 'new';
         } elseif ($followups && ($row['second_notified_at'] === 0) && ((int) $row['days'] >= ($threshold + $second_after))) {
             $row['phase'] = 'second';
@@ -984,9 +987,11 @@ function erp_overdue_customer_address($document)
  * @param array $documents  at least one, from 0, as erp_overdue_money_owed()
  *                          returns them
  * @param int   $now
+ * @param bool  $by_hand    a person sent it: it is no notice of the run's, so
+ *                          it does not call itself the second one
  * @return string  'sent', 'skipped' (no address to write to) or 'failed'
  */
-function erp_overdue_notify_customer($account_id, $documents, $now)
+function erp_overdue_notify_customer($account_id, $documents, $now, $by_hand = false)
 {
     $first = $documents[0];
     $address = erp_overdue_customer_address($first);
@@ -999,7 +1004,7 @@ function erp_overdue_notify_customer($account_id, $documents, $now)
 
     $sender = erp_overdue_notify_sender();
     $phone = pg_organization_phone();
-    $has_second = (erp_overdue_sms_stage($documents) === 'second');
+    $has_second = !$by_hand && (erp_overdue_sms_stage($documents) === 'second');
 
     $mail = erp_outsider_lang(erp_account_language($account_id), function () use ($first, $documents, $has_second, $phone) {
         return array(
@@ -1192,7 +1197,12 @@ function erp_counter_payments_to_record($rows, $orders)
  * after its announcement (the first notice writes both stamps with the same
  * time), was mailed at this notice already.
  *
- * @param array $row  notified_at, customer_notified_at
+ * A mail a person sent by hand carries the same stamp. It stands for the
+ * notice only when that one was due by its day; one sent earlier leaves the
+ * notice owed.
+ *
+ * @param array $row  notified_at, customer_notified_at; effective_due and
+ *                    threshold, without which every mail counts
  * @return bool
  */
 function erp_overdue_customer_mail_owed($row)
@@ -1204,7 +1214,56 @@ function erp_overdue_customer_mail_owed($row)
         return true;
     }
 
-    return ($notified_at > 0) && ($mailed_at <= $notified_at);
+    if (($notified_at > 0) && ($mailed_at <= $notified_at)) {
+        return true;
+    }
+
+    if (empty($row['effective_due']) || !isset($row['threshold'])) {
+        return false;
+    }
+
+    $days = (int) $row['threshold'] + (($notified_at > 0) ? erp_overdue_second_notice_days() : 0);
+
+    return date('Y-m-d', $mailed_at) < date('Y-m-d', strtotime($row['effective_due'] . ' +' . $days . ' days'));
+}
+
+/**
+ * When each account was last sent a payment reminder by e-mail, by the run or
+ * by hand.
+ *
+ * @param array $account_ids
+ * @return array  account id => timestamp, of those that were
+ */
+function erp_overdue_customers_mailed_at($account_ids)
+{
+    $ids = array_unique(array_filter(array_map('intval', (array) $account_ids)));
+
+    if (!$ids || !erp_overdue_notify_followups_ready()) {
+        return array();
+    }
+
+    return array_map('intval', array_column((array) db_items("SELECT account_id, MAX(customer_notified_at) AS mailed_at FROM erp_invoices
+        WHERE account_id IN (" . implode(',', $ids) . ") AND customer_notified_at > 0
+        GROUP BY account_id"), 'mailed_at', 'account_id'));
+}
+
+/**
+ * These documents without the ones a second mail of the day would name: an
+ * account gets one reminder mail a day, whichever sent it. What is left out
+ * is neither announced nor stamped, so a run of a later day takes it. Pure.
+ *
+ * @param array $rows    new and second rows
+ * @param array $mailed  erp_overdue_customers_mailed_at()
+ * @param int   $now
+ * @return array  the rows, in their order
+ */
+function erp_overdue_without_mailed_today($rows, $mailed, $now)
+{
+    return array_values(array_filter($rows, function ($row) use ($mailed, $now) {
+        $at = (int) ($mailed[(int) $row['account_id']] ?? 0);
+
+        return ($at <= 0) || (date('Y-m-d', $at) !== date('Y-m-d', (int) $now)) || (erp_overdue_customer_address($row) === '') || !erp_overdue_customer_mail_owed($row);
+    }));
 }
 
 /**
@@ -1768,6 +1827,13 @@ function erp_overdue_send($result, $now)
     db("UPDATE config SET erp_overdue_notify_checked = '" . $now . "'");
 
     $candidates = erp_overdue_notify_candidates($now);
+
+    if (defined('ERP_OVERDUE_NOTIFY_CUSTOMER') && ERP_OVERDUE_NOTIFY_CUSTOMER && (erp_overdue_notify_sender() !== '')) {
+        $mailed = erp_overdue_customers_mailed_at(array_column(array_merge($candidates['new'], $candidates['second']), 'account_id'));
+        $candidates['new'] = erp_overdue_without_mailed_today($candidates['new'], $mailed, $now);
+        $candidates['second'] = erp_overdue_without_mailed_today($candidates['second'], $mailed, $now);
+    }
+
     $result['new'] = $candidates['new'];
     $result['second'] = $candidates['second'];
     $result['known'] = $candidates['known'];

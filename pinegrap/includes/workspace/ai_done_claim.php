@@ -171,6 +171,7 @@ function ws_ai_done_acts()
         'contact' => array('(?:tied|linked|connected|attached)\b.*\bto\b', '\S+[ae]\s+bağladım|ilişkilendirdim'),
         'issue' => array('issued', 'kestim'),
         'email' => array('e-?mailed', 'postaladım'),
+        'remind' => array('reminded(?!\s+you\b)', '(?:müşteri|cari)\S*\s+(?:\S+\s+){0,4}hatırlattım|hatırlatma\S*\s+(?:\S+\s+){0,2}attım'),
         'label' => array('(?:labell?ed|printed)', 'etiketledim|bastım'),
         'paid' => array('(?:recorded|registered|entered)\b.*\bpayment\b', 'tahsil\s+ettim|ödeme(?:yi|sini)\s+(?:\S+\s+){0,2}(?:aldım|girdim|işledim)'),
         'credit' => array('credited|(?:given|gave|granted)\b.*\bcredit\b', '(?:kredi|bakiye)\S*\s+(?:\S+\s+){0,3}(?:verdim|tanımladım|yükledim|aktardım)'),

@@ -166,6 +166,8 @@ function ws_change_chain_marks($row, $types)
         if (ws_erp_invoice_mails_itself($row) !== '') {
             $keys[] = 'mail';
         }
+    } elseif (($type === 'erp_account') && ($action === 'remind')) {
+        $keys[] = 'mail';
     } elseif (($type === 'return') && (!empty($values['notify']) || in_array($values['status'] ?? '', array('approved', 'without_goods', 'rejected', 'refunded'), true))) {
         $keys[] = 'mail';
     } elseif (($type === 'form') && ($action === 'update') && ((int) $row['record_id'] > 0)) {
@@ -490,6 +492,9 @@ function ws_change_chain_does($step)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_invoice.php');
         $words = array_column(array_map('array_values', ws_erp_invoice_words()), 1);
         $words = array_combine(array_keys(ws_erp_invoice_words()), $words);
+    } elseif ((string) $step['action'] === 'remind') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_reminder.php');
+        $words['remind'] = ws_erp_reminder_words()['remind'][1];
     }
 
     // Several moves of one return would all read "changed".
