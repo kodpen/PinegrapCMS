@@ -1552,6 +1552,7 @@ function ws_webhook_event_groups($event, $payload)
  */
 function ws_webhook_group_refused($owner, $group_id, $events)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
     $viewer = ws_viewer((array) $owner);
     $seen = false;
 

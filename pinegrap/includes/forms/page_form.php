@@ -25,6 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The variables card of the custom form e-mails' subjects and bodies.
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/form_item_view_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+// Whether a page has a style or a layout to be drawn in, and its sentence.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_no_design.php');
 
 /**
  * The help under a Search Engine Optimization field on Create Page and Edit
@@ -4999,31 +5001,6 @@ function pg_page_rename_notice($said, $location, $edit_url)
     }
 
     return array('location' => $location, 'form' => $form, 'notes' => $notes, 'warnings' => $warnings);
-}
-
-/**
- * Whether a page has nothing to be drawn in: no page style of its own, none
- * on its folder or above, and no layout made in the Page Design Studio.
- * Visitors are then answered with an empty page. Pure.
- *
- * @param int    $page_style   page.page_style
- * @param int    $folder_style get_style() of the page's folder
- * @param string $tree_code    page.page_tree_code
- * @return bool
- */
-function pg_page_form_design_missing($page_style, $folder_style, $tree_code)
-{
-    return ((int) $page_style === 0) && ((int) $folder_style === 0) && (trim((string) $tree_code) === '');
-}
-
-/**
- * The sentence for such a page, on Edit Page and after Create Page.
- *
- * @return string plain text
- */
-function pg_page_form_design_missing_text()
-{
-    return lang('This page has no page style, so visitors see an empty page. Choose a page style here, or make the page in the Page Design Studio instead: open your design there and press "Add Page".');
 }
 
 /**

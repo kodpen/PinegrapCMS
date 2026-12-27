@@ -333,6 +333,8 @@ function pg_design_ai_tab_records($row, $viewer_id, $line = null)
         $viewer = pg_design_ai_tab_viewer(array('id' => (int) $viewer_id));
         $talk = $viewer ? ws_channel((int) $row['channel_id']) : null;
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
         if (!ws_channel_is_assistant_talk($talk) || !ws_can_read_channel($viewer, $talk)) {
             return null;
         }
@@ -385,8 +387,8 @@ function pg_design_ai_tab_card_words()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 
-    return array_intersect_key(pg_assistant_panel_words(), array_flip(array('apply', 'compare', 'dismiss', 'undo', 'found_fix', 'apply_all', 'apply_ask', 'dismiss_all', 'bulk_title', 'bulk_does', 'bulk_dismiss', 'card_open', 'cancel',
-        'more_one', 'more', 'rows_all', 'rows_fewer', 'take_out', 'apply_row', 'compare_title', 'field_name', 'before', 'after', 'nothing', 'close', 'rows_title', 'failed',
+    return array_intersect_key(pg_assistant_panel_words(), array_flip(array('apply', 'compare', 'dismiss', 'undo', 'found_fix', 'apply_all', 'apply_ask', 'apply_gone', 'apply_gone_one', 'dismiss_all', 'bulk_title', 'bulk_does', 'bulk_dismiss', 'card_open', 'cancel',
+        'more_one', 'more', 'rows_all', 'rows_fewer', 'take_out', 'apply_row', 'compare_title', 'field_name', 'field_value', 'working', 'before', 'after', 'nothing', 'close', 'rows_title', 'failed',
         // What was made: a canvas, a video, a document, a live page.
         'open', 'send_channel', 'send', 'draw_again', 'draw_again_video_text', 'drawing', 'download', 'download_pdf', 'download_busy', 'download_done', 'download_failed',
         'page', 'page_open', 'voice', 'voice_text', 'save_note', 'doc_title', 'doc_channel', 'doc_note_line', 'doc_send_line', 'doc_saved', 'doc_sent', 'doc_open_note', 'doc_no_channel')));

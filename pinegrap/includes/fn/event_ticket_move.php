@@ -183,6 +183,29 @@ function pg_event_ticket_move_fits($pieces, array $kind, $spots, $left)
 }
 
 /**
+ * Why a date has no room for pieces of a kind. Pure.
+ *
+ * @param int      $pieces
+ * @param array    $kind  places
+ * @param int|null $spots
+ * @param int|null $left  pg_event_kind_left()
+ * @return string full (no place for one piece), kind (the kind's most per
+ *                date is sold), few (some, but not enough), '' with room
+ */
+function pg_event_ticket_move_full($pieces, array $kind, $spots, $left)
+{
+    if (pg_event_ticket_move_fits($pieces, $kind, $spots, $left)) {
+        return '';
+    }
+
+    if (!pg_event_ticket_move_fits(1, $kind, $spots, null)) {
+        return 'full';
+    }
+
+    return ($left === 0) ? 'kind' : 'few';
+}
+
+/**
  * The dates of an event a place can be booked on, as the order line keeps
  * them: each date of a series that counts them apart, else date 0, which is
  * the whole of a series that shares its places. Dates that are over or off
@@ -261,10 +284,11 @@ function pg_event_ticket_move_events(array $line, array $user, $only = 0)
  * @param string $from  YYYY-MM-DD: the first day asked for
  * @param int    $limit
  * @param int    $now
+ * @param bool   $full  the dates without enough places too
  * @return array dates (list of event_id, number, windows, event, spots: null
- *               for no limit) and more
+ *               for no limit, full: pg_event_ticket_move_full()) and more
  */
-function pg_event_ticket_move_dates(array $line, array $user, $from, $limit, $now)
+function pg_event_ticket_move_dates(array $line, array $user, $from, $limit, $now, $full = false)
 {
     $events = pg_event_ticket_move_events($line, $user);
     $first = max((int) strtotime($from . ' 00:00:00'), 0);
@@ -294,12 +318,15 @@ function pg_event_ticket_move_dates(array $line, array $user, $from, $limit, $no
 
             // One that has begun and still runs is among today's.
             if ((($event_id === (int) $line['calendar_event_id']) && ($number === (int) $line['recurrence_number']))
-                || (!$today && ($windows[0][0] < $first))
-                || !pg_event_ticket_move_fits($line['pieces'], $kind, $spots, pg_event_kind_left($kind, $event_id, $number))) {
+                || (!$today && ($windows[0][0] < $first))) {
                 continue;
             }
 
-            $dates[] = array('event_id' => $event_id, 'number' => $number, 'windows' => $windows, 'spots' => $spots);
+            $why = pg_event_ticket_move_full($line['pieces'], $kind, $spots, pg_event_kind_left($kind, $event_id, $number));
+
+            if ($full || ($why === '')) {
+                $dates[] = array('event_id' => $event_id, 'number' => $number, 'windows' => $windows, 'spots' => $spots, 'full' => $why);
+            }
         }
     }
 

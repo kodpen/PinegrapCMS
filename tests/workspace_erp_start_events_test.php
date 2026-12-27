@@ -70,14 +70,14 @@ function test_workspace_erp_start_events_outputs()
 	$keys = function ($event) use ($outputs) {
 		return array_column($outputs[$event], 'key');
 	};
-	$invoice = array('number', 'direction', 'doc_type', 'status', 'account_id', 'order_id', 'issue_date', 'due_date', 'currency', 'edoc_status');
+	$invoice = array('number', 'direction', 'doc_type', 'status', 'account_id', 'order_id', 'order_number', 'issue_date', 'due_date', 'currency', 'edoc_status');
 
 	foreach (array('erp.invoice.created', 'erp.invoice.paid', 'erp.invoice.edoc_changed') as $event) {
 		pg_assert_same($invoice, $keys($event), $event);
 	}
 
 	pg_assert_same(array_merge($invoice, array('days_overdue')), $keys('erp.invoice.overdue'));
-	pg_assert_same(array('number', 'direction', 'date', 'currency', 'account_id', 'cash_account_id', 'payment_method', 'invoice_id', 'description'), $keys('erp.receipt.created'));
+	pg_assert_same(array('number', 'direction', 'date', 'currency', 'account_id', 'cash_account_id', 'payment_method', 'invoice_id', 'invoice_number', 'description'), $keys('erp.receipt.created'));
 	pg_assert_same(array('gib_number', 'invoice_type', 'issue_date', 'supplier_title', 'supplier_tax_number', 'currency'), $keys('erp.edoc.received'));
 
 	foreach (array(

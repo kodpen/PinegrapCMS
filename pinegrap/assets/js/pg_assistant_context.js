@@ -32,7 +32,7 @@
 (function () {
     "use strict";
 
-    var KNOWN = ["compact", "clear", "history", "autocompact", "context", "usage"];
+    var KNOWN = ["compact", "clear", "history", "resume", "autocompact", "context", "usage"];
     var WARN = 80;
 
     // A line read as a command, as pg_assistant_panel_command() reads it:
@@ -207,8 +207,8 @@
             list.setAttribute("aria-label", words.standing || "");
             list.appendChild(el("p", "pg-assistant-leaves-title", words.standing));
             leaves.forEach(function (leave) {
-                var row = el("div", "pg-assistant-leave");
-                var text = el("div", "pg-assistant-leave-text");
+                var row = el("div", "pg-assistant-leaves-row");
+                var text = el("div", "pg-assistant-leaves-text");
                 var button = el("button", "pg-button pg-button-quiet pg-button-sm", words.standing_back);
 
                 text.appendChild(el("span", "", leave.text));

@@ -36,9 +36,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
  *                           order_items
  * @param array $sql         ready: pg_pick_payment_ready_sql(); active:
  *                           pg_order_item_active_sql(); left:
- *                           pg_shipment_left_shop_sql('parcel'); columns and
- *                           where: more of either on orders and order_items,
- *                           each begun with its comma or AND
+ *                           pg_shipment_left_shop_sql('parcel'); columns:
+ *                           more of them on orders and order_items, begun
+ *                           with a comma
  * @param bool  $line_taken  order_items has stock_taken
  * @param bool  $components  order_item_components exists
  * @param bool  $parts_taken order_item_components has stock_taken
@@ -63,7 +63,7 @@ function pg_stock_count_held_sql(array $product_ids, $since, array $sql, $line_t
             AND " . (is_int($since) ? 'orders.order_date >= ' . $since : $since) . $sql['active'] . "
             AND ((" . $typed . " AND order_items.shipped_quantity < order_items.quantity)
                 OR (NOT " . $typed . " AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers AS parcel
-                    WHERE parcel.order_id = order_items.order_id AND parcel.ship_to_id IN (order_items.ship_to_id, 0) AND " . $sql['left'] . ")))" . ($sql['where'] ?? '');
+                    WHERE parcel.order_id = order_items.order_id AND parcel.ship_to_id IN (order_items.ship_to_id, 0) AND " . $sql['left'] . ")))";
 
     $query = "SELECT order_items.product_id, " . $order . ", 1 AS per_unit,
             " . ($line_taken ? 'COALESCE(order_items.stock_taken, order_items.quantity)' : 'order_items.quantity') . " AS taken
@@ -151,7 +151,7 @@ function pg_stock_count_held_of(array $rows, array $units)
  * The stored lines that may hold units of products (pg_stock_count_held_sql()).
  *
  * @param int[] $product_ids at most 500
- * @param array $more        columns, where: as pg_stock_count_held_sql() takes them
+ * @param array $more        columns: as pg_stock_count_held_sql() takes them
  * @return array
  */
 function pg_stock_count_held_read(array $product_ids, array $more = array())

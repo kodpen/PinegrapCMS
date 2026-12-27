@@ -458,13 +458,17 @@ function ws_assist_followup_brief($row, $job, $asker, $brief)
         $fields = ws_ai_record_present($asker, (string) $item['record_type'], (int) $item['record_id']);
 
         if (!empty($fields['error'])) {
-            return array('ok' => false, 'error' => lang('The record is gone, or the person who runs the flow may not read it.'), 'brief' => '', 'item' => null);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+            return array('ok' => false, 'error' => ws_ai_job_record_refusal($asker, (string) ($item['record_type'] ?? ''), (int) ($item['record_id'] ?? 0)), 'brief' => '', 'item' => null);
         }
 
         $question = json_decode((string) $item['question'], true);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
 
         return array('ok' => true, 'error' => '', 'item' => $item, 'brief' => $brief . "\n\n"
-            . ws_assist_answer_brief($item, is_array($question) ? $question : array(), (string) $item['answer'], $name, ws_assist_fields_text(ws_ai_money_record((string) $item['record_type'], $fields)['fields'] ?? array())));
+            . ws_assist_answer_brief($item, is_array($question) ? $question : array(), (string) $item['answer'], $name, ws_ai_record_text((string) $item['record_type'], $fields))
+            . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array()));
     }
 
     $types = ws_change_types();

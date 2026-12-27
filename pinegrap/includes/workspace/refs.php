@@ -285,6 +285,18 @@ function ws_record_kinds()
             'customer'   => false,
             'module'     => 'ERP_ENABLED',
         ),
+        // An order's shipping label; its document opens with the right of the
+        // order screen (shipment_label.php).
+        'label' => array(
+            'prefixes'   => array('etiket', 'kargoetiketi', 'label'),
+            'right'      => 'ecommerce',
+            'scope'      => 'orders:read',
+            'change'     => '',
+            'audit'      => '',
+            'quick_edit' => false,
+            'customer'   => false,
+            'module'     => 'ECOMMERCE',
+        ),
         'receipt' => array(
             'prefixes'   => array('makbuz', 'tahsilat', 'odeme', 'ödeme', 'receipt', 'm'),
             'right'      => 'erp_cash',
@@ -860,6 +872,7 @@ function ws_ref_types($viewer)
         // The product list sent to a customer as a link (cart_quotes): neither
         // the offer's "teklif" nor the sales quote's "satis" picks it.
         $add('cart_quote', lang('Cart quote'), 'bi-cart3', array('sepet', 'sepetteklifi', 'cartquote'));
+        $add('label', lang('Shipping Label'), 'bi-upc-scan', array('etiket', 'kargoetiketi', 'label'));
     }
 
     // A contact (the address book), a user (a login) and a current account
@@ -1951,6 +1964,44 @@ function ws_order_ref_customer($row)
 }
 
 /**
+ * What an order is called: "Order #1729"; one nobody has placed has no
+ * number and is called as View Order titles it (pg_order_view_head_title()),
+ * so two of them are told apart, or "Open cart" while it holds no line. Pure
+ * but for lang().
+ *
+ * @param array $row orders row (id, order_number, status), and cart_kept
+ *                   (ws_order_ref_kept_sql())
+ * @return string
+ */
+function ws_order_ref_label($row)
+{
+    $number = (string) ($row['order_number'] ?? '');
+
+    if (($number !== '') && ($number !== '0')) {
+        return lang('Order') . ' #' . $number;
+    }
+
+    if (($row['status'] ?? '') !== 'incomplete') {
+        return lang('Order');
+    }
+
+    return !empty($row['cart_kept']) ? pg_order_view_head_title('', $row['id'] ?? 0) : lang('Open cart');
+}
+
+/**
+ * The column that says whether an order is one the Orders list shows: placed,
+ * or a cart that holds a line (pg_order_cart_lines_sql()).
+ *
+ * @return string SQL over `orders`
+ */
+function ws_order_ref_kept_sql()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
+    return pg_order_cart_lines_sql() . ' AS cart_kept';
+}
+
+/**
  * What a contact tag shows a reader who may open the contact: its name
  * (pg_contact_heading_name()); beside a person's name the
  * company, else the address, never the label a second time. One known by a
@@ -2047,7 +2098,7 @@ function ws_refs_page_status($viewer, $row, $waiting)
  *
  * One query per type, however many messages the tags came from.
  *
- * @param array $viewer
+ * @param array $viewer a right it does not name is one the reader does not have
  * @param array $tokens ws_tokens() rows, from any number of texts
  * @return array "type:id" => label, url, meta, status, known (the reader may see it), icon;
  *               a kind with a total, a time or a status also end and tone
@@ -2057,6 +2108,7 @@ function ws_refs_page_status($viewer, $row, $waiting)
  */
 function ws_refs_resolve($viewer, $tokens)
 {
+    $viewer = ws_viewer_filled($viewer);
     $ids = array();
 
     foreach ((array) $tokens as $token) {
@@ -2170,13 +2222,13 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['order'])) {
         $rows = (defined('ECOMMERCE') && ECOMMERCE === true)
-            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company, billing_country"
+            ? (array) db_items("SELECT id, order_number, status, total, billing_first_name, billing_last_name, billing_company, billing_country, " . ws_order_ref_kept_sql()
                 . (pg_order_charged_ready() ? ", charged_currency" : "") . "
                 FROM orders WHERE id IN (" . $in('order') . ")")
             : array();
 
         foreach ($rows as $row) {
-            $label = lang('Order') . ' #' . $row['order_number'];
+            $label = ws_order_ref_label($row);
 
             if ($viewer['ecommerce']) {
                 $meta = trim(ws_order_ref_customer($row) . ' · ' . ws_order_money_out($row, $row['total']), ' ·');
@@ -2428,6 +2480,31 @@ function ws_refs_resolve($viewer, $tokens)
                 $finish('waybill', $row['id'], '', $row['status'], $row['updated_at']);
             } else {
                 $put('waybill', $row['id'], lang('Delivery Note'), '', '', '', false, 'bi-truck');
+            }
+        }
+    }
+
+    if (!empty($ids['label'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
+
+        $rows = pg_shipment_labels_ready()
+            ? (array) db_items("SELECT l.id, l.order_id, l.number, l.driver, l.state, o.order_number
+                FROM shipment_labels l LEFT JOIN orders o ON o.id = l.order_id
+                WHERE l.id IN (" . $in('label') . ")")
+            : array();
+
+        $statuses = array('active' => lang('Active'), 'cancelled' => lang('Cancelled'), 'failed' => lang('Failed'), 'asked' => lang('Unknown'));
+
+        foreach ($rows as $row) {
+            if ($viewer['ecommerce']) {
+                // Only an active label has a document to open.
+                $put('label', $row['id'], lang('Shipping Label') . ' ' . (((string) $row['number'] !== '') ? $row['number'] : '#' . (int) $row['id']),
+                    $base . (($row['state'] === 'active') ? 'shipment_label.php?id=' . (int) $row['id'] : 'view_order.php?id=' . (int) $row['order_id']),
+                    trim(pg_shipment_label_driver_name($row['driver']) . (((string) $row['order_number'] !== '') ? ' · ' . lang('Order') . ' #' . $row['order_number'] : ''), ' ·'),
+                    $statuses[$row['state']] ?? (string) $row['state'], true, 'bi-upc-scan');
+                $finish('label', $row['id'], '', $row['state']);
+            } else {
+                $put('label', $row['id'], lang('Shipping Label'), '', '', '', false, 'bi-upc-scan');
             }
         }
     }
@@ -2758,6 +2835,7 @@ function ws_ref_status_tone($type, $code)
         'order'         => array('complete' => 'teal', 'exported' => 'blue', 'incomplete' => 'amber', 'cancelled' => 'rose'),
         'invoice'       => array('draft' => 'gray', 'issued' => 'blue', 'partially_paid' => 'amber', 'paid' => 'teal', 'cancelled' => 'rose'),
         'waybill'       => array('draft' => 'gray', 'issued' => 'blue', 'cancelled' => 'rose'),
+        'label'         => array('active' => 'teal', 'asked' => 'amber', 'failed' => 'amber', 'cancelled' => 'rose'),
         'edoc'          => array('new' => 'blue', 'imported' => 'teal', 'ignored' => 'gray'),
         'erp_quote'     => array('open' => 'blue', 'expired' => 'gray', 'accepted' => 'teal', 'rejected' => 'rose', 'invoiced' => 'violet', 'cancelled' => 'gray'),
         'cart_quote'    => array('open' => 'blue', 'ordered' => 'teal', 'expired' => 'gray', 'cancelled' => 'rose'),
@@ -2944,6 +3022,44 @@ function ws_form_ref_name($form_name, $code, $title)
 }
 
 /**
+ * The kinds whose search holds the reader's scope in its own query
+ * (ws_record_search_scope()), so every row it matches is one they may see.
+ * Pure.
+ *
+ * @return string[]
+ */
+function ws_ref_search_scoped_kinds()
+{
+    return array('order', 'product', 'product_group', 'offer', 'contact', 'user_account', 'form', 'booking', 'file', 'page');
+}
+
+/**
+ * What ws_ref_search() asks of a kind of ws_ref_search_scoped_kinds(): the
+ * words, then the reader's scope.
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param string $query
+ * @return string SQL after WHERE, over the kind's search from
+ */
+function ws_ref_search_where($viewer, $type, $query)
+{
+    $where = ws_record_search_where($type, $query, function ($names, $exact, $words) {
+        return ws_ref_search_like_sql($words, $names, $exact);
+    }) . ws_record_search_scope($type, $viewer);
+
+    // Files with no folder are the ones other modules keep for themselves
+    // (ERP documents, a channel's attachments before channels had folders);
+    // the Workspace folder's files belong to the conversation or note they
+    // were posted in.
+    if ($type === 'file') {
+        $where .= ' AND ' . ws_ref_file_search_where(ws_library_parents(), ws_library_workspace_folder());
+    }
+
+    return $where;
+}
+
+/**
  * Records of one type that match what is being typed after # or @, for the
  * picker. Only what the reader may see is offered.
  *
@@ -2951,11 +3067,14 @@ function ws_form_ref_name($form_name, $code, $title)
  * @param string $type
  * @param string $query
  * @param int    $limit
+ * @param array|null $only the kinds asked among, for every kind at once
+ * @param bool   $cut   by reference: there may be more than were returned
  * @return array[] token, type, id, label, meta, icon, badge; and for the #
  *                 list detail, end and status (ws_ref_search_row())
  */
-function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
+function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null, &$cut = false)
 {
+    $cut = ($type === 'all');
     $query = trim((string) $query);
     $like = e(escape_like($query));
     $limit = max(1, min(20, (int) $limit));
@@ -2974,6 +3093,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 }
 
                 if (count($out) >= $limit) {
+                    $cut = true;
                     break;
                 }
             }
@@ -3047,17 +3167,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
             }
 
             $search = ws_record_kinds()[$type]['search'];
-            $where = ws_record_search_where($type, $query, function ($names, $exact, $words) {
-                return ws_ref_search_like_sql($words, $names, $exact);
-            }) . ws_record_search_scope($type, $viewer);
-
-            // Files with no folder are the ones other modules keep for
-            // themselves (ERP documents, a channel's attachments before
-            // channels had folders); the Workspace folder's files belong to
-            // the conversation or note they were posted in.
-            if ($type === 'file') {
-                $where .= ' AND ' . ws_ref_file_search_where(ws_library_parents(), ws_library_workspace_folder());
-            }
+            $where = ws_ref_search_where($viewer, $type, $query);
 
             // A number typed: the record named by that very number first, then
             // those starting with it, then the one with it as its id, so
@@ -3136,6 +3246,17 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 ORDER BY w.id DESC LIMIT " . $limit);
             break;
 
+        case 'label':
+            // By its tracking number or its order's number, newest first.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
+
+            $found = pg_shipment_labels_ready()
+                ? db_values("SELECT l.id FROM shipment_labels l LEFT JOIN orders o ON o.id = l.order_id
+                    WHERE " . ws_ref_search_like_sql($query, array('l.number', 'o.order_number')) . "
+                    ORDER BY l.id DESC LIMIT " . $limit)
+                : array();
+            break;
+
         case 'receipt':
             $where = ($number !== '')
                 ? "c.id = '" . (int) $number . "'"
@@ -3183,6 +3304,9 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
     $tokens = array();
 
+    // The kinds whose rights are asked below read three pages of rows.
+    $cut = (count((array) $found) >= $limit * (in_array($type, array('task', 'channel', 'calendar_event', 'plan'), true) ? 3 : 1));
+
     foreach ((array) $found as $id) {
         $tokens[] = array('sigil' => '#', 'type' => $type, 'id' => (int) $id);
     }
@@ -3209,6 +3333,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
         ) + ws_ref_search_row($ref);
 
         if (count($out) >= $limit) {
+            $cut = $cut || (count($tokens) > $limit);
             break;
         }
     }

@@ -72,7 +72,8 @@ function mp_categories_refresh($account) {
 		// One statement per category, which is thousands of them - but this
 		// runs when an operator presses a button, once every few months, and a
 		// bulk INSERT of that size is a single statement that either lands or
-		// does not.
+		// does not. A later refresh running beside this one keeps its stamp, or
+		// it would delete the category as gone from their tree.
 		db("INSERT INTO marketplace_categories
 			(provider, remote_id, parent_id, name, path, is_leaf, updated_timestamp)
 			VALUES (
@@ -88,7 +89,7 @@ function mp_categories_refresh($account) {
 				name      = VALUES(name),
 				path      = VALUES(path),
 				is_leaf   = VALUES(is_leaf),
-				updated_timestamp = VALUES(updated_timestamp)");
+				updated_timestamp = GREATEST(updated_timestamp, VALUES(updated_timestamp))");
 
 	}
 

@@ -307,9 +307,10 @@ function test_ws_ai_store_refund_is_shown_in_its_orders_currency()
 // record it is of, or the refund loses its currency there.
 function test_ws_ai_store_refund_record_reaches_each_place()
 {
-	pg_assert_contains('ws_change_item_show($type, $item, 300, (int) $row[\'record_id\'])', pg_test_function_source('ws_changes_map'), 'the card');
+	pg_assert_contains('ws_change_pair_show($type, $field, $item, ($uncut > 0) ? 0 : 300, (int) $row[\'record_id\'],', pg_test_function_source('ws_changes_map'), 'the card');
+	pg_assert_contains('ws_change_item_show($type, $item, WS_CHANGE_WHOLE_MAX, $record_id)', pg_test_function_source('ws_change_pair_whole'), 'its values');
 	pg_assert_contains('ws_change_item_show($type, $item, 120, $record_id)', pg_test_function_source('ws_change_decision_text'), 'the decision');
-	pg_assert_contains('ws_change_item_show($type, $item, 300, $record_id)', pg_test_function_source('ws_api_change_field_present'), 'the API\'s answer');
+	pg_assert_contains('ws_change_pair_show($type, $field, $item, 300, $record_id,', pg_test_function_source('ws_api_change_field_present'), 'the API\'s answer');
 	pg_assert_contains('(int) $row[\'record_id\'])', pg_test_function_source('ws_api_change_fields_present'));
 	pg_assert_contains('ws_change_show($type, $name, $value, 60000, $record_id)', pg_test_function_source('ws_assist_diff_text'), 'the drawer');
 	pg_assert_contains('ws_ai_setting_show($type, $name, $value, $record_id)', pg_test_function_source('ws_change_show'));
@@ -357,7 +358,7 @@ function test_ws_ai_store_unclear_refund_is_told()
 
 	pg_assert_same(array('ok' => false, 'error' => 'No clear answer came from Stripe', 'id' => 5), ws_ai_store_refund_answer($unclear, 5));
 	pg_assert_same(array('ok' => true, 'error' => '', 'id' => 5), ws_ai_store_refund_answer(array('ok' => true, 'error' => '', 'code' => ''), 5));
-	pg_assert_contains('return ws_ai_store_refund_answer($done, $id);', pg_test_function_source('ws_change_write_return'));
+	pg_assert_contains('return ws_ai_store_refund_answer($done, $id)', pg_test_function_source('ws_change_write_return'));
 	pg_assert_false(strpos(pg_test_function_source('ws_change_write_return'), "'unclear'") !== false, 'no exception made for it');
 }
 
@@ -414,4 +415,19 @@ function test_ws_ai_store_refund_reads_the_figure_kept()
 
 	pg_assert_contains("'refunded_was' => ws_ai_store_refunded_was(ws_assist_up_in_hand(), \$id)", pg_test_function_source('ws_change_write_return'));
 	pg_assert_contains('__order_refunded', pg_test_function_source('ws_ai_store_record_of'), 'the figure is read with the record');
+}
+
+// The card says a move writes to the customer: a mail that did not go is
+// told to who applied it, a move that writes to nobody is not.
+function test_ws_ai_store_return_unmailed()
+{
+	$failed = array('ok' => true, 'mailed' => false, 'mail_error' => 'Relay denied');
+	$told = ws_ai_store_return_unmailed('approved', $failed)['told'] ?? array('');
+
+	pg_assert_contains(lang('The customer could not be told by e-mail.'), $told[0]);
+	pg_assert_contains('Relay denied', $told[0], 'the reason with it');
+
+	foreach (array(array('received', $failed), array('', $failed), array('refunded', array('mailed' => true) + $failed), array('refunded', array('mailed' => null) + $failed), array('approved', array('ok' => false) + $failed)) as $case) {
+		pg_assert_same(array(), ws_ai_store_return_unmailed($case[0], $case[1]));
+	}
 }

@@ -8,12 +8,9 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// A module of functions.php: System widgets for the shopping cart and quick add.
+// System widgets for the shopping cart and quick add.
 //
-// Loaded by functions.php through require_once, never on its own. The
-// functions were moved here from functions.php as they were; PG_FUNCTIONS_DIR
-// is the software directory (what dirname(__FILE__) was in functions.php),
-// see the note at the top of functions.php.
+// Loaded by pg_widget_load('cart') (includes/fn/widget_load.php).
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
@@ -284,39 +281,6 @@ function pg_cart_row_visibility($html, $flags)
 }
 
 /**
- * The cart's further places for its rows: every main loop area after the
- * first (a classic layout lists today's charges and the recurring charges
- * in two tables) is taken out of the tree and a marker
- * (<!--pg-cart-loop-N-->) left in its place. Pure.
- *
- * @param array $node the tree, changed in place
- * @return array the row templates (children) of the places taken out
- */
-function pg_cart_extra_loops(&$node)
-{
-    $seen = 0;
-    $out = array();
-    _pg_cart_extra_loops_walk($node, $seen, $out);
-    return $out;
-}
-
-function _pg_cart_extra_loops_walk(&$node, &$seen, &$out)
-{
-    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
-    foreach ($node['children'] as $i => $child) {
-        if (!is_array($child)) continue;
-        if (($child['type'] ?? '') === 'loop_area' && !pg_sw_list_is_sourced($child)) {
-            if (++$seen > 1) {
-                $node['children'][$i] = array('type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => '<!--pg-cart-loop-' . count($out) . '-->'), 'children' => array());
-                $out[] = (array)($child['children'] ?? array());
-            }
-            continue;
-        }
-        _pg_cart_extra_loops_walk($node['children'][$i], $seen, $out);
-    }
-}
-
-/**
  * The offer code a cart form was sent with; null when the page has no box.
  *
  * The code box is part of the cart form, so Checkout and Update send it too.
@@ -377,27 +341,6 @@ function pg_cart_section_token($section)
 }
 
 /**
- * A box bound to a section, holding the section alone: what stood in it was
- * the designer's sample. An empty section takes its box along
- * (pg-hide-if-empty), so no empty card or margin is left. Pure.
- *
- * @param array  $node
- * @param string $token pg_cart_section_token()
- * @return void
- */
-function pg_cart_fill_section_box(&$node, $token)
-{
-    // A section is a box, a form or a table, which none of these may hold.
-    if (preg_match('/^(p|h[1-6]|span|a|button|label|ul|ol|dl|table)$/i', (string)($node['props']['tag'] ?? ''))) {
-        $node['props']['tag'] = 'div';
-    }
-    unset($node['props']['text'], $node['props']['_sentence'], $node['props']['_bindings']['text']);
-    $node['props']['cssClass'] = trim((string)($node['props']['cssClass'] ?? '') . ' pg-hide-if-empty');
-    $node['children'] = array(array('type' => 'content',
-        'props' => array('contentType' => 'custom_html', 'html' => '^^' . $token . '^^'), 'children' => array()));
-}
-
-/**
  * Walk the cart tree and apply per-node bindings the designer set on btn /
  * input nodes. Recognized bindings:
  *   • component btn _bindings.action='cart_checkout'
@@ -416,6 +359,7 @@ function pg_cart_fill_section_box(&$node, $token)
  */
 function _apply_shopping_cart_bindings(&$node, $context)
 {
+    pg_widget_load('express_order');
     if (!is_array($node)) return;
     $bindings = (isset($node['props']['_bindings']) && is_array($node['props']['_bindings']))
                     ? $node['props']['_bindings'] : array();
@@ -860,6 +804,7 @@ function _apply_shopping_cart_bindings(&$node, $context)
 // Note: requires ECOMMERCE to be active. Returns empty if ECOMMERCE is off.
 function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = array())
 {
+    pg_widget_load('express_order');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_links.php');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
@@ -906,9 +851,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // Saved-cart link restore: visitor came from `/Sepet?r=REFERENCE_CODE`
     // (their previous session\'s saved cart). Swap session order_id BEFORE
     // initialize_order() runs.
-    if (function_exists('_eo_restore_cart_from_reference_code')) {
-        _eo_restore_cart_from_reference_code();
-    }
+    _eo_restore_cart_from_reference_code();
 
     // A link whose cart was ordered or removed meanwhile says so.
     if (pg_preview_as_may_write()) {
@@ -1047,7 +990,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // area (not as a floating banner before the widget container).
     // _pg_inject_html_after_messages walks the tree, finds the messages
     // content node, and splices a sibling node directly after it.
-    $_pg_cart_upsell_html = (function_exists('_eo_render_upsell_offers') && !empty($_pg_cart_offers['upsell_offers']))
+    $_pg_cart_upsell_html = !empty($_pg_cart_offers['upsell_offers'])
         ? _eo_render_upsell_offers($_pg_cart_offers['upsell_offers'])
         : '';
     if ($_pg_cart_upsell_html !== '') {
@@ -1574,6 +1517,11 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         }
         // No picture whose file was deleted, asked once for the cart.
         if (is_array($rows)) $rows = pg_shop_rows_pictures($rows, 'product_id');
+        // part_forms: the forms the parts of a set ask.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        foreach (pg_bundle_order_part_forms($order_id) as $_part_line => $_part_forms) {
+            foreach (array_keys(array_column((array)$rows, 'item_id'), $_part_line) as $_ri) $rows[$_ri]['part_forms'] = $_part_forms;
+        }
         if (is_array($rows)) _pg_cart_item_forms_keep($rows, 'product_has_form');
         // The Preview's case "Long": the lines with the most text first.
         if (is_array($rows)) $rows = pg_preview_as_rows($rows, array('product_name', 'short_description', 'full_description'));
@@ -1634,6 +1582,12 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                         (string)$r['form_quantity_type'],
                         $cart_form_name !== '' ? (string)lang($cart_form_name) : ''
                     );
+                }
+                // The forms of a set's parts after its own.
+                if (!empty($r['part_forms'])) {
+                    $form_blocks = array_merge($form_blocks, pg_bundle_item_part_form_blocks($r));
+                }
+                if ($form_blocks) {
                     // A field the last save refused shows its message.
                     $form_blocks = _pg_cart_item_form_mark_errors($form_blocks, $_pg_cart_lf_snapshot->field_errors());
                     $form_data_html = _pg_render_cart_item_form_html((int)$r['item_id'], $form_blocks, $cart_form_id);
@@ -1663,7 +1617,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                             $key = $_fp . $col;
                             $v = $_pg_cart_lf_snapshot->get_field_value($key);
                             if ($v !== '' && $v !== null) return (string)$v;
-                            $mapped = function_exists('_eo_gc_col_map') ? _eo_gc_col_map($col) : $col;
+                            $mapped = _eo_gc_col_map($col);
                             if (isset($cart_gift_card_data[$_gc_iid][$_qn][$mapped])) {
                                 return (string)$cart_gift_card_data[$_gc_iid][$_qn][$mapped];
                             }
@@ -2813,6 +2767,7 @@ function pg_cart_billing_is_buyers($order, $default_country)
  */
 function pg_cart_tax_lines_today($lines, $order_id, $addresses = array())
 {
+    pg_widget_load('express_order');
     $order_id = (int) $order_id;
     $with_vat = function_exists('pg_vat_order_ready') && pg_vat_order_ready();
     $row = db_item("SELECT billing_country, billing_state, billing_address_1, billing_city, billing_zip_code, tax_exempt" . ($with_vat ? ", vat_id" : "")
@@ -3494,6 +3449,7 @@ function pg_eo_draws_terms_row($documents_on, $terms_page_name)
  */
 function pg_eo_leave_out_terms_row(&$tree)
 {
+    pg_widget_load('express_order');
     $drop_labels = function (&$node) use (&$drop_labels) {
         if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
         $kept = array();
@@ -3558,6 +3514,7 @@ function pg_eo_receipt_settings($cfg, $receipt_page)
 // back on the page complete cleanly without re-rendering the form.
 function _render_system_widget_express_order($tree_json, $widget_id, $cfg = array())
 {
+    pg_widget_load('express_order');
     $widget_id = (int)$widget_id;
     if ($tree_json === '' || $tree_json === null) return '';
     if (!is_array($cfg)) $cfg = array();
@@ -3680,9 +3637,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // (their previous session\'s saved cart). Find that order, swap session
     // order_id BEFORE initialize_order() so the rest of the pipeline picks
     // up the restored cart instead of creating a fresh empty one.
-    if (function_exists('_eo_restore_cart_from_reference_code')) {
-        _eo_restore_cart_from_reference_code();
-    }
+    _eo_restore_cart_from_reference_code();
 
     // A link whose cart was ordered or removed meanwhile says so.
     if ($_eo_write) pg_cart_link_note_add($_eo_lf);
@@ -5005,33 +4960,6 @@ function _pg_cart_row_charged_later($row, $today, $clearcommerce)
     );
 }
 
-// ── Recurring schedule: the gateway's rules ─────────────────────────────
-//
-// The gateway decides three things, exactly as in get_shopping_cart.php: the
-// number of payments is required (and range-limited) on ClearCommerce and
-// First Data, and the start date box is absent on ClearCommerce, which
-// always bills from today. cart_action.php applies the same rules.
-//
-// @param bool|null   $cc_on    Credit/debit cards on (null: the site's setting)
-// @param string|null $gateway  Payment gateway (null: the site's setting)
-// @return array  payments_required, show_start (bool), payments_min,
-//                payments_max (int, 0 = none), payments_help (text)
-function pg_cart_schedule_rules($cc_on = null, $gateway = null)
-{
-    if ($cc_on === null)   $cc_on   = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true;
-    if ($gateway === null) $gateway = defined('ECOMMERCE_PAYMENT_GATEWAY') ? (string)ECOMMERCE_PAYMENT_GATEWAY : '';
-    $help = function_exists('get_number_of_payments_message') && defined('ECOMMERCE_CREDIT_DEBIT_CARD') && defined('ECOMMERCE_PAYMENT_GATEWAY')
-        ? trim((string)get_number_of_payments_message(), ' ()') : '';
-    return array(
-        'payments_required' => $cc_on && ($gateway === 'ClearCommerce' || $gateway === 'First Data Global Gateway'),
-        'show_start'        => !$cc_on || $gateway !== 'ClearCommerce',
-        'payments_min'      => ($cc_on && $gateway === 'ClearCommerce') ? 2 : 1,
-        'payments_max'      => ($cc_on && $gateway === 'ClearCommerce') ? 999
-                             : (($cc_on && $gateway === 'First Data Global Gateway') ? 99 : 0),
-        'payments_help'     => $help,
-    );
-}
-
 // ── Recurring schedule values for one cart row ───────────────────────────
 //
 // Frequency, number of payments and start date for a product whose schedule
@@ -6191,135 +6119,4 @@ function _pg_qty_stepper_inline_js()
 })();
 </script>
 HTML;
-}
-
-// ============================================================================
-// cart_link — the way to the cart, placed wherever the design wants it
-// ============================================================================
-// A header (beside the login region), a footer, a product page: one link to
-// the visitor's cart, carrying how many products are in it. The count and
-// the subtotal are read on every request, so after an add the next page
-// already says so.
-//
-// Tokens: ^^__cart_url^^ (the cart page; the link drops when the site has
-// none), ^^__cart_count^^ (the quantity in the cart), ^^__cart_count_label^^
-// ("3 products"), ^^__cart_subtotal^^ (price × quantity, in the visitor's
-// currency). Flags: cart_has_items, cart_is_empty.
-// Config: cart_page_id — 0 picks the cart the visitor last saw, else the
-// site's cart page (pg_sw_cart_url()).
-
-/**
- * Address of the visitor's cart page, '' when the site has none.
- *
- * The chosen page first; then the cart (or express order) page this visitor
- * last saw, as the legacy cart region does; then the site's own.
- */
-function pg_sw_cart_url($page_id = 0)
-{
-    $page_id = (int)$page_id;
-    if ($page_id > 0) {
-        $url = _pg_member_page_url($page_id);
-        if ($url !== '') return $url;
-    }
-    foreach (array('shopping_cart_page_id', 'express_order_page_id') as $key) {
-        $seen = isset($_SESSION['ecommerce'][$key]) ? (int)$_SESSION['ecommerce'][$key] : 0;
-        if ($seen > 0) {
-            $url = _pg_member_page_url($seen);
-            if ($url !== '') return $url;
-        }
-    }
-    if (function_exists('get_page_type_url')) {
-        foreach (array('shopping cart', 'express order') as $type) {
-            $url = get_page_type_url($type);
-            if ($url) return (string)$url;
-        }
-    }
-    return '';
-}
-
-function _render_system_widget_cart_link($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
-{
-    static $placement = 0;
-    if ($tree_json === '' || $tree_json === null) return '';
-    if (!is_array($cfg)) $cfg = array();
-    if (!defined('ECOMMERCE') || ECOMMERCE !== true) return '';
-    $tree = json_decode($tree_json, true);
-    if (!is_array($tree)) return '';
-
-    // A page drawn for the search index or the SEO score belongs to no
-    // visitor's cart.
-    $background = (function_exists('pg_seo_rendering') && pg_seo_rendering())
-               || (defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true);
-    $order_id = (!$background && isset($_SESSION['ecommerce']['order_id'])) ? (int)$_SESSION['ecommerce']['order_id'] : 0;
-
-    // A cart in a market keeps its lines in the market's currency: its
-    // subtotal and its mini cart print as they are, as the cart widget's do
-    // (pg_market_cart_drawn()), never converted a second time. The cart
-    // follows the visitor's market first, as those widgets have it do: this
-    // link may be the first thing drawn after the country was changed.
-    if ($order_id > 0) {
-        pg_market_cart_sync();
-    }
-    // An account's cart shown before the sign-in (cart_held.php).
-    $held_id = ($background || ($order_id > 0)) ? 0 : pg_cart_held_in_header();
-    $order_id = ($held_id > 0) ? $held_id : $order_id;
-    $display = pg_order_display_begin($order_id);
-
-    $count     = 0;
-    $sub_cents = 0;
-    if ($order_id > 0) {
-        $row = db_item("SELECT SUM(quantity) AS qty, SUM(price * quantity) AS subtotal
-                        FROM order_items WHERE order_id = '" . $order_id . "'" . pg_order_item_active_sql());
-        if (is_array($row)) {
-            $count     = (int)$row['qty'];
-            $sub_cents = (int)round((float)$row['subtotal']);
-        }
-    }
-
-    // The symbol may be an HTML entity (prepare_price_for_output()); it is
-    // written as it is, never escaped a second time.
-    $symbol = (!empty($cfg['currency']) && is_string($cfg['currency']))
-        ? $cfg['currency'] : (defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '');
-
-    $links = array(
-        '__cart_url' => pg_sw_cart_url(isset($cfg['cart_page_id']) ? $cfg['cart_page_id'] : 0),
-    );
-    $values = array(
-        '__cart_count'       => (string)$count,
-        '__cart_count_label' => h(lang(array('string' => '{var:1} product{suffix:1}', 'vars' => array($count), 'suffix' => array($count === 1 ? '' : 's')))),
-        '__cart_subtotal'    => pg_visitor_money($sub_cents / 100, $symbol),
-    );
-
-    _eo_apply_visibility_bindings($tree, array(
-        'cart_has_items' => ($count > 0),
-        'cart_is_empty'  => ($count <= 0),
-    ));
-    _pg_member_drop_empty_links($tree, $links);
-    pg_cf_link_labels($tree);
-    // Stamped with a form name nothing posts to, as the login region is. An
-    // unnamed Messages block prints (and uses up) every alert waiting for the
-    // page, and the cart link sits in the account bar above the content: the
-    // sign-in page's "wrong password", or a contact form's errors, would show
-    // up there and never reach the form they belong to.
-    _pg_inject_messages_node($tree, 'cart_link');
-
-    $split    = _split_widget_tree($tree);
-    $rendered = str_replace('<!--pg-loop-slot-->', '', trim(_render_tree_node($split['static_tree'], 0, 0)));
-    // A mini cart: the lines of a cart list (widgets_lists_cart.php), read
-    // only when the tree drew one.
-    if (pg_sw_list_wanted('cart')) {
-        $lines = pg_sw_list_cart_read($order_id, function ($cents) use ($symbol) {
-            return pg_visitor_money((int)$cents / 100, $symbol);
-        });
-        pg_sw_list_publish('cart', pg_sw_list_cart_rows(($held_id > 0) ? pg_cart_held_list_items($lines) : $lines));
-    }
-    pg_order_display_end($display);
-    // A header and an offcanvas menu may both carry it.
-    $rendered = pg_sw_uniquify_row_ids($rendered, (int)$widget_id, ++$placement);
-
-    $tokens = $values;
-    foreach ($links as $k => $v) $tokens[$k] = h($v);
-    // The key the cart list reads: the whole cart.
-    $tokens['__ship_to_key'] = '0';
-    return _pg_member_apply_tokens($rendered, $tokens);
 }

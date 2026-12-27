@@ -2134,18 +2134,16 @@ function ws_flow_runs_scan($where, $filters, $access_of)
  * not edit the run gets a condition's or a record change's plain word).
  *
  * @param array   $run   ws_flow_runs row with access
- * @param array[] $steps its ws_flow_run_steps rows
+ * @param array[] $steps its boxes as the reader reads them (ws_flow_steps_as_read())
  * @param array   $graph the version's graph
  * @return string
  */
 function ws_flow_run_result_of($run, $steps, $graph)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
-
     $edit = ((string) ($run['access'] ?? '') === 'edit');
     $lines = array();
 
-    foreach (ws_flow_steps_as_read((array) $steps, $graph, ws_change_reader_scopes(), $run) as $step) {
+    foreach ((array) $steps as $step) {
         $node = ws_flow_graph_node($graph, (string) $step['node_id']);
 
         $lines[] = array(
@@ -2162,8 +2160,9 @@ function ws_flow_run_result_of($run, $steps, $graph)
 
 /**
  * The results of a page of runs (ws_flow_run_result_of()) in one look at
- * their boxes: only the boxes that keep a sentence are read, and the titles
- * an assistant box kept as the reader reads them (ws_assist_runs_as_read()).
+ * their boxes: only the boxes that keep a sentence are read, each as the
+ * reader reads it, who is asked once for all of them (ws_flow_reader()), and
+ * the titles an assistant box kept likewise (ws_assist_runs_as_read()).
  *
  * @param array   $viewer
  * @param array[] $runs ws_flow_runs rows with access
@@ -2195,10 +2194,23 @@ function ws_flow_runs_results($viewer, $runs)
         $steps[$run_id] = array('steps' => $list, 'graph' => ws_flow_run_graph($by_id[$run_id]));
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+    if (!$steps) {
+        return $out;
+    }
 
-    foreach ($steps ? ws_assist_runs_as_read($viewer, $steps) : array() as $run_id => $list) {
-        $out[$run_id] = ws_flow_run_result_of($by_id[$run_id], $list, $steps[$run_id]['graph']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_names.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_scopes.php');
+    $scopes = ws_change_reader_scopes();
+    $items = array();
+
+    foreach (ws_assist_runs_as_read($viewer, $steps) as $run_id => $list) {
+        $items[$run_id] = array('graph' => $steps[$run_id]['graph'], 'run' => $by_id[$run_id], 'steps' => $list);
+    }
+
+    $reader = ws_flow_reader($viewer, $scopes, $items);
+
+    foreach ($items as $run_id => $item) {
+        $out[$run_id] = ws_flow_run_result_of($item['run'], ws_flow_steps_as_read($viewer, $item['steps'], $item['graph'], $scopes, $item['run'], $reader), $item['graph']);
     }
 
     return $out;

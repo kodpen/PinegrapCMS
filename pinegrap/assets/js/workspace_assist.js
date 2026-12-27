@@ -88,6 +88,7 @@
         close.insertAdjacentHTML('beforebegin', answer.head || '');
         body.removeAttribute('aria-busy');
         body.innerHTML = answer.body || '';
+        keepChoices(body);
 
         if (!answer.body) {
             body.appendChild(diff.h.el('p', 'pg-text-2', diff.h.t('assist_gone')));
@@ -172,6 +173,14 @@
 
         if (bookings) {
             h.toast(bookings.text, 'warning', { href: bookings.url, label: bookings.label, delay: 20000 });
+        }
+    }
+
+    // What the person set before this drawing is set again
+    // (pg_assistant_cards.js).
+    function keepChoices(place) {
+        if (window.pgAssistantCards) {
+            window.pgAssistantCards.choices(place);
         }
     }
 
@@ -320,6 +329,7 @@
 
         // Server-drawn: every word was escaped in assist_card.php.
         wrap.innerHTML = card.html || '';
+        keepChoices(wrap);
 
         var all = function () {
             return Array.prototype.slice.call(wrap.querySelectorAll('button[data-ws-assist]'));

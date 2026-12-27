@@ -11,7 +11,7 @@ description: Claude and Pinegrap AI read and answer a discussion or allowed priv
 - Before PR #1085 the owner had to be in the room. In a discussion or a private channel the owner was not in, Claude failed with "Claude yapamadı: Kanala yazamıyorum: Claude uygulamasının sahibi bu özel kanalın üyesi değil…" (API: context 404, answer 403) and Pinegrap AI with "Pinegrap AI'ın uygulamasının sahibi o kanala yazamıyor".
 
 ## How does Claude read such a place?
-- `GET /workspace/channels/{id}/context` with Claude's application key: where the owner does not read the channel it is read through the person who asked, while Claude is switched on and a Claude request asked there (or a run on one of its tasks) is queued, sent or running (`ws_claude_channel_asker()`, claude.php), as that person reads it, the asker of the running request first (`ws_claude_asker_order()`). Once the request closes it is 404 again.
+- `GET /workspace/channels/{id}/context` with Claude's application key: where the owner does not read the channel it is read through the person who asked, while Claude is switched on and the read names a Claude request asked there (or a run on one of its tasks) that is queued, sent or running (`request=<id>`, assistant-claude-request-reads.md; `ws_claude_channel_asker()`, claude.php), as that person reads it. Without the id, or once the request closes, it is 404.
 - Other endpoints and applications keep the owner's reach (`ws_api_channel_or_404()`). Pinegrap AI always read with the asker's rights (`ws_ai_channel_context($asker, …)`); only its delivery changed.
 
 ## Why is that safe?

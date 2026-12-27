@@ -140,13 +140,14 @@ function test_referral_report_figures_and_chart()
 function test_referral_rewarded_event()
 {
 	$event = pg_referral_rewarded_event(array(
-		'id' => 12, 'reference_code' => 'C7Q2X9', 'affiliate_code' => 'R15-abcdefghij', 'order_id' => 1042, 'amount' => 2500,
+		'id' => 12, 'reference_code' => 'C7Q2X9', 'affiliate_code' => 'R15-abcdefghij', 'order_id' => 1042, 'order_number' => '1729', 'amount' => 2500,
 		'contact_id' => 41, 'user_id' => 7, 'card_id' => 90,
 	));
 
-	pg_assert_same(array('id', 'reference_code', 'affiliate_code', 'order_id', 'amount', 'customer_id', 'account_id', 'card_id'), array_keys($event));
+	pg_assert_same(array('id', 'reference_code', 'affiliate_code', 'order_id', 'order_number', 'amount', 'customer_id', 'account_id', 'card_id'), array_keys($event));
 	pg_assert_same(12, $event['id']);
 	pg_assert_same(1042, $event['order_id']);
+	pg_assert_same('1729', $event['order_number'], 'the number people see, a text');
 	pg_assert_same(2500, $event['amount']);
 	pg_assert_same(41, $event['customer_id'], 'the referrer\'s contact');
 	pg_assert_same(7, $event['account_id']);

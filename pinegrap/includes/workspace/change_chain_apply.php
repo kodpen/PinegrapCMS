@@ -123,11 +123,16 @@ function ws_change_chain_already($row)
         return null;
     }
 
+    if (($type === 'return') && ws_change_chain_return_stands($record, array_column($fields, 'to', 'name'))) {
+        return $same;
+    }
+
     foreach ($fields as $item) {
         $field = ws_change_field($kind, (string) $item['name']);
 
-        // Why an order was cancelled is asked for beside its status alone.
-        if (($type === 'order') && ($item['name'] === 'cancellation_reason')) {
+        // Why an order was cancelled, and what became of its stock, is asked
+        // for beside its status alone.
+        if (($type === 'order') && in_array($item['name'], array('cancellation_reason', 'restock', 'restock_sent'), true)) {
             continue;
         }
 
@@ -232,7 +237,17 @@ function ws_change_chain_ready($step, $steps, $viewer)
     }
 
     $item['id'] = (int) ($made['new:step' . (int) $meta['on']] ?? 0);
-    $checked = ws_changes_input(array($item), (int) $viewer['id'], (int) $step['channel_id'], (int) ($step['task_id'] ?? 0), true, false, array(), array());
+    $ask = function () use ($item, $viewer, $step) {
+        return ws_changes_input(array($item), (int) $viewer['id'], (int) $step['channel_id'], (int) ($step['task_id'] ?? 0), true, false, array(), array());
+    };
+
+    // A job's step may name the pictures of that job.
+    if ((int) ($step['assist_job_id'] ?? 0) > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $checked = ws_assist_picture_within((int) $step['assist_job_id'], $ask);
+    } else {
+        $checked = $ask();
+    }
 
     if (!$checked['ok']) {
         return array('ok' => false, 'error' => preg_replace('/^changes\[0\]: /', '', (string) $checked['error']), 'same' => !empty($checked['same']), 'step' => array('record_id' => $item['id']) + $step);
@@ -335,10 +350,11 @@ function ws_change_chain_run($viewer, $step, $steps, $choices)
         unset($meta['raw']);
         $row = (array) db_item("SELECT record_type, action, record_id FROM ws_ai_changes WHERE id = '" . (int) $step['id'] . "'");
 
-        if (!empty($done['done']['made'])) {
-            $meta['made'] = $done['done']['made'];
-        } elseif (((string) $step['record_type'] === 'erp_quote') && ((int) ($done['done']['invoice_id'] ?? 0) > 0)) {
-            $meta['made'] = array('type' => 'invoice', 'id' => (int) $done['done']['invoice_id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made.php');
+        $made = ws_change_made_by((string) $step['record_type'], (string) $step['action'], (array) ($done['done'] ?? array()));
+
+        if ($made) {
+            $meta['made'] = $made;
         } elseif (ws_change_chain_makes((string) $step['record_type'], (string) $step['action']) !== '') {
             $meta['made'] = array('type' => (string) $step['record_type'], 'id' => (int) ($row['record_id'] ?? 0));
         }
@@ -377,10 +393,11 @@ function ws_change_chain_logged($step, $total, $end)
  * @param int      $chain_id
  * @param string   $do       step: runs the step it stands at; again: runs
  *                           the one that stopped it once more; skip: leaves
- *                           the step it stands at out; leave: closes what was
- *                           not applied, the whole chain when nothing was
- * @param int      $position the step the person saw it stand at; a chain
- *                           that moved on meanwhile runs nothing
+ *                           one waiting step out; leave: closes what was not
+ *                           applied, the whole chain when nothing was
+ * @param int      $position the step the person saw it stand at, of a skip
+ *                           the one left out; a chain that moved on meanwhile
+ *                           runs nothing
  * @param string[] $choices  what the person set for that step
  * @return array ok, error, warnings, chain (ws_change_chain_card())
  */
@@ -415,6 +432,14 @@ function ws_change_chain_act($viewer, $chain_id, $do, $position = 0, $choices = 
 
         if ($chain['state'] === 'running') {
             return $answer(lang('A step is being applied. Look again in a moment.'));
+        }
+
+        // Any waiting step may be left out, not only the one it stands at:
+        // the ones that wait on it go first.
+        if ($do === 'skip') {
+            foreach ($steps as $one) {
+                $step = (((int) $one['chain_position'] === (int) $position) && ($one['status'] === 'pending')) ? $one : $step;
+            }
         }
 
         if (!in_array($chain['state'], $wanted[$do], true) || ((int) $step['chain_position'] !== (int) $position)) {

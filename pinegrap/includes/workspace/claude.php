@@ -445,9 +445,10 @@ function ws_claude_channel_allowed($channel)
  * (ws_claude_channel_allowed()). A disabled account is passed over.
  *
  * @param array $channel
+ * @param int   $request_id the request the read is made for
  * @return array|null ws_viewer() of the person who asked, null when nobody did
  */
-function ws_claude_channel_asker($channel)
+function ws_claude_channel_asker($channel, $request_id)
 {
     // Switched off, Claude reads nothing: its requests stay queued, as nothing
     // runs the watchdog that would end them.
@@ -459,7 +460,7 @@ function ws_claude_channel_asker($channel)
     $channel_id = (int) $channel['id'];
 
     $rows = (array) db_items("SELECT id, requested_by, status FROM ws_ai_requests
-        WHERE channel_id = '" . $channel_id . "' AND status IN ('queued', 'sent', 'running')" . ws_claude_only() . "
+        WHERE id = '" . (int) $request_id . "' AND channel_id = '" . $channel_id . "' AND status IN ('queued', 'sent', 'running')" . ws_claude_only() . "
         ORDER BY status = 'running' DESC, id
         LIMIT 20");
 
@@ -467,7 +468,7 @@ function ws_claude_channel_asker($channel)
     if (function_exists('ws_delegation_ready') && ws_delegation_ready()) {
         $rows = array_merge($rows, (array) db_items("SELECT r.id, r.requested_by, r.status FROM ws_ai_requests r
             INNER JOIN ws_tasks t ON t.id = r.task_id
-            WHERE r.task_id > 0 AND t.channel_id = '" . $channel_id . "' AND " . ws_task_live_sql('t') . " AND r.status IN ('queued', 'sent', 'running')" . ws_claude_only('r') . "
+            WHERE r.id = '" . (int) $request_id . "' AND r.task_id > 0 AND t.channel_id = '" . $channel_id . "' AND " . ws_task_live_sql('t') . " AND r.status IN ('queued', 'sent', 'running')" . ws_claude_only('r') . "
             ORDER BY r.status = 'running' DESC, r.id
             LIMIT 20"));
     }
@@ -2191,7 +2192,12 @@ Work through the queue:
       Read more only when the request needs it:
       GET /workspace/channels/{channel_id}/context, GET /workspace/tasks/{id},
       GET /workspace/refs?type=...&id=..., and the site's record endpoints the
-      key may read.
+      key may read. Send request={id}, this request's id, with every GET under
+      /workspace but those under /workspace/claude, as the site then gives what
+      the readers of your answer may read: without it only public channels are
+      read. Others may read your answer: something may have been left out, so
+      never guess at it, and when you did not find what was asked for say that
+      the person can ask you in their own talk.
    c. POST /workspace/claude/requests/{id}/answer with {"text": "..."}. Write in the
       language of the request, short and concrete, to the person who asked.
       {$writing_rule} Mention
@@ -2364,11 +2370,13 @@ Work through the queue:
           name and is not on sale unless enabled is true. A deleted one goes to the
           Recycle Bin.
         stock (update): quantity (the new count)
-        order (update, ship, invoice, edocument, waybill, unbill, return_inv): status (incomplete|complete|exported|cancelled), notes
+        order (update, ship, invoice, edocument, waybill, unbill, return_inv, label): status (incomplete|complete|exported|cancelled), notes
           (the buyer's), staff_note (the staff's own, never the buyer's),
           cancellation_reason (with cancelled only), cancel_booking (with
           cancelled only: whether the booking whose deposit the order is goes
-          with it; true when left out), po_number, custom_field_1,
+          with it; true when left out), restock and restock_sent (with cancelled
+          only: whether the units not sent and the sent ones go back to stock;
+          true and false when left out), po_number, custom_field_1,
           custom_field_2, tracking_numbers (the whole list, for an order that
           ships to one address; the customer is not e-mailed). ship marks one
           shipping address as shipped, every line in full, as the order
@@ -2382,7 +2390,10 @@ Work through the queue:
           provider), waybill (a paper delivery note; address_id where it ships
           to several), unbill (cancels the invoice of a cancelled order),
           return_inv (returns what is left of a cancelled or fully refunded
-          one's). No e-Delivery Note is sent: propose the paper one.
+          one's). No e-Delivery Note is sent: propose the paper one. label
+          buys the shipping label of one address (address_id; where the order
+          has several, ask the person which) and takes the store's right alone;
+          the service may charge for it.
         contact (update, create, delete): salutation, first_name, last_name,
           suffix, nickname, company, title, department, office_location, email,
           opt_in, phone (mobile), business_phone, business_fax, website, address_1,
@@ -2650,6 +2661,19 @@ function ws_claude_js_strings()
         'via_badge'             => ws_js_template('via {var:1}', 1),
         'change_apply'          => lang('Apply'),
         'change_dismiss'        => lang('Set aside'),
+        'change_compare'        => lang('Compare'),
+        // The window it opens (pg_assistant_cards.js).
+        'change_compare_words'  => array(
+            'compare_title' => lang('Before and after'),
+            'field_name'    => lang('Field'),
+            'field_value'   => lang('Value'),
+            'before'        => lang('Before'),
+            'after'         => lang('After'),
+            'nothing'       => lang('Empty'),
+            'working'       => lang('Working…'),
+            'failed'        => lang('Something went wrong. Please try again.'),
+            'close'         => lang('Close'),
+        ),
         'change_applied'        => ws_js_template('Applied by {var:1} · {var:2}', 2),
         'change_dismissed'      => ws_js_template('Set aside by {var:1}', 1),
         'change_applied_agent'  => ws_js_template('Applied at once by {var:1} · {var:2}', 2),

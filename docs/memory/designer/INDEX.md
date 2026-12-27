@@ -722,6 +722,7 @@
 - designer-aspect-ratio-object-fit.md: Aspect Ratio as CSS aspect-ratio on any element (DO9): the prop, presets, per size, today's ratio box kept until changed; Object Fit and Focus on a video
 - designer-assistant-apply-answers.md: Assistant Apply's "Unexpected token '<'" (#8970): its cause, class names sent as lists (#9093), what an operation's fields accept, how the Assistant actions keep their answer JSON (#9093)
 - designer-assistant-apply-preview.md: A proposal's After tree without writing (#15369): pg_design_ai_apply_plan() behind Apply, ai_preview / ai_preview_page and the API dry run; answer, refusal codes
+- designer-assistant-component-tree.md: Shared component trees in the assistant: read inside a root that is never stored, one element, byte for byte on Take back; "The page could not be read." for headers and footers
 - designer-assistant-context.md: The Studio Assistant tab's Context row (five kinds, Compress, the fold at 90 %) and the ring beside Send (Today, This month, Context), where each figure comes from (SA3) [decision: decisions-made-product-215.md]
 - designer-assistant-overview.md: The Page Design Studio's Assistant as a whole (start file): the tab, the rules every part keeps, the owner's decisions, which file holds each part, what was left out [decision: decisions-made-product-204.md, decisions-made-product-225.md]
 - designer-assistant-site-api.md: A request for the whole site over the API and MCP (SW5): GET /design/search as find_text, set on the page proposal route, Claude's routine and design block, the guide's line, the limits
@@ -848,6 +849,7 @@
 - designer-canvas-mirror.md: The canvas mirror, designer part 'mirror' (SS1 #11535): a frame filled from the canvas's markup without the editor, redrawn when the hand rests; its pure module PGMirrorSchedule
 - designer-canvas-open-state.md: A modal, offcanvas or dropdown menu open on the canvas is canvas state only: renderCanvas() keeps it through a redraw, the tree never holds it, preview and code view show it closed.
 - designer-canvas-overview.md: Start file for the designer-canvas-* files: the canvas, its width buttons, Dark, Animations, context bar and element toolbar, the rules that bind it, which file holds what
+- designer-canvas-page-names.md: The names a published page gives a design's scripts and the one the designer canvas gives: software_$ alone; why frontend.js is not loaded there, which names stay unknown
 - designer-canvas-page-parity.md: Canvas vs published page of a Bootstrap design: width buttons give the canvas their width, Bootstrap rules rebuilt across wrappers, sd-fx-fit, what still differs on purpose.
 - designer-canvas-redraw-paths.md: Which designer path redraws what: render() for tree changes, _sdSelectRender() for a selection, the overview marked in place, the scroll pass, toolbars filled on first need, writes by difference.
 - designer-canvas-script-start.md: How the designer canvas starts a design's own scripts as the published page does: linked, then inline, then modules; readyState, DOMContentLoaded and load held until all have run; what is left out
@@ -1085,6 +1087,7 @@
 - designer-preview-page-scripts.md: Platform scripts a designer page gets from its markup (theme switcher, tooltips/popovers, scroller buttons) on the page and in the Preview; one Bootstrap bundle; Preview link guard and dark view.
 - designer-preview-play.md: Links in the designer's Preview (#1867): a page link plays the open tab of that name, unsaved too; others open the site in a new tab; the Hotspots toggle
 - designer-preview-stored-widget-for-content-roles.md: What the Preview endpoints (preview_widgets, preview_records, preview_record_open, widget_ghosts) take from a widget row by the caller's level; content roles draw the stored widget
+- designer-preview-theme-file.md: The theme file (Settings → Theme file) in the Studio's Preview window and in what is drawn from the same document: where _sdPreviewDocHtml() writes it, and which callers carry it
 - designer-proposal-compare-card.md: Compare on an Assistant proposal card (#15380): which cards have it, which preview it asks, Now and After, the window's Apply, the details rows, the refused and unchanged states
 - designer-proposal-compare-channel.md: "Compare in the designer" on a proposal line in a Workspace channel (#15387): the link, the Studio opening on the card with Compare open, a page somebody else has open
 - designer-proposal-compare.md: An Assistant proposal compared in the Compare window as Now against After before Apply (start file): the parts and their PRs, the rules, the owner's decision, which file holds what, what was left out [decision: decisions-made-product-225.md]
@@ -1740,6 +1743,7 @@
 - studio-assistant-browser-result.md: The browser check's result (SA8): kept on the proposal, the tool result an assistant reads, the card's line and "Check it now", when it runs by itself, what is left
 - studio-assistant-calls.md: The calls of the Studio's Assistant tab (ai_*): who may read a request and who may act on its proposal, the one list with the ids each call takes, how a new call is added [decision: here]
 - studio-assistant-check-hunt.md: Bug hunt of the Studio Assistant's server check after a proposal, the fixes it offers and the browser result read back (#16974): what was fixed, what read clean, what was left
+- studio-assistant-check-in-request.md: The browser check of a page an assistant changes runs before its answer when the Studio is open on that page: the wait, its ends, what the assistant is told, what counts as its fault (PR #21833)
 - studio-assistant-check.md: The server's check after every Assistant proposal (SA7): links, files, bound data, unfinished components; only new problems; mended within two rounds, then the card's line
 - studio-assistant-component-alone.md: The Studio's Assistant tab on a shared component opened on its own (?component=): the sentence, the page it links, each state's sentence with no saved page, what asking there would take
 - studio-assistant-design-routes.md: The check of the Site API design routes against the Studio assistant's tools (PP4e): which tool or change kind covers each route, which are no tool on purpose, what is still owed

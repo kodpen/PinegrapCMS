@@ -1945,7 +1945,7 @@ function ws_bell_add($user_id, $inbox_id)
     // Kept as text: worded for the person who reads it, not for a guest or a
     // customer whose request writes it.
     $described = pg_staff_lang(function () use ($user_id, $row) {
-        return ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
+        return ws_inbox_describe(ws_rights_for_id($user_id), $row);
     });
 
     $by = ws_bell_user($_SESSION['sessionusername'] ?? '', function_exists('api_current_app') ? api_current_app() : null);
@@ -1976,7 +1976,7 @@ function ws_bell_renew($user_id, $inbox_id, $row = null)
     }
 
     $described = pg_staff_lang(function () use ($user_id, $row) {
-        return ws_inbox_describe(ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false), $row);
+        return ws_inbox_describe(ws_rights_for_id($user_id), $row);
     });
 
     db("UPDATE notifications SET title = '" . e(mb_substr($described['title'], 0, 250)) . "', timestamp = UNIX_TIMESTAMP()
@@ -2170,7 +2170,7 @@ function ws_bell_viewer($user_id, $user = false)
 
     $user = ($user === false) ? ws_bell_reader($user_id) : $user;
 
-    return ws_viewer_scoped($user ? ws_viewer($user) : ws_rights_for_id($user_id) + array('ecommerce' => false, 'contacts' => false, 'erp' => false),
+    return ws_viewer_scoped($user ? ws_viewer($user) : ws_rights_for_id($user_id),
         ws_change_reader_scopes());
 }
 

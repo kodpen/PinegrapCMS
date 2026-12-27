@@ -47,6 +47,7 @@ function assistant_context_figure_run($assistant, $turns, $talk = array(), $call
 		define("PG_FUNCTIONS_DIR", $folder);
 		// No file of the tools is read: the tools are given here.
 		file_put_contents($folder . "/includes/workspace/ai_tool_files.php", "<?php\n");
+		file_put_contents($folder . "/includes/workspace/ai_request_asks.php", "<?php\nfunction ws_ai_groups_kept(\$request, \$earlier) { return \$earlier; }\n");
 		copy($pg_dir . "/includes/workspace/assistant_talk_context.php", $folder . "/includes/workspace/assistant_talk_context.php");
 		register_shutdown_function(function () use ($folder) {
 			array_map("unlink", glob($folder . "/includes/workspace/*.php"));
@@ -115,8 +116,9 @@ function test_assistant_context_figure_first_line_reads_a_few_percent()
 function test_assistant_context_figure_follows_the_tools_sent()
 {
 	list($few) = assistant_context_figure_run('ai', array(assistant_context_figure_turn(1, 'hello')));
-	list($all) = assistant_context_figure_run('ai', array(assistant_context_figure_turn(1, 'hello'), assistant_context_figure_turn(3, 'change the product')));
+	list($all, $asked) = assistant_context_figure_run('ai', array(assistant_context_figure_turn(1, 'hello'), assistant_context_figure_turn(3, 'change the product')));
 
+	pg_assert_same(array('hello'), $asked[0][1]['groups_kept'], 'the earlier lines are asked for the groups a line goes on with');
 	pg_assert_true($all['kinds']['tools'] > 10 * $few['kinds']['tools'], 'a request that is sent more tools reads more');
 	pg_assert_true($all['percent'] > $few['percent'], 'and so does the whole');
 

@@ -105,7 +105,7 @@ function test_upload_folder_bin_api_field_is_refused_before_the_file_is_read()
 	$check = strpos($body, "pg_folder_binned((int)\$upload_field['upload_folder_id'])");
 
 	pg_assert_true($check !== false, 'the field\'s folder is asked for the bin');
-	pg_assert_contains("api_fail_validation(lang('A folder in the recycle bin cannot be used here.'), 'field')", $body, 'the refusal every folder argument gets');
+	pg_assert_contains("api_fail_validation(lang('A folder in the Recycle Bin cannot be used here.'), 'field')", $body, 'the refusal every folder argument gets');
 	pg_assert_true($check < strpos($body, 'base64_decode('), 'before the bytes are read');
 	pg_assert_true($check < strpos($body, 'api_dry_run_stop('), 'a rehearsal is refused too');
 }

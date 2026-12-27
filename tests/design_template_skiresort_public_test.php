@@ -134,6 +134,10 @@ function test_skiresort_public_places_the_palette_blocks()
 		pg_assert_same(1, count(_test_skp_with_class($pages[$key]['tree'], 'border-primary')), "$key: one pass card set apart");
 	}
 	$rules = _pg_designer_block_css_parse((string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_blocks_skiresort.js'));
+	// The least height of a bar's fill is a rule all families share.
+	$core = _pg_designer_block_css_parse((string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
+	pg_assert_true(isset($core['rules']['pg-progress-fill']), 'the shared rule is found');
+	$rules['rules']['pg-progress-fill'] = true;
 	$json = json_encode($pages);
 	preg_match_all('/\bpg-[a-z0-9-]+/', $json, $m);
 	foreach (array_unique($m[0]) as $class) pg_assert_true(isset($rules['rules'][$class]), "$class is a rule of the Ski Resort family");

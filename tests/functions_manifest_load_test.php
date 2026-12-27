@@ -42,10 +42,13 @@ function functions_manifest_load_test_out()
 		'drawing_3d', 'drawing_3d_layer', 'drawing_3d_things', 'problem_report',
 		'problem_report_send', 'push_broker',
 		// Loaded a family at a time by pg_widget_load() (includes/fn/widget_load.php).
-		'widgets_accessibility', 'widgets_ad_region', 'widgets_calendar', 'widgets_comments',
+		'widgets_accessibility', 'widgets_ad_region', 'widgets_billing_information',
+		'widgets_calendar', 'widgets_cart', 'widgets_cart_link', 'widgets_comments',
 		'widgets_comments_recent', 'widgets_data_view',
-		'widgets_error', 'widgets_folder_view', 'widgets_google_reviews', 'widgets_language',
-		'widgets_menu', 'widgets_photo_gallery', 'widgets_tag_cloud',
+		'widgets_error', 'widgets_express_order', 'widgets_folder_view', 'widgets_google_reviews',
+		'widgets_language', 'widgets_menu', 'widgets_order_form', 'widgets_order_preview',
+		'widgets_photo_gallery', 'widgets_shipping_address', 'widgets_shipping_method',
+		'widgets_tag_cloud',
 	);
 }
 
@@ -321,6 +324,27 @@ function test_a_load_after_a_return_is_not_there_for_the_caller()
 	pg_assert_same(array(), $product('function pg_kept_told() { ' . $load), 'a load at once');
 	pg_assert_same(array(), $product('function pg_kept_told() { $one = function () { return 1; }; ' . $load), 'what an inner function returns');
 	pg_assert_same(array(), $product('function pg_kept_told() { static $ran = false; if ($ran) { return; } $ran = true; ' . $load), 'a loader that ran before');
+}
+
+// function &name() gives a reference. PHP 8.1 reads its sign as a token of its
+// own, before it was a character: the function has its own name on both.
+function test_a_function_that_gives_a_reference_is_read_by_its_name()
+{
+	$product = function ($work) {
+		return functions_manifest_load_test_product(array(
+			'init.php' => 'require_once(PG_FUNCTIONS_DIR . "/functions.php");',
+			'functions.php' => 'function &pg_kept_one() { ' . $work . ' } function & pg_kept_other() { static $row = 1; return $row; }',
+			'includes/fn/pg_apart.php' => 'function &pg_apart_door() { static $door = 1; return $door; }',
+			'pg_screen.php' => 'include("init.php"); pg_kept_other(); $one = &pg_kept_one();',
+		), 'includes/fn/pg_apart.php');
+	};
+	$load = 'require_once(PG_FUNCTIONS_DIR . "/includes/fn/pg_apart.php"); ';
+
+	pg_assert_same(array('functions.php pg_kept_one() names pg_apart_door of pg_apart.php'), $product('$door = &pg_apart_door(); return $door;'), 'named without its file');
+	pg_assert_same(array(), $product($load . '$door = &pg_apart_door(); return $door;'), 'its own load counts for it');
+
+	$read = file_loads_file('includes/workspace/model_test_run.php');
+	pg_assert_true(isset($read['functions']['ws_model_test_now']) && !isset($read['functions']['&']), 'no function is called &');
 }
 
 // A question that loads before it says yes: "is the ERP on". What stands

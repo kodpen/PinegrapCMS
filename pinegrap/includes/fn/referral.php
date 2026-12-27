@@ -1032,7 +1032,7 @@ function pg_referral_pending_run($limit = 10)
  * friend's order, the reward, the referrer's contact and account and the
  * store credit card it was given on. Pure.
  *
- * @param array $reward id, reference_code, affiliate_code, order_id, amount, contact_id, user_id, card_id
+ * @param array $reward id, reference_code, affiliate_code, order_id, order_number, amount, contact_id, user_id, card_id
  * @return array
  */
 function pg_referral_rewarded_event(array $reward)
@@ -1042,6 +1042,7 @@ function pg_referral_rewarded_event(array $reward)
         'reference_code' => (string) ($reward['reference_code'] ?? ''),
         'affiliate_code' => (string) ($reward['affiliate_code'] ?? ''),
         'order_id'       => (int) ($reward['order_id'] ?? 0),
+        'order_number'   => pg_event_number($reward['order_number'] ?? ''),
         'amount'         => (int) ($reward['amount'] ?? 0),
         'customer_id'    => (int) ($reward['contact_id'] ?? 0),
         'account_id'     => (int) ($reward['user_id'] ?? 0),
@@ -1120,6 +1121,7 @@ function pg_referral_order_reward(array $order, $code, $contact_id, array $setti
         'reference_code' => $reference_code,
         'affiliate_code' => $code,
         'order_id'       => (int) $order['id'],
+        'order_number'   => (string) ($order['order_number'] ?? ''),
         'amount'         => (int) $settings['reward'],
         'contact_id'     => (int) $contact_id,
         'user_id'        => (int) $referrer['user_id'],

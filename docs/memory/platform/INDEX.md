@@ -528,7 +528,9 @@
 - ops-alerts.md: Operations alerts (includes/fn/ops_alerts.php): codes, the once-a-day rule, channels, where each source is checked, the notification row as the record, settings columns, cron limits [decision: decisions-made-product-231.md, decisions-made-product-84.md]
 - organization-phone.md: The organization's phone number (Site Settings, General, Organization): where it is kept, the one function that reads it, when it is a link that dials, which papers, mails and structured data show it [decision: here]
 - outage-catch-up-hunt.md: Bug hunt over the first runs after the scheduled task stood still for three to five days: what is made up for, sent once, dropped or skipped (#18009)
+- outside-call-session-release.md: Panel pages that call an outside service let the session go first: the rule for a new one, the pages, the locks that keep a double press from sending twice, what still holds it
 - outside-service-down-hunt.md: Bug hunt of outside services that are slow, closed or answer something else (2026-12-22, #18279): address and map lookups, exchange rates, carriers, translation, AI, Kodpen API; fixed, clean, left
+- page-cache-back.md: Back to a kept page after Add to Cart, sign-in or a currency choice loads it anew: the values 1 and 2 of pg_nc, the pageshow script in every kept page, what stays with its typed form
 - page-cache-background-writers.md: How the content import, the translation job and the bulk move to the visual designer mark the page cache dirty outside a signed-in request
 - page-cache-cart-forms.md: Add to Cart, back-in-stock and currency forms on a page of the page cache (PR #21797): which forms are marked, the small page "One more step" without scripts, form.submit() of the currency list
 - page-cache-consent-answer.md: A visitor who answered the cookie notice gets the kept page: one copy, drawn as unanswered; the head's line and pg_consent.js read the answer's cookie
@@ -544,6 +546,7 @@
 - page-cache-own-address.md: Page cache, one copy per page: /About, /ABOUT and /about/ open the page but only its own address (stored name spelling) stores the copy; item pages keep one per item [decision: here]
 - page-cache-proxy-rules.md: Cache rules for a CDN or reverse proxy in front of Pinegrap (Cloudflare, nginx, Varnish) that follow the page cache gate: what to pass, what to keep, and what a hit skips
 - page-cache-record-address.md: Page cache on a news site (#19354 A, B): a session with only an unsent form's CAPTCHA stays anonymous; a public record's own address (?r= alone, or its name) is kept, by our file cache only
+- page-cache-site-forms.md: The site form (custom form widget) on a page the page cache keeps: its token, drawn time and drawing's key are fetched at the first touch, a typed form keeps its key, one record after Back (PR #21804)
 - page-cache-starter-figures.md: Page cache figures per shipped template (2026-12-25): pages kept of the sitemap's addresses and what keeps the others out (site form, cart button, event address or calendar), and how to measure again
 - page-cache-starter-sites.md: Page cache on the shipped starter sites (#19354): how many public pages each template keeps, the forms that keep the others out, proven by taking them away; a look at a calendar and the visit [decision: decisions-made-product-407.md]
 - page-delete-names-flows.md: The question before a page is binned or deleted names the live flows that mail it (#21133): Edit Page, Pages list, File Manager, Empty Recycle Bin, the Site API's dry_run; which flows

@@ -246,6 +246,33 @@ function pg_sw_list_cart_rows($items, $offers = array(), $periods = array())
         + array('cart.offers' => array(0 => pg_sw_list_offer_rows($offers)), 'cart.periods' => array(0 => pg_sw_list_period_rows($periods)));
 }
 
+// ── Recurring schedule: the gateway's rules ─────────────────────────────
+//
+// The gateway decides three things, exactly as in get_shopping_cart.php: the
+// number of payments is required (and range-limited) on ClearCommerce and
+// First Data, and the start date box is absent on ClearCommerce, which
+// always bills from today. cart_action.php applies the same rules.
+//
+// @param bool|null   $cc_on    Credit/debit cards on (null: the site's setting)
+// @param string|null $gateway  Payment gateway (null: the site's setting)
+// @return array  payments_required, show_start (bool), payments_min,
+//                payments_max (int, 0 = none), payments_help (text)
+function pg_cart_schedule_rules($cc_on = null, $gateway = null)
+{
+    if ($cc_on === null)   $cc_on   = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD == true;
+    if ($gateway === null) $gateway = defined('ECOMMERCE_PAYMENT_GATEWAY') ? (string)ECOMMERCE_PAYMENT_GATEWAY : '';
+    $help = function_exists('get_number_of_payments_message') && defined('ECOMMERCE_CREDIT_DEBIT_CARD') && defined('ECOMMERCE_PAYMENT_GATEWAY')
+        ? trim((string)get_number_of_payments_message(), ' ()') : '';
+    return array(
+        'payments_required' => $cc_on && ($gateway === 'ClearCommerce' || $gateway === 'First Data Global Gateway'),
+        'show_start'        => !$cc_on || $gateway !== 'ClearCommerce',
+        'payments_min'      => ($cc_on && $gateway === 'ClearCommerce') ? 2 : 1,
+        'payments_max'      => ($cc_on && $gateway === 'ClearCommerce') ? 999
+                             : (($cc_on && $gateway === 'First Data Global Gateway') ? 99 : 0),
+        'payments_help'     => $help,
+    );
+}
+
 // The rows of a list of applied offers, the cart's, the express order's and
 // the order preview's: the code and the words the visitor reads, an offer
 // without either left out. $offers: rows with code and description.
@@ -277,12 +304,21 @@ function pg_sw_list_period_rows($periods)
     return $rows;
 }
 
+// A price get_order_preview() wrote as HTML (prepare_price_for_output()'s
+// nowrap span) as the text a list row carries: the pass escapes row values
+// once, so the markup and the entity are taken off here.
+function _pg_op_price_text($html)
+{
+    return html_entity_decode(strip_tags((string)$html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+
 // The rows of the cart's product form lists: array('cart.item_forms' =>
 // array(item id => rows), 'cart.item_form_fields' => array(form key =>
 // rows), 'cart.item_form_field_options' => array(field key => rows)).
 // $items: the cart widget's items, a line with a product form with 'form'
 // (_pg_cart_item_form_blocks()). A block's key is the item id times 1000
-// plus its number, a field's the block's key and its place in three digits,
+// plus its number, or the block's own (a part of a set,
+// pg_bundle_item_part_form_blocks()), a field's the block's key and its place in three digits,
 // so keys stay digits. An information field without label or text gives no
 // row. Raw values but the information and a pick list's choices, which are
 // markup: the pass escapes the rest once.
@@ -294,7 +330,7 @@ function pg_sw_list_cart_form_rows($items)
         $id = isset($item['item_id']) ? (int)$item['item_id'] : 0;
         if ($id <= 0) continue;
         foreach ($item['form'] as $b) {
-            $key = (string)($id * 1000 + (int)$b['number']);
+            $key = (string)($b['key'] ?? $id * 1000 + (int)$b['number']);
             $out['cart.item_forms'][$id][] = array(
                 '__form_key'        => $key,
                 '__form_name'       => (string)$b['legend'],

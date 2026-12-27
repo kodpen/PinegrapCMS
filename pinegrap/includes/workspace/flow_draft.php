@@ -1096,8 +1096,21 @@ function ws_flow_card_tries($viewer, $flow, $card)
         return $card;
     }
 
+    $tries = array();
+
     foreach ($card['nodes'] as $n => $node) {
-        $line = $node['try'] ? ws_flow_card_try_line(ws_flow_box_try($viewer, $flow, array('node_id' => $node['id']))) : null;
+        if ($node['try']) {
+            $tries[$n] = ws_flow_box_try($viewer, $flow, array('node_id' => $node['id'])) + array('node_id' => $node['id']);
+        }
+    }
+
+    if ($tries) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+        $tries = ws_flow_tried_as_read($viewer, $tries, ws_flow_graph_of($flow), ws_change_reader_scopes());
+    }
+
+    foreach ($card['nodes'] as $n => $node) {
+        $line = isset($tries[$n]) ? ws_flow_card_try_line($tries[$n]) : null;
 
         if ($line !== null) {
             $card['nodes'][$n]['said'] = $line['said'];
@@ -1435,7 +1448,7 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'assist.per_run' => array('hint' => 'with mode list, at most this many records a run (1 to ' . WS_ASSIST_RECORDS_MAX . ', 20 by default); the others wait for the next run'),
         'assist.resume' => array('hint' => 'with mode list, true starts after the last record the run before reached and begins again at the start after the end; false always starts at the start'),
         'assist.skip_same' => array('hint' => 'with mode list, true skips a record whose fields have not changed since the box last looked and found nothing to do, or had its proposals decided'),
-        'assist.memory' => array('hint' => 'what of the memory goes to the assistant whole: {"kind":"none"}, {"kind":"general"} for the general memory, {"kind":"selected","ids":[4,7]} or {"kind":"one","ids":[4]} for entries by id, {"kind":"tag","tag":"blog"} for the entries of a tag; at most ' . WS_ASSIST_MEMORY_MAX . ' characters in all'),
+        'assist.memory' => array('hint' => 'what of the memory goes to the assistant whole: {"kind":"none"}, {"kind":"general"} for the general memory and the memory of the channel it reports to, {"kind":"selected","ids":[4,7]} or {"kind":"one","ids":[4]} for entries by id, {"kind":"tag","tag":"blog"} for the entries of a tag; at most ' . WS_ASSIST_MEMORY_MAX . ' characters in all'),
         'write_post.home' => array('hint' => 'the place the post is kept in, the id find_post_homes gives: the page id of the form that holds the posts, or the id of a folder of article pages with a minus; left out when the site has one place'),
         'write_post.prompt' => array('hint' => 'what the post is about, values allowed; its shape is read from the newest posts of the place'),
         'write_post.publish' => array('hint' => 'left out: only a person turns it on, in the box\'s settings, and what is sent here is not kept; without it the post is saved as a draft'),

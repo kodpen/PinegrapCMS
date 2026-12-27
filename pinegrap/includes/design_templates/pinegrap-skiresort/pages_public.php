@@ -163,7 +163,7 @@ $snow_report = function ($id) use ($el, $heading, $para, $span, $container, $row
                 )),
                 $span($s['depth'], 'psk-stat h4 fw-bold mb-0', lang('Depth')),
             )),
-            $el('div', 'progress', lang('Depth Bar'), array(
+            $el('div', 'progress pg-progress-fill', lang('Depth Bar'), array(
                 $el('div', 'progress-bar ' . $s['width'], lang('Depth')),
             ), array('_attrs' => array(
                 $attr('role', 'progressbar'),

@@ -268,7 +268,7 @@ function pg_panel_designer($request, $action)
     // above does not open them to a content-level operator. The answer is
     // JSON whatever PHP reports on the way (pg_error_json_action()): the
     // editor reads it with JSON.parse().
-    if (in_array($sub, array('ai_state', 'ai_give', 'ai_ask', 'ai_console_result', 'ai_attach_folder', 'ai_attach_check', 'ai_picture_take', 'ai_status', 'ai_cancel', 'ai_compress', 'ai_earlier', 'ai_new_conversation', 'ai_apply', 'ai_apply_page', 'ai_preview', 'ai_preview_page', 'ai_dismiss',
+    if (in_array($sub, array('ai_state', 'ai_give', 'ai_ask', 'ai_console_result', 'ai_look_check', 'ai_attach_folder', 'ai_attach_check', 'ai_picture_take', 'ai_status', 'ai_cancel', 'ai_compress', 'ai_earlier', 'ai_new_conversation', 'ai_apply', 'ai_apply_page', 'ai_preview', 'ai_preview_page', 'ai_dismiss',
                             'ai_set', 'ai_set_apply', 'ai_set_revert', 'ai_check_tree', 'ai_check_save', 'ai_tab_open'), true)) {
         respond(pg_error_json_action(function () use ($sub, $request, $user) {
             require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
@@ -791,7 +791,7 @@ function pg_panel_designer($request, $action)
             // come back with its assets.
             require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
             if (pg_recycle_ready() == false) {
-                respond(array('status' => 'error', 'message' => lang('The recycle bin is not available. Delete the page from the pages list instead.')));
+                respond(array('status' => 'error', 'message' => lang('The Recycle Bin is not available. Delete the page from the pages list instead.')));
             }
             $folders_that_user_has_access_to = ($user['role'] == 3) ? get_folders_that_user_has_access_to($user['id']) : array();
             // Replies on its own: {status, binned, errors, message}.

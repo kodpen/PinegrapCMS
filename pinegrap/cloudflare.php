@@ -193,6 +193,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = '';
     }
 
+    // The browser's other requests do not wait for Cloudflare. Some actions
+    // read before they write (the cache rule, a record's kept fields), so one
+    // change is sent at a time and a second press waits for the first.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+    $cf_session = pg_session_release();
+    $cf_lock = 'pg_cloudflare_' . md5(DB_DATABASE . '@' . DB_HOST);
+    $cf_locked = ((int) db_value("SELECT GET_LOCK('" . e($cf_lock) . "', 60)") === 1);
+
+    if (!$cf_locked && ($action !== '')) {
+        $liveform->mark_error('error', lang('Another change is being sent to Cloudflare. Try again in a moment.'));
+        $action = '';
+    }
+
     // Run the requested action.
     if ($action === 'add_record') {
         $resp = cf_request('POST', "zones/{$CF_ZONE_ID}/dns_records", $payload, $CF_API_BASE, $CF_API_TOKEN);
@@ -408,11 +421,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($switch_ids[$action])) {
         $redirect_query['focus'] = $switch_ids[$action];
     }
+
+    if ($cf_locked) {
+        db_value("SELECT RELEASE_LOCK('" . e($cf_lock) . "')");
+    }
+
+    pg_session_settle($cf_session);
     header("Location: ".$_SERVER['PHP_SELF'].($redirect_query ? '?'.http_build_query($redirect_query) : ''));
     exit;
 }
 
 // -------------------- FETCH DATA --------------------
+
+// A dozen reads one after another: the browser's other requests do not wait
+// for them. The session is open again when the page is drawn.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/session_release.php');
+$cf_session = pg_session_release();
 
 // The head line: the zone's name, its plan and its state, read once.
 $resp_zone = cf_request('GET', "zones/{$CF_ZONE_ID}", null, $CF_API_BASE, $CF_API_TOKEN);
@@ -818,6 +842,9 @@ $active_30d = ($period === '30d') ? 'is-active" aria-current="page' : '';
 
 
 // -------------------- PRINT --------------------
+pg_session_settle($cf_session);
+pg_session_install_open();
+
 // One column of cards: Traffic, Cache, Images, Protection, DNS Records. Each
 // switch and button posts on its own, so the screen has no save bar.
 print pg_page_shell([

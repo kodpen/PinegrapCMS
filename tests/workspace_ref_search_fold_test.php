@@ -85,6 +85,7 @@ function test_workspace_ref_search_fold_every_kind()
 		'cart_quote'     => "pg_name_search_columns(array('c.first_name', 'c.last_name', \"CONCAT(c.first_name, ' ', c.last_name)\", 'c.company')), array('c.email_address'))",
 		'erp_account'    => "array(pg_name_search_column('title')), array('email'))",
 		'waybill'        => "array(pg_name_search_column('a.title')), array('w.full_number'))",
+		'label'          => "array('l.number', 'o.order_number'))",
 		'receipt'        => "array_merge(pg_name_search_columns(ws_erp_account_copy_search_columns('erp_cash_transactions', 'c', 'a')), array('c.description')))",
 		'edoc'           => "array(pg_name_search_column('supplier_title')), array('gib_number'))",
 		'calendar_event' => "array('name', 'location'))",

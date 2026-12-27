@@ -287,7 +287,8 @@ function test_assistant_windows_offered()
 		pg_assert_same(array(), array_values(array_diff($names, array_merge(...array_values($abilities)))), $kind . ' is given a tool that needs an ability in ws_assistant_abilities()');
 
 		foreach ($abilities as $ability => $tools) {
-			if (array_intersect($tools, $names)) {
+			// A job reads the memory and lacks the ability's writing tools.
+			if (array_intersect($tools, ($kind === 'job') ? array_diff($names, array('read_memory')) : $names)) {
 				$offered[] = $ability;
 			}
 		}
@@ -361,6 +362,10 @@ function test_assistant_windows_refused()
 			}
 
 			foreach ($abilities[$ability] as $name) {
+				if (($kind === 'job') && ($name === 'read_memory')) {
+					continue;
+				}
+
 				$state = array();
 				pg_assert_same(array('error' => $name . ' is not one of the tools of this request. Use the tools you were given.'), awt_ws_ai_tool_run($row, $state, $name, array()), $kind . ': ' . $name);
 			}
@@ -372,6 +377,8 @@ function test_assistant_windows_refused()
 	}
 
 	pg_assert_same(false, ws_assistant_window_refuses('read_talk', 'channel'), 'read where the asker chose "Remember"');
+	pg_assert_same(false, ws_assistant_window_refuses('read_memory', 'job'), 'read where the box says General');
+	pg_assert_true(in_array('read_memory', assistant_windows_names(awt_ws_ai_tools(assistant_windows_rows()['job'])), true), 'and offered there');
 	pg_assert_same(false, ws_assistant_window_refuses('change_canvas', ''), 'a request of no window keeps its own gates');
 }
 

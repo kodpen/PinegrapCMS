@@ -649,6 +649,7 @@ if ($import === null) {
         $exempt = pg_import_writer_load('contact') ? pg_import_tax_exempt_contacts($import, 50) : array('total' => 0, 'gone' => 0, 'no_contact' => 0);
 
         if (($exempt['total'] > 0) || (($status !== 'undone') && ($exempt['gone'] + $exempt['no_contact'] > 0))) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php');
             $names = '';
 
             foreach ($exempt['contacts'] as $contact) {

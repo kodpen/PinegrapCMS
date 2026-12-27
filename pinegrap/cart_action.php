@@ -220,7 +220,10 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     // sent is checked and placed, the kept one stays when none comes.
     $_pg_form_saved = 0;
     $_pg_form_re = '/^order_item_(\d+)_quantity_number_(\d+)_form_field_(\d+)$/';
-    $_pg_form_seen = array();   // item id => piece => field id => true, what was posted
+    $_pg_form_seen = array();   // part (0 the line's own form) => item id => piece => field id => true, what was posted
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+    pg_bundle_part_answers_gone_drop($oid);
+    $_pg_part_forms = pg_bundle_order_part_forms($oid);
     // Combine POST + FILES so file-upload fields are detected too. POST
     // keys take precedence on overlap (file fields would be in $_FILES).
     $_pg_form_keys = array();
@@ -246,18 +249,31 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
                AND oi.order_id = '" . (int)$oid . "'
              LIMIT 1"
         );
+
+        // Or by a part the set on this line holds now, whose form it asks.
+        $f_part = null;
+        if (!$owns && !empty($_pg_part_forms[$iid])) {
+            $_pg_part_line = db_item("SELECT oi.id, oi.quantity, ff.product_id FROM order_items oi
+                 INNER JOIN form_fields ff ON ff.id = '" . (int)$fid . "' AND ff.form_type = 'product'
+                 WHERE oi.id = '" . (int)$iid . "' AND oi.order_id = '" . (int)$oid . "' LIMIT 1");
+            $f_part = $_pg_part_line ? pg_bundle_posted_part_form($_pg_part_line, $_pg_part_forms[$iid], (int)$_pg_part_line['product_id']) : null;
+            $owns = $f_part ? array('quantity' => $_pg_part_line['quantity'], 'form_quantity_type' => $f_part['form_quantity_type']) : null;
+        }
         if (!$owns) continue;
+        $f_part_id = $f_part ? (int)$f_part['part_product_id'] : 0;
 
         // A piece the line does not hold takes no answer: the page drawn
         // before a lowered quantity still posts its boxes.
-        if (!pg_pfu_unit_in_line($qn, (int)$owns['quantity'], (string)$owns['form_quantity_type'])) continue;
+        if (!pg_pfu_unit_in_line($qn, (int)$owns['quantity'], (string)$owns['form_quantity_type'], $f_part ? (int)$f_part['each'] : 1)) continue;
         // form_data numbers a line's pieces up to 127: a later one (a cart
         // filled before the limit of 100 pieces) would take that piece's place.
-        if ($qn > 127) continue;
-        $_pg_form_seen[$iid][$qn][$fid] = true;
+        // Of a part the first 100 pieces are drawn.
+        if ($qn > ($f_part ? 100 : 127)) continue;
+        $_pg_form_seen[$f_part_id][$iid][$qn][$fid] = true;
 
         // Resolve field type for proper storage of date / datetime / time.
         $f_meta = db_item("SELECT id, name, type, label, multiple, upload_folder_id, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . " FROM form_fields WHERE id = '" . (int)$fid . "' LIMIT 1");
+        if ($f_part && is_array($f_meta)) $f_meta = pg_bundle_form_field($f_meta, $f_part);
         $f_type = is_array($f_meta) ? (string)$f_meta['type'] : 'text box';
 
         if ($f_type === 'file upload') {
@@ -318,15 +334,17 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
             );
             db_q("INSERT INTO form_data
                     (form_id, form_field_id, data, file_id, order_id, order_item_id,
-                     quantity_number, name, type, ship_to_id)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", array_values($_pg_row));
+                     quantity_number, name, type, ship_to_id" . ($f_part ? ', part_product_id' : '') . ")
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?" . ($f_part ? ", '" . $f_part_id . "'" : '') . ")", array_values($_pg_row));
         }
         $_pg_form_saved++;
     }
 
     // Check boxes and a list with every choice taken off post nothing.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
-    pg_product_form_clear_unposted($_pg_form_seen);
+    foreach ($_pg_form_seen as $_pg_part_id => $_pg_seen) {
+        pg_product_form_clear_unposted($_pg_seen, $_pg_part_id);
+    }
 
     // The step by step checkout asks for no product form again, so a required
     // field left empty holds the shopper here; an express order asks itself.
@@ -430,6 +448,8 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
     $_rec_gateway = defined('ECOMMERCE_PAYMENT_GATEWAY') ? (string)ECOMMERCE_PAYMENT_GATEWAY : '';
     $_rec_periods = function_exists('get_payment_period_options') ? array_values(get_payment_period_options()) : array();
     $_rec_saved   = 0;
+    pg_widget_load('cart');
+    pg_widget_load('order_form');
     foreach ((array)$_rec_rows as $_rr) {
         $_riid = (int)$_rr['item_id'];
         if ($_riid <= 0 || (int)$_rr['quantity'] <= 0) continue;
@@ -554,6 +574,7 @@ if ((isset($_POST['submit_update_cart']) || $checkout) && $oid > 0) {
 // A code typed, replaced or emptied and sent with Update or Checkout is taken
 // the same way; an untouched box changes nothing.
 $stored_code = ($oid > 0) ? (string)db_value("SELECT special_offer_code FROM orders WHERE id = '$oid'") : '';
+pg_widget_load('cart');
 $code = pg_cart_posted_offer_code($_POST, $stored_code);
 $offer_code_taken = '';
 if ($oid > 0 && $code !== null && (isset($_POST['submit_special_offer_code'])

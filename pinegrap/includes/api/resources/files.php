@@ -531,7 +531,7 @@ function api_files_create($params) {
 		// What is filed in the Recycle Bin is deleted for good with it.
 		if (pg_folder_binned((int)$upload_field['upload_folder_id'])) {
 
-			api_fail_validation(lang('A folder in the recycle bin cannot be used here.'), 'field');
+			api_fail_validation(lang('A folder in the Recycle Bin cannot be used here.'), 'field');
 
 		}
 
@@ -957,6 +957,8 @@ function api_files_update($params) {
 
 	pg_audit_record('update', 'files', $id, $audit_before);
 
+	pg_tr_owner_auto_saved('gallery_photo', $id, (int)$app['owner']['id']);
+
 	log_activity(lang(array(
 		'string' => 'File ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($file['name'], $app['name'], $app['api_key'])
@@ -1021,7 +1023,7 @@ function api_files_delete($params) {
 	// refers to it by name is not broken by an application's mistake.
 	if (!pg_recycle_ready()) {
 
-		api_fail(409, 'recycle_bin_unavailable', lang('This site has no recycle bin, so a file cannot be removed through the API.'));
+		api_fail(409, 'recycle_bin_unavailable', lang('This site has no Recycle Bin, so a file cannot be removed through the API.'));
 
 	}
 
@@ -1032,7 +1034,7 @@ function api_files_delete($params) {
 
 	if (pg_recycle_is_inside($file['folder'])) {
 
-		api_fail(409, 'already_recycled', lang('This file is already in the recycle bin.'));
+		api_fail(409, 'already_recycled', lang('This file is already in the Recycle Bin.'));
 
 	}
 
@@ -1056,7 +1058,7 @@ function api_files_delete($params) {
 
 	if ($bin_id <= 0) {
 
-		api_fail(409, 'recycle_bin_unavailable', lang('This site has no recycle bin, so a file cannot be removed through the API.'));
+		api_fail(409, 'recycle_bin_unavailable', lang('This site has no Recycle Bin, so a file cannot be removed through the API.'));
 
 	}
 
@@ -1081,7 +1083,7 @@ function api_files_delete($params) {
 	pg_audit_record('recycle', 'files', $id, $audit_before);
 
 	log_activity(lang(array(
-		'string' => 'File ({var:1}) was moved to the recycle bin through the API by the application {var:2} (key {var:3}).',
+		'string' => 'File ({var:1}) was moved to the Recycle Bin through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($file['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 

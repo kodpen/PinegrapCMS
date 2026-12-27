@@ -1500,8 +1500,10 @@ function ws_handle_action($action, $request)
             }
 
             unset($result['ok'], $result['error'], $result['status'], $result['field']);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
 
-            return ws_action_ok(array('try' => $result));
+            return ws_action_ok(array('try' => ws_flow_tried_as_read($viewer, array($result), ws_flow_graph_of($flow), null,
+                ws_flow_run((int) ($request['run_id'] ?? 0)))[0]));
 
         // The records the list of an assistant's job box would go through
         // (assist_list.php), with the settings the editor holds: how many and
@@ -1552,6 +1554,9 @@ function ws_handle_action($action, $request)
             }
 
             unset($result['ok'], $result['error'], $result['status'], $result['field']);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_scopes.php');
+            $result['steps'] = ws_flow_tried_as_read($viewer, $result['steps'], ws_flow_graph_of($flow), null,
+                ws_flow_trial_about(ws_flow_run((int) ($request['run_id'] ?? 0)), (int) ($request['contact_id'] ?? 0)));
 
             return ws_action_ok(array('trial' => $result));
 
@@ -5593,7 +5598,8 @@ function ws_handle_action($action, $request)
         case 'ws_ai_chain_step':
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_apply.php');
             $result = ws_change_chain_act($viewer, (int) ($request['chain_id'] ?? 0), (string) ($request['do'] ?? ''), (int) ($request['position'] ?? 0), $request['choices'] ?? array());
-            $said = array('chain' => $result['chain'], 'warnings' => $result['warnings']);
+            $step = array_column((array) ($result['chain']['steps'] ?? array()), 'change_id', 'position')[(int) ($request['position'] ?? 0)] ?? 0;
+            $said = ws_change_chain_said($result['chain']) + array('warnings' => $result['warnings'], 'changed' => ws_action_changed(array((int) $step)));
 
             return $result['ok'] ? ws_action_ok($said) : ws_action_error($result['error']) + $said;
 
@@ -5609,6 +5615,13 @@ function ws_handle_action($action, $request)
             $step = ws_bulk_step((int) ($request['change_id'] ?? 0));
 
             return ws_action_ok($step + array('changed' => (($step['status'] ?? '') === 'applied') ? ws_action_changed(array((int) $request['change_id'])) : array()));
+
+        // "Compare" on a card: the values whole, what differs marked.
+        case 'ws_change_compare':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
+            $result = ws_change_compare($viewer, (int) ($request['change_id'] ?? 0));
+
+            return $result['ok'] ? ws_action_ok(array('create' => $result['create'], 'rows' => $result['rows'])) : ws_action_error($result['error']);
 
         case 'ws_ai_change_dismiss':
             $result = ws_change_dismiss($viewer, (int) ($request['change_id'] ?? 0));
@@ -5670,7 +5683,15 @@ function ws_handle_action($action, $request)
         case 'ws_agent_change_undo':
             $result = ws_agent_change_undo($viewer, (int) ($request['change_id'] ?? 0));
 
-            return $result['ok'] ? ws_action_ok(array('decision_id' => $result['decision_id'], 'changed' => ws_action_changed(array((int) $request['change_id'])))) : ws_action_error($result['error']);
+            $said = array();
+
+            // A step of a chain: its card as it stands after.
+            if ($result['ok'] && pg_schema_has('ws_ai_changes', 'chain_id') && ($chain_id = (int) db_value("SELECT chain_id FROM ws_ai_changes WHERE id = '" . (int) $request['change_id'] . "'"))) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_card.php');
+                $said = ws_change_chain_said(ws_change_chain_card($viewer, $chain_id));
+            }
+
+            return $result['ok'] ? ws_action_ok(array('decision_id' => $result['decision_id'], 'changed' => ws_action_changed(array((int) $request['change_id']))) + $said) : ws_action_error($result['error']);
 
         // "Fix what is found" on an applied card in a channel.
         case 'ws_ai_found_fix':

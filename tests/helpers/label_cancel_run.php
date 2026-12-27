@@ -31,6 +31,8 @@ class run
 	public static $log = array();
 	public static $cost = array();
 	public static $kept = null;
+	public static $taken = false;
+	public static $locks = array();
 }
 
 class said extends \Exception
@@ -47,13 +49,25 @@ class said extends \Exception
 function e($value) { return str_replace("'", "''", (string) $value); }
 function db($sql) { run::$con->exec($sql); return true; }
 function db_item($sql) { $row = run::$con->query($sql)->fetch(\PDO::FETCH_ASSOC); return $row ? $row : ''; }
-function db_value($sql) { return (string) run::$con->query($sql)->fetchColumn(); }
+
+function db_value($sql)
+{
+	if (preg_match('/^SELECT (GET|RELEASE)_LOCK/', $sql, $match)) {
+		run::$locks[] = $match[1];
+
+		return run::$taken ? '0' : '1';
+	}
+
+	return (string) run::$con->query($sql)->fetchColumn();
+}
+
 function api_row($sql) { $row = db_item($sql); return $row ? $row : null; }
 function log_activity($text, $user = '') { run::$log[] = $text; }
 
 function api_current_app() { return array('name' => 'Depo', 'api_key' => 'pg_live_x', 'owner' => array('username' => 'admin')); }
 
 function pg_shipment_labels_ready() { return true; }
+function pg_shipment_label_lock_name($ship_to_id) { return 'address_' . (int) $ship_to_id; }
 function pg_label_can($driver, $operation) { return run::$can && ($operation === 'cancel'); }
 function pg_label_ready($driver) { return run::$can; }
 function pg_label_fields($driver) { return array(); }
@@ -87,7 +101,7 @@ function api_dry_run_stop($would, $object, $detail)
 	}
 }
 
-foreach (array('pg_shipment_label_cancel', 'api_orders_label_cancel') as $name) {
+foreach (array('pg_shipment_label_cancel', 'pg_shipment_label_cancel_locked', 'api_orders_label_cancel') as $name) {
 	eval('namespace ' . __NAMESPACE__ . '; ' . \pg_test_function_source($name));
 }
 
@@ -114,6 +128,8 @@ function start(array $answer, array $row = array())
 	run::$during = '';
 	run::$can = true;
 	run::$dry = false;
+	run::$taken = false;
+	run::$locks = array();
 	run::$asked = run::$log = run::$cost = array();
 	run::$kept = null;
 }

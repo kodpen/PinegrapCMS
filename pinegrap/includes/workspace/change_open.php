@@ -1097,6 +1097,7 @@ function ws_change_site_beside($type, $facts)
  */
 function ws_change_site_cards($rows, $out)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_way_back.php');
     $types = ws_change_types();
     $kept = array();
 
@@ -1128,7 +1129,7 @@ function ws_change_site_cards($rows, $out)
 
             if ($name !== '') {
                 $out[$place][$at]['record_label'] = implode(' · ', array_merge(
-                    array(ws_change_kind_said('“' . $name . '” (' . $types[$type]['label'] . ')', (string) $row['action'], (string) $row['status'], ws_change_binned($type))),
+                    array(ws_change_kind_said('“' . $name . '” (' . $types[$type]['label'] . ')', (string) $row['action'], (string) $row['status'], ((string) $row['action'] === 'delete') && (ws_change_bin_of($type) === 'site'))),
                     ws_change_site_lines($types[$type], $type, ws_change_site_beside($type, $facts))
                 ));
             }

@@ -56,6 +56,7 @@ function ws_assist_trial_tool_kinds()
         'fail'                => 'end',
         'search_records'      => 'read',
         'read_record'         => 'read',
+        'read_memory'         => 'read',
         'read_outside_source' => 'read',
         'load_tools'          => 'read',
         'read_file'           => 'read',
@@ -414,7 +415,11 @@ function ws_assist_trial_propose($row, &$state, $job, $args)
     // The trial's list stands in for the answer's while it is checked.
     $real = (array) ($state['proposals']['changes'] ?? array());
     $state['proposals']['changes'] = $trial;
-    $proposed = ws_ai_propose_change($row, $state, $args);
+    // The pictures the job made may be named in it (assist_picture.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+    $proposed = ws_assist_picture_within((int) $job['id'], function () use ($row, &$state, $args) {
+        return ws_ai_propose_change($row, $state, $args);
+    });
     $after = (array) $state['proposals']['changes'];
     $state['proposals']['changes'] = $real;
     $state['trial_changes'] = $after;
@@ -730,7 +735,6 @@ function ws_assist_trial_start($viewer, $flow, $node_id, $after)
     $config['per_run'] = WS_ASSIST_TRIAL_RECORDS;
     $config += array(
         'token_budget' => ws_step_assist_tokens_budget($config['tokens'], $config['assistant'], function_exists('pg_ai_quota') ? pg_ai_quota() : null),
-        'memory_max'   => WS_ASSIST_MEMORY_MAX,
         'box_title'    => mb_substr(ws_assist_trial_title($box['node']), 0, 160),
         'flow_name'    => mb_substr((string) $flow['name'], 0, 160),
         'trial_flow'   => (int) $flow['id'],

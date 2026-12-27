@@ -1089,6 +1089,7 @@ function submit_order($type) {
     // is not gift card lines, so no applied card ever buys a new gift card
     // (pg_gift_card_applied_discount()).
     if ($total > 0) {
+        pg_widget_load('cart');
         $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged_lines, $discount, $money_step, $include_tax),
             $credit_balance, $gift_card_balance - $credit_balance, $money_step)['discount'];
     }
@@ -1618,6 +1619,17 @@ function submit_order($type) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
         foreach (pg_product_form_lines_over_limit($_SESSION['ecommerce']['order_id'] ?? '') as $over_line_id => $over_line_error) {
             $liveform->mark_error('quantity[' . $over_line_id . ']', h($over_line_error));
+        }
+
+        // A set whose part was never given a required answer: a cart filled before its forms were
+        // asked, or a part put into the set since the cart's Checkout. The answers of a part taken out
+        // of the set go first.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_part_forms.php');
+        pg_bundle_part_answers_gone_drop($_SESSION['ecommerce']['order_id'] ?? 0);
+        foreach (pg_bundle_order_parts_missing_told($_SESSION['ecommerce']['order_id'] ?? 0) as $part_field_name => $part_field_error) {
+            if (!$liveform->check_field_error($part_field_name)) {
+                $liveform->mark_error($part_field_name, $part_field_error);
+            }
         }
     }
     

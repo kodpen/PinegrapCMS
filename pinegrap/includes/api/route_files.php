@@ -6,8 +6,8 @@
  *
  * A call loads the file of the route it names and what that file requires,
  * not the other resources'. Whoever is about to call a route's handler asks
- * api_route_load() first. The routes of a module (modules.php) are not listed:
- * the module loads its own files.
+ * api_route_load() first. The routes of a module (modules.php) are not listed
+ * but where their handler is here: the module loads its own files.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -131,6 +131,7 @@ function api_route_files() {
 		'storefront.cart.'                   => 'storefront_cart',
 		'storefront.cart.shipping'           => 'storefront_cart_shipping',
 		'storefront.cart.shipping_methods'   => 'storefront_cart_shipping',
+		'storefront.checkout.'               => 'storefront_checkout',
 		'storefront.customer.'               => 'storefront_customer',
 		'storefront.customer.addresses'      => 'storefront_addresses_returns',
 		'storefront.customer.addresses.'     => 'storefront_addresses_returns',
@@ -145,7 +146,9 @@ function api_route_files() {
 		'system.'                            => 'system',
 		'users.'                             => 'users',
 		'volunteer.'                         => 'volunteers',
-		'webhooks.'                          => 'webhooks'
+		'webhooks.'                          => 'webhooks',
+		'workspace.agent_requests.page'      => 'agent_request_records',
+		'workspace.agent_requests.records.'  => 'agent_request_records'
 	);
 
 }

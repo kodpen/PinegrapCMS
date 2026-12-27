@@ -120,7 +120,7 @@ function test_ws_api_records_kinds_of_a_caller()
 		return $done['returned'];
 	};
 
-	pg_assert_same(array('order', 'plan', 'channel'), $read(array('workspace:read', 'orders:read'), $viewer), 'orders alone; a cart quote names its customer');
+	pg_assert_same(array('order', 'label', 'plan', 'channel'), $read(array('workspace:read', 'orders:read'), $viewer), 'orders and their labels, which name no customer as a cart quote does');
 	pg_assert_same(array('plan', 'channel'), $read(array('workspace:read'), $viewer), 'no user account with the Workspace\'s permission');
 	pg_assert_contains('user_account', $read(array('workspace:read', 'users:read'), $viewer));
 
@@ -147,7 +147,7 @@ function test_ws_api_records_search_refusals()
 
 	// Every kind at once is looked for among the kinds read, so a record of
 	// another takes no place and shows by no count.
-	pg_assert_contains('ws_ref_search($asker, $type, $try, 10, array_keys($readable))', workspace_api_assistant_tools_test_source('ws_ai_tool_run'));
+	pg_assert_contains('ws_ref_search($asker, $type, $try, 10, array_keys($readable), $cut)', workspace_api_assistant_tools_test_source('ws_ai_tool_run'));
 }
 
 function workspace_api_assistant_tools_test_source($function)

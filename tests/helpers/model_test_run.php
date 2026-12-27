@@ -82,7 +82,7 @@ function db_items($sql, $key = '')
 }
 function db_item($sql) { return preg_match('/^SELECT ws_ai_enabled,.* FROM config LIMIT 1$/s', $sql) ? array('ws_ai_enabled' => 0) : db($sql); }
 function ws_ai_schema_ready($column = '') { return true; }
-function db_values($sql) { return ($sql === "SELECT id FROM ws_agents WHERE kind = 'model'") ? array(3) : db($sql); }
+function db_values($sql) { return ($sql === "SELECT id FROM ws_agents WHERE kind IN ('model', 'app')") ? array(3) : db($sql); }
 function pg_schema_has($table, $column = '') { return true; }
 function &pg_config_texts_kept() { static $kept = array(); return $kept; }
 function pg_config_text_ahead($names) { }
@@ -93,6 +93,8 @@ function log_activity($text, $user = '') { $GLOBALS['log'][] = $text; }
 function pg_ignore_user_abort($on = true) {}
 function pg_time_limit($seconds) {}
 function validate_user() { return $GLOBALS['person']; }
+function ws_change_types() { return array(); }
+function ws_change_row_asks_always($row, $types) { return false; }
 function ws_enabled() { return true; }
 function ws_agents_ready() { return true; }
 function ws_viewer($user) { return $user; }
@@ -133,9 +135,9 @@ $files = array(
 	'ai.php', 'ai_request_language.php', 'ai_done_claim.php', 'ai_answer_shapes.php', 'assistant_talk_questions.php', 'assistant_talk_leave.php', 'ai_product_pictures.php', 'ai_images.php', 'ai_files.php', 'page_ai.php',
 	'canvas_ai.php', 'ai_feedback.php', 'ai_own_plans.php', 'ai_screen_fill.php', 'ai_screen.php', 'ai_channel_tools.php',
 	'assistant_talk_ask.php', 'assistant_permission_card.php', 'message_refs.php', 'agent_activity.php', 'ai_allowance.php',
-	'ai_reads.php', 'ai_drawn_page.php', 'ai_side_read.php', 'ai_module_reads.php', 'assistant_talk_cards.php', 'assistant_talk_added.php', 'assistant_talk_canvas.php', 'claude.php', 'ai_list.php',
+	'ai_reads.php', 'ai_drawn_page.php', 'ai_side_read.php', 'ai_module_reads.php', 'assistant_talk_cards.php', 'assistant_talk_added.php', 'ai_proposal_buttons.php', 'assistant_talk_canvas.php', 'claude.php', 'ai_list.php',
 	'access.php', 'assistant_windows.php', 'ai_tool_files.php', 'request_place.php', 'assistant_permission_needs.php',
-	'assistant_memory.php', 'ai_new_records.php', 'model_agents.php', 'model_test.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
+	'ai_request_asks.php', 'assistant_memory.php', 'ai_new_records.php', 'model_agents.php', 'model_test.php', 'model_test_store.php', 'model_test_jobs.php', 'model_test_card.php', 'model_test_run.php'
 );
 
 foreach ($files as $file) {

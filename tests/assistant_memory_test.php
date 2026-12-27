@@ -93,6 +93,8 @@ function assistant_memory_load()
 		'ws_ai_channel_allowed'            => 'return in_array((int) func_get_arg(0)["id"], $GLOBALS["amt"]["ai_allowed"], true);',
 		'ws_ai_loop_channel_told'          => 'return in_array((int) func_get_arg(0)["id"], $GLOBALS["amt"]["ai_allowed"], true);',
 		'ws_report_ai_request_channel'     => 'return $GLOBALS["amt"]["channels"][(int) (func_get_arg(0)["channel_id"] ?? 0)] ?? null;',
+		// What reading a record of the person's own marks: assistant_own_memory_stays_test.php.
+		'ws_assistant_memory_own_read'     => '',
 		'ws_share_links_ready'             => 'return true;',
 		'ws_share_link_open_for_item'      => 'return $GLOBALS["amt"]["note_link"] ? array("id" => 1) : null;',
 		'ws_talk_canvas_asked'             => 'return (int) func_get_arg(0) === 2 ? array("file" => 1) : null;',
@@ -471,7 +473,7 @@ function test_assistant_memory_claudes_route()
 	pg_assert_contains("ws_api_claude_guard('workspace.claude.requests.memory')", $handler);
 	pg_assert_contains("ws_assistant_memory_place(\$asked['row'], \$asked['asker'], true)", $handler, 'the place of the request, read as the person who asked');
 	pg_assert_contains("api_fail_not_found(lang('Memory entry'))", $handler);
-	pg_assert_contains('GET /workspace/claude/requests/', pg_test_function_source('ws_assistant_memory_told'), 'the brief names it');
+	pg_assert_contains('GET /workspace/claude/requests/', pg_test_function_source('ws_assistant_memory_reader'), 'the brief names it');
 }
 
 // What a visitor writes with, and what answers there, knows no memory.

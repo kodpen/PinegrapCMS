@@ -23,7 +23,7 @@ module: stock_count_held
 - A counter sale (`orders.type` `local`) holds none, also one on "Collect later": that means the money comes later, the goods were handed over at the counter.
 
 ## Who else reads them?
-- The short pick, by the same read and rule (`pg_pack_held_rows()`, `commerce/pick-pack-short-count.md`), for one location and only paid orders with an address; it knows the packer's own box.
+- The short pick, by the same read and rule (`pg_pack_held_rows()`, `commerce/pick-pack-short-count.md`), with no condition of its own: the same orders, for one location. Of the short pack's own address it counts only the pieces neither scanned nor missing.
 
 ## Why?
 - Architect (2026-12-24): the count keeps the pieces of unpaid orders too. Symptom: 10 on the shelf, 3 of them for a bank transfer order, stock 7; counting 10 set the stock to 10 and the 3 were sold a second time.

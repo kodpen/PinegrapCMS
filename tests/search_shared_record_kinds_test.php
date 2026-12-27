@@ -199,6 +199,8 @@ function test_search_shared_kinds_both_boxes_read_the_list()
 	$workspace = pg_test_function_source('ws_ref_search');
 
 	pg_assert_contains('pg_panel_search_record_sql($kind, $search, $turkish) . ws_record_search_scope($kind, $reader)', $panel, 'the panel');
+	pg_assert_contains('ws_ref_search_where($viewer, $type, $query)', $workspace, 'the Workspace');
+	$workspace .= pg_test_function_source('ws_ref_search_where');
 	pg_assert_contains('ws_record_search_scope($type, $viewer)', $workspace, 'the Workspace');
 	pg_assert_contains('ws_record_search_where($type, $query,', $workspace, 'the Workspace');
 
@@ -234,7 +236,7 @@ function test_search_shared_kinds_closed_feature()
 
 	pg_assert_same(array(
 		'order' => 'ECOMMERCE', 'product' => 'ECOMMERCE', 'product_group' => 'ECOMMERCE', 'offer' => 'ECOMMERCE', 'cart_quote' => 'ECOMMERCE',
-		'erp_account' => 'ERP_ENABLED', 'invoice' => 'ERP_ENABLED', 'waybill' => 'ERP_ENABLED', 'receipt' => 'ERP_ENABLED', 'edoc' => 'ERP_ENABLED', 'erp_quote' => 'ERP_ENABLED',
+		'erp_account' => 'ERP_ENABLED', 'invoice' => 'ERP_ENABLED', 'waybill' => 'ERP_ENABLED', 'label' => 'ECOMMERCE', 'receipt' => 'ERP_ENABLED', 'edoc' => 'ERP_ENABLED', 'erp_quote' => 'ERP_ENABLED',
 		'form' => 'FORMS', 'calendar_event' => 'CALENDARS', 'booking' => 'CALENDARS',
 	), $modules, 'the feature of each kind');
 

@@ -17,10 +17,15 @@ description: A choice a person makes as they apply a change card: the switch tha
 - "Approve all" and "Apply all" say so in their question while a switch is on, or a person would delete an event believing people are told.
 - In a flow's box with several deciders the card says the sentence and offers no switch, since the last approval writes for all. So a change with a tick cannot be applied from such a box: settle that before a kind with a tick is sent there. A chain in such a box is the exception: the person who asked alone decides it and sets its ticks (`assistant-chain-apply.md`).
 
+## Does a choice that is set stay when the card is drawn again?
+- Yes, until the page is left (#21930). Before, the server's HTML came back with the switch off: a new question, an answer rated or the other card set aside undid it without a word, and Apply told nobody.
+- `keepChoices()` in `pg_assistant_cards.js` (`window.pgAssistantCards.choices`) remembers it by the change's id and the choice's key, and sets it again on every card of that change: the Assistant's talk, a channel or a task, a job's card and its Compare drawer. Whoever puts `choices_html` into a page calls it on the holder.
+- A tick a step needs comes back only beside the same sentence: a tick given to other words is asked again.
+
 ## Where is what was chosen kept?
 - In the change's `snapshot`, key `choices`: whether it was set, and counts. No column. The decision and the applied card read the sentence from it.
 - Undo and the "changed since" check read the change's `fields` alone, so a choice is never put back or compared as a value of the record.
 
-Tests: `tests/workspace_change_choices_test.php` runs every road with both forms.
+Tests: `tests/workspace_change_choices_test.php` runs every road with both forms; `tests/workspace_change_choices_kept_test.php` draws a card again.
 
 Related: docs/memory/workspace/workspace-change-event-reserved.md, docs/memory/workflow/decisions-made-product-301.md

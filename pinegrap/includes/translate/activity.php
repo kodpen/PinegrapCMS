@@ -139,9 +139,9 @@ function pg_tr_activity_scope_label($scope, $groups, $page_names)
         return (string) $groups['forms']['label'];
     }
 
-    // One bookable service, shipping method, mailing list, automatic e-mail
-    // or calendar event, opened by its save.
-    foreach (array('booking_service' => 'services', 'shipping_method' => 'shipping', 'contact_group' => 'lists', 'campaign_profile' => 'mails', 'calendar_event' => 'events') as $type => $group) {
+    // One bookable service, shipping method, mailing list, automatic e-mail,
+    // calendar event, album or photo, opened by its save.
+    foreach (array('booking_service' => 'services', 'shipping_method' => 'shipping', 'contact_group' => 'lists', 'campaign_profile' => 'mails', 'calendar_event' => 'events', 'gallery_album' => 'gallery', 'gallery_photo' => 'gallery') as $type => $group) {
         if (preg_match('/^' . $type . ':\d+$/', $scope) && isset($groups[$group])) {
             return (string) $groups[$group]['label'];
         }

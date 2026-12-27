@@ -91,6 +91,7 @@ function api_current_app() { return isset($GLOBALS['app']) ? array('id' => 9) : 
 function api_current_scopes() { return $GLOBALS['app']; }
 foreach (array('access', 'frame', 'refs', 'render', 'rows_ahead', 'customer', 'channel_icons', 'change_names', 'change_scopes') as $file) { require_once($pg_dir . '/includes/workspace/' . $file . '.php'); }
 $pdo->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, order_number INT, status TEXT DEFAULT 'complete', total INT DEFAULT 100, billing_first_name TEXT DEFAULT 'Secret', billing_last_name TEXT DEFAULT '', billing_company TEXT DEFAULT '', billing_country TEXT DEFAULT '');
+CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT);
 CREATE TABLE contacts (id INTEGER PRIMARY KEY, first_name TEXT DEFAULT 'Secret', last_name TEXT DEFAULT 'Ada', company TEXT DEFAULT '', email_address TEXT DEFAULT '', mobile_phone TEXT DEFAULT '', business_phone TEXT DEFAULT '', home_phone TEXT DEFAULT '');
 CREATE TABLE forms (id INTEGER PRIMARY KEY, page_id INT DEFAULT 1, user_id INT DEFAULT 0, reference_code TEXT DEFAULT 'SecretRef', submitted_timestamp INT DEFAULT 5, complete INT DEFAULT 1);
 CREATE TABLE form_data (id INTEGER PRIMARY KEY, form_id INT, form_field_id INT, data TEXT);

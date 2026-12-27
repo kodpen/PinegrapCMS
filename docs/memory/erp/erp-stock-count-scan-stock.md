@@ -22,6 +22,6 @@ description: A stock count line keeps the shelf at its last scan (scan_stock = s
 ## Why?
 - Owner (2026-12-05): movements made while a count is open are kept, with a new nullable column (decision record PR #13564; not chosen: reusing `system_before`, or a warning only).
 - Symptom (#13161): a count opened in the morning set the evening stock back to the morning's shelf: pieces sold during the day went back on sale and could be oversold; pieces received from a purchase invoice were lost.
-- Symptom (#19307): pieces of paid, unsent orders stand on the shelf but left the stock at the sale; counting them made them sellable again. The short pick keeps its own reader: `commerce/pick-pack-short-count.md`.
+- Symptom (#19307): pieces of paid, unsent orders stand on the shelf but left the stock at the sale; counting them made them sellable again. The short pick reads the same units for its location: `commerce/pick-pack-short-count.md`.
 - Later the units of orders waiting for their payment and of orders without a shipping address joined them (`erp-stock-count-held-units.md`).
 - Pinned by `tests/erp_stock_count_scan_stock_test.php`.

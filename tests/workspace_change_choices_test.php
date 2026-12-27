@@ -37,7 +37,7 @@ function workspace_change_choices_test_run($action, $call, $extra = '')
 {
 	$code = '';
 
-	foreach (array('ws_change_apply_check', 'ws_change_choices_load', 'ws_change_apply', 'ws_change_notice_lines', 'ws_change_told_job', 'ws_change_card_only', 'ws_change_write') as $name) {
+	foreach (array('ws_change_apply_check', 'ws_change_choices_load', 'ws_change_job_pictures', 'ws_change_apply', 'ws_change_notice_lines', 'ws_change_told_job', 'ws_change_card_only', 'ws_change_write') as $name) {
 		$code .= workspace_change_choices_test_body($name) . "\n";
 	}
 
@@ -202,7 +202,7 @@ function test_workspace_change_choices_are_never_taken_for_a_field_of_the_record
 	// The check whether the record changed since compares the fields alone.
 	$code = '';
 
-	foreach (array('ws_change_apply_record_check', 'ws_change_field', 'ws_change_current_value') as $name) {
+	foreach (array('ws_change_job_pictures', 'ws_change_apply_record_check', 'ws_change_field', 'ws_change_current_value') as $name) {
 		$code .= workspace_change_choices_test_body($name) . "\n";
 	}
 

@@ -13,7 +13,8 @@ description: What an assistant is given of the three memories with a request: th
 - The person's own talk (the panel's column, the dashboard, the Workspace), the open canvas and the Studio's tab: the general memory and the person's own, while "Use my memory" is on and the talk is the asker's.
 - A channel, a discussion, a direct message, a task: the general memory and that channel's. A note: the general one. Claude's daily summary: as its channel.
 - Where a guest reads along (a shared channel, a task of one): the channel's records alone; a note with an open share link: none.
-- None: a flow's assistant box (it is handed the records it names), Pinegrap AI's daily digest, a question to an MCP server's alias, a model assistant whose test does not hold, the test's made-up site. No scheduled job answers to one person alone. The site's chat with visitors has no assistant and reads none (tested).
+- A flow's assistant job: by its box's Memory choice (`workspace-flows-assist-memory.md`). The daily digest, whoever writes it: as its channel.
+- None: a question to an MCP server's alias, a model assistant whose test does not hold, the test's made-up site. No scheduled job answers to one person alone. The site's chat with visitors has no assistant and reads none (tested).
 - Many records read apart (`read_aside`): the reader gets the memory of the request's own place and `read_memory`.
 - An application (an agent of the Agents list): the general memory only as before, in an agent channel for an asker who keeps it; elsewhere it needs a permission of its own.
 
@@ -22,6 +23,7 @@ description: What an assistant is given of the three memories with a request: th
 
 ## How is one record read?
 - `ws_assistant_memory_run()`: by its id, or by words or a project over the memories the window reads. Pinegrap AI and a model assistant call `read_memory` (in no group of `load_tools`), Claude `GET /workspace/claude/requests/{id}/memory` (`entry`, `search`, `project`); the kind `memory` of `read_module` reads an entry through it too.
+- A person's own record read marks its request: `assistant-own-memory-stays.md`.
 - A record the asker may not read answers as one that does not exist. Another channel's record opens by its id where the asker reads that channel and the assistant is let into it: any in the person's own talk, elsewhere a public channel's, none where a guest reads along.
 
 ## Where does it stand in the request?

@@ -220,7 +220,8 @@ function ws_assist_claude_brief($row, $as = null)
     }
 
     $job = ws_assist_claude_job($row);
-    $actor = $job ? ws_ai_viewer((int) $job['actor_id']) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    $actor = $job ? ws_ai_asker($row, ws_ai_viewer((int) $job['actor_id'])) : null;
 
     if (!$job || !$actor) {
         return $fail(lang('The job is no longer open.'));
@@ -243,7 +244,8 @@ function ws_assist_claude_brief($row, $as = null)
     $config = is_array($config) ? $config : array();
     $settings = ws_assist_job_settings($job);
     $site = ws_assist_site_settings();
-    $memory = ws_assist_memory_text(ws_assist_notes_with(ws_assist_memory_entries($actor, (array) ($config['memory'] ?? array())), $job, $actor), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+    $memory = ws_assist_memory_given($row, $job, $actor, $as ? 'app' : 'claude');
     $brief = ws_assist_brief(ws_person_name($actor['id']), (string) ($config['instruction'] ?? ''), $memory, date('Y-m-d'), ws_ai_language_name());
     $record = '';
     $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
@@ -269,15 +271,18 @@ function ws_assist_claude_brief($row, $as = null)
         $fields = $item ? ws_ai_record_present($actor, (string) $item['record_type'], (int) $item['record_id']) : array('error' => 'gone');
 
         if (!empty($fields['error'])) {
-            return $fail(lang('The record is gone, or the person who runs the flow may not read it.'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+            return $fail(ws_ai_job_record_refusal($actor, (string) ($item['record_type'] ?? ''), (int) ($item['record_id'] ?? 0)));
         }
 
         if (!ws_assist_site_outside_allows($site, $assistant, ws_assist_area_of((string) $item['record_type'], 'read'))) {
             return $fail(lang('Site Settings do not let this record be sent to an outside assistant.'));
         }
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
-        $record = ws_assist_record_brief($item, ws_assist_fields_text(ws_ai_money_record((string) $item['record_type'], $fields)['fields'] ?? array()));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_note.php');
+        $record = ws_assist_record_brief($item, ws_ai_record_text((string) $item['record_type'], $fields))
+            . "\n" . ws_ai_record_note((string) $item['record_type'], (int) $item['record_id'], false, array());
     }
 
     $areas = ws_assist_site_outside_areas($settings['areas'], $site, $assistant);
@@ -312,9 +317,8 @@ function ws_assist_claude_claimed($row)
         return;
     }
 
-    $config = json_decode((string) $job['config'], true);
-    $config = is_array($config) ? $config : array();
-    $memory = ws_assist_memory_text(ws_assist_notes_with(ws_assist_memory_entries($actor, (array) ($config['memory'] ?? array())), $job, $actor), (int) ($config['memory_max'] ?? WS_ASSIST_MEMORY_MAX));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+    $memory = ws_assist_memory_given($row, $job, $actor, ((string) $row['agent'] === 'claude') ? 'claude' : 'app');
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
 
     if (!empty($memory['ids']) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")))) {

@@ -211,7 +211,7 @@ if (!$_POST) {
     if (($upload_folder_id <= 0) || !db_value("SELECT COUNT(*) FROM folder WHERE folder_id = '" . $upload_folder_id . "'")) {
         $liveform->mark_error('folder', lang('The folder you selected no longer exists. Please select another folder.'));
     } elseif (pg_recycle_is_inside($upload_folder_id)) {
-        $liveform->mark_error('folder', lang('A folder in the recycle bin cannot be used here.'));
+        $liveform->mark_error('folder', lang('A folder in the Recycle Bin cannot be used here.'));
     }
 
     // if there is an error, forward user back to add theme file screen
