@@ -95,10 +95,10 @@ function pg_assistant_panel_watching()
 
 /**
  * What the panel action assistant_panel_state keeps for the session: the
- * column open or shut, the picker's choice when one was sent, and "Watch
- * my screen" only when the head's button sent `watch`, so a request that
- * opens, shuts or chooses leaves the switch as the person left it. The
- * caller has loaded the talk module (pg_panel_assistant_gate()) and kept
+ * column open or shut when that was sent, the picker's choice when one
+ * was, and "Watch my screen" only when a head's button sent `watch`, so a
+ * request that opens, shuts or chooses leaves the switch as the person left
+ * it, and the Studio's switch leaves the column. The caller has loaded the talk module (pg_panel_assistant_gate()) and kept
  * the session open for writing.
  *
  * @param array $request the action's request
@@ -110,7 +110,11 @@ function pg_assistant_panel_state_keep($request, $user_id = 0)
 {
     $request = is_array($request) ? $request : array();
 
-    pg_assistant_panel_keep(!empty($request['open']));
+    // The Studio's tab sends the switch alone: it has no column to open.
+    if (isset($request['open'])) {
+        pg_assistant_panel_keep(!empty($request['open']));
+    }
+
     pg_assistant_panel_choose($request['assistant'] ?? '');
 
     if (isset($request['watch'])) {
@@ -293,17 +297,11 @@ function pg_assistant_panel_column($open, $screen)
     $close = h(lang('Close'));
     $back = h(lang('Back'));
     $place = ($screen === 'workspace.php') ? 'workspace' : '';
-    $watch = h(lang('Watch my screen'));
-    $watching = pg_assistant_panel_watching();
-    $watch_button = '
-                <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch no-popover" data-pg-assistant-watch aria-pressed="' . ($watching ? 'true' : 'false') . '" aria-label="' . $watch . '" title="' . $watch . '"><i class="bi ' . ($watching ? 'bi-eye-fill' : 'bi-eye') . '" aria-hidden="true"></i></button>
-                ' . pg_assistant_panel_watch_menu();
-
     return '
-        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-place="' . $place . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(array('on' => lang('Watching this screen'), 'stop' => lang('Stop'), 'unread' => lang('This screen is not being watched'), 'unread_part' => lang('A part of this screen is not being watched.'), 'secret' => lang('This screen is marked secret: nothing on it is read.'), 'picture_on' => lang('As a picture'), 'picture_none' => lang('This browser cannot share the screen.'), 'picture_no' => lang('The browser did not share this tab, so only its text is read.'), 'picture_tab' => lang('Share this tab only: a window or the whole screen is not taken.')))) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
+        <aside class="pg-assistant pg-print-none" id="assistant_panel" aria-labelledby="pg_assistant_title" data-pg-assistant-screen="' . h($screen) . '" data-pg-assistant-place="' . $place . '" data-pg-assistant-list-words="' . h(encode_json(array('sort' => lang('Sort'), 'rows' => lang('Rows shown')))) . '" data-pg-assistant-watch-words="' . h(encode_json(pg_assistant_panel_watch_words())) . '" data-pg-ref-words="' . h(encode_json(array('as_drop' => lang('Drop to talk about it')))) . '" data-pg-assistant-failed="' . h(lang('An error occurred.')) . '"' . ($open ? '' : ' hidden') . '>
             <div class="pg-assistant-head">
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-back no-popover" aria-label="' . $back . '" title="' . $back . '"><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
-                <h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">' . h(lang('Assistant')) . '</h2>' . $watch_button . '
+                <h2 class="pg-title-status pg-assistant-title" id="pg_assistant_title">' . h(lang('Assistant')) . '</h2>' . pg_assistant_panel_watch_button() . '
                 <span class="pg-assistant-more"></span>
                 <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-close no-popover" aria-label="' . $close . '" title="' . $close . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
             </div>
@@ -315,6 +313,44 @@ function pg_assistant_panel_column($open, $screen)
             <div class="pg-assistant-outside" hidden></div>
             <div class="pg-assistant-foot" hidden></div>
         </aside>';
+}
+
+/**
+ * "Watch my screen" in a head: the eye button as the session's switch
+ * stands, and its menu. The panel's column and the Studio's Assistant tab
+ * print the same one.
+ *
+ * @return string HTML
+ */
+function pg_assistant_panel_watch_button()
+{
+    $watch = h(lang('Watch my screen'));
+    $watching = pg_assistant_panel_watching();
+
+    return '
+                <button type="button" class="pg-icon-button pg-icon-button-sm pg-assistant-watch no-popover" data-pg-assistant-watch aria-pressed="' . ($watching ? 'true' : 'false') . '" aria-label="' . $watch . '" title="' . $watch . '"><i class="bi ' . ($watching ? 'bi-eye-fill' : 'bi-eye') . '" aria-hidden="true"></i></button>
+                ' . pg_assistant_panel_watch_menu();
+}
+
+/**
+ * The words of the switch's pill and notes (pg_assistant_watch_switch.js).
+ *
+ * @return array
+ */
+function pg_assistant_panel_watch_words()
+{
+    return array(
+        'on' => lang('Watching this screen'),
+        'stop' => lang('Stop'),
+        // What the Workspace keeps back.
+        'unread' => lang('This screen is not being watched'),
+        'unread_part' => lang('A part of this screen is not being watched.'),
+        'secret' => lang('This screen is marked secret: nothing on it is read.'),
+        'picture_on' => lang('As a picture'),
+        'picture_none' => lang('This browser cannot share the screen.'),
+        'picture_no' => lang('The browser did not share this tab, so only its text is read.'),
+        'picture_tab' => lang('Share this tab only: a window or the whole screen is not taken.'),
+    );
 }
 
 /**

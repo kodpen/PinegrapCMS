@@ -404,6 +404,11 @@ function ws_ai_screen_tools($tool, $row, $asker)
         return array();
     }
 
+    // From the Studio's Assistant tab: the canvas, no fields to fill.
+    if (!empty($row['from_studio'])) {
+        return array($tool('look_at_screen', 'Look at the person\'s Studio again, as it is now, while they have "Watch my screen" on: the page on their canvas, its screen size, the selected element and the canvas\'s outline, unsaved changes too, as text. Use it when they may have selected, changed or opened something else since they asked. It waits a few seconds for the screen.', array(), array()));
+    }
+
     return array($tool('look_at_screen', 'Look at the person\'s screen again, as it is now, while they have "Watch my screen" on: the open dialog or drawer, headings, tables, fields with their values as typed, buttons and links, the focused element, as text, and the fields fill_screen can write. Use it when the screen has changed since they asked (they moved on, filled a form, opened a dialog) or to check what a step left on it. It waits a few seconds for the screen.', array(), array()), ws_ai_fill_tool($tool));
 }
 

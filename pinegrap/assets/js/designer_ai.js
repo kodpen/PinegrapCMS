@@ -378,6 +378,8 @@
     }
 
     var B = null;
+    // "Watch my screen" (designer_ai_watch.js), once the tab is built.
+    var watch = null;
     var TEXT = cfg.text || {};
     var AGENT_KEY = 'pg_sd_ai_agent';
 
@@ -547,12 +549,16 @@
         panel.innerHTML =
             // "Conversations" ends the Context row.
             '<div class="sd-ai-top"><button type="button" class="sd-ai-ctx" aria-expanded="false" aria-controls="sd-ai-ctxo"></button>' +
+            // "Watch my screen": the panel column's own button and menu.
+            ((cfg.watch && cfg.watch.html) || '') +
             '<button type="button" class="sd-ai-past" title="' + esc(t('conversations')) + '" aria-label="' + esc(t('conversations')) + '"><span class="bi bi-clock-history" aria-hidden="true"></span></button></div>' +
             '<div class="sd-ai-ctxo" id="sd-ai-ctxo" hidden></div>' +
             // "Read my plans" and, while it is on, its sign
             // (pg_assistant_plans.js).
             '<div class="sd-ai-plans" hidden></div>' +
             '<div class="sd-ai-reading" hidden></div>' +
+            // "Watching this screen" with Stop, while the switch is on.
+            '<div class="pg-assistant-context sd-ai-watching" hidden></div>' +
             '<div class="sd-ai-scope" role="radiogroup" aria-label="' + esc(t('scope')) + '">' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="selection"><span class="bi bi-cursor" aria-hidden="true"></span>' + esc(t('scope_selection')) + '</button>' +
                 '<button type="button" role="radio" class="sd-ai-scope-opt" data-scope="page"><span class="bi bi-file-earmark" aria-hidden="true"></span>' + esc(t('scope_page')) + '</button>' +
@@ -623,6 +629,11 @@
         el.top = panel.querySelector('.sd-ai-top');
         el.past = panel.querySelector('.sd-ai-past');
         el.past.addEventListener('click', openConversations);
+        watch = cfg.watch ? window.PgAiWatch.attach({
+            panel: panel, words: cfg.watch.words, bridge: bridge, post: post,
+            sees: function () { return state.agents.some(function (a) { return a.agent === state.agent && a.sees_screen; }); },
+            waits: function () { return state.open && waiting().length > 0; }
+        }) : null;
 
         if (el.plus) {
             el.plus.addEventListener('click', function () { plusMenu(el.plusMenu.hidden); });
@@ -1583,7 +1594,7 @@
         // them with console_read, without asking (the list lives here only).
         var rows = (typeof b.consoleRows === 'function') ? b.consoleRows(60) : [];
 
-        post('ai_ask', Object.assign({ page_id: state.pageId, component_id: componentAlone(), tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, fields)).then(function (resp) {
+        post('ai_ask', Object.assign({ page_id: state.pageId, component_id: componentAlone(), tree_json: b.treeJSON(), console_json: JSON.stringify(rows) }, watch ? watch.sent() : {}, fields)).then(function (resp) {
             state.sending = false;
 
             // Only the box asks with the picker's choice; "Go on" keeps the
@@ -1655,6 +1666,10 @@
 
         clearTimeout(state.pollTimer);
         setBusyDot();
+
+        if (watch) {
+            watch.follow();
+        }
 
         var next = listPollNext(waiting(), state.polled, Date.now(), soon);
 
@@ -2798,6 +2813,11 @@
     function drawAgents() {
         if (!el.agentBtn) {
             return;
+        }
+
+        // Whether the chosen one is shown pictures.
+        if (watch) {
+            watch.draw();
         }
 
         var label = state.agent ? agentLabel(state.agent) : (state.agents.length ? state.agents[0].label : t('title'));

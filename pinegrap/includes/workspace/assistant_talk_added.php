@@ -435,7 +435,7 @@ function ws_talk_added_line_parts($asker, $channel, $message, $entry)
         }
     }
 
-    return function_exists('ws_talk_screen_view_told') ? array_merge($parts, ws_talk_screen_view_told((string) ($entry['screen_view'] ?? ''))) : $parts;
+    return function_exists('ws_talk_screen_view_told') ? array_merge($parts, ws_talk_screen_view_told((string) ($entry['screen_view'] ?? ''), !empty($entry['page']))) : $parts;
 }
 
 /**
@@ -616,7 +616,7 @@ function ws_talk_added_ask_page($asker, $channel, $line, $entry, $row)
 {
     $user = pg_load_user_row((int) $asker['id']);
     // The later lines of the page go with the first one asked.
-    $joined = ws_talk_added_join($asker, $channel, (int) $line['id'], (string) $row['agent'], (int) $row['page_id'], array('node' => $entry['node']));
+    $joined = ws_talk_added_join($asker, $channel, (int) $line['id'], (string) $row['agent'], (int) $row['page_id'], array('node' => $entry['node'], 'screen_view' => $entry['screen_view']));
 
     if ($joined > 0) {
         return 'asked';
@@ -632,6 +632,8 @@ function ws_talk_added_ask_page($asker, $channel, $line, $entry, $row)
         'node_id'   => $entry['node'],
         'prompt'    => (string) $line['body'],
         'tree_json' => (string) $row['design_base'],
+        // As it stood when the line was written; its frame is the line's own.
+        'screen_view' => $entry['screen_view'],
     ), array('channel_id' => (int) $channel['id'], 'message_id' => (int) $line['id']));
 
     if (!$made['ok']) {
