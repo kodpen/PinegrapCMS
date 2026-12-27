@@ -442,7 +442,7 @@ function get_photo_gallery($properties) {
                         }
                         
                         // output the image tag
-                        $output_photo_thumbnail_image_tag = '<img id="photo_' . $photo['id'] . '" class="image" loading="lazy" src="' . OUTPUT_PATH . h(encode_url_path($photo['name'])) . '"' . $output_thumbnail_width . $output_thumbnail_height . ' alt="' . h(pg_gal_photo_alt($photo['description'], $photo['name'])) . '" border="0" />';
+                        $output_photo_thumbnail_image_tag = '<img id="photo_' . $photo['id'] . '" class="image" loading="lazy" src="' . OUTPUT_PATH . h(encode_url_path($photo['name'])) . '"' . $output_thumbnail_width . $output_thumbnail_height . pg_gal_photo_alt_mark($photo['description']) . ' alt="' . h(pg_gal_photo_alt($photo['description'], $photo['name'])) . '" border="0" />';
                         
                         $output_starting_container_tag = '';
                         $output_ending_container_tag = '';
@@ -812,11 +812,13 @@ function get_photo_gallery($properties) {
             }
         }
 
+        // A layout file joins these to words of its own, so they are given in
+        // the language of the page.
         $content = render_layout(array(
             'page_id' => $page_id,
-            'album_name' => $folder_name,
-            'albums' => $albums,
-            'photos' => $photos,
+            'album_name' => pg_tr_data_text((string) $folder_name),
+            'albums' => pg_gal_rows_in_language($albums, 'name'),
+            'photos' => pg_gal_rows_in_language($photos, 'description'),
             'back_button_url' => $back_button_url));
 
         return

@@ -857,6 +857,8 @@ function api_folders_create($params) {
 		'vars'   => array($name, $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
+	pg_tr_owner_auto_saved('gallery_album', $id, (int)$app['owner']['id']);
+
 	api_folder_answer($id, 201);
 
 }
@@ -1105,6 +1107,12 @@ function api_folders_update($params) {
 		'string' => 'Folder ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($row['folder_name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
+
+	if (isset($params['name'])) {
+
+		pg_tr_owner_auto_saved('gallery_album', $id, (int)$app['owner']['id']);
+
+	}
 
 	api_folder_answer($id);
 
