@@ -241,9 +241,8 @@ if (!$_POST) {
     $order_refund_status    = isset($row['refund_status']) ? (string) $row['refund_status'] : '';
     $order_refunded_at      = isset($row['refunded_at']) ? (int) $row['refunded_at'] : 0;
 
-    // paid_at exists from 2026.4.4 on; without it nothing here can tell an
-    // unpaid bank transfer from a paid one, so the awaiting state is simply off.
-    $order_awaiting_payment    = isset($row['paid_at']) && pg_order_awaiting_payment($row);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
+    $order_awaiting_payment    = pg_order_payment_received_offered($row);
     $order_paid_at             = isset($row['paid_at']) ? (int) $row['paid_at'] : null;
     $order_cancelled_at        = isset($row['cancelled_at']) ? (int) $row['cancelled_at'] : 0;
     $order_cancellation_reason = isset($row['cancellation_reason']) ? trim((string) $row['cancellation_reason']) : '';
@@ -3685,9 +3684,10 @@ if (!$_POST) {
 
         // Only an order that is still waiting: a charged card, a cancelled order
         // or one already marked paid has nothing to record, and refusing keeps
-        // paid_at meaning what it says. The column check covers a schema that
-        // has not been upgraded, where the button is never shown anyway.
-        if (!isset($paid_row['paid_at']) || !pg_order_awaiting_payment($paid_row)) {
+        // paid_at meaning what it says.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payment_received.php');
+
+        if (!pg_order_payment_received_offered($paid_row)) {
             $liveform->mark_error('_error', lang('This order is not awaiting payment.'));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
