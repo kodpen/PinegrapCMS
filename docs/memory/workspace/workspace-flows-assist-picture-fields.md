@@ -12,6 +12,8 @@ description: A flow's assistant job puts its picture or photo beside a product -
 ## What happens at the apply?
 - As in `workspace-flows-assist-picture.md`; the public file goes into the top folder "Photos", a product's into the products' folder. The file put on a record or a page is then asked of as any file is (`ws_change_check()` again).
 
+- One change may give a job's picture to one upload field and a canvas (`canvas:<message id>`, `post-cover-from-canvas.md`) to another. `ws_change_apply()` puts the pictures first and lays the canvas over them; laid only when there was no picture, the canvas's field was written empty and lost the file it held. Such a change waits for a person, so it has no Undo.
+
 ## How is a file's picture replaced?
 - A still JPG, PNG or WebP the person may edit; not a design file, not an ERP document. The picture is drawn into the file's own format; see-through becomes white in a JPG.
 - What it held is kept as a version. The change names both by the bytes' SHA-1, and the Undo puts back the version with that sum; gone from the versions, it says so.
