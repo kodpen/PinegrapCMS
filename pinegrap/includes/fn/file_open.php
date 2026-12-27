@@ -11,6 +11,8 @@
  *   pg_files_open($files, $person)     many: what the database knows of them
  *                                      is read for all at once, never a file
  *                                      at a time
+ *   pg_files_open_by($files, $ids)     many files, several people
+ *   pg_files_places($files)            whose conversation or note they are
  *   pg_files_refused_ids($ids, $person), pg_file_refused($id, $person)
  *                                      the doors' question
  *
@@ -99,6 +101,36 @@ function pg_files_open($files, $person = null)
 
         foreach ($some as $file) {
             $answers[(int) $file['id']] = pg_file_open_answer($file, $ask);
+        }
+    }
+
+    return $answers;
+}
+
+/**
+ * pg_files_open() for several people: what the database knows of the files is
+ * read once, whoever asks.
+ *
+ * @param array $files
+ * @param int[] $user_ids
+ * @return array user id => file id => pg_file_open()'s answer
+ */
+function pg_files_open_by($files, $user_ids)
+{
+    $answers = array();
+
+    foreach (array_chunk(array_values((array) $files), 500) as $some) {
+        $ask = pg_file_open_ask($some, null);
+
+        foreach (array_unique(array_map('intval', (array) $user_ids)) as $user_id) {
+            $ask->person = array('id' => $user_id);
+            $ask->viewer = null;
+            $ask->memo = array();
+            unset($ask->sources);
+
+            foreach ($some as $file) {
+                $answers[$user_id][(int) $file['id']] = pg_file_open_answer($file, $ask);
+            }
         }
     }
 
@@ -293,6 +325,45 @@ function pg_folder_right_end($end, $stored = '')
     }
 
     return $end;
+}
+
+/**
+ * The conversation or the note each of these files belongs to, asked for
+ * nobody: who opens it is pg_file_open()'s. A file of the site is not in the
+ * answer.
+ *
+ * @param array $files  files rows, as pg_file_open() takes one
+ * @param bool  $copies a language's copy lies where its source does
+ * @return array file id => channel (0 for none), note (0 for none); both 0
+ *               for a chat's file and one whose place is gone
+ */
+function pg_files_places($files, $copies = true)
+{
+    $places = array();
+
+    foreach (array_chunk(array_values((array) $files), 500) as $some) {
+        $ask = pg_file_open_ask($some, array('id' => 0));
+        $sources = $copies ? array_filter(pg_file_open_facts($ask, 'sources')) : array();
+        $of_source = $sources ? pg_files_places(array_values($sources), false) : array();
+
+        foreach ($ask->files as $file) {
+            $id = (int) $file['id'];
+            $folder = pg_file_open_folder($file);
+            $bin = $ask->binned[$id] ?? null;
+            $channel = pg_file_open_facts($ask, 'channels')[$folder] ?? pg_file_open_facts($ask, 'channel_names')[$id] ?? null;
+            $note = pg_file_open_facts($ask, 'notes')[$folder] ?? null;
+
+            if (isset($sources[$id])) {
+                $places += array_filter(array($id => $of_source[(int) $sources[$id]['id']] ?? null));
+            } elseif ($channel || $note) {
+                $places[$id] = array('channel' => (int) ($channel['channel_id'] ?? 0), 'note' => $channel ? 0 : (int) $note['id']);
+            } elseif (isset(pg_file_open_facts($ask, 'chat')[$id]) || isset(pg_file_open_facts($ask, 'left')[$folder]) || ($bin && !$bin['known'])) {
+                $places[$id] = array('channel' => 0, 'note' => 0);
+            }
+        }
+    }
+
+    return $places;
 }
 
 /**

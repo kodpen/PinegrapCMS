@@ -974,9 +974,13 @@ function api_files_delete($params) {
 
 	$id = (int)$params['id'];
 
-	$file = api_row("SELECT id, name, folder, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . $id . "' LIMIT 1");
+	$file = api_row("SELECT id, name, folder, attachment, design, activated_desktop_theme, activated_mobile_theme FROM files WHERE id = '" . $id . "' LIMIT 1");
 
-	if ($file === null) {
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
+
+	// A file the application's owner may not open is answered as one that is
+	// not there.
+	if (($file === null) || !pg_file_open($file, array('id' => (int)$app['owner']['id']))['open']) {
 
 		api_fail_not_found(lang('File'));
 
@@ -997,14 +1001,6 @@ function api_files_delete($params) {
 	if (((int)$file['design'] === 1) && ((int)$app['owner']['role'] > 1)) {
 
 		api_fail(403, 'forbidden', lang('A design file can only be removed by a designer or an administrator.'));
-
-	}
-
-	// A conversation's or a note's file is binned only by who may open it, as
-	// in the file manager.
-	if (pg_files_held_ids(array($id), array('id' => (int)$app['owner']['id']))) {
-
-		api_fail(403, 'forbidden', pg_file_held_message($file['name']));
 
 	}
 

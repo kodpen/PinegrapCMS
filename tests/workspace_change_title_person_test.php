@@ -99,7 +99,7 @@ namespace {
 				}
 			}
 
-			foreach (array('ws_titles_as_read', 'ws_inbox_titles_ahead', 'ws_change_people_open', 'ws_change_opened', 'ws_change_given_sql') as $function) {
+			foreach (array('ws_titles_as_read', 'ws_inbox_titles_ahead', 'ws_change_people_open', 'ws_change_opened', 'ws_change_opened_by', 'ws_change_given_sql') as $function) {
 				$source .= pg_test_function_source($function) . "\n";
 			}
 
