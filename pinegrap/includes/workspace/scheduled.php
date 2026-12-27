@@ -4365,7 +4365,9 @@ function ws_scheduled_queue_take($item)
     if ($target && ((int) $target['created_by'] === PG_SITE_KEEPER_ID) && ($target['status'] === 'active') && !is_array($begun)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_wakes.php');
 
-        if (ws_site_keeper_start_kept($item, $target, ws_site_keeper_start_until((int) $target['flow_id'], time()), time())) {
+        $flow = ws_flow((int) $target['flow_id']);
+
+        if ($flow && ws_site_keeper_start_kept($item, $target, ws_site_keeper_start_until($flow, time()), time())) {
             return '';
         }
     }

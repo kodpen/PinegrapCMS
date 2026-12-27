@@ -5,7 +5,7 @@ module: system_status
 ---
 
 ## What is there?
-- `ws_keeper_summary_send($keeper, $actor, $trial_until, $now)`: the daily or weekly summary; `ws_keeper_trial_mail()`: the one mail in the last 24 hours of the trial week. Nothing calls them yet: the wakes do. `$actor` is `PG_SITE_KEEPER_ID`.
+- `ws_keeper_summary_send($keeper, $actor, $trial_until, $now)`: the daily or weekly summary; `ws_keeper_trial_mail()`: the one mail in the last 24 hours of the trial week. The general job calls both (`site-keeper-wakes.md`). `$actor` is `PG_SITE_KEEPER_ID`.
 - They answer `sent` and `why`: not_due, no_address, told, failed. Who gets a mail, its foot and its language: `site-keeper-report.md`.
 
 ## When is it due?

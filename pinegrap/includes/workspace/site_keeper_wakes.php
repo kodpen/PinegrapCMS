@@ -24,6 +24,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
 /** How long a kept start waits for the duty's job before it asks again, in seconds. */
 define('WS_SITE_KEEPER_BUSY_LOOK', 300);
 
+/** How long it waits where nobody knows when the allowance comes back, in seconds. */
+define('WS_SITE_KEEPER_SPENT_LOOK', 3600);
+
 /**
  * Brings the further wakes of every live duty into line with the permission.
  * The start box's own row, the oldest of the flow, is the publishing's
@@ -56,7 +59,8 @@ function ws_site_keeper_wakes_sync($viewer, $plan, $now)
 /**
  * Writes one duty's further wakes: a row that is right already stays as it
  * is, with its time and the day it counts from; one of a wake that is gone
- * takes a new wake, else it ends.
+ * takes a new wake, else it ends. Only the keeper's flow may have more than
+ * one row: a person's flow has its start box alone.
  *
  * @param array   $viewer
  * @param array   $flow
@@ -66,6 +70,10 @@ function ws_site_keeper_wakes_sync($viewer, $plan, $now)
  */
 function ws_site_keeper_wakes_write($viewer, $flow, $wakes, $now)
 {
+    if (!pg_user_id_is_keeper($flow['owner_id'])) {
+        return count($wakes);
+    }
+
     $rows = (array) db_items("SELECT id, rules, status FROM ws_scheduled_actions WHERE flow_id = '" . (int) $flow['id'] . "' ORDER BY id");
     array_shift($rows);
     $new = array();
@@ -146,8 +154,10 @@ function ws_site_keeper_wake_check($viewer, $wake, $date)
 }
 
 /**
- * Whether a duty is at work: an open job, or a run that began within the
- * hour, whose box the next tick starts.
+ * Whether a duty is at work: a job that holds its box
+ * (ws_assist_job_holds_box()), one that waits for a person's decision
+ * included, or a run that began within the hour, whose box the next tick
+ * starts.
  *
  * @param int $flow_id
  * @param int $now
@@ -155,22 +165,38 @@ function ws_site_keeper_wake_check($viewer, $wake, $date)
  */
 function ws_site_keeper_works($flow_id, $now)
 {
-    return db_value("SELECT id FROM ws_assist_jobs WHERE flow_id = '" . (int) $flow_id . "' AND trial = 0 AND status IN ('queued', 'running', 'waiting') LIMIT 1")
-        || db_value("SELECT id FROM ws_flow_runs WHERE flow_id = '" . (int) $flow_id . "' AND status IN ('running', 'waiting') AND started_at > '" . ((int) $now - 3600) . "' LIMIT 1");
+    return (bool) db_value("SELECT r.id FROM ws_flow_runs r LEFT JOIN ws_assist_jobs j ON j.run_id = r.id AND j.status IN ('queued', 'running', 'waiting')
+        WHERE r.flow_id = '" . (int) $flow_id . "' AND r.status IN ('running', 'waiting') AND (j.id IS NOT NULL OR r.started_at > '" . ((int) $now - 3600) . "') LIMIT 1");
 }
 
 /**
  * Until when a duty takes no start by event, 0 when it takes one now: while
- * a run of it works or waits for a person, one more would only end on
- * nothing.
+ * a run of it works or waits for a person, as one more would only end on
+ * nothing, and while the keeper has spent what it may (which mails that once
+ * a day by itself). The share comes back as the day turns; what else is
+ * spent is asked again every hour.
  *
- * @param int $flow_id
- * @param int $now
+ * @param array $flow ws_flows row
+ * @param int   $now
  * @return int unix time
  */
-function ws_site_keeper_start_until($flow_id, $now)
+function ws_site_keeper_start_until($flow, $now)
 {
-    return ws_site_keeper_works($flow_id, $now) ? (int) $now + WS_SITE_KEEPER_BUSY_LOOK : 0;
+    if (ws_site_keeper_works($flow['id'], $now)) {
+        return (int) $now + WS_SITE_KEEPER_BUSY_LOOK;
+    }
+
+    $version = ws_flow_version($flow['version_id']);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_allowance.php');
+
+    if (!is_array($version) || (ws_keeper_start_waits(ws_flow_graph_of($version), $now) === '')) {
+        return 0;
+    }
+
+    $day = ws_keeper_allowance(ws_site_keeper(), $now);
+
+    return $day['spent'] ? max((int) $now + 60, (int) $day['ends_at']) : (int) $now + WS_SITE_KEEPER_SPENT_LOOK;
 }
 
 /**

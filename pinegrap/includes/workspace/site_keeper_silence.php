@@ -43,7 +43,7 @@ function ws_site_keeper_missed_at($rule, $since)
 
 /**
  * The duties whose due wake did not become a run. A duty was heard of when a
- * job of it was made or a start was skipped with a reason; one whose job is
+ * job of it was made or ended, or a start was skipped with a reason; one whose job is
  * open or whose run just began works. Paused duties are not asked.
  *
  * @param int $now
@@ -64,6 +64,7 @@ function ws_site_keeper_silent($now)
 
         $since = max((int) $row['updated_at'],
             (int) db_value("SELECT MAX(created_at) FROM ws_assist_jobs WHERE flow_id = '" . $flow_id . "' AND trial = 0"),
+            (int) db_value("SELECT MAX(finished_at) FROM ws_assist_jobs WHERE flow_id = '" . $flow_id . "' AND trial = 0"),
             (int) db_value("SELECT MAX(started_at) FROM ws_scheduled_runs WHERE action_id = '" . (int) $row['id'] . "' AND status = 'skipped'"));
         $missed = ws_site_keeper_missed_at($rule, $since);
 
