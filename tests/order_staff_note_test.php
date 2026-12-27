@@ -132,7 +132,7 @@ function test_order_staff_note_is_named_only_by_what_the_staff_read()
 		'includes/migrations/2026.11.0.php',
 		'includes/workspace/change_fields.php', 'includes/workspace/change_names.php', 'includes/fn/order_send_again_make.php', 'includes/workspace/changes.php', 'includes/workspace/claude.php', 'includes/workspace/quick_edit.php', 'includes/workspace/scheduled.php',
 		// order_withdrawals.staff_note, the answer to a buyer's statement.
-		'includes/fn/withdrawal_staff.php', 'includes/fn/withdrawals.php', 'view_withdrawal.php',
+		'includes/api/resources/withdrawals.php', 'includes/fn/withdrawal_staff.php', 'includes/fn/withdrawals.php', 'view_withdrawal.php',
 	);
 	$found = array();
 	$files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(

@@ -330,6 +330,8 @@ function ws_ai_parity_writes()
             'orders.labels.cancel'  => 'owed:a carrier label cancelled',
             'orders.returns.create' => 'owed:a return request opened for a customer',
             'returns.update'        => 'propose_change:return',
+            'withdrawals.create'    => 'owed:a statement of withdrawal recorded for a buyer',
+            'withdrawals.update'    => 'owed:a statement of withdrawal answered',
             'orders.proofs.send'    => 'owed:a proof of an order line sent to the buyer',
             'orders.proofs.approve' => 'owed:a proof approved for the buyer',
             'cart_quotes.create'    => 'propose_change:cart_quote',
