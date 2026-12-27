@@ -316,6 +316,7 @@ description: Generated from the module field of the memory files: each includes/
 - `design_front_page`: [[design-front-page]]
 - `design_later`: [[install-design-later]]
 - `design_leftovers`: [[design-delete-template-parts]], [[design-leftovers-hunt]]
+- `design_preview_forms`: [[design-preview-forms]]
 - `design_preview_samples`: [[design-tour-samples]]
 - `design_previews`: [[design-live-pictures]], [[design-preview-address]], [[design-tour-page]], [[designer-home-pictures]], [[new-design-template-tab-hunt]]
 - `design_style_guide`: [[bug-hunt-style-guide-theme]], [[design-style-guide-model]], [[designer-style-guide-rules]], [[designer-style-guide-sheet]]
