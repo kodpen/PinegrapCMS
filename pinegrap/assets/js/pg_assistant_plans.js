@@ -16,6 +16,11 @@
  * decided here. Every open tab follows the kept answer (BroadcastChannel
  * "pg_assistant_plans").
  *
+ * The switch "Look in my past conversations" of every assistant's talk
+ * (`past` of the talk's data, includes/workspace/assistant_past.php) is the
+ * same item with an action of its own, kept with the person's profile; it
+ * has no pill.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -32,6 +37,7 @@
     // The talks drawn on this page; one taken off the page is dropped.
     var views = [];
     var tabs = null;
+    var PLANS = "assistant_talk_plans";
 
     try {
         tabs = window.BroadcastChannel ? new BroadcastChannel("pg_assistant_plans") : null;
@@ -39,18 +45,20 @@
         tabs = null;
     }
 
-    function show(on) {
+    function show(on, action) {
         views = views.filter(function (view) {
             return view.holder.isConnected && view.current();
         });
         views.forEach(function (view) {
-            view.set(on);
+            if (view.action === action) {
+                view.set(on);
+            }
         });
     }
 
     if (tabs) {
         tabs.onmessage = function (event) {
-            show(!!(event.data && event.data.on));
+            show(!!(event.data && event.data.on), (event.data && event.data.action) || PLANS);
         };
     }
 
@@ -88,13 +96,14 @@
         return row;
     }
 
-    // opts: holder, plans (on, label, help, reading, stop), send. The head's
+    // opts: holder, plans (on, label, help, reading, stop, action), send. The head's
     // menu is the column's; the canvas's tab has none. A holder that is no
     // column gives its places: menu (the switch), row (the pill) and field, and post,
     // a Promise of the answer's data, for send.
     function attach(opts) {
         var words = opts.plans;
         var on = !!words.on;
+        var action = words.action || PLANS;
         var menu = opts.menu || opts.holder.querySelector(".pg-assistant-more .menu");
         var item = null;
         var pill = null;
@@ -121,7 +130,7 @@
                 item.setAttribute("aria-checked", on ? "true" : "false");
                 item.classList.toggle("selected", on);
             }
-            if (!on) {
+            if (!on || !words.reading) {
                 if (pill) {
                     var row = pill.parentNode;
                     pill.remove();
@@ -160,24 +169,24 @@
         function turn(asked) {
             var before = on;
 
-            show(asked);
-            var request = {action: "assistant_talk_plans", on: asked ? 1 : 0};
+            show(asked, action);
+            var request = {action: action, on: asked ? 1 : 0};
 
             function came(data) {
                 var kept = data ? !!data.on : before;
 
                 // A later press has its own answer coming.
                 if (on === asked) {
-                    show(kept);
+                    show(kept, action);
                     if (tabs) {
-                        tabs.postMessage({on: kept});
+                        tabs.postMessage({on: kept, action: action});
                     }
                 }
             }
 
             function lost() {
                 if (on === asked) {
-                    show(before);
+                    show(before, action);
                 }
             }
 
@@ -191,11 +200,13 @@
         }
 
         // The newest talk drawn into a holder is its one (detach()).
-        opts.holder.pgAssistantPlans = words;
+        opts.holder.pgAssistantPlans = opts.holder.pgAssistantPlans || {};
+        opts.holder.pgAssistantPlans[action] = words;
         views.push({
+            action: action,
             holder: opts.holder,
             current: function () {
-                return opts.holder.pgAssistantPlans === words;
+                return (opts.holder.pgAssistantPlans || {})[action] === words;
             },
             set: function (value) {
                 on = value;

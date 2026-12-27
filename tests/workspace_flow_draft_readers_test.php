@@ -59,6 +59,7 @@ function workspace_flow_draft_readers_read($case)
 	$case += array('reader' => 5, 'role' => 2, 'level' => '', 'status' => 'pending', 'flow' => 'draft', 'about' => 'base', 'error' => '');
 
 	$world = <<<'PHP'
+require $pg_dir . '/includes/fn/site_keeper_number.php';
 function lang($text) { return is_array($text) ? str_replace('{var:1}', $text['vars'], $text['string']) : $text; }
 function db_item($sql) { return $GLOBALS['row']; }
 function api_time($at) { return null; }

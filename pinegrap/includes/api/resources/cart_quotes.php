@@ -28,7 +28,7 @@ require_once(dirname(dirname(__FILE__)) . '/record_numbers.php');
 // of its order.
 function api_cart_quote_select() {
 
-	return "SELECT q.*, c.id AS contact_found, c.first_name, c.last_name, c.company, o.order_number
+	return "SELECT q.*, c.id AS contact_found, c.first_name, c.last_name, c.company, c.business_country, o.order_number
 		FROM cart_quotes AS q
 		LEFT JOIN contacts AS c ON c.id = q.contact_id
 		LEFT JOIN orders AS o ON o.id = q.order_id";

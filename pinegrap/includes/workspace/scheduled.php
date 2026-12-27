@@ -6176,7 +6176,7 @@ function ws_scheduled_change_said($types, $type, $action, $fields, $values, $rec
  * Whoever may change it is told; a page or a file that is gone has no folder
  * left to ask for the right, so for those roles 0 to 2, who reach every
  * folder, are told too. A member hears the same of a record that is gone and
- * of one they do not reach.
+ * of one they do not reach, and everybody of a file they may not open.
  *
  * @param array  $viewer
  * @param string $type
@@ -6192,6 +6192,14 @@ function ws_scheduled_change_gone($viewer, $type, $id, $allowed)
 
     if (!$allowed && (!in_array((string) $type, array('page', 'file'), true) || ((int) ($viewer['role'] ?? 9) > 2) || !ws_change_allowed($viewer, $type))) {
         return false;
+    }
+
+    if (((string) $type === 'file') && !$allowed) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+
+        if (!ws_file_ids_opened($viewer, array($id))) {
+            return true;
+        }
     }
 
     return ws_change_record($type, (int) $id) === null;

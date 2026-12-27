@@ -8246,6 +8246,7 @@
     "The post is published.": "Der Beitrag ist veröffentlicht.",
     "The post is saved as a draft: nothing goes live. It is published only from its own screen.": "Der Beitrag ist als Entwurf gespeichert: Nichts geht live. Veröffentlicht wird er nur in seiner eigenen Ansicht.",
     "The post is what the member typed: copy it into your browser rather than following it.": "Der Beitrag ist das, was das Mitglied eingegeben hat: Kopieren Sie ihn in Ihren Browser, statt ihm zu folgen.",
+    "The post of this comment was deleted on this site since.": "Der Beitrag dieses Kommentars wurde inzwischen auf dieser Website gelöscht.",
     "The post of this comment was not imported.": "Der Beitrag dieses Kommentars wurde nicht importiert.",
     "The post starts as a draft. Visitors see it after Publish.": "Der Beitrag beginnt als Entwurf. Besucher sehen ihn nach „Veröffentlichen“.",
     "The post “{var:1}” is live in “{var:2}”: {var:3}": "Der Beitrag „{var:1}“ ist in „{var:2}“ veröffentlicht: {var:3}",

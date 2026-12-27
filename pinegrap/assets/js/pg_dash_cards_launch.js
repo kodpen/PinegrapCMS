@@ -407,7 +407,7 @@
             side.appendChild(link);
 
             if (step.hide) {
-                side.appendChild(pgDash.menu(labels.more.replace("{var:1}", step.name), [{
+                side.appendChild(pgDash.menu(labels.more.replace("{var:1}", function () { return step.name; }), [{
                     text: labels.not_here,
                     run: function () {
                         save({hide: step.key}, redraw, function (text) {

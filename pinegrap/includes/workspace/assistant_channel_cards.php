@@ -495,8 +495,8 @@ function ws_ai_made_file_ids($file)
 
 /**
  * The files a request made, by id, as a reader may see them: one that was
- * deleted, or moved to a folder the reader may not open, is not there. A
- * video's canvas is told of for its own rights.
+ * deleted, or moved to a place whose files the reader may not open, is not
+ * there. A video's canvas is told of for its own rights.
  *
  * @param array $viewer
  * @param array $file      ws_talk_work_file()
@@ -506,14 +506,22 @@ function ws_ai_made_file_ids($file)
 function ws_ai_made_files($viewer, $file, $folder_id)
 {
     $ids = ws_ai_made_file_ids($file);
-    $person = array('signed_in' => true, 'id' => (int) $viewer['id'], 'role' => (int) $viewer['role'], 'member' => false, 'guest' => false);
     $member = !empty($viewer['member']);
+    $rows = $ids ? (array) db_items("SELECT id, name, folder, attachment FROM files WHERE id IN (" . implode(',', $ids) . ")") : array();
+    $moved = array_filter($member ? $rows : array(), function ($row) use ($folder_id) {
+        return ((int) $row['folder'] !== (int) $folder_id) && !pg_folder_binned((int) $row['folder']);
+    });
     $out = array();
 
-    foreach ($ids ? (array) db_items("SELECT id, name, folder FROM files WHERE id IN (" . implode(',', $ids) . ")") : array() as $row) {
+    if ($moved) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+        $moved = ws_files_opened($viewer, $moved);
+    }
+
+    foreach ($rows as $row) {
         $folder = (int) $row['folder'];
 
-        if (($folder === (int) $folder_id) || ($member && !pg_folder_binned($folder) && pg_folder_view_access($folder, $person))) {
+        if (($folder === (int) $folder_id) || isset($moved[(int) $row['id']])) {
             $out[(int) $row['id']] = array('name' => (string) $row['name'], 'edits' => $member && pg_folder_edit_access($folder, (int) $viewer['id'], (int) $viewer['role']));
         }
     }

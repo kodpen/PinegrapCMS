@@ -323,9 +323,10 @@ function ws_bulk_create_fields($values)
  *
  * @param array      $spec   checked by ws_bulk_input()
  * @param array|null $viewer the person who applies it: with the user role,
- *                           only the contacts they may open are reached, so
- *                           neither the count nor the sample on the card
- *                           tells of the others
+ *                           only the contacts they may open are reached, and
+ *                           at every role only such files, so neither the
+ *                           count nor the sample on the card tells of the
+ *                           others
  * @return array ids, total
  */
 function ws_bulk_match($spec, $viewer = null)
@@ -410,6 +411,13 @@ function ws_bulk_match($spec, $viewer = null)
     $sql = " FROM " . $table . " t" . $join . " WHERE " . implode(' AND ', $where);
     $total = (int) db_value("SELECT COUNT(DISTINCT t." . $key . ")" . $sql);
     $ids = array_map('intval', (array) db_values("SELECT DISTINCT t." . $key . $sql . " ORDER BY t." . $key . " LIMIT " . WS_BULK_MAX));
+
+    if (($spec['type'] === 'file') && is_array($viewer) && $ids) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+        $opened = array_values(array_intersect($ids, ws_file_ids_opened($viewer, $ids)));
+        $total -= count($ids) - count($opened);
+        $ids = $opened;
+    }
 
     return array('ids' => $ids, 'total' => $total);
 }
@@ -1756,7 +1764,9 @@ function ws_bulk_reached($row)
     if (isset($state['ids'])) {
         $ids = ws_bulk_record_ids($spec, $state);
     } else {
-        $match = ws_bulk_match($spec + array('scope' => 'all', 'only_empty' => ''));
+        // Files as the person who asked reaches them.
+        $match = ws_bulk_match($spec + array('scope' => 'all', 'only_empty' => ''),
+            ((string) $spec['type'] === 'file') ? array('id' => (int) ($row['requested_by'] ?? 0)) : null);
         $ids = $match['ids'];
 
         if ($match['total'] > count($ids)) {

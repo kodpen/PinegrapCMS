@@ -446,6 +446,7 @@ function ws_digest_ai_start($row, $asker)
     $readable = ws_ai_readable_types($asker);
     $instruction = ws_digest_ai_instruction($sheet, ws_ai_language_name());
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php');
+    ws_channel_share_open(null, true);
 
     $state = array(
         'messages'  => array(

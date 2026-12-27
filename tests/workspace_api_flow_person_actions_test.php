@@ -24,6 +24,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
 function workspace_api_flow_person_route($id)
 {

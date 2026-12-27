@@ -98,6 +98,7 @@ function ws_ai_wf_kinds()
     return array(
         'channel_file' => array(
             'label'    => lang('File in a channel'),
+            'area'     => 'channels', 'hint' => 'post one',
             'right'    => '',
             'tag'      => '',
             'scope'    => 'workspace:write',
@@ -120,6 +121,7 @@ function ws_ai_wf_kinds()
         ),
         'message_file' => array(
             'label'    => lang('File of a message'),
+            'area'     => 'channels', 'hint' => 'edit one',
             'right'    => '',
             'tag'      => '',
             'scope'    => 'workspace:write',

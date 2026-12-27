@@ -391,7 +391,7 @@ function pg_import_check_state($state, $item = array(), $moment = 'before')
     if (($moment === 'made') && in_array($kind, array('record', 'page'), true)) {
         $state['posts'][pg_import_check_post($kind, (string) ($item['source_key'] ?? ''))] = true;
     } elseif (($kind === 'comment') && !isset($state['item_page']) && pg_import_writer_load('comment')) {
-        $state['item_page'] = pg_import_comment_any_item_page();
+        $state['item_page'] = pg_import_item_page_any();
     }
 
     return $state;
@@ -469,6 +469,27 @@ function pg_import_tally($counts, $kind, $result, $seen = false)
 
     if ($seen && ($result === 'skipped')) {
         $counts[$kind]['seen'] = (int) ($counts[$kind]['seen'] ?? 0) + 1;
+    }
+
+    return $counts;
+}
+
+/**
+ * The check's counts when the mapping row that makes a kind is left out: what
+ * would be new of it is skipped by the run (failed is the check's "Will be
+ * skipped"). The row is chosen after the check, so the screen asks this. Pure.
+ *
+ * @param array  $counts
+ * @param string $kind
+ * @return array
+ */
+function pg_import_counts_left_out($counts, $kind)
+{
+    $counts = (array) $counts;
+
+    if (isset($counts[$kind])) {
+        $counts[$kind]['failed'] = (int) ($counts[$kind]['failed'] ?? 0) + (int) ($counts[$kind]['made'] ?? 0);
+        $counts[$kind]['made'] = 0;
     }
 
     return $counts;

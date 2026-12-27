@@ -728,7 +728,8 @@ function ws_flow_box_tier($node, $types = null)
  * The tier of a "Complete with an assistant" box (flow_assist_box.php): a
  * record change when its job writes with nobody deciding (an area at
  * Applies, or proposals applied when the decision time ends), tier 3 when
- * its "Changes that cannot be undone" is on as well; tier 2 as well when
+ * its "Changes that cannot be undone" is on as well, or the switch that lets
+ * words from outside reach visitors with nobody reading them; tier 2 as well when
  * "May publish" is on or MCP servers' reading tools are given; reading and
  * proposals a person decides are 1. The highest counts. Read from the
  * settings as saved, so a level the box no longer knows still counts. Pure.
@@ -748,7 +749,7 @@ function ws_flow_assist_box_tier($config)
         || ((($config['on_close'] ?? '') === 'apply') && in_array('propose', $levels, true));
 
     if ($applies) {
-        return $on($config['tier3'] ?? false) ? WS_TIER_IRREVERSIBLE : WS_TIER_REVERSIBLE;
+        return ($on($config['tier3'] ?? false) || $on($config['outside_texts'] ?? false)) ? WS_TIER_IRREVERSIBLE : WS_TIER_REVERSIBLE;
     }
 
     // A page published goes out to the site's visitors with nobody

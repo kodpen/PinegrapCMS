@@ -148,8 +148,16 @@ function ws_assist_record_sentence($line, $context)
         case 'memory_read':
             $count = count((array) ($values['ids'] ?? array()));
             $names = array_values((array) ($context['memory'] ?? array()));
-            $detail[] = !empty($names) ? implode(', ', $names) . ((count($names) < $count) ? ' (+' . ($count - count($names)) . ')' : '')
-                : lang(array('string' => '{var:1} memory entr{suffix:1}', 'vars' => $count, 'suffix' => ($count === 1) ? 'y' : 'ies'));
+            $left = (int) ($values['left'] ?? 0);
+
+            if (($count > 0) || ($left <= 0)) {
+                $detail[] = !empty($names) ? implode(', ', $names) . ((count($names) < $count) ? ' (+' . ($count - count($names)) . ')' : '')
+                    : lang(array('string' => '{var:1} memory entr{suffix:1}', 'vars' => $count, 'suffix' => ($count === 1) ? 'y' : 'ies'));
+            }
+
+            if ($left > 0) {
+                $detail[] = lang(array('string' => '{var:1} chosen record{suffix:1} left out: not everybody who reads what the job writes may open them, or the assistant is not let into their channel', 'vars' => $left, 'suffix' => ($left === 1) ? '' : 's'));
+            }
 
             if (!empty($values['cut'])) {
                 $detail[] = lang('the rest did not fit');
@@ -185,7 +193,7 @@ function ws_assist_record_sentence($line, $context)
 
         case 'proposed':
             $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
-            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+            $detail[] = isset($values['design']) ? lang('Page design') : lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
 
             return array('text' => lang('Change proposed'), 'detail' => $detail);
 
@@ -290,8 +298,10 @@ function ws_assist_record_sentence($line, $context)
 
             $change = (array) call_user_func($context['change'], (int) ($values['change'] ?? 0));
             $status = (string) ($values['status'] ?? '');
+            // A page's design is no change of the record's list (assist_design.php).
+            $change = isset($values['design']) ? array((string) $values['record_type'], (int) $values['record_id']) : $change;
             $detail[] = !empty($change) ? $title($change[0], $change[1]) : lang('A record');
-            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+            $detail[] = isset($values['design']) ? lang('Page design') : lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
             $text = ($status === 'applied') ? lang('The change was applied') : (in_array($status, array('dismissed', 'rejected'), true) ? lang('The change was dismissed') : lang('Change not applied'));
 
             return array('text' => $text, 'detail' => $detail);
@@ -311,7 +321,7 @@ function ws_assist_record_sentence($line, $context)
 
         case 'not_applied':
             $detail[] = $title($values['record_type'] ?? '', $values['record_id'] ?? 0);
-            $detail[] = lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
+            $detail[] = isset($values['design']) ? lang('Page design') : lang(array('string' => 'change #{var:1}', 'vars' => (int) ($values['change'] ?? 0)));
 
             if (trim((string) ($values['error'] ?? '')) !== '') {
                 $detail[] = trim((string) $values['error']);
@@ -822,6 +832,12 @@ function ws_assist_records_of_run($viewer, $run, $graph)
 
         foreach ((array) db_items("SELECT id, assist_job_id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id IN (" . implode(',', $ids) . ") ORDER BY id") as $change) {
             $changes[(int) $change['assist_job_id']][] = $change;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
+        foreach (ws_assist_design_rows($ids) as $change) {
+            $changes[$change['assist_job_id']][] = $change;
         }
 
         // An open job's tokens are its requests' as they stand.

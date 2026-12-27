@@ -82,8 +82,9 @@ function ws_change_channel_people($channel)
 /**
  * Whether each of these people may open the records: the kind's right, and,
  * for the user role, what narrows that right to some of its records. The shop
- * and the ERP are open whole to their right. Asked of the readers of a
- * channel for a decision, and of one reader for a card.
+ * and the ERP are open whole to their right. A file only who opens it
+ * (file_readers.php), at every role. Asked of the readers of a channel for a
+ * decision, and of one reader for a card.
  *
  * @param array[] $people ws_change_channel_people(), or one viewer
  * @param string  $type
@@ -94,6 +95,14 @@ function ws_change_people_open($people, $type, $ids)
 {
     $right = (string) (ws_change_types()[(string) $type]['right'] ?? '');
     $narrow = array();
+
+    if ((string) $type === 'file') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+
+        if (!ws_files_open_to_all($people, $ids)) {
+            return false;
+        }
+    }
 
     foreach ($people as $person) {
         if (($right !== '') && empty($person[$right])) {
@@ -317,9 +326,33 @@ function ws_change_closed($viewer, $type, $ids)
         return array();
     }
 
+    return array_values(array_diff(array_map('intval', $ids), (array) ws_change_opened_by($viewer, $type, $ids)));
+}
+
+/**
+ * Which of these records one reader opens: ws_change_opened() for the user
+ * role; a file also from the managers up, who edit every folder and do not
+ * open every file (file_readers.php).
+ *
+ * @param array  $viewer
+ * @param string $type
+ * @param int[]  $ids    at least one
+ * @return int[]|null null for a kind asked record by record
+ */
+function ws_change_opened_by($viewer, $type, $ids)
+{
+    if ((string) $type === 'file') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+        $ids = ws_file_ids_opened($viewer, $ids);
+
+        if (!$ids || ((int) ($viewer['role'] ?? 9) < 3)) {
+            return $ids;
+        }
+    }
+
     $opened = ws_change_opened(array((int) $viewer['id']), $type, $ids);
 
-    return array_values(array_diff(array_map('intval', $ids), $opened[(int) $viewer['id']] ?? array()));
+    return ($opened === null) ? null : array_map('intval', $opened[(int) $viewer['id']] ?? array());
 }
 
 /**

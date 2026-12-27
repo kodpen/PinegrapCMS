@@ -48,6 +48,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** The most boxes a flow holds. */
 define('WS_FLOW_MAX_NODES', 100);
 
@@ -2072,7 +2074,8 @@ function ws_flow_version($version_id)
  *   view  a person it is shared with at view; a channel share in a channel
  *         they read
  *   ''    nothing: somebody else's flow that reaches them in none of these
- *         ways, however high their role, and every deleted flow
+ *         ways, however high their role, every deleted flow and, for
+ *         everybody but the Site keeper, a duty of its own
  *
  * @param array      $viewer
  * @param array|null $flow
@@ -2082,6 +2085,12 @@ function ws_flow_access($viewer, $flow)
 {
     if (!is_array($flow) || empty($viewer['member']) || ((string) $flow['status'] === 'binned')) {
         return '';
+    }
+
+    // The Site keeper's duties are read and changed on its own screen alone:
+    // here an edit would go around what the keeper was allowed.
+    if (pg_user_id_is_keeper($flow['owner_id'])) {
+        return pg_user_id_is_keeper($viewer['id']) ? 'edit' : '';
     }
 
     // A flow kept in a channel is told where the channel is.
@@ -2867,7 +2876,7 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         'graph'     => $graph,
         'problems'  => array_merge(ws_flow_list_problems(ws_flow_problems($graph), $graph, (int) ($flow['owner_id'] ?? $viewer['id']), 'ws_flow_list_refusal', null, (int) ($flow['id'] ?? 0)), ws_flow_workspace_problems(ws_enabled(), $graph),
             ws_step_post_box_draft_problems((int) ($flow['owner_id'] ?? $viewer['id']), $graph)),
-        'warnings'  => ws_flow_warnings($graph),
+        'warnings'  => array_merge(ws_flow_warnings($graph), ws_step_assist_left_warnings((int) ($flow['owner_id'] ?? $viewer['id']), $graph, (int) ($sets['channel_id'] ?? ($flow['channel_id'] ?? 0)))),
         'draft_rev' => $draft_rev,
     );
 }
@@ -3034,6 +3043,14 @@ function ws_flow_publish_check($viewer, $flow, $data = array())
             $step = ws_step_check($viewer, $node['kind'], $node['config'], ws_flow_starts_on_join($graph));
             // One that waits for a person needs a channel to ask in.
             $step = ws_step_person_check($step, $viewer, $graph, $node, false, (int) ($flow['channel_id'] ?? 0));
+
+            // Asked as it is published alone: a decider who may no longer
+            // change pages later stops no run, its card says who it waits for.
+            if ($step['ok'] && ($node['kind'] === 'assist')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+                $designs = ws_assist_design_publish_refusal($viewer, $node['config']);
+                $step = ($designs === '') ? $step : array('ok' => false, 'error' => $designs) + $step;
+            }
 
             if (!$step['ok']) {
                 $refuse($node, lang(array('string' => 'The box {var:1}: {var:2}', 'vars' => array(($names[(string) $node['id']] ?? ws_flow_box_name($node)), $step['error']))));
@@ -4313,8 +4330,12 @@ function ws_flow_js_strings()
         'fl_assist_mem_selected' => lang('Chosen'),
         'fl_assist_mem_one'   => lang('One'),
         'fl_assist_mem_tag'   => lang('Tag'),
-        'fl_assist_mem_general_help' => lang('The job reads the general memory and the memory of the channel it reports to. In a channel shared with a guest it reads that channel\'s records alone.'),
-        'fl_assist_mem_named_help' => lang('The job reads the records chosen here. In a channel shared with a guest it reads only those of that channel.'),
+        'fl_assist_mem_general_help' => lang('The job reads the general memory and the memory of the channel it reports to, as far as everybody who reads what it writes may open them.'),
+        'fl_assist_mem_named_help' => lang('The job reads those of the records chosen here that everybody who reads what it writes may open.'),
+        // The chosen records it leaves out (ws_assist_memory_warnings()).
+        'fl_assist_mem_left_readers' => ws_js_template('Left out: {var:1}. Not everybody who reads what the job writes may open it.', 1),
+        'fl_assist_mem_left_assistant' => ws_js_template('Left out: {var:1}. The assistant is not let into its channel.', 1),
+        'fl_assist_mem_left_tag' => lang('Some records of this tag are left out: not everybody who reads what the job writes may open them, or the assistant is not let into their channel.'),
         'fl_assist_mem_pick'  => lang('Choose an entry'),
         'fl_assist_mem_add'   => lang('Add'),
         'fl_assist_mem_remove' => ws_js_template('Take out {var:1}', 1),
@@ -5128,6 +5149,8 @@ function ws_flow_js_strings()
         'fl_assist_level_propose' => lang('Proposes'),
         'fl_assist_level_apply'  => lang('Applies'),
         'fl_assist_level_makes'  => lang(array('string' => 'Makes (an assistant\'s area)', 'if_known' => true)) ?? lang('Makes'),
+        'fl_assist_outside_texts'       => lang('May change the site after reading from outside'),
+        'fl_assist_outside_texts_help'  => lang('texts and pictures go live at once after a web page, a mail, a form or a message; off, a person applies them; those of Claude and agents always wait'),
         'fl_assist_irreversible'        => lang('Changes that cannot be undone'),
         'fl_assist_irreversible_help'   => lang('deletion, money, stock, who may open something, where mail goes'),
         'fl_assist_irreversible_pill'   => lang('tier 3'),

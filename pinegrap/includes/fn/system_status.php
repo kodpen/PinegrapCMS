@@ -5555,6 +5555,50 @@ function get_system_status_checks()
             'An account of this site has the number the Site keeper works under, so the Site keeper cannot be set up. Make a new account for that person and delete this one.',
             lang(array('string' => 'Account {var:1}', 'vars' => PG_SITE_KEEPER_ID))
         );
+    } elseif (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && pg_schema_has('ws_site_keepers')
+        && (db_value("SELECT id FROM ws_site_keepers WHERE living = 1 AND allowed_at > 0") > 0)) {
+
+        // A keeper that works and whose mails reach nobody. The Workspace is
+        // loaded only on a site that has one.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+
+        if (ws_keeper_report_problem(ws_site_keeper()) !== '') {
+            $output .= $makeIcon(
+                'bi-envelope-x',
+                'fg-warning',
+                'Site Keeper',
+                'The Site keeper has no report address, so nobody gets its mails.',
+                lang('No address'),
+                'settings_workspace_assistants.php'
+            );
+        }
+    }
+
+    // Assistants' keys that reach more than the request they work on
+    // (includes/fn/key_reach_status.php)
+    //
+    // A grey tile, not scored: the site chose these keys, and each is changed
+    // with one press where the tile leads.
+    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/key_reach_status.php');
+
+        $key_reach = pg_key_reach_status();
+
+        if ($key_reach !== null) {
+            $output .= $makeIcon(
+                'bi-key',
+                'fg-secondary',
+                'Assistants\' Keys',
+                'These keys reach everything their permissions allow, also outside a request, as before the update. Each can be set to work for its requests alone, with one press in Site Settings. A script that uses such a key then needs an application of its own.',
+                ($key_reach['count'] === 1) ? lang('1 key') : lang(array('string' => '{var:1} keys', 'vars' => pg_format_number($key_reach['count'], 0))),
+                'settings_workspace_assistants.php',
+                $key_reach['rows']
+            );
+        }
     }
 
     // Workspace memory records that hold what memory does not keep

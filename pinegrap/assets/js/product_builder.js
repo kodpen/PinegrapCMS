@@ -286,11 +286,11 @@
         heldTile = { $item: $item, index: index };
         refreshCoverBadge();
 
-        footSay('removed', label('pics_removed').replace('{file}', name), label('pics_removed_kept'), {
+        footSay('removed', label('pics_removed').replace('{file}', function () { return name; }), label('pics_removed_kept'), {
             label: label('Undo'),
             run: undoRemove
         });
-        announce(label('pics_removed').replace('{file}', name));
+        announce(label('pics_removed').replace('{file}', function () { return name; }));
 
         var $to = ($next.length ? $next : $prev).find(focusClass || '.pg-pic-remove');
 
@@ -319,7 +319,7 @@
 
         footReset();
         refreshCoverBadge();
-        announce(label('pics_put_back').replace('{file}', tileName(held.$item)));
+        announce(label('pics_put_back').replace('{file}', function () { return tileName(held.$item); }));
         held.$item.find('.pg-pb-move').trigger('focus');
     }
 
@@ -417,7 +417,7 @@
                 setAlt($new, $item.attr('data-pg-alt') || '');
                 $item.replaceWith($new);
                 refreshCoverBadge();
-                footSay('ok', label('pics_replaced').replace('{file}', name), '');
+                footSay('ok', label('pics_replaced').replace('{file}', function () { return name; }), '');
                 $new.find('.pg-pic-menu').trigger('focus');
             }
         });
@@ -492,7 +492,7 @@
 
         if (!quiet) {
             footReset();
-            footSay('busy', label('pics_optimizing').replace('{file}', name), '');
+            footSay('busy', label('pics_optimizing').replace('{file}', function () { return name; }), '');
             $item.attr('aria-busy', 'true');
         }
 
@@ -553,7 +553,7 @@
         var name = tileName($item);
         var ask = window.pgConfirm
             ? window.pgConfirm({
-                title: label('pics_scale_title').replace('{file}', name),
+                title: label('pics_scale_title').replace('{file}', function () { return name; }),
                 message: label('pics_scale_text').replace('{px}', ceiling),
                 confirmText: label('pics_scale_button'),
                 variant: 'primary',
@@ -653,7 +653,7 @@
 
         if (key === 'cover') {
             $container.prepend($item);
-            announce(label('pics_now_cover').replace('{file}', tileName($item)));
+            announce(label('pics_now_cover').replace('{file}', function () { return tileName($item); }));
         } else if (key === 'earlier') {
             $item.insertBefore($item.prev('.item'));
             sayPosition($item);
@@ -875,7 +875,7 @@
         var name = file.name || '';
         var $tile = $(
             '<div class="pg-pic pg-pic-busy" data-pg-name="' + esc(name) + '">' +
-                '<span class="pg-pic-prog" role="progressbar" aria-label="' + esc(label('pic_uploading').replace('{file}', name)) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">' +
+                '<span class="pg-pic-prog" role="progressbar" aria-label="' + esc(label('pic_uploading').replace('{file}', function () { return name; })) + '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">' +
                     '<span class="pg-pic-prog-head"><span class="pg-pic-prog-name">' + esc(name) + '</span><span class="pg-pic-prog-num">0%</span></span>' +
                     '<span class="pg-pic-prog-track"><span class="pg-pic-prog-bar"></span></span>' +
                 '</span>' +
@@ -1229,7 +1229,7 @@
                     shrunk++;
                 } else {
                     failTile(entry.$tile, label('pic_too_big')
-                        .replace('{file}', file.name || '')
+                        .replace('{file}', function () { return file.name || ''; })
                         .replace('{limit}', readableBytes(fileMax)), null);
                 }
 
@@ -1473,7 +1473,7 @@
             if (isUploadable(file)) {
                 entries.push({ file: file, $tile: $tile });
             } else {
-                failTile($tile, label('pic_not_picture').replace('{file}', file.name || ''), null);
+                failTile($tile, label('pic_not_picture').replace('{file}', function () { return file.name || ''; }), null);
             }
         }
 
@@ -1849,7 +1849,7 @@
 
     /* The plus at the strip's end opens the sheet "Pictures of <variant>". */
     function imageAddChip(variant) {
-        var title = label('pics_variant_title').replace('{variant}', variant || '');
+        var title = label('pics_variant_title').replace('{variant}', function () { return variant || ''; });
 
         return '<button type="button" class="pg-pics-vt pg-pics-vt-add pg-pb-chip-add" aria-haspopup="dialog" aria-expanded="false"' +
             ' data-pg-variant="' + esc(variant || '') + '" aria-label="' + esc(title) + '" title="' + esc(title) + '">' +
@@ -1991,7 +1991,7 @@
             if (isUploadable(file)) {
                 entries.push({ file: file, $tile: $() });
             } else {
-                refused.push(label('pic_not_picture').replace('{file}', file.name || ''));
+                refused.push(label('pic_not_picture').replace('{file}', function () { return file.name || ''; }));
             }
         });
 
@@ -2004,7 +2004,7 @@
         }
 
         var $busy = $('<span class="pg-pics-vt is-busy" role="status"><span class="pg-pics-vt-prog" aria-hidden="true"><span class="pg-pic-prog-bar"></span></span>' +
-            '<span class="visually-hidden">' + esc(label('pic_uploading').replace('{file}', entries[0].file.name || '')) + '</span></span>');
+            '<span class="visually-hidden">' + esc(label('pic_uploading').replace('{file}', function () { return entries[0].file.name || ''; })) + '</span></span>');
 
         $strip.children('.pg-pb-chip-add').before($busy);
 
@@ -2088,7 +2088,7 @@
 
         menu.sheet({
             opener: opener,
-            title: label('pics_variant_title').replace('{variant}', opener.getAttribute('data-pg-variant') || ''),
+            title: label('pics_variant_title').replace('{variant}', function () { return opener.getAttribute('data-pg-variant') || ''; }),
             sub: product.length ? label('pics_variant_from') : label('pics_variant_none'),
             rows: rows,
             label: label,

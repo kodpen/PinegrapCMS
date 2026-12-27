@@ -51,6 +51,7 @@ foreach (array(
     'style (style_id INTEGER PRIMARY KEY, style_layout)',
     'custom_form_pages (page_id INTEGER)',
     'form_item_view_pages (page_id INTEGER, custom_form_page_id INTEGER, collection)',
+    'shared_components (id INTEGER, system_region_config)',
 ) as $table) {
     $pdo->exec('CREATE TABLE ' . $table);
 }

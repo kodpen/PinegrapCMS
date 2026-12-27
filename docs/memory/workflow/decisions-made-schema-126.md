@@ -16,6 +16,6 @@ description: Decisions made, schema part 126 (2026-12-26, owner polls 558, 565 a
 - "Evet, eklensin": the columns of `plans/assistant-conversations.md` on the conversation's rows, for going on with a past conversation and for pinning one. No column for a temporary conversation, as poll 564 refused that kind (`decisions-made-product-396.md`). The step takes its number at its last merge.
 
 ## Which columns does a chain of changes get? (owner, 2026-12-26, agent channel poll 567)
-- "Evet, eklensin": `ws_ai_changes.chain_id` (INT UNSIGNED, 0, with an index) and `chain_position` (TINYINT UNSIGNED, 0). A chain is the rows of one `chain_id`; no table of its own. `plans/assistant-chains.md`.
+- "Evet, eklensin": `ws_ai_changes.chain_id` (INT UNSIGNED, 0, with an index) and `chain_position` (TINYINT UNSIGNED, 0). A chain is the rows of one `chain_id`; no table of its own. `workspace/assistant-chain-rows.md`.
 
 Related: docs/memory/workflow/decisions-made-product-396.md

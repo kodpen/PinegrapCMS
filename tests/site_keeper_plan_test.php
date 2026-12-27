@@ -351,10 +351,13 @@ function test_site_keeper_plan_cut_each_right()
 	$areas = site_keeper_plan_test_lists()['areas'];
 
 	foreach (array_keys(ws_assist_area_rows()) as $area) {
+		$offered = ws_assist_area_levels($area);
+		$most = end($offered);
+
 		foreach (array('off', 'read', 'propose', 'apply') as $held) {
-			$all = ws_keeper_plan(array('v' => 1, 'duties' => array(array('key' => 'a', 'can' => true, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')), 'reads' => array('order'), 'areas' => array($area => ($area === 'makes') ? 'propose' : 'apply')))));
+			$all = ws_keeper_plan(array('v' => 1, 'duties' => array(array('key' => 'a', 'can' => true, 'wakes' => array(array('type' => 'at', 'repeat' => 'daily')), 'reads' => array('order'), 'areas' => array($area => $most)))));
 			$got = ws_keeper_plan_cut($all, site_keeper_plan_test_holder(array('areas' => array($area => $held) + $areas)))['duties'][0]['areas'][$area] ?? 'off';
-			pg_assert_same(($area === 'makes') ? ws_assist_area_level_kept('makes', $held) : $held, $got, $area . ' is no more than ' . $held);
+			pg_assert_same(ws_assist_area_level_kept($area, $held), $got, $area . ' is no more than ' . $held);
 		}
 	}
 

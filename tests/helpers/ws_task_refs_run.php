@@ -29,6 +29,7 @@ $repository = dirname(dirname(__DIR__));
 require_once($repository . '/pinegrap/functions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
 function api_fail_validation($message, $field = null)
 {

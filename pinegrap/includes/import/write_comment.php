@@ -6,9 +6,9 @@
  * comment of an export joins the thread of the record or page its post
  * became.
  *
- * - On a record it is written on the form's record page (its first form
- *   item view page), as the comments widget and add_comment.php write a
- *   record's comments; on a page, on the page itself.
+ * - On a record it is written on the form's record page, designed or
+ *   classic (item_page.php), as the comments widget and add_comment.php
+ *   write a record's comments; on a page, on the page itself.
  * - parent names the comment it answers by source key, so threads are kept
  *   once comments.parent_id is there; a parent not imported reads as none.
  * - A held comment is written unpublished, for the moderation screen.
@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/import/write_record.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/import/item_page.php');
 
 /**
  * A comment's text as the comments table keeps it: plain text, paragraphs
@@ -64,20 +65,6 @@ function pg_import_comment_target_problem($data, $target_id)
 }
 
 /**
- * Whether any form has a page that shows its records. The form is chosen
- * after the check, so of a post that is not made yet the check knows only
- * that no choice will do.
- *
- * @return bool
- */
-function pg_import_comment_any_item_page()
-{
-    return (int) db_value("SELECT COUNT(*) FROM form_item_view_pages
-        JOIN custom_form_pages ON custom_form_pages.page_id = form_item_view_pages.custom_form_page_id
-        WHERE form_item_view_pages.collection = 'a'") > 0;
-}
-
-/**
  * Where a comment goes and its text, or why it is not written: the writer
  * and the check both ask it. In the check a post of the same file stands for
  * the row the run will have made before the comment (its ids are 0 here).
@@ -100,11 +87,15 @@ function pg_import_comment_place($item, $import)
         return array('reason' => $problem['reason']) + $place;
     }
 
+    // The import made it, and somebody deleted it since; one in the Recycle
+    // Bin is still there.
+    if (!$in_file && !pg_import_item_there($post_kind, $target_id)) {
+        return array('reason' => lang('The post of this comment was deleted on this site since.')) + $place;
+    }
+
     if ($post_kind === 'record') {
         $form_page_id = $in_file ? 0 : (int) db_value("SELECT page_id FROM forms WHERE id = '" . $target_id . "'");
-        $place['page_id'] = ($form_page_id > 0) ? (int) db_value("SELECT page_id FROM form_item_view_pages
-            WHERE custom_form_page_id = '" . $form_page_id . "' AND collection = 'a'
-            ORDER BY page_id LIMIT 1") : 0;
+        $place['page_id'] = (int) (pg_import_item_page($form_page_id, $target_id, true)['page_id'] ?? 0);
         $place['item_type'] = 'submitted_form';
         $place['item_id'] = $target_id;
 

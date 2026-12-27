@@ -62,7 +62,8 @@ function test_workspace_webhook_start_events_name_their_record()
 function test_workspace_webhook_start_events_outputs_are_payload_keys()
 {
 	$keys = function ($event) {
-		return array_column(ws_flow_event_outputs()[$event] ?? array(), 'key');
+		// Without the names of the coded values (<key>_text).
+		return array_column(array_filter(ws_flow_event_outputs()[$event] ?? array(), function ($output) { return !isset(ws_flow_code_lists()[$output['as'] ?? '']); }), 'key');
 	};
 
 	pg_assert_same(array('item_id', 'rating', 'status'), $keys('product.review.created'));

@@ -31,6 +31,7 @@ function ws_change_calendar_day_kinds()
 {
     return array('calendar_day' => array(
         'label'      => lang('Day closing'),
+        'area'       => 'calendar', 'hint' => 'cancel one day\'s events',
         // On the card, where another kind says "New record".
         'action_label' => lang('Close'),
         // How a request names it (ws_ai_change_kinds_named()).

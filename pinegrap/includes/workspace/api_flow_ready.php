@@ -105,6 +105,9 @@ function ws_api_flow_ready_present($entry, $short)
         'start' => (strpos($entry['start'], 'event:') === 0) ? 'event' : $entry['start'],
         'boxes' => 1 + ws_flow_ready_steps($entry['row']['steps']), 'threads' => 0, 'settings' => array(), 'graph' => ws_flow_graph_normalize(array()), 'usable' => $entry['usable'],
         'unusable_code' => $entry['unusable_code'], 'unusable_reason' => $entry['unusable_reason']) : $entry['row'];
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_flows.php');
+
     $out = ws_api_flow_template_present($row);
 
     // Laid, it also has the boxes that read its record and hold its condition.

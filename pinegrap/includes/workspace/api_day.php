@@ -127,7 +127,7 @@ function ws_api_plan_item_contacts($viewer, $events)
         return array();
     }
 
-    $rows = (array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN ('" . implode("','", $ids) . "')");
+    $rows = (array) db_items("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id IN ('" . implode("','", $ids) . "')");
 
     return ws_api_plan_item_contact_names($rows, ws_viewer_contacts_open($viewer, array_values($ids)), api_current_scopes());
 }
@@ -137,7 +137,7 @@ function ws_api_plan_item_contacts($viewer, $events)
  * customers:read and a contact the owner may open.
  *
  * @param array[]  $rows   contacts rows (id, first_name, last_name, company,
- *                         email_address)
+ *                         email_address, business_country)
  * @param int[]    $open   ws_viewer_contacts_open() of the owner
  * @param string[] $scopes the key's scopes
  * @return array contact id => label, or null when hidden
@@ -356,6 +356,8 @@ function ws_api_plan_item_input($params, $current = null)
     }
 
     if (array_key_exists('people', $params)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+
         $data['people'] = ws_api_user_ids($params['people'], 'people');
     }
 
@@ -685,6 +687,7 @@ function ws_api_search($params)
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     $found = ws_palette_search($viewer, $q, array(
         'channel_id'   => $channel_id,
@@ -959,6 +962,8 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
         'questions_count'  => 0,
         'inbox_unread'     => ws_inbox_unread_count($me),
     );
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 
     if ($tasks_read) {
         $counts = db_item("SELECT COUNT(*) AS open_count,

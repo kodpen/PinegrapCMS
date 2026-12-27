@@ -150,11 +150,11 @@
             held = $item;
             refresh();
 
-            footSay('removed', label('pics_removed').replace('{file}', name), ($item.attr('data-pg-state') === 'file') ? label('pics_removed_kept') : '', {
+            footSay('removed', label('pics_removed').replace('{file}', function () { return name; }), ($item.attr('data-pg-state') === 'file') ? label('pics_removed_kept') : '', {
                 label: label('Undo'),
                 run: undoRemove
             });
-            announce(label('pics_removed').replace('{file}', name));
+            announce(label('pics_removed').replace('{file}', function () { return name; }));
             $choose.trigger('focus');
         }
 
@@ -169,7 +169,7 @@
             footReset();
             $box.empty().append($item);
             refresh();
-            announce(label('pics_put_back').replace('{file}', tileName($item)));
+            announce(label('pics_put_back').replace('{file}', function () { return tileName($item); }));
             $item.find('.pg-pic-menu').trigger('focus');
         }
 
@@ -202,7 +202,7 @@
                 refresh();
 
                 if (replacing && tile().length) {
-                    footSay('ok', label('pics_replaced').replace('{file}', was), '');
+                    footSay('ok', label('pics_replaced').replace('{file}', function () { return was; }), '');
                 }
 
                 tile().find('.pg-pic-menu').trigger('focus');
@@ -254,7 +254,7 @@
 
             if (!quiet) {
                 footReset();
-                footSay('busy', label('pics_optimizing').replace('{file}', name), '');
+                footSay('busy', label('pics_optimizing').replace('{file}', function () { return name; }), '');
                 $item.attr('aria-busy', 'true');
             }
 

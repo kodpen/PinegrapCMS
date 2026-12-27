@@ -108,7 +108,8 @@ function ws_talk_leave_kinds()
         'table_row'      => 'may',
         'flow_state'     => 'may',
         'plan_item'      => 'may',
-        'memory'         => 'may',
+        // Many read it later, a flow's job too: seen before it is written.
+        'memory'         => 'asks',
         // Written with the answer or asked by its own rule
         // (assistant_memory_write.php), whatever the leave.
         'memory_record'  => 'asks',

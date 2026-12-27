@@ -44,12 +44,6 @@
 - assistant-answers-true.md: Plan (owner 2026-12-26, a walk with Pinegrap AI on the trial site): what an assistant says and what its card writes agree and are right; steps AT1-AT9, the first four before the release
 - assistant-asks-alike-steps.md: Steps AS1-AS6 of the plan assistant-asks-alike: one builder for the asking cards, the tool that asks before a job, the stack in the talk, the screen question, Claude's half, close-out
 - assistant-asks-alike.md: Plan (owner 2026-12-26): everything an assistant asks a person in a talk looks alike, and Pinegrap AI asks questions before a job as a stack of cards like the channel's agent questions; AS1-AS6
-- assistant-chains-list.md: The chains the assistant chains plan wants, by area (orders, returns, quotes and invoices, bookings, forms, products, customers), and what the census step checks for each
-- assistant-chains-reminder.md: Steps CHN19 and CHN19b of the assistant chains plan: an overdue reminder by hand to one ERP account, which invoices it names, what it does to the automatic notices, its limits, the card of rows
-- assistant-chains-screen.md: How the chain card of the assistant chains plan is put together, in words: its head, the step lines, the press, what shows while it runs, the result, in a channel, on a phone
-- assistant-chains-steps-2.md: The assistant chains plan past the order: money steps in every area, what stays out, naming an earlier step's record, the choice at the press (CHN2a), steps CHN13 to CHN23
-- assistant-chains-steps.md: What each step of the assistant chains plan holds: the engine, the card, an order's documents, label, money, PDFs, the census, many orders, the API routes
-- assistant-chains.md: Plan (owner 2026-12-26): an assistant prepares several jobs on a record as one card, one approval applies them in order and the talk gets the links and files; steps CHN1-CHN23
 - assistant-conversations-delete.md: Step ACH4 of plans/assistant-conversations.md, its edges: an applied change's Undo and reason, the line on an outside service, a working assistant, the sweep of accounts deleted earlier, the two PRs
 - assistant-conversations-screen.md: Screens of plans/assistant-conversations.md in words: the talk after New conversation, the Conversations list and its rows, reading a past one, Continue, "Continue with", the delete confirm
 - assistant-conversations-steps.md: Steps ACH1-ACH6 of plans/assistant-conversations.md: the readers, the list, continuing a past conversation, deleting one for good, the assistant's search in past conversations
@@ -158,6 +152,7 @@
 - integrations-census-today-2.md: Census (2026-11-17) of the outside services the product connects to today, the rest: mail, SMS, chat, accounts, files, analytics, maps, AI, and what the market's lists hold that is absent here
 - integrations-census-today.md: Census (2026-11-17) of the outside services the product connects to today, the selling side: how they were counted, payments, shipping, marketplaces, e-documents, how a new one is added
 - integrations-census.md: Start file of the integrations census (2026-11-17, the owner's request in the agent channel): what was asked, the parts, the decisions that bind, the summary, what is still to decide
+- load-by-entry-point-site-api-room.md: The Site API's load before the release (architect, 2026-12-27): the next cut keeps its ceiling at 136 MB so the trains have room; what a PR does meanwhile
 - load-by-entry-point-widgets.md: Steps LW1-LW4 of plans/load-by-entry-point.md (owner 2026-12-26, before the release): the widget files leave the general load and are loaded by the door that draws or saves a widget
 - load-by-entry-point.md: Plan (architect, 2026-12-25): what only the general job, the Site API, the panel or one module needs leaves the load of the others; steps LE1-LE7, the widget files LW1-LW4
 - market-table-stakes.md: Plan (owner 2026-11-17): what the Turkish market's lists expect and the product lacks: a Google XML product feed now (TS1); the price sites, Craftgate and the integrators after 2026.11.0

@@ -2,14 +2,16 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Workspace: the lines a person writes in their talk while Claude works
+ * Workspace: the lines a person writes in their talk, or as a reply under
+ * their question in a channel, while Claude or an application agent works
  * (assistant_talk_added.php), given to the run that claimed the request.
- * Claude works outside the site, so it asks for them between its steps:
- * POST /workspace/claude/requests/{id}/added. Each line is told once as new;
+ * Both work outside the site, so they ask for them between their steps:
+ * POST /workspace/claude/requests/{id}/added and
+ * POST /workspace/agent-requests/{id}/added. Each line is told once as new;
  * one no call told by the end of the request is asked as a question of its
  * own (ws_claude_added_settle()).
  *
- * Loaded by the route alone (its row's file).
+ * Loaded by the two routes alone (their rows' file).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -33,7 +35,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function ws_api_claude_added($params)
 {
     $viewer = ws_api_claude_guard('workspace.claude.requests.added');
-    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('Lines are added only to a request of a person\'s own talk with Claude.'), array('talk', 'studio'));
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('Lines are added only to a request asked in a talk or a channel.'), array('talk', 'studio', 'channel'));
     $row = $talk['row'];
 
     if ((string) $row['status'] !== 'running') {
@@ -47,6 +49,58 @@ function ws_api_claude_added($params)
         });
     }
 
+    ws_api_added_answer($row, $params, 'workspace_claude_request', lang('Claude read the lines a person added while it worked'));
+}
+
+/**
+ * POST /workspace/agent-requests/{id}/added. The agent that holds the
+ * request reads the replies its asker wrote under the question meanwhile.
+ */
+function ws_api_agent_added($params)
+{
+    $agent = ws_api_agent_caller();
+    $row = ws_api_agent_request_or_404($agent, $params['id']);
+
+    if (!in_array((string) $row['status'], array('queued', 'sent', 'running'), true)) {
+        api_fail(409, 'closed', lang('This request is already closed.'));
+    }
+
+    // What stops a claim and an answer stops the reading too.
+    ws_api_agent_request_kept_stop($row);
+    ws_api_agent_request_deleted_stop($agent, $row);
+    ws_api_agent_request_reach_stop($agent, $row);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    ws_api_request_place_stop($row);
+    ws_ai_cards_load();
+
+    if (ws_ai_made_window($row) !== 'channel') {
+        api_fail(409, 'not_talk', lang('Lines are added only to a request asked in a talk or a channel.'));
+    }
+
+    if ((string) $row['status'] !== 'running') {
+        api_fail(409, 'not_claimed', lang('Claim the request first: only the run that claimed it reads the lines added to it.'));
+    }
+
+    // The question may be changing, or changed (edit_hold.php).
+    if (function_exists('ws_edit_hold_answer_guard')) {
+        ws_edit_hold_answer_guard($row, function () use ($agent, $row) {
+            ws_agent_react((int) $agent['app_id'], (int) $row['message_id'], '👀', false);
+        });
+    }
+
+    ws_api_added_answer($row, $params, 'workspace_agent_request', lang(array('string' => '@{var:1} read the lines a person added while it worked', 'vars' => array((string) $agent['handle']))));
+}
+
+/**
+ * Answers either route with the lines waiting, and marks them taken.
+ *
+ * @param array  $row    ws_ai_requests, running, the caller's
+ * @param array  $params again
+ * @param string $kind   what a dry run names
+ * @param string $log    the activity log's line when any was told
+ */
+function ws_api_added_answer($row, $params, $kind, $log)
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
 
     $again = !empty($params['again']);
@@ -54,12 +108,12 @@ function ws_api_claude_added($params)
         return !$entry['late'] && !$entry['gone'] && ($again || !$entry['taken']);
     });
 
-    api_dry_run_stop('read', 'workspace_claude_request', array('id' => (int) $row['id'], 'lines' => count($entries)));
+    api_dry_run_stop('read', $kind, array('id' => (int) $row['id'], 'lines' => count($entries)));
 
     $told = $entries ? ws_api_claude_added_take($row, $entries) : array('lines' => array(), 'text' => '');
 
     if ($told['lines']) {
-        ws_api_log(lang('Claude read the lines a person added while it worked'));
+        ws_api_log($log);
     }
 
     api_ok(array('request_id' => (int) $row['id']) + $told);

@@ -183,7 +183,7 @@ StyleDesigner.definePart('pages', function (K) {
                '<span class="sd-pw-name">' + esc(r.name || _sdT('New Page')) + '</span>' +
                '<span class="sd-pw-addr">' + esc(r.address) + (r.active ? ' · ' + esc(_sdT('open')) : '') + '</span>' +
                '<span class="sd-pw-state">' +
-                   (r.holder ? '<span class="sd-pw-holder"><span class="bi bi-lock" aria-hidden="true"></span>' + esc(_sdT('Open for editing by {name}').replace('{name}', r.holder)) + '</span>' : '') +
+                   (r.holder ? '<span class="sd-pw-holder"><span class="bi bi-lock" aria-hidden="true"></span>' + esc(_sdT('Open for editing by {name}').replace('{name}', function () { return r.holder; })) + '</span>' : '') +
                    (r.draft ? '<span class="sd-tab-draft-badge">' + esc(_sdT('Draft')) + '</span>' : '') +
                    (r.badge || '') +
                    (r.coll ? '<span class="bi bi-lock sd-pw-lock" title="' + esc(_sdT('Closed to visitors')) + '" aria-label="' + esc(_sdT('Closed to visitors')) + '"></span>' : '') +

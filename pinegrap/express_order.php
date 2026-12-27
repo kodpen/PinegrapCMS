@@ -1031,8 +1031,9 @@ if ($order_submitted == false) {
         // filled in, so a receiver that fetches the customer gets a real one.
         if ($contact_taken['made']) {
             pg_audit_site_record('create', 'contacts', (int) $contact_id);
-            pg_announce_contact_created($contact_id);
         }
+
+        pg_checkout_contact_announce($contact_id, $contact_taken['made'], true);
 
         // if visitor tracking is on, update geographic data for visitor, using billing information
         // (a bot, or a post without a page view first, has no visitor record)

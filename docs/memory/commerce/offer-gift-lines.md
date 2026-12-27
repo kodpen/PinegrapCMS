@@ -5,7 +5,7 @@ description: An offer's gift line ('add product' result): the price it is charge
 
 ## What price does a gift line get?
 - `pg_offer_gift_price($product_price, $amount, $percentage)`: the product's price less the action's amount, or less its percentage (`pg_percent_off()`, offer-percent-rounding.md); minor units, never below 0. Used by `apply_offer_gift_to_cart()` (first placement), the gift-line pass at the top of `apply_offers_to_cart()` (rewrites price and quantity on every cart pass), `get_best_offer_id()` and the claim button's `add_pending_offers()`.
-- The editor does not cap an amount at the product's price, and a product's price can drop after the offer was set up; without the floor the gift line was rewritten with a negative price on the next cart pass and took money off the subtotal (`order_items.price` is a signed INT).
+- The editor does not cap an amount at the product's price, and a product's price can drop after the offer was set up; without the floor the next cart pass wrote a negative price (`order_items.price` is a signed INT).
 
 - Off sale: `product-off-sale-hunt.md`; out of stock: `offer-gift-out-of-stock.md`.
 
@@ -15,18 +15,18 @@ description: An offer's gift line ('add product' result): the price it is charge
 - Several recipients: an order-scope offer asks `get_ship_to_id_for_offer_gift()` (the one paying recipient, else the claim button asks); a recipient-scope offer walks the cart's recipients and skips group 0, the items that are not shipped, which is no recipient.
 
 ## When is a free gift not placed by itself?
-- The checkout refuses a free line (`price <= 0`) alone in a recipient (`pg_free_lines_alone()`; not a piece "cheapest" freed), except where the recipient collects at a pickup point (`pg_stock_pickup_free_lines_alone()`).
+- The checkout refuses a free line (`price <= 0`) alone in a recipient (`pg_free_lines_alone()`; not a piece "cheapest" freed), except where the recipient collects at a pickup point (`pg_stock_pickup_free_lines_alone()`). A shop's setting lets a free product, never a gift, go alone: `free-product-ordered-alone.md`.
 - So a free shippable gift is only placed where a paid line is: with one recipient `apply_offer_gift_to_cart()` returns `false` when the buyer's recipient (`pg_single_recipient_ship_to_id()`, looked up without opening it) has none (`pg_ship_to_has_paid_line()`), and `apply_offers_to_cart()` keeps the offer in `pending_offers` for the claim button, as the multi-recipient branch does. With several recipients `get_ship_to_id_for_offer_gift()` already answers 0.
 - The gift-line pass at the top of `apply_offers_to_cart()` applies the same rule in both modes: when the last paid line leaves the recipient, the free gift there is removed (not refused) and the offer goes back to "request it". A gift the shopper claimed and a gift with a price above 0 are not touched.
 
 ## What was the symptom? (#983, PR #1137)
-- One recipient, a cart of unshipped (digital) items and an offer giving a shippable product free: the gift was placed alone in "myself" at 0 and "Hediye, ücretsiz bir üründür…" stopped the order until the shopper removed the gift. Removing the last paid shippable line left the gift alone the same way in both modes.
+- One recipient, a cart of unshipped (digital) items and an offer giving a shippable product free: the gift was placed alone in "myself" at 0 and "Hediye, ücretsiz bir üründür…" stopped the order until the shopper removed the gift. Removing the last paid shippable line did the same in both modes.
 
 ## What was the symptom? (#727, PR #923)
 - A gift with an amount discount above its price: 0 on the first pass, then a negative line price on every later pass, so the subtotal dropped and a small cart could total below zero.
-- With one recipient a shippable gift was added with `ship_to_id` 0: outside shipping cost, weight and the zone check, taxed and listed with the unshipped items. With several recipients a recipient-scope gift could land in group 0 the same way.
+- With one recipient a shippable gift was added with `ship_to_id` 0: outside shipping cost, weight and the zone check, taxed and listed with the unshipped items. With several recipients a recipient-scope gift could land in group 0 too.
 
 ## What is not moved?
-- A gift line already in a cart with `ship_to_id` 0 from before the fix stays there until the cart drops it; the "already placed" check does not move it.
+- A gift line in a cart with `ship_to_id` 0 from before the fix stays so until the cart drops it; the "already placed" check does not move it.
 
 Related: docs/memory/commerce/offer-discounted-units.md, docs/memory/commerce/cart-widget-rows-and-groups.md

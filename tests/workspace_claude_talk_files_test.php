@@ -46,6 +46,7 @@ function workspace_claude_talk_files_run($scenario)
 	$world = <<<'PHP'
 define('PG_FUNCTIONS_DIR', $pg_dir);
 require $pg_dir . '/../tests/helpers/sqlite.php';
+require $pg_dir . '/includes/fn/site_keeper_number.php';
 $pdo = pg_test_sqlite();
 $assistants_on = array('ai' => true, 'claude' => true);
 $barred = array();

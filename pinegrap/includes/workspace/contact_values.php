@@ -212,7 +212,8 @@ function ws_contact_values_read($row, $name, $result)
 
     $out = $records ? ws_contact_values_out($result) : ws_contact_values_reading($name, $result);
 
-    if ($out !== $result) {
+    // The asker's own past goes by its look, so the note comes with all of it.
+    if (($out !== $result) || in_array($name, array('read_talk', 'read_card'), true)) {
         $says = ws_ai_answer_own_talk_says($row);
         $out['note'] = trim((is_string($out['note'] ?? null) ? $out['note'] : '') . ' Somebody outside the team reads this answer: no e-mail address, telephone number, postal address, identity or tax number and no bank account is given here. Write none, not even one you read elsewhere.'
             . (($says !== '') ? ' End the answer with this sentence, in the language of the request: "' . $says . '"' : ''));

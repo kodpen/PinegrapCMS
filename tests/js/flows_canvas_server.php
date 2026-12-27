@@ -36,6 +36,8 @@ ini_set('display_errors', 'stderr');
 // connection.
 require_once(dirname(__DIR__, 2) . '/pinegrap/functions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+// Loaded only where the flows screen needs it.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
 
 $json_flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 

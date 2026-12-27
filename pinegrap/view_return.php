@@ -1071,11 +1071,7 @@ if (((int) $return['refunded_at'] > 0) && array_key_exists('refund_method', $ret
                             </div>' : '') . '
                         </div>';
     } elseif (in_array($refund_method, array('driver', 'manual', 'credit'), true)) {
-        $refund_method_text = array(
-            'driver' => lang('Through the payment service'),
-            'manual' => lang('Recorded, made another way'),
-            'credit' => lang('Store credit'),
-        );
+        $refund_method_text = pg_return_refund_methods();
 
         $output_refund = '
                         <div class="mt-5 small">

@@ -310,7 +310,7 @@ function ws_flow_draft_checks($viewer, $flow, $draft)
     return array(
         'problems' => array_merge(ws_flow_list_problems(ws_flow_problems($draft), $draft, (int) $flow['owner_id'], 'ws_flow_list_refusal', null, (int) ($flow['id'] ?? 0)), ws_flow_workspace_problems(ws_enabled(), $draft), ws_flow_member_problems($builder, $draft),
             ws_step_post_box_draft_problems((int) $flow['owner_id'], $draft)),
-        'warnings' => ws_flow_warnings($draft),
+        'warnings' => array_merge(ws_flow_warnings($draft), ws_step_assist_left_warnings((int) $flow['owner_id'], $draft, (int) ($flow['channel_id'] ?? 0))),
     );
 }
 

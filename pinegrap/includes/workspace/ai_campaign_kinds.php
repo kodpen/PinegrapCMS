@@ -83,6 +83,7 @@ function ws_ai_campaign_kinds()
     $kinds = array(
         'campaign' => array(
             'label'      => lang('E-mail Campaign'),
+            'area'       => 'contacts', 'hint' => 'newsletter',
             'right'      => 'emails',
             'tag'        => '',
             'scope'      => $scopes['campaign']['read'],
@@ -98,6 +99,7 @@ function ws_ai_campaign_kinds()
         ),
         'contact_group' => array(
             'label'    => lang('Contact Group'),
+            'area'     => 'contacts',
             'right'    => 'contacts',
             'tag'      => '',
             'scope'    => $scopes['contact_group']['read'],
@@ -118,6 +120,7 @@ function ws_ai_campaign_kinds()
     if (!defined('CALENDARS') || (CALENDARS === true)) {
         $kinds['event_location'] = array(
             'label'    => lang('Event Location'),
+            'area'     => 'calendar',
             'right'    => 'calendars',
             'tag'      => '',
             'scope'    => $scopes['event_location']['read'],

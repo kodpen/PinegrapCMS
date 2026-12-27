@@ -35,7 +35,7 @@ $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $queries = array();
 
-$pdo->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, company TEXT, email_address TEXT, business_phone TEXT, home_phone TEXT, mobile_phone TEXT, opt_in INTEGER, user INTEGER, timestamp INTEGER, image TEXT, file_id INTEGER)');
+$pdo->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, first_name TEXT, last_name TEXT, company TEXT, email_address TEXT, business_phone TEXT, home_phone TEXT, mobile_phone TEXT, opt_in INTEGER, user INTEGER, timestamp INTEGER, image TEXT, file_id INTEGER, business_country TEXT)');
 $pdo->exec('CREATE TABLE user (user_id INTEGER PRIMARY KEY, user_username TEXT, user_role INTEGER, user_contact INTEGER)');
 $pdo->exec('CREATE TABLE contacts_contact_groups_xref (contact_id INTEGER, contact_group_id INTEGER)');
 $pdo->exec('CREATE TABLE contact_scores (contact_id INTEGER PRIMARY KEY, interest INTEGER)');
@@ -45,7 +45,7 @@ $pdo->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, contact_id INTEGER, sta
 // some twice in one group, some of a group nobody lists, contact 4 with two
 // users and with two orders.
 for ($id = 1; $id <= 23; $id++) {
-    $pdo->prepare('INSERT INTO contacts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')->execute(array($id, 'Name ' . ($id % 4),
+    $pdo->prepare('INSERT INTO contacts VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)')->execute(array($id, 'Name ' . ($id % 4),
         ($id % 7) ? 'Last ' . ($id % 3) : null, ($id % 2) ? 'Firm' : '', 'p' . $id . '@example.test', '', '', '', $id % 2, ($id % 6) ? null : 1, 1700000000 + ($id % 5), '', 0));
 
     if ($id % 5) {

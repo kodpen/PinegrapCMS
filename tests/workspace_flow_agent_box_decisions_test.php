@@ -57,6 +57,8 @@ function test_workspace_flow_agent_box_decisions_assist_tier()
 	pg_assert_same(WS_TIER_READ, ws_flow_assist_box_tier(array('mcp' => array(0, 'x'))), 'no real server');
 	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_flow_assist_box_tier(array('publish' => true, 'areas' => array('records' => 'apply'), 'tier3' => true)), 'the highest');
 	pg_assert_same(WS_TIER_REVERSIBLE, ws_flow_assist_box_tier(array('publish' => true, 'tier3' => true, 'areas' => array('records' => 'propose'))), 'tier 3 needs a change applied');
+	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_flow_assist_box_tier(array('outside_texts' => true, 'areas' => array('products' => 'apply'))), 'words from outside reach visitors with nobody reading them');
+	pg_assert_same(WS_TIER_READ, ws_flow_assist_box_tier(array('outside_texts' => true, 'areas' => array('products' => 'propose'))));
 }
 
 // The Pinegrap AI box answers in the site's language, not the language of

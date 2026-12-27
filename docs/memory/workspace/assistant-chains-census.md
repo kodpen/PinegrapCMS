@@ -4,7 +4,7 @@ description: Start file of the census of assistant chains by area (returns, quot
 ---
 
 ## What is the census for?
-- An assistant's chain (`plans/assistant-chains.md`) is several actions on one record behind one press. For each chain of `plans/assistant-chains-list.md` that is not an order's, this census names the function the screen calls, whether it runs without the screen, what it refuses, what it mails, whether it can be taken back, the right it asks for, and the kind and action in `ws_change_types()`.
+- An assistant's chain (`assistant-chains-rules.md`) is several actions on one record behind one press. For each chain of `assistant-chains-list.md` that is not an order's, this census names the function the screen calls, whether it runs without the screen, what it refuses, what it mails, whether it can be taken back, the right it asks for, and the kind and action in `ws_change_types()`.
 - Every line was read in code on 2026-12-26, not tried: a finding, not a rule. The step that builds on a line tries it first (`workflow/memory-finding-confirmed.md`).
 
 ## Which file holds which chain?

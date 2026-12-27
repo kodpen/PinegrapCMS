@@ -119,7 +119,7 @@
         }
 
         var file = function (key) {
-            return label(key).replace('{file}', name);
+            return label(key).replace('{file}', function () { return name; });
         };
         var facts = answer.facts || {};
         var weight = label('bytes').replace('{before}', size(answer.bytes_before)).replace('{after}', size(answer.bytes_after));

@@ -412,6 +412,7 @@ function ws_assist_rn_kinds($types)
     return array(
         'record_new' => array(
             'label'    => lang('New record'),
+            'area'     => 'forms', 'hint' => 'in a job',
             'right'    => 'forms',
             'tag'      => 'form',
             'table'    => 'forms',
@@ -426,6 +427,7 @@ function ws_assist_rn_kinds($types)
         ),
         'product_new' => array(
             'label'    => lang('New product'),
+            'area'     => 'products', 'hint' => 'in a job',
             'right'    => 'ecommerce',
             'tag'      => 'product',
             'table'    => 'products',

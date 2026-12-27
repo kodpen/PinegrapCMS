@@ -227,7 +227,7 @@ function test_file_open_bin_doors_ask()
 	foreach (array(
 		array('includes/explorer/handle_recycle.php', 'pg_explorer_handle_recycle_restore', 'pg_explorer_bin_unread_refusal(', 'UPDATE files SET'),
 		array('includes/explorer/handle_items.php', 'pg_explorer_handle_move', 'pg_explorer_bin_unread_refusal(', 'UPDATE files SET'),
-		array('includes/api/resources/files.php', 'api_files_delete', 'pg_files_held_ids(', 'UPDATE files SET'),
+		array('includes/api/resources/files.php', 'api_files_delete', 'pg_file_open(', 'UPDATE files SET'),
 		array('includes/workspace/changes.php', 'ws_change_write_file', 'pg_files_held_ids(', 'UPDATE files SET'),
 		array('includes/explorer/handle_file_window.php', 'pg_explorer_handle_file_get', "!pg_file_refused(\$file['id'], \$user)) ? pg_image_editor_canvas_slides_doc(", 'respond(array(\'status\' => \'success\''),
 	) as $door) {

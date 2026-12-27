@@ -66,6 +66,7 @@ function db_q($sql, $params = array()) {
 }
 function ws_ai_license_problem() { return $GLOBALS['offered'] ? '' : 'a reason'; }
 function ws_assistant($key) { return array('ai' => array('name' => 'Pinegrap AI'), 'model:4' => array('name' => 'Writer'))[$key] ?? null; }
+function ws_site_keeper_duties_sync($now) { $GLOBALS['synced'][] = ws_site_keeper_state(ws_site_keeper()); }
 function rows() { return (int) $GLOBALS['pdo']->query('SELECT COUNT(*) FROM ws_site_keepers')->fetchColumn(); }
 PHP
 	. "\n" . str_replace('mysqli_affected_rows(', 'mysqli_affected(', preg_replace('/^<\?php|^\s*require_once\([^;]*(delegation|site_keeper_duties|site_keeper_number)\.php\'\);$/m', '', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper.php')))
@@ -129,6 +130,7 @@ function test_site_keeper_moves_between_its_states()
 		foreach (array("set_up", "paused", "paused", "set_up", "none", "gone", "paused", "ended", "set_up", "ended") as $i => $to) {
 			$out["moves"][] = array($to, ws_site_keeper_move($admin, $to, 1100 + $i)["ok"], ws_site_keeper_state(ws_site_keeper()));
 		}
+		$out["synced"] = $synced;
 		$keeper = ws_site_keeper();
 		$out["ended"] = array($keeper["living"], $keeper["ended_at"], $keeper["updated_by"]);
 		$out["new"] = ws_site_keeper_create($admin, "model:4", 2000);
@@ -147,6 +149,7 @@ function test_site_keeper_moves_between_its_states()
 		array('none', false, 'set_up'), array('gone', false, 'set_up'), array('paused', true, 'paused'),
 		array('ended', true, 'ended'), array('set_up', false, 'ended'), array('ended', false, 'ended'),
 	), $out['moves']);
+	pg_assert_same(array('paused', 'set_up', 'paused', 'ended'), $out['synced'], 'its flows follow each move made');
 	pg_assert_same(array(false, 1107, 1), $out['ended']);
 	pg_assert_same(array(true, 2), array($out['new']['ok'], $out['new']['id']));
 	pg_assert_same(array(2, 'set_up', 'model:4'), $out['now']);

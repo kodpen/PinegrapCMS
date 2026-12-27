@@ -56,13 +56,13 @@ function erp_webhook_event_payloads()
 		'amount_base'     => array('integer', 'The amount in the base currency.'),
 		'account_id'      => array('integer', 'The customer or supplier card.'),
 		'cash_account_id' => array('integer', 'The till or bank account.'),
-		'payment_method'  => array('string', 'How it was paid, such as cash, bank or card.'),
+		'payment_method'  => array('string', 'How it was paid: cash, transfer, card, cheque or other.'),
 		'invoice_id'      => array('integer', 'On a recording, the invoice the money was named for; 0 for none and on a cancellation.'),
 		'invoice_number'  => array('string?', 'The number of that invoice, null for none.'),
 		'description'     => array('string', 'The note written with it.')
 	);
 
-	$receipt_sample = array('id' => 902, 'number' => 'PGFR2026000000012', 'direction' => 'collection', 'date' => '2026-11-17', 'amount' => 118000, 'currency' => 'TRY', 'amount_base' => 118000, 'account_id' => 41, 'cash_account_id' => 2, 'payment_method' => 'bank', 'invoice_id' => 318, 'invoice_number' => 'ABC2026000000318', 'description' => 'Transfer for invoice 318');
+	$receipt_sample = array('id' => 902, 'number' => 'PGFR2026000000012', 'direction' => 'collection', 'date' => '2026-11-17', 'amount' => 118000, 'currency' => 'TRY', 'amount_base' => 118000, 'account_id' => 41, 'cash_account_id' => 2, 'payment_method' => 'transfer', 'invoice_id' => 318, 'invoice_number' => 'ABC2026000000318', 'description' => 'Transfer for invoice 318');
 
 	$waybill = array(
 		'id'            => array('integer', 'The delivery note (GET /erp/waybills/{id}).'),

@@ -443,7 +443,8 @@ function test_look_examples_assist_card()
 {
 	$html = array_column(pg_look_examples_patterns('light'), 'html', 'id')['pattern-assist-card'];
 
-	pg_assert_same(3, substr_count($html, 'class="pg-card-inner ws-assist-card ws-assist-'), 'three cards');
+	pg_assert_same(4, substr_count($html, 'class="pg-card-inner ws-assist-card ws-assist-'), 'three states, and one with a page design under it');
+	pg_assert_same(1, substr_count($html, 'ws-assist-designs"'), 'the page design');
 	pg_assert_contains('ws-assist-working', $html);
 	pg_assert_contains('ws-assist-waiting', $html);
 	pg_assert_contains('ws-assist-done', $html);

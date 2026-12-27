@@ -20943,6 +20943,10 @@
                 main.appendChild(self.claudeStateNode(message));
             }
 
+            if (message.added) {
+                self.addedNodes(message).forEach(function (node) { main.appendChild(node); });
+            }
+
             // A discussion about this message (threads.php).
             if (message.thread && !self.isThread) {
                 main.appendChild(self.threadBar(message));
@@ -21760,6 +21764,7 @@
                     message.highlights = [];
                     message.thread = null;
                     message.claude = null;
+                    message.added = null;
                     message.drafts = [];
                     message.changes = [];
                     message.design = [];
@@ -23525,6 +23530,41 @@
             return line;
         },
 
+        // Under a reply the asker wrote while the assistant works: whether
+        // the work has it, and the assistant's short answer, in the look of
+        // the assistant's own window (pg_assistant_talk.js). The writer's
+        // window asks for the answer, once.
+        addedNodes: function (message) {
+            var self = this;
+            var state = message.added;
+            var taken = state.mark === 'taken';
+            var mark = el('span', 'pg-assistant-added');
+            var nodes = [mark];
+
+            mark.appendChild(icon(taken ? 'bi-check2' : 'bi-hourglass-split'));
+            mark.appendChild(el('span', '', taken ? t('added_taken') : t('added_waiting')));
+
+            if (state.short) {
+                var short = el('div', 'pg-assistant-short');
+                short.appendChild(icon('bi-chat-left-text'));
+                short.appendChild(el('span', '', state.short));
+                nodes.push(short);
+            }
+
+            self.shortAsked = self.shortAsked || {};
+
+            if (state.due && !self.shortAsked[message.id]) {
+                self.shortAsked[message.id] = true;
+                api('ws_added_short', { message_id: message.id }).then(function (data) {
+                    if (data.short) {
+                        self.sync();
+                    }
+                }).catch(function () {});
+            }
+
+            return nodes;
+        },
+
         // The agent states carried under a message, as a list. A single
         // state (older payloads) reads as a list of one.
         claudeStates: function (message) {
@@ -24861,12 +24901,13 @@
         // who asked - applying it to the saved page or taking it back.
         designNode: function (message) {
             var self = this;
-            var box = el('div', 'ws-drafts ws-changes ws-design');
+            // Under a flow job's work card, in its look.
+            var box = el('div', 'ws-drafts ws-changes ws-design' + (message.assist ? ' ws-assist-designs' : ''));
 
             box.appendChild(el('div', 'ws-drafts-title', proposerText(message, self.channel, { ai: 'design_title_ai', claude: 'design_title_claude', named: 'design_title_agent' })));
 
             message.design.forEach(function (proposal) {
-                var card = el('div', 'ws-draft ws-change ws-change-' + proposal.status);
+                var card = el('div', 'ws-draft ws-change ws-change-' + proposal.status + (message.assist ? ' pg-card-inner' : ''));
                 var head = el('div', 'ws-draft-head');
 
                 head.appendChild(icon(proposal.status === 'applied' ? 'bi-check2-circle' : 'bi-palette'));
@@ -24987,7 +25028,7 @@
                 if (proposal.gone) {
                     card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', t('design_gone')));
                 } else if (proposal.status === 'pending' && !proposal.can_apply) {
-                    card.appendChild(el('div', 'ws-draft-done', t('design_waiting', proposal.asker)));
+                    card.appendChild(el('div', 'ws-draft-done', proposal.told || t('design_waiting', proposal.asker)));
                 } else if (proposal.status === 'applied') {
                     var applied = el('div', 'ws-draft-done', t(proposal.applied_to === 'page' ? 'design_applied_page' : 'design_applied_editor', proposal.decider));
 
@@ -24996,7 +25037,7 @@
                 } else if (proposal.status === 'reverted') {
                     card.appendChild(el('div', 'ws-draft-done', t('design_reverted', proposal.decider)));
                 } else if (proposal.status === 'dismissed') {
-                    card.appendChild(el('div', 'ws-draft-done', t('design_dismissed', proposal.decider)));
+                    card.appendChild(el('div', 'ws-draft-done', proposal.told || t('design_dismissed', proposal.decider)));
                 } else if (proposal.status === 'stale') {
                     card.appendChild(el('div', 'ws-draft-done fg-emphasis-warning', t('design_stale')));
                 }

@@ -4,7 +4,8 @@
  * Workspace - the Permissions tab of the flow box "Complete with an
  * assistant" (includes/workspace/assist_areas.php): the preset, a row for
  * each ready area with its level (the New page row with its template
- * page), "May publish", "Changes that cannot be undone", "Scope"
+ * page), "May publish", "May change the site after reading from
+ * outside", "Changes that cannot be undone", "Scope"
  * (what an area is narrowed to, opened with Narrow) and "Do not touch" (the box's own records with ×, an
  * add row that searches pages, forms and records by name, and the site's
  * entries, which cannot be removed here).
@@ -52,12 +53,16 @@
             out[key] = (typeof kept[key] === 'string') ? kept[key] : offer.defaults[key];
         });
 
-        // A box saved before "Pictures and designs" makes them where its
-        // preset now does (ws_assist_area_makes_before()).
-        if (out.makes && Object.keys(kept).length && (typeof kept.makes !== 'string')) {
-            out.makes = (offer.makes_before || []).some(function (before) {
-                return Object.keys(before).every(function (key) { return out[key] === before[key]; });
-            }) ? 'propose' : 'off';
+        // A box saved before an area has there what its preset now means
+        // (ws_assist_areas_before()).
+        var missing = Object.keys(kept).length ? (offer.late || []).filter(function (key) { return typeof kept[key] !== 'string'; }) : [];
+
+        if (missing.length) {
+            var map = (offer.late_maps || []).filter(function (levels) {
+                return Object.keys(levels).every(function (key) { return (missing.indexOf(key) >= 0) || (out[key] === levels[key]); });
+            })[0] || {};
+
+            missing.forEach(function (key) { out[key] = map[key] || 'off'; });
         }
 
         return out;
@@ -80,6 +85,15 @@
         });
 
         return found;
+    }
+
+    // Page designs are only read where one yes is not enough
+    // (ws_assist_design_level()).
+    function designHeld(config) {
+        var deciders = config.deciders || {};
+
+        return (config.areas.page_design === 'propose') && ((config.partial === 'none')
+            || ((deciders.kind === 'chosen') && (deciders.need === 'all') && ((deciders.ids || []).length > 1)));
     }
 
     // A copy of a preset's levels, all areas.
@@ -120,6 +134,7 @@
         drawPreset(box, node, h);
         drawAreas(box, node, h);
         drawPublish(box, node, h);
+        drawOutside(box, node, h);
         drawTier3(box, node, h);
         drawScope(box, node, h);
         drawNever(box, node, h);
@@ -173,6 +188,10 @@
 
             if (area.help) {
                 words.appendChild(K.el('div', 'wsf-assist-area-help', area.help));
+            }
+
+            if ((area.key === 'page_design') && designHeld(node.config)) {
+                words.appendChild(K.el('div', 'wsf-assist-area-help', h.offer.design_held));
             }
 
             // The New page row's template page, while the area is not off.
@@ -252,6 +271,27 @@
         on.input.setAttribute('data-refocus', 'assist-publish-' + node.id);
         on.input.addEventListener('change', function () {
             node.config.publish = on.input.checked;
+            h.changed();
+        });
+        row.appendChild(on.row);
+        box.appendChild(row);
+    }
+
+    // "May change the site after reading from outside": off, such a
+    // text or picture waits for a person; off unless chosen.
+    function drawOutside(box, node, h) {
+        var K = h.K;
+        var row = K.el('div', 'wsf-assist-publish mb-3');
+        var on = K.form.switchRow('', node.config.outside_texts === true);
+        var words = K.el('span', 'wsf-assist-tier3-words', K.t('fl_assist_outside_texts'));
+
+        words.appendChild(K.el('span', 'pg-text-meta', ' · ' + K.t('fl_assist_outside_texts_help')));
+        on.row.classList.add('wsf-assist-switch');
+        on.row.appendChild(words);
+        on.input.disabled = !h.edit;
+        on.input.setAttribute('data-refocus', 'assist-outside-' + node.id);
+        on.input.addEventListener('change', function () {
+            node.config.outside_texts = on.input.checked;
             h.changed();
         });
         row.appendChild(on.row);
@@ -642,6 +682,6 @@
     window.PGWsFlowAssistPerm = {
         draw: draw,
         presetName: presetName,
-        pure: { levelsOf: levelsOf, presetOf: presetOf, presetLevels: presetLevels, neverWith: neverWith, neverWithout: neverWithout }
+        pure: { designHeld: designHeld, levelsOf: levelsOf, presetOf: presetOf, presetLevels: presetLevels, neverWith: neverWith, neverWithout: neverWithout }
     };
 }());

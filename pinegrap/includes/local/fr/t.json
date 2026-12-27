@@ -8246,6 +8246,7 @@
     "The post is published.": "La publication est en ligne.",
     "The post is saved as a draft: nothing goes live. It is published only from its own screen.": "La publication est enregistrée comme brouillon : rien n’est mis en ligne. Elle n’est publiée que depuis son propre écran.",
     "The post is what the member typed: copy it into your browser rather than following it.": "La publication est celle saisie par le membre : copiez-la dans votre navigateur plutôt que de la suivre.",
+    "The post of this comment was deleted on this site since.": "La publication de ce commentaire a été supprimée de ce site depuis.",
     "The post of this comment was not imported.": "La publication de ce commentaire n’a pas été importée.",
     "The post starts as a draft. Visitors see it after Publish.": "La publication commence comme brouillon. Les visiteurs la voient après Publier.",
     "The post “{var:1}” is live in “{var:2}”: {var:3}": "La publication « {var:1} » est en ligne dans « {var:2} » : {var:3}",

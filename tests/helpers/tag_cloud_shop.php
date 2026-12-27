@@ -79,6 +79,7 @@ foreach (array(
 	'delete_tag_cloud_keywords_for_search_results_page',
 	'pg_tag_cloud_insert_rows',
 	'update_tag_cloud_keywords_for_search_results_page_product_group',
+	'update_tag_cloud_keywords_for_search_results_page_type',
 ) as $function) {
 	if (preg_match('/^function ' . $function . '\(.*?^}/ms', $source, $found)) {
 		eval(str_replace(array('mysqli_query(db::$con, ', 'mysqli_fetch_assoc('), array('pg_shop_query(', 'pg_shop_fetch('), $found[0]));

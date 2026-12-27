@@ -66,6 +66,7 @@ function ws_ai_nk_kinds()
 
     $kinds['note_keep'] = array(
         'label'   => lang('Workspace note'),
+        'area'    => 'notes', 'hint' => 'group, channel, sharing, delete',
         'right'   => '',
         'tag'     => '',
         'scope'   => $scopes['note_keep']['scopes'][0],
@@ -84,6 +85,7 @@ function ws_ai_nk_kinds()
 
     $kinds['note_copy'] = array(
         'label'    => lang('Copy of a channel\'s note'),
+        'area'     => 'notes', 'hint' => 'a channel\'s note to My Notes',
         'right'    => '',
         'tag'      => '',
         'scope'    => $scopes['note_copy']['scopes'][0],
@@ -99,6 +101,7 @@ function ws_ai_nk_kinds()
 
     $kinds['channel_note'] = array(
         'label'    => lang('Channel note'),
+        'area'     => 'notes', 'hint' => 'a new note in a channel',
         'right'    => '',
         'tag'      => '',
         'scope'    => $scopes['channel_note']['scopes'][0],
@@ -116,6 +119,7 @@ function ws_ai_nk_kinds()
 
     $kinds['note_word'] = array(
         'label'    => lang('Word file in a channel'),
+        'area'     => 'notes', 'hint' => 'a note sent to a channel as a Word file',
         'right'    => '',
         'tag'      => '',
         'scope'    => $scopes['note_word']['scopes'][0],
@@ -136,6 +140,7 @@ function ws_ai_nk_kinds()
     // asked in: a person's press every time, at no tier at once.
     $kinds['channel_message'] = array(
         'label'       => lang('Message in a channel'),
+        'area'        => 'channels', 'hint' => 'post, forward',
         'right'       => '',
         'tag'         => '',
         'scope'       => $scopes['channel_message']['scopes'][0],
@@ -155,6 +160,7 @@ function ws_ai_nk_kinds()
     if (function_exists('ws_note_groups_ready') && ws_note_groups_ready()) {
         $kinds['note_group'] = array(
             'label'    => lang('Note group'),
+            'area'     => 'notes',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['note_group']['scopes'][0],

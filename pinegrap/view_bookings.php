@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The staff agenda of appointment bookings: a day, a week or a month's list
- * of bookings, narrowed to a staff member and to statuses, with a period
- * navigator. The day and week views draw a column per day; the list view
+ * of bookings, narrowed to a staff member, a room or device and to statuses,
+ * with a period navigator. The day and week views draw a column per day; the list view
  * prints the month's bookings on the list table driver, which sorts and
  * searches them in the browser. Roles 0-2 see every staff member; a role-3
  * staff member sees their own bookings (includes/fn/booking_agenda.php).
@@ -23,6 +23,7 @@ include('init.php');
 // with it (pg_list_table_printed() and its sort columns).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda_rooms.php');
 
 $user = validate_user();
 
@@ -43,12 +44,18 @@ $bookings_period = pg_booking_agenda_period($bookings_view, $_GET['date'] ?? nul
 $bookings_staff_id = pg_booking_agenda_staff_filter($_GET['staff'] ?? '', $bookings_scope, array_keys($bookings_staff));
 $bookings_statuses = pg_booking_agenda_status_filter($_GET['status'] ?? null);
 
+// The rooms and devices: null where the screen names none, so its bookings
+// are read as on a site without any.
+$bookings_rooms = pg_booking_agenda_rooms($bookings_scope, $_GET['resource'] ?? '', $bookings_period['start'], $bookings_period['end'], $bookings_view !== 'list', $bookings_statuses);
+$bookings_resource_id = $bookings_rooms['resources'] ? $bookings_rooms['chosen'] : null;
+
 // The state every link of the screen carries. The chips are kept in the
 // address only when they differ from the default choice.
 $bookings_state = array(
     'view'   => $bookings_view,
     'date'   => ($bookings_period['date'] !== $bookings_period['today']) ? $bookings_period['date'] : '',
     'staff'  => ($bookings_scope === null) ? $bookings_staff_id : 0,
+    'resource' => (int) $bookings_resource_id,
     'status' => ($bookings_statuses !== pg_booking_agenda_status_filter(null)) ? $bookings_statuses : array(),
 );
 
@@ -86,6 +93,11 @@ if ($bookings_staff_id === PG_BOOKING_AGENDA_UNSTAFFED) {
 // The list view's sort: a heading click sorts in the browser and is kept
 // the way every printed list keeps it.
 $bookings_list_columns = pg_booking_agenda_list_columns();
+
+if ($bookings_resource_id !== null) {
+    $bookings_list_columns['resource'] = array('heading' => lang('Room or device'));
+}
+
 $bookings_sort_columns = pg_list_table_printed_sort_columns($bookings_list_columns);
 $bookings_sort_default = array('sort' => 'time', 'order' => 'asc');
 $bookings_search = '';
@@ -126,6 +138,21 @@ if ($bookings_scope === null) {
                         </div>';
 }
 
+// The room or device, for everyone who has one among their bookings.
+if ($bookings_resource_id !== null) {
+    $bookings_options = '<option value="">' . h(lang('All rooms and devices')) . '</option>';
+
+    foreach ($bookings_rooms['options'] as $bookings_room_id => $bookings_room_label) {
+        $bookings_options .= '<option value="' . (int) $bookings_room_id . '"' . (($bookings_room_id === $bookings_resource_id) ? ' selected' : '') . '>' . h($bookings_room_label) . '</option>';
+    }
+
+    $bookings_staff_select = str_replace('md:col-4 xl:col-3', 'md:col-6 xl:col-3', $bookings_staff_select) . '
+                        <div class="col-12 ' . (($bookings_scope === null) ? 'md:col-6' : 'md:col-4') . ' xl:col-3">
+                            <label for="bookings_resource" class="form-label small mb-1">' . h(lang('Room or device')) . '</label>
+                            <select class="form-control form-control-sm" id="bookings_resource" name="resource" data-pg-combobox>' . $bookings_options . '</select>' . pg_fields_script() . '
+                        </div>';
+}
+
 $bookings_chips = '';
 
 foreach (pg_booking_agenda_status_badges() as $bookings_status => $bookings_badge) {
@@ -140,7 +167,7 @@ $bookings_filters = '
                     ' . (($bookings_state['date'] !== '') ? '<input type="hidden" name="date" value="' . h($bookings_state['date']) . '">' : '') . '
                     <div class="row g-3 align-items-end">
                         ' . $bookings_staff_select . '
-                        <div class="col-12 md:col-8 xl:col-9">
+                        <div class="col-12 ' . ((($bookings_resource_id !== null) && ($bookings_scope === null)) ? 'xl:col-6' : 'md:col-8 xl:col-9') . '">
                             <fieldset>
                                 <legend class="form-label small mb-1">' . h(lang('Status')) . '</legend>
                                 ' . $bookings_chips . '
@@ -166,8 +193,17 @@ if ($bookings_view === 'list') {
     // searches them in the browser (browser mode).
     $bookings_rows = array();
 
-    foreach (pg_booking_agenda_rows($bookings_period['start'], $bookings_period['end'], $bookings_staff_id, $bookings_statuses) as $bookings_row) {
-        $bookings_rows[] = pg_booking_agenda_list_row($bookings_row, $bookings_staff, pg_booking_deposit_badge($bookings_row));
+    foreach (pg_booking_agenda_rows_rooms(pg_booking_agenda_rows($bookings_period['start'], $bookings_period['end'], $bookings_staff_id, $bookings_statuses, false, $bookings_resource_id), $bookings_rooms['resources'], time()) as $bookings_row) {
+        $bookings_list_row = pg_booking_agenda_list_row($bookings_row, $bookings_staff, pg_booking_deposit_badge($bookings_row));
+
+        if ($bookings_resource_id !== null) {
+            $bookings_list_row['cells']['resource'] = pg_list_cell(pg_booking_agenda_rooms_html($bookings_row, 'pg-cell-truncate'), 'align-middle', array('data-pg-sort-value' => (string) ($bookings_row['resources'] ?? '')));
+
+            // The phone's card shows the first columns only.
+            $bookings_list_row['cells']['service'] = pg_list_cell(h((string) $bookings_row['service_name']) . pg_list_cell_phone_line(pg_booking_agenda_rooms_html($bookings_row)), 'align-middle', array('data-pg-sort-value' => (string) $bookings_row['service_name']));
+        }
+
+        $bookings_rows[] = $bookings_list_row;
     }
 
     $bookings_list = pg_list_table_printed(array(
@@ -186,7 +222,7 @@ if ($bookings_view === 'list') {
 } else {
 
     $bookings_by_day = pg_booking_agenda_by_day(
-        pg_booking_agenda_rows($bookings_period['start'], $bookings_period['end'], $bookings_staff_id, $bookings_statuses, true),
+        pg_booking_agenda_rows_rooms(pg_booking_agenda_rows($bookings_period['start'], $bookings_period['end'], $bookings_staff_id, $bookings_statuses, true, $bookings_resource_id), $bookings_rooms['resources'], time()),
         $bookings_days,
         date_default_timezone_get());
 
@@ -216,7 +252,7 @@ if ($bookings_view === 'list') {
                                 </span>
                                 ' . (($bookings_began !== '') ? '<span class="d-block small fg-secondary">' . h($bookings_began) . '</span>' : '') . '
                                 <span class="d-block text-break">' . h($bookings_row['name']) . '</span>
-                                <span class="d-block small fg-secondary text-break">' . h((string) $bookings_row['service_name']) . (($bookings_scope === null) && ($bookings_staff_id === 0) ? ' · ' . h($bookings_who) : '') . '</span>
+                                <span class="d-block small fg-secondary text-break">' . h((string) $bookings_row['service_name']) . (($bookings_scope === null) && ($bookings_staff_id === 0) ? ' · ' . h($bookings_who) : '') . '</span>' . pg_booking_agenda_rooms_html($bookings_row) . '
                             </a>
                         </li>';
         }
@@ -241,12 +277,13 @@ if ($bookings_view === 'list') {
 
 }
 
-// The list named to the assistant: its days and the staff member picked.
+// The list named to the assistant: its days, the staff member and the room or
+// device picked.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_panel.php');
 pg_assistant_panel_view(lang('Bookings'), array(
     lang('Period') => $bookings_heading,
     lang('Staff')  => ($bookings_staff_id !== 0) ? pg_booking_agenda_staff_label($bookings_staff, max(0, $bookings_staff_id)) : '',
-));
+) + (($bookings_state['resource'] > 0) ? array(lang('Room or device') => $bookings_rooms['options'][$bookings_resource_id]) : array()));
 
 echo
 pg_page_shell(array(
