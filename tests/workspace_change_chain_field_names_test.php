@@ -254,6 +254,7 @@ function ws_talk_cut($text, $most, $flat = false) { return $text; }
 function ws_ai_money_card($type, $fields) { return $fields; }
 take("ai_cards", array("ws_ai_card_view", "ws_ai_card_change_whole"));
 take("assistant_talk_told", array("ws_talk_card"));
+take("bulk_work_told", array("ws_bulk_card_told_lines"));
 $ids = propose($named);
 $out = array();
 foreach ($ids as $id) {

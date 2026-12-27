@@ -4701,7 +4701,8 @@ function ws_ai_propose_bulk($row, &$state, $args)
     );
 
     if (ws_bulk_work_is($bulk)) {
-        $said = ws_bulk_work_told($checked);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_work_told.php');
+        $said = ws_bulk_work_told($checked, ws_change_told_to_others($row));
         $said['note'] .= $told;
 
         return $said;
@@ -4710,7 +4711,7 @@ function ws_ai_propose_bulk($row, &$state, $args)
     return array(
         'ok'      => true,
         'matched' => $checked['matched'],
-    ) + (($page['of'] > 0) ? array('of' => $page['of']) : array()) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample'], ws_change_told_to_others($row)) + array(
+    ) + (($page['of'] > 0) ? array('of' => $page['of']) : array()) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample'], ws_change_told_to_others($row), $checked['matched']) + array(
         'note'    => ((($bulk['action'] ?? '') === 'create')
             ? 'Proposed, not done: it makes ' . $checked['matched'] . ' new ' . (($bulk['type'] === 'variant_set') ? 'variant products' : 'products') . ', off sale unless a row sets enabled, when the person who asked applies it. Then call answer, saying what you propose and how many products it makes.'
             : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records' . (($page['of'] > 0) ? ', of the ' . $page['of'] . ' that match,' : '') . ' and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.') . $told,
