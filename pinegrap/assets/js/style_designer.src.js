@@ -90584,6 +90584,14 @@ const StyleDesigner = (function () {
                 + (_pvUserStylesCss ? '    <style id="pg-user-styles">\n'   + _pvUserStylesCss + '    </style>\n' : '');
             html = html.replace('</head>', _pvCssBlock + '</head>');
         }
+        // The design's theme file, last of the stylesheets as on the page and
+        // the canvas: a rule both it and the design set is the theme's.
+        var _pvThemeFile = _sdThemeInUse();
+        if (_pvThemeFile && _pvThemeFile.name.indexOf('.css') !== -1) {
+            html = html.replace('</head>', function () {
+                return '    <link rel="stylesheet" href="' + esc(_siteHost + _pvThemeFile.url) + '">\n</head>';
+            });
+        }
         // Custom JS
         var _pvExtJs = '';
         var _pvInlineJs = '';
