@@ -85,7 +85,7 @@ function test_workspace_ai_search_tools_channel_gate()
 {
 	$reached = workspace_ai_search_tools_source('includes/workspace/search_ai.php', 'ws_search_ai_channel_reached');
 
-	foreach (array('ws_channel_is_mailbox($channel)', 'ws_ai_loop_channel_told($channel, $asked_in)', 'ws_can_read_channel($asker, $channel)') as $check) {
+	foreach (array('ws_channel_is_mailbox($channel)', 'ws_ai_loop_channel_told($channel, $asker)', 'ws_can_read_channel($asker, $channel)') as $check) {
 		pg_assert_contains($check, $reached, $check);
 	}
 
@@ -440,7 +440,7 @@ function test_workspace_ai_search_tools_records_reach()
 	pg_assert_contains('ws_search_ai_task_reached($asker, $task)', $records);
 	pg_assert_contains('WS_SEARCH_AI_RECORDS_MAX', $records);
 
-	foreach (array('ws_can_see_task($asker, $task)', 'ws_ai_loop_channel_told($channel)') as $check) {
+	foreach (array('ws_can_see_task($asker, $task)', 'ws_ai_loop_channel_told(ws_channel((int) $task[\'channel_id\']), $asker)') as $check) {
 		pg_assert_contains($check, $reached, $check);
 	}
 }

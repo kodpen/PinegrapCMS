@@ -127,8 +127,8 @@ function test_returns_without_delivery_checks()
 	pg_assert_contains('pg_return_customer_rules($result[\'source\'], $options)', $check);
 	pg_assert_contains('pg_return_received_at_once($state)', $check);
 	pg_assert_contains("'order_unpaid'", $check, 'an order that is not paid');
-	pg_assert_contains('pg_return_staff_lines($order_id, $ship_to_id)', $check);
-	pg_assert_contains('pg_return_staff_lines($order_id, $ship_to_id)', pg_test_function_source('pg_return_create'));
+	pg_assert_contains('pg_return_staff_lines($order_id, $ship_to_id, $result[\'withdrawal_id\'])', $check);
+	pg_assert_contains('pg_return_staff_lines($order_id, $ship_to_id, $checked[\'withdrawal_id\'])', pg_test_function_source('pg_return_create'));
 	pg_assert_contains('pg_return_order_lines($order_id)', pg_test_function_source('pg_return_customer_view'), 'the customer sees the lines they saw');
 	pg_assert_same('order', pg_return_staff_refusal('order_unpaid', 'x')['to']);
 }
@@ -197,5 +197,5 @@ function test_returns_without_delivery_file_is_loaded_where_it_is_called()
 	$callers = array_values(array_unique($callers));
 	sort($callers);
 
-	pg_assert_same(array('add_return.php', 'orders.php', 'return_pieces.php', 'returns.php', 'returns_stock.php', 'view_return.php'), $callers);
+	pg_assert_same(array('add_return.php', 'orders.php', 'return_pieces.php', 'returns.php', 'returns_stock.php', 'view_return.php', 'withdrawal_panel.php', 'withdrawal_staff.php'), $callers);
 }

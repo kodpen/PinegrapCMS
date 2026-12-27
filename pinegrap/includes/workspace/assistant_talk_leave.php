@@ -867,14 +867,16 @@ function ws_talk_job_go_on_check($viewer, $talk, $request_id)
 {
     $row = ws_talk_leave_request($viewer, $talk, $request_id);
 
-    if (!$row) {
+    // A job of a conversation put away since is not carried into the new one.
+    if (!$row || ((int) $row['reply_message_id'] <= ws_channel_floor((int) $talk['id']))) {
         return 0;
     }
 
     $first = ws_talk_job_first_of($row);
     $job = count(ws_talk_job_ids($first, ws_talk_work_file($first))) - 1;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
 
-    return ws_talk_job_can_go_on($row, ws_talk_work_file((int) $row['id']), $job) ? $first : 0;
+    return ws_talk_job_can_go_on($row, ws_after_look_more((int) $row['id'], ws_talk_work_file((int) $row['id']), false), $job) ? $first : 0;
 }
 
 /**
@@ -1130,7 +1132,15 @@ function ws_talk_leave_lines($viewer, $requests, $cards)
         $entry['waiting'] = count($waiting);
         $types = ($types === null) ? ws_change_types() : $types;
 
-        if (ws_talk_job_can_go_on($row, $file, count($ids) - 1)) {
+        // Under a leave that stands, what was found on its cards is mended too.
+        $follows = $file;
+
+        if ($entry['stands']) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_after_look.php');
+            $follows = ws_after_look_more((int) $row['id'], $file, true);
+        }
+
+        if (ws_talk_job_can_go_on($row, $follows, count($ids) - 1)) {
             $entry['go_on'] = (int) $row['id'];
             $channel_id = (int) $row['channel_id'];
 

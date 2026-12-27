@@ -86,6 +86,8 @@ if ($posted) {
 
             if ($answer['new']) {
                 pg_withdrawal_receipt_send($answer['id']);
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/withdrawal_staff.php');
+                pg_withdrawal_tell_staff($answer['id']);
             }
 
             // A page loaded again sends nothing twice.

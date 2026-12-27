@@ -63,7 +63,7 @@ function test_workspace_memory_kinds_place_of_a_record()
 
 	// The panel's save and the shared check ask it.
 	pg_assert_contains('!ws_memory_in_place($current, $channel)', pg_test_function_source('ws_memory_check'));
-	pg_assert_contains('if (!$current || !ws_memory_in_place($current, $channel)) {', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+	pg_assert_contains('if (!$current || !ws_memory_in_place($current, $place)) {', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_panel.php'));
 }
 
 // The general memory by role: 0 administrator, 1 designer, 2 manager, 3 user.
@@ -171,6 +171,8 @@ function test_workspace_memory_kinds_every_query_asks_whose()
 
 			$asked = (strpos($query, 'ws_memory_shared_sql(') !== false)
 				|| (strpos($query, "\$filter['sql']") !== false)
+				// Some persons' own, for their export.
+				|| (strpos($query, "_pg_privacy_export_in('user_id'") !== false)
 				|| preg_match('/WHERE id (=|IN)/', $query)
 				// The sweep deletes by expiry and gone channel alone, and a
 				// deleted discussion's rows by its own channel id.
@@ -184,7 +186,7 @@ function test_workspace_memory_kinds_every_query_asks_whose()
 	pg_assert_true($found >= 12, 'the queries are found (' . $found . ')');
 
 	$names = pg_test_function_source('pg_privacy_ws_names_left_kinds');
-	pg_assert_contains("pg_schema_has('ws_channel_memory', 'user_id') ? 'user_id = 0'", $names, 'an erasure\'s list of names shows nobody\'s own record');
+	pg_assert_same(2, substr_count($names, "(\$owned ? ' AND user_id = 0' : '')"), 'the general and the channels\' memory an erasure lists hold nobody\'s own record');
 }
 
 // Doors whose answer others read, or that ask permissions given for the

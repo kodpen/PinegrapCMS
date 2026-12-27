@@ -1548,6 +1548,9 @@ function pg_privacy_erase_tables()
             'answers'     => null,
             'token_hash'  => null,
         )),
+        // Their own assistant memory: a channel's and the general one have
+        // no user_id.
+        'ws_channel_memory'            => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         // A volunteer goes whole: their shifts and hours, their documents
         // (whose files are in the scope's file_ids) and their profiles. A
         // place they held on a shift to come goes to the waitlist first
@@ -1871,6 +1874,7 @@ function pg_privacy_erase_labels()
         'customer_rhythm'              => lang('Order rhythm'),
         'bookings'                     => lang('Appointment bookings'),
         'feedback_responses'           => lang('Satisfaction survey answers'),
+        'ws_channel_memory'            => lang('Own assistant memory'),
         'volunteer_signups'            => lang('Volunteer shifts and hours'),
         'volunteer_documents'          => lang('Volunteer documents'),
         'volunteers'                   => lang('Volunteer profiles'),
@@ -3094,6 +3098,7 @@ function pg_privacy_erase_audit_fields()
         // View Order (pg_order_line_answers_audit()).
         'order'        => $tables['orders']['fields'] + $tables['order_vat_ids']['fields'] + array('line_answers' => ''),
         'order_return' => $tables['order_returns']['fields'],
+        'order_withdrawal' => $tables['order_withdrawals']['fields'],
         'contact'      => array(
             'salutation'         => '',
             'first_name'         => '{name}',

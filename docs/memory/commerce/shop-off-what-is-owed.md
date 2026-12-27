@@ -7,7 +7,7 @@ module: shop_switch
 ## What stays open while Commerce is off?
 - `pg_shop_part_open($part)` (`includes/fn/shop_switch.php`) answers for one part: true while the shop is on; while it is off, true when the part holds at least one record. Each part is asked once a request, one row with LIMIT 1, never a count (`includes/fn/shop_owed.php`, loaded only while the shop is off).
 - `orders` (a placed order; carts do not count): the customer's order list, the order page, the printed order, a customer's return request and Withdraw, the return label, Record a return, Pick waves and Pack.
-- `returns`: Returns, one return, the refund reminder job, the bell's return lines.
+- `returns` (a return or a buyer's online withdrawal): Returns, one return, one statement, the refund reminder job, the bell's return lines.
 - `subscriptions`: the Subscriptions screen and the My Account section.
 - `parcels`: the tracking job and the carrier webhook.
 - `credit`: the store credit balance in My Account.

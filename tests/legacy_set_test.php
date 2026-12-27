@@ -131,7 +131,7 @@ function test_lgs_set_assets_shared_once_inline_limited_to_pages()
 		array('id' => 3, 'name' => 'home', 'pages' => array(30), 'css' => array_merge($ext, array(pg_di_asset_entry('css', 'style-inline.css', "h1{}\n", false))), 'js' => array_merge($js, array($same))),
 		array('id' => 4, 'name' => 'unused', 'pages' => array(), 'css' => array_merge($ext, array(pg_di_asset_entry('css', 'style-inline.css', "em{}\n", false))), 'js' => $js),
 	);
-	$a = pg_ltd_set_assets($styles);
+	$a = pg_ltd_set_assets($styles, '/', 'pinegrap');
 	pg_assert_same(3, count($a['css']));
 	pg_assert_same('{path}a.css', $a['css'][0]['content'], 'the shared file once');
 	pg_assert_false(isset($a['css'][0]['pages']), 'on every page');

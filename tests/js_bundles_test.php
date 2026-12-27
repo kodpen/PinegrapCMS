@@ -54,6 +54,8 @@ function test_js_bundles_list_each_source_once()
 
 	// The stack of an assistant's questions: a channel and a talk draw it.
 	$shared['assets/js/pg_question_stack.js'] = true;
+	// The list of a person's conversations: a talk and the Studio's tab.
+	$shared['assets/js/pg_assistant_conversations.js'] = true;
 
 	foreach (pg_js_bundles() as $bundle => $sources) {
 		foreach ($sources as $source) {
