@@ -1399,7 +1399,9 @@ function ws_model_loop_sentence($agent, $which)
  */
 function ws_model_log_answered($agent, $channel)
 {
-    return lang(array('string' => '@{var:1} answered a request in #{var:2}', 'vars' => array((string) $agent['handle'], (string) $channel['name'])));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+
+    return ws_channel_log_answered('@' . $agent['handle'], $channel, lang(array('string' => '@{var:1} answered a request in #{var:2}', 'vars' => array((string) $agent['handle'], (string) $channel['name']))));
 }
 
 /**
