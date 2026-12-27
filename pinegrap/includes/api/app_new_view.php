@@ -243,7 +243,8 @@ function api_app_new_script_tag() {
 
 // What a refused Create typed, for the window to open again with it:
 // array('step', 'focus', 'message', 'start', 'values'). $fault is the field
-// that was refused: name, description, ip, ip_allowlist, rate or mail, 'start'
+// that was refused: name, description, ip, ip_allowlist, rate, mail or
+// return_hosts, 'start'
 // for the starting point (back to the cards) or 'write' when no row could be
 // written. values are api_app_drawer_typed()'s: only the form's own fields are
 // read, so no secret or token is handed back. Pure.
