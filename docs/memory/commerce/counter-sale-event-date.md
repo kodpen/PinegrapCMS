@@ -7,11 +7,12 @@ module: counter_sale_event
 ## How does staff sell a ticket with its date?
 - A product that is nothing but an event's ticket (`event-ticket-only-by-date.md`) goes on the cart without a date, its line says "No date chosen" and the window "Choose a date" opens by itself. One that is sold without a date too gets "Choose a date" on its line and no window.
 - The window lists the dates of every published event that sells the product, by day from a day on, the list of `event-ticket-move.md`. A full date is shown and cannot be picked: "Full", "Sold out for this kind" (its "Most per date") or "Not enough left".
+- What the list says is left is less what the cart's other lines hold of the date, their places and the pieces of the kind (`beside` of `pg_event_ticket_move_dates()`). Before, it said "5 left" beside a refusal of "2" (#21987).
 - A ticket scanned again while its line has a date starts a line of its own; the same date picked joins the two.
 - The places are taken when the sale is completed, paid or not, and return when the order is cancelled (with "Tickets" on). "Sale complete" links to the tickets page, as a counter sale mails none.
 
 ## What is refused?
-- `pg_counter_event_errors()` is the one check, on a picked date, a raised quantity and "Complete the sale": a date that is gone, over or not published, more tickets than it has places for or than the kind's most per date. The cart's lines of one date share its places. The line then keeps the date and the quantity it had.
+- `pg_counter_event_errors()` is the one check, on a picked date, a raised quantity and "Complete the sale": a date that is gone, over or not published, more tickets than it has places for or than the kind's most per date. The cart's lines of one date share its places. The line then keeps the date and the quantity it had. On a picked date the refusal says how many more fit, not how large the joined line may be.
 - Only as the sale completes: a ticket without a date, and one without a place that stands alone on its date.
 - "Bookings close" does not bind staff. Commerce rights are enough: the site sells the same dates to anybody.
 - Still refused at the counter: a set with a ticket in it, a ticket in a pasted list, `POST /orders`: none of them can name a date.
