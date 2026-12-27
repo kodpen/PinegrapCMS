@@ -49,6 +49,23 @@ function ws_task_work_ready()
     return $ready;
 }
 
+/**
+ * Whether a note keeps the OAuth connection it was written through
+ * (ws_task_notes.via_client_id).
+ *
+ * @return bool
+ */
+function ws_task_note_via_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = pg_schema_has('ws_task_notes', 'via_client_id');
+    }
+
+    return $ready;
+}
+
 /* ---------------------------------------------------------------------------
    Checklist and progress
    --------------------------------------------------------------------------- */
@@ -782,10 +799,11 @@ function ws_task_notes($viewer, $task)
 
     $refs = ws_refs_resolve($viewer, $tokens);
     $people = ws_people($user_ids);
+    $via = ws_message_via_names($rows);
     $out = array();
 
     foreach ($rows as $row) {
-        $out[] = ws_task_note_payload($viewer, $row, $refs, $people);
+        $out[] = ws_task_note_payload($viewer, $row, $refs, $people, $via);
     }
 
     return $out;
@@ -798,9 +816,10 @@ function ws_task_notes($viewer, $task)
  * @param array $row
  * @param array $refs
  * @param array $people
+ * @param array $via ws_message_via_names()
  * @return array
  */
-function ws_task_note_payload($viewer, $row, $refs, $people)
+function ws_task_note_payload($viewer, $row, $refs, $people, $via = array())
 {
     $mine = ($row['sender_kind'] === 'user') && ((int) $row['sender_id'] === (int) $viewer['id']);
     $sender = ($row['sender_kind'] === 'user')
@@ -826,6 +845,7 @@ function ws_task_note_payload($viewer, $row, $refs, $people)
         'time'       => ws_time_label($row['created_at']),
         'timestamp'  => (int) $row['created_at'],
         'edited'     => ((int) $row['edited_at'] > 0),
+        'via'        => (string) ($via[(int) ($row['via_client_id'] ?? 0)] ?? ''),
         'can_edit'   => $mine,
         'can_delete' => $mine || ((int) $viewer['role'] < 3),
     );
@@ -1128,17 +1148,18 @@ function ws_task_note_add_check($viewer, $task, $body)
  *                       says (a note that quotes somebody outside the team)
  * @return array ok, error, note_id
  */
-function ws_task_note_add($viewer, $task, $body, $app_id = 0, $ask = true)
+function ws_task_note_add($viewer, $task, $body, $app_id = 0, $ask = true, $via_client_id = 0)
 {
+    $via = ws_task_note_via_ready() ? (int) $via_client_id : 0;
     $clean = ws_task_note_add_check($viewer, $task, $body);
 
     if (!$clean['ok']) {
         return $clean + array('note_id' => 0);
     }
 
-    db("INSERT INTO ws_task_notes (task_id, sender_kind, sender_id, body, created_at)
+    db("INSERT INTO ws_task_notes (task_id, sender_kind, sender_id, body, created_at" . (($via > 0) ? ', via_client_id' : '') . ")
         VALUES ('" . (int) $task['id'] . "', '" . (($app_id > 0) ? 'app' : 'user') . "', '" . (($app_id > 0) ? (int) $app_id : (int) $viewer['id']) . "',
-            '" . e($clean['body']) . "', '" . time() . "')");
+            '" . e($clean['body']) . "', '" . time() . "'" . (($via > 0) ? ", '" . $via . "'" : '') . ")");
 
     $note_id = (int) mysqli_insert_id(db::$con);
     $tokens = ws_tokens($clean['body']);
@@ -1166,15 +1187,15 @@ function ws_task_note_add($viewer, $task, $body, $app_id = 0, $ask = true)
     }
 
     // A person's note that calls an assistant by name asks it about the task
-    // (delegation.php); an application's note never does.
-    $notice = ($ask && ($app_id <= 0) && function_exists('ws_task_delegation_from_note')) ? ws_task_delegation_from_note($viewer, $task, $clean['body']) : '';
+    // (delegation.php); an application's note never does, nor a connection's.
+    $notice = ($ask && !ws_message_by_app($app_id, $via) && function_exists('ws_task_delegation_from_note')) ? ws_task_delegation_from_note($viewer, $task, $clean['body']) : '';
 
     // Its tags wake the registry's agents in an agent channel when the
     // channel's manager wrote it; Pinegrap AI's own note wakes nobody.
     $by_ai = ((int) $app_id > 0) && function_exists('ws_ai_config') && ((int) $app_id === (int) ws_ai_config()['app_id']);
 
     if ($ask && !$by_ai) {
-        ws_task_ask_tags($viewer, $task, '', $clean['body'], ws_message_by_app($app_id), false);
+        ws_task_ask_tags($viewer, $task, '', $clean['body'], ws_message_by_app($app_id, $via), false);
     }
 
     return array('ok' => true, 'error' => '', 'note_id' => $note_id, 'notice' => $notice);
@@ -1209,9 +1230,10 @@ function ws_task_note_edit_check($viewer, $note, $body, $as_app = 0)
  * @param array  $note
  * @param string $body
  * @param int    $as_app an application changing its own note
+ * @param bool   $by_app the person's own connection changes it: its words ask as an application's
  * @return array ok, error
  */
-function ws_task_note_edit($viewer, $task, $note, $body, $as_app = 0)
+function ws_task_note_edit($viewer, $task, $note, $body, $as_app = 0, $by_app = false)
 {
     $clean = ws_task_note_edit_check($viewer, $note, $body, $as_app);
 
@@ -1235,7 +1257,7 @@ function ws_task_note_edit($viewer, $task, $note, $body, $as_app = 0)
     ws_task_notes_recount($task['id']);
     ws_task_refs_add($task, $tokens);
     ws_task_note_notify($viewer, $task, $new);
-    ws_task_ask_tags($viewer, $task, (string) $note['body'], $clean['body'], (int) $as_app > 0, false);
+    ws_task_ask_tags($viewer, $task, (string) $note['body'], $clean['body'], $by_app || ((int) $as_app > 0), false);
 
     return array('ok' => true, 'error' => '');
 }
