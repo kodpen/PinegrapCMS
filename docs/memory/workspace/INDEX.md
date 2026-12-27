@@ -201,6 +201,7 @@
 - assistant-claude-3d-drawings.md: Claude draws in 3D on the open Artifact Canvas, a talk's design and a channel's canvas: the routes 3d-guide and 3d-drafts, placing, the brief, each refusal's code, a new field of draw_3d
 - assistant-claude-canvas-routes.md: Claude's two canvas routes in a person's talk: a design drawn, read and edited in the chat, and steps sent to the open Artifact Canvas; the channel route's refusal in a talk
 - assistant-claude-request-reads.md: Claude's general reads and writes over the API name the request they are made for (request=<id>), public channels alone without it; who is not touched, what a record kept back answers (#21837) [decision: here]
+- assistant-contact-values.md: Which contact values (e-mail, telephone, address, tax number, bank account) an assistant is told where others or a guest read its answer: proposals, briefs, every reading tool; the one list [decision: here]
 - assistant-context-figure.md: The Context figure of a talk: what the next step sends against the assistant's window, the conversation's own limit beside it, why it is an estimate, what the ring names, what it costs
 - assistant-conversations-readers.md: The readers of a person's conversations with their assistants over all their talks: the list and its pages, the parts as spans, the name, the one of now, whose it is
 - assistant-design-3d-drawings.md: 3D drawings on the canvases of a talk and a channel: draw_canvas with drawing, edit_canvas with drawing3d, on and redraw, what a person set by hand, limits, pixels as files
