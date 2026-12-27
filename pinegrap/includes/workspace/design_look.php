@@ -11,7 +11,8 @@
  * Claude with each proposal it sends for a request.
  *
  * A fault as the rounds keep it: kind (the check's code; bare, orphan or
- * clash for the CSS), scene (the page's id), layer (the element's id) and
+ * clash for the CSS; browser for what the Studio's check found,
+ * design_look_browser.php), scene (the page's id), layer (the element's id) and
  * words (the address, the file, the class). Loaded by its callers.
  *
  * @author      Erdal Güral (Kodpen)
@@ -195,7 +196,10 @@ function ws_design_look_asked($row, &$state)
         $state['looked'] = 1;
     }
 
-    return ws_design_look_told($look);
+    // The browser's own check with it, where the Studio is open on the page.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/design_look_browser.php');
+
+    return ws_design_browser_asked($row, $state, ws_design_look_told($look));
 }
 
 /**
@@ -340,6 +344,8 @@ function ws_design_look_lines($faults)
                 return lang(array('string' => 'The CSS of “{var:1}” styles nothing on the page.', 'vars' => array($words)));
             case 'clash':
                 return lang(array('string' => 'A Bootstrap class wins over the page\'s CSS: {var:1}.', 'vars' => array($words)));
+            case 'browser':
+                return rtrim($words, '.') . '.';
         }
 
         return pg_design_ai_check_problem_text(array('code' => (string) ($fault['kind'] ?? ''), 'value' => $words)) . '.';

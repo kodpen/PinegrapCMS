@@ -6,6 +6,7 @@ description: An assistant reads the page with its own changes (read_page), runs 
 ## What does an assistant see of its own change to a page?
 - `read_page` gives the page with the operations of this request and says so; `saved` true gives the saved page (`pg_design_ai_read_now()`, pure). The page's rights are asked at every read. An element keeps its id from one read to the next.
 - `check_design` runs the server's two checks on the tree with the request's operations: classes and CSS that draw nothing or lose to Bootstrap (`ws_design_look_css()`), and links, files, bound data and components (`pg_design_ai_check()`). A shared component is checked on the pages that place it.
+- With the Studio open on the page the browser's own check comes after it, in the same count of rounds: `designer/studio-assistant-check-in-request.md`.
 - Only what the change brought is told; a page's old fault is not.
 
 ## How are look and mend counted?
