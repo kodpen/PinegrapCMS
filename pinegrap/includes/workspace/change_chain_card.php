@@ -227,9 +227,11 @@ function ws_change_chain_money($row)
  *   warning, hidden, marks (key, text), after (positions), after_text,
  *   state (waiting, running, done, failed, left, undone), error, already,
  *   made_html, choices (key, form, label, off, on), chosen, can_undo, found
- *   (ws_after_look_found(), null where there is nothing to look at)
+ *   (ws_after_look_found(), null where there is nothing to look at), file
+ *   (ws_change_chain_paper_shown(), null for none)
  * - money: position, amount and where of each step that gives money back,
  *   for the person who asked
+ * - files: ws_change_chain_files_offer()
  * - can_apply, can_try, can_leave: which presses ws_change_chain_act() takes
  *   from this reader now
  * - decision_id: the line that says what became of it, decided: when
@@ -292,6 +294,8 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
     $refs = ws_refs_resolve($viewer, $tokens);
     $head = ws_tokens($about) ? array('html' => ws_render_inline($about, $refs), 'text' => ws_plain_text($viewer, $about, $refs)) : array('html' => '', 'text' => '');
     $key = trim($about, '<#>');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_files.php');
+    $papers = ws_change_chain_papers($rows, $refs, $types);
     $head['meta'] = !empty($refs[$key]['known']) ? (string) $refs[$key]['meta'] : '';
 
     foreach ($rows as $row) {
@@ -360,6 +364,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
             'chosen'       => $entry['chosen'] ?? array(),
             'can_undo'     => !empty($entry['can_undo']),
             'found'        => $entry['found'] ?? null,
+            'file'         => $entry['hidden'] ? null : ws_change_chain_paper_shown($papers[$position] ?? null),
         );
     }
 
@@ -378,6 +383,7 @@ function ws_change_chain_card($viewer, $chain_id, $entries = null)
         'head'        => $head,
         'steps'       => $steps,
         'money'       => $money,
+        'files'       => ($can_post && ($task_id === 0)) ? ws_change_chain_files_offer($viewer, $rows, ws_channel($first['channel_id'])) : null,
         'can_apply'   => $can_post && $may && ($state['state'] === 'waiting'),
         'can_try'     => $can_post && ($state['state'] === 'stopped'),
         'can_leave'   => $open,
