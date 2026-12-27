@@ -119,7 +119,8 @@ function ws_change_tier($type, $action, $fields = array(), $types = null)
         }
 
         // A field its kind marks as reaching past the record (a page's
-        // address: visitors' links; its folder: who may open it).
+        // address: visitors' links; its folder: who may open it; a file's
+        // folder; a product's tax; an offer's dates).
         if (in_array((string) $field, (array) ($kind['tier3'] ?? array()), true)) {
             return WS_TIER_IRREVERSIBLE;
         }

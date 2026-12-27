@@ -337,6 +337,8 @@ function ws_assist_fn_kinds()
             ),
             // The page goes to the Recycle Bin like any page.
             'create_reversible' => true,
+            // Each answer is e-mailed there.
+            'tier3'    => array('notify_email'),
         ),
     );
 }

@@ -311,8 +311,9 @@ function ws_change_types()
             ),
             // A code on a label, stock, the date promised to customers, what a
             // bundle holds or costs, what a purchase charges again, gives or
-            // pays, and who hears of it wait for a person.
-            'tier3'    => array('barcode', 'preorder_date', 'access_when_paid', 'proof_required', 'withdrawal_exempt', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items',
+            // pays, its tax and shipping, a price the customer types in
+            // (selection_type) and who hears of it wait for a person.
+            'tier3'    => array('taxable', 'tax_rate', 'tax_class', 'shippable', 'free_shipping', 'selection_type', 'barcode', 'preorder_date', 'access_when_paid', 'proof_required', 'withdrawal_exempt', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items',
                 'recurring', 'recurring_schedule_editable_by_customer', 'start_days', 'number_of_payments', 'payment_period', 'gift_card',
                 'required_product_id', 'commissionable', 'commission_rate_limit', 'contact_group_id', 'order_receipt_bcc_email_address', 'email_bcc', 'on_behalf'),
             'guide'    => 'What a sale does beside its price: recurring needs payment_period (Monthly, Weekly, Every Two Weeks, Twice every Month, Every Four Weeks, Quarterly, Twice every Year or Yearly); start_days are the days before its first payment, a free trial; gift_card makes it a gift card worth the price paid: a new one starts without tax, and on a product already there give taxable false with it, since tax is taken when the card is spent; commission_rate_limit is a percentage; ids are 0 for none; submit_form_create_fields and submit_form_update_fields are the whole list of {form_field_id, value} for the custom form submit_form_custom_form_page_id, submit_form_update_where_field one of its field ids or reference_code. Private access, membership days and the image code are set on the product screen alone',
@@ -547,6 +548,8 @@ function ws_change_types()
             'required' => array('name'),
             'names'    => array('short_description', 'name'),
             'asks'     => array('enabled'),
+            // What the variants cost, their tax and shipping, as on a product.
+            'tier3'    => array('taxable', 'tax_rate', 'shippable', 'free_shipping', 'price_rules', 'variants'),
             'fields'   => array(
                 'name'              => array('text', 100, lang('Product Group Name'), 'name'),
                 'short_description' => array('long', 100, lang('Short Description'), 'short_description'),
@@ -689,6 +692,8 @@ function ws_change_types()
                 'format' => array('enum', array('jpeg', 'png', 'webp', 'avif', 'pptx'), lang('Format'), ''),
             ),
             'create_reversible' => true,
+            // Its folder says who may open it, a new file's too.
+            'tier3'    => array('folder_id'),
         ),
         // An offer is switched on or off, described and dated here. A new
         // one takes its conditions and results as POST /offers does and is
@@ -703,6 +708,8 @@ function ws_change_types()
             'required' => array('code'),
             'names'    => array('code'),
             'asks'     => array('status'),
+            // From when until when customers pay less.
+            'tier3'    => array('start_date', 'end_date'),
             'fields'   => array(
                 'status'      => array('enum', array('enabled', 'disabled'), lang('Status'), 'status'),
                 'description' => array('text', 255, lang('Message'), 'description'),
