@@ -1325,6 +1325,7 @@ function api_openapi_objects()
         'StorefrontProofFile' => 'api_storefront_proof_file_schema',
         'StorefrontAddress' => 'api_storefront_address_schema',
         'StorefrontCart' => 'api_storefront_cart_schema',
+        'StorefrontCheckout' => 'api_storefront_checkout_schema',
         'StorefrontShippingMethod' => 'api_storefront_shipping_method_schema',
         'Me'             => 'api_auth_me_schema',
         'Device'         => 'api_device_schema',
