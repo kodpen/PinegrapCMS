@@ -204,10 +204,12 @@ function ws_talk_cut($text, $max, $flat = false)
 function ws_talk_card($change)
 {
     $id = (int) ($change['record_id'] ?? 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $fields = json_decode((string) ($change['fields'] ?? ''), true);
     $rows = array();
 
-    // An amount is told with its currency, a field by its name (ai_money.php).
+    // An amount is told with its currency, a field by its label (ai_money.php,
+    // change_fields.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
 
     foreach (is_array($fields) ? ws_ai_money_card((string) ($change['record_type'] ?? ''), $fields) : array() as $field => $value) {
@@ -217,7 +219,7 @@ function ws_talk_card($change)
             $value = $value['to'];
         }
 
-        $rows[] = $field . ': ' . ws_talk_cut(is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 160, true);
+        $rows[] = ws_change_card_row_told((string) ($change['record_type'] ?? ''), $field, ws_talk_cut(is_scalar($value) ? (string) $value : (string) json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 160, true));
     }
 
     return array(
@@ -859,8 +861,8 @@ function ws_talk_reply_told($line)
 
 /**
  * The line of the same talk a message replies to, read for what the
- * assistant is told: any line, before the last New conversation too. Null
- * when the message replies to none, or to a line of another channel.
+ * assistant is told: any line since the last New conversation. Null when
+ * the message replies to none, to one before it, or to another channel's.
  *
  * @param array $asker   ws_ai_viewer()
  * @param array $channel the talk
@@ -876,7 +878,7 @@ function ws_talk_reply_line($asker, $channel, $message)
     }
 
     $row = db_item("SELECT id, sender_kind, body, file_name, asked_place, created_at, deleted_at FROM ws_messages
-        WHERE id = '" . $parent_id . "' AND channel_id = '" . (int) $channel['id'] . "'");
+        WHERE id = '" . $parent_id . "' AND channel_id = '" . (int) $channel['id'] . "' AND id > '" . ws_channel_floor((int) $channel['id']) . "'");
 
     if (!is_array($row)) {
         return null;

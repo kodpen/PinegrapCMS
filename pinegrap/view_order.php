@@ -942,6 +942,9 @@ if (!$_POST) {
         INNER JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . e($id) . "') AND (products.image_name != '')"));
 
+    // The bundles' components and the gift cards of every line.
+    $lines_read = pg_order_view_lines_read($id);
+
     // What the head's pills and grey line are worked out from, gathered as
     // the addresses, their parcels and the lines are read below.
     $head_addresses = array();
@@ -1731,10 +1734,7 @@ if (!$_POST) {
                 $output_gift_cards = '';
                 
                 // get maximum quantity number, so we can determine how many gift cards there are for this order item
-                $query = "SELECT MAX(quantity_number) as number_of_gift_cards FROM order_item_gift_cards WHERE order_item_id = ?";
-                $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
-                $number_of_gift_cards = $row['number_of_gift_cards'];
+                $number_of_gift_cards = $lines_read['gift_cards'][(int) $order_item_id] ?? 0;
                 
                 // if there is a gift card for this order item, then prepare to output gift card data
                 if ($number_of_gift_cards > 0) {
@@ -1835,7 +1835,7 @@ if (!$_POST) {
                     'name_html' => $output_product_name . ($line_states[(int) $order_item_id] ?? ''),
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
-                        pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
+                        pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled'),
                         ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                         pg_order_view_line_places($id, $order_item_id),
                         pg_order_made_forms_line($id, $order_item_id, $user),
@@ -2038,10 +2038,7 @@ if (!$_POST) {
             $output_gift_cards = '';
             
             // get maximum quantity number, so we can determine how many gift cards there are for this order item
-            $query = "SELECT MAX(quantity_number) as number_of_gift_cards FROM order_item_gift_cards WHERE order_item_id = ?";
-            $result = db_q($query, array((string) $order_item_id)) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $number_of_gift_cards = $row['number_of_gift_cards'];
+            $number_of_gift_cards = $lines_read['gift_cards'][(int) $order_item_id] ?? 0;
             
             // if there is a gift card for this order item, then prepare to output gift card data
             if ($number_of_gift_cards > 0) {
@@ -2138,7 +2135,7 @@ if (!$_POST) {
                 'name_html' => $output_product_name,
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
-                    pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
+                    pg_order_view_contents_fact($lines_read['components'][(int) $order_item_id] ?? array(), $quantity, $status != 'cancelled'),
                     ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                     pg_order_view_line_places($id, $order_item_id),
                     pg_order_made_forms_line($id, $order_item_id, $user),

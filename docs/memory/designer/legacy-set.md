@@ -6,7 +6,7 @@ module: legacy_to_designer, legacy_to_designer_plan
 
 ## What is a set?
 - Classic styles whose code loads the same external stylesheets and scripts in the same order, with the same `collection` and `theme_id`: one Legacy design holds them (`workflow/decisions-made-product-43.md`).
-- `pg_ltd_style_refs()` reads `<link rel="stylesheet" href>` and `<script src>` outside comments, entities decoded, `{path}`/`{software_directory}` filled (LG2), each address once. `pg_ltd_set_key()` hashes them with collection and theme (16 hex).
+- `pg_ltd_style_refs()` reads `<link rel="stylesheet" href>` and `<script src>` outside comments, entities decoded, `{path}`/`{software_directory}` filled (LG2), cache helper calls read as the plain address (`legacy-own-files.md`), each address once. `pg_ltd_set_key()` hashes them with collection and theme (16 hex).
 - Inline `<style>`/`<script>` blocks do not count: a block every style with pages has is a design-wide asset row, any other is limited to its style's pages (`pages`, `pg_ltd_set_assets()`).
 - Layout override and sharing position are not in the key: the design holds one value, the set's most common (the first on a tie, `pg_ltd_set_setting()`); the dry run names each style whose classic pages had another (sharing only while Social Networking is on).
 

@@ -6090,7 +6090,9 @@ function pg_design_ai_panel($sub, $request, $user)
                 'size'          => (string) ($request['size'] ?? ''),
             ));
 
-            return $asked['ok'] ? array('status' => 'success', 'request' => $asked['request']) : $error($asked['error']);
+            return $asked['ok'] ? array('status' => 'success', 'request' => $asked['request'],
+                // A New conversation begun elsewhere since the tab read its talk.
+                'floor' => ws_channel_floor((int) ($asked['request']['talk_id'] ?? 0))) : $error($asked['error']);
 
         // "Upload a file": the design's folder the file goes into, made at
         // the first upload; the file itself goes through the picker's
@@ -6167,24 +6169,22 @@ function pg_design_ai_panel($sub, $request, $user)
             $state = ($id > 0) ? pg_design_ai_status($user, $id) : array('ok' => true, 'request' => null);
 
             return $state['ok'] ? array('status' => 'success', 'request' => $state['request'], 'usage' => pg_design_ai_usage(),
-                'talk' => pg_design_ai_tab_state($user, $agent, (int) ($request['page_id'] ?? 0), 0, false, false)['talk']) : $error($state['error']);
+                'talk' => pg_design_ai_tab_state($user, $agent, (int) ($request['page_id'] ?? 0), 0, false)['talk']) : $error($state['error']);
 
         // "Show earlier" above the list's oldest line: the lines of the
-        // talk before it, and whether more are left; with past, those of
-        // the conversations before the last New conversation.
+        // talk before it, and whether more are left.
         case 'ai_earlier':
             $before = (int) ($request['before'] ?? 0);
-            $past = !empty($request['past']);
 
             if (!pg_design_ai_may_use($user)) {
                 return $error(pg_design_ai_off_note());
             }
 
-            if (($before <= 0) && !$past) {
+            if ($before <= 0) {
                 return $error(lang('The request was not found.'));
             }
 
-            $list = pg_design_ai_tab_state($user, (string) ($request['agent'] ?? ''), (int) ($request['page_id'] ?? 0), $before, $past);
+            $list = pg_design_ai_tab_state($user, (string) ($request['agent'] ?? ''), (int) ($request['page_id'] ?? 0), $before);
 
             return array('status' => 'success', 'lines' => $list['lines'], 'requests' => $list['requests'], 'more' => $list['more']);
 
@@ -8912,13 +8912,11 @@ function pg_design_ai_editor_config($user)
             'ctx_sub'          => lang('This conversation'),
             'compress'         => lang('Compress'),
             'new_conversation'    => lang('New conversation'),
-            'new_conversation_at' => lang('New conversation · {time}'),
+            'conversations'       => lang('Conversations'),
             // The list's row above its oldest line, while earlier lines of
             // the talk are left.
             'show_earlier'        => lang('Show earlier'),
-            // The talk's folded rows: lines asked elsewhere, and the
-            // conversations before the last New conversation.
-            'previous_conversation' => lang('Previous conversation'),
+            // The talk's folded rows: lines asked elsewhere.
             'lines_n'             => lang('{n} lines'),
             'one_line'            => lang('1 line'),
             // Under a line asked elsewhere: what waits or was made there,
