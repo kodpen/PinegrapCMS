@@ -407,8 +407,13 @@ function ws_keeper_job_stop($job, $changes, $now)
         $spent = ws_ai_tokens_ready() ? (int) db_value("SELECT COALESCE(SUM(tokens_in + tokens_out), 0) FROM ws_ai_requests
             WHERE assist_job_id = '" . (int) $job['id'] . "' AND requested_by = '" . PG_SITE_KEEPER_ID . "'") : 0;
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+        $full = ($spent >= $ceiling) ? array() : ws_keeper_context_full($job);
+
         if ($spent >= $ceiling) {
             $values = array('why' => 'ceiling', 'ceiling' => $ceiling, 'spent' => $spent);
+        } elseif ($full) {
+            $values = $full;
         } elseif ($allowance['spent']) {
             $values = array('why' => 'share');
         }
@@ -478,8 +483,10 @@ function ws_keeper_cut_said($cut)
     $figure = function ($name) use ($cut) {
         return pg_format_number((int) ($cut[$name] ?? 0), 0);
     };
-    $why = (($cut['why'] ?? '') === 'ceiling')
-        ? lang(array('string' => 'It stopped at its ceiling of {var:1} tokens; it had spent {var:2}.', 'vars' => array($figure('ceiling'), $figure('spent'))))
+    $of = (string) ($cut['of'] ?? '');
+    $why = (($cut['why'] ?? '') === 'ceiling') ? (($of === 'records') ? lang(array('string' => 'It stopped at its ceiling of {var:1} opened records.', 'vars' => $figure('ceiling')))
+        : (($of === 'calls') ? lang(array('string' => 'It stopped at its ceiling of {var:1} tool calls.', 'vars' => $figure('ceiling')))
+        : lang(array('string' => 'It stopped at its ceiling of {var:1} tokens; it had spent {var:2}.', 'vars' => array($figure('ceiling'), $figure('spent'))))))
         : ws_assist_card_stop_reason(array(array('kind' => 'stopped', 'values' => $cut)));
 
     return $why . ' ' . (((int) ($cut['looked'] ?? 0) < 1) ? lang('It had opened no record yet.')
@@ -595,15 +602,18 @@ function ws_keeper_run_failed($state, $why, $job_id)
 }
 
 /**
- * Whether a run cut by its own ceiling counts as a failure of its duty: each
- * does. Pure.
+ * Whether a run cut by its own ceiling, of tokens, records or tool calls,
+ * counts as a failure of its duty: only when it did not move on.
  *
  * @param int $job_id its job
  * @return bool
  */
 function ws_keeper_cut_failed($job_id)
 {
-    return (int) $job_id > 0;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    $job = ws_assist_job((int) $job_id);
+
+    return $job && !ws_keeper_moved_on($job);
 }
 
 /**

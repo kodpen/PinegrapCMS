@@ -289,6 +289,7 @@ function test_times_on_the_site_clock_no_new_fixed_pattern()
 		'includes/workspace/runs_ai.php' => 5,
 		'includes/workspace/scheduled_draft.php' => 1,
 		'includes/workspace/search_ai.php' => 1,
+		'includes/workspace/site_keeper_context.php' => 1,
 		// Written before the settings are read, or without the function beside it.
 		'includes/db_guard.php' => 1,
 		'waf.php' => 1,

@@ -317,6 +317,8 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 	// A page's design asks the gate by its own area (ws_assist_design_run()).
 	$held = array_merge($held, array('read_page', 'find_components', 'find_collections', 'read_recipe', 'check_design', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css',
 		'page_rewrite', 'page_details', 'replace_text_many', 'place_component', 'bind_list', 'place_photo', 'draw_illustration'));
+	// It brings only tools of the list the gate has passed (ws_assist_job_tools()).
+	$held[] = 'load_tools';
 	$not = array_keys(ws_keeper_tools_not());
 
 	pg_assert_same(array(), array_values(array_diff($tools, $held, $not)), 'a tool nobody has placed: held by the gate, or not for the keeper with the reason');

@@ -45,6 +45,9 @@ define('WS_KEEPER_NOTES_MAX', 60);
 define('WS_KEEPER_RUN_TOKENS_MIN', 1000);
 define('WS_KEEPER_RUN_TOKENS_GUESS', 20000);
 
+/** Tokens a record opened in a run, for a duty over a list: how it was measured stands in site-keeper-ceilings.md. */
+define('WS_KEEPER_RECORD_TOKENS', 2500);
+
 /** Runs a day an event is counted for when the assistant gives none, and the most. */
 define('WS_KEEPER_EVENTS_DAY_GUESS', 10);
 define('WS_KEEPER_EVENTS_DAY_MAX', 1000);
@@ -650,6 +653,25 @@ function ws_keeper_plan_check($answer, $duties, $lists, $assistant, $report_to =
 }
 
 /**
+ * The site's own guess of a run's tokens, where the assistant gives none: a
+ * duty that wakes at a time goes through the records of what it reads, as
+ * many as a run may open. Pure.
+ *
+ * @param array    $wakes  ws_keeper_wake()s
+ * @param string[] $kinds  ws_keeper_news_of()
+ * @param array    $counts kind => records on the site
+ * @param array    $most   records and tokens a run may take
+ * @return int
+ */
+function ws_keeper_tokens_guess($wakes, $kinds, $counts, $most)
+{
+    $timed = in_array('at', array_column($wakes, 'type'), true);
+    $records = $timed ? min((int) ($most['records'] ?? 0), (int) max(array_merge(array(0), array_values(array_intersect_key($counts, array_flip($kinds)))))) : 0;
+
+    return max(WS_KEEPER_RUN_TOKENS_GUESS, min((int) ($most['tokens'] ?? 0), $records * WS_KEEPER_RECORD_TOKENS));
+}
+
+/**
  * One duty of the answer against the site's lists. Pure.
  *
  * @param array  $entry
@@ -870,10 +892,12 @@ function ws_keeper_duty_check($entry, $text, $lists)
     }
 
     $tokens = ws_scheduled_draft_int($entry['tokens'] ?? 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_context.php');
+    $guess = ws_keeper_tokens_guess($wakes, ws_keeper_news_of($areas, $reads), $lists['counts'] ?? array(), $lists['run'] ?? array());
 
     return array(
         'can'     => (($entry['can'] ?? true) !== false),
-        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => max(0, $tokens),
+        'publish' => $publish, 'web_search' => $search, 'guess' => ($tokens <= 0), 'tokens_run' => ($tokens > 0) ? $tokens : $guess,
         'notes'   => $notes, 'because' => $because, 'areas' => $areas, 'scope' => $scope, 'tier3' => $tier3, 'reads' => $reads,
         'wakes'   => $wakes, 'web' => $web, 'mcp' => $mcp,
     ) + array_intersect_key($entry, array_flip(array('name', 'does', 'cannot', 'report', 'events_day')));
