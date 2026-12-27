@@ -156,7 +156,7 @@ function ws_change_chain_marks($row, $types)
         if ($mails) {
             $keys[] = 'mail';
         }
-    } elseif (($type === 'return') && in_array($values['status'] ?? '', array('approved', 'without_goods', 'rejected', 'refunded'), true)) {
+    } elseif (($type === 'return') && (!empty($values['notify']) || in_array($values['status'] ?? '', array('approved', 'without_goods', 'rejected', 'refunded'), true))) {
         $keys[] = 'mail';
     } elseif (($type === 'form') && ($action === 'update') && ((int) $row['record_id'] > 0)) {
         // Completing a submission may write to its visitor.
@@ -445,6 +445,7 @@ function ws_change_chain_does($step)
         'reply'   => lang('answered by e-mail'),
         'contact' => lang('tied to a contact'),
         'invoice' => lang('made into an invoice draft'),
+        'label'   => lang('the return label was created'),
     );
 
     if (ws_order_document_is($step['record_type'], $step['action'])) {
@@ -452,7 +453,7 @@ function ws_change_chain_does($step)
     }
 
     // Several moves of one return would all read "changed".
-    if ((string) $step['record_type'] === 'return') {
+    if (((string) $step['record_type'] === 'return') && ((string) $step['action'] === 'update')) {
         return ws_change_chain_moved_to($step);
     }
 

@@ -45,9 +45,15 @@ function pg_return_carrier($carrier) { return strtolower(trim((string) $carrier)
 function pg_return_carrier_with_code($carrier, $codes) { return array("carrier" => pg_return_carrier($carrier), "carrier_code" => ""); }
 function pg_return_suggested_approval($return) { return array("carrier" => "ups", "carrier_code" => "UPS-1"); }
 if (!defined("PG_RETURN_NOTE_MAX")) { define("PG_RETURN_NOTE_MAX", 2000); }
+function pg_shipment_labels_ready() { return true; }
+function pg_shipment_labels_link_returns() { return true; }
+function pg_shipment_label_rows($id) { return array(); }
+function pg_shipment_label_drivers() { return array("x" => array("ups")); }
+function pg_shipment_label_asked_pick($rows, $id) { return null; }
+function pg_shipment_label_return_plan($return, $rows, $drivers) { return ($return["status"] === "approved") ? array("driver" => "x", "error" => "", "label_id" => 0) : array("driver" => "", "error" => "Approve it first.", "label_id" => 0); }
 take("ai_store_kinds", array("ws_ai_store_return_refusal", "ws_ai_store_return_options", "ws_ai_store_return_moves"));
 
-foreach (array("decision_note TEXT DEFAULT \'\'", "carrier TEXT DEFAULT \'\'", "carrier_code TEXT DEFAULT \'\'", "tracking_number TEXT DEFAULT \'\'", "decided_at INT DEFAULT 0", "shipped_at INT DEFAULT 0", "received_at INT DEFAULT 0", "refunded_at INT DEFAULT 0", "closed_at INT DEFAULT 0", "goods_waived_at INT DEFAULT 0", "invoice_id INT DEFAULT 0") as $column) {
+foreach (array("decision_note TEXT DEFAULT \'\'", "carrier TEXT DEFAULT \'\'", "carrier_code TEXT DEFAULT \'\'", "tracking_number TEXT DEFAULT \'\'", "decided_at INT DEFAULT 0", "shipped_at INT DEFAULT 0", "received_at INT DEFAULT 0", "refunded_at INT DEFAULT 0", "closed_at INT DEFAULT 0", "goods_waived_at INT DEFAULT 0", "invoice_id INT DEFAULT 0", "ship_to_id INT DEFAULT 0") as $column) {
 	db("ALTER TABLE records ADD COLUMN " . $column);
 }
 
@@ -262,6 +268,7 @@ return $out;');
 	pg_assert_same(array('now' => 'requested', 'may_become' => array('approved', 'rejected', 'closed', 'without_goods')), $asked['status']);
 	pg_assert_false($asked['refund']['possible']);
 	pg_assert_contains('goods are back', $asked['refund']['why_not']);
+	pg_assert_same(array('possible' => false, 'why_not' => 'Approve it first.'), $asked['label'], 'nor has it a label yet');
 	pg_assert_same(array('possible' => true), $received['refund']);
 	pg_assert_true(in_array('refunded', $received['status']['may_become'], true));
 	pg_assert_contains('cancelled', $cancelled['refund']['why_not']);

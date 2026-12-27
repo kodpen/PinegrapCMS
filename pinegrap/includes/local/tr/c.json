@@ -5827,6 +5827,7 @@
     "Customer's IP Address": "Müşterinin IP Adresi",
     "Customer's first name": "Müşterinin adı",
     "Customer's name": "Müşterinin adı",
+    "Customer's note": "Müşterinin notu",
     "Customer: {var:1}": "Müşteri: {var:1}",
     "Customers": "Müşteriler",
     "Customers (who have placed an order)": "Müşteriler (sipariş vermiş olan)",

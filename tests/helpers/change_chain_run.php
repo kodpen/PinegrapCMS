@@ -47,11 +47,29 @@ $affected = 0;
 $cards = null;       // what ws_changes_map() answers, a function of its ids
 $work = array();     // request => its work file
 
+// A folder two processes of a test share: the database and the named locks
+// are files in it. The one that finds no database makes it.
+$shared = (string) ($argv[2] ?? '');
+$made = ($shared !== '') && is_file($shared . '/site.db');
 $pdo = pg_test_sqlite(array(
 	'IF' => function ($if, $then, $else) { return $if ? $then : $else; },
-	'GET_LOCK'     => function ($name) { if (isset($GLOBALS['locks'][$name])) { return 0; } $GLOBALS['locks'][$name] = 1; return 1; },
+	'GET_LOCK'     => function ($name) use ($shared) {
+		if ($shared !== '') {
+			$held = fopen($shared . '/' . md5($name) . '.lock', 'c');
+
+			if (!flock($held, LOCK_EX | LOCK_NB)) { return 0; }
+
+			$GLOBALS['locks'][$name] = $held;
+
+			return 1;
+		}
+
+		if (isset($GLOBALS['locks'][$name])) { return 0; } $GLOBALS['locks'][$name] = 1; return 1; },
 	'RELEASE_LOCK' => function ($name) { unset($GLOBALS['locks'][$name]); return 1; },
-));
+), ($shared !== '') ? $shared . '/site.db' : '');
+$pdo->setAttribute(PDO::ATTR_TIMEOUT, 10);
+
+if (!$made) {
 $pdo->exec("CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, request_id INT DEFAULT 0, channel_id INT DEFAULT 0, message_id INT DEFAULT 0, task_id INT DEFAULT 0, requested_by INT DEFAULT 0,
 	record_type TEXT DEFAULT '', action TEXT DEFAULT 'update', record_id INT DEFAULT 0, fields TEXT, reason TEXT DEFAULT '', snapshot TEXT, status TEXT DEFAULT 'pending', error TEXT DEFAULT '', decided_by INT DEFAULT 0,
 	decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, created_at INT DEFAULT 0, assist_job_id INT DEFAULT 0, applied_by_kind TEXT DEFAULT '', chain_id INT DEFAULT 0, chain_position INT DEFAULT 0)");
@@ -61,6 +79,8 @@ $pdo->exec("CREATE TABLE ws_messages (id INTEGER PRIMARY KEY, locked INT DEFAULT
 $pdo->exec("CREATE TABLE records (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, title TEXT DEFAULT '', status TEXT DEFAULT 'complete', place TEXT DEFAULT '', order_id INT DEFAULT 0)");
 $pdo->exec("INSERT INTO records (id, kind, title, status) VALUES (7, 'order', 'A', 'complete'), (8, 'order', 'Other', 'complete'), (9, 'order', 'Gone', 'cancelled')");
 $pdo->exec("CREATE VIEW orders AS SELECT id, status, 'local' AS type FROM records WHERE kind = 'order'");
+}
+
 $stock = array('here' => 0, 'sent' => 0); // what a cancelled order offers to put back
 function pg_order_cancel_stock_offer($id) { return $GLOBALS['stock']; }
 
@@ -151,9 +171,9 @@ function ws_change_allowed($viewer, $type, $id = 0) { return $GLOBALS['rights'][
 function ws_change_viewer_for_id($id) { return array('id' => (int) $id, 'role' => 0, 'member' => true) + $GLOBALS['holds']; }
 function ws_change_person_only($type, $types = null) { return !empty(ws_change_types()[$type]['person_only']); }
 function ws_change_binned($type) { return $type !== 'visit'; }
-function ws_change_fields_for($kind, $action) { return $kind['fields']; }
+function ws_change_fields_for($kind, $action) { return $kind['fields'] + (($action === 'create') ? ($kind['create'] ?? array()) : array()); }
 function ws_change_fields_off_card($kind, $action) { return $kind['fields']; }
-function ws_change_field($kind, $name) { return $kind['fields'][$name] ?? null; }
+function ws_change_field($kind, $name) { return $kind['fields'][$name] ?? $kind['create'][$name] ?? null; }
 function ws_change_value_refusal($field, $value, $label) { return $label . ' refused'; }
 function ws_change_record_name($type, $record) { return (string) ($record['title'] ?? ''); }
 function ws_change_show($type, $name, $value, $most) { return (string) $value; }
@@ -196,7 +216,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
 	}
 
 	if (isset($GLOBALS['kinds'][$type]['check'])) {
-		return $GLOBALS['kinds'][$type]['check']($record, $values);
+		return $GLOBALS['kinds'][$type]['check']($record, $values, $action);
 	}
 
 	if (ws_order_document_is($type, $action)) {
@@ -246,11 +266,21 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
 	return array('ok' => true, 'error' => '', 'id' => $id);
 }
 
-// The choices of an order whose place changes.
+// The choices of an order whose place changes, and those of a scene's kind
+// that says itself when it has one.
 function ws_change_choices_load($type) { return $type['choices'] ?? array(); }
 function ws_change_choices_of_change($declared, $change)
 {
-	$names = array_column((array) json_decode((string) $change['fields'], true), 'name');
+	$values = array_column((array) json_decode((string) $change['fields'], true), 'to', 'name');
+	$names = array_keys($values);
+
+	if (isset(reset($declared)['shows'])) {
+		return array_filter(array_map(function ($choice) use ($change, $values) {
+			$shown = in_array($change['action'], $choice['actions'], true) ? $choice['shows']($change['action'], (int) $change['record_id'], $values) : null;
+
+			return $shown ? $choice + $shown : null;
+		}, $declared));
+	}
 
 	return in_array('place', $names, true) ? array_map(function ($choice) { return $choice + array('off' => '3 hold it', 'on' => 'They are told'); }, $declared) : array();
 }

@@ -90,6 +90,8 @@ function ws_change_decision_left_out($type, $named = true)
         'order'          => $named ? array('address_id') : array('address_id', 'staff_note'),
         'task_note_edit' => array('text'),
         'task_time'      => array('note'),
+        // What the customer wrote about their return.
+        'return'         => array('customer_note'),
     );
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');

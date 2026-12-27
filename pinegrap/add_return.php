@@ -69,13 +69,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // (ship_to_id 0); before the tables exist there are none, and the model refuses.
     $lines = pg_returns_ready() ? pg_return_staff_lines($order_id, $ship_to_id) : array();
 
-    $quantities = pg_return_staff_quantities($lines, $_POST);
-    $quantity_errors = pg_return_staff_quantity_errors($lines, $quantities);
+    $asked = pg_return_staff_asked($lines, $_POST);
 
-    if ($quantity_errors) {
+    if ($asked['errors']) {
         // The box is marked, the sentence stands at the top alone: under a box
         // this narrow it would run to ten lines.
-        foreach ($quantity_errors as $field => $message) {
+        foreach ($asked['errors'] as $field => $message) {
             $liveform->mark_error($field, '');
             $liveform->mark_error('_error_' . $field, h($message));
         }
@@ -88,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $recorded = pg_return_staff_record(
         $order_id,
         $ship_to_id,
-        $quantities,
+        $asked['quantities'],
         isset($_POST['reason']) ? (string) $_POST['reason'] : '',
         isset($_POST['note']) ? (string) $_POST['note'] : '',
         array('notify' => !empty($_POST['notify']), 'user_id' => (int) $user['id'], 'pieces' => pg_return_pieces_posted($lines, $_POST), 'exchange' => pg_return_exchange_posted($lines, $_POST), 'stock' => ($ship_to_id === 0) ? $_POST : array()));
@@ -217,34 +216,12 @@ if ($order_id <= 0) {
         $leave('view_order', $order_url, lang('Only a completed order can be returned.'));
     }
 
-    $today = date('Y-m-d');
-    $order_lines = pg_return_staff_lines($order_id);
-    $states = array();
-
-    foreach ($order_lines as $line) {
-        if (!array_key_exists($line['ship_to_id'], $states)) {
-            $states[$line['ship_to_id']] = pg_return_delivery_state($order_id, $line['ship_to_id'], $today);
-        }
-    }
-
-    $deliveries = pg_return_staff_deliveries($order_lines, $states, $today);
-
-    // Lines without a delivery left out until the payment is recorded.
-    $unpaid = pg_return_undelivered_waiting($order_id)
-        && array_filter(pg_return_order_lines($order_id, 0, true), function ($line) { return ($line['ship_to_id'] === 0) && ($line['returnable'] > 0); });
+    $open = pg_return_staff_open($order_id, (string) $order['type'], date('Y-m-d'));
+    $deliveries = $open['deliveries'];
+    $unpaid = $open['unpaid'];
 
     if (empty($deliveries)) {
-        if ($unpaid) {
-            $leave('view_order', $order_url, pg_return_unpaid_text());
-        }
-
-        // The closed returns that may be what is in the way.
-        $kept = pg_return_kept_hint(pg_returns_of_order($order_id));
-
-        $leave('view_order', $order_url, (((string) $order['type'] === 'local')
-                ? lang('Nothing on this counter sale can be returned: every item is already in a return or is not goods handed over at the counter.')
-                : lang('Nothing on this order can be returned: every item is already in a return or is not something that can be given back.'))
-            . (($kept !== '') ? ' ' . $kept : ''));
+        $leave('view_order', $order_url, $open['empty']);
     }
 
     // The delivery asked for when it is one of them, else the first.
@@ -329,17 +306,12 @@ if ($order_id <= 0) {
 
     // The customer's timing rule this delivery breaks: a customer could not
     // ask for it from their account, staff may still record it.
-    $breaches = array(
-        'not_sent'              => lang('This delivery has not been sent yet. The order can be cancelled instead.'),
-        'delivery_date_unknown' => lang('No delivery date is known for this delivery, so the return period cannot be worked out.'),
-        'window_closed'         => lang('The return period for this delivery has ended.'),
-    );
-
+    $breach_text = pg_return_staff_breach_text($delivery['breach']);
     $unknown = ($delivery['breach'] === 'delivery_date_unknown');
 
-    $output_breach = isset($breaches[$delivery['breach']]) ? '
+    $output_breach = ($breach_text !== '') ? '
     <div class="alert ' . ($unknown ? 'theme-info' : 'theme-warning') . '" role="status"><i class="bi ' . ($unknown ? 'bi-info-circle' : 'bi-exclamation-triangle') . ' me-3" aria-hidden="true"></i>'
-        . h($breaches[$delivery['breach']]) . ' ' . h(lang('You can still record the request: staff are not held to the customer\'s timing rules.')) . '</div>' : '';
+        . h($breach_text) . ' ' . h(lang('You can still record the request: staff are not held to the customer\'s timing rules.')) . '</div>' : '';
 
     $output_unpaid = $unpaid ? '
     <div class="alert theme-info" role="status"><i class="bi bi-info-circle me-3" aria-hidden="true"></i>' . h(pg_return_unpaid_text()) . '</div>' : '';
@@ -352,7 +324,7 @@ if ($order_id <= 0) {
     // customer has an address and the site a sender (pg_return_mail_context()).
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
     $mail_to = pg_order_mail_address($order_id);
-    $can_mail = ($mail_to !== '') && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
+    $can_mail = pg_return_staff_mail_to($order_id) !== '';
 
     $output_notify = $at_once ? '' : ($can_mail ? '
                         <div class="form-field">

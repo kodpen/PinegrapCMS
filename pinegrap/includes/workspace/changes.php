@@ -4799,6 +4799,10 @@ function ws_change_enum_label($type, $value)
         return ($value === 'driver') ? lang('Through the payment service') : lang('Recorded, made another way');
     }
 
+    if (($type === 'return') && isset(pg_return_reasons()[$value])) {
+        return pg_return_reasons()[$value];
+    }
+
     // A return's status as its screen names it.
     if (($type === 'return') && function_exists('pg_return_status_label') && (pg_return_status_label((string) $value) !== '')) {
         return pg_return_status_label((string) $value);
@@ -4868,6 +4872,11 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
     if ($setting !== null) {
         return $setting;
+    }
+
+    // A return's carrier by its name, not by its key.
+    if (($type === 'return') && ($name === 'carrier') && is_string($value)) {
+        return pg_return_carrier_label($value);
     }
 
     // A language and a group of texts by their names (ai_content_more_kinds.php).
@@ -5649,6 +5658,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
         } elseif ($sees && $pending && ws_order_document_is($type, $action)) {
             $warning = ws_order_documents_warning($viewer, $action, (int) $row['record_id'], $values);
+        } elseif ($sees && $pending && in_array($type . ':' . $action, array('return:create', 'return:label'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
+            $warning = ($action === 'create') ? ws_return_open_warning($values, (int) $row['requested_by']) : ws_return_label_warning(ws_change_record('return', (int) $row['record_id']));
         } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && ($row['status'] === 'pending')) {
             $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
         } elseif ($sees && ($row['status'] === 'pending') && ws_pr_goes_on_sale($type, $action, $values)) {
@@ -5762,6 +5774,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'ship'    => lang('Mark as shipped'),
             'reply'   => lang('Reply'),
             'contact' => lang('Tie to a contact'),
+            'label'   => lang('Create Return Label'),
         );
 
         if (ws_order_document_is($type, $action)) {
@@ -5775,7 +5788,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'icon'         => ($setting !== '') ? 'bi-gear' : '',
             'note'         => ($setting !== '') ? lang('Changes the whole site.') : ($sees ? $design['note'] : ''),
             'alone'        => ($setting !== '') || ws_change_person_only($type, $types) || ws_order_document_is($type, $action)
-                || in_array('tick', array_column($types[$type]['choices'] ?? array(), 'form'), true) || $asks,
+                || in_array('tick', array_column(array_filter($types[$type]['choices'] ?? array(), function ($choice) use ($action) { return in_array($action, $choice['actions'], true); }), 'form'), true) || $asks,
             // Asked every time: the card's two answers (ws_change_asks_words()).
             'asks'         => $asks,
             'words'        => $asks ? ws_change_asks_words() : null,
@@ -6757,6 +6770,11 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             $sentence = '{var:1} became the invoice draft {var:2} on Claude\'s proposal.';
             break;
 
+        // A return's; an order's is worded below.
+        case 'label':
+            $sentence = 'The return label of {var:1} was created on Claude\'s proposal.';
+            break;
+
         default:
             $sentence = '{var:1} was changed on Claude\'s proposal. {var:2}';
     }
@@ -6909,8 +6927,8 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
         return array('ok' => false, 'error' => lang('Only a person applies this change, with the button on its card.'), 'id' => 0);
     }
 
-    // Nor a field only the card sets.
-    if ($as_job && ws_change_card_only($type, array_keys((array) $values))) {
+    // Nor a field only the card sets, a return opened or its label bought.
+    if ($as_job && ((($type === 'return') && ($action !== 'update')) || ws_change_card_only($type, array_keys((array) $values)))) {
         return array('ok' => false, 'error' => lang('Only a person applies this change, with the button on its card.'), 'id' => 0);
     }
 

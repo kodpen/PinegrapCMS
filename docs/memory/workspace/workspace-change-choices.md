@@ -5,7 +5,7 @@ description: A choice a person makes as they apply a change card: the switch tha
 
 ## What is a choice of a change card?
 - Something the person who presses Apply sets beside the button, and that is no part of the proposal (#21401). Two forms: `switch` starts off and the change runs without it; `tick` has to be set or the change does not run.
-- The first is the switch of `workspace-change-event-reserved.md`. No kind uses a tick yet.
+- The first is the switch of `workspace-change-event-reserved.md`. The first tick is `late` of a return opened after its time (`assistant-chain-return-open-label.md`).
 
 ## How does a kind declare one?
 - `choices` in its entry of the kinds (`changes.php`): key, form, label, actions, and the functions that say whether it shows, start it before the write and word what came of it. The header of `includes/workspace/change_choices.php` lists them.

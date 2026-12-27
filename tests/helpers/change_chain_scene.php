@@ -34,3 +34,34 @@ function pg_test_change_chain($scene)
 
 	return $ran;
 }
+
+/**
+ * Runs scenes at the same time, each a process of its own, on one site.
+ *
+ * @param string   $folder an empty folder, for the site's database and locks
+ * @param string[] $scenes as of pg_test_change_chain(); each may call
+ *                         together($folder, $how_many) to wait for the others
+ * @return array[]|null each what pg_test_change_chain() answers
+ */
+function pg_test_change_chain_beside($folder, $scenes)
+{
+	if (!function_exists('proc_open') || !defined('PHP_BINARY') || (PHP_BINARY === '') || !extension_loaded('pdo_sqlite')) {
+		return null;
+	}
+
+	$running = array();
+
+	foreach ($scenes as $key => $scene) {
+		$command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/change_chain_run.php') . ' ' . escapeshellarg($scene) . ' ' . escapeshellarg($folder) . ' 2>&1';
+		$running[$key] = array('process' => proc_open($command, array(1 => array('pipe', 'w')), $pipes), 'out' => $pipes[1]);
+	}
+
+	return array_map(function ($one) {
+		$text = stream_get_contents($one['out']);
+		fclose($one['out']);
+		proc_close($one['process']);
+		$ran = json_decode($text, true);
+
+		return is_array($ran) ? $ran : array('out' => null, 'text' => $text);
+	}, $running);
+}
