@@ -37,6 +37,9 @@ define('WS_KEEPER_DAY_TOKENS_MAX', 1000000000);
 define('WS_KEEPER_RUN_TOKENS', 100000);
 define('WS_KEEPER_RUN_TIMES', 3);
 
+/** Tokens a run of an application agent counts as where its duty has no estimate. */
+define('WS_KEEPER_DUTY_TOKENS', 20000);
+
 /** Failed runs in a row that pause a duty. */
 define('WS_KEEPER_FAILED_RUNS', 3);
 
@@ -166,6 +169,19 @@ function ws_keeper_day_base($assistant, $quota, $limit, $spent, $setting)
  */
 function ws_keeper_spent($assistant, $from)
 {
+    // What an application agent uses is on its own account and never seen
+    // here: each run counts as the estimate a person was shown.
+    if (ws_keeper_agent_is($assistant)) {
+        $spent = 0;
+
+        foreach ((array) db_items("SELECT config FROM ws_assist_jobs WHERE actor_id = '" . PG_SITE_KEEPER_ID . "' AND assistant = '" . e((string) $assistant) . "'
+            AND trial = 0 AND started_at >= '" . (int) $from . "'") as $job) {
+            $spent += (int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0) ?: WS_KEEPER_DUTY_TOKENS;
+        }
+
+        return $spent;
+    }
+
     if (!ws_ai_tokens_ready()) {
         return 0;
     }
@@ -193,6 +209,8 @@ function ws_keeper_allowance($keeper, $now)
     $quota = ($assistant === 'ai') ? pg_ai_quota() : null;
     $model = (strpos($assistant, 'model:') === 0) ? (int) substr($assistant, 6) : 0;
     $limit = (($model > 0) && ws_model_agent_row($model)) ? ws_agent_token_limit($model) : null;
+    // No limit is known of an application agent that is there: the setting holds.
+    $limit = (ws_keeper_agent_is($assistant) && ws_assist_agent_row($assistant)) ? 0 : $limit;
     $base = ws_keeper_day_base($assistant, $quota, $limit, ($limit > 0) ? ws_agent_month_tokens($model) : 0, $settings['day_tokens']);
     $starts_at = (int) strtotime('today', (int) $now);
     $share = max(1, min(100, (int) $keeper['share']));
@@ -218,6 +236,10 @@ function ws_keeper_day_said($allowance, $assistant)
     }
 
     $tokens = pg_format_number($allowance['day'], 0);
+
+    if (ws_keeper_agent_is($assistant)) {
+        return lang(array('string' => 'Up to {var:1} tokens a day, counted by the estimate of each duty. This site cannot count what the agent uses; its cost is on the agent\'s own account.', 'vars' => $tokens));
+    }
 
     return ((string) $assistant === 'ai') ? lang(array('string' => 'Up to {var:1} tokens a day.', 'vars' => $tokens))
         : lang(array('string' => 'Up to {var:1} tokens a day on your own key.', 'vars' => $tokens));
@@ -366,6 +388,33 @@ function ws_keeper_stop_tell($keeper, $code, $about, $duty, $now)
 // ----------------------------------------------------------------------------
 
 /**
+ * Is an assistant an application agent, which works outside this site? Pure.
+ *
+ * @param string $assistant
+ * @return bool
+ */
+function ws_keeper_agent_is($assistant)
+{
+    return (bool) preg_match('/^agent:[1-9][0-9]*$/D', (string) $assistant);
+}
+
+/**
+ * Has the time of an application agent's run passed? The box's longest time,
+ * from its start: nothing of it runs here, so no turn of the site's own
+ * runner would end it. Pure.
+ *
+ * @param array $job ws_assist_jobs row
+ * @param int   $now
+ * @return bool
+ */
+function ws_keeper_run_late($job, $now)
+{
+    $time = (int) (json_decode((string) ($job['config'] ?? ''), true)['time'] ?? WS_ASSIST_TIME);
+
+    return ws_keeper_agent_is($job['assistant'] ?? '') && ((int) ($job['started_at'] ?? 0) > 0) && ((int) $now - (int) $job['started_at'] >= $time);
+}
+
+/**
  * The most one run of a duty spends: three times the estimate the person was
  * shown, at most the setting, never less than the estimate. Pure.
  *
@@ -388,9 +437,10 @@ function ws_keeper_run_ceiling($estimate, $most)
  * @param array    $job     ws_assist_jobs
  * @param int|null $changes proposed so far, null to count those that are written
  * @param int      $now
- * @return string paused | ceiling | share | ''
+ * @param bool     $log     false for a rehearsed call, which writes nothing
+ * @return string paused | time | ceiling | share | ''
  */
-function ws_keeper_job_stop($job, $changes, $now)
+function ws_keeper_job_stop($job, $changes, $now, $log = true)
 {
     if (!pg_user_id_is_keeper($job['actor_id'] ?? 0)) {
         return '';
@@ -399,8 +449,20 @@ function ws_keeper_job_stop($job, $changes, $now)
     $keeper = ws_site_keeper();
     $values = array();
 
-    if (!ws_site_keeper_acts($keeper)) {
+    $outside = ws_keeper_agent_is($job['assistant']);
+
+    if ($outside) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+    }
+
+    // A run of an assistant that is the keeper no more hands out nothing: a
+    // site has one keeper.
+    if (!ws_site_keeper_acts($keeper) || ((string) $keeper['assistant'] !== (string) $job['assistant']) || ($outside && !ws_keeper_outside_may((string) $job['assistant']))) {
         $values = array('why' => 'paused');
+    } elseif ($outside) {
+        // Its tokens are counted by the estimate as the run began, so only
+        // the time cuts it here.
+        $values = ws_keeper_run_late($job, $now) ? array('why' => 'time') : array();
     } else {
         $allowance = ws_keeper_allowance($keeper, $now);
         $ceiling = ws_keeper_run_ceiling((int) (json_decode((string) $job['config'], true)['token_budget'] ?? 0), $allowance['run_tokens']);
@@ -414,7 +476,7 @@ function ws_keeper_job_stop($job, $changes, $now)
         }
     }
 
-    if ($values && !isset(ws_keeper_job_cut($job['id'])['looked'])) {
+    if ($values && $log && !isset(ws_keeper_job_cut($job['id'])['looked'])) {
         ws_assist_log((int) $job['id'], 'stopped', $values + ws_keeper_stood($job, $changes));
     }
 
@@ -578,20 +640,22 @@ function ws_keeper_stops_change($keeper_id, $change)
  * Whether a run that ended counts as a failure of its duty: one that failed
  * or was cut by its own ceiling does; one the day, the allowance or a pause
  * cut is a wait and changes no count, and so is one that left its box while
- * the job before still held it. Pure.
+ * the job before still held it. An application agent that did not end in
+ * time failed, or one that never comes would go unseen. Pure.
  *
  * @param string $state done | failed
  * @param string $why   why its job was cut, '' for one that was not
  * @param int    $job_id its job, 0 for none
+ * @param bool   $outside done by an application agent (ws_keeper_agent_is())
  * @return bool|null null for a wait
  */
-function ws_keeper_run_failed($state, $why, $job_id)
+function ws_keeper_run_failed($state, $why, $job_id, $outside = false)
 {
     if (in_array((string) $why, array('share', 'tokens', 'paused', 'person'), true) || (((int) $job_id <= 0) && ((string) $state !== 'failed'))) {
         return null;
     }
 
-    return ((string) $state === 'failed') || (((string) $why === 'ceiling') && ws_keeper_cut_failed($job_id));
+    return ((string) $state === 'failed') || ($outside && ((string) $why === 'time')) || (((string) $why === 'ceiling') && ws_keeper_cut_failed($job_id));
 }
 
 /**
@@ -620,7 +684,7 @@ function ws_keeper_run_ended($run, $state, $now)
     $keeper = ws_site_keeper();
     $key = ws_site_keeper_duty_of(ws_flow_run_graph($run));
     $job_id = (int) db_value("SELECT id FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' ORDER BY id DESC LIMIT 1");
-    $failed = ws_keeper_run_failed($state, (string) (ws_keeper_job_cut($job_id)['why'] ?? ''), $job_id);
+    $failed = ws_keeper_run_failed($state, (string) (ws_keeper_job_cut($job_id)['why'] ?? ''), $job_id, ws_keeper_agent_is(ws_assist_job($job_id)['assistant'] ?? ''));
 
     // Nor does a run count that a pause ended before it had a job.
     if (($key === '') || ($failed === null) || !$keeper || ($failed && !ws_site_keeper_acts($keeper))) {

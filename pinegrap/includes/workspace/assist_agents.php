@@ -372,6 +372,9 @@ function ws_assist_agent_api_answer($agent, $viewer, $row, $params)
         api_fail(409, 'closed', lang('The job is no longer open.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_outside.php');
+    ws_keeper_outside_stop($row, null, true);
+
     api_dry_run_stop('answered', 'workspace_agent_request', array('id' => (int) $row['id'], 'origin' => 'job', 'job_id' => (int) $row['assist_job_id']));
 
     // Closed meanwhile (a retried call, a second run, the job's end):
