@@ -140,7 +140,7 @@ function ws_flow_kinds()
     // Another flow started, without waiting for it (flow_runs.php).
     if (function_exists('ws_flow_chain_normalize')) {
         $kinds['start_flow'] = array('label' => lang('Start a flow'), 'trigger' => false, 'outcomes' => array('done', 'failed'), 'step' => false,
-            'outputs' => array(array('key' => 'run_id', 'type' => 'number', 'label' => lang('Run'))));
+            'outputs' => array(array('key' => 'run_id', 'type' => 'number', 'label' => lang('Flow run'))));
     }
 
     // A variable of the flow set, or added to (flow_set_variable.php).
