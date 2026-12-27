@@ -319,6 +319,47 @@
         return box;
     }
 
+    // The presses on their way, by what they decide ("card:12", "all:480",
+    // "leave:7"). The talk may be drawn again before one is answered, so its
+    // answer goes to what stands on the page then, not to the pressed node.
+    var presses = {};
+
+    // A press begins (run() sends it): what stands for the same decision
+    // beside the pressed node waits for the answer too.
+    function begin(key, run, node) {
+        var way = run();
+        var over = function () {
+            if (presses[key] === way) {
+                delete presses[key];
+            }
+        };
+
+        presses[key] = way;
+        way.then(over, over);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-press="' + key + '"]'), function (one) {
+            if (one !== node && one.pgFollow) {
+                one.pgFollow(way);
+            }
+        });
+
+        return way;
+    }
+
+    // A node just drawn stands for a decision: follow(press) takes the
+    // answer of a press under way and of the ones to come.
+    function stands(key, node, follow) {
+        node.setAttribute("data-press", key);
+        node.pgFollow = follow;
+        if (presses[key]) {
+            follow(presses[key]);
+        }
+    }
+
+    // Whether the focus is nowhere: the button that held it was drawn over.
+    function focusLost() {
+        return !document.activeElement || (document.activeElement === document.body);
+    }
+
     // A proposal's card. decide(id, decision) answers with the card as it
     // stands after, or rejects with the server's sentence.
     // mend(request) asks for what was found on an applied card to be mended.
@@ -481,52 +522,65 @@
 
         // place: the row a button took out, whose place the focus keeps.
         function act(decision, buttons, place) {
-            buttons.forEach(function (one) {
-                one.disabled = true;
-            });
-            trouble.hidden = true;
-
             // On the Flows screen a new flow is shown on the canvas there;
             // what the canvas holds unsaved is asked about first, and a no
             // makes no flow.
             var canvas = (decision === "open" && data.opens_here && window.PGWsFlow) ? window.PGWsFlow.drafts : null;
             canvas = (canvas && canvas.here()) ? canvas : null;
 
-            (canvas ? canvas.leave().then(function (go) {
-                if (go) {
-                    return decide(data.id, decision);
-                }
-                buttons.forEach(function (one) {
-                    one.disabled = false;
-                });
-                buttons[0].focus();
+            follow(begin("card:" + data.id, function () {
+                return canvas ? canvas.leave().then(function (go) {
+                    return go ? decide(data.id, decision) : null;
+                }) : decide(data.id, decision);
+            }, node), buttons, {canvas: canvas, place: place});
+        }
 
-                return null;
-            }) : decide(data.id, decision)).then(function (after) {
+        // The answer of a press on this card, or on the one that stood here
+        // before (own is null): what an answer does once is the pressed
+        // card's.
+        function follow(way, buttons, own) {
+            buttons.forEach(function (one) {
+                one.disabled = true;
+            });
+            trouble.hidden = true;
+
+            way.then(function (after) {
                 if (!after) {
+                    buttons.forEach(function (one) {
+                        one.disabled = false;
+                    });
+                    if (own) {
+                        buttons[0].focus();
+                    }
                     return;
                 }
-                if (canvas && after.flow) {
+                if (own && own.canvas && after.flow) {
                     if (node.parentNode) {
                         node.parentNode.replaceChild(card(after, words, decide, mend), node);
                     }
-                    canvas.show(after.flow.id, after.flow.notes).catch(function () {
+                    own.canvas.show(after.flow.id, after.flow.notes).catch(function () {
                         window.location.href = after.go;
                     });
                     return;
                 }
                 // A flow draft opened as a flow: its editor, unless what the
                 // flow did not keep is to be read on the card first.
-                if (after && after.go && !(after.left && after.left.length)) {
+                if (own && after.go && !(after.left && after.left.length)) {
                     window.location.href = after.go;
                     return;
                 }
-                var fresh = card(after || data, words, decide, mend);
+                if (!node.parentNode) {
+                    return;
+                }
+                var fresh = card(after, words, decide, mend);
                 node.parentNode.replaceChild(fresh, node);
-                var next = (place === undefined) ? [] : Array.prototype.filter.call(fresh.querySelectorAll(".pg-assistant-card-take button"), function (one) {
+                if (!own && !focusLost()) {
+                    return;
+                }
+                var next = (!own || own.place === undefined) ? [] : Array.prototype.filter.call(fresh.querySelectorAll(".pg-assistant-card-take button"), function (one) {
                     return !one.parentNode.hidden;
                 });
-                var focus = next.length ? next[Math.min(place, next.length - 1)] : (fresh.querySelector(".pg-assistant-card-foot button") || fresh.querySelector("button") || fresh);
+                var focus = next.length ? next[Math.min(own.place, next.length - 1)] : (fresh.querySelector(".pg-assistant-card-foot button") || fresh.querySelector("button") || fresh);
                 if (focus === fresh) {
                     fresh.tabIndex = -1;
                 }
@@ -653,24 +707,35 @@
         });
         node.setAttribute("data-change", data.id);
 
+        stands("card:" + data.id, node, function (way) {
+            follow(way, deciding().concat(takes, ways.filter(function (one) {
+                return one.run;
+            }).map(function (one) {
+                return one.node;
+            })), null);
+        });
+
         // A bulk change the reader applied: its next slice, one at a time,
         // while the card stands on the screen; the card is drawn anew each
-        // time with how far it has got.
-        if (data.step && !stepping[data.id]) {
-            stepping[data.id] = true;
+        // time with how far it has got. Drawn again meanwhile, it takes the
+        // answer of the slice under way.
+        if (data.step) {
             window.setTimeout(function () {
                 if (!node.isConnected) {
-                    stepping[data.id] = false;
                     return;
                 }
-                decide(data.id, "step").then(function (after) {
-                    stepping[data.id] = false;
+                if (!stepping[data.id]) {
+                    var over = function () {
+                        delete stepping[data.id];
+                    };
+                    stepping[data.id] = decide(data.id, "step");
+                    stepping[data.id].then(over, over);
+                }
+                stepping[data.id].then(function (after) {
                     if (node.parentNode) {
                         node.parentNode.replaceChild(card(after || data, words, decide, mend), node);
                     }
-                }, function () {
-                    stepping[data.id] = false;
-                });
+                }, function () {});
             }, 800);
         }
 
@@ -700,7 +765,7 @@
         return box;
     }
 
-    // The bulk changes whose next slice is asked for now, by id.
+    // The slices of bulk changes under way, by the change's id.
     var stepping = {};
 
     // The leave card of a job: ask, given or taken back (the server's
@@ -714,15 +779,21 @@
         var trouble = ask.trouble("");
 
         function act(choice) {
+            follow(begin("leave:" + data.request, function () {
+                return choose(data.request, choice);
+            }, node));
+        }
+
+        function follow(way) {
             var buttons = (given ? [back] : all).map(function (one) {
                 return one.node;
-            });
+            }).filter(Boolean);
 
             buttons.forEach(function (one) {
                 one.disabled = true;
             });
             trouble.hidden = true;
-            choose(data.request, choice).then(null, function (message) {
+            way.then(null, function (message) {
                 buttons.forEach(function (one) {
                     one.disabled = false;
                 });
@@ -762,6 +833,7 @@
             } : null
         });
         node.className += " pg-assistant-leave";
+        stands("leave:" + data.request, node, follow);
 
         return node;
     }
@@ -1494,17 +1566,25 @@
         // which the decision keeps up.
         function decideOne(id, decision) {
             return decide(id, decision).then(function (after) {
-                said.hidden = true;
-                drawRow(item.bulk);
+                rowAgain();
 
                 return after;
             });
+        }
+
+        function rowAgain() {
+            said.hidden = true;
+            drawRow(item.bulk);
         }
 
         function drawCards(cards) {
             list.textContent = "";
             cards.forEach(function (one) {
                 list.appendChild(card(one, words, decideOne, mend));
+                // Pressed before it was drawn again: the row follows here.
+                if (presses["card:" + one.id]) {
+                    presses["card:" + one.id].then(rowAgain, function () {});
+                }
             });
         }
 
@@ -1515,18 +1595,25 @@
         }
 
         function run(decision) {
+            follow(begin("all:" + item.id, function () {
+                return decideAll(item.id, decision);
+            }, box), true);
+        }
+
+        // own: the press was made on this very list.
+        function follow(way, own) {
             busy(true);
             trouble.hidden = true;
             said.hidden = true;
 
-            decideAll(item.id, decision).then(function (data) {
+            way.then(function (data) {
                 drawCards(data.cards || []);
                 drawRow(data.bulk || null);
                 said.textContent = data.sentence || "";
                 said.hidden = !data.sentence;
                 // The job goes on: its line is being sent, and draws the
                 // talk again.
-                if (data.goes) {
+                if (data.goes || (!own && !focusLost())) {
                     return;
                 }
                 var focus = list.querySelector("button") || said;
@@ -1581,6 +1668,11 @@
         box.appendChild(foot);
         box.appendChild(trouble);
         box.appendChild(said);
+        if (decideAll) {
+            stands("all:" + item.id, box, function (way) {
+                follow(way, false);
+            });
+        }
 
         return box;
     }
