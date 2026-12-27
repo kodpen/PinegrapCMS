@@ -476,6 +476,17 @@ function ws_keeper_propose($viewer, $plan, $now)
 }
 
 /**
+ * Brings the duties' flows into line with the permission just written.
+ *
+ * @param int $now
+ */
+function ws_keeper_duties_follow($now)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
+    ws_site_keeper_duties_sync((int) $now);
+}
+
+/**
  * "Allow and start": the person allows the proposal they were shown.
  *
  * @param array|null $viewer
@@ -520,6 +531,7 @@ function ws_keeper_allow($viewer, $mark, $off, $lists, $now, $trial = true)
     }
 
     log_activity(lang('the Site keeper\'s permission was given'));
+    ws_keeper_duties_follow($now);
 
     return array('ok' => true, 'error' => '');
 }
@@ -558,6 +570,7 @@ function ws_keeper_narrow($viewer, $off, $now)
     }
 
     log_activity(lang('the Site keeper\'s permission was narrowed'));
+    ws_keeper_duties_follow($now);
 
     return array('ok' => true, 'error' => '');
 }

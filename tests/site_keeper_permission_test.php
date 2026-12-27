@@ -521,3 +521,18 @@ function test_site_keeper_permission_is_an_administrators()
 	pg_assert_same(null, $out['allowed']);
 	pg_assert_same(array(false, false), $out['ended'], 'nor of a keeper that ended');
 }
+
+// The column is read in one place, so a text of another version is refused
+// everywhere; the row's own check asks only whether anything is stored.
+function test_site_keeper_permission_has_one_reader()
+{
+	$found = array();
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
+		if (strpos((string) file_get_contents($file), "\$keeper['permission']") !== false) {
+			$found[] = basename($file);
+		}
+	}
+
+	pg_assert_same(array('site_keeper_actor.php', 'site_keeper_permission.php'), $found, 'read it through ws_keeper_permission()');
+}

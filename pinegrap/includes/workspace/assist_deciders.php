@@ -259,6 +259,12 @@ function ws_assist_decide_context($change)
  */
 function ws_assist_decider_may($viewer, $job, $settings, $change, $decision)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    if (ws_keeper_job_is($job)) {
+        return ws_keeper_decides($viewer, $change);
+    }
+
     $type = (string) $change['record_type'];
     $types = ws_change_types();
     $channel = ws_channel((int) $change['channel_id']);

@@ -1,0 +1,342 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the Site keeper's permission at the gate of its jobs
+ * (ws_assist_gate(), assist_jobs.php). A job is the keeper's by its actor,
+ * and its duty by its box (ws_site_keeper_duty_node()). The permission is read
+ * from the row at every question and never from the job, so a pause and a
+ * right taken away hold inside a job at work. What the permission does not
+ * name is not read and not done; what the site's own settings hold back is
+ * not done either, and no card of it waits for anybody.
+ *
+ * A caller loads this file itself, after bootstrap.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_permission.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_duties.php');
+
+/**
+ * Whether a keeper writes by itself what its permission allows. While this
+ * is false such a change waits as a proposal on its card.
+ */
+if (!defined('WS_SITE_KEEPER_ALONE')) {
+    define('WS_SITE_KEEPER_ALONE', false);
+}
+
+/**
+ * Is a job the keeper's? Pure.
+ *
+ * @param array $job ws_assist_jobs row
+ * @return bool
+ */
+function ws_keeper_job_is($job)
+{
+    return pg_user_id_is_keeper($job['actor_id'] ?? 0);
+}
+
+/**
+ * What a keeper allows a job: the entry of its duty, null when it may not
+ * act now or the permission has no such duty (any more). Pure.
+ *
+ * @param array|null $keeper ws_site_keeper()
+ * @param array      $job    ws_assist_jobs row
+ * @return array|null ws_keeper_plan_duty()
+ */
+function ws_keeper_duty_of($keeper, $job)
+{
+    $box = (string) ($job['node_id'] ?? '');
+
+    if (!ws_keeper_job_is($job) || !ws_site_keeper_acts($keeper) || ($box === '')) {
+        return null;
+    }
+
+    $plan = ws_keeper_permission($keeper)['allowed'];
+
+    foreach ($plan ? $plan['duties'] : array() as $duty) {
+        if (ws_site_keeper_duty_node($duty['key']) === $box) {
+            return ws_keeper_plan_duty($plan, $duty['key']);
+        }
+    }
+
+    return null;
+}
+
+/**
+ * ws_keeper_duty_of() now. The row is read each time.
+ *
+ * @param array $job
+ * @return array|null
+ */
+function ws_keeper_job_duty($job)
+{
+    return ws_keeper_duty_of(ws_site_keeper(), $job);
+}
+
+/**
+ * The settings a keeper's job works with: the box's own, with everything the
+ * permission says in its place. No memory, no notes and nobody to decide but
+ * who ws_keeper_decides() names. Pure but for the catalogue.
+ *
+ * @param array      $settings ws_step_assist_normalize()
+ * @param array|null $duty     ws_keeper_job_duty()
+ * @return array
+ */
+function ws_keeper_job_settings($settings, $duty)
+{
+    $box = ws_keeper_duty_box($duty ?: ws_keeper_duty(null));
+
+    return array('memory' => array('kind' => 'none', 'ids' => array(), 'tag' => ''), 'notes' => false,
+        'deciders' => array('kind' => 'channel', 'ids' => array(), 'need' => 'one'), 'on_close' => 'dismiss') + $box + $settings;
+}
+
+/**
+ * The level a job of the keeper has: what the permission allows, held by
+ * what every job is held by. A change the permission allows at once and the
+ * site's settings hold back is not done, as nobody is asked. Pure.
+ *
+ * @param string $allowed ws_keeper_allows()
+ * @param string $answer  ws_assist_gate_answer()
+ * @param bool   $alone   WS_SITE_KEEPER_ALONE
+ * @return string off | read | propose | apply
+ */
+function ws_keeper_gate_level($allowed, $answer, $alone)
+{
+    if (($allowed === 'apply') && ($answer === 'propose')) {
+        return 'read';
+    }
+
+    $level = ws_assist_level_min($allowed, $answer);
+
+    return (($level === 'apply') && !$alone) ? 'propose' : $level;
+}
+
+/**
+ * What a duty allows of a question at the gate; $area names what is read or
+ * made that is no record (ws_assist_gate()). Pure but for the catalogue.
+ *
+ * @param array|null  $duty
+ * @param string      $type
+ * @param string      $action
+ * @param string[]    $fields
+ * @param string|null $area
+ * @param array|null  $types  ws_change_types()
+ * @return string off | read | propose | apply
+ */
+function ws_keeper_gate_allows($duty, $type, $action, $fields, $area = null, $types = null)
+{
+    if ((string) $type !== '') {
+        return ws_keeper_allows($duty, $type, $action, $fields, $types);
+    }
+
+    $level = (is_array($duty) && !empty($duty['can'])) ? (string) ($duty['areas'][(string) $area] ?? 'off') : 'off';
+
+    return ((string) $action === 'read') ? ws_assist_level_min($level, 'read') : $level;
+}
+
+/**
+ * Why something was not done, by names alone: outside the permission with
+ * what it lacks, or the site's settings. Pure but for the catalogue.
+ *
+ * @param array|null $duty
+ * @param string     $type
+ * @param string     $action
+ * @param string[]   $fields
+ * @param bool       $inside is it inside what the area is narrowed to
+ * @param array|null $types  ws_change_types()
+ * @return array why (outside | site), names (areas, kinds, tier 3 names, publish)
+ */
+function ws_keeper_not_done($duty, $type, $action, $fields, $inside = true, $types = null)
+{
+    $types = ($types === null) ? ws_change_types() : $types;
+    $read = ((string) $action === 'read');
+    $area = ws_assist_area_of($type, $action);
+    $names = array();
+
+    if (!in_array(ws_keeper_allows($duty, $type, $action, $fields, $types), $read ? array('read') : array('propose', 'apply'), true)) {
+        $level = is_array($duty) ? (string) ($duty['areas'][$area] ?? 'off') : 'off';
+
+        if (($area === '') || !in_array($level, $read ? array('read', 'propose', 'apply') : array('propose', 'apply'), true)) {
+            $names[] = ($area === '') ? (string) $type : $area;
+        }
+
+        if (!$read && ws_keeper_by_name($type, $action, array(), $types)) {
+            $names[] = $type . '.' . $action;
+        } elseif (!$read) {
+            foreach ((array) $fields as $field) {
+                $name = $type . '.' . $action . '.' . $field;
+
+                if (ws_keeper_by_name($type, $action, array($field), $types) && !in_array($name, (array) ($duty['tier3'] ?? array()), true)) {
+                    $names[] = $name;
+                }
+            }
+        }
+    } elseif (!$read && ws_assist_pn_publishes($type) && empty($duty['publish'])) {
+        $names[] = 'publish';
+    } elseif (!$inside) {
+        $names[] = $area;
+    }
+
+    return array('why' => empty($names) ? 'site' : 'outside', 'names' => array_values(array_unique($names)));
+}
+
+/**
+ * Keeps in the job's log what was not done and why, each once a job.
+ *
+ * @param array    $job
+ * @param string   $type
+ * @param string   $action
+ * @param int      $record_id
+ * @param string[] $fields
+ */
+function ws_keeper_tell_not_done($job, $type, $action, $record_id, $fields)
+{
+    $fields = array_map('strval', (array) $fields);
+    $duty = ws_keeper_job_duty($job);
+    $inside = ((string) $action === 'read') || !$duty || ws_assist_scope_reaches($duty['scope'], $type, $action, (int) $record_id, $fields);
+    $told = ws_keeper_not_done($duty, $type, $action, $fields, $inside);
+
+    foreach (ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")) as $line) {
+        if (((string) ($line['kind'] ?? '') === 'not_done') && ((array) ($line['values'] ?? array()) == $told)) {
+            return;
+        }
+    }
+
+    ws_assist_log((int) $job['id'], 'not_done', $told);
+}
+
+/**
+ * The tools of a job a keeper's job is not given, each with the reason. A
+ * tool that asks ws_assist_gate() is held by the permission there and does
+ * not stand here. Pure.
+ *
+ * @return array tool => reason
+ */
+function ws_keeper_tools_not()
+{
+    return array(
+        'ask_question'           => 'nobody is there to answer: a keeper never asks',
+        'load_tools'             => 'brings the readings that are not given yet',
+        'read_memory'            => 'the memory is people\'s; a keeper\'s own comes with its notebook',
+        'note_for_next_time'     => 'the notes come with the keeper\'s notebook',
+        'search_messages'        => 'a channel\'s messages are no part of the area Workspace: they are named by themselves',
+        'list_mail'              => 'people\'s mail is in no permission',
+        'read_mail_conversation' => 'people\'s mail is in no permission',
+    );
+}
+
+/**
+ * Whether a reading of a job's tool is not the keeper's though its area is:
+ * the tool itself, or one kind of it. Pure.
+ *
+ * @param string $tool
+ * @param string $kind
+ * @return bool
+ */
+function ws_keeper_reading_not($tool, $kind = '')
+{
+    return isset(ws_keeper_tools_not()[(string) $tool]) || (((string) $tool === 'read_module') && ((string) $kind === 'memory'));
+}
+
+/**
+ * The tools of a keeper's job, less those it is not given. Pure.
+ *
+ * @param array[] $tools
+ * @return array[]
+ */
+function ws_keeper_tools_given($tools)
+{
+    return array_values(array_filter((array) $tools, function ($tool) {
+        return !ws_keeper_reading_not((string) ($tool['function']['name'] ?? ''));
+    }));
+}
+
+/**
+ * The kinds of record a keeper's job reads: those of the job that its duty
+ * names, by area or by themselves. Pure but for the catalogue.
+ *
+ * @param array      $readable type => label
+ * @param array|null $duty
+ * @return array type => label
+ */
+function ws_keeper_readable($readable, $duty)
+{
+    return array_filter((array) $readable, function ($type) use ($duty) {
+        return ws_keeper_allows($duty, $type, 'read', array(), array()) !== 'off';
+    }, ARRAY_FILTER_USE_KEY);
+}
+
+/**
+ * The MCP servers of a keeper's job with the tools the permission holds as
+ * they are described now. Pure.
+ *
+ * @param array[]    $servers ws_assist_outside_job_servers()
+ * @param array|null $duty
+ * @return array[]
+ */
+function ws_keeper_servers($servers, $duty)
+{
+    $out = array();
+
+    foreach ((array) $servers as $server) {
+        $server['tools'] = array_filter($server['tools'], function ($tool) use ($duty, $server) {
+            return ws_keeper_allows_tool($duty, $server['id'], $tool);
+        });
+
+        if (!empty($server['tools'])) {
+            $out[] = $server;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * May the keeper write a change by itself that is asked of a person every
+ * time? Where its permission names it and the gate says so now.
+ *
+ * @param array $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_writes($change)
+{
+    $job = ((int) ($change['assist_job_id'] ?? 0) > 0) ? ws_assist_job((int) $change['assist_job_id']) : null;
+
+    return $job && ws_keeper_job_is($job)
+        && (ws_assist_gate($job, (string) $change['record_type'], (string) $change['action'], (int) $change['record_id'], ws_assist_change_fields($change)) === 'apply');
+}
+
+/**
+ * Who decides on a proposal of the keeper: an administrator who reads the
+ * report channel, may open the record and may make the change themselves.
+ *
+ * @param array|null $viewer
+ * @param array      $change ws_ai_changes row
+ * @return bool
+ */
+function ws_keeper_decides($viewer, $change)
+{
+    if (!ws_site_keeper_may($viewer)) {
+        return false;
+    }
+
+    $channel = ws_channel((int) $change['channel_id']);
+    $type = (string) $change['record_type'];
+    $id = (int) $change['record_id'];
+    $tag = (string) (ws_change_types()[$type]['tag'] ?? '');
+
+    return $channel && ws_can_read_channel($viewer, $channel) && ws_change_allowed($viewer, $type, $id)
+        && (($id <= 0) || ($tag === '') || (ws_assist_record_ref($viewer, $tag, $id) !== null));
+}

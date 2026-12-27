@@ -67,7 +67,8 @@ function ws_assist_ready()
 
 /**
  * The box's settings a job was written with, read through the box's
- * normalize function, once a request for each job.
+ * normalize function, once a request for each job. A job of the Site keeper
+ * has its permission's in their place, read anew each time.
  *
  * @param array $job ws_assist_jobs row
  * @return array ws_step_assist_normalize()
@@ -82,7 +83,9 @@ function ws_assist_job_settings($job)
         $read[$key] = ws_step_assist_normalize(json_decode((string) ($job['config'] ?? ''), true));
     }
 
-    return $read[$key];
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    return ws_keeper_job_is($job) ? ws_keeper_job_settings($read[$key], ws_keeper_job_duty($job)) : $read[$key];
 }
 
 /**
@@ -144,6 +147,8 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         return 'off';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
     $config = ws_assist_job_settings($job);
     $site = ws_assist_site_settings();
     $change = ($action !== 'read');
@@ -188,10 +193,21 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $facts['person'] = $facts['person'] || ($change && ws_change_asks_always($type, $action, (array) $fields, $types)
         && empty($job['as_allowed']) && !ws_assist_gate_standing($job, $type, $action, $id, (array) $fields));
 
-    // A job that knows words from outside publishes nothing by itself.
+    // The Site keeper's job: no more than its permission names. What is asked
+    // of a person every time is done at once where it is named there.
+    $keeper = ws_keeper_job_is($job);
+    $allowed = $keeper ? ws_keeper_gate_allows(ws_keeper_job_duty($job), $type, $action, array_map('strval', (array) $fields), $area, $types) : '';
+    $facts['person'] = $facts['person'] && !in_array($allowed, array('propose', 'apply'), true);
+
+    // A job that knows words from outside publishes nothing by itself, the
+    // Site keeper's included.
     if ($facts['publishes'] && $facts['may_publish'] && !$facts['person']) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
         $facts['person'] = ws_outside_words_read($job);
+    }
+
+    if ($keeper) {
+        return ws_keeper_gate_level($allowed, ws_assist_gate_answer($facts), WS_SITE_KEEPER_ALONE);
     }
 
     // An app agent's job: no more than the lower of its tier and this.
@@ -269,7 +285,11 @@ function ws_assist_job_tools($row, $types)
     $site = ws_assist_site_settings();
     $areas = ws_assist_site_outside_areas($config['areas'], $site, (string) $job['assistant']);
     $readable = ws_assist_site_outside_readable(ws_assist_readable_in(array_fill_keys(array_values((array) $types), true), $areas), $site, (string) $job['assistant']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+    $keeper = ws_keeper_job_is($job);
+    $readable = $keeper ? ws_keeper_readable($readable, ws_keeper_job_duty($job)) : $readable;
     $tools = ws_assist_tools(array_keys($readable), ws_assist_proposable($areas, (string) $site['ceiling'], !empty($config['tier3'])));
+    $tools = $keeper ? ws_keeper_tools_given($tools) : $tools;
 
     // The second pair of eyes reads only (assist_second.php).
     if (ws_assist_second_is($row)) {
@@ -287,7 +307,9 @@ function ws_assist_job_tools($row, $types)
     // The pictures and designs its box lets it make (assist_making.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
 
-    return array_merge($tools, ws_assist_reading_tools($row, $job, $actor), ws_assist_making_tools($job));
+    $more = array_merge(ws_assist_reading_tools($row, $job, $actor), ws_assist_making_tools($job));
+
+    return array_merge($tools, $keeper ? ws_keeper_tools_given($more) : $more);
 }
 
 /**
@@ -302,7 +324,14 @@ function ws_assist_job_readable($row, $readable)
 {
     $job = ws_assist_job((int) ($row['assist_job_id'] ?? 0));
 
-    return $job ? ws_assist_site_outside_readable(ws_assist_readable_in($readable, ws_assist_job_settings($job)['areas']), ws_assist_site_settings(), (string) $job['assistant']) : array();
+    if (!$job) {
+        return array();
+    }
+
+    $readable = ws_assist_site_outside_readable(ws_assist_readable_in($readable, ws_assist_job_settings($job)['areas']), ws_assist_site_settings(), (string) $job['assistant']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    return ws_keeper_job_is($job) ? ws_keeper_readable($readable, ws_keeper_job_duty($job)) : $readable;
 }
 
 /**
@@ -1950,6 +1979,12 @@ function ws_assist_tool_run($row, &$state, $name, $args)
         return array('error' => 'The job is no longer open.');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    if (ws_keeper_job_is($job) && ws_keeper_reading_not($name)) {
+        return array('error' => 'There is no tool named ' . $name . ' in this job. Go on without it; nobody can be asked.');
+    }
+
     // What it is about to read may be words from outside (outside_words.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
 
@@ -1969,7 +2004,11 @@ function ws_assist_tool_run($row, &$state, $name, $args)
     }
 
     $refused = function ($action, $fields = array()) use ($job, $type, $id, $name) {
-        ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id) + ws_assist_held($job, $type, $action, $id, $fields));
+        if (ws_keeper_job_is($job)) {
+            ws_keeper_tell_not_done($job, $type, $action, $id, $fields);
+        } else {
+            ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'record_type' => $type, 'action' => $action, 'record_id' => $id) + ws_assist_held($job, $type, $action, $id, $fields));
+        }
 
         return array('error' => 'Outside the job\'s permission: this ' . (($action === 'read') ? 'record cannot be read' : 'change cannot be proposed') . ' in this job. Leave it and go on.');
     };

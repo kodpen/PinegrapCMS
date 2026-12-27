@@ -215,8 +215,13 @@ function ws_assist_reading_kinds($job, $tool, $kinds)
 {
     $open = array();
     $out = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
 
     foreach ((array) $kinds as $kind) {
+        if (ws_keeper_job_is($job) && ws_keeper_reading_not($tool, $kind)) {
+            continue;
+        }
+
         $area = ws_assist_reading_of($tool, $kind)['area'];
         $open[$area] = $open[$area] ?? (ws_assist_gate($job, '', 'read', 0, array(), $area) !== 'off');
 
@@ -350,7 +355,9 @@ function ws_assist_reading_run($row, &$state, $job, $name, $args)
     $kind = (($argument !== '') && is_scalar($args[$argument] ?? null)) ? strtolower(trim((string) $args[$argument])) : '';
     $of = ws_assist_reading_of($name, $kind);
 
-    if (ws_assist_gate($job, '', 'read', 0, array(), $of['area']) === 'off') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_gate.php');
+
+    if ((ws_keeper_job_is($job) && ws_keeper_reading_not($name, $kind)) || (ws_assist_gate($job, '', 'read', 0, array(), $of['area']) === 'off')) {
         ws_assist_log((int) $job['id'], 'refused', array('tool' => $name, 'reading' => $kind, 'action' => 'read'));
 
         return array('error' => 'Outside the job\'s permission: this cannot be read in this job. Leave it and go on.');
