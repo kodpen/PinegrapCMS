@@ -618,8 +618,9 @@
 - hours-draft-customer-text-and-tie.md: "Undo the tie" on a channel's "Time spent" card for the person who made the invoice, its audit lines, and the neutral texts a customer reads on a draft made from hours (task_time.php)
 - hours-draft-rate-per-person.md: A rate for each person on the invoice draft made from a channel's time (task_time_rates.php): the boxes, which lines they make, the line's key, what is kept
 - hours-stored-rates.md: Stored hourly rates of tracked time (ws_time_rates, time_rates.php): person, customer, channel; which one fills an invoice draft, where each is typed, who reads one, what it goes with [decision: here]
+- job-outside-words-kinds.md: The one named list of the kinds of change somebody outside the team reads (ws_outside_texts_kinds()), which of them wait for a person after words from outside, and why the others do not [decision: here]
 - job-outside-words-mark.md: The mark of an assistant's job that knows words from outside the team (outside_words.php): what sets it, what counts as inside, who asks it; such a job never publishes by itself
-- job-outside-words-switch.md: After words from outside a job's texts and pictures for visitors wait for a person unless the box's switch "May change the site after reading from outside" (outside_texts) is on
+- job-outside-words-switch.md: After words from outside, what a job writes or publishes for people outside the team waits for a person unless the box's own switch (outside_texts) lets it; what the switch is and who turns it on
 - kind-tags.md: A tag that names a change's kind and no record type (<#product_attribute:5>) said in words: where it is changed, who reads the record's name, what a new kind needs
 - law-office-hours-hunt.md: Bug hunt of a law office's quarter (2026-12-25, #20680): private matter, name check, deadlines, billed hours, a returned invoice, erasure
 - leave-bookings-other-ways.md: What /away, a holiday added in the settings, the API, a Pinegrap AI card and Edit User say when a leave or a switched-off account leaves bookings ahead
