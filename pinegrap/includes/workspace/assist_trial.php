@@ -51,6 +51,8 @@ define('WS_ASSIST_TRIAL_TOKENS_RECORD', 1000);
  */
 function ws_assist_trial_tool_kinds()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
     return array(
         'answer'              => 'end',
         'fail'                => 'end',
@@ -74,11 +76,6 @@ function ws_assist_trial_tool_kinds()
         'find_photos'         => 'read',
         'read_canvas'         => 'read',
         'read_3d_guide'       => 'read',
-        'read_page'           => 'read',
-        'find_components'     => 'read',
-        'find_collections'    => 'read',
-        'read_recipe'         => 'read',
-        'check_design'        => 'read',
         'propose_change'      => 'propose',
         'write_translation'   => 'propose',
         'propose_page_text'   => 'propose',
@@ -86,25 +83,13 @@ function ws_assist_trial_tool_kinds()
         'propose_record'      => 'propose',
         'mark_checks'         => 'propose',
         'propose_page'        => 'propose',
-        'page_set'            => 'propose',
-        'page_replace'        => 'propose',
-        'page_insert'         => 'propose',
-        'page_remove'         => 'propose',
-        'page_css'            => 'propose',
-        'page_rewrite'        => 'propose',
-        'page_details'        => 'propose',
-        'replace_text_many'   => 'propose',
-        'place_component'     => 'propose',
-        'bind_list'           => 'propose',
-        'place_photo'         => 'propose',
-        'draw_illustration'   => 'propose',
         'ask_question'        => 'send',
         'draw_picture'        => 'send',
         'draw_canvas'         => 'send',
         'edit_canvas'         => 'send',
         'draw_3d'             => 'send',
         'note_for_next_time'  => 'send',
-    );
+    ) + str_replace('change', 'propose', ws_assist_design_tool_kinds());
 }
 
 /**

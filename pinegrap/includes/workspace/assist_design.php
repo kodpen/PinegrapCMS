@@ -85,8 +85,8 @@ function ws_assist_design_tools($row, $job, $actor)
             continue;
         }
 
-        if ($name === 'read_page') {
-            $tool['function']['description'] .= $changes ? ' Its look is changed with the page tools (it tells how): the changes of a page are one proposal on this job\'s card, and the page stays as it is until a person applies it.' : '';
+        if (($name === 'read_page') && $changes) {
+            $tool['function']['description'] .= ' Its look is changed with the page tools (it tells how): the changes of a page are one proposal on this job\'s card, and the page stays as it is until a person applies it.';
         }
 
         $tools[] = $tool;
@@ -179,7 +179,7 @@ function ws_assist_design_run($row, &$state, $job, $name, $args)
                 ? array('error' => 'Outside the job\'s permission: the page\'s address. Send the call again without address; nothing of it was changed.') : $refused('update');
         }
 
-        if (($name === 'place_photo') && !in_array(ws_assist_gate($job, '', 'make', 0, array(), 'makes'), array('propose', 'apply'), true)) {
+        if (($name === 'place_photo') && (ws_assist_gate($job, '', 'make', 0, array(), 'makes') !== 'propose')) {
             return $refused('update');
         }
 
@@ -432,19 +432,17 @@ function ws_assist_design_told($row, $may, $designer = false)
  */
 function ws_assist_design_waits($viewer, $changes, $job)
 {
-    $waits = false;
+    $pending = array_filter((array) $changes, function ($change) {
+        return $change['status'] === 'pending';
+    });
 
-    foreach ((array) $changes as $change) {
-        if ($change['status'] === 'pending') {
-            $waits = true;
-
-            if (ws_assist_design_may($viewer, array('page_id' => $change['record_id'], 'channel_id' => (int) $job['channel_id']), (int) $job['id'])) {
-                return '';
-            }
+    foreach ($pending as $change) {
+        if (ws_assist_design_may($viewer, array('page_id' => $change['record_id'], 'channel_id' => (int) $job['channel_id']), (int) $job['id'])) {
+            return '';
         }
     }
 
-    if (!$waits) {
+    if (!$pending) {
         return '';
     }
 
