@@ -90782,6 +90782,14 @@ const StyleDesigner = (function () {
                 + (_pvUserStylesCss ? '    <style id="pg-user-styles">\n'   + _pvUserStylesCss + '    </style>\n' : '');
             html = html.replace('</head>', _pvCssBlock + '</head>');
         }
+        // The design's theme file, last of the stylesheets as on the page and
+        // the canvas: a rule both it and the design set is the theme's.
+        var _pvThemeFile = _sdThemeInUse();
+        if (_pvThemeFile && _pvThemeFile.name.indexOf('.css') !== -1) {
+            html = html.replace('</head>', function () {
+                return '    <link rel="stylesheet" href="' + esc(_siteHost + _pvThemeFile.url) + '">\n</head>';
+            });
+        }
         // Custom JS
         var _pvExtJs = '';
         var _pvInlineJs = '';
@@ -97458,7 +97466,9 @@ const StyleDesigner = (function () {
         var tab = item.kind === 'shared' ? _pgPageByKey(_sdProtoFrameTab(item)) : _pgPageByKey(item.key);
         var payload = _sdPreviewWidgetPayload(raw, item.pageId || (tab && tab.page_id) || 0, tab);
         var ask = payload ? JSON.stringify(payload) : '';
-        return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') };
+        // The theme file is in the document but not in the markup.
+        var theme = _sdThemeInUse();
+        return { raw: raw, payload: payload, ask: ask, key: raw + '\n' + ask + '\n' + (canvasDarkTheme ? 'dark' : 'light') + '\n' + (theme ? theme.url : '') };
     }
 
     // After the map is drawn, the pictures' markup is built in idle slices,
