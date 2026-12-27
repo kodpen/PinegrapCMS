@@ -50,6 +50,7 @@ class liveform
 	public function mark_error($field, $text) { $this->errors[] = $field; }
 	public function add_notice($text) { $this->notices[] = $text; }
 	public function check_field_error($field) { return in_array($field, $this->errors, true); }
+	public function check_form_errors() { return (bool) $this->errors; }
 	public function check_form_notices() { return (bool) $this->notices; }
 }
 
@@ -171,6 +172,7 @@ function checkout($door, $user_id, $contact_id, $order_contact, array $form, $sq
 
 	db::$con->exec('UPDATE orders SET contact_id = ' . (int) $order_contact);
 	$form = new liveform($form + array('billing_first_name' => 'Ann', 'billing_last_name' => "O'Neil", 'billing_city' => 'Austin', 'billing_phone_number' => '555', 'billing_email_address' => 'ann@example.com'));
+	$form->errors = isset($form->values['refused']) ? array('billing_zip_code') : array();
 	$taken = pg_checkout_contact_take(7, $user_id, $contact_id, $door === 'express');
 	pg_checkout_contact_write(7, $taken['contact_id'], $user_id, $taken['made'], '1', false, $form, ($door === 'submit') || !$taken['made']);
 	$row = run('SELECT first_name, last_name, business_city, business_phone, business_fax, tax_number, email_address, opt_in, user FROM contacts WHERE id = ' . (int) $taken['contact_id'])->rows[0];
@@ -197,6 +199,7 @@ foreach (array('submit', 'express') as $door) {
 			'none yet'            => checkout($door, 6, '', 0, $box + $undrawn + array('tax_number' => 'N9')),
 			'none yet, unticked'  => checkout($door, 6, '', 0, $box + array('update_contact_displayed' => 'true')),
 			'made by a refused one' => checkout($door, 6, 3, 0, $undrawn, "INSERT INTO contacts (id, first_name, last_name, company, email_address, business_address_1, business_city, business_phone, tax_number, opt_in) VALUES (3, '', '', '', '', '', '', '111', 'T3', 0)"),
+			'none yet, refused'   => checkout($door, 6, '', 0, $undrawn + array('refused' => '1')),
 			'own, not drawn'      => checkout($door, 5, 2, 0, $undrawn),
 			'own, company alone'  => checkout($door, 6, 3, 0, $undrawn, "INSERT INTO contacts (id, first_name, last_name, company, email_address, business_address_1, business_city, business_phone, tax_number, opt_in) VALUES (3, '', '', 'Shop', '', '', '', '111', 'T3', 0)"),
 		)

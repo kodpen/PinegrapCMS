@@ -7,7 +7,7 @@ description: What a checkout writes on the contact card: the "Update my contact 
 - Three handlers do it: `express_order.php`, `billing_information.php` and `submit_order.php` (order preview with billing), all through `pg_checkout_contact_write()` (`includes/fn/checkout_contact.php`).
 - The whole billing block goes on the card when the visitor is not signed in, is ghosting, or is signed in and left "Update my contact info with this billing info" (`update_contact`) ticked. Unticked is remembered in `$_SESSION['software']['update_contact'] = false`.
 - A layout without the box posts nothing for it, so a signed-in customer's card is not updated there either (the express order `/odeme` layout on dev has no box).
-- Except a card that names nobody (`pg_checkout_card_names_nobody()`: no name, company, e-mail, address): without the box (`update_contact_displayed` = `false`) it takes the block and keeps the phone, fax, tax number and lead source it has. Symptom before (#22025): a signed-in buyer without a contact got one with only the phone, shown as "?" in All Contacts.
+- Except a card that names nobody (`pg_checkout_card_names_nobody()`: no name, company, e-mail, address): without the box (`update_contact_displayed` = `false`) it takes the block once the billing data has no error, and keeps the phone, fax, tax number and lead source it has. Symptom before (#22025): a signed-in buyer without a contact got one with only the phone, shown as "?" in All Contacts.
 - The marketing boxes are not part of the block: their answers are written either way (`core/checkout-consent-always-kept.md`).
 - Tax number and tax office are written only when the form had them (`field_in_session()`): a layout without them never clears the card's.
 

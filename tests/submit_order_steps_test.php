@@ -92,6 +92,9 @@ function test_submit_steps_a_signed_in_buyer_keeps_the_own_contact()
 		pg_assert_true(in_array('fills tax N9' . (($door === 'submit') ? ' traced' : ''), $cases['none yet']['steps'], true), $door . ': the tax number by its own rule');
 		pg_assert_same(array('Ann', "O'Neil", 'Austin', '111', '', 'T3', 'ann@example.com', '0', '6'), $cases['made by a refused one']['row'], $door);
 
+		// Billing data that is refused is not taken: the corrected one still can be.
+		pg_assert_same(array('', '', ''), array_slice($cases['none yet, refused']['row'], 0, 3), $door);
+
 		// An unticked box is the buyer's answer, and a card that names somebody is somebody's.
 		pg_assert_same(array('', '', ''), array_slice($cases['none yet, unticked']['row'], 0, 3), $door);
 		pg_assert_same('own@example.com', $cases['own, not drawn']['row'][6], $door);

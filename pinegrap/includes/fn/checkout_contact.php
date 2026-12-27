@@ -123,7 +123,7 @@ function pg_checkout_card_names_nobody(array $card)
  * Writes the billing block of the checkout's form on the contact, or only what
  * an empty card takes when the buyer does not want it updated; the marketing
  * answers either way. A signed-in buyer's card that names nobody takes the
- * block too when the form had no box to ask it, but keeps the phone, the fax,
+ * block too when the form had no box to ask it and no error, but keeps the phone, the fax,
  * the tax number and the lead source it has.
  *
  * @param int        $order_id
@@ -154,7 +154,7 @@ function pg_checkout_contact_write($order_id, $contact_id, $user_id, $made, $opt
 
     $card = array();
 
-    if (USER_LOGGED_IN && !$ghost && ((string) $liveform->get_field_value('update_contact_displayed') === 'false')) {
+    if (USER_LOGGED_IN && !$ghost && ((string) $liveform->get_field_value('update_contact_displayed') === 'false') && !$liveform->check_form_errors()) {
         $card = (array) db_item("SELECT * FROM contacts WHERE id = '" . (int) $contact_id . "'");
     }
 
