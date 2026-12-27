@@ -3274,6 +3274,7 @@
     "No tier and no monthly payment: give once, whatever suits you, towards the next recordings.": "Kademe yok, aylık ödeme yok: sonraki kayıtlar için dilediğiniz tutarı bir kez verin.",
     "No till chosen": "Kasa seçilmedi",
     "No till is named yet": "Henüz kasa seçilmedi",
+    "No till or bank account in use takes {var:1}. One is opened on the Cash and Bank screen first.": "Kullanımdaki kasa ve banka hesaplarından hiçbiri {var:1} almıyor. Önce Kasa ve Banka ekranında bir tane açılır.",
     "No till or bank account is kept in {var:1} yet.": "Henüz {var:1} tutulan bir kasa veya banka hesabı yok.",
     "No till or bank account is kept in {var:1}. Switch foreign currencies on in the ERP settings to open one.": "{var:1} tutulan bir kasa veya banka hesabı yok. Açmak için ERP ayarlarından dövizi açın.",
     "No till or bank account is set up yet.": "Henüz kasa veya banka hesabı açılmamış.",

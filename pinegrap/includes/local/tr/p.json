@@ -4293,6 +4293,7 @@
     "pay, payment, price, cost, instalments, office": "ödeme, öde, fiyat, ücret, taksit, ofis",
     "payment fee of a gift card sale": "hediye kartı satışının ödeme komisyonu",
     "payment fee of money paid on the customer's behalf": "müşteri adına ödenen paranın ödeme komisyonu",
+    "payment recorded": "ödeme kaydedildi",
     "payment {var:1} is not this renewal's": "{var:1} numaralı ödeme bu yenilemeye ait değil",
     "payment {var:1} was given back": "{var:1} numaralı ödeme iade edilmiş",
     "payment, card, bank transfer, invoice": "ödeme, kart, havale, fatura",

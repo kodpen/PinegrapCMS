@@ -7931,6 +7931,17 @@ function ws_api_change_fields_present($row, $action, $entry = array())
         return $out;
     }
 
+    // A payment by the rows of its card (change_erp_payment.php).
+    if (($type === 'erp_invoice') && ($action === 'payment')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+
+        foreach (ws_erp_payment_told($fields) as $item) {
+            $out[] = array('name' => $item['name'], 'label' => $item['label'], 'from_shown' => null, 'to_shown' => $item['to']);
+        }
+
+        return $out;
+    }
+
     // Many tasks or plan items (bulk_work.php): a row each, one that is not
     // proposed or was not written with the reason.
     if (ws_bulk_work_is($fields)) {

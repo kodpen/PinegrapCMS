@@ -361,6 +361,15 @@ function ws_change_card_told($type, $action, $list, $record_id = 0, $others = fa
         return $out;
     }
 
+    // A payment by the rows of its card (change_erp_payment.php).
+    if (($type === 'erp_invoice') && ($action === 'payment')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+
+        return array_map(function ($row) {
+            return array('field' => $row['name'], 'label' => $row['label'], 'to' => $row['to']);
+        }, ws_erp_payment_told($list));
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_record_title.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_difference.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');

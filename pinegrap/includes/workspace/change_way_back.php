@@ -155,7 +155,7 @@ function ws_change_no_way_back($row, $types, $bin_of = null)
         return true;
     }
 
-    if (!in_array($action, array('create', 'update', 'add', 'remove', 'accept', 'reject', 'reopen'), true)) {
+    if (!in_array($action, array('create', 'update', 'add', 'remove', 'accept', 'reject', 'reopen', 'payment'), true)) {
         return true;
     }
 

@@ -9,10 +9,12 @@
  *
  * A draft is laid out by the sales quote's helpers (ws_change_erp_quote_*()),
  * whose form is the invoice's too. Issuing, sending and e-mailing have no way
- * back, so only a person applies them (ws_change_document_is()). What an
- * invoice or its account gets beside these, a payment or a reminder, goes
- * into this file as an action of its own: ws_erp_invoice_read() is where an
- * action says why it cannot be done now.
+ * back, so only a person applies them (ws_change_document_is()). So is
+ * money received recorded, whose own code is change_erp_payment.php. What an
+ * invoice or its account gets beside these, a reminder, goes the same way: an
+ * action of this kind with a file of its own, asked for from the branches
+ * here. ws_erp_invoice_read() is where an action says why it cannot be done
+ * now.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -251,7 +253,7 @@ function ws_erp_invoice_mailed($id, $mode = '')
  *   (ws_change_refusal_key()): not_issued, which issuing the draft ends;
  *   already, when there is nothing left to do
  *
- * @param string $action issue, edocument, email
+ * @param string $action issue, edocument, email, payment
  * @param int    $id
  * @return array why, key, invoice (the row or null), lines (its rows, of a draft)
  */
@@ -273,7 +275,8 @@ function ws_erp_invoice_read($action, $id)
     $draft = ((string) $invoice['status'] === 'draft');
 
     if (((string) $invoice['direction'] !== 'sales') || ((string) $invoice['doc_type'] === 'return')) {
-        return array('why' => lang('Only a sales invoice is issued, sent or e-mailed from here; the others have their own screens.')) + $out;
+        return array('why' => ($action === 'payment') ? lang('Only money received for a sales invoice is recorded from here; any other money has its own screen.')
+            : lang('Only a sales invoice is issued, sent or e-mailed from here; the others have their own screens.')) + $out;
     }
 
     if ($action === 'issue') {
@@ -295,6 +298,12 @@ function ws_erp_invoice_read($action, $id)
 
     if ($draft) {
         return array('why' => lang('A draft is not a document yet; issue it first.'), 'key' => 'not_issued') + $out;
+    }
+
+    if ($action === 'payment') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+
+        return array('why' => ws_erp_payment_invoice_refusal($invoice)) + $out;
     }
 
     if ($action === 'edocument') {
@@ -367,14 +376,23 @@ function ws_erp_invoice_check($action, $record, $values)
         }
     }
 
-    return ws_erp_invoice_read($action, (int) ($record['id'] ?? 0))['why'];
+    $read = ws_erp_invoice_read($action, (int) ($record['id'] ?? 0));
+
+    if (($action === 'payment') && is_array($read['invoice'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+
+        return ws_erp_payment_check($read, $values)['why'];
+    }
+
+    return $read['why'];
 }
 
 /**
  * What a proposal keeps beside the values it was given: a draft is laid out
  * as its save will read it, issuing keeps the amount and what the draft
- * held, an e-mail its address and the last one before it, so that a press
- * after any of them changed is refused (ws_erp_invoice_moved()).
+ * held, an e-mail its address and the last one before it, a payment the open
+ * amount, so that a press after any of them changed is refused
+ * (ws_erp_invoice_moved()).
  *
  * @param string     $action
  * @param array|null $record
@@ -400,6 +418,13 @@ function ws_erp_invoice_fill($action, $record, $list)
             'seen' => array('draft' => erp_invoice_draft_digest($read['invoice'], $read['lines']))));
     }
 
+    if ($action === 'payment') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+        $read = ws_erp_invoice_read('payment', $id);
+
+        return (($read['why'] === '') || ($read['key'] === 'not_issued')) ? ws_erp_payment_fill($read['invoice'], $list) : $list;
+    }
+
     $mail = ($action === 'email') ? erp_mail_invoice($id) : null;
 
     if (is_array($mail)) {
@@ -421,8 +446,17 @@ function ws_erp_invoice_fill($action, $record, $list)
  */
 function ws_erp_invoice_moved($action, $record, $fields)
 {
-    $now = array_column(ws_erp_invoice_fill($action, $record, array()), null, 'name');
     $was = array_column($fields, null, 'name');
+
+    if ($action === 'payment') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+        $read = ws_erp_invoice_read('payment', (int) $record['id']);
+
+        return ($read['why'] !== '') ? $read['why']
+            : ws_erp_payment_moved($was['amount']['seen']['open'] ?? null, ws_erp_payment_open($read['invoice']), (string) $read['invoice']['currency']);
+    }
+
+    $now = array_column(ws_erp_invoice_fill($action, $record, array()), null, 'name');
 
     if ($action === 'issue') {
         $read = ws_erp_invoice_read('issue', (int) $record['id']);
@@ -448,9 +482,9 @@ function ws_erp_invoice_moved($action, $record, $fields)
 }
 
 /**
- * ws_erp_invoice_moved() of a step that issues the draft an earlier step of
- * its chain wrote: against what that step wrote, or what the card showed
- * since.
+ * ws_erp_invoice_moved() of a step on the invoice an earlier step of its
+ * chain wrote: a draft to issue against what that step wrote, or what the
+ * card showed since; a payment against the open amount of the card.
  *
  * @param array $step   ws_ai_changes, as the card showed it
  * @param array $wrote  the record the earlier step made (type, id, seen)
@@ -459,6 +493,14 @@ function ws_erp_invoice_moved($action, $record, $fields)
  */
 function ws_erp_invoice_step_moved($step, $wrote, $list)
 {
+    if ((string) $step['action'] === 'payment') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+        $values = array_column($list, 'to', 'name');
+        $open = array_column($list, 'seen', 'name')['amount']['open'] ?? 0;
+
+        return ws_erp_payment_moved(array_column((array) json_decode((string) $step['fields'], true), 'seen', 'name')['amount']['open'] ?? null, $open, (string) ($values['currency'] ?? ''));
+    }
+
     if ((string) $step['action'] !== 'issue') {
         return '';
     }
@@ -531,7 +573,7 @@ function ws_erp_invoice_mails_itself($row)
 
 /**
  * The card's rows: a draft ends with the amounts its invoice will have, the
- * others show the amount issued, or who is e-mailed and what.
+ * others show the amount issued, who is e-mailed and what, or the receipt.
  *
  * @param array   $row    ws_ai_changes
  * @param array[] $fields its items
@@ -567,6 +609,14 @@ function ws_erp_invoice_rows($row, $fields, $rows)
 
     if (((string) $row['action'] === 'issue') && isset($values['total'])) {
         $add(lang('Total'), ws_erp_money_out((int) $values['total'], (string) db_value("SELECT currency FROM erp_invoices WHERE id = '" . (int) $row['record_id'] . "'")));
+    }
+
+    if ((string) $row['action'] === 'payment') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+
+        foreach (ws_erp_payment_rows($row, $fields, ws_erp_invoice_of_row($row)['account_id']) as $label => $text) {
+            $add($label, $text);
+        }
     }
 
     if ((string) $row['action'] === 'email') {
@@ -609,6 +659,9 @@ function ws_erp_invoice_warning($row)
         $invoice = ((int) $row['record_id'] > 0) ? ws_erp_invoice_read('edocument', (int) $row['record_id'])['invoice'] : null;
         $said[] = ws_order_document_way_back('edocument');
         $said[] = is_array($invoice) ? trim(html_entity_decode(strip_tags(erp_edoc_invoice_send_note($invoice)), ENT_QUOTES, 'UTF-8')) : '';
+    } elseif ($action === 'payment') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+        $said[] = ws_erp_payment_warning();
     } else {
         $before = ((int) $row['record_id'] > 0) ? ws_erp_invoice_mailed((int) $row['record_id']) : null;
         $said[] = lang('E-mails the customer') . '. ' . lang('An e-mail that was sent is not taken back.');
@@ -625,14 +678,16 @@ function ws_erp_invoice_warning($row)
  * @param string     $action
  * @param array|null $record its seen is what the card showed
  * @param array      $values
- * @return array ok, error, id, made (of a draft: type, id, seen), told
+ * @return array ok, error, id, made (a draft with its seen, a receipt), told
  *               (sentences for the person who pressed)
  */
 function ws_change_write_erp_invoice($viewer, $action, $record, $values)
 {
     $id = (int) ($record['id'] ?? 0);
     $user_id = (int) $viewer['id'];
-    $refusal = ws_erp_invoice_check($action, $record, $values);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+    $refusal = ws_erp_payment_refused($viewer, 'erp_invoice', $action);
+    $refusal = ($refusal !== '') ? $refusal : ws_erp_invoice_check($action, $record, $values);
 
     if ($refusal !== '') {
         return array('ok' => false, 'error' => $refusal, 'id' => 0);
@@ -654,8 +709,12 @@ function ws_change_write_erp_invoice($viewer, $action, $record, $values)
         return array('ok' => true, 'error' => '', 'id' => $id, 'made' => array('type' => 'erp_invoice', 'id' => $id, 'seen' => $seen));
     }
 
-    $done = ($action === 'issue') ? ws_erp_invoice_issue($id, $user_id, (string) ($record['seen']['total']['draft'] ?? '-'))
-        : (($action === 'edocument') ? ws_erp_invoice_send($id, $user_id) : ws_erp_invoice_email($id, $user_id, $values, (int) ($record['seen']['to']['mail'] ?? 0)));
+    if ($action === 'payment') {
+        $done = ws_erp_payment_record((array) ws_erp_invoice_read('payment', $id)['invoice'], $user_id, $values, (array) ($record['seen'] ?? array()));
+    } else {
+        $done = ($action === 'issue') ? ws_erp_invoice_issue($id, $user_id, (string) ($record['seen']['total']['draft'] ?? '-'))
+            : (($action === 'edocument') ? ws_erp_invoice_send($id, $user_id) : ws_erp_invoice_email($id, $user_id, $values, (int) ($record['seen']['to']['mail'] ?? 0)));
+    }
 
     if ($done['error'] !== '') {
         return array('ok' => false, 'error' => $done['error'], 'id' => 0);
@@ -665,10 +724,11 @@ function ws_change_write_erp_invoice($viewer, $action, $record, $values)
         'issue'     => 'Invoice {var:1} was issued in the Workspace, on Claude\'s proposal.',
         'edocument' => 'The e-document of invoice {var:1} was sent in the Workspace, on Claude\'s proposal.',
         'email'     => 'Invoice {var:1} was e-mailed in the Workspace, on Claude\'s proposal.',
+        'payment'   => 'A payment of invoice {var:1} was recorded in the Workspace, on Claude\'s proposal.',
     );
     ws_change_log(lang(array('string' => $words[$action], 'vars' => (string) db_value("SELECT full_number FROM erp_invoices WHERE id = '" . $id . "'"))));
 
-    return array('ok' => true, 'error' => '', 'id' => $id, 'told' => array_values(array_filter(array_map(function ($text) {
+    return array('ok' => true, 'error' => '', 'id' => $id) + (isset($done['made']) ? array('made' => $done['made']) : array()) + array('told' => array_values(array_filter(array_map(function ($text) {
         return trim(html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8'));
     }, $done['told']))));
 }
@@ -774,5 +834,6 @@ function ws_erp_invoice_words()
         'issue'     => array(lang('Issue the Invoice'), lang('issued'), '{var:1} was issued on Claude\'s proposal.'),
         'edocument' => array(lang('Send the e-document'), lang('sent to the provider, waiting'), 'The e-document of {var:1} was sent to the provider on Claude\'s proposal and waits there.'),
         'email'     => array(lang('E-mail the invoice'), lang('e-mailed'), '{var:1} was e-mailed to the customer on Claude\'s proposal.'),
+        'payment'   => array(lang('Record the payment'), lang('payment recorded'), 'A payment of {var:1} was recorded on Claude\'s proposal.'),
     );
 }
