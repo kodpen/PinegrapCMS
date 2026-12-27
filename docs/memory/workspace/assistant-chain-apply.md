@@ -9,13 +9,13 @@ description: How a chain of proposed changes is proposed, checked and applied st
 - The channel route's tool is 4,027 bytes with every kind there is (2026-12-26); `tests/change_kinds_text_test.php` keeps it under 4,036. A new word there is paid for by another; a site without every module shows a smaller figure.
 
 ## What does "hangs on" a record mean?
-- One record is related to every step: the one a step changes, one in its ids fields or id columns, one tagged in its words, or a column its kind names under `hangs` (`ws_change_chain_about()`, `ws_change_chain_related()`). Otherwise the chain is refused.
+- One record is related to every step: the one a step changes, one in its ids fields or id columns, one tagged in its words or a task's `refs`, or a column its kind names under `hangs` (`ws_change_chain_about()`, `ws_change_chain_related()`). Otherwise the chain is refused.
 
 ## When is a step taken that is refused now?
 - Only when an earlier step on the same record lifts the one refusal it meets. A kind's `lifts` names it by key; `ws_change_refusal_key()` says which key a refusal is. The keys: `assistant-chain-order-documents.md`. A step on another record lifts nothing.
 
 ## How does a step name a record not made yet?
-- `step:2` in a field that takes ids, or as its `id`: only an earlier step that makes a record. It is resolved and checked whole again right before its own run. Its fields go by a single change's names (`product_name`); its card and the API give no old value (they read "$0.00").
+- `step:2` in a field that takes ids, or as its `id`: only an earlier step that makes a record. It is resolved and checked whole again right before its own run. Its fields go by a single change's names; its card and the API give no old value.
 
 ## Who applies it, and how?
 - Only the person who asked, one step a request: action `ws_ai_chain_step` (`chain_id`, `do`, `position`, `choices`), `ws_change_chain_act()` in `change_chain_apply.php`. `do`: `step`, `again` (go on from the stopped step), `skip` (leave out any waiting step), `leave` (close the rest, the failed one too).
