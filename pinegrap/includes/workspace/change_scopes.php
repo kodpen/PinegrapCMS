@@ -169,6 +169,7 @@ function ws_change_named_fields()
         'mail_reply'           => array('conversation_id' => 'mail_conversation'),
         'mail_state'           => array('holder' => 'person'),
         'channel_file'         => array('parent_id' => 'message'),
+        'channel_message'      => array('message_id' => 'message'),
         'board_column'         => array('heir' => 'board_column'),
         'board_import'         => array('message_id' => 'message', 'members' => 'person'),
     );

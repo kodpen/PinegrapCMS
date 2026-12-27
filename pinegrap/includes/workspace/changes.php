@@ -3330,6 +3330,16 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
  */
 function ws_change_check($viewer, $type, $action, $record, $values)
 {
+    if (!ws_message_pressed()) {
+        ws_message_pressed(true);
+
+        try {
+            return ws_change_check($viewer, $type, $action, $record, $values);
+        } finally {
+            ws_message_pressed(false);
+        }
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     switch ($type) {
@@ -3808,6 +3818,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'note_keep':
         case 'note_copy':
         case 'channel_note':
+        case 'channel_message':
         case 'note_word':
         case 'note_group':
             return function_exists('ws_ai_nk_check') ? ws_ai_nk_check($viewer, $type, $action, $record, (array) $values) : '';
@@ -5897,6 +5908,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
             $warning = ws_change_form_complete_warning($action, ($action === 'create') ? null : ws_change_record('form', (int) $row['record_id']), $values);
         } elseif ($sees && $pending && (ws_ai_tw_warning($type) !== '')) {
             $warning = ws_ai_tw_warning($type);
+        } elseif ($sees && $pending && (ws_ai_nk_message_warning($type, $values) !== '')) {
+            $warning = ws_ai_nk_message_warning($type, $values);
         } elseif ($sees && $pending && ($type === 'erp_account')) {
             $warning = ws_change_ea_warning($viewer, $action, (int) $row['record_id'], $fields);
         } elseif ($sees && ($board['warning'] !== '')) {
@@ -6803,7 +6816,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
         $body .= ' ' . lang('It may be undone on its card for 7 days.');
     }
 
-    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
+    $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id'], 'unattended' => true));
     $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 
     if ($decision_id > 0) {
@@ -7240,6 +7253,16 @@ function ws_change_audit_target($type, $action, array $done, array $values = arr
  */
 function ws_change_write($viewer, $type, $action, $record, $values, $as_job = false, $choices = array())
 {
+    if (!ws_message_pressed()) {
+        ws_message_pressed(true);
+
+        try {
+            return ws_change_write($viewer, $type, $action, $record, $values, $as_job, $choices);
+        } finally {
+            ws_message_pressed(false);
+        }
+    }
+
     $type = (string) $type;
     $action = (string) $action;
 

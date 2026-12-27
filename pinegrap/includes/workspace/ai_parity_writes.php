@@ -48,7 +48,7 @@ function ws_ai_parity_writes()
             'notifications.unread'                        => 'owed:notices marked read or unread',
             'workspace.inbox.read'                        => 'owed:notices marked read or unread',
             'workspace.messages.create'                   => 'post_message',
-            'workspace.messages.forward'                  => 'owed:messages passed on to another channel',
+            'workspace.messages.forward'                  => 'propose_change:channel_message',
             'workspace.messages.update'                   => 'edit_message',
             'workspace.messages.delete'                   => 'delete_message',
             'workspace.messages.hide'                     => 'left_out:workspace/workspace-api-callers',
