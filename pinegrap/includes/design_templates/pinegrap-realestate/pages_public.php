@@ -261,7 +261,7 @@ $public_pages[] = array(
         // Three neighbourhoods of the guide; all five on their own page.
         $area_guide(array('seafront', 'oldtown', 'parkside')),
 
-        $el('section', 'py-5', lang('Services'), array(
+        $el('section', 'py-5', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), array(
             $container(array(
                 $fx($section_header(lang('What we do'), lang('Buy, sell, let or manage'), lang('All services'), '{{page:services}}'), $fade_in),
                 $rise($row(array($service_card('sell', '3'), $service_card('let', '3'), $service_card('manage', '3'), $service_card('buy', '3')), '4')),
@@ -450,7 +450,7 @@ $public_pages[] = array(
     'meta_description' => lang('Selling, letting, property management and finding a home: what the agency does for owners, buyers and tenants.'),
     'tree'             => $page(array(
         $page_header(lang('Our Services'), lang('For owners who sell or let, for buyers and tenants, and for those who want someone to look after their home.')),
-        $el('section', 'py-5', lang('Services'), array(
+        $el('section', 'py-5', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), array(
             $container(array($rise($row($service_cards, '4')))),
         )),
         $el('section', 'py-5 bg-body-tertiary', lang('Our Fees'), array(

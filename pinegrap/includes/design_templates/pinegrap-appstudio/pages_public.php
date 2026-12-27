@@ -133,7 +133,7 @@ $local_bar = $fx($el('nav', 'bg-body border-bottom z-3', lang('Local Bar'), arra
             $span($developer['name'], 'fw-semibold me-auto', lang('Name')),
             $link(lang('Apps'), '{{page:apps}}', 'd-none d-md-inline small link-body-emphasis text-decoration-none'),
             $link(lang('Releases'), '{{page:releases}}', 'd-none d-md-inline small link-body-emphasis text-decoration-none'),
-            $link(lang('Services'), '{{page:services}}', 'd-none d-md-inline small link-body-emphasis text-decoration-none'),
+            $link((lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), '{{page:services}}', 'd-none d-md-inline small link-body-emphasis text-decoration-none'),
             $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-primary btn-sm px-3'),
         )),
     )),
@@ -330,7 +330,7 @@ $public_pages[] = array(
 
         $home_platforms,
 
-        $el('section', 'py-5 bg-body-tertiary', lang('Services'), array(
+        $el('section', 'py-5 bg-body-tertiary', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), array(
             $container(array(
                 $section_header(lang('Client projects'), lang('I can build yours too'), lang('All services'), '{{page:services}}'),
                 $row($package_cards, '4'),
@@ -368,16 +368,16 @@ $public_pages[] = array(
     'key'              => 'services',
     'name'             => lang('services'),
     'folder'           => 'public',
-    'title'            => lang('Services'),
+    'title'            => (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')),
     'meta_description' => lang('Native apps for iPhone and Android, prototypes, accounts and sync, store launches and a monthly care plan, in three packages.'),
     'tree'             => $page(array(
-        $page_header(lang('Services'), lang('The same care my own apps get, for yours: from a clickable prototype to an app in both stores.'), array(
+        $page_header((lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), lang('The same care my own apps get, for yours: from a clickable prototype to an app in both stores.'), array(
             $el('div', 'd-flex flex-wrap gap-2 mt-4', lang('Buttons'), array(
                 $link(lang('Start a Project'), '{{page:hire}}', 'btn btn-primary px-4'),
                 $link(lang('How I Work'), '{{page:process}}', 'btn btn-outline-secondary px-4'),
             )),
         )),
-        $el('section', 'py-5', lang('Services'), array(
+        $el('section', 'py-5', (lang(array('string' => 'Services (booked)', 'if_known' => true)) ?? lang('Services')), array(
             $container(array(
                 $section_header(lang('What I do'), lang('From the idea to the stores')),
                 $row($service_cards, '4'),
