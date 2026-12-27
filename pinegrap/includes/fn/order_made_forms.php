@@ -37,7 +37,7 @@ function pg_order_made_forms_ready()
  * The records the lines of one order made, in one read, that a person may
  * open: every one from the manager role up; below it, with the right to
  * manage forms, those of a form in a folder the person may edit, as Edit
- * Submitted Form opens them.
+ * Submitted Form opens them. A viewer without a role is shown none.
  *
  * @param int   $order_id
  * @param array $viewer id, role, manage_forms
@@ -45,7 +45,7 @@ function pg_order_made_forms_ready()
  */
 function pg_order_made_forms($order_id, array $viewer)
 {
-    $all = ((int) $viewer['role'] < 3);
+    $all = is_numeric($viewer['role'] ?? null) && ((int) $viewer['role'] < 3);
 
     if ((!$all && empty($viewer['manage_forms'])) || !pg_order_made_forms_ready()) {
         return array();
@@ -59,7 +59,7 @@ function pg_order_made_forms($order_id, array $viewer)
         WHERE order_items.order_id = '" . (int) $order_id . "'
         ORDER BY forms.id");
 
-    $folders = ($all || !$rows) ? array() : array_map('intval', (array) get_folders_that_user_has_access_to($viewer['id']));
+    $folders = ($all || !$rows || empty($viewer['id'])) ? array() : array_map('intval', (array) get_folders_that_user_has_access_to($viewer['id']));
     $lines = array();
 
     foreach ($rows as $row) {
@@ -119,7 +119,7 @@ function pg_order_made_forms_line($order_id, $order_item_id, array $viewer)
  */
 function pg_order_made_forms_order($form_id, array $viewer)
 {
-    if ((((int) $viewer['role'] >= 3) && empty($viewer['manage_ecommerce'])) || !pg_order_made_forms_ready()) {
+    if (((!is_numeric($viewer['role'] ?? null) || ((int) $viewer['role'] >= 3)) && empty($viewer['manage_ecommerce'])) || !pg_order_made_forms_ready()) {
         return '';
     }
 
@@ -143,7 +143,7 @@ function pg_order_made_forms_order($form_id, array $viewer)
  * holds forms:read, and only records of forms its owner may open.
  *
  * @param int   $order_id
- * @param array $owner    the application's owner: id, role, manage_forms
+ * @param array $owner    whose rights the order is read with (api_reads_for()): id, role, manage_forms
  * @param array $scopes   the caller's scopes
  * @return array order item id => list of array(id, form_id)
  */

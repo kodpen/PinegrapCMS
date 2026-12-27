@@ -242,7 +242,7 @@ function api_bookings_ready_or_fail() {
 // passes the person who asked.
 function api_bookings_scope($owner = null) {
 
-	$scope = pg_booking_agenda_user_scope(($owner !== null) ? $owner : api_current_app()['owner']);
+	$scope = pg_booking_agenda_user_scope(api_reads_for($owner));
 
 	if ($scope === false) {
 

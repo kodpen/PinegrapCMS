@@ -399,11 +399,13 @@ function test_workspace_ai_reads_writes_nothing()
 	pg_assert_false((bool) preg_match('/\bdb\(|INSERT |UPDATE |DELETE |ws_change_write/i', $source), 'no write');
 }
 
-// No kind's handler reads the calling application: a panel request has
-// none (api_current_app()).
+// A panel request has no calling application (api_current_app()): a handler
+// that asks for one has a function that takes the person who asked, and
+// read_site binds that person before it reads.
 function test_workspace_ai_reads_no_application_needed()
 {
 	$routes = workspace_ai_reads_routes();
+	$given = array();
 
 	foreach (ws_ai_reads_catalogue() as $key => $kind) {
 		foreach (array('list', 'get') as $which) {
@@ -413,13 +415,41 @@ function test_workspace_ai_reads_no_application_needed()
 
 			$handler = (string) $routes[$kind[$which]]['handler'];
 			$source = '';
+			$for = '';
 
 			foreach (glob(PG_FUNCTIONS_DIR . '/includes/api/resources/*.php') as $file) {
 				$source .= workspace_ai_reads_source(substr($file, strlen(PG_FUNCTIONS_DIR) + 1), $handler);
+				$for .= workspace_ai_reads_source(substr($file, strlen(PG_FUNCTIONS_DIR) + 1), $handler . '_for');
 			}
 
 			pg_assert_true($source !== '', $handler . ' is found');
+
+			if ($for !== '') {
+				$given[] = $kind[$which];
+				pg_assert_contains($handler . "_for(api_current_app()['owner']", $source, $kind[$which] . ' passes the owner on');
+				$source = $for;
+			}
+
 			pg_assert_false(strpos($source, 'api_current_app()') !== false, $kind[$which] . ' needs no application');
 		}
 	}
+
+	pg_assert_same(array('orders.get'), $given, 'the kinds that take the person who asked');
+
+	$read = workspace_ai_reads_source('includes/workspace/ai_reads.php', 'ws_ai_reads_read');
+	$bound = strpos($read, 'ws_report_ai_route_for($route, $owner, $asker)');
+
+	pg_assert_true(($bound !== false) && ($bound < strpos($read, 'ws_report_ai_route_run(')), 'the person is bound before the first read');
+}
+
+// What a read asks of the owner further down is asked of the person it was
+// given, whatever file the helper is in.
+function test_workspace_ai_reads_order_passes_the_person_on()
+{
+	$order = workspace_ai_reads_source('includes/api/resources/orders.php', 'api_orders_get_for');
+	$full = workspace_ai_reads_source('includes/api/resources/orders.php', 'api_order_full');
+
+	pg_assert_contains('api_order_full((int)$params[\'id\'], $owner)', $order, 'the order is read with the person');
+	pg_assert_contains('pg_order_made_forms_api($id, api_reads_for($owner)', $full, 'and so are its forms');
+	pg_assert_false(strpos($full, 'api_current_app()') !== false, 'no application is asked');
 }
