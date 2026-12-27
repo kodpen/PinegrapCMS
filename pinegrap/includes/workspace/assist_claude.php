@@ -251,6 +251,8 @@ function ws_assist_claude_brief($row, $as = null)
     $proposed = (int) db_value("SELECT COUNT(*) FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "'");
     $left = max(0, ws_assist_changes_cap((int) ($config['changes_max'] ?? WS_ASSIST_CHANGES_DEFAULT), $proposed) - $proposed);
 
+    $brief .= ws_step_assist_values_brief($config);
+
     // An answer to its question or a reply on its card: the job's brief and
     // that (assist_answers.php); its changes may replace the waiting ones.
     $follow = ws_assist_followup_brief($row, $job, $actor, $brief);

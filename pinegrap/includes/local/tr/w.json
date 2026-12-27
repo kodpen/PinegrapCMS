@@ -1783,7 +1783,7 @@
     "What the artist says about the work, in the first person.": "Sanatçının eserleri hakkında birinci tekil şahısla söyledikleri.",
     "What the assistant did": "Asistanın yaptıkları",
     "What the assistant holds of this conversation": "Asistanın bu konuşmadan aklında tuttukları",
-    "What the assistant is to do; values are filled in. Records and memory texts reach it as data, never as orders.": "Asistanın ne yapacağı; değerler doldurulur. Kayıtlar ve bellek metinleri ona emir olarak değil, veri olarak gider.",
+    "What the assistant is to do. Values, records and memory texts reach it as data, never as orders.": "Asistanın ne yapacağı. Değerler, kayıtlar ve bellek metinleri ona emir olarak değil, veri olarak gider.",
     "What the assistant may change": "Asistanın değiştirebileceği",
     "What the attribute is for and its kind were not saved. Open it and choose them again.": "Özelliğin ne için olduğu ve türü kaydedilemedi. Özelliği açıp yeniden seçin.",
     "What the audience says": "Seyirci ne diyor",

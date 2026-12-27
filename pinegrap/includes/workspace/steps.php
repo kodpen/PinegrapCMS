@@ -1945,15 +1945,33 @@ function ws_step_fill_missing($text, $values)
 }
 
 /**
- * A step's texts as the box would send them, the {{node.*}} values of a run
- * filled in, and the values that run does not give, left empty. Pure.
+ * The name of a reference a text reads, as the value picker's chip names it
+ * ("Box › Value"); a variable of the flow by its own name.
  *
- * @param string $kind
- * @param array  $action ws_scheduled_action_input()
- * @param array  $values ws_step_node_values(), empty for no run
+ * @param array[] $nodes boxes of the graph
+ * @return callable match of WS_STEP_VALUE_PATTERN or WS_FLOW_VARIABLE_PATTERN => name
+ */
+function ws_step_value_namer($nodes)
+{
+    return function ($match) use ($nodes) {
+        return (strpos($match[0], '{{var.') === 0) ? (string) $match[1]
+            : ws_flow_value_label((string) $match[1], (string) $match[2], $nodes, ws_flow_box_names($nodes, ws_flow_kinds()));
+    };
+}
+
+/**
+ * A step's texts as the box would send them, the {{node.*}} values of a run
+ * filled in, and the values that run does not give, left empty. With $name
+ * an instruction to a model shows its values' names, the values below it, as
+ * the model is handed them. Pure.
+ *
+ * @param string        $kind
+ * @param array         $action ws_scheduled_action_input()
+ * @param array         $values ws_step_node_values(), empty for no run
+ * @param callable|null $name   ws_step_value_namer()
  * @return array action (filled), texts (list of key, text), empty (placeholders)
  */
-function ws_step_try_texts($kind, $action, $values)
+function ws_step_try_texts($kind, $action, $values, $name = null)
 {
     $info = ws_step_kinds()[$kind] ?? array('texts' => array());
     $filled = ws_step_fill_action($kind, $action, $values);
@@ -1965,7 +1983,13 @@ function ws_step_try_texts($kind, $action, $values)
             continue;
         }
 
-        $texts[] = array('key' => $key, 'text' => (string) $filled[$key]);
+        $text = (string) $filled[$key];
+
+        if ($name && in_array($kind . '.' . $key, array('assist.instruction', 'write_post.prompt', 'ai.prompt'), true)) {
+            $text = trim(implode("\n\n", ws_step_post_box_parts($action[$key], $values, $name)));
+        }
+
+        $texts[] = array('key' => $key, 'text' => $text);
 
         foreach (ws_step_fill_missing($action[$key], $values) as $name) {
             if (!in_array($name, $empty, true)) {
@@ -2456,10 +2480,12 @@ function ws_step_run($run, $step, $node, $graph, $owner)
 
     $action = ws_step_fill_action($kind, $check['action'], $values);
 
-    // Pinegrap AI is asked after the response, with the box's filled texts
-    // only; the box waits for the answer (flow_ai_box.php).
+    // Pinegrap AI is asked after the response, with the box's texts only,
+    // the prompt's values at the head of the text it reads as data; the box
+    // waits for the answer (flow_ai_box.php).
     if ($kind === 'ai') {
-        ws_step_ai_wait($step, ws_step_ai_normalize($config), (string) $action['prompt'], (string) $action['text']);
+        $parts = ws_step_post_box_parts((string) $check['action']['prompt'], $values);
+        ws_step_ai_wait($step, ws_step_ai_normalize($config), $parts['prompt'], trim($parts['text'] . "\n\n" . $action['text']));
         return;
     }
 
@@ -2487,7 +2513,7 @@ function ws_step_run($run, $step, $node, $graph, $owner)
     // An assistant's job is written and handed over, and the box waits for
     // it (assist_jobs.php).
     if ($kind === 'assist') {
-        ws_assist_job_start($run, $step, $node, $owner, $action);
+        ws_assist_job_start($run, $step, $node, $owner, ws_step_assist_apart($check['action'], $values, (array) $graph['nodes']));
         return;
     }
 
@@ -2905,7 +2931,7 @@ function ws_flow_box_try($viewer, $flow, $data)
             return array('outcome' => 'failed', 'refusal' => $refusal) + $answer;
         }
 
-        $tried = ws_step_try_texts($kind, $check['action'], $values);
+        $tried = ws_step_try_texts($kind, $check['action'], $values, ws_step_value_namer((array) $graph['nodes']));
 
         if ($fill !== null) {
             $tried = ws_step_try_scheduled($kind, $tried, function ($text) use ($fill) {

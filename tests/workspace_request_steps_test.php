@@ -717,6 +717,7 @@ function ws_flow_member_box_refusal() { return ''; }
 function ws_flow_workspace_box_refusal() { return ''; }
 function ws_flow_pure_values() { return array(); }
 function ws_step_try_texts($kind, $action) { return array('action' => $action, 'texts' => array(), 'empty' => array()); }
+function ws_step_value_namer($nodes) { return null; }
 function ws_step_row_kinds() { return array(); }
 function ws_step_url_refusal() { return ''; }
 function ws_scheduled_action_text() { return 'Writes there.'; }

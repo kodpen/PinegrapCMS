@@ -6028,6 +6028,7 @@
     "The instance of the repeating event could not be unremoved because {var:1} using the same location during the same time.": "No se pudo restituir la ocurrencia del evento periódico porque {var:1} usa el mismo lugar a la misma hora.",
     "The instance of the repeating event has been removed.": "Se ha quitado la ocurrencia del evento periódico.",
     "The instance of the repeating event has been unremoved.": "Se ha restituido la ocurrencia del evento periódico.",
+    "The instruction of the box {var:1} has no words of its own, only values, and the assistant reads those as data. Add a sentence of your own, such as “Answer what was written”.": "La instrucción de la caja {var:1} no tiene palabras propias, solo valores, y el asistente los lee como datos. Añada una frase suya, como “Responde a lo escrito”.",
     "The instructor writes feedback under it and sets its status.": "El instructor escribe comentarios debajo y define su estado.",
     "The instructors": "Los instructores",
     "The instructors and the office team, what each of them looks after and how to reach them.": "Los instructores y el equipo de oficina, de qué se ocupa cada uno y cómo contactar con ellos.",

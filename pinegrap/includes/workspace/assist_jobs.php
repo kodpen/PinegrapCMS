@@ -1219,6 +1219,22 @@ function ws_assist_item($job, $type, $record_id, $title, $status = '')
 }
 
 /**
+ * The record that started a run, by the id its event carries; '' for none.
+ * Pure.
+ *
+ * @param array $context ws_flow_run_context()
+ * @return string "kind:id"
+ */
+function ws_assist_started_record($context)
+{
+    $record = in_array((string) ($context['trigger'] ?? ''), array('event', 'mention'), true)
+        ? ws_events_record_of((string) ($context['event'] ?? ''), (array) ($context['event_payload'] ?? array()))
+        : array('contact', (int) ($context['customer']['contact_id'] ?? 0));
+
+    return (($record[0] !== '') && ((int) $record[1] > 0)) ? $record[0] . ':' . (int) $record[1] : '';
+}
+
+/**
  * Starts the job of a box this request claimed: the job with its settings
  * as filled, one request to the assistant asked by the run's actor in the
  * report channel, and the box waiting on the job. A job of the same box
@@ -1229,7 +1245,7 @@ function ws_assist_item($job, $type, $record_id, $title, $status = '')
  * @param array $step   ws_flow_run_steps row, running
  * @param array $node   the box
  * @param array $actor  the run's actor (ws_change_viewer_for_id())
- * @param array $action ws_step_assist_check(), its instruction filled
+ * @param array $action ws_step_assist_apart()
  */
 function ws_assist_job_start($run, $step, $node, $actor, $action)
 {
@@ -1252,6 +1268,9 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
 
     // The settings as this run filled them, with the limits the job keeps.
     $config = ws_step_assist_normalize($action);
+    // What the instruction's values hold, and the record that started the
+    // run by the run's own id, which no text has to name.
+    $config += array('values' => (string) ($action['values'] ?? ''), 'started' => ws_assist_started_record(ws_flow_run_context($run)));
     $list = ($config['mode'] === 'list');
     $busy = false;
 
@@ -1649,7 +1668,8 @@ function ws_assist_start($row, $asker)
     // What it made before: a run tried again, the second assistant and the
     // next record go on from it.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
-    $brief .= ws_assist_made_brief($config);
+    $brief .= ws_step_assist_values_brief($config) . ws_assist_made_brief($config);
+    $told = strlen($brief);
 
     // An answer to its question or a reply on its card: the job's brief and
     // that (assist_answers.php); the proposals waiting may be replaced.
@@ -1703,10 +1723,13 @@ function ws_assist_start($row, $asker)
         'changes_max' => $changes_max,
     );
 
-    // Records the instruction names (a value of the run, such as the form
-    // submitted) may be proposed for without being looked up first; so may
-    // a list's record in hand.
-    ws_ai_seen_add($state, ($follow === null) ? $instruction : $brief);
+    // Records the author's instruction or a person's answer or reply names
+    // may be proposed for without being looked up first; so may the record
+    // that started the run and a list's record in hand. One a value or a
+    // memory entry names is read first.
+    ws_ai_seen_add($state, $instruction . "\n" . (($follow === null) ? '' : ($item ? (string) $item['answer'] : substr($brief, $told))));
+    $started = explode(':', (string) ($config['started'] ?? '')) + array('', 0);
+    ws_ai_seen_record($state, $started[0], (int) $started[1]);
 
     if ($item) {
         $state['record'] = (string) $item['record_type'] . ':' . (int) $item['record_id'];
