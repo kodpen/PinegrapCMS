@@ -13,7 +13,7 @@ module: product_picture_text
 
 ## What does the card show?
 - A row for each picture: the small picture, the old text, the new one, "No alt text" where it is taken off. Row keys `picture` and `about`, drawn by `workspace.js` (`changeBeside()`) and `pg_assistant_cards.js`.
-- A picture other products show says how many. A text belongs to one product, so theirs stay. It is counted once, as the card is made: no index holds a picture's name (91 ms with 15,200 products showing it).
+- A picture other products show says how many. A text belongs to one product, so theirs stay. It is counted once, as the card is made: no index holds a picture's name (51 ms with 15,200 products showing it).
 
 ## Can the person who pressed Apply take it back?
 - Yes, for 7 days, when the change writes texts alone: `ws_agent_undo_texts()`. With another field beside them there is no such Undo, as for any product change a person applied.
