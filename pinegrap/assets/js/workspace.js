@@ -23618,7 +23618,9 @@
                 var name = el('dt', '', field.label);
                 var value = el('dd', change.bulk.take_out ? 'ws-bulk-take' : '');
 
-                var says = value.appendChild(el('span', field.matrix ? 'ws-change-to me-2' : 'ws-change-to'));
+                var says = el('span', field.matrix ? 'ws-change-to me-2' : 'ws-change-to');
+
+                value.appendChild(field.picture ? self.changeBeside(field, says) : says);
 
                 if (field.state !== 'refused') {
                     if (field.from) {
@@ -23796,6 +23798,31 @@
                 });
                 tell();
                 box.appendChild(fold);
+            }
+
+            return box;
+        },
+
+        // A row of words about a picture: the small picture beside them, and
+        // under them a quiet line about it (product_picture_texts.php).
+        changeBeside: function (field, says) {
+            var box = el('div', 'ws-change-beside');
+
+            if (field.picture.url) {
+                var picture = el('img');
+
+                picture.alt = '';
+                picture.addEventListener('error', function () { picture.remove(); });
+                picture.src = field.picture.url;
+                box.appendChild(picture);
+            }
+
+            var words = box.appendChild(el('div'));
+
+            words.appendChild(says);
+
+            if (field.about) {
+                words.appendChild(el('div', 'ws-draft-meta', field.about));
             }
 
             return box;
@@ -24344,12 +24371,18 @@
                             // What a deleted record held.
                             value.appendChild(el('span', 'ws-change-held', field.from));
                         } else {
+                            var says = field.picture ? el('span') : value;
+
                             if (field.from !== '') {
-                                value.appendChild(el('span', 'ws-change-from', field.from));
-                                value.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
+                                says.appendChild(el('span', 'ws-change-from', field.from));
+                                says.appendChild(icon('bi-arrow-right', 'ws-change-arrow'));
                             }
 
-                            value.appendChild(el('span', 'ws-change-to', field.to));
+                            says.appendChild(el('span', 'ws-change-to', field.to));
+
+                            if (field.picture) {
+                                value.appendChild(self.changeBeside(field, says));
+                            }
                         }
 
                         list.appendChild(value);

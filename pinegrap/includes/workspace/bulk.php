@@ -154,6 +154,8 @@ function ws_bulk_operations()
         'values'   => array(''),
         // Its rows name the products and their files (bulk_pictures.php).
         'pictures' => array('images'),
+        // The same with the texts of its pictures (product_picture_texts.php).
+        'picture_texts' => array('image_alts'),
     );
 }
 
@@ -481,7 +483,7 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
 
     // Pictures for many products: rows of a product and its files.
     if (($action === 'update') && ws_bulk_pictures_is($bulk)) {
-        return ($type === 'product') ? ws_bulk_pictures_input($asker, $bulk) : $fail(lang(array('string' => 'The operation {var:1} is for products (type product).', 'vars' => 'pictures')));
+        return ($type === 'product') ? ws_bulk_pictures_input($asker, $bulk) : $fail(lang(array('string' => 'The operation {var:1} is for products (type product).', 'vars' => (string) $bulk['operation'])));
     }
 
     if (($action === 'delete') && !in_array('delete', $types[$type]['actions'], true)) {
@@ -1092,7 +1094,7 @@ function ws_bulk_summary($spec, $count, $values = false, $named = false)
     }
 
     if (ws_bulk_pictures_is($spec)) {
-        return ws_bulk_pictures_summary((string) $spec['value'], $count);
+        return ws_bulk_pictures_summary(($spec['operation'] === 'picture_texts') ? 'texts' : (string) $spec['value'], $count);
     }
 
     if ($spec['action'] === 'create') {

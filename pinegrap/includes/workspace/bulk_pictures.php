@@ -39,14 +39,15 @@ define('WS_BULK_PICTURES_MAX', 100);
 define('WS_BULK_PICTURES_SHOWN', 5);
 
 /**
- * Is this the rule of a pictures card? Pure.
+ * Is this the rule of a pictures card, or of one with their alt texts
+ * (product_picture_texts.php)? Pure.
  *
  * @param mixed $spec the change's fields
  * @return bool
  */
 function ws_bulk_pictures_is($spec)
 {
-    return is_array($spec) && (($spec['operation'] ?? '') === 'pictures');
+    return is_array($spec) && in_array($spec['operation'] ?? '', array('pictures', 'picture_texts'), true);
 }
 
 /**
@@ -127,12 +128,16 @@ function ws_bulk_pictures_text($has, $new, $mode, $placeholders = array())
 /**
  * The card's title. Pure but for lang().
  *
- * @param string $mode
+ * @param string $mode  add | replace | texts
  * @param int    $count
  * @return string
  */
 function ws_bulk_pictures_summary($mode, $count)
 {
+    if ($mode === 'texts') {
+        return lang(array('string' => 'Alt texts of product pictures (products: {var:1})', 'vars' => (int) $count));
+    }
+
     return ($mode === 'replace')
         ? lang(array('string' => 'Product pictures (products: {var:1}), in place of the ones they have', 'vars' => (int) $count))
         : lang(array('string' => 'Product pictures (products: {var:1}), added to the ones they have', 'vars' => (int) $count));
@@ -248,6 +253,37 @@ function ws_bulk_pictures_refusal($viewer, $record, $new, $after)
 }
 
 /**
+ * The rule of a card before its rows are on it. Pure.
+ *
+ * @param string $field
+ * @param string $operation
+ * @param string $value
+ * @return array
+ */
+function ws_bulk_pictures_spec($field, $operation, $value)
+{
+    return array(
+        'type'        => 'product',
+        'action'      => 'update',
+        'scope'       => 'values',
+        'group_id'    => 0,
+        'search'      => '',
+        'ids'         => array(),
+        'only_empty'  => '',
+        'field'       => $field,
+        'fields'      => array($field),
+        'operation'   => $operation,
+        'value'       => $value,
+        'instruction' => '',
+        'values'      => array(),
+        'round'       => '',
+        // What each product had, and its code, as the card was made.
+        'had'         => array(),
+        'codes'       => array(),
+    );
+}
+
+/**
  * Checks a pictures card for the person who will apply it (ws_bulk_input()).
  * What is wrong with the rows is told of several at once, so a long list is
  * put right in one go.
@@ -262,7 +298,8 @@ function ws_bulk_pictures_input($asker, $bulk)
         return array('ok' => false, 'error' => $error, 'spec' => null, 'matched' => 0, 'sample' => array());
     };
 
-    $mode = strtolower(trim((string) (is_scalar($bulk['value'] ?? '') ? ($bulk['value'] ?? '') : '-')));
+    $texts = (($bulk['operation'] ?? '') === 'picture_texts');
+    $mode = $texts ? 'replace' : strtolower(trim((string) (is_scalar($bulk['value'] ?? '') ? ($bulk['value'] ?? '') : '-')));
     $mode = ($mode === '') ? 'add' : $mode;
 
     if (!in_array($mode, array('add', 'replace'), true)) {
@@ -270,6 +307,13 @@ function ws_bulk_pictures_input($asker, $bulk)
     }
 
     ws_pr_load();
+
+    if ($texts) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+        $read = ws_pt_bulk_input($asker, $bulk['rows'] ?? null);
+
+        return $read['ok'] ? array('spec' => $read['spec'] + ws_bulk_pictures_spec('image_alts', 'picture_texts', '')) + $read : $read;
+    }
 
     $field = ws_change_types()['product']['fields']['images'];
     $base = defined('URL_SCHEME') && defined('HOSTNAME_SETTING') && defined('PATH') ? URL_SCHEME . HOSTNAME_SETTING . PATH : '';
@@ -279,25 +323,7 @@ function ws_bulk_pictures_input($asker, $bulk)
         return $fail($read['error']);
     }
 
-    $spec = array(
-        'type'        => 'product',
-        'action'      => 'update',
-        'scope'       => 'values',
-        'group_id'    => 0,
-        'search'      => '',
-        'ids'         => array(),
-        'only_empty'  => '',
-        'field'       => 'images',
-        'fields'      => array('images'),
-        'operation'   => 'pictures',
-        'value'       => $mode,
-        'instruction' => '',
-        'values'      => array(),
-        'round'       => '',
-        // What each product had, and its code, as the card was made.
-        'had'         => array(),
-        'codes'       => array(),
-    );
+    $spec = ws_bulk_pictures_spec('images', 'pictures', $mode);
     $sample = array();
     $wrong = array();
 
@@ -378,26 +404,43 @@ function ws_bulk_pictures_write($viewer, $change_id, $spec, &$state, $id)
         return;
     }
 
-    $mode = (string) $spec['value'];
-    $has = (array) $record['__images'];
+    if ($spec['operation'] === 'picture_texts') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+        $was = (array) ($spec['had'][$id] ?? array());
 
-    // Pictures put on after the card was made are not taken off unseen.
-    if (($mode === 'replace') && ($has !== array_values((array) ($spec['had'][$id] ?? array())))) {
-        $state['failed']++;
-        $state['errors'][] = $where . lang('its pictures changed after the card was made, so they were kept.');
+        // A text somebody wrote after the card was made is not written over.
+        if (ws_pt_now($record['__image_alts'] ?? array(), $was) !== $was) {
+            $state['failed']++;
+            $state['errors'][] = $where . lang('its alt texts changed after the card was made, so they were kept.');
 
-        return;
+            return;
+        }
+
+        $values = array('image_alts' => $new);
+        $refusal = ws_change_check($viewer, 'product', 'update', $record, $values);
+    } else {
+        $mode = (string) $spec['value'];
+        $has = (array) $record['__images'];
+
+        // Pictures put on after the card was made are not taken off unseen.
+        if (($mode === 'replace') && ($has !== array_values((array) ($spec['had'][$id] ?? array())))) {
+            $state['failed']++;
+            $state['errors'][] = $where . lang('its pictures changed after the card was made, so they were kept.');
+
+            return;
+        }
+
+        $after = ws_bulk_pictures_after($has, $new, $mode, ws_bulk_pictures_placeholders($has));
+
+        if ($after === $has) {
+            $state['skipped']++;
+
+            return;
+        }
+
+        $refusal = ws_bulk_pictures_refusal($viewer, $record, $new, $after);
+        $values = array('images' => $after);
     }
-
-    $after = ws_bulk_pictures_after($has, $new, $mode, ws_bulk_pictures_placeholders($has));
-
-    if ($after === $has) {
-        $state['skipped']++;
-
-        return;
-    }
-
-    $refusal = ws_bulk_pictures_refusal($viewer, $record, $new, $after);
 
     if ($refusal !== '') {
         $state['failed']++;
@@ -409,7 +452,7 @@ function ws_bulk_pictures_write($viewer, $change_id, $spec, &$state, $id)
     // The row's place is kept first, as every other bulk write does.
     ws_bulk_save_state($change_id, $state);
 
-    $done = ws_change_write($viewer, 'product', 'update', $record, array('images' => $after), true);
+    $done = ws_change_write($viewer, 'product', 'update', $record, $values, true);
 
     if (empty($done['ok'])) {
         $state['failed']++;
@@ -569,10 +612,21 @@ function ws_bulk_pictures_entries($map)
 function ws_bulk_pictures_entry($entry, $sample, $job)
 {
     $entry['bulk']['pictures'] = true;
-    $entry['bulk']['take_out'] = !$job && !empty($entry['can_apply']) && (count($sample) > 1);
+    $entry['bulk']['take_out'] = !$job && !empty($entry['can_apply']) && (count(array_unique(array_column($sample, 'row'))) > 1);
+    $before = 0;
 
     foreach ((array) $entry['fields'] as $index => $field) {
-        $entry['fields'][$index]['row'] = (int) ($sample[$index]['row'] ?? 0);
+        $row = $sample[$index] ?? array();
+        $id = (int) ($row['row'] ?? 0);
+
+        if (isset($row['file'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_texts.php');
+            $entry['fields'][$index] = ws_pt_row($field['label'], $row['file'], $row['from'], $row['to'], (int) $row['shared']) + $field;
+        }
+
+        // A product with several rows is taken out by its first.
+        $entry['fields'][$index]['row'] = ($id !== $before) ? $id : 0;
+        $before = $id;
     }
 
     return $entry;
@@ -586,5 +640,6 @@ function ws_bulk_pictures_entry($entry, $sample, $job)
 function ws_bulk_pictures_guide()
 {
     return 'To give many products their pictures at once, call propose_bulk_change once with type product, action update, operation pictures and rows: a JSON list of at most ' . WS_BULK_PICTURES_MAX . ' objects {"id": the product\'s id (or "sku"), "images": file names, the main picture first}, one row a product; value add (after the pictures a product has; a placeholder tile gives way) or replace (in place of them). '
-        . 'The files must be on the site already. The person may take rows out before applying. ';
+        . 'The files must be on the site already. The person may take rows out before applying. '
+        . 'To give the pictures of several products alternative texts, call it once with operation picture_texts and rows of {"id" (or "sku"), "image_alts": as the product kind takes it}. ';
 }
