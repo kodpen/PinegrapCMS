@@ -26,7 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * a task in no channel the team's.
  *
  * @param array $row ws_ai_requests row
- * @return array alone, channel, told, outsider, task
+ * @return array alone, channel, told, outsider, task, claude (its channel
+ *               gate is asked of a task), job (a flow's job answers)
  */
 function ws_ai_answer_place($row)
 {
@@ -34,7 +35,8 @@ function ws_ai_answer_place($row)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 
-    $place = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => (int) ($row['task_id'] ?? 0));
+    $place = array('alone' => false, 'channel' => 0, 'told' => 0, 'outsider' => false, 'task' => (int) ($row['task_id'] ?? 0),
+        'claude' => ((string) ($row['agent'] ?? '') === 'claude'), 'job' => ((int) ($row['assist_job_id'] ?? 0) > 0));
 
     if ((int) ($row['note_id'] ?? 0) > 0) {
         $note = ws_note((int) $row['note_id']);
@@ -102,4 +104,131 @@ function ws_ai_answer_readers_rule($row, $asker)
 
     return array('- Others read this answer too, so you are given what all of them may read: this place and the public channels. Something may have been left out; you are not told whether or what, so never guess at it or say that there is more.'
         . ($talk ? ' When you did not find what was asked for, say so and end with this sentence, in the language of the request: "' . lang('I can tell you more in our own talk.') . '"' : ''));
+}
+
+/**
+ * May an answer tell of something kept in this channel - a task, a flow -
+ * whoever's it is: the answer draws on the channel and the assistant that
+ * answers may be asked there. A reader who writes no answer always may.
+ *
+ * @param array $rights
+ * @param int   $channel_id
+ * @return bool
+ */
+function ws_answer_tells_of($rights, $channel_id)
+{
+    if (!isset($rights['answers_in'])) {
+        return true;
+    }
+
+    $channel = (array) ws_channel((int) $channel_id);
+
+    return !empty($rights['answers_in']['claude'])
+        ? (ws_answer_draws_on($rights['answers_in'], $channel) && ws_claude_channel_allowed($channel))
+        : ws_ai_loop_channel_told($channel, $rights);
+}
+
+/**
+ * Whether a record is kept from an answer only because others read it: the
+ * person who asked may open it on their own.
+ *
+ * @param array  $asker ws_ai_asker()
+ * @param string $type  a tag's type, note or table_row
+ * @param int    $id
+ * @return bool
+ */
+function ws_ai_kept_from_readers($asker, $type, $id)
+{
+    if (!ws_viewer_answers_others($asker)) {
+        return false;
+    }
+
+    $person = array_diff_key($asker, array('answers_in' => 1));
+
+    if ($type === 'note') {
+        return (bool) ws_note_for($person, (int) $id, 'view');
+    }
+
+    if ($type === 'table_row') {
+        $table_id = (int) db_value("SELECT table_id FROM ws_wtable_rows WHERE id = '" . (int) $id . "'");
+
+        return ($table_id > 0) && (bool) ws_wtable_for($person, $table_id, 'view');
+    }
+
+    $ref = ws_refs_resolve($person, array(array('sigil' => '#', 'type' => (string) $type, 'id' => (int) $id)))[$type . ':' . (int) $id] ?? null;
+
+    return !empty($ref['known']) && empty(ws_refs_resolve($asker, array(array('sigil' => '#', 'type' => (string) $type, 'id' => (int) $id)))[$type . ':' . (int) $id]['known']);
+}
+
+/**
+ * What a read of one record answers when it is not given: the plain
+ * refusal, or, for a person who may open it on their own, that not every
+ * reader may and where to ask instead. Its title is never told.
+ *
+ * @param array  $asker ws_ai_asker()
+ * @param string $type
+ * @param int    $id
+ * @param string $plain the refusal of a record that is not there
+ * @return array error
+ */
+function ws_ai_record_refusal($asker, $type, $id, $plain)
+{
+    if (!ws_ai_kept_from_readers($asker, $type, $id)) {
+        return array('error' => $plain);
+    }
+
+    return array('error' => 'Not everyone who reads this answer may see that record, so it is not read here. Say so in one sentence, without its title or anything about it, and that '
+        . (!empty($asker['answers_in']['job']) ? 'the flow can report in the record\'s own channel or to a person.' : 'the person who asked can ask you in their own talk.'));
+}
+
+/**
+ * Why a flow's job did not read a record of its list, for the job's own
+ * record: gone, or not for everyone who reads the channel it reports in.
+ *
+ * @param array  $asker
+ * @param string $type
+ * @param int    $id
+ * @return string
+ */
+function ws_ai_job_record_refusal($asker, $type, $id)
+{
+    return ws_ai_kept_from_readers($asker, $type, $id)
+        ? lang('Not everyone who reads this channel may see the record, so the job did not read it. The flow can report in the record\'s own channel or to a person.')
+        : lang('The record is gone, or the person who runs the flow may not read it.');
+}
+
+/**
+ * May what a change says of the record it is on be told in an answer: of a
+ * kind some people only may open (ws_change_decision_kinds()), where every
+ * place the record is kept in may be told of. A new record has nothing yet.
+ *
+ * @param array $asker  ws_ai_asker()
+ * @param array $change type, action, record_id, fields
+ * @return bool
+ */
+function ws_ai_change_told($asker, $change)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
+
+    $type = (string) ($change['type'] ?? '');
+    $id = (int) ($change['record_id'] ?? 0);
+    $told = ws_change_decision_told($type);
+
+    if (!ws_viewer_answers_others($asker) || ($id <= 0) || !in_array($told, array('shared', 'place', 'own', ''), true)) {
+        return true;
+    }
+
+    if (($type === 'task') && ($id === (int) $asker['answers_in']['task'])) {
+        return true;
+    }
+
+    $places = in_array($told, array('shared', 'place'), true) ? ws_change_places($type, ws_change_record($type, $id), array('id' => $id)) : array(0);
+
+    foreach ($places as $place) {
+        if (((int) $place <= 0) || !ws_answer_tells_of($asker, (int) $place)) {
+            return false;
+        }
+    }
+
+    return true;
 }

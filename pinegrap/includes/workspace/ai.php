@@ -5600,7 +5600,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
 {
     $claude = ($agent === 'claude');
     $allowed = $claude ? 'ws_claude_channel_allowed' : 'ws_ai_loop_channel_allowed';
-    $more = $claude ? 'GET /workspace/channels/{id}/context?limit=<n> reads them; ask for only as many messages as the request needs' : 'read_channel reads them';
+    $more = $claude ? 'GET /workspace/channels/{id}/context?limit=<n>&request=' . (int) ($row['id'] ?? 0) . ' reads them; ask for only as many messages as the request needs' : 'read_channel reads them';
     $message = null;
     $parts = array();
     // Set where the moment is one of the parts, after the standing text.
@@ -7207,7 +7207,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             $task = ws_task((int) ($args['id'] ?? 0));
 
             if (!$task || !ws_search_ai_task_reached($asker, $task)) {
-                return array('error' => 'There is no such task, or the person who asked may not see it.');
+                return ws_ai_record_refusal($asker, 'task', (int) ($args['id'] ?? 0), 'There is no such task, or the person who asked may not see it.');
             }
 
             $present = ws_ai_task_present($asker, $task);
@@ -7580,7 +7580,9 @@ function ws_ai_record_present($asker, $type, $id)
     }
 
     if (!$ref || empty($ref['known'])) {
-        return array('error' => 'There is no such record, or the person who asked may not see it.');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+
+        return ws_ai_record_refusal($asker, $type, (int) $id, 'There is no such record, or the person who asked may not see it.');
     }
 
     $out = array(

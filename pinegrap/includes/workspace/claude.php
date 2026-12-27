@@ -445,9 +445,10 @@ function ws_claude_channel_allowed($channel)
  * (ws_claude_channel_allowed()). A disabled account is passed over.
  *
  * @param array $channel
+ * @param int   $request_id the request the read is made for
  * @return array|null ws_viewer() of the person who asked, null when nobody did
  */
-function ws_claude_channel_asker($channel)
+function ws_claude_channel_asker($channel, $request_id)
 {
     // Switched off, Claude reads nothing: its requests stay queued, as nothing
     // runs the watchdog that would end them.
@@ -459,7 +460,7 @@ function ws_claude_channel_asker($channel)
     $channel_id = (int) $channel['id'];
 
     $rows = (array) db_items("SELECT id, requested_by, status FROM ws_ai_requests
-        WHERE channel_id = '" . $channel_id . "' AND status IN ('queued', 'sent', 'running')" . ws_claude_only() . "
+        WHERE id = '" . (int) $request_id . "' AND channel_id = '" . $channel_id . "' AND status IN ('queued', 'sent', 'running')" . ws_claude_only() . "
         ORDER BY status = 'running' DESC, id
         LIMIT 20");
 
@@ -467,7 +468,7 @@ function ws_claude_channel_asker($channel)
     if (function_exists('ws_delegation_ready') && ws_delegation_ready()) {
         $rows = array_merge($rows, (array) db_items("SELECT r.id, r.requested_by, r.status FROM ws_ai_requests r
             INNER JOIN ws_tasks t ON t.id = r.task_id
-            WHERE r.task_id > 0 AND t.channel_id = '" . $channel_id . "' AND " . ws_task_live_sql('t') . " AND r.status IN ('queued', 'sent', 'running')" . ws_claude_only('r') . "
+            WHERE r.id = '" . (int) $request_id . "' AND r.task_id > 0 AND t.channel_id = '" . $channel_id . "' AND " . ws_task_live_sql('t') . " AND r.status IN ('queued', 'sent', 'running')" . ws_claude_only('r') . "
             ORDER BY r.status = 'running' DESC, r.id
             LIMIT 20"));
     }
@@ -2191,7 +2192,12 @@ Work through the queue:
       Read more only when the request needs it:
       GET /workspace/channels/{channel_id}/context, GET /workspace/tasks/{id},
       GET /workspace/refs?type=...&id=..., and the site's record endpoints the
-      key may read.
+      key may read. Send request={id}, this request's id, with every GET under
+      /workspace but those under /workspace/claude, as the site then gives what
+      the readers of your answer may read: without it only public channels are
+      read. Others may read your answer: something may have been left out, so
+      never guess at it, and when you did not find what was asked for say that
+      the person can ask you in their own talk.
    c. POST /workspace/claude/requests/{id}/answer with {"text": "..."}. Write in the
       language of the request, short and concrete, to the person who asked.
       {$writing_rule} Mention

@@ -515,7 +515,8 @@ function test_ws_api_channel_customer_route()
 	pg_assert_false(isset($route['mcp']), 'a read: no MCP exception');
 	pg_assert_true(pg_mcp_route_is_offered($route), 'a tool, as the channel context');
 	pg_assert_false(!empty($route['dry_run']), 'nothing to rehearse');
-	pg_assert_same(array(array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)), $route['params']);
+	pg_assert_same(array(array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)), array_slice($route['params'], 0, 1));
+	pg_assert_same(array('id', 'request'), array_column($route['params'], 'name'));
 }
 
 // Every object the answer is built of is registered, and each presenter
@@ -632,8 +633,8 @@ function test_ws_api_channel_customer_reads_the_channel_as_the_context()
 
 	$reader = workspace_customer_summary_test_source('ws_api_assistant_channel_reader');
 
-	pg_assert_contains('ws_api_is_claude() && ws_claude_channel_allowed($channel) && !ws_app_reads_channel($owner, $channel)', $reader);
-	pg_assert_true(strpos($reader, 'ws_api_channel_or_404($viewer, $id)') > strpos($reader, 'ws_claude_channel_asker($channel)'), 'otherwise the ordinary check');
+	pg_assert_contains('ws_answer_draws_on($place, $channel) && ws_claude_channel_allowed($channel) && !ws_app_reads_channel($owner, $channel)', $reader);
+	pg_assert_true(strpos($reader, 'ws_api_channel_or_404($viewer, $id)') > strpos($reader, 'ws_claude_channel_asker($channel, $place[\'request\'])'), 'otherwise the ordinary check');
 
 	pg_assert_contains('ws_api_customer_viewer($viewer, api_current_scopes())', $customer, 'narrowed to the key\'s scopes');
 	pg_assert_true(strpos($customer, 'ws_customer_identity(') > strpos($customer, 'ws_api_customer_viewer('), 'the customer is named with the narrowed reader');
