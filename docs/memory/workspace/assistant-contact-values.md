@@ -25,6 +25,7 @@ description: Which contact values (e-mail, telephone, address, tax number, bank 
 - `list_mail`, `read_mail_conversation`: the dates, the state and the count alone. A subject somebody wrote names a customer as the sender does.
 - `read_talk`, `read_card` (the asker's own talk, read from a channel after "Remember"): what stands in a text (`ws_contact_values_row()`).
 - `read_report` gives sums and no contact field: as it is.
+- Claude's general reads over the API that name a request with a guest among its readers: `ws_contact_values_api_rows()` for the record search, the mail list, a conversation and a mail. Of a mail every key stays, empty.
 
 ## What is not narrowed?
 - An application's own search and card have no place they are read in: each kind asks the key's own scope for it.

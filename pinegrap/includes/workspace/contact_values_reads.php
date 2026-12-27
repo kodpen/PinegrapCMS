@@ -79,6 +79,49 @@ function ws_contact_values_mail($result)
 }
 
 /**
+ * Rows of a general read over the API, for a reader who writes an answer
+ * somebody outside the team reads (answers_in, ws_api_claude_reader()).
+ *
+ * @param array   $viewer ws_api_viewer()
+ * @param array[] $rows
+ * @param bool    $mail   conversations or mails, else records found
+ * @return array[]
+ */
+function ws_contact_values_api_rows($viewer, $rows, $mail = false)
+{
+    if (empty($viewer['answers_in']['outsider'])) {
+        return $rows;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+
+    return array_map(function ($row) use ($mail) {
+        return $mail ? ws_contact_values_api_mail($row) : array_replace(ws_contact_values_out($row), array('details' => (object) ws_contact_values_out((array) $row['details'], (string) $row['type'], (int) $row['id'])));
+    }, $rows);
+}
+
+/**
+ * A conversation or a mail as the API gives it, every key kept, without who
+ * wrote or was written to, what and which files (ws_contact_values_mail()).
+ * Pure.
+ *
+ * @param array $row ws_api_mail_conversation_present() or ws_api_mail_present()
+ * @return array
+ */
+function ws_contact_values_api_mail($row)
+{
+    $empty = array_fill_keys(array('subject', 'customer_email', 'customer_name', 'from_email', 'from_name', 'to', 'cc', 'text'), '')
+        + array_fill_keys(array('customer_phone', 'contact_id', 'source_id', 'bcc', 'html', 'send_error'), null)
+        + array('files' => array(), 'refused_files' => array());
+
+    if (isset($row['mails'])) {
+        $row['mails'] = array_map('ws_contact_values_api_mail', $row['mails']);
+    }
+
+    return array_replace($row, array_intersect_key($empty, $row));
+}
+
+/**
  * Records a visitor opens, whole: a draft, a disabled one, one in the Recycle
  * Bin and one behind a sign-in are without their contact values. Pure.
  *

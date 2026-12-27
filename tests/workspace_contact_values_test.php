@@ -157,7 +157,9 @@ function test_contact_values_are_left_out_on_every_road_of_a_reading()
 	}
 
 	pg_assert_contains('End the answer with this sentence', pg_test_function_source('ws_contact_values_read'));
-	pg_assert_same(4, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php'), "\$changes['rows'], false, ws_change_told_to_others(\$row))"));
+	pg_assert_contains('ws_change_cards_fields_told($rows, false, ws_change_told_to_others($row))', pg_test_function_source('ws_api_claude_cards_told'));
+	pg_assert_same(4, substr_count(pg_test_function_source('ws_api_claude_answer'), "ws_api_claude_cards_told(\$row, \$changes['rows'])"), 'every reply to an answer');
+	pg_assert_same(false, strpos(pg_test_function_source('ws_api_claude_answer'), 'ws_change_cards_fields_told('));
 }
 
 function test_contact_values_out_of_other_kinds()
@@ -344,8 +346,10 @@ function test_contact_values_of_a_talks_card_stay_on_it()
 	pg_assert_same('2026-12-27 10:00', $out['guest'][0]['lines'][0]['at']);
 	pg_assert_same('To …', $out['guest'][1]['card']['text']);
 
+	pg_assert_contains('ws_change_told_to_others($row)', pg_test_function_source('ws_ai_card_read_for'));
+
 	foreach (array('ws_ai_card_tool_run', 'ws_api_claude_talk_card') as $function) {
-		pg_assert_contains('ws_change_told_to_others($row)', pg_test_function_source($function), $function);
+		pg_assert_contains('ws_ai_card_read_for($row, ', pg_test_function_source($function), $function);
 	}
 }
 
@@ -419,6 +423,38 @@ function test_contact_values_of_a_mailbox_are_its_dates_and_their_count()
 }
 
 // A field of a kind read_site and read_module read is on the list, or here with why not.
+// Claude's general reads over the API carry the place of their request.
+function test_contact_values_of_a_general_read_over_the_api()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+	$team = array('id' => 5, 'answers_in' => array('alone' => false, 'channel' => 3, 'outsider' => false));
+	$guest = array('answers_in' => array('outsider' => true) + $team['answers_in']) + $team;
+	$hit = array('type' => 'contact', 'id' => 30, 'tag' => '<#contact:30>', 'name' => 'c@example.com', 'about' => '', 'details' => (object) array('email' => 'c@example.com', 'company' => 'X'));
+	$mail = array('id' => 8, 'direction' => 'in', 'from_email' => 'c@example.com', 'from_name' => 'Ada', 'to' => 'shop@example.com', 'cc' => '', 'bcc' => null, 'subject' => 'Ada\'s order', 'text' => 'Hello',
+		'html' => '<p>Hello</p>', 'files' => array(array('name' => 'ada.pdf')), 'refused_files' => array('ada.exe'), 'sent_at' => '2026-12-27T10:00:00Z', 'send_state' => null, 'send_error' => null);
+	$talk = array('id' => 4, 'subject' => 'Ada\'s order', 'customer_email' => 'c@example.com', 'customer_name' => 'Ada', 'customer_phone' => '+905550001', 'contact_id' => 30, 'status' => 'open', 'source_id' => 7, 'mails' => array($mail));
+
+	foreach (array($team, array('id' => 5)) as $reader) {
+		pg_assert_same(array($hit), ws_contact_values_api_rows($reader, array($hit)));
+		pg_assert_same(array($talk), ws_contact_values_api_rows($reader, array($talk), true));
+	}
+
+	$given = ws_contact_values_api_rows($guest, array($hit))[0];
+	pg_assert_same(array_keys($hit), array_keys($given));
+	pg_assert_same(array('company' => 'X'), (array) $given['details']);
+	pg_assert_same('…', $given['name']);
+
+	$given = ws_contact_values_api_rows($guest, array($talk, array_diff_key($talk, array('mails' => 1))), true);
+	pg_assert_same(0, preg_match('/ada|@|555|hello/i', (string) json_encode($given)));
+	pg_assert_same(array('open', '2026-12-27T10:00:00Z', null), array($given[0]['status'], $given[0]['mails'][0]['sent_at'], $given[0]['contact_id']));
+	pg_assert_same(array(array_keys($talk), array_keys($mail)), array(array_keys($given[0]), array_keys($given[0]['mails'][0])), 'every key is kept');
+	pg_assert_same(false, isset($given[1]['mails']));
+
+	foreach (array('ws_api_records_search', 'ws_api_mail_conversations_list', 'ws_api_mail_conversations_get', 'ws_api_mail_items_get') as $function) {
+		pg_assert_contains('ws_contact_values_api_rows($viewer, ', pg_test_function_source($function), $function);
+	}
+}
+
 function test_contact_value_fields_hold_every_such_field_of_the_readings()
 {
 	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/contact_value_reads_run.php') . ' 2>&1');
