@@ -160,7 +160,7 @@ var tell = function (node) {
 		last: foot ? node.children[node.children.length - 1] === foot : null,
 		ranks: foot ? foot.children.map(function (one) { return has(one, "pg-button-fill") ? "yes" : (has(one, "pg-assistant-card-dismiss") ? "no" : (has(one, "pg-button-quiet") ? "other" : "?")); }) : [],
 		words: foot ? foot.children.map(function (one) { return one.textContent; }) : [],
-		line: (node.find("pg-assistant-card-done") || {}).textContent
+		line: ((node.find("pg-assistant-card-done") || {}).textContent || "").replace(/\u00A0/g, " ")
 	};
 };
 var out = {kinds: window.pgAssistantAsk.kinds, ask: {}, done: {}};

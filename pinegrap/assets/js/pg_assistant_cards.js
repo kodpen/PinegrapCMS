@@ -689,6 +689,10 @@
             }});
         }
 
+        // The document it made, by its name to who may open it.
+        if (data.made) {
+            ways.push({text: data.made.text, href: data.made.url, quiet: !data.made.url});
+        }
         if (data.can_undo) {
             var undo = {text: words.undo, run: function () {
                 act("undo", [undo.node]);
@@ -728,7 +732,7 @@
             open: words.card_open,
             decided: pending ? null : {
                 icon: (data.status === "applied") ? "bi-check2" : (failed ? "bi-exclamation-triangle" : ((data.status === "applying") ? "bi-hourglass-split" : "bi-dash-circle")),
-                name: data.ask ? (called || kind) : "",
+                name: data.ask ? (called ? (data.did ? data.did + " · " : "") + called : kind) : "",
                 text: data.line + (data.found ? " · " + data.found.line : ""),
                 trouble: failed,
                 ways: ways

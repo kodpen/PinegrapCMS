@@ -23,6 +23,7 @@ description: An order's documents proposed by an assistant (order actions invoic
 
 ## How does a step name what it made?
 - `erp_order_flow_run()` returns `made` (`type` invoice or waybill, `id`) for each step that writes or sends one, and `invoice_return` is a step of it (`erp_order_flow_return_rest()`, `erp/order_flow_returns.php`). The order screen does not read `made`.
+- A change applied on its own keeps it too, and its card links it: `assistant-card-made-document.md`.
 - The chain and the decision name it by tag, which shows a number only to who may open the ERP. A sent e-document says "sent to the provider, waiting".
 
 ## What does the card say before the press?

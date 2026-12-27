@@ -340,10 +340,11 @@ function ws_change_chain_run($viewer, $step, $steps, $choices)
         unset($meta['raw']);
         $row = (array) db_item("SELECT record_type, action, record_id FROM ws_ai_changes WHERE id = '" . (int) $step['id'] . "'");
 
-        if (!empty($done['done']['made'])) {
-            $meta['made'] = $done['done']['made'];
-        } elseif (((string) $step['record_type'] === 'erp_quote') && ((int) ($done['done']['invoice_id'] ?? 0) > 0)) {
-            $meta['made'] = array('type' => 'invoice', 'id' => (int) $done['done']['invoice_id']);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_made.php');
+        $made = ws_change_made_by((string) $step['record_type'], (string) $step['action'], (array) ($done['done'] ?? array()));
+
+        if ($made) {
+            $meta['made'] = $made;
         } elseif (ws_change_chain_makes((string) $step['record_type'], (string) $step['action']) !== '') {
             $meta['made'] = array('type' => (string) $step['record_type'], 'id' => (int) ($row['record_id'] ?? 0));
         }
