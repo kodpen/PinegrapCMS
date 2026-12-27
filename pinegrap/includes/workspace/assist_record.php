@@ -148,8 +148,16 @@ function ws_assist_record_sentence($line, $context)
         case 'memory_read':
             $count = count((array) ($values['ids'] ?? array()));
             $names = array_values((array) ($context['memory'] ?? array()));
-            $detail[] = !empty($names) ? implode(', ', $names) . ((count($names) < $count) ? ' (+' . ($count - count($names)) . ')' : '')
-                : lang(array('string' => '{var:1} memory entr{suffix:1}', 'vars' => $count, 'suffix' => ($count === 1) ? 'y' : 'ies'));
+            $left = (int) ($values['left'] ?? 0);
+
+            if (($count > 0) || ($left <= 0)) {
+                $detail[] = !empty($names) ? implode(', ', $names) . ((count($names) < $count) ? ' (+' . ($count - count($names)) . ')' : '')
+                    : lang(array('string' => '{var:1} memory entr{suffix:1}', 'vars' => $count, 'suffix' => ($count === 1) ? 'y' : 'ies'));
+            }
+
+            if ($left > 0) {
+                $detail[] = lang(array('string' => '{var:1} chosen record{suffix:1} left out: not everybody who reads what the job writes may open them, or the assistant is not let into their channel', 'vars' => $left, 'suffix' => ($left === 1) ? '' : 's'));
+            }
 
             if (!empty($values['cut'])) {
                 $detail[] = lang('the rest did not fit');

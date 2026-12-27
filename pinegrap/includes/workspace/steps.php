@@ -2313,7 +2313,9 @@ function ws_step_run_values($run, $graph, $owner, $context, $step = null)
 function ws_step_run($run, $step, $node, $graph, $owner)
 {
     $kind = (string) $node['kind'];
-    $approved = in_array($kind, array('mcp', 'change'), true) ? ws_flow_effect_approved_id((string) ($step['effect'] ?? '')) : 0;
+    // Texts the flow's person let out (assist_readers.php) are written by the
+    // box itself.
+    $approved = (in_array($kind, array('mcp', 'change'), true) && !ws_flow_step_let_out($step)) ? ws_flow_effect_approved_id((string) ($step['effect'] ?? '')) : 0;
 
     if (($approved > 0) && ($kind === 'change')) {
         ws_step_change_approved_write($run, $step, $node, $graph, $owner, $approved);
@@ -2476,6 +2478,16 @@ function ws_step_run($run, $step, $node, $graph, $owner)
 
     if (ws_flow_messages_stop($run, $step, $kind, $check['action'], $row)) {
         return;
+    }
+
+    // Values of an assistant's job go only where what it read may be opened.
+    if (in_array('assist', array_column($graph['nodes'], 'kind'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+        $texts = array_intersect_key(ws_step_fill_action($kind, $check['action'], $values), array_flip((array) (ws_step_kinds()[$kind]['texts'] ?? array())));
+
+        if (ws_assist_post_hold($run, $step, $node, $graph, $owner, $texts)) {
+            return;
+        }
     }
 
     $action = ws_step_fill_action($kind, $check['action'], $values);
