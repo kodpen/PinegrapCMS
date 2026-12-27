@@ -417,30 +417,136 @@ function ws_link_preview_own_page($url, $host, $path)
 
 /**
  * The page of this site an address names (ws_link_preview_own_page() with
- * the site's host and path), null for any other address.
+ * the site's hosts and path), null for any other address.
  *
  * @param string $url
  * @return string|null
  */
 function ws_link_preview_site_page($url)
 {
-    if (!defined('HOSTNAME_SETTING')) {
-        return null;
+    $url = ws_link_preview_ascii_url($url);
+
+    foreach (pg_link_own_hosts() as $host) {
+        $page = ws_link_preview_own_page($url, $host, defined('PATH') ? PATH : '/');
+
+        if ($page !== null) {
+            return $page;
+        }
     }
 
-    return ws_link_preview_own_page($url, HOSTNAME_SETTING, defined('PATH') ? PATH : '/');
+    return null;
+}
+
+/**
+ * What an address of this site gives a card, from the names it was looked up
+ * by: 'page' for one page name (the card comes from the page's data), 'read'
+ * for an address below a page every visitor opens (a product, a record, a
+ * language's directory) or a short link of more than one part, 'none' for
+ * anything else (a file, a name nothing answers). Pure.
+ *
+ * @param string|null $page   ws_link_preview_site_page()
+ * @param string      $item   the item name without its language directory
+ * @param array       $maps   pg_link_maps_for_items()
+ * @param callable    $public whether every visitor opens a folder's pages (folder id)
+ * @return string page, read or none
+ */
+function ws_link_preview_own_place($page, $item, $maps, $public)
+{
+    if ($page !== null) {
+        return (($page === '') || (pg_link_map_key($maps, 'pages', $page) !== null)) ? 'page' : 'none';
+    }
+
+    $found = pg_link_resolve_item($item, $maps, isset($maps['form_names']) ? $maps['form_names'] : array());
+
+    if ($found['type'] === 'short_link') {
+        return 'read';
+    }
+
+    if (!in_array($found['type'], array('page', 'product', 'product_group'), true)) {
+        return 'none';
+    }
+
+    // The page that answers: the whole name, else what stands before the slash.
+    $name = pg_link_old_address_name($item);
+    $key = pg_link_map_key($maps, 'pages', $name);
+    $key = ($key !== null) ? $key : pg_link_map_key($maps, 'pages', explode('/', $name)[0]);
+
+    // A page that asks for a sign-in would give the sign-in page's card.
+    return (($key === null) || call_user_func($public, (int) $maps['pages'][$key]['folder'])) ? 'read' : 'none';
+}
+
+/**
+ * What the addresses on this site's own hosts give a card
+ * (ws_link_preview_own_place()); an address of another site is left out. The
+ * names are looked up together, and only when an address needs it.
+ *
+ * @param string[] $urls
+ * @param bool     $kept the addresses of cards already read: one page name
+ *                       is taken for its page and not looked up
+ * @return array address => page, read or none
+ */
+function ws_link_preview_own_places($urls, $kept = false)
+{
+    $places = array();
+    $asked = array();
+    $hosts = pg_link_own_hosts();
+    $languages = pg_tr_prefix_map();
+
+    foreach ((array) $urls as $url) {
+        $url = (string) $url;
+        $plain = ws_link_preview_ascii_url($url);
+        $host = (string) @parse_url($plain, PHP_URL_HOST);
+
+        if (($host === '') || !in_array(pg_link_host_plain($host), $hosts, true)) {
+            continue;
+        }
+
+        $page = ws_link_preview_site_page($url);
+        $parsed = pg_link_parse($plain, array('host' => $host) + pg_link_resolve_env());
+
+        if ($page === '') {
+            $places[$url] = 'page';
+        } elseif ($parsed['result'] !== null) {
+            // The panel, robots.txt, or another application on the host.
+            $places[$url] = 'none';
+        } elseif ($kept && ($page !== null)) {
+            $places[$url] = 'page';
+        } else {
+            $asked[$url] = array($page, ($page !== null) ? $page : pg_link_split_language($parsed['item'], $languages)['item']);
+        }
+    }
+
+    if ($asked) {
+        $maps = pg_link_maps_for_items(array_column($asked, 1));
+        $public = function ($folder) {
+            return (string) get_access_control_type($folder) === 'public';
+        };
+
+        foreach ($asked as $url => $names) {
+            $places[$url] = ws_link_preview_own_place($names[0], $names[1], $maps, $public);
+        }
+    }
+
+    return $places;
 }
 
 /**
  * Whether an address gets a row: this site's page (read from its data, so
- * its host may be a local one), or an address that may be read.
+ * its host may be a local one), or an address that may be read. An address
+ * of this site that leads to no page of it (a panel screen, a file) gets none.
  *
  * @param string $url
  * @return bool
  */
 function ws_link_preview_wanted($url)
 {
-    return ($url !== '') && ((ws_link_preview_site_page($url) !== null) || ws_link_preview_url_allowed($url));
+    if ($url === '') {
+        return false;
+    }
+
+    $place = ws_link_preview_own_places(array($url))[$url] ?? 'read';
+
+    return ($place === 'page') || (($place === 'read') && ws_link_preview_url_allowed($url));
 }
 
 /**
@@ -638,6 +744,15 @@ function ws_link_preview_run($limit = WS_LINK_PREVIEW_BATCH)
 
         $id = (int) $row['message_id'];
 
+        // An address that is not read is closed with no read_at, so it takes
+        // no place in the hour's reads.
+        if (!ws_link_preview_wanted((string) $row['url'])) {
+            db("UPDATE ws_link_previews SET state = 'none'
+                WHERE message_id = '" . $id . "' AND state = 'waiting' AND read_at = 0 AND url = '" . e($row['url']) . "'");
+
+            continue;
+        }
+
         db(ws_link_preview_claim_sql($id, (string) $row['url'], time()));
 
         if ((int) mysqli_affected_rows(db::$con) !== 1) {
@@ -815,6 +930,15 @@ function ws_link_preview_fetch($url)
 
         if (!ws_link_preview_url_allowed($url)) {
             return null;
+        }
+
+        // Led to this site: its page gives its own card, its panel none.
+        if ($hop > 0) {
+            $place = ws_link_preview_own_places(array($url))[$url] ?? 'read';
+
+            if ($place !== 'read') {
+                return ($place === 'page') ? ws_link_preview_own_fields((string) ws_link_preview_site_page($url)) : null;
+            }
         }
 
         $answer = api_http_request('GET', $url, array(
@@ -997,7 +1121,9 @@ function ws_link_preview_card_html($row)
 /**
  * The card fields of these messages, one query for the page: message id =>
  * ws_link_preview_card_fields(). Empty when previews are switched off (or on
- * a demonstration site): no card anywhere then, whatever rows there are.
+ * a demonstration site): no card anywhere then, whatever rows there are. A
+ * card kept for an address of this site that leads to no page of it (a panel
+ * screen read as its sign-in page) is left out.
  *
  * @param int[] $ids
  * @return array
@@ -1021,7 +1147,11 @@ function ws_link_preview_card_rows_map($ids)
         }
     }
 
-    return $cards;
+    $places = ws_link_preview_own_places(array_column($cards, 'url'), true);
+
+    return array_filter($cards, function ($card) use ($places) {
+        return ($places[$card['url']] ?? '') !== 'none';
+    });
 }
 
 /**
