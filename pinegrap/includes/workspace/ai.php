@@ -4387,13 +4387,22 @@ function ws_ai_propose_change($row, &$state, $args)
     $card = ws_change_card_told_there($row, $card);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+
+    // The rest of what was asked for together: a step of one chain, or a
+    // task on a card of its own (ai_chain.php).
+    $rest = ws_ai_chain_told($row, $state, $type, $action, $change['fields'], ($action === 'create') ? 0 : $id);
+
+    if (($rest === '') && ((int) ($row['task_id'] ?? 0) === 0) && ((int) ($row['assist_job_id'] ?? 0) === 0) && !in_array('task', ws_ai_new_names($state['proposals']), true)) {
+        $rest = 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ';
+    }
 
     return array(
         'ok'   => true,
     ) + (empty($card) ? array() : array('card' => $card, 'words' => ws_change_card_told_note($card))) + array(
         // One thing to do while a field is missing: the call that gives it.
         'note' => !empty($waits) ? 'Still missing for this change, call propose_change once for all of it now: ' . implode(', ', $waits) . '.' : 'Proposed, not done: it is shown under your answer and the person who asked applies it. '
-            . ((((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0) || in_array('task', ws_ai_new_names($state['proposals']), true)) ? '' : 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ')
+            . $rest
             . 'Then call answer, saying that you propose it.'
             . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array(), $state, $key)
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
@@ -5380,8 +5389,8 @@ function ws_ai_system_prompt($row, $asker, $readable)
         $lines = array_merge($lines, $pages);
     } else {
         $lines[] = '- You cannot create, change or delete anything yourself. Never write that something was created, changed or deleted: write that you propose it.';
-        $lines[] = '- When the request asks for one or two tasks, call propose_task for each (assignees are user ids from the list of people); three or more, a week\'s plan or a team\'s work go into one propose_bulk_change, type task, action create, a row each. Each whole in that call: its steps in checklist, its labels, column, times and the rest where the request names them. A task written only in the text cannot be opened. A proposed task is opened with one click.';
-        $lines[] = '- A change to a record is proposed with propose_change, whose description says how and which records it takes.';
+        $lines[] = '- When the request asks for one or two tasks, call propose_task for each (assignees are user ids from the list of people); three or more, a week\'s plan or a team\'s work go into one propose_bulk_change, type task, action create, a row each. Each whole in that call: its steps in checklist, its labels, column, times and the rest where the request names them. A task written only in the text cannot be opened.';
+        $lines[] = '- A change to a record is proposed with propose_change, as its description says; what is asked for together goes as one chain.';
     }
 
     $lines[] = '';
@@ -6495,14 +6504,14 @@ function ws_ai_tools($row)
 
     // On a task and in a note as well (assistant_task_note.php).
     if ($proposes) {
-        $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. A later call for the same record adds to its change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
+        $tools[] = $tool('propose_change', 'Propose what a record is to hold, only when the request asks to change, add or delete records. One call a record: give everything you set together in fields. Two or more changes asked for together, on one record and what hangs on it, are one call too: action chain, its steps in the order asked for. A later call for the same record adds to its change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
             'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship', 'reply', 'contact', 'edocument', 'waybill', 'unbill', 'return_inv', 'label', 'chain')),
             'id'     => array('type' => 'integer', 'description' => 'The record id, as read; 0 for create.'),
             'field'  => array('type' => 'string', 'description' => 'In place of fields, when you set a single field; empty for delete and invoice, and for ship with nothing to name; product_ids for add and remove.'),
             'value'  => array('type' => 'string', 'description' => 'With field: its new value as text; a list as comma-separated items; a sales quote\'s lines, or a variant set\'s variants, axes and price_rules, as a JSON list of objects.'),
             'fields' => array('type' => 'string', 'description' => 'Everything the call sets on the record: a JSON object of field => value, each value as value takes it. One refused refuses the call and names every field to put right.'),
-            'chain'  => array('type' => 'string', 'description' => 'action chain only: 2 to 8 changes of one record and what hangs on it, in order, when one asks for them together: a JSON list of {type, action, id, fields, reason}. A record an earlier step makes is step:1, in an id field or as id.'),
+            'chain'  => array('type' => 'string', 'description' => 'action chain only: 2 to 8 changes of one record and what hangs on it, in the order asked for, a task about it among them: a JSON list of {type, action, id, fields, reason}. A record an earlier step makes is step:1, in an id field or as id.'),
             'reason' => array('type' => 'string', 'description' => 'One line on why.'),
         ) + ws_ai_new_params($talk), array('type', 'action'));
 
@@ -7474,7 +7483,9 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 : array('error' => $started['error']);
 
         case 'propose_task':
-            return ws_ai_propose_task($state, $args, $row);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain.php');
+
+            return ws_ai_chain_task_told($row, $state, ws_ai_propose_task($state, $args, $row));
 
         case 'propose_change':
             // For a site setting, the settings as they stand and their screen

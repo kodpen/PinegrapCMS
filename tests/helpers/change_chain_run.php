@@ -141,6 +141,10 @@ function ws_change_types()
 			'full_description'  => array('text', 500, 'Full Description', 'place'),
 			'order'             => array('ids', 'order', 'Order', 'order_id'),
 		)),
+		'task'    => array('label' => 'Task', 'tag' => 'task', 'actions' => array('create', 'update'), 'names' => array('title'), 'fields' => array(
+			'title'       => array('text', 200, 'Title', 'title'),
+			'description' => array('long', 5000, 'Description', 'place'),
+		)),
 		'secret'  => array('label' => 'Secret', 'tag' => '', 'actions' => array('update', 'create'), 'person_only' => true, 'names' => array('title'), 'fields' => array('title' => array('text', 50, 'Title', 'title'))),
 		'receipt' => array('label' => 'Receipt', 'tag' => '', 'actions' => array('create'), 'names' => array('title'), 'fields' => array('direction' => array('text', 50, 'Direction', 'place'), 'order' => array('ids', 'order', 'Order', 'order_id'))),
 	);
