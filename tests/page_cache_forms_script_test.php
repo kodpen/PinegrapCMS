@@ -73,7 +73,7 @@ function page_cache_forms_script_run($scenario, $before = '')
 			f.block = { style: {}, getBoundingClientRect: function () { return { height: 47 }; } };
 			f.label = { textContent: 'place', style: {}, getBoundingClientRect: function () { return { bottom: 48, height: 48 }; }, closest: function () { return f.block; } };
 			f.line = { textContent: '', getAttribute: function () { return 'changed'; } };
-			f.box = { value: '', readOnly: true, getBoundingClientRect: function () { return { top: 48 }; }, log: [], blur: function () { this.log.push('blur'); }, focus: function () { this.log.push(f.label.textContent); } };
+			f.box = { value: '', required: false, hasAttribute: function (k) { return k === 'data-pg-required'; }, getBoundingClientRect: function () { return { top: 48 }; }, log: [], blur: function () { this.log.push('blur'); }, focus: function () { this.log.push(f.label.textContent); } };
 			f.key = { value: '' }; f.fake = { value: '' };
 		}
 		function form(id, kind, action, kept) {
@@ -356,7 +356,7 @@ function test_page_cache_forms_script_puts_the_question_in_its_place()
 {
 	$r = page_cache_forms_script_run("
 		function reply(t, k) { var a = given(t, 1); if (k) { a.forms['form:12'].captcha = { question: 'What is ' + k + ' ?', key: k, fake: '9' }; } last().answer(200, a); pass(0); }
-		function look() { return [site.label.textContent, site.key.value, site.fake.value, site.box.value, site.box.readOnly, site.line.textContent]; }
+		function look() { return [site.label.textContent, site.key.value, site.fake.value, site.box.value, !site.box.required, site.line.textContent]; }
 		document.activeElement = site.box;
 		touch(site); r.asked = last().options.body; reply('A', 'k1'); r.first = look(); r.height = [site.block.style.minHeight, site.label.style.cssText]; r.focus = site.box.log;
 		site.box.value = '7'; document.activeElement = null;
@@ -387,4 +387,20 @@ function test_page_cache_forms_script_a_press_without_an_answer()
 	}
 
 	pg_assert_same(array('held' => 0, 'gone' => 1), $r);
+}
+
+// A classic layout that asks in the box itself: its placeholder is the question.
+function test_page_cache_forms_script_a_question_in_the_box()
+{
+	$r = page_cache_forms_script_run("
+		touch(note); r.asked = last().options.body; last().answer(200, { token: 'T', forms: { 'comment:5': { captcha: { question: 'What is k ?', key: 'k', fake: '9' } } } });
+		r.box = [note.box.placeholder, !note.box.required, note.key.value, note.token.value]; press(note, part(note)); r.sent = sent.length;", "
+		var note = form('note', 'comment:5', '/pinegrap/add_comment.php'); question(note); note.label = note.box; note.box.closest = function () { return null; }; all = [note];");
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('asked' => 'forms=' . rawurlencode('comment:5') . '&' . rawurlencode('captcha[comment:5]') . '=',
+		'box' => array('What is k ?', false, 'k', 'T'), 'sent' => 1), $r);
 }

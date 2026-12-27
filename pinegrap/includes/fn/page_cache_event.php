@@ -138,8 +138,7 @@ function pg_page_cache_event_shown(array $event, $recurrence)
 /**
  * Whether a calendar's page may be kept, which its widget asks. The copy
  * writes no address into the session, so the page its events open on has to
- * be one that finds its way back from the browser: a designed event page
- * whose links pg_event_back_mark() can mark, or no page at all.
+ * be one that finds its way back from the browser.
  *
  * @param array $cfg the calendar widget's settings
  * @return bool
@@ -150,9 +149,22 @@ function pg_page_cache_calendar_kept(array $cfg)
         return false;
     }
 
-    $page_id = _pg_sw_calendar_event_page_id($cfg);
+    return pg_page_cache_event_page_finds_back(_pg_sw_calendar_event_page_id($cfg));
+}
 
-    if ($page_id === 0) {
+/**
+ * Whether the page a calendar's events open on finds its way back from the
+ * browser: a designed one whose links pg_event_back_mark() can mark, the
+ * classic event page, or no page at all.
+ *
+ * @param int $page_id
+ * @return bool
+ */
+function pg_page_cache_event_page_finds_back($page_id)
+{
+    $page_id = (int) $page_id;
+
+    if (($page_id === 0) || (db_value("SELECT page_type FROM page WHERE page_id = '" . $page_id . "'") === 'calendar event view')) {
         return true;
     }
 
@@ -306,7 +318,8 @@ function pg_event_back_script()
 /**
  * The calendar page's script: keeps the page's address in the browser for the
  * event page's way back, also when the browser brings the calendar back from
- * its own memory.
+ * its own memory. It writes once the page is read: an event page that shows a
+ * small calendar too has taken the address before by then.
  *
  * @return string '' while the setting is off
  */
@@ -317,5 +330,5 @@ function pg_calendar_back_script()
     }
 
     return '<script>(function(){function f(){try{sessionStorage.setItem("pg_calendar_back",location.pathname+location.search);}catch(e){}}'
-        . 'f();window.addEventListener("pageshow",f);})();</script>';
+        . 'document.addEventListener("DOMContentLoaded",function(){setTimeout(f,0);});window.addEventListener("pageshow",f);})();</script>';
 }

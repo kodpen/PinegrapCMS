@@ -66,6 +66,22 @@ register_shutdown_function(function () {
 		'forms' => isset($_SESSION['software']['liveforms']) ? $_SESSION['software']['liveforms'] : null) + $GLOBALS['form_values_run']['out']);
 });
 
+// The comment form's own words, whichever of its two states they stand in.
+function pg_form_values_run_errors()
+{
+	$errors = array();
+
+	foreach (array('add_comment', 'add_question') as $state) {
+		$fields = $_SESSION['software']['liveforms'][$state][12] ?? array();
+
+		if (isset($fields['_form_error_0'])) {
+			$errors[$state] = array($fields['_form_error_0']['error_message'] ?? '', isset($fields['notices']), $fields['message']['value'] ?? '');
+		}
+	}
+
+	return $errors;
+}
+
 ob_start();
 
 if ($run['door'] === 'address') {
@@ -93,7 +109,18 @@ $_SESSION = $run['session'] + array('software' => array('token' => str_repeat('a
 // What the page's script calls before validate_token_field().
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_mode.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_questions.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+
+if ($run['door'] === 'drawn') {
+	// A classic screen's form, drawn and taken away.
+	require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+
+	$form = new liveform('catalog');
+	$form->set('currency_id', '1');
+	$form->remove();
+	exit;
+}
 
 if ($run['door'] === 'page') {
 	// A drawn page with one site form for each entry of forms, and what the
@@ -106,6 +133,21 @@ if ($run['door'] === 'page') {
 
 	foreach ($run['forms'] as $id => $mark) {
 		$form = new liveform($id);
+
+		// A classic comment form, or a classic form of a custom layout, which
+		// writes the question's words, its box and its hidden fields apart.
+		if ($mark === 'comment') {
+			$page .= '<form method="post" action="/pinegrap/add_comment.php"' . pg_form_values_mark('comment:' . $id) . '><input type="hidden" name="token" value="'
+				. $_SESSION['software']['token'] . '">' . get_captcha_fields(new liveform('add_comment', $id)) . '</form>';
+			continue;
+		} elseif (is_array($mark)) {
+			$info = get_captcha_info($form);
+			$page .= $form->prepare('<form action="/pinegrap/custom_form.php" method="post"' . pg_form_values_mark('form:' . $id) . '>'
+				. str_replace('QUESTION', h($info['question']), $mark['layout']) . '<input type="hidden" name="token" value="' . $_SESSION['software']['token'] . '">'
+				. pg_cf_issued_field() . $info['system'] . '</form>');
+			continue;
+		}
+
 		$page .= '<form' . ($mark ? pg_form_values_mark('form:' . $id) : '') . ' method="post" action="/pinegrap/custom_form.php"><input type="hidden" name="token" value="'
 			. $_SESSION['software']['token'] . '">' . pg_cf_issued_field() . get_captcha_fields($form) . '</form>';
 	}
@@ -124,4 +166,6 @@ if ($run['door'] === 'page') {
 $GLOBALS['form_values_run']['out']['kept_post'] = pg_form_values_kept_post($_POST, $_GET, $_SERVER);
 $GLOBALS['form_values_run']['out']['location'] = ($run['door'] === 'site')
 	? pg_form_values_again_site($_POST, $run['files'])
-	: pg_form_values_again('1097', '/contact?r=AB');
+	: (($run['door'] === 'comment') ? pg_form_values_again_comment($_POST, $run['files'])
+	: pg_form_values_again('1097', '/contact?r=AB'));
+$GLOBALS['form_values_run']['out']['errors'] = ($run['door'] === 'comment') ? pg_form_values_run_errors() : null;
