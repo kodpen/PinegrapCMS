@@ -9993,6 +9993,8 @@
     "The store credit card was voided.": "La carte d’avoir a été annulée.",
     "The store credit could not be created. Your points were not spent.": "Impossible de créer l’avoir. Vos points n’ont pas été dépensés.",
     "The store credit could not be written.": "Impossible d’écrire l’avoir.",
+    "The store credit is given now, and the customer can spend it at once. No e-mail is sent to the customer.": "L’avoir est donné maintenant et le client peut le dépenser aussitôt. Aucun e-mail n’est envoyé au client.",
+    "The store credit is given now, and the customer can spend it at once. The customer is told by e-mail.": "L’avoir est donné maintenant et le client peut le dépenser aussitôt. Le client est prévenu par e-mail.",
     "The store credit mail of card {var:1} could not be prepared: {var:2}": "L’e-mail d’avoir de la carte {var:1} n’a pas pu être préparé : {var:2}",
     "The store credit we gave you ends in a week. If you still have some left, use it before then: it comes off your next order.": "Le crédit boutique que nous vous avons accordé expire dans une semaine. S’il vous en reste, utilisez-le avant : il sera déduit de votre prochaine commande.",
     "The store does not issue it on its own while the two differ: check them, then issue it here.": "La boutique ne l’émet pas d’elle-même tant que les deux diffèrent : vérifiez-les, puis émettez-la ici.",

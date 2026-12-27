@@ -10735,6 +10735,8 @@
     "The store credit could not be created. Your points were not spent.": "Mağaza kredisi oluşturulamadı. Puanlarınız harcanmadı.",
     "The store credit could not be written.": "Mağaza kredisi yazılamadı.",
     "The store credit for this refund is {var:1} now, not the amount of this change, so nothing was given. Propose it again for the new amount.": "Bu iadenin mağaza kredisi artık {var:1}; bu değişiklikteki tutar değil. Bu yüzden hiçbir şey verilmedi. Yeni tutarla yeniden önerilmesini isteyin.",
+    "The store credit is given now, and the customer can spend it at once. No e-mail is sent to the customer.": "Mağaza kredisi şimdi verilir ve müşteri hemen harcayabilir. Müşteriye e-posta gönderilmez.",
+    "The store credit is given now, and the customer can spend it at once. The customer is told by e-mail.": "Mağaza kredisi şimdi verilir ve müşteri hemen harcayabilir. Müşteriye e-postayla bildirilir.",
     "The store credit mail of card {var:1} could not be prepared: {var:2}": "{var:1} numaralı kartın mağaza kredisi e-postası hazırlanamadı: {var:2}",
     "The store credit we gave you ends in a week. If you still have some left, use it before then: it comes off your next order.": "Size verdiğimiz mağaza kredisinin süresi bir hafta sonra doluyor. Kalan krediniz varsa o zamana kadar kullanın: bir sonraki siparişinizden düşülür.",
     "The store does not issue it on its own while the two differ: check them, then issue it here.": "İkisi farklıyken fatura kendiliğinden kesilmez: ikisini kontrol edip faturayı buradan kesin.",

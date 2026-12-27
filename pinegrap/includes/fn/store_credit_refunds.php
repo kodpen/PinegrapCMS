@@ -577,8 +577,26 @@ function pg_credit_refund_cancel_rows($amount, $payment)
 }
 
 /**
+ * Where the e-mail of a cancelled order's refund given as store credit goes,
+ * '' when none can be sent.
+ *
+ * @param int $order_id
+ * @return string
+ */
+function pg_credit_refund_cancel_mail_to($order_id)
+{
+    if (!defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+
+    return pg_order_mail_address((int) $order_id);
+}
+
+/**
  * Tells the customer of a cancelled order that its refund became store
- * credit, at pg_order_mail_address(), through the mail queue.
+ * credit, at pg_credit_refund_cancel_mail_to(), through the mail queue.
  *
  * @param array $order  orders row
  * @param int   $amount the refund in minor units
@@ -587,10 +605,9 @@ function pg_credit_refund_cancel_rows($amount, $payment)
  */
 function pg_credit_refund_cancel_mail(array $order, $amount, $credit)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
-    $to = pg_order_mail_address((int) ($order['id'] ?? 0));
+    $to = pg_credit_refund_cancel_mail_to((int) ($order['id'] ?? 0));
 
-    if (($to === '') || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
+    if ($to === '') {
         return false;
     }
 
