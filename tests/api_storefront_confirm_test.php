@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/vat_check.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/storefront.php');
 
 function _storefront_confirm_run()
 {
