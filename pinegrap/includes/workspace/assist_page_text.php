@@ -63,6 +63,7 @@ function ws_assist_pt_types()
         // kind's. A page that is not a design page is refused when checked.
         'page_text' => array(
             'label'   => lang('Page text'),
+            'area'    => 'pages', 'hint' => 'words on it',
             'right'   => '',
             'tag'     => 'page',
             'table'   => 'page',

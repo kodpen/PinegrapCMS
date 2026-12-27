@@ -50,6 +50,7 @@ function ws_ai_bk_kinds()
     if (ws_channel_stages_ready()) {
         $kinds['board_column'] = array(
             'label'             => lang('Board column'),
+            'area'              => 'board',
             'right'             => '',
             'tag'               => '',
             'scope'             => 'workspace:read',
@@ -86,6 +87,7 @@ function ws_ai_bk_kinds()
 
         $kinds['board_statuses'] = array(
             'label'   => lang('Board columns'),
+            'area'    => 'board', 'hint' => 'the first columns',
             'right'   => '',
             'tag'     => 'channel',
             'scope'   => 'workspace:read',
@@ -101,6 +103,7 @@ function ws_ai_bk_kinds()
         $limits = ws_wtable_limits();
         $kinds['board_field'] = array(
             'label'             => lang('Task field'),
+            'area'              => 'board', 'hint' => 'a task\'s own field',
             'right'             => '',
             'tag'               => '',
             'scope'             => 'workspace:read',
@@ -134,6 +137,7 @@ function ws_ai_bk_kinds()
     if (ws_channel_stages_ready() && function_exists('ws_labels_ready') && ws_labels_ready()) {
         $kinds['board_import'] = array(
             'label'   => lang('Board import'),
+            'area'    => 'board', 'hint' => 'Trello',
             'right'   => '',
             'tag'     => 'channel',
             'scope'   => 'workspace:read',

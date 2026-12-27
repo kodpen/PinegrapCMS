@@ -98,6 +98,7 @@ function ws_ai_store_kinds()
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_return_open.php');
         $kinds['return'] = array(
             'label'      => lang('Return request'),
+            'area'       => 'orders',
             'right'      => 'ecommerce',
             'tag'        => '',
             'scope'      => $scopes['return']['read'],
@@ -131,6 +132,7 @@ function ws_ai_store_kinds()
     if (function_exists('pg_schema_has') && pg_schema_has('gift_cards', 'expiration_date')) {
         $kinds['gift_card'] = array(
             'label'      => lang('Gift card'),
+            'area'       => 'products',
             'right'      => 'ecommerce',
             'tag'        => '',
             'scope'      => $scopes['gift_card']['read'],
@@ -153,6 +155,7 @@ function ws_ai_store_kinds()
     if (function_exists('pg_schema_has') && pg_schema_has('commissions', 'affiliate_code')) {
         $kinds['commission'] = array(
             'label'      => lang('Commission'),
+            'area'       => 'orders', 'hint' => 'an affiliate\'s',
             'right'      => 'ecommerce',
             'tag'        => '',
             'scope'      => $scopes['commission']['read'],
@@ -173,6 +176,7 @@ function ws_ai_store_kinds()
     if (function_exists('pg_cart_quotes_ready') && pg_cart_quotes_ready()) {
         $kinds['cart_quote'] = array(
             'label'    => lang('Cart quote'),
+            'area'     => 'orders', 'hint' => 'a filled cart\'s link',
             'right'    => 'ecommerce',
             'tag'      => '',
             'scope'    => $scopes['cart_quote']['read'],
@@ -200,6 +204,7 @@ function ws_ai_store_kinds()
     if (function_exists('pg_schema_has') && pg_schema_has('product_attributes', 'label')) {
         $kinds['product_attribute'] = array(
             'label'    => lang('Product attribute'),
+            'area'     => 'products', 'hint' => 'size, colour',
             'right'    => 'ecommerce',
             'tag'      => '',
             'scope'    => $scopes['product_attribute']['read'],

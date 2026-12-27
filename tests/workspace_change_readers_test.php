@@ -42,7 +42,7 @@ function workspace_change_readers_test_kinds()
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
 		$source = (string) pg_test_read_source($file);
 
-		if (preg_match_all("/(?:\\\$kinds\\['([a-z_]+)'\\]\\s*=|'([a-z_]+)'\\s*=>)\\s*array\\(\\s*'label'\\s*=>[^\\n]*\\n\\s*(?:\\/\\/[^\\n]*\\n\\s*)*'right'\\s*=>\\s*''/", $source, $found, PREG_SET_ORDER)) {
+		if (preg_match_all("/(?:\\\$kinds\\['([a-z_]+)'\\]\\s*=|'([a-z_]+)'\\s*=>)\\s*array\\(\\s*'label'\\s*=>[^\\n]*\\n(?:\\s*'area'\\s*=>[^\\n]*\\n)?\\s*(?:\\/\\/[^\\n]*\\n\\s*)*'right'\\s*=>\\s*''/", $source, $found, PREG_SET_ORDER)) {
 			foreach ($found as $match) {
 				$kinds[] = ($match[1] !== '') ? $match[1] : $match[2];
 			}

@@ -77,6 +77,7 @@ function ws_ai_setting_kinds()
     $kinds = array(
         'shipping_method' => array(
             'label'    => lang('Shipping Method'),
+            'area'     => 'shipping',
             'table'    => 'shipping_methods',
             'actions'  => $actions,
             'required' => array('name'),
@@ -121,6 +122,7 @@ function ws_ai_setting_kinds()
         ),
         'shipping_zone' => array(
             'label'    => lang('Shipping Zone'),
+            'area'     => 'shipping',
             'table'    => 'zones',
             'actions'  => $actions,
             'required' => array('name'),
@@ -136,6 +138,7 @@ function ws_ai_setting_kinds()
         ),
         'tax_zone' => array(
             'label'      => lang('Tax Zone'),
+            'area'       => 'shipping',
             'table'      => 'tax_zones',
             'actions'    => $actions,
             'required'   => array('name'),
@@ -150,6 +153,7 @@ function ws_ai_setting_kinds()
         ),
         'country' => array(
             'label'    => lang('Country'),
+            'area'     => 'shipping',
             'table'    => 'countries',
             'actions'  => $actions,
             'required' => array('name'),
@@ -167,6 +171,7 @@ function ws_ai_setting_kinds()
         ),
         'state' => array(
             'label'    => lang('State'),
+            'area'     => 'shipping',
             'table'    => 'states',
             'actions'  => $actions,
             'required' => array('name'),
@@ -182,6 +187,7 @@ function ws_ai_setting_kinds()
         ),
         'arrival_date' => array(
             'label'    => lang('Arrival Date'),
+            'area'     => 'shipping', 'hint' => 'a delivery day at checkout',
             'table'    => 'arrival_dates',
             'actions'  => $actions,
             'required' => array('name'),
@@ -205,6 +211,7 @@ function ws_ai_setting_kinds()
         ),
         'ship_date_adjustment' => array(
             'label'    => lang('Ship Date Adjustment'),
+            'area'     => 'shipping', 'hint' => 'by postal code',
             'table'    => 'ship_date_adjustments',
             'actions'  => $actions,
             'required' => array('zip_code_prefix'),
@@ -219,6 +226,7 @@ function ws_ai_setting_kinds()
         ),
         'verified_address' => array(
             'label'    => lang('Verified Shipping Address'),
+            'area'     => 'shipping',
             'table'    => 'verified_shipping_addresses',
             'actions'  => $actions,
             'required' => array('address_1'),
@@ -235,6 +243,7 @@ function ws_ai_setting_kinds()
         ),
         'referral_source' => array(
             'label'    => lang('Referral Source'),
+            'area'     => 'orders', 'hint' => 'heard of us from',
             'table'    => 'referral_sources',
             'actions'  => $actions,
             'required' => array('name'),
@@ -248,6 +257,7 @@ function ws_ai_setting_kinds()
         ),
         'currency' => array(
             'label'      => lang('Currency'),
+            'area'       => 'shipping',
             'table'      => 'currencies',
             'actions'    => $actions,
             'required'   => array('name'),
@@ -265,6 +275,7 @@ function ws_ai_setting_kinds()
         ),
         'exchange_rates' => array(
             'label'      => lang('Exchange Rates'),
+            'area'       => 'shipping', 'hint' => 'refresh all',
             'table'      => 'currencies',
             'actions'    => array('create'),
             'required'   => array('refresh'),

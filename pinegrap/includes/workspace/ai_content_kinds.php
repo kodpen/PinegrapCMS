@@ -57,6 +57,7 @@ function ws_ai_content_kinds()
     return array(
         'menu_item' => array(
             'label'    => lang('Menu Item'),
+            'area'     => 'site',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['menu_item']['read'],
@@ -79,6 +80,7 @@ function ws_ai_content_kinds()
         ),
         'short_link' => array(
             'label'    => lang('Short Link'),
+            'area'     => 'site',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['short_link']['read'],
@@ -101,6 +103,7 @@ function ws_ai_content_kinds()
         ),
         'folder' => array(
             'label'    => lang('Folder'),
+            'area'     => 'site',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['folder']['read'],

@@ -113,6 +113,7 @@ function ws_ai_wk_kinds()
     if (function_exists('ws_wtables_ready') && ws_wtables_ready()) {
         $kinds['table_row'] = array(
             'label'    => lang('Table row'),
+            'area'     => 'channels',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['table_row']['scopes'][0],
@@ -137,6 +138,7 @@ function ws_ai_wk_kinds()
     if (function_exists('ws_flows_ready') && ws_flows_ready()) {
         $kinds['flow_state'] = array(
             'label'   => lang('Flow'),
+            'area'    => 'channels', 'hint' => 'pause, run',
             'right'   => '',
             'tag'     => '',
             'scope'   => $scopes['flow_state']['scopes'][0],
@@ -155,6 +157,7 @@ function ws_ai_wk_kinds()
     if (function_exists('ws_event_save') && function_exists('ws_event_kinds')) {
         $kinds['plan_item'] = array(
             'label'    => lang('Plan item'),
+            'area'     => 'calendar', 'hint' => 'meeting, visit, leave',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['plan_item']['scopes'][0],
@@ -180,6 +183,7 @@ function ws_ai_wk_kinds()
     if (function_exists('ws_memory_ready') && ws_memory_ready()) {
         $kinds['memory'] = array(
             'label'    => lang('Channel memory'),
+            'area'     => 'channels', 'hint' => 'what a channel keeps',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['memory']['scopes'][0],
@@ -205,6 +209,7 @@ function ws_ai_wk_kinds()
     if (function_exists('ws_mail_reply_send') && function_exists('ws_mail_drafts_ready') && ws_mail_drafts_ready()) {
         $kinds['mail_reply'] = array(
             'label'    => lang('E-mail answer'),
+            'area'     => 'contacts', 'hint' => 'draft or send',
             'right'    => '',
             'tag'      => '',
             'scope'    => $scopes['mail_reply']['scopes'][0],

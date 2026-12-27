@@ -211,9 +211,23 @@ function test_workspace_ai_step_size_first_step_half()
 	pg_assert_true(workspace_ai_step_size_chars($system, $message, $offered) < workspace_ai_step_size_chars($system, $message, $all), 'fewer than every tool');
 }
 
-// A request that may change something is sent the change tools with one line a
-// kind and the rules of the kinds it names: at most 20,000 characters more
-// than a step without them, whatever the site holds.
+// What propose_change says on a site with every kind there is, read in a
+// process of its own (tests/helpers/change_kinds_all.php).
+function workspace_ai_step_size_guides()
+{
+	static $guides = null;
+
+	if ($guides === null) {
+		$guides = json_decode((string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/change_kinds_all.php') . ' guides 2>&1'), true);
+	}
+
+	return (array) $guides;
+}
+
+// A request that may change something is sent the change tools with the key of
+// each kind and the rules of the kinds it names: at most 20,000 characters
+// more than a step without them. On a site with every kind it is held at
+// 13,000 while no rules are told; those take at most WS_AI_CHANGE_KINDS_ROOM.
 function test_workspace_ai_step_size_change_step()
 {
 	workspace_ai_step_size_load();
@@ -245,10 +259,30 @@ function test_workspace_ai_step_size_change_step()
 	foreach (workspace_ai_step_size_tools($row + array('change_kinds' => array())) as $tool) {
 		if ($tool['function']['name'] === 'propose_change') {
 			foreach ($all as $name) {
-				pg_assert_contains("\n- " . $name . ' (', $tool['function']['description'], 'named');
+				pg_assert_same(1, preg_match('/[:,] ' . $name . '(?=[ ,\n])/', $tool['function']['description']), $name . ' is named');
 			}
 		}
 	}
+
+	$json = function ($text) {
+		return strlen((string) json_encode($text, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+	};
+	$guides = workspace_ai_step_size_guides();
+	$keys = (int) round(array_sum(array_map('strlen', array_keys($guides['kinds']))) / count($guides['kinds'])) + 2;
+	$rules = (int) round(array_sum(array_map('strlen', $guides['told'])) / count($guides['told']));
+	$rest = $size(array(), array('change')) - $bare - $json(workspace_ai_step_size_change_tool(array('id' => 3), 5, false, array()));
+	$more = $rest + $json($guides['short']);
+	$every = $rest + $json($guides['every']);
+	$cost = 'one more kind costs its key, about ' . $keys . ' characters, and its rules, about ' . $rules . ', only in a request that starts with it (at most ' . WS_AI_CHANGE_KINDS_ROOM . ' together)';
+
+	pg_assert_true(count($guides['kinds']) > count($all) + 40, 'every kind there is');
+	pg_assert_true($json($guides['short']) <= 5000, 'the guide of propose_change with no kind told: ' . $json($guides['short']) . ' characters of 5,000 for ' . count($guides['kinds']) . ' kinds; ' . $cost);
+	pg_assert_true($more <= 13000, 'a step with no kind told: ' . $more . ' characters of 13,000; ' . $cost);
+
+	// Over the 20,000 above: a request made up to name each of a hundred kinds
+	// fills the whole room of the rules, on top of every key. No request a
+	// person writes does; the figure is held so that it does not grow unseen.
+	pg_assert_true($every <= 20700, 'a request that names every kind there is: ' . $every . ' characters of 20,700; ' . $cost);
 }
 
 // The system text carries no changes guide and no tool's how-to; those are

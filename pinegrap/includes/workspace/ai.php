@@ -4320,16 +4320,20 @@ function ws_ai_propose_change($row, &$state, $args)
         return array('error' => 'The memory is written with remember, correct_memory and forget_memory.');
     }
 
-    if (!in_array($action, $types[$type]['actions'], true)) {
-        return array('error' => 'A ' . $type . ' takes these actions: ' . implode(', ', $types[$type]['actions']) . '.');
-    }
+    $refused = in_array($action, $types[$type]['actions'], true) ? '' : 'A ' . $type . ' takes these actions: ' . implode(', ', $types[$type]['actions']) . '.';
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+    // Asked before the action is refused: the tool names a kind not told by
+    // its key alone, so its actions come with its rules, in one answer.
     $rules = ws_ai_change_kinds_gate($row, $state, array($type), $given);
 
     if ($rules !== null) {
-        return $rules;
+        return (($refused === '') || !isset($rules['note'])) ? $rules : array('note' => $rules['note'] . ' ' . $refused) + $rules;
+    }
+
+    if ($refused !== '') {
+        return array('error' => $refused);
     }
 
     $values = array();
@@ -5277,7 +5281,8 @@ function ws_ai_team_text()
  * @param array         $asker
  * @param int           $channel_id
  * @param string[]|null $told  the kinds told with their fields and rules, the
- *                             others in one short line; null for every kind
+ *                             others by their key, an area a line; null for
+ *                             every kind
  * @param bool          $alone only the kinds of $told, without what holds for
  *                             all
  * @return string
@@ -5368,6 +5373,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
     };
 
     $lines = array();
+    $areas = array();
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
 
     foreach (ws_change_types() as $key => $type) {
@@ -5387,7 +5393,7 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
 
         if (($told !== null) && !in_array($key, $told, true)) {
             if (!$alone) {
-                $lines[] = '- ' . $key . ' (' . implode(', ', $type['actions']) . '): ' . (string) ($type['label'] ?? '');
+                $areas[(string) ($type['area'] ?? '')][] = $key . (!empty($type['hint']) ? ' (' . $type['hint'] . ')' : '');
             }
 
             continue;
@@ -5474,13 +5480,19 @@ function ws_ai_changes_guide($asker, $channel_id, $told = null, $alone = false)
         return implode("\n", $lines);
     }
 
+    // The kinds told on demand: the keys of an area in one line.
+    if ($areas) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_change_kinds.php');
+        $lines = array_merge($lines, ws_ai_change_areas_lines($areas));
+    }
+
     if (empty($lines)) {
         return 'The person who asked may not change any record, so propose no changes.';
     }
 
     return (($told === null)
         ? 'Records whose changes you may propose (type (actions): fields, each = its label on the edit screen):'
-        : 'Records whose changes you may propose, type (actions): a kind with its fields, each = its label on the edit screen, can be proposed now. A kind with its name alone is told on demand: call this with its type and what you know, and its fields and rules come back; then make the call again. Set only fields you were told. Money is in minor units (64.90 is 6490).')
+        : 'Records whose changes you may propose, type (actions): a kind with its fields, each = its label on the edit screen, can be proposed now. The kinds named alone, by area, are told on demand: call this with the type that fits and what you know, and its actions, fields and rules come back; then make the call again. Set only fields you were told. Money is in minor units (64.90 is 6490).')
         . "\n" . implode("\n", $lines) . "\n"
         . 'To the person name a field by its label, never by its key. Asked for a field the record does not have, ask which one they mean: never write the value into another field. '
         . 'action is update when left out; create takes id 0, delete and invoice no field. The stock of a product is changed with type stock, field quantity and the product\'s id. A channel change takes the id of this channel and the whole summary as it should read. '

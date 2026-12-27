@@ -29,7 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function ws_ai_dp_kinds()
 {
     $kind = function ($label, $table, $fields, $guide, $more = array()) {
-        return $more + array('label' => $label, 'right' => 'designs', 'tag' => '', 'scope' => 'design:read', 'table' => $table,
+        return $more + array('label' => $label, 'area' => 'site', 'right' => 'designs', 'tag' => '', 'scope' => 'design:read', 'table' => $table,
             'actions' => array('create', 'update', 'delete'), 'required' => array('name'), 'names' => array('name'), 'fields' => $fields, 'guide' => $guide);
     };
     $name = function ($label) {
@@ -72,12 +72,12 @@ function ws_ai_dp_kinds()
             'open_scroll'  => array('int', array(1, 100), lang('Scrolled'), 'open_scroll'),
             'audience'     => array('enum', array('all', 'cart'), lang('Shown To'), 'audience'),
             'place'        => array('enum', array('centre', 'top', 'bottom', 'corner'), lang('Place'), 'place'),
-        ), 'A pop-up that opens for visitors by itself, off until enabled is true. A new one names name and url (http, https or a path on this site), or content component with component_id. width and height in pixels (0 fits its content), delay in seconds, frequency in hours (0 opens once a visitor), page the name of the only page it opens on. audience cart: only visitors with a product in the cart'),
+        ), 'A pop-up that opens for visitors by itself, off until enabled is true. A new one names name and url (http, https or a path on this site), or content component with component_id. width and height in pixels (0 fits its content), delay in seconds, frequency in hours (0 opens once a visitor), page the name of the only page it opens on. audience cart: only visitors with a product in the cart', array('hint' => 'pop-up')),
 
         'common_region' => $kind(lang('Common Region'), 'cregion', array(
             'name'    => array('text', 100, lang('Common Region Name'), 'cregion_name'),
             'content' => array('long', 200000, lang('Content'), 'cregion_content'),
-        ), 'content is HTML shown on every page whose style places the region by its name. One drawn by a shared component keeps its content in the Page Design Studio and is not deleted', array('key' => 'cregion_id', 'names' => array('cregion_name'), 'tier3' => array('name'))),
+        ), 'content is HTML shown on every page whose style places the region by its name. One drawn by a shared component keeps its content in the Page Design Studio and is not deleted', array('hint' => 'text on every page', 'key' => 'cregion_id', 'names' => array('cregion_name'), 'tier3' => array('name'))),
     );
 }
 

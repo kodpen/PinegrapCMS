@@ -96,7 +96,7 @@ function ws_ai_parity_test_kinds()
 		$kinds = array_merge(array_keys(ws_change_types()), array_keys(ws_talk_leave_kinds()));
 
 		foreach (glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
-			preg_match_all("/(?:'([a-z_0-9]+)'\s*=>|\\$[a-z_]+\['([a-z_0-9]+)'\]\s*=)\s*array\(\s*'label'\s*=>[^\n]*\n\s*'right'\s*=>/", (string) file_get_contents($file), $found);
+			preg_match_all("/(?:'([a-z_0-9]+)'\s*=>|\\$[a-z_]+\['([a-z_0-9]+)'\]\s*=)\s*array\(\s*'label'\s*=>[^\n]*\n(?:\s*'area'\s*=>[^\n]*\n)?\s*'right'\s*=>/", (string) file_get_contents($file), $found);
 			$kinds = array_merge($kinds, array_filter($found[1]), array_filter($found[2]));
 		}
 
