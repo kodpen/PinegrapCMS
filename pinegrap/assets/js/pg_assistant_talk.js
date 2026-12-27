@@ -2083,9 +2083,9 @@
             }
 
             context.problem("");
-            if ((parsed.name === "history") && conversations) {
+            if (((parsed.name === "history") || (parsed.name === "resume")) && conversations) {
                 clearSent(text);
-                conversations.open();
+                conversations.open(null, "", (parsed.name === "resume") ? parsed.value : undefined);
                 return;
             }
             send(screenRequest({action: "assistant_talk_command", assistant: assistant.key, line: text})).done(function (answer) {
