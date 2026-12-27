@@ -1072,21 +1072,21 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
     } elseif ($kind === 'menu_item') {
         $where = ($id > 0) ? "mi.id = '" . (int) $id . "'" : (ctype_digit($try) ? "(mi.id = '" . (int) $try . "' OR mi.menu_id = '" . (int) $try . "')"
             : (($try !== '') ? "(mi.name LIKE '%" . $like . "%' OR m.name LIKE '%" . $like . "%')" : '1 = 1'));
-        $rows = (array) db_items("SELECT mi.id, mi.menu_id, m.name AS menu, mi.parent_id, mi.name, mi.link_page_id AS page_id, mi.link_url AS url, mi.link_target
+        $rows = (array) db_items("SELECT mi.id, mi.menu_id, m.name AS menu, mi.parent_id, mi.name, mi.link_page_id AS page_id, mi.link_url AS url, mi.link_target" . ws_ai_changed_sql('menu_items', 'mi') . "
             FROM menu_items mi JOIN menus m ON m.id = mi.menu_id WHERE " . $where . ws_ai_content_menu_reach_sql($viewer) . " ORDER BY mi.id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
     } elseif ($kind === 'short_link') {
         $recycled = function_exists('pg_schema_has') && pg_schema_has('short_links', 'recycled') ? ' AND recycled = 0' : '';
         $where = (($id > 0) ? "id = '" . (int) $id . "'" : (ctype_digit($try) ? "id = '" . (int) $try . "'"
             : (($try !== '') ? "(name LIKE '%" . $like . "%' OR url LIKE '%" . $like . "%')" : '1 = 1')))
             . " AND destination_type <> 'workspace_guest'";
-        $rows = (array) db_items("SELECT id, name, destination_type, page_id, product_group_id, product_id, url, " . (pg_schema_has('short_links', 'file_id') ? 'file_id' : '0 AS file_id') . ", tracking_code
+        $rows = (array) db_items("SELECT id, name, destination_type, page_id, product_group_id, product_id, url, " . (pg_schema_has('short_links', 'file_id') ? 'file_id' : '0 AS file_id') . ", tracking_code" . ws_ai_changed_sql('short_links') . "
             FROM short_links WHERE " . $where . $recycled . " ORDER BY id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
     } else {
         $where = ($id > 0) ? "folder_id = '" . (int) $id . "'" : (ctype_digit($try) ? "folder_id = '" . (int) $try . "'"
             : (($try !== '') ? "folder_name LIKE '%" . $like . "%'" : '1 = 1'));
         $system = ws_ai_content_system_folders();
         $own = ((int) ($viewer['role'] ?? 9) < 3) ? array() : get_folders_that_user_has_access_to((int) $viewer['id']);
-        $rows = (array) db_items("SELECT folder_id AS id, folder_name AS name, folder_parent AS parent_id, folder_access_control_type AS access
+        $rows = (array) db_items("SELECT folder_id AS id, folder_name AS name, folder_parent AS parent_id, folder_access_control_type AS access" . ws_ai_changed_sql('folder', '', 'folder_id') . "
             FROM folder WHERE " . $where . (empty($system) ? '' : " AND folder_id NOT IN (" . implode(',', $system) . ")")
             . ws_ai_content_folder_reach_sql($viewer, $own) . " ORDER BY folder_id DESC LIMIT " . (int) WS_AI_CONTENT_MAX);
     }
@@ -1101,7 +1101,7 @@ function ws_ai_content_rows($viewer, &$state, $kind, $try, $id = 0)
             unset($line['link_target']);
         }
 
-        $out[] = $line;
+        $out[] = ($id > 0) ? ws_ai_changed_line($line) : array_diff_key($line, ws_ai_changed_of($line));
         ws_ai_seen_record($state, $kind, (int) $row['id']);
 
         // A group's members are changed under the group's own id.

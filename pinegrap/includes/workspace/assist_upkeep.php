@@ -876,10 +876,11 @@ function ws_assist_up_sources($actor, $folders)
         $fields = $seo['fields'];
         $seo['fields'] = function ($actor, $id) use ($fields) {
             $read = $fields($actor, $id);
-            $page = db_item("SELECT page_title, page_meta_description, seo_flags FROM page WHERE page_id = '" . (int) $id . "'");
+            $page = db_item("SELECT page_title, page_meta_description, seo_flags, seo_analysis_current FROM page WHERE page_id = '" . (int) $id . "'");
 
             if (is_array($read) && is_array($page)) {
-                $read['seo_problems'] = ws_assist_up_seo_problems((int) $page['seo_flags'], (string) $page['page_title'], (string) $page['page_meta_description']);
+                // Found before the page's last change, they may be gone.
+                $read['seo_problems'] = ((int) $page['seo_analysis_current'] !== 1) ? array(lang('Not analysed since the last change.')) : ws_assist_up_seo_problems((int) $page['seo_flags'], (string) $page['page_title'], (string) $page['page_meta_description']);
             }
 
             return $read;

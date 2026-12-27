@@ -312,6 +312,10 @@ function ws_talk_work_label($tool, $of = '')
         return lang('Read your plans');
     }
 
+    if ($tool === 'read_memory') {
+        return lang('Read the memory');
+    }
+
     if ($tool === 'read_ai_allowance') {
         return lang('Read today\'s AI allowance');
     }
@@ -717,7 +721,8 @@ function ws_talk_change_card($change, $icon)
         $from = (string) ($field['from'] ?? '');
         $to = (string) ($field['to'] ?? '');
         $rows[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to, 'html' => (string) ($field['html'] ?? ''))
-            + (isset($field['steps']) ? array('steps' => $field['steps']) : array());
+            + (isset($field['steps']) ? array('steps' => $field['steps']) : array())
+            + (isset($field['pictures']) ? array('pictures' => $field['pictures']) : array());
 
         if (($from !== '') || ($action === 'update')) {
             $compare[] = array('label' => (string) ($field['label'] ?? ''), 'from' => !empty($field['stands']) ? $to : $from, 'to' => $to);

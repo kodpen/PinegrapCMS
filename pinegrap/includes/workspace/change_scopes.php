@@ -148,12 +148,12 @@ function ws_change_named_fields()
         'state'                => array('country_id' => 'country'),
         'ship_date_adjustment' => array('shipping_method_id' => 'shipping_method'),
         'verified_address'     => array('state_id' => 'state'),
-        'page'                 => array('folder_id' => 'folder', 'style' => 'style', 'mobile_style' => 'style'),
+        'page'                 => array('folder_id' => 'folder', 'style' => 'style', 'mobile_style' => 'style', 'share_image' => 'file'),
         'page_new'             => array('folder' => 'folder', 'template' => 'page', 'form' => 'form_page'),
         'file'                 => array('folder_id' => 'folder', 'canvas' => 'canvas'),
         'folder'               => array('parent_id' => 'folder'),
-        'form'                 => array('form_id' => 'form_page'),
-        'record_new'           => array('form' => 'form_page'),
+        'form'                 => array('form_id' => 'form_page', 'files' => 'file'),
+        'record_new'           => array('form' => 'form_page', 'files' => 'file'),
         'redirect'             => array('page' => 'page'),
         'menu_item'            => array('page_id' => 'page', 'parent_id' => 'menu_item', 'menu_id' => 'menu'),
         'short_link'           => array('page_id' => 'page', 'product_group_id' => 'product_group', 'product_id' => 'product', 'file_id' => 'file'),
@@ -342,8 +342,17 @@ function ws_change_named_numbers($name, $field, $value)
         return $out;
     }
 
+    // A page's share picture: its tags name no record, the file does.
+    if ($field[0] === 'page_picture') {
+        $value = array((int) ($value['file'] ?? 0));
+    }
+
     foreach ((array) $value as $key => $item) {
         switch ($field[0]) {
+            case 'record_files':
+                $out[] = array((int) ($item['id'] ?? 0), '');
+                break;
+
             case 'market_prices':
                 $out[] = array((int) $key, ($item === null) ? '' : ': ' . sprintf('%.2F', (int) $item / 100));
                 break;

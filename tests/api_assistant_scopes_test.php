@@ -65,14 +65,14 @@ function api_assistant_scopes_test_groups()
 	);
 }
 
-// The eight reads the key is made without.
+// The nine reads the key is made without.
 function test_api_assistant_scopes_left_out_list()
 {
 	$left_out = api_assistant_scopes_left_out();
 
 	sort($left_out);
 
-	pg_assert_same(array('account:read', 'gift_cards:read', 'key_codes:read', 'privacy:read', 'site_log:read', 'storefront:read', 'system:read', 'users:read'), $left_out, 'the eight reads left out');
+	pg_assert_same(array('account:read', 'gift_cards:read', 'key_codes:read', 'memory:read', 'privacy:read', 'site_log:read', 'storefront:read', 'system:read', 'users:read'), $left_out, 'the nine reads left out');
 }
 
 // Every group's read but the ones left out, and the Workspace and Tasks

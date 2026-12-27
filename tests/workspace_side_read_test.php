@@ -36,7 +36,7 @@ function test_a_side_read_has_reading_tools_only()
 {
 	$names = ws_side_read_tool_names();
 	pg_assert_same(array('search_records', 'read_record', 'read_site', 'read_module', 'read_report', 'read_page_as_visitor', 'read_posts',
-		'read_channel', 'read_task', 'search_messages', 'list_mail', 'read_mail_conversation', 'read_flow_runs', 'list_waiting'), $names);
+		'read_channel', 'read_task', 'search_messages', 'list_mail', 'read_mail_conversation', 'read_flow_runs', 'list_waiting', 'read_memory'), $names);
 	pg_assert_same(array(), array_values(array_diff($names, ws_ai_tool_names())), 'every name is a tool');
 
 	foreach ($names as $name) {

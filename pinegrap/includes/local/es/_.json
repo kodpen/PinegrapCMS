@@ -799,6 +799,7 @@
     "{var:1} % · {var:2} / {var:3}": "{var:1} % · {var:2} / {var:3}",
     "{var:1} (Order ID: {var:2}, Reference Code: {var:3}, Ship to Name: {var:4}) Request: {var:5}": "{var:1} (ID del pedido: {var:2}, código de referencia: {var:3}, nombre de envío: {var:4}) Solicitud: {var:5}",
     "{var:1} (Order ID: {var:2}, Ship To ID: {var:3}, Shipping Method ID: {var:4})": "{var:1} (ID del pedido: {var:2}, ID del destinatario: {var:3}, ID del método de envío: {var:4})",
+    "{var:1} (all checks)": "{var:1} (todas las comprobaciones)",
     "{var:1} (application)": "{var:1} (aplicación)",
     "{var:1} (change by {var:2})": "{var:1} (cambio de {var:2})",
     "{var:1} (copy)": "{var:1} (copia)",

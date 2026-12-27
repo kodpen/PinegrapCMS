@@ -24,6 +24,10 @@
  *   with follow too. An element marked data-pg-records-part="name" (a head,
  *   a card that only shows) is exchanged whole; a time told from now in it
  *   stands in an element marked data-pg-records-time.
+ * - "booking" on a part that shows many records without being a list table
+ *   (an agenda, a month), named by data-pg-records-view: the page is read
+ *   once more and the part exchanged whole. The name says which view it is,
+ *   so a page that opens on another month by now changes nothing.
  *
  * With something typed and not saved, or where the screen cannot follow in
  * place (a row more or less, a window it did not have), nothing is written:
@@ -515,6 +519,8 @@
             node.tabIndex = -1;
             node.focus({ preventScroll: true });
         }
+
+        return node;
     };
 
     // ------------------------------------- an editor that draws its own data
@@ -634,6 +640,26 @@
         return reading;
     }
 
+    // ------------------------------------- a view that is no list table
+
+    // An agenda or a month: nothing is typed in it, so it is exchanged whole.
+    // It answers where a list table does.
+    function view(el, said) {
+        el.pgListTable = { again: function () {
+            return page().then(function (fresh) {
+                var now = fresh ? fresh.querySelector('[data-pg-records-view="' + el.getAttribute('data-pg-records-view') + '"]') : null;
+                var next = now ? says(now) : said;
+
+                if ((next === said) || !el.isConnected) {
+                    return;
+                }
+
+                view(Form.prototype.exchange(el, now), next);
+                window.pgAnnounce(window.pgLang('This record has changed. The screen shows the new values.'));
+            });
+        } };
+    }
+
     // -------------------------------------------------------- who listens
 
     var waiting = [];
@@ -699,6 +725,9 @@
     window.pgRecordFollow = { page: page, forms: forms, cleaned: cleaned, mine: mine, differ: differ };
 
     function start() {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-pg-records-view]'), function (el) {
+            view(el, says(el));
+        });
         Array.prototype.forEach.call(document.querySelectorAll('form[data-pg-records]'), function (form) {
             forms.push(new Form(form));
         });

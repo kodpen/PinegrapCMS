@@ -8,7 +8,7 @@ description: Share links of agent channel items (SL1, SL2): ws_share_links (11.0
 - The token is `pg_short_link_new_token()` (43 characters), kept only as SHA-256; the shape check is `ws_approval_guest_token_shape()`.
 
 ## What does share_links.php hold?
-- Pure: `ws_share_link_kinds()` (file, note, table, list), `ws_share_link_days_clean()` (1, 7, 30; nothing given is 7, anything else 0), `ws_share_link_expiry()`, `ws_share_link_state()` (revoked, then expired, then closed, else open), `ws_share_link_item_in()`, `ws_share_link_maker()`, `ws_share_link_made_by()`.
+- Pure: `ws_share_link_kinds()` (file, note, table, list), `ws_share_link_days_clean()` (1, 7, 30; nothing given is 7, anything else 0), `ws_share_link_days_for($maker, $days)` (the same, but nothing given is 1 for an application), `ws_share_link_expiry()`, `ws_share_link_state()` (revoked, then expired, then closed, else open), `ws_share_link_item_in()`, `ws_share_link_maker()`, `ws_share_link_made_by()`.
 - Closed: channel gone, archived or no longer an agent channel (a discussion's channel too, `ws_share_link_channel_closed()`), message gone or deleted, before the clear floor (`ws_message_in_past()`), or the item gone (a file: the message's `file_id`, with its `files` row; a note, a table, a checklist: `share-links-table-list.md`, `share-links.md`).
 - `ws_share_link_make_check()` is shared by the API and its dry run (the panel in SL3): an agent channel or a discussion of one, `ws_can_post_channel()`, an application key needs an allowed `ws_channel_agents` row of an app agent, the kind, the item, the days, one open link an item (refused with its end), 200 open a channel.
 - `ws_share_link_find($token)` gives the row with its state for `workspace_share.php`.
@@ -24,5 +24,6 @@ description: Share links of agent channel items (SL1, SL2): ws_share_links (11.0
 ## Which routes are there?
 - `POST /workspace/messages/{id}/share-links` (`kind`, `item_id` = the message's `file.id`, a note's `note_card.id`, a table's or checklist's number in the text, `days`): 201 with `link` and `url`, dry run; `idempotency_redact` url, so a retry answers url null.
 - `GET /workspace/channels/{id}/share-links` (`all` for ended ones too): never the address.
+- Both routes that make a link name no `default` for `days` in OpenAPI: it differs by the caller, and the router would write a `default` in for a person too. The descriptions say "1 with an application key and 7 as a person".
 - `POST /workspace/share-links/{id}/revoke`: the maker, or a person who manages the channel; an application takes back only its own. Each route is an MCP tool.
 - Test: `tests/workspace_share_links_test.php`.
