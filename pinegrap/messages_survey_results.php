@@ -42,7 +42,8 @@ $survey_kinds = array_column($surveys, 'kind', 'id');
 $scope = pg_feedback_report_scope($_GET['survey'] ?? '', $survey_kinds, $surveys ? reset($surveys)['kind'] : PG_FEEDBACK_NPS);
 $touchpoints = pg_feedback_touchpoints();
 $touchpoint = (is_string($_GET['after'] ?? null) && isset($touchpoints[$_GET['after']])) ? $_GET['after'] : '';
-$groupings = pg_feedback_report_groupings($may_staff);
+$groupings = array_map('lang', pg_feedback_report_groupings($may_staff));
+$groupings['service'] = (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'));
 $grouping = (is_string($_GET['group'] ?? null) && isset($groupings[$_GET['group']])) ? $_GET['group'] : 'touchpoint';
 $month = pg_feedback_report_month($_GET['month'] ?? '', $now);
 $year = (($_GET['view'] ?? '') === 'year');
@@ -122,7 +123,7 @@ if ($grouping === 'month') {
 
 // ------------------------------------------------------------------ export
 if (($_GET['export'] ?? '') === 'xlsx') {
-    $head = array(lang($groupings[$grouping]), lang('Sent'), lang('Answers'), lang('Answer rate') . ' %', lang($kinds[$kind]), lang('Low scores'), lang('Extra questions answered'));
+    $head = array($groupings[$grouping], lang('Sent'), lang('Answers'), lang('Answer rate') . ' %', lang($kinds[$kind]), lang('Low scores'), lang('Extra questions answered'));
     $table = array();
 
     foreach ($lines as $line) {
@@ -200,12 +201,6 @@ $output_rows = ($output_rows === '')
         : '<td class="text-end">' . pg_format_number($total['answered'], 0) . '</td>'
         . '<td class="text-end">' . (($total['rate'] !== null) ? h(lang(array('string' => '{var:1}%', 'vars' => array($total['rate'])))) : '–') . '</td><td class="text-end">' . (($score_text !== '') ? h($score_text) : '–') . '</td><td class="text-end">' . pg_format_number($total['low'], 0) . '</td></tr>');
 
-$grouping_names = array();
-
-foreach ($groupings as $key => $label) {
-    $grouping_names[$key] = lang($label);
-}
-
 // The tools row: the month stepper and the last 12 months, the survey and
 // what it follows, Excel at the right.
 $survey_options = '';
@@ -278,12 +273,12 @@ foreach (pg_feedback_band_names() as $word => $spec) {
 
 $body = pg_feedback_segments_html('results', $user) . $output_tools . '
     <div class="mb-3">' . $figures . '</div>
-    <div class="pg-report-strip">' . pg_messages_seg_filter('group', $grouping_names, $grouping, 'touchpoint', 'messages_survey_results.php', array_merge($state, array('group' => '')), lang('Group by')) . '</div>
+    <div class="pg-report-strip">' . pg_messages_seg_filter('group', $groupings, $grouping, 'touchpoint', 'messages_survey_results.php', array_merge($state, array('group' => '')), lang('Group by')) . '</div>
     <section class="pg-card pg-report-frame" aria-labelledby="feedback_results_title">
-        <div class="pg-report-frame-head"><h3 class="pg-report-frame-title" id="feedback_results_title">' . h($grouping_names[$grouping]) . '</h3><span class="pg-report-frame-note">' . h($period) . ($held_total ? '' : ' · ' . h(lang(array('string' => '{var:1} answers', 'vars' => array(pg_format_number($total['answered'], 0)))))) . '</span></div>
+        <div class="pg-report-frame-head"><h3 class="pg-report-frame-title" id="feedback_results_title">' . h($groupings[$grouping]) . '</h3><span class="pg-report-frame-note">' . h($period) . ($held_total ? '' : ' · ' . h(lang(array('string' => '{var:1} answers', 'vars' => array(pg_format_number($total['answered'], 0)))))) . '</span></div>
         <div class="pg-report-frame-body">
             <table class="pg-report-table">
-                <thead><tr><th>' . h($grouping_names[$grouping]) . '</th><th class="text-end">' . h(lang('Sent')) . '</th><th class="text-end">' . h(lang('Answers')) . '</th><th class="text-end">' . h(lang('Answer rate')) . '</th><th class="text-end">' . h(lang('Score')) . '</th><th class="text-end">' . h(lang('Low scores')) . '</th></tr></thead>
+                <thead><tr><th>' . h($groupings[$grouping]) . '</th><th class="text-end">' . h(lang('Sent')) . '</th><th class="text-end">' . h(lang('Answers')) . '</th><th class="text-end">' . h(lang('Answer rate')) . '</th><th class="text-end">' . h(lang('Score')) . '</th><th class="text-end">' . h(lang('Low scores')) . '</th></tr></thead>
                 <tbody>' . $output_rows . '</tbody>
             </table>
         </div>
