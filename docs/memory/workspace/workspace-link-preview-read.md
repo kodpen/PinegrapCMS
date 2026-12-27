@@ -8,7 +8,7 @@ description: The general job's read of a Workspace message's link preview: the p
 - A row is claimed (`ws_link_preview_claim_sql()`: `read_at` set while `waiting`, unclaimed, still for the address the pass read) so overlapping runs never read it twice and an edit's new address waits for the next pass. A message deleted or edited to another address since is skipped.
 
 ## What does a link to the site's own page show?
-- A link to the site's own page (`ws_link_preview_own_page()` against `HOSTNAME_SETTING` and `PATH`, www. ignored) takes its card from the `page` row (title else name, meta description) only for a page every visitor opens (`ws_link_preview_own_card()`, #11408) or, for the home page, `TITLE`; the site name is `ORGANIZATION_NAME`, else `TITLE`, else the host. No call. Such a link gets its row even on a local host (`ws_link_preview_wanted()`).
+- A link to the site's own page (`ws_link_preview_own_page()` against `HOSTNAME_SETTING` and `PATH`, www. ignored) takes its card from the `page` row (title else name, meta description) only for a page every visitor opens (`ws_link_preview_own_card()`, #11408) or, for the home page, `TITLE`; the site name is `ORGANIZATION_NAME`, else `TITLE`, else the host. No call. Such a link gets its row even on a local host, when a page of that name exists (`ws_link_preview_wanted()`).
 - Public folder, not archived, not binned; a private, member, registration or guest page gives nothing: the card reaches every reader of the channel, guests included.
 
 ## How is any other address read?
@@ -17,4 +17,4 @@ description: The general job's read of a Workspace message's link preview: the p
 - Only `text/html` or XHTML; 8 s for the whole read, redirects included (`ws_link_preview_time_left()`: each hop gets what is left); the body is read up to `</head>` or 256 KB (the limit reached with no `</head>`: nothing). No cURL: nothing.
 - Fields (`ws_link_preview_fields()`): og:title, twitter:title, else `<title>`; og:description, description, twitter:description; og:site_name, else the host without www. The page's charset is honoured, by any name mbstring takes (`ws_link_preview_charset()`). `ws_link_preview_cut()` keeps them plain (no tags, entities decoded, control and direction marks out) and cuts at 300 / 500 / 100 characters; they are escaped where drawn. No title: `none`.
 
-Row, switch: `workspace-link-preview.md`. Tests: `tests/workspace_link_preview_test.php`.
+The site's own addresses that get no card (panel, file): `workspace-link-preview-own-address.md`. Row, switch: `workspace-link-preview.md`. Tests: `tests/workspace_link_preview_test.php`.

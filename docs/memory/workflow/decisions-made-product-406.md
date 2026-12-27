@@ -29,4 +29,4 @@ description: Decisions made, product part 406 (2026-12-26, owner; architect): ag
 - The sales tax report counts the returned goods with the first order's own tax, on the day the exchange order was made. A webhook and the API keep the order's total and name what the return paid beside it.
 
 ## What is kept of a change an assistant makes to a memory? (architect, 2026-12-26)
-- Undo is the proposal card's own. Every write an assistant or an application makes to a memory writes one Site Log line (for whom, through which assistant, which record, added, corrected or removed), never the text, and for a person's own memory the id alone (`plans/assistant-memory-kinds.md`).
+- Undo is the proposal card's own. Every write an assistant or an application makes to a memory writes one Site Log line (for whom, through which assistant, which record, added, corrected or removed), never the text, and for a person's own memory the id alone (`workspace/assistant-memory-writes.md`).

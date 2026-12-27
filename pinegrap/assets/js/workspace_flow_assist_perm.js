@@ -186,6 +186,11 @@
                 words.appendChild(drawTemplate(node, h));
             }
 
+            // The server draws no picture: said before the box is run.
+            if ((area.key === 'makes') && h.offer.makes_closed) {
+                words.appendChild(K.el('div', 'wsf-assist-area-help', h.offer.makes_closed));
+            }
+
             seg.setAttribute('role', 'group');
             seg.setAttribute('aria-labelledby', name.id);
             (area.levels || h.offer.levels).forEach(function (level) {
