@@ -846,9 +846,10 @@ function ws_assist_second_failed($row, $reason)
     }
 
     $verdicts = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
     foreach ((array) ws_assist_second_ids((string) $row['note_text']) as $id) {
-        $verdicts[$id] = array('ok' => false, 'reason' => mb_substr(lang(array('string' => 'The second assistant could not look: {var:1}', 'vars' => (string) $reason)), 0, WS_ASSIST_SECOND_REASON_MAX));
+        $verdicts[$id] = array('ok' => false, 'reason' => ws_fail_short(lang(array('string' => 'The second assistant could not look: {var:1}', 'vars' => (string) $reason)), WS_ASSIST_SECOND_REASON_MAX));
     }
 
     ws_assist_second_keep($row, $verdicts);

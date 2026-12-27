@@ -170,8 +170,10 @@
 - assistant-card-way-back.md: When a card says "This cannot be undone" (ws_change_no_way_back), what "Apply all" says of deletions for good, the button an answer names, the one name of the Recycle Bin
 - assistant-chain-apply.md: How a chain of proposed changes is proposed, checked and applied step by step: what is refused, what a step waits on, naming an earlier step's record, who applies it, stop and go on
 - assistant-chain-card.md: The data of a chain's card (ws_change_chain_card): head, steps, marks, choices, money, which presses it takes; what stands in place of its steps in a list of changes, and the result line
+- assistant-chain-order-can-now.md: What can_now of an order tells an assistant beside its steps: after_cancelled (unbill or return_inv), warning, note and why_not, the shop's own gaps on an invoice, no e-document provider
 - assistant-chain-order-documents.md: An order's documents proposed by an assistant (order actions invoice, edocument, waybill, unbill, return_inv): rights, what each runs, what is refused, found documents, lifts, what the card says
 - assistant-chain-order-label-restock.md: An order's shipping label (order action label), the stock of a cancelled order (restock, restock_sent) and Paraşüt's own invoice and waybill proposed by an assistant: rights, cost, unclear carrier
+- assistant-chain-quote-moves.md: A sales quote accepted, rejected, opened again and e-mailed by an assistant: what each action runs, whom the mail goes to, why it goes once, its place in a chain
 - assistant-chain-return-quote.md: The chains of a return request and of a sales quote: a return's moves as steps of one chain, the invoice a quote's step hands on, can_now of both, where a new step is added
 - assistant-chain-rows.md: A chain of proposed changes in ws_ai_changes: chain_id and chain_position, change_chain.php (steps in order, which runs next, state of the whole chain), what other code does to a chain's rows
 - assistant-chains-census-bookings.md: Census of assistant chains, bookings and site events: confirm, move, cancel, the mail, the calendar, the deposit's refund; the functions, their refusals and what the kinds lack
@@ -200,6 +202,7 @@
 - assistant-done-claim.md: When Pinegrap AI's answer is refused as a claim of a change it never made (ws_ai_claims_done()): what the request asked for decides; what a refusal tells the model
 - assistant-feedback-draft.md: "Feedback to Kodpen": draft_feedback puts an editable Send feedback draft under an answer of a person's talk; only the person's press sends it, through feedback_send
 - assistant-files-cards-hunt.md: Bug hunt of the files an assistant reads and the cards of its talk (ai_files.php, ai_cards.php, api_claude_talk.php, #17686), 2026-12-22: eight faults fixed, what read clean, what was left
+- assistant-give-up-explanation.md: An assistant's explanation of why it gave a request up (fail) reaches the person whole; only the column ws_ai_requests.error is cut, at a word's end (#21929)
 - assistant-job-goes-on.md: A job that goes on by itself after "Apply all" or "For this job" under a leave: when, what stops it and the sentence it says, why two tabs start one round, "Go on" without a leave
 - assistant-job-leave-kept.md: Where the leave of an assistant's job is kept (the request's work file, its keys), who writes it, how a change applied under it is marked and undone
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: decisions-made-product-390.md]
@@ -221,6 +224,7 @@
 - assistant-permission-card.md: The card "Permission needed" under an assistant's answer: when a tool's stop raises it, who sees "Give the permission", what the yes writes, the request asked again once, each stale press [decision: decisions-made-product-390.md]
 - assistant-permission-tools.md: Every tool that stops for a permission its application lacks raises the card "Permission needed" (a test walks the register); what a flow's boxes need, asked before propose_flow draws
 - assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply [decision: here]
+- assistant-picture-texts.md: An assistant proposes the alt texts of a product's pictures (field image_alts): the card, many products, Undo, which pictures have none, looking at a site's picture
 - assistant-plan-items-for-people.md: The assistant plans for people, a department or the whole company, with a video call and a visit's customer (AA7); an item without an end takes an hour; what the card shows, refuses and undoes
 - assistant-plan-writes.md: Pinegrap AI proposes a plan item changed or deleted, and the asker's own status and quiet hours only in their own talk (PP5g plans part); checks, permissions, what is left out
 - assistant-plans-think-hunt.md: Bug hunt of "Read my plans" and "Think deeply" (#17607): plan words leaving by a later line or a task note, lists cut unsaid, the pill in Claude's talk; what read clean
@@ -243,6 +247,7 @@
 - assistant-record-last-changed.md: read_record tells Pinegrap AI and the model assistants when a record was last changed and by whom (last_changed): where the time comes from, who is told the person, what a kind without a time says
 - assistant-record-numbers.md: Every reading of an assistant that names an order, invoice, quote, purchase order or receipt by its id gives the number beside it, where the asker may see that record
 - assistant-replaced-card-told.md: What an assistant is told of the older card its proposal replaces: closes by itself as "Replaced", rows counted over the whole answer, a refused call leaves it, a chain replaces nothing
+- assistant-report-order-and-cut.md: read_report's products_sold (best sellers by units or revenue, from orders), order (what a list is ranked by), and the sentences that tell a cut list and uninvoiced orders
 - assistant-request-person-words.md: A request is judged by the words the person wrote, without the line the Assistant column writes behind them (ws_talk_person_words()); which rules read it so, the report screen's own tool group
 - assistant-result-cards.md: The video's and the document's cards in a talk (AC7): write_document, what the work file keeps, Open, Send to channel, Draw again, Save as note
 - assistant-return-refund-moved.md: A return refund an assistant proposed is refused at Apply when the order was refunded meanwhile (#18117): from_refunded, refunded_was, the other store kinds checked
@@ -953,6 +958,7 @@
 - workspace-ai-read-site-records.md: Pinegrap AI's record kinds comment, campaign, return and subscription (agent-reach AR4): scope and panel right of each, the API row rules, a comment answered through the comment change kind
 - workspace-ai-read-site.md: Pinegrap AI's read_site (parity PP3a): store and content lists and records through the Site API's GET routes Claude reads, the app's scope checked first, the permission named, kinds left out and why
 - workspace-ai-reading-tools.md: What Pinegrap AI and the model assistants read beyond the asking channel (agent-reach AR1-AR7): mail, reports, notes, rows, site records, messages, flow runs, what waits, reach, the reply draft
+- workspace-ai-request-refused.md: An AI service that refuses the request itself (HTTP 400, 413, 422), too long or another reason: what is said, one shortening, no hold, no repeat
 - workspace-ai-rewrite.md: "Rewrite with AI" in the Workspace composer (ai_write target ws_message): what the model reads, the button, Use as one undo step, tags kept, no AI mark
 - workspace-ai-search-messages.md: Pinegrap AI's search_messages across the channels and search_records' filters: tasks by assignee, status, due range; calendar events and plan items by date (agent-reach AR5)
 - workspace-ai-search-shop-records.md: Pinegrap AI's search_records on orders, products and customers (contacts): status, date and total filters, low stock, sorts, the figures each hit carries
@@ -1047,7 +1053,7 @@
 - workspace-cart-quote-tag.md: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the ecommerce right, orders:read, what the chip shows, the search, view_cart_quotes.php?id= and its Workspace button
 - workspace-change-asker.md: What the person who asked for a change reads on its card once there is a record: its values, reason and refusal follow the record's right at each read, else kind and number; the exceptions [decision: here]
 - workspace-change-card-names.md: How a change card, its decision, the difference drawer and quick edit name a record whole when it holds a "<" ("Size <M>"): ws_change_name_text(), ws_change_name_value()
-- workspace-change-choices.md: A choice a person makes as they apply a change card: the switch that starts off and the tick a step needs, how a kind declares one, which roads can never set it, where it is kept [decision: decisions-made-product-301.md]
+- workspace-change-choices.md: What a person sets as they apply a change card: a switch, a tick a step needs, an address typed in; how a kind declares one, which roads can never set it [decision: decisions-made-product-301.md]
 - workspace-change-event-moved.md: A repeating calendar event moved to another day by a Workspace change: its cancelled dates are cleared, the card says how many, a new clock time keeps them, Undo cancels them again
 - workspace-change-event-reserved.md: The card that deletes or moves a calendar event somebody has reserved: the places it names, the person's switch to tell the people who reserved, what the decision says afterwards
 - workspace-change-field-labels.md: Which words name a field of a proposed change: the edit screen's label, one list for card, decision, assistant and its proposal's answer; a product's refused short_description
@@ -1213,7 +1219,7 @@
 - workspace-flow-ai-start.md: New flow with an assistant: the gallery's card "Describe it to the assistant" opens the Assistant column with a guide and three examples; the drafted flow opens on the canvas under a strip [decision: here]
 - workspace-flow-card-embed-server.md: Server side of the flow card's read-only canvas (K2): ws_flow_draft_view at real places with marks and dry runs; ws_flow_embed_config, labels only, for any Workspace reader
 - workspace-flow-changed-event.md: Webhook event workspace.flow.changed: a flow made, published, paused, resumed, taken over or deleted; where each move is announced once, the body, when its name goes out, what is not announced
-- workspace-flow-draft-card-heading.md: How a message's flow draft cards are headed (PR #14309): Flows Pinegrap AI drafts or Flows Claude drafts, the flow icon, the waiting line others read; older scheduled cards keep theirs
+- workspace-flow-draft-card-heading.md: How a message's flow draft cards are headed (PR #14309): Flows Pinegrap AI, Claude or a model assistant (by name) drafts, the flow icon, the waiting line others read; older scheduled cards keep theirs
 - workspace-flow-draft-card-window.md: The flow draft card (D8b #3032, V7a #3393, K3 #6630): a still picture at rest, a click or Enter opens the read-only Flows canvas in a 20 rem pane; the strip below with link and try [decision: decisions-made-workspace-6.md]
 - workspace-flow-draft-proposals.md: An application, or Claude in a channel answer, proposes a flow as a draft card ({type: flow}, A8): what is sent, checked, kept, how the card opens it, {type: scheduled}
 - workspace-flow-draft-readers.md: Who reads a flow draft's name, boxes and reason: who asked, as far as they reach the flow it is about at each read; a flow not made yet stays with who asked; else kind and number
@@ -1613,6 +1619,7 @@
 - workspace-polls-api.md: A poll over the Workspace API: GET /workspace/polls/{id} (result, names unless anonymous), closed_at, can_vote past closes_at (ws_poll_vote_state()), the field a refusal names
 - workspace-private-channel-names.md: "Who reads the name of a private channel in a kept sentence: those who may open that channel, a person or an application (ws_channel_told(), ws_channel_names_read())"
 - workspace-product-reach-change.md: A product change's pictures, options, compare-at price, prices by market, catalog name and shipping zones (product_reach.php): values, checks, tiers, writers, what is left out
+- workspace-proposer-name.md: Who a proposal is named after: proposerText() heads the cards in workspace.js, ws_change_proposer() names it in decisions and refusals; a model assistant by its own name
 - workspace-push-delay.md: When a Workspace push wakes a person's devices: at once, a minute later while they look at the screen, or at the end of their quiet hours (quiet-hours.md)
 - workspace-quick-create.md: A product or group made by a person in the Workspace (ws_quick_create_*): drawer new mode, palette line, /create, off sale unless ticked, applied ws_ai_changes row, decision
 - workspace-quick-edit-drawer.md: The "Fields" section of the record drawer (openRecord, quickEditSection in workspace.js): glance line, short list, inputs from saValueInput(), what a save sends, stale line, decision tick

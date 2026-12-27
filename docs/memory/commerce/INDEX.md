@@ -1500,6 +1500,7 @@
 - withdrawal-page-shop-off.md: withdraw.php while Commerce is switched off: it answers as long as an order placed before can still be withdrawn from; what is asked, how the answer is kept and what ends it [decision: here]
 - withdrawal-page.md: withdraw.php, the public page to withdraw from an order: its three doors, two steps and receipt, the receipt mail and its retries, the switch in Site Settings, what holds when it is off
 - withdrawal-panel.md: A buyer's online statement of withdrawal in the panel: the Withdrawals tab of the Returns screen, one statement's screen, its moves, who is told, the reminders, what two people at once leave
+- withdrawal-return-money-day.md: "A return opened from a statement of withdrawal: in time when the statement was, its money due on the statement's day, which may wait for the goods; readers, bells (#21937, #21939)"
 - yoga-studio-hunt.md: Bug hunt of a yoga studio's week (2026-12-24): classes of twelve places, a removed date, the waiting list, a monthly membership, a free first class, a French customer; what it fixed, read clean, left
 - zero-rate-zone-pays-no-tax.md: A buyer in a tax zone of 0 % pays the shipping without its tax, as the goods; a product with its own rate is still taxed there; the one function both ask (#20398) [decision: decisions-made-product-350.md]
 - zone-whole-country.md: A zone listing a country and none of its states covers the whole country (owner, poll 29); a state delete or move drops the country instead of widening (#13535) [decision: decisions-made-product-147.md]

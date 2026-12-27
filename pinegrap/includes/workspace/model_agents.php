@@ -1313,7 +1313,11 @@ function ws_model_http_error($agent, $response)
             }
         }
 
-        return lang(array('string' => '{var:1} answered HTTP {var:2}.', 'vars' => array($name, $http))) . (($said !== '') ? ' ' . $said : '');
+        // The request itself refused: the sentence its asker reads, first.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+        $refused = ws_ai_refusal($response);
+
+        return (($refused !== '') ? ws_ai_refusal_words($name, $refused, $response) : lang(array('string' => '{var:1} answered HTTP {var:2}.', 'vars' => array($name, $http)))) . (($said !== '') ? ' ' . $said : '');
     }
 
     if ((int) $response['errno'] === 28) {
@@ -1527,7 +1531,7 @@ function ws_model_channel_allowed($agent, $channel)
  * @param array $agent
  * @param array $response
  * @param bool  $hold     false: a failure does not hold its requests back
- * @return string '' | format | error
+ * @return string '' | format | too_long | refused | error
  */
 function ws_model_response_problem($agent, $response, $hold = true)
 {
@@ -1540,9 +1544,19 @@ function ws_model_response_problem($agent, $response, $hold = true)
     }
 
     $body = strtolower((string) $response['body']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_refusal.php');
+    $refused = ws_ai_refusal($response);
 
-    if (($response['http'] === 400) && ((strpos($body, 'does not match') !== false) || (strpos($body, 'parse') !== false))) {
+    if (($refused !== 'too_long') && ($response['http'] === 400) && ((strpos($body, 'does not match') !== false) || (strpos($body, 'parse') !== false))) {
         return 'format';
+    }
+
+    if ($refused !== '') {
+        if ($hold) {
+            ws_ai_refusal_note($refused, $response, ws_model_http_error($agent, $response), $agent);
+        }
+
+        return $refused;
     }
 
     if ($hold) {

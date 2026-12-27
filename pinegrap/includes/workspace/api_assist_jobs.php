@@ -559,6 +559,7 @@ function ws_assist_api_job_present($job, $items, $changes, $reader, $now, $time)
         return ((int) $value > 0) ? $time((int) $value) : null;
     };
     $log = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
     foreach ($record['lines'] as $line) {
         $log[] = array('at' => $stamp($line['t']), 'kind' => (string) $line['kind'], 'text' => (string) $line['text'], 'detail' => (string) $line['detail'], 'tokens' => (int) $line['tokens']);
@@ -598,7 +599,7 @@ function ws_assist_api_job_present($job, $items, $changes, $reader, $now, $time)
         'log'             => $log,
         'log_empty'       => (string) $record['empty'],
         'summary'         => ws_assist_records_open($reader, array_merge($items, (array) $changes)) ? (string) ($job['summary'] ?? '') : '',
-        'error'           => !empty($reader['errors']) ? (string) ($job['error'] ?? '') : '',
+        'error'           => !empty($reader['errors']) ? ws_fail_job_said($job) : '',
         'decide_until'    => $stamp($job['decide_until'] ?? 0),
         'created_at'      => $stamp($job['created_at'] ?? 0),
         'started_at'      => $stamp($job['started_at'] ?? 0),

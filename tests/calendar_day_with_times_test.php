@@ -286,11 +286,11 @@ function test_calendar_day_page_is_never_stored()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	$widget = substr($source, (int) strpos($source, 'function _render_system_widget_calendar_view('));
-	$kept = strpos($widget, '    pg_sw_keep_calendar_address();');
+	$kept = strpos($widget, ' pg_sw_keep_calendar_address($kept);');
 	pg_assert_true($kept !== false);
 	pg_assert_true($kept < strpos($widget, "\nfunction "), 'the calendar widget itself keeps the address');
 	pg_assert_false(strpos(substr($widget, 0, (int) $kept), 'daily'), 'before the view is chosen');
 
-	$keeper = substr($source, (int) strpos($source, 'function pg_sw_keep_calendar_address()'), 300);
+	$keeper = substr($source, (int) strpos($source, 'function pg_sw_keep_calendar_address('), 400);
 	pg_assert_contains("pg_page_cache_personal('calendar')", $keeper);
 }

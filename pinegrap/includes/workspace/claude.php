@@ -2309,7 +2309,10 @@ Work through the queue:
           order, 1 the customer's earlier orders too), maximum_quantity_days (count
           earlier orders of that many days; 0 all), reward_points, order_receipt_message,
           custom_field_1 to custom_field_4, notes, images (the whole list of
-          file names, the main picture first), zone_ids (the whole list of
+          file names, the main picture first), image_alts (an object of a
+          picture's file name => its alt text, what it shows in at most 255
+          characters, only the ones to change; "" takes it off; look at the
+          picture first), zone_ids (the whole list of
           shipping zone ids; an empty list ships nowhere, and a new product
           without it ships to every zone), options (the whole list of
           {attribute_id, option_id}, one per attribute, or a row for each
@@ -2390,7 +2393,7 @@ Work through the queue:
           provider), waybill (a paper delivery note; address_id where it ships
           to several), unbill (cancels the invoice of a cancelled order),
           return_inv (returns what is left of a cancelled or fully refunded
-          one's). No e-Delivery Note is sent: propose the paper one. label
+          one's). After a cancelling step: can_now.after_cancelled. label
           buys the shipping label of one address (address_id; where the order
           has several, ask the person which) and takes the store's right alone;
           the service may charge for it.
@@ -2414,7 +2417,7 @@ Work through the queue:
           (customer|supplier|both) and is_person, and needs title or
           contact_id, whose card fills what is left out. A contact has one
           account.
-        erp_quote (create, invoice): a sales quote, never a cart quote. account_id (a list
+        erp_quote (create, invoice, accept, reject, reopen, email): a sales quote, never a cart quote. account_id (a list
           of one active current account, not a supplier alone), issue_date and
           valid_until (YYYY-MM-DD; today and 30 days later when left out),
           currency (three letters; the store's when left out), notes, lines (a
@@ -2430,7 +2433,10 @@ Work through the queue:
           and lines; numbered when applied. invoice takes the id of an open,
           expired or accepted quote and no fields: applied, it becomes an
           invoice draft dated today at the prices quoted; an invoiced, rejected
-          or cancelled quote is refused.
+          or cancelled quote is refused. accept, reject and reopen take an id
+          and no fields, move it as its screen does and e-mail nobody. email
+          sends its PDF to the customer; subject and message are optional.
+          Give no address: the person who applies it sees and sets it.
         product_group (update, create, delete, add, remove): name, title,
           short_description, full_description, meta_description, meta_keywords,
           keywords, enabled. A new one also takes parent_id (a group id; the top of
@@ -2657,6 +2663,7 @@ function ws_claude_js_strings()
         'claude_draft_opened'   => lang('The task was opened.'),
         'claude_changes'        => lang('Changes Claude proposes'),
         'proposal_changes'      => ws_js_template('Changes {var:1} proposes', 1),
+        'proposal_drafts'       => ws_js_template('Tasks {var:1} proposes', 1),
         // The OAuth client a person's message was written through.
         'via_badge'             => ws_js_template('via {var:1}', 1),
         'change_apply'          => lang('Apply'),

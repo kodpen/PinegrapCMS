@@ -263,11 +263,11 @@ function test_find_records_a_value_never_leaves_its_quotes()
 function test_find_records_finds_orders_and_sums_by_currency()
 {
 	$ago = 'workspace_flow_records_find_test_ago';
-	$tables = array('orders' => workspace_flow_records_find_test_table(workspace_flow_records_find_test_fields('order', array('charged_currency')), array(
-		array('id' => 1, 'order_number' => 100, 'status' => 'complete', 'order_date' => $ago(0), 'total' => 1050, 'charged_currency' => 'EUR', 'billing_city' => 'Bonn', 'tax_exempt' => 1, 'billing_email_address' => 'a@shop.test'),
-		array('id' => 2, 'order_number' => 101, 'status' => 'complete', 'order_date' => $ago(2), 'total' => 2000, 'charged_currency' => '', 'billing_city' => 'Bonn', 'tax_exempt' => 0),
-		array('id' => 3, 'order_number' => 102, 'status' => 'cancelled', 'order_date' => $ago(9), 'total' => 333, 'charged_currency' => 'EUR', 'billing_city' => '', 'tax_exempt' => 0, 'billing_email_address' => str_repeat('ab', 32)),
-		array('id' => 4, 'order_number' => 103, 'status' => 'incomplete', 'order_date' => 0, 'total' => 1, 'charged_currency' => 'EUR', 'billing_city' => 'Kars', 'tax_exempt' => 0),
+	$tables = array('orders' => workspace_flow_records_find_test_table(workspace_flow_records_find_test_fields('order', array('charged_currency', 'follows_order_id', 'follows_kind', 'return_paid')), array(
+		array('id' => 1, 'order_number' => 100, 'status' => 'complete', 'order_date' => $ago(0), 'total' => 1050, 'charged_currency' => 'EUR', 'billing_city' => 'Bonn', 'tax_exempt' => 1, 'billing_email_address' => 'a@shop.test', 'follows_order_id' => 0, 'follows_kind' => '', 'return_paid' => 0),
+		array('id' => 2, 'order_number' => 101, 'status' => 'complete', 'order_date' => $ago(2), 'total' => 2000, 'charged_currency' => '', 'billing_city' => 'Bonn', 'tax_exempt' => 0, 'follows_order_id' => 1, 'follows_kind' => 'exchange', 'return_paid' => 1500),
+		array('id' => 3, 'order_number' => 102, 'status' => 'cancelled', 'order_date' => $ago(9), 'total' => 333, 'charged_currency' => 'EUR', 'billing_city' => '', 'tax_exempt' => 0, 'billing_email_address' => str_repeat('ab', 32), 'follows_order_id' => 1, 'follows_kind' => 'resend_lost', 'return_paid' => 0),
+		array('id' => 4, 'order_number' => 103, 'status' => 'incomplete', 'order_date' => 0, 'total' => 1, 'charged_currency' => 'EUR', 'billing_city' => 'Kars', 'tax_exempt' => 0, 'follows_order_id' => 0, 'follows_kind' => '', 'return_paid' => 0),
 	)));
 	$staff = workspace_flow_records_find_test_staff();
 
@@ -288,6 +288,13 @@ function test_find_records_finds_orders_and_sums_by_currency()
 			array(array(array('order_date_age', 'gte', '1'), array('order_date_age', 'lte', '3')), array(2)),
 			array(array(array('order_date', 'eq', date('Y-m-d', $ago(9)))), array(3)),
 			array(array(array('order_date', 'empty')), array(4)),
+			array(array(array('own_sale', 'eq', '1')), array(1, 4)),
+			array(array(array('own_sale', 'eq', '0')), array(2, 3)),
+			array(array(array('follows_kind', 'eq', 'exchange')), array(2)),
+			array(array(array('follows_kind', 'empty')), array(1, 4)),
+			array(array(array('follows_order_number', 'eq', '100')), array(2, 3)),
+			array(array(array('follows_order_number', 'empty')), array(1, 4)),
+			array(array(array('return_paid', 'gte', '15')), array(2)),
 			// The hash kept in place of an erased address is no address.
 			array(array(array('email', 'not_empty')), array(1)),
 			array(array(array('email', 'contains', 'ab')), array()),
@@ -559,10 +566,10 @@ function test_find_records_gives_a_list_for_each_walks_to_its_end()
 	$rows = array();
 
 	for ($id = 1; $id <= 60; $id++) {
-		$rows[] = array('id' => $id, 'order_number' => 1000 + $id, 'status' => 'complete', 'charged_currency' => 'EUR', 'total' => $id, 'custom_field_1' => str_repeat('ğ', 600));
+		$rows[] = array('id' => $id, 'order_number' => 1000 + $id, 'status' => 'complete', 'charged_currency' => 'EUR', 'total' => $id, 'custom_field_1' => str_repeat('ğ', 600), 'follows_order_id' => 0, 'follows_kind' => '', 'return_paid' => 0);
 	}
 
-	$tables = array('orders' => workspace_flow_records_find_test_table(workspace_flow_records_find_test_fields('order', array('charged_currency')), $rows));
+	$tables = array('orders' => workspace_flow_records_find_test_table(workspace_flow_records_find_test_fields('order', array('charged_currency', 'follows_order_id', 'follows_kind', 'return_paid')), $rows));
 	$out = workspace_flow_records_find_test_run($tables, array(
 		array('viewer' => workspace_flow_records_find_test_staff(), 'config' => workspace_flow_records_find_test_config('order', array(), array('sum' => 'total'))),
 	))[0];
