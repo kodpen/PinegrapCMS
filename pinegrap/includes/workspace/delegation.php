@@ -336,6 +336,11 @@ function ws_assistant_name($key)
         return $server ? '@' . $server['alias'] : lang('MCP server');
     }
 
+    // A model assistant deleted since: its key says nothing to a reader.
+    if (ws_talk_model_id($key) > 0) {
+        return lang('AI assistant');
+    }
+
     return ($key === 'ai') ? 'Pinegrap AI' : (($key === 'claude') ? 'Claude' : (string) $key);
 }
 

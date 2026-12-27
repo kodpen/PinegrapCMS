@@ -9647,6 +9647,14 @@ function ws_change_write_task_note($viewer, $action, $record, $values)
         $app_id = ws_proposal_app_id($agent);
     }
 
+    // Proposed by a model assistant: in its own name, or, once it is
+    // deleted, in that of the person who applies it.
+    $model = function_exists('ws_change_model_agent') ? ws_change_model_agent($change) : '';
+
+    if ($model !== '') {
+        $app_id = (int) (ws_assistant($model)['app_id'] ?? 0);
+    }
+
     $done = ws_task_note_add($viewer, $task, ws_tokens_normalise((string) ($values['text'] ?? '')), $app_id);
 
     if (!$done['ok']) {

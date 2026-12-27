@@ -1319,6 +1319,7 @@ function ws_flow_draft_js_strings()
         // The heading of flow draft cards and what others see under one.
         'fd_drafts_ai'     => lang('Flows Pinegrap AI drafts'),
         'fd_drafts_claude' => lang('Flows Claude drafts'),
+        'fd_drafts_named'  => ws_js_template('Flows {var:1} drafts', 1),
         'fd_waiting'       => ws_js_template('Waiting for {var:1}, who asked for it, to open it as a flow and publish it', 1),
     );
 }
