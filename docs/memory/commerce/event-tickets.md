@@ -16,8 +16,8 @@ module: event_tickets
 - `event-tickets-waiting-list.md`: places back on cancel and the waiting list in `stock_notify` (TK4, #10578).
 - `event-tickets-api.md`: `GET /calendars/events/{id}/tickets`, `ticket.checked_in`, the product's mark, the export (TK5, #10643).
 - `event-tickets-returns.md`: a refunded return or refund by lines voids its units' tickets and gives the places back (#10773).
-- `event-ticket-kinds.md`: kinds sharing places; `event-ticket-kinds-site.md`: the site's form.
-- `event-tickets-series.md`: series tickets (#10755); `event-ticket-move.md`: a date moved.
+- Timed entry (kinds sharing places, a moved date, the door's day): `timed-entry-tickets.md`.
+- `event-tickets-series.md`: series tickets (#10755).
 
 ## Which feature is where?
 - T1 lines that give tickets, one per unit, 100 a line: TK1; the product screen's "Gives tickets": TK5.

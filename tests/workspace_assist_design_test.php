@@ -51,19 +51,39 @@ function test_workspace_assist_design_words()
 	pg_assert_same(false, $called('Write a search description for the page'));
 }
 
-// Pressed once by one person: more than one yes is not counted there.
-function test_workspace_assist_design_level()
+// Applied by the job itself: taken back for seven days, and only from the page.
+function test_workspace_assist_design_undo_open()
 {
-	$box = function ($level, $need = 'one', $partial = 'go') {
-		return ws_assist_design_level(array('areas' => array('page_design' => $level), 'deciders' => array('need' => $need), 'partial' => $partial));
-	};
+	$row = array('status' => 'applied', 'applied_to' => 'page', 'steps' => '{"by_job":1,"lines":[]}', 'decided_at' => 1000);
 
-	pg_assert_same('propose', $box('propose'));
-	pg_assert_same('read', $box('propose', 'all'));
-	pg_assert_same('read', $box('propose', 'one', 'none'));
-	pg_assert_same('off', $box('off', 'all'));
-	pg_assert_same(array('off', 'read', 'propose'), ws_assist_area_levels('page_design'));
-	pg_assert_same('propose', ws_assist_area_level_kept('page_design', 'apply'));
+	pg_assert_true(ws_assist_design_undo_open($row, 1000 + WS_AGENT_UNDO_SECONDS));
+	pg_assert_same(false, ws_assist_design_undo_open($row, 1001 + WS_AGENT_UNDO_SECONDS), 'the days are over');
+	pg_assert_same(false, ws_assist_design_undo_open(array('steps' => '{"lines":["by_job"]}') + $row, 1000), 'a person pressed it: theirs to take back');
+	pg_assert_same(false, ws_assist_design_undo_open(array('status' => 'reverted') + $row, 1000));
+	pg_assert_same(false, ws_assist_design_undo_open(array('applied_to' => 'editor') + $row, 1000));
+}
+
+// What a proposal sets of the page is asked by name before it is written.
+function test_workspace_assist_design_fields()
+{
+	pg_assert_same(array('address', 'title'), ws_assist_design_fields(array(array('op' => 'update', 'node' => 'a', 'text' => 'x'), array('op' => 'page_details', 'address' => 'a'), array('op' => 'page_details', 'title' => 'b', 'address' => 'c'))));
+	pg_assert_same(array(), ws_assist_design_fields(null));
+}
+
+// Approvals of a page design are counted beside the changes' under its own number.
+function test_workspace_assist_design_approvals()
+{
+	$lines = array(
+		array('kind' => 'approved', 'values' => array('change' => 7, 'by' => 3)),
+		array('kind' => 'approved', 'values' => array('change' => -7, 'design' => 7, 'by' => 4)),
+	);
+	pg_assert_same(array(4), ws_assist_approvals_of($lines, -7));
+	pg_assert_same(array(3), ws_assist_approvals_of($lines, 7));
+	$lines[] = array('kind' => 'not_applied', 'values' => array('change' => -7, 'waits' => 1));
+	pg_assert_same(array(), ws_assist_approvals_of($lines, -7), 'a page that could not be written is asked again');
+
+	$row = ws_assist_design_card_row('Home', array('status' => 'pending', 'error' => '', 'approvals' => '1 / 2 approvals (Ada)'));
+	pg_assert_same('Page design · decided under this card · 1 / 2 approvals (Ada)', $row['line']);
 }
 
 // A page's design is one change of the job's limit, whatever was done to it.
@@ -104,6 +124,11 @@ function test_workspace_assist_design_row()
 	pg_assert_same('Closed unanswered.', $row('dismissed', 'Closed unanswered.')['error']);
 	pg_assert_same(false, strpos($row('stale', 'op 3: no such node')['error'], 'node'), 'an operation\'s refusal is no line for a person');
 	pg_assert_same('page', ws_assist_item_type('page_design'), 'an item of its page');
+
+	$marked = array('id' => 7, 'page_id' => 4, 'status' => 'pending', 'error' => '', 'assist_job_id' => 2, 'steps' => '{"rules_wait":2,"n":1}');
+	pg_assert_same(array(0, 2), array($row('pending')['rules_wait'], ws_assist_design_row($marked)['rules_wait']), 'held for a person by the site\'s content rules');
+	pg_assert_same('', ws_assist_design_waits_says($row('pending')));
+	pg_assert_same('', ws_assist_design_waits_says(array('status' => 'applied') + ws_assist_design_row($marked)), 'said while it waits');
 
 	$counts = ws_assist_counts(array(), array($row('pending'), $row('applied'), $row('reverted'), $row('stale'), $row('dismissed')));
 	pg_assert_same(array(5, 1, 2, 1, 1), array($counts['proposed'], $counts['applied'], $counts['rejected'], $counts['pending'], $counts['undone']));
@@ -168,6 +193,10 @@ function test_workspace_assist_design_wired()
 	foreach (array('pg_design_ai_apply_to_page', 'pg_design_ai_apply_to_editor', 'pg_design_ai_dismiss') as $name) {
 		pg_assert_contains('pg_design_ai_job_told($row)', pg_test_function_source($name), $name . ' lets the flow go on');
 	}
+
+	$keep = pg_test_function_source('ws_assist_design_keep');
+	pg_assert_true(strpos($keep, 'ws_assist_design_rules_wait($row)') < strpos($keep, 'ws_assist_design_write('), 'what the content rules hold is not written by the job');
+	pg_assert_contains("\$change['rules_wait'] === 0", pg_test_function_source('ws_assist_decide_close'), 'nor as the time ends');
 
 	pg_assert_same(WS_TIER_IRREVERSIBLE, ws_assist_change_tier('page', 'design', array('address')), 'an address is held to "Changes that cannot be undone"');
 	pg_assert_same(WS_TIER_REVERSIBLE, ws_assist_change_tier('page', 'design', array('node', 'text', 'title')));

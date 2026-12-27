@@ -1,17 +1,17 @@
 ---
 name: job-outside-words-switch
-description: After words from outside a job's texts and pictures for visitors wait for a person unless the box's switch "May change the site after reading from outside" (outside_texts) is on
+description: After words from outside, what a job writes or publishes for people outside the team waits for a person unless the box's own switch (outside_texts) lets it; what the switch is and who turns it on
 ---
 
 ## What does the switch do?
-- Box key `outside_texts` on the Permissions tab under "May publish", off unless chosen (`ws_step_assist_normalize()`), no schema. Off: once the job knows words from outside (`job-outside-words-mark.md`), a change of what visitors read is left on the card. On: it is applied at once as the box allows ("read the supplier's page every morning and renew the product text").
+- "May change the site, answer and publish after reading from outside": box key `outside_texts` on the Permissions tab under "May publish", off unless chosen (`ws_step_assist_normalize()`), no schema. Off: once the job knows words from outside (`job-outside-words-mark.md`), a change of what visitors read, an answer to a comment and a comment's publishing are left on the card. On: it is applied at once as the box allows ("read the supplier's page every morning and renew the product text").
 - Without words from outside nothing changes, switch or not.
 
 ## Why?
-- A page, a mail or a form record may hold a line that tells the assistant what to write; without the switch nobody had said that such words may stand on the site unread.
+- A page, a mail or a form record may hold a line that tells the assistant what to write; without the switch nobody had said that such words may stand on the site unread. The help text of the switch says it: what somebody wrote in a comment can then steer what visitors read.
 
 ## Which changes?
-- Those of `ws_content_rules_kinds()`, any text field: the one list, shared with the content rules, but this holds on a site without rules too. A file is in it (`content`, `picture`: what stands at its own address), every file, as whether visitors may open it is not asked. A price or a switch goes on; `page_publish` keeps its own rule.
+- Those of `ws_outside_texts_kinds()` (`job-outside-words-kinds.md`), on a site without content rules too. A file is in it (`content`, `picture`: what stands at its own address), every file, as whether visitors may open it is not asked. A price or a switch goes on; `page_publish` keeps its own rule.
 
 ## Whom does it not reach?
 - Claude and an application agent (`ws_content_rules_job_unseen()`): what they read is not seen here, so their words for visitors always wait. An MCP agent, and a job with web search, count as words from outside and are let through by the switch.

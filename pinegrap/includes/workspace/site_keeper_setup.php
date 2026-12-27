@@ -1,0 +1,297 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - the Site keeper's set-up as its screen draws it: the step line
+ * and the steps "Assistant" and "Duties". Both stand in the page and the
+ * screen's script (assets/js/site_keeper.js) shows one at a time, so going
+ * back loses no text. The step "Permission" is drawn from the proposal the
+ * site keeps, never from what the browser sends.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+
+/**
+ * The set-up at one of its steps.
+ *
+ * @param array      $viewer
+ * @param array|null $keeper ws_site_keeper()
+ * @param int        $step   1 | 2 | 3
+ * @return string HTML
+ */
+function ws_keeper_setup_html($viewer, $keeper, $step)
+{
+    $living = $keeper && $keeper['living'];
+    $permission = ws_keeper_permission($living ? $keeper : null);
+    $plan = $permission['proposed']['plan'] ?? $permission['allowed'];
+
+    if ($step === 3) {
+        return ws_keeper_setup_frame_html(3, ws_keeper_setup_plan_html($plan));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_ready.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_report.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
+
+    $chosen = (string) ($plan['assistant'] ?? ($living ? $keeper['assistant'] : ''));
+    $assistants = ws_keeper_setup_assistants();
+    $duties = array();
+
+    foreach ($plan ? $plan['duties'] : array() as $duty) {
+        $duties[] = array('key' => $duty['key'], 'ready' => $duty['ready'], 'text' => $duty['text']);
+    }
+
+    return ws_keeper_setup_frame_html($step,
+        '<section data-ws-keeper-step="1"' . (($step === 1) ? '' : ' hidden') . '>' . ws_keeper_setup_assistant_html($assistants, $chosen) . '</section>'
+        . '<section data-ws-keeper-step="2"' . (($step === 2) ? '' : ' hidden') . '>' . ws_keeper_setup_duties_html(ws_keeper_ready_duties(), $duties, ws_keeper_quiet_hours(pg_config_text(WS_KEEPER_QUIET_ROW))) . '</section>')
+        . ws_model_test_card_script();
+}
+
+/**
+ * The step line over the steps. Pure but for lang().
+ *
+ * @param int    $step
+ * @param string $body HTML
+ * @return string HTML
+ */
+function ws_keeper_setup_frame_html($step, $body)
+{
+    $items = '';
+
+    foreach (array(1 => lang('Assistant'), 2 => lang('Duties'), 3 => lang('Permission')) as $number => $label) {
+        $items .= '<li class="stepper-item' . (($number < $step) ? ' is-done' : '') . '"' . (($number === $step) ? ' aria-current="step"' : '') . '><span class="pg-steps-name">' . h($label) . '</span></li>';
+    }
+
+    return '<div class="ws-keeper-setup" data-ws-keeper-setup>'
+        . '<ol class="stepper pg-steps" aria-label="' . h(lang('Set up the site keeper')) . '">' . $items . '</ol>' . $body . '</div>';
+}
+
+/**
+ * A step's card: its question, one line of help, its body, the line its
+ * script speaks in and its foot. Pure.
+ *
+ * @param string $title
+ * @param string $help
+ * @param string $body HTML
+ * @param string $foot HTML
+ * @return string HTML
+ */
+function ws_keeper_setup_card_html($title, $help, $body, $foot)
+{
+    return '<div class="pg-card ws-keeper-card">'
+        . '<div><h2 class="pg-title-section mb-0" tabindex="-1">' . h($title) . '</h2><p class="pg-text-2 mb-0 mt-1">' . h($help) . '</p></div>'
+        . $body . '<div role="status" data-ws-keeper-says></div><div class="ws-keeper-foot">' . $foot . '</div></div>';
+}
+
+/**
+ * The site's assistants as the first step tells them: those that can be the
+ * keeper, then those that cannot now and why.
+ *
+ * @return array[] key, name, avatar, line, passed, refused, test (a model
+ *                 assistant's raw row whose test can be run, or null),
+ *                 settings (the address where what it lacks is set)
+ */
+function ws_keeper_setup_assistants()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
+
+    // What the rows and the tests' cards read, read once for all of them.
+    $rows = ws_model_agents();
+    $months = ws_model_test_months($rows);
+    $read = ws_model_agents_read($rows);
+    $models = array();
+
+    foreach ($rows as $row) {
+        $models['model:' . (int) $row['id']] = array('month' => $months[(int) $row['id']] ?? array('limit' => 0, 'tokens' => 0)) + $row;
+    }
+
+    $can = array();
+    $cannot = array();
+
+    foreach (ws_assistants() as $key => $assistant) {
+        // An alias of Pinegrap AI with one server's tools is no assistant of
+        // its own.
+        if ((strpos((string) $key, 'mcp:') === 0) && !ws_assistant_is_agent($key)) {
+            continue;
+        }
+
+        $model = $models[$key] ?? null;
+        $lacks = $model && (ws_model_agent_lack($model, $read) !== '');
+        $one = array(
+            'key'     => (string) $key,
+            'name'    => (string) $assistant['name'],
+            'avatar'  => (string) ($assistant['avatar'] ?? ''),
+            'line'    => $model ? implode(' · ', array_filter(array(ws_model_provider_name((string) $model['provider']), (string) $model['model']), 'strlen')) : (((string) $key === 'ai') ? lang('The site\'s own assistant') : ''),
+            'passed'  => $model && ws_model_test_passed((string) $key),
+            'refused' => $lacks ? ws_model_agent_missing($model) : ws_site_keeper_assistant_refusal($key),
+            'test'    => ($model && !$lacks) ? $model : null,
+            // What it lacks is set there, among the agents.
+            'settings' => $lacks ? pg_settings_return_url('workspace_assistants', 'pgset-ws-agents') : '',
+        );
+
+        if ($one['refused'] === '') {
+            $can[] = $one;
+        } else {
+            $cannot[] = $one;
+        }
+    }
+
+    return array_merge($can, $cannot);
+}
+
+/**
+ * The step "Assistant".
+ *
+ * @param array[] $assistants ws_keeper_setup_assistants()
+ * @param string  $chosen
+ * @return string HTML
+ */
+function ws_keeper_setup_assistant_html($assistants, $chosen)
+{
+    return ws_keeper_setup_card_html(lang('Which assistant does the work?'), lang('It works while nobody is signed in, so a model assistant has to pass its test first.'),
+        '<div data-ws-keeper-assistants>' . ws_keeper_setup_assistants_html($assistants, $chosen) . '</div>',
+        '<a class="pg-button pg-button-ghost" href="site_keeper.php">' . h(lang('Cancel')) . '</a><button type="button" class="pg-button pg-button-fill" data-ws-keeper-go="2" data-none="' . h(lang('Choose an assistant of this site.')) . '">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></button>');
+}
+
+/**
+ * The assistants: choice cards for those that can be the keeper, under them
+ * a row each for the others with the reason and what helps.
+ *
+ * @param array[] $assistants ws_keeper_setup_assistants()
+ * @param string  $chosen     the first that can stands chosen when this one cannot
+ * @return string HTML
+ */
+function ws_keeper_setup_assistants_html($assistants, $chosen)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_test_card.php');
+
+    $face = function ($one) {
+        return '<span class="pg-icon-tile ws-agset-face pg-tone-violet" aria-hidden="true"><i class="bi bi-stars"></i>'
+            . (($one['avatar'] !== '') ? '<img class="ws-agset-picture" src="' . h($one['avatar']) . '" alt="" onerror="this.remove()">' : '') . '</span>';
+    };
+    $can = array_values(array_filter($assistants, function ($one) {
+        return $one['refused'] === '';
+    }));
+    $chosen = in_array($chosen, array_column($can, 'key'), true) ? $chosen : ($can[0]['key'] ?? '');
+    $cards = '';
+    $rows = '';
+
+    foreach ($can as $at => $one) {
+        $cards .= '<div class="form-field form-field-card"><input class="radio" type="radio" name="ws_keeper_assistant" id="ws-keeper-assistant-' . $at . '" value="' . h($one['key']) . '"' . (($one['key'] === $chosen) ? ' checked' : '') . '>'
+            . '<label class="pg-start-head" for="ws-keeper-assistant-' . $at . '">' . $face($one) . '<strong class="ws-keeper-name">' . h($one['name']) . '</strong><span class="pg-start-mark" aria-hidden="true"><i class="bi bi-check"></i></span></label>'
+            . (($one['line'] !== '') ? '<div class="pg-text-2">' . h($one['line']) . '</div>' : '')
+            . '<div><span class="pg-pill ' . ($one['passed'] ? 'pg-tone-teal">' . h(lang('Test passed')) : 'pg-tone-gray">' . h(lang('No test yet'))) . '</span></div></div>';
+    }
+
+    foreach ($assistants as $one) {
+        if ($one['refused'] === '') {
+            continue;
+        }
+
+        $id = $one['test'] ? (int) $one['test']['id'] : 0;
+        $rows .= '<div class="ws-agset-row">' . $face($one) . '<div class="ws-agset-main"><div class="ws-agset-name"><strong class="pg-list-row-title">' . h($one['name']) . '</strong></div>'
+            . '<div class="pg-text-meta">' . h($one['refused']) . '</div></div>'
+            . (($id > 0) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm ws-agset-edit" data-ws-keeper-test="' . $id . '" aria-expanded="false" aria-controls="ws-keeper-test-' . $id . '" aria-label="' . h($one['name'] . ': ' . lang('Run the test')) . '">' . h(lang('Run the test')) . '</button>' : '')
+            . (($one['settings'] !== '') ? '<a class="pg-button pg-button-quiet pg-button-sm ws-agset-edit" href="' . h($one['settings']) . '" aria-label="' . h($one['name'] . ': ' . lang('Settings')) . '">' . h(lang('Settings')) . '</a>' : '')
+            . '</div>' . (($id > 0) ? '<div class="ws-keeper-test" id="ws-keeper-test-' . $id . '" data-settings="' . h(pg_settings_return_url('workspace_assistants', 'pgset-ws-agents')) . '" hidden>' . ws_model_test_card($one['test'], true) . '</div>' : '');
+    }
+
+    return (($cards !== '') ? '<fieldset><legend class="visually-hidden">' . h(lang('Which assistant does the work?')) . '</legend><div class="pg-start pg-start-choice">' . $cards . '</div></fieldset>'
+            : '<p class="pg-text-2 mb-0">' . h(lang('No assistant of this site can be the Site keeper yet.')) . ' <a href="settings_workspace_assistants.php">' . h(lang('Assistants and agents')) . '</a></p>')
+        . (($rows !== '') ? '<div class="pg-group-label mt-5 mb-3">' . h(lang('Cannot be chosen now')) . '</div><div class="pg-card-inner ws-agset-list">' . $rows . '</div>' : '');
+}
+
+/**
+ * The step "Duties": the ready ones as chips, a box a duty and the quiet
+ * hours. Pure but for lang().
+ *
+ * @param array      $ready  ws_keeper_ready_duties()
+ * @param array[]    $duties key, ready, text
+ * @param array|null $quiet  ws_keeper_quiet_hours()
+ * @return string HTML
+ */
+function ws_keeper_setup_duties_html($ready, $duties, $quiet)
+{
+    $chips = '';
+    $boxes = '';
+    $taken = array_column($duties, 'ready');
+
+    foreach ($ready as $key => $one) {
+        $chips .= '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-ready="' . h($key) . '" data-text="' . h($one['text']) . '" aria-pressed="' . (in_array($key, $taken, true) ? 'true' : 'false') . '"><i class="bi ' . h($one['icon']) . '" aria-hidden="true"></i>' . h($one['label']) . '</button>';
+    }
+
+    foreach ($duties as $at => $duty) {
+        $boxes .= ws_keeper_setup_duty_html($duty, $ready[$duty['ready']]['label'] ?? '', (string) $at);
+    }
+
+    $time = function ($name, $label, $value) {
+        return '<div><label class="pg-field-label" for="ws-keeper-' . $name . '">' . h($label) . '</label><input type="time" data-pg-time="hh:mm" class="pg-input" id="ws-keeper-' . $name . '" value="' . h($value) . '"></div>';
+    };
+
+    return ws_keeper_setup_card_html(lang('What should it do?'), lang('Pick ready duties or write your own. Say what it does and when. In the next step you see exactly what it may do; nothing starts before you allow it.'),
+        '<div class="ws-keeper-chips" role="group" aria-label="' . h(lang('Ready duties')) . '">' . $chips . '</div>'
+            . '<div class="ws-keeper-duties" data-ws-keeper-duties data-max="' . WS_KEEPER_DUTIES_MAX . '">' . $boxes . '</div>'
+            . '<template data-ws-keeper-blank>' . ws_keeper_setup_duty_html(array('key' => '', 'ready' => '', 'text' => ''), '', 'NEW') . '</template>'
+            . '<div><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-keeper-own><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Write a duty of your own')) . '</button></div>'
+            . pg_sub_fold(lang('Quiet hours'), $quiet ? $quiet['start'] . ' – ' . $quiet['end'] : lang('None'),
+                '<div class="ws-keeper-times">' . $time('quiet-start', lang('Start time'), $quiet['start'] ?? '') . $time('quiet-end', lang('End time'), $quiet['end'] ?? '') . '</div>'
+                . '<p class="pg-field-help mb-0">' . h(lang('In these hours it publishes nothing and writes to no customer. It still tells you at once when something is wrong. Leave both empty for none.')) . '</p>'),
+        '<button type="button" class="pg-button pg-button-ghost" data-ws-keeper-go="1"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</button><button type="button" class="pg-button pg-button-fill" data-ws-keeper-ask data-working="' . h(lang('The assistant is working out what it needs for these duties. This can take a minute.')) . '" data-empty="' . h(lang('Write what the site keeper should do.')) . '" data-lost="' . h(lang('The connection was lost. Try again.')) . '">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></button>');
+}
+
+/**
+ * A duty's box. Pure but for lang().
+ *
+ * @param array  $duty  key, ready, text
+ * @param string $label the ready duty's name, '' for one of the person's own
+ * @param string $at    what makes its ids its own
+ * @return string HTML
+ */
+function ws_keeper_setup_duty_html($duty, $label, $at)
+{
+    $id = 'ws-keeper-duty-' . $at;
+
+    return '<div class="ws-keeper-duty" data-ws-keeper-duty data-key="' . h($duty['key']) . '" data-ready="' . h($duty['ready']) . '">'
+        . '<div class="ws-keeper-duty-head"><label class="pg-field-label" for="' . h($id) . '">' . h(($label !== '') ? $label : lang('A duty of your own')) . '</label>'
+        . '<button type="button" class="pg-icon-button pg-icon-button-sm" data-ws-keeper-remove aria-label="' . h(lang('Remove this duty')) . '" title="' . h(lang('Remove this duty')) . '"><i class="bi bi-trash" aria-hidden="true"></i></button></div>'
+        . '<textarea class="pg-input" id="' . h($id) . '" rows="3" maxlength="' . WS_KEEPER_DUTY_TEXT_MAX . '" placeholder="' . h(lang('For example: every morning, look at the new orders and tell me about the unpaid ones.')) . '">' . h($duty['text']) . '</textarea></div>';
+}
+
+/**
+ * The step "Permission" while it only tells the plan the site keeps: what
+ * each duty does, or why it cannot be done.
+ *
+ * @param array $plan ws_keeper_plan()
+ * @return string HTML
+ */
+function ws_keeper_setup_plan_html($plan)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference.php');
+
+    $rows = '';
+
+    foreach ($plan['duties'] as $duty) {
+        $lines = $duty['can'] ? array($duty['does']) : array_merge($duty['cannot'], array_map('ws_keeper_note_text', $duty['notes']));
+        $rows .= '<div class="pg-value-row"><span class="pg-value-row-text"><span class="pg-value-row-name">' . h(($duty['name'] !== '') ? $duty['name'] : $duty['text']) . '</span>';
+
+        foreach (array_filter($lines, 'strlen') as $line) {
+            $rows .= '<span class="pg-value-row-line">' . h($line) . '</span>';
+        }
+
+        $rows .= '</span>' . ($duty['can'] ? '' : '<span class="pg-pill pg-tone-amber">' . h(lang('Cannot be done')) . '</span>') . '</div>';
+    }
+
+    return ws_keeper_setup_card_html(lang('The plan is ready'), lang('This is how the assistant understood the duties. Nothing is allowed yet and nothing runs.'),
+        '<div class="pg-card-inner">' . $rows . '</div>',
+        '<a class="pg-button pg-button-ghost" href="site_keeper.php?step=2"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Back')) . '</a>');
+}

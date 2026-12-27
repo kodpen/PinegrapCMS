@@ -5,6 +5,7 @@ description: How an assistant's side read goes through a long list so that every
 
 ## How does it read a long list?
 - The site goes through it, the reader never follows a cursor (`ai_side_read_list.php`). `read_site` and `read_module` have an argument `fields` for the reader: without it, or with an unknown name, it is told the list's real columns (how often filled, how long) and where the others are (`assistant-side-read-record-fields.md`). A list of 12,000 characters or less comes at once. With `fields`, rows come with those fields alone, texts without markup and cut at 400 characters with the length said.
+- How many rows had a text cut is told at the list's end, with their ids, and to the request, which says so; one read whole by its id afterwards no longer counts (`ws_side_read_uncut()`).
 - Products, product groups, orders and pages have the fields of `read_record` as columns too (a product's `full_description`, an order's `lines`), read through that tool, so with its rights.
 - At most 75 rows or 60,000 characters lie on the table. `note_found` (the reader's own tool, writes nothing) takes what was found as id and note; its answer is the next rows, and the last ones are put away. So each row is sent to the model once a pass; a second pass is for fields not read yet (`assistant-side-read-second-pass.md`).
 - Notes are in `$state['aside']['found']`, outside the conversation; a note for an id that was not read is refused. A reader that answers in words instead has them kept as a remark.
@@ -14,6 +15,9 @@ description: How an assistant's side read goes through a long list so that every
 
 ## And records read one by one?
 - Over 110,000 characters the reader writes its notes with `note_found`, and the conversation starts again from the question and all notes kept so far.
+
+## Why are the cut texts not read whole by the site?
+- Measured on 2026-12-27, 125 products of which 30 have a text of 1,200 characters (scripted model, characters sent divided by 3.3): the sentence costs 38,300 tokens for the whole side read against 38,200 without it, opening the 30 one by one 85,000.
 
 ## Why was it changed?
 - #21774 (PR #21787): 123 products filled the room with fields the question did not need, the reader's own notes lost the first 80, and the request opened a second side read of the same ones.

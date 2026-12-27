@@ -133,6 +133,8 @@ echo json_encode(array_map(function ($item) { return array($item["id"], $item["t
 // the letter of whichever language it was copied from.
 function test_workspace_find_old_task_by_number()
 {
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_numbers.php');
+
 	foreach (array('T-41', 't-41', ' G-41 ', 'A-41') as $typed) {
 		pg_assert_same(41, ws_task_number_asked($typed), $typed);
 	}

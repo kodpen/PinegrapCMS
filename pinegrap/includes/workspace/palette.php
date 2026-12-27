@@ -416,21 +416,6 @@ function ws_palette_channels($viewer, $query, $limit)
 }
 
 /**
- * The task a search asks for by its number, as the screens write it: "T-41",
- * in the language of the screen or in English, since a number copied into an
- * e-mail keeps the letter it was written with. Pure but for the language.
- *
- * @param string $query
- * @return int 0 when the words are no task number
- */
-function ws_task_number_asked($query)
-{
-    $letters = array_unique(array('T', 'G', 'A', lang('T')));
-
-    return preg_match('/^(?:' . implode('|', array_map('preg_quote', $letters)) . ')-([1-9][0-9]{0,8})$/iu', trim((string) $query), $match) ? (int) $match[1] : 0;
-}
-
-/**
  * The tasks whose title holds the words, and the task whose number was typed
  * before them, of those the person may see
  * (ws_tasks_list() asks ws_can_see_task() of each).
@@ -443,6 +428,7 @@ function ws_task_number_asked($query)
  */
 function ws_palette_tasks($viewer, $query, $channel_id, $limit)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_numbers.php');
     $number = ws_task_number_asked($query);
     $tasks = array();
     $after = null;

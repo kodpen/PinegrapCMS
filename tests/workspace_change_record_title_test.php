@@ -71,7 +71,7 @@ $pdo = pg_test_sqlite();
 foreach (array(
 	"CREATE TABLE page (page_id INT, page_folder INT, page_name TEXT)",
 	"CREATE TABLE custom_form_pages (page_id INT, form_name TEXT)",
-	"CREATE TABLE form_fields (id INT, page_id INT, name TEXT, label TEXT, rss_field TEXT, office_use_only INT, sort_order INT, type TEXT DEFAULT '', contact_field TEXT DEFAULT '')",
+	"CREATE TABLE form_fields (id INT, page_id INT, name TEXT, label TEXT, rss_field TEXT, office_use_only INT, sort_order INT, type TEXT DEFAULT '', contact_field TEXT DEFAULT '', wysiwyg INT DEFAULT 0)",
 	"CREATE TABLE forms (id INT, page_id INT, reference_code TEXT)",
 	"CREATE TABLE product_attributes (id INT, name TEXT, label TEXT)",
 	"CREATE TABLE ws_ai_changes (id INTEGER PRIMARY KEY, request_id INT DEFAULT 0, channel_id INT DEFAULT 11, message_id INT DEFAULT 61, requested_by INT DEFAULT 5, record_type TEXT, action TEXT, record_id INT, fields TEXT, reason TEXT DEFAULT '', snapshot TEXT, status TEXT DEFAULT 'pending', error TEXT DEFAULT '', decided_by INT DEFAULT 0, decided_at INT DEFAULT 0, decision_message_id INT DEFAULT 0, created_at INT DEFAULT 0, task_id INT DEFAULT 0, assist_job_id INT DEFAULT 0, chain_id INT DEFAULT 0, chain_position INT DEFAULT 0)",

@@ -229,6 +229,9 @@ function ws_ai_done_own_told($sentence)
  */
 function ws_ai_done_claimed($text, $state)
 {
+    // "I changed nothing" says that no work was done.
+    $text = preg_replace('/\b(?:updated|changed|created|deleted|removed|saved)\s+nothing\b/iu', '', (string) $text) ?? (string) $text;
+
     $own = '/\b(?:güncelledim|değiştirdim|yaptım|ayarladım|oluşturdum|ekledim|sildim|kaldırdım|doldurdum|kaydettim|tamamladım|çevirdim|dönüştürdüm|uyguladım|yeniledim|tasarladım'
         . '|(?:I|we)(?:[\'’]ve)?(?:\s+(?:have|just|now|already|also|successfully))*\s+(?:updated|converted|applied|redesigned|changed|created|deleted|removed|filled|saved))\b/iu';
     // "You applied it" is the person's own act.

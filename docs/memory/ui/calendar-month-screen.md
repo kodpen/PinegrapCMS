@@ -12,7 +12,7 @@ module: calendar_month
 ## On which days does an event stand?
 - On each of its days, in the month and in the week's list: `pg_calendar_occurrence_last_day()` and `pg_calendar_occurrences_by_day()`. One that ends at midnight takes no part of the day it ends on, as in the Workspace's layer. One that began before the first day drawn is there too.
 - Before, it stood on its first day only.
-- The clock is on the first day's chip only, and only with Show Start Time. The tooltip gives the whole date range; the week's list writes the range under each day.
+- The clock is on the first day's chip only, and only with Show Start Time. The tooltip gives the state, the name and the whole date range (`calendar-grid-day-link.md`); the week's list writes the range under each day.
 
 ## What does a chip do?
 - The name opens the event on that date. A repeating event's chip has a button that removes the date or brings it back, shown under the pointer, in keyboard focus and always on touch. Before, "Remove" was a text link in the cell.

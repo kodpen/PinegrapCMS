@@ -197,22 +197,19 @@ function ws_assist_area_of($type, $action)
 /**
  * The levels an area is offered at: the area "Pictures and designs" is Off
  * or Makes (kept as propose: what it makes changes nothing on the site),
- * "Page design" is proposed at most, the others take every level. Pure.
+ * the others take every level. Pure.
  *
  * @param string $key
  * @return string[]
  */
 function ws_assist_area_levels($key)
 {
-    $levels = array('makes' => array('off', 'propose'), 'page_design' => array('off', 'read', 'propose'));
-
-    return $levels[(string) $key] ?? ws_assist_levels_offered();
+    return ((string) $key === 'makes') ? array('off', 'propose') : ws_assist_levels_offered();
 }
 
 /**
  * A level as its area keeps it: "Pictures and designs" has nothing to read,
- * so Reads is off there and Applies is Makes; "Page design" waits for a
- * person, so Applies is Proposes. Pure.
+ * so Reads is off there and Applies is Makes. Pure.
  *
  * @param string $key
  * @param string $level
@@ -220,10 +217,6 @@ function ws_assist_area_levels($key)
  */
 function ws_assist_area_level_kept($key, $level)
 {
-    if ((string) $key === 'page_design') {
-        return ((string) $level === 'apply') ? 'propose' : (string) $level;
-    }
-
     if ((string) $key !== 'makes') {
         return (string) $level;
     }
@@ -865,7 +858,6 @@ function ws_assist_areas_offer($viewer)
         // What a box saved before a late area has there, for the tab.
         'late'      => ws_assist_areas_late(),
         'late_maps' => ws_assist_area_maps(),
-        'design_held' => lang('Only read here: a page design is applied by one person\'s yes, and “Limits and approval” asks for more than one, or for all or nothing.'),
         'page_new'  => function_exists('ws_assist_pn_offer') ? ws_assist_pn_offer($viewer) : null,
     );
 }

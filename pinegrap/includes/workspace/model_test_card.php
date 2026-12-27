@@ -336,6 +336,11 @@ function ws_model_test_card_script()
 
                     draw(id, data.html);
 
+                    // For a screen that lists what has passed (site_keeper.js).
+                    if (data.state === 'done') {
+                        document.dispatchEvent(new CustomEvent('ws-model-test-done', { detail: { id: id } }));
+                    }
+
                     if (runs[id] === run) {
                         window.setTimeout(function () {
                             step(id, run, idle, 0);

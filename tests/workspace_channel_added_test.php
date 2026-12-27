@@ -65,13 +65,13 @@ require_once($pg_dir . '/../tests/helpers/sqlite.php');
 $pdo = pg_test_sqlite();
 $dir = sys_get_temp_dir() . '/pg_channel_added_' . getmypid();
 register_shutdown_function(function () use ($dir) { array_map('unlink', (array) glob($dir . '/*')); @rmdir($dir); });
-$log = array(); $reads = true; $may = true; $dry = false; $scopes = array('workspace:read'); $reach = array(5, 6); $touched = array(); $calls = array(); $short = 'It goes in.';
+$queries = 0; $log = array(); $reads = true; $may = true; $dry = false; $approval = false; $scopes = array('workspace:read'); $reach = array(5, 6); $touched = array(); $calls = array(); $short = 'It goes in.'; $during = '';
 class db { public static $con = null; }
 class Answer extends Exception { public $data; }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function db($sql) { return $GLOBALS['pdo']->query($sql); }
-function db_items($sql) { return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_items($sql) { $GLOBALS['queries']++; return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_values($sql) { return db($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function db_value($sql) { $rows = db_values($sql); return $rows ? $rows[0] : null; }
@@ -110,7 +110,7 @@ function ws_mentions_typed_channel($text, $channel) { return $text; }
 function ws_claude_asked($body) { return strpos($body, '@claude') !== false; }
 function ws_ai_asked($body) { return strpos($body, '@ai') !== false; }
 function ws_mcp_ask_server($body, $id = 0) { return (strpos($body, '@tool') !== false) ? array('id' => 1) : null; }
-function ws_approval_agent_request_of($row) { return null; }
+function ws_approval_agent_request_of($row) { return $GLOBALS['approval'] ? array('id' => 1) : null; }
 function ws_ai_viewer($id) { return array('id' => (int) $id, 'member' => true); }
 function ws_channel_is_guest($channel) { return false; }
 function ws_guests_ready() { return false; }
@@ -124,7 +124,7 @@ function ws_talk_assistant_on($assistant) { return true; }
 function ws_talk_lines($asker, $channel, $where, $order, $limit)
 {
 	$GLOBALS['reader'] = $asker;
-	return array_map(function ($row) { return $row + array('asked_on' => ''); }, db_items("SELECT id, body AS text, created_at, '' AS place FROM ws_messages WHERE deleted_at = 0 AND channel_id = " . (int) $channel['id'] . $where . " ORDER BY id " . $order . " LIMIT " . (int) $limit));
+	return array_map(function ($row) { return array('text' => str_replace('<@user:4>', 'Tag (tag@example.com)', $row['text'])) + $row + array('asked_on' => ''); }, db_items("SELECT id, body AS text, created_at, '' AS place FROM ws_messages WHERE deleted_at = 0 AND channel_id = " . (int) $channel['id'] . $where . " ORDER BY id " . $order . " LIMIT " . (int) $limit));
 }
 function ws_talk_leave_ended_by_line($row) { return 1; }
 function ws_file_group_rows($message) { return array(); }
@@ -141,7 +141,7 @@ function ws_agent_after_send($viewer, $channel, $id, $body, $followed = '', $onl
 function ws_ai_config() { return array('hold_until' => 0); }
 function ws_ai_model() { return 'small'; }
 function ws_ai_usage_request($set = false) { return 0; }
-function ws_ai_http($method, $path, $payload, $timeout) { $GLOBALS['calls'][] = $payload; return array('http' => 200, 'json' => array('choices' => array(array('message' => array('content' => $GLOBALS['short']))))); }
+function ws_ai_http($method, $path, $payload, $timeout) { $GLOBALS['calls'][] = $payload; if ($GLOBALS['during'] !== '') { db($GLOBALS['during']); } return array('http' => 200, 'json' => array('choices' => array(array('message' => array('content' => $GLOBALS['short']))))); }
 function ws_model_run_as($agent, $work) { return $work(); }
 function ws_ai_text_answer($text) { return $text; }
 function ws_ai_clean($text) { return $text; }
@@ -166,11 +166,13 @@ function say($body, $parent = 62, $with = array())
 }
 function status($to, $id = 1) { $GLOBALS['pdo']->exec("UPDATE ws_ai_requests SET status = '$to' WHERE id = $id"); }
 function asked() { return array_map(function ($row) { return $row['message_id'] . ' ' . $row['agent']; }, array_slice(db_items("SELECT message_id, agent FROM ws_ai_requests ORDER BY id"), 1)); }
+/** A work ends with a line it had not read, and the next request is claimed. */
+function ended($id = 1, $claim = true) { status('answered', $id); ws_talk_added_settle($id); if ($claim) { $GLOBALS['pdo']->exec("UPDATE ws_ai_requests SET status = 'running', claimed_at = 200 WHERE status = 'queued'"); } }
 function held($id = 1) { return array_keys(ws_talk_added_of(ws_talk_work_file($id))); }
 function drawn($viewer = 1) { return ws_channel_added_map(array('id' => $viewer), db_items("SELECT * FROM ws_messages ORDER BY id")); }
 function marks($viewer = 1) { return array_map(function ($one) { return $one['mark']; }, drawn($viewer)); }
-/** One step of the work: the messages it adds, its state kept between two. */
-function take() { static $state = array(); $state['messages'] = array(); ws_talk_added_take(db_item("SELECT * FROM ws_ai_requests WHERE id = 1"), $state); return array('messages' => $state['messages']); }
+/** One step of a work: the messages it adds, its state kept between two. */
+function take($id = 1) { static $states = array(); $state = array('messages' => array()) + ($states[$id] ?? array()); ws_talk_added_take(db_item("SELECT * FROM ws_ai_requests WHERE id = $id"), $state); $states[$id] = $state; return array('messages' => $state['messages']); }
 function call($params = array(), $id = 1) { try { ws_api_agent_added(array('id' => $id) + $params); } catch (Answer $answer) { return $answer->data; } return null; }
 PHP
 		. "\n" . $sources . "require_once(\$pg_dir . '/includes/workspace/assistant_channel_added.php');\n"
@@ -292,6 +294,149 @@ PHP
 	}
 }
 
+// The late line stands beside the next one, under the same question: its work
+// takes them, one after another and under one another, and what a second and
+// a third late one leave goes on the same way.
+function test_workspace_channel_added_a_late_lines_work_takes_the_next_ones()
+{
+	foreach (array('ai', 'claude', 'agent:5', 'model:6') as $agent) {
+		$run = workspace_channel_added_run(<<<'PHP'
+say('Late one'); ended(); $b = say('Total too'); $c = say('What day is it', $b); $under = say('Under the late one', 63);
+$out = array('held' => held(2), 'marks' => marks(2)); take(2); $out['after'] = marks(2);
+say('Late two'); ended(2); say('Joins the third'); $out['third'] = held(3); ended(3); say('Joins the fourth'); say('Under a taken one', $b); $out['fourth'] = held(4);
+status('answered', 4); ws_talk_added_settle(4); $pdo->exec("UPDATE ws_ai_requests SET status = 'answered'"); $asked = asked(); say('Nothing runs'); $out['quiet'] = array_diff(asked(), $asked);
+echo json_encode($out + array('asked' => $asked));
+PHP
+			, $agent);
+
+		if ($run === null) {
+			return;
+		}
+
+		pg_assert_same(array(64, 65, 66), $run['held'], $agent);
+		pg_assert_same(array('64' => 'waiting', '65' => 'waiting', '66' => 'waiting'), $run['marks'], 'every reader sees the marks');
+		pg_assert_same(array('64' => 'taken', '65' => 'taken', '66' => 'taken'), $run['after']);
+		pg_assert_same(array(68), $run['third']);
+		pg_assert_same(array(69, 70), $run['fourth']);
+		pg_assert_same(array('63 ' . $agent, '67 ' . $agent, '68 ' . $agent, '69 ' . $agent, '70 ' . $agent), $run['asked']);
+		pg_assert_same(array(), $run['quiet'], 'a plain reply with nothing running asks nobody');
+	}
+}
+
+// Every rule of the question's own work holds for the late line's.
+function test_workspace_channel_added_a_late_lines_work_takes_no_others()
+{
+	$run = workspace_channel_added_run(<<<'PHP'
+say('Late one'); ended(); $n = count(asked());
+say('A member', 62, array('sender_id' => 2)); say('A connection', 62, array('via_client_id' => 3)); say('No reply', 0); say('@helper look');
+$pdo->exec("INSERT INTO ws_messages (id, body) VALUES (80, 'Another question')"); say('Under another', 80);
+$reads = false; say('Out'); $reads = true; $may = false; say('Off'); $may = true;
+$pdo->exec("UPDATE ws_ai_requests SET agent = 'mcp' WHERE id = 2"); say('A tool'); $pdo->exec("UPDATE ws_ai_requests SET agent = 'ai' WHERE id = 2");
+$approval = true; say('An approval'); $approval = false;
+$pdo->exec("UPDATE ws_ai_requests SET task_id = 4 WHERE id = 2"); say('A task'); $pdo->exec("UPDATE ws_ai_requests SET task_id = 0, requested_by = 2 WHERE id = 2"); say('Asked by another');
+echo json_encode(array('held' => held(2), 'asked' => array_slice(asked(), $n), 'marks' => marks()));
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array('held' => array(), 'asked' => array('67 agent:5'), 'marks' => array()), $run);
+	}
+}
+
+// Written while the late question is queued: its brief reads the channel's
+// latest messages, so the reply waits for nothing and is told there.
+function test_workspace_channel_added_a_reply_before_the_late_question_is_claimed()
+{
+	$run = workspace_channel_added_run(pg_test_function_source('ws_ai_channel_context') . <<<'PHP'
+
+function ws_messages_page($channel, $before, $limit) { return array_reverse(db_items("SELECT *, 0 AS task_id, 0 AS file_id FROM ws_messages WHERE channel_id = $channel ORDER BY id DESC LIMIT $limit")); }
+function ws_rows_as_read($viewer, $rows) { return $rows; }
+function ws_tokens($text) { return array(); }
+function ws_refs_resolve($viewer, $tokens) { return array(); }
+function ws_ai_text($viewer, $text, $refs, $cut) { return mb_substr($text, 0, $cut); }
+function ws_ai_author($row, $mail = array()) { return 'Person ' . $row['sender_id']; }
+function ws_tasks_list($viewer, $args) { return array(); }
+$pdo->exec("ALTER TABLE ws_messages ADD COLUMN kind TEXT DEFAULT ''"); $pdo->exec("ALTER TABLE ws_messages ADD COLUMN marked_at INT DEFAULT 0");
+say('Late one'); ended(1, false); $id = say('Total too');
+echo json_encode(array('id' => $id, 'held' => held(2), 'asked' => asked(), 'told' => ws_ai_channel_context($viewer, array('id' => 12, 'name' => 'General', 'kind' => 'channel', 'summary' => ''), 30, 400, 3500)));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array('63 ai')), array($run['held'], $run['asked']));
+	pg_assert_true((bool) preg_match('/\[' . $run['id'] . ' [^\n]*\(answers 62\)[^\n]*Total too/', $run['told']), $run['told']);
+	pg_assert_contains("ws_ai_channel_context(\$asker, \$channel, (\$tries > 0) ? 15 : 30", pg_test_function_source('ws_ai_briefing'));
+}
+
+// Two assistants asked by one question, one of them on its late line: a
+// reply goes once to each, and a late line's work takes only its own's.
+function test_workspace_channel_added_a_late_line_with_two_assistants()
+{
+	$run = workspace_channel_added_run(<<<'PHP'
+$pdo->exec("INSERT INTO ws_ai_requests (channel_id, message_id, status, agent, claimed_at) VALUES (12, 62, 'running', 'agent:5', 100)");
+say('For both'); call(array(), 2); ended(); $out = array('asked' => asked());
+$b = say('Next'); say('@ai yours'); say('@helper yours'); say('Under the late one', 63); say('Under the next', $b);
+echo json_encode($out + array('first' => held(1), 'app' => held(2), 'late' => held(3), 'then' => asked(), 'marks' => marks()));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array('62 agent:5', '63 ai'), $run['asked']);
+	pg_assert_same($run['asked'], $run['then'], 'nobody is asked twice');
+	pg_assert_same(array(array(63), array(63, 64, 66, 67, 68), array(64, 65, 67, 68)), array($run['first'], $run['app'], $run['late']));
+	pg_assert_same(array(63, 64, 66, 67, 68, 65), array_keys($run['marks']));
+}
+
+// An edit, a deletion, the short answer and a cut process follow the late
+// line's work as they do the question's.
+function test_workspace_channel_added_a_late_lines_work_edits_marks_and_short_answer()
+{
+	$run = workspace_channel_added_run(<<<'PHP'
+function edit($id, $new) { $old = ws_message($id)['body']; $GLOBALS['pdo']->exec("UPDATE ws_messages SET body = '$new' WHERE id = $id"); ws_message_ask_added($GLOBALS['viewer'], ws_channel(12), $id, $old, $new); }
+say('Late one'); ended(); $a = say('Red'); $b = say('Gone'); $asked = count(asked());
+$out = array('due' => array(drawn(1)[$a]['due'], drawn(2)[$a]['due'])); $out['said'] = ws_channel_added_short($viewer, $a); $out['shown'] = drawn(2)[$a]['short'];
+edit($a, '@ai Blue'); $out['edit'] = array_slice(asked(), $asked); $pdo->exec("UPDATE ws_messages SET deleted_at = 5 WHERE id = $b");
+$out['told'] = json_encode(take(2)['messages']); $out['marks'] = marks(); $c = say('Left'); status('answered', 2); marks(2); $out['another'] = array_slice(asked(), $asked); marks(1); $out['own'] = array_slice(asked(), $asked);
+echo json_encode($out);
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(1, 0), 'It goes in.', 'It goes in.'), array($run['due'], $run['said'], $run['shown']));
+	pg_assert_same(array(), $run['edit'], 'named, the assistant it waits for is asked nothing more');
+	pg_assert_contains('Blue', $run['told']);
+	pg_assert_false(strpos($run['told'], 'Gone'));
+	pg_assert_same(array('64' => 'taken'), $run['marks']);
+	pg_assert_same(array(array(), array('66 ai')), array($run['another'], $run['own']));
+}
+
+// What a reply costs: one query where nothing of its writer runs, however
+// deep it stands and however many late lines came before.
+function test_workspace_channel_added_queries_of_a_reply()
+{
+	$run = workspace_channel_added_run(<<<'PHP'
+function cost($id) { $GLOBALS['queries'] = 0; ws_channel_added_open(ws_message($id)); return $GLOBALS['queries'] - 1; }
+say('Late one'); ended(); $a = say('Next'); $b = say('Deeper', $a); $out = array('runs' => array(cost($a), cost($b)));
+status('answered', 2); ws_talk_added_settle(2); $pdo->exec("UPDATE ws_ai_requests SET status = 'answered'"); $c = say('Later', $b);
+echo json_encode($out + array('quiet' => array(cost($a), cost($c))));
+PHP
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(1, 1), $run['quiet']);
+		pg_assert_true(max($run['runs']) <= 8, json_encode($run['runs']));
+	}
+}
+
 // An end whose process was cut before it asked: the writer's own screen
 // asks the line, another reader's does not.
 function test_workspace_channel_added_the_writers_screen_asks_what_was_left()
@@ -362,6 +507,46 @@ PHP
 	pg_assert_true($run['reader'], 'read as an answer others read');
 	pg_assert_contains('Others read this answer too', $run['system']);
 	pg_assert_contains('No list is kept here', $run['told']);
+}
+
+// The lines before it are known in a channel too. A contact value one of them
+// was typed with may be repeated; one its tag names, one of a line deleted
+// while the model wrote, or one the line does not hold may not.
+function test_workspace_channel_added_the_short_answer_knows_the_lines_before()
+{
+	$run = workspace_channel_added_run(<<<'PHP'
+$short = 'ayse@example.com, tag@example.com, veli@example.org.';
+$tag = say('Also ask <@user:4>'); $first = say('Write it to ayse@example.com'); $next = say('And the country');
+$out = array('said' => ws_channel_added_short($viewer, $next), 'told' => $calls[0]['messages'][1]['content']);
+status('answered'); ws_talk_added_settle(1);
+echo json_encode($out);
+PHP
+	);
+	$gone = workspace_channel_added_run(<<<'PHP'
+$short = 'ayse@example.com is noted.';
+$first = say('Write it to ayse@example.com'); $next = say('And the country');
+$during = "UPDATE ws_messages SET deleted_at = 5 WHERE id = $first";
+echo json_encode(array('said' => ws_channel_added_short($viewer, $next)));
+PHP
+	);
+	$elsewhere = workspace_channel_added_run(<<<'PHP'
+$first = say('Write it to ayse@example.com'); $next = say('And the country');
+$pdo->exec("UPDATE ws_messages SET body = '@claude write it to ayse@example.com' WHERE id = $first");
+ws_channel_added_short($viewer, $next);
+echo json_encode(array('told' => $calls[0]['messages'][1]['content']));
+PHP
+	);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_contains("1. Also ask Tag (tag@example.com)\n2. Write it to ayse@example.com", $run['told']);
+	pg_assert_contains('ayse@example.com', $run['said'], 'typed in a line that stands there');
+	pg_assert_false(strpos($run['said'], 'tag@'), 'a tag typed no address');
+	pg_assert_false(strpos($run['said'], 'veli@'));
+	pg_assert_false(strpos($gone['said'], 'ayse@'), 'the line was deleted meanwhile');
+	pg_assert_false(strpos($elsewhere['told'], 'ayse@'), 'a line that asks another is not told');
 }
 
 // The site cannot ask the model of Claude or an application: the mark alone.

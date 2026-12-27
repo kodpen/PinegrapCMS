@@ -14,7 +14,7 @@ module: page_cache, page_cache_forms
 - Which address keeps a copy, case and slash: `page-cache-own-address.md`; a record's page and an unsent form's CAPTCHA in the session: `page-cache-record-address.md`.
 - A calendar event's page: `page-cache-event-address.md`; a page with a calendar: `page-cache-calendar-page.md`.
 - What makes copies old: `page-cache-invalidation.md`; a customer's cart, checkout and purchase: `page-cache-customer-posts.md`; jobs without a signed-in request: `page-cache-background-writers.md`.
-- A page with a form whose token is fetched later: `page-cache-form-values.md`; Add to Cart and the shop's other forms: `page-cache-cart-forms.md`.
+- Pages with a form, start at `page-cache-forms.md`: the token fetched later `page-cache-form-values.md`, Add to Cart `page-cache-cart-forms.md`, the site form `page-cache-site-forms.md`, its question `page-cache-form-question.md`, classic pages `page-cache-classic-pages.md`, the cookie notice's answer `page-cache-consent-answer.md`.
 - A kept page brought back by Back: `page-cache-back.md`.
 - Feeds: `page-cache-feeds.md`. A CDN or proxy in front: `page-cache-proxy-rules.md`.
 - What the shipped templates' sites keep, and keeping pages with forms: `page-cache-starter-sites.md`; figures a template: `page-cache-starter-figures.md`.

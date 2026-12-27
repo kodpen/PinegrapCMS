@@ -41,6 +41,7 @@ require_once(dirname(__FILE__) . '/includes/api/app_drawer_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_window.php');
 require_once(dirname(__FILE__) . '/includes/api/app_agent_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_mail_send_view.php');
+require_once(dirname(__FILE__) . '/includes/api/app_return_view.php');
 require_once(dirname(__FILE__) . '/includes/api/scopes.php');
 require_once(dirname(__FILE__) . '/includes/api/schema.php');
 require_once(dirname(__FILE__) . '/includes/api/outbound/http.php');
@@ -362,6 +363,21 @@ if ($_POST) {
 
 			}
 
+			// The return addresses after a payment (under the permissions).
+			$return_hosts = api_app_return_from_post($_POST, $posted_scopes);
+
+			if (is_string($return_hosts)) {
+
+				$liveform->add_error(h($return_hosts));
+
+				api_app_new_refused($_POST, 'return_hosts', $return_hosts);
+
+				header('Location: ' . $screen_url);
+
+				exit();
+
+			}
+
 			$made = api_app_create(
 				$liveform->get_field_value('name'),
 				isset($_POST['description']) ? $_POST['description'] : '',
@@ -400,6 +416,10 @@ if ($_POST) {
 				api_app_mail_send_write((int)$made['id'], $liveform->get_field_value('name'), array(), $mail_send, $_SESSION['sessionusername']);
 			}
 
+			if ($return_hosts && !api_return_hosts_write((int)$made['id'], $made['key'], $liveform->get_field_value('name'), array(), $return_hosts, $_SESSION['sessionusername'])) {
+				$liveform->add_error(lang('The return addresses could not be saved.'));
+			}
+
 			// The one and only time this pair is readable. It is handed to the
 			// next request through the session rather than the query string,
 			// because a query string is written to the server's access log.
@@ -430,7 +450,7 @@ if ($_POST) {
 
 	} elseif ($action === 'update' && $app_id > 0) {
 
-		$existing = db_item("SELECT id, name, kind, description, scopes, ip_allowlist, status, expires_at, rate_limit_per_min
+		$existing = db_item("SELECT id, name, api_key, kind, description, scopes, ip_allowlist, status, expires_at, rate_limit_per_min
 			FROM api_apps WHERE id = '" . $app_id . "' LIMIT 1");
 
 		// The window's Name box sits on a tab that may be hidden at Save, so
@@ -523,6 +543,22 @@ if ($_POST) {
 
 		}
 
+		// The return addresses after a payment: checked before anything is
+		// written too.
+		$return_hosts = $existing ? api_app_return_from_post($_POST, $posted_scopes) : null;
+
+		if (is_string($return_hosts)) {
+
+			$liveform->add_error(h($return_hosts));
+
+			api_app_drawer_refused($app_id, $_POST, 'return_hosts', $return_hosts);
+
+			header('Location: ' . $screen_url);
+
+			exit();
+
+		}
+
 		if ($existing) {
 
 			// Read apart from the row: before the 2026.11.0 step the columns
@@ -561,6 +597,12 @@ if ($_POST) {
 				$changes[] = 'mail_send';
 			}
 
+			$return_before = api_return_hosts_of($app_id, $existing['api_key']);
+
+			if (is_array($return_hosts) && ($return_hosts !== $return_before)) {
+				$changes[] = 'return_hosts';
+			}
+
 			// Saved as it was opened: nothing is written and nothing logged.
 			if (!$changes) {
 
@@ -587,6 +629,10 @@ if ($_POST) {
 
 			if (is_array($mail_send) && is_array($mail_before)) {
 				api_app_mail_send_write($app_id, $name, $mail_before, $mail_send, $_SESSION['sessionusername']);
+			}
+
+			if (is_array($return_hosts) && !api_return_hosts_write($app_id, $existing['api_key'], $name, $return_before, $return_hosts, $_SESSION['sessionusername'])) {
+				$liveform->add_error(lang('The return addresses could not be saved.'));
 			}
 
 			pg_audit_record('update', 'api_apps', $app_id, $audit_before);
@@ -1037,6 +1083,9 @@ if ($_POST) {
 			// The devices signed in through it are signed out with it.
 			api_devices_revoke_app($app_id);
 
+			// Its return addresses after a payment go with it.
+			pg_config_text_save(api_return_hosts_name($app_id), '');
+
 			// The subscriptions and whatever they had queued go with it. A
 			// subscription left behind is one this screen cannot show, because
 			// the list is drawn per application, and until the dispatcher
@@ -1119,6 +1168,9 @@ $apps = db_items("SELECT api_apps.*, user.user_username AS owner_username, user.
 	ORDER BY api_apps.name ASC");
 
 if (!is_array($apps)) { $apps = array(); }
+
+// Each application's return addresses after a payment, in one query.
+pg_config_text_ahead(array_map(function ($app) { return api_return_hosts_name($app['id']); }, $apps));
 
 // Twenty-four hours of traffic per application, in one grouped query rather than
 // one query per row: the list is drawn on every visit and a per-row count turns
@@ -1571,6 +1623,7 @@ foreach ($apps as $app) {
 		'locked'      => api_app_row_locked($app['owner_role'], $user['role']),
 		'devices'     => isset($device_rows[(int)$app['id']]) ? $device_rows[(int)$app['id']] : array(),
 		'mail_boxes'  => $mail_boxes,
+		'return_hosts' => api_return_hosts_of($app['id'], $app['api_key']),
 		'mail_daily'  => $mail_boxes ? (int)$app['mail_send_daily'] : 0,
 		'mail_sent'   => isset($mail_sent_today[(int)$app['id']]) ? $mail_sent_today[(int)$app['id']] : 0,
 		'unused'      => $oauth_unused,
@@ -1600,7 +1653,7 @@ $api_base_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DI
 // /.well-known/pinegrap.json.
 $site_address = rtrim(URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH, '/');
 
-$permission_rows = api_settings_permission_rows('scope', 'd_scope') . api_app_mail_send_section_html('d');
+$permission_rows = api_settings_permission_rows('scope', 'd_scope') . api_app_return_field_html('d') . api_app_mail_send_section_html('d');
 
 // The connection guides, built from this site's addresses. The MCP address
 // given is the server's own file, which answers on every server; the compact
@@ -2444,7 +2497,7 @@ body.api-window-open .pg-chat-launcher { display: none !important; }
 	'agent_pane'      => $agent_ready ? api_app_agent_tab_html(ws_agent_roles(), $agent_channels, ws_agent_start_text($api_base_url)) : ''
 )) . '
 
-' . api_app_new_view($start_cards, api_settings_permission_rows('scope', 'n_scope') . api_app_mail_send_section_html('n'), $start_note, api_app_connect_step($new_credentials, $site_address, $guides, $start_cards),
+' . api_app_new_view($start_cards, api_settings_permission_rows('scope', 'n_scope') . api_app_return_field_html('n') . api_app_mail_send_section_html('n'), $start_note, api_app_connect_step($new_credentials, $site_address, $guides, $start_cards),
 	$agent_ready ? api_app_agent_sheet_html(ws_agent_roles(), $agent_channels) : '') . api_app_new_data_html($start_cards, $new_typed, array_keys($app_data)) . api_app_new_script_tag() . api_app_mail_send_dialog_html();
 
 echo '
@@ -3279,4 +3332,4 @@ echo '
 	window.pgApiOpenApp = openApp;
 
 })();
-</script>' . api_app_mail_send_script($_SESSION['sessionusername']) . ($agent_ready ? api_app_agent_script(api_app_agent_tab_data($app_data, $user), $agent_back, $agent_typed) : '') . output_footer();
+</script>' . api_app_return_script() . api_app_mail_send_script($_SESSION['sessionusername']) . ($agent_ready ? api_app_agent_script(api_app_agent_tab_data($app_data, $user), $agent_back, $agent_typed) : '') . output_footer();

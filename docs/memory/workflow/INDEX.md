@@ -435,6 +435,7 @@
 - decisions-made-product-41.md: Decisions list, product part 41 (2026-11-09 on): Workspace scheduling in one place (no Scheduled flow window, one flow list); the new dashboard's System Status card: look, lights off, chips in sight
 - decisions-made-product-410.md: Decisions made, product part 410 (2026-12-27): where the Site keeper is offered, an outside keeper and deletions, whose allowance asked work spends, the digest as a duty, a site's Content rules
 - decisions-made-product-411.md: Decisions made, product part 411 (2026-12-27): card numbers kept in saved Order Reports, "Remember" in a channel a guest reads, the key of the application chosen for Claude
+- decisions-made-product-412.md: Decisions made, product part 412 (2026-12-27): the AI Chat is removed from the panel and the Workspace; the release does not wait for iyzico on a booking's deposit and a form's fee
 - decisions-made-product-42.md: Decisions list, product part 42 (2026-11-10 on): one modern picker for a file or a page (no "Choose from File Manager" button), its screens, archived pages; the image editor's clip timeline and length
 - decisions-made-product-43.md: Decisions list, product part 43 (2026-11-11 on): classic styles sharing a CSS/JS set move as one "Legacy" design, its badge "Legacy" / "Eski", what follows the move (#8671)
 - decisions-made-product-44.md: Decisions list, product part 44 (2026-11-11 on): a muted, looping hero video may play by itself, with a pause button; a colour mode (light, dark, follow the system) for a whole design
@@ -536,6 +537,7 @@
 - decisions-made-schema-130.md: Decisions made, schema part 130 (2026-12-26, owner's word, architect's column): ws_poll_votes.app_id and its wider primary key, so an agent's vote is the application's own
 - decisions-made-schema-131.md: Decisions made, schema part 131 (2026-12-26, architect): ws_task_notes.via_client_id, so a note written through a connection names that connection
 - decisions-made-schema-132.md: Decisions made, schema part 132 (2026-12-27, owner's poll 605): ws_profiles.assistant_past, the switch "Look in my past conversations"
+- decisions-made-schema-133.md: Decisions made, schema part 133 (2026-12-27): the Site keeper's tables, ws_site_keepers and ws_site_keeper_wakes, and what gets no table or column
 - decisions-made-schema-14.md: Decisions list, schema part 14 (2026-11-09 on): a bundle's own back order choice (bundle_backorder); the workflow table bin and row numbers; the team replies right; agent token counts and limit
 - decisions-made-schema-15.md: Decisions list, schema part 15 (2026-11-10 on): ws_messages.via_client_id, ws_ai_requests.claimed_device_id, the Workspace mail screen's columns and ws_mail_reads, the image editor's largest upload
 - decisions-made-schema-16.md: Decisions list, schema part 16 (2026-11-11 on): ws_mail_items.body_html, kind mailbox on ws_channels, ws_agents.seen_at, ws_checks.app_id, ws_ai_requests.held_until for the edit hold
