@@ -98,6 +98,7 @@ function ws_assist_trial_tool_kinds()
         'write_document'      => 'send',
         'draft_post'          => 'send',
         'propose_scheduled_action' => 'send',
+        'propose_bulk_change' => 'send',
     ) + str_replace('change', 'propose', ws_assist_design_tool_kinds());
 }
 

@@ -5947,6 +5947,7 @@
     "The first {var:1} of {var:2} are shown; the workbook has them all.": "{var:2} kaydın ilk {var:1} tanesi gösteriliyor; Excel dosyasında hepsi var.",
     "The first {var:1} of {var:2} findings are shown. Choose a check to narrow the list.": "{var:2} bulgudan ilk {var:1} tanesi gösteriliyor. Listeyi daraltmak için bir denetim seçin.",
     "The first {var:1} of {var:2} pages by name.": "{var:2} sayfanın ada göre ilk {var:1} tanesi.",
+    "The first {var:1} of {var:2} records.": "{var:2} kaydın ilk {var:1} tanesi.",
     "The first {var:1} of {var:2}.": "{var:2} kaydın ilk {var:1} tanesi.",
     "The first {var:1} of {var:2}: press again for the next ones.": "{var:2} çizimin ilk {var:1} tanesi: sonrakiler için yeniden basın.",
     "The first {var:1} paragraphs, about {var:2}%, were read": "İlk {var:1} paragraf, yaklaşık %{var:2}, okundu",

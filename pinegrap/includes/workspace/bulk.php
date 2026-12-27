@@ -1394,6 +1394,7 @@ function ws_bulk_step($change_id)
         ws_task_taken_tell(is_array($state) ? ($state['taken'] ?? array()) : array(), (int) ($state['started_by'] ?? 0));
         db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
         ws_message_touch($change['message_id']);
+        ws_change_told_job($change);
 
         return array('status' => 'failed', 'progress' => null);
     }
@@ -1892,6 +1893,8 @@ function ws_bulk_finish($viewer, $change, $spec, $state)
     db("UPDATE ws_ai_changes SET status = '" . $status . "', decision_message_id = '" . $decision_id . "',
             error = '" . e(mb_substr(implode(' · ', array_slice((array) $state['errors'], 0, 3)), 0, 250)) . "', decided_at = '" . time() . "'
         WHERE id = '" . (int) $change['id'] . "'");
+    // An assistant's job waits until all of it is written.
+    ws_change_told_job($change);
 
     ws_task_taken_tell($state['taken'] ?? array(), (int) $viewer['id']);
 
@@ -2032,6 +2035,40 @@ function ws_bulk_generate($viewer, $spec, $ids)
     }
 
     return $out;
+}
+
+/**
+ * The tool propose_bulk_change.
+ *
+ * @param callable $tool (name, description, properties, required)
+ * @param array    $more properties beside its own (ws_change_currency_params())
+ * @return array
+ */
+function ws_bulk_ai_tool($tool, $more = array())
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_everyday_words.php');
+
+    return $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows), or one job for many orders (invoice, delivery note, label, shipped) or a payment reminder to several ERP accounts or all overdue: a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
+        'type'        => array('type' => 'string', 'enum' => array_values(array_unique(array_merge(ws_bulk_types(), ws_bulk_create_types())))),
+        'action'      => array('type' => 'string', 'enum' => array('update', 'delete', 'create')),
+        'rows'        => array('type' => 'string', 'description' => 'A JSON list of objects. create: one per new record, of the fields a new one takes (a product: name is the Product ID / SKU, product_name the Product Name, price in minor units, images or placeholder: true); at most ' . WS_BULK_CREATE_MAX . ' products or ' . WS_BULK_SETS_MAX . ' of variant_set. pictures (type product, action update): {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '. picture_texts (the same): {"id", "image_alts"}.'),
+        'filter'      => array('type' => 'string', 'description' => 'type task: which tasks, a JSON object of person, channel_id, department_id, status, from, to, label, column, priority, search. type order: which orders, a JSON object of status, from, to, paid.'),
+        'fields'      => array('type' => 'string', 'description' => 'type task or plan_item, operation set: a JSON object of field => value, in place of field and value.'),
+        'from'        => array('type' => 'integer', 'description' => 'hand_over: the user id of who has the tasks.'),
+        'scope'       => array('type' => 'string', 'enum' => array('all', 'group', 'search', 'ids')),
+        'group_id'    => array('type' => 'integer', 'description' => 'For scope group: a product group id.'),
+        'search'      => array('type' => 'string', 'description' => 'For scope search: a word.'),
+        'ids'         => array('type' => 'string', 'description' => 'For scope ids: record ids separated by commas.'),
+        'only_these'  => array('type' => 'boolean', 'description' => 'With ids that are a page of a cut search: the person meant these alone.'),
+        'only_empty'  => array('type' => 'string', 'description' => 'A text field the records must have empty, to fill in only the missing ones.'),
+        'field'       => array('type' => 'string', 'description' => 'The field to change; for generate up to three text fields separated by commas.'),
+        'operation'   => array('type' => 'string', 'enum' => array_merge(array_keys(ws_bulk_operations()), array('hand_over'))),
+        'value'       => array('type' => 'string', 'description' => 'set: the value; percent: such as 50 or -10; add: the amount (money in minor units); pictures: add or replace; hand_over: the user id of who takes the tasks; run: invoice, waybill, label, ship, with commas between; erp_account: remind.'),
+        'instruction' => array('type' => 'string', 'description' => 'generate: what to write for each record.'),
+        'values'      => array('type' => 'string', 'description' => 'values: a JSON object of record id => new value.'),
+        'round'       => array('type' => 'string', 'enum' => array('', 'whole'), 'description' => 'whole rounds money to whole units.'),
+        'reason'      => array('type' => 'string', 'description' => ws_ai_reason_told()),
+    ) + $more, array('type', 'action'));
 }
 
 /**

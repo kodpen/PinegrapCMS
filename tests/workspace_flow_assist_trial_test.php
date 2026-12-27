@@ -102,6 +102,8 @@ function test_workspace_flow_assist_trial_one_guard_for_writing_tools()
 			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source('ws_assist_live_run'), $name . ' is held where it is made');
 		} elseif (in_array($name, array('draft_post', 'propose_scheduled_action'), true)) {
 			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source(($name === 'draft_post') ? 'ws_assist_work_post' : 'ws_assist_work_schedule'), $name . ' is held where it is made');
+		} elseif ($name === 'propose_bulk_change') {
+			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_source('ws_assist_bulk_run'), $name . ' is held where it is made');
 		} elseif ($kind === 'send') {
 			pg_assert_contains('ws_assist_trial_held(', workspace_flow_assist_trial_test_case($name), $name . ' is held at its own case');
 		}

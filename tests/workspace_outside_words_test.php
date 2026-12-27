@@ -65,6 +65,9 @@ function test_workspace_outside_words_the_list_by_name()
 	pg_assert_false(ws_outside_words_tool('read_site', array('kind' => 'menus')));
 	pg_assert_false(ws_outside_words_tool('propose_page', array('title' => 'x')));
 
+	pg_assert_false(ws_outside_words_tool('propose_bulk_change', array('type' => 'product')));
+	pg_assert_true(ws_outside_words_tool('propose_bulk_change', array('type' => 'contact')), 'it answers with records people outside filled in');
+
 	// The page and 3D tools of a job write and read what the team made.
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
 

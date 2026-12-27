@@ -575,6 +575,32 @@ function ws_assist_second_ask($job, $row)
 }
 
 /**
+ * The rows of a bulk change without the contact values they hold, for a review
+ * whose answer others read. Pure but for lang().
+ *
+ * @param array   $change ws_ai_changes: record_type, fields
+ * @param array[] $rows   ws_bulk_present()'s
+ * @return array[]
+ */
+function ws_assist_second_bulk_rows($change, $rows)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_card.php');
+    $field = (string) (json_decode((string) $change['fields'], true)['field'] ?? '');
+
+    return array_map(function ($row) use ($change, $field) {
+        $values = array($row['from'] ?? '', $row['to'] ?? '');
+
+        if (ws_contact_value_told((string) $change['record_type'], $field, $values)) {
+            $row = array('change' => ws_contact_values_change($values[0], $values[1])) + array_diff_key($row, array('from' => 0, 'to' => 0));
+        }
+
+        return array_map(function ($value) {
+            return is_string($value) ? ws_contact_values_masked($value) : $value;
+        }, $row);
+    }, (array) $rows);
+}
+
+/**
  * What a review hands its assistant (ws_assist_second_handover_text()): the
  * job's instruction, each proposal's record as the actor reads it and the
  * proposals; a record the site sends no outside assistant ends the review.
@@ -616,6 +642,15 @@ function ws_assist_second_brief_text($row, $job, $actor, $answer)
                 $fields = $others ? ws_contact_values_out($fields) : $fields;
                 $records[] = 'The record <#' . $key . '> as it is now:' . "\n" . pg_ai_data_block('record', ws_ai_record_text($type, $fields));
             }
+        }
+
+        // Many records at once: what is done, and the rows kept of it.
+        if ((string) $change['action'] === 'bulk') {
+            $many = ws_bulk_present($change);
+            $proposals[] = array('id' => (int) $change['id'], 'type' => (string) $change['record_type'], 'action' => 'bulk', 'record_id' => 0,
+                'fields' => array('what' => $others ? ws_contact_values_masked($many['summary']) : $many['summary'], 'records' => $many['total'], 'rows' => $others ? ws_assist_second_bulk_rows($change, $many['rows']) : $many['rows']),
+                'reason' => $others ? ws_contact_values_masked($change['reason']) : (string) $change['reason']);
+            continue;
         }
 
         $proposals[] = array('id' => (int) $change['id'], 'type' => (string) $change['record_type'], 'action' => (string) $change['action'],

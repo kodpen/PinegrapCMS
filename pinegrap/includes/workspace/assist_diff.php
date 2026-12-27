@@ -719,6 +719,8 @@ function ws_assist_diff_data($viewer, $change_id)
     $type = (string) $change['record_type'];
     $tag = (string) ($types[$type]['tag'] ?? '');
     $hidden = !empty($entry['hidden']);
+    $many = ((string) $change['action'] === 'bulk');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_bulk.php');
 
     // The pictures the job puts on it, and their names for the texts.
     $pictures = array();
@@ -757,9 +759,10 @@ function ws_assist_diff_data($viewer, $change_id)
         'url'       => $known ? (string) $ref['url'] : '',
         'icon'      => $known ? (string) $ref['icon'] : 'bi-journal-text',
         'place'     => ws_assist_diff_place($ids, (int) $change['id']),
-        'tabs'      => $hidden ? array() : ws_assist_diff_tabs($type, (string) $change['action'], (array) json_decode((string) $change['fields'], true), $record,
+        'tabs'      => ($hidden || $many) ? array() : ws_assist_diff_tabs($type, (string) $change['action'], (array) json_decode((string) $change['fields'], true), $record,
             (int) $change['record_id'], ws_change_reader_shown($type, (array) ($entry['fields'] ?? array()))),
         'hidden'    => $hidden,
+        'bulk'      => ($many && !$hidden) ? ws_assist_bulk_diff_html($entry) : '',
         'reason'    => (string) ($entry['reason'] ?? ''),
         // "Note:" of a page's words, "Review date: <old> → <new>", a
         // comment's words and reply, a redirect's count (assist_upkeep.php).
@@ -843,6 +846,8 @@ function ws_assist_diff_html($data)
 
     if ($data['hidden']) {
         $body .= '<p class="pg-text-2 ws-diff-empty">' . h(lang('You may not read records of this kind, so the values are not shown.')) . '</p>';
+    } elseif (($data['bulk'] ?? '') !== '') {
+        $body .= $data['bulk'];
     } elseif (empty($data['tabs'])) {
         $body .= '<p class="pg-text-2 ws-diff-empty">' . h(lang('This proposal changes no field that can be shown side by side.')) . '</p>';
     } else {
