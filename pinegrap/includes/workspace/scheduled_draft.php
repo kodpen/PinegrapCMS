@@ -921,19 +921,15 @@ function ws_scheduled_draft_ai_propose($row, &$state, $args)
 }
 
 /**
- * One step of a request that drafts the scheduled action it asked for: the
- * model call of ws_scheduled_draft(), with the rights of the person who
- * asked and the request's channel as the draft's, in place of the
- * conversation's own call. The draft, as the flow draft card it becomes
- * (ws_scheduled_draft_flow_row()), joins the proposals the answer carries,
- * and the conversation is told how it came out.
+ * Drafts the first scheduled action a request asked for, with the rights of
+ * the person who asked and the request's channel as the draft's; the draft
+ * joins the proposals the answer carries.
  *
  * @param array $row   the request
- * @param array $state the conversation
- * @param int   $steps
- * @return string step
+ * @param array $state by reference: scheduled_todo, proposals
+ * @return string how it came out, for the model
  */
-function ws_scheduled_draft_ai_step($row, $state, $steps)
+function ws_scheduled_draft_ai_drafted($row, &$state)
 {
     $sentence = (string) array_shift($state['scheduled_todo']);
     $asker = ws_ai_viewer((int) $row['requested_by']);
@@ -985,6 +981,25 @@ function ws_scheduled_draft_ai_step($row, $state, $steps)
             . ' Say so in your answer: it can still be built by hand as a flow on the Flows canvas.';
     }
 
+    return $told;
+}
+
+/**
+ * One step of a request that drafts the scheduled action it asked for: the
+ * model call of ws_scheduled_draft(), with the rights of the person who
+ * asked and the request's channel as the draft's, in place of the
+ * conversation's own call. The draft, as the flow draft card it becomes
+ * (ws_scheduled_draft_flow_row()), joins the proposals the answer carries,
+ * and the conversation is told how it came out.
+ *
+ * @param array $row   the request
+ * @param array $state the conversation
+ * @param int   $steps
+ * @return string step
+ */
+function ws_scheduled_draft_ai_step($row, $state, $steps)
+{
+    $told = ws_scheduled_draft_ai_drafted($row, $state);
     $state['messages'][] = array('role' => 'user', 'content' => $told);
 
     ws_ai_save($row, $state, $steps + 1);

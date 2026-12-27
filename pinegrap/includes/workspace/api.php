@@ -415,6 +415,8 @@ function ws_openapi_objects()
         'WorkspaceFlowRunAssistJob' => 'ws_assist_api_step_job_schema',
         'WorkspaceAssistJobChanges' => 'ws_assist_api_changes_schema',
         'WorkspaceAssistJobChange'  => 'ws_assist_api_change_schema',
+        'WorkspaceAssistJobTools'   => 'ws_assist_api_tools_schema',
+        'WorkspaceAssistJobToolRun' => 'ws_assist_api_tool_run_schema',
         'WorkspaceAssistantRequest' => 'ws_api_assistant_request_schema',
         'WorkspaceNote'           => 'ws_api_note_schema',
         'WorkspaceNoteRemoval'    => 'ws_api_note_removal_schema',

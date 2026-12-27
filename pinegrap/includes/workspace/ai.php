@@ -799,6 +799,12 @@ function ws_ai_tool_app()
  */
 function ws_ai_app($app_id = 0)
 {
+    // An outside assistant's job is held to the application that calls
+    // (assist_tools_api.php).
+    if (((int) $app_id === 0) && !empty(ws_ai_tool_caller()['job'])) {
+        return ws_ai_tool_caller()['app'];
+    }
+
     $app_id = ((int) $app_id > 0) ? (int) $app_id : ws_ai_config()['app_id'];
 
     return ($app_id > 0) ? ws_claude_app($app_id) : null;

@@ -8161,6 +8161,7 @@
     "The owner of this agent's application is not on the staff, so the agent could read nothing for the site.": "Bu ajanın uygulamasının sahibi personelden değil; ajan site için hiçbir şey okuyamazdı.",
     "The owner of this application has no contact group to file a customer in, so it could not open the customer again.": "Bu uygulamanın sahibinin müşteriyi ekleyebileceği bir iletişim grubu yok; eklenen müşteriyi sonra açamazdı.",
     "The owner of this application is not a member of the workspace.": "Bu uygulamanın sahibi çalışma alanının üyesi değil.",
+    "The owner of this application may reach less than the person the flow runs for, so the job's tools are not given to it.": "Bu uygulamanın sahibi, akışın adına çalıştığı kişiden daha azına erişebiliyor; bu yüzden işin araçları uygulamaya verilmez.",
     "The owner of this flow is no longer on the staff, so it cannot run.": "Bu akışın sahibi artık personel arasında değil; bu yüzden akış çalıştırılamaz.",
     "The owner of this table has left the team: no row is read from it until they are back.": "Bu tablonun sahibi ekipten ayrıldı: geri dönene kadar tablodan hiçbir satır okunmaz.",
     "The owner of this table has left the team: nothing is written in it until they are back.": "Bu tablonun sahibi ekipten ayrıldı: geri dönene kadar tabloya hiçbir şey yazılmaz.",
