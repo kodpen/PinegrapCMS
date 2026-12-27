@@ -22,6 +22,8 @@ description: A job of the "Complete with an assistant" box on the external API a
 - A GET route of no kind (webhooks, users, settings…, another job) and every other write route answer 403 `outside_permission`: a job writes only through its own route (a change of the job, its line, undo).
 
 ## What does the gate act as?
-- The run's actor (`ws_assist_gate()` reads `actor_id`), whatever the key's owner. The handler of a read runs as the job's person for Claude's key (`ws_api_claude_asker_reads()`, assistant-claude-asker-right.md), lists too. For an application agent's it runs with the key owner's rights, so its list is narrowed by the kind's gate and the owner: as the job's person it could reach more than that owner may.
+- The run's actor (`actor_id`), whatever the key's owner. Architect (2026-12-27): a read shows what both the actor and the application's owner may read, a list and by id alike, for every outside assistant: `ws_assist_api_as_person()` takes the scopes both hold and the rows of the one who sees fewer (`ws_api_asked_reader()`: staff read every row; two role 3 people are refused).
+- Tasks are asked of both, as staff do not read every channel: `ws_viewer_with()`, `ws_can_see_task()`; only the job's own channel needs the actor alone. The list leaves the rest out in its query (`ws_api_tasks_both_sql()`), so no page shows a gap.
+- Architect (2026-12-27): a change keeps the person's rights, the box's permission and the application's scopes, and the owner's right to write is not asked; but it names only a record the job may read. `ws_assist_api_targets_stop()` refuses any other before it is looked up, in the words of a read (a rehearsal and a chain's step too, a record that is not there alike); a new record's answer is its number and state.
 
 Its write route: docs/memory/workspace/workspace-flows-assist-job-changes.md

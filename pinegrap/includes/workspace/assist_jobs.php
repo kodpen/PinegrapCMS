@@ -86,6 +86,23 @@ function ws_assist_job_settings($job)
 }
 
 /**
+ * The kind of record a kind is read as: the one its change names (a stock
+ * change its product), a kind of record itself where its change names none
+ * (a booking), '' for one with no record to read (a new note). Pure.
+ *
+ * @param string $type
+ * @param array  $types ws_change_types()
+ * @param array  $kinds ws_record_kinds()
+ * @return string
+ */
+function ws_assist_gate_tag($type, $types, $kinds)
+{
+    $tag = isset($types[$type]) ? (string) $types[$type]['tag'] : (string) $type;
+
+    return (($tag === '') && isset($kinds[$type])) ? (string) $type : $tag;
+}
+
+/**
  * The one gate of a job: what it may do with a record, decided by the
  * lines of ws_assist_gate_answer() from the actor's rights as they are now,
  * the "Do not touch" lists of the site and the box, the box's areas and
@@ -115,10 +132,8 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
     $action = (string) $action;
     $id = (int) $record_id;
 
-    // A kind of change is read as the record its tag names (a stock change
-    // as its product); a kind with no tag (a new note) has no record to read.
     $types = ws_change_types();
-    $tag = isset($types[$type]) ? (string) $types[$type]['tag'] : $type;
+    $tag = ws_assist_gate_tag($type, $types, ws_record_kinds());
 
     // The kinds the assistant's application reads: Claude's own for its
     // job (assist_claude.php), an agent's (assist_agents.php).
