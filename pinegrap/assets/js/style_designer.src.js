@@ -10230,6 +10230,7 @@ const StyleDesigner = (function () {
         }
 
         _sdDotsSoon();
+        _sdProtoPicFollow();
 
         // 2. Toolbar button — even when called from the Themes panel or the
         //    canvas, the toolbar button's UI must follow the mode (so the
@@ -10586,6 +10587,7 @@ const StyleDesigner = (function () {
                 themeLink.remove();
             }
             _sdThemeFileHint();
+            _sdProtoPicFollow();
             renderHtmlTree();
         };
         if (themeSel) {
@@ -89835,6 +89837,7 @@ const StyleDesigner = (function () {
     function _sdThemeApply(doc) {
         doc = doc || canvasDoc;
         _sdThemeDrawerSync();
+        _sdProtoPicFollow();
         if (!doc || !doc.head) return;
         // The look's key on <html>, as the site writes it.
         var worn = _sdThemeWornLook();
@@ -91297,7 +91300,7 @@ const StyleDesigner = (function () {
         // the page_clicks read of each selected page by id, the arrows
         // carrying a note; the map read and the tabs it was asked with.
         visitors: null, visitorsSeq: 0, vclicks: {}, vnoted: [], read: null, readTabs: [],
-        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, capSoon: false, prep: {}, ahead: {}, ask: [], look: {} } };
+        pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0, follow: 0, capSoon: false, prep: {}, ahead: {}, ask: [], look: {} } };
 
     // Pictures (_sdProtoPicMake()): at most this many loading at once, the
     // widget requests among them, and at most this many alive at any zoom
@@ -97312,7 +97315,7 @@ const StyleDesigner = (function () {
     // SD_PROTO_PIC.margin of the view; the sketch stands in while it loads
     // and when it cannot be drawn. A drawing of the map makes the pictures
     // again, a tab whose document is unchanged from its cache without a
-    // request.
+    // request; a change of the look or of light/dark, the pictures alone.
 
     // The picture's box: the sketch underneath (the loading state), the
     // fade and the foot over the picture's bottom.
@@ -97379,6 +97382,7 @@ const StyleDesigner = (function () {
         P.near = {};
         Object.keys(P.live).forEach(function (id) {
             var pic = P.live[id];
+            _sdProtoPicNextDrop(pic);
             if (pic.frame && pic.job.stage === 'frame') pic.job.finish();
             if (all && pic.frame && pic.frame.parentNode) pic.frame.parentNode.removeChild(pic.frame);
         });
@@ -97389,6 +97393,44 @@ const StyleDesigner = (function () {
         if (all) P.full = null;
         clearTimeout(P.settle);
         clearTimeout(P.refill);
+        clearTimeout(P.follow);
+    }
+
+    // The look, a stylesheet or light/dark may have changed
+    // (_sdThemeApply(), applyCanvasTheme()): 250 ms after the last of
+    // several quick changes the open view's pictures whose key is no longer
+    // theirs join the queue, one far from the view when it comes near. Each
+    // stays in its box until the one replacing it (pic.next) has loaded.
+    // Nothing while the view is closed: opening it draws by the key.
+    function _sdProtoPicFollow() {
+        if (!_sdProto || !_sdProto.open) return;
+        var P = _sdProto.pics;
+        clearTimeout(P.follow);
+        P.follow = setTimeout(function () {
+            Object.keys(P.live).forEach(function (id) {
+                var pic = P.live[id];
+                var item = _sdProto.byId[id];
+                var input = (pic && item) ? _sdProtoPicInput(item, false) : null;
+                if (!input) return;
+                if (pic.next && pic.next.key !== input.key) _sdProtoPicNextDrop(pic);
+                pic.stale = !pic.next && pic.key !== input.key;
+                if (pic.stale && P.near[id] && P.wait.indexOf(id) < 0) P.wait.push(id);
+            });
+            _sdProtoPicPump();
+        }, 250);
+    }
+
+    // Set from elsewhere: Settings › Theme, a version put back.
+    document.addEventListener('pg-design-theme-change', _sdProtoPicFollow);
+
+    // Drops the picture still loading in `pic`'s place, its answer thrown
+    // away and its place in the queue freed.
+    function _sdProtoPicNextDrop(pic) {
+        var next = pic.next;
+        if (!next) return;
+        pic.next = null;
+        if (next.frame && next.frame.parentNode) next.frame.parentNode.removeChild(next.frame);
+        next.job.finish();
     }
 
     // Watches the drawn picture boxes: one coming within the margin of
@@ -97403,7 +97445,7 @@ const StyleDesigner = (function () {
             entries.forEach(function (e) {
                 var id = e.target.getAttribute('data-pic');
                 P.near[id] = e.isIntersecting;
-                if (e.isIntersecting && !P.live[id] && P.wait.indexOf(id) < 0) P.wait.push(id);
+                if (e.isIntersecting && (!P.live[id] || P.live[id].stale) && P.wait.indexOf(id) < 0) P.wait.push(id);
             });
             _sdProtoPicPump();
         }, { root: ui.viewport, rootMargin: SD_PROTO_PIC.margin + 'px' });
@@ -97470,13 +97512,15 @@ const StyleDesigner = (function () {
             var id = P.wait.shift();
             var box = P.boxes[id];
             var item = _sdProto.byId[id];
-            if (box && item && P.near[id] && !P.live[id]) _sdProtoPicMake(item, box);
+            if (box && item && P.near[id] && (!P.live[id] || P.live[id].stale)) _sdProtoPicMake(item, box);
         }
     }
 
     // One picture: its document (from the cache when the markup and the
     // widgets asked for are unchanged), the frame, then on load the
-    // markers read for the foot. On any failure the sketch stays.
+    // markers read for the foot. On any failure the sketch stays. In the
+    // place of a stale picture (_sdProtoPicFollow()) it loads under it and
+    // takes its place once loaded.
     function _sdProtoPicMake(item, box) {
         var P = _sdProto.pics;
         var H = window.PGProtoHotspots;
@@ -97487,7 +97531,8 @@ const StyleDesigner = (function () {
         var payload = input.payload;
         var key = input.key;
         var job = { stage: 'doc', done: false };
-        var pic = { box: box, frame: null, job: job, marks: [] };
+        var pic = { box: box, frame: null, job: job, marks: [], key: key, next: null, stale: false };
+        var old = P.live[item.id];
         var timer = 0;
         job.finish = function () {
             if (job.done) return;
@@ -97497,12 +97542,17 @@ const StyleDesigner = (function () {
             _sdProtoPicPump();
         };
         P.loading++;
-        P.live[item.id] = pic;
+        if (old) {
+            old.stale = false;
+            old.next = pic;
+        } else {
+            P.live[item.id] = pic;
+        }
 
         // `keep` false: drawn without its widgets after a failed request,
         // so not cached; made again, it asks again.
         var show = function (doc, keep) {
-            if (gen !== P.gen || !doc) { job.finish(); return; }
+            if (gen !== P.gen || !doc || job.done) { job.finish(); return; }
             if (keep !== false) P.cache[item.id] = { key: key, doc: doc };
             var f = document.createElement('iframe');
             Object.keys(H.PIC_FRAME).forEach(function (name) { f.setAttribute(name, H.PIC_FRAME[name]); });
@@ -97510,6 +97560,13 @@ const StyleDesigner = (function () {
             f.style.transform = 'scale(' + H.picSize().scale + ')';
             f.addEventListener('load', function () {
                 if (gen !== P.gen) { job.finish(); return; }
+                if (old) {
+                    P.live[item.id] = pic;
+                    if (old.frame && old.frame.parentNode) old.frame.parentNode.removeChild(old.frame);
+                    old.job.finish();
+                    // The page opened whole may be of another height now.
+                    if (P.full === item.id) _sdProtoPicSettle();
+                }
                 _sdProtoPicLoaded(item, pic);
                 job.finish();
                 _sdProtoPicCap();
@@ -97664,7 +97721,7 @@ const StyleDesigner = (function () {
         if (!asks.length) return;
         P.wait.forEach(function (id) {
             var item = _sdProto.byId[id];
-            if (asks.length >= H.PIC_BATCH || !item || P.live[id] || !P.near[id]) return;
+            if (asks.length >= H.PIC_BATCH || !item || (P.live[id] && !P.live[id].stale) || !P.near[id]) return;
             var input = _sdProtoPicInput(item, true);
             var hit = input ? P.cache[id] : null;
             var ahead = P.ahead[id];
@@ -97872,6 +97929,7 @@ const StyleDesigner = (function () {
         order.slice(max).forEach(function (id) {
             if (id === P.full) return;
             var pic = P.live[id];
+            _sdProtoPicNextDrop(pic);
             if (pic.frame && pic.frame.parentNode) pic.frame.parentNode.removeChild(pic.frame);
             pic.box.classList.remove('sd-proto-pic-on', 'sd-proto-pic-long');
             var footEl = pic.box.querySelector('.sd-proto-pic-foot');
