@@ -8642,6 +8642,7 @@ function ws_api_assistant_request_present($viewer, $row, $people)
     }
 
     $label = null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
     if ($registry !== '') {
         $state = ws_agent_request_state(array_merge($row, array('agent' => $registry)));
@@ -8664,7 +8665,7 @@ function ws_api_assistant_request_present($viewer, $row, $people)
         'node_id'          => (($page_id > 0) && ((string) ($row['node_id'] ?? '') !== '')) ? (string) $row['node_id'] : null,
         'requested_by'     => ws_api_person_ref($row['requested_by'], $people),
         'reply_message_id' => ((int) $row['reply_message_id'] > 0) ? (int) $row['reply_message_id'] : null,
-        'error'            => (string) $row['error'],
+        'error'            => ws_fail_said($row),
         'created_at'       => api_time($row['created_at']),
         'sent_at'          => api_time($row['sent_at']),
         'claimed_at'       => api_time($row['claimed_at']),

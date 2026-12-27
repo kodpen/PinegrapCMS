@@ -428,7 +428,7 @@
 - design-template-coworking-calendar-renewal.md: Coworking: the event calendar with a page per date and sample events, the Open Membership renewed monthly as a subscription, My Subscriptions on My Account, features
 - design-template-coworking-pages.md: Coworking template's pages: home, plans and amenities on the palette blocks, the plans and guest tickets listed from the shop, the map on Getting Here, builders, motion, tests
 - design-template-coworking-theme.md: Coworking template 2.1.1: its fonts only under its own look (modern-sharp) and with no look, no pill buttons or badges; what keeps a fixed colour and why
-- design-template-coworking.md: Coworking template (pinegrap-coworking): spaces and events as collections, tour, office and event requests, meeting rooms booked online, memberships in the shop, pcw- look, tests.
+- design-template-coworking.md: Coworking template (pinegrap-coworking): spaces and events as collections, tour, office and event requests, rooms and desks booked online, memberships in the shop, pcw- look, tests.
 - design-template-dark-screenshot.md: Menu links and the search icon black on a dark header in a screenshot: taken inside Bootstrap's 0.15 s colour transition, not a fault of the template
 - design-template-day.md: The shipped templates and their tests count sample dates from one moment per request (pg_design_template_now(), pg_design_template_today()), so a run across midnight agrees with itself
 - design-template-dealership-booking-map.md: Car Dealership 2.1.0 (TR17, #13468): test drives and service visits booked at a free time on book_online, the Map of places over Showroom Places, features, sample services

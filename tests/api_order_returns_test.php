@@ -274,6 +274,11 @@ function test_api_order_returns_present_the_withdrawal_timing()
 
 	pg_assert_same(true, api_order_return_present($row, null, $estimated)['withdrawal']['delivered_estimated'], 'an estimated delivery');
 
+	$stated = function ($windows, $late) use ($row) {
+		return api_order_return_present(array('withdrawal_id' => '4', 'stated_at' => 0) + $row, null, $windows + array('statements' => array(4 => array('until' => '', 'estimated' => false, 'late' => $late))))['withdrawal']['requested_in_time'];
+	};
+	pg_assert_same(array(true, false), array($stated($late, false), $stated($known, true)), 'opened from a statement of withdrawal: in time when the statement was');
+
 	pg_assert_same(null, api_order_return_present($row, null, array(9008 => null))['withdrawal'], 'no delivery date known, or the delivery is gone: the map holds null for it');
 	pg_assert_same(null, api_order_return_present($row)['withdrawal'], 'nothing prepared');
 

@@ -94,8 +94,10 @@ function test_workspace_flow_trigger_values_per_start_kind()
 		'priority' => '', 'channel_id' => '', 'actor_id' => ''), ws_step_trigger_values($event, false), 'an owner who may not see the record now: only the event');
 
 	$order = array('trigger' => 'event', 'event' => 'order.status_changed', 'event_payload' => array('id' => 9, 'order_number' => 1009, 'status' => 'shipped', 'previous' => 'complete'));
-	pg_assert_same(array('event' => 'order.status_changed', 'record_id' => '9', 'order_number' => '1009', 'status' => 'shipped', 'previous' => 'complete'),
-		ws_step_trigger_values($order, true));
+	pg_assert_same(array('event' => 'order.status_changed', 'record_id' => '9', 'order_number' => '1009', 'status' => 'shipped', 'previous' => 'complete',
+		'follows_kind' => '', 'follows_order_number' => ''), ws_step_trigger_values($order, true));
+	$order['event_payload'] += array('follows_kind' => 'exchange', 'follows_order_id' => 4, 'follows_order_number' => '1004');
+	pg_assert_same(array('exchange', '1004'), array_slice(array_values(ws_step_trigger_values($order, true)), -2), 'a flow tells the order that follows another from a new sale');
 
 	$join = array('trigger' => 'join', 'newcomer' => 12, 'join_channel_id' => 5);
 	pg_assert_same(array('newcomer_id' => '12', 'newcomer_name' => 'Ayşe', 'channel_id' => '5', 'channel_name' => 'general'),

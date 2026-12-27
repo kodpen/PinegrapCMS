@@ -846,8 +846,8 @@ function api_store_verified_address_prepare($params, $row) {
 
 	$required = array(
 		'address_1' => lang('Address 1 is required.'),
-		'city'      => lang('City is required.'),
-		'state_id'  => lang('State is required.'),
+		'city'      => pg_address_required_error('city', pg_verified_shipping_address_form_label_country($values['state_id'])),
+		'state_id'  => pg_address_required_error('state', ''),
 		'zip_code'  => lang('Zip Code is required.')
 	);
 
@@ -863,7 +863,7 @@ function api_store_verified_address_prepare($params, $row) {
 
 	if ((int)api_value("SELECT COUNT(*) FROM states WHERE id = '" . (int)$values['state_id'] . "'") < 1) {
 
-		api_fail_validation(lang('State is required.'), 'state_id');
+		api_fail_validation(pg_address_required_error('state', ''), 'state_id');
 
 	}
 

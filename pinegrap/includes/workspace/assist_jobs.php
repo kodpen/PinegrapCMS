@@ -1314,7 +1314,8 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
         $why = ws_flow_again_job($before);
 
         if ($why !== '') {
-            $fail(trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $before['error']))) . ' ' . ws_flow_again_sentence($why), null);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+            $fail(trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => ws_fail_job_said($before)))) . ' ' . ws_flow_again_sentence($why), null);
             return;
         }
 
@@ -2241,15 +2242,16 @@ function ws_assist_request_failed($row, $reason)
     }
 
     $item = ((string) $job['mode'] === 'list') ? ws_assist_request_item($row) : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
 
     // A list keeps a record's reason on its item; the job's error is the
     // last request's once every record failed.
     if (!$item) {
-        db("UPDATE ws_assist_jobs SET error = '" . e(mb_substr((string) $reason, 0, 255)) . "' WHERE id = '" . (int) $job['id'] . "'");
+        db("UPDATE ws_assist_jobs SET error = '" . e(ws_fail_short($reason)) . "' WHERE id = '" . (int) $job['id'] . "'");
     }
 
     ws_assist_request_tokens($row);
-    ws_assist_log((int) $job['id'], 'failed', array('error' => mb_substr((string) $reason, 0, 255)), $item ? (int) $item['id'] : 0);
+    ws_assist_log((int) $job['id'], 'failed', array('error' => ws_fail_short($reason)), $item ? (int) $item['id'] : 0);
 
     // Refused for its tokens (a model assistant's month, Pinegrap AI's day):
     // the job is left unfinished rather than failed, a list's records left
@@ -2274,7 +2276,7 @@ function ws_assist_request_failed($row, $reason)
     // time stopped it: then this record waits for the next run too.
     $stopped = $spent || in_array('stopped', array_column(ws_assist_log_lines((string) db_value("SELECT log FROM ws_assist_jobs WHERE id = '" . (int) $job['id'] . "'")), 'kind'), true);
 
-    ws_assist_item_done($item, $stopped ? 'left' : 'failed', (string) $reason);
+    ws_assist_item_done($item, $stopped ? 'left' : 'failed', ws_fail_short($reason, 500));
 
     if ($spent) {
         ws_assist_job_stop(ws_assist_job((int) $job['id']), 'tokens');
@@ -2496,8 +2498,10 @@ function ws_assist_step_settle($job)
 
     if ($outcome === 'failed') {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_retry.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/fail_words.php');
+        $job['error'] = ws_fail_job_said($job);
 
-        return ws_flow_step_fail($step, 'waiting', trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => (string) $job['error']))),
+        return ws_flow_step_fail($step, 'waiting', trim(lang(array('string' => 'The assistant\'s job failed: {var:1}', 'vars' => $job['error']))),
             ws_assist_result_data($job, $items), function () use ($job) {
                 return ws_flow_again_sentence(ws_flow_again_job($job));
             });

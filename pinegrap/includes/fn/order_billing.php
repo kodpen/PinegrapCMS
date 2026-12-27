@@ -64,14 +64,15 @@ function pg_order_billing_write($order_id, array $values)
  */
 function pg_order_billing_missing(array $order, array $needs)
 {
+    $country = (string) ($order['billing_country'] ?? '');
     $asked = array(
         'billing_email_address' => lang('Email is required.'),
         'billing_first_name'    => lang('First Name is required.'),
         'billing_last_name'     => lang('Last Name is required.'),
         'billing_address_1'     => lang('Address 1 is required.'),
-        'billing_city'          => lang('City is required.'),
+        'billing_city'          => pg_address_required_error('city', $country),
         'billing_country'       => lang('Country is required.'),
-        'billing_state'         => empty($needs['state']) ? '' : lang('State/Province is required.'),
+        'billing_state'         => empty($needs['state']) ? '' : pg_address_required_error('state', $country),
         'billing_zip_code'      => empty($needs['zip_code']) ? '' : lang('Zip/Postal Code is required.'),
         'billing_phone_number'  => lang('Phone is required.'),
     );

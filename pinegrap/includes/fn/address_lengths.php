@@ -142,13 +142,16 @@ function pg_address_carrier_limit_error($carrier, $line_1, $line_2, $limit)
 
 /**
  * The text fields of an address form and the characters each may hold.
+ * The city and the state box are named as their labels are for the country.
  * Pure but for lang() and the width of the address lines.
  *
+ * @param  string $country countries.code or countries.name, '' for none
  * @return array field name without its prefix => array(characters, label)
  */
-function pg_address_text_fields()
+function pg_address_text_fields($country = '')
 {
     $line = pg_address_line_length();
+    $labels = pg_address_labels($country);
 
     return array(
         'ship_to_name'  => array(50, lang('Ship to Name')),
@@ -160,9 +163,9 @@ function pg_address_text_fields()
         'title'         => array(50, lang('Title')),
         'address_1'     => array($line, lang('Address 1')),
         'address_2'     => array($line, lang('Address 2')),
-        'city'          => array(50, lang('City')),
+        'city'          => array(50, lang($labels['city'])),
         'district'      => array(50, lang('District')),
-        'state'         => array(50, lang('State / Province')),
+        'state'         => array(50, lang($labels['state'])),
         'zip_code'      => array(50, lang('Zip Code')),
         'phone_number'  => array(50, lang('Phone')),
         'fax_number'    => array(50, lang('Fax')),
@@ -182,12 +185,13 @@ function pg_address_text_fields()
  * shipping_<recipient>_. contacts.business_zip_code holds 10 characters.
  *
  * @param  string $name
+ * @param  string $country the address's country, for the label of its city and state
  * @return array|null array(characters, label), null for any other control
  */
-function pg_address_text_field($name)
+function pg_address_text_field($name, $country = '')
 {
     $name = (string) $name;
-    $fields = pg_address_text_fields();
+    $fields = pg_address_text_fields($country);
 
     if ($name === 'business_zip_code') {
         return array(10, $fields['zip_code'][1]);
@@ -257,8 +261,10 @@ function pg_address_liveform_lengths($liveform, $prefix = '', $names = array())
         $names[] = $prefix . $bare;
     }
 
+    $country = $liveform->get_field_value($prefix . 'country');
+
     foreach (array_unique($names) as $name) {
-        $field = pg_address_text_field($name);
+        $field = pg_address_text_field($name, $country);
 
         if (($field === null) || $liveform->check_field_error($name)) {
             continue;

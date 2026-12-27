@@ -31,7 +31,7 @@ function get_calendar_view_screen_content($properties) {
     $device_type = $properties['device_type'];
     
     // remember the current URL to this calendar view, in case we need to forward user to it in the future
-    pg_sw_keep_calendar_address();
+    $back_script = pg_sw_keep_calendar_address();
     
     // The calendar, view and date are kept in the session for the next visit.
     // A value sent as an array (?date[]=x) counts as not given and leaves the
@@ -102,5 +102,5 @@ function get_calendar_view_screen_content($properties) {
     }
 
 
-    return get_calendar($output_calendar_views_calendar_id, $calendars, $_SESSION['software']['calendar_views'][$current_page_id]['view'], 'published', '', $output_calendar_views_date, $link, $number_of_upcoming_events);
+    return get_calendar($output_calendar_views_calendar_id, $calendars, $_SESSION['software']['calendar_views'][$current_page_id]['view'], 'published', '', $output_calendar_views_date, $link, $number_of_upcoming_events) . $back_script;
 }

@@ -7,7 +7,7 @@ module: page_cache_forms
 ## How does a page with a site form come from the page cache?
 - `_render_system_widget_custom_form()` marks its form `form:<page id>`. The copy holds no token, no `pg_form_issued` (drawn time) and no `pg_form_drawing` (the drawing's key); `form_values.php` gives them (`pg_form_values_given()`).
 - Not marked: a form with a fee, the staff view. A form whose fields are not printed as `pg_cf_issued_field()` prints them keeps its token, so its page stays out; so does a page with more than ten kinds of form, the most one call asks for.
-- A page with the built-in CAPTCHA question stays out by the gate's `captcha` reason.
+- The built-in CAPTCHA question is left out of the copy too: `page-cache-form-question.md`.
 - A signed-in person's page carries no mark (`pg_form_values_mark()`), so it is the same letter for letter with the setting on and off.
 
 ## Which time counts for the bot check?
@@ -24,7 +24,7 @@ module: page_cache_forms
 - `pg_kept` is the form's last field. Behind the token it made Chromium take the drawn page for another form and restore nothing that was typed: it knows a form by its first named fields.
 
 ## What does a browser without scripts get?
-- `custom_form.php` asks `pg_form_values_again_site()` before the token: the page drawn afresh with what was typed, "One more step: press the button again.", or "choose your file again" when one was chosen. Nothing is stored.
+- `custom_form.php` asks `pg_form_values_again_site()` before the token: the page drawn afresh with what was typed, "One more step: press the button again."; the line also names the file to choose again and the question to answer. Nothing is stored.
 - The second press within 3 seconds is refused as too fast, as on any drawn form: a script that posts twice must not pass the check.
 
 ## How many pages does it add? (measured 2026-12-26, CAPTCHA off)
