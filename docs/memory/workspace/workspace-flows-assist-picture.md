@@ -7,12 +7,12 @@ description: A made picture (m1) or a chosen free photo (p1) in the proposal of 
 - `images` of `propose_change` (one field, several fields, a chain's step) and of `propose_record` takes the id of a picture or design the job made (`m1`) or a free photo as `{source, id}`, for a product, a new product and a product group. Code: `includes/workspace/assist_picture.php`, tests `tests/workspace_assist_picture_test.php`.
 - The list replaces the old one: the file names it keeps are sent with it, 30 at most, the main picture first.
 - The gate asks the field's own area as for any other value, never "Pictures and designs". The proposal keeps the short id alone.
-- Not yet: a file's picture, a new page's pictures, a record's upload field, a page's share picture. A worked form of the first two is in the history of #21583 (commit 64b477304).
+- Not yet: a file's picture, a new page's pictures, a record's upload field, a page's share picture. First two worked out: commit 64b477304 (#21583).
 
 ## How is a photo kept until it is approved?
 - It is read once from its source for its title, credit and small copy, not fetched, and noted in the job's config (`photos`: `p1`); the proposal keeps `p1`. The same photo keeps its id; six photos an answer. Unsplash and a photo that needs its credit beside it are refused: a record has no place for one.
 - Nobody approves a photo they have not seen: one whose small copy no card can show is refused, and a row never counts a new photo away.
-- At the apply it is read again and fetched through the photo sources' own guards. Its author or licence changed, the source is down, the photo is gone: it waits like a made file that cannot be put. One press fetches for 60 seconds; what it fetched is used by the next.
+- At the apply it is read again and fetched through the photo sources' own guards. Its author or licence changed, the source is down, the photo is gone: it waits like a made file that cannot be put. One press fetches for 60 seconds; the next goes on.
 - The credit (author, licence) goes whole into the file's description, after the title, and into the decision, the Site Log and the card.
 
 ## What is an unknown id told?
