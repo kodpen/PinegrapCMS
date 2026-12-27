@@ -9,9 +9,10 @@ module: page_clicks
 - On the canvas, one `#sd-clicks-layer` without pointer: a badge per matched element with its share of views, a line a tenth (1 to 10) with the share reaching it. In the panel: device choice, views, the counted elements the canvas does not hold (C22, never dropped) and "Other elements: n clicks".
 - Links are resolved against the page's own address (`OUTPUT_PATH` + page name), not the panel's. A repeated element (same four parts) gets the same badge.
 - Every variant of an experiment is counted together; the panel says so (C23).
+- Where visitors got stuck (`page-trouble-counts.md`): each row in the panel, a mark at the foot of the pictures, headings, links and buttons found.
 
 ## How is it opened in the editor? (#10715)
-- The row "Clicks on this page" of the canvas bar's View menu (`#sd-clicks-btn`, `bi-hand-index`, a group of its own before Side by side) and the command palette row "Show / Hide clicks on this page" (`act_clicks`), both only when `_sdClicksReady()`: `sdDesign.clicks` and the part handed over. It was a page bar button before #11956: a switch over the canvas is a View menu row; no decision binds its place (architect, 2026-11-26).
+- The row "Clicks on this page" of the canvas bar's View menu (`#sd-clicks-btn`, `bi-hand-index`, a group of its own before Side by side) and the command palette row "Show / Hide clicks on this page" (`act_clicks`), both only when `_sdClicksReady()`: `sdDesign.clicks` and the part handed over.
 - On, it counts in the View button's badge and opens a panel `.sd-clicks-panel` over the canvas' right edge, its body is `host.panel`; `_sdPartCall('clicks', 'open', …)`. Off or its close button: `close()`.
 - `_sdClicksDrawn()` at the end of `renderCanvas()`: `refresh()` soon after a full draw, `reload()` when the active tab changed. A one-node redraw keeps the layer.
 - Badge and line look: `_sdClicksCanvasStyle()` puts `<style id="sd-clicks-style">` into each canvas document, since `style_designer.css` does not reach the frame. Panel look (`.sd-clicks-*`): `style_designer.css`.
