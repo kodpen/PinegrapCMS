@@ -10475,8 +10475,12 @@
                 return editor.markup();
             },
             set: function (markup, labels) {
-                editor.setMarkup(String(markup || ''), labels || {});
+                field.put(markup, labels);
                 baseline = editor.markup();
+            },
+            // A text put in the box and not stored yet: it counts as changed.
+            put: function (markup, labels) {
+                editor.setMarkup(String(markup || ''), labels || {});
 
                 // setMarkup leaves the caret in the box; it is not focused.
                 if (document.activeElement !== editor.node) {
@@ -11211,6 +11215,38 @@
         return helpers;
     }
 
+    // A writing box of the task drawer keeps its text at every key
+    // (workspace_task_drafts.js) until it is saved, emptied or given up.
+    // field: richField() or tokenField(); stored: the text it changes, ''
+    // for a new one. Answers { kept: what an earlier visit left or null,
+    // drop() }.
+    function taskDraft(taskId, part, field, stored) {
+        function drop() {
+            window.PGWsTaskDrafts.write(BOOT.me.id, taskId, part, null);
+        }
+
+        function keep() {
+            var raw = field.rich ? field.value() : field.tokens(field.input.value);
+            var labels = {};
+
+            if ((raw.trim() === '') || (raw === stored)) {
+                drop();
+                return;
+            }
+
+            Array.prototype.forEach.call(field.input.querySelectorAll('[data-token]'), function (chip) {
+                labels[chip.getAttribute('data-token')] = chip.textContent.trim();
+            });
+            (field.rich ? [] : field.labels).forEach(function (one) { labels[one.token] = one.label; });
+
+            window.PGWsTaskDrafts.write(BOOT.me.id, taskId, part, { raw: raw, labels: labels, base: stored });
+        }
+
+        field.input.addEventListener('input', keep);
+
+        return { kept: window.PGWsTaskDrafts.read(BOOT.me.id, taskId, part), drop: drop };
+    }
+
     // ── The task drawer, shared by every screen ────────────────────────
 
     var taskDrawer = {
@@ -11385,6 +11421,7 @@
             }
 
             f.descriptionStart = descStart;
+            f.description.draft = (task && descRich) ? taskDraft(task.id, 'description', descRich, descRich.value()) : null;
             body.appendChild(formRow(t('description'), descWrap, descRich ? t('description_help_rich') : t('description_help')));
             descWrap.previousSibling.htmlFor = f.description.input.id;
 
@@ -12100,6 +12137,11 @@
             return row;
         },
 
+        // What an earlier visit left unsaved in a writing box of this task.
+        draftOf: function (part) {
+            return window.PGWsTaskDrafts.read(BOOT.me.id, this.task.id, part);
+        },
+
         // The box that writes a note, or changes one.
         noteComposer: function (note) {
             var self = this;
@@ -12123,11 +12165,6 @@
             if (rich) {
                 rich.input.setAttribute('aria-label', note ? t('edit') : t('add_note'));
                 wrap.appendChild(rich.input);
-
-                if (note) {
-                    rich.set(note.raw || '', note.labels || {});
-                }
-
                 actions = rich.tools(false);
                 actions.appendChild(el('span', 'ws-grow'));
             }
@@ -12148,11 +12185,22 @@
             // the task; a changed one asks nobody.
             field.asksAssistants = !note;
 
-            if (note && !rich) {
-                var value = note.raw || '';
+            // The note as stored, or as it was left when the drawer closed.
+            if (note && rich) {
+                rich.set(note.raw || '', note.labels || {});
+            }
 
-                Object.keys(note.labels || {}).forEach(function (token) {
-                    var shown = shownLabel(token.charAt(1), note.labels[token]);
+            var taskId = self.task.id;
+            var draft = taskDraft(taskId, note ? 'note-' + note.id : 'note', field, note ? (rich ? rich.value() : (note.raw || '')) : '');
+            var start = draft.kept || note;
+
+            if (draft.kept && rich) {
+                rich.set(start.raw, start.labels);
+            } else if (start && !rich) {
+                var value = start.raw || '';
+
+                Object.keys(start.labels || {}).forEach(function (token) {
+                    var shown = shownLabel(token.charAt(1), start.labels[token]);
 
                     value = value.split(token).join(shown);
                     field.labels.push({ label: shown, token: token });
@@ -12175,7 +12223,10 @@
 
             if (note) {
                 var cancel = button('pg-button pg-button-ghost pg-button-sm', t('cancel'));
-                cancel.addEventListener('click', function () { self.drawNotes(self.task); });
+                cancel.addEventListener('click', function () {
+                    draft.drop();
+                    self.drawNotes(self.task);
+                });
                 actions.appendChild(cancel);
             }
 
@@ -12191,7 +12242,8 @@
 
                 save.disabled = true;
 
-                api(note ? 'ws_task_note_edit' : 'ws_task_note_add', note ? { note_id: note.id, body: body } : { task_id: self.task.id, body: body }).then(function (data) {
+                api(note ? 'ws_task_note_edit' : 'ws_task_note_add', note ? { note_id: note.id, body: body } : { task_id: taskId, body: body }).then(function (data) {
+                    draft.drop();
                     self.drawWork(data.task);
                     self.changed();
 
@@ -44865,6 +44917,7 @@
 
         boot().then(function (data) {
             BOOT = data;
+            window.PGWsTaskDrafts.others(BOOT.me.id);
 
             if (inline) {
                 BOOT.channels = inline.channels || [];
