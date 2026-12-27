@@ -794,6 +794,8 @@
     "One card gives pictures to at most {var:1} products; propose the rest on another card.": "Bir kart en fazla {var:1} ürüne görsel verir; kalanını başka bir kartta önerin.",
     "One card gives texts to at most {var:1} pictures of {var:2} products; propose the rest on another card.": "Bir kart en fazla {var:2} ürünün {var:1} görseline metin verir; kalanını başka bir kartta önerin.",
     "One card per branch: a picture, the name, the address, opening hours, phone and a directions button.": "Her şube için bir kart: görsel, ad, adres, çalışma saatleri, telefon ve yol tarifi düğmesi.",
+    "One card takes at most {var:1} accounts, and these are {var:2}. Ask for them in parts.": "Bir kart en çok {var:1} cari hesap alır, bunlar ise {var:2} tane. Parça parça isteyin.",
+    "One card takes at most {var:1} accounts. Ask again once these reminders are sent.": "Bir kart en çok {var:1} cari hesap alır. Bu hatırlatmalar gönderilince yeniden isteyin.",
     "One card takes at most {var:1} rows, a row for each order and step. Ask for fewer orders or for one step at a time.": "Bir kart en fazla {var:1} satır alır; her sipariş ve adım bir satırdır. Daha az sipariş isteyin ya da adımları tek tek isteyin.",
     "One card takes at most {var:1} rows. Propose them in parts.": "Bir kart en çok {var:1} satır alır. Bölerek önerin.",
     "One cart for every shop": "Tüm dükkânlar için tek sepet",

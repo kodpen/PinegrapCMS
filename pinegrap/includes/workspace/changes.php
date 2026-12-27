@@ -6667,8 +6667,9 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     }
 
     // Nor for a document, which keeps its number for good, or a job for many
-    // orders (bulk_orders.php).
-    if ((($by_kind !== '') && ws_change_document_is($type, $action)) || (($by_kind !== '') && ($type === 'order') && ($action === 'bulk'))) {
+    // orders or accounts (bulk_orders.php, bulk_reminders.php).
+    if ((($by_kind !== '') && ws_change_document_is($type, $action)) || (($by_kind !== '') && ($type === 'order') && ($action === 'bulk'))
+        || (($by_kind !== '') && ($type === 'erp_account') && ws_bulk_work_row_is($change))) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
     }
 

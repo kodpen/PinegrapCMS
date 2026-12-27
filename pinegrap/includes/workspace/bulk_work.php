@@ -4,8 +4,8 @@
  *
  * Workspace - work given out, or changed, as one bulk card (bulk.php): many
  * new tasks or plan items with a row each, or one change of the tasks a
- * filter names; and one job for many orders, whose own part is in
- * bulk_orders.php.
+ * filter names; and one job for many orders or accounts, whose own parts are
+ * in bulk_orders.php and bulk_reminders.php.
  *
  * Every row is checked, twice, and written by the functions a card of its own
  * goes through; nothing here decides who may do what. What each row came to is
@@ -20,6 +20,10 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+// The seconds after which a run stops between two rows of a card each of whose
+// rows is an action of its own: a carrier or a mail server may be slow.
+define('WS_BULK_PRESSED_SECONDS', 15);
 
 /**
  * The kinds of record that are work given out. Pure.
@@ -38,7 +42,7 @@ function ws_bulk_work_types()
  */
 function ws_bulk_work_is($spec)
 {
-    return is_array($spec) && (in_array((string) ($spec['type'] ?? ''), ws_bulk_work_types(), true) || ws_bulk_orders_is($spec));
+    return is_array($spec) && (in_array((string) ($spec['type'] ?? ''), ws_bulk_work_types(), true) || ws_bulk_pressed_is($spec));
 }
 
 /**
@@ -53,13 +57,39 @@ function ws_bulk_orders_is($spec)
 }
 
 /**
+ * Whether it is a payment reminder to many ERP accounts (bulk_reminders.php),
+ * not a change of their fields. Pure.
+ *
+ * @return bool
+ */
+function ws_bulk_reminders_is($spec)
+{
+    return is_array($spec) && ((string) ($spec['type'] ?? '') === 'erp_account') && ((string) ($spec['operation'] ?? '') === 'run');
+}
+
+/**
+ * Whether its rows each have an action of their own, which only a person's
+ * press runs and no Undo takes back. Pure.
+ *
+ * @return bool
+ */
+function ws_bulk_pressed_is($spec)
+{
+    return ws_bulk_orders_is($spec) || ws_bulk_reminders_is($spec);
+}
+
+/**
  * ws_bulk_work_is() for a ws_ai_changes row. Pure.
  *
  * @return bool
  */
 function ws_bulk_work_row_is($row)
 {
-    return ((string) ($row['action'] ?? '') === 'bulk') && ws_bulk_work_is(array('type' => (string) ($row['record_type'] ?? '')));
+    $type = (string) ($row['record_type'] ?? '');
+
+    // An account's fields are changed in bulk too: its rule tells which.
+    return ((string) ($row['action'] ?? '') === 'bulk')
+        && ws_bulk_work_is(($type === 'erp_account') ? json_decode((string) ($row['fields'] ?? ''), true) : array('type' => $type));
 }
 
 /* ---------------------------------------------------------------------------
@@ -84,6 +114,12 @@ function ws_bulk_work_input($asker, $bulk, $for_proposal = false)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
 
         return ws_bulk_orders_input($asker, $bulk, $for_proposal);
+    }
+
+    if (ws_bulk_reminders_is($bulk)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+
+        return ws_bulk_reminders_input($asker, $bulk, $for_proposal);
     }
 
     if (!in_array($action, array('create', 'update'), true)) {
@@ -455,8 +491,8 @@ function ws_bulk_work_find($asker, $filter)
  */
 function ws_bulk_work_reach($viewer, $type, $id)
 {
-    if ($type === 'order') {
-        return ws_change_allowed($viewer, 'order', $id) ? '' : lang('You may not change a record of this kind.');
+    if (in_array($type, array('order', 'erp_account'), true)) {
+        return ws_change_allowed($viewer, $type, $id) ? '' : lang('You may not change a record of this kind.');
     }
 
     if ($type === 'task') {
@@ -639,6 +675,12 @@ function ws_bulk_work_count($what, $count)
         return ws_bulk_orders_count($what, $count);
     }
 
+    if (strpos((string) $what, 'erp_account:') === 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+
+        return ws_bulk_reminders_count($what, $count);
+    }
+
     return $texts[(string) $what] ?? '';
 }
 
@@ -660,6 +702,12 @@ function ws_bulk_work_summary($spec, $count, $values = true)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
 
         return ws_bulk_orders_summary($spec, $values);
+    }
+
+    if (ws_bulk_reminders_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+
+        return ws_bulk_reminders_summary($spec, $values);
     }
 
     $text = ws_bulk_work_count($type . ':' . $spec['action'], $count);
@@ -767,6 +815,13 @@ function ws_bulk_work_present($spec, $state)
         $rows[] = array('state' => (string) $went[0], 'why' => (string) $went[1], 'mark' => (string) ($marks[$went[0]] ?? '')) + $row;
     }
 
+    $confirm = ($open > 1) ? ws_bulk_work_count($spec['type'] . ':' . $spec['action'] . ':ask', $open) : '';
+
+    if (ws_bulk_reminders_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+        $confirm = ws_bulk_reminders_confirm($state, $open);
+    }
+
     return array(
         'summary'  => isset($spec['type']) ? ws_bulk_work_summary($spec, $total) : '',
         'total'    => $total,
@@ -775,7 +830,7 @@ function ws_bulk_work_present($spec, $state)
         'progress' => isset($state['ids']) ? ws_bulk_work_tally($state) + array('total' => $total, 'errors' => array()) : null,
         'undone'   => is_array($state['undone'] ?? null) ? ws_bulk_work_said($spec, $state) : '',
         'said'     => (($open === 0) || is_array($state['undone'] ?? null)) ? ws_bulk_work_said($spec, $state) : '',
-        'confirm'  => ($open > 1) ? ws_bulk_work_count($spec['type'] . ':' . $spec['action'] . ':ask', $open) : '',
+        'confirm'  => $confirm,
         'open'     => $open,
     );
 }
@@ -792,6 +847,12 @@ function ws_bulk_work_rows_for($viewer, $row, $spec, $bulk, $asker)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
 
         return ws_bulk_orders_rows_for($viewer, $row, $spec, $bulk['rows'], $asker);
+    }
+
+    if (ws_bulk_reminders_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+
+        return ws_bulk_reminders_rows_for($viewer, $row, $spec, $bulk['rows'], $asker);
     }
 
     // The channel a new task stands in, where it is not the card's own.
@@ -821,6 +882,12 @@ function ws_bulk_work_rows_for($viewer, $row, $spec, $bulk, $asker)
  */
 function ws_bulk_work_warning($spec, $state)
 {
+    if (ws_bulk_reminders_is($spec)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+
+        return ws_erp_reminder_warning();
+    }
+
     if (!ws_bulk_orders_is($spec)) {
         return '';
     }
@@ -936,6 +1003,7 @@ function ws_bulk_work_write($viewer, $change, $spec, &$state, $key)
     $type = (string) $spec['type'];
     $action = (string) ($row['action'] ?? $spec['action']);
     $orders = ws_bulk_orders_is($spec);
+    $pressed = ws_bulk_pressed_is($spec);
 
     if (!is_array($row) || isset($state['rows'][$key])) {
         return;
@@ -951,7 +1019,7 @@ function ws_bulk_work_write($viewer, $change, $spec, &$state, $key)
         }
     };
 
-    $why = (($action === 'update') || $orders) ? ws_bulk_work_reach($viewer, $type, (int) $row['id'])
+    $why = (($action === 'update') || $pressed) ? ws_bulk_work_reach($viewer, $type, (int) $row['id'])
         : (ws_change_allowed($viewer, $type, 0) ? '' : lang('You may not change a record of this kind.'));
 
     if ($orders && ($why === '')) {
@@ -976,8 +1044,8 @@ function ws_bulk_work_write($viewer, $change, $spec, &$state, $key)
 
     // Whoever is taken off their tasks is told once, at the end.
     ws_task_taken_hold(true);
-    // A card of orders runs by a person's press alone (ws_change_apply()).
-    $done = ws_change_write($viewer, $type, $action, $laid['record'], $laid['values'], !$orders);
+    // Such a card runs by a person's press alone (ws_change_apply()).
+    $done = ws_change_write($viewer, $type, $action, $laid['record'], $laid['values'], !$pressed);
     $state['taken'] = ws_task_taken_merge($state['taken'] ?? array(), ws_task_taken_hold(false));
 
     if (empty($done['ok'])) {
@@ -988,10 +1056,10 @@ function ws_bulk_work_write($viewer, $change, $spec, &$state, $key)
 
     $id = ($action === 'create') ? (int) $done['id'] : (int) $row['id'];
 
-    // An order's step has no Undo; the document it made is said on its row.
-    if ($orders) {
+    // It has no Undo; what it made is said on its row.
+    if ($pressed) {
         $say('done', implode(' ', (array) ($done['told'] ?? array())));
-        $state['lines'] = array_slice(array_values(array_unique(array_merge($state['lines'], array('<#order:' . $id . '>')))), 0, 30);
+        $state['lines'] = array_slice(array_values(array_unique(array_merge($state['lines'], array('<#' . $type . ':' . $id . '>')))), 0, 30);
 
         return;
     }
@@ -1095,7 +1163,7 @@ function ws_bulk_work_leave_may($row, $types = null)
 {
     $spec = json_decode((string) ($row['fields'] ?? ''), true);
 
-    if (!ws_bulk_work_is($spec) || ws_bulk_orders_is($spec) || empty($spec['rows'])) {
+    if (!ws_bulk_work_is($spec) || ws_bulk_pressed_is($spec) || empty($spec['rows'])) {
         return false;
     }
 
@@ -1307,6 +1375,12 @@ function ws_bulk_work_refusal($bulk, $seen, $scopes)
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_orders.php');
 
         return ws_bulk_orders_refusal($bulk, $seen, $scopes);
+    }
+
+    if (ws_bulk_reminders_is($bulk)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_reminders.php');
+
+        return ws_bulk_reminders_refusal($bulk, $seen, $scopes);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');

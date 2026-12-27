@@ -334,8 +334,10 @@ function ws_change_twin_same($older, $newer, $equal)
         return ($older['values']['address_id'] ?? null) === ($newer['values']['address_id'] ?? null);
     }
 
+    // A newer payment reminder to an account takes the older one's place: its
+    // count of invoices is only what was overdue that day.
     if ($older['do'] !== 'update') {
-        return $older['values'] === $newer['values'];
+        return (($older['do'] === 'remind') && !$equal) || ($older['values'] === $newer['values']);
     }
 
     if (!$older['values'] || ($older['op'] !== $newer['op'])) {
