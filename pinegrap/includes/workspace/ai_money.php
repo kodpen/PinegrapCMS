@@ -316,12 +316,19 @@ function ws_ai_money_tell($node, $kind, $currency = '', $text = 'ws_ai_money_tex
  *
  * @param array  $done status, body
  * @param string $kind a kind of read_site or read_module
+ * @param bool   $sums whether a side read is to add up its rows
  * @return array status, body
  */
-function ws_ai_money_run($done, $kind)
+function ws_ai_money_run($done, $kind, $sums = false)
 {
     if (((int) ($done['status'] ?? 0) === 200) && is_array($done['body'] ?? null)) {
-        $done['body'] = ws_ai_money_tell($done['body'], $kind);
+        $body = $done['body'];
+        $done['body'] = ws_ai_money_tell($body, $kind);
+
+        if ($sums) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_side_read_sum.php');
+            $done['body'] = ws_side_read_amounts_put($done['body'], $body, $kind);
+        }
     }
 
     return $done;
