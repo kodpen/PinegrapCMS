@@ -11487,6 +11487,11 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
         );
         $cf_enctype = $cf_has_file ? ' enctype="multipart/form-data"' : '';
 
+        // The page cache may keep the form without its token, drawn time and
+        // drawing's key: not a form with a payment, nor the staff view.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+        $cf_values = ($cf_payment['kind'] === '' && !$cf_staff) ? pg_form_values_mark('form:' . $form_page_id) : '';
+
         // Bootstrap's own validation: `novalidate` stops the browser's native
         // bubbles, `needs-validation` + the snippet turn on the styled
         // :invalid feedback on the first submit attempt. Nothing is prevented
@@ -11494,7 +11499,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
         // `pattern` are checked again in custom_form.php, this only moves the
         // first "no" to before the round trip.
         $form_open = '<form action="' . h($cf_action) . '" method="post" novalidate' .
-                     ' class="needs-validation pg-cf-form"' . $cf_enctype . '>' .
+                     ' class="needs-validation pg-cf-form"' . $cf_enctype . $cf_values . '>' .
                      (function_exists('get_token_field') ? get_token_field() : '') .
                      '<input type="hidden" name="page_id" value="' . $form_page_id . '">' .
                      '<input type="hidden" name="send_to" value="' . h($cf_send_to) . '">' .

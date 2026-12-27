@@ -34,6 +34,16 @@ if (isset($_GET['mode']) && is_string($_GET['mode']) && ($_GET['mode'] !== 'payp
 // name the limit, not an expired session.
 pg_upload_refuse_discarded_body();
 
+// The form of a page from the page cache, sent by a browser without scripts:
+// its page is drawn afresh with what was typed, and nothing is stored.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache_forms.php');
+$asked_again = pg_form_values_again_site($_POST, $_FILES);
+
+if ($asked_again !== '') {
+    header('Location: ' . $asked_again, true, 303);
+    exit();
+}
+
 validate_token_field();
 
 // The payment alone of a record saved unpaid: a retry, or a new submission.
