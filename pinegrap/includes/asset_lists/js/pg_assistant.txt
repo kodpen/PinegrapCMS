@@ -3,7 +3,8 @@
 # holder (window.pgAssistantTalk), what stands under an answer and the
 # assistant picker (window.pgAssistantCards), the frame of every card that
 # asks for a yes (window.pgAssistantAsk), the switch "Read my
-# plans" (window.pgAssistantPlans), a drafted message to Kodpen
+# plans" (window.pgAssistantPlans), the list of the earlier conversations
+# (window.pgAssistantConversations), a drafted message to Kodpen
 # (window.pgAssistantFeedback), the card that asks for a missing permission
 # (window.pgAssistantPermission), the card of a named assistant that is not
 # set up (window.pgAssistantSetup), the pieces an open tab draws
@@ -19,6 +20,7 @@ assets/js/pg_assistant_plans.js
 assets/js/pg_assistant_feedback.js
 assets/js/pg_assistant_permission.js
 assets/js/pg_assistant_setup.js
+assets/js/pg_assistant_conversations.js
 assets/js/pg_assistant_pieces.js
 assets/js/pg_assistant_talk.js
 assets/js/pg_assistant_cards.js

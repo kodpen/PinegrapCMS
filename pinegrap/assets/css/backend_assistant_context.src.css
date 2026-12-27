@@ -3,8 +3,8 @@
  *
  * The panel Assistant's Context (assets/js/pg_assistant_context.js): the
  * Context row under the head, the ring beside Send and its popover, the
- * commands typed with "/" above the writing box, a command's figures as a
- * small card and New conversation's mark row. Joined to backend.min.css
+ * commands typed with "/" above the writing box and a command's figures as a
+ * small card. Joined to backend.min.css
  * after backend.src.css (includes/asset_lists/css/backend.txt).
  *
  * @author      Erdal Güral (Kodpen)
@@ -286,7 +286,7 @@
   margin: 6px 4px 0;
   color: var(--pg-danger-fg-emphasis);
 }
-/* A command's figures as a small card, and New conversation's mark row. */
+/* A command's figures as a small card. */
 .pg-assistant-figures {
   margin: 6px 0;
   padding: 10px 12px;
@@ -298,21 +298,6 @@
 .pg-assistant-figures > b {
   display: block;
   margin-bottom: 6px;
-}
-.pg-assistant-mark {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 4px;
-  color: var(--pg-fg-3);
-  font-weight: var(--pg-weight-strong);
-}
-.pg-assistant-mark::before,
-.pg-assistant-mark::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--pg-border-color);
 }
 
 /* The about line's words wrap whole instead of ending in an ellipsis: a

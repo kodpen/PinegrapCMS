@@ -326,6 +326,8 @@ foreach ($order_items as $order_item) {
         : 0;
 
     if ($number_of_forms > 0) {
+        $line_form = ($sees_orders && ($order_item['form'] == 1)) ? pg_product_form_line_read($order_item['id']) : null;
+
         // create loop in order to output all forms
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
             $output_packer_rows = $sees_orders ? '' : pg_pack_slip_form_rows($packer_forms[(int) $order_item['id']]['forms'][$quantity_number] ?? array());
@@ -359,7 +361,7 @@ foreach ($order_items as $order_item) {
                     ' . $output_legend . '
                     <table>
                         ' . (!$sees_orders ? $output_packer_rows : ($order_item['form'] == 1
-                            ? get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number)
+                            ? get_submitted_product_form_content_with_form_fields($order_item['id'], $quantity_number, 0, $line_form)
                             : get_submitted_product_form_content_without_form_fields($order_item['id'], $quantity_number, 'print'))) . '
                     </table>
                 </fieldset>';

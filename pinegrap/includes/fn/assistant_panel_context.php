@@ -3,8 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The panel Assistant's Context: the Context row under the head, the ring's
- * popover in the writing box, the commands typed with "/" and New
- * conversation's mark row with the previous conversation folded above it.
+ * popover in the writing box and the commands typed with "/".
  *
  * Every figure the column draws comes from one answer of the server,
  * ws_talk_context() of the talk module, never counted in the browser. A
@@ -34,6 +33,7 @@ function pg_assistant_panel_commands()
     return array(
         array('name' => 'compact', 'example' => '/compact', 'label' => lang('Compress the talk')),
         array('name' => 'clear', 'example' => '/clear', 'label' => lang('New conversation')),
+        array('name' => 'history', 'example' => '/history', 'label' => lang('Conversations')),
         array('name' => 'autocompact', 'example' => '/autocompact 300000', 'label' => lang('Compress by itself at this size')),
         array('name' => 'context', 'example' => '/context', 'label' => lang('What fills the context')),
         array('name' => 'usage', 'example' => '/usage', 'label' => lang('Today\'s and this month\'s use')),
@@ -46,7 +46,7 @@ function pg_assistant_panel_commands()
  * path, "/products/12") is no command. Pure.
  *
  * @param mixed $text the line as written
- * @return array|null name (compact, clear, autocompact, context, usage, or
+ * @return array|null name (compact, clear, history, autocompact, context, usage, or
  *                    unknown), value (the rest, trimmed); null for no command
  */
 function pg_assistant_panel_command($text)
@@ -56,7 +56,7 @@ function pg_assistant_panel_command($text)
     }
 
     $name = strtolower($match[1]);
-    $known = array('compact', 'clear', 'autocompact', 'context', 'usage');
+    $known = array('compact', 'clear', 'history', 'autocompact', 'context', 'usage');
 
     return array(
         'name'  => in_array($name, $known, true) ? $name : 'unknown',
@@ -160,34 +160,8 @@ function pg_assistant_panel_context($talk, $viewer, $assistant, $screen = 0)
 }
 
 /**
- * The previous conversations of a talk, as the column folds them above New
- * conversation's mark row: how many lines, the mark's line and its words.
- *
- * @param array $viewer ws_viewer()
- * @param array $talk
- * @return array|null count, mark_id, label; null before any New conversation
- */
-function pg_assistant_panel_previous($viewer, $talk)
-{
-    $previous = ws_talk_previous($viewer, $talk);
-
-    if (!$previous) {
-        return null;
-    }
-
-    $at = (int) $previous['at'];
-    $when = ($at > 0) ? trim(ws_talk_day_label($at, time()) . ' ' . pg_short_time_text($at, 'time')) : '';
-
-    return array(
-        'count'   => (int) $previous['count'],
-        'mark_id' => (int) $previous['mark_id'],
-        'label'   => ($when !== '') ? lang(array('string' => 'New conversation · {var:1}', 'vars' => $when)) : lang('New conversation'),
-    );
-}
-
-/**
  * The words of the Context row, the ring's popover, the More menu, the
- * command list and the mark row, translated on the server. Pure but for
+ * command list and the list of conversations, translated on the server. Pure but for
  * lang().
  *
  * @return array
@@ -222,8 +196,8 @@ function pg_assistant_panel_context_words()
         'cache_hint'   => lang('What the provider read from its prompt cache in this conversation\'s answers, and its share of what was sent'),
         'commands'     => lang('Commands'),
         'unknown'      => lang('No such command.'),
-        'previous'     => lang('Previous conversation'),
-        'earlier'      => lang('Show earlier'),
+        // The list of the conversations before (pg_assistant_conversations.js).
+        'conversations' => lang('Conversations'),
     );
 }
 

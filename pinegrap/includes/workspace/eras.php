@@ -109,6 +109,20 @@ function ws_message_in_past($message)
 }
 
 /**
+ * Is a message of a person's talk with an assistant before its last New
+ * conversation? Nothing of it is told or opened to an assistant, by its id
+ * neither. An ordinary channel's earlier version is read as before.
+ *
+ * @param array|null $message ws_messages row
+ * @param array|null $channel its channel
+ * @return bool
+ */
+function ws_talk_message_put_away($message, $channel)
+{
+    return is_array($channel) && ws_channel_is_assistant_talk($channel) && ws_message_in_past($message);
+}
+
+/**
  * Is the message with this id in an earlier version of its channel's
  * conversation? False for a message that is gone.
  *
