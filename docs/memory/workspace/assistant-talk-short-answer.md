@@ -9,7 +9,7 @@ module: assistant_panel
 
 ## What is the call given?
 - `includes/workspace/assistant_talk_short.php`, loaded by its two callers alone: the panel's action `assistant_talk_short` and the Studio's `ai_short`.
-- The first question, the work list so far (its last 20 rows), the line, the line's own language (`ai-answer-language.md`), a small system text of its own. No tools in the payload, 700 tokens, 20 seconds (`WS_TALK_SHORT_WAIT`). Pinegrap AI's long system text is not in it.
+- The first question, the work list so far (its last 20 rows), the line, the line's own language (`ai-answer-language.md`), a small system text of its own ending with the assistant's rules (`core/ai-prompt-rules.md`); the line is the `request` block, the rest is data. No tools in the payload, 700 tokens, 20 seconds (`WS_TALK_SHORT_WAIT`). Pinegrap AI's long system text is not in it.
 - An answer cut in its middle, one that writes a tool's name, or one that says a change was made is dropped: the mark stands alone.
 
 ## Which lines get the mark alone?

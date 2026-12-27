@@ -33,7 +33,7 @@ function workspace_talk_short_run($scenario)
 {
 	$stubs = '';
 
-	foreach (array('ws_talk_open_requests' => 'includes/workspace/assistant_talk_view.php', 'ws_talk_cut' => 'includes/workspace/assistant_talk_told.php', 'pg_ai_data_block' => 'includes/fn/ai_prompts.php') as $name => $file) {
+	foreach (array('ws_talk_open_requests' => 'includes/workspace/assistant_talk_view.php', 'ws_talk_cut' => 'includes/workspace/assistant_talk_told.php', 'pg_ai_data_block' => 'includes/fn/ai_prompts.php', 'pg_ai_prompt_rules' => 'includes/fn/ai_prompts.php', 'pg_ignore_user_abort' => 'includes/fn/ini_set.php') as $name => $file) {
 		$stubs .= pg_test_function_source($name, $file) . "\n";
 	}
 
@@ -105,6 +105,8 @@ PHP
 		pg_assert_contains($words, $told, 'it is told: ' . $words);
 	}
 
+	pg_assert_contains("<<<request>>>\nZemin mavi olsun", $told, 'the line is the request, all else is data');
+	pg_assert_contains(implode("\n", pg_ai_prompt_rules('assistant')), $payload['messages'][0]['content'], 'the rules of every prompt');
 	pg_assert_true($run['calls'][0]['timeout'] <= 20, 'it does not wait long');
 	pg_assert_same(array(1), $run['counted'], 'its tokens count on the request');
 	pg_assert_same(0, $run['left'], 'and on nothing after it');
