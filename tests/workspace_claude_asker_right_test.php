@@ -40,7 +40,9 @@ function workspace_claude_asker_right_run($route, $answers, $over = array())
 			. 'function lang($text) { return $text; }'
 			. 'function api_request_input() { return array("request" => $GLOBALS["wcar"]["request"]); }'
 			. 'function ws_api_is_claude() { return $GLOBALS["wcar"]["claude"]; }'
-			. 'function ws_api_claude_read_place($id, $owner, $claimed) { $GLOBALS["wcar"]["asked"][] = array($id, $claimed); return array("asker" => $GLOBALS["wcar"]["asker"]); }'
+			. 'function api_has_scope($granted, $needed) { return in_array($needed, $granted, true); }'
+			. 'function api_route_scope($route, $scopes) { return $route["scope"]; }'
+			. 'function ws_api_claude_read_place($id, $owner, $claimed = false) { $GLOBALS["wcar"]["asked"][] = array($id, $claimed); return array("asker" => $GLOBALS["wcar"]["asker"]); }'
 			. 'function ws_api_claude_wider_stop($route, $params, $place) { $GLOBALS["wcar"]["wider"] = $place["asker"]; }'
 			. 'function api_load_owner($id) { return isset($GLOBALS["wcar"]["answers"][$id]) ? array("id" => $id) : null; }'
 			. 'function api_current_app($set = null) { static $app = array("id" => 7, "owner" => array("id" => 1)); if ($set !== null) { $app = $set; } return $app; }'
@@ -57,7 +59,7 @@ function workspace_claude_asker_right_run($route, $answers, $over = array())
 			. ' $given = $GLOBALS["wcar"]["answers"][api_current_app()["owner"]["id"]]; $GLOBALS["wcar"]["as"][] = api_current_app()["owner"]["id"];'
 			. ' $answer = new ApiAnswerCaptured(); $answer->status = $given[0]; $answer->body = ($given[0] < 400) ? array("dry_run" => true) : array("error" => array("code" => "c" . $given[0], "message" => $given[1])); throw $answer; }';
 
-		foreach (array('ws_api_claude_request_named', 'ws_api_claude_asker_stop', 'ws_api_claude_right_stop', 'ws_api_claude_rehearsed') as $function) {
+		foreach (array('ws_api_claude_request_named', 'ws_api_claude_asker_stop', 'ws_api_claude_asker_reads', 'ws_api_claude_right_stop', 'ws_api_claude_rehearsed') as $function) {
 			$source .= "\n" . pg_test_function_source($function);
 		}
 
@@ -156,4 +158,40 @@ function test_workspace_claude_asker_right_both_doors()
 		$stop = strpos($source, 'ws_api_claude_asker_stop($route, ');
 		pg_assert_true(($stop !== false) && ($stop < strpos($source, "call_user_func(\$route['handler'], ", $stop)), $file);
 	}
+}
+
+// A read of the site's records for a request: the key's permissions capped
+// by the asker's rights, and run as them. Without a number, for another
+// application, and the Workspace's own reads: as before.
+function test_workspace_claude_asker_right_reads()
+{
+	$orders = array('id' => 'orders.list', 'method' => 'GET', 'path' => '/orders', 'scope' => 'orders:write', 'params' => array());
+	$tasks = array('id' => 'tasks.list', 'path' => '/things', 'scope' => 'tasks:write') + $orders;
+	$run = function ($route, $over = array()) {
+		workspace_claude_asker_right_run($route + array('params' => array()), array(1 => array(200, ''), 5 => array(200, '')), array('claude' => false));
+		$GLOBALS['wcar'] = $over + array('request' => 11, 'claude' => true, 'asker' => 5, 'answers' => array(1 => 1, 5 => 1), 'as' => array(), 'asked' => array(), 'said' => '');
+
+		try {
+			wcar_test\ws_api_claude_asker_stop($route, array());
+
+			return array(wcar_test\api_current_app()['owner']['id'], wcar_test\api_current_scopes());
+		} catch (RuntimeException $error) {
+			return $error->getMessage();
+		} finally {
+			wcar_test\api_current_app(array('id' => 7, 'owner' => array('id' => 1)));
+			wcar_test\api_current_scopes(array('tasks:write', 'orders:write'));
+		}
+	};
+	$own = array(1, array('tasks:write', 'orders:write'));
+
+	pg_assert_same('403 asker_may_not', $run($orders), 'a permission their rights do not give');
+	pg_assert_same(array(5, array('tasks:write')), $run($tasks), 'read as them, with their permissions alone');
+	pg_assert_same('403 asker_may_not', $run($tasks, array('answers' => array(1 => 1))), 'an account that is gone or switched off');
+	pg_assert_same($own, $run($orders, array('request' => 0)), 'no number: the key\'s permissions');
+	pg_assert_same($own, $run($orders, array('claude' => false)), 'another application');
+	pg_assert_same($own, $run($orders, array('asker' => 1)), 'the owner asked');
+	pg_assert_same($own, $run(array('path' => '/workspace/tasks') + $orders), 'the Workspace narrows its own by the place');
+	pg_assert_same($own, $run(array('params' => array(array('name' => 'request'))) + $orders), 'a route with a request of its own');
+	pg_assert_contains('ws_api_claude_asker_stop($route, $values)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/batch.php'), 'an entry of a batch');
+	pg_assert_contains("(\$name === 'request') && !isset(\$where['request'])", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php'), 'an MCP tool takes it unlisted');
 }

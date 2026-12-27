@@ -701,6 +701,7 @@ function ws_api_claude_reader($viewer)
 }
 
 /**
+ * A read of the site's records for a request: ws_api_claude_asker_reads().
  * A general write of Claude's for a request needs both rights: the one of
  * the application's owner it runs with, and the one of the person who asked,
  * read from the request's own row. Every Workspace write can be rehearsed,
@@ -715,7 +716,13 @@ function ws_api_claude_asker_stop($route, $params)
 {
     $named = ws_api_claude_request_named();
 
-    if (($route['method'] === 'GET') || !in_array('request', array_column((array) $route['params'], 'name'), true) || !ws_api_is_claude()) {
+    if ($route['method'] === 'GET') {
+        ws_api_claude_asker_reads($route, $named);
+
+        return;
+    }
+
+    if (!in_array('request', array_column((array) $route['params'], 'name'), true) || !ws_api_is_claude()) {
         return;
     }
 
@@ -734,6 +741,46 @@ function ws_api_claude_asker_stop($route, $params)
 
     ws_api_claude_right_stop($route, $params, $place['asker'], $owner_id);
     ws_api_claude_wider_stop($route, $params, $place);
+}
+
+/**
+ * A read of the site's records - an order, a customer, an invoice, a report
+ * - made for a request asks both rights as well: the key's permissions,
+ * capped by what the person who asked may do, and their rows, as it runs as
+ * them. The Workspace's own reads are narrowed to the request's place
+ * instead (ws_api_claude_reader()); a route with a request of its own keeps
+ * its rule.
+ *
+ * @param array $route
+ * @param int   $named ws_api_claude_request_named()
+ */
+function ws_api_claude_asker_reads($route, $named)
+{
+    if (!ws_api_is_claude() || ((string) $route['scope'] === '') || (strpos((string) $route['path'], '/workspace/') === 0)
+        || in_array('request', array_column((array) $route['params'], 'name'), true)) {
+        return;
+    }
+
+    if ($named <= 0) {
+        return;
+    }
+
+    $app = api_current_app();
+    $asker_id = ws_api_claude_read_place($named, (int) ($app['owner']['id'] ?? 0))['asker'];
+
+    if (($asker_id <= 0) || ($asker_id === (int) ($app['owner']['id'] ?? 0))) {
+        return;
+    }
+
+    $asker = api_load_owner($asker_id);
+    $scopes = $asker ? api_effective_scopes(api_current_scopes(), $asker) : array();
+
+    if (!api_has_scope($scopes, api_route_scope($route, $scopes))) {
+        api_fail(403, 'asker_may_not', lang('The person who asked may not do this, or what it is about is not there.'));
+    }
+
+    api_current_app(array('owner' => $asker) + $app);
+    api_current_scopes($scopes);
 }
 
 /**
