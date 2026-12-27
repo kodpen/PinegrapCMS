@@ -311,9 +311,10 @@ function ws_change_types()
             ),
             // A code on a label, stock, the date promised to customers, what a
             // bundle holds or costs, what a purchase charges again, gives or
-            // pays, its tax and shipping, a price the customer types in
-            // (selection_type) and who hears of it wait for a person.
-            'tier3'    => array('taxable', 'tax_rate', 'tax_class', 'shippable', 'free_shipping', 'selection_type', 'barcode', 'preorder_date', 'access_when_paid', 'proof_required', 'withdrawal_exempt', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items',
+            // pays (points, tickets), its tax, shipping and where it ships to,
+            // a price the customer types in (selection_type) and who hears of it wait for a person.
+            'tier3'    => array('taxable', 'tax_rate', 'tax_class', 'shippable', 'free_shipping', 'selection_type', 'vat_exemption_code',
+                'reward_points', 'zone_ids', 'gives_tickets', 'barcode', 'preorder_date', 'access_when_paid', 'proof_required', 'withdrawal_exempt', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items',
                 'recurring', 'recurring_schedule_editable_by_customer', 'start_days', 'number_of_payments', 'payment_period', 'gift_card',
                 'required_product_id', 'commissionable', 'commission_rate_limit', 'contact_group_id', 'order_receipt_bcc_email_address', 'email_bcc', 'on_behalf'),
             'guide'    => 'What a sale does beside its price: recurring needs payment_period (Monthly, Weekly, Every Two Weeks, Twice every Month, Every Four Weeks, Quarterly, Twice every Year or Yearly); start_days are the days before its first payment, a free trial; gift_card makes it a gift card worth the price paid: a new one starts without tax, and on a product already there give taxable false with it, since tax is taken when the card is spent; commission_rate_limit is a percentage; ids are 0 for none; submit_form_create_fields and submit_form_update_fields are the whole list of {form_field_id, value} for the custom form submit_form_custom_form_page_id, submit_form_update_where_field one of its field ids or reference_code. Private access, membership days and the image code are set on the product screen alone',

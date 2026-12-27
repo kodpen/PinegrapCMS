@@ -6,8 +6,9 @@ description: Which fields of a record are tier 3 by their kind's own tier3 list 
 ## Which fields does a kind mark as tier 3?
 - One that changes who may open or read something, where data is sent, or what a customer pays.
 - `file`: `folder_id`. `page`: `address`, `folder_id`. `offer`: `start_date`, `end_date`. `form_new`: `notify_email`.
-- `product`: `taxable`, `tax_rate`, `tax_class`, `shippable`, `free_shipping`, `selection_type` (a donation's price is typed by the customer), beside those it had. `product_new` reads the product's list, it has none of its own.
+- `product`: `taxable`, `tax_rate`, `tax_class`, `shippable`, `free_shipping`, `selection_type` (a donation's price is typed by the customer), `vat_exemption_code`, `reward_points`, `zone_ids`, `gives_tickets`, beside those it had. `product_new` reads the product's list, it has none of its own.
 - `variant_set`: `taxable`, `tax_rate`, `shippable`, `free_shipping`, `price_rules`, `variants`.
+- Looked at and left: a page's `canonical_url` (neither access nor money).
 - `page_new`'s `folder` is not: its tool always sends one, and publishing has its own switch, "May publish".
 
 ## Is a new record judged the same way?

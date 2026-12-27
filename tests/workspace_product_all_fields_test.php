@@ -60,11 +60,11 @@ function test_workspace_product_all_fields_tiers()
 {
 	$types = pg_test_ws_change_types();
 
-	foreach (array('hs_code', 'origin_country', 'gives_tickets', 'shelf', 'primary_weight_points', 'container_required', 'preparation_time', 'default_quantity', 'maximum_quantity_scope', 'maximum_quantity_days') as $name) {
+	foreach (array('hs_code', 'origin_country', 'shelf', 'primary_weight_points', 'container_required', 'preparation_time', 'default_quantity', 'maximum_quantity_scope', 'maximum_quantity_days') as $name) {
 		pg_assert_same(2, ws_change_tier('product', 'update', array($name), $types), $name . ' is reversible');
 	}
 
-	foreach (array('barcode', 'preorder_date', 'access_when_paid', 'proof_required', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'on_behalf', 'selection_type', 'tax_class') as $name) {
+	foreach (array('barcode', 'preorder_date', 'access_when_paid', 'proof_required', 'stock_by_location', 'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'on_behalf', 'gives_tickets', 'selection_type', 'tax_class') as $name) {
 		pg_assert_same(3, ws_change_tier('product', 'update', array($name), $types), $name . ' waits for a person');
 	}
 

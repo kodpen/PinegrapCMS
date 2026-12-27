@@ -39,13 +39,13 @@ function workspace_change_tier_fields_test_types()
 function test_workspace_change_tier_fields_wait_for_a_person()
 {
 	$types = workspace_change_tier_fields_test_types();
-	$sale = array('taxable', 'tax_rate', 'tax_class', 'shippable', 'free_shipping', 'selection_type');
+	$sale = array('taxable', 'tax_rate', 'tax_class', 'shippable', 'free_shipping', 'selection_type', 'vat_exemption_code', 'reward_points', 'zone_ids', 'gives_tickets');
 	$waits = array(
 		array('file', 'update', array('folder_id')),
 		array('file', 'create', array('folder_id')),
 		array('product', 'update', $sale),
 		array('product', 'create', $sale),
-		array('product_new', 'create', array('taxable', 'tax_rate', 'shippable', 'free_shipping')),
+		array('product_new', 'create', array('taxable', 'tax_rate', 'shippable', 'free_shipping', 'vat_exemption_code', 'reward_points', 'zone_ids')),
 		array('variant_set', 'create', array('taxable', 'tax_rate', 'shippable', 'free_shipping', 'price_rules', 'variants')),
 		array('offer', 'update', array('start_date', 'end_date')),
 		array('offer', 'create', array('start_date', 'end_date')),
@@ -74,9 +74,9 @@ function test_workspace_change_tier_fields_are_chosen_by_name()
 {
 	$types = workspace_change_tier_fields_test_types();
 	$free = array(
-		'product'     => 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category enabled vat_exemption_code'
-			. ' weight length width height out_of_stock_message minimum_quantity maximum_quantity maximum_quantity_scope maximum_quantity_days reward_points order_receipt_message'
-			. ' custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes images options address zone_ids hs_code origin_country shelf gives_tickets primary_weight_points'
+		'product'     => 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category enabled'
+			. ' weight length width height out_of_stock_message minimum_quantity maximum_quantity maximum_quantity_scope maximum_quantity_days order_receipt_message'
+			. ' custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes images options address hs_code origin_country shelf primary_weight_points'
 			. ' secondary_weight_points container_required preparation_time default_quantity gift_card_email_subject gift_card_email_format gift_card_email_body gift_card_email_page_id'
 			. ' email_page_id submit_form submit_form_custom_form_page_id submit_form_create submit_form_create_fields submit_form_update submit_form_update_fields'
 			. ' submit_form_update_where_field submit_form_update_where_value submit_form_quantity_type add_comment add_comment_page_id add_comment_name add_comment_message'
