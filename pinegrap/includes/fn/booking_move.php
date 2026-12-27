@@ -440,7 +440,7 @@ function pg_booking_move_step_html($view)
 
         foreach (pg_booking_agenda_takes_labels(pg_booking_agenda_slot_labels($view['starts'], $view['minutes']), $view['takes'] ?? array(), $view['rooms'] ?? '') as $start => $label) {
             // A long name of a room wraps inside its own item.
-            $items .= '<label class="pg-seg-item' . ((($view['takes'][$start] ?? '') !== '') ? ' h-auto mw-100 text-wrap text-break' : '') . '"><input type="radio" class="visually-hidden" name="start_at" value="' . (int) $start . '" required' . (((int) $start === (int) $view['start']) ? ' checked' : '') . '>'
+            $items .= '<label class="pg-seg-item' . ((($view['takes'][$start] ?? '') !== '') ? ' h-auto max-w-100 text-wrap text-break' : '') . '"><input type="radio" class="visually-hidden" name="start_at" value="' . (int) $start . '" required' . (((int) $start === (int) $view['start']) ? ' checked' : '') . '>'
                 . h($label) . '</label>';
         }
 
