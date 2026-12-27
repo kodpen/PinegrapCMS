@@ -240,17 +240,18 @@ function _pg_dai_css_gone($item)
  *
  * @param object[] $items
  * @param string   $within the groups around them, as one key
- * @return array[] within, item
+ * @param object   $top    the outermost of them
+ * @return array[] within, item, top (itself when no group is around it)
  */
-function _pg_dai_css_flat($items, $within = '')
+function _pg_dai_css_flat($items, $within = '', $top = null)
 {
     $out = array();
 
     foreach ($items as $item) {
         if ($item->kind === 'group') {
-            $out = array_merge($out, _pg_dai_css_flat($item->inside, $within . (($within !== '') ? ' ' : '') . $item->key));
+            $out = array_merge($out, _pg_dai_css_flat($item->inside, $within . (($within !== '') ? ' ' : '') . $item->key, $top ?: $item));
         } else {
-            $out[] = array('within' => $within, 'item' => $item);
+            $out[] = array('within' => $within, 'item' => $item, 'top' => $top ?: $item);
         }
     }
 
@@ -280,7 +281,7 @@ function _pg_dai_css_declarations($body)
         $end = min(_pg_dai_css_find($body, $start, $to, ';') + 1, $to);
         $parts = explode(':', _pg_dai_css_line(rtrim(substr($body, $start, $end - $start), "; \t\r\n")), 2);
         $name = trim($parts[0]);
-        $out[] = array('name' => (strpos($name, '--') === 0) ? $name : strtolower($name), 'value' => trim($parts[1] ?? ''), 'text' => (string) substr($body, $i, $end - $i));
+        $out[] = array('name' => (strpos($name, '--') === 0) ? $name : strtolower($name), 'value' => preg_replace('/\s*!\s*important$/i', ' !important', trim($parts[1] ?? '')), 'text' => (string) substr($body, $i, $end - $i));
     }
 
     $out[] = array('name' => '', 'value' => '', 'text' => (string) substr($body, $i));
@@ -289,8 +290,8 @@ function _pg_dai_css_declarations($body)
 }
 
 /**
- * The family of a property: a shorthand and what it sets are of one, so
- * the later of the two wins. Pure.
+ * The family of a property: a shorthand and what it sets are of one, and
+ * others beside them (_pg_dai_css_meet() tells). Pure.
  *
  * @param string $name
  * @return string
@@ -309,14 +310,73 @@ function _pg_dai_css_family($name)
 }
 
 /**
- * Does a rule set one of these families? A rule whose declarations cannot
- * be told, and "all", may. Pure.
+ * Do two properties set the same thing: one property, a shorthand and what
+ * it sets, a side by its two names? Pure.
  *
- * @param object $item
- * @param array  $families family => anything
+ * @param string $a
+ * @param string $b
  * @return bool
  */
-function _pg_dai_css_sets($item, $families)
+function _pg_dai_css_meet($a, $b)
+{
+    if (($a === $b) || (strpos($a, '--') === 0) || (strpos($b, '--') === 0)) {
+        return $a === $b;
+    }
+
+    $a = preg_replace('/^-(webkit|moz|ms|o)-/', '', $a);
+    $b = preg_replace('/^-(webkit|moz|ms|o)-/', '', $b);
+
+    if (($a === $b) || ($a === 'all') || ($b === 'all')) {
+        return true;
+    }
+
+    $side = '/^(?:(margin|padding|scroll-margin|scroll-padding|border|inset)(?=-|$))?-?(top|right|bottom|left|inline|block|)(-start|-end|)(?:-?(width|style|color)|)$/';
+
+    if (preg_match($side, $a, $one) && preg_match($side, $b, $two) && ($one[1] . $one[2] !== '') && ($two[1] . $two[2] !== '')) {
+        $axis = array('left' => 'inline', 'right' => 'inline', 'top' => 'block', 'bottom' => 'block');
+        $near = ($one[2] === '') || ($two[2] === '') || ($one[2] === $two[2]) || (($axis[$one[2]] ?? '') === $two[2]) || (($axis[$two[2]] ?? '') === $one[2]);
+        $ends = ($one[3] === '') || ($two[3] === '') || ($one[3] === $two[3]);
+        $parts = (($one[4] ?? '') === '') || (($two[4] ?? '') === '') || ($one[4] === $two[4]);
+
+        return (($one[1] ?: 'inset') === ($two[1] ?: 'inset')) && $near && $ends && $parts;
+    }
+
+    return _pg_dai_css_holds($a, $b) || _pg_dai_css_holds($b, $a);
+}
+
+/**
+ * Does a shorthand set a property? Most are the start of its name. Pure.
+ *
+ * @param string $short
+ * @param string $name
+ * @return bool
+ */
+function _pg_dai_css_holds($short, $name)
+{
+    static $other = array(
+        'border' => 'border-image.*', 'border-radius' => 'border-.*-radius', 'outline' => 'outline-(color|style|width)', 'font' => 'font-.*|line-height',
+        'flex' => 'flex-(grow|shrink|basis)', 'flex-flow' => 'flex-(direction|wrap)', 'columns' => 'column-(width|count)',
+        'grid' => 'grid-(template|auto).*', 'grid-area' => 'grid-(row|column)(-start|-end)?', 'grid-row' => 'grid-row-(start|end)', 'grid-column' => 'grid-column-(start|end)',
+        'gap' => '(grid-)?((row|column)-)?gap', 'grid-gap' => '(grid-)?((row|column)-)?gap', 'grid-row-gap' => 'row-gap', 'grid-column-gap' => 'column-gap',
+        'place-content' => '(align|justify)-content', 'place-items' => '(align|justify)-items', 'place-self' => '(align|justify)-self',
+        'width' => 'inline-size', 'height' => 'block-size', 'min-width' => 'min-inline-size', 'max-width' => 'max-inline-size', 'min-height' => 'min-block-size', 'max-height' => 'max-block-size',
+        // Their names start others that they do not set.
+        'transform' => '-', 'color' => '-', 'position' => '-', 'contain' => '-',
+    );
+
+    return isset($other[$short]) ? (bool) preg_match('/^(' . $other[$short] . ')$/', $name) : (strpos($name, $short . '-') === 0);
+}
+
+/**
+ * Does a rule set what a property sets, with the same importance? One whose
+ * declarations cannot be told does not. Pure but for what the item keeps.
+ *
+ * @param object    $item
+ * @param string    $name
+ * @param bool|null $important null for either
+ * @return bool
+ */
+function _pg_dai_css_sets($item, $name, $important = null)
 {
     if ($item->kind !== 'rule') {
         return false;
@@ -326,16 +386,164 @@ function _pg_dai_css_sets($item, $families)
     if (!isset($item->sets) || ($item->sets_of !== $item->body)) {
         $item->sets = array();
         $item->sets_of = $item->body;
-        $list = _pg_dai_css_declarations($item->body);
 
-        foreach (($list === null) ? array(array('name' => 'all')) : $list as $one) {
+        foreach ((array) _pg_dai_css_declarations($item->body) as $one) {
             if ($one['name'] !== '') {
-                $item->sets[_pg_dai_css_family($one['name'])] = 1;
+                $item->sets[_pg_dai_css_family($one['name'])][] = $one;
             }
         }
     }
 
-    return isset($item->sets['all']) || (isset($families['all']) && $item->sets) || (bool) array_intersect_key($item->sets, $families);
+    $family = _pg_dai_css_family($name);
+    $near = ($family === 'all') ? ($item->sets ? array_merge(...array_values($item->sets)) : array()) : array_merge($item->sets[$family] ?? array(), $item->sets['all'] ?? array());
+
+    foreach ($near as $one) {
+        if ((($important === null) || ($important === _pg_dai_css_important($one['value']))) && _pg_dai_css_meet($one['name'], $name)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Is a value marked !important? Pure.
+ *
+ * @param string $value
+ * @return bool
+ */
+function _pg_dai_css_important($value)
+{
+    return substr($value, -11) === ' !important';
+}
+
+/* ---------------------------------------------------------------------------
+   Which rule wins
+   ------------------------------------------------------------------------ */
+
+/**
+ * The selectors of a rule's list. Pure.
+ *
+ * @param string $key
+ * @return string[]
+ */
+function _pg_dai_css_members($key)
+{
+    $out = array();
+
+    for ($i = 0, $to = strlen($key); $i < $to; $i = $end + 1) {
+        $end = _pg_dai_css_find($key, $i, $to, ',');
+        $out[] = trim(substr($key, $i, $end - $i));
+    }
+
+    return $out;
+}
+
+/**
+ * What the cascade asks of one selector. Pure.
+ *
+ * @param string $selector
+ * @return array|null weight (its specificity), states (:hover and the like,
+ *                    on any element of it), box (its pseudo-element), and of
+ *                    the element it is for: tag, id, classes; null when it is
+ *                    not read (:is(), :not(), &)
+ */
+function _pg_dai_css_selector($selector)
+{
+    $text = preg_replace(array('/\[(?:[^\]"\']|"[^"]*"|\'[^\']*\')*\]/', '/:(nth-[a-z-]+|lang|dir)\([^().#:]*\)/i'), array('[]', ':$1'), $selector);
+    $name = '(?:[\w-]|\\\\.|[^\x00-\x7f])+';
+
+    if (!preg_match_all('/(::?|[.#])?(' . $name . ')|\[\]|\*|[\s>+~]+/', $text, $parts, PREG_SET_ORDER) || (implode('', array_column($parts, 0)) !== $text)) {
+        return null;
+    }
+
+    $weight = array(0, 0, 0);
+    $out = array('weight' => '', 'states' => array(), 'box' => '', 'tag' => '', 'id' => '', 'classes' => array());
+
+    foreach ($parts as $part) {
+        $mark = $part[1] ?? '';
+        $word = $part[2] ?? '';
+
+        if ($word === '') {
+            $weight[1] += ($part[0] === '[]') ? 1 : 0;
+
+            // After a combinator another element begins.
+            if (($part[0] !== '[]') && ($part[0] !== '*')) {
+                $out = array('tag' => '', 'id' => '', 'classes' => array()) + $out;
+            }
+        } elseif ($mark === '#') {
+            $weight[0]++;
+            $out['id'] = $word;
+        } elseif ($mark === '.') {
+            $weight[1]++;
+            $out['classes'][] = $word;
+        } elseif ($mark === '') {
+            $weight[2]++;
+            $out['tag'] = strtolower($word);
+        } elseif (($mark === '::') || preg_match('/^(before|after|first-line|first-letter)$/i', $word)) {
+            $weight[2]++;
+            $out['box'] .= '::' . strtolower($word);
+        } else {
+            $weight[1]++;
+
+            if (!preg_match('/^((nth|first|last|only)-.*|root|empty|link|any-link|lang|dir)$/i', $word)) {
+                $out['states'][] = strtolower($word);
+            }
+        }
+    }
+
+    $out['weight'] = implode(',', $weight);
+
+    return $out;
+}
+
+/**
+ * Would a later rule win over another on the same element in every state
+ * of it, only because it is later? A more specific one wins from anywhere,
+ * a less specific one never. Pure but for what the items keep.
+ *
+ * @param object $item
+ * @param object $later
+ * @return bool
+ */
+function _pg_dai_css_outweighs($item, $later)
+{
+    foreach (array($item, $later) as $one) {
+        if (!isset($one->members)) {
+            $one->members = array();
+
+            foreach (_pg_dai_css_members($one->key) as $member) {
+                $one->members[$member] = _pg_dai_css_selector($member);
+            }
+        }
+    }
+
+    if (array_intersect_key($item->members, $later->members)) {
+        return true;
+    }
+
+    foreach ($item->members as $a) {
+        foreach ($later->members as $b) {
+            if (!$a || !$b || ($a['weight'] !== $b['weight']) || ($a['box'] !== $b['box']) || array_diff($b['states'], $a['states'])
+                || (($a['tag'] !== '') && ($b['tag'] !== '') && ($a['tag'] !== $b['tag'])) || (($a['id'] !== '') && ($b['id'] !== '') && ($a['id'] !== $b['id']))) {
+                continue;
+            }
+
+            // .card-dark and .card__title are a variant and a part of .card,
+            // written to win over it.
+            foreach ($a['classes'] as $class) {
+                foreach ($b['classes'] as $other) {
+                    if (preg_match('/^' . preg_quote($class, '/') . '[-_]/', $other)) {
+                        continue 3;
+                    }
+                }
+            }
+
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /* ---------------------------------------------------------------------------
@@ -345,14 +553,15 @@ function _pg_dai_css_sets($item, $families)
 /**
  * Adds rules to a page's CSS. What stood there stays byte for byte, but for
  * a rule the new CSS changes: one with the same selector in the same @media
- * takes the new values in its place, and an animation of the same name its
- * new steps. Where a later rule would win over the changed one, the change
- * goes to the end and the values it replaces go from the older rule, so no
- * value stands twice however many proposals are applied. Pure.
+ * takes the values that differ in its place, and an animation of the same
+ * name its new steps. A value a later rule would win over is written after
+ * that rule, in front of the selector's own @media, and goes from the older
+ * rule, so no value stands twice however many proposals are applied. Pure.
  *
  * @param string $css what stands
  * @param string $new cleaned, its braces match
- * @return array css, error (for the model, '' when it was added)
+ * @return array css, moved (the rules whose new values stand elsewhere than
+ *               the rule did), error (for the model, '' when it was added)
  */
 function pg_design_ai_css_add($css, $new)
 {
@@ -361,15 +570,16 @@ function pg_design_ai_css_add($css, $new)
     $added = _pg_dai_css_read($new);
 
     if (!$page->whole) {
-        return array('css' => $css, 'error' => 'css: a rule of the page\'s CSS is not closed, so nothing can be added after it. Read the page\'s CSS and send all of it, mended, with css.');
+        return array('css' => $css, 'moved' => array(), 'error' => 'css: a rule of the page\'s CSS is not closed, so nothing can be added after it. Read the page\'s CSS and send all of it, mended, with css.');
     }
 
     if (!$added->whole || !$added->items) {
-        return array('css' => $css, 'error' => 'css: give whole rules, such as ".neon-nav{color:#0ff}".');
+        return array('css' => $css, 'moved' => array(), 'error' => 'css: give whole rules, such as ".neon-nav{color:#0ff}".');
     }
 
-    $flat = _pg_dai_css_flat($page->items);
-    $left = _pg_dai_css_settle($flat, $added->items, '');
+    $page->flat = _pg_dai_css_flat($page->items);
+    $page->moved = array();
+    $left = _pg_dai_css_settle($page, $added->items, '');
 
     if ($left) {
         // Rules of the @media the page's CSS ends with go into it.
@@ -386,7 +596,7 @@ function pg_design_ai_css_add($css, $new)
         }
     }
 
-    return array('css' => ltrim(_pg_dai_css_text($page->items, $page->end) . _pg_dai_css_text($left)), 'error' => '');
+    return array('css' => ltrim(_pg_dai_css_text($page->items, $page->end) . _pg_dai_css_text($left)), 'moved' => array_map('strval', array_keys($page->moved)), 'error' => '');
 }
 
 /**
@@ -404,21 +614,22 @@ function _pg_dai_css_lead($items, $lead)
 }
 
 /**
- * Puts new items where the page's CSS has them already. Pure.
+ * Puts new items where the page's CSS has them already. Pure but for the
+ * page.
  *
- * @param array[]  $flat   by reference: the page's items (_pg_dai_css_flat()),
- *                         the new ones left for the end after them
+ * @param object   $page   items; flat: them all (_pg_dai_css_flat()), the
+ *                         new ones left for the end after them; moved
  * @param object[] $items
  * @param string   $within the groups around them
  * @return object[] those still to be put at the end
  */
-function _pg_dai_css_settle(&$flat, $items, $within)
+function _pg_dai_css_settle($page, $items, $within)
 {
     $left = array();
 
     foreach ($items as $item) {
         if ($item->kind === 'group') {
-            $item->inside = _pg_dai_css_settle($flat, $item->inside, $within . (($within !== '') ? ' ' : '') . $item->key);
+            $item->inside = _pg_dai_css_settle($page, $item->inside, $within . (($within !== '') ? ' ' : '') . $item->key);
 
             if ($item->inside) {
                 $left[] = $item;
@@ -427,9 +638,9 @@ function _pg_dai_css_settle(&$flat, $items, $within)
             continue;
         }
 
-        if (!_pg_dai_css_put($flat, $item, $within)) {
+        if (!_pg_dai_css_put($page, $item, $within)) {
             $left[] = $item;
-            $flat[] = array('within' => $within, 'item' => $item);
+            $page->flat[] = array('within' => $within, 'item' => $item, 'top' => null);
         }
     }
 
@@ -437,120 +648,293 @@ function _pg_dai_css_settle(&$flat, $items, $within)
 }
 
 /**
- * Puts one new item into the page's own. Pure.
+ * Puts one new item into the page's own. Pure but for the page and the
+ * item, which keeps what is to go to the end.
  *
- * @param array[] $flat
- * @param object  $item
- * @param string  $within
+ * @param object $page
+ * @param object $item
+ * @param string $within
  * @return bool false when it goes to the end
  */
-function _pg_dai_css_put($flat, $item, $within)
+function _pg_dai_css_put($page, $item, $within)
 {
     $same = array();
+    $line = _pg_dai_css_line($item->body);
+    $new = ($item->kind === 'rule') ? _pg_dai_css_declarations($item->body) : null;
 
-    foreach ($flat as $at => $one) {
+    foreach ($page->flat as $at => $one) {
         if (($one['within'] === $within) && ($one['item']->kind === $item->kind) && ($one['item']->key === $item->key)) {
             $same[$at] = $one['item'];
+
+            if (($new === null) && (_pg_dai_css_line($one['item']->body) === $line)) {
+                return true;
+            }
         }
     }
-
-    $line = _pg_dai_css_line($item->body);
-
-    foreach ($same as $one) {
-        if (($item->kind !== 'rule') && (_pg_dai_css_line($one->body) === $line)) {
-            return true;
-        }
-    }
-
-    if (!$same || ($item->kind === 'statement') || preg_match('/^@(font-face|page)\b/i', $item->key)) {
-        return false;
-    }
-
-    $last = end($same);
 
     // An animation of a name: the last one is the one that runs.
-    if ($item->kind === 'block') {
-        $last->head = $item->head;
-        $last->body = $item->body;
+    if ($same && ($item->kind === 'block') && !preg_match('/^@(font-face|page)\b/i', $item->key)) {
+        end($same)->head = $item->head;
+        end($same)->body = $item->body;
         return true;
     }
-
-    $new = _pg_dai_css_declarations($item->body);
 
     if ($new === null) {
         return false;
     }
 
-    $values = array();
-    $families = array();
+    $members = _pg_dai_css_members($item->key);
+    $standing = array();
+    $covers = array();
+    $own = false;
 
-    foreach ($new as $one) {
-        if ($one['name'] !== '') {
-            $values[$one['name']][] = $one['value'];
-            $families[_pg_dai_css_family($one['name'])] = 1;
+    foreach ($page->flat as $at => $one) {
+        if (($one['within'] === $within) && ($one['item']->kind === 'rule') && !array_diff($members, _pg_dai_css_members($one['item']->key))) {
+            $list = _pg_dai_css_declarations($one['item']->body);
+            $covers[$at] = $one['item'];
+            $own = $own || ($one['top'] !== null);
+
+            foreach ((array) $list as $said) {
+                $standing[] = $said + array('at' => $at);
+            }
+
+            // One that holds rules is not written into.
+            if ($list === null) {
+                unset($same[$at]);
+            }
         }
     }
 
-    $wins = true;
+    $values = _pg_dai_css_unsaid($standing, $new);
 
-    // The selector's own rule of another @media is meant to win there.
-    foreach (array_slice($flat, key($same) + 1) as $one) {
-        $wins = $wins && (($one['item']->key === $item->key) || !_pg_dai_css_sets($one['item'], $families));
+    if (!$values) {
+        return (bool) $standing;
     }
 
-    $standing = _pg_dai_css_declarations($last->body);
-    $wins = $wins && ($standing !== null);
+    $places = _pg_dai_css_places($page, $item, $within, $values, $same, $covers);
+    $like = array();
 
-    if ($wins) {
-        $values = _pg_dai_css_unsaid($standing, $values);
-    }
-
-    foreach ($same as $one) {
+    foreach ($same as $at => $one) {
+        $like[$at] = _pg_dai_css_declarations($one->body);
         _pg_dai_css_without($one, $values);
     }
 
-    if (!$wins) {
-        return false;
-    }
+    // From the last to the first: a rule put in moves those behind it.
+    $by_place = array();
 
     foreach ($values as $name => $list) {
-        foreach ($list as $value) {
-            _pg_dai_css_append($last, $name . ': ' . $value, $standing);
+        $by_place[$places[$name]][$name] = $list;
+    }
+
+    krsort($by_place, SORT_NUMERIC);
+    $end = false;
+
+    foreach ($by_place as $place => $some) {
+        if (($place !== PHP_INT_MAX) && ($place % 2 === 1)) {
+            $at = ($place - 1) / 2;
+
+            foreach ($some as $name => $list) {
+                foreach ($list as $value) {
+                    _pg_dai_css_append($same[$at], $name . ': ' . $value, $like[$at]);
+                }
+            }
+
+            continue;
+        }
+
+        if ($own) {
+            $page->moved[$item->key . (($within !== '') ? ' (' . $within . ')' : '')] = 1;
+        }
+
+        $part = clone $item;
+        _pg_dai_css_without($part, array_diff_key(array_flip(array_column($new, 'name')), $some, array('' => 1)));
+
+        if ($place === PHP_INT_MAX) {
+            $end = $part->body;
+        } else {
+            _pg_dai_css_before($page, $place / 2, $part);
         }
     }
 
-    return true;
+    if ($end === false) {
+        return true;
+    }
+
+    $item->body = $end;
+
+    return false;
 }
 
 /**
- * The values a rule does not say yet, or says before one of the same family
- * that wins over it. Pure.
+ * Where each changed value of a rule is written: into a standing rule of
+ * its selector, in front of an item, or at the end. After every rule that
+ * outweighs it, and in front of the selector's own rule of a narrower
+ * @media, which is meant to win there; where both cannot be had, it stays
+ * in its place. Pure.
  *
- * @param array[] $standing _pg_dai_css_declarations()
- * @param array   $values   name => values
- * @return array name => values
+ * @param object   $page
+ * @param object   $item
+ * @param string   $within
+ * @param array    $values name => values, in the order they are sent
+ * @param object[] $same   at => the page's rules of this selector and @media
+ * @param object[] $covers at => those and the ones of a list that holds it
+ * @return array name => 2 * at + 1 for that rule, 2 * at for in front of
+ *               that item, PHP_INT_MAX for the end
  */
-function _pg_dai_css_unsaid($standing, $values)
+function _pg_dai_css_places($page, $item, $within, $values, $same, $covers)
 {
-    foreach ($values as $name => $list) {
-        $said = array();
-        $after = false;
+    $out = array();
+    $after = array();
 
-        foreach ($standing as $one) {
-            if ($one['name'] === $name) {
-                $said[] = $one['value'];
-                $after = false;
-            } elseif (($one['name'] !== '') && (_pg_dai_css_family($one['name']) === _pg_dai_css_family($name))) {
-                $after = true;
+    foreach ($values as $name => $list) {
+        $important = _pg_dai_css_important((string) end($list));
+        $own = -1;
+        $low = -1;
+
+        // What stands before the selector's last rule here is covered already.
+        foreach ($covers as $at => $one) {
+            if (_pg_dai_css_sets($one, $name)) {
+                $own = isset($same[$at]) ? $at : $own;
+                $low = isset($same[$at]) ? $low : $at;
             }
         }
 
-        if (($said === $list) && !$after) {
-            unset($values[$name]);
+        $high = null;
+
+        for ($at = max($own, $low) + 1; $at < count($page->flat); $at++) {
+            $one = $page->flat[$at];
+
+            if (isset($same[$at]) || ($one['item']->kind !== 'rule')) {
+                continue;
+            }
+
+            // The groups of the one are around the other as well.
+            $around = ($one['within'] === '') || (strpos($within . ' @', $one['within'] . ' @') === 0);
+
+            if ($around && ($one['within'] === $within) && ($one['item']->key === $item->key)) {
+                // It holds rules, so what it sets is not read.
+                $low = $at;
+            } elseif (!_pg_dai_css_sets($one['item'], $name, $important)) {
+                continue;
+            } elseif (!$around) {
+                if (($one['top'] !== null) && array_intersect(_pg_dai_css_members($item->key), _pg_dai_css_members($one['item']->key))) {
+                    $high = $at;
+                    break;
+                }
+            } elseif (!preg_match('/@(layer|scope)\b/i', substr($within, strlen($one['within']))) && _pg_dai_css_outweighs($item, $one['item'])) {
+                $low = $at;
+            }
+        }
+
+        $place = ($own > $low) ? 2 * $own + 1 : null;
+
+        foreach (($place === null) ? $same : array() as $at => $one) {
+            $place = (($at > $low) && (($high === null) || ($at < $high))) ? 2 * $at + 1 : $place;
+        }
+
+        if (($place === null) && ($high !== null) && ($within === '')) {
+            for ($at = $high; ($at > 0) && ($page->flat[$at - 1]['top'] === $page->flat[$high]['top']); $at--);
+            $place = 2 * $at;
+        } elseif (($place === null) && ($high !== null) && $same) {
+            $place = 2 * (($own >= 0) ? $own : max(array_keys($same))) + 1;
+        }
+
+        $out[$name] = ($place === null) ? PHP_INT_MAX : $place;
+        $after[$name] = $low;
+    }
+
+    // What goes in front of an @media stays one rule where it can.
+    $before = array_filter($out, function ($place) {
+        return $place % 2 === 0;
+    });
+
+    foreach ($out as $name => $place) {
+        if ($before && (($place === PHP_INT_MAX) || isset($before[$name])) && (min($before) > 2 * $after[$name])) {
+            $out[$name] = min($before);
         }
     }
 
-    return $values;
+    // A value sent after its shorthand stays after it.
+    foreach (array_keys($out) as $i => $name) {
+        foreach (array_slice($out, 0, $i, true) as $short => $place) {
+            if (($place > $out[$name]) && _pg_dai_css_meet((string) $short, (string) $name)) {
+                $out[$name] = $place;
+            }
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Puts a rule in front of an item of the page. Pure but for the page.
+ *
+ * @param object $page
+ * @param int    $at   the item's first place in flat
+ * @param object $rule
+ */
+function _pg_dai_css_before($page, $at, $rule)
+{
+    $top = $page->flat[$at]['top'];
+    $rule->lead = _pg_dai_css_lead(array($top), $rule->lead);
+
+    if (strpos($top->lead, "\n") === false) {
+        $top->lead = "\n" . $top->lead;
+    }
+
+    array_splice($page->items, (int) array_search($top, $page->items, true), 0, array($rule));
+    array_splice($page->flat, $at, 0, array(array('within' => '', 'item' => $rule, 'top' => $rule)));
+}
+
+/**
+ * The values of a rule that do not stand yet, or stand before one that
+ * wins over them; with a shorthand its longhands sent after it. Pure.
+ *
+ * @param array[] $standing what the selector says now, in order: name,
+ *                          value, at (its rule)
+ * @param array[] $new      _pg_dai_css_declarations()
+ * @return array name => values, by the place of the last
+ */
+function _pg_dai_css_unsaid($standing, $new)
+{
+    $values = array();
+
+    foreach ($new as $one) {
+        if ($one['name'] !== '') {
+            $list = array_merge($values[$one['name']] ?? array(), array($one['value']));
+            unset($values[$one['name']]);
+            $values[$one['name']] = $list;
+        }
+    }
+
+    $sent = array_flip(array_keys($values));
+    $out = array();
+
+    foreach ($values as $name => $list) {
+        $said = array();
+        $from = null;
+        $covered = false;
+
+        foreach ($standing as $one) {
+            if ($one['name'] === (string) $name) {
+                $said = ($one['at'] === $from) ? array_merge($said, array($one['value'])) : array($one['value']);
+                $from = $one['at'];
+                $covered = false;
+            } elseif (($one['name'] !== '') && _pg_dai_css_meet($one['name'], (string) $name)) {
+                $covered = $covered || (($sent[$one['name']] ?? -1) < $sent[$name]);
+            }
+        }
+
+        foreach ($out as $short => $again) {
+            $covered = $covered || _pg_dai_css_meet((string) $short, (string) $name);
+        }
+
+        if (($said !== $list) || $covered) {
+            $out[$name] = $list;
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -794,12 +1178,7 @@ function _pg_dai_css_names($css)
         $names = array($item->key);
 
         if ($item->kind === 'rule') {
-            $names = array();
-
-            for ($i = 0, $to = strlen($item->key); $i < $to; $i = $end + 1) {
-                $end = _pg_dai_css_find($item->key, $i, $to, ',');
-                $names[] = trim(substr($item->key, $i, $end - $i));
-            }
+            $names = _pg_dai_css_members($item->key);
         }
 
         $list = ($item->kind === 'rule') ? _pg_dai_css_declarations($item->body) : null;
@@ -857,12 +1236,14 @@ function pg_design_ai_css_diff($before, $after)
 /**
  * What a proposal keeps of its change of the page's CSS (steps.css). Pure.
  *
- * @param string $before
- * @param string $after
- * @return array|null lost, changed, added: n and the first names of each;
- *                    null when the CSS stays
+ * @param string   $before
+ * @param string   $after
+ * @param string[] $moved the rules whose new values stand elsewhere
+ *                        (pg_design_ai_css_add())
+ * @return array|null lost, changed, added, moved: n and the first names of
+ *                    each; null when the CSS stays
  */
-function pg_design_ai_css_steps($before, $after)
+function pg_design_ai_css_steps($before, $after, $moved = array())
 {
     if ($before === $after) {
         return null;
@@ -872,21 +1253,22 @@ function pg_design_ai_css_steps($before, $after)
         return array('n' => count($names), 'names' => array_map(function ($name) {
             return (mb_strlen($name) > 120) ? mb_substr($name, 0, 119) . '…' : $name;
         }, array_slice($names, 0, PG_DESIGN_AI_CSS_NAMES)));
-    }, pg_design_ai_css_diff($before, $after));
+    }, pg_design_ai_css_diff($before, $after) + array('moved' => $moved));
 }
 
 /**
  * The card's lines of it: what goes first, then what changes and what is
- * added, each with its rules. Pure but for lang().
+ * added, and whose new values stand elsewhere, each with its rules. Pure but
+ * for lang().
  *
  * @param array|null $css steps.css
- * @return array[] kind (lost, changed, added), line, rules
+ * @return array[] kind (lost, changed, added, moved), line, rules
  */
 function pg_design_ai_css_present($css)
 {
     $out = array();
 
-    foreach (array('lost', 'changed', 'added') as $kind) {
+    foreach (array('lost', 'changed', 'added', 'moved') as $kind) {
         $n = (int) ($css[$kind]['n'] ?? 0);
 
         if ($n === 0) {
@@ -897,6 +1279,8 @@ function pg_design_ai_css_present($css)
             $line = ($n === 1) ? lang('1 rule goes from the page\'s CSS') : lang(array('string' => '{var:1} rules go from the page\'s CSS', 'vars' => array($n)));
         } elseif ($kind === 'changed') {
             $line = ($n === 1) ? lang('1 rule of the page\'s CSS changes') : lang(array('string' => '{var:1} rules of the page\'s CSS change', 'vars' => array($n)));
+        } elseif ($kind === 'moved') {
+            $line = ($n === 1) ? lang('1 rule is written in another place of the page\'s CSS, where its new values show') : lang(array('string' => '{var:1} rules are written in another place of the page\'s CSS, where their new values show', 'vars' => array($n)));
         } else {
             $line = ($n === 1) ? lang('1 rule is added to the page\'s CSS') : lang(array('string' => '{var:1} rules are added to the page\'s CSS', 'vars' => array($n)));
         }
