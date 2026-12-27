@@ -90,7 +90,10 @@ function db_items($sql)
 
 function pg_schema_has($table, $column = '') { return true; }
 function pg_privacy_order_erased($order) { return !empty($order['erased']); }
-function pg_address_text_fields()
+function pg_address_labels($country) { return ($country === 'TR') ? array('city' => 'District', 'state' => 'Province') : array('city' => 'City', 'state' => 'State / Province'); }
+function pg_address_required_error($slot, $country) { return pg_address_labels($country)[$slot] . ' is required.'; }
+function pg_address_labels_html($current, $slot, $country_field, $country) { return array('text' => pg_address_labels($country)[$slot], 'attrs' => ' data-pg-addr-label="' . $country_field . '"'); }
+function pg_address_text_fields($country = '')
 {
 	return array('first_name' => array(50, 'First Name'), 'last_name' => array(50, 'Last Name'), 'company' => array(50, 'Company'), 'address_1' => array(255, 'Address 1'),
 		'address_2' => array(255, 'Address 2'), 'city' => array(50, 'City'), 'state' => array(50, 'State'), 'zip_code' => array(50, 'Zip'), 'phone_number' => array(50, 'Phone'));

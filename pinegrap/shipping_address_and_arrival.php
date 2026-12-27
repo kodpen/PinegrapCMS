@@ -103,7 +103,7 @@ pg_liveform_salutation_values($liveform, array('salutation'));
 $liveform->validate_required_field('first_name', lang('First Name is required.'));
 $liveform->validate_required_field('last_name', lang('Last Name is required.'));
 $liveform->validate_required_field('address_1', lang('Address 1 is required.'));
-$liveform->validate_required_field('city', lang('City is required.'));
+$liveform->validate_required_field('city', pg_address_required_error('city', $liveform->get('country')));
 $liveform->validate_required_field('country', lang('Country is required.'));
 
 // If a country has been selected and then determine if state and zip code are required.
@@ -116,7 +116,7 @@ if ($liveform->get('country')) {
         WHERE countries.code = '" . e($liveform->get('country')) . "'
         LIMIT 1")
     ) {
-        $liveform->validate_required_field('state', lang('State/Province is required.'));
+        $liveform->validate_required_field('state', pg_address_required_error('state', $liveform->get('country')));
     }
 
     // If this country requires a zip code, then require it.

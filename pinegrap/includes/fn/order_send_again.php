@@ -324,7 +324,8 @@ function pg_order_send_again_address_columns()
  */
 function pg_order_send_again_address(array $typed, array $first, array $states)
 {
-    $widths = pg_address_text_fields();
+    $country = $typed['country'] ?? '';
+    $widths = pg_address_text_fields($country);
     $errors = array();
     $address = array();
     $changed = array();
@@ -347,7 +348,7 @@ function pg_order_send_again_address(array $typed, array $first, array $states)
 
     foreach (array(
         'address_1' => lang('Address 1 is required.'),
-        'city'      => lang('City is required.'),
+        'city'      => pg_address_required_error('city', $country),
         'country'   => lang('Country is required.')) as $column => $message) {
         if ($address[$column] === '') {
             $errors['send_again_address'] = $errors['send_again_address'] ?? $message;
@@ -355,7 +356,7 @@ function pg_order_send_again_address(array $typed, array $first, array $states)
     }
 
     if (!$errors && $states) {
-        $errors['send_again_address'] = lang('State/Province is required.');
+        $errors['send_again_address'] = pg_address_required_error('state', $country);
     } elseif (!$errors && (($address['first_name'] . $address['last_name'] . $address['company']) === '')) {
         $errors['send_again_address'] = lang('Enter a name or a company.');
     } elseif (!$errors && ($address['phone_number'] !== '') && ($address['phone_number'] !== trim((string) ($first['phone_number'] ?? '')))
@@ -568,15 +569,19 @@ function pg_order_send_again_address_html($ship_to_id, array $address, $typed)
     $widths = pg_address_text_fields();
     $spans = array('company' => 12, 'address_1' => 12, 'address_2' => 12, 'zip_code' => 4);
     $boxes = '';
+    $country = is_scalar($values['country'] ?? null) ? (string) $values['country'] : '';
 
     foreach (pg_order_send_again_address_columns() as $column) {
         $id = 'send_again_' . $column . '_' . (int) $ship_to_id;
         $name = 'send_again_address[' . $column . ']';
         $value = is_scalar($values[$column] ?? null) ? (string) $values[$column] : '';
-        $label = ($column === 'country') ? lang('Country') : $widths[$column][1];
+        // The city and the state follow the address's country, as in the checkout.
+        $label = in_array($column, array('city', 'state'), true)
+            ? pg_address_labels_html($widths[$column][1], $column, 'send_again_address[country]', $country)
+            : array('text' => h(($column === 'country') ? lang('Country') : $widths[$column][1]), 'attrs' => '');
         $required = in_array($column, array('address_1', 'city', 'country'), true) ? ' required' : '';
         $boxes .= '<div class="col-12 md:col-' . ($spans[$column] ?? 6) . '">
-            <label class="form-label" for="' . $id . '">' . h($label) . '</label>'
+            <label class="form-label" for="' . $id . '"' . $label['attrs'] . '>' . $label['text'] . '</label>'
             . (($column === 'country')
                 ? '<select class="form-control" id="' . $id . '" name="' . $name . '"' . $required . '>' . pg_order_send_again_countries($value) . '</select>'
                 : '<input type="text" class="form-control" id="' . $id . '" name="' . $name . '" value="' . h($value) . '" maxlength="' . (int) $widths[$column][0] . '" autocomplete="off"' . $required . '>') . '
@@ -704,7 +709,10 @@ function pg_order_send_again_dialog($order_id, array $deliveries, array $typed, 
 
 /**
  * The dialog's script: one delivery shown at a time, "Change" opens the
- * address, "Another reason" its box, and a refused form opens again.
+ * address, whose city and state labels follow the country picked in it (every
+ * delivery has a country box of the same name, so the labels are found in the
+ * fieldset and not by the control's name), "Another reason" its box, and a
+ * refused form opens again.
  *
  * @return string HTML
  */
@@ -723,6 +731,13 @@ function pg_order_send_again_script()
         if (event.target.name === "send_again_ship_to") {
             dialog.querySelectorAll("[data-delivery]").forEach(function (delivery) {
                 show(delivery, delivery.getAttribute("data-delivery") === event.target.value);
+            });
+        }
+        if (event.target.name === "send_again_address[country]") {
+            event.target.closest("[data-send-again=\"address\"]").querySelectorAll("[data-pg-addr-label]").forEach(function (label) {
+                var turkish = label.getAttribute("data-pg-addr-codes").split(",").indexOf(event.target.value) !== -1;
+                // The text alone: the panel adds the mark of a required box to the label.
+                label.firstChild.nodeValue = label.getAttribute(turkish ? "data-pg-addr-tr" : "data-pg-addr-other");
             });
         }
         if (event.target.name === "send_again_kind") {

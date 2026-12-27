@@ -1782,7 +1782,7 @@ if (ECOMMERCE_SHIPPING) {
 
             $liveform->validate_required_field(
                 $prefix . 'city',
-                lang('City is required.') . $output_message_ship_to_name);
+                pg_address_required_error('city', $country) . $output_message_ship_to_name);
 
             $liveform->validate_required_field(
                 $prefix . 'country',
@@ -1791,7 +1791,7 @@ if (ECOMMERCE_SHIPPING) {
             if ($state_required) {
                 $liveform->validate_required_field(
                     $prefix . 'state',
-                    lang('State/Province is required.') . $output_message_ship_to_name);
+                    pg_address_required_error('state', $country) . $output_message_ship_to_name);
             }
 
             if ($zip_code_required) {
