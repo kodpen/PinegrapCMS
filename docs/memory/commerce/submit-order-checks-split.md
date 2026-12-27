@@ -23,6 +23,9 @@ In `includes/fn/checkout_contact.php`, for `submit_order.php` and `express_order
 - `pg_checkout_contact_write()` writes the billing block, the tax fields, the consents.
 - `billing_information.php` still has its own copy.
 
+## How do the tests read the submit in its order?
+- `pg_test_checkout_source()` (`tests/helpers/checkout_source.php`) writes the moved functions back in place of their calls; `submit_order_steps_test.php` holds the rows and the order of the checks.
+
 ## What do the two callers do differently?
 - `submit_order.php` takes the contact at once, even when the submit is refused later, and traces the empty row as made and then as changed.
 - `express_order.php` takes it only once the billing block is whole (`$billing_whole`), marks the order's billing complete, traces the filled row as made and announces `customer.created`.
