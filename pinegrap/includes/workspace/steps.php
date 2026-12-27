@@ -1389,11 +1389,11 @@ function ws_step_trigger_values_for($owner, $context)
     }
 
     if ($kind === 'join') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
         $newcomer = (int) ($context['newcomer'] ?? 0);
-        $channel = (int) ($context['join_channel_id'] ?? 0);
         $names = array(
             'newcomer' => ($newcomer > 0) ? ws_person_name($newcomer) : '',
-            'channel'  => ($channel > 0) ? (string) db_value("SELECT name FROM ws_channels WHERE id = '" . $channel . "'") : '',
+            'channel'  => ws_channel_filled($owner, (int) ($context['join_channel_id'] ?? 0), false),
         );
     }
 

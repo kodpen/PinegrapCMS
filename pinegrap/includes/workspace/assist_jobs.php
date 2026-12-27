@@ -1287,7 +1287,8 @@ function ws_assist_job_start($run, $step, $node, $actor, $action)
     $allowed = $channel && ws_step_assist_channel_allowed((string) $action['assistant'], $model, $channel);
 
     if (!$allowed) {
-        $fail(ws_step_assist_channel_refusal((string) $action['assistant_name'], $channel ? (string) $channel['name'] : '?', false));
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_names.php');
+        $fail(ws_step_assist_channel_refusal((string) $action['assistant_name'], ws_channel_said($actor, $channel), false));
         return;
     }
 
