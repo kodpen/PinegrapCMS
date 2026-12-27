@@ -24,6 +24,8 @@ define('PG_INIT_LOADED', true);
 
 require_once(PG_FUNCTIONS_DIR . '/functions.php');
 
+pg_widget_load('order_lists');
+
 $answer = array('loaded_before' => function_exists('pg_shipment_estimate_passed'), 'days' => array());
 
 foreach ((array) json_decode((string) $argv[1], true) as $name => $address) {
