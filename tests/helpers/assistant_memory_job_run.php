@@ -38,6 +38,14 @@ $job = array();
 function db_items($sql) { return $GLOBALS['pdo']->query(str_replace('m.id FROM', 'm.id AS id FROM', $sql))->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
+function db_values($sql) { return array_map("current", db_items($sql)); }
+function db_q($sql, $values = array()) {
+	$done = $GLOBALS['pdo']->prepare(str_replace('BINARY ', '', $sql));
+	$done->execute($values);
+	$GLOBALS['changed'] = $done->rowCount();
+
+	return $done;
+}
 function e($text) { return str_replace("'", "''", (string) $text); }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', implode('', (array) $text['vars']), $text['string']) : $text; }
 function pg_schema_has() { return true; }
@@ -78,9 +86,11 @@ require PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/channel_memory_search.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/assist_notes.php';
 
-foreach (array('flow_assist_box', 'assist_areas', 'assist_deciders', 'assist_second', 'assist_list', 'assist_outside', 'assist_jobs') as $file) {
+foreach (array('flow_assist_box', 'assist_areas', 'assist_deciders', 'assist_second', 'assist_list', 'assist_outside') as $file) {
 	require PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php';
 }
+
+eval(str_replace(array('<?php', 'mysqli_affected_rows(db::$con)'), array('', '$GLOBALS[\'changed\']'), (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/assist_jobs.php')));
 
 require PG_FUNCTIONS_DIR . '/includes/workspace/assistant_memory.php';
 
@@ -158,4 +168,59 @@ for ($i = 20; $i < 30; $i++) {
 $out['long'] = array_diff_key($given(), array('brief' => 1));
 $out['long_app'] = array_diff_key($given('app'), array('brief' => 1));
 
+// A working note makes the job know words from outside unless a job of its
+// box vouches for it: kept in the channel's memory, or with the box.
+$notes = function ($text, $by, $kept = false) use ($box, $given, $pdo) {
+	$pdo->exec("DELETE FROM ws_assist_jobs");
+	$pdo->exec("UPDATE ws_channel_memory SET text = '" . e($kept ? '' : $text) . "' WHERE id = 6");
+	$box('none');
+	$writer = (int) $GLOBALS['job']['id'];
+
+	if ($kept) {
+		ws_assist_notes_keep($GLOBALS['job'], ws_assist_notes_line(substr($text, 2)));
+	}
+
+	foreach ($by as $note) {
+		ws_assist_notes_vouch($writer, $note);
+	}
+
+	$box('none');
+	$told = $given()['text'];
+	$now = json_decode(ws_assist_job($GLOBALS['job']['id'])['config'], true);
+
+	return array('told' => (strpos($told, 'FIRST-NOTE') !== false), 'marked' => !empty($now['outside_words']));
+};
+$out['notes'] = array(
+	'nobody'      => $notes('- FIRST-NOTE', array()),
+	'vouched'     => $notes('- FIRST-NOTE', array(' FIRST-NOTE ')),
+	'one of two'  => $notes("- FIRST-NOTE\n- typed by hand", array('FIRST-NOTE')),
+	'both'        => $notes("- FIRST-NOTE\n- typed by hand", array('typed  by hand', 'FIRST-NOTE')),
+	'box'         => $notes('- FIRST-NOTE', array(), true),
+	'box vouched' => $notes('- FIRST-NOTE', array('FIRST-NOTE'), true),
+	'none'        => $notes('', array()),
+);
+
+
+// A record an application wrote with no person's press marks the job that is
+// given it; a person's does not.
+$app = function ($id, $kind, $more = array()) use ($box, $given, $pdo) {
+	$pdo->exec("UPDATE ws_channel_memory SET updated_by_kind = 'user', text = CASE WHEN id = 6 THEN '' ELSE text END");
+	$pdo->exec("UPDATE ws_channel_memory SET updated_by_kind = 'app' WHERE id = " . (int) $id);
+	$box($kind, $more);
+	$given();
+
+	return !empty(json_decode(ws_assist_job($GLOBALS['job']['id'])['config'], true)['outside_words']);
+};
+$out['app'] = array(
+	'nobody'           => $app(0, 'general'),
+	'general'          => $app(2, 'general'),
+	'channel'          => $app(3, 'general'),
+	'another channel'  => $app(5, 'general'),
+	'a person'         => $app(4, 'general'),
+	'another box'      => $app(7, 'general'),
+	'its own notes'    => $app(6, 'general'),
+	'chosen'           => $app(3, 'one', array('ids' => array(3))),
+	'not chosen'       => $app(2, 'one', array('ids' => array(3))),
+	'no memory'        => $app(2, 'none'),
+);
 print json_encode($out);

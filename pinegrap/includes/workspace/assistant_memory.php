@@ -364,6 +364,35 @@ function ws_assistant_memory_told($row, $asker, $claude = false)
 }
 
 /**
+ * Marks a job that is given a record an application wrote with no person's
+ * press as one that knows words from outside (outside_words.php). The box's
+ * own working notes are judged by themselves (ws_assist_notes_inside()).
+ *
+ * @param array $job     ws_assist_jobs
+ * @param int   $channel with the General choice the report channel, whose
+ *                       memory and the general one it reads, listed ones and
+ *                       read_memory's too; -1 for another choice
+ * @param int[] $ids     the named records it is given
+ */
+function ws_assist_memory_outside($job, $channel, $ids)
+{
+    $of = array_filter(array(
+        ($channel >= 0) ? "(channel_id IN (0, " . (int) $channel . "))" : '',
+        $ids ? "id IN (" . implode(', ', array_map('intval', $ids)) . ")" : '',
+    ), 'strlen');
+
+    foreach ($of ? (array) db_values("SELECT tags FROM ws_channel_memory WHERE (" . implode(' OR ', $of) . ") AND " . ws_memory_shared_sql() . " AND updated_by_kind = 'app'
+        AND (expires_at = 0 OR expires_at > '" . time() . "')") : array() as $tags) {
+        if (!in_array(ws_assist_notes_key((int) $job['flow_id'], (string) $job['node_id']), ws_memory_tags((string) $tags), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/outside_words.php');
+            ws_outside_words_mark($job);
+
+            return;
+        }
+    }
+}
+
+/**
  * The memory a flow's job is handed, by its box's Memory choice, decided as
  * each of its requests starts. General: what the place may read of the
  * general memory and of the report channel's (ws_memory_brief()). Any other
@@ -387,6 +416,8 @@ function ws_assist_memory_given($row, $job, $actor, $by = 'ai')
     $told = ($by === 'app') ? $brief['whole'] : $brief['text'];
     $only = ws_memory_guests_read(ws_channel((int) $job['channel_id'])) ? (int) $job['channel_id'] : 0;
     $named = ws_assist_memory_text(ws_assist_notes_with(($memory['kind'] === 'general') ? array() : ws_assist_memory_entries($actor, $memory, $only), $job, $actor), WS_ASSIST_MEMORY_MAX);
+
+    ws_assist_memory_outside($job, $place ? (int) $job['channel_id'] : -1, $named['ids']);
 
     return array(
         'text' => implode("\n\n", array_filter(array($told, $named['text']), 'strlen')),

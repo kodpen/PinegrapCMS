@@ -188,3 +188,26 @@ function test_assistant_memory_job_daily_digest()
 	pg_assert_true(in_array('read_memory', ws_digest_ai_tool_names(), true));
 	pg_assert_same('channel', ws_assistant_window_kind(array('channel_id' => 5, 'message_id' => 0, 'note_text' => WS_CLAUDE_SUMMARY_MARK), array('id' => 5, 'kind' => 'public'), false, false), 'its place is its channel');
 }
+
+// A note no job of the box vouches for may repeat words from outside, so the
+// job it is given to is marked (outside_words.php).
+function test_assistant_memory_job_a_note_carries_the_mark()
+{
+	$cases = assistant_memory_job_cases()['notes'];
+
+	foreach (array('nobody' => true, 'vouched' => false, 'one of two' => true, 'both' => false, 'box' => true, 'box vouched' => false) as $case => $marked) {
+		pg_assert_same(array('told' => true, 'marked' => $marked), $cases[$case], $case);
+	}
+
+	pg_assert_same(array('told' => false, 'marked' => false), $cases['none'], 'a box without notes');
+	pg_assert_contains("if (!ws_outside_words_read(\$job)) {
+        ws_assist_notes_vouch((int) \$job['id'], \$note);", pg_test_function_source('ws_assist_notes_run'), 'a job that knows such words vouches for nothing');
+	pg_assert_contains("ws_assist_notes_vouch((int) \$job['id'], \$offer['rule']);", pg_test_function_source('ws_assist_notes_rule_add'));
+}
+
+// So does a record an application wrote and no person pressed for.
+function test_assistant_memory_job_an_applications_record_marks_it()
+{
+	pg_assert_same(array('nobody' => false, 'general' => true, 'channel' => true, 'another channel' => false, 'a person' => false, 'another box' => true, 'its own notes' => false,
+		'chosen' => true, 'not chosen' => false, 'no memory' => false), assistant_memory_job_cases()['app']);
+}
