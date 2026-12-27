@@ -1352,7 +1352,7 @@ description: Generated from the module field of the memory files: each includes/
 - `widgets_order_form`: [[order-form-hunt]], [[order-form-schedule-open]], [[order-form-widget]], [[school-season-hunt]], [[storefront-quantity-boxes-text]], [[storefront-whole-number-boxes]], [[widget-cart-load]], [[widget-currency-symbol-once]]
 - `widgets_order_preview`: [[checkout-open-blocks]], [[checkout-open-recipients]], [[order-preview-later-recipient-shipping]], [[order-preview-step-links-and-installments]], [[order-preview-widget]], [[widget-cart-load]]
 - `widgets_order_told`: [[booking-deposit-order-names-day]], [[craft-brewery-hunt]], [[craft-market-hunt]], [[order-access-sale]], [[yoga-studio-hunt]]
-- `widgets_parts`: [[order-line-proofs-widget]], [[translation-widget-fixed-labels]], [[widget-default-parts]], [[widget-parts-hunt]]
+- `widgets_parts`: [[order-line-proofs-widget]], [[translation-widget-fixed-labels]], [[widget-default-parts]], [[widget-loop-tail-table-row]], [[widget-parts-hunt]]
 - `widgets_parts_anywhere`: [[widget-parts-anywhere]]
 - `widgets_parts_forms`: [[customer-cancel-refund-sentence]], [[order-view-forms-hunt]], [[widget-default-parts-cart-form]], [[widget-default-parts-order-forms]], [[widget-default-parts-order-forms-labels]]
 - `widgets_photo_gallery`: [[content-translation-photo-gallery]], [[folder-access-readers-hunt]], [[photo-gallery-hunt]], [[photo-gallery-widget]]
