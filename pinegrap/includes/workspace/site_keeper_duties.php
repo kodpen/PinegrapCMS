@@ -19,7 +19,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_actor.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
 
 /**
  * The id of a duty's assistant box; '' for a key that makes no box id. Pure.
@@ -137,6 +139,9 @@ function ws_site_keeper_duty_graph($duty, $channel_id, $date)
                 'assistant'   => (string) ($duty['assistant'] ?? ''),
                 'instruction' => (string) ($duty['text'] ?? ''),
                 'channel_id'  => (int) $channel_id,
+                // The box's working notes are the channel's, which any of its
+                // members may change.
+                'notes'       => false,
                 'tokens'      => ($tokens > 0) ? array('kind' => 'number', 'value' => $tokens) : null,
             ) + ws_keeper_duty_box($duty)),
         ),
@@ -277,7 +282,7 @@ function ws_site_keeper_duties_sync($now)
 function ws_site_keeper_duty_write($viewer, $duty, $flow, $now)
 {
     if ($viewer['report_channel'] <= 0) {
-        return lang('No channel is chosen for the Site keeper to report to.');
+        return ws_site_keeper_channel_refusal(null, (int) (ws_site_keeper()['report']['channel_id'] ?? 0));
     }
 
     $wake = array_values((array) $duty['wakes'])[(int) ws_site_keeper_duty_start($duty['wakes'])] ?? array();

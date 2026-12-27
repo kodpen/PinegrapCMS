@@ -48,6 +48,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** The most boxes a flow holds. */
 define('WS_FLOW_MAX_NODES', 100);
 

@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /** The changes all jobs of the site may make in a day: by default, and at most. */
 define('WS_ASSIST_SITE_CHANGES_DAY', 200);
 define('WS_ASSIST_SITE_CHANGES_DAY_MAX', 10000);

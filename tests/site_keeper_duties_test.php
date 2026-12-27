@@ -119,16 +119,21 @@ function test_site_keeper_one_flow_a_duty()
 	pg_assert_same(array('1', '3', '5'), $over);
 }
 
-function test_site_keeper_reads_one_private_channel()
+// It writes in the one it reports to and reads none, that one included.
+function test_site_keeper_writes_in_one_channel_and_reads_none()
 {
 	$keeper = array('id' => PG_SITE_KEEPER_ID, 'role' => 2, 'member' => true, 'report_channel' => 12);
 	$channel = function ($id, $kind) {
 		return array('id' => (string) $id, 'kind' => $kind, 'archived_at' => '0');
 	};
 
-	pg_assert_same(array(true, true), array(ws_can_read_channel($keeper, $channel(12, 'private')), ws_can_post_channel($keeper, $channel(12, 'private'))));
-	pg_assert_same(array(false, false), array(ws_can_read_channel($keeper, $channel(13, 'private')), ws_can_post_channel($keeper, $channel(13, 'private'))));
-	pg_assert_same(false, ws_can_read_channel(array('report_channel' => 0) + $keeper, $channel(0, 'private')), 'none chosen is no channel');
+	foreach (array('private', 'public') as $kind) {
+		pg_assert_same(array(true, false), array(ws_can_post_channel($keeper, $channel(12, $kind)), ws_can_read_channel($keeper, $channel(12, $kind))), $kind);
+		pg_assert_same(array(false, false), array(ws_can_post_channel($keeper, $channel(13, $kind)), ws_can_read_channel($keeper, $channel(13, $kind))), $kind . ', another one');
+	}
+
+	pg_assert_same(false, ws_can_post_channel(array('report_channel' => 0) + $keeper, $channel(0, 'private')), 'none chosen is no channel');
 	pg_assert_same(false, ws_can_post_channel($keeper, array('archived_at' => '5') + $channel(12, 'private')));
-	pg_assert_same(true, ws_can_read_channel($keeper, $channel(13, 'public')), 'a public one as any manager');
+	pg_assert_same(false, ws_site_keeper_duty_graph(site_keeper_duties_test_duty(), 12, '2026-12-27')['nodes'][1]['config']['notes'], 'nor the notes its members may change');
+	pg_assert_same(array(false, true), array(ws_site_keeper_channel_note($channel(12, 'public')) === '', ws_site_keeper_channel_note($channel(12, 'private')) === ''));
 }

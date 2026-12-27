@@ -26,6 +26,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_keeper_number.php');
+
 /**
  * Is the schema in place?
  *
@@ -787,6 +789,12 @@ function ws_can_read_channel($rights, $channel)
         return false;
     }
 
+    // The Site keeper reads no channel, the one it writes its cards in
+    // included: what a member writes there is no duty and no order.
+    if (pg_user_id_is_keeper($rights['id'] ?? 0)) {
+        return false;
+    }
+
     if (isset($rights['answers_in']) && !ws_answer_draws_on($rights['answers_in'], $channel)) {
         return false;
     }
@@ -819,11 +827,6 @@ function ws_can_read_channel($rights, $channel)
     // person while they may use the assistants; never opened for inspection.
     if ($channel['kind'] === 'assistant') {
         return ws_talk_can_read($rights, $channel);
-    }
-
-    // The Site keeper is a member of none and reads the one it reports to.
-    if (pg_user_id_is_keeper($rights['id'])) {
-        return ((int) ($rights['report_channel'] ?? 0) > 0) && ((int) $rights['report_channel'] === (int) $channel['id']);
     }
 
     if (ws_channel_membership($channel['id'], $rights['id'])) {
@@ -879,6 +882,12 @@ function ws_channels_can_read_ahead($rights, $channels)
  */
 function ws_can_post_channel($rights, $channel)
 {
+    // The Site keeper writes in the one channel it reports to and reads none.
+    if (is_array($channel) && pg_user_id_is_keeper($rights['id'] ?? 0)) {
+        return $rights['member'] && ((int) ($rights['report_channel'] ?? 0) > 0) && ((int) $rights['report_channel'] === (int) $channel['id'])
+            && ((int) $channel['archived_at'] === 0);
+    }
+
     if (!ws_can_read_channel($rights, $channel) || ((int) $channel['archived_at'] > 0)) {
         return false;
     }
@@ -907,11 +916,6 @@ function ws_can_post_channel($rights, $channel)
     // Nothing is written in a discussion of an archived channel.
     if (($channel['kind'] === 'thread') && ((int) (ws_thread_parent_channel($channel)['archived_at'] ?? 1) > 0)) {
         return false;
-    }
-
-    // The one private channel it reads is the one it reports to.
-    if (pg_user_id_is_keeper($rights['id']) && ($channel['kind'] === 'private')) {
-        return true;
     }
 
     return (bool) ws_channel_membership($channel['id'], $rights['id']);

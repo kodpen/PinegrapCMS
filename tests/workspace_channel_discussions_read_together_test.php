@@ -67,6 +67,8 @@ function ws_discussions_together_run($size, $reader, $kind = 'private', $archive
 	}
 
 	$world = <<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+require $pg_dir . '/includes/fn/site_keeper_number.php';
 define('WS_THREADS_COUNTED', 50);
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

@@ -15,11 +15,15 @@ description: The Site keeper's duties as flows: how the stored permission makes 
 - The rhythm counts from the day the flow was made; that day alone never makes a new version. A day of the month counts from the last month that had it, so 31 stays 31.
 
 ## Where does it report?
-- The box needs a channel. One for the whole keeper, `report.channel_id` of its record; without it no duty has a flow.
-- The keeper is a member of no channel. `ws_can_read_channel()` and `ws_can_post_channel()` give it that one private channel, and public ones as any manager. The assistant itself must be allowed in the channel, as for every box.
+- Architect (2026-12-27): one channel for the whole keeper, chosen at the set-up, `report.channel_id` of its record. Without it no duty has a flow.
+- `ws_site_keeper_channel_refusal($viewer, $channel_id)` (`site_keeper_channel.php`) says why one cannot be it: gone, archived, open to a guest, or not one the choosing administrator reads and writes in. A team's public channel may be; `ws_site_keeper_channel_note()` says every member sees the cards.
+- Asked again at every run, with no person: a channel lost since stops the start, pauses the duties and tells every administrator why. They go on at the next change of the record, once the channel is good again.
+- The keeper writes in that channel and reads none, that one included: what a member writes there is no duty and no order. The box's working notes are off, as the channel's members may change them.
+- The assistant itself must be allowed in the channel, as for every box.
 
 ## Who reaches a duty's flow?
 - `ws_flow_access()` answers nothing for it to anybody but the keeper, whatever their role: the lists, the canvas, the API, copies, shares and runs ask there. A new reader of `ws_flows` that does not is named with its reason in `tests/site_keeper_flows_test.php`, or that test fails.
+- Nobody but the keeper opens a run of a duty either (`ws_flow_run_access()`): the step that brings the keeper's screen (SK14) says who reads its runs, and what a card tells the others of a failed run and its summary.
 - Its start box is a hidden row of `ws_scheduled_actions`, which no list shows and no lookup by id finds. Webhooks of flows carry its id and no name, as it has no channel.
 
 Related: docs/memory/workspace/site-keeper-actor.md, docs/memory/workspace/workspace-flows-assist-overview.md
