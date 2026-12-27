@@ -268,15 +268,15 @@ function test_site_keeper_allowance_run_ends_at_its_ceiling()
 
 function test_site_keeper_allowance_only_its_own_ceiling_is_a_failure()
 {
-	pg_assert_same(true, ws_keeper_run_failed('failed', '', true));
-	pg_assert_same(true, ws_keeper_run_failed('done', 'ceiling', true));
-	pg_assert_same(false, ws_keeper_run_failed('done', '', true));
-	pg_assert_same(true, ws_keeper_run_failed('failed', '', false), 'it failed before it had a job');
-	pg_assert_same(null, ws_keeper_run_failed('done', '', false), 'the job before still held the box');
+	pg_assert_same(true, ws_keeper_run_failed('failed', '', 9));
+	pg_assert_same(true, ws_keeper_run_failed('done', 'ceiling', 9));
+	pg_assert_same(false, ws_keeper_run_failed('done', '', 9));
+	pg_assert_same(true, ws_keeper_run_failed('failed', '', 0), 'it failed before it had a job');
+	pg_assert_same(null, ws_keeper_run_failed('done', '', 0), 'the job before still held the box');
 
 	foreach (array('share', 'tokens', 'paused', 'person') as $why) {
-		pg_assert_same(null, ws_keeper_run_failed('done', $why, true), $why);
-		pg_assert_same(null, ws_keeper_run_failed('failed', $why, true), $why);
+		pg_assert_same(null, ws_keeper_run_failed('done', $why, 9), $why);
+		pg_assert_same(null, ws_keeper_run_failed('failed', $why, 9), $why);
 	}
 }
 

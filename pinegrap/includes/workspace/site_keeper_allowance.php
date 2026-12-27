@@ -582,16 +582,28 @@ function ws_keeper_stops_change($keeper_id, $change)
  *
  * @param string $state done | failed
  * @param string $why   why its job was cut, '' for one that was not
- * @param bool   $job   whether it had a job
+ * @param int    $job_id its job, 0 for none
  * @return bool|null null for a wait
  */
-function ws_keeper_run_failed($state, $why, $job)
+function ws_keeper_run_failed($state, $why, $job_id)
 {
-    if (in_array((string) $why, array('share', 'tokens', 'paused', 'person'), true) || (!$job && ((string) $state !== 'failed'))) {
+    if (in_array((string) $why, array('share', 'tokens', 'paused', 'person'), true) || (((int) $job_id <= 0) && ((string) $state !== 'failed'))) {
         return null;
     }
 
-    return ((string) $state === 'failed') || ((string) $why === 'ceiling');
+    return ((string) $state === 'failed') || (((string) $why === 'ceiling') && ws_keeper_cut_failed($job_id));
+}
+
+/**
+ * Whether a run cut by its own ceiling counts as a failure of its duty: each
+ * does. Pure.
+ *
+ * @param int $job_id its job
+ * @return bool
+ */
+function ws_keeper_cut_failed($job_id)
+{
+    return (int) $job_id > 0;
 }
 
 /**
@@ -608,7 +620,7 @@ function ws_keeper_run_ended($run, $state, $now)
     $keeper = ws_site_keeper();
     $key = ws_site_keeper_duty_of(ws_flow_run_graph($run));
     $job_id = (int) db_value("SELECT id FROM ws_assist_jobs WHERE run_id = '" . (int) $run['id'] . "' ORDER BY id DESC LIMIT 1");
-    $failed = ws_keeper_run_failed($state, (string) (ws_keeper_job_cut($job_id)['why'] ?? ''), $job_id > 0);
+    $failed = ws_keeper_run_failed($state, (string) (ws_keeper_job_cut($job_id)['why'] ?? ''), $job_id);
 
     // Nor does a run count that a pause ended before it had a job.
     if (($key === '') || ($failed === null) || !$keeper || ($failed && !ws_site_keeper_acts($keeper))) {

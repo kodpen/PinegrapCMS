@@ -157,9 +157,10 @@ function ws_keeper_reason($code)
  * @param array $names   duty key => name; a duty here without a run did not run
  * @param array $month   ws_keeper_month()
  * @param array $guesses duty key => the tokens a run the person was shown
+ * @param array $cuts    ws_keeper_cut_often()
  * @return array[] ws_keeper_report_html()'s parts
  */
-function ws_keeper_summary_parts($figures, $names, $month, $guesses = array())
+function ws_keeper_summary_parts($figures, $names, $month, $guesses = array(), $cuts = array())
 {
     $parts = array();
     $figure = function ($label, $number) {
@@ -178,7 +179,10 @@ function ws_keeper_summary_parts($figures, $names, $month, $guesses = array())
 
         $average = (($did !== null) && ($did['runs'] > 0)) ? (int) round($did['tokens'] / $did['runs']) : 0;
 
-        if (((int) ($guesses[$key] ?? 0) > 0) && ($average > (int) $guesses[$key])) {
+        if (isset($cuts[$key])) {
+            $lines[] = lang(array('string' => 'Cut at its ceiling in {var:1} of its {var:2} runs of the last seven days: planned with {var:3} tokens a run, it spent {var:4} on average. It wants a larger figure or a narrower job.',
+                'vars' => array(pg_format_number($cuts[$key]['cut'], 0), pg_format_number($cuts[$key]['runs'], 0), pg_format_number((int) ($guesses[$key] ?? 0), 0), pg_format_number($cuts[$key]['tokens'], 0))));
+        } elseif (((int) ($guesses[$key] ?? 0) > 0) && ($average > (int) $guesses[$key])) {
             $lines[] = lang(array('string' => 'A run spends {var:1} tokens on average, more than the {var:2} it was planned with', 'vars' => array(pg_format_number($average, 0), pg_format_number($guesses[$key], 0))));
         }
 
@@ -288,11 +292,12 @@ function ws_keeper_summary_send($keeper, $actor, $trial_until, $now)
     $names = ws_keeper_report_names($keeper, $figures);
     $month = ws_keeper_month($keeper, $actor, ws_keeper_zone(), $now);
     $guesses = ws_keeper_report_guesses($keeper);
+    $cuts = ws_keeper_cut_often($actor, $now);
     $trial = ((int) $trial_until > (int) $now);
 
-    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $trial, $report, $from, $now) {
+    return ws_keeper_tell_once($keeper, $was, array('summary' => (int) $now, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $trial, $report, $from, $now) {
         $title = ($report['every'] === 'daily') ? lang('The Site keeper\'s day') : lang('The Site keeper\'s week');
-        $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses);
+        $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts);
         array_unshift($parts, array('title' => '', 'lines' => array(pg_ops_alert_moment($from) . ' – ' . pg_ops_alert_moment($now))));
 
         return array(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(ws_keeper_report_site(), $title))), ws_keeper_report_html($title, $parts, $trial));
@@ -316,6 +321,29 @@ function ws_keeper_report_names($keeper, $figures)
     }
 
     return $names;
+}
+
+/**
+ * The duties cut at their ceiling on more than half of their runs in the last
+ * seven days, whatever the summary's own period.
+ *
+ * @param int $actor the keeper's number
+ * @param int $now
+ * @return array duty key => runs, cut, tokens (a run's average)
+ */
+function ws_keeper_cut_often($actor, $now)
+{
+    $out = array();
+
+    // A title that holds these words has its quotes escaped in the log.
+    foreach ((array) db_items("SELECT node_id, COUNT(*) AS runs, SUM(CASE WHEN log LIKE '%\"why\":\"ceiling\"%' THEN 1 ELSE 0 END) AS cut, SUM(tokens_in + tokens_out) AS tokens
+        FROM ws_assist_jobs WHERE actor_id = '" . (int) $actor . "' AND trial = 0 AND finished_at >= '" . ((int) $now - 7 * 86400) . "' AND finished_at < '" . (int) $now . "' GROUP BY node_id") as $row) {
+        if ((2 * (int) $row['cut'] > (int) $row['runs']) && (strpos((string) $row['node_id'], 'd_') === 0)) {
+            $out[substr((string) $row['node_id'], 2)] = array('runs' => (int) $row['runs'], 'cut' => (int) $row['cut'], 'tokens' => (int) round((int) $row['tokens'] / (int) $row['runs']));
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -355,10 +383,11 @@ function ws_keeper_trial_mail($keeper, $actor, $trial_until, $now)
     $names = ws_keeper_report_names($keeper, $figures);
     $month = ws_keeper_month($keeper, $actor, ws_keeper_zone(), $now);
     $guesses = ws_keeper_report_guesses($keeper);
+    $cuts = ws_keeper_cut_often($actor, $now);
 
-    return ws_keeper_tell_once($keeper, $was, array('trial' => (int) $trial_until, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $trial_until) {
+    return ws_keeper_tell_once($keeper, $was, array('trial' => (int) $trial_until, 'retry' => 0), $now, function () use ($figures, $names, $month, $guesses, $cuts, $trial_until) {
         $title = lang('The Site keeper\'s trial week is about to end');
-        $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses);
+        $parts = ws_keeper_summary_parts($figures, $names, $month, $guesses, $cuts);
         array_unshift($parts, array('title' => '', 'lines' => array(
             lang(array('string' => 'It ends on {var:1}. From then on the Site keeper makes the changes you allowed by itself.', 'vars' => pg_ops_alert_moment($trial_until))),
             lang('To stop that, pause it or change its permission in the panel.'),
