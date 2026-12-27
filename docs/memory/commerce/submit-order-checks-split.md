@@ -1,0 +1,27 @@
+---
+name: submit-order-checks-split
+description: The checks submit_order() makes before the payment and the contact a checkout writes, as functions an API call can use too: which, in what order, how they answer
+---
+
+## Which checks of `submit_order()` are functions?
+In this order, all in `includes/fn/order_checks.php`:
+- `pg_order_lines_check($order_id, $products, $liveform, $returned)`: lines of a product gone or off, a moved base currency, "Prices include tax" turned, quantity limits, a gift card line over its limit, stock, event places, product forms, required products, a free line alone in a shipment.
+- Then `submit_order()` itself compares the total with the one the page showed.
+- `pg_order_minimum_check($order_id, $liveform)`: the contact group's minimum order.
+- Then the page's pre-save code runs, so it finds what the checks above left.
+- `pg_order_uses_check($order_id, $liveform)`: the offers in use and a product's maximum per customer, under their locks until the request ends.
+- `pg_order_stock_hold_check($order_id, $liveform)`: the units are held; false when the order goes back.
+
+## How do they answer?
+- Through the liveform: an error or a notice sends the order back, as on the website. They redirect nowhere and read no page.
+- On a payment's return (`$returned`) only the gift card limit and the free line alone are asked: the money may be taken already.
+
+## Where is the contact of a checkout written?
+In `includes/fn/checkout_contact.php`, for `submit_order.php` and `express_order.php`:
+- `pg_checkout_contact_take()` finds the contact (the buyer's own, else the order's unless it is a user's, else a new one opted out), puts it in the Orders group and on the order.
+- `pg_checkout_contact_write()` writes the billing block, the tax fields, the consents.
+- `billing_information.php` still has its own copy.
+
+## What do the two callers do differently?
+- `submit_order.php` takes the contact at once, even when the submit is refused later, and traces the empty row as made and then as changed.
+- `express_order.php` takes it only once the billing block is whole (`$billing_whole`), marks the order's billing complete, traces the filled row as made and announces `customer.created`.
