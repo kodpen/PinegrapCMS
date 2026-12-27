@@ -664,7 +664,7 @@ $service_guide = function ($key) use ($el, $heading, $para, $link, $icon, $span,
     $services = array();
     $last = count($a['services']) - 1;
     foreach (array_values($a['services']) as $n => $s) {
-        $services[] = $el('article', $n === $last ? '' : 'pb-4 mb-4 border-bottom', lang('Service'), array(
+        $services[] = $el('article', $n === $last ? '' : 'pb-4 mb-4 border-bottom', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service')), array(
             $para($a['title'], 'pcy-eyebrow text-uppercase fw-semibold text-primary mb-2'),
             $heading('h2', $s['title'], 'pcy-display h3 mb-2'),
             $para($s['text'], 'text-body-secondary mb-3'),
