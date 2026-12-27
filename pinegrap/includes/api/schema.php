@@ -8146,7 +8146,7 @@ function api_schema() {
 			'details' => 'The starts are the ones the agenda offers. 404 not_found for a service or staff member not enabled. A service switched off for new bookings still gives the times of a booking already made. With booking, its own time is not counted busy, the start it has now with its present staff member is left out, a service that is not its own is refused, and 409 booking_state says it can no longer be moved.',
 			'params'  => array(
 				array('name' => 'service', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The service\'s id. Needed unless booking is sent.'),
-				array('name' => 'staff',   'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The staff member\'s id; every one by default.'),
+				array('name' => 'staff',   'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'The staff member\'s id; every one by default. A service no staff member takes gives its times under staff_id 0.'),
 				array('name' => 'day',     'in' => 'query', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD in the site\'s zone.'),
 				array('name' => 'booking', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'A booking\'s id: the times it may move to.')
 			)
@@ -8298,10 +8298,10 @@ function api_schema() {
 			'status'  => 201,
 			'returns' => 'Booking',
 			'summary' => 'Book a time for a customer',
-			'description' => 'A staff-made booking, as the agenda makes it (source api). The staff member must be enabled and give the service, and start_at must be one of the day\'s free starts of GET /bookings/slots; a name and an e-mail address or a phone are needed. 409 slot_taken when the time is no longer free, also when another booking took it at the same moment. Announces booking.created, and booking.confirmed with the customer\'s mail and text when it is confirmed. Answers 201 with the booking.',
+			'description' => 'A staff-made booking, as the agenda makes it (source api). The staff member must be enabled and give the service; for a service no staff member takes, staff_id is 0 or left out. start_at must be one of the day\'s free starts of GET /bookings/slots; a name and an e-mail address or a phone are needed. 409 slot_taken when the time is no longer free, also when another booking took it at the same moment. Announces booking.created, and booking.confirmed with the customer\'s mail and text when it is confirmed. Answers 201 with the booking.',
 			'params'  => array(
 				array('name' => 'service_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'staff_id',   'in' => 'body', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'staff_id',   'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'Needed for a service staff members take. 0 or left out for one no staff member takes, where any other id is refused.'),
 				array('name' => 'start_at',   'in' => 'body', 'type' => 'datetime', 'required' => true, 'real_clock' => true, 'description' => 'The start, ISO-8601 with its zone. Without an offset it is read in the site\'s zone: a time the clocks skip in spring is refused, and of the hour that comes twice in autumn the second one is taken.'),
 				array('name' => 'name',       'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
 				array('name' => 'email',      'in' => 'body', 'type' => 'string', 'max_length' => 191),
@@ -8341,7 +8341,7 @@ function api_schema() {
 			'details' => 'Only a requested or confirmed booking that has not started moves. An owner who reaches only their own bookings moves them in time and hands none over. Announces booking.rescheduled, also with notify false. The end follows the service\'s length as it is now. A booking whose staff member takes no bookings any more moves only together with staff_id. Sending where the booking already stands is 422 validation_failed, so a repeated move writes and mails nothing; send an Idempotency-Key to get the first answer again.',
 			'params'  => array(
 				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'staff_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The staff member it is handed to; the present one by default.'),
+				array('name' => 'staff_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'description' => 'The staff member it is handed to, 0 for none when no staff member takes its service; the present one by default. From a staff member to none or back only together with start.'),
 				array('name' => 'start',    'in' => 'body', 'type' => 'datetime', 'real_clock' => true, 'description' => 'The new start, ISO-8601 with its zone. Without an offset it is read in the site\'s zone: a time the clocks skip in spring is refused, and of the hour that comes twice in autumn the second one is taken. The present start by default.'),
 				array('name' => 'notify',   'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'false sends the customer no e-mail or text.')
 			)

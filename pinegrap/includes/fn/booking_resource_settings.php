@@ -359,6 +359,22 @@ function pg_booking_needs_checked($posted, $services, $needs, $resources)
 }
 
 /**
+ * The services that no staff member takes and that would be left without a
+ * need: nothing would then say when they are free. Pure.
+ *
+ * @param array $unstaffed service ids, and 'new' (pg_booking_settings_unstaffed())
+ * @param array $changed   the needs being saved, as pg_booking_needs_checked()
+ * @param array $needs     stored needs, as pg_booking_service_needs()
+ * @return array of $unstaffed
+ */
+function pg_booking_needs_missing($unstaffed, $changed, $needs)
+{
+    return array_values(array_filter($unstaffed, function ($id) use ($changed, $needs) {
+        return empty($changed[$id] ?? ($needs[$id] ?? array()));
+    }));
+}
+
+/**
  * Whether a posted service has a resource chosen in any of its needs. Pure.
  *
  * @param mixed $rows booking_need[<service>] of the post
@@ -525,7 +541,7 @@ function pg_booking_settings_services_to_write($rows, $known)
     return array_filter($rows, function ($values, $id) use ($known) {
 
         foreach ($values as $column => $value) {
-            if (!isset($known[$id][$column]) || ((string) $known[$id][$column] !== (string) $value)) {
+            if ((string) ($known[$id][$column] ?? '') !== (string) $value) {
                 return true;
             }
         }

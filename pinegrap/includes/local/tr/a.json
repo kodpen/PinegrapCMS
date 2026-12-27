@@ -3942,6 +3942,7 @@
     "A service has {var:1} needs at most.": "Bir hizmetin en fazla {var:1} ihtiyacı olabilir.",
     "A service lasts from 5 to 1440 minutes.": "Bir hizmet 5 ile 1440 dakika arası sürer.",
     "A service message needs a utility template.": "Hizmet iletisi için bir yardımcı (utility) şablon gerekir.",
+    "A service no staff member takes needs a room or device: add one under Needs, or let staff members take it.": "Hiçbir personelin üstlenmediği bir hizmet için oda veya cihaz gerekir: İhtiyaçlar bölümünden ekleyin ya da hizmeti personelin üstlenmesine izin verin.",
     "A service of the company: what it includes, how long it takes, its starting price and customer reviews.": "Şirketin bir hizmeti: kapsamı, süresi, başlangıç fiyatı ve müşteri yorumları.",
     "A service or a bike fit to give, sent by e-mail and booked when it suits them.": "Hediye edilecek bir bakım ya da bike fit; e-postayla gönderilir, randevusu dilediği zaman alınır.",
     "A service or a fit to give.": "Hediye edilecek bir bakım ya da bike fit.",

@@ -574,6 +574,7 @@ CREATE TABLE `booking_services` (
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
   `deposit` int(10) unsigned NOT NULL DEFAULT 0,
   `deposit_product_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `own_hours` text DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `booking_staff` (
@@ -608,8 +609,9 @@ CREATE TABLE `bookings` (
   `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   `paid_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `lane` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `idx_staff_slot` (`staff_id`,`slot_at`),
+  UNIQUE KEY `idx_staff_slot` (`staff_id`,`lane`,`slot_at`),
   KEY `idx_start` (`start_at`),
   KEY `idx_user` (`user_id`),
   KEY `idx_email` (`email`),

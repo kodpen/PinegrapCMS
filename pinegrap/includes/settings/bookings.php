@@ -263,13 +263,104 @@ $booking_row_actions = function ($drawer, $title, $first, $last) {
 // ── Rooms and equipment ──
 require(PG_FUNCTIONS_DIR . '/includes/settings/bookings_resources.php');
 
+$booking_day_names = array(1 => lang('Monday'), 2 => lang('Tuesday'), 3 => lang('Wednesday'), 4 => lang('Thursday'), 5 => lang('Friday'), 6 => lang('Saturday'), 7 => lang('Sunday'));
+$booking_first_day = pg_list_period_week_first_day();
+$booking_week = pg_booking_settings_week_days($booking_first_day);
+
+// The weekly hours grid of $name (booking_staff[<user id>],
+// booking_staff[new] or booking_service[<id>]); $fields as pg_booking_settings_hours_fields(). A day
+// with more than two stored ranges draws each further pair in a row of its
+// own under the day (data-pg-booking-more), so every range is shown and the
+// save keeps it.
+$booking_hours_grid = function ($name, $fields, $caption) use ($booking_week, $booking_day_names, $booking_joins) {
+
+    $labels = array(lang('Opens'), lang('Closes'), lang('Opens again'), lang('Closes again'));
+    $grid = '';
+
+    foreach ($booking_week as $day) {
+
+        $boxes = array_values($fields[$day]);
+
+        for ($part = 0; $part * 4 < count($boxes); $part++) {
+
+            $cells = '';
+
+            for ($position = $part * 4; $position < ($part + 1) * 4; $position++) {
+
+                $value = isset($boxes[$position]) ? $boxes[$position] : null;
+
+                // A last row with one more range than it can fill keeps its
+                // cells, empty and without a box.
+                if ($value === null) {
+                    $cells .= '
+                                            <td></td>';
+                    continue;
+                }
+
+                $label = $labels[$position % 4];
+                $cells .= '
+                                            <td data-label="' . h($label) . '"><input type="time" data-pg-time="hh:mm" name="' . $name . '[' . pg_booking_settings_box_key($day, $position) . ']"' . $booking_joins . ' class="form-control form-control-sm" value="' . h($value) . '" aria-label="' . h($booking_day_names[$day] . ', ' . $label) . '"/></td>';
+            }
+
+            $grid .= ($part === 0) ? '
+                                        <tr data-pg-booking-day="' . $day . '">
+                                            <th scope="row" class="fw-normal">' . $booking_day_names[$day] . '</th>' . $cells . '
+                                        </tr>' : '
+                                        <tr data-pg-booking-more="' . $day . '">
+                                            <th scope="row" class="fw-normal"><span class="visually-hidden">' . $booking_day_names[$day] . '</span></th>' . $cells . '
+                                        </tr>';
+        }
+    }
+
+    return '
+                                <div class="col-12">
+                                    <h3 class="pg-group-label">' . lang('Weekly hours') . '</h3>
+                                    <table class="table table-hover mt-0 mb-0 pg-embedded-table pg-booking-hours">
+                                        <caption class="visually-hidden">' . h($caption) . '</caption>
+                                        <thead><tr><th scope="col">' . lang('Day') . '</th><th scope="col">' . $labels[0] . '</th><th scope="col">' . $labels[1] . '</th><th scope="col">' . $labels[2] . '</th><th scope="col">' . $labels[3] . '</th></tr></thead>
+                                        <tbody>' . $grid . '
+                                        </tbody>
+                                    </table>
+                                    <div class="pg-embedded-table-foot">
+                                        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-booking-copy><i class="bi bi-copy" aria-hidden="true"></i>' . lang('Copy the first day to every day') . '</button>
+                                    </div>
+                                </div>';
+};
+
+$booking_alone_ready = pg_booking_resources_ready() && pg_schema_has('booking_services', 'own_hours');
+
+// "No staff member takes this service", and the weekly hours it then has. The
+// part waits in a template until the drawer is first opened; what was not
+// opened posts nothing, which the save reads as unchanged.
+$booking_alone_part = function ($key, $service) use ($booking_hours_grid, $booking_switch, $booking_form, $booking_joins, $booking_typed, $booking_later) {
+
+    $name = 'booking_service[' . $key . ']';
+    $typed = isset($booking_typed[$name . '[alone_seen]']);
+    $alone = $typed ? isset($booking_typed[$name . '[alone]']) : pg_booking_unstaffed($service);
+    $hours = pg_booking_unstaffed($service) ? $service['own_hours'] : pg_booking_settings_new_member_hours(0, pg_booking_settings_workweek());
+
+    return '
+                                <div class="col-12">' . $booking_later('
+                                    <div class="row gy-5" data-pg-booking-staff>' . $booking_switch($name . '[alone]', 'booking_service_' . $key . '_alone', lang('No staff member takes this service'), $alone, lang('Its times are offered while the rooms and devices it needs are free. The change is for new bookings: those already made stay as they are. Once switched off again, choose under Staff who takes it.'), $booking_form) . '
+                                        <input type="hidden" name="' . $name . '[alone_seen]"' . $booking_joins . ' value="1"/>
+                                        <div class="col-12" data-pg-booking-alone-hours' . ($alone ? '' : ' hidden') . '>
+                                            <div class="row gy-5">' . $booking_hours_grid($name, pg_booking_settings_hours_fields($hours), lang('Weekly hours')) . '
+                                                <div class="col-12">
+                                                    <div class="form-text mt-0">' . lang(array('string' => 'Hours are in the site\'s time zone, {var:1}. A day left empty is closed, and so is a public holiday.', 'vars' => h(date_default_timezone_get()))) . '</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>', $typed) . '
+                                </div>';
+};
+
 // ── Services ──
 // One list row per service, each edited in its drawer; "Add a service" opens
 // an empty drawer whose typed name adds a service on save. A service is never
 // deleted here: bookings point at it, so one that is no longer offered is
 // switched off. The order is the rows' order, rewritten by Move up and Move
 // down.
-$booking_service_fields = function ($key, $service) use ($booking_separators, $booking_currency, $booking_deposit_ready, $booking_deposit_fields, $booking_needs_part, $booking_switch, $booking_joins, $booking_form) {
+$booking_service_fields = function ($key, $service) use ($booking_separators, $booking_currency, $booking_deposit_ready, $booking_deposit_fields, $booking_needs_part, $booking_alone_ready, $booking_alone_part, $booking_switch, $booking_joins, $booking_form) {
 
     $name = 'booking_service[' . $key . ']';
     $id = 'booking_service_' . $key;
@@ -304,7 +395,7 @@ $booking_service_fields = function ($key, $service) use ($booking_separators, $b
                                 </div>
                                 <div class="col-12">
                                     <div class="form-text mt-0">' . lang('The breaks keep bookings apart: no other booking starts within them. They do not shorten the working hours. A service that is no longer offered is switched off rather than deleted, so its bookings keep their service.') . '</div>
-                                </div>' . $booking_needs_part($key) . '
+                                </div>' . $booking_needs_part($key) . ($booking_alone_ready ? $booking_alone_part($key, $service) : '') . '
                                 <div class="pg-f-xs">
                                     <label for="' . $id . '_price" class="form-label">' . lang('Price') . '</label>
                                     <label class="form-control form-adorn form-adorn-end">
@@ -380,70 +471,10 @@ $booking_add_service = '<button type="button" class="pg-button pg-button-quiet p
 // member" opens a drawer with the picker and the weekly hours, prefilled
 // from the picked user's working days. The week starts on the day the panel
 // language starts it.
-$booking_day_names = array(1 => lang('Monday'), 2 => lang('Tuesday'), 3 => lang('Wednesday'), 4 => lang('Thursday'), 5 => lang('Friday'), 6 => lang('Saturday'), 7 => lang('Sunday'));
-$booking_first_day = pg_list_period_week_first_day();
-$booking_week = pg_booking_settings_week_days($booking_first_day);
-$booking_service_ids = array_map('intval', array_keys($booking_services));
-
-// The weekly hours grid of $name (booking_staff[<user id>] or
-// booking_staff[new]); $fields as pg_booking_settings_hours_fields(). A day
-// with more than two stored ranges draws each further pair in a row of its
-// own under the day (data-pg-booking-more), so every range is shown and the
-// save keeps it.
-$booking_hours_grid = function ($name, $fields, $caption) use ($booking_week, $booking_day_names, $booking_joins) {
-
-    $labels = array(lang('Opens'), lang('Closes'), lang('Opens again'), lang('Closes again'));
-    $grid = '';
-
-    foreach ($booking_week as $day) {
-
-        $boxes = array_values($fields[$day]);
-
-        for ($part = 0; $part * 4 < count($boxes); $part++) {
-
-            $cells = '';
-
-            for ($position = $part * 4; $position < ($part + 1) * 4; $position++) {
-
-                $value = isset($boxes[$position]) ? $boxes[$position] : null;
-
-                // A last row with one more range than it can fill keeps its
-                // cells, empty and without a box.
-                if ($value === null) {
-                    $cells .= '
-                                            <td></td>';
-                    continue;
-                }
-
-                $label = $labels[$position % 4];
-                $cells .= '
-                                            <td data-label="' . h($label) . '"><input type="time" data-pg-time="hh:mm" name="' . $name . '[' . pg_booking_settings_box_key($day, $position) . ']"' . $booking_joins . ' class="form-control form-control-sm" value="' . h($value) . '" aria-label="' . h($booking_day_names[$day] . ', ' . $label) . '"/></td>';
-            }
-
-            $grid .= ($part === 0) ? '
-                                        <tr data-pg-booking-day="' . $day . '">
-                                            <th scope="row" class="fw-normal">' . $booking_day_names[$day] . '</th>' . $cells . '
-                                        </tr>' : '
-                                        <tr data-pg-booking-more="' . $day . '">
-                                            <th scope="row" class="fw-normal"><span class="visually-hidden">' . $booking_day_names[$day] . '</span></th>' . $cells . '
-                                        </tr>';
-        }
-    }
-
-    return '
-                                <div class="col-12">
-                                    <h3 class="pg-group-label">' . lang('Weekly hours') . '</h3>
-                                    <table class="table table-hover mt-0 mb-0 pg-embedded-table pg-booking-hours">
-                                        <caption class="visually-hidden">' . h($caption) . '</caption>
-                                        <thead><tr><th scope="col">' . lang('Day') . '</th><th scope="col">' . $labels[0] . '</th><th scope="col">' . $labels[1] . '</th><th scope="col">' . $labels[2] . '</th><th scope="col">' . $labels[3] . '</th></tr></thead>
-                                        <tbody>' . $grid . '
-                                        </tbody>
-                                    </table>
-                                    <div class="pg-embedded-table-foot">
-                                        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-booking-copy><i class="bi bi-copy" aria-hidden="true"></i>' . lang('Copy the first day to every day') . '</button>
-                                    </div>
-                                </div>';
-};
+// A service nobody takes is not listed among a member's.
+$booking_service_ids = array_map('intval', array_keys(array_filter($booking_services, function ($service) {
+    return !pg_booking_unstaffed($service);
+})));
 
 // The time zone the hours are read in, and where public holidays are kept.
 $booking_zone_line = '
@@ -475,7 +506,7 @@ foreach ($booking_staff as $user_id => $member) {
 
     $options = '';
 
-    foreach ($booking_services as $service_id => $service) {
+    foreach (array_intersect_key($booking_services, array_flip($booking_service_ids)) as $service_id => $service) {
         $options .= '<option value="' . (int) $service_id . '"' . (in_array((int) $service_id, $chosen, true) ? ' selected="selected"' : '') . '>' . h($service['name']) . '</option>';
     }
 
@@ -605,6 +636,12 @@ $pg_settings_scripts[] = '
                         setValue(input, day[position] || "");
                     });
                 });
+            });
+
+            document.addEventListener("change", function (event) {
+                if (event.target.matches("[data-pg-booking-staff] input[name$=\"[alone]\"]")) {
+                    event.target.closest("[data-pg-booking-staff]").querySelector("[data-pg-booking-alone-hours]").hidden = !event.target.checked;
+                }
             });
 
             document.addEventListener("click", function (event) {
