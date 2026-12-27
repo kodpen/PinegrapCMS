@@ -27,3 +27,4 @@ description: Sentences the open version's release notes must carry, collected by
 - Paraşüt: what a shop that tracks stock there does by hand for a fine unit price (the sentence of its PR).
 - An incoming e-invoice with a price finer than four decimals is kept as one line with the quantity and the price in its text; the limit is named to the owner with the notes.
 - An order status "Partially shipped" may appear on old orders.
+- `customer.created` is announced for a customer the purchase itself makes too. Who has a webhook or an automation on that event sees more of them from the update on (#22025).
