@@ -98,7 +98,8 @@ function test_workspace_people_content_start_events_outputs_are_single_values()
 {
 	$outputs = ws_flow_event_outputs();
 	$keys = function ($event) use ($outputs) {
-		return array_column($outputs[$event], 'key');
+		// Without the names of the coded values (<key>_text).
+		return array_column(array_filter($outputs[$event], function ($output) { return !isset(ws_flow_code_lists()[$output['as'] ?? '']); }), 'key');
 	};
 
 	pg_assert_same(array('username', 'email', 'role'), $keys('user.created'));

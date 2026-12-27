@@ -2291,6 +2291,7 @@
     "Its start time was {var:1} ago, so it was not sent by itself. Send it now or cancel it.": "Başlangıç zamanının üzerinden {var:1} geçtiği için kendiliğinden gönderilmedi. Şimdi gönderin ya da iptal edin.",
     "Its state and our messages under My Account": "Durumu ve mesajlarımız Hesabım altında",
     "Its state there: {var:1}. İşbaşı cancels an e-Archive invoice only once it has been processed.": "Oradaki durumu: {var:1}. İşbaşı e-Arşiv faturasını ancak işlendikten sonra iptal ediyor.",
+    "Its status changed": "Durumu değişti",
     "Its status in My Prescriptions changes to Ready to collect or Out for delivery, and you get a message by e-mail at the same time.": "Reçetelerim'deki durumu Teslime hazır ya da Teslimata çıktı olarak değişir ve aynı anda e-postayla bir mesaj alırsınız.",
     "Its story": "Hikâyesi",
     "Its subject or text is longer than a flow's e-mail box keeps.": "Konusu ya da metni, bir akışın e-posta kutusunun tuttuğundan uzun.",

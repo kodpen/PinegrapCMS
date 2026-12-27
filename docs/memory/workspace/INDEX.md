@@ -177,6 +177,7 @@
 - assistant-card-way-back.md: When a card says "This cannot be undone" (ws_change_no_way_back), what "Apply all" says of deletions for good, the button an answer names, the one name of the Recycle Bin
 - assistant-chain-apply.md: How a chain of proposed changes is proposed, checked and applied step by step: what is refused, what a step waits on, naming an earlier step's record, who applies it, stop and go on
 - assistant-chain-booking.md: A booking cancelled with its deposit given back in one chain card, and "Send the link again" on a booking as an assistant's change (email): what is refused, the order of the steps, the mails
+- assistant-chain-card-look.md: How the card of an assistant's chain is put together, in words: its head, the step lines and their marks, the press, what shows while it runs, the result, in a channel, on a phone
 - assistant-chain-card.md: The data of a chain's card (ws_change_chain_card): head, steps, marks, choices, money, which presses it takes; what stands in place of its steps in a list of changes, and the result line
 - assistant-chain-invoice.md: The invoice kind an assistant proposes (draft, issue, e-document, e-mail): its rights, what each action runs, what is refused, what the card says before the press
 - assistant-chain-many-orders.md: One job for many orders (invoice, delivery note, label, shipped) as one card of rows: limits, what it says first, a run cut off, one row corrected, functions to reuse
@@ -193,7 +194,7 @@
 - assistant-chain-return-money.md: A return's return invoice (return_inv) and its refund given as store credit (method credit) by an assistant: rights, figures on the card, no second one, order in a chain
 - assistant-chain-return-open-label.md: A return opened for an order and its carrier label as changes an assistant proposes: what the card says, one label however often it is pressed, the chain "open, approve, label"
 - assistant-chain-return-quote.md: The chains of a return request and of a sales quote: a return's moves as steps of one chain, the invoice a quote's step hands on, can_now of both, where a new step is added
-- assistant-chain-rows.md: A chain of proposed changes in ws_ai_changes: chain_id and chain_position, change_chain.php (steps in order, which runs next, state of the whole chain), what other code does to a chain's rows
+- assistant-chain-rows.md: A chain of proposed changes in ws_ai_changes: chain_id and chain_position, change_chain.php (steps in order, which runs next, state of the whole chain), what other code does to a chain's rows [decision: decisions-made-schema-126.md]
 - assistant-chains-census-bookings.md: Census of assistant chains, bookings and site events: confirm, move, cancel, the mail, the calendar, the deposit's refund; the functions, their refusals and what the kinds lack
 - assistant-chains-census-content.md: Census of assistant chains, a post or a page: draft, picture, translation, publish time, short link; what the kinds do, what they lack, and why a new record cannot be named in most fields
 - assistant-chains-census-customers.md: Census of assistant chains, a wholesale customer welcomed: ERP account, contact link, prices, group, login, mail; the functions, their refusals and what the kinds lack
@@ -203,7 +204,9 @@
 - assistant-chains-census-products.md: Census of assistant chains, put on sale and end of season: price, on sale, stock, group, translation, offer, campaign draft, gift card, cart quote; what the kinds do and lack
 - assistant-chains-census-returns.md: Census of assistant chains, returns: open, approve, return label, received, stock back, refund, return invoice, the mails; the functions, their refusals and what the return kind lacks
 - assistant-chains-census.md: Start file of the census of assistant chains by area (returns, quotes and invoices, payments, bookings, forms, customers, products, content): what a chain could call today and what is missing
-- assistant-chains-overview.md: Start file of the assistant's chains: which file says what a chain is, and where the census of the functions a chain could call stands
+- assistant-chains-list.md: The chains an assistant was meant to offer, by area (orders, returns, quotes and invoices, bookings, forms, customers, products, content): which file tells each built one, and which got no step
+- assistant-chains-overview.md: Start file of the assistant's chains: the rules, how a chain is built, the card, which file tells which area's chain, and where the census of what a chain could call stands
+- assistant-chains-rules.md: The rules of an assistant's chain of changes: what the owner asked, what a chain is, what every new action of a chain keeps, what a chain may do with money, what stays out [decision: decisions-made-product-396.md]
 - assistant-change-fields-one-call.md: propose_change with several fields in one call (fields), every kind: each checked, all refused or missing ones named at once, the job's gate, stock, the measured saving
 - assistant-change-kinds-on-demand.md: propose_change names each kind by its key, an area a line, and tells its actions, fields and rules when a request is about it; the rules-first answer, the step's ceiling, how a new kind joins
 - assistant-change-tool-whatever-the-verb.md: Pinegrap AI is given propose_change whatever verb a request uses; how a plain question is told apart, what a short line goes on with, the answer that denies a tool sent back once, the group's size
@@ -1379,6 +1382,7 @@
 - workspace-flows-channel-run-card.md: Add › Start a flow in a channel's composer and the run's card there (C2, #3048): which flows are listed, the start, the system line tied by ws_refs, the card following the run [decision: here]
 - workspace-flows-channel-select.md: A flow box's channel select with no channel to choose says why; a page that shows a record beside its list is not offered to "Read the records of a list" (#20047)
 - workspace-flows-choices.md: GET /workspace/flow-choices (ws_flow_choices()): what a flow editor chooses from, read from the canvas config; its part/event/type filters and those of flow-kinds and flow-templates
+- workspace-flows-code-names.md: A stored code an event or a record read hands to a flow (an order's status, a return's reason, how money came): its list of names for a condition, its <key>_text for a text, where the lists are
 - workspace-flows-condition-box.md: The condition box of a flow (F4c, PR #1980, flow_conditions.php): one scheduled-action condition, yes/no outcomes, a no without an arrow ends the branch, owner rights, what non-editors read
 - workspace-flows-condition-hunt.md: Bug hunt of the flow condition box (flow_conditions.php, #16728): what was read, what was fixed, what is left open
 - workspace-flows-condition-task-fields.md: A condition box on a channel's own task field: the start that names a channel, {{trigger.task_field_<id>}}, compared as a workflow table column, checked on publish, a deleted field and a moved task
