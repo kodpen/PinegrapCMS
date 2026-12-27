@@ -46,13 +46,18 @@ function ws_site_keeper_acts($keeper)
  */
 function ws_site_keeper_viewer()
 {
-    if (!ws_site_keeper_acts(ws_site_keeper())) {
+    $keeper = ws_site_keeper();
+
+    if (!ws_site_keeper_acts($keeper)) {
         return null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_channel.php');
+    $channel_id = (int) ($keeper['report']['channel_id'] ?? 0);
+
     // Neither the site's settings nor people nor designs' reviews are ever
     // in a permission.
-    return array('users' => false, 'designs' => false) + ws_viewer_rights(array(
+    return array('users' => false, 'designs' => false, 'report_channel' => (ws_site_keeper_channel_refusal(null, $channel_id) === '') ? $channel_id : 0) + ws_viewer_rights(array(
         'id'       => PG_SITE_KEEPER_ID,
         'role'     => 2,
         'member'   => true,
@@ -116,6 +121,16 @@ function ws_site_keeper_told()
         return array($by);
     }
 
+    return ws_site_keeper_administrators();
+}
+
+/**
+ * The administrators whose accounts are open.
+ *
+ * @return int[]
+ */
+function ws_site_keeper_administrators()
+{
     $people = array();
 
     foreach (ws_team_members() as $person) {

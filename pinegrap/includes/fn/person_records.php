@@ -145,7 +145,7 @@ function pg_person_rows($type, $id)
     $accounts = array();
 
     if ($contact_id > 0) {
-        $contact = db_item("SELECT id, first_name, last_name, company, email_address, member_id, file_id, image FROM contacts WHERE id = '" . $contact_id . "'");
+        $contact = db_item("SELECT id, first_name, last_name, company, email_address, business_country, member_id, file_id, image FROM contacts WHERE id = '" . $contact_id . "'");
 
         if (!is_array($contact)) {
             if ($type === 'contact') {

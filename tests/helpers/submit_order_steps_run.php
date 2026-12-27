@@ -50,6 +50,7 @@ class liveform
 	public function mark_error($field, $text) { $this->errors[] = $field; }
 	public function add_notice($text) { $this->notices[] = $text; }
 	public function check_field_error($field) { return in_array($field, $this->errors, true); }
+	public function check_form_errors() { return (bool) $this->errors; }
 	public function check_form_notices() { return (bool) $this->notices; }
 }
 
@@ -74,6 +75,7 @@ function mysqli_num_rows($result) { return count($result->rows); }
 function mysqli_insert_id($con) { return (int) $con->lastInsertId(); }
 function db($sql) { $row = run($sql)->rows[0] ?? array(''); return reset($row); }
 function db_value($sql) { return db($sql); }
+function db_item($sql) { return run($sql)->rows[0] ?? array(); }
 function db_values($sql) { return db::$says['lines'] ?? array(1, 2); }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function escape($value) { return e($value); }
@@ -96,6 +98,7 @@ function pg_email_move_waiting_mail($old, $new) { db::$steps[] = 'mail from ' . 
 function pg_consent_checkout_sms_answers() { return array(); }
 function pg_checkout_sms_answers() { return array(); }
 function pg_consent_log_checkout($email, $user_id, $contact_id, $answered) { db::$steps[] = 'consent ' . $contact_id . ' ' . $answered; }
+function pg_announce_contact_created($id) { db::$steps[] = 'announces ' . $id . ' ' . (string) db("SELECT email_address FROM contacts WHERE id = '" . $id . "'"); }
 function pg_checkout_fill_contact_tax($id, $number, $office, $country, $user_id, $audit) { db::$steps[] = 'fills tax ' . $number . ($audit ? ' traced' : ''); }
 function pg_checkout_fill_contact_phone($id, $phone, $drawn, $user_id, $audit) { db::$steps[] = 'fills phone ' . $phone . ($audit ? ' traced' : ''); }
 function pg_checkout_opt_in_alone($form, $id, $made, $user_id, $audit) { db::$steps[] = 'answers alone' . ($made ? ' new' : '') . ($audit ? ' traced' : ''); }
@@ -144,7 +147,7 @@ function fresh()
 	db::$steps = array();
 	db::$says = array();
 	$_SESSION = array();
-	$columns = 'salutation, first_name, last_name, company, business_address_1, business_address_2, business_city, business_state, business_zip_code, business_country, business_phone, business_fax, tax_number, tax_office, email_address, lead_source';
+	$columns = 'salutation, first_name, last_name, company, business_address_1, business_address_2, business_city, business_state, business_zip_code, business_country, business_phone, business_fax, tax_number, tax_office, email_address, lead_source, description';
 	db::$con->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, ' . $columns . ", opt_in, opt_in_unasked, user, timestamp)");
 	db::$con->exec('CREATE TABLE user (user_id INTEGER PRIMARY KEY, user_contact INT)');
 	db::$con->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, user_id INT, contact_id INT DEFAULT 0, billing_complete INT DEFAULT 0)');
@@ -159,11 +162,17 @@ function fresh()
 
 // One checkout: the contact taken and written, as submit_order() ('submit')
 // or express_order.php ('express') does it.
-function checkout($door, $user_id, $contact_id, $order_contact, array $form)
+function checkout($door, $user_id, $contact_id, $order_contact, array $form, $sql = '')
 {
 	fresh();
+
+	if ($sql !== '') {
+		db::$con->exec($sql);
+	}
+
 	db::$con->exec('UPDATE orders SET contact_id = ' . (int) $order_contact);
 	$form = new liveform($form + array('billing_first_name' => 'Ann', 'billing_last_name' => "O'Neil", 'billing_city' => 'Austin', 'billing_phone_number' => '555', 'billing_email_address' => 'ann@example.com'));
+	$form->errors = isset($form->values['refused']) ? array('billing_zip_code') : array();
 	$taken = pg_checkout_contact_take(7, $user_id, $contact_id, $door === 'express');
 	pg_checkout_contact_write(7, $taken['contact_id'], $user_id, $taken['made'], '1', false, $form, ($door === 'submit') || !$taken['made']);
 	$row = run('SELECT first_name, last_name, business_city, business_phone, business_fax, tax_number, email_address, opt_in, user FROM contacts WHERE id = ' . (int) $taken['contact_id'])->rows[0];
@@ -179,6 +188,7 @@ function checkout($door, $user_id, $contact_id, $order_contact, array $form)
 }
 
 $box = array('opt_in_displayed' => 'true');
+$undrawn = array('update_contact_displayed' => 'false');
 $out = array('checkouts' => array());
 
 foreach (array('submit', 'express') as $door) {
@@ -186,7 +196,12 @@ foreach (array('submit', 'express') as $door) {
 		? array(
 			'own, box ticked'     => checkout($door, 5, 2, 0, $box + array('update_contact' => '1', 'tax_number' => 'N9', 'billing_fax_number' => '99')),
 			'own, not updated'    => checkout($door, 5, 2, 0, $box + array('tax_number' => 'N9')),
-			'none yet'            => checkout($door, 6, '', 0, $box),
+			'none yet'            => checkout($door, 6, '', 0, $box + $undrawn + array('tax_number' => 'N9')),
+			'none yet, unticked'  => checkout($door, 6, '', 0, $box + array('update_contact_displayed' => 'true')),
+			'made by a refused one' => checkout($door, 6, 3, 0, $undrawn, "INSERT INTO contacts (id, first_name, last_name, company, email_address, business_address_1, business_city, business_phone, tax_number, opt_in) VALUES (3, '', '', '', '', '', '', '111', 'T3', 0)"),
+			'none yet, refused'   => checkout($door, 6, '', 0, $undrawn + array('refused' => '1')),
+			'own, not drawn'      => checkout($door, 5, 2, 0, $undrawn),
+			'own, company alone'  => checkout($door, 6, 3, 0, $undrawn, "INSERT INTO contacts (id, first_name, last_name, company, email_address, business_address_1, business_city, business_phone, tax_number, opt_in) VALUES (3, '', '', 'Shop', '', '', '', '111', 'T3', 0)"),
 		)
 		: array(
 			'new'                 => checkout($door, '', '', 0, $box),
@@ -195,6 +210,26 @@ foreach (array('submit', 'express') as $door) {
 			'gone'                => checkout($door, '', '', 99, $box),
 		);
 }
+
+// The submits of one visit: each finds the contact as the one before left it.
+function visit(array $submits)
+{
+	fresh();
+	$told = array();
+
+	foreach ($submits as $whole) {
+		$form = new liveform(array('billing_email_address' => $whole ? 'ann@example.com' : ''));
+		$taken = pg_checkout_contact_take(7, '', '', false);
+		db::$steps = array();
+		pg_checkout_contact_write(7, $taken['contact_id'], '', $taken['made'], '1', false, $form, false);
+		pg_checkout_contact_announce($taken['contact_id'], $taken['made'], $whole);
+		$told[] = array_values(preg_grep('/^announces/', db::$steps));
+	}
+
+	return $told;
+}
+
+$out['announced'] = array('whole' => visit(array(true, true)), 'refused first' => visit(array(false, true, true)));
 
 // The lines: two, the first of a product that is off and the second one that requires another.
 function lines(array $says = array(), $returned = false, $off = false)

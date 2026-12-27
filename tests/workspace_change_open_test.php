@@ -94,6 +94,20 @@ namespace PgChangeOpen {
 	function ws_can_read_channel($viewer, $channel) { return is_array($channel) && (($channel['kind'] === 'public') || ws_channel_membership($channel['id'], $viewer['id'])); }
 	function ws_ai_content_menu_access($viewer, $menu_id) { return ($viewer['role'] < 3) || ((int) $menu_id === 1); }
 
+	/**
+	 * Who opens these files (includes/workspace/file_readers.php, tried in
+	 * tests/workspace_file_readers_test.php): here whoever reaches the folder.
+	 */
+	function ws_files_open_to_all($people, $ids)
+	{
+		return $ids && (count(db_items('SELECT id FROM files WHERE id IN (' . implode(',', array_map('intval', $ids)) . ')')) === count(array_unique($ids)));
+	}
+
+	function ws_file_ids_opened($viewer, $ids)
+	{
+		return array_map('intval', $ids);
+	}
+
 	/** The rights that are read here, without the modules' switches. */
 	function ws_viewer_rights($viewer, $user)
 	{
@@ -655,8 +669,10 @@ namespace {
 			pg_assert_same($who(false), $sees($type, $named($case[1]), array('sample' => $sample(array($case[0][0])))), $type . ' with one of another place past the rows shown');
 			pg_assert_same($who(true), $sees($type, $named($case[1]), array('ids' => $case[0], 'sample' => $sample($case[0]))), $type . ' applied');
 			pg_assert_same($who(false), $sees($type, $named($case[0]), array('ids' => $case[0], 'sample' => $sample($case[1]))), $type . ' with a row of another place');
-			pg_assert_same($who(false), $sees($type, $named($case[0]), array('sample' => array(array('label' => 'n', 'from' => '', 'to' => '')))), $type . ' whose rows name no record');
-			pg_assert_same($who(false), $sees($type, $named(array()), array()), $type . ' that reaches nothing');
+			// Who opens a file is asked of each, so of none it is nobody.
+			$none = array('manager' => $type !== 'file') + $who(false);
+			pg_assert_same($none, $sees($type, $named($case[0]), array('sample' => array(array('label' => 'n', 'from' => '', 'to' => '')))), $type . ' whose rows name no record');
+			pg_assert_same($none, $sees($type, $named(array()), array()), $type . ' that reaches nothing');
 			$asked = function ($who, $spec) use ($viewers, $type, $row) {
 				return \PgChangeOpen\ws_change_sees_many($viewers[$who], $type, ($type === 'calendar_event') ? 'calendars' : '', array('requested_by' => $viewers[$who]['id']) + $row($type, $spec, array()));
 			};

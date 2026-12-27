@@ -5,13 +5,14 @@ description: A channel's first naming of Pinegrap AI or Claude: the card only th
 
 ## When is a person asked?
 - Owner (2026-12-14, `workflow/decisions-made-product-233.md`): an assistant named in a channel keeps to the channel unless the asker lets it remember their history there.
+- Owner (2026-12-27): "Remember" holds while a guest reads the channel too; contact values from the asker's past are left out there (`assistant-past-address-mask.md`).
 - On `ws_send` only, after the message is posted: `ws_talk_channel_hold()` (`includes/workspace/assistant_talk_channel.php`) holds an assistant named in the line (`@ai` / `/ai` / its tag; `@claude` / `/claude`) that would be asked here (ready, allowed in the channel), when the writer may use the assistants, has a talk with it that holds a line (`ws_talk_has_history()`) and has no choice for this channel.
 - A held assistant goes to `ws_message_ask_assistants()` as held (its `$held`), so nothing queues it and, in a discussion, the line neither sets the follow nor asks the followed one; Remember sets the follow once it queues the line (`assistant-talk-channel-hunt.md`). The answer carries `memory_ask`, one card a held assistant.
 - Not held: an MCP server's alias (Pinegrap AI with that server's tools), an application agent, a model assistant, a reply to an answer without the name. The API, a voice message, a scheduled message and an edit ask as before, with no card and without the talk.
 
 ## What does the card do?
 - Drawn by `memoryAsk()` in `workspace.js` as a `ws-ephemeral ws-talk-ask` box right under the writer's message, kept for the visit (a redraw puts it back): "Only you can see this", "May Pinegrap AI remember your history with it in this channel?", "Its answer is written to everyone who reads this channel. Your history may hold things from "My memory". The assistant starts when you choose.", Remember (fill), Do not remember (quiet), "Asked once for this channel."
-- A press sends `ws_talk_memory_choose` with the message: the choice is kept, then `ws_talk_held_ask()` queues that message's request (the writer's own message of that channel, still naming the assistant, never a second request for it, counted and queued under one lock a message and assistant, `ws_talk_held_lock_name()`).
+- A press sends `ws_talk_memory_choose` with the message: the choice is kept, then `ws_talk_held_ask()` queues that message's request (the writer's own message there, still naming the assistant, once, under the lock `ws_talk_held_lock_name()`).
 - No timer: a card never answered leaves that message unasked; the next naming shows a card again.
 
 ## Where is the choice kept and changed?

@@ -337,7 +337,8 @@ function pg_user_list_view($user, $filter)
             contacts.first_name as contact_first_name,
             contacts.last_name as contact_last_name,
             contacts.company as contact_company,
-            contacts.email_address as contact_email_address';
+            contacts.email_address as contact_email_address,
+            contacts.business_country as contact_country';
     }
 
     // The default view sorts by the member id, so it joins the contact too.
@@ -704,6 +705,7 @@ function pg_user_list_row($row, $view, $providers)
             'last_name'     => $row['contact_last_name'] ?? '',
             'company'       => $row['contact_company'] ?? '',
             'email_address' => $row['contact_email_address'] ?? '',
+            'business_country' => $row['contact_country'] ?? '',
         )));
 
         $cells['user_contact'] = ($contact_name != '')

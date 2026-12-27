@@ -395,7 +395,7 @@ function pg_import_check_state($state, $item = array(), $moment = 'before')
     if (($moment === 'made') && in_array($kind, array('record', 'page'), true)) {
         $state['posts'][pg_import_check_post($kind, (string) ($item['source_key'] ?? ''))] = true;
     } elseif (($kind === 'comment') && !isset($state['item_page']) && pg_import_writer_load('comment')) {
-        $state['item_page'] = pg_import_comment_any_item_page();
+        $state['item_page'] = pg_import_item_page_any();
     }
 
     return $state;

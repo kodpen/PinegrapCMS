@@ -56,7 +56,8 @@ foreach (array(
     'files (id INTEGER PRIMARY KEY, name)',
     'user (user_id INTEGER PRIMARY KEY, user_role INTEGER)',
     'style (style_id INTEGER PRIMARY KEY, style_layout)',
-    'page (page_id INTEGER PRIMARY KEY, page_name)',
+    'page (page_id INTEGER PRIMARY KEY, page_name, comments INTEGER)',
+    'shared_components (id INTEGER PRIMARY KEY, system_region_config)',
 ) as $table) {
     $pdo->exec('CREATE TABLE ' . $table);
 }
@@ -103,6 +104,41 @@ function pg_sanitize_rich_text($html, $profile = '') { return $html; }
 function pg_comment_replies_ready() { return false; }
 function pg_comment_announce_ready() { return false; }
 function pg_comment_refresh_record_info($page_id, $item_type, $item_id) {}
+// The record pages of a form: the classic ones by their row, the designed
+// ones by the component that names its page here.
+function pg_reference_views($form_page_id, $for_everyone)
+{
+    $views = array();
+
+    foreach (db_values("SELECT page_id FROM form_item_view_pages WHERE collection = 'a' AND custom_form_page_id = " . (int) $form_page_id) as $id) {
+        $views[] = array('access' => 'public', 'viewable' => true, 'page_id' => (int) $id, 'filters' => array());
+    }
+
+    foreach (pg_test_components() as $cfg) {
+        if ($cfg['custom_form_page_id'] === (int) $form_page_id) {
+            $views[] = array('access' => 'public', 'viewable' => true, 'page_id' => $cfg['page'], 'filters' => array());
+        }
+    }
+
+    return $views;
+}
+function pg_test_components()
+{
+    return array_map(function ($json) { return json_decode($json, true); }, db_values("SELECT system_region_config FROM shared_components"));
+}
+function pg_sw_page_widget($page_id, $type, $test = null)
+{
+    foreach (pg_test_components() as $cfg) {
+        if (($cfg['page'] === (int) $page_id) && ($cfg['regionType'] === $type) && (($test === null) || $test($cfg))) {
+            return array('id' => 1, 'cfg' => $cfg);
+        }
+    }
+
+    return null;
+}
+function pg_sw_form_widget_form_page_id($cfg) { return (int) ($cfg['custom_form_page_id'] ?? 0); }
+function pg_sw_filters_compare_viewer($filters) { return false; }
+function pg_comment_record_state($page_id, $form_page_id, $form_id) { return 'pass'; }
 function pg_record_revisions_forget($form_id) {}
 function generate_form_reference_code() { return 'R'; }
 function check_if_pretty_urls_are_enabled($page_id) { return false; }
@@ -147,6 +183,7 @@ function pg_import_media_download($import, $url, $options)
     return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => 'asked', 'again' => false);
 }
 pg_test_load('import/write_record.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/import/item_page.php');
 pg_test_load('import/write_comment.php');
 pg_test_load('import/write_file.php');
 
@@ -199,7 +236,7 @@ $both = function ($items, $form = 5, $mapping = array()) use (&$number) {
         }
     }
 
-    pg_import_start($id, array('form' => $form, 'title' => 1) + $mapping);
+    pg_import_start($id, $mapping + array('form' => $form, 'title' => 1));
     $run = pg_import_run($id, 20);
 
     foreach ($run['counts'] as $kind => $counts) {
@@ -229,6 +266,7 @@ try {
 
     // ---- No form has a page that shows its records ----
     db("INSERT INTO custom_form_pages VALUES (5), (6)");
+    db("INSERT INTO page (page_id, page_name, comments) VALUES (52, 'post', 1)");
     db("INSERT INTO form_item_view_pages VALUES (50, 5, 'b'), (51, 99, 'a')");
     $out['no_item_page'] = $both(array($post(1), $comment(1, 1)));
 
@@ -267,6 +305,16 @@ try {
     // ---- A form without such a page, chosen after the check ----
     $out['form_chosen_later'] = $both(array($post(50), $comment(50, 50)), 6);
 
+    // ---- The record page of that form made in the Studio ----
+    db("DELETE FROM form_item_view_pages");
+    db("INSERT INTO page (page_id, page_name, comments) VALUES (900, 'studio-post', 1)");
+    db("INSERT INTO shared_components VALUES (1, '{\"regionType\":\"form_item_view\",\"custom_form_page_id\":7,\"page\":900}')");
+    db("INSERT INTO custom_form_pages VALUES (7)");
+    db("INSERT INTO form_fields VALUES (2, 7, 'title', 'text box', 0, 0, 1)");
+    $out['designed'] = $both(array($post(70), $comment(70, 70)), 7, array('title' => 2));
+    $out['designed_comment'] = db_item("SELECT comments.page_id, comments.item_type, forms.page_id AS form FROM comments JOIN forms ON forms.id = comments.item_id ORDER BY comments.id DESC LIMIT 1");
+    $out['designed_later'] = $both(array($comment(71, 70)), 7, array('title' => 2));
+
     // ---- A file an earlier import fetched for a body, under its address ----
     db("INSERT INTO files VALUES (7, 'a.jpg')");
     db("INSERT INTO import_items VALUES (NULL, " . ($number) . ", 'file', 7, '" . pg_import_media_key(pg_import_media_normal('https://old.test/a.jpg')) . "')");
@@ -274,17 +322,17 @@ try {
 
     // ---- The pages, then the files, left out on the screen ----
     $items = array(
-        $post(70, array(), 'page'), $comment(70, 70, 'Text', 'page'), $comment(71, 70, '', 'page'),
-        $post(71, array('body' => '<img src="https://old.test/b.jpg"><img src="https://old.test/a.jpg">', 'picture' => 'x:post:72')), $comment(72, 71),
-        $file(72, 'https://old.test/c.jpg'), $file(73, 'http://old.test/a.jpg'),
+        $post(80, array(), 'page'), $comment(80, 80, 'Text', 'page'), $comment(81, 80, '', 'page'),
+        $post(81, array('body' => '<img src="https://old.test/b.jpg"><img src="https://old.test/a.jpg">', 'picture' => 'x:post:82')), $comment(82, 81),
+        $file(82, 'https://old.test/c.jpg'), $file(83, 'http://old.test/a.jpg'),
     );
-    db("INSERT INTO form_fields VALUES (2, 5, 'body', 'text area', 1, 0, 2), (3, 5, 'picture', 'file upload', 0, 0, 3)");
+    db("INSERT INTO form_fields VALUES (12, 5, 'body', 'text area', 1, 0, 2), (13, 5, 'picture', 'file upload', 0, 0, 3)");
     $pages = (int) db_value("SELECT COUNT(*) FROM page");
     $out['pages_out'] = $both(array_slice($items, 0, 3), 5, array('page_folder' => PG_IMPORT_LEAVE_OUT));
     $out['pages_out']['pages'] = (int) db_value("SELECT COUNT(*) FROM page") - $pages;
-    $out['files_out'] = $both(array_slice($items, 3), 5, array('file_folder' => PG_IMPORT_LEAVE_OUT, 'body' => 2, 'picture' => 3));
+    $out['files_out'] = $both(array_slice($items, 3), 5, array('file_folder' => PG_IMPORT_LEAVE_OUT, 'body' => 12, 'picture' => 13));
     $out['files_out']['asked'] = $asked;
-    $out['files_out']['body'] = (string) db_value("SELECT data FROM form_data WHERE form_field_id = 2 ORDER BY form_id DESC LIMIT 1");
+    $out['files_out']['body'] = (string) db_value("SELECT data FROM form_data WHERE form_field_id = 12 ORDER BY form_id DESC LIMIT 1");
     $out['files_out']['notes'] = (string) (pg_import_get($number)['report']['lines'][0]['reason'] ?? '');
 } catch (\Throwable $error) {
     $out = array('error' => $error->getMessage() . ' ' . basename($error->getFile()) . ':' . $error->getLine());

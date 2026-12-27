@@ -309,7 +309,7 @@ function pg_referral_report_names(array $contact_ids)
 
     $names = array();
 
-    foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN (" . implode(',', $contact_ids) . ")") as $row) {
+    foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id IN (" . implode(',', $contact_ids) . ")") as $row) {
         $names[(int) $row['id']] = pg_contact_heading_name($row);
     }
 

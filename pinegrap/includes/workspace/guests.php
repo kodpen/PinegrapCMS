@@ -631,13 +631,20 @@ function ws_channel_share_guests($channel_id, $open_only = false)
  * still opens (a one-time link that was opened keeps the guest in)? The
  * assistants are asked in it as in an unshared channel, by the team alone:
  * a guest's line asks nobody; voice messages are not written out there.
+ * The answer is kept for the process, which in the background may outlive a
+ * share: a job, and a box that writes a job's values, forget it first.
  *
- * @param array $channel
+ * @param array|null $channel
+ * @param bool       $again   forget the answers kept
  * @return bool
  */
-function ws_channel_share_open($channel)
+function ws_channel_share_open($channel, $again = false)
 {
     static $cache = array();
+
+    if ($again) {
+        $cache = array();
+    }
 
     if (!ws_shares_ready() || !is_array($channel) || ws_channel_is_guest($channel)) {
         return false;

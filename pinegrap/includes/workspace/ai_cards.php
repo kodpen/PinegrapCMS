@@ -255,6 +255,13 @@ function ws_ai_card_change_whole($change, $asker = null)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_fields.php');
     $fields = json_decode((string) ($change['fields'] ?? ''), true);
 
+    // A card of many records tells which and how many first
+    // (bulk_work_told.php).
+    if ((string) ($change['action'] ?? '') === 'bulk') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_work_told.php');
+        $rows = ws_bulk_card_told_lines($change, true)['lines'];
+    }
+
     // An amount is told with its currency, a field by its label (ai_money.php,
     // change_fields.php).
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
@@ -415,6 +422,20 @@ function ws_ai_card_told($change, $others)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_card.php');
 
+    // The records of a card of many are named from its snapshot, and one
+    // without a name is called by its address.
+    $state = ((string) ($change['action'] ?? '') === 'bulk') ? json_decode((string) ($change['snapshot'] ?? ''), true) : null;
+
+    if (is_array($state['sample'] ?? null)) {
+        foreach ($state['sample'] as $at => $shown) {
+            foreach (array_intersect_key((array) $shown, array('label' => 1, 'to' => 1)) as $name => $text) {
+                $state['sample'][$at][$name] = ws_contact_values_masked($text);
+            }
+        }
+
+        $change['snapshot'] = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
     return array_replace($change, array('reason' => ws_contact_values_masked($change['reason'])),
         is_array($fields) ? array('fields' => json_encode(ws_contact_values_card((string) $change['record_type'], $fields, (int) $change['record_id']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) : array());
 }
@@ -557,6 +578,13 @@ function ws_ai_card_tool_run($row, $asker, $args)
     }
 
     $card = ws_ai_card_read_for($row, $asker, $channel, (string) $args['handle']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values.php');
+
+    // Before it is cut into parts: a value may stand on both sides of a cut.
+    if ($card && ws_contact_values_guest($row)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/contact_values_reads.php');
+        $card = ws_contact_values_past($card);
+    }
 
     return $card ? ws_ai_card_answer($card, is_numeric($args['from'] ?? null) ? (int) $args['from'] : 0) : $none;
 }

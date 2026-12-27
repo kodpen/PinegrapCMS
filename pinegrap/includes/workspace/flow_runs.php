@@ -1167,6 +1167,21 @@ function ws_flow_effect_approved_id($effect)
 }
 
 /**
+ * The mark of the texts a box waits for the flow's person to let out
+ * (assist_readers.php, ws_assist_post_hold()), or that person let out; ''
+ * for a box that asked for none. Pure.
+ *
+ * @param array $step ws_flow_run_steps row
+ * @return string
+ */
+function ws_flow_step_let_out($step)
+{
+    $result = json_decode((string) ($step['result'] ?? ''), true);
+
+    return (string) ($result['data']['call']['memory'] ?? '');
+}
+
+/**
  * How the way a request ended settles the approval box that asked it.
  * Approved and rejected are decisions: the box is done on them, and a
  * decision no arrow leaves on ends the branch. Expired and withdrawn
@@ -2528,7 +2543,7 @@ function ws_flow_run_channel_check($viewer, $flow, $channel_id, $owner = null)
 function ws_flow_run_contact_check($viewer, $contact_id)
 {
     $contact_id = (int) $contact_id;
-    $row = ($contact_id > 0) ? db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id = '" . $contact_id . "'") : null;
+    $row = ($contact_id > 0) ? db_item("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id = '" . $contact_id . "'") : null;
 
     if (!$row || !ws_flow_run_contact_readable($viewer, ws_viewer_contacts_open($viewer, array($contact_id)), $contact_id)) {
         return ws_flow_refusal(lang('That customer could not be found.'), 422, 'contact_id');
@@ -3840,6 +3855,15 @@ function ws_flow_step_task($run, $flow, $step, $node, $owner)
     $adopted = ($task_id > 0);
     $unassigned = false;
 
+    // As a step box's (ws_step_run()).
+    if (!$adopted && in_array('assist', array_column($graph['nodes'], 'kind'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+
+        if (ws_assist_post_hold($run, $step, $node, $graph, $owner, $texts)) {
+            return;
+        }
+    }
+
     if (!$adopted) {
         $people = ws_flow_step_task_people($owner, $config, $run, $channel ? (int) $channel['department_id'] : 0);
 
@@ -4409,6 +4433,18 @@ function ws_flow_approval_recheck($step)
     $mcp = $node && ((string) $node['kind'] === 'mcp');
     $change = $node && ((string) $node['kind'] === 'change');
     $title = $approval ? (string) $approval['title'] : '';
+
+    // Asked to let a box's texts out: approved, the box writes them.
+    if (ws_flow_step_let_out($step) !== '') {
+        if ($outcome === 'approved') {
+            return ws_flow_approved_ready($step, $approval_id, lang(array('string' => 'The approval request “{var:1}” was approved.', 'vars' => $title)));
+        }
+
+        $settled = ws_flow_change_asked_settlement($outcome, ws_flow_outcome_routed($graph, $step['node_id'], 'failed'));
+
+        return ($settled['status'] !== '') && ws_flow_step_settle($step, 'waiting', $settled['status'], $settled['outcome'],
+            lang(array('string' => 'The box wrote nothing: the approval request “{var:1}” was not approved.', 'vars' => $title)));
+    }
 
     if (($mcp || $change) && ($outcome === 'approved')) {
         return ws_flow_approved_ready($step, $approval_id, lang(array('string' => 'The approval request “{var:1}” was approved.', 'vars' => $title)));

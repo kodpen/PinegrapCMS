@@ -1577,7 +1577,7 @@ function ws_event_department_of($scope, $row, $can_edit)
 function ws_event_contact_of($viewer, $event)
 {
     $contact_id = (int) ($event['contact_id'] ?? 0);
-    $row = ($contact_id > 0) ? db_item("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id = '" . $contact_id . "'") : null;
+    $row = ($contact_id > 0) ? db_item("SELECT id, first_name, last_name, company, email_address, business_country FROM contacts WHERE id = '" . $contact_id . "'") : null;
 
     if (!is_array($row)) {
         return null;

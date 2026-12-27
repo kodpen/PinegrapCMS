@@ -360,10 +360,9 @@ function ws_assist_memory_text($entries, $max)
  *
  * @param array $actor
  * @param array $memory  ws_step_assist_normalize() memory
- * @param int   $only_of a channel whose own entries alone are taken, 0 for any
- * @return array[] id, title, text
+ * @return array[] id, channel_id, title, text
  */
-function ws_assist_memory_entries($actor, $memory, $only_of = 0)
+function ws_assist_memory_entries($actor, $memory)
 {
     $kind = (string) ($memory['kind'] ?? 'none');
 
@@ -396,8 +395,8 @@ function ws_assist_memory_entries($actor, $memory, $only_of = 0)
     $out = array();
 
     foreach ($rows as $row) {
-        if ((ws_memory_kind($row) !== 'person') && ws_memory_can_read($actor, $row) && (($only_of <= 0) || ((int) $row['channel_id'] === (int) $only_of))) {
-            $out[] = array('id' => (int) $row['id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);
+        if ((ws_memory_kind($row) !== 'person') && ws_memory_can_read($actor, $row)) {
+            $out[] = array('id' => (int) $row['id'], 'channel_id' => (int) $row['channel_id'], 'title' => (string) $row['title'], 'text' => (string) $row['text']);
         }
     }
 
@@ -1864,8 +1863,8 @@ function ws_assist_start($row, $asker)
     }
 
     // Memory is read once a job, by its first request.
-    if (!empty($memory['ids']) && ($follow === null) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")))) {
-        ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut']));
+    if (($memory['ids'] || $memory['left']) && ($follow === null) && (!$item || ((int) $item['position'] === (int) db_value("SELECT MIN(position) FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' AND request_id > 0")))) {
+        ws_assist_log((int) $job['id'], 'memory_read', array('ids' => $memory['ids'], 'cut' => $memory['cut'], 'left' => $memory['left']));
     }
 
     // A turn of a list: its record and its fields as they are now, as data,

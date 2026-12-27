@@ -50,7 +50,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `person-status-*`: 6 files; start at `person-status.md`.
 - `pinegrap-ai-*`: 14 files; start at `pinegrap-ai-overview.md`.
 - `share-links-*`: 8 files; start at `share-links.md`.
-- `site-keeper-*`: 6 files.
+- `site-keeper-*`: 8 files.
 - `workflow-tables-*`: 59 files; start at `workflow-tables.md`.
 - `workspace-ai-*`: 29 files; start at `workspace-ai-overview.md`.
 - `workspace-api-*`: 24 files; start at `workspace-api-overview.md`.
@@ -65,8 +65,8 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-composer-*`: 6 files.
 - `workspace-daily-*`: 7 files.
 - `workspace-editor-*`: 9 files.
-- `workspace-file-*`: 18 files; start at `workspace-file-overview.md`.
-- `workspace-flows-*`: 277 files; start at `workspace-flows-overview.md`.
+- `workspace-file-*`: 19 files; start at `workspace-file-overview.md`.
+- `workspace-flows-*`: 278 files; start at `workspace-flows-overview.md`.
 - `workspace-guest-*`: 7 files.
 - `workspace-mcp-*`: 6 files.
 - `workspace-menu-*`: 8 files.

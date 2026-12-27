@@ -51,7 +51,7 @@ if (!is_scalar($id)) {
 }
 
 // The contact's name for the title
-$query = "SELECT first_name, last_name, company, email_address FROM contacts WHERE id = ?";
+$query = "SELECT first_name, last_name, company, email_address, business_country FROM contacts WHERE id = ?";
 $result = db_q($query, array((string) $id)) or output_error('Query failed.');
 $row = mysqli_fetch_assoc($result);
 

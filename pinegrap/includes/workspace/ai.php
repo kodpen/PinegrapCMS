@@ -2886,6 +2886,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
 {
     $text = ws_ai_strip_text_calls($text);
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_request_asks.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_chain_apart.php');
 
     // What a canvas, a live page or the open screen took is no proposal, and
     // a model may count it as one.
@@ -2970,6 +2971,8 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         $state['done_nudged'] = 1;
     } elseif ($room && (($denied = ws_ai_denied_told($row, $state, $text)) !== '')) {
         $result = array('ok' => false, 'error' => $denied);
+    } elseif ($room && (($apart = ws_ai_apart_told($row, $state, $settled['proposals'])) !== '')) {
+        $result = array('ok' => false, 'error' => $apart);
     } elseif (($unkept !== '') && empty($state['cards_nudged']) && $room) {
         $result = array('ok' => false, 'error' => $unkept);
         $state['cards_nudged'] = 1;
@@ -4698,7 +4701,8 @@ function ws_ai_propose_bulk($row, &$state, $args)
     );
 
     if (ws_bulk_work_is($bulk)) {
-        $said = ws_bulk_work_told($checked);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_work_told.php');
+        $said = ws_bulk_work_told($checked, ws_change_told_to_others($row));
         $said['note'] .= $told;
 
         return $said;
@@ -4707,7 +4711,7 @@ function ws_ai_propose_bulk($row, &$state, $args)
     return array(
         'ok'      => true,
         'matched' => $checked['matched'],
-    ) + (($page['of'] > 0) ? array('of' => $page['of']) : array()) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample'], ws_change_told_to_others($row)) + array(
+    ) + (($page['of'] > 0) ? array('of' => $page['of']) : array()) + ws_change_bulk_told($bulk, $checked['spec'], $checked['sample'], ws_change_told_to_others($row), $checked['matched']) + array(
         'note'    => ((($bulk['action'] ?? '') === 'create')
             ? 'Proposed, not done: it makes ' . $checked['matched'] . ' new ' . (($bulk['type'] === 'variant_set') ? 'variant products' : 'products') . ', off sale unless a row sets enabled, when the person who asked applies it. Then call answer, saying what you propose and how many products it makes.'
             : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records' . (($page['of'] > 0) ? ', of the ' . $page['of'] . ' that match,' : '') . ' and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.') . $told,
@@ -7979,9 +7983,9 @@ function ws_ai_record_present($asker, $type, $id)
         $ref = null;
     }
 
-    if (!$ref || empty($ref['known'])) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/answer_readers.php');
 
+    if (!$ref || empty($ref['known']) || ws_ai_file_of_talk($asker, $type, (int) $id)) {
         return ws_ai_record_refusal($asker, $type, (int) $id, 'There is no such record, or the person who asked may not see it.');
     }
 
@@ -8761,6 +8765,8 @@ function ws_ai_row_html($v)
     // The licence's count of the day, every site of the licence together.
     if (!empty($v['quota'])) {
         $facts .= '<span aria-hidden="true">·</span><span' . (($v['quota']['tone'] !== 'success') ? ' class="fg-' . h($v['quota']['tone']) . '"' : '') . '>' . h(lang(array('string' => 'Licence today: {var:1}', 'vars' => pg_ai_quota_line($v['quota'])))) . '</span>';
+        $cached = pg_ai_quota_cached_line($v['quota']);
+        $facts .= ($cached !== '') ? '<span aria-hidden="true">·</span><span>' . h($cached) . '</span>' : '';
     }
 
     // The fold "Application": the application, or the button that makes it,

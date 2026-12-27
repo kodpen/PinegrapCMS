@@ -920,7 +920,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         $usage_bound[] = array(
             lang('Contacts'),
             db_q(
-                "SELECT id, first_name, last_name, company, email_address
+                "SELECT id, first_name, last_name, company, email_address, business_country
                 FROM contacts
                 WHERE contacts.file_id = ?
                 ORDER BY id DESC

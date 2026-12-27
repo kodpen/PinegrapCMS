@@ -1031,7 +1031,7 @@ function pg_cart_quote_lines_summary(array $lines, $shown = 3)
  * names both, or the one of them the contact has. The e-mail address is never
  * read: the list opens with the store's right alone. Pure.
  *
- * @param array $contact first_name, last_name, company
+ * @param array $contact first_name, last_name, company, business_country
  * @return string unescaped, '' when the contact has neither
  */
 function pg_cart_quote_contact_text(array $contact)
@@ -1041,6 +1041,7 @@ function pg_cart_quote_contact_text(array $contact)
         'first_name' => $contact['first_name'] ?? '',
         'last_name'  => $contact['last_name'] ?? '',
         'company'    => $company,
+        'business_country' => $contact['business_country'] ?? '',
     ));
 
     return (($company === '') || ($name === $company)) ? $name : $name . ' · ' . $company;
@@ -1071,7 +1072,7 @@ function pg_cart_quote_panel_rows($contact_id = 0, $limit = PG_CART_QUOTE_PANEL_
         $where[] = "q.id = '" . (int) $quote_id . "'";
     }
 
-    $rows = (array) db_items("SELECT q.*, c.id AS contact_found, c.first_name, c.last_name, c.company, u.user_username AS creator
+    $rows = (array) db_items("SELECT q.*, c.id AS contact_found, c.first_name, c.last_name, c.company, c.business_country, u.user_username AS creator
         FROM cart_quotes AS q
         LEFT JOIN contacts AS c ON c.id = q.contact_id
         LEFT JOIN user AS u ON u.user_id = q.created_by

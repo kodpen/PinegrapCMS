@@ -11,6 +11,7 @@ description: The rule for what an assistant's answer may draw on where others re
 ## How is it kept?
 - `ws_ai_asker($row)` (`answer_readers.php`) is `ws_ai_viewer()` with `answers_in`, the place of the request (`ws_ai_answer_place()`). Every reading made for a request takes its asker from it, never from `ws_ai_viewer()` (`tests/workspace_ai_channel_told_test.php`).
 - `ws_can_read_channel()` and `ws_can_see_task()` ask `ws_answer_draws_on()` for such a reader. So tags, searches, files, mail, runs, decisions, the digest and a flow's job follow without a line of their own; a new reader that asks those two does too.
+- A file of a person's own talk with an assistant is read in that talk, not for an answer others read (`ws_ai_file_of_talk()`, #22119); "Send to channel" posts a copy, which is the channel's.
 - Tried on a sandbox through `ws_ai_permission_tool_run()`, for a channel, a task's request and a forwarded message, with a guest and without: `read_channel`, `search_messages`, `read_task` and `read_file` give the place alone, or the public channels too for the team. (confirmed 1, 2026-12-27)
 - A reader that decides by something else asks `ws_viewer_answers_others()`: a person's own note or table (`record_ai.php`), my_day's counts, time_entries, the inbox.
 - What hides a line for good must not run for such a reader: `ws_inbox_visible_rows()` marks a line out of reach as read, and would clear the asker's unread lines.

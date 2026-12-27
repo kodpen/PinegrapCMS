@@ -807,6 +807,7 @@ function pg_dashboard_activity_contacts($where, $limit)
             contacts.last_name,
             contacts.company,
             contacts.email_address,
+            contacts.business_country,
             contacts.timestamp
         FROM contacts
         WHERE 1 = 1" . $where . "

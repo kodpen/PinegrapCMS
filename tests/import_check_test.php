@@ -224,3 +224,20 @@ function test_import_record_refusal_without_a_mapping()
     pg_assert_same('failed', pg_import_precheck_record(array('data' => array()), array('id' => 1))['result'], 'the run without a form');
     pg_assert_same('', pg_import_precheck_record(array('data' => array()), array('id' => 1, 'check' => array('posts' => array())))['reason'], 'the check without a form');
 }
+
+// A record page made in the Page Design Studio has no row of the classic type.
+function test_import_comments_go_to_a_designed_record_page()
+{
+    if (($a = pg_test_import_check()) === null) {
+        return;
+    }
+
+    foreach (array('designed', 'designed_later') as $case) {
+        pg_assert_same($a[$case]['run'], $a[$case]['check'], $case . ': the check says what the run does');
+    }
+
+    pg_assert_same(array(1, 0, 0), $a['designed']['check']['comment'], 'the check counts it as new');
+    pg_assert_same(array(1, 0, 0), $a['designed']['run']['comment'], 'the run writes it');
+    pg_assert_same(array(900, 'submitted_form', 7), array((int) $a['designed_comment']['page_id'], $a['designed_comment']['item_type'], (int) $a['designed_comment']['form']), 'on the page, for the record');
+    pg_assert_same(array(1, 0, 0), $a['designed_later']['run']['comment'], 'a later file finds the page too');
+}

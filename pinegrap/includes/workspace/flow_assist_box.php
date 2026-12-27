@@ -610,11 +610,33 @@ function ws_step_assist_memory_offered($viewer, $limit = 200)
 }
 
 /**
+ * The chosen records the boxes of a graph leave out (assist_readers.php),
+ * looked for only where a box names some.
+ *
+ * @param int   $owner_id
+ * @param array $graph      ws_flow_graph_normalize()
+ * @param int   $channel_id the flow's home channel
+ * @return array[] ws_flow_problem()
+ */
+function ws_step_assist_left_warnings($owner_id, $graph, $channel_id)
+{
+    foreach ((array) ($graph['nodes'] ?? array()) as $node) {
+        if (($node['kind'] === 'assist') && in_array($node['config']['memory']['kind'] ?? '', array('selected', 'one', 'tag'), true)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_readers.php');
+
+            return ws_assist_memory_warnings($owner_id, $graph, $channel_id);
+        }
+    }
+
+    return array();
+}
+
+/**
  * What the canvas offers for the box: false before the database holds the
  * jobs' tables, else the assistants and the memory entries to choose from.
  *
  * @param array $viewer
- * @return array|false assistants, memory, records_max, sources, filters,
+ * @return array|false assistants, memory, general, records_max, sources, filters,
  *                     look_days, permissions, outside, ready
  */
 function ws_step_assist_form($viewer)
@@ -634,6 +656,8 @@ function ws_step_assist_form($viewer)
     return array(
         'assistants'  => array_values(ws_step_assist_assistants($viewer)),
         'memory'      => ws_step_assist_memory_offered($viewer),
+        // A new box starts at the general memory where the person reads it.
+        'general'     => function_exists('ws_memory_can_read') && ws_memory_ready() && ws_memory_can_read($viewer, array('channel_id' => 0)),
         'records_max' => WS_ASSIST_RECORDS_MAX,
         // The Limits tab's bounds (ws_step_assist_normalize()).
         'limits'      => array(

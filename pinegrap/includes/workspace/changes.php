@@ -3268,7 +3268,8 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
     }
 
     // A page or a file: whoever may edit its folder (a design file only a
-    // designer or an administrator), as in the file manager.
+    // designer or an administrator), as in the file manager; a file only who
+    // may open it.
     if (($type === 'page') && ($record_id > 0)) {
         $folder = db_value("SELECT page_folder FROM page WHERE page_id = '" . (int) $record_id . "'");
 
@@ -3276,10 +3277,16 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
     }
 
     if (($type === 'file') && ($record_id > 0)) {
-        $file = db_item("SELECT folder, design FROM files WHERE id = '" . (int) $record_id . "'");
+        $file = db_item("SELECT id, name, folder, attachment, design FROM files WHERE id = '" . (int) $record_id . "'");
 
-        return is_array($file) && pg_folder_edit_access($file['folder'], $viewer['id'], $viewer['role'])
-            && (((int) $file['design'] !== 1) || ((int) $viewer['role'] <= 1));
+        if (!is_array($file) || !pg_folder_edit_access($file['folder'], $viewer['id'], $viewer['role'])
+            || (((int) $file['design'] === 1) && ((int) $viewer['role'] > 1))) {
+            return false;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/file_readers.php');
+
+        return (bool) ws_files_opened($viewer, array($file));
     }
 
     // A submitted form: whoever may edit the folder of the form's page.
