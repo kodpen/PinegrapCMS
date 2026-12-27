@@ -39,14 +39,15 @@ define('WS_ASSIST_PT_FIND_MAX', 1000);
 
 /**
  * The record kind an item of a job is kept under for the kinds of these
- * two areas: a page's text and review date are its page's, a record's
- * review date its record's. Pure.
+ * two areas, and of a page's design (assist_design.php): a page's text,
+ * design and review date are its page's, a record's review date its
+ * record's. Pure.
  *
  * @return array kind => record kind
  */
 function ws_assist_pt_item_kinds()
 {
-    return array('page_text' => 'page', 'review_date' => 'page', 'record_review_date' => 'form');
+    return array('page_text' => 'page', 'page_design' => 'page', 'review_date' => 'page', 'record_review_date' => 'form');
 }
 
 /**

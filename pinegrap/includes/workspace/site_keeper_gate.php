@@ -139,6 +139,18 @@ function ws_keeper_gate_level($allowed, $answer, $alone)
  */
 function ws_keeper_gate_allows($duty, $type, $action, $fields, $area = null, $types = null)
 {
+    $level = (is_array($duty) && !empty($duty['can'])) ? (string) ($duty['areas'][(string) $area] ?? 'off') : 'off';
+
+    // A page's design is no change of the catalogue: its own area holds it,
+    // and the names of what is harder to take back hold for it too.
+    if (((string) $type !== '') && ((string) $area !== '')) {
+        $named = array_filter((array) $fields, function ($field) use ($duty, $type, $types) {
+            return !ws_keeper_by_name($type, 'update', array($field), $types) || in_array($type . '.update.' . $field, (array) ($duty['tier3'] ?? array()), true);
+        });
+
+        return (((string) $action === 'read') || (count($named) < count((array) $fields))) ? ws_assist_level_min($level, 'read') : $level;
+    }
+
     if ((string) $type !== '') {
         return ws_keeper_allows($duty, $type, $action, $fields, $types);
     }
@@ -148,8 +160,6 @@ function ws_keeper_gate_allows($duty, $type, $action, $fields, $area = null, $ty
 
         return (($kind !== '') && (ws_assist_area_of($kind, 'read') === '')) ? ws_keeper_allows($duty, $kind, 'read', array(), $types) : 'off';
     }
-
-    $level = (is_array($duty) && !empty($duty['can'])) ? (string) ($duty['areas'][(string) $area] ?? 'off') : 'off';
 
     return ((string) $action === 'read') ? ws_assist_level_min($level, 'read') : $level;
 }

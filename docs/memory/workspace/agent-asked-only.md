@@ -9,7 +9,7 @@ description: The mark "Works only on what it is asked" of an application's agent
 - A paused agent's key is held too, or pausing it would open what the mark closes.
 
 ## What is reached without a number or a job's token?
-- The agent's own routes (`/workspace/agent-*`: instructions, the queue, claim, brief, answer, fail, progress, door, wakes) and, in the Workspace, what everybody in the team reads. Records of the site: 403 `request_needed`, in one sentence that names the switch. The general memory is read without a number and written only with one, as Claude's key does (assistant-claude-wider-place.md).
+- The agent's own routes (`/workspace/agent-*`: instructions, the queue, claim, brief, answer, fail, progress, door, wakes), `/meta` and, in the Workspace, what everybody in the team reads. Records of the site: 403 `request_needed`, in one sentence that names the switch. The general memory is read without a number and written only with one, as Claude's key does (assistant-claude-wider-place.md).
 - With the number: the request's place. Records of the site are read with the rows both the person who asked and the application's owner see (`ws_api_asked_reader()`): staff see every row, so the other one's are it; of two people who are neither, the read is refused. Never written: 403 `proposal_only`, a change is proposed.
 
 - A live page is made for a request and names the message it answers (`ws_api_asked_page_stop()`); a scheduled run has none to name. A share link is taken back by the application that made it, as any application's.
@@ -21,7 +21,7 @@ description: The mark "Works only on what it is asked" of an application's agent
 - The person who asked is who set the wake: kept with the channel in the `config_text` row `ws_agent_wake_origin_<id>` (`<person>:<channel>`) and in the request's state as `by`. A wake the agent set itself has none and goes by the owner's reach alone. One function decides: `ws_api_asked_asker()`.
 
 ## Where is it kept and turned?
-- `config_text` row `ws_agent_asked_only_<agent id>` = 1, gone when off or when the agent is deleted. The switch is on the application's AI agent tab and in New application's "Agent in a channel"; an administrator turns it, turning it off is a Site Log line.
+- `config_text` row `ws_agent_asked_only_<agent id>` = 1, gone when off or when the agent is deleted. The switch is on the application's AI agent tab and in New application's "Agent in a channel"; an administrator turns it, turning it off is a Site Log line. Site Settings' agents list turns it on with one press for each agent without it, and System Status names those (claude-key-reach.md).
 - `ws_agent_asked_only_kept($agent)` is the one place that can refuse turning it off, with its reason; today it never does.
 - The brief tells a marked agent to send `request=<id>` and which channel the run works in (`ws_agent_asked_brief_lines()`).
 

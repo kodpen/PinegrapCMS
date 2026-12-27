@@ -133,7 +133,8 @@ function ws_assist_reading_argument($tool)
 
 /**
  * The groups load_tools and an instruction's words call the reading tools
- * in. The words are narrower than the windows' (ws_ai_tool_groups()): most
+ * in (named: the tools load_tools tells of, where not all). The words are
+ * narrower than the windows' (ws_ai_tool_groups()): most
  * instructions speak of pages, posts, products or forms as the records the
  * job already reads with its own tools, and only what those cannot read is
  * called for. Every other tool of a job is always given. Pure.
@@ -142,6 +143,8 @@ function ws_assist_reading_argument($tool)
  */
 function ws_assist_reading_groups()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+
     return array(
         'module' => array(
             'tools' => array('read_module'),
@@ -188,12 +191,24 @@ function ws_assist_reading_groups()
         // assist_making.php
         'make' => array(
             'tools' => array('find_photos', 'draw_picture', 'draw_canvas', 'read_canvas', 'edit_canvas'),
+            // Nothing is there to read or edit before one is drawn.
+            'named' => array('find_photos', 'draw_picture', 'draw_canvas'),
             'about' => 'pictures and designs',
             // Words of making one: a job that writes pictures' descriptions
             // does not pay for the drawing tools.
             'words' => array('fotoğraf seç', 'fotoğraf bul', 'görsel çiz', 'görsel hazırla', 'görsel oluştur', 'görseli hazırla', 'görseli oluştur', 'resim çiz', 'resmi çiz',
                 'tasarla', 'tasarım hazırla', 'tasarım yap', 'afiş', 'kapak görsel', 'banner', 'poster', 'draw a', 'choose a photo', 'pick a photo', 'find a photo', 'free photo',
                 'make a picture', 'create an image', 'make a design', 'create a design', 'cover image', 'cover picture', 'canvas'),
+        ),
+        // assist_design.php. Its words name a page's design: a job on a page's
+        // words or details has tools of its own.
+        'design' => array(
+            'tools' => array_keys(ws_assist_design_tool_kinds()),
+            // One name brings them all, so the first step stays small.
+            'named' => array('read_page'),
+            'about' => 'a page\'s design',
+            'words' => array('sayfa tasarım', 'sayfanın tasarım', 'sayfanın düzen', 'sayfa düzen', 'sayfanın görünüm', 'sayfayı yeniden tasarla', 'sayfaya bölüm', 'bölüm ekle', 'görsel tasarımcı',
+                'page design', 'page\'s design', 'design of the page', 'page layout', 'layout of the page', 'look of the page', 'redesign the page', 'a section', 'visual design'),
         ),
         // assist_drawing.php, given only where the site draws in 3D.
         'drawing3d' => array(
@@ -338,6 +353,10 @@ function ws_assist_reading_pick($tools, $state)
         } else {
             $left[$group_of[$name]][] = $name;
         }
+    }
+
+    foreach ($left as $key => $names) {
+        $left[$key] = $groups[$key]['named'] ?? $names;
     }
 
     if (!empty($left)) {

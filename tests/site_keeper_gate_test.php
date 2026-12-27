@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/site_keeper_plan_difference
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_reading.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_record.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_making.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
@@ -162,6 +163,24 @@ function test_site_keeper_gate_reads_what_is_named_alone()
 	pg_assert_same('off', site_keeper_gate_test_ask($duty, '', 'make', array(), array(), 'makes'), 'and makes nothing it is not allowed');
 }
 
+// A page's design is held by its own area and not by the page's.
+function test_site_keeper_gate_a_design_is_held_by_its_own_area()
+{
+	$types = site_keeper_gate_test_types();
+	$ask = function ($duty, $action, $fields = array()) use ($types) {
+		return ws_keeper_gate_allows($duty, 'page', $action, $fields, 'page_design', $types);
+	};
+	$page = site_keeper_gate_test_duty();
+	$design = site_keeper_gate_test_duty(array('areas' => array('page_design' => 'propose')));
+
+	pg_assert_same(array('off', 'off'), array($ask($page, 'read'), $ask($page, 'design', array('css'))), 'the area of the page\'s details does not reach it');
+	pg_assert_same(array('read', 'propose'), array($ask($design, 'read'), $ask($design, 'design', array('css'))));
+	pg_assert_same('read', $ask($design, 'design', array('css', 'address')), 'an address is named by itself');
+	pg_assert_same('propose', $ask(array('tier3' => array('page.update.address')) + $design, 'design', array('address')));
+	pg_assert_same('off', $ask(null, 'design'));
+	pg_assert_same('off', site_keeper_gate_test_ask($page, 'page', 'read', array(), array(), 'page_design'));
+}
+
 // Only what is watched is told to the gate by its kind.
 function test_site_keeper_gate_a_reading_in_no_area_says_its_kind()
 {
@@ -286,13 +305,18 @@ function test_site_keeper_gate_every_tool_is_held_or_not_given()
 	$source = pg_test_function_source('ws_assist_tool_run');
 	pg_assert_same(1, preg_match('/^    switch \(\$name\) \{$(.*)^    \}$/ms', $source, $switch));
 	preg_match_all('/case \'([a-z_]+)\':/', $switch[1], $cases);
-	$tools = array_unique(array_merge($cases[1], ws_assist_making_names()));
+	$tools = array_unique(array_merge($cases[1], ws_assist_making_names(), array_keys(ws_assist_design_tool_kinds())));
+	preg_match_all('/return (ws_assist_[a-z]+_run)\(/', substr($source, 0, strpos($source, 'switch ($name)')), $handed);
+	pg_assert_same(array('ws_assist_making_run', 'ws_assist_design_run'), $handed[1], 'who else runs tools: their names belong in the list above');
 	sort($tools);
 
 	// Each asks the gate itself, or ends in a tool that does; the last is
 	// held to the duty's own addresses and tools.
 	$held = array('draw_3d', 'draw_canvas', 'draw_picture', 'edit_canvas', 'find_photos', 'find_post_homes', 'mark_checks', 'propose_change', 'propose_form', 'propose_page', 'propose_page_text', 'propose_record',
 		'read_3d_guide', 'read_canvas', 'read_file', 'read_flow', 'read_flow_runs', 'read_module', 'read_outside_source', 'read_posts', 'read_record', 'read_report', 'read_site', 'search_records', 'view_image', 'write_translation');
+	// A page's design asks the gate by its own area (ws_assist_design_run()).
+	$held = array_merge($held, array('read_page', 'find_components', 'find_collections', 'read_recipe', 'check_design', 'page_set', 'page_replace', 'page_insert', 'page_remove', 'page_css',
+		'page_rewrite', 'page_details', 'replace_text_many', 'place_component', 'bind_list', 'place_photo', 'draw_illustration'));
 	$not = array_keys(ws_keeper_tools_not());
 
 	pg_assert_same(array(), array_values(array_diff($tools, $held, $not)), 'a tool nobody has placed: held by the gate, or not for the keeper with the reason');

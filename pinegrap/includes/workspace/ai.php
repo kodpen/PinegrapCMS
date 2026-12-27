@@ -3980,7 +3980,9 @@ function ws_ai_deliver($row, $text, $proposals)
     // An assistant's job posts no answer: its proposals wait on its work
     // card, under the card's message (assist_card.php).
     if (((int) ($row['assist_job_id'] ?? 0) > 0) && function_exists('ws_assist_deliver')) {
-        return ws_assist_deliver($row, $text, $checked['rows'], $channel);
+        $wrong = ws_ai_pages_check($row, $pages);
+
+        return ($wrong !== '') ? array('ok' => false, 'error' => 'pages: ' . $wrong) : ws_assist_deliver($row, $text, $checked['rows'], $channel, $pages);
     }
 
     // Page changes are checked the same way, before anything is written.
@@ -6291,7 +6293,14 @@ function ws_ai_briefing($row, $asker, $agent = 'ai', $rules = false)
     // Pinegrap AI's read_page_as_visitor is a tool; Claude's is a route.
     if ($claude && !ws_claude_is_summary_request($row)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_drawn_page.php');
-        array_splice($text, -count($parts), 0, array(ws_ai_drawn_page_claude_told((int) $row['id']), ''));
+        $told = array(ws_ai_drawn_page_claude_told((int) $row['id']), '');
+
+        // A talk's own words say it (ws_claude_talk_tools_told()).
+        if (is_array($where) && is_array($message) && !ws_channel_is_assistant_talk($where)) {
+            array_unshift($told, 'What the person replies under their question while you work is read between your steps, and once before you answer, with POST /workspace/claude/requests/' . (int) $row['id'] . '/added.');
+        }
+
+        array_splice($text, -count($parts), 0, $told);
     }
 
     return array('ok' => true, 'error' => '', 'parts' => $parts, 'request' => $request_text, 'message' => $message, 'text' => ws_ai_briefing_text($text, ws_ai_request_language($request_text, is_array($message))));
@@ -7269,7 +7278,7 @@ function ws_ai_step_room($state, $tools)
     }
 
     foreach ((array) $tools as $tool) {
-        if (in_array($tool['function']['name'] ?? '', array('draw_canvas', 'change_canvas', 'draw_3d'), true)) {
+        if (in_array($tool['function']['name'] ?? '', array('draw_canvas', 'change_canvas', 'draw_3d', 'page_rewrite'), true)) {
             return 8000;
         }
     }

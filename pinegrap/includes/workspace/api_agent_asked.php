@@ -123,7 +123,7 @@ function ws_api_asked_text()
  */
 function ws_api_asked_records_stop($route, $named)
 {
-    if (((string) $route['scope'] === '') || (strpos((string) $route['path'], '/workspace/') === 0)) {
+    if (((string) $route['scope'] === '') || ($route['path'] === '/meta') || (strpos((string) $route['path'], '/workspace/') === 0)) {
         return;
     }
 

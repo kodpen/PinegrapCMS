@@ -914,7 +914,9 @@ function ws_assist_api_job_answer($viewer, $id)
     $access = $found['access'];
 
     $items = (array) db_items("SELECT * FROM ws_assist_items WHERE job_id = '" . (int) $job['id'] . "' ORDER BY position, id");
-    $changes = (array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id");
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_design.php');
+    $changes = array_merge((array) db_items("SELECT id, record_type, record_id, status FROM ws_ai_changes WHERE assist_job_id = '" . (int) $job['id'] . "' ORDER BY id"),
+        ws_assist_design_rows(array((int) $job['id'])));
     $own = ws_assist_api_job();
     $own = $own && ((int) $own['id'] === (int) $job['id']);
     $names = $own ? ws_ai_viewer((int) $job['actor_id']) : $viewer;
