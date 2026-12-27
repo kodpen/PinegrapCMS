@@ -10728,7 +10728,7 @@
     "The unit in the heading \"{var:1}\" is not known, so the file was not imported. Name a weight in kg, g, lb or oz and a length, width or height in cm, mm or in, as in Weight (kg) or Length (cm).": "Die Einheit in der Überschrift „{var:1}“ ist nicht bekannt, daher wurde die Datei nicht importiert. Geben Sie ein Gewicht in kg, g, lb oder oz und eine Länge, Breite oder Höhe in cm, mm oder in an, wie in Weight (kg) oder Length (cm).",
     "The unit in the heading \"{var:1}\" is not known. Name the weight in kg, g, lb or oz, as in Weight (kg).": "Die Einheit in der Überschrift „{var:1}“ ist nicht bekannt. Geben Sie das Gewicht in kg, g, lb oder oz an, wie in Weight (kg).",
     "The units fit for sale go into": "Die verkaufsfähigen Stücke gehen an",
-    "The units of orders waiting to be sent are taken off.": "Die Einheiten von Bestellungen, die auf den Versand warten, werden abgezogen.",
+    "The units of orders not yet sent are taken off.": "Die Einheiten noch nicht versendeter Bestellungen werden abgezogen.",
     "The units still on the shelf.": "Die Einheiten, die noch im Regal stehen.",
     "The university quarter and the northern avenues": "Das Universitätsviertel und die nördlichen Alleen",
     "The unread e-mail count, the Blocked e-mail view and the folder rights of a person are read through indexes of their own. No record is changed.": "Die Anzahl ungelesener E-Mails, die Ansicht „Gesperrte E-Mails“ und die Ordnerrechte einer Person werden über eigene Indizes gelesen. Es wird kein Datensatz geändert.",
