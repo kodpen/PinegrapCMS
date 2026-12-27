@@ -32,7 +32,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 
 - `agent-canvas-*`: 29 files; start at `agent-canvas-overview.md`.
 - `agent-question-*`: 6 files; start at `agent-questions.md`.
-- `assistant-chains-*`: 16 files; start at `assistant-chains-overview.md`.
+- `assistant-chains-*`: 17 files; start at `assistant-chains-overview.md`.
 - `assistant-reach-*`: 6 files.
 - `assistant-screen-*`: 17 files; start at `assistant-screen-overview.md`.
 - `assistant-talk-*`: 31 files; start at `assistant-talk-overview.md`.
@@ -50,7 +50,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `pinegrap-ai-*`: 14 files; start at `pinegrap-ai-overview.md`.
 - `share-links-*`: 8 files; start at `share-links.md`.
 - `workflow-tables-*`: 59 files; start at `workflow-tables.md`.
-- `workspace-ai-*`: 28 files; start at `workspace-ai-overview.md`.
+- `workspace-ai-*`: 29 files; start at `workspace-ai-overview.md`.
 - `workspace-api-*`: 24 files; start at `workspace-api-overview.md`.
 - `workspace-app-*`: 9 files.
 - `workspace-board-*`: 22 files; start at `workspace-board-overview.md`.
