@@ -1204,7 +1204,7 @@
 - sales-watch-returns.md: Sales watch return spike (#10777): the nightly pass over order_returns, the rate a product is held to, the binomial upper tail, the one bell row return_spike
 - sales-watch-settings.md: Sales watch settings (#10772): the sales_watch config_text row, its defaults, sensitivity levels, price drop share, the pause per channel or store, the form part and chat targets
 - sales-watch.md: Sales watch overview: order rhythm alerts (orders stopped, payment broken, price error, return spike), what binds it, the architect's answers, each feature's PR, what is left out [decision: decisions-made-product-84.md]
-- salon-chain-hunt.md: Bug hunt of a hair salon chain with three branches over two months: twelve stylists, bookings, an ill stylist, a package of blow-dries, shampoo sold at the counter, deposits, the manager's figures [decision: decisions-made-product-19.md]
+- salon-chain-hunt.md: Bug hunt of a hair salon chain with three branches over two months: twelve stylists, bookings, an ill stylist, a package of blow-dries, shampoo sold at the counter, deposits, the manager's figures [decision: decisions-made-product-19.md, decisions-made-schema-135.md]
 - saved-lines-reorder-hunt.md: Bug hunt of lines saved for later, retrieved carts, Reorder and the cart at sign-in (#17589, 2026-12-22): what was fixed, what read clean, what was left
 - school-season-hunt.md: Bug hunt of a small bookshop's school season (2026-12-25, PR #20480): scans of a GTIN, search by publisher, a class list as an order form, a counter order on account; fixed, read clean, left
 - search-page-cloud-follows-group.md: A search page's tag cloud holds only what its product group covers, and a product saved into or out of a covered group enters or leaves it at once

@@ -92,7 +92,7 @@
 - booking-settings-hunt.md: The bug hunt of Settings › Bookings (2026-12-19): what it fixed (stored step, past exception row, lead time past horizon, failed writes), what read clean, what was left [decision: here]
 - booking-settings-messages.md: Settings › Bookings, the Messages row: value rows Mails and Text messages naming the four booking events, on or not, the Reminders warning, the button that makes the reminder e-mail
 - booking-settings-rooms-rows.md: Settings › Bookings, the Rooms and equipment row: rooms and devices edited in drawers, the part Needs of a service's drawer, what the save refuses, one shared set of boxes, figures with 200 rooms
-- booking-settings-rows.md: Settings › Bookings as folded rows with lines of state; services as list rows edited in drawers, Move up and Move down, the drawer a refused save opens
+- booking-settings-rows.md: Settings › Bookings as folded rows with lines of state; services as list rows edited in drawers, Move up and Move down, the drawer a refused save opens [decision: decisions-made-schema-135.md]
 - booking-settings-rule-boxes.md: Settings › Bookings, Booking rules number boxes (Lead time, Booking horizon, Hold, Cancellation window): an empty box keeps its value, a bad one is refused with its bounds
 - booking-settings-staff-rows.md: Settings › Bookings, the Staff row: members as list rows each edited in a drawer, Add a staff member's drawer and the hours a new member starts with, the drawer a refused staff box opens
 - booking-settings.md: Settings › Bookings: seven folded rows, services and staff in drawers, a new member's days, the Messages row, rules and texts in config_text, what the save refuses [decision: decisions-made-product-303.md]
