@@ -4473,7 +4473,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $filled = ws_change_form_reply_fill($asker, $action, $record, $list, $for_proposal);
 
             if ($filled['error'] !== '') {
-                return $refuse($filled['error']) + array('held' => true);
+                return $refuse($filled['error']) + array('held' => true) + (isset($filled['asks']) ? array('asks' => $filled['asks']) : array());
             }
 
             $list = $filled['list'];

@@ -2786,6 +2786,11 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
     $settled = ws_ai_new_settle($row, $state);
     $unkept = ws_ai_new_settles($row) ? ws_ai_new_told($said, $settled, !empty($state['propose_refused'])) : '';
 
+    if (($unkept !== '') && !empty($state['change_asked'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_asked.php');
+        $unkept .= ws_change_asked_told();
+    }
+
     // In a channel the proposal card under the answer shows the page change;
     // code in the words only repeats it.
     if ((!empty($state['proposals']['pages']) || !empty($state['design_page'])) && empty($state['design']) && ws_design_ai()) {
@@ -4228,6 +4233,14 @@ function ws_ai_propose_change($row, &$state, $args)
         'type' => $type, 'action' => $action, 'id' => $id, 'fields' => array(), 'product_ids' => array(), 'reason' => '',
     );
 
+    // A value that waits for the person's choice (change_asked.php).
+    $asks = isset(ws_change_fields_for($types[$type], $action)['chosen']);
+
+    if ($asks) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_asked.php');
+        $change = ws_change_asked_start($state, $key, $change, $values);
+    }
+
     // An assistant's job sets its own limit (assist_jobs.php).
     $most = (int) ($state['changes_max'] ?? 10);
 
@@ -4259,9 +4272,11 @@ function ws_ai_propose_change($row, &$state, $args)
             return ws_change_field_called($type, $key);
         }, array_keys(ws_change_fields_for($types[$type], $action)))) . '.';
         $unknown = false;
+        // An action with fields of its own takes no field of another action.
+        $own = in_array($action, array('ship', 'reply', 'contact'), true) ? ws_change_fields_for($types[$type], $action) : null;
 
         foreach ($values as $name => $value) {
-            $kind = ($name === '') ? null : ws_change_field($types[$type], $name);
+            $kind = (($name === '') || (($own !== null) && !isset($own[$name]))) ? null : ws_change_field($types[$type], $name);
 
             if (!$kind) {
                 $errors[$name] = ($name === '') ? 'Name the field to set.' : ws_change_field_unknown($type, $action, $name);
@@ -4342,13 +4357,15 @@ function ws_ai_propose_change($row, &$state, $args)
         $waits[] = $half;
     }
 
+    $kept = $asks ? ws_change_asked_keep($state, $key, $change, $checked) : '';
+
     // All a new record still needs, not the first of it alone.
     $missing = (!$checked['ok'] && ($action === 'create')) ? ws_ai_fields_missing($type, (array) ($types[$type]['required'] ?? array()), $change['fields']) : array();
 
     // A task given whole is held to it at once, and so is a new record given
     // in one call that lacks nothing.
     if (!$checked['ok'] && (($action !== 'create') || !empty($args['whole']) || (($sent > 1) && !$missing)) && empty($waits)) {
-        return array('error' => preg_replace('/^changes\[0\]: /', '', $checked['error']));
+        return array('error' => preg_replace('/^changes\[0\]: /', '', $checked['error']) . $kept);
     }
 
     $state['proposals']['changes'][$key] = $change;
@@ -4363,18 +4380,20 @@ function ws_ai_propose_change($row, &$state, $args)
         ? ws_change_card_told($type, $action, $checked['rows'][0]['fields'] ?? array(), ($action === 'create') ? 0 : $id)
         : ws_change_card_told($type, $action, ws_change_fields_typed($type, $change['fields']));
 
+    $card = ws_change_card_told_there($row, $card);
+
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_twins.php');
 
     return array(
         'ok'   => true,
-    ) + (empty($card) ? array() : array('card' => $card, 'words' => ws_change_card_told_note())) + array(
-        'note' => 'Proposed, not done: it is shown under your answer and the person who asked applies it. '
+    ) + (empty($card) ? array() : array('card' => $card, 'words' => ws_change_card_told_note($card))) + array(
+        // One thing to do while a field is missing: the call that gives it.
+        'note' => !empty($waits) ? 'Still missing for this change, call propose_change once for all of it now: ' . implode(', ', $waits) . '.' : 'Proposed, not done: it is shown under your answer and the person who asked applies it. '
             . ((((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['assist_job_id'] ?? 0) > 0) || in_array('task', ws_ai_new_names($state['proposals']), true)) ? '' : 'Before you answer: if the request also asks for a task, call propose_task for it now - a task only written in the answer cannot be opened. ')
             . 'Then call answer, saying that you propose it.'
             . ws_change_twins_told($row, $checked['ok'] ? $checked['rows'] : array(), $state, $key)
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
-            . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record' . ($missing ? ', give them in one call in fields: ' . implode(', ', $missing) . '.' : ': ' . preg_replace('/^changes\[0\]: /', '', $checked['error'])) : '')
-            . (!empty($waits) ? ' Still missing for this change, call propose_change once for all of it now: ' . implode(', ', $waits) . '.' : ''),
+            . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record' . ($missing ? ', give them in one call in fields: ' . implode(', ', $missing) . '.' : ': ' . preg_replace('/^changes\[0\]: /', '', $checked['error'])) : ''),
     ) + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
 }
 
