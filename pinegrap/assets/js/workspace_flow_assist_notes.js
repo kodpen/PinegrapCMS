@@ -65,7 +65,7 @@
 
         part.appendChild(K.el('div', 'pg-field-label', K.t('fl_assist_notes_kept')));
         shown[key].forEach(function (one) {
-            var row = K.el('div', 'wsf-link-row');
+            var row = K.el('div', 'wsf-link-row flex-nowrap align-items-start');
             var drop = K.el('button', 'pg-icon-button');
 
             row.appendChild(K.el('span', 'pg-text-meta flex-grow-1 text-break', one.note));
