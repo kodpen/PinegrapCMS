@@ -47699,7 +47699,7 @@ const StyleDesigner = (function () {
             } else if (k === 'order_by_field' && orderOpts) {
                 var cur = typeof pl.order_by_field === 'string' ? pl.order_by_field : '';
                 var opts = asWidget + orderOpts(cur, false).replace(/ selected/g, '');
-                if (cur) opts = opts.replace('value="' + esc(cur) + '"', 'value="' + esc(cur) + '" selected');
+                if (cur) opts = opts.replace('value="' + esc(cur) + '"', function (m) { return m + ' selected'; });
                 body += row(esc(_sdT('Sort field')), '<select class="form-control form-control-sm" data-sw-place="order_by_field">' + opts + '</select>');
             } else if (k === 'order_by_direction' && orderOpts) {
                 var d = pl.order_by_direction === 'ASC' || pl.order_by_direction === 'DESC' ? pl.order_by_direction : '';
@@ -58686,7 +58686,7 @@ const StyleDesigner = (function () {
             + (note ? '<div class="list-group-item small text-body-secondary">' + esc(note) + '</div>' : '')
             + (rows || []).map(function (r) {
             var linked = r.__request_url !== '';
-            var answer = r.__request_last_answer !== '' ? _sdT('Last answer {var:1}').replace('{var:1}', r.__request_last_answer) : _sdT('Not answered yet');
+            var answer = r.__request_last_answer !== '' ? _sdT('Last answer {var:1}').replace('{var:1}', function () { return r.__request_last_answer; }) : _sdT('Not answered yet');
             if (!linked && r.__request_last_answer !== '') answer += ' · ' + _sdT('Answered by e-mail');
             return (linked ? '<a href="' + esc(r.__request_url) + '" class="list-group-item list-group-item-action' : '<div class="list-group-item') + ' d-flex justify-content-between align-items-center gap-2">'
                 + '<span><span class="fw-semibold">' + esc(r.__request_subject) + '</span>'
@@ -90787,7 +90787,10 @@ const StyleDesigner = (function () {
         // Also keep <base href> as belt-and-suspenders for any missed URL patterns.
         var _baseTag = '<base href="' + esc(_siteUrl) + '">';
         if (_sdDocRtl()) html = html.replace(/<html\b(?![^>]*\sdir\s*=)/i, '<html dir="rtl"');
-        html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n\n        ' + _baseTag + _sdRtlSheet());
+        // A replacement that holds a value of the site is a function's answer
+        // all through here: in a text, "$'" and "$&" are read as a part of
+        // the page, and a design's CSS may hold content:'$'.
+        html = html.replace('<meta charset="utf-8">', function () { return '<meta charset="utf-8">\n\n        ' + _baseTag + _sdRtlSheet(); });
 
         // Replace the <meta_tags> placeholder with the design's and the page's
         // own meta tags (the front end adds its generated ones as well).
@@ -90820,10 +90823,11 @@ const StyleDesigner = (function () {
             _pvTheme = '        <link rel="stylesheet" id="pg-dark-text" href="' + _thAttr(_pvThemes.darkText) + '">';
         }
         var _pvThemeDone = false;
-        html = html.replace('<stylesheet></stylesheet>',
-            (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_sdDirSheet(_pvFw.css)) + '">\n        ' : '') +
+        html = html.replace('<stylesheet></stylesheet>', function () {
+            return (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_sdDirSheet(_pvFw.css)) + '">\n        ' : '') +
             '<!--pg-theme-slot-->' +
-            (!_pvSentinel && !_pvOwnIcons ? '<link rel="stylesheet" href="' + esc(_sdIconsUrl()) + '">' : ''));
+            (!_pvSentinel && !_pvOwnIcons ? '<link rel="stylesheet" href="' + esc(_sdIconsUrl()) + '">' : '');
+        });
 
         // Replace Pinegrap region tags with visible placeholders
         var _rph = function(label) {
@@ -90868,7 +90872,7 @@ const StyleDesigner = (function () {
                 if (f.content) _pvInlineCss += '/* ' + f.name.replace(/\*\//g, '') + ' */\n' + f.content + '\n';
             }
         });
-        html = html.replace('<!--pg-theme-slot-->', (_pvTheme && !_pvThemeDone) ? _pvTheme + '\n        ' : '');
+        html = html.replace('<!--pg-theme-slot-->', function () { return (_pvTheme && !_pvThemeDone) ? _pvTheme + '\n        ' : ''; });
         // No automatic body-overlay for enabled Google Fonts. Loading a
         // font (the <link> emitted above) only makes the typeface
         // available — applying it is the user's call (Options panel font
@@ -90882,7 +90886,7 @@ const StyleDesigner = (function () {
                 + (_pvInlineCss     ? '    <style id="pg-page-css">\n'      + _pvInlineCss     + '    </style>\n' : '')
                 + (_pvOverlayCss    ? '    <style id="pg-page-overlays">\n' + _pvOverlayCss    + '    </style>\n' : '')
                 + (_pvUserStylesCss ? '    <style id="pg-user-styles">\n'   + _pvUserStylesCss + '    </style>\n' : '');
-            html = html.replace('</head>', _pvCssBlock + '</head>');
+            html = html.replace('</head>', function () { return _pvCssBlock + '</head>'; });
         }
         // The design's theme file, last of the stylesheets as on the page and
         // the canvas: a rule both it and the design set is the theme's.
@@ -107304,7 +107308,7 @@ const StyleDesigner = (function () {
         var labels = { running: _sdT('Experiment running'), paused: _sdT('Experiment paused'), draft: _sdT('Experiment set up') };
         var themes = { running: 'theme-success', paused: 'theme-warning', draft: 'theme-secondary' };
         var text = (st && labels[st.status])
-            ? (st.role === 'variant' ? _sdT('Variant of {var:1}').replace('{var:1}', st.live_page_name) : labels[st.status]) : '';
+            ? (st.role === 'variant' ? _sdT('Variant of {var:1}', st.live_page_name) : labels[st.status]) : '';
         // The sheet belongs to the live page; a variant's chip opens it too.
         var sheet = function (id) { return (ex.ready && id > 0) ? ex.url + id : ''; };
         var chip = document.getElementById('sd-experiment-chip');

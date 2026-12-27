@@ -262,7 +262,7 @@ StyleDesigner.definePart('sketchbuild', function (K) {
     }
 
     function bold(text, name) {
-        return esc(text).replace('\u0001', '<strong>' + esc(name) + '</strong>');
+        return esc(text).replace('\u0001', function () { return '<strong>' + esc(name) + '</strong>'; });
     }
 
     function fill(frameId, node, head, body) {
