@@ -454,5 +454,5 @@ function pg_counter_event_tickets_link($order_id)
 
     $url = pg_event_tickets_url($order_id);
 
-    return ($url === '') ? '' : '<a class="btn btn-sm btn-outline theme-secondary" href="' . h($url) . '" target="_blank" rel="noopener"><i class="bi bi-ticket-perforated me-1" aria-hidden="true"></i>' . h(lang('Tickets')) . '</a>';
+    return ($url === '') ? '' : '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($url) . '" target="_blank" rel="noopener"><i class="bi bi-ticket-perforated" aria-hidden="true"></i>' . h(lang('Tickets')) . '</a>';
 }
