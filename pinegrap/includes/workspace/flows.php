@@ -1977,19 +1977,21 @@ function ws_flow_reference_problems($nodes, $kinds, $next, $always, $names = nul
  * What a graph may be published with but a reader should know: references
  * to a box that may not run before the box reading it, loops whose items can
  * pass the run's box limit, a start on a record that is in the Recycle
- * Bin (ws_flow_start_gone_problems()), and a start this site never raises
- * (ws_flow_start_off_warnings()).
+ * Bin (ws_flow_start_gone_problems()), a start this site never raises
+ * (ws_flow_start_off_warnings()), and an assistant's box whose texts may wait
+ * for a person (content_rules.php).
  *
  * @param array|string $graph
  * @return array[] code, node, edge, text, warning
  */
 function ws_flow_warnings($graph)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
     $warnings = array_values(array_filter(ws_flow_graph_check($graph), function ($problem) {
         return !empty($problem['warning']);
     }));
 
-    return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true), ws_flow_start_off_warnings(ws_flow_graph_normalize($graph)));
+    return array_merge($warnings, ws_flow_start_gone_problems(ws_flow_graph_normalize($graph), true), ws_flow_start_off_warnings(ws_flow_graph_normalize($graph)), ws_content_rules_flow_warnings(ws_flow_graph_normalize($graph)));
 }
 
 /* ---------------------------------------------------------------------------
@@ -5192,6 +5194,7 @@ function ws_flow_js_strings()
         'fl_assist_tokens'       => lang('Token budget'),
         'fl_assist_tokens_none'  => lang('No budget of its own'),
         'fl_assist_tokens_share' => ws_js_template('{var:1}% of the day\'s allowance', 1),
+        'fl_assist_tokens_number' => ws_js_template('{var:1} tokens', 1),
         'fl_assist_tokens_number_help' => lang('Tokens one job may spend; 0 for no budget of its own.'),
         'fl_assist_overlap'      => lang('If the job before is still running'),
         'fl_assist_overlap_skip' => lang('Skip this time'),

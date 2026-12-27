@@ -128,6 +128,7 @@ function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
 
 // The module's own files, without the functions stood in for above. Their
 // own requires stay out: what the loop needs is named here.

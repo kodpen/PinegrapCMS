@@ -6,9 +6,9 @@ module: assistant_panel
 
 ## What is it?
 - Owner (2026-12-21, `workflow/decisions-made-product-271.md`): the assistant sees the screen by the person's own switch. This is its text part (PP10).
-- Head of the panel's Assistant column: an eye icon button "Watch my screen" (not on the Workspace) (`pg_assistant_panel_column()`, `data-pg-assistant-watch`, `aria-pressed`).
-- Off at first; kept for the session (`assistant-screen-view-switch.md`).
-- While on, the Context row shows the pill "Watching this screen" (look A's `.pg-pill.pg-tone-teal`) with a quiet "Stop" (`.pg-assistant-watching`, drawn by `pg_assistant_panel.js` after each mount).
+- Head of the panel's Assistant column: an eye icon button "Watch my screen" (`pg_assistant_panel_column()`, `data-pg-assistant-watch`, `aria-pressed`).
+- Off at first (`assistant-screen-view-switch.md`).
+- While on, the Context row shows the pill "Watching this screen" (look A's `.pg-pill.pg-tone-teal`) with a quiet "Stop" (`.pg-assistant-watching`, drawn by `pg_assistant_watch_switch.js`).
 - Off, only the screen block is told (`assistant-screen-block.md`).
 
 ## What does the text hold?
@@ -25,11 +25,11 @@ module: assistant_panel
 - A new screen marks a key, token, secret, an address that carries one, and its QR code.
 
 ## How does it reach the assistant?
-- `assistant_talk_send` / `_attach` carry `screen_view` (the column's `extra`). The server takes it only from the panel's place while the switch is on (`ws_talk_screen_view_of_request()`), cleans it (`ws_talk_screen_view_clean()`: one value a line, 400 characters a line, at most 12,000 characters with "N more" counting the lines cut) and keeps it in the line's queued requests' work file (`screen_view`, `ws_talk_screen_view_keep()`).
+- `assistant_talk_send` / `_attach` carry `screen_view` (the column's `extra`). The server takes it only from the panel or the Workspace (`ws_talk_screen_place()`) while the switch is on (`ws_talk_screen_view_of_request()`), cleans it (`ws_talk_screen_view_clean()`: one value a line, 400 characters a line, at most 12,000 characters with "N more" counting the lines cut) and keeps it in the line's queued requests' work file (`screen_view`, `ws_talk_screen_view_keep()`).
 - `ws_talk_told_parts()` puts it after the screen block as the `screen_view` data block with a sentence saying it is data (`ws_talk_screen_view_parts()`), for Pinegrap AI and Claude alike.
 - The Context figure's "This screen" adds its length, four characters a token (`watch_chars` of `_open`, `_sync`, `_command`; `ws_talk_screen_view_tokens()`).
 
 ## Tests?
 - `tests/assistant_screen_view_test.php`, `tests/assistant_screen_reader_test.php`.
 
-Related: assistant-screen-watch-hunt.md, assistant-screen-look.md, assistant-screen-picture.md, assistant-screen-block.md, ui/assistant-panel.md, ui/assistant-panel-context.md
+Related: assistant-screen-workspace.md, assistant-screen-watch-hunt.md, assistant-screen-look.md, assistant-screen-picture.md, assistant-screen-block.md, ui/assistant-panel.md, ui/assistant-panel-context.md

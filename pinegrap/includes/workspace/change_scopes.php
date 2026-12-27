@@ -97,7 +97,7 @@ function ws_change_named_kinds()
         'ad_region'         => array('scope' => 'design:read', 'label' => lang('Ad Region')),
         'calendar'          => array('scope' => 'calendars:read', 'label' => lang('Calendar')),
         'booking_staff'     => array('scope' => 'bookings:read', 'label' => lang('Staff member')),
-        'booking_service'   => array('scope' => 'bookings:read', 'label' => lang('Service')),
+        'booking_service'   => array('scope' => 'bookings:read', 'label' => (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
         'booking_room'      => array('scope' => 'bookings:read', 'label' => lang('Room or device')),
         'contact_group'     => array('scope' => 'contact_groups:read', 'label' => lang('Contact Group')),
         // The shop.

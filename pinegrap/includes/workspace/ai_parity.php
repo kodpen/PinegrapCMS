@@ -244,7 +244,7 @@ function ws_ai_parity()
         'staff' => array(
             'label'   => 'Users, sign-in and the site\'s security',
             'area'    => 'not_given',
-            'routes'  => array('users.*', 'auth.*', 'key_codes.*', 'privacy.*', 'site_log.*', 'audit_log.*', 'security_scan.*', 'system.*', 'launch.*'),
+            'routes'  => array('users.*', 'auth.*', 'key_codes.*', 'privacy.*', 'site_log.*', 'audit_log.*', 'security_scan.*', 'system.*', 'launch.*', 'workspace.site_keeper.*'),
             'tools'   => array(),
             'not_for' => 'security',
         ),

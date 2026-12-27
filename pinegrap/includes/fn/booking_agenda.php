@@ -1104,7 +1104,7 @@ function pg_booking_agenda_list_columns()
         'status'   => array('heading' => lang('Status'), 'kind' => 'badge'),
         'customer' => array('heading' => lang('Customer')),
         'contact'  => array('heading' => lang('Contact')),
-        'service'  => array('heading' => lang('Service')),
+        'service'  => array('heading' => (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
         'staff'    => array('heading' => lang('Staff')),
     );
 }

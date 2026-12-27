@@ -204,10 +204,13 @@ function test_workspace_assistant_talk_screen_column_and_its_place()
 	pg_assert_contains('data-pg-assistant-place=""', $elsewhere);
 	pg_assert_false(strpos($there . $elsewhere, 'workspace.php?assistant') !== false, 'no "Open in Workspace"');
 
-	// A line of the Workspace never carried the screen, so nothing offers it.
-	pg_assert_false(strpos($there, 'data-pg-assistant-watch ') !== false, 'no "Watch my screen" on the Workspace');
-	pg_assert_contains('data-pg-assistant-watch ', $elsewhere);
-	pg_assert_same('', ws_talk_screen_view_of_request(array('screen_view' => 'Heading: x'), 'workspace'));
+	// The one switch and its menu, on every screen that has the column.
+	foreach (array($there, $elsewhere) as $column) {
+		pg_assert_same(1, substr_count($column, 'data-pg-assistant-watch '), 'the eye button');
+		pg_assert_contains('data-pg-assistant-picture>', $column);
+		pg_assert_contains('data-pg-assistant-picture-unseen hidden>', $column, 'what an assistant without pictures gets');
+	}
+	pg_assert_same('', ws_talk_screen_view_of_request(array('screen_view' => 'Heading: x'), 'workspace'), 'the switch is off: nothing is taken');
 
 	pg_assert_contains('pg_assistant_panel_place(', pg_test_function_source('pg_assistant_talk_send'));
 	pg_assert_same('workspace', pg_assistant_panel_place('workspace'));

@@ -98,7 +98,7 @@ function test_assistant_panel_open_stamp_for_the_answer_writer()
 	foreach (array('pg_assistant_talk_open', 'pg_assistant_talk_send', 'pg_assistant_talk_attach', 'pg_assistant_talk_sync') as $function) {
 		pg_assert_contains('pg_assistant_panel_mark((int) $viewer[\'id\'], true);', pg_test_function_source($function), $function . ' refreshes it');
 	}
-	pg_assert_contains("if (pg_assistant_panel_place(\$request['place'] ?? '') === 'panel') {\n        pg_assistant_panel_mark(", pg_test_function_source('pg_assistant_talk_send'), 'the dashboard card\'s line does not: the card opens the column itself');
+	pg_assert_contains("if (ws_talk_screen_place(pg_assistant_panel_place(\$request['place'] ?? ''))) {\n        pg_assistant_panel_mark(", pg_test_function_source('pg_assistant_talk_send'), 'the dashboard card\'s line does not: the card opens the column itself');
 }
 
 function test_assistant_panel_studio_tab_keeps_the_stamp()
@@ -373,7 +373,7 @@ function test_assistant_panel_talk_lines()
 function test_assistant_panel_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_conversations.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_chain.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text and fields, then the column');
+	pg_assert_same(array('assets/js/pg_assistant_ask.js', 'assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_setup.js', 'assets/js/pg_assistant_conversations.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_chain.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_watch_switch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null, 'one bundle: the Context, the background pieces, the talk, its cards, the screen\'s text and fields, then the column');
 
 	$panel = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_panel.js');
 	$talk = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_talk.js');

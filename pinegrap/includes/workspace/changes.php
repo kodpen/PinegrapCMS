@@ -532,13 +532,13 @@ function ws_change_types()
             ),
         ),
         // A sales invoice: a draft from its lines, then issued, sent as an
-        // e-document and e-mailed (change_erp_invoice.php).
+        // e-document, e-mailed and paid (change_erp_invoice.php).
         'erp_invoice' => array(
             'label'      => lang('Invoice'),
             'right'      => 'erp',
             'tag'        => 'invoice',
             'table'      => 'erp_invoices',
-            'actions'    => array('create', 'issue', 'edocument', 'email'),
+            'actions'    => array('create', 'issue', 'edocument', 'email', 'payment'),
             'names'      => array('full_number'),
             'fields'     => array(
                 'account_id' => array('ids', 'erp_account', lang('Current account'), 'account_id'),
@@ -554,6 +554,16 @@ function ws_change_types()
                 'to'      => array('text', 500, lang('To'), ''),
                 'subject' => array('text', 255, lang('Subject'), ''),
                 'message' => array('long', 5000, lang('Message'), ''),
+            ),
+            // What is not given is filled in (change_erp_payment.php).
+            'payment'    => array(
+                'amount'          => array('money', 0, lang('Amount'), ''),
+                'cash_account_id' => array('int', array(1, 4294967295), lang('Till or bank account'), ''),
+                'doc_date'        => array('date', 0, lang('Date'), ''),
+                'payment_method'  => array('enum', array('cash', 'transfer', 'card', 'cheque', 'other'), lang('Payment Method'), ''),
+                'currency'        => array('code', 3, lang('Currency'), ''),
+                'exchange_rate'   => array('decimal', array(0, 999999999, 8, true), lang('Exchange Rate'), ''),
+                'description'     => array('text', 255, lang('Description'), ''),
             ),
             'lifts'      => array('issue' => array('not_issued' => true)),
             'marks'      => array('edocument' => array('provider'), 'email' => array('mail')),
@@ -1202,8 +1212,8 @@ function ws_change_fields_for($type, $action)
     }
 
     // An order marked as shipped, a submission answered or tied to a contact
-    // take their own.
-    if (in_array($action, array('ship', 'reply', 'contact'), true)) {
+    // and an invoice's payment take their own.
+    if (in_array($action, array('ship', 'reply', 'contact', 'payment'), true)) {
         return $type[$action] ?? array();
     }
 
@@ -1246,7 +1256,7 @@ function ws_change_card_only($type, $names)
  */
 function ws_change_field($type, $name)
 {
-    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? ($type['reply'][$name] ?? ($type['contact'][$name] ?? ($type['issue'][$name] ?? ($type['email'][$name] ?? ($type['money'][$name] ?? null)))))))));
+    return $type['fields'][$name] ?? ($type['create'][$name] ?? ($type['members'][$name] ?? ($type['ship'][$name] ?? ($type['update'][$name] ?? ($type['reply'][$name] ?? ($type['contact'][$name] ?? ($type['issue'][$name] ?? ($type['email'][$name] ?? ($type['payment'][$name] ?? ($type['money'][$name] ?? null))))))))));
 }
 
 /**
@@ -4623,6 +4633,13 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // An invoice draft is laid out as its save will read it; what is
         // issued, or mailed to whom, is kept with the others.
         if ($type === 'erp_invoice') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+            $refused = ws_erp_payment_refused($asker, $type, $action);
+
+            if ($refused !== '') {
+                return $refuse($refused);
+            }
+
             $list = ws_erp_invoice_fill($action, $record, $list);
         }
 
@@ -4940,6 +4957,8 @@ function ws_change_store_row($request, $message_id, $row, $made)
     $on_task = function_exists('ws_delegation_ready') && ws_delegation_ready();
     // A proposal of an assistant's job is marked with it (assist_jobs.php).
     $job_id = (int) ($request['assist_job_id'] ?? 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $row['snapshot'] = ws_content_rules_stamp($request, $row);
     $snapshot = ($row['snapshot'] !== null) ? json_encode($row['snapshot'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PARTIAL_OUTPUT_ON_ERROR) : null;
 
     $written = db("INSERT INTO ws_ai_changes (request_id, channel_id, message_id, " . ($on_task ? 'task_id, ' : '') . "requested_by, record_type, action, record_id, fields, reason, snapshot, created_at" . (($job_id > 0) ? ', assist_job_id' : '') . ")
@@ -5672,6 +5691,14 @@ function ws_changes_map($viewer, $ids, $by = 'message_id', $uncut = 0)
         // (a role only an administrator, a page only in a folder they edit).
         $may = $asker && $sees && ws_change_allowed($viewer, $type, (int) $row['record_id']);
         $may = $may && (ws_order_documents_refused($viewer, $type, (string) $row['action']) === '');
+
+        // Money received is shown to, and recorded by, who holds the cash right.
+        if (($type === 'erp_invoice') && ((string) $row['action'] === 'payment')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_erp_payment.php');
+            $sees = $sees && (ws_erp_payment_refused($viewer, $type, 'payment') === '');
+            $may = $may && $sees;
+        }
+
         $fields = json_decode((string) $row['fields'], true);
         $fields = is_array($fields) ? $fields : array();
         $items = array();
@@ -6554,6 +6581,15 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
 
     if (($by_kind !== '') && !$standing && ws_change_row_asks_always($change, $types)) {
         return $fail(lang('Only a person applies this change, with the button on its card.'));
+    }
+
+    // Nor what visitors read, written after private material was read.
+    if ($by_kind !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+
+        if (ws_content_rules_marked($change)) {
+            return $fail(lang('Private material may have been read for this change, so a person applies it, with the button on its card.'));
+        }
     }
 
     // Applied at once by an agent's tier, a leave or a job: never for a kind

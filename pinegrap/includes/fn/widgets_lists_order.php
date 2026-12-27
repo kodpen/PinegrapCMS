@@ -346,7 +346,7 @@ function pg_sw_list_order_sources()
             'arg_required' => false,
             'tokens'       => array(
                 array('__booking_id', lang('Booking ID')),
-                array('__booking_service', lang('Service')),
+                array('__booking_service', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
                 array('__booking_status', lang('Status (raw text)')),
                 array('__booking_status_label', lang('Status')),
                 array('__booking_tone', lang('Status colour (warning, success or secondary)')),
@@ -364,7 +364,7 @@ function pg_sw_list_order_sources()
             'arg_required' => false,
             'tokens'       => array(
                 array('__booking_id', lang('Booking ID')),
-                array('__booking_service', lang('Service')),
+                array('__booking_service', (lang(array('string' => 'Service (booked)', 'if_known' => true)) ?? lang('Service'))),
                 array('__booking_status', lang('Status (raw text)')),
                 array('__booking_status_label', lang('Status')),
                 array('__booking_tone', lang('Status colour (warning, success or secondary)')),

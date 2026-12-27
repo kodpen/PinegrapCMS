@@ -169,9 +169,9 @@ function ws_talk_screen_ask_refusal($row, $channel, $state)
     $place = is_array($line) ? ws_talk_place_parse($line['asked_place'] ?? '') : null;
     $file = ws_talk_work_file($request_id);
 
-    // Only a line sent from a panel screen has a screen to read; one read
+    // Only a line of the panel's column has a screen to read; one read
     // or watched already needs no question.
-    if ((($place['origin'] ?? '') !== 'panel') || !empty($file['screen_view']) || ws_ai_screen_watching((int) $row['requested_by'])) {
+    if (!ws_talk_screen_place($place['origin'] ?? '') || !empty($file['screen_view']) || ws_ai_screen_watching((int) $row['requested_by'])) {
         return 'not_offered';
     }
 

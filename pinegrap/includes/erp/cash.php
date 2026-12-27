@@ -650,7 +650,9 @@ function erp_receipt_account_row_refusal($account)
  *                     the cheque module's own postings only; held_deposit
  *                     marks the money as a deposit to be given back, and
  *                     closes_deposit as the movement that gives one back or
- *                     the bounce of its cheque (held_deposit.php)
+ *                     the bounce of its cheque (held_deposit.php);
+ *                     expected_open is the open amount of the invoice the
+ *                     person saw, asked again under its lock
  * @return array ['success' => bool, 'cash_id' => int, 'account_id' => int,
  *                'settled' => int, 'error' => string]
  */
@@ -1083,6 +1085,13 @@ function erp_post_receipt($data)
         }
 
         $open = erp_invoice_open_amount($invoice);
+
+        // Two equal part payments both fit into the open amount: only the
+        // figure the person saw tells the second press of one from the next.
+        if (isset($data['expected_open']) && ((int) $data['expected_open'] !== (int) $open)) {
+            erp_tx_rollback();
+            return $fail(lang('The open amount of the invoice changed in the meantime, so nothing was recorded. Look at what is open now.'));
+        }
 
         // Never allocate more than the invoice is short of, nor more than was
         // actually collected. Anything over stays on the open account, where it

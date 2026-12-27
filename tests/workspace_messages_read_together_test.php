@@ -79,7 +79,7 @@ function encode_url_path($value = '') { return $value; }
 function pg_person_name($first, $last = '') { return trim($first . ' ' . $last); }
 function pg_demo() { return false; }
 function pg_file_versions_ready() { return true; }
-function lang($text) { return is_array($text) ? str_replace('{var:1}', is_array($text['vars']) ? $text['vars'][0] : $text['vars'], $text['string']) : $text; }
+function lang($text) { if (is_array($text) && !empty($text['if_known'])) { return null; } return is_array($text) ? str_replace('{var:1}', is_array($text['vars']) ? $text['vars'][0] : $text['vars'], $text['string']) : $text; }
 function h($text) { return htmlspecialchars((string) $text); }
 function e($text) { return str_replace("'", "''", (string) $text); }
 function escape($text) { return e($text); }

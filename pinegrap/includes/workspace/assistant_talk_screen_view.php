@@ -145,8 +145,21 @@ function ws_talk_screen_view_clean($raw)
 }
 
 /**
+ * Whether a line of this place is written in the panel's column, whose head
+ * has "Watch my screen": on a panel screen and on the Workspace's. Pure.
+ *
+ * @param string $place pg_assistant_panel_place()
+ * @return bool
+ */
+function ws_talk_screen_place($place)
+{
+    return in_array($place, array('panel', 'workspace'), true);
+}
+
+/**
  * The text a line sent from the panel carries: taken only from the column
- * on a panel screen while the switch is on. Pure but for the session.
+ * on a panel screen or the Workspace's while the switch is on. Pure but for
+ * the session.
  *
  * @param array $request assistant_talk_send's or _attach's request
  * @param string $place  pg_assistant_panel_place()
@@ -154,7 +167,7 @@ function ws_talk_screen_view_clean($raw)
  */
 function ws_talk_screen_view_of_request($request, $place)
 {
-    if (($place !== 'panel') || !ws_talk_screen_view_on()) {
+    if (!ws_talk_screen_place($place) || !ws_talk_screen_view_on()) {
         return '';
     }
 

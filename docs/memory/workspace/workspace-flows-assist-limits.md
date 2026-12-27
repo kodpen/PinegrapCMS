@@ -9,7 +9,7 @@ description: Limits and approval tab of the assistant box: who decides, decision
 
 ## Which keys, which defaults and bounds?
 - `changes_max` 20 (1-`WS_ASSIST_CHANGES_MAX` 200), `time` seconds 1800 (60-7200, the tab shows minutes), `steps` 12 for one job / 6 a record of a list (2-12), `per_run` 20 (1-50, moved here from the Job tab, shown for a list only), `closes_in` 24 (1-720).
-- `tokens` {kind none|share|number, value}: a share 1-100 of Pinegrap AI's daily allowance, a number up to 10,000,000 for another assistant; none by default. `overlap` skip|queue, `hours` {days 1-7, from, to HH:MM}, `live` true, `quiet_nothing` false.
+- `tokens` {kind none|share|number, value}: a share 1-100 of Pinegrap AI's daily allowance, a number up to 10,000,000 for any; none by default. `overlap` skip|queue, `hours` {days 1-7, from, to HH:MM}, `live` true, `quiet_nothing` false.
 - A box saved before runs as it did: old constants, every day all day, Skip.
 - `ws_step_assist_form()` hands the tab its bounds as `limits`.
 
@@ -18,7 +18,7 @@ description: Limits and approval tab of the assistant box: who decides, decision
 - Most changes is held to what the site's day has left: `ws_assist_changes_cap()` counts every change since midnight of a job that is not a trial against the site's `changes_day` (`ws_assist_changes_cap_of()` pure), in `ws_assist_start()` and in the advance.
 - A trial uses none of the day: `ws_assist_changes_day_sql()` (pure) joins `ws_assist_jobs`, counts `COALESCE(j.trial, 0) = 0`. Its stale rows made jobs hit "This job has reached its limit of N changes" early (#14443, PR #14475).
 - Pinegrap AI's day: a job of Pinegrap AI also stops between records (why `tokens`) once the flows used the site's `ai_share` (`workspace-flows-assist-site-card.md`).
-- Token budget: `ws_step_assist_tokens_budget()` fixed into the job's `config.token_budget` when written; compared between records, so a one-request job is held only by the counters. Tries share it.
+- Token budget: `ws_step_assist_tokens_budget()` kept in the job's `config.token_budget`; compared before each turn: `workspace-flows-assist-cut.md`. Tries share it.
 - Longest time: the job's `config.time` (advance, hourly look); turns: `ws_assist_turns()`.
 
 ## Skip this time or Queue this run?

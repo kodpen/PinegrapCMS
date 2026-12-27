@@ -401,7 +401,7 @@ function test_page_scripts_prototype_picture_key_names_the_theme_file()
 	$keys = _test_page_scripts_run(
 		$fn . "\n"
 		. 'var canvasDarkTheme = false, theme = null, _sdProto = { pics: { gen: 1, prep: { a: { gen: 1, raw: "<p>x</p>" } } } };'
-		. 'function _sdThemeInUse() { return theme; } function _pgPageByKey() { return null; } function _sdPreviewWidgetPayload() { return null; }'
+		. 'function _sdThemeInUse() { return theme; } function _pgPageByKey() { return null; } function _sdPreviewWidgetPayload() { return null; } function _sdProtoPicLook() { return ""; }'
 		. 'var out = [null, { url: "/theme-blue.css" }, { url: "/theme-orange.css" }, null].map(function (t) { theme = t; return _sdProtoPicInput({ id: "a", key: "a" }, false).key; });'
 		. 'console.log(JSON.stringify(out));'
 	);
@@ -410,6 +410,71 @@ function test_page_scripts_prototype_picture_key_names_the_theme_file()
 	}
 	pg_assert_same(3, count(array_unique($keys)), 'no theme and two themes: three keys');
 	pg_assert_same($keys[0], $keys[3], 'the same choice, the same picture');
+}
+
+// A kept picture is drawn again once the look, the palette, a font or a
+// stylesheet row its page loads changes; a script row, a row of another page
+// or another page's markup leaves it, and the rows are read again only when
+// one of the inputs changed.
+function test_page_scripts_prototype_picture_key_follows_the_look()
+{
+	$code = '';
+	foreach (array('_sdProtoPicInput', '_sdProtoPicLook', '_sdAssetPageRef', '_sdAssetOnPage', '_sdAssetsInPlay', '_sdGfHrefs') as $name) {
+		$fn = _test_page_scripts_js_function($name);
+		pg_assert_true($fn !== '', $name . ' is found');
+		$code .= $fn . "\n";
+	}
+	$module = json_encode(dirname(__DIR__) . '/pinegrap/assets/js/pg_proto_hotspots.js');
+	$out = _test_page_scripts_run(
+		'var window = global.window = {}; (0, eval)(require("fs").readFileSync(' . $module . ', "utf8"));'
+		. $code
+		. 'var canvasDarkTheme = false, look = "", palette = "", reads = 0;'
+		. 'var pages = { a: { key: "a", page_id: 1 }, b: { key: "b", page_id: 2 } }, active = pages.b;'
+		. 'var _sdProto = { pics: { gen: 1, look: {}, prep: { a: { gen: 1, raw: "<p>a</p>" }, b: { gen: 1, raw: "<p>b</p>" } } } };'
+		. 'var fields = { "sd-custom-css-field": { value: "[]" }, "sd-custom-js-field": { value: "[]" }, "sd-custom-fonts-field": { value: "[]" } };'
+		. 'var document = { getElementById: function (id) { return fields[id] || null; } };'
+		. 'function set(kind, rows) { fields["sd-custom-" + kind + "-field"].value = JSON.stringify(rows); }'
+		. 'function _readAssetsFromFields() { reads++; return { cssFiles: JSON.parse(fields["sd-custom-css-field"].value), jsFiles: [], gfFonts: JSON.parse(fields["sd-custom-fonts-field"].value) }; }'
+		. 'function _sdThemeInUse() { return null; } function _sdPreviewWidgetPayload() { return null; }'
+		. 'function _pgPageByKey(k) { return pages[k] || null; } function _pgActivePage() { return active; }'
+		. 'function _sdThemeWornLook() { return look; } function _sdThemeHeadHtml() { return look + "|" + palette; }'
+		. 'function key(id) { return _sdProtoPicInput({ id: id, key: id, kind: "page" }, false).key; }'
+		. 'var out = {}, was; function step(name, change) { was = [key("a"), key("b")]; change(); out[name] = [key("a") !== was[0], key("b") !== was[1]]; }'
+		. 'var row = function (css, more) { return Object.assign({ name: "own.css", type: "css", content: css }, more || {}); };'
+		. 'step("nothing", function () {});'
+		. 'step("palette", function () { palette = "/ink.css"; });'
+		. 'step("look", function () { look = "minimal"; });'
+		. 'step("row", function () { set("css", [row("h1{color:red}")]); });'
+		. 'step("row edited", function () { set("css", [row("h1{color:tan}")]); });'
+		. 'step("font", function () { set("fonts", [{ family: "Lora" }]); });'
+		. 'step("script", function () { set("js", [{ name: "own.js", type: "js", content: "var a;" }]); });'
+		. 'step("row of page a", function () { set("css", [row("h1{color:tan}"), row("h2{color:red}", { pages: ["1"] })]); });'
+		. 'step("row switched off", function () { set("css", [row("h1{color:tan}"), row("h2{color:red}", { pages: ["1"] }), row("h3{color:red}", { enabled: false })]); });'
+		. 'step("canvas page", function () { active = pages.a; });'
+		. 'step("markup of page b", function () { _sdProto.pics.prep.b.raw = "<p>c</p>"; });'
+		. 'reads = 0; key("a"); key("b"); key("a"); out.reads = reads; out.long = key("a").length < 200;'
+		. 'console.log(JSON.stringify(out));'
+	);
+	if ($out === null) {
+		return;
+	}
+	foreach (array(
+		'nothing' => array(false, false),
+		'palette' => array(true, true),
+		'look' => array(true, true),
+		'row' => array(true, true),
+		'row edited' => array(true, true),
+		'font' => array(true, true),
+		'script' => array(false, false),
+		'row of page a' => array(true, false),
+		'row switched off' => array(false, false),
+		'canvas page' => array(false, false),
+		'markup of page b' => array(false, true),
+	) as $step => $changed) {
+		pg_assert_same($changed, $out[$step], $step . ': which of the two pictures are drawn again');
+	}
+	pg_assert_same(0, $out['reads'], 'with nothing changed the rows are not read again');
+	pg_assert_true($out['long'], 'the key holds a short name of the stylesheets, not their text');
 }
 
 // The names a published page gives a design's scripts stand in the Preview's

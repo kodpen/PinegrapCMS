@@ -19,7 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The rows' keys in reading order: Claude, Pinegrap AI, Daily digest,
+ * The rows' keys in reading order: Claude, Pinegrap AI, Site keeper, Daily digest,
  * Content rules, Agents, Use by person, MCP servers, Voice, Canvas templates, Changes
  * without asking, Assistant jobs in flows. A key is its card's id without pgset-.
  *
@@ -27,7 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_assistants_fold_order()
 {
-    return array('ws-claude', 'ws-ai', 'ws-digest', 'ws-content-rules', 'ws-agents', 'ws-use', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-standing', 'ws-assist');
+    return array('ws-claude', 'ws-ai', 'ws-keeper', 'ws-digest', 'ws-content-rules', 'ws-agents', 'ws-use', 'ws-mcp', 'ws-voice', 'ws-canvas-templates', 'ws-standing', 'ws-assist');
 }
 
 /**
@@ -43,6 +43,8 @@ function ws_assistants_fold_face($key)
             return array('name' => lang('Claude'), 'icon' => 'bi-stars', 'tone' => 'pg-tone-violet');
         case 'ws-ai':
             return array('name' => lang('Pinegrap AI'), 'icon' => 'bi-cpu', 'tone' => 'pg-tone-blue');
+        case 'ws-keeper':
+            return array('name' => lang('Site keeper'), 'icon' => 'bi-house-check', 'tone' => 'pg-tone-teal');
         case 'ws-digest':
             return array('name' => lang('Daily digest'), 'icon' => 'bi-journal-text', 'tone' => 'pg-tone-teal');
         case 'ws-content-rules':

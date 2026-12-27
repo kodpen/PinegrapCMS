@@ -417,7 +417,7 @@ function ws_ai_parity_writes()
             'erp.orders.invoice'            => 'owed:the invoice of a store order issued',
             'erp.invoices.recurrence'       => 'owed:an invoice repeated, or the repeating stopped',
             'erp.invoice_recurrences.stop'  => 'owed:an invoice repeated, or the repeating stopped',
-            'erp.receipts.create'           => 'owed:a receipt or a payment recorded or cancelled',
+            'erp.receipts.create'           => 'propose_change:erp_invoice',
             'erp.receipts.cancel'           => 'owed:a receipt or a payment recorded or cancelled',
             'erp.receipts.allocate'         => 'owed:a receipt matched with the invoices it pays, or the match taken off',
             'erp.receipts.unallocate'       => 'owed:a receipt matched with the invoices it pays, or the match taken off',

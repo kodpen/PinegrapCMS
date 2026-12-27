@@ -429,6 +429,8 @@ function ws_mcp_ask_start($row, $asker)
     }
 
     $request_text = ws_ai_heard_text($asker, $message, 4000);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/content_rules.php');
+    $parts = array_merge($parts, ws_content_rules_start($request_text));
     // A recording nobody heard: the reason and where the setting is
     // (voice.php).
     $unheard = function_exists('ws_voice_unheard_reason') ? ws_voice_unheard_reason($channel, $message) : '';

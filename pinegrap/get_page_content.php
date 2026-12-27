@@ -2529,10 +2529,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $injected_synth_system = true;
     }
 
-    // Set by a catalog system region below. A catalog detail page, or a layout
-    // without that region, never sets it, but the comments and the item meta
-    // data further down read it.
-    $catalog_product_group_id = 0;
+    // Set by a catalog or an order form system region below, and read after the
+    // loop: null while no region has drawn one, as on a catalog detail page or
+    // in a design without that region.
+    $catalog_product_group_id = null;
+    $order_form_product_group_id = null;
 
     // Read as text, each region is named where it stands (page_as_visitor.php).
     $content = pg_sw_drawn_regions($content, $page_type);
@@ -5932,6 +5933,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         if (isset($_GET['page']) && (mb_strpos($_GET['page'], '/') !== FALSE)) {
             $item = get_catalog_item_from_url();
         }
+
+        // No region drew the catalog: the page's own settings name its group.
+        if (empty($item['id']) && ($page_type == 'catalog') && ($catalog_product_group_id === null)) {
+            $catalog_product_group_id = (int) db_value("SELECT product_group_id FROM catalog_pages WHERE page_id = '" . e($page_id) . "'");
+        }
         
         // if there is an item and if the item type is product, then prepare sql to get meta data for product
         if ((isset($item['id'])) && ($item['id'] != '') && (isset($item['type'])) && ($item['type'] == 'product')) {
@@ -5967,24 +5973,29 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     title,
                     meta_description,
                     meta_keywords,
-                    image_name
+                    image_name,
+                    enabled
                 FROM $sql_table
                 WHERE id = ?";
             $result = db_q($query, array((string) $item['id'])) or output_error('Query failed.');
             $row = mysqli_fetch_assoc($result);
             
-            // if title was found then override pages title
-            if ($row['title'] != '') {
-                $page_title = $row['title'];
-            }
+            // The head names an item only while it is switched on; else the
+            // page keeps its own title, description and picture.
+            if ($row && $row['enabled']) {
+                // if title was found then override pages title
+                if ($row['title'] != '') {
+                    $page_title = $row['title'];
+                }
             
-            // if meta description was found then override pages meta description
-            if ($row['meta_description'] != '') {
-                $page_meta_description = $row['meta_description'];
-            }
+                // if meta description was found then override pages meta description
+                if ($row['meta_description'] != '') {
+                    $page_meta_description = $row['meta_description'];
+                }
             
-            // store image name for open graph code later, none whose file was deleted
-            $image_name = pg_shop_picture($row['image_name'], ($sql_table == 'products') ? $item['id'] : 0);
+                // store image name for open graph code later, none whose file was deleted
+                $image_name = pg_shop_picture($row['image_name'], ($sql_table == 'products') ? $item['id'] : 0);
+            }
         }
     }
 
@@ -6248,8 +6259,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
     } else if ($page_type == 'order form') {
 
-        // Get image name for product group.
-        $order_form_image_name = pg_shop_picture(db("SELECT image_name FROM product_groups WHERE id = '" . e($order_form_product_group_id) . "'"));
+        $order_form_image_name = pg_order_form_share_picture($page_id, $order_form_product_group_id);
 
         if ($order_form_image_name != '') {
             $og_image = pg_og_image_from_file_name($order_form_image_name);
