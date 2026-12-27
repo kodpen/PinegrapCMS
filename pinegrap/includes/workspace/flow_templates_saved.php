@@ -211,6 +211,8 @@ function ws_flow_template_fields_check($data, $update = false)
     if (!$update || array_key_exists('category', $data)) {
         $sets['category'] = is_string($data['category'] ?? null) ? $data['category'] : 'team';
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
         if (($sets['category'] === 'saved') || !isset(ws_flow_template_categories()[$sets['category']])) {
             return ws_flow_refusal(lang('Choose one of the groups.'), 422, 'category') + array('sets' => array());
         }
@@ -257,6 +259,8 @@ function ws_flow_template_saved_entry($row, $viewer)
     }
 
     $ids = array_column($graph['nodes'], 'id');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
     $types = ws_flow_template_setting_types();
     $settings = array();
     $stored = json_decode((string) $row['settings'], true);

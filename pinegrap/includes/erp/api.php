@@ -230,6 +230,7 @@ function erp_openapi_objects()
         'ErpAccountPrice' => 'erp_api_account_price_schema',
         'ErpAccountTransaction' => 'erp_api_account_transaction_schema',
         'ErpInvoice' => 'erp_api_invoice_schema',
+        'ErpInvoiceEdocument' => 'erp_api_edocument_schema',
         'ErpInvoiceRecurrence' => 'erp_api_invoice_recurrence_schema',
         'ErpReceipt' => 'erp_api_receipt_schema',
         'ErpAllocation' => 'erp_api_allocation_schema',
@@ -529,7 +530,7 @@ function erp_api_routes()
             'returns' => 'ErpLateFee',
             'summary' => 'The late payment fee an account has run up',
             'description' => 'The monthly rate from the ERP settings, applied day by day to what the account owed past each sales invoice\'s due date. A day an issued fee invoice has already charged is not counted again (from moves to the day after charged_through). rate 0 means late fees are off and total is 0. uncharged_total is what earlier days no fee charged would add: send uncharged_from as from. draft_invoice_id names a fee draft not issued yet. Amounts in the store currency.',
-            'details' => 'A month is 30 days. Payments and returns lower the fee from the day they came; an invoice paid late counts up to the day it was paid. Once from has moved past charged_through it can fall after to, with nothing to charge. Fee invoices earn no fee themselves. Without a from the days of past years are not in total: uncharged_from, uncharged_to and uncharged_total name the days before from that no fee ever charged and what they would add, null, null and 0 when nothing is left out. uncharged_from is the day after charged_through, or the oldest due date that earned a fee when none was ever charged. unallocated is the money the account holds on the last day that is matched to no document, one entry per currency in that currency\'s minor units. It is set against the invoice due first, in the same currency, from the day it came in; unallocated_off is what that took off total, in the store currency.',
+            'details' => 'A month is 30 days. Payments and returns lower the fee from the day they came; an invoice paid late counts up to the day it was paid. Once from has moved past charged_through it can fall after to, with nothing to charge. Fee invoices earn no fee themselves. Without a from the days of past years are not in total: uncharged_from, uncharged_to and uncharged_total name the days before from that no fee ever charged and what they would add, null, null and 0 when nothing is left out. uncharged_from is the day after charged_through, or the oldest due date that earned a fee when none was ever charged. unallocated is the money the account holds on the last day that is matched to no document, one entry per currency in that currency\'s minor units. It is set against the invoice due first, in the same currency, from the day it came in; unallocated_off is what that took off total, in the store currency. own_debt is what the store itself owes the account on purchase invoices due by the last day, by currency; after the money it covers the rest from the day each was due until it was paid or cancelled, and own_debt_off is what that took off.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period. The first day of the fiscal year as_of is in when left out.'),
@@ -705,7 +706,7 @@ function erp_api_routes()
             'returns' => 'ErpInvoice',
             'summary' => 'Issue an invoice draft',
             'description' => 'Issues the draft: it takes the next number of the series, is posted to the account, moves stock and cannot be edited afterwards; a mistake is put right with a return or a cancellation. The figures are worked out again from the stored lines. Refused with 422 period_locked (date in a locked period) or credit_limit (past an enforced limit), with 409 zero_price (lines at 0, named) or invoice_not_draft. A foreign-currency draft without a rate takes its date\'s recorded rate. Try it with a dry run first.',
-            'details' => 'What the store does on its own once an invoice is issued (e-mailing it to the customer, where that is switched on) happens as it does from the panel; sending it to the e-document provider stays a step on the panel\'s invoice screen. warnings names the lines in a unit of measure (240 m²) that moved a stock counted in pieces.',
+            'details' => 'What the store does on its own once an invoice is issued (e-mailing it to the customer, where that is switched on) happens as it does from the panel; sending it to the e-document provider is a call of its own, POST /erp/invoices/{id}/edocument. warnings names the lines in a unit of measure (240 m²) that moved a stock counted in pieces.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'confirm_zero_price', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed that the lines which come to 0 before any discount are meant to be free, after a 409 zero_price, whose message names them.'),
@@ -815,6 +816,57 @@ function erp_api_routes()
                 array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 500, 'description' => 'Addresses, separated by commas. The account\'s invoice address, or its main address, when left out.'),
                 array('name' => 'subject', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'The store\'s default subject when left out.'),
                 array('name' => 'message', 'in' => 'body', 'type' => 'string', 'max_length' => 5000, 'description' => 'The covering text. The store\'s default text when left out.'),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.invoices.edocument.get',
+            'method' => 'GET',
+            'path' => '/erp/invoices/{id}/edocument',
+            'scope' => 'erp:read',
+            'handler' => 'erp_api_invoices_edocument_get',
+            'file' => 'erp/api_edocument.php',
+            'returns' => 'ErpInvoiceEdocument',
+            'summary' => 'Read the state of an invoice\'s e-document',
+            'description' => 'Where the e-invoice or e-archive document of an invoice stands, as the store last heard it (the provider is not asked: use refresh for that), its GİB number and ETTN, and whether it can be sent, handed to GİB or refreshed now. send_refusal is the code a send would be refused with and send_refusal_message says why.',
+            'details' => 'status: none, queued, sending, created (a draft at the provider, not a legal document yet), sent, accepted, rejected, cancelled or error. message is the provider\'s last answer. is_test true: the provider is in its test environment.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.invoices.edocument.send',
+            'method' => 'POST',
+            'path' => '/erp/invoices/{id}/edocument',
+            'scope' => 'erp:write',
+            'handler' => 'erp_api_invoices_edocument_send',
+            'file' => 'erp/api_edocument.php',
+            'dry_run' => true,
+            'returns' => 'ErpInvoiceEdocument',
+            'summary' => 'Send an invoice as an e-document',
+            'description' => 'Sends an issued sales invoice to the store\'s e-document provider, as Send on the invoice screen, and on to GİB unless the store looks its drafts over first: status created is then a draft, which hand_over true hands to GİB. A document GİB has cannot be called back: dry run first. 409 edocument_already_sent, edocument_held, edocument_not_sendable, edocument_incomplete, edocument_date_refused, edocument_refused, edocument_not_handed_over (the draft stays), or edocument_unclear: the provider did not say; read the state, never just send again.',
+            'details' => 'edocument_held: the provider keeps a draft or a record of it, so no second one is made (hand_over, or refresh). edocument_incomplete names the empty fields. edocument_date_refused: a later dated document has gone, the date is moved on the invoice screen. edocument_refused carries the provider\'s words. After edocument_unclear a document with an external_id is asked after with refresh; without one, a person looks at the provider. A dry run makes the same checks, asks no provider, and says in detail.reaches_gib whether the call would go as far as GİB.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'hand_over', 'in' => 'body', 'type' => 'bool', 'description' => 'true hands the draft the provider keeps (status created) to GİB, as Hand to GİB on the invoice screen. Nothing new is made there.'),
+                array('name' => 'confirm_unclear', 'in' => 'body', 'type' => 'bool', 'description' => 'true once a person looked at the provider and the document of a 409 edocument_unclear is not there. Left out, a send after an unanswered one is refused; a dry run refuses it the same way.'),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.invoices.edocument.refresh',
+            'method' => 'POST',
+            'path' => '/erp/invoices/{id}/edocument/refresh',
+            'scope' => 'erp:write',
+            'handler' => 'erp_api_invoices_edocument_refresh',
+            'file' => 'erp/api_edocument.php',
+            'dry_run' => true,
+            'returns' => 'ErpInvoiceEdocument',
+            'summary' => 'Ask the provider after an e-document',
+            'description' => 'Asks the e-document provider where a sent invoice stands, as Ask After the Status on the invoice screen, and keeps the answer: status, GİB number and ETTN. A record the provider no longer holds frees the invoice to be sent again. 409 edocument_not_sent when the provider was never given one, 503 service_unavailable when it does not answer (what the store knows stays as it was).',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
         ),
 
@@ -2030,7 +2082,7 @@ function erp_api_routes()
             'returns' => 'ErpAgingReport',
             'summary' => 'Receivables or payables by age',
             'description' => 'The open invoices as they stood on as_of, added up by how far past their due date they were: not yet due, 1-30, 31-60, 61-90 and over 90 days. Only the payments and returns dated on or before as_of are taken off, so a month end asked for later gives that month end\'s position. Amounts are in the store currency at the booked rates, the figures the account balances are made of; accounts are listed largest claim first. The same figures as the panel\'s aging report.',
-            'details' => 'unallocated is the money on the account on that day that is matched to no document yet, a credit from a return or an opening balance included; it is not taken off total.',
+            'details' => 'unallocated is the money on the account on that day that is matched to no document yet, a credit from a return or an opening balance included; it is not taken off total. own_debt is what the store owes the account on purchase invoices due by that day, less what it paid ahead: while it and unallocated cover what is overdue no reminder goes out. It is not taken off total either, and is 0 on the purchase side.',
             'params' => array(
                 array('name' => 'direction', 'in' => 'query', 'type' => 'enum', 'values' => array('sales', 'purchase'), 'default' => 'sales', 'description' => 'sales for what customers owe, purchase for what the store owes suppliers.'),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The day the position is taken on. Today when left out.'),

@@ -259,6 +259,8 @@ function ws_mail_pane($viewer, $conversation_id)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_drafts_screen.php');
+
     // "Sent by <application>" on a mail an application key sent by itself.
     $apps = ws_mail_app_names(array_map(function ($item) {
         return (int) ($item['sent_app_id'] ?? 0);
@@ -518,6 +520,8 @@ function ws_mail_pane_item_html($item, $base = '')
 
     // A mail an application key sent by itself names the application.
     if ((string) ($item['sent_app'] ?? '') !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_drafts_screen.php');
+
         $html .= '<div class="mt-1">' . ws_mail_draft_app_pill(lang(array('string' => 'Sent by {var:1}', 'vars' => (string) $item['sent_app']))) . '</div>';
     }
 

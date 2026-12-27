@@ -1938,6 +1938,8 @@ function ws_tasks_filters_sql($filters)
     // Every word in the title, as the messages' search finds them
     // (search_words.php), or the task whose number was typed.
     if (trim((string) ($filters['search'] ?? '')) !== '') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/palette.php');
+
         $number = ws_task_number_asked($filters['search']);
         $titled = ws_search_words_sql((string) $filters['search'], array(array('sql' => 't.title')));
         $where[] = ($number > 0) ? '(' . $titled . " OR t.id = '" . $number . "')" : $titled;

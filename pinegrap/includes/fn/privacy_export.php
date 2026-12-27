@@ -56,6 +56,7 @@ function pg_privacy_export_sections()
         'ship_tos'           => lang('Shipping addresses'),
         'order_documents'    => lang('Accepted documents'),
         'returns'            => lang('Returns'),
+        'withdrawals'        => lang('Withdrawal statements'),
         'refunds'            => lang('Refunds'),
         'order_proofs'       => lang('Proofs of order lines'),
         'gift_cards'         => lang('Gift cards'),
@@ -1101,6 +1102,26 @@ function pg_privacy_export_collect(array $found, $operator_id = 0, $sent_to = ''
             foreach ($sections['returns']['rows'] as $index => $row) {
                 $sections['returns']['rows'][$index]['items'] = isset($lines[(int) $row['id']]) ? $lines[(int) $row['id']] : array();
             }
+        }
+    }
+
+    // The statements of withdrawal from the person's orders, and those the
+    // person made for somebody else's, as the erasure finds them.
+    if (pg_schema_has('order_withdrawals') && pg_schema_has('order_withdrawal_items')) {
+        $sections['withdrawals'] = _pg_privacy_export_select("SELECT * FROM order_withdrawals WHERE " . _pg_privacy_export_any(array(
+            _pg_privacy_export_in('order_id', $order_ids),
+            _pg_privacy_export_in('user_id', $user_ids),
+            _pg_privacy_export_in('email', $emails),
+        )) . " ORDER BY id", array_merge($order_ids, $user_ids, $emails));
+        $statement_ids = _pg_privacy_export_column($sections['withdrawals']['rows'], 'id');
+        $stated = array();
+
+        foreach ($statement_ids ? (array) db_items("SELECT withdrawal_id, order_item_id, quantity FROM order_withdrawal_items WHERE " . _pg_privacy_export_in('withdrawal_id', $statement_ids) . " ORDER BY id") : array() as $row) {
+            $stated[(int) $row['withdrawal_id']][] = array('order_item_id' => $row['order_item_id'], 'quantity' => $row['quantity']);
+        }
+
+        foreach ($sections['withdrawals']['rows'] as $index => $row) {
+            $sections['withdrawals']['rows'][$index]['items'] = $stated[(int) $row['id']] ?? array();
         }
     }
 

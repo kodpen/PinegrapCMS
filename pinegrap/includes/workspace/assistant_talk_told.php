@@ -306,6 +306,8 @@ function ws_talk_turns($rows, $person_id, $requests = array(), $cards = array())
                 $turns[$i]['answer'] = '(not done: ' . $turn['error'] . ')';
             } elseif (in_array($turn['state'], array('queued', 'sent', 'running'), true)) {
                 $turns[$i]['answer'] = '(not answered yet)';
+            } elseif ($turn['state'] === 'added') {
+                $turns[$i]['answer'] = '(' . $turn['error'] . ')';
             } elseif (!$turn['cards']) {
                 $turns[$i]['answer'] = '(no answer)';
             }
@@ -698,6 +700,17 @@ function ws_talk_told_turns($asker, $channel, $before = 0)
     foreach ($questions ? (array) db_items("SELECT id, message_id, status, reply_message_id, error FROM ws_ai_requests
         WHERE channel_id = '" . (int) $channel['id'] . "' AND message_id IN (" . implode(',', $questions) . ") ORDER BY id") : array() as $request) {
         $requests[(int) $request['message_id']] = $request;
+    }
+
+    // A line taken in by an open request has none of its own.
+    $bare = array_diff($questions, array_keys($requests));
+
+    if ($bare) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+
+        foreach (ws_talk_added_requests((int) $channel['id'], $bare) as $id => $held) {
+            $requests[$id] = ws_talk_added_turn($held);
+        }
     }
 
     $cards = array();

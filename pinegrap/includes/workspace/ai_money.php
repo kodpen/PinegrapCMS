@@ -54,7 +54,7 @@ function ws_ai_money_names()
         // Accounting documents, accounts and tills.
         'amounts', 'amount_base', 'balance', 'balance_fc', 'credit_limit', 'credit_owed', 'unit_price', 'discount_amount', 'tax_total', 'tax2',
         'tax2_amount', 'withholding', 'withholding_amount', 'line_total', 'grand_total', 'grand_total_base', 'paid', 'over_allocated',
-        'unallocated', 'held_deposit', 'deposit_left', 'cash_rounding', 'net_amount', 'tax_amount', 'total_amount', 'net_base', 'tax_base',
+        'unallocated', 'held_deposit', 'own_debt', 'deposit_left', 'cash_rounding', 'net_amount', 'tax_amount', 'total_amount', 'net_base', 'tax_base',
         'total_base', 'unit_cost', 'cost_total', 'dead_value', 'difference_value',
         // Reports.
         'base_total', 'net_sales', 'base_net_sales', 'gift_cards_sold', 'order_total', 'revenue', 'first_value', 'returning_value',

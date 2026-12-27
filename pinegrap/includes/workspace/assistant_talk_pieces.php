@@ -710,6 +710,7 @@ function ws_talk_piece_server_step($user_id, $piece, $dir, $until)
         return $kept ? '' : 'keep';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
     $can = pg_image_draw_can();
     $film = pg_image_draw_film($doc, $can, $until);
 

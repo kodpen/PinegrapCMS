@@ -2825,9 +2825,11 @@ function ws_flow_save_check($viewer, $data, $flow = null)
         $graph = ws_flow_graph_of($flow);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_board_rules.php');
+
     // An archived channel's automations are read-only: a saved graph or a
     // new home that makes the flow a rule of its board is refused.
-    if ((($flow === null) || array_key_exists('graph', $data) || array_key_exists('channel_id', $data)) && function_exists('ws_board_rule_graph_channels')) {
+    if (($flow === null) || array_key_exists('graph', $data) || array_key_exists('channel_id', $data)) {
         foreach (ws_board_rule_graph_channels($graph, (int) ($sets['channel_id'] ?? ($flow['channel_id'] ?? 0))) as $rule_channel_id) {
             if (ws_board_rules_frozen(ws_channel($rule_channel_id))) {
                 return ws_flow_refusal(lang('This channel is archived: its automations cannot be changed.'), 409, 'graph');
@@ -3134,6 +3136,7 @@ function ws_flow_publish($viewer, $flow, $data = array())
         return $check + array('version_id' => 0, 'n' => 0);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
     $answered = ws_flow_web_answer_write($viewer, $flow, $check['graph'], $data['web_address'] ?? '');
 
     if (!$answered['ok']) {
@@ -3703,6 +3706,8 @@ function ws_flow_detail($viewer, $flow)
 
     $graph = ws_flow_start_graph($flow, $version);
     $start = ws_flow_start_kind($graph);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_catalogue.php');
+
     $checks = ($edit && ($draft !== null)) ? ws_flow_draft_checks($viewer, $flow, $draft) : array('problems' => array(), 'warnings' => array());
 
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_web_known.php');
@@ -5485,7 +5490,9 @@ function ws_flow_js_config($viewer, $mode)
     $staff_build = $build && !$member['member'];
     $templates = array();
 
-    if ($staff_build && is_array($scheduled ?? null) && function_exists('ws_flow_templates_for')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
+    if ($staff_build && is_array($scheduled ?? null)) {
         $templates = ws_flow_templates_for($viewer, $scheduled, array('reads' => $steps['reads'], 'tables' => $steps['tables'],
             'posts' => $steps['posts'], 'posts_why' => (string) ($steps['posts_why']['text'] ?? ''), 'groups' => $steps['groups'], 'no_order' => $steps['no_order'],
             'sms' => $steps['sms'], 'assist' => $steps['assist']));
@@ -5495,7 +5502,9 @@ function ws_flow_js_config($viewer, $mode)
     // member's own kinds of box included: it places only what they may use.
     $quick = null;
 
-    if ($build && is_array($scheduled ?? null) && function_exists('ws_flow_quick_for')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_quick.php');
+
+    if ($build && is_array($scheduled ?? null)) {
         $quick = ws_flow_quick_for($viewer, $scheduled, array('tables' => !empty($steps['tables']), 'no_order' => !empty($steps['no_order']),
             'assist' => $steps['assist'], 'posts' => !empty($steps['posts'])));
     }
@@ -5511,8 +5520,8 @@ function ws_flow_js_config($viewer, $mode)
         'templates' => $templates,
         'quick'    => $quick,
         // The columns a template's setup asks an answer of a form for.
-        'template_cell_types' => function_exists('ws_flow_template_cell_types') ? ws_flow_template_cell_types() : array(),
-        'template_categories' => function_exists('ws_flow_template_categories') ? ws_flow_template_categories() : array(),
+        'template_cell_types' => ws_flow_template_cell_types(),
+        'template_categories' => ws_flow_template_categories(),
         // "Save as template" in the editor: builders, once the table of
         // saved templates is there (flow_templates_saved.php).
         'template_save' => $staff_build && function_exists('ws_flow_templates_saved_ready') && ws_flow_templates_saved_ready(),

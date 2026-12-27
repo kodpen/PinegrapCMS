@@ -339,6 +339,8 @@ function ws_record_ai_tables($asker)
  */
 function ws_record_ai_fold($text)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     return pg_transliterate_to_ascii(ws_fold((string) $text));
 }
 
@@ -631,6 +633,8 @@ function ws_record_ai_rows_search($asker, &$state, $tries)
     $status_columns = (array) db_items("SELECT id, table_id, options FROM ws_wtable_columns
         WHERE table_id IN ('" . implode("','", array_keys($tables)) . "') AND type = 'status'");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+
     foreach ($tries as $try) {
         $like = array_merge(array(ws_text_like_sql('cells', trim($try))), ws_record_ai_status_like($status_columns, $try));
         $records = (array) db_items("SELECT * FROM ws_wtable_rows
@@ -727,7 +731,9 @@ function ws_record_ai_row_read($asker, &$state, $id)
 function ws_record_ai_search($asker, &$state, $kind, $tries, $row = array())
 {
     if (isset(ws_record_site_kind_info()[$kind])) {
-        return ws_record_site_search($row, $asker, $state, $kind, $tries);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_times.php');
+
+        return ws_ai_times_tell((array) ws_record_site_search($row, $asker, $state, $kind, $tries));
     }
 
     return ($kind === 'note') ? ws_record_ai_notes_search($asker, $tries) : ws_record_ai_rows_search($asker, $state, $tries);

@@ -1490,17 +1490,20 @@ function erp_profit_order_refunded($amount, $order)
  *
  * @param string $amount        SQL over one order's amounts
  * @param bool   $has_refunded  orders.refunded_amount exists
+ * @param string $exchanged     SQL of what the order's returns paid other
+ *                              orders with, taken off as a refund is
  * @return string
  */
-function erp_profit_order_left_sql($amount, $has_refunded)
+function erp_profit_order_left_sql($amount, $has_refunded, $exchanged = '')
 {
     if (!$has_refunded) {
         return $amount;
     }
 
     $gross = '(orders.total + orders.gift_card_discount)';
+    $back = 'COALESCE(orders.refunded_amount, 0)' . (($exchanged !== '') ? ' + ' . $exchanged : '');
 
-    return '((' . $amount . ') - COALESCE(ROUND(LEAST(' . $gross . ', GREATEST(0, COALESCE(orders.refunded_amount, 0)))'
+    return '((' . $amount . ') - COALESCE(ROUND(LEAST(' . $gross . ', GREATEST(0, ' . $back . '))'
         . ' * (' . $amount . ') / NULLIF(' . $gross . ', 0)), 0))';
 }
 
@@ -1696,6 +1699,7 @@ function erp_profit_order_lines($from, $to, $ids = null)
                     $read_items[$at]['gift_card'] = isset($so_far[(int) $item['id']]);
                 }
 
+                require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit_returns.php');
                 $goods = erp_order_profit_given_back($order, erp_order_profit_card_refunds_read($order, $read_items), $charge_tax, array_sum($so_far_nets))['amount'];
                 $part = max(0, min(array_sum($aside[$kind]), $refunded - $goods - $taken));
 

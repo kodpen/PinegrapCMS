@@ -1554,11 +1554,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // the visitor allows statistics (includes/fn/consent.php), unless
             // the site measures refusing visitors without cookies and the
             // page gets the Consent Mode default (denied) ahead of the tag.
-            // The purchase event goes with it: it names no person.
+            // The purchase event goes with it: it names no person. A page the
+            // page cache may keep holds the tag for everybody.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/google_analytics.php');
 
             if (!pg_ga_tag_runs(
-                pg_consent_allows('analytics'),
+                pg_consent_drawn_allows('analytics'),
                 pg_ga_cookieless_active(),
                 pg_consent_default_reaches($content, $mode != 'edit')
             )) {

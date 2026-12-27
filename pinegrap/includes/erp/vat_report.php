@@ -925,9 +925,13 @@ function erp_vat_uninvoiced_orders($from, $to)
         return array('count' => 0, 'tax' => 0, 'outside_count' => 0, 'outside_tax' => 0, 'before_count' => 0, 'before_tax' => 0);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_return_paid.php');
+
     // A market's order keeps its tax in the currency it was charged in; a
-    // refund gave its share of the tax back.
-    $tax = erp_profit_order_left_sql('COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'));
+    // refund gave its share of the tax back, and so did goods exchanged for
+    // those of another order, which holds a tax of its own.
+    $tax = erp_profit_order_left_sql('COALESCE(orders.tax, 0)', pg_schema_has('orders', 'refunded_amount'),
+        pg_order_return_paid_ready() ? pg_order_exchanged_away_sql() : '');
     $row = db_item("SELECT COUNT(*) AS count, COALESCE(SUM(" . pg_order_base_sql($tax) . "), 0) AS tax
         FROM orders WHERE " . erp_profit_orders_where($from, $to) . " AND NOT " . erp_order_outside_sql('orders')
         . ' AND NOT ' . erp_order_sent_again_sql('orders'));

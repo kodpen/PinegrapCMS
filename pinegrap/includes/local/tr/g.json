@@ -788,6 +788,7 @@
     "Goods": "Mallar",
     "Goods and toys": "Ürünler ve oyuncaklar",
     "Goods delivered in the country of the seller are charged VAT.": "Satıcının ülkesinde teslim edilen mallara KDV uygulanır.",
+    "Goods exchanged for others count as refunded on the day the exchange order was made. A cancelled exchange counts nowhere, not in a period you filed either.": "Başka ürünle değiştirilen ürünler, değişim siparişinin oluşturulduğu gün iade edilmiş sayılır. İptal edilen değişim hiçbir yerde, beyan ettiğiniz bir dönemde de sayılmaz.",
     "Goods for an address": "Bir adrese gidecek ürünler",
     "Goods for {var:1}": "{var:1} için ürünler",
     "Goods have come in against this order, so its lines are no longer changed; a new order asks for more.": "Bu sipariş için mal teslim alındığından satırları artık değiştirilmez; fazlası yeni bir siparişle istenir.",

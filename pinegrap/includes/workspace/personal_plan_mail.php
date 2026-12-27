@@ -392,6 +392,8 @@ function ws_mail_invitation_read($attachments)
 
     $events = ($text !== null) ? ws_ical_vevents($text) : array();
     $event = $events ? $events[0] : null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/personal_ical.php');
+
     $start = isset($event['DTSTART']) ? ws_personal_ical_moment($event['DTSTART']) : null;
 
     if (!$start) {

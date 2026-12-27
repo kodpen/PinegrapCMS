@@ -30,6 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agents.php');
+
 /** The longest a model agent's requests wait after a failed call, in seconds. */
 define('WS_MODEL_HOLD_MAX', 3600);
 
@@ -1112,6 +1114,10 @@ function ws_model_http($agent, $method, $path, $payload = null, $timeout = 60)
     $plain = false;
     $out = ws_model_http_once($agent, $method, $path, $payload, $options, $think);
 
+    if (ws_model_api($provider) === 'responses') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_responses.php');
+    }
+
     // Asked again without what the provider refused, each thing once and in
     // the order the provider names them.
     while ($method === 'POST') {
@@ -1255,6 +1261,7 @@ function ws_model_http_once($agent, $method, $path, $payload, $options, $think =
         if (ws_model_api($provider) === 'anthropic') {
             $out['json'] = ws_model_anthropic_answer($out['json']);
         } elseif ((ws_model_api($provider) === 'responses') && ($method === 'POST')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/model_responses.php');
             $items = ws_model_responses_items($out['json'], ws_model_items_by($provider, (string) $agent['model']));
             $out['json'] = ws_model_responses_answer($out['json']);
 
@@ -1924,6 +1931,8 @@ function ws_model_agent_steps($agent, $budget)
 
         if ($refusal !== '') {
             ws_ai_finish_fail($row, $refusal);
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+            ws_talk_added_settle((int) $row['id']);
             continue;
         }
 
@@ -1944,6 +1953,9 @@ function ws_model_agent_steps($agent, $budget)
         }
 
         ws_ai_usage_request(0);
+        // A line that came too late for the closed request is asked now.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_added.php');
+        ws_talk_added_settle((int) $row['id']);
 
         if ($step === 'held') {
             $status = 'held';

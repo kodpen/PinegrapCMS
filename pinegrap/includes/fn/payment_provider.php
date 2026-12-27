@@ -378,6 +378,7 @@ function pg_payment_provider_panel(array $order, $gateway = null, $mode = null)
 
         $test = pg_payment_load('stripe') && (pg_payment_stripe_key_mode(pg_payment_setting('stripe', 'publishable_key'), pg_payment_setting('stripe', 'secret_key')) === 'test');
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/payments/stripe.php');
         return array('label' => 'Stripe', 'url' => pg_payment_stripe_dashboard_url($test ? 'test' : 'live', '/payments/' . $transaction_id));
     }
 

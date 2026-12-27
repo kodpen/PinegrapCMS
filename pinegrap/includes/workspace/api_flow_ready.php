@@ -110,6 +110,8 @@ function ws_api_flow_ready_present($entry, $short)
     // Laid, it also has the boxes that read its record and hold its condition.
     if ($setup) {
         $graph = $entry['graph'];
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_templates.php');
+
         $out = array_merge($out, is_array($graph)
             ? array('graph' => ws_api_flow_graph_present($graph, true), 'boxes' => count($graph['nodes']), 'threads' => count(ws_flow_template_threads($graph)))
             : array('graph' => null));

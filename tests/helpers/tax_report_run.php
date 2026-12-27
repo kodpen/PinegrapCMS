@@ -38,7 +38,8 @@ define('ERP_ENABLED', false);
 $tables = array(
 	'orders' => "id INTEGER, status DEFAULT 'complete', order_date INTEGER, billing_country DEFAULT 'CA', tax_exempt INTEGER DEFAULT 0, discount INTEGER DEFAULT 0, tax INTEGER DEFAULT 0, shipping INTEGER DEFAULT 0,
 		surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0, refunded_amount INTEGER DEFAULT 0, prices_include_tax INTEGER DEFAULT 0, charged_currency DEFAULT '', charged_rate,
-		refund_status DEFAULT '', refunded_at INTEGER DEFAULT 0, type DEFAULT 'online'",
+		refund_status DEFAULT '', refunded_at INTEGER DEFAULT 0, type DEFAULT 'online', cancelled_at INTEGER DEFAULT 0,
+		follows_order_id INTEGER DEFAULT 0, follows_kind DEFAULT '', return_paid INTEGER DEFAULT 0, gift_card_short INTEGER DEFAULT 0",
 	'order_items' => "id INTEGER, order_id INTEGER, ship_to_id INTEGER DEFAULT 0, product_id INTEGER DEFAULT 1, price INTEGER, quantity INTEGER DEFAULT 1, tax INTEGER DEFAULT 0, tax_total INTEGER DEFAULT 0, tax_rate,
 		tax_country, recurring_payment_period DEFAULT '', recurring_start_date DEFAULT '0000-00-00', saved_for_later INTEGER DEFAULT 0",
 	'order_tax_parts' => 'id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER, name, rate, amount INTEGER, position INTEGER DEFAULT 0',
@@ -48,10 +49,18 @@ $tables = array(
 	'countries' => 'id INTEGER, code, default_selected INTEGER',
 	'applied_gift_cards' => 'order_id INTEGER, code, amount INTEGER, old_balance INTEGER, new_balance INTEGER',
 	'order_refunds' => "id INTEGER PRIMARY KEY, order_id INTEGER, amount_cents INTEGER, refund_type DEFAULT 'refund', notes, created_at",
+	'order_returns' => 'id INTEGER PRIMARY KEY, order_id INTEGER, exchange_order_id INTEGER DEFAULT 0',
 	'order_return_items' => 'id INTEGER PRIMARY KEY, return_id INTEGER, order_item_id INTEGER, quantity INTEGER',
 );
 
 $case += array('config' => array(array('erp_shipping_tax' => 'included')), 'countries' => array(array('id' => 1, 'code' => 'CA', 'default_selected' => 1)));
+
+// A site whose update has not run yet: columns it does not have.
+foreach ($case['without'] ?? array() as $table => $columns) {
+	foreach ($columns as $column) {
+		$tables[$table] = preg_replace('/,\s*' . $column . '\b[^,]*/', '', $tables[$table]);
+	}
+}
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

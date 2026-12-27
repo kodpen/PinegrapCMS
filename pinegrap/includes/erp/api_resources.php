@@ -968,6 +968,8 @@ function erp_api_accounts_reconciliation($params)
 
     $balance = erp_reconciliation_balance($account_id, $options['as_of']);
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/reconciliation_sums.php');
+
     api_ok(erp_api_reconciliation_present(
         erp_api_document_present(erp_reconciliation_file_name($account_id, $options['as_of']) . '.pdf', 'application/pdf', $pdf),
         $options['as_of'],
@@ -1178,6 +1180,10 @@ function erp_api_invoice_present($row, $lines)
     $open = ((string) $row['status'] === 'draft') ? 0 : erp_invoice_open_amount($row);
     $named = array_column($lines, 'tax_lines');
 
+    if (array_filter($named)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/document_taxes.php');
+    }
+
     return array(
         'id' => (int) $row['id'],
         'number' => (string) $row['full_number'],
@@ -1242,6 +1248,29 @@ function erp_api_invoice_present($row, $lines)
         'lines' => $lines,
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
+    );
+}
+
+// What erp_api_edocument_present() (api_edocument.php) returns.
+function erp_api_edocument_schema()
+{
+    return array(
+        'invoice_id' => 'integer',
+        'number' => 'string',
+        'status' => 'string',
+        'kind' => 'string',
+        'provider' => 'string',
+        'external_id' => 'string',
+        'gib_number' => 'string',
+        'gib_uuid' => 'string',
+        'sent_at' => 'datetime?',
+        'message' => 'string',
+        'is_test' => 'boolean',
+        'can_send' => 'boolean',
+        'send_refusal' => 'string?',
+        'send_refusal_message' => 'string?',
+        'can_hand_over' => 'boolean',
+        'can_refresh' => 'boolean',
     );
 }
 
@@ -4060,6 +4089,7 @@ function erp_api_aging_account_present($account)
         'total' => api_money($account['total']),
         'unallocated' => api_money($account['unallocated']),
         'held_deposit' => api_money($account['held_deposit']),
+        'own_debt' => api_money($account['own_debt']),
         'buckets' => erp_api_aging_buckets_present($account['buckets']),
     );
 }
@@ -4080,6 +4110,7 @@ function erp_api_aging_report_present($direction, $as_of, $folded)
         'total' => api_money($folded['totals']['total']),
         'unallocated' => api_money($folded['totals']['unallocated']),
         'held_deposit' => api_money($folded['totals']['held_deposit']),
+        'own_debt' => api_money($folded['totals']['own_debt']),
         'buckets' => erp_api_aging_buckets_present($folded['totals']['buckets']),
         'accounts' => array_values(array_map('erp_api_aging_account_present', $folded['accounts'])),
     );
@@ -4096,6 +4127,7 @@ function erp_api_aging_report_schema()
         'total' => 'integer',
         'unallocated' => 'integer',
         'held_deposit' => 'integer',
+        'own_debt' => 'integer',
         'buckets' => erp_api_aging_buckets_schema(),
         'accounts' => array(array(
             'account_id' => 'integer',
@@ -4105,6 +4137,7 @@ function erp_api_aging_report_schema()
             'total' => 'integer',
             'unallocated' => 'integer',
             'held_deposit' => 'integer',
+            'own_debt' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );

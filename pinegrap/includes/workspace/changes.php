@@ -2548,6 +2548,7 @@ function ws_change_offer_date_column($name, $value)
             require_once(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
         return PG_OFFER_OPEN_END_DATE;
     }
 
@@ -2628,6 +2629,11 @@ function ws_change_record($type, $id, $changed = false)
     // The site's settings: the listed fields only, never the whole row.
     if ($type === 'setting') {
         return ws_change_setting_record((int) $id);
+    }
+
+    // A room of bookings, a service with its needs (ai_booking_room_kinds.php).
+    if (($type === 'booking_room') || ($type === 'booking_needs')) {
+        return ws_ai_br_record($type, (int) $id);
     }
 
     $key = $types[$type]['key'] ?? 'id';
@@ -3666,6 +3672,12 @@ function ws_change_check($viewer, $type, $action, $record, $values)
         case 'calendar':
         case 'booking':
             return function_exists('ws_ai_agenda_check') ? ws_ai_agenda_check($viewer, $type, $action, $record, (array) $values) : lang('Invalid request.');
+        // A room or device of bookings, what a service needs (ai_booking_room_kinds.php).
+        case 'booking_room':
+        case 'booking_needs':
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
+            return ws_ai_br_check($viewer, $type, $action, $record, (array) $values);
         // The Workspace's writes of ai_ws_kinds.php, by their module's checks.
         case 'table_row':
         case 'flow_state':
@@ -4489,6 +4501,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
         // Refused now only by what an earlier step of its chain lifts.
         if (($check !== '') && $lifted) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_steps.php');
             $key = ws_change_refusal_key($asker, $type, $action, $record, $proposed);
             $lifts = in_array($key, $lifted, true) ? $key : '';
             $check = ($lifts !== '') ? '' : $check;
@@ -4848,6 +4861,13 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
 
     if ($more !== null) {
         return $more;
+    }
+
+    // What a service needs, by the rooms' names (ai_booking_room_kinds.php).
+    $needs = ws_ai_br_show($type, $name, $value);
+
+    if ($needs !== null) {
+        return $needs;
     }
 
     // A task's repeat, hand-over, time and timer (ai_task_kinds.php).
@@ -5615,6 +5635,10 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $choices_html = '';
         $chosen = array();
 
+        if ($choices) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_choices.php');
+        }
+
         if ($choices && $pending) {
             $offered = $may && !empty($can_post[$place]) && (((int) ($row['assist_job_id'] ?? 0) <= 0) || (ws_assist_decide_context($row) === null));
             $choices_html = ws_change_choices_html(ws_change_choices_shown($choices, $action, (int) $row['record_id'], $values), (int) $row['id'], $offered);
@@ -5788,8 +5812,10 @@ function ws_change_apply_check($viewer, $change_id, $choices = array(), $chain =
         return $fail(lang('This is one step of several proposed together. They are applied in order, by the person who asked.'));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_trial.php');
+
     // A trial's proposal is never written, on any path (assist_trial.php).
-    $trial = function_exists('ws_assist_trial_refusal') ? ws_assist_trial_refusal($change) : '';
+    $trial = ws_assist_trial_refusal($change);
 
     if ($trial !== '') {
         return $fail($trial);
@@ -5899,6 +5925,10 @@ function ws_change_apply_check($viewer, $change_id, $choices = array(), $chain =
     // A tick the change needs is asked for before the proposal is taken, so
     // the card waits on.
     $declared = $mcp ? array() : ws_change_choices_load($types[$type]);
+    if ($declared) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_choices.php');
+    }
+
     $shown = $declared ? ws_change_choices_of_change($declared, $change) : array();
     $missing = $shown ? ws_change_choices_missing($shown, ws_change_choices_set($shown, $choices)) : '';
 
@@ -6058,6 +6088,7 @@ function ws_change_apply_record_check($viewer, $change)
     }
 
     if (($type === 'form') && ($action === 'reply')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_form_reply.php');
         $moved = ws_change_form_reply_moved($viewer, $record, $fields);
 
         if ($moved !== '') {
@@ -6228,6 +6259,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     ws_change_open_load();
     $site = ws_change_site_before($type, $action, (int) $change['record_id']);
     $shown = $check['choices'];
+    if ($shown) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_choices.php');
+    }
+
     $set = $shown ? ws_change_choices_set($shown, $choices) : array();
     $begun = $set ? ws_change_choices_start($shown, $set, $viewer, $action, (int) $change['record_id']) : array();
     $done = ws_change_write($viewer, $type, $action, $record, $values, false, $set);
@@ -6537,6 +6572,7 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     $lines = (!$named && ($action === 'update')) ? ws_change_decision_changed($types[$type], $type, $fields) : array();
 
     if (!$named && $site) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
         $lines = ws_change_site_said($types[$type], $type, $action, $fields, $site);
     }
 
@@ -8056,6 +8092,7 @@ function ws_change_erp_quote_fill($list)
         $products = array();
 
         if (!empty($ids)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
             foreach ((array) db_items("SELECT " . erp_product_columns('p') . " FROM products p WHERE p.id IN (" . implode(',', $ids) . ")") as $row) {
                 $products[(int) $row['id']] = erp_product_for_line($row, $account_id);
             }
@@ -8125,6 +8162,9 @@ function ws_change_erp_quote_data($values, $user_id)
     $lines = array();
 
     foreach ((array) ($values['lines'] ?? array()) as $line) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/line_price_sent.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
         $lines[] = array(
             'product_id'          => (int) ($line['product_id'] ?? 0),
             'description'         => (string) ($line['description'] ?? ''),
@@ -8180,6 +8220,7 @@ function ws_change_erp_quote_refusal($values)
     }
 
     $data = ws_change_erp_quote_data($values, 0);
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $account = erp_account($data['account_id']);
 
     if (!is_array($account)) {
@@ -8235,6 +8276,8 @@ function ws_change_erp_quote_refusal($values)
             return $where . '.on_behalf: ' . lang('The database has to be updated first.');
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/line_price_sent.php');
         if (!erp_line_price_storable($data['lines'][$index] ?? array())) {
             return $where . '.unit_price_exact: ' . lang('The database has to be updated first.');
         }
@@ -8296,6 +8339,8 @@ function ws_change_erp_quote_invoice_refusal($record)
  */
 function ws_change_write_erp_quote($viewer, $action, $record, $values)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
     if (!ws_change_erp_quote_load()) {
         return array('ok' => false, 'error' => lang('Quotes come with the software update; run the update to use them.'), 'id' => 0);
     }
