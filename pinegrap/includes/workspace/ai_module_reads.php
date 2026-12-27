@@ -655,8 +655,9 @@ function ws_ai_module_reads_read($row, $asker, $args)
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_money.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_record_numbers.php');
     $readable = ws_ai_readable_types($asker);
-    $run = function ($query) use ($route, $effective, $key, $readable) {
-        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key);
+    $sums = !empty($row['whole_rows']);
+    $run = function ($query) use ($route, $effective, $key, $readable, $sums) {
+        $done = ws_ai_money_run(ws_report_ai_route_run($route, $query, $effective), $key, $sums);
         $done['body'] = ws_ai_record_numbered($done['body'], $readable);
 
         return $done;
