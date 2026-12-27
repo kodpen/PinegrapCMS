@@ -52,7 +52,7 @@ function api_record_numbers_test_as(array $scopes, $do)
 function api_record_numbers_test_missing($where, array $fields)
 {
 	// The two of a recurring invoice are named otherwise; a line of a late fee
-	// has its invoice's as number.
+	// and the answer of an e-document have their invoice's as number.
 	$other = array('source_invoice_id' => 'source_number', 'last_invoice_id' => 'last_number');
 	$missing = array();
 
@@ -62,7 +62,7 @@ function api_record_numbers_test_missing($where, array $fields)
 		} elseif (is_string($name) && preg_match('/(^|_)(order|invoice|quote|receipt)_id$/', $name)) {
 			$number = $other[$name] ?? substr($name, 0, -3) . '_number';
 
-			if (!isset($fields[$number]) && !(($where === 'ErpLateFee.lines.0') && isset($fields['number']))) {
+			if (!isset($fields[$number]) && !(in_array($where, array('ErpLateFee.lines.0', 'ErpInvoiceEdocument'), true) && isset($fields['number']))) {
 				$missing[] = $where . '.' . $name;
 			}
 		}
