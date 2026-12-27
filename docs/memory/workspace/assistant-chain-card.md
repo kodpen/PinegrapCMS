@@ -21,6 +21,6 @@ description: The data of a chain's card (ws_change_chain_card): head, steps, mar
 - The API still answers a change a step, from `ws_changes_map()` alone.
 
 ## What is the result line?
-- One locked decision under the answer once the chain is done, or its rest left: a numbered line a step, with the record's tag, and "not applied" with the reason where every reader may know it. The person who asked is told once, at the end.
+- One locked decision under the answer once the chain is done, or its rest left: a numbered line a step, with the record's tag, and "not applied" with the reason where every reader may know it. A return's move is named ("Return approved"), its values are not. The person who asked is told once, at the end.
 
 Related: docs/memory/workspace/assistant-chain-apply.md, docs/memory/workspace/workspace-record-changes.md

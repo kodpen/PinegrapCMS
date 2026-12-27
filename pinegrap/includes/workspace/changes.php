@@ -487,6 +487,7 @@ function ws_change_types()
             'tag'     => 'erp_quote',
             'table'   => 'erp_quotes',
             'actions' => array('create', 'invoice'),
+            'makes'   => array('invoice' => 'invoice'),
             'names'   => array('full_number'),
             'fields'  => array(
                 'account_id'  => array('ids', 'erp_account', lang('Current account'), 'account_id'),
@@ -3991,11 +3992,13 @@ function ws_change_delete_blocked($type, $record)
  *                            these changes, which they may name
  * @param string[]|null $lifted for the step of a chain, the refusals an
  *                            earlier step lifts (ws_change_refusal_key())
+ * @param array $left         and what the earlier steps leave its record in,
+ *                            column => value (change_chain_records.php)
  * @return array ok, error, rows (type, action, record_id, fields, reason,
  *               snapshot; new and replaces where given; waits, the refusal a
  *               step waits to see lifted; chain, of a chain's step)
  */
-function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $for_proposal = false, $drafts = false, $named = array(), $lifted = null)
+function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $for_proposal = false, $drafts = false, $named = array(), $lifted = null, $left = array())
 {
     $out = array('ok' => true, 'error' => '', 'rows' => array());
 
@@ -4197,6 +4200,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             if ($record === null) {
                 return $refuse(lang(array('string' => 'There is no record of this kind with the id {var:1}.', 'vars' => $record_id)));
             }
+
+            $record = $left + $record;
         }
 
         $allowed = ws_change_fields_for($types[$type], $action);

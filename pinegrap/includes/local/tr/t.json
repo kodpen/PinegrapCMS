@@ -4532,6 +4532,7 @@
     "The customer cannot be told by e-mail: the order has no e-mail address, or the site has no sender address.": "Müşteriye e-postayla haber verilemiyor: siparişte e-posta adresi yok ya da sitenin gönderen adresi tanımlı değil.",
     "The customer collects the order at this location: no rate is charged, the order takes its units from there, and the checkout offers the method only while the location holds every item of the cart.": "Müşteri siparişi bu konumdan teslim alır: ücret alınmaz, sipariş stoğunu buradan düşer ve ödeme adımı bu yöntemi yalnızca konum sepetteki tüm ürünleri karşıladığı sürece sunar.",
     "The customer could not ask for this return from their account. Record it anyway?": "Müşteri bu iadeyi hesabından isteyemezdi. Yine de kaydedilsin mi?",
+    "The customer could not be told by e-mail.": "Müşteriye e-posta gönderilemedi.",
     "The customer declined this quote on {var:1}.": "Müşteri bu teklifi {var:1} tarihinde reddetti.",
     "The customer does not exist.": "Müşteri bulunamadı.",
     "The customer does not fit: payment {var:1} is not for this subscription. Nothing was written.": "Müşteri uymuyor: {var:1} numaralı ödeme bu aboneliğe ait değil. Hiçbir şey kaydedilmedi.",

@@ -449,5 +449,10 @@ function ws_change_chain_does($step)
         $words = ws_order_document_done_words();
     }
 
+    // Several moves of one return would all read "changed".
+    if ((string) $step['record_type'] === 'return') {
+        return ws_change_chain_moved_to($step);
+    }
+
     return $words[(string) $step['action']] ?? lang('changed');
 }

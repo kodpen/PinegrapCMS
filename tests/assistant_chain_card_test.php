@@ -29,8 +29,9 @@ $GLOBALS['hide'] = '';
 define('ERP_ENABLED', true);
 $GLOBALS['holds'] = array('ecommerce' => true, 'erp' => true);
 $GLOBALS['invoice'] = array('id' => 90, 'status' => 'issued', 'full_number' => 'INV-90', 'grand_total' => 4000, 'currency' => 'TRY', 'issue_date' => '2026-12-01');
-db("CREATE TABLE orders (id INT, contact_id INT, billing_email_address TEXT, type TEXT DEFAULT '', total INT DEFAULT 4000, refunded_amount INT DEFAULT 1000, charged_currency TEXT DEFAULT '')");
-db("INSERT INTO orders (id, contact_id, billing_email_address) VALUES (7, 4, 'buyer@example.com')");
+// The orders as the shop holds them, over the helper's records.
+db("DROP VIEW IF EXISTS orders");
+db("CREATE VIEW orders AS SELECT id, status, 'local' AS type, 4 AS contact_id, 'buyer@example.com' AS billing_email_address, 4000 AS total, 1000 AS refunded_amount, '' AS charged_currency FROM records WHERE kind = 'order'");
 function pg_order_cancellation_mail_on() { return true; }
 function pg_order_cancellation_mails_customer($order) { return $order['billing_email_address'] !== ''; }
 function pg_order_charged_ready() { return true; }

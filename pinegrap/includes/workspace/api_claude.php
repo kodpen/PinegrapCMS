@@ -1252,9 +1252,9 @@ function ws_api_claude_record_present($read)
     );
 }
 
-// lines and can_now are null for every record but an order, the only one read
-// with its lines (ws_ai_record_present()) and with what can be done to it now
-// (change_chain_order.php).
+// lines are null for every record but an order, the only one read with them
+// (ws_ai_record_present()); can_now, what can be done to it now, for every one
+// but an order and a sales quote (change_chain_order.php).
 function ws_api_claude_record_schema()
 {
     return array(
@@ -1374,7 +1374,7 @@ function ws_api_claude_record($params)
         api_fail_not_found(lang('Record'));
     }
 
-    if ($type === 'order') {
+    if (in_array($type, array('order', 'erp_quote'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_chain_order.php');
         $read = ws_change_order_now_added($read, $asker, $type, $record_id, api_has_scope(api_current_scopes(), 'erp:read') ? array('erp:read') : array());
     }

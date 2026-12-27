@@ -123,6 +123,10 @@ function ws_change_chain_already($row)
         return null;
     }
 
+    if (($type === 'return') && ws_change_chain_return_stands($record, array_column($fields, 'to', 'name'))) {
+        return $same;
+    }
+
     foreach ($fields as $item) {
         $field = ws_change_field($kind, (string) $item['name']);
 
