@@ -6333,13 +6333,19 @@ function ws_change_apply($viewer, $change_id, $by_app = false, $choices = array(
     // The pictures of an assistant's job become files now. What cannot be put
     // leaves the proposal waiting, with the reason on its card; a step of a
     // chain stops the chain as any step that is refused.
-    $pictures = ws_change_job_pictures($change) ? ws_assist_pictures_lay($viewer, $change, $laid) : null;
+    $pictures = null;
+
+    if (ws_change_job_pictures($change)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
+        $pictures = ws_assist_pictures_lay($viewer, $change, $laid);
+    }
 
     if (isset($pictures['error'])) {
         if ((int) ($change['chain_id'] ?? 0) > 0) {
             $release('failed', $pictures['error']);
         } else {
             db_q("UPDATE ws_ai_changes SET status = 'pending', error = ?, decided_by = 0, decided_at = 0 WHERE id = ?", array(mb_substr($pictures['error'], 0, 250), (int) $change['id']));
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assist_picture.php');
             ws_assist_pictures_wait($change, $pictures['error']);
         }
 

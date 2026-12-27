@@ -239,6 +239,7 @@ function ws_assistant_window_starters()
         'ws_agent_wait_add'              => 'a turn kept until the agent is free; the window that asked it is the message\'s own',
         'ws_agent_waiting_turn'          => 'a turn kept until the agent is free; the window that asked it is the message\'s own',
         'ws_agent_activity_retry_locked' => 'a failed turn of an agent run again; the window that asked it is the message\'s own',
+        'ws_agent_test_id'               => 'a number for a request of the security test; the row asks nothing and is deleted at once',
         'ws_agent_wake_request'          => 'an agent is woken by its own schedule; no person asks',
         'ws_claude_summary_queue_write'  => 'a channel\'s summary is written on a schedule; no person asks',
         'ws_digest_ai_queue_for'         => 'the daily digest is written on a schedule with its own tools',
