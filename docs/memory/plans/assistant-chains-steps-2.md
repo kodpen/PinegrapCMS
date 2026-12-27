@@ -40,7 +40,7 @@ Plan: `plans/assistant-chains.md`. Read before a step: `workspace/assistant-chai
 
 - CHN18 (M) after CHN16: a payment received against an invoice. The ERP kinds file, `erp/cash.php`.
 
-- CHN19 (M) after CHN9 and CHN16: an overdue reminder to one account, then a card of rows. `erp/notify.php`, the ERP kinds file.
+- CHN19 (M) after CHN16: an overdue reminder to one account. CHN19b (S) after it and CHN9: the card of rows. Edges: `assistant-chains-reminder.md`. `erp/notify.php`, the ERP kinds file.
 
 - CHN20 (M) after CHN5 and CHN8b: a return opened, its label. `ws/ai_store_kinds.php`, `fn/returns.php`.
 
