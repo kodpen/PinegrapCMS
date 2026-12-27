@@ -237,7 +237,7 @@ function api_withdrawal_period_schema() {
 }
 
 // What can be done with a statement now (pg_withdrawal_standing()). Pure.
-function api_withdrawal_moves_present($statement, $standing) {
+function api_withdrawal_moves_present($statement, $standing, $order_number) {
 
 	$deliveries = array();
 
@@ -265,11 +265,12 @@ function api_withdrawal_moves_present($statement, $standing) {
 		'refuse'            => (bool)$standing['refuse'],
 		'waits_for_payment' => (bool)$standing['waits_for_payment'],
 		'cancel_order'      => $standing['cancel'] ? array(
-			'route'    => 'orders.update',
-			'method'   => 'POST',
-			'path'     => '/orders/' . (int)$statement['order_id'],
-			'order_id' => (int)$statement['order_id'],
-			'status'   => 'cancelled'
+			'route'        => 'orders.update',
+			'method'       => 'POST',
+			'path'         => '/orders/' . (int)$statement['order_id'],
+			'order_id'     => (int)$statement['order_id'],
+			'order_number' => (string)$order_number,
+			'status'       => 'cancelled'
 		) : null
 	);
 
@@ -291,7 +292,7 @@ function api_withdrawal_moves_schema() {
 // The call that cancels the order of a statement.
 function api_withdrawal_cancel_schema() {
 
-	return array('route' => 'string', 'method' => 'string', 'path' => 'string', 'order_id' => 'integer', 'status' => 'string');
+	return array('route' => 'string', 'method' => 'string', 'path' => 'string', 'order_id' => 'integer', 'order_number' => 'string', 'status' => 'string');
 
 }
 
@@ -317,12 +318,14 @@ function api_withdrawal_answer($id, $done = null) {
 
 	$timing = pg_withdrawal_timing($statement);
 
+	$order_number = (string)db_value("SELECT order_number FROM orders WHERE id = '" . (int)$statement['order_id'] . "'");
+
 	return api_withdrawal_present(
 		$statement,
-		(string)db_value("SELECT order_number FROM orders WHERE id = '" . (int)$statement['order_id'] . "'"),
+		$order_number,
 		$standing['returns'],
 		array('until' => ($timing['until'] !== '') ? $timing['until'] : null, 'estimated' => (bool)$timing['estimated'], 'late' => (bool)$timing['late']),
-		api_withdrawal_moves_present($statement, $standing),
+		api_withdrawal_moves_present($statement, $standing, $order_number),
 		$done
 	);
 
