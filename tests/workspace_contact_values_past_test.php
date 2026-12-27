@@ -28,6 +28,8 @@ function _test_contact_values_past($script)
 		require_once(PG_FUNCTIONS_DIR . "/includes/workspace/ai_cards.php");
 		$at = function ($channel, $more = array()) { return $more + array("id" => 1, "requested_by" => 1, "channel_id" => $channel, "task_id" => 0, "assist_job_id" => 0); };
 		' . $script;
+	// escapeshellarg() drops letters outside ASCII in the C locale before PHP 8.
+	setlocale(LC_CTYPE, 'C.UTF-8');
 	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/change_form_reply_run.php') . ' ' . escapeshellarg($script) . ' 2>&1');
 	$got = json_decode($output, true);
 	pg_assert_true(is_array($got), 'ran: ' . substr($output, 0, 600));

@@ -60,7 +60,7 @@ function _workspace_file_readers_run($script)
 
 	$sources = '';
 
-	foreach (array('ws_refs_resolve', 'ws_viewer_filled', 'ws_change_allowed', 'ws_bulk_match', 'ws_change_people_open', 'ws_change_opened_by', 'ws_ai_made_files', 'ws_ai_made_file_ids', 'ws_ai_kept_from_readers',
+	foreach (array('ws_refs_resolve', 'ws_viewer_filled', 'ws_change_allowed', 'ws_bulk_match', 'ws_change_people_open', 'ws_change_opened_by', 'ws_ai_made_files', 'ws_ai_made_file_ids', 'ws_ai_kept_from_readers', 'ws_ai_file_of_talk',
 		'ws_viewer_answers_others', 'ws_answer_draws_on', 'ws_note_for', 'ws_note', 'ws_note_access', 'ws_note_access_of', 'ws_note_channel_of', 'ws_note_assistant_reached', 'ws_note_claude_reach_of') as $name) {
 		$sources .= pg_test_function_source($name) . "\n";
 	}
@@ -75,7 +75,7 @@ foreach (array('fn/file_open', 'fn/workspace_file_gate', 'workspace/file_readers
 	$text = file_get_contents($pg_dir . '/includes/' . $name . '.php');
 	file_put_contents(PG_FUNCTIONS_DIR . '/includes/' . $name . '.php', str_replace('function pg_file_open_rows(', 'function pg_file_open_rows_of_the_database(', $text));
 }
-file_put_contents(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php', '<?php');
+file_put_contents(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php', "<?php\n");
 register_shutdown_function(function () {
 	foreach (array('fn', 'workspace') as $name) { array_map('unlink', glob(PG_FUNCTIONS_DIR . '/includes/' . $name . '/*')); rmdir(PG_FUNCTIONS_DIR . '/includes/' . $name); }
 	rmdir(PG_FUNCTIONS_DIR . '/includes'); rmdir(PG_FUNCTIONS_DIR);
